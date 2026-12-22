@@ -1,5 +1,6 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { featureOn } from '../feature-grants.js';
+import { collectionsOn } from '../collections/flag.js';
 import type { Context } from 'hono';
 import type { AppEnv } from '../auth/middleware.js';
 import { todayIn } from '../dates.js';
@@ -141,6 +142,8 @@ export function profileHomeRoutes(options: { store: LedgerStore }): OpenAPIHono<
     const canIssue = canIssueOn(organization, user.id, membership.role) && (await invoicingOn(store, organization, c.get('invoicingForAll'), c.get('malafatFirmIssuing')));
     const base = { store, organization, canIssue, today };
     const repeatOn = await featureOn(c, store, 'repeat_documents');
+    // MUT-2322: collection steps on Home for the people who send them (owners, co-owners, bookkeepers).
+    const collectionsHome = (await collectionsOn(c, store)) && canIssueOn(organization, user.id, membership.role);
     return {
       ...base,
       userId: user.id,
@@ -155,8 +158,9 @@ export function profileHomeRoutes(options: { store: LedgerStore }): OpenAPIHono<
         accountantRequests: c.get('accountantRequests'),
         statements: c.get('statements'),
         repeatDocuments: repeatOn,
+        collections: collectionsHome,
       },
-      shared: homeShared({ ...base, repeat: repeatOn ? { now } : null }),
+      shared: homeShared({ ...base, repeat: repeatOn ? { now } : null, collections: collectionsHome }),
     };
   }
 
@@ -167,7 +171,7 @@ export function profileHomeRoutes(options: { store: LedgerStore }): OpenAPIHono<
       tags: ['Home'],
       summary: 'The business Home: what needs the person, the newest documents and the accountant (MUT-2043)',
       description:
-        'BUSINESS_HOME only (404 off). Needs you: up to 8 cards, ranked overdue → due (within 7 days) → open → nudge, then by days late or soonest, then a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type, the rest counted in `overflow`; nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. `statements` is null where statements are off. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`.',
+        'BUSINESS_HOME only (404 off). Needs you: up to 8 cards, ranked overdue → due (within 7 days) → open → nudge, then by days late or soonest, then a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, collection_step_due, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type, the rest counted in `overflow`; nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. `statements` is null where statements are off. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`.',
       security: SESSION_ONLY,
       request: { params: ProfileIdParamSchema },
       responses: {

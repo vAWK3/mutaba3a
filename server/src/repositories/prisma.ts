@@ -410,7 +410,7 @@ import type {
   ScanRepository,
   FixLinkTemplates,
 } from './ports.js';
-import { SCHEDULE_READS_LIMIT, CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, definedTransferFields, EXTERNAL_INVOICE_DOC_TYPES, STATEMENT_CAPTURE_SOURCE, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, pickFirstReceipts, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES } from './ports.js';
+import { SCHEDULE_READS_LIMIT, CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, definedTransferFields, EXTERNAL_INVOICE_DOC_TYPES, STATEMENT_CAPTURE_SOURCE, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, pickFirstReceipts, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES, SENT_REMINDER_CHANNELS } from './ports.js';
 import { FEATURES, isFeature } from '../features.js';
 import { billPaymentNumber, ledgerYear, receivableNumber } from '../payments/numbering.js';
 import { planBillPayment, splitPlan } from '../bills/allocate.js';
@@ -418,6 +418,7 @@ import { postingFor } from '../bills/posting.js';
 import { billOutstanding, billStatusFor, changesPaidMoney } from '../bills/state.js';
 import { creditLeft, creditStatusFor, leavesReview, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
 import type { CustomerPayMethodsRepository, PayMethodKind, PayMethodRecord, PayMethodRepository, PayMethodSet } from './ports.js';
+import type { CollectionEndReason, CollectionPauseReason, CollectionPolicyRecord, CollectionPolicyRepository, CollectionSequenceRecord, CollectionSequenceRepository, CollectionSequenceState, CollectionStage, CollectionStageRule } from '../collections/records.js';
 import type { CustomerReminderLogRecord, CustomerReminderRepository, SavedItemNames, SavedItemRecord, SavedItemRepository, NotificationReminderKind, NotificationRepository, ReminderChannel } from './ports.js';
 
 /** MUT-2007: a stored saved item as the port reads it. */
@@ -426,8 +427,18 @@ function savedItemOf(r: { id: string; organizationId: string; names: unknown; na
 }
 
 /** MUT-2006: a stored reminder row as the port reads it. */
-function reminderLogOf(r: { id: string; organizationId: string; customerId: string; currency: string; receivableIds: string[]; channel: string; messageLanguage: string; remindedAt: Date; remindedByUserId: string | null }): CustomerReminderLogRecord {
-  return { id: r.id, organizationId: r.organizationId, customerId: r.customerId, currency: r.currency, receivableIds: r.receivableIds, channel: r.channel as ReminderChannel, messageLanguage: r.messageLanguage, remindedAt: r.remindedAt, remindedByUserId: r.remindedByUserId };
+function reminderLogOf(r: { id: string; organizationId: string; customerId: string; currency: string; receivableIds: string[]; channel: string; messageLanguage: string; remindedAt: Date; remindedByUserId: string | null; sequenceId: string | null; stage: string | null; registered: boolean | null }): CustomerReminderLogRecord {
+  return { id: r.id, organizationId: r.organizationId, customerId: r.customerId, currency: r.currency, receivableIds: r.receivableIds, channel: r.channel as ReminderChannel, messageLanguage: r.messageLanguage, remindedAt: r.remindedAt, remindedByUserId: r.remindedByUserId, sequenceId: r.sequenceId, stage: r.stage as CollectionStage | null, registered: r.registered };
+}
+
+/** MUT-2322: a stored collection policy as the port reads it. */
+function collectionPolicyOf(r: { organizationId: string; stages: Prisma.JsonValue; autoStart: boolean; minDaysBetweenSteps: number | null; caseMinDaysOverdue: number | null; caseMinAmount: Prisma.JsonValue; caseMinAttempts: number | null; version: number; updatedAt: Date; updatedByUserId: string | null }): CollectionPolicyRecord {
+  return { organizationId: r.organizationId, stages: (r.stages as unknown as CollectionStageRule[] | null) ?? null, autoStart: r.autoStart, minDaysBetweenSteps: r.minDaysBetweenSteps, caseMinDaysOverdue: r.caseMinDaysOverdue, caseMinAmount: (r.caseMinAmount as Record<string, string> | null) ?? null, caseMinAttempts: r.caseMinAttempts, version: r.version, updatedAt: r.updatedAt, updatedByUserId: r.updatedByUserId };
+}
+
+/** MUT-2322: a stored collection sequence as the port reads it. */
+function collectionSequenceOf(r: { id: string; organizationId: string; customerId: string; currency: string; state: string; anchorOn: string; startedAt: Date; startedByUserId: string | null; pausedAt: Date | null; pauseReason: string | null; promisedOn: string | null; endedAt: Date | null; endReason: string | null; version: number; createdAt: Date; updatedAt: Date }): CollectionSequenceRecord {
+  return { ...r, state: r.state as CollectionSequenceState, pauseReason: r.pauseReason as CollectionPauseReason | null, endReason: r.endReason as CollectionEndReason | null };
 }
 import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditStatus, SupplierCreditTarget, SupplierCreditView } from './ports.js';
 import { COPY_REPLAY_MS } from '../issuing/copies.js';
@@ -4720,7 +4731,7 @@ export class PrismaLedgerStore implements LedgerStore {
       const customer = await this.prisma.customer.findFirst({ where: { id: input.customerId, organizationId: input.organizationId, status: 'ACTIVE' }, select: { id: true } });
       if (!customer) return null;
       return this.prisma.$transaction(async (tx) => {
-        const row = await tx.customerReminderLog.create({ data: { organizationId: input.organizationId, customerId: input.customerId, currency: input.currency, receivableIds: [...input.receivableIds], channel: input.channel, messageLanguage: input.messageLanguage, remindedAt: input.at, remindedByUserId: input.userId, ...(input.prevLink ? { prevLinkState: { linkId: input.prevLink.linkId, payMethodIds: input.prevLink.payMethodIds, payDetailsUntil: input.prevLink.payDetailsUntil?.toISOString() ?? null, language: input.prevLink.language } } : {}) } });
+        const row = await tx.customerReminderLog.create({ data: { organizationId: input.organizationId, customerId: input.customerId, currency: input.currency, receivableIds: [...input.receivableIds], channel: input.channel, messageLanguage: input.messageLanguage, remindedAt: input.at, remindedByUserId: input.userId, sequenceId: input.sequenceId ?? null, stage: input.stage ?? null, registered: input.registered ?? null, ...(input.prevLink ? { prevLinkState: { linkId: input.prevLink.linkId, payMethodIds: input.prevLink.payMethodIds, payDetailsUntil: input.prevLink.payDetailsUntil?.toISOString() ?? null, language: input.prevLink.language } } : {}) } });
         await tx.customerReminder.upsert({ where: { customerId: input.customerId }, create: { customerId: input.customerId, organizationId: input.organizationId, remindedAt: input.at, remindedByUserId: input.userId }, update: { remindedAt: input.at, remindedByUserId: input.userId } });
         return reminderLogOf(row);
       });
@@ -4739,13 +4750,24 @@ export class PrismaLedgerStore implements LedgerStore {
         return true;
       }),
     history: async (organizationId, customerId, { currency, limit }) => {
-      const rows = await this.prisma.customerReminderLog.findMany({ where: { organizationId, customerId, undoneAt: null, ...(currency ? { currency } : {}) }, orderBy: { remindedAt: 'desc' }, take: limit });
+      const rows = await this.prisma.customerReminderLog.findMany({ where: { organizationId, customerId, undoneAt: null, channel: { in: [...SENT_REMINDER_CHANNELS] }, ...(currency ? { currency } : {}) }, orderBy: { remindedAt: 'desc' }, take: limit });
       return rows.map(reminderLogOf);
     },
     lastByCurrency: async (organizationId, customerId) => {
-      const rows = await this.prisma.customerReminderLog.findMany({ where: { organizationId, customerId, undoneAt: null }, orderBy: { remindedAt: 'desc' } });
+      const rows = await this.prisma.customerReminderLog.findMany({ where: { organizationId, customerId, undoneAt: null, channel: { in: [...SENT_REMINDER_CHANNELS] } }, orderBy: { remindedAt: 'desc' } });
       const out = new Map<string, CustomerReminderLogRecord>();
       for (const r of rows) if (!out.has(r.currency)) out.set(r.currency, reminderLogOf(r));
+      return out;
+    },
+    logOf: async (organizationId, customerId, currency) => {
+      const rows = await this.prisma.customerReminderLog.findMany({ where: { organizationId, customerId, currency, undoneAt: null }, orderBy: [{ remindedAt: 'asc' }, { id: 'asc' }] });
+      return rows.map(reminderLogOf);
+    },
+    stepsOf: async (organizationId, sequenceIds) => {
+      const out = new Map<string, CustomerReminderLogRecord[]>();
+      if (sequenceIds.length === 0) return out;
+      const rows = await this.prisma.customerReminderLog.findMany({ where: { organizationId, sequenceId: { in: [...new Set(sequenceIds)] }, undoneAt: null }, orderBy: [{ remindedAt: 'asc' }, { id: 'asc' }] });
+      for (const r of rows) out.set(r.sequenceId!, [...(out.get(r.sequenceId!) ?? []), reminderLogOf(r)]);
       return out;
     },
     markReminded: async ({ organizationId, customerId, userId, at }) => {
@@ -4758,6 +4780,82 @@ export class PrismaLedgerStore implements LedgerStore {
       if (customerIds.length === 0) return new Map();
       const rows = await this.prisma.customerReminder.findMany({ where: { organizationId, customerId: { in: [...customerIds] } }, select: { customerId: true, remindedAt: true } });
       return new Map(rows.map((r) => [r.customerId, r.remindedAt]));
+    },
+  };
+
+  /** MUT-2322 (epic MUT-2321): `collection_policies`, one optional row per profile, versioned. */
+  readonly collectionPolicies: CollectionPolicyRepository = {
+    get: async (organizationId) => {
+      const row = await this.prisma.collectionPolicy.findUnique({ where: { organizationId } });
+      return row ? collectionPolicyOf(row) : null;
+    },
+    put: async ({ organizationId, expectedVersion, policy, userId, at }) => {
+      const org = await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { id: true } });
+      if (!org) return { kind: 'not_found' as const };
+      const data = { stages: policy.stages === null ? Prisma.DbNull : (policy.stages as unknown as Prisma.InputJsonValue), autoStart: policy.autoStart, minDaysBetweenSteps: policy.minDaysBetweenSteps, caseMinDaysOverdue: policy.caseMinDaysOverdue, caseMinAmount: policy.caseMinAmount === null ? Prisma.DbNull : (policy.caseMinAmount as Prisma.InputJsonValue), caseMinAttempts: policy.caseMinAttempts, version: expectedVersion + 1, updatedAt: at, updatedByUserId: userId };
+      if (expectedVersion === 1) {
+        // The first write: a row at version 2, unless one appeared meanwhile.
+        const created = await this.prisma.collectionPolicy.createMany({ data: [{ organizationId, ...data }], skipDuplicates: true });
+        if (created.count === 1) return { kind: 'updated' as const, record: collectionPolicyOf(await this.prisma.collectionPolicy.findUniqueOrThrow({ where: { organizationId } })) };
+      } else {
+        const { count } = await this.prisma.collectionPolicy.updateMany({ where: { organizationId, version: expectedVersion }, data });
+        if (count === 1) return { kind: 'updated' as const, record: collectionPolicyOf(await this.prisma.collectionPolicy.findUniqueOrThrow({ where: { organizationId } })) };
+      }
+      const current = await this.prisma.collectionPolicy.findUnique({ where: { organizationId } });
+      return { kind: 'stale' as const, record: current ? collectionPolicyOf(current) : { organizationId, ...policy, version: 1, updatedAt: at, updatedByUserId: null } };
+    },
+    autoStartProfiles: async () => (await this.prisma.collectionPolicy.findMany({ where: { autoStart: true }, select: { organizationId: true }, orderBy: { organizationId: 'asc' } })).map((r) => r.organizationId),
+  };
+
+  /** MUT-2322: `collection_sequences`; one open per customer and currency (a partial unique index). */
+  readonly collectionSequences: CollectionSequenceRepository = {
+    start: async ({ organizationId, customerId, currency, anchorOn, userId, at }) => {
+      const customer = await this.prisma.customer.findFirst({ where: { id: customerId, organizationId, status: 'ACTIVE' }, select: { id: true } });
+      if (!customer) return { kind: 'not_found' as const };
+      const open = () => this.prisma.collectionSequence.findFirst({ where: { organizationId, customerId, currency, state: { not: 'ENDED' } } });
+      const existing = await open();
+      if (existing) return { kind: 'exists' as const, record: collectionSequenceOf(existing) };
+      try {
+        const row = await this.prisma.collectionSequence.create({ data: { organizationId, customerId, currency, state: 'ACTIVE', anchorOn, startedAt: at, startedByUserId: userId, version: 1, createdAt: at, updatedAt: at } });
+        return { kind: 'created' as const, record: collectionSequenceOf(row) };
+      } catch (err) {
+        // Two starts at once: the partial unique index keeps one; the other reads it.
+        if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')) throw err;
+        const won = await open();
+        if (!won) throw err;
+        return { kind: 'exists' as const, record: collectionSequenceOf(won) };
+      }
+    },
+    get: async (organizationId, id) => {
+      const row = await this.prisma.collectionSequence.findFirst({ where: { id, organizationId } });
+      return row ? collectionSequenceOf(row) : null;
+    },
+    openOf: async (organizationId, customerId) =>
+      (await this.prisma.collectionSequence.findMany({ where: { organizationId, customerId, state: { not: 'ENDED' } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(collectionSequenceOf),
+    latestOf: async (organizationId, customerId, currency) => {
+      const row = await this.prisma.collectionSequence.findFirst({ where: { organizationId, customerId, currency }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] });
+      return row ? collectionSequenceOf(row) : null;
+    },
+    update: async (organizationId, id, expectedVersion, patch, at) => {
+      const data: Prisma.CollectionSequenceUpdateManyMutationInput = { state: patch.state, version: { increment: 1 }, updatedAt: at };
+      if (patch.anchorOn !== undefined) data.anchorOn = patch.anchorOn;
+      if (patch.pausedAt !== undefined) data.pausedAt = patch.pausedAt;
+      if (patch.pauseReason !== undefined) data.pauseReason = patch.pauseReason;
+      if (patch.promisedOn !== undefined) data.promisedOn = patch.promisedOn;
+      if (patch.endedAt !== undefined) data.endedAt = patch.endedAt;
+      if (patch.endReason !== undefined) data.endReason = patch.endReason;
+      const { count } = await this.prisma.collectionSequence.updateMany({ where: { id, organizationId, version: expectedVersion }, data });
+      const row = await this.prisma.collectionSequence.findFirst({ where: { id, organizationId } });
+      if (!row) return { kind: 'not_found' as const };
+      return count === 1 ? { kind: 'updated' as const, record: collectionSequenceOf(row) } : { kind: 'stale' as const, record: collectionSequenceOf(row) };
+    },
+    list: async (organizationId, filter, page) => {
+      const rows = await this.prisma.collectionSequence.findMany({ where: { organizationId, state: { in: [...filter.states] }, ...cursorWhere(page) }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: page.limit + 1 });
+      return toPage(rows.map(collectionSequenceOf), page);
+    },
+    listOpen: async (page) => {
+      const rows = await this.prisma.collectionSequence.findMany({ where: { state: { not: 'ENDED' }, ...cursorWhere(page) }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: page.limit + 1 });
+      return toPage(rows.map(collectionSequenceOf), page);
     },
   };
 

@@ -70,6 +70,8 @@ locals {
   # MUT-1002 (ADR-385): the opt-in daily check-in, every 15 minutes.
   daily_checkin_sweep_job   = "mutaba3a-daily-checkin-sweep${local.suffix}"
   business_papers_sweep_job = "mutaba3a-business-papers-sweep${local.suffix}"
+  # MUT-2322 (epic MUT-2321): the daily collections run (ends paid ones, resumes lapsed promises, auto start).
+  collections_sweep_job = "mutaba3a-collections-sweep${local.suffix}"
   # MUT-1374 (ADR-476): the support desk's reply-clock sweep, every 10 minutes.
   support_sweep_job  = "mutaba3a-support-sweep${local.suffix}"
   support_weekly_job = "mutaba3a-support-weekly${local.suffix}"
@@ -1427,6 +1429,15 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2322 (epic MUT-2321): collections; stays false in production until MUT-2326's lawyer review (the API refuses
+        # to start with it on in production while the pack's reviewed.on is empty).
+        dynamic "env" {
+          for_each = var.collections ? { COLLECTIONS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-2006 (epic MUT-2005): customer_reminders
         dynamic "env" {
           for_each = var.customer_reminders ? { CUSTOMER_REMINDERS = "true" } : {}
@@ -2546,6 +2557,37 @@ resource "google_cloud_scheduler_job" "vat_period_sweep" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/vat-periods/sweep"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-2322 (epic MUT-2321): the daily collections run at 07:00 Israel time: a sequence with nothing overdue ends, a
+# lapsed promise resumes, and profiles that turned auto start on get theirs. Every write is at the version read, so a
+# retry does nothing twice. No push, no mail. Only with collections.
+resource "google_cloud_scheduler_job" "collections_sweep" {
+  count = var.collections ? 1 : 0
+
+  project          = var.project_id
+  name             = local.collections_sweep_job
+  region           = var.region
+  description      = "Daily collections run (MUT-2322)."
+  schedule         = "0 7 * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "280s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 2
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/collections/sweep"
     headers = {
       "X-Job-Token"  = random_password.job_token.result
       "Content-Type" = "application/json"

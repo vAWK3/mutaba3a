@@ -1,5 +1,6 @@
 import { parseLiveJurisdictions } from './issuing/jurisdictions.js';
 import { BOI_RATES_DEFAULT_URL } from './jurisdictions/index.js';
+import { unreviewedCollectionCountries } from './collections/review.js';
 import { isIP } from 'node:net';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { webauthnConfigOf } from './auth/webauthn.js';
@@ -653,6 +654,13 @@ const envSchema = z.object({
   /** MUT-2274 (epic MUT-2005): ways to pay on the customer's statement link. Off (the default): `how_to_pay` is in /v1/me only for a person with the operator's `how_to_pay` grant, the routes answer 404 for everyone else, and the public statement page carries no `pay`. */
   HOW_TO_PAY: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-2322 (epic MUT-2321): Collections (sequences, steps through Remind, the contact log, the daily run). Off (the
+   * default): `collections` is absent from /v1/me, its routes and the job answer 404, Home shows no step. An environment
+   * flag only (never a per-person grant). Production refuses it while a country's collection rules are unreviewed
+   * (MUT-2326, `reviewed.on` in the pack); dev, test, staging and QA may turn it on.
+   */
+  COLLECTIONS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1662 (epic MUT-1401, ADR-537): Won't be paid (`/v1/receivables/{id}/write-off`, `undo-write-off`, `written-off`, the
    * Books check's R14, `write_off` in /v1/me features). On (the default); `false` makes the routes answer 404 before
    * authentication and removes the feature from /v1/me, so the portal and the phone hide every write-off surface.
@@ -1236,6 +1244,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   receiptReadingConfig(config);
   issuingSignerConfig(config);
+  collectionsConfig(config);
   if (config.QA_MAX_OWNED_PROFILES !== undefined && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging')) {
     throw new ConfigError(`Invalid configuration:\n  QA_MAX_OWNED_PROFILES: the profile cap override is for the dev server and local QA only, never ${config.NODE_ENV}`);
   }
@@ -1252,6 +1261,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     }
   }
   return { ...config, ...attachments, SENTRY_ENVIRONMENT: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, ...mailConfig(config), TURNSTILE_SECRET: turnstileSecret(config), EMAIL_DOMAIN_CHECKER: domainChecker(config) };
+}
+
+/** MUT-2322 (the MUT-2326 gate): production runs Collections only once a lawyer has reviewed each country's rules and wording. */
+export function collectionsConfig(config: Pick<z.infer<typeof envSchema>, 'COLLECTIONS' | 'NODE_ENV'>, unreviewed: () => string[] = unreviewedCollectionCountries): void {
+  if (!config.COLLECTIONS || config.NODE_ENV !== 'production') return;
+  const pending = unreviewed();
+  if (pending.length > 0) {
+    throw new ConfigError(`Invalid configuration:\n  COLLECTIONS: the collection rules and wording for ${pending.join(', ')} wait for the lawyer's review (MUT-2326; set reviewed.on in the jurisdiction pack); keep COLLECTIONS=false in production until then`);
+  }
 }
 
 /** MUT-641 (ADR-265): production signs only with a real certificate, and a KMS signer has everything it needs. */

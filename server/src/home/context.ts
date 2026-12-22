@@ -5,6 +5,7 @@ import type { DueItem } from '../issuing/documents-due.js';
 import type { LedgerStore, MembershipRole, Organization } from '../repositories/ports.js';
 import { NO_VAT_VIEW, periodBlockOf, type PeriodBlock } from '../reminders/period-view.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
+import type { CollectionSequenceRecord } from '../collections/records.js';
 
 /**
  * MUT-2043 (ADR-630): what every Home source reads about the caller and the profile, decided once by the route, and
@@ -23,6 +24,8 @@ export interface HomeFlags {
   statements: boolean;
   /** MUT-2008 (REPEAT_DOCUMENTS, ADR-657): repeat schedules' dates count in To issue. */
   repeatDocuments?: boolean;
+  /** MUT-2322 (COLLECTIONS with customer reminders): collection steps due, and overdue_owed leaves customers being chased. */
+  collections?: boolean;
 }
 
 export interface HomeContext {
@@ -48,6 +51,8 @@ export interface HomeShared {
   repeatDue(): Promise<Array<{ customerId: string; date: IsoDate; scheduleId: string }>>;
   /** The profile's reporting periods (period-view.ts), with the profile's receipts to review in `toFile`. */
   periods(): Promise<{ kind: VatPeriodKind; block: PeriodBlock | null }>;
+  /** MUT-2322: the profile's open collection sequences (empty while COLLECTIONS is off). */
+  openCollections(): Promise<CollectionSequenceRecord[]>;
 }
 
 function once<T>(read: () => Promise<T>): () => Promise<T> {
@@ -55,9 +60,13 @@ function once<T>(read: () => Promise<T>): () => Promise<T> {
   return () => (value ??= read());
 }
 
-export function homeShared(input: Pick<HomeContext, 'store' | 'organization' | 'canIssue' | 'today'> & { repeat?: { now: Date } | null }): HomeShared {
+/** MUT-2322: the most open sequences Home reads; more is a page for Collections, not Home. */
+const OPEN_COLLECTIONS_READ = 500;
+
+export function homeShared(input: Pick<HomeContext, 'store' | 'organization' | 'canIssue' | 'today'> & { repeat?: { now: Date } | null; collections?: boolean }): HomeShared {
   const { store, organization, today } = input;
   return {
+    openCollections: once(async () => (input.collections ? (await store.collectionSequences.list(organization.id, { states: ['ACTIVE', 'PAUSED'] }, { limit: OPEN_COLLECTIONS_READ, cursor: null })).items : [])),
     repeatDue: once(async () => (input.canIssue && input.repeat ? (await repeatDueOf(store, organization, input.repeat.now)).map((r) => ({ customerId: r.schedule.customerId, date: r.date, scheduleId: r.schedule.id })) : [])),
     toIssue: once(async () => (input.canIssue ? toIssueListOf(store, organization) : { items: [], action: 'ISSUE' as const })),
     periods: once(async () => {

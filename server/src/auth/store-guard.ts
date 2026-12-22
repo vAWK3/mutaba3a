@@ -402,7 +402,13 @@ export const STORE_ACCESS: StoreAccess = {
   userIdempotency: { claim: 'sessionOnly', get: 'sessionOnly', complete: 'sessionOnly', fail: 'sessionOnly' },
   // MUT-507: findByTaxId is the invoice inbox's client lookup, a read like getById.
   // MUT-2043: the last reminder to pay, written by the business Home's Remind (a customers write, like editing one).
-  customerReminders: { markReminded: { write: 'customers' }, lastRemindedOf: 'read', record: { write: 'customers' }, undo: { write: 'customers' }, history: 'read', lastByCurrency: 'read' },
+  customerReminders: { markReminded: { write: 'customers' }, lastRemindedOf: 'read', record: { write: 'customers' }, undo: { write: 'customers' }, history: 'read', lastByCurrency: 'read', logOf: 'read', stepsOf: 'read' },
+  /**
+   * MUT-2322 (epic MUT-2321): Collections is customer data: the policy and the sequences are written by the people the
+   * routes allow (owners, co-owners, bookkeepers); accountants read. The daily sweep writes on the raw store.
+   */
+  collectionPolicies: { get: 'read', put: { write: 'customers' }, autoStartProfiles: 'operator' },
+  collectionSequences: { start: { write: 'customers' }, get: 'read', openOf: 'read', latestOf: 'read', update: { write: 'customers' }, list: 'read', listOpen: 'operator' },
   // MUT-2083: the bell is the person's own; the routes are session-only and /v1/me reads the flag for any principal that may read it.
   notifications: { record: 'sessionOnly', recentOf: 'sessionOnly', hasUnread: 'read', markRead: 'sessionOnly', markRequestRead: 'sessionOnly', readRequestKeys: 'sessionOnly' },
   customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' }, findByTaxId: 'read', findByName: 'read', listRecent: 'read' },
