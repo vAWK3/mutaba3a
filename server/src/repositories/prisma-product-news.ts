@@ -1,4 +1,6 @@
 import type { Prisma, PrismaClient, ProductNewsIssue } from '@prisma/client';
+import { marketingMailAllowed } from '../consent/marketing-email.js';
+import type { ConsentSource } from '../consent/rules.js';
 import type { ProductNewsIssueRecord, ProductNewsRepository, UserLocale } from './ports.js';
 
 /**
@@ -82,11 +84,16 @@ export function prismaProductNews(db: () => PrismaClient): ProductNewsRepository
         // The mail is for owners: an accountant (an accepted grant, ended or not, or an approved provisioner) has their own news.
         where: { status: 'ACTIVE', closeRequestedAt: null, accountantGrants: { none: {} }, accountantProvisioningEnabledAt: null, ...(after ? { id: { gt: after } } : {}) },
         // MUT-2318 (ADR-724): Product news goes only to a yes to marketing_email; no answer is off.
-        select: { id: true, email: true, locale: true, consentAnswers: { where: { consentId: 'marketing_email' }, select: { choice: true } } },
+        // MUT-2375 (ADR-728): a yes their provisioner recorded waits until the account is claimed (has a password).
+        select: { id: true, email: true, locale: true, passwordHash: true, consentAnswers: { where: { consentId: 'marketing_email' }, select: { choice: true, source: true } } },
         orderBy: { id: 'asc' },
         take: limit,
       });
-      return rows.map((p) => ({ userId: p.id, email: p.email, locale: p.locale as UserLocale, optedOut: p.consentAnswers[0]?.choice !== 'YES' }));
+      return rows.map((p) => {
+        const [row] = p.consentAnswers;
+        const answer = row ? { choice: row.choice === 'YES' ? ('yes' as const) : ('no' as const), source: row.source as ConsentSource } : null;
+        return { userId: p.id, email: p.email, locale: p.locale as UserLocale, optedOut: !marketingMailAllowed(answer, p.passwordHash !== null) };
+      });
     },
   };
 }

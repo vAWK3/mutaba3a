@@ -1482,6 +1482,8 @@ export const CreateUserRequestSchema = z
     timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }).optional(),
     /** MUT-235: how long the setup link lasts; defaults to 72 hours. */
     setupLinkValidHours: z.number().int().min(SETUP_LINK_POLICY.minHours).max(SETUP_LINK_POLICY.maxHours).optional(),
+    /** MUT-2375 (ADR-728): true when the person told the operator they agree to marketing email. False or absent records nothing (off). */
+    marketingEmail: z.boolean().optional(),
   })
   .openapi('CreateUserRequest');
 
@@ -2789,9 +2791,21 @@ export const ProvisionCustomerRequestSchema = z
      * Additive since 1.324.0-mut1352.
      */
     trial: z.object({ days: z.number().int().min(1).max(90), plan: z.enum(['SOLO', 'BUSINESS', 'FIRM']).optional() }).strict().optional(),
+    /**
+     * MUT-2375 (ADR-728): true when the customer told you they agree to marketing email; recorded as said through you,
+     * never as their own answer. False or absent records nothing (off). Ignored when the address already has an account.
+     * Additive since 1.518.0-mut2375.
+     */
+    marketingEmail: z.boolean().optional(),
   })
   .strict()
   .openapi('ProvisionCustomerRequest');
+
+/** MUT-2375 (ADR-728): the customer's marketing-email choice, as the accountant records it. */
+export const ProvisionedMarketingEmailRequestSchema = z.object({ on: z.boolean() }).strict().openapi('ProvisionedMarketingEmailRequest');
+export const ProvisionedMarketingEmailSchema = z
+  .object({ marketingEmail: z.boolean().nullable().openapi({ description: 'The choice on record now; null when the person has answered themselves (nothing was changed).' }) })
+  .openapi('ProvisionedMarketingEmail');
 
 /**
  * MUT-1352 (ADR-469): a trial an accountant gave. Days are Asia/Jerusalem calendar days: `startDay` is day 1, `lastDay`
@@ -2875,6 +2889,12 @@ export const ProvisionedCustomerRowSchema = z
     paid: z.boolean(),
     /** MUT-1352: the live trial you gave this customer; null without one (or once it ended). Additive since 1.324.0-mut1352. */
     trial: DeskTrialSchema.nullable(),
+    /**
+     * MUT-2375 (ADR-728): the marketing-email choice on record (false when none), changeable with
+     * PUT /v1/accountant/customers/{userId}/marketing-email; null once claimed or once the person has answered
+     * themselves. Additive since 1.518.0-mut2375.
+     */
+    marketingEmail: z.boolean().nullable(),
   })
   .openapi('ProvisionedCustomerRow');
 
@@ -7810,6 +7830,15 @@ export const SyncMembersRequestSchema = z
           subject: z.string().trim().min(1).max(255).openapi({ description: 'The Malafat user id: stable, never the email' }),
           email: z.string().trim().email().max(320),
           role: z.enum(['PARTNER', 'BOOKKEEPER', 'OFFICE_ADMIN', 'ASSOCIATE', 'INTERN']).openapi({ description: 'PARTNER → OWNER, BOOKKEEPER → BOOKKEEPER (the money-only role, MUT-713), OFFICE_ADMIN, ASSOCIATE and INTERN → SUBMITTER (MUT-712: the office admin was a BOOKKEEPER)' }),
+          marketingEmail: z
+            .object({
+              on: z.boolean(),
+              askedAt: z.string().datetime({ offset: true }).openapi({ description: 'When the person was asked' }),
+              bySubject: z.string().trim().min(1).max(255).openapi({ description: 'The Malafat user who asked them' }),
+            })
+            .strict()
+            .optional()
+            .openapi({ description: 'MUT-2375 (ADR-728): what the person said about marketing email. Held on the pending seat and recorded when Sign in with Malafat creates their account; ignored for a linked member or a person whose account already exists. Absent leaves the held value as it is. Additive since 1.518.0-mut2375.' }),
         }),
       )
       .max(MEMBER_SYNC_MAX)

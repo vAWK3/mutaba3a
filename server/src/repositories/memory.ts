@@ -1,4 +1,5 @@
 import type { CollectionPushLogRepository } from '../collections/push.js';
+import { deskMarketingEmail, MARKETING_EMAIL_ID, marketingMailAllowed } from '../consent/marketing-email.js';
 import type { HomeDismissal, HomeDismissalRepository } from '../home/dismissals.js';
 import { PAYING_SUBSCRIPTION_STATUSES, type SiteAcquisition } from '../analytics/site-acquisition.js';
 import { MemoryCaseEvidence, MemoryCollectionCases } from './memory-collection-cases.js';
@@ -1050,6 +1051,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (input.setupLink) this.assertSetupDigestFree(input.setupLink.tokenDigest);
       const created = this.insertPerson({ ...input, status: 'ACTIVE', emailVerifiedAt: input.emailVerifiedAt ?? null });
       if (input.setupLink) this.storeSetupLink(created.user.id, input.setupLink, input.at);
+      if (input.consentChange) this.consents.recordChangeNow({ userId: created.user.id, ...input.consentChange });
       return created;
     },
     getById: async (id) => clone(this.people.get(id)),
@@ -2368,6 +2370,7 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       // MUT-580 (D-1): the customer's referral to this accountant, with the account.
       if (input.referral) this.partners.recordNow(user.id, input.referral, input.at);
+      if (input.consentChange) this.consents.recordChangeNow({ userId: user.id, ...input.consentChange });
       this.pushEvents(input.auditFor({ userId: user.id, personalOrganizationId: personalOrganization.id, organizationId: owned.organization.id, grant: { ...grant } }), input.at);
       return { kind: 'created', user, personalOrganization, organization: owned.organization, grant: { ...grant } };
     },
@@ -2428,6 +2431,13 @@ export class MemoryLedgerStore implements LedgerStore {
       this.provisionedLinks.set(link.id, { ...code, mailStatus: 'PENDING' });
       this.pushEvents(input.auditFor({ organizationId: organization.id, grant: { ...grant }, previousEmail }), input.at);
       return { kind: 'issued', email, previousEmail, displayName: person.displayName, locale: person.locale, organization: { ...organization } };
+    },
+    recordConsent: async ({ accountantUserId, customerUserId, change }) => {
+      const person = this.people.get(customerUserId);
+      if (!person || this.provisionOrigins.get(customerUserId)?.accountantUserId !== accountantUserId || !this.provisionGrantOf(customerUserId, accountantUserId)) return { kind: 'not_found' };
+      if (person.passwordHash !== null) return { kind: 'claimed' };
+      const { answer, changed } = this.consents.recordChangeNow({ userId: customerUserId, ...change });
+      return { kind: 'recorded', marketingEmail: deskMarketingEmail(answer, false), changed };
     },
     failClaimCode: async (tokenDigest) => {
       const link = [...this.setupLinks.values()].find((l) => l.tokenDigest === tokenDigest);
@@ -2506,6 +2516,7 @@ export class MemoryLedgerStore implements LedgerStore {
               locale: person.locale,
               provisionedAt: origin.provisionedAt,
               claimed: person.passwordHash !== null,
+              marketingEmail: deskMarketingEmail(this.consents.answerNow(userId, MARKETING_EMAIL_ID), person.passwordHash !== null),
               profile: organization ? { id: organization.id, name: organization.name } : null,
               link: newest
                 ? {
@@ -5105,12 +5116,14 @@ export class MemoryLedgerStore implements LedgerStore {
         const key = seatKey('MALAFAT', tenantId, m.subject);
         const seat = this.seats.get(key);
         if (!seat) {
-          this.seats.set(key, { id: randomUUID(), provider: 'MALAFAT', tenantId, subject: m.subject, organizationId, email: m.email, malafatRole: m.role, userId: null, linkedAt: null, removedAt: null, createdAt: at, updatedAt: at });
+          this.seats.set(key, { id: randomUUID(), provider: 'MALAFAT', tenantId, subject: m.subject, organizationId, email: m.email, malafatRole: m.role, userId: null, linkedAt: null, removedAt: null, marketingEmail: m.marketingEmail ?? null, createdAt: at, updatedAt: at });
           result.added++;
         } else {
           if (seat.removedAt) result.added++;
           else if (seat.malafatRole !== m.role) result.changed++;
           Object.assign(seat, { email: m.email, malafatRole: m.role, organizationId, removedAt: null, updatedAt: at });
+          // MUT-2375: held for a pending seat only; absent leaves what is held.
+          if (!seat.userId && m.marketingEmail) seat.marketingEmail = { ...m.marketingEmail };
         }
         const current = this.seats.get(key)!;
         if (current.userId) {
@@ -5122,7 +5135,7 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       for (const seat of this.seats.values()) {
         if (seat.tenantId !== tenantId || seat.removedAt || listed.has(seat.subject)) continue;
-        Object.assign(seat, { removedAt: at, updatedAt: at });
+        Object.assign(seat, { removedAt: at, marketingEmail: null, updatedAt: at });
         result.removed++;
         if (seat.userId) {
           this.members.delete(membershipKey(seat.userId, organizationId));
@@ -5142,7 +5155,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const seat = this.seats.get(seatKey(provider, tenantId, subject));
       if (!seat || seat.userId !== null || seat.removedAt) return { claimed: false, identity: cloneSeat(seat) };
       if (!this.people.has(userId)) throw new ForeignKeyViolation('external_identities.userId');
-      Object.assign(seat, { userId, linkedAt: at, updatedAt: at });
+      Object.assign(seat, { userId, linkedAt: at, marketingEmail: null, updatedAt: at });
       // A link with no firm (the tenant isn't bound to MTB3A) makes no membership.
       if (seat.organizationId) this.seatMembership(userId, seat.organizationId, membershipRoleOf(seat.malafatRole), at);
       this.pushEvents(audit, at);
@@ -5155,8 +5168,8 @@ export class MemoryLedgerStore implements LedgerStore {
       if (seat?.userId === userId) return { kind: 'linked', identity: { ...seat } };
       if (!this.people.has(userId)) throw new ForeignKeyViolation('external_identities.userId');
       const linked: ExternalIdentityRecord = seat
-        ? Object.assign(seat, { userId, linkedAt: at, updatedAt: at })
-        : { id: randomUUID(), provider, tenantId, subject, organizationId, email, malafatRole, userId, linkedAt: at, removedAt: null, createdAt: at, updatedAt: at };
+        ? Object.assign(seat, { userId, linkedAt: at, marketingEmail: null, updatedAt: at })
+        : { id: randomUUID(), provider, tenantId, subject, organizationId, email, malafatRole, userId, linkedAt: at, removedAt: null, marketingEmail: null, createdAt: at, updatedAt: at };
       this.seats.set(key, linked);
       // A pending seat's membership comes with the link (D7); a removed seat or a bare link makes none.
       if (linked.organizationId && !linked.removedAt && seat) this.seatMembership(userId, linked.organizationId, membershipRoleOf(linked.malafatRole), at);
@@ -9176,7 +9189,7 @@ export class MemoryLedgerStore implements LedgerStore {
     () => this.people.values(),
     () => new Set([...this.accountantGrantMap.values()].flatMap((g) => (g.accountantUserId ? [g.accountantUserId] : [])).concat([...this.provisionApprovals].filter(([, a]) => a.enabled).map(([id]) => id))),
     // MUT-2318 (ADR-724): Product news goes only to a yes to marketing_email.
-    (userId) => this.consents.answerNow(userId, 'marketing_email')?.choice === 'yes',
+    (person) => marketingMailAllowed(this.consents.answerNow(person.id, MARKETING_EMAIL_ID), person.passwordHash !== null),
   );
   readonly momentProfiles: MomentProfileRepository = {
     of: async (userId) => {

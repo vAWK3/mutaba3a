@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.517.0-mut2339
+  version: 1.518.0-mut2375
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -4067,6 +4067,8 @@ components:
           required:
             - days
           additionalProperties: false
+        marketingEmail:
+          type: boolean
       required:
         - email
         - displayName
@@ -4157,6 +4159,9 @@ components:
           type: boolean
         trial:
           $ref: "#/components/schemas/DeskTrial"
+        marketingEmail:
+          type: boolean
+          nullable: true
       required:
         - userId
         - email
@@ -4167,6 +4172,7 @@ components:
         - link
         - paid
         - trial
+        - marketingEmail
     DeskTrial:
       allOf:
         - $ref: "#/components/schemas/AccountantTrial"
@@ -4216,6 +4222,23 @@ components:
           maximum: 90
       required:
         - days
+      additionalProperties: false
+    ProvisionedMarketingEmail:
+      type: object
+      properties:
+        marketingEmail:
+          type: boolean
+          nullable: true
+          description: The choice on record now; null when the person has answered themselves (nothing was changed).
+      required:
+        - marketingEmail
+    ProvisionedMarketingEmailRequest:
+      type: object
+      properties:
+        on:
+          type: boolean
+      required:
+        - on
       additionalProperties: false
     CurrentVatPeriodResponse:
       type: object
@@ -7288,6 +7311,26 @@ components:
                   - ASSOCIATE
                   - INTERN
                 description: "PARTNER → OWNER, BOOKKEEPER → BOOKKEEPER (the money-only role, MUT-713), OFFICE_ADMIN, ASSOCIATE and INTERN → SUBMITTER (MUT-712: the office admin was a BOOKKEEPER)"
+              marketingEmail:
+                type: object
+                properties:
+                  on:
+                    type: boolean
+                  askedAt:
+                    type: string
+                    format: date-time
+                    description: When the person was asked
+                  bySubject:
+                    type: string
+                    minLength: 1
+                    maxLength: 255
+                    description: The Malafat user who asked them
+                required:
+                  - on
+                  - askedAt
+                  - bySubject
+                additionalProperties: false
+                description: "MUT-2375 (ADR-728): what the person said about marketing email. Held on the pending seat and recorded when Sign in with Malafat creates their account; ignored for a linked member or a person whose account already exists. Absent leaves the held value as it is. Additive since 1.518.0-mut2375."
             required:
               - subject
               - email
@@ -35583,6 +35626,8 @@ components:
           type: integer
           minimum: 1
           maximum: 720
+        marketingEmail:
+          type: boolean
       required:
         - email
         - displayName
@@ -51603,7 +51648,7 @@ paths:
       tags:
         - Accountants
       summary: Create a customer’s account and business profile (an approved accountant)
-      description: "MUT-764 (accountant channel). MUT-1352 (ADR-469): with `trial` the account starts with a free trial from today (in the pilot window Business for 1..60 days, a pilot grant; after it the `plan` you choose for 1..30 days), refused with 422 VALIDATION_FAILED details.reason TRIALS_OFF, TRIAL_DAYS_RANGE (details.max), TRIAL_PLAN_REQUIRED or TRIAL_PLAN_PILOT. One call makes the customer's passwordless account, their business profile and your read-only grant (ADR-245: you view issued invoices and scanned receipts and act on nothing). The customer is mailed a setup link, valid 14 days; no response ever carries the link or its token. The 201 carries the 6-digit claim code once: tell it to the customer, who types it on the setup page; a repeat of the same Idempotency-Key returns the same account without the code. An address that already has an account makes none: you get `{ status: \"exists\" }` (ask the customer to share their books with you); with ACCOUNTANT_REQUESTS on (MUT-2001) it gets a connection request instead and you get `{ status: \"requested\" }` (the request's limits apply: 429 RATE_LIMITED with details.retryAfterSeconds). Per UTC day an approved accountant makes at most 50 accounts and at most 100 attempts on addresses that already have one (the operator can change both): beyond that 429 RATE_LIMITED, details.limit CREATE_PER_DAY or LOOKUP_PER_DAY. 403 ACCOUNTANT_NOT_APPROVED until the operator approves you. 404 while the feature is off."
+      description: "MUT-764 (accountant channel). MUT-1352 (ADR-469): with `trial` the account starts with a free trial from today (in the pilot window Business for 1..60 days, a pilot grant; after it the `plan` you choose for 1..30 days), refused with 422 VALIDATION_FAILED details.reason TRIALS_OFF, TRIAL_DAYS_RANGE (details.max), TRIAL_PLAN_REQUIRED or TRIAL_PLAN_PILOT. One call makes the customer's passwordless account, their business profile and your read-only grant (ADR-245: you view issued invoices and scanned receipts and act on nothing). The customer is mailed a setup link, valid 14 days; no response ever carries the link or its token. The 201 carries the 6-digit claim code once: tell it to the customer, who types it on the setup page; a repeat of the same Idempotency-Key returns the same account without the code. An address that already has an account makes none: you get `{ status: \"exists\" }` (ask the customer to share their books with you); with ACCOUNTANT_REQUESTS on (MUT-2001) it gets a connection request instead and you get `{ status: \"requested\" }` (the request's limits apply: 429 RATE_LIMITED with details.retryAfterSeconds). Per UTC day an approved accountant makes at most 50 accounts and at most 100 attempts on addresses that already have one (the operator can change both): beyond that 429 RATE_LIMITED, details.limit CREATE_PER_DAY or LOOKUP_PER_DAY. 403 ACCOUNTANT_NOT_APPROVED until the operator approves you. 404 while the feature is off. MUT-2375 (ADR-728): `marketingEmail` true records, with the account, that the customer told you they agree to marketing email; false or absent records nothing. No marketing mail goes out before they claim the account, and their own answer always replaces yours."
       security:
         - session: []
         - deviceSession: []
@@ -51854,6 +51899,53 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: IDEMPOTENCY_KEY_REQUIRED, IDEMPOTENCY_KEY_REUSED, or VALIDATION_FAILED (details.reason TRIAL_DAYS_RANGE with details.max, or TRIALS_OFF)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/accountant/customers/{userId}/marketing-email:
+    put:
+      tags:
+        - Accountants
+      summary: Record what the customer told you about marketing email (MUT-2375)
+      description: ADR-728. Only while the customer has not claimed the account. Recorded as said through you. Once the person has answered themselves nothing changes and the answer is null. Repeating a choice changes nothing, so no Idempotency-Key. Additive since 1.518.0-mut2375.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: userId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProvisionedMarketingEmailRequest"
+      responses:
+        "200":
+          description: The choice on record now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProvisionedMarketingEmail"
+        "403":
+          description: "ACCOUNTANT_NOT_APPROVED, or CUSTOMER_CLAIMED: the customer has claimed the account"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No customer you created by this id, or the feature is off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
           content:
             application/json:
               schema:
