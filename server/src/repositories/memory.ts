@@ -5636,6 +5636,8 @@ export class MemoryLedgerStore implements LedgerStore {
 
   /** MUT-2322 (epic MUT-2321): collection policies and sequences. Hosted only, so not in snapshot()/restore() (as ways to pay). */
   private readonly collectionPolicyMap = new Map<string, CollectionPolicyRecord>();
+  /** MUT-2338: customerId → collection level. Not in the snapshot: a device has no Collections. */
+  private readonly collectionLevelMap = new Map<string, string>();
   private readonly collectionSequenceMap = new Map<string, CollectionSequenceRecord>();
   readonly collectionPolicies: CollectionPolicyRepository = {
     get: async (organizationId) => {
@@ -5755,6 +5757,12 @@ export class MemoryLedgerStore implements LedgerStore {
         (c) => c.organizationId === organizationId && (!filter.status || c.status === filter.status) && (!filter.q || c.name.toLocaleLowerCase().includes(filter.q.toLocaleLowerCase())) && (ids === null || ids.has(c.id)),
       );
       return paginate(rows, page);
+    },
+    collectionLevelOf: async (organizationId, id) => (this.custs.get(id)?.organizationId === organizationId ? (this.collectionLevelMap.get(id) ?? null) : null),
+    setCollectionLevel: async (organizationId, id, level) => {
+      if (this.custs.get(id)?.organizationId !== organizationId) return false;
+      this.collectionLevelMap.set(id, level);
+      return true;
     },
     update: async (organizationId, id, expectedVersion, patch: UpdateCustomerPatch, at) => {
       const c = this.custs.get(id);

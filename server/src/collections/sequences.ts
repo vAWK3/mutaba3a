@@ -3,8 +3,8 @@ import { todayIn, type IsoDate } from '../dates.js';
 import { overdueItemsOf, type OverdueItem } from '../reminders/customer-reminder.js';
 import type { CustomerReminderLogRecord, LedgerStore, Organization } from '../repositories/ports.js';
 import { nextStep, stageReached, type NextStep, type SentStep } from './engine.js';
-import type { EffectivePolicy } from './policy.js';
-import type { CollectionEndReason, CollectionSequencePatch, CollectionSequenceRecord } from './records.js';
+import { levelOf, type CustomerLevel, type EffectivePolicy } from './policy.js';
+import { stagesForLevel, type CollectionEndReason, type CollectionLevel, type CollectionSequencePatch, type CollectionSequenceRecord, type CollectionStage } from './records.js';
 
 /**
  * MUT-2322 (epic MUT-2321): a sequence's reads and its state changes, shared by the routes, the daily sweep and Home.
@@ -19,6 +19,10 @@ export interface SequenceView {
   /** The steps already sent, oldest first. */
   sent: SentStep[];
   overdue: OverdueItem[];
+  /** MUT-2338: the customer's level, and the stages it runs (the policy's). */
+  level: CollectionLevel;
+  levelSource: CustomerLevel['levelSource'];
+  stages: CollectionStage[];
 }
 
 /** The steps of a sequence from its log rows, each on the profile's day it was sent. */
@@ -33,9 +37,14 @@ export function oldestDueOf(items: readonly OverdueItem[]): IsoDate | null {
 /** The view of one sequence now: its overdue facts, its sent steps and the next one. */
 export async function viewOf(store: LedgerStore, organization: Organization, policy: EffectivePolicy, sequence: CollectionSequenceRecord, now: Date, steps?: readonly CustomerReminderLogRecord[]): Promise<SequenceView> {
   const today = todayIn(organization.timezone, now);
-  const [overdue, rows] = await Promise.all([overdueItemsOf(store, organization, sequence.customerId, sequence.currency, now), steps ? Promise.resolve(steps) : store.customerReminders.stepsOf(organization.id, [sequence.id]).then((m) => m.get(sequence.id) ?? [])]);
+  const [overdue, rows, stored] = await Promise.all([
+    overdueItemsOf(store, organization, sequence.customerId, sequence.currency, now),
+    steps ? Promise.resolve(steps) : store.customerReminders.stepsOf(organization.id, [sequence.id]).then((m) => m.get(sequence.id) ?? []),
+    store.customers.collectionLevelOf(organization.id, sequence.customerId),
+  ]);
+  const { level, levelSource } = levelOf(stored, policy);
   const sent = sentStepsOf(rows, organization.timezone);
-  return { sequence, sent, overdue, nextStep: nextStep({ sequence, policy, overdue: { oldestDueOn: oldestDueOf(overdue) }, sent, today }) };
+  return { sequence, sent, overdue, level, levelSource, stages: stagesForLevel(level, policy.stages).map((s) => s.key), nextStep: nextStep({ sequence, policy, level, overdue: { oldestDueOn: oldestDueOf(overdue) }, sent, today }) };
 }
 
 export interface ChangeContext {

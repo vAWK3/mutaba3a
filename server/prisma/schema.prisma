@@ -1336,6 +1336,8 @@ model Customer {
   /// foreign number is free-form, never required and never sent to the Tax Authority.
   status              EntityStatus         @default(ACTIVE)
   archivedAt          DateTime?
+  /// MUT-2338: REMINDERS | ESCALATE (CHECK); null = the collection policy's default.
+  collectionLevel     String?              @db.VarChar(10)
   /// Optimistic concurrency: PATCH sends If-Match: <version>.
   version             Int                  @default(1)
   createdAt           DateTime             @default(now())
@@ -4350,6 +4352,8 @@ model CollectionPolicy {
   /// MUT-2323: { "ILS": "<minor units>" }.
   caseMinAmount       Json?
   caseMinAttempts     Int?
+  /// MUT-2338: the level of a customer with none of their own (CHECK; null = the pack's).
+  defaultLevel        String?      @db.VarChar(10)
   version             Int
   updatedAt           DateTime
   /// A plain id.

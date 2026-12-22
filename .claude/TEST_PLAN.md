@@ -7086,3 +7086,6 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 ## MUT-2333 (2026-12-22): the collection file ZIP and the printed letter (epic MUT-2321)
 - Pure (`server/src/collections/case-file/__tests__/summary-model.test.ts`): the debt in one currency with its total, the contact log on the profile's day (registered letter named), the checklist and facts, Arabic and Hebrew right to left, template filling, ASCII entry names.
 - Routes (`server/src/__tests__/routes-case-file.test.ts`, real PDF engine and the development signer): the ZIP's entries (summary, statement, a signed document, the evidence bytes), the summary's text (pdfjs), headers (no-store, ASCII filename), `lastExportedAt`, audit and event without names, amounts or file names; Arabic and Hebrew summaries with no missing glyphs; 413 by files and by bytes, 429, 409 NOTHING_OVERDUE, 404 flag off, 403 accountant; the letter (letterhead, subject, customer, amount, pay-by day), STAGE_NOT_IN_POLICY, 403 accountant, events.
+
+## Collection level (MUT-2338)
+- `collections/__tests__/engine.test.ts` (both levels, lower mid-run, raise), `__tests__/routes-collections.test.ts` ("the customer’s level": default, set, start with level, access, flag off), `store-contract-collections.ts` (memory + Postgres). No recorded flow: MUT-2324 / MUT-2325.

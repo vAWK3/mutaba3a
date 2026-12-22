@@ -25,6 +25,8 @@ async function world(h: H) {
   expect((await h.app.request('/v1/issuer', json(ISSUER, on, 'PUT'))).status).toBe(200);
   expect((await h.app.request('/v1/issuing/numbering', json({ alreadyIssuing: false }, on, 'PUT'))).status).toBe(200);
   const customer = await read(await h.app.request('/v1/customers', json({ name: 'Acme Digital Ltd.', phone: '+972 52-123-4567', email: 'acme@example.test' }, { ...on, ...idem() })));
+  // MUT-2338: these flows run the whole sequence and the collection file.
+  await h.store.customers.setCollectionLevel(profileId, customer.id, 'ESCALATE');
   const post = (path: string, body: Record<string, unknown>, headers: Record<string, string> = {}) => h.app.request(path, json(body, { ...on, ...idem(), ...headers }));
   const get = (path: string) => h.app.request(path, { headers: on });
   const invoice = (over: Record<string, unknown> = {}) =>
@@ -50,7 +52,7 @@ describe('Collections: sequences (MUT-2322)', () => {
     expect(await reasonOf(await w.post(`/v1/customers/${w.customerId}/collections/USD/start`, {}))).toEqual({ status: 409, reason: 'NOTHING_OVERDUE' });
     const audit = await h.store.audit.list(w.profileId, { action: 'collections.sequence_started' }, { limit: 5, cursor: null });
     expect(audit.items[0]?.metadata).toEqual({ currency: 'ILS' });
-    expect(h.events.events.filter((e) => e.name.startsWith('collection_'))).toEqual([{ name: 'collection_sequence_started', properties: { trigger: 'owner' } }]);
+    expect(h.events.events.filter((e) => e.name.startsWith('collection_'))).toEqual([{ name: 'collection_sequence_started', properties: { trigger: 'owner', level: 'escalate' } }]);
   });
 
   it('a send through Remind records the due step (manual Remind counts), then the next stage; a stage asked for must be the next', async () => {
@@ -102,7 +104,7 @@ describe('Collections: sequences (MUT-2322)', () => {
     expect(stopped).toMatchObject({ state: 'ENDED', endReason: 'STOPPED', nextStep: null });
     expect(await reasonOf(await w.post(`${w.seq}/stop`, {}))).toEqual({ status: 404, reason: 'NO_SEQUENCE' });
     expect(h.events.events.filter((e) => e.name.startsWith('collection_sequence')).map((e) => [e.name, e.properties])).toEqual([
-      ['collection_sequence_started', { trigger: 'owner' }],
+      ['collection_sequence_started', { trigger: 'owner', level: 'escalate' }],
       ['collection_sequence_paused', { reason: 'disputed' }],
       ['collection_sequence_resumed', { by: 'owner' }],
       ['collection_sequence_ended', { reason: 'stopped', stage_reached: 'none' }],
@@ -194,7 +196,7 @@ describe('Collections: sequences (MUT-2322)', () => {
     expect(await reasonOf(await put({ autoStart: false, stages: null, minDaysBetweenSteps: null }, 1))).toEqual({ status: 409, reason: 'VERSION_MISMATCH' });
     expect((await sweep()).started).toBe(1);
     expect((await sweep()).started).toBe(0);
-    expect(h.events.events.filter((e) => e.name === 'collection_sequence_started').map((e) => e.properties)).toEqual([{ trigger: 'auto' }]);
+    expect(h.events.events.filter((e) => e.name === 'collection_sequence_started').map((e) => e.properties)).toEqual([{ trigger: 'auto', level: 'escalate' }]);
     expect((await read(await w.get(`/v1/customers/${w.customerId}/collections`))).currencies[0].sequence.startedBy).toBe('auto');
     await w.post(`${w.seq}/stop`, {});
     expect((await sweep()).started).toBe(0);
@@ -282,5 +284,79 @@ describe('overdueItemsOf: a written-off part is never owed (MUT-2322 T8 regressi
     expect((await h.store.receivables.undoWriteOff(w.profileId, receivableId, { amountMinor: 18_000n }, h.now())).kind).toBe('done');
     const items = await overdueItemsOf(h.store, org, w.customerId, 'ILS', h.now());
     expect(items.map((i) => i.outstandingMinor)).toEqual([18_000n]);
+  });
+});
+
+describe('Collections: the customer’s level (MUT-2338)', () => {
+  async function late(h: H) {
+    const w = await world(h);
+    // Back to a customer with no level of their own.
+    const fresh = await read(await w.post('/v1/customers', { name: 'Fresh Ltd.' }));
+    const base = `/v1/customers/${fresh.id}/collections`;
+    expect((await w.invoice({ customerId: fresh.id })).status).toBe(201);
+    const put = (level: string) => h.app.request(`${base}/level`, json({ level }, w.on, 'PUT'));
+    const read_ = async () => read(await w.get(base));
+    return { ...w, customerId: fresh.id as string, base, put, view: read_ };
+  }
+  const events = (h: H, name: string) => h.events.events.filter((e) => e.name === name).map((e) => e.properties);
+
+  it('defaults to reminders only: two stages, no collection file; escalating is audited, idempotent and brings the file', async () => {
+    const h = harness();
+    const w = await late(h);
+    expect((await w.post(`${w.base}/ILS/start`, {})).status).toBe(201);
+    const before = await w.view();
+    expect(before).toMatchObject({ level: 'REMINDERS', levelSource: 'default', levelEditable: true });
+    expect(before.currencies[0].sequence.stages).toEqual(['friendly', 'firm']);
+    expect(before.currencies[0].case).toEqual({ available: false });
+    expect((await read(await w.get('/v1/collections'))).items[0]).toMatchObject({ level: 'REMINDERS', stages: ['friendly', 'firm'], sent: [] });
+
+    expect(await read(await w.put('ESCALATE'))).toEqual({ customerId: w.customerId, level: 'ESCALATE', levelSource: 'customer' });
+    expect((await w.put('ESCALATE')).status).toBe(200);
+    const after = await w.view();
+    expect(after).toMatchObject({ level: 'ESCALATE', levelSource: 'customer' });
+    expect(after.currencies[0].sequence.stages).toEqual(['friendly', 'firm', 'final', 'prelegal']);
+    expect(after.currencies[0].case.available).toBe(true);
+    const audit = await h.store.audit.list(w.profileId, { action: 'collections.level_changed' }, { limit: 5, cursor: null });
+    expect(audit.items.map((a) => a.metadata)).toEqual([{ from: 'REMINDERS', to: 'ESCALATE' }]);
+    expect(events(h, 'collection_level_set')).toEqual([{ level: 'escalate', source: 'page' }]);
+  });
+
+  it('start takes a level; after firm a reminders-only run has no next step and stays active, and raising continues at final', async () => {
+    const h = harness();
+    const w = await late(h);
+    const started = await read(await w.post(`${w.base}/ILS/start`, { level: 'REMINDERS' }));
+    expect(started.stages).toEqual(['friendly', 'firm']);
+    expect(events(h, 'collection_level_set')).toEqual([{ level: 'reminders', source: 'start' }]);
+    expect(events(h, 'collection_sequence_started')).toEqual([{ trigger: 'owner', level: 'reminders' }]);
+    const reminders = `/v1/customers/${w.customerId}/reminders`;
+    expect((await read(await w.post(reminders, { currency: 'ILS', channel: 'copy', stage: 'friendly' }))).stage).toBe('friendly');
+    expect((await read(await w.post(reminders, { currency: 'ILS', channel: 'copy', stage: 'firm' }))).stage).toBe('firm');
+    expect((await w.view()).currencies[0].sequence).toMatchObject({ state: 'ACTIVE', nextStep: null });
+    expect(await reasonOf(await w.post(reminders, { currency: 'ILS', channel: 'copy', stage: 'final' }))).toEqual({ status: 409, reason: 'STAGE_NOT_NEXT' });
+    await w.put('ESCALATE');
+    expect((await w.view()).currencies[0].sequence).toMatchObject({ state: 'ACTIVE', nextStep: { stage: 'final', dueOn: '2026-11-13' } });
+    // Lowering again: nothing further is due, what was sent stays.
+    await w.put('REMINDERS');
+    expect((await w.view()).currencies[0].sequence).toMatchObject({ nextStep: null, stepsSent: [{ stage: 'friendly' }, { stage: 'firm' }] });
+  });
+
+  it('a refused start changes no level', async () => {
+    const h = harness();
+    const w = await late(h);
+    expect(await reasonOf(await w.post(`${w.base}/USD/start`, { level: 'ESCALATE' }))).toEqual({ status: 409, reason: 'NOTHING_OVERDUE' });
+    expect((await w.view()).levelSource).toBe('default');
+  });
+
+  it('owners only: not an accountant or a stranger; 404 while the flag is off', async () => {
+    const h = harness();
+    const w = await late(h);
+    const acc = await shared(h, w.owner, w.profileId);
+    expect((await h.app.request(`${w.base}/level`, json({ level: 'ESCALATE' }, acc.on(w.profileId), 'PUT'))).status).toBe(403);
+    const stranger = await person(h);
+    expect((await h.app.request(`${w.base}/level`, json({ level: 'ESCALATE' }, stranger.on(w.profileId), 'PUT'))).status).toBeGreaterThanOrEqual(403);
+    expect((await h.app.request(`${w.base}/level`, json({ level: 'SOMETIMES' }, w.on, 'PUT'))).status).toBe(422);
+    const off = harness({ on: false });
+    const o = await world(off);
+    expect((await off.app.request(`/v1/customers/${o.customerId}/collections/level`, json({ level: 'ESCALATE' }, o.on, 'PUT'))).status).toBe(404);
   });
 });

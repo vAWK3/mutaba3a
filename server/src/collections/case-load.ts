@@ -2,7 +2,7 @@ import { todayIn } from '../dates.js';
 import { overdueItemsOf, type OverdueItem } from '../reminders/customer-reminder.js';
 import type { CustomerReminderLogRecord, LedgerStore, Organization } from '../repositories/ports.js';
 import { caseOf, type CaseFacts, type CaseThresholds, type CaseView } from './case.js';
-import type { EffectivePolicy } from './policy.js';
+import { levelOf, type EffectivePolicy } from './policy.js';
 import type { CaseEvidenceKind } from './records.js';
 import type { CaseRules } from './rules.js';
 import { oldestDueOf } from './sequences.js';
@@ -10,7 +10,7 @@ import { oldestDueOf } from './sequences.js';
 /**
  * MUT-2323: the reads a collection file's view needs (each one indexed): the overdue facts, the contact log, an active
  * fee agreement, an accepted quote, evidence that is uploaded and clean, and the decisions row. Null where the
- * profile's country has no collection file.
+ * profile's country has no collection file, or the customer is on Reminders only (MUT-2338).
  */
 export function thresholdsOf(rules: CaseRules, policy: EffectivePolicy): CaseThresholds {
   const own = policy.record;
@@ -30,6 +30,8 @@ export async function caseViewOf(
   const rules = policy.rules.case;
   if (!rules) return null;
   const { customerId, currency, now } = input;
+  // MUT-2338: a customer on Reminders only has no collection file (what was attached and logged stays).
+  if (levelOf(await store.customers.collectionLevelOf(organization.id, customerId), policy).level === 'REMINDERS') return null;
   const [overdue, log, agreements, evidence, decision] = await Promise.all([
     input.overdue ? Promise.resolve(input.overdue) : overdueItemsOf(store, organization, customerId, currency, now),
     input.log ? Promise.resolve(input.log) : store.customerReminders.logOf(organization.id, customerId, currency),

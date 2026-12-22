@@ -3,7 +3,7 @@ import { todayIn } from '../dates.js';
 import { overdueItemsOf } from '../reminders/customer-reminder.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
 import { isBusinessProfile } from '../personal-profile.js';
-import { effectivePolicyOf } from './policy.js';
+import { effectivePolicyOf, levelOf } from './policy.js';
 import { caseOpenFor } from './case.js';
 import { caseViewOf } from './case-load.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
@@ -137,7 +137,8 @@ async function autoStart(store: LedgerStore, events: ServerEvents, ctx: ChangeCo
     const result = await store.collectionSequences.start({ organizationId: organization.id, customerId, currency, anchorOn: oldest, userId: null, at });
     if (result.kind !== 'created') continue;
     await auditSequence(ctx, 'collections.sequence_started', result.record, { trigger: 'auto' });
-    events.emit('collection_sequence_started', { trigger: 'auto' });
+    const { level } = levelOf(await store.customers.collectionLevelOf(organization.id, customerId), policy);
+    events.emit('collection_sequence_started', { trigger: 'auto', level: level.toLowerCase() });
     started += 1;
   }
   return started;
