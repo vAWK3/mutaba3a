@@ -1464,6 +1464,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1280 (epic MUT-1277): the general ledger; off = its routes answer 404 and no books open.
+        dynamic "env" {
+          for_each = var.general_ledger ? { GENERAL_LEDGER = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1800 (ADR-529): supplier credits; off = their routes answer 404.
         dynamic "env" {
           for_each = var.supplier_credits ? { SUPPLIER_CREDITS = "true" } : {}

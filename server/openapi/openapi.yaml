@@ -1,13 +1,13 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.522.0-mut2389
+  version: 1.523.0-mut1280
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
     Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read, people:read, people:write, business:read, business:write.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, SERVICE_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, THREAD_BLOCKED, NOT_NOTE_AUTHOR, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, NO_OTHER_PROFILE, PRECONDITION_FAILED, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, ASK_NOT_DUE, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, GONE, VALIDATION_FAILED, NOT_AVAILABLE, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, SERVICE_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, SCAN_UNAVAILABLE, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, PARTNER_SERVICE_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, SERVICE_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, READ_ONLY_PROFILE, THREAD_BLOCKED, NOT_NOTE_AUTHOR, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, LEDGER_ACCOUNTANT_ONLY, LEDGER_BUSINESS_ONLY, LEDGER_CURRENCY_LOCKED, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, ACCOUNT_NOT_POSTABLE, NO_OTHER_PROFILE, PRECONDITION_FAILED, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, ASK_NOT_DUE, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, GONE, VALIDATION_FAILED, NOT_AVAILABLE, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, SERVICE_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, SCAN_UNAVAILABLE, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, PARTNER_SERVICE_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -1383,6 +1383,13 @@ components:
                 - STATEMENT_TOO_LONG
                 - ORGANIZATION_MISMATCH
                 - CONFLICT
+                - LEDGER_ACCOUNTANT_ONLY
+                - LEDGER_BUSINESS_ONLY
+                - LEDGER_CURRENCY_LOCKED
+                - SYSTEM_ACCOUNT
+                - ACCOUNT_HAS_LINES
+                - ACCOUNT_CODE_TAKEN
+                - ACCOUNT_NOT_POSTABLE
                 - NO_OTHER_PROFILE
                 - PRECONDITION_FAILED
                 - PLAN_LIMIT
@@ -46953,6 +46960,231 @@ components:
         - to
         - format
         - missing
+    LedgerBooksState:
+      type: object
+      properties:
+        books:
+          $ref: "#/components/schemas/LedgerBooks"
+      required:
+        - books
+    LedgerBooks:
+      type: object
+      nullable: true
+      properties:
+        status:
+          type: string
+          enum:
+            - REPLAYING
+            - ACTIVE
+          description: REPLAYING until the history replay finishes.
+        homeCurrency:
+          type: string
+          description: The profile’s default currency when the books opened; it can’t change afterwards.
+        template:
+          type: string
+          description: The dealer type whose template seeded the chart.
+        activatedAt:
+          type: string
+          nullable: true
+          format: date-time
+      required:
+        - status
+        - homeCurrency
+        - template
+        - activatedAt
+      description: "Null: the books were never opened."
+    LedgerAccountList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LedgerAccount"
+      required:
+        - items
+    LedgerAccount:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        nameAr:
+          type: string
+        nameEn:
+          type: string
+        nameHe:
+          type: string
+        type:
+          type: string
+          enum:
+            - ASSET
+            - LIABILITY
+            - EQUITY
+            - INCOME
+            - EXPENSE
+        parentId:
+          type: string
+          nullable: true
+          format: uuid
+          description: Grouping only; records post to accounts that group nothing.
+        form6111Code:
+          type: string
+          nullable: true
+        systemRole:
+          type: string
+          nullable: true
+          enum:
+            - CUSTOMERS_CONTROL
+            - SUPPLIERS_CONTROL
+            - VAT_OUTPUT
+            - VAT_INPUT
+            - CASH
+            - BANK_DEFAULT
+            - CARD_CLEARING_DEFAULT
+            - CHEQUES_IN_HAND
+            - CHEQUES_ISSUED
+            - WITHHOLDING_RECEIVABLE
+            - INCOME_DEFAULT
+            - INCOME_EXEMPT
+            - EXPENSE_UNCATEGORISED
+            - BAD_DEBTS
+            - FX_DIFFERENCE
+            - ROUNDING
+            - RETAINED_EARNINGS
+            - OPENING_BALANCES
+            - SUSPENSE
+            - null
+        allowManual:
+          type: boolean
+          description: "False: a manual journal entry can’t post to it."
+        archivedAt:
+          type: string
+          nullable: true
+          format: date-time
+        version:
+          type: integer
+      required:
+        - id
+        - code
+        - nameAr
+        - nameEn
+        - nameHe
+        - type
+        - parentId
+        - form6111Code
+        - systemRole
+        - allowManual
+        - archivedAt
+        - version
+    LedgerAccountCreate:
+      type: object
+      properties:
+        code:
+          type: string
+          pattern: ^[0-9A-Za-z.-]{1,12}$
+        nameAr:
+          type: string
+          minLength: 1
+          maxLength: 120
+        nameEn:
+          type: string
+          minLength: 1
+          maxLength: 120
+        nameHe:
+          type: string
+          minLength: 1
+          maxLength: 120
+        type:
+          type: string
+          enum:
+            - ASSET
+            - LIABILITY
+            - EQUITY
+            - INCOME
+            - EXPENSE
+        parentId:
+          type: string
+          nullable: true
+          format: uuid
+        form6111Code:
+          type: string
+          nullable: true
+          pattern: ^\d{3,5}$
+      required:
+        - code
+        - nameAr
+        - nameEn
+        - nameHe
+        - type
+      additionalProperties: false
+    LedgerAccountPatch:
+      type: object
+      properties:
+        nameAr:
+          type: string
+          minLength: 1
+          maxLength: 120
+        nameEn:
+          type: string
+          minLength: 1
+          maxLength: 120
+        nameHe:
+          type: string
+          minLength: 1
+          maxLength: 120
+        form6111Code:
+          type: string
+          nullable: true
+          pattern: ^\d{3,5}$
+      additionalProperties: false
+    LedgerMappingList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LedgerMapping"
+      required:
+        - items
+    LedgerMapping:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - EXPENSE_CATEGORY
+            - PAYMENT_ACCOUNT
+            - INCOME_RATE
+            - PAYMENT_METHOD
+            - PARTNER_EVENT
+        key:
+          type: string
+        accountId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "Null: unmapped, so it posts to its default account."
+        version:
+          type: integer
+          description: 0 when unmapped.
+      required:
+        - kind
+        - key
+        - accountId
+        - version
+    LedgerMappingPut:
+      type: object
+      properties:
+        accountId:
+          type: string
+          nullable: true
+          format: uuid
+          description: Null removes the mapping.
+      required:
+        - accountId
+      additionalProperties: false
     ClientTaxIdentity:
       allOf:
         - $ref: "#/components/schemas/TaxIdentity"
@@ -96646,6 +96878,1060 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: VALIDATION_FAILED, details.reason PERIOD_RANGE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/ledger/books:
+    get:
+      tags:
+        - General ledger
+      summary: A client’s books
+      description: Whether the books are open, their home currency and template. MUT-1280 (epic MUT-1277). Additive since 1.523.0-mut1280.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The books
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerBooksState"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this is off on this server (GENERAL_LEDGER)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: LEDGER_BUSINESS_ONLY, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, or CONFLICT with details.reason BOOKS_NOT_OPEN | BOOKS_OPEN | VERSION_MISMATCH | ACCOUNT_MAPPED | ACCOUNT_HAS_CHILDREN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - General ledger
+      summary: Open the books
+      description: Seeds the chart of the business type’s template and keeps the profile’s default currency as the home currency; it can’t change afterwards. The books start as REPLAYING. Audited general_ledger.books_opened. MUT-1280 (epic MUT-1277). Additive since 1.523.0-mut1280.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "201":
+          description: Opened
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerBooks"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this is off on this server (GENERAL_LEDGER)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: LEDGER_BUSINESS_ONLY, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, or CONFLICT with details.reason BOOKS_NOT_OPEN | BOOKS_OPEN | VERSION_MISMATCH | ACCOUNT_MAPPED | ACCOUNT_HAS_CHILDREN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/ledger/accounts:
+    get:
+      tags:
+        - General ledger
+      summary: A client’s chart of accounts
+      description: Every account, archived ones included, by code. Empty before the books are opened. MUT-1280 (epic MUT-1277). Additive since 1.523.0-mut1280.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The chart
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerAccountList"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this is off on this server (GENERAL_LEDGER)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: LEDGER_BUSINESS_ONLY, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, or CONFLICT with details.reason BOOKS_NOT_OPEN | BOOKS_OPEN | VERSION_MISMATCH | ACCOUNT_MAPPED | ACCOUNT_HAS_CHILDREN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - General ledger
+      summary: Add an account
+      description: Codes are unique per profile. A parent groups accounts of its own type and takes no postings itself. Audited general_ledger.account_changed. MUT-1280 (epic MUT-1277). Additive since 1.523.0-mut1280.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LedgerAccountCreate"
+      responses:
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerAccount"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this is off on this server (GENERAL_LEDGER)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: LEDGER_BUSINESS_ONLY, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, or CONFLICT with details.reason BOOKS_NOT_OPEN | BOOKS_OPEN | VERSION_MISMATCH | ACCOUNT_MAPPED | ACCOUNT_HAS_CHILDREN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/ledger/accounts/{accountId}:
+    patch:
+      tags:
+        - General ledger
+      summary: Rename an account or set its form 6111 line
+      description: Audited general_ledger.account_changed. MUT-1280 (epic MUT-1277). Additive since 1.523.0-mut1280.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: accountId
+          in: path
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LedgerAccountPatch"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerAccount"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this is off on this server (GENERAL_LEDGER)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: LEDGER_BUSINESS_ONLY, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, or CONFLICT with details.reason BOOKS_NOT_OPEN | BOOKS_OPEN | VERSION_MISMATCH | ACCOUNT_MAPPED | ACCOUNT_HAS_CHILDREN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - General ledger
+      summary: Delete an account nothing posted to
+      description: A system account, one with journal lines, mapped records or accounts under it stays. Audited general_ledger.account_changed. MUT-1280 (epic MUT-1277). Additive since 1.523.0-mut1280.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: accountId
+          in: path
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      responses:
+        "204":
+          description: Deleted
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this is off on this server (GENERAL_LEDGER)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: LEDGER_BUSINESS_ONLY, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, or CONFLICT with details.reason BOOKS_NOT_OPEN | BOOKS_OPEN | VERSION_MISMATCH | ACCOUNT_MAPPED | ACCOUNT_HAS_CHILDREN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/ledger/accounts/{accountId}/archive:
+    post:
+      tags:
+        - General ledger
+      summary: Archive an account
+      description: An archived account takes no new postings. A system account can’t be archived. Audited general_ledger.account_changed. MUT-1280 (epic MUT-1277). Additive since 1.523.0-mut1280.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: accountId
+          in: path
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      responses:
+        "200":
+          description: Archived
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerAccount"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this is off on this server (GENERAL_LEDGER)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: LEDGER_BUSINESS_ONLY, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, or CONFLICT with details.reason BOOKS_NOT_OPEN | BOOKS_OPEN | VERSION_MISMATCH | ACCOUNT_MAPPED | ACCOUNT_HAS_CHILDREN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/ledger/mappings:
+    get:
+      tags:
+        - General ledger
+      summary: A client’s mappings
+      description: "Which account records post to, per kind: an expense category id, a payment account id, a VAT rate in basis points (or EXEMPT, ZERO), a payment method, or PROVIDER:event:role. Only mapped keys are listed; the rest post to their default account. MUT-1280 (epic MUT-1277). Additive since 1.523.0-mut1280."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            enum:
+              - EXPENSE_CATEGORY
+              - PAYMENT_ACCOUNT
+              - INCOME_RATE
+              - PAYMENT_METHOD
+              - PARTNER_EVENT
+          required: false
+          name: kind
+          in: query
+      responses:
+        "200":
+          description: The mappings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerMappingList"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this is off on this server (GENERAL_LEDGER)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: LEDGER_BUSINESS_ONLY, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, or CONFLICT with details.reason BOOKS_NOT_OPEN | BOOKS_OPEN | VERSION_MISMATCH | ACCOUNT_MAPPED | ACCOUNT_HAS_CHILDREN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/ledger/mappings/{kind}/{key}:
+    put:
+      tags:
+        - General ledger
+      summary: Set or clear a mapping
+      description: "Applies to postings from now on; history is never re-posted. If-Match: the version read (absent or 0 when unmapped). Audited general_ledger.mapping_changed. MUT-1280 (epic MUT-1277). Additive since 1.523.0-mut1280."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            enum:
+              - EXPENSE_CATEGORY
+              - PAYMENT_ACCOUNT
+              - INCOME_RATE
+              - PAYMENT_METHOD
+              - PARTNER_EVENT
+          required: true
+          name: kind
+          in: path
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+          required: true
+          name: key
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LedgerMappingPut"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerMapping"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this is off on this server (GENERAL_LEDGER)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: LEDGER_BUSINESS_ONLY, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, or CONFLICT with details.reason BOOKS_NOT_OPEN | BOOKS_OPEN | VERSION_MISMATCH | ACCOUNT_MAPPED | ACCOUNT_HAS_CHILDREN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/ledger/books:
+    get:
+      tags:
+        - General ledger
+      summary: The selected profile’s books
+      description: Whether the books are open, their home currency and template. MUT-1280 (epic MUT-1277). Additive since 1.523.0-mut1280.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The books
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerBooksState"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this is off on this server (GENERAL_LEDGER)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: LEDGER_BUSINESS_ONLY, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, or CONFLICT with details.reason BOOKS_NOT_OPEN | BOOKS_OPEN | VERSION_MISMATCH | ACCOUNT_MAPPED | ACCOUNT_HAS_CHILDREN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - General ledger
+      summary: Open the books
+      description: Seeds the chart of the business type’s template and keeps the profile’s default currency as the home currency; it can’t change afterwards. The books start as REPLAYING. Audited general_ledger.books_opened. MUT-1280 (epic MUT-1277). Additive since 1.523.0-mut1280.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "201":
+          description: Opened
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerBooks"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this is off on this server (GENERAL_LEDGER)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: LEDGER_BUSINESS_ONLY, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, or CONFLICT with details.reason BOOKS_NOT_OPEN | BOOKS_OPEN | VERSION_MISMATCH | ACCOUNT_MAPPED | ACCOUNT_HAS_CHILDREN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/ledger/accounts:
+    get:
+      tags:
+        - General ledger
+      summary: The selected profile’s chart of accounts
+      description: Every account, archived ones included, by code. Empty before the books are opened. MUT-1280 (epic MUT-1277). Additive since 1.523.0-mut1280.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The chart
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerAccountList"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this is off on this server (GENERAL_LEDGER)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: LEDGER_BUSINESS_ONLY, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, or CONFLICT with details.reason BOOKS_NOT_OPEN | BOOKS_OPEN | VERSION_MISMATCH | ACCOUNT_MAPPED | ACCOUNT_HAS_CHILDREN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - General ledger
+      summary: Add an account
+      description: Codes are unique per profile. A parent groups accounts of its own type and takes no postings itself. Audited general_ledger.account_changed. MUT-1280 (epic MUT-1277). Additive since 1.523.0-mut1280.
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LedgerAccountCreate"
+      responses:
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerAccount"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this is off on this server (GENERAL_LEDGER)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: LEDGER_BUSINESS_ONLY, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, or CONFLICT with details.reason BOOKS_NOT_OPEN | BOOKS_OPEN | VERSION_MISMATCH | ACCOUNT_MAPPED | ACCOUNT_HAS_CHILDREN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/ledger/accounts/{accountId}:
+    patch:
+      tags:
+        - General ledger
+      summary: Rename an account or set its form 6111 line
+      description: Audited general_ledger.account_changed. MUT-1280 (epic MUT-1277). Additive since 1.523.0-mut1280.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: accountId
+          in: path
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LedgerAccountPatch"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerAccount"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this is off on this server (GENERAL_LEDGER)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: LEDGER_BUSINESS_ONLY, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, or CONFLICT with details.reason BOOKS_NOT_OPEN | BOOKS_OPEN | VERSION_MISMATCH | ACCOUNT_MAPPED | ACCOUNT_HAS_CHILDREN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - General ledger
+      summary: Delete an account nothing posted to
+      description: A system account, one with journal lines, mapped records or accounts under it stays. Audited general_ledger.account_changed. MUT-1280 (epic MUT-1277). Additive since 1.523.0-mut1280.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: accountId
+          in: path
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      responses:
+        "204":
+          description: Deleted
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this is off on this server (GENERAL_LEDGER)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: LEDGER_BUSINESS_ONLY, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, or CONFLICT with details.reason BOOKS_NOT_OPEN | BOOKS_OPEN | VERSION_MISMATCH | ACCOUNT_MAPPED | ACCOUNT_HAS_CHILDREN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/ledger/accounts/{accountId}/archive:
+    post:
+      tags:
+        - General ledger
+      summary: Archive an account
+      description: An archived account takes no new postings. A system account can’t be archived. Audited general_ledger.account_changed. MUT-1280 (epic MUT-1277). Additive since 1.523.0-mut1280.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: accountId
+          in: path
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      responses:
+        "200":
+          description: Archived
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerAccount"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this is off on this server (GENERAL_LEDGER)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: LEDGER_BUSINESS_ONLY, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, or CONFLICT with details.reason BOOKS_NOT_OPEN | BOOKS_OPEN | VERSION_MISMATCH | ACCOUNT_MAPPED | ACCOUNT_HAS_CHILDREN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/ledger/mappings:
+    get:
+      tags:
+        - General ledger
+      summary: The selected profile’s mappings
+      description: "Which account records post to, per kind: an expense category id, a payment account id, a VAT rate in basis points (or EXEMPT, ZERO), a payment method, or PROVIDER:event:role. Only mapped keys are listed; the rest post to their default account. MUT-1280 (epic MUT-1277). Additive since 1.523.0-mut1280."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - EXPENSE_CATEGORY
+              - PAYMENT_ACCOUNT
+              - INCOME_RATE
+              - PAYMENT_METHOD
+              - PARTNER_EVENT
+          required: false
+          name: kind
+          in: query
+      responses:
+        "200":
+          description: The mappings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerMappingList"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this is off on this server (GENERAL_LEDGER)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: LEDGER_BUSINESS_ONLY, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, or CONFLICT with details.reason BOOKS_NOT_OPEN | BOOKS_OPEN | VERSION_MISMATCH | ACCOUNT_MAPPED | ACCOUNT_HAS_CHILDREN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/ledger/mappings/{kind}/{key}:
+    put:
+      tags:
+        - General ledger
+      summary: Set or clear a mapping
+      description: "Applies to postings from now on; history is never re-posted. If-Match: the version read (absent or 0 when unmapped). Audited general_ledger.mapping_changed. MUT-1280 (epic MUT-1277). Additive since 1.523.0-mut1280."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - EXPENSE_CATEGORY
+              - PAYMENT_ACCOUNT
+              - INCOME_RATE
+              - PAYMENT_METHOD
+              - PARTNER_EVENT
+          required: true
+          name: kind
+          in: path
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+          required: true
+          name: key
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LedgerMappingPut"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerMapping"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this is off on this server (GENERAL_LEDGER)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: LEDGER_BUSINESS_ONLY, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, or CONFLICT with details.reason BOOKS_NOT_OPEN | BOOKS_OPEN | VERSION_MISMATCH | ACCOUNT_MAPPED | ACCOUNT_HAS_CHILDREN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN)
           content:
             application/json:
               schema:

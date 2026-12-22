@@ -11,6 +11,7 @@ import type { OfficeEntryRepository } from '../office-writes/entries.js';
 import type { SupportRepository } from '../support/records.js';
 import type { BooksCheckWindow } from '../books-check/window.js';
 import type { AccountingExportRepository } from '../accounting-export/records.js';
+import type { GeneralLedgerRepository } from '../general-ledger/records.js';
 import type { TaxIdentityRepository } from '../tax-identity/records.js';
 import type { CaseEvidenceRepository, CollectionCaseRepository, CollectionPolicyRepository, CollectionSequenceRepository, CollectionStage } from '../collections/records.js';
 import type { ClientRecordRepository } from '../client-records/records.js';
@@ -357,6 +358,8 @@ export type UpdateOwnedOrganizationResult =
   | { kind: 'stale'; record: Organization }
   /** MUT-373: a profile with more than one owner stays BUSINESS (checked under the row lock, outside voice OV3). */
   | { kind: 'co_owned' }
+  /** MUT-1280: the default currency is the books' home currency once they open (checked under the row lock). */
+  | { kind: 'ledger_locked' }
   /** MUT-1296: `issuesInvoicesElsewhere: true` on a profile that is not, or would not stay, BUSINESS; nothing was written. */
   | { kind: 'not_business' }
   /** No such profile, or not owned by this user (an operator firm included). */
@@ -4236,6 +4239,8 @@ export interface LedgerStore {
   taxIdentities: TaxIdentityRepository;
   /** MUT-1164 (epic MUT-1162): a business profile's accounting-export card map (session only; the routes check who may act first). */
   accountingExport: AccountingExportRepository;
+  /** MUT-1280: the general ledger's books, chart and mappings. */
+  generalLedger: GeneralLedgerRepository;
   /** MUT-1407 (ADR-474): an accountant's client numbers, private notes and numbering ranges (session only; the routes check the grant first). */
   clientRecords: ClientRecordRepository;
   /** MUT-1725 (ADR-512 d5): the writer of record for what an office wrote in a client's books. */

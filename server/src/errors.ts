@@ -170,6 +170,15 @@ export const ERROR_CODES = {
   STATEMENT_TOO_LONG: 422,
   ORGANIZATION_MISMATCH: 409,
   CONFLICT: 409,
+  /** MUT-1280 (ADR-564 d7): the books are the accountant's and the Bookkeeper's; owners, Submitters, keys and apps never. */
+  LEDGER_ACCOUNTANT_ONLY: 403,
+  LEDGER_BUSINESS_ONLY: 409,
+  /** MUT-1280: the default currency is the books' home currency. */
+  LEDGER_CURRENCY_LOCKED: 409,
+  SYSTEM_ACCOUNT: 409,
+  ACCOUNT_HAS_LINES: 409,
+  ACCOUNT_CODE_TAKEN: 409,
+  ACCOUNT_NOT_POSTABLE: 422,
   /** MUT-2121 (ADR-638): hiding Personal needs another profile the person owns; show one first. */
   NO_OTHER_PROFILE: 409,
   /** MUT-1164: an If-Match that names a stale version of the accounting-export card map; `details.currentVersion`. */

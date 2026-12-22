@@ -53,6 +53,7 @@ import type { AccountantClientRequestRecord, AccountantRequestRepository } from 
 import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditTarget, SupplierCreditView } from './ports.js';
 import { creditLeft, creditStatusFor, leavesReview, sameVendorName, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
 import { MemoryAccountingExport } from './memory-accounting-export.js';
+import { MemoryGeneralLedger } from './memory-general-ledger.js';
 import { MemoryTaxIdentities } from './memory-tax-identities.js';
 import { MemoryPartnerEvents } from './memory-partner-events.js';
 import { MemoryClientRecords } from './memory-client-records.js';
@@ -879,6 +880,8 @@ export class MemoryLedgerStore implements LedgerStore {
       if (retype && patch.profileType === 'PERSONAL' && [...this.members.values()].filter((m) => m.organizationId === id && m.role === 'OWNER').length > 1) {
         return { kind: 'co_owned' };
       }
+      // MUT-1280: the books keep the currency they opened in.
+      if (patch.defaultCurrency !== undefined && patch.defaultCurrency !== org.defaultCurrency && this.generalLedger.hasBooks(id)) return { kind: 'ledger_locked' };
       // MUT-1296: Postgres' organizations_issues_elsewhere_business_check, checked before any write.
       const elsewhere = issuesElsewhereWrite(org, patch.profileType ?? from, patch.issuesInvoicesElsewhere);
       if (elsewhere === 'refuse') return { kind: 'not_business' };
@@ -9128,6 +9131,7 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly stepUp: MemoryStepUp = new MemoryStepUp((rows, at) => this.pushEvents(rows, at));
   /** MUT-1164: a business profile's accounting-export card map. */
   readonly accountingExport: MemoryAccountingExport = new MemoryAccountingExport();
+  readonly generalLedger: MemoryGeneralLedger = new MemoryGeneralLedger((id) => this.orgs.get(id)?.defaultCurrency ?? null);
   readonly taxIdentities: MemoryTaxIdentities = new MemoryTaxIdentities({
     vatIdOf: (organizationId) => this.issuerMap.get(organizationId)?.vatId ?? null,
     mirror: (organizationId, legalName, dealerType, at) => {
@@ -9968,6 +9972,7 @@ export class MemoryLedgerStore implements LedgerStore {
     this.taxIdentities.dropProfiles(deleted);
     // MUT-1164: their accounting-export card maps (ON DELETE CASCADE).
     this.accountingExport.dropProfiles(deleted);
+    this.generalLedger.dropProfiles(deleted);
     // MUT-1970: their business identity version and partner events.
     this.partnerEventRows.dropProfiles(deleted);
     // MUT-1740 / MUT-1883: their brand pack and brand.

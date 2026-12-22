@@ -329,6 +329,9 @@ model Organization {
   /// MUT-1406 (ADR-474): a business profile's tax identity (ON DELETE CASCADE); personal profiles have none.
   taxIdentity                ProfileTaxIdentity?
   accountingCardMap          AccountingCardMap?
+  glBooks GlBooks?
+  glAccounts GlAccount[]
+  glMappings GlMapping[]
   accountingCards            AccountingCard[]
   /// MUT-1407: each accountant's number, notes and identity-seen stamp for this profile.
   accountantClientRecords    AccountantClientRecord[]    @relation("ClientRecordProfile")
@@ -3675,6 +3678,101 @@ enum AccountingTemplate {
 /// MUT-1164: a business profile's accounting-export settings, one row per profile (created on the first write). `version`
 /// is the If-Match of PUT /v1/profiles/{profileId}/accounting-export/card-map. `movementTypes` is { expense, document,
 /// creditNote } as the accountant's own codes.
+/// MUT-1280 (epic MUT-1277, ADR-564): the books row. No row: the profile posts nothing.
+model GlBooks {
+  organizationId String        @id @db.Uuid
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  status         GlBooksStatus
+  homeCurrency   String        @db.VarChar(3)
+  /// The dealer type whose template seeded the chart.
+  template       String        @db.VarChar(16)
+  activatedAt    DateTime?
+  createdAt      DateTime
+
+  @@map("gl_books")
+}
+
+/// MUT-1280: one account of the profile's chart. `systemRole` is unique per profile (partial index, migration SQL).
+model GlAccount {
+  id             String        @id @db.Uuid
+  organizationId String        @db.Uuid
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  code           String        @db.VarChar(12)
+  nameAr         String        @db.VarChar(120)
+  nameEn         String        @db.VarChar(120)
+  nameHe         String        @db.VarChar(120)
+  type           GlAccountType
+  parentId       String?       @db.Uuid
+  parent         GlAccount?    @relation("GlAccountParent", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  children       GlAccount[]   @relation("GlAccountParent")
+  form6111Code   String?       @db.VarChar(5)
+  systemRole     GlSystemRole?
+  allowManual    Boolean
+  archivedAt     DateTime?
+  version        Int           @default(1)
+  mappings       GlMapping[]
+
+  @@unique([organizationId, code])
+  @@map("gl_accounts")
+}
+
+/// MUT-1280: which account a record posts to (general-ledger.md T4). No foreign key to the source record.
+model GlMapping {
+  organizationId String        @db.Uuid
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  kind           GlMappingKind
+  key            String        @db.VarChar(128)
+  accountId      String        @db.Uuid
+  account        GlAccount     @relation(fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  version        Int           @default(1)
+
+  @@id([organizationId, kind, key])
+  @@map("gl_mappings")
+}
+
+enum GlBooksStatus {
+  REPLAYING
+  ACTIVE
+}
+
+enum GlAccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  INCOME
+  EXPENSE
+}
+
+enum GlSystemRole {
+  CUSTOMERS_CONTROL
+  SUPPLIERS_CONTROL
+  VAT_OUTPUT
+  VAT_INPUT
+  CASH
+  BANK_DEFAULT
+  CARD_CLEARING_DEFAULT
+  CHEQUES_IN_HAND
+  CHEQUES_ISSUED
+  WITHHOLDING_RECEIVABLE
+  INCOME_DEFAULT
+  INCOME_EXEMPT
+  EXPENSE_UNCATEGORISED
+  BAD_DEBTS
+  FX_DIFFERENCE
+  ROUNDING
+  RETAINED_EARNINGS
+  OPENING_BALANCES
+  SUSPENSE
+}
+
+enum GlMappingKind {
+  EXPENSE_CATEGORY
+  PAYMENT_ACCOUNT
+  INCOME_RATE
+  PAYMENT_METHOD
+  PARTNER_EVENT
+}
+
 model AccountingCardMap {
   organizationId   String              @id @db.Uuid
   organization     Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
