@@ -420,7 +420,7 @@ import { isAutomaticOtherCategory, registrationKey, scoreVendorName, vendorNameK
 import { todayIn, type IsoDate } from '../dates.js';
 import { createdAtCursorOf, isBeforeCursor, isBeforeMoneyDateCursor, mergeByMoneyDate, mergeNewestFirst, moneyDateCursorOf, moneyDateKeyOf, moneyDateOf } from '../entries/merge.js';
 import { allocationStateOf } from '../payments/allocation-state.js';
-import { isBusinessProfile, issuesElsewhereWrite, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, ownsProfile, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
+import { isBusinessProfile, issuesElsewhereWrite, ledgerLock, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, ownsProfile, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
 import { grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
 import { firmAuditRow, invitationDeadState, isLiveInvitation, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, TEAM_SWITCH_GRANTED_BY, teamEnableRefusal, teamOwnersOf, teamRefusal } from '../firm.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
@@ -589,6 +589,25 @@ function logRecordOf(r: CustomerReminderLogRecord): CustomerReminderLogRecord {
   return { id: r.id, organizationId: r.organizationId, customerId: r.customerId, currency: r.currency, receivableIds: [...r.receivableIds], channel: r.channel, messageLanguage: r.messageLanguage, remindedAt: r.remindedAt, remindedByUserId: r.remindedByUserId, sequenceId: r.sequenceId, stage: r.stage, registered: r.registered };
 }
 
+/** MUT-1282: the rows the general ledger's posting reads (memory-gl-posting.ts). */
+export interface MemoryMoneyRows {
+  receivables: Map<string, ReceivableRecord>;
+  payments: Map<string, PaymentRecord>;
+  allocations: Map<string, AllocationRecord>;
+  credits: Map<string, CreditRecord>;
+  refunds: Map<string, RefundRecord>;
+  expenses: Map<string, ExpenseRecord>;
+  bills: Map<string, BillRecord>;
+  billPayments: Map<string, BillPaymentRecord>;
+  billAllocations: Map<string, BillAllocationRecord>;
+  supplierCredits: Map<string, SupplierCreditRecord>;
+  creditApplications: Map<string, SupplierCreditApplicationRecord>;
+  conversions: Map<string, ConversionRecord>;
+  cheques: Map<string, ChequeRecord>;
+  paymentAccounts: Map<string, PaymentAccountRecord>;
+  documents: Map<string, IssuedDocumentRecord>;
+}
+
 export class MemoryLedgerStore implements LedgerStore {
   /** MUT-731 (ADR-284): `starterPlan` is the server's STARTER_PLAN (BillingRepository.starterPlan). Absent = off. */
   constructor(options: { starterPlan?: boolean; pilotEnd?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean } = {}) {
@@ -616,6 +635,14 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-731: turns STARTER_PLAN on or off for this store (tests switch it on an existing store). */
   setStarterPlan(on: boolean): void {
     (this.billing as { starterPlan: boolean }).starterPlan = on;
+  }
+
+  moneyRows(): MemoryMoneyRows {
+    return {
+      receivables: this.recs, payments: this.pays, allocations: this.allocs, credits: this.credits, refunds: this.refundMap, expenses: this.exps, bills: this.billMap, billPayments: this.billPaymentMap,
+      billAllocations: this.billAllocMap, supplierCredits: this.supplierCreditMap, creditApplications: this.supplierCreditAppMap, conversions: this.convs, cheques: this.chequeMap, paymentAccounts: this.paymentAccountMap,
+      documents: this.issuedDocMap,
+    };
   }
 
   private readonly orgs = new Map<string, Organization>();
@@ -881,7 +908,9 @@ export class MemoryLedgerStore implements LedgerStore {
         return { kind: 'co_owned' };
       }
       // MUT-1280: the books keep the currency they opened in.
-      if (patch.defaultCurrency !== undefined && patch.defaultCurrency !== org.defaultCurrency && this.generalLedger.hasBooks(id)) return { kind: 'ledger_locked' };
+      // MUT-1282: and they are a business's: a profile that keeps books stays one.
+      const locks = ledgerLock(org.defaultCurrency, patch, retype);
+      if (locks && this.generalLedger.hasBooks(id)) return { kind: 'ledger_locked', field: locks };
       // MUT-1296: Postgres' organizations_issues_elsewhere_business_check, checked before any write.
       const elsewhere = issuesElsewhereWrite(org, patch.profileType ?? from, patch.issuesInvoicesElsewhere);
       if (elsewhere === 'refuse') return { kind: 'not_business' };

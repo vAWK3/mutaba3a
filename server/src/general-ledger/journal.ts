@@ -9,10 +9,10 @@ export type GlActorType = (typeof ACTOR_TYPES)[number];
 
 /**
  * The records that post, in the order a transaction's postings run: a record comes after the ones whose entries its own
- * lines read (a payment settles an income at that income's home value).
+ * lines read (a payment settles an income at that income's home value). `receipt_invoice` is the VAT of a tax invoice issued for money already received.
  */
 export const SOURCE_TYPES = [
-  'receivable', 'receivable_write_off', 'receivable_credit', 'bill', 'supplier_credit', 'expense', 'conversion', 'payment', 'bill_payment', 'refund', 'cheque',
+  'receivable', 'receivable_write_off', 'receivable_credit', 'bill', 'expense', 'supplier_credit', 'conversion', 'payment', 'receipt_invoice', 'bill_payment', 'refund', 'cheque',
 ] as const;
 export type SourceType = (typeof SOURCE_TYPES)[number];
 
@@ -126,13 +126,15 @@ export interface Proposal {
   /** Where a home-currency difference goes: rounding, or a realised exchange difference. */
   gap: Extract<SystemRole, 'ROUNDING' | 'FX_DIFFERENCE'>;
   documentRef?: string | null | undefined;
-  /** An issued document's own rate: it wins over the published one. */
-  documentRate?: { rate: string; date: string | null } | null | undefined;
+  /** A rate already fixed for this money: an issued document's own, or that of the record it undoes. It wins over the published one. */
+  fixedRate?: { rate: string; date: string | null; source: 'document' | 'record' } | null | undefined;
   sourceVersion?: number | null | undefined;
 }
 
 export interface RuleContext {
   homeCurrency: string;
+  /** The books' template: the dealer type they opened as. */
+  template: string;
   /** The record's live entry (posted, not reversed). */
   live: GlEntry | null;
   /** The live entry of a record named by `needs`. */

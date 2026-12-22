@@ -34,6 +34,10 @@ export class MemoryGeneralLedger implements GeneralLedgerRepository {
 
   constructor(readonly facts: MemoryLedgerFacts) {}
 
+  profilesWithBooks(): string[] {
+    return [...this.#books.keys()];
+  }
+
   hasBooks(organizationId: string): boolean {
     return this.#books.has(organizationId);
   }

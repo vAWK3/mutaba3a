@@ -1,7 +1,9 @@
 import { PAYMENT_METHOD_KEYS, type ChartSnapshot, type GlAccount, type MappingKind, type PaymentMethodKey, type SystemRole } from './records.js';
 
 /** MUT-1280 (general-ledger.md T4): which account a record posts to. A stored mapping wins; else the role below. */
-const METHOD_ROLES: Record<PaymentMethodKey, SystemRole> = { CASH: 'CASH', BANK: 'BANK_DEFAULT', CARD: 'CARD_CLEARING_DEFAULT', CHEQUE: 'CHEQUES_IN_HAND', OTHER: 'BANK_DEFAULT' };
+
+/** A card payment lands in the bank until a settlement arrives (T7, accountant question 3); the accountant can map it to clearing. */
+const METHOD_ROLES: Record<PaymentMethodKey, SystemRole> = { CASH: 'CASH', BANK: 'BANK_DEFAULT', CARD: 'BANK_DEFAULT', CHEQUE: 'CHEQUES_IN_HAND', OTHER: 'BANK_DEFAULT' };
 
 const INCOME_RATE_RE = /^(?:EXEMPT|ZERO|[1-9]\d{0,3})$/;
 const PARTNER_EVENT_RE = /^[A-Z0-9_]{2,20}:[a-z0-9_.]{2,40}:[a-z0-9_]{1,40}$/;

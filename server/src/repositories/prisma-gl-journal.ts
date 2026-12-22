@@ -16,6 +16,11 @@ const toLine = (row: EntryRow['lines'][number]): GlLine => ({ ...(Object.fromEnt
 const toEntry = ({ lines, ...row }: EntryRow): GlEntry => ({ ...row, lines: lines.map(toLine) });
 const toView = ({ reversedBy, ...row }: Prisma.GlEntryGetPayload<{ include: typeof VIEW }>): GlEntryView => ({ ...toEntry(row), reversedById: reversedBy?.id ?? null });
 
+/** The books row: a posting's lock, and a month close's (after the organization's). Nothing to lock on a profile with no books. */
+export async function lockBooks(tx: Tx, organizationId: string): Promise<void> {
+  await tx.$queryRaw`SELECT "organizationId" FROM gl_books WHERE "organizationId" = ${organizationId}::uuid FOR UPDATE`;
+}
+
 /** MUT-1281: the journal on one Postgres transaction (engine.ts `JournalTx`). The books row is read once per transaction. */
 export function prismaJournalTx(tx: Tx): JournalTx {
   const books = new Map<string, ReturnType<JournalTx['books']>>();
@@ -28,10 +33,11 @@ export function prismaJournalTx(tx: Tx): JournalTx {
   return {
     books: (organizationId) => once(books, organizationId, () => tx.glBooks.findUnique({ where: { organizationId } })),
     async lock(organizationId) {
-      // The month-close watermark first (a close updates this row), then the books row: one posting at a time per profile, so
-      // the live entry read next is the last one.
-      const [row] = await tx.$queryRaw<Array<{ closedThroughMonth: string | null; timezone: string }>>`SELECT "closedThroughMonth", "timezone" FROM organizations WHERE id = ${organizationId}::uuid FOR SHARE`;
-      await tx.$queryRaw`SELECT "organizationId" FROM gl_books WHERE "organizationId" = ${organizationId}::uuid FOR UPDATE`;
+      // One posting at a time per profile, so the live entry read next is the last one. A month close takes this row too, so
+      // the watermark is a plain read: a write holding its records must not wait for the organization's row, which others
+      // take before those records.
+      await lockBooks(tx, organizationId);
+      const [row] = await tx.$queryRaw<Array<{ closedThroughMonth: string | null; timezone: string }>>`SELECT "closedThroughMonth", "timezone" FROM organizations WHERE id = ${organizationId}::uuid`;
       if (!row) throw new Error('general ledger: no such profile');
       return row;
     },

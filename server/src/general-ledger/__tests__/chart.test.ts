@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { archived, assertDeletable, assertPostable, newAccount, patched } from '../chart.js';
+import { archived, assertDeletable, assertMappable, assertPostable, newAccount, patched } from '../chart.js';
 import { resolveAccount } from '../mappings.js';
 import type { ChartSnapshot, GlAccount, GlMapping } from '../records.js';
 import { templateFor } from '../templates.js';
@@ -76,6 +76,13 @@ describe('where records post', () => {
     expect(reasonOf(() => assertPostable(s.accounts, '5320'))).toBeNull();
   });
 
+  it('maps nothing onto a control account, but cheques onto cheques in hand', () => {
+    const { accounts: chart } = snapshot();
+    for (const code of ['1300', '2100', '2200', '1400', '1350', '3800']) expect(reasonOf(() => assertMappable(chart, 'EXPENSE_CATEGORY', 'cat', code)), code).toBe('CONTROL');
+    expect(reasonOf(() => assertMappable(chart, 'PAYMENT_METHOD', 'CHEQUE', '1350'))).toBeNull();
+    expect(reasonOf(() => assertMappable(chart, 'PAYMENT_METHOD', 'CARD', '1250'))).toBeNull();
+  });
+
   it.each([
     ['EXPENSE_CATEGORY', 'any', undefined, '5000'],
     ['PAYMENT_ACCOUNT', 'any', 'BANK', '1200'],
@@ -85,7 +92,7 @@ describe('where records post', () => {
     ['INCOME_RATE', 'ZERO', undefined, '4100'],
     ['PAYMENT_METHOD', 'CASH', undefined, '1100'],
     ['PAYMENT_METHOD', 'BANK', undefined, '1200'],
-    ['PAYMENT_METHOD', 'CARD', undefined, '1250'],
+    ['PAYMENT_METHOD', 'CARD', undefined, '1200'],
     ['PAYMENT_METHOD', 'CHEQUE', undefined, '1350'],
     ['PAYMENT_METHOD', 'OTHER', undefined, '1200'],
   ] as const)('%s %s (%s) defaults to %s', (kind, key, accountKind, code) => {
