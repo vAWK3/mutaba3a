@@ -1,4 +1,4 @@
-import { ApiError, apiErrorBound, apiErrorReason } from '../api/client';
+import { ApiError, apiErrorBound, apiErrorField, apiErrorReason } from '../api/client';
 
 /**
  * Maps the income/settle error vocabulary (MUT-65, MUT-61) onto the drawers,
@@ -7,8 +7,7 @@ import { ApiError, apiErrorBound, apiErrorReason } from '../api/client';
  * READ_ONLY_PROFILE (a stale UI: the profile changed under the page) reuses
  * the hosted-portal.md §7.4 sentence for the profile's writer of record.
  *
- * The reason comes from the shared apiErrorReason (MUT-183 R3); fieldOf is
- * still a local copy of conversionApiErrors' helper (TD-125).
+ * The reason and field come from the shared apiErrorReason and apiErrorField.
  */
 
 export interface FieldError {
@@ -24,11 +23,6 @@ export interface MappedError {
   toast?: string;
   /** The drawer should re-read the receivable (settle only). */
   reread?: boolean;
-}
-
-function fieldOf(error: ApiError): string | undefined {
-  const details = error.details as { field?: unknown } | null;
-  return typeof details?.field === 'string' ? details.field : undefined;
 }
 
 /**
@@ -71,7 +65,7 @@ export function mapIncomeError(error: unknown, kind: 'received' | 'owed'): Mappe
   if (apiError.code === 'VALIDATION_FAILED') {
     if (reason === 'AMOUNT_INVALID') return { fields: [{ field: 'amount', key: 'hosted.income.errors.amountInvalid' }] };
     if (reason === 'DATE_INVALID') {
-      const field = fieldOf(apiError) === 'dueDate' ? 'dueDate' : 'occurredOn';
+      const field = apiErrorField(apiError) === 'dueDate' ? 'dueDate' : 'occurredOn';
       return { fields: [{ field, key: dateKey(apiError, field === 'occurredOn' && kind === 'owed') }] };
     }
     if (reason && CUSTOMER_REASONS[reason]) return { fields: [{ field: 'customerId', key: CUSTOMER_REASONS[reason] }] };
