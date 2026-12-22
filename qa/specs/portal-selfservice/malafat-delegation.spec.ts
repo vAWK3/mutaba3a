@@ -187,9 +187,12 @@ test('An associate records an expense on the office and sees only their own', { 
   await step("As an associate, open the office's Expenses and record an expense", async () => {
     await page.goto(`/p/${associate.organizationId}/expenses`);
     await page.getByRole('button', { name: 'Record expense' }).first().click();
-    const drawer = page.getByRole('dialog');
+    // MUT-2134: a first entry on an account with two profiles asks where logging starts; the person says Not now.
+    await page.getByRole('dialog', { name: 'Logging starts in' }).getByRole('button', { name: 'Not now' }).click();
+    const drawer = page.getByRole('dialog', { name: 'Record expense' });
     await drawer.getByLabel('Amount').fill('12.50');
-    await drawer.getByLabel('Category').selectOption({ index: 1 });
+    await drawer.getByRole('combobox', { name: 'Category' }).click();
+    await drawer.getByRole('listbox').getByRole('option').first().click();
     await drawer.getByLabel('Title').fill('Associate filing stamp');
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(drawer).toHaveCount(0);
