@@ -1,4 +1,5 @@
 import type { CollectionPushLogRepository } from '../collections/push.js';
+import { takeMarketingAskStep } from '../prompts/marketing-email-ask.js';
 import { deskMarketingEmail, MARKETING_EMAIL_ID, marketingMailAllowed } from '../consent/marketing-email.js';
 import type { HomeDismissal, HomeDismissalRepository } from '../home/dismissals.js';
 import { PAYING_SUBSCRIPTION_STATUSES, type SiteAcquisition } from '../analytics/site-acquisition.js';
@@ -2229,6 +2230,14 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly reminders: ReminderRepository = {
     userPromptsOf: async (userId) => (this.people.has(userId) ? (this.userPrompts.get(userId) ?? null) : null),
     profilePromptsOf: async (organizationId) => (this.orgs.has(organizationId) ? (this.profilePrompts.get(organizationId) ?? null) : null),
+    takeMarketingAsk: async ({ userId, step, at, change }) => {
+      if (!this.people.has(userId)) return null;
+      const answer = this.consents.answerNow(userId, MARKETING_EMAIL_ID);
+      const taken = takeMarketingAskStep(this.userPrompts.get(userId), answer, step, at);
+      if (taken.prompts) this.userPrompts.set(userId, taken.prompts);
+      const recorded = taken.record && this.consents.recordChangeNow({ userId, ...change }).changed;
+      return { marketingEmail: recorded ? change.choice === 'yes' : answer?.choice === 'yes', counted: taken.counted, recorded, spent: taken.spent };
+    },
     answerUserPrompt: async ({ userId, key, policy, answer, at, approach }) => {
       if (!this.people.has(userId)) return null;
       const applied = applyPromptAnswer(this.userPrompts.get(userId), key, policy, answer, at, approach);

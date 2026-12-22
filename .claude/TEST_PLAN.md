@@ -1,3 +1,7 @@
+## MUT-2381 (one more marketing-email ask after sign-up, server)
+- Server: `marketing-email-ask-mut2381.test.ts` (AC1-AC9). Both stores: `store-contract-consents.ts` (two devices at once, accept twice, after a decline, after Settings changed the answer).
+- Root: `analytics-taxonomy.test.ts` (2.230.0), `moments-catalog.test.ts` (1.15.0). Release-QA: with MUT-2378.
+
 ## MUT-2377 (the client's own marketing answer at the claim, server)
 - Server: `provisioned-marketing-mut2375.test.ts` (block MUT-2377: the choice after the right code; never on the check, a wrong or locked code, a used link; own answer over yes and no, same choice included; absent; operator and reset links), `signup-consent-mut2318.test.ts` (sign-up link ignores it). Both stores: `store-contract-account-setup.ts` (redeem transaction).
 - Root: `scripts/__tests__/analytics-taxonomy.test.ts` (2.229.0 pinned). Release-QA: with MUT-2337.

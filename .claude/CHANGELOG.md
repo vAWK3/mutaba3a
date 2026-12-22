@@ -1,3 +1,9 @@
+## 2026-12-22 - Server (MUT-2381, epic MUT-2316, ADR-724 addendum): one more marketing-email ask after sign-up
+- Why: Basel's pick on MUT-2378 (layout A, offers A): self-service sign-up starts with the box off and asks once more, as its own step; a no there is final for the ask.
+- Server: `GET /v1/me` carries `marketingEmailAsk {due: true}` only for a sign-up's no of the last 7 days that was never asked again; `POST /v1/me/marketing-email-ask {step}` spends it (state in `users.prompts.marketingEmail`) and records a yes as `signup_ask`, in one transaction (`reminders.takeMarketingAsk`). `shown` and `decline` write no consent. The generic prompt route answers 404 for the key and the arbiter never picks the moment.
+- API 1.520.0-mut2381; analytics 2.230.0 (`marketing_ask`, source `signup_ask`); moments catalog 1.15.0 (`ask.marketing_email`). No migration, no flag.
+- Files: `server/src/prompts/{marketing-email-ask,policy}.ts`, `server/src/routes/{marketing-email-ask,me,prompts}.ts`, `server/src/consent/{rules,marketing-email}.ts`, `server/src/moments/{catalog.json,eligibility.ts,ledger.ts}`, `server/src/repositories/{ports,prisma,memory}.ts`; tests `marketing-email-ask-mut2381.test.ts`, `store-contract-consents.ts`.
+
 ## 2026-12-22 - Server (MUT-2377, epic MUT-2316, ADR-728): the client's own marketing answer on the setup page
 - Why: Basel's pick on MUT-2337 (A + C): the accountant sets the box, the client answers for themselves when they claim, and theirs is what counts.
 - Server: `POST /v1/account-setup/claim-code` answers `marketingEmail` (on record, or null) once the code is right; the check never says it. `POST /v1/account-setup` takes `marketingEmail` on an accountant's link and records it in the redeem's transaction, source `setup_page`; absent keeps what is on record; other links ignore it.

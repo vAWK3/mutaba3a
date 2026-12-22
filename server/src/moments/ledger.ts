@@ -59,7 +59,7 @@ interface Reporter {
  * Best effort: the ledger never fails the request that triggered it (the answer itself is already stored). A failure is
  * logged; the rows are idempotent, so the next write of the same event lands once.
  */
-async function recordQuietly(store: Pick<LedgerStore, 'moments'>, rows: MomentEventRecord[], logger: Reporter | null): Promise<void> {
+export async function recordQuietly(store: Pick<LedgerStore, 'moments'>, rows: MomentEventRecord[], logger: Reporter | null): Promise<void> {
   if (rows.length === 0) return;
   try {
     await store.moments.record(rows);
