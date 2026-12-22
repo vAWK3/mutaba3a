@@ -88,10 +88,9 @@ export async function malafatAs(page: Page, person: MalafatPerson, options: { de
   await page.context().addCookies(cookies);
 }
 
-/** Sign-in › Sign in with Malafat › the office address › Continue: the browser goes to the stub and comes back. */
+/** /malafat › the office address › Continue: the browser goes to the stub and comes back. MUT-2319: the link left /sign-in; Malafat's own app opens this route. */
 export async function startMalafatSignIn(page: Page): Promise<void> {
-  await page.goto('/sign-in');
-  await page.getByRole('link', { name: 'Sign in with Malafat' }).click();
+  await page.goto('/malafat');
   await page.getByLabel('Your Malafat office address').fill(OFFICE.slug);
   await page.getByRole('button', { name: 'Continue to Malafat' }).click();
 }

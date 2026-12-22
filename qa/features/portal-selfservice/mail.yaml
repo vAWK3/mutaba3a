@@ -17,7 +17,7 @@ features:
     paths:
       - server/src/app.ts
     steps:
-      - Sign up in Arabic with a new business address
+      - Sign up in Arabic with a new business address, tick the terms and the marketing emails box (Product news goes only to a yes)
       - Open the signup mail
       - Turn images off and open it again
       - Press the mail's button

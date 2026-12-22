@@ -1,5 +1,5 @@
 import { test, expect } from '../../support/qa';
-import { address, chooseSignupPath, liveState, mailTo, newsMonth, outbox, passReceiptTour, runNewsJob, seedApprovedNews, setupLinkIn, skipSetupPasskey } from '../../support/selfService';
+import { address, chooseSignupPath, liveState, mailTo, newsMonth, outbox, passReceiptTour, runNewsJob, seedApprovedNews, setupLinkIn, skipSetupPasskey, submitSignup, declineMarketingAsk } from '../../support/selfService';
 import { stubTurnstile } from '../../support/turnstile';
 
 /**
@@ -20,10 +20,10 @@ test('The Arabic signup mail is on brand, its pictures load from the portal, and
   const email = address('mail-frame');
   const origin = liveState().origin;
 
-  await step('Sign up in Arabic with a new business address', async () => {
+  await step('Sign up in Arabic with a new business address, saying yes to marketing emails (Product news goes to a yes, ADR-724)', async () => {
     await page.goto('/signup');
-    await page.getByLabel('البريد الإلكتروني').fill(email);
-    await page.getByRole('button', { name: 'متابعة' }).click();
+    await page.getByLabel('البريد الإلكتروني', { exact: true }).fill(email);
+    await submitSignup(page, 'ar', { marketing: true });
     await expect(page.getByText(email)).toBeVisible();
   });
 
@@ -78,7 +78,6 @@ test('The Arabic signup mail is on brand, its pictures load from the portal, and
   await step('Open a product-news mail sample: the sender line, an unsubscribe link, no action button', async () => {
     // MUT-1233: the same frame carries the monthly product news. Signing up only issued a setup link; the person (a recipient: ACTIVE) exists once /setup is finished, so finish it on the password screen the step above ends on, then the job reaches the address.
     await page.getByLabel('كلمة المرور الجديدة').fill(PASSWORD);
-    await page.getByRole('checkbox', { name: /شروط الخدمة/ }).check();
     await page.getByRole('button', { name: 'أنشئ الحساب' }).click();
     await skipSetupPasskey(page, 'ar');
     const month = newsMonth();
@@ -103,15 +102,15 @@ test("An Arabic account's closing mail faces its directional art right to left",
 
   await step('Sign up in Arabic with a webmail address and finish /setup: it opens at once', async () => {
     await page.goto('/signup');
-    await page.getByLabel('البريد الإلكتروني').fill(email);
-    await page.getByRole('button', { name: 'متابعة' }).click();
+    await page.getByLabel('البريد الإلكتروني', { exact: true }).fill(email);
+    await submitSignup(page, 'ar');
     await expect(page.getByText(email)).toBeVisible();
     await page.goto(setupLinkIn(await mailTo(email, 'finish-signup')));
     await chooseSignupPath(page, 'ar', 'private');
     await page.getByLabel('كلمة المرور الجديدة').fill(PASSWORD);
-    await page.getByRole('checkbox', { name: /شروط الخدمة/ }).check();
     await page.getByRole('button', { name: 'أنشئ الحساب' }).click();
     await skipSetupPasskey(page, 'ar');
+    await declineMarketingAsk(page, 'ar');
     // MUT-788: the private path is the receipt tour; its last screen opens capture, then Home is a click away
     await passReceiptTour(page, 'ar');
     await page.goto('/');
@@ -144,15 +143,15 @@ test('A new account gets one Arabic welcome with three first steps and the store
 
   await step('Sign up in Arabic with a business address and finish /setup', async () => {
     await page.goto('/signup');
-    await page.getByLabel('البريد الإلكتروني').fill(email);
-    await page.getByRole('button', { name: 'متابعة' }).click();
+    await page.getByLabel('البريد الإلكتروني', { exact: true }).fill(email);
+    await submitSignup(page, 'ar');
     await expect(page.getByText(email)).toBeVisible();
     await page.goto(setupLinkIn(await mailTo(email, 'finish-signup')));
     await chooseSignupPath(page, 'ar', 'private');
     await page.getByLabel('كلمة المرور الجديدة').fill(PASSWORD);
-    await page.getByRole('checkbox', { name: /شروط الخدمة/ }).check();
     await page.getByRole('button', { name: 'أنشئ الحساب' }).click();
     await skipSetupPasskey(page, 'ar');
+    await declineMarketingAsk(page, 'ar');
   });
 
   const welcome = await mailTo(email, 'welcome');
@@ -217,15 +216,15 @@ test("The welcome's step links open the add-client drawer and Owed on the first 
 
   await step('Sign up and finish /setup, then open the welcome from the outbox', async () => {
     await page.goto('/signup');
-    await page.getByLabel('البريد الإلكتروني').fill(email);
-    await page.getByRole('button', { name: 'متابعة' }).click();
+    await page.getByLabel('البريد الإلكتروني', { exact: true }).fill(email);
+    await submitSignup(page, 'ar');
     await expect(page.getByText(email)).toBeVisible();
     await page.goto(setupLinkIn(await mailTo(email, 'finish-signup')));
     await chooseSignupPath(page, 'ar', 'private');
     await page.getByLabel('كلمة المرور الجديدة').fill(PASSWORD);
-    await page.getByRole('checkbox', { name: /شروط الخدمة/ }).check();
     await page.getByRole('button', { name: 'أنشئ الحساب' }).click();
     await skipSetupPasskey(page, 'ar');
+    await declineMarketingAsk(page, 'ar');
     await mailTo(email, 'welcome');
   });
 

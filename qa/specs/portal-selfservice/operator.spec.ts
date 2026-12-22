@@ -1212,7 +1212,7 @@ test('Operator › Product news: write a draft, preview it per language, approve
   await chooseLanguage(page, 'en');
   await operator(page);
   const reader = address('news-reader');
-  await operatorAccount(reader, 'ar', PASSWORD);
+  await operatorAccount(reader, 'ar', PASSWORD, 'Nour Haddad', { marketingEmail: true });
   const month = newsMonth();
   const issue = page.locator(`[data-issue="${month}"]`);
 

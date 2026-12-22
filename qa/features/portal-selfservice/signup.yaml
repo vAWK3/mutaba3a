@@ -28,14 +28,14 @@ features:
       - src/hosted/components/TimezoneChoice.tsx
     steps:
       - Open /signup with no language chosen
-      - Type a new address on a business domain and press Continue
+      - Tick the terms, type a new address on a business domain and press Next (MUT-2319)
       - Open the link in the mail
       - Open the link: the choice comes first; press For a business (MUT-788)
-      - Type a password, tick the terms and press Create account; on the passkey step (MUT-619) press Not now
+      - Type a password and press Create account; on the passkey step (MUT-619) press Not now, on the marketing ask (MUT-2378) press No thanks
       - Fill the business screen (name, address, city, country) and press Continue
       - Again in English
     expect:
-      - The page is Arabic, right to left, and says the terms come with the password
+      - The page is Arabic, right to left, with the terms box beside the address
       - '"Check your email" names the address; the mail is in the page''s language'
       - /setup opens on "What will you track?" (MUT-788); after the choice it says "Finish creating your account", with the address read-only and no name, currency or time zone
       - The person lands signed in on the new business's Home, on Starter with no trial step (TD-371, STARTER_PLAN on)
@@ -56,7 +56,7 @@ features:
   - id: check-refused
     title: When the bot check can't run, or the server refuses its token, the page says so and keeps the typed address; nothing is sent while the check failed
     steps:
-      - Open /signup while the check fails (the always-fail key's behaviour), type an address and press Continue
+      - Open /signup while the check fails (the always-fail key's behaviour), tick the terms, type an address and press Next
       - Open it again with the check passing, and have the server refuse the token once
     expect:
       - The widget's failure offers Try again and the support address; no request is sent
@@ -138,7 +138,7 @@ features:
       - Press Solo
     expect:
       - Under the form, the Monthly and Yearly switch, the currency switch, four plan rows (Starter free, Solo recommended, Business, Firm) and «המחירים אינם כוללים מע״מ», right to left, nothing scrolling sideways
-      - The button says «המשך עם Solo»
+      - The button says «ממשיכים עם Solo»
   - id: site-acquisition
     title: 'A sign-up opened from a site tool link records the page, the site language and the source on the account, cookieless; the parameters leave the address at once (MUT-2266, MUT-2268)'
     tier: secondary
