@@ -12625,3 +12625,8 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 4. Not added: an "Other" contact kind (needs a server channel, a log enum and a migration), and the quote line "Quote 0012 · accepted" (the API gives no quote number; no such string is in the code).
 **Known limit.** "File closed" follows the chase card: a customer who paid and is late again reads File closed until Reopen.
 **Consequences.** No migration, no new flag, no new analytics event.
+
+## ADR-733 (2026-12-21): Manual forwards need To/Cc to name receipts@, signed only where the provider signs it (amends ADR-390 D3)
+**Decision.** A manual forward files when DMARC passes, the From is a live sender, an aligned DKIM signature passes (SPF alone never files: `no_signature`) and To or Cc names receipts@. Where the signature covers To or Cc, only the signed (last) instance counts, so a To added on top of a re-sent mail does not. Where none does (Exchange Online signs From, Subject, Date, Message-ID), the header is taken as written and the log says `to_unsigned` with the signed header names. A Bcc-only forward still does not file.
+**Why.** Microsoft 365 senders could never file by forward. The replay the rule stopped needs a genuine old signed mail of the person's; it files once per profile (Message-ID) and lands in To review, so Basel (2026-12-21) accepted it.
+**Consequences.** `NOT_ADDRESSED` and the `to_unsigned` filing log `reason` and `signed`. Revisit if `signed` shows a provider that signs To and is bypassed, or replays appear.

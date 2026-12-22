@@ -1,0 +1,62 @@
+import { generateKeyPairSync } from 'node:crypto';
+import { dkimSign } from 'mailauth';
+import { describe, expect, it } from 'vitest';
+import { senderEmailKey } from '../../../receipt-email/senders.js';
+import { attribute } from '../attribute.js';
+import type { ResolveTxt } from '../auth.js';
+import { splitMessage, toBinary } from '../mime.js';
+
+/** Exchange Online signs From, Subject, Date and Message-ID but not To or Cc (2026-12-21): a manual forward still files, and the log says so. */
+
+const key = generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'der' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
+const resolveTxt: ResolveTxt = async (name) => {
+  if (name === 'selector1._domainkey.firm.example') return [[`v=DKIM1; k=rsa; p=${key.publicKey.toString('base64')}`]];
+  if (name === '_dmarc.firm.example') return [['v=DMARC1; p=reject']];
+  throw Object.assign(new Error('ENOTFOUND'), { code: 'ENOTFOUND' });
+};
+const liveSender = async (k: string) => (k === senderEmailKey('basel@firm.example') ? 'basel' : null);
+const ctx = { resolveTxt, liveSender, autoForward: true };
+const envelope = { from: 'basel@firm.example', to: 'receipts@mtb3a.cloud' };
+
+/** `prepended` is added above the signed headers after signing, as a re-sender would. */
+async function forward(to: string, headerFields: string, { sign = true, prepended = '' } = {}): Promise<ReturnType<typeof splitMessage>> {
+  const mail = `From: Basel <basel@firm.example>\r\nTo: ${to}\r\nSubject: Fwd: receipt\r\nDate: Tue, 1 Dec 2026 09:00:00 +0200\r\nMessage-ID: <m1@x>\r\n\r\nHello\r\n`;
+  const r = await dkimSign(mail, { signatureData: [{ signingDomain: 'firm.example', selector: 'selector1', privateKey: key.privateKey, headerList: headerFields.split(':') }] });
+  const cf = 'Authentication-Results: mx.cloudflare.net; dkim=pass header.d=firm.example; spf=pass smtp.mailfrom=firm.example; dmarc=pass header.from=firm.example\r\n';
+  return splitMessage(toBinary(Buffer.from(`${cf}${sign ? r.signatures : ''}${prepended}${mail}`, 'utf8')));
+}
+
+describe('manual forward from a provider that does not sign To', () => {
+  it('files, marked to_unsigned, with the signed header names', async () => {
+    const r = await attribute(await forward('receipts@mtb3a.cloud', 'from:subject:date:message-id'), envelope, ctx);
+    expect(r).toMatchObject({ outcome: 'FILE', mode: 'MANUAL', toUnsigned: true, signed: ['date', 'from', 'message-id', 'subject'] });
+  });
+
+  it('files without the mark when the signature covers To', async () => {
+    const r = await attribute(await forward('receipts@mtb3a.cloud', 'from:to:subject:date:message-id'), envelope, ctx);
+    expect(r).toMatchObject({ outcome: 'FILE', mode: 'MANUAL' });
+    expect((r as { toUnsigned?: boolean }).toUnsigned).toBeUndefined();
+  });
+
+  it('does not file a mail no aligned signature covers, even when DMARC passes on SPF', async () => {
+    const r = await attribute(await forward('receipts@mtb3a.cloud', 'from:subject:date:message-id', { sign: false }), envelope, ctx);
+    expect(r).toMatchObject({ outcome: 'NOT_ADDRESSED', reason: 'no_signature', signed: [] });
+  });
+
+  it('does not file a re-sent signed mail with a To added above the signed one', async () => {
+    const msg = await forward('client@other.example', 'from:to:subject:date:message-id', { prepended: 'To: receipts@mtb3a.cloud\r\n' });
+    const r = await attribute(msg, envelope, ctx);
+    expect(r).toMatchObject({ outcome: 'NOT_ADDRESSED', reason: 'not_named' });
+  });
+
+  it('does not file a signed mail whose body was changed', async () => {
+    const msg = await forward('receipts@mtb3a.cloud', 'from:subject:date:message-id');
+    const r = await attribute({ ...msg, body: `${msg.body}changed\r\n` }, envelope, { ...ctx, resolveTxt });
+    expect(r).toMatchObject({ outcome: 'NOT_ADDRESSED', reason: 'no_signature' });
+  });
+
+  it('does not file when To names someone else (a Bcc), and says why', async () => {
+    const r = await attribute(await forward('client@other.example', 'from:subject:date:message-id'), envelope, ctx);
+    expect(r).toMatchObject({ outcome: 'NOT_ADDRESSED', reason: 'not_named', signed: ['date', 'from', 'message-id', 'subject'] });
+  });
+});

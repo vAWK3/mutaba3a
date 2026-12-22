@@ -1,3 +1,9 @@
+## 2026-12-21 - Server (ADR-733): a manual forward from Microsoft 365 files; `not_addressed` says why
+- Why: Basel forwarded two receipts from basel@sader-law.com (Exchange Online) to his Sader Law Firm profile and nothing filed. Production log: `outcome: not_addressed`. ADR-390 D3 required the aligned DKIM signature to cover To/Cc; Exchange Online's signature leaves them out, and the refusal stored nothing and told no one.
+- What: `attribute.ts` rule 2 now files when To/Cc names receipts@, DMARC passes and an aligned DKIM signature passes (without one: `no_signature`; where To/Cc is signed, only the signed instance counts), marked `toUnsigned` where no aligned signature covers To/Cc (the header is taken as written). A forward that does not name receipts@ (Bcc) is still `NOT_ADDRESSED`. The log line carries `reason` (`not_named`, `to_unsigned`) and `signed`, the header names (never values) the aligned signature covers, so the next provider shows what it signs.
+- Files: `server/src/email/inbound/{attribute,pipeline,outcomes}.ts`, `__tests__/attribute-exchange.test.ts`.
+- Not done: no notice to the sender when a forward is refused (still silent); the cause is confirmed by the `signed` field on the next Microsoft 365 forward, not by headers (the raw mail is gone).
+
 ## 2026-12-22 - Portal (MUT-2387, epic MUT-2025, ADR-730): "Show without document" on Income and Expenses
 - Why: Basel's decision and pick (layout A): documents stay first; a switch, off by default and remembered per page, person and profile on the device, mixes undocumented records into the same list by date, each marked.
 - Income reads `/v1/income/amounts` while on (export passes `undocumented=with`); Expenses drops `receipt=with`. The Without document / Without receipt row is hidden then. No switch signed out, for a submitter or on the client page.

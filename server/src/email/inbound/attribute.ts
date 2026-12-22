@@ -9,8 +9,12 @@ import { allHeaders, bodyText, firstHeader, headerText, htmlToText, parseMime, t
  *      verdict (only the MX can check it); DKIM, DMARC and ARC we recompute; DMARC must pass in both.
  *   1. Gmail's forwarding confirmation (MUT-1088 stores it): From forwarding-noreply@google.com, DKIM d=google.com over
  *      From and Subject, DMARC pass, the requester a live sender, and a link on a Google host.
- *   2. Manual forward: one From, aligned DMARC pass, the From's key is a live sender, AND the aligned signature covers
- *      To or Cc naming receipts@mtb3a.cloud (stops a re-sent old signed mail; a Bcc-only forward does not file).
+ *   2. Manual forward: one From, aligned DMARC pass, the From's key is a live sender, an aligned DKIM signature that
+ *      passes (SPF alone never files), AND To or Cc names receipts@mtb3a.cloud (a Bcc-only forward does not file). Where
+ *      the signature covers To/Cc, the signed header is what is checked, so a To added on top of a re-sent old mail does
+ *      not count. Where it covers neither (Exchange Online signs From, Subject, Date and Message-ID only; Basel,
+ *      2026-12-21, ADR-390 D3 amended by ADR-733) the header is taken as written: a replay then needs a genuine old
+ *      signed mail of the person's, files once per profile (Message-ID) and lands in To review.
  *   3. Gmail automatic forward: the envelope `<user>+caf_=receipts=mtb3a.cloud@<domain>`, Cloudflare's SPF pass for that
  *      domain, a valid ARC chain whose latest seal is google.com, and `<user>@<domain>` a live sender. Identity from
  *      the envelope only, never X-Forwarded-For.
@@ -23,10 +27,10 @@ import { allHeaders, bodyText, firstHeader, headerText, htmlToText, parseMime, t
 export type AttributionMode = 'MANUAL' | 'AUTO';
 
 export type Attribution<S> =
-  | { outcome: 'FILE'; mode: AttributionMode; sender: S; checks: AttributionChecks }
+  | { outcome: 'FILE'; mode: AttributionMode; sender: S; checks: AttributionChecks; /** Manual only: the aligned signature does not cover To/Cc (Exchange Online), so the naming of receipts@ is unsigned. */ toUnsigned?: boolean; signed?: string[] }
   | { outcome: 'GMAIL_CONFIRMATION'; sender: S; requester: string; code: string; url: string; checks: AttributionChecks }
-  /** The From is a live sender, but the signature doesn't cover To/Cc naming us (a Bcc, or a re-sent old mail). */
-  | { outcome: 'NOT_ADDRESSED'; sender: S; checks: AttributionChecks }
+  /** The From is a live sender, but To/Cc doesn't name us (a Bcc, or a re-sent old mail), or no aligned signature passed. */
+  | { outcome: 'NOT_ADDRESSED'; sender: S; checks: AttributionChecks; reason: 'not_named' | 'no_signature'; signed: string[] }
   | { outcome: 'UNKNOWN_SENDER' | 'SPOOFED' | 'AUTO_UNATTRIBUTABLE' | 'REFUSED'; reason: string; checks?: AttributionChecks };
 
 /** Codes only: never an address, a subject or a body (plan D9). */
@@ -152,10 +156,16 @@ export async function attribute<S>(msg: Message, envelope: Envelope, ctx: Attrib
   if (dmarcPass && from.error === undefined) {
     const sender = await ctx.liveSender(senderEmailKey(from.address), from.address);
     if (sender) {
-      const signedToUs =
-        dkim.some((d) => d.result === 'pass' && orgDomain(d.d) === orgDomain(from.domain) && (d.h.includes('to') || d.h.includes('cc'))) &&
-        ['to', 'cc'].some((k) => allHeaders(msg, k).some((h) => namesUs(h.value)));
-      return signedToUs ? { outcome: 'FILE', mode: 'MANUAL', sender, checks } : { outcome: 'NOT_ADDRESSED', sender, checks };
+      const aligned = dkim.filter((d) => d.result === 'pass' && orgDomain(d.d) === orgDomain(from.domain));
+      const signed = [...new Set(aligned.flatMap((d) => d.h))].filter((h) => /^[a-z0-9-]{1,30}$/.test(h)).sort().slice(0, 16);
+      if (aligned.length === 0) return { outcome: 'NOT_ADDRESSED', sender, checks, reason: 'no_signature', signed };
+      // DKIM signs a header's LAST instance (RFC 6376 §5.4.2): where To/Cc is covered, only that one counts.
+      const covered = ['to', 'cc'].filter((k) => aligned.some((d) => d.h.includes(k)));
+      const named = covered.length
+        ? covered.some((k) => namesUs(allHeaders(msg, k).at(-1)?.value ?? ''))
+        : ['to', 'cc'].some((k) => allHeaders(msg, k).some((h) => namesUs(h.value)));
+      if (!named) return { outcome: 'NOT_ADDRESSED', sender, checks, reason: 'not_named', signed };
+      return { outcome: 'FILE', mode: 'MANUAL', sender, checks, signed, ...(covered.length ? {} : { toUnsigned: true }) };
     }
     // Not a sender: it may still be a Gmail auto-forward of a shop's mail (the shop's DMARC passes too). Fall through.
   }
