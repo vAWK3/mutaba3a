@@ -367,5 +367,5 @@ features:
       - Open the office Team as a partner
       - Open it as staff
     expect:
-      - Each member shows how many clients they manage, and the partner can Invite
+      - The page is titled Team, each member shows how many clients they manage, and the partner can Invite
       - Staff see both members and no Invite

@@ -597,7 +597,7 @@ test('An accountant sets up their office from the desk and opens its Team', { ta
   await step('Open the office Team from the desk', async () => {
     await page.getByTestId('office-team-open').click();
     await expect(page).toHaveURL(/\/firm$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Members' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Team' })).toBeVisible();
     await expect(page.getByTestId('member-row')).toContainText('Nour Haddad');
     await expect(page.getByTestId('member-client-count')).toHaveText('0 clients');
   });
