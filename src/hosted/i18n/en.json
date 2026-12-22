@@ -6750,6 +6750,7 @@
       }
     },
     "desk": {
+      "marketingAgreed": "Client agreed to marketing emails",
       "add": "Add client",
       "filters": {
         "label": "Show",

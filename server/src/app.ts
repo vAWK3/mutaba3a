@@ -1574,7 +1574,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', needsReceiptRoutes(store, vatAtRiskRates ? { rates: vatAtRiskRates } : null));
   // MUT-1651 (ADR-497): Income's Without document bucket, before the income routes so `without-document` is never read as an income id.
   app.route('/', incomeWithoutDocumentRoutes(store));
-  // MUT-2386 (ADR-729): Income with the amounts no document stands for; before the income routes, as above.
+  // MUT-2386 (ADR-730): Income with the amounts no document stands for; before the income routes, as above.
   app.route('/', incomeAmountRoutes(store));
   // MUT-1060: the books check's report, always in the contract; the dark-launch table answers 404 while BOOKS_CHECK is off.
   // FX rates are read and cached on the store beneath the guard.

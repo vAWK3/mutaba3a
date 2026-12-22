@@ -2232,6 +2232,9 @@ export const api = {
     request<Schemas['ProvisionedLink']>('POST', `/v1/accountant/customers/${encodeURIComponent(userId)}/link`, { idempotencyKey }),
   changeCustomerEmail: (userId: string, email: string, idempotencyKey: string) =>
     request<Schemas['ProvisionedLink']>('PUT', `/v1/accountant/customers/${encodeURIComponent(userId)}/email`, { body: { email }, idempotencyKey }),
+  /** MUT-2337 (ADR-728): what the customer told the accountant about marketing email; 403 CUSTOMER_CLAIMED after the claim. */
+  setCustomerMarketingEmail: (userId: string, on: boolean) =>
+    request<Schemas['ProvisionedMarketingEmail']>('PUT', `/v1/accountant/customers/${encodeURIComponent(userId)}/marketing-email`, { body: { on } }),
   /** MUT-1353 (ADR-469): Change length of the trial this accountant gave; `days` counts from the trial's first day. */
   changeCustomerTrial: (userId: string, days: number, idempotencyKey: string) =>
     request<Schemas['DeskTrial']>('PUT', `/v1/accountant/customers/${encodeURIComponent(userId)}/trial`, { body: { days }, idempotencyKey }),

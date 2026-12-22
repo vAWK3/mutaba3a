@@ -3,6 +3,9 @@
 - Routes (`server/src/__tests__/routes-income-amounts.test.ts`): merge and paging across a tie day, filters and counts, partial / settle / write-off, outside invoice, 404s, read grants, export on and off, the expense rows' `backing.awaiting`.
 - Store contract (`store-contract-issuing.ts`): `dueInputs` fields, memory and Postgres. Recorded flows come with MUT-2387 / MUT-2388.
 
+## MUT-2337 (the marketing-email choice on a client's account, portal)
+- `client-books/__tests__/DeskCustomers.test.tsx` ("marketing consent for a client": sent only when on; drawer change by keyboard; failed save; gone when claimed or answered). `auth/__tests__/SetupClaim.test.tsx` (the box starts as recorded, the client's change is sent, no box and no field without a record). QA `portal.accountant-desk.marketing-consent`, `portal.setup.claim-marketing`: written, never run (sprint mode).
+
 ## MUT-2381 (one more marketing-email ask after sign-up, server)
 - Server: `marketing-email-ask-mut2381.test.ts` (AC1-AC9). Both stores: `store-contract-consents.ts` (two devices at once, accept twice, after a decline, after Settings changed the answer).
 - Root: `analytics-taxonomy.test.ts` (2.231.0), `moments-catalog.test.ts` (1.15.0). Release-QA: with MUT-2378.
@@ -7127,3 +7130,6 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 
 ## No advertisement label (MUT-2050)
 - `server/src/email/__tests__/no-advert-label.test.ts` renders every template id and variant in ar/en/he and asserts no label in subject or text. Recorded flows `operator` (product news) and `mail` specs assert the same; not re-run (sprint mode).
+
+## Mail kinds and one-click (MUT-2051)
+- `server/src/email/__tests__/mail-kinds.test.ts`: every template has a kind; optional ones render their footer link in ar/en/he and are only sent by code that signs `unsubscribeHeaders`; essential and internal ones render no mail-off link. `vat-periods/__tests__/run.test.ts` (headers, footer, opted-out owner, opted-out accountant), `__tests__/routes-accountant-sweep.test.ts` (digest headers, opted-out accountant, setup reminder carries none), `__tests__/mail-prefs.test.ts` (one-click event). QA feature `one-click-optional` is manual.

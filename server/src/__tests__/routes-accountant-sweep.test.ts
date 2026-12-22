@@ -76,11 +76,29 @@ describe('POST /jobs/v1/accountants/unclaimed-sweep (MUT-767)', () => {
     const [digest] = mailsTo(h, accountant.email, 'accountant-unclaimed-digest');
     expect(digest!.subject).toBe('1 client hasn’t claimed their MTB3A account');
     expect(digest!.text).not.toContain(c.email);
+    // MUT-2051: an optional mail: the one-click pair and the footer link, both for accountant-notices
+    expect(digest!.headers?.['List-Unsubscribe']).toContain('mail=accountant-notices');
+    expect(digest!.headers?.['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
+    expect(digest!.text).toMatch(/\/mail-off\?mail=accountant-notices#[\w.-]+/);
+    // the customer's own setup reminder is essential: no unsubscribe
+    expect(reminders[1]!.headers?.['List-Unsubscribe']).toBeUndefined();
 
     const res = await h.app.request('/v1/account-setup', json({ token: tokenOf(reminders[1]!.text), password: 'a-long-enough-password', acceptedTermsVersion: CURRENT_TERMS.version, claimCode: c.code }, SAME_ORIGIN));
     expect(res.status).toBe(200);
     at(h, 10, t0);
     expect(await read(await sweep(h))).toMatchObject({ looked: 0, reminded: 0 });
+  });
+
+  it('sends no digest to an accountant who turned accountant notices off, and still reminds the customer (MUT-2051)', async () => {
+    const h = accountantHarness({ accountantProvisioning: true });
+    const t0 = h.now().getTime();
+    const accountant = await approved(h);
+    await h.store.users.setMailCategory(accountant.userId, 'accountantNotices', true, h.now());
+    const c = await customer(h, accountant);
+    at(h, 3, t0);
+    expect(await read(await sweep(h))).toMatchObject({ reminded: 1, digests: 0 });
+    expect(mailsTo(h, accountant.email, 'accountant-unclaimed-digest')).toHaveLength(0);
+    expect(mailsTo(h, c.email, 'customer-setup')).toHaveLength(2);
   });
 
   it('sends one digest per accountant for several customers, and none on a day with nothing to say', async () => {

@@ -1,5 +1,5 @@
 /**
- * MUT-2386 (epic MUT-2025, ADR-729): the Owed and Received money no document stands for, which "Show without document"
+ * MUT-2386 (epic MUT-2025, ADR-730): the Owed and Received money no document stands for, which "Show without document"
  * mixes into the Income list. Pure: the route hands it the due inputs (ADR-270) with what is already documented.
  *
  * Money is shown once: every allocation is counted with its Owed, so a payment is a row only for what it has not

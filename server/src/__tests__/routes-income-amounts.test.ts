@@ -3,7 +3,7 @@ import { MemoryAttachmentStorage } from '../attachments/storage.js';
 import { ADMIN, businessOf, idem, issuingHarness, json, person, read, setIssuesElsewhere, shared, type Loose } from './helpers/accountants.js';
 
 /**
- * MUT-2386 (epic MUT-2025, ADR-729): `GET /v1/income/amounts`, the documents of `billing=true` and the Owed and Received
+ * MUT-2386 (epic MUT-2025, ADR-730): `GET /v1/income/amounts`, the documents of `billing=true` and the Owed and Received
  * no document stands for, in one date order. Today is 2026-11-06 in this harness.
  */
 const PDF = new TextEncoder().encode('%PDF-1.4\n% an invoice issued elsewhere\n%%EOF');

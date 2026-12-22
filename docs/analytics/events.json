@@ -1,5 +1,5 @@
 {
-  "version": "2.232.0",
+  "version": "2.233.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -38,7 +38,7 @@
     },
     "undocumented_shown_changed": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-2386 (epic MUT-2025, ADR-729, contract 2.232.0): the person turned \"Show without document\" on or off on Income or Expenses (MUT-2387, MUT-2388). Never an amount, a name or a count.",
+      "description": "MUT-2386 (epic MUT-2025, ADR-730, contract 2.233.0): the person turned \"Show without document\" on or off on Income or Expenses (MUT-2387, MUT-2388). Never an amount, a name or a count.",
       "properties": {
         "page": { "type": "enum", "values": ["income", "expenses"], "description": "Which list." },
         "on": { "type": "boolean", "description": "Whether the switch is now on." }
@@ -3381,6 +3381,13 @@
       "properties": {
         "step": { "type": "enum", "values": ["shown", "accepted", "declined"], "description": "shown = the screen appeared; accepted = the yes was tapped; declined = the no was tapped." },
         "surface": { "type": "enum", "values": ["portal", "ios", "android"], "description": "Where: the portal or the phone (X-App-Platform)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "mail_one_click_unsubscribed": {
+      "description": "MUT-2051 (epic MUT-2048, ADR-729): a mail client's one-click unsubscribe (RFC 8058, the List-Unsubscribe header) was accepted for one mail. Sent by the API from a production API only (ADR-236); the mail-off page's own opt-out is the portal's `mail_prefs_changed`. No person, address or token.",
+      "properties": {
+        "mail": { "type": "enum", "values": ["offers", "monthly_summary", "accountant_notices", "period_notices", "daily_checkin", "pilot_end", "product_news", "document_notices"], "description": "Which mail the header belonged to (the mail-off page's name, with underscores)." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },

@@ -2102,7 +2102,7 @@ const customerSetupCancelled: Copy<'customer-setup-cancelled'> = {
 
 /** MUT-767 (ADR-300): the accountant's daily digest of clients who have not claimed. Counts only. */
 const accountantUnclaimedDigest: Copy<'accountant-unclaimed-digest'> = {
-  en: ({ waiting, removingSoon, deskLink }) => ({
+  en: ({ waiting, removingSoon, deskLink, offLink }) => ({
     subject: waiting === 1 ? '1 client hasn’t claimed their MTB3A account' : `${waiting} clients haven’t claimed their MTB3A accounts`,
     preheader: removingSoon > 0 ? `${removingSoon} removed within a week unless they claim or pay.` : 'Send them a new link from your desk.',
     headline: 'Clients waiting to claim',
@@ -2111,8 +2111,9 @@ const accountantUnclaimedDigest: Copy<'accountant-unclaimed-digest'> = {
       ...(removingSoon > 0 ? [[removingSoon === 1 ? '1 of them hasn’t paid and is removed within a week.' : `${removingSoon} of them haven’t paid and are removed within a week.`]] : []),
     ],
     action: { label: 'Open my desk', href: deskLink },
+    optOut: categoryOptOut('en', offLink),
   }),
-  ar: ({ waiting, removingSoon, deskLink }) => ({
+  ar: ({ waiting, removingSoon, deskLink, offLink }) => ({
     subject: waiting === 1 ? 'عميل واحد لم يستلم حسابه في متابعة بعد' : `${waiting} من عملائك لم يستلموا حساباتهم في متابعة بعد`,
     preheader: removingSoon > 0 ? `${removingSoon} منها تُحذف خلال أسبوع ما لم يُستلم أو يُدفع.` : 'أرسل لهم رابطًا جديدًا من مكتبك.',
     headline: 'عملاء بانتظار استلام حساباتهم',
@@ -2121,8 +2122,9 @@ const accountantUnclaimedDigest: Copy<'accountant-unclaimed-digest'> = {
       ...(removingSoon > 0 ? [[removingSoon === 1 ? 'واحد منها غير مدفوع ويُحذف خلال أسبوع.' : `${removingSoon} منها غير مدفوعة وتُحذف خلال أسبوع.`]] : []),
     ],
     action: { label: 'فتح مكتبي', href: deskLink },
+    optOut: categoryOptOut('ar', offLink),
   }),
-  he: ({ waiting, removingSoon, deskLink }) => ({
+  he: ({ waiting, removingSoon, deskLink, offLink }) => ({
     subject: waiting === 1 ? 'הגדרת החשבון של לקוח אחד טרם הושלמה ב-MTB3A' : `הגדרת החשבונות של ${waiting} לקוחות טרם הושלמה ב-MTB3A`,
     preheader: removingSoon > 0 ? `${removingSoon} מהם יוסרו תוך שבוע, אלא אם יושלם החשבון או ישולם.` : 'שלחו להם קישור חדש מהשולחן שלכם.',
     headline: 'לקוחות ממתינים להשלמת החשבון',
@@ -2131,6 +2133,7 @@ const accountantUnclaimedDigest: Copy<'accountant-unclaimed-digest'> = {
       ...(removingSoon > 0 ? [[removingSoon === 1 ? 'אחד מהם לא שולם ויוסר תוך שבוע.' : `${removingSoon} מהם לא שולמו ויוסרו תוך שבוע.`]] : []),
     ],
     action: { label: 'פתיחת השולחן', href: deskLink },
+    optOut: categoryOptOut('he', offLink),
   }),
 };
 
@@ -2143,7 +2146,7 @@ function vatPeriodLabel(period: TemplateVars['vat-period-client']['period'], loc
 }
 
 const vatPeriodClient: Copy<'vat-period-client'> = {
-  en: ({ period, dueOn, link, reminder }) => {
+  en: ({ period, dueOn, link, reminder, offLink }) => {
     const label = vatPeriodLabel(period, 'en');
     return {
       subject: reminder ? `Reminder: all receipts for ${label} sent?` : `All receipts for ${label} sent?`,
@@ -2151,9 +2154,10 @@ const vatPeriodClient: Copy<'vat-period-client'> = {
       headline: `All receipts for ${label} sent?`,
       intro: [[dueOn ? `VAT for ${label} is due ${mailDay(dueOn, 'en')}.` : `${label} has ended.`], ['Send every receipt, then tap Done.']],
       action: { label: 'Open MTB3A', href: link },
+      optOut: categoryOptOut('en', offLink),
     };
   },
-  ar: ({ period, dueOn, link, reminder }) => {
+  ar: ({ period, dueOn, link, reminder, offLink }) => {
     const label = vatPeriodLabel(period, 'ar');
     return {
       subject: reminder ? `تذكير: هل أُرسلت كل إيصالات ${label}؟` : `هل أُرسلت كل إيصالات ${label}؟`,
@@ -2161,9 +2165,10 @@ const vatPeriodClient: Copy<'vat-period-client'> = {
       headline: `هل أُرسلت كل إيصالات ${label}؟`,
       intro: [[dueOn ? `موعد ضريبة القيمة المضافة عن ${label}: ${mailDay(dueOn, 'ar')}.` : `انتهت فترة ${label}.`], ['أرسل كل الإيصالات ثم اضغط «تم».']],
       action: { label: 'فتح متابعة', href: link },
+      optOut: categoryOptOut('ar', offLink),
     };
   },
-  he: ({ period, dueOn, link, reminder }) => {
+  he: ({ period, dueOn, link, reminder, offLink }) => {
     const label = vatPeriodLabel(period, 'he');
     return {
       subject: reminder ? `תזכורת: האם כל הקבלות ל-${label} נשלחו?` : `האם כל הקבלות ל-${label} נשלחו?`,
@@ -2171,31 +2176,35 @@ const vatPeriodClient: Copy<'vat-period-client'> = {
       headline: `האם כל הקבלות ל-${label} נשלחו?`,
       intro: [[dueOn ? `מע״מ ל-${label} לתשלום עד ${mailDay(dueOn, 'he')}.` : `תקופת ${label} הסתיימה.`], ['שלחו את כל הקבלות, ואז לחצו על “סיום”.']],
       action: { label: 'פתיחת MTB3A', href: link },
+      optOut: categoryOptOut('he', offLink),
     };
   },
 };
 
 const vatPeriodAccountantDigest: Copy<'vat-period-accountant-digest'> = {
-  en: ({ ended, deskLink }) => ({
+  en: ({ ended, deskLink, offLink }) => ({
     subject: ended === 1 ? 'A VAT period ended for 1 client' : `VAT periods ended for ${ended} clients`,
     preheader: 'Open your desk to see who has sent receipts.',
     headline: 'VAT periods ended',
     intro: [[ended === 1 ? 'A VAT period ended for 1 client.' : `VAT periods ended for ${ended} clients.`]],
     action: { label: 'Open my desk', href: deskLink },
+    optOut: categoryOptOut('en', offLink),
   }),
-  ar: ({ ended, deskLink }) => ({
+  ar: ({ ended, deskLink, offLink }) => ({
     subject: ended === 1 ? 'انتهت فترة ضريبة القيمة المضافة لعميل واحد' : `انتهت فترة ضريبة القيمة المضافة لـ${ended} من عملائك`,
     preheader: 'افتح مكتبك لترى من أرسل إيصالاته.',
     headline: 'فترات ضريبة منتهية',
     intro: [[ended === 1 ? 'انتهت فترة ضريبة القيمة المضافة لعميل واحد.' : `انتهت فترة ضريبة القيمة المضافة لـ${ended} من عملائك.`]],
     action: { label: 'فتح مكتبي', href: deskLink },
+    optOut: categoryOptOut('ar', offLink),
   }),
-  he: ({ ended, deskLink }) => ({
+  he: ({ ended, deskLink, offLink }) => ({
     subject: ended === 1 ? 'תקופת מע״מ הסתיימה עבור לקוח אחד' : `תקופות מע״מ הסתיימו עבור ${ended} לקוחות`,
     preheader: 'פתחו את השולחן כדי לראות אילו לקוחות שלחו קבלות.',
     headline: 'תקופות מע״מ הסתיימו',
     intro: [[ended === 1 ? 'תקופת מע״מ הסתיימה עבור לקוח אחד.' : `תקופות מע״מ הסתיימו עבור ${ended} לקוחות.`]],
     action: { label: 'פתיחת השולחן', href: deskLink },
+    optOut: categoryOptOut('he', offLink),
   }),
 };
 

@@ -15,7 +15,7 @@ import { errorResponses, notFoundResponse, validationResponse } from './shared.j
 import { assertProfileMatches } from './without-bucket.js';
 
 /**
- * MUT-2386 (epic MUT-2025, ADR-729): the Income list with "Show without document" on: the documents of
+ * MUT-2386 (epic MUT-2025, ADR-730): the Income list with "Show without document" on: the documents of
  * `GET /v1/issued-documents?billing=true` and the Owed and Received money no document stands for, in one date order.
  * Before the income routes, so `amounts` is never read as an income id. Gated like every issuing read: 404 unless
  * invoicing is on; an accountant reads it under the grant. Nothing is summed (ADR-004).

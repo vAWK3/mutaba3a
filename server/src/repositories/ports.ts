@@ -9990,6 +9990,8 @@ export interface VatSweepPerson {
   email: string;
   displayName: string;
   locale: UserLocale;
+  /** MUT-2051: the category switches, so a sweep skips a person who turned its mail off. */
+  mailPrefs: MailPrefs;
 }
 
 /**

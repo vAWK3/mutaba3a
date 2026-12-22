@@ -1,5 +1,7 @@
 import { daysBetween, todayIn, type IsoDate } from '../dates.js';
+import { mailOffToken } from '../email/mail-off-token.js';
 import type { CalendarDay, Mailer } from '../email/ports.js';
+import { mailWanted, unsubscribeHeaders } from '../email/unsubscribe.js';
 import type { Logger } from '../logger.js';
 import type { AuditEventInput, LedgerStore, VatPeriodRecord, VatSweepPerson, VatSweepTarget } from '../repositories/ports.js';
 import { vatPackFor } from './pack.js';
@@ -53,6 +55,8 @@ export interface VatPeriodSweepOptions {
   logger: Pick<Logger, 'info' | 'warn' | 'error'>;
   /** Where links point (PORTAL_ORIGIN, else the request's origin). */
   origin: string;
+  /** Signs the mail-off and one-click unsubscribe links (MUT-2051). */
+  pepper: string;
   now: Date;
 }
 
@@ -143,12 +147,14 @@ async function mailOwners(options: VatPeriodSweepOptions, target: VatSweepTarget
   const link = `${options.origin.replace(/\/+$/, '')}/sign-in`;
   let any = false;
   for (const owner of target.owners) {
+    if (!mailWanted(owner.mailPrefs, 'periodNotices')) continue;
     try {
       const outcome = await options.mailer.send({
         to: owner.email,
         template: 'vat-period-client',
         locale: owner.locale,
-        vars: { businessName: target.name, period: { kind: period.kind, year: period.year, firstMonth: period.firstMonth, lastMonth: period.lastMonth }, dueOn: due === null ? null : calendarDay(due), link, reminder },
+        vars: { businessName: target.name, period: { kind: period.kind, year: period.year, firstMonth: period.firstMonth, lastMonth: period.lastMonth }, dueOn: due === null ? null : calendarDay(due), link, reminder, offLink: offLinkOf(options, owner.userId, 'period-notices') },
+        headers: unsubscribeHeaders(options.origin.replace(/\/+$/, ''), 'period-notices', options.pepper, owner.userId),
         idempotencyKey: `${keyBase}:${owner.userId}`,
       });
       if (outcome.status === 'sent') any = true;
@@ -159,14 +165,19 @@ async function mailOwners(options: VatPeriodSweepOptions, target: VatSweepTarget
   return any;
 }
 
+/** The mail-off page of `mail` (period-notices for an owner's reminder, accountant-notices for the accountant's digest) for this person (MUT-615). */
+const offLinkOf = (options: VatPeriodSweepOptions, userId: string, mail: 'period-notices' | 'accountant-notices'): string => `${options.origin.replace(/\/+$/, '')}/mail-off?mail=${mail}#${mailOffToken(options.pepper, userId)}`;
+
 async function mailDigest(options: VatPeriodSweepOptions, accountantUserId: string, tally: AccountantTally): Promise<boolean> {
+  if (!mailWanted(tally.person.mailPrefs, 'accountantNotices')) return false;
   const day = options.now.toISOString().slice(0, 10);
   try {
     const outcome = await options.mailer.send({
       to: tally.person.email,
       template: 'vat-period-accountant-digest',
       locale: tally.person.locale,
-      vars: { ended: tally.ended, deskLink: `${options.origin.replace(/\/+$/, '')}/client-books` },
+      vars: { ended: tally.ended, deskLink: `${options.origin.replace(/\/+$/, '')}/client-books`, offLink: offLinkOf(options, accountantUserId, 'accountant-notices') },
+      headers: unsubscribeHeaders(options.origin.replace(/\/+$/, ''), 'accountant-notices', options.pepper, accountantUserId),
       idempotencyKey: `vat-digest:${accountantUserId}:${day}`,
     });
     return outcome.status === 'sent';

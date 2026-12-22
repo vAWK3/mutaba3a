@@ -1,8 +1,25 @@
-## 2026-12-22 - Server (MUT-2386, epic MUT-2025, ADR-729): the read behind "Show without document"
+## 2026-12-22 - Server (MUT-2386, epic MUT-2025, ADR-730): the read behind "Show without document"
 - Why: Basel's decision: Income and Expenses stay document-first; a switch mixes undocumented records into the same list by date, each marked.
 - Server: `GET /v1/income/amounts` (documents + undocumented Owed and Received, each amount once, filters, paging, `count=only`); the income export follows `undocumented=with` and both exports add a mark column then. Expenses need no new read (pinned by test).
-- API 1.521.0-mut2386; analytics 2.232.0 (`undocumented_shown_changed`, emitted by MUT-2387/2388). No migration, no flag.
+- API 1.521.0-mut2386; analytics 2.233.0 (`undocumented_shown_changed`, emitted by MUT-2387/2388). No migration, no flag.
 - Files: `server/src/income/{undocumented-amounts,undocumented-load}.ts`, `server/src/routes/{income-amounts,issued-list-items,issuing,list-exports}.ts`, `server/src/list-exports/sources.ts`, `server/src/repositories/{ports,memory,prisma}.ts`, OpenAPI, `src/hosted/api/schema.d.ts`, `docs/analytics/events.json`
+
+## 2026-12-22 - Portal (MUT-2337, ADR-728): the marketing-email choice on a client's account
+- Why: Basel's pick (layouts A + C): an accountant records that a client agreed to marketing emails; the client answers for themselves when they claim.
+- Add client: a last-row switch, off; on sends `marketingEmail: true`, off sends nothing. The unclaimed client's drawer shows and changes it (`PUT …/marketing-email`), puts it back on a failed save; gone once claimed or answered.
+- Setup page of a claim link: an optional box under the terms, starting as the accountant set it (`claimMarketingStart`), sent with the password only when it was shown.
+- Files: `pages/client-books/{AddCustomerDrawer,CustomerDrawer,ClientMarketingRow}.tsx`, `pages/auth/{SetupPage,ClaimCodeStep,claimStep}`, `data/accountantCustomersQueries.ts`, `api/client.ts`, ar/en/he. QA `portal.accountant-desk.marketing-consent`, `portal.setup.claim-marketing` (written, never run).
+
+## 2026-12-22 - Website build: no parameter property in BarmajiyatPasskeyError (MUT-2374)
+- Why: `tsc -b` (erasableSyntaxOnly) refused `constructor(readonly code)`, so `build:web` and the portal typecheck failed on main.
+- `src/hosted/passkeys/barmajiyatPasskey.ts`: `code` is a declared field. No behaviour change.
+
+## 2026-12-22 - Server (MUT-2051, epic MUT-2048, ADR-729): every mail template has a kind; every optional mail has a one-click unsubscribe
+- Why: Basel, ADR-602 d4 (2026-12-15 ruling): one-click unsubscribe on every mail except essential, functional and confirmation mail; a new mail must not be able to skip it.
+- Server: `email/mail-kinds.ts` `MAIL_KINDS` (`essential` + why | `optional` + mail-off category | `internal`), `satisfies Record<MailTemplateId, MailKind>`, so a new template fails to compile without a kind. Audit result: the VAT period reminder to owners (`periodNotices`) and the VAT period digest and unclaimed-accounts digest to accountants (`accountantNotices`) were optional without a way out: they now check the person's switch, carry `List-Unsubscribe` + `List-Unsubscribe-Post` and the footer link (`offLink`, existing strings). `runVatPeriodSweep` gains `pepper`; `VatSweepPerson` gains `mailPrefs`. The Tax Authority reconnect reminder stays essential (functional; the plan had it under period notices).
+- One-click POST (`/v1/mail-preferences/unsubscribe`) emits `mail_one_click_unsubscribed {mail}`; analytics 2.232.0.
+- No migration, flag or API contract change; no new category and no new screen.
+- Files: `server/src/email/mail-kinds.ts`, `server/src/email/ports.ts`, `server/src/email/templates/copy.ts`, `server/src/vat-periods/run.ts`, `server/src/accountants/unclaimed-sweep.ts`, `server/src/routes/{vat-period-sweep,monthly-summary-mail}.ts`, `server/src/repositories/{ports,memory,prisma}.ts`, `server/src/scripts/mail-preview.ts`, `docs/analytics/events.json`, `qa/features/portal-selfservice/mail.yaml` (manual `one-click-optional`); tests `server/src/email/__tests__/mail-kinds.test.ts`, `vat-periods/__tests__/run.test.ts`, `__tests__/routes-accountant-sweep.test.ts`, `__tests__/mail-prefs.test.ts`.
 
 ## 2026-12-22 - Server (MUT-2381, epic MUT-2316, ADR-724 addendum): one more marketing-email ask after sign-up
 - Why: Basel's pick on MUT-2378 (layout A, offers A): self-service sign-up starts with the box off and asks once more, as its own step; a no there is final for the ask.
