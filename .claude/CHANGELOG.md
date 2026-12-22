@@ -1,3 +1,7 @@
+## 2026-12-22 - Website build: no parameter property in BarmajiyatPasskeyError (MUT-2374)
+- Why: `tsc -b` (erasableSyntaxOnly) refused `constructor(readonly code)`, so `build:web` and the portal typecheck failed on main.
+- `src/hosted/passkeys/barmajiyatPasskey.ts`: `code` is a declared field. No behaviour change.
+
 ## 2026-12-22 - Server (MUT-2381, epic MUT-2316, ADR-724 addendum): one more marketing-email ask after sign-up
 - Why: Basel's pick on MUT-2378 (layout A, offers A): self-service sign-up starts with the box off and asks once more, as its own step; a no there is final for the ask.
 - Server: `GET /v1/me` carries `marketingEmailAsk {due: true}` only for a sign-up's no of the last 7 days that was never asked again; `POST /v1/me/marketing-email-ask {step}` spends it (state in `users.prompts.marketingEmail`) and records a yes as `signup_ask`, in one transaction (`reminders.takeMarketingAsk`). `shown` and `decline` write no consent. The generic prompt route answers 404 for the key and the arbiter never picks the moment.
