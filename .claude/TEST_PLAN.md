@@ -51,7 +51,7 @@
 - Release-QA (not run, sprint): `qa/features/portal/issuing.yaml` `currency-*` with specs in `qa/specs/portal/issuing.spec.ts`; `currency-usd-allocation` and `currency-credit-note-locked` manual.
 
 ## MUT-2264 (technical SEO pass, website)
-- Node: `scripts/prerender/__tests__/seo.test.mjs` (registry-wide hreflang and canonical, lastmod from content dates, font preload, calculators lazy, no visitor-based redirects in `netlify/**`, IndexNow key and docs, speed budget) and the earlier IndexNow, budget and netlify.toml tests; `npm run seo:test`.
+- Node: `scripts/prerender/__tests__/seo.test.mjs` (registry-wide hreflang and canonical, lastmod from content dates, no font preload on prerendered pages (ADR-058), calculators lazy, no visitor-based redirects in `netlify/**`, IndexNow key and docs, speed budget) and the earlier IndexNow, budget and netlify.toml tests; `npm run seo:test`.
 - Vitest: `src/pages/landing/__tests__/linkGraph.test.tsx` (ar, en, he: every sitemap page within 3 clicks, back-links, no link to a missing legal page), `src/pages/landing/site/__tests__/SitePages.test.tsx` (RTL isolation), `refKind.test.ts`, landing analytics, `scripts/__tests__/analytics-taxonomy.test.ts`.
 - Manual/tool: Lighthouse mobile through the heavy queue, then `node scripts/speed-budget.mjs <reports>`; currently failing on LCP (MUT-2309).
 - Release-QA (not run, no recording this sprint): `qa/features/web-built/seo.yaml` `hreflang-he`, `links`; `qa/features/web/landing-analytics.yaml` `ref-kind`. Read against the build: consistent.

@@ -20,7 +20,6 @@ import {
   prerenderedHtml,
   renderedProblems,
   translate,
-  fontPreloads,
   readAnswersCatalog,
   readHelpSeoPages,
 } from '../lib.mjs';
@@ -450,15 +449,12 @@ test('sitemap lastmod: the content date, a real YYYY-MM-DD no later than today, 
   assert.ok(undated && !sitemapXml([undated], ORIGIN).includes('<lastmod>'));
 });
 
-test('the Arabic body face is preloaded on Arabic pages only, found by name in the built stylesheet (MUT-2264)', () => {
-  const css = '@font-face{src:url(/assets/thmanyahsans-Regular-AbC123.otf) format("opentype")}@font-face{src:url(/assets/thmanyahsans-Bold-xx.otf)}';
-  assert.deepEqual(fontPreloads(css, 'ar'), ['/assets/thmanyahsans-Regular-AbC123.otf']);
-  assert.deepEqual(fontPreloads(css, 'en'), []);
-  assert.deepEqual(fontPreloads(css, 'he'), []);
-  assert.deepEqual(fontPreloads('body{}', 'ar'), []);
-  const head = pageHead(page(['ar', 'en'], '/'), 'ar', ORIGIN, TEXT);
-  const html = prerenderedHtml(SHELL, { rootHtml: '<main><h1>سجّلها قبل أن تنساها</h1><p>text</p></main>', head, preloads: ['/assets/thmanyahsans-Regular-AbC123.otf'] });
-  assert.match(html, /<link rel="preload" as="font" type="font\/otf" href="\/assets\/thmanyahsans-Regular-AbC123\.otf" crossorigin>/);
+test('a prerendered page preloads no font, Arabic included: the bundle guard fails an entry that does (ADR-058)', () => {
+  for (const language of ['ar', 'en']) {
+    const head = pageHead(page(['ar', 'en'], '/'), language, ORIGIN, TEXT);
+    const html = prerenderedHtml(SHELL, { rootHtml: '<main><h1>سجّلها قبل أن تنساها</h1><p>text</p></main>', head, stylesheets: ['/assets/site-1.css'] });
+    assert.doesNotMatch(html, /<link\b[^>]*\brel=["']?preload\b[^>]*\bas=["']?font\b/i);
+  }
 });
 
 test('the calculators load after first paint: the entry imports no site page or calculator statically (MUT-2264)', () => {

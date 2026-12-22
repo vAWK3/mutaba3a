@@ -183,30 +183,19 @@ const SHELL_ROOT = /<div id="root">[\s\S]*?<\/picture><\/div><\/div>/;
 /**
  * The shell with the page's head applied, the rendered `#root` content in place of the boot splash, and the
  * page chunk's own stylesheets linked (so the text is styled before any script runs). Scripts and every other
- * head tag stay the shell's: the bundle guard keeps checking the entry graph it built.
+ * head tag stay the shell's: the bundle guard keeps checking the entry graph it built. No font is preloaded
+ * (ADR-058; check-bundles fails an entry that preloads one): swap paints the prerendered text at once.
  */
-export function prerenderedHtml(shell, { rootHtml, stylesheets = [], head, preloads = [] }) {
+export function prerenderedHtml(shell, { rootHtml, stylesheets = [], head }) {
   if (!SHELL_ROOT.test(shell)) throw new Error('the shell has no #root with the boot splash');
   if (!rootHtml.trim()) throw new Error(`${head.canonical}: rendered nothing`);
   const withHead = applyHead(shell, head);
   const linked = new Set([...withHead.matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*\bhref="([^"]+)"/g)].map((m) => m[1]));
   const extra = stylesheets.filter((href) => href.startsWith('/') && !linked.has(href));
   const sheets = extra.map((href) => `    <link rel="stylesheet" href="${href.replace(/"/g, '&quot;')}">\n`).join('');
-  const fonts = preloads.map((href) => `    <link rel="preload" as="font" type="font/otf" href="${href.replace(/"/g, '&quot;')}" crossorigin>\n`).join('');
   return withHead
-    .replace('</head>', () => `${sheets}${fonts}  </head>`)
+    .replace('</head>', () => `${sheets}  </head>`)
     .replace(SHELL_ROOT, () => `<div id="root" ${PRERENDERED_ATTR}="">${rootHtml}</div>`);
-}
-
-/**
- * MUT-2264: the font files to preload on a page in `language`: the Arabic body face (Thmanyah Sans Regular), which
- * the text above the fold uses, found in the built stylesheet by its name so the hashed file name needs no list.
- * Arabic pages only (the other languages' first paint does not wait for it); `[]` when the build has no such file.
- */
-export function fontPreloads(css, language) {
-  if (language !== 'ar') return [];
-  const match = css.match(/url\(["']?(\/assets\/thmanyahsans-Regular-[^"')]+\.otf)["']?\)/);
-  return match ? [match[1]] : [];
 }
 
 /** Problems with one rendered page: it must carry exactly one h1 and some text. */
