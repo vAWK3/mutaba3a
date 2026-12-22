@@ -1,3 +1,9 @@
+## 2026-12-22 - Portal (MUT-2378): one more marketing-email ask after sign-up
+- Why: Basel's picks (layout A, offers A, the open-letter drawing): a self-service sign-up with the box off is asked once more, as its own step.
+- `/setup` of a sign-up link: after the password and the passkey offer, before business details or the receipt tour, only while `marketingEmailAsk.due`. Two equal buttons; a tap goes on at once and saves behind with one retry; a yes that still fails shows the approved line. The portal sends `shown`/`accept`/`decline`; events are the server's.
+- Claude Design scene `marketing-ask` (+ `-tall`, `-rtl`), copied unchanged; tall beside the text, wide under 620 px.
+- Files: `pages/auth/{SignupMarketingStep,marketingAsk,SetupPage}`, `api/client.ts`, `hosted.css`, ar/en/he, the generated scenes, `validate_illustrations.mjs`. QA `portal.signup.marketing-ask` (written, never run).
+
 ## 2026-12-22 - Portal (MUT-2337, ADR-728): the marketing-email choice on a client's account
 - Why: Basel's pick (layouts A + C): an accountant records that a client agreed to marketing emails; the client answers for themselves when they claim.
 - Add client: a last-row switch, off; on sends `marketingEmail: true`, off sends nothing. The unclaimed client's drawer shows and changes it (`PUT …/marketing-email`), puts it back on a failed save; gone once claimed or answered.

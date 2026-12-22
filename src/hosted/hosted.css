@@ -3296,6 +3296,28 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 .hp-signup-tile:active { transform: scale(0.98); transition-duration: 120ms; }
 .hp-signup-tile:hover, .hp-signup-tile:focus-visible, .hp-signup-tile[aria-pressed="true"] { border-color: var(--m-primary); background: var(--m-lavender); outline: none; }
 .hp-signup-tile-icon { width: 44px; height: 44px; border-radius: var(--radius-sm); background: var(--m-field-bg); display: grid; place-items: center; flex: none; color: var(--m-lavender-ink); }
+/* MUT-2378 (wireframe A): the marketing ask. Two halves on a wide card, the art where reading starts; stacked under 620 px. */
+.hp-signin-card.hp-signup-ask { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: var(--space-5); max-width: 780px; animation: hp-signup-in 240ms var(--ease-spring) both; }
+html[dir="rtl"] .hp-signin-card.hp-signup-ask { animation-name: hp-signup-in-rtl; }
+.hp-signup-ask-art .hp-scene { display: block; }
+.hp-signup-ask-art svg { display: block; inline-size: 100%; block-size: auto; margin-inline: auto; }
+.hp-signup-ask-art .hp-signup-ask-wide { display: none; }
+.hp-signup-ask-list { display: grid; gap: var(--space-2); margin: 0 0 var(--space-3); padding: 0; list-style: none; }
+.hp-signup-ask-list li { display: flex; align-items: center; gap: var(--space-2); }
+.hp-signup-ask-list svg { flex: none; color: var(--m-lavender-ink); }
+.hp-signup-ask-to { overflow-wrap: anywhere; }
+.hp-signup-ask-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.hp-signup-ask-actions .btn { min-height: 52px; white-space: normal; }
+@media (max-width: 620px) {
+  .hp-signin-card.hp-signup-ask { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); max-width: var(--hp-card-width); }
+  .hp-signup-ask-art .hp-signup-ask-tall { display: none; }
+  .hp-signup-ask-art .hp-signup-ask-wide { display: block; }
+  .hp-signup-ask-art svg { max-inline-size: 346px; }
+  .hp-signup-ask-actions { grid-template-columns: 1fr; }
+}
+/* A short screen keeps both buttons in view: the art gives way first. */
+@media (max-width: 620px) and (max-height: 620px) { .hp-signup-ask-art svg { max-inline-size: 132px; } }
+@media (prefers-reduced-motion: reduce) { .hp-signin-card.hp-signup-ask, html[dir="rtl"] .hp-signin-card.hp-signup-ask { animation: none; } }
 .hp-signup-scene { display: grid; place-items: center; margin: 0 auto var(--space-3); width: 160px; max-width: 100%; }
 .hp-signup-scene svg { width: 160px; height: auto; max-width: 100%; }
 .hp-signup-count { color: var(--m-lavender-ink); font-weight: 600; margin: 0 0 var(--space-3); }

@@ -9,6 +9,24 @@ paths:
   - src/hosted/session/termsVersion.ts
   - src/hosted/terms.ts
 features:
+  - id: marketing-ask
+    title: Someone who signed up with the marketing box off is asked once more, after the password and before the first setup step; either button goes on at once (MUT-2378)
+    tier: secondary
+    tickets: [MUT-2378, MUT-2381]
+    paths:
+      - src/hosted/pages/auth/SignupMarketingStep.tsx
+      - src/hosted/pages/auth/marketingAsk.ts
+      - src/hosted/pages/auth/SetupPage.tsx
+    steps:
+      - Open a sign-up link with the box left off, choose what to track and set the password
+      - Read the ask and tap No thanks
+      - Open another sign-up link and tap Yes, email me
+      - Open a sign-up link of someone who ticked the box
+    expect:
+      - The title has the focus; news, Offers on plans, the address and two buttons of the same size show beside the open-letter drawing
+      - No thanks opens the next setup step and posts shown, then decline
+      - Yes posts shown, then accept
+      - With the box ticked there is no ask
   # MUT-2319 (epic MUT-2316, ADR-724): behind the emailFirstSignIn door.
   - id: consent
     title: /signup asks for the Terms of service and Privacy policy (required) and for marketing email (optional, unticked); Next waits for the terms and sends both answers (MUT-2319)

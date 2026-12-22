@@ -23,6 +23,7 @@ import { CheckingSession } from './BootScreens';
 import { UnderReviewNotice } from './UnderReviewNotice';
 import { SetupPasskeyStep, type SetupLinkKind } from './SetupPasskeyStep';
 import { SignupChoiceStep } from './SignupChoiceStep';
+import { SignupMarketingStep } from './SignupMarketingStep';
 import { SignupBusinessStep } from './SignupBusinessStep';
 import { SignupCategoriesStep } from './SignupCategoriesStep';
 import { SignupScanTour } from './SignupScanTour';
@@ -320,6 +321,9 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
   const [afterPasskey, setAfterPasskey] = useState<AfterPasskey | null>(null);
   /** MUT-788: signed up and past the passkey offer: the business screen or a scan screen. */
   const [pathStage, setPathStage] = useState<PathStage | null>(null);
+  /** MUT-2378: the marketing ask is due on this sign-up, and then shows before the path. */
+  const marketingDue = useRef(false);
+  const [askingMarketing, setAskingMarketing] = useState(false);
   /** MUT-769: claimed, no passkey to offer: the moment with Continue; where it goes next. */
   const [claimedNext, setClaimedNext] = useState<NextPlace | null>(null);
   /**
@@ -387,7 +391,14 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
 
   /** MUT-788: the passkey offer (when due), then the path the choice picked. */
   function afterSignup(signedInAs: Me) {
+    marketingDue.current = Boolean(signedInAs.marketingEmailAsk?.due);
     if (passkeyOfferable(signedInAs, { supported: passkeySupport(), local: false })) return setAfterPasskey('path');
+    startPath();
+  }
+
+  /** MUT-2378: both ways into the path: the marketing ask first when it is due. */
+  function startPath() {
+    if (marketingDue.current) return setAskingMarketing(true);
     setPathStage(pathStartFor(choiceOf()));
   }
 
@@ -511,11 +522,24 @@ function SetupForm({ token, email, purpose, termsVersion: checkedTermsVersion, t
     const onDone = () => {
       if (afterPasskey !== 'path') return void navigate(afterPasskey);
       setAfterPasskey(null);
-      setPathStage(pathStartFor(choiceOf()));
+      startPath();
     };
     return (
       <SetupLayout>
         <SetupPasskeyStep link={LINK_KIND[purpose]} password={password} onDone={onDone} art={claim ? <ClaimedMoment /> : undefined} />
+      </SetupLayout>
+    );
+  }
+
+  if (askingMarketing) {
+    const onDone = () => {
+      marketingDue.current = false;
+      setAskingMarketing(false);
+      setPathStage(pathStartFor(choiceOf()));
+    };
+    return (
+      <SetupLayout>
+        <SignupMarketingStep email={email} onDone={onDone} />
       </SetupLayout>
     );
   }
