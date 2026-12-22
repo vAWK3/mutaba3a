@@ -571,7 +571,7 @@ features:
       - server/src/email/product-news.ts
       - server/src/repositories/prisma-product-news.ts
     steps:
-      - As the operator, open Operator › Product news and press New issue
+      - As the operator, with another account that said yes to marketing emails (Product news goes only to a yes), open Operator › Product news and press New issue
       - Write an Arabic and an English subject and text, mark Receipt scan and Save
       - Read the preview in Arabic, then English
       - Press Approve and confirm

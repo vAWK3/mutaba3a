@@ -40,10 +40,8 @@ test.beforeEach(async ({ page }) => {
 test('A lawyer new to MTB3A signs in with Malafat; the consent creates the account in their office', { tag: '@portal-selfservice.malafat-delegation.first-sign-in' }, async ({ page, step }) => {
   const person = await malafatSeat('ASSOCIATE', 'nadia');
   await malafatAs(page, person);
-  await step('On sign-in press Sign in with Malafat and type the office address', async () => {
-    await page.goto('/sign-in');
-    await expect(page.getByRole('link', { name: 'Sign in with Malafat' })).toBeVisible();
-    await page.getByRole('link', { name: 'Sign in with Malafat' }).click();
+  await step('Open Malafat sign-in (/malafat, where Malafat sends people; sign-in no longer links it) and type the office address', async () => {
+    await page.goto('/malafat');
     await page.getByLabel('Your Malafat office address').fill(`https://${OFFICE.slug}.malafat.app/`);
     await page.getByRole('button', { name: 'Continue to Malafat' }).click();
   });
