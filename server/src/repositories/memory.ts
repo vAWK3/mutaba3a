@@ -1,3 +1,4 @@
+import type { CollectionPushLogRepository } from '../collections/push.js';
 import type { HomeDismissal, HomeDismissalRepository } from '../home/dismissals.js';
 import { PAYING_SUBSCRIPTION_STATUSES, type SiteAcquisition } from '../analytics/site-acquisition.js';
 import { MemoryCaseEvidence, MemoryCollectionCases } from './memory-collection-cases.js';
@@ -5640,6 +5641,15 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-2338: customerId → collection level. Not in the snapshot: a device has no Collections. */
   private readonly collectionLevelMap = new Map<string, string>();
   private readonly collectionSequenceMap = new Map<string, CollectionSequenceRecord>();
+  private readonly collectionPushDays = new Map<string, string>();
+  readonly collectionPushLog: CollectionPushLogRepository = {
+    claim: async (userId, day) => {
+      if (this.collectionPushDays.get(userId) === day) return false;
+      this.collectionPushDays.set(userId, day);
+      return true;
+    },
+  };
+
   private readonly homeDismissalMap = new Map<string, HomeDismissal & { organizationId: string; userId: string }>();
   readonly homeDismissals: HomeDismissalRepository = {
     listOf: async (organizationId, userId) => [...this.homeDismissalMap.values()].filter((d) => d.organizationId === organizationId && d.userId === userId).map(({ item, until }) => ({ item, until })),

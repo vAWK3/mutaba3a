@@ -2,7 +2,7 @@ import { todayIn } from '../dates.js';
 import { isDismissed } from '../home/dismissals.js';
 import { canIssueOn, isBusinessProfile } from '../personal-profile.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
-import type { NextStep } from './engine.js';
+import { isQuiet, type NextStep } from './engine.js';
 import { effectivePolicyOf, type EffectivePolicy } from './policy.js';
 import type { CollectionSequenceRecord } from './records.js';
 import { viewOf, type SequenceView } from './sequences.js';
@@ -42,7 +42,7 @@ export interface ProfileDue {
  * The person's due steps across the business profiles they send steps on, leaving out those they dismissed today.
  * Profiles with the most due first, then the oldest due. Whether Collections is on for them is the caller's to decide.
  */
-export async function collectionsDueToday(store: LedgerStore, userId: string, now: Date): Promise<{ count: number; profiles: ProfileDue[] }> {
+export async function collectionsDueToday(store: LedgerStore, userId: string, now: Date, options: { skipQuiet?: boolean } = {}): Promise<{ count: number; profiles: ProfileDue[] }> {
   const profiles: ProfileDue[] = [];
   for (const membership of await store.memberships.listByUser(userId)) {
     const organization = await store.organizations.getById(membership.organizationId);
@@ -53,7 +53,7 @@ export async function collectionsDueToday(store: LedgerStore, userId: string, no
     const open = await store.collectionSequences.list(organization.id, { states: ['ACTIVE'] }, { limit: OPEN_COLLECTIONS_READ, cursor: null });
     if (open.items.length === 0) continue;
     const policy = await effectivePolicyOf(store, organization.id);
-    if (!policy) continue;
+    if (!policy || (options.skipQuiet && isQuiet(policy.rules.quietHours, organization.timezone, now))) continue;
     const due = (await dueStepsOf(store, organization, policy, open.items, now)).slice(0, policy.rules.homeDailyCap);
     if (due.length > 0) profiles.push({ organizationId: organization.id, count: due.length, oldestDueOn: due[0]!.step.dueOn });
   }

@@ -40,6 +40,14 @@ function arClients(n: number): string {
   return `${n} عميلًا لم يستلموا حساباتهم`;
 }
 
+/** MUT-2339: the deck's plural forms: 1, 2, 3 to 10, 11 and over. */
+function arReminders(n: number): string {
+  if (n === 1) return 'تذكير واحد';
+  if (n === 2) return 'تذكيران';
+  if (n <= 10) return `${n} تذكيرات`;
+  return `${n} تذكيرًا`;
+}
+
 /** Hebrew counted noun (D9): one, two, and everything else (ICU `one`, `two`, `other`); gender-neutral (D15). */
 function heCustomers(n: number): string {
   if (n === 1) return 'לקוח אחד עדיין לא קיבל את החשבון שלו';
@@ -164,6 +172,12 @@ const COPY: Record<PushKind, Record<UserLocale, (v: Vars, n: Names) => PushCopy>
     ar: (v) => ({ title: AR_TITLE, body: paperLine('ar', v) }),
     en: (v) => ({ title: EN_TITLE, body: paperLine('en', v) }),
     he: (v) => ({ title: HE_TITLE, body: paperLine('he', v) }),
+  },
+  // MUT-2339 (copy deck MUT-2326, `push`): the count and nothing else.
+  collections_due: {
+    ar: (v) => ({ title: AR_TITLE, body: `${arReminders(v.count ?? 1)} للإرسال اليوم` }),
+    en: (v) => ({ title: EN_TITLE, body: `${v.count === 1 ? '1 reminder' : `${v.count} reminders`} to send today` }),
+    he: (v) => ({ title: HE_TITLE, body: `${v.count === 1 ? 'תזכורת אחת' : `${v.count} תזכורות`} לשליחה היום` }),
   },
   // MUT-1251: the operator's test push (`push:test`), the same line on every phone.
   test: {

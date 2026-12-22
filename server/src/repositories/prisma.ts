@@ -1,3 +1,4 @@
+import type { CollectionPushLogRepository } from '../collections/push.js';
 import type { HomeDismissalRepository } from '../home/dismissals.js';
 import { PAYING_SUBSCRIPTION_STATUSES, sanitizeSiteAcquisition } from '../analytics/site-acquisition.js';
 import { prismaCaseEvidence, prismaCollectionCases } from './prisma-collection-cases.js';
@@ -4782,6 +4783,14 @@ export class PrismaLedgerStore implements LedgerStore {
       if (customerIds.length === 0) return new Map();
       const rows = await this.prisma.customerReminder.findMany({ where: { organizationId, customerId: { in: [...customerIds] } }, select: { customerId: true, remindedAt: true } });
       return new Map(rows.map((r) => [r.customerId, r.remindedAt]));
+    },
+  };
+
+  /** MUT-2339: `collection_push_log`, the person's last push day. The update or the insert wins once per day. */
+  readonly collectionPushLog: CollectionPushLogRepository = {
+    claim: async (userId, day, at) => {
+      if ((await this.prisma.collectionPushLog.updateMany({ where: { userId, sentOn: { not: day } }, data: { sentOn: day, updatedAt: at } })).count > 0) return true;
+      return (await this.prisma.collectionPushLog.createMany({ data: [{ userId, sentOn: day, updatedAt: at }], skipDuplicates: true })).count > 0;
     },
   };
 

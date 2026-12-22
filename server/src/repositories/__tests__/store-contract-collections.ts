@@ -20,6 +20,14 @@ export function describeCollectionsStoreContract(name: string, makeStore: () => 
   }
 
   describe(`${name} collections store (MUT-2322)`, () => {
+    it('collectionPushLog (MUT-2339): a person is claimed once a day', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      expect(await store.collectionPushLog.claim(w.user.id, '2026-11-06', at(1))).toBe(true);
+      expect(await store.collectionPushLog.claim(w.user.id, '2026-11-06', at(2))).toBe(false);
+      expect(await store.collectionPushLog.claim(w.user.id, '2026-11-07', at(3))).toBe(true);
+    });
+
     it('homeDismissals (MUT-2341): one row per profile, person and item; put replaces; remove says whether there was one', async () => {
       const store = await makeStore();
       const w = await world(store);
