@@ -498,7 +498,7 @@ export function collectionRoutes(options: CollectionRouteOptions): OpenAPIHono<A
       const shown = views.filter((v, i) => v.overdue.length > 0 && (state === 'case_ready' ? caseOpenFor(cases[i] ?? null, v.sequence) : state !== 'due' || v.nextStep?.due === true));
       const customers = await Promise.all([...new Set(shown.map((v) => v.sequence.customerId))].map((id) => store.customers.getById(auth.organization.id, id)));
       const names = new Map(customers.flatMap((cu) => (cu ? [[cu.id, cu.name] as const] : [])));
-      // MUT-2389: once every step is sent the row shows how far the collection file is (ADR-730).
+      // MUT-2389: once every step is sent the row shows how far the collection file is (ADR-731).
       const files = await Promise.all(
         shown.map(async (v) => {
           if (v.sequence.state !== 'ACTIVE' || v.nextStep !== null || !v.stages.every((stage) => v.sent.some((s) => s.stage === stage))) return null;

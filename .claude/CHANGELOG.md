@@ -40,6 +40,12 @@
 - API 1.519.0-mut2377; analytics 2.230.0. No migration.
 - Files: `server/src/consent/{rules,marketing-email}.ts`, `server/src/routes/account-setup.ts`, `server/src/repositories/{ports,prisma,memory}.ts`, `server/src/schemas.ts`; tests `provisioned-marketing-mut2375.test.ts`, `signup-consent-mut2318.test.ts`, `store-contract-account-setup.ts`.
 
+## 2026-12-22 - Collections before switch-on (MUT-2389, epic MUT-2321, ADR-731)
+- What: To collect rows show "File closed" and "Collection file · Ready / N missing"; the download pane lists the statement and each invoice in the ZIP; the pre-legal row says from when the file is ready; Home's item folds its sent row away and Tab goes row, Send, ✕; contact-log, reminder, stop and close-file writes take an optional `Idempotency-Key`.
+- Fixed on the way: the panes' Back button showed the raw key `common.back` (also in held items and the paper link panes).
+- API 1.522.0-mut2389. No migration, no analytics change.
+- Files: `server/src/{idempotency.ts,routes/collections.ts,routes/customer-reminders.ts}`, `src/hosted/{components/collections,data,i18n}`, `src/lib/motion/rowExit.ts`.
+
 ## 2026-12-22 - Collections portal follow-up (MUT-2324)
 - Level change also morphs the track and hides the file at once; chase card state tests; the 13 glossary rows are in `docs/i18n/glossary.json` too.
 

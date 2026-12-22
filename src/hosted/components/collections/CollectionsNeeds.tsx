@@ -31,6 +31,7 @@ function ExitingRow({ container, children }: { container: RefObject<HTMLDivEleme
     const row = element.current;
     return () => {
       // Read here: on mount the box's ref is not set yet (a child's effect runs before its parent's ref).
+      // eslint-disable-next-line react-hooks/exhaustive-deps
       const box = container.current;
       if (!row || !box) return;
       const exit = captureRowExit(row, box);
