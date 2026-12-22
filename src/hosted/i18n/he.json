@@ -85,6 +85,7 @@
       "ofThree": "{count} מתוך {min}",
       "sentX": "נשלחה {day}",
       "notSent": "לא נשלחה",
+      "readyFrom": "מוכנה מ-{day}",
       "postal": "אישור דואר רשום",
       "otherPaper": "מסמך אחר",
       "addPaper": "הוספת מסמך",

@@ -85,6 +85,7 @@
       "ofThree": "{count} of {min}",
       "sentX": "Sent {day}",
       "notSent": "Not sent",
+      "readyFrom": "Ready from {day}",
       "postal": "Registered-mail receipt",
       "otherPaper": "Other paper",
       "addPaper": "Add a paper",

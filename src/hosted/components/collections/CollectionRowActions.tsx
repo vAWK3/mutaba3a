@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
+import { useTp } from '../../../lib/i18n/plural';
 import { PauseIcon } from '../../../components/icons/generated';
 import type { Currency, HostedProfile } from '../../api/client';
 import { trackChaseCardOpened } from '../../analytics/collectionsAnalytics';
@@ -37,6 +38,7 @@ export function CollectionRowActions(props: CollectionRowActionsProps) {
 
 function Actions({ profile, customerId, customerName, currency, late, children }: CollectionRowActionsProps) {
   const { t, language } = useLanguage();
+  const tp = useTp();
   const writable = useWritableFor(profile);
   const chase = canChase(profile, writable);
   const runs = useRuns(profile.id, true);
@@ -44,8 +46,11 @@ function Actions({ profile, customerId, customerName, currency, late, children }
   const starter = useStartSteps(profile);
   const [sending, setSending] = useState(false);
   const today = todayInZone(profile.timezone);
-  const run = runs.data?.get(runKey(customerId, currency));
-  const action = rowAction(run, today);
+  const key = runKey(customerId, currency);
+  const run = runs.data?.runs.get(key);
+  // Only a late row reads File closed: a payment not yet due was never in the file.
+  const closed = !run && late && runs.data?.closed.has(key) === true;
+  const action = rowAction(run, today, closed);
 
   if (!runs.data) return <>{children}</>;
 
@@ -54,6 +59,13 @@ function Actions({ profile, customerId, customerName, currency, late, children }
     drawers.openChase(customerId, currency);
   };
   const line = (): ReactNode => {
+    if (closed) {
+      return (
+        <span className="hp-coll-line" data-testid="collect-line">
+          {t('hosted.collections.fileClosed')}
+        </span>
+      );
+    }
     if (!run) return null;
     let words: ReactNode;
     if (run.state === 'PAUSED') {
@@ -67,7 +79,14 @@ function Actions({ profile, customerId, customerName, currency, late, children }
       const day = action === 'send' ? t('hosted.collections.today') : formatDay(run.dueOn, language);
       words = <span className={action === 'send' ? 'hp-coll-due' : undefined}>{`${t(stageLabelKey(run.stage))} · ${day}`}</span>;
     } else {
-      words = allSent(run.stages, run.sent) ? t('hosted.collections.allSent') : null;
+      // Every step sent: the collection file's chip where there is one (the card's own reading of Ready).
+      words = run.file ? (
+        <span className="hp-coll-due" data-testid="collect-file">
+          {t('hosted.collections.fileTitle')} · {run.file.missing === 0 ? t('hosted.collections.fileReady') : tp('hosted.collections.missingN', run.file.missing)}
+        </span>
+      ) : allSent(run.stages, run.sent) ? (
+        t('hosted.collections.allSent')
+      ) : null;
     }
     return (
       <span className="hp-coll-line" data-testid="collect-line">

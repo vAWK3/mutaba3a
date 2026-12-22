@@ -1,4 +1,5 @@
 import { DOCUMENT_LANGUAGES, documentNumberLabel, type DocumentLanguage } from '../issuing/labels.js';
+import { ISSUED_DOC_TYPES } from '../issuing/types.js';
 import { renderIssuedWithLogo, type IssuedPdf } from './issuing.js';
 import type { RateLimiter } from '../rate-limit.js';
 import type { Logger } from '../logger.js';
@@ -183,6 +184,10 @@ const CustomerCollectionsSchema = z
     currencies: z.array(
       z.object({
         currency: CurrencySchema,
+        documents: z
+          .array(z.object({ id: z.string().uuid(), docType: z.enum(ISSUED_DOC_TYPES), number: z.string() }))
+          .optional()
+          .openapi({ description: 'MUT-2389: the issued documents of what is overdue, as the collection file’s ZIP carries them.' }),
         outstanding: z.string().openapi({ description: 'What is overdue now in this currency, a decimal string.' }),
         overdueCount: z.number().int(),
         oldestDueOn: IsoDateSchema.nullable(),
@@ -209,6 +214,11 @@ const ListItemSchema = z
     level: LevelSchema,
     stages: z.array(StageSchema).openapi({ description: 'The stages the level runs.' }),
     sent: z.array(StageSchema).openapi({ description: 'The stages already sent, oldest first.' }),
+    file: z
+      .object({ ready: z.boolean(), missing: z.number().int().openapi({ description: 'Checklist items still missing.' }) })
+      .nullable()
+      .optional()
+      .openapi({ description: 'MUT-2389: the collection file of a running row whose every step is sent; null before that, while paused, or where the customer has no file (Reminders only, or a country without one).' }),
   })
   .openapi('CollectionListItem');
 
@@ -221,7 +231,18 @@ const CaseThresholdsSchema = z
   })
   .openapi('CollectionFileThresholdsInput');
 
-const ListSchema = z.object({ items: z.array(ListItemSchema), nextCursor: z.string().nullable() }).openapi('CollectionList');
+const ClosedFileSchema = z.object({ customerId: z.string().uuid(), currency: CurrencySchema, closedAt: z.string().datetime() }).openapi('CollectionClosedFile');
+
+const ListSchema = z
+  .object({
+    items: z.array(ListItemSchema),
+    nextCursor: z.string().nullable(),
+    closedFiles: z
+      .array(ClosedFileSchema)
+      .optional()
+      .openapi({ description: 'MUT-2389: files the owner closed with no collection running since, so a late row can read File closed. On the first page only (no `cursor`), whatever `state`; absent on later pages.' }),
+  })
+  .openapi('CollectionList');
 
 const PauseSchema = z
   .object({
@@ -374,6 +395,24 @@ export function collectionRoutes(options: CollectionRouteOptions): OpenAPIHono<A
     return serializeView(await viewOf(store, organization, policy, sequence, c.get('now')()));
   }
 
+  /** MUT-2389: closed files as the chase card reads them: acted on, nothing running since, still on a level with a file. */
+  async function closedFilesOf(organizationId: string, policy: EffectivePolicy) {
+    if (!policy.rules.case) return [];
+    const acted = (await store.collectionCases.listOf(organizationId)).filter((r) => r.actedAt !== null);
+    const customerIds = [...new Set(acted.map((r) => r.customerId))];
+    const byCustomer = new Map(
+      await Promise.all(
+        customerIds.map(async (id) => {
+          const [open, level] = await Promise.all([store.collectionSequences.openOf(organizationId, id), store.customers.collectionLevelOf(organizationId, id)]);
+          return [id, { open: new Set(open.map((q) => q.currency)), hasFile: levelOf(level, policy).level === 'ESCALATE' }] as const;
+        }),
+      ),
+    );
+    return acted
+      .filter((r) => byCustomer.get(r.customerId)!.hasFile && !byCustomer.get(r.customerId)!.open.has(r.currency))
+      .map((r) => ({ customerId: r.customerId, currency: r.currency as Currency, closedAt: r.actedAt!.toISOString() }));
+  }
+
   // ---- The policy ----------------------------------------------------------------------------------------------------
 
   app.openapi(
@@ -458,9 +497,18 @@ export function collectionRoutes(options: CollectionRouteOptions): OpenAPIHono<A
       const shown = views.filter((v, i) => v.overdue.length > 0 && (state === 'case_ready' ? caseOpenFor(cases[i] ?? null, v.sequence) : state !== 'due' || v.nextStep?.due === true));
       const customers = await Promise.all([...new Set(shown.map((v) => v.sequence.customerId))].map((id) => store.customers.getById(auth.organization.id, id)));
       const names = new Map(customers.flatMap((cu) => (cu ? [[cu.id, cu.name] as const] : [])));
+      // MUT-2389: once every step is sent the row shows how far the collection file is (ADR-730).
+      const files = await Promise.all(
+        shown.map(async (v) => {
+          if (v.sequence.state !== 'ACTIVE' || v.nextStep !== null || !v.stages.every((stage) => v.sent.some((s) => s.stage === stage))) return null;
+          const view = state === 'case_ready' ? (cases[views.indexOf(v)] ?? null) : await caseViewOf(store, auth.organization, policy, { customerId: v.sequence.customerId, currency: v.sequence.currency, now, overdue: v.overdue });
+          return view ? { ready: view.ready, missing: view.checklist.filter((i) => i.state === 'missing').length } : null;
+        }),
+      );
+      const closedFiles = query.cursor ? undefined : await closedFilesOf(auth.organization.id, policy);
       return c.json(
         {
-          items: shown.map((v) => ({
+          items: shown.map((v, i) => ({
             sequenceId: v.sequence.id,
             customerId: v.sequence.customerId,
             customerName: names.get(v.sequence.customerId) ?? '',
@@ -473,8 +521,10 @@ export function collectionRoutes(options: CollectionRouteOptions): OpenAPIHono<A
             level: v.level,
             stages: v.stages,
             sent: v.sent.map((s) => s.stage),
+            file: files[i] ?? null,
           })),
           nextCursor: page.nextCursor ? encodeCursor(page.nextCursor) : null,
+          ...(closedFiles ? { closedFiles } : {}),
         },
         200,
       );
@@ -508,8 +558,10 @@ export function collectionRoutes(options: CollectionRouteOptions): OpenAPIHono<A
           const view = sequence ? await viewOf(store, organization, policy, sequence, now, log.filter((r) => r.sequenceId === sequence.id)) : null;
           const fileView = await caseViewOf(store, organization, policy, { customerId: customer.id, currency, now, overdue: items, log });
           const evidence = fileView && readsEvidence(auth) ? await store.caseEvidence.listOf(organization.id, customer.id, currency) : null;
+          const documents = [...new Map(items.flatMap((i) => (i.document ? [[i.document.id, i.document] as const] : []))).values()];
           return {
             currency: currency as Currency,
+            documents: documents.map((d) => ({ id: d.id, docType: d.docType, number: documentNumberLabel(d.docType, d.number) })),
             outstanding: formatMoney({ minor: items.reduce((sum, i) => sum + i.outstandingMinor, 0n), currency: currency as Currency }),
             overdueCount: items.length,
             oldestDueOn: oldestDueOf(items),

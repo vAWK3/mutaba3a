@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.521.0-mut2386
+  version: 1.522.0-mut2389
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -27339,6 +27339,11 @@ components:
         nextCursor:
           type: string
           nullable: true
+        closedFiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/CollectionClosedFile"
+          description: "MUT-2389: files the owner closed with no collection running since, so a late row can read File closed. On the first page only (no `cursor`), whatever `state`; absent on later pages."
       required:
         - items
         - nextCursor
@@ -27396,6 +27401,19 @@ components:
           items:
             $ref: "#/components/schemas/CollectionStage"
           description: The stages already sent, oldest first.
+        file:
+          type: object
+          nullable: true
+          properties:
+            ready:
+              type: boolean
+            missing:
+              type: integer
+              description: Checklist items still missing.
+          required:
+            - ready
+            - missing
+          description: "MUT-2389: the collection file of a running row whose every step is sent; null before that, while paused, or where the customer has no file (Reminders only, or a country without one)."
       required:
         - sequenceId
         - customerId
@@ -27415,6 +27433,21 @@ components:
         - REMINDERS
         - ESCALATE
       description: "REMINDERS: the friendly and firm steps only. ESCALATE: through the final and pre-legal notices, with a collection file."
+    CollectionClosedFile:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        currency:
+          $ref: "#/components/schemas/Currency"
+        closedAt:
+          type: string
+          format: date-time
+      required:
+        - customerId
+        - currency
+        - closedAt
     CustomerCollections:
       type: object
       properties:
@@ -27439,6 +27472,31 @@ components:
             properties:
               currency:
                 $ref: "#/components/schemas/Currency"
+              documents:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    docType:
+                      type: string
+                      enum:
+                        - TAX_INVOICE
+                        - TAX_INVOICE_RECEIPT
+                        - CREDIT_NOTE
+                        - RECEIPT
+                        - PAYMENT_REQUEST
+                        - QUOTE
+                        - DELIVERY_NOTE
+                    number:
+                      type: string
+                  required:
+                    - id
+                    - docType
+                    - number
+                description: "MUT-2389: the issued documents of what is overdue, as the collection file’s ZIP carries them."
               outstanding:
                 type: string
                 description: What is overdue now in this currency, a decimal string.

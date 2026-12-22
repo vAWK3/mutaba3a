@@ -85,6 +85,7 @@
       "ofThree": "{count} من {min}",
       "sentX": "أُرسلت {day}",
       "notSent": "لم تُرسل",
+      "readyFrom": "جاهزة من {day}",
       "postal": "إيصال البريد المسجّل",
       "otherPaper": "مستند آخر",
       "addPaper": "إضافة مستند",

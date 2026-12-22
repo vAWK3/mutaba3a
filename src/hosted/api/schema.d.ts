@@ -86268,6 +86268,8 @@ export interface components {
         CollectionList: {
             items: components["schemas"]["CollectionListItem"][];
             nextCursor: string | null;
+            /** @description MUT-2389: files the owner closed with no collection running since, so a late row can read File closed. On the first page only (no `cursor`), whatever `state`; absent on later pages. */
+            closedFiles?: components["schemas"]["CollectionClosedFile"][];
         };
         CollectionListItem: {
             /** Format: uuid */
@@ -86290,12 +86292,25 @@ export interface components {
             stages: components["schemas"]["CollectionStage"][];
             /** @description The stages already sent, oldest first. */
             sent: components["schemas"]["CollectionStage"][];
+            /** @description MUT-2389: the collection file of a running row whose every step is sent; null before that, while paused, or where the customer has no file (Reminders only, or a country without one). */
+            file?: {
+                ready: boolean;
+                /** @description Checklist items still missing. */
+                missing: number;
+            } | null;
         };
         /**
          * @description REMINDERS: the friendly and firm steps only. ESCALATE: through the final and pre-legal notices, with a collection file.
          * @enum {string}
          */
         CollectionLevel: "REMINDERS" | "ESCALATE";
+        CollectionClosedFile: {
+            /** Format: uuid */
+            customerId: string;
+            currency: components["schemas"]["Currency"];
+            /** Format: date-time */
+            closedAt: string;
+        };
         CustomerCollections: {
             /** Format: uuid */
             customerId: string;
@@ -86309,6 +86324,14 @@ export interface components {
             levelEditable: boolean;
             currencies: {
                 currency: components["schemas"]["Currency"];
+                /** @description MUT-2389: the issued documents of what is overdue, as the collection file’s ZIP carries them. */
+                documents?: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @enum {string} */
+                    docType: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "QUOTE" | "DELIVERY_NOTE";
+                    number: string;
+                }[];
                 /** @description What is overdue now in this currency, a decimal string. */
                 outstanding: string;
                 overdueCount: number;
