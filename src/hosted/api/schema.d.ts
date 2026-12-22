@@ -12008,7 +12008,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    /** @description Which partner app: MALAFAT (default) or MTHOOL. Since MUT-1881. */
+                    /** @description The partner app; left out, the key’s own (a Malafat key: MALAFAT, as before). Another app than the key’s is 403 PRINCIPAL_NOT_ACCEPTED, details.reason KEY_OF_ANOTHER_APP (since 1.527.0-mut1750). */
                     provider?: components["schemas"]["IntegrationProvider"] & unknown;
                 };
                 header?: never;
@@ -12035,7 +12035,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description Key lacks the required scope */
+                /** @description Key lacks the required scope; CAPABILITY_NOT_ALLOWED (the operation is not part of the key’s app); PRINCIPAL_NOT_ACCEPTED reason KEY_OF_ANOTHER_APP */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -12109,7 +12109,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description Key lacks the required scope */
+                /** @description Key lacks the required scope; CAPABILITY_NOT_ALLOWED (the operation is not part of the key’s app); PRINCIPAL_NOT_ACCEPTED reason KEY_OF_ANOTHER_APP */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -12210,8 +12210,17 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description Key lacks the required scope */
+                /** @description Key lacks the required scope; CAPABILITY_NOT_ALLOWED (the operation is not part of the key’s app); PRINCIPAL_NOT_ACCEPTED reason KEY_OF_ANOTHER_APP */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description An app that is not open on this server (PARTNER_APPS) */
+                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -12297,7 +12306,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description Key lacks the required scope */
+                /** @description Key lacks the required scope; CAPABILITY_NOT_ALLOWED (the operation is not part of the key’s app); PRINCIPAL_NOT_ACCEPTED reason KEY_OF_ANOTHER_APP */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -12381,7 +12390,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description Key lacks the required scope */
+                /** @description Key lacks the required scope; CAPABILITY_NOT_ALLOWED (the operation is not part of the key’s app); PRINCIPAL_NOT_ACCEPTED reason KEY_OF_ANOTHER_APP */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -12433,7 +12442,7 @@ export interface paths {
         post: {
             parameters: {
                 query?: {
-                    /** @description Which partner app: MALAFAT (default) or MTHOOL. Since MUT-1881. */
+                    /** @description The partner app; left out, the key’s own (a Malafat key: MALAFAT, as before). Another app than the key’s is 403 PRINCIPAL_NOT_ACCEPTED, details.reason KEY_OF_ANOTHER_APP (since 1.527.0-mut1750). */
                     provider?: components["schemas"]["IntegrationProvider"] & unknown;
                 };
                 header?: never;
@@ -12460,7 +12469,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description Key lacks the required scope */
+                /** @description Key lacks the required scope; CAPABILITY_NOT_ALLOWED (the operation is not part of the key’s app); PRINCIPAL_NOT_ACCEPTED reason KEY_OF_ANOTHER_APP */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -12535,7 +12544,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description Key lacks the required scope */
+                /** @description Key lacks the required scope; CAPABILITY_NOT_ALLOWED (the operation is not part of the key’s app); PRINCIPAL_NOT_ACCEPTED reason KEY_OF_ANOTHER_APP */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -51932,7 +51941,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ApiKeySummary"];
+                        "application/json": components["schemas"]["AdminApiKeySummary"];
                     };
                 };
                 /** @description Missing or invalid admin token */
@@ -54039,7 +54048,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
                     provider: components["schemas"]["IntegrationProvider"];
                 };
                 cookie?: never;
@@ -54133,7 +54142,7 @@ export interface paths {
                 };
                 header?: never;
                 path: {
-                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
                     provider: components["schemas"]["IntegrationProvider"];
                 };
                 cookie?: never;
@@ -54202,7 +54211,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
                     provider: components["schemas"]["IntegrationProvider"];
                     /** @description The MTB3A profile the app maps its tenant to. */
                     profileId: string;
@@ -54275,7 +54284,7 @@ export interface paths {
                     "if-match": string;
                 };
                 path: {
-                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
                     provider: components["schemas"]["IntegrationProvider"];
                     /** @description The MTB3A profile the app maps its tenant to. */
                     profileId: string;
@@ -54362,7 +54371,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
                     provider: components["schemas"]["IntegrationProvider"];
                     /** @description The MTB3A profile the app maps its tenant to. */
                     profileId: string;
@@ -54445,7 +54454,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
                     provider: components["schemas"]["IntegrationProvider"];
                     /** @description The MTB3A profile the app maps its tenant to. */
                     profileId: string;
@@ -54542,7 +54551,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
                     provider: components["schemas"]["IntegrationProvider"];
                     /** @description The MTB3A profile the app maps its tenant to. */
                     profileId: string;
@@ -54631,7 +54640,7 @@ export interface paths {
                 };
                 header?: never;
                 path: {
-                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
                     provider: components["schemas"]["IntegrationProvider"];
                 };
                 cookie?: never;
@@ -56148,7 +56157,7 @@ export interface paths {
                 header?: never;
                 path: {
                     organizationId: string;
-                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
                     provider: components["schemas"]["IntegrationProvider"];
                 };
                 cookie?: never;
@@ -56250,7 +56259,7 @@ export interface paths {
                 header?: never;
                 path: {
                     organizationId: string;
-                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
                     provider: components["schemas"]["IntegrationProvider"];
                 };
                 cookie?: never;
@@ -70113,7 +70122,7 @@ export interface paths {
                     "x-tenant-id": string;
                 };
                 path: {
-                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
                     provider: components["schemas"]["IntegrationProvider"];
                 };
                 cookie?: never;
@@ -70162,7 +70171,7 @@ export interface paths {
                     "x-tenant-id": string;
                 };
                 path: {
-                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
                     provider: components["schemas"]["IntegrationProvider"];
                 };
                 cookie?: never;
@@ -70243,7 +70252,7 @@ export interface paths {
                 };
                 path: {
                     employeeId: string;
-                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
                     provider: components["schemas"]["IntegrationProvider"];
                 };
                 cookie?: never;
@@ -70306,7 +70315,7 @@ export interface paths {
                 };
                 path: {
                     employeeId: string;
-                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
                     provider: components["schemas"]["IntegrationProvider"];
                 };
                 cookie?: never;
@@ -70398,7 +70407,7 @@ export interface paths {
                     "x-tenant-id": string;
                 };
                 path: {
-                    /** @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881). */
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
                     provider: components["schemas"]["IntegrationProvider"];
                 };
                 cookie?: never;
@@ -79984,10 +79993,10 @@ export interface components {
             disconnectedAt: string | null;
         } | null;
         /**
-         * @description The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881).
+         * @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off).
          * @enum {string}
          */
-        IntegrationProvider: "MALAFAT" | "MTHOOL";
+        IntegrationProvider: "MALAFAT" | "MTHOOL" | "SONDOK";
         SyncMembersResponse: {
             added: number;
             changed: number;
@@ -80079,7 +80088,7 @@ export interface components {
             rows: components["schemas"]["ImportRow"][];
         };
         /** @enum {string} */
-        Provider: "MALAFAT" | "MTHOOL";
+        Provider: "MALAFAT" | "MTHOOL" | "SONDOK";
         ImportRow: {
             /** @enum {string} */
             entityType: "CUSTOMER";
@@ -91259,9 +91268,12 @@ export interface components {
         };
         OrganizationDetail: {
             organization: components["schemas"]["AdminOrganization"];
-            apiKeys: components["schemas"]["ApiKeySummary"][];
+            apiKeys: components["schemas"]["AdminApiKeySummary"][];
             integrations: components["schemas"]["Integration"][];
             members: components["schemas"]["OrganizationMember"][];
+        };
+        AdminApiKeySummary: components["schemas"]["ApiKeySummary"] & {
+            provider: components["schemas"]["IntegrationProvider"];
         };
         OrganizationMember: {
             /** Format: uuid */
@@ -91270,11 +91282,12 @@ export interface components {
             role: components["schemas"]["MembershipRole"];
         };
         CreateApiKeyResponse: {
-            apiKey: components["schemas"]["ApiKeySummary"];
+            apiKey: components["schemas"]["AdminApiKeySummary"];
             secret: string;
         };
         CreateApiKeyRequest: {
             name: string;
+            provider?: components["schemas"]["IntegrationProvider"] & unknown;
             scopes: components["schemas"]["Scope"][];
             /** Format: date-time */
             expiresAt?: string | null;
@@ -92849,6 +92862,7 @@ export interface components {
             partnersLagging?: {
                 MALAFAT?: number;
                 MTHOOL?: number;
+                SONDOK?: number;
             };
         };
         TeamReconcile: {

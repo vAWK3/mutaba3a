@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { INTEGRATION_PROVIDERS } from '../platform/partner-apps.js';
 import type { IntegrationProvider, PartnerEventRecord, PartnerEventRepository } from './ports.js';
 
 /**
@@ -7,7 +8,6 @@ import type { IntegrationProvider, PartnerEventRecord, PartnerEventRepository } 
  * the events are recorded, or neither.
  */
 const TYPE = 'business_identity.changed';
-const PROVIDERS: readonly IntegrationProvider[] = ['MALAFAT', 'MTHOOL'];
 
 /** Moves the profile's business identity version by one and records the change for each CONNECTED partner app. */
 export async function businessIdentityChanged(tx: Prisma.TransactionClient, organizationId: string, at: Date): Promise<number> {
@@ -61,7 +61,7 @@ export function prismaPartnerEvents(db: () => PrismaClient): PartnerEventReposit
         JOIN "integrations" i ON i."id" = e."integrationId" AND i."status" = 'CONNECTED'
         WHERE e."deliveredAt" IS NULL AND e."createdAt" < ${before}
         GROUP BY e."provider"`;
-      const out = Object.fromEntries(PROVIDERS.map((p) => [p, 0])) as Record<IntegrationProvider, number>;
+      const out = Object.fromEntries(INTEGRATION_PROVIDERS.map((p) => [p, 0])) as Record<IntegrationProvider, number>;
       for (const r of rows) out[r.provider] = Number(r.n);
       return out;
     },

@@ -5,6 +5,7 @@ import { ApiError } from '../errors.js';
 import type { Logger } from '../logger.js';
 import type { SealedIdVault } from '../pii/sealed-id.js';
 import type { LedgerStore } from '../repositories/ports.js';
+import { INTEGRATION_PROVIDERS } from '../platform/partner-apps.js';
 import { ErrorEnvelopeSchema } from '../schemas.js';
 import { openIdNumber } from '../tax-identity/service.js';
 import { planReconcile, RECONCILE_FIELDS, type ReconcileField } from '../business-identity/reconcile.js';
@@ -28,7 +29,7 @@ export const BusinessIdentityDriftSchema = z
     drifted: z.number().int().openapi({ description: 'Of those, how many differ from their owners in any field.' }),
     byField: z.record(z.enum(COPY_FIELDS), z.number().int()).openapi({ description: 'Profiles that differ, per field.' }),
     partnersLagging: z
-      .record(z.enum(['MALAFAT', 'MTHOOL']), z.number().int())
+      .record(z.enum(INTEGRATION_PROVIDERS), z.number().int())
       .optional()
       .openapi({ description: 'MUT-1970 (ADR-557): per partner app, its connections holding a `business_identity.changed` older than a day that it has not read yet (its copy may be stale). Since 1.430.0-mut1970.' }),
   })

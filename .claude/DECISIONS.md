@@ -11912,7 +11912,7 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 ## ADR-518: One partner registry: every connected app is a provider value with capabilities and a scope set per credential kind; a credential's scopes are requested ∩ the app's set for that kind ∩ what the owner approved (MUT-1750, MUT-1752; implements ADR-514 items 1–3), 2026-12-12
 
-**Status:** Proposed (epic-ops planner, MUT-1747; technical, RULES §3). Renumber at merge if taken.
+**Status:** Accepted; items 1–3 built by MUT-1750 (2026-12-23). As built: the registry is `server/src/platform/partner-apps.ts` (`partners/` is the referral program); `HR` below is `MTHOOL` (ADR-547 d1); Mthool was live before the switch, so only `SONDOK` waits for `PARTNER_APPS`; a key naming another app than its own is 403 `KEY_OF_ANOTHER_APP`; the admin route falls back to `MALAFAT` when a key's app is left out.
 
 **Decision.**
 1. `server/src/partners/registry.ts` is the one table of connected apps: `PARTNER_APPS[provider] = { capabilities, scopes: { apiKey, delegated, device }, catalogNamespace, sells }`. `IntegrationProvider` gains `SONDOK` and `HR`. Adding an app is a registry entry, an enum value and catalog keys.

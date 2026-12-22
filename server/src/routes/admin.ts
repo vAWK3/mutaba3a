@@ -26,13 +26,13 @@ import {
   OrganizationDetailSchema,
   AdminOrganizationSchema,
   RevokeApiKeyRequestSchema,
-  ApiKeySummarySchema,
+  AdminApiKeySummarySchema,
   ReceiptEditRatesQuerySchema,
   ReceiptEditRatesSchema,
   OperatorMalafatDelegationRequestSchema,
   OperatorMalafatDelegationSchema,
 } from '../schemas.js';
-import { serializeAdminOrganization, serializeApiKey, serializeAuditEvent, serializeIntegration, serializeMembership } from '../serializers.js';
+import { serializeAdminOrganization, serializeAdminApiKey, serializeAuditEvent, serializeIntegration, serializeMembership } from '../serializers.js';
 
 /** MUT-255: the longest range one edit-rate read covers. */
 const MAX_EDIT_RATE_DAYS = 366;
@@ -206,7 +206,7 @@ export function adminRoutes(options: AdminOptions): OpenAPIHono<AppEnv> {
         memberships.map(async (m) => ({ userId: m.userId, email: (await store.users.getById(m.userId))?.email ?? '', role: m.role })),
       );
       return c.json(
-        { organization: serializeAdminOrganization(org), apiKeys: keys.map(serializeApiKey), integrations: integrations.map(serializeIntegration), members },
+        { organization: serializeAdminOrganization(org), apiKeys: keys.map(serializeAdminApiKey), integrations: integrations.map(serializeIntegration), members },
         200,
       );
     },
@@ -245,6 +245,7 @@ export function adminRoutes(options: AdminOptions): OpenAPIHono<AppEnv> {
       const generated = generateApiKey(options.keyEnvironment);
       const record = await store.apiKeys.create({
         organizationId: org.id,
+        provider: body.provider,
         name: body.name,
         environment: generated.environment,
         prefix: generated.prefix,
@@ -259,10 +260,10 @@ export function adminRoutes(options: AdminOptions): OpenAPIHono<AppEnv> {
         action: 'api_key.issued',
         entityType: 'api_key',
         entityId: record.id,
-        metadata: { scopes: body.scopes, prefix: record.prefix },
+        metadata: { provider: body.provider, scopes: body.scopes, prefix: record.prefix },
         requestId: c.get('requestId'),
       });
-      return c.json({ apiKey: serializeApiKey(record), secret: generated.secret }, 201);
+      return c.json({ apiKey: serializeAdminApiKey(record), secret: generated.secret }, 201);
     },
   );
 
@@ -278,7 +279,7 @@ export function adminRoutes(options: AdminOptions): OpenAPIHono<AppEnv> {
         body: { required: true, content: { 'application/json': { schema: RevokeApiKeyRequestSchema } } },
       },
       responses: {
-        200: { description: 'Revoked (or already revoked)', content: { 'application/json': { schema: ApiKeySummarySchema } } },
+        200: { description: 'Revoked (or already revoked)', content: { 'application/json': { schema: AdminApiKeySummarySchema } } },
         404: { description: 'Unknown key', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
         ...adminErrors,
       },
@@ -298,7 +299,7 @@ export function adminRoutes(options: AdminOptions): OpenAPIHono<AppEnv> {
         metadata: { reason },
         requestId: c.get('requestId'),
       });
-      return c.json(serializeApiKey(record), 200);
+      return c.json(serializeAdminApiKey(record), 200);
     },
   );
 
