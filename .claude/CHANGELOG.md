@@ -1,3 +1,9 @@
+## 2026-12-22 - Portal (MUT-2337, ADR-728): the marketing-email choice on a client's account
+- Why: Basel's pick (layouts A + C): an accountant records that a client agreed to marketing emails; the client answers for themselves when they claim.
+- Add client: a last-row switch, off; on sends `marketingEmail: true`, off sends nothing. The unclaimed client's drawer shows and changes it (`PUT …/marketing-email`), puts it back on a failed save; gone once claimed or answered.
+- Setup page of a claim link: an optional box under the terms, starting as the accountant set it (`claimMarketingStart`), sent with the password only when it was shown.
+- Files: `pages/client-books/{AddCustomerDrawer,CustomerDrawer,ClientMarketingRow}.tsx`, `pages/auth/{SetupPage,ClaimCodeStep,claimStep}`, `data/accountantCustomersQueries.ts`, `api/client.ts`, ar/en/he. QA `portal.accountant-desk.marketing-consent`, `portal.setup.claim-marketing` (written, never run).
+
 ## 2026-12-22 - Server (MUT-2381, epic MUT-2316, ADR-724 addendum): one more marketing-email ask after sign-up
 - Why: Basel's pick on MUT-2378 (layout A, offers A): self-service sign-up starts with the box off and asks once more, as its own step; a no there is final for the ask.
 - Server: `GET /v1/me` carries `marketingEmailAsk {due: true}` only for a sign-up's no of the last 7 days that was never asked again; `POST /v1/me/marketing-email-ask {step}` spends it (state in `users.prompts.marketingEmail`) and records a yes as `signup_ask`, in one transaction (`reminders.takeMarketingAsk`). `shown` and `decline` write no consent. The generic prompt route answers 404 for the key and the arbiter never picks the moment.

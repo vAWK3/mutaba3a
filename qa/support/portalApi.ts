@@ -1188,7 +1188,7 @@ export interface StubSetupLink {
    * MUT-769: an account an accountant created (MUT-764/765): the check names him and the business, the code is checked
    * on /v1/account-setup/claim-code (five tries) and again with the password. On a dead link it adds `provisioned`.
    */
-  claim?: { accountantName: string | null; businessName: string | null; code: string; triesLeft?: number };
+  claim?: { accountantName: string | null; businessName: string | null; code: string; triesLeft?: number; marketingEmail?: boolean | null };
 }
 
 /** MUT-731: a Starter person's month and choices, as the fake server holds them. */
@@ -4185,7 +4185,7 @@ export class FakeApi {
     if (claim) {
       const refused = this.claimCodeRefusal(claim, (e.body as { claimCode?: string } | null)?.claimCode);
       if (refused) return refused;
-      if (e.path === '/v1/account-setup/claim-code') return json({ ok: true });
+      if (e.path === '/v1/account-setup/claim-code') return json({ ok: true, ...(claim.marketingEmail === undefined ? {} : { marketingEmail: claim.marketingEmail }) });
     }
     // MUT-324: the real server checks the version after the link state
     if (!link.termsAccepted && (e.body as { acceptedTermsVersion?: string } | null)?.acceptedTermsVersion !== this.termsVersion) {

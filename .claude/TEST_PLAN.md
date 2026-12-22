@@ -1,3 +1,6 @@
+## MUT-2337 (the marketing-email choice on a client's account, portal)
+- `client-books/__tests__/DeskCustomers.test.tsx` ("marketing consent for a client": sent only when on; drawer change by keyboard; failed save; gone when claimed or answered). `auth/__tests__/SetupClaim.test.tsx` (the box starts as recorded, the client's change is sent, no box and no field without a record). QA `portal.accountant-desk.marketing-consent`, `portal.setup.claim-marketing`: written, never run (sprint mode).
+
 ## MUT-2381 (one more marketing-email ask after sign-up, server)
 - Server: `marketing-email-ask-mut2381.test.ts` (AC1-AC9). Both stores: `store-contract-consents.ts` (two devices at once, accept twice, after a decline, after Settings changed the answer).
 - Root: `analytics-taxonomy.test.ts` (2.231.0), `moments-catalog.test.ts` (1.15.0). Release-QA: with MUT-2378.

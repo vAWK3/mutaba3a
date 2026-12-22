@@ -40,7 +40,7 @@ export function ClaimStepCount({ step }: { step: 1 | 2 | 3 }) {
 
 const requestTimeout = () => AbortSignal.timeout(15_000);
 
-export function ClaimCodeStep({ token, claim, onVerified, onLocked }: { token: string; claim: ClaimContext; onVerified: (code: string) => void; onLocked: () => void }) {
+export function ClaimCodeStep({ token, claim, onVerified, onLocked }: { token: string; claim: ClaimContext; onVerified: (code: string, marketingEmail?: boolean | null) => void; onLocked: () => void }) {
   const t = useT();
   const tp = useTp();
   const ids = useId();
@@ -60,8 +60,8 @@ export function ClaimCodeStep({ token, claim, onVerified, onLocked }: { token: s
     setBusy(true);
     setFailure(null);
     try {
-      await api.checkClaimCode({ token, claimCode: code }, requestTimeout());
-      onVerified(code);
+      const answer = await api.checkClaimCode({ token, claimCode: code }, requestTimeout());
+      onVerified(code, answer.marketingEmail);
     } catch (error) {
       const next = claimCodeFailure(error);
       if (next.kind === 'locked') return onLocked();
