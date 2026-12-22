@@ -1,3 +1,10 @@
+## 2026-12-22 - Server (MUT-2051, epic MUT-2048, ADR-729): every mail template has a kind; every optional mail has a one-click unsubscribe
+- Why: Basel, ADR-602 d4 (2026-12-15 ruling): one-click unsubscribe on every mail except essential, functional and confirmation mail; a new mail must not be able to skip it.
+- Server: `email/mail-kinds.ts` `MAIL_KINDS` (`essential` + why | `optional` + mail-off category | `internal`), `satisfies Record<MailTemplateId, MailKind>`, so a new template fails to compile without a kind. Audit result: the VAT period reminder to owners (`periodNotices`) and the VAT period digest and unclaimed-accounts digest to accountants (`accountantNotices`) were optional without a way out: they now check the person's switch, carry `List-Unsubscribe` + `List-Unsubscribe-Post` and the footer link (`offLink`, existing strings). `runVatPeriodSweep` gains `pepper`; `VatSweepPerson` gains `mailPrefs`. The Tax Authority reconnect reminder stays essential (functional; the plan had it under period notices).
+- One-click POST (`/v1/mail-preferences/unsubscribe`) emits `mail_one_click_unsubscribed {mail}`; analytics 2.230.0.
+- No migration, flag or API contract change; no new category and no new screen.
+- Files: `server/src/email/mail-kinds.ts`, `server/src/email/ports.ts`, `server/src/email/templates/copy.ts`, `server/src/vat-periods/run.ts`, `server/src/accountants/unclaimed-sweep.ts`, `server/src/routes/{vat-period-sweep,monthly-summary-mail}.ts`, `server/src/repositories/{ports,memory,prisma}.ts`, `server/src/scripts/mail-preview.ts`, `docs/analytics/events.json`, `qa/features/portal-selfservice/mail.yaml` (manual `one-click-optional`); tests `server/src/email/__tests__/mail-kinds.test.ts`, `vat-periods/__tests__/run.test.ts`, `__tests__/routes-accountant-sweep.test.ts`, `__tests__/mail-prefs.test.ts`.
+
 ## 2026-12-22 - Collections portal follow-up (MUT-2324)
 - Level change also morphs the track and hides the file at once; chase card state tests; the 13 glossary rows are in `docs/i18n/glossary.json` too.
 

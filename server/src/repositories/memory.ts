@@ -2024,7 +2024,7 @@ export class MemoryLedgerStore implements LedgerStore {
     const u = this.people.get(userId);
     // Claimed (has a password), active and not closing: the people a reminder may reach.
     if (!u || u.status !== 'ACTIVE' || u.passwordHash === null || u.closure !== null) return null;
-    return { userId: u.id, email: u.email, displayName: u.displayName, locale: u.locale };
+    return { userId: u.id, email: u.email, displayName: u.displayName, locale: u.locale, mailPrefs: { ...(u.mailPrefs ?? {}) } };
   }
 
   private readonly planLimitRows: PlanLimitRow[] = [];

@@ -470,6 +470,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.228.0': 'a1bfa284bd1c2d2d38d4deba3052085ddf02b84a389a17e5e2290f50ca90a286',
   // MUT-2324: the portal's and phone's Collections events (todo row, chase card, start, level, push opened).
   '2.229.0': 'a75112560512e978ff0ccbb69137fcc1fad4133a12ae0145e127c89b863a300e',
+  // MUT-2051 (epic MUT-2048): serverEvents mail_one_click_unsubscribed (mail).
+  '2.230.0': 'f5888773475f10a03c78b368d7515c60ab1982e7b2095136a4997267f410a6bf',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

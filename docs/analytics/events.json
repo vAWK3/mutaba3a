@@ -1,5 +1,5 @@
 {
-  "version": "2.229.0",
+  "version": "2.230.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -3365,6 +3365,13 @@
         "choice": { "type": "enum", "values": ["in", "out"], "description": "in = marketing mail on; out = off." },
         "source": { "type": "enum", "values": ["signup", "settings", "unsubscribe", "pilot_offline", "by_accountant", "by_operator", "by_malafat"], "description": "signup = the sign-up screen's box; settings = the Product news switch; unsubscribe = a mail's opt-out page or a mail client's one-click; pilot_offline = a pilot grant (the pilot agreed offline). MUT-2375 (contract 2.228.0), recorded by whoever opened the account, not by the person: by_accountant = the accountant who added the client; by_operator = the operator; by_malafat = Malafat's screen, when Sign in with Malafat makes the account." },
         "surface": { "type": "enum", "values": ["portal", "ios", "android", "email", "operator", "malafat"], "description": "Where: the portal, the phone (X-App-Platform), a mail's link, the operator (a pilot grant, or an account they opened), or Malafat's own screen (MUT-2375)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "mail_one_click_unsubscribed": {
+      "description": "MUT-2051 (epic MUT-2048, ADR-729): a mail client's one-click unsubscribe (RFC 8058, the List-Unsubscribe header) was accepted for one mail. Sent by the API from a production API only (ADR-236); the mail-off page's own opt-out is the portal's `mail_prefs_changed`. No person, address or token.",
+      "properties": {
+        "mail": { "type": "enum", "values": ["offers", "monthly_summary", "accountant_notices", "period_notices", "daily_checkin", "pilot_end", "product_news", "document_notices"], "description": "Which mail the header belonged to (the mail-off page's name, with underscores)." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },
