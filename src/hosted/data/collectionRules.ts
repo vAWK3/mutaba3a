@@ -56,13 +56,15 @@ export interface RunView {
   pauseReason: string | null;
   promisedOn: string | null;
   level: CollectionLevel;
+  /** Once every step is sent: the collection file, where the customer has one. */
+  file?: { ready: boolean; missing: number } | null;
 }
 
 export type RowAction = 'send' | 'start' | 'open';
 
-/** Send when a step is due, Remind in steps when nothing runs, Open otherwise. `today` is the profile's day. */
-export function rowAction(run: RunView | null | undefined, today: string): RowAction {
-  if (!run) return 'start';
+/** Send when a step is due, Remind in steps when nothing runs, Open otherwise (a closed file too). `today` is the profile's day. */
+export function rowAction(run: RunView | null | undefined, today: string, closed = false): RowAction {
+  if (!run) return closed ? 'open' : 'start';
   return run.state === 'ACTIVE' && run.stage !== null && run.dueOn !== null && run.dueOn <= today ? 'send' : 'open';
 }
 

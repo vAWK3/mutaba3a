@@ -1,5 +1,6 @@
 {
   "common": {
+    "back": "رجوع",
     "dateField": {
       "between": "بين {min} و{max}",
       "onOrAfter": "{min} أو بعده",
@@ -85,6 +86,7 @@
       "ofThree": "{count} من {min}",
       "sentX": "أُرسلت {day}",
       "notSent": "لم تُرسل",
+      "readyFrom": "جاهزة من {day}",
       "postal": "إيصال البريد المسجّل",
       "otherPaper": "مستند آخر",
       "addPaper": "إضافة مستند",

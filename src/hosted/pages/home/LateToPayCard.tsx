@@ -47,7 +47,7 @@ export function LateToPayCard({ profile, summary, customers }: { profile: Hosted
     const all = overdueClients(summary, MAX_QUEUE);
     if (!collections) return all;
     if (!runs.data) return [];
-    const running = new Set([...runs.data.keys()].map((key) => key.split(':')[0]));
+    const running = new Set([...runs.data.runs.keys()].map((key) => key.split(':')[0]));
     return all.filter((c) => !running.has(c.customerId));
   }, [summary, collections, runs.data]);
   /** The currency a customer is latest in. */

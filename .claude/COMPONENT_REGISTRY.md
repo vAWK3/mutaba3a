@@ -3209,3 +3209,7 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 ## Undocumented amounts (MUT-2386, server)
 - `income/undocumented-amounts.ts` `undocumentedAmounts` (pure) and `income/undocumented-load.ts` `undocumentedAmountsOf`: the money no document covers, each amount once.
 - `routes/issued-list-items.ts` `issuedListItems` / `documentsWithState`: the one serialization of an issued-document list row; use it for any route that returns document rows.
+
+## Collections follow-up (MUT-2389)
+- `idempotentWhenKeyed(store, operation)` (`server/src/idempotency.ts`): `idempotent` for a route whose clients may send no key.
+- `captureRowExit` (`src/lib/motion/rowExit.ts`) takes a list row as well as a table row. Read the container ref inside the effect's cleanup, not on mount.

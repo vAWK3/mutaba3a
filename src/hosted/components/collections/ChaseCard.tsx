@@ -32,7 +32,7 @@ import { nextBoxOf, stageLabelKey, stagesOfLevel } from '../../data/collectionRu
 import { downloadNavigator } from '../../data/download';
 import { canAddClient } from '../../data/incomeAffordances';
 import { useOnline } from '../../data/useOnline';
-import { formatDay, formatInstant } from '../../format/dates';
+import { formatDay, formatInstant, todayInZone } from '../../format/dates';
 import { useQueryClient } from '@tanstack/react-query';
 import { InPlaceConfirm, useConfirmStep } from '../InPlaceConfirm';
 import { useToast } from '../Toast';
@@ -271,6 +271,10 @@ function CollectionFileSection({ profile, customerId, customerName, entry, owner
   const missing = checklist.filter((c) => c.state === 'missing').length;
   const evidence = file.evidence ?? [];
   const min = policy.data?.case?.minAttempts ?? 3;
+  // The pre-legal notice counts once its pay-by days have passed: until then the row names that day.
+  const payBy = policy.data?.stages.find((s) => s.key === 'prelegal')?.deadlineDays;
+  const readyOn = prelegalSent && payBy ? new Date(Date.parse(`${prelegalSent.on}T00:00:00Z`) + payBy * 86_400_000).toISOString().slice(0, 10) : null;
+  const waitsUntil = readyOn && readyOn > todayInZone(profile.timezone) ? readyOn : null;
   const { currency } = entry;
 
   const openEvidence = async (paper: CollectionEvidence) => {
@@ -337,6 +341,7 @@ function CollectionFileSection({ profile, customerId, customerName, entry, owner
                   {sourceIcon(item.source)}
                   {item.item === 'attempts' && (item.state === 'met' ? tp('hosted.collections.contactsN', entry.attempts) : t('hosted.collections.ofThree', { count: entry.attempts, min }))}
                   {item.item === 'prelegal' && (prelegalSent ? t('hosted.collections.sentX', { day: formatDay(prelegalSent.on, language) }) : t('hosted.collections.notSent'))}
+                  {item.item === 'prelegal' && item.state === 'missing' && waitsUntil && ` · ${t('hosted.collections.readyFrom', { day: formatDay(waitsUntil, language) })}`}
                 </span>
                 {item.item === 'agreement' && paperLinks('AGREEMENT')}
                 {item.item === 'service_proof' && paperLinks('SERVICE_PROOF')}

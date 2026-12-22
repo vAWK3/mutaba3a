@@ -49,7 +49,7 @@ const draft = {
   sequenceId: SEQUENCE,
 };
 
-function portal(options: { features?: string[]; level?: () => Response; card?: unknown } = {}) {
+function portal(options: { features?: string[]; level?: () => Response; card?: unknown; run?: Record<string, unknown> | null; closed?: boolean; routes?: Record<string, () => Response> } = {}) {
   const person = me([profile({ writerOfRecord: null, owned: true, type: 'BUSINESS', access: { payments: 'read-write', expenses: 'read-write', capture: 'read-write' }, income: { received: true, owed: true, customer: 'required', owedNeedsMatter: false } })]);
   person.user.features = options.features ?? ['customer_reminders', 'collections'];
   const api = stubApi({
@@ -59,11 +59,16 @@ function portal(options: { features?: string[]; level?: () => Response; card?: u
     'GET /v1/receivables': () => ok(page(RECEIVABLES)),
     [`GET /v1/customers/${C1}`]: () => ok(customer(C1, 'Al-Quds Bakery')),
     [`GET /v1/summaries/customers/${C1}`]: () => ok({ asOf: '2026-12-18', lastPaymentOn: null, currencies: [{ currency: 'ILS', outstanding: '1170.00', overdue: '1170.00', dueToday: '0.00', notYetDue: '0.00', unallocated: '0.00', status: 'OVERDUE', projects: [] }] }),
-    'GET /v1/collections': (request) => ok({ items: request.url.searchParams.get('state') === 'active' ? [listItem] : [], nextCursor: null }),
+    'GET /v1/collections': (request) => {
+      const state = request.url.searchParams.get('state');
+      const run = options.run === null ? null : { ...listItem, ...options.run };
+      return ok({ items: run && state === run.state.toLowerCase() ? [run] : [], nextCursor: null, closedFiles: options.closed ? [{ customerId: C1, currency: 'ILS', closedAt: '2026-12-20T09:00:00.000Z' }] : [] });
+    },
     [`GET /v1/customers/${C1}/collections`]: () => ok(options.card ?? collections()),
     [`PUT /v1/customers/${C1}/collections/level`]: options.level ?? (() => ok({ customerId: C1, level: 'ESCALATE', levelSource: 'customer' })),
     [`POST /v1/customers/${C1}/reminders/draft`]: () => ok(draft),
     [`POST /v1/customers/${C1}/reminders`]: () => ok({ id: '11111111-1111-4111-8111-111111111111', remindedAt: '2026-12-22T09:00:00.000Z' }),
+    ...options.routes,
   });
   return { ...renderPortal(OWED), api };
 }
@@ -87,6 +92,53 @@ describe('To collect with collections', () => {
     const card = await screen.findByTestId('chase-card');
     await user.click(within(card).getByRole('radio', { name: 'Escalate' }));
     await waitFor(() => expect(within(card).getByRole('radio', { name: 'Reminders only' })).toBeChecked());
+  });
+
+  const row = async () => (await screen.findAllByTestId('collect-line'))[0]!;
+
+  it('Open on an upcoming step, with no Send and no Remind in steps', async () => {
+    const { user } = portal({ run: { stage: 'firm', dueOn: '2099-01-01', sent: ['friendly'] } });
+    expect(await row()).toHaveTextContent('Firm reminder');
+    expect(screen.queryByTestId('collect-send')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('collect-start')).not.toBeInTheDocument();
+    await user.click(screen.getAllByTestId('collect-open')[0]!);
+    expect(await screen.findByTestId('chase-card')).toBeInTheDocument();
+  });
+
+  it('shows the pause and the promised day on a paused row', async () => {
+    portal({ run: { state: 'PAUSED', stage: null, dueOn: null, pauseReason: 'PROMISED', promisedOn: '2099-03-05' } });
+    expect(await row()).toHaveTextContent('Paused until');
+    expect(screen.queryByTestId('collect-send')).not.toBeInTheDocument();
+  });
+
+  it('offers Remind in steps and starts the run on a late row with none', async () => {
+    const started = { ...collections().currencies[0]!.sequence, nextStep: { stage: 'friendly', dueOn: '2099-01-01', deadlineOn: null, due: false } };
+    const { user, api } = portal({ run: null, routes: { [`POST /v1/customers/${C1}/collections/ILS/start`]: () => ok(started) } });
+    await user.click((await screen.findAllByTestId('collect-start'))[0]!);
+    expect(await screen.findByText('Steps started for Al-Quds Bakery')).toBeInTheDocument();
+    expect(api.count(`POST /v1/customers/${C1}/collections/ILS/start`)).toBe(1);
+  });
+
+  it.each([
+    [{ ready: true, missing: 0 }, 'Collection file · Ready'],
+    [{ ready: false, missing: 2 }, 'Collection file · 2 missing'],
+  ])('shows the file chip once every step is sent: %o', async (file, words) => {
+    portal({ run: { stage: null, dueOn: null, stages: ['friendly', 'firm', 'final', 'prelegal'], sent: ['friendly', 'firm', 'final', 'prelegal'], file } });
+    expect(await row()).toHaveTextContent(words);
+    expect(screen.getAllByTestId('collect-open')[0]).toBeInTheDocument();
+  });
+
+  it('says All steps sent where there is no file', async () => {
+    portal({ run: { stage: null, dueOn: null, sent: ['friendly', 'firm'], file: null } });
+    expect(await row()).toHaveTextContent('All steps sent');
+    expect(screen.queryByTestId('collect-file')).not.toBeInTheDocument();
+  });
+
+  it('reads File closed, with Open and no new start', async () => {
+    portal({ run: null, closed: true });
+    expect(await row()).toHaveTextContent('File closed');
+    expect(screen.getAllByTestId('collect-open')[0]).toBeInTheDocument();
+    expect(screen.queryByTestId('collect-start')).not.toBeInTheDocument();
   });
 
   it('looks as before while the flag is off', async () => {
@@ -158,5 +210,116 @@ describe('Home: Reminders to send', () => {
     home(['business_home', 'customer_reminders']);
     await screen.findByRole('region', { name: 'Add' });
     expect(screen.queryByTestId('collections-todo')).not.toBeInTheDocument();
+  });
+});
+
+describe('the chase drawer panes', () => {
+  const ready = () => {
+    const base = collections('ESCALATE');
+    const entry = base.currencies[0]!;
+    return {
+      ...base,
+      currencies: [
+        {
+          ...entry,
+          documents: [{ id: R1, docType: 'TAX_INVOICE', number: '1042' }],
+          sequence: { ...entry.sequence, nextStep: null, stepsSent: [{ stage: 'prelegal', on: '2099-01-01' }] },
+          case: {
+            available: true,
+            ready: true,
+            checklist: [
+              { item: 'agreement', state: 'missing', source: null },
+              { item: 'service_proof', state: 'met', source: 'document' },
+              { item: 'attempts', state: 'met', source: 'log' },
+              { item: 'prelegal', state: 'missing', source: null },
+            ],
+            evidence: [],
+          },
+        },
+      ],
+    };
+  };
+  const policy = { version: 1, custom: false, autoStart: false, minDaysBetweenSteps: 3, stages: ['friendly', 'firm', 'final', 'prelegal'].map((key, i) => ({ key, offsetDays: [3, 10, 21, 35][i], deadlineDays: key === 'prelegal' ? 30 : null })), defaults: { stages: [], minDaysBetweenSteps: 3 }, case: { minDaysOverdue: 60, minAmount: {}, minAttempts: 3 } };
+  const open = async (options: Parameters<typeof portal>[0] = {}) => {
+    const rendered = portal({ ...options, routes: { 'GET /v1/collections/policy': () => ok(policy), ...options.routes } });
+    await rendered.router.navigate({ to: '.', search: { chase: `${C1}:ILS` } as never });
+    return { ...rendered, card: await screen.findByTestId('chase-card') };
+  };
+  const posted = (api: ReturnType<typeof portal>['api'], path: string) => api.calls.find((c) => c.method !== 'GET' && c.url.pathname === path)?.body;
+  const sequence = collections().currencies[0]!.sequence;
+
+  it('Pause: a reason is needed, and the pause is sent with it', async () => {
+    const path = `/v1/customers/${C1}/collections/ILS/pause`;
+    const { user, api, card } = await open({ routes: { [`POST ${path}`]: () => ok({ ...sequence, state: 'PAUSED' }) } });
+    await user.click(within(card).getByTestId('chase-pause'));
+    const pane = await screen.findByTestId('chase-pause-pane');
+    expect(screen.getByTestId('chase-pause-save')).toBeDisabled();
+    await user.click(within(pane).getByRole('button', { name: 'Disputes the amount' }));
+    await user.click(screen.getByTestId('chase-pause-save'));
+    await waitFor(() => expect(posted(api, path)).toEqual({ reason: 'DISPUTED' }));
+  });
+
+  it('Log contact: saves the kind, today, and no free text', async () => {
+    const path = `/v1/customers/${C1}/contact-attempts`;
+    const { user, api, card } = await open({ routes: { [`POST ${path}`]: () => ok({ id: R1, at: '2026-12-22T09:00:00.000Z', stage: null, sequence: null }) } });
+    await user.click(within(card).getByTestId('chase-log'));
+    const pane = await screen.findByTestId('chase-log-pane');
+    await user.click(within(pane).getByRole('button', { name: 'Meeting' }));
+    await user.click(screen.getByTestId('chase-log-save'));
+    await waitFor(() => expect(posted(api, path)).toMatchObject({ currency: 'ILS', channel: 'in_person' }));
+  });
+
+  it('Attach: needs a file, and shows its name', async () => {
+    const { user, card } = await open({ card: ready() });
+    await user.click(within(card).getAllByRole('button', { name: 'Attach' })[0]!);
+    const pane = await screen.findByTestId('chase-attach-pane');
+    expect(screen.getAllByRole('button', { name: 'Attach' }).at(-1)).toBeDisabled();
+    await user.upload(within(pane).getByTestId('chase-attach-input'), new File(['%PDF'], 'agreement.pdf', { type: 'application/pdf' }));
+    expect(pane).toHaveTextContent('agreement.pdf');
+    expect(screen.getAllByRole('button', { name: 'Attach' }).at(-1)).toBeEnabled();
+  });
+
+  it('Download: lists the summary, the statement and the overdue documents of the ZIP', async () => {
+    const { user, card } = await open({ card: ready() });
+    await user.click(within(card).getByTestId('chase-download'));
+    const pane = await screen.findByTestId('chase-download-pane');
+    expect(pane).toHaveTextContent('Summary (PDF)');
+    expect(pane).toHaveTextContent('Statement');
+    expect(pane).toHaveTextContent('Tax invoice 1042');
+  });
+
+  it('names the day the sent pre-legal notice counts from, and shows no placeholder text', async () => {
+    const { card } = await open({ card: ready() });
+    await waitFor(() => expect(card).toHaveTextContent(/Ready from/));
+    expect(card.textContent).not.toMatch(/\[|lawyer/i);
+  });
+
+  it('Settings: saves the steppers and the auto start, with no placeholder', async () => {
+    const path = '/v1/collections/policy';
+    const { user, api, card } = await open({ routes: { [`PUT ${path}`]: () => ok({ ...policy, version: 2, autoStart: true }) } });
+    await user.click(within(card).getByTestId('chase-settings'));
+    const pane = await screen.findByTestId('chase-settings-pane');
+    expect(pane.textContent).not.toMatch(/\[|lawyer/i);
+    await user.click(within(pane).getByRole('button', { name: 'Friendly reminder +1' }));
+    await user.click(within(pane).getByRole('switch'));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(posted(api, path)).toMatchObject({ autoStart: true, stages: [{ key: 'friendly', offsetDays: 4 }, {}, {}, {}] }));
+  });
+});
+
+describe('offline', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('disables the ✕ and Send on the Home item and says why', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const item = (customerId: string, name: string) => ({ customerId, name, currency: 'ILS', stage: 'friendly', dueOn: '2020-01-01', level: 'REMINDERS', stages: ['friendly', 'firm'], sent: [] });
+    const card = { id: 'collections', type: 'collection_steps_due', rank: 1, urgency: 'due', count: 2, items: [item(C1, 'Al-Quds Bakery'), item(R1, 'Maya')], target: { route: 'remind', params: {} } };
+    homePortal({ features: ['business_home', 'customer_reminders', 'collections'], read: () => ok(homeRead({ needsYou: { status: 'ok', cards: [card as never], overflow: {} } })), routes: { 'GET /v1/collections': () => ok({ items: [], nextCursor: null }) } });
+    // The server caps and orders the card; the portal draws what it sends, in its order.
+    const rows = await screen.findAllByTestId('collections-todo-row');
+    expect(rows.map((r) => r.textContent)).toEqual([expect.stringContaining('Al-Quds Bakery'), expect.stringContaining('Maya')]);
+    expect(screen.getByTestId('collections-todo-hide')).toBeDisabled();
+    expect(screen.getByTestId('collections-todo-hide')).toHaveAttribute('title', 'Needs a connection');
+    for (const send of screen.getAllByTestId('collections-todo-send')) expect(send).toBeDisabled();
   });
 });

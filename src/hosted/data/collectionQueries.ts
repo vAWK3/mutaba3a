@@ -28,22 +28,24 @@ export function useCustomerCollections(profileId: string, customerId: string, en
   });
 }
 
-/** Every running or paused collection of the profile, keyed by customer and currency (all pages). */
+/** Every running or paused collection of the profile, keyed by customer and currency (all pages), and the closed files' keys. */
 export function useRuns(profileId: string, enabled: boolean) {
   return useQuery({
     queryKey: runsKey(profileId),
     enabled,
     queryFn: async ({ signal }) => {
       const runs = new Map<string, RunView>();
+      const closed = new Set<string>();
       for (const state of ['active', 'paused'] as const) {
         let cursor: string | undefined;
         do {
           const page = await api.collections(profileId, { state, cursor, limit: 100 }, signal);
           for (const item of page.items) runs.set(runKey(item.customerId, item.currency), item);
+          for (const file of page.closedFiles ?? []) closed.add(runKey(file.customerId, file.currency));
           cursor = page.nextCursor ?? undefined;
         } while (cursor);
       }
-      return runs;
+      return { runs, closed };
     },
   });
 }

@@ -4,7 +4,7 @@ import { Input } from '../../../components/ui/Input';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
-import { CheckIcon, PauseIcon } from '../../../components/icons/generated';
+import { CheckIcon, MissingIcon, PauseIcon } from '../../../components/icons/generated';
 import { api, ApiError, type CollectionCurrency, type CollectionEvidenceKind, type CollectionPolicy, type Currency, type HostedProfile, type PauseCollectionRequest } from '../../api/client';
 import { collectionKey, useCollectionActions, useCollectionPolicy, useSaveCollectionPolicy } from '../../data/collectionQueries';
 import { stageLabelKey } from '../../data/collectionRules';
@@ -273,8 +273,19 @@ export function DownloadPane({ profile, customerId, currency, onDone, entry }: P
   const [busy, setBusy] = useState(false);
   const checklist = entry.case.checklist ?? [];
   const met = (item: string) => checklist.find((c) => c.item === item)?.state === 'met';
-  const rows: { ok: boolean; label: string }[] = [
+  // As the ZIP is built: the summary, the statement, then each overdue entry's issued document.
+  const rows: { key?: string; ok: boolean; label: ReactNode }[] = [
     { ok: true, label: t('hosted.collections.exSummary') },
+    { ok: true, label: t('hosted.ledger.statement.title') },
+    ...(entry.documents ?? []).map((d) => ({
+      key: d.id,
+      ok: true,
+      label: (
+        <>
+          {t(`hosted.issue.types.${d.docType}`)} <bdi dir="ltr">{d.number}</bdi>
+        </>
+      ),
+    })),
     { ok: met('agreement'), label: t('hosted.collections.fAgreement') },
     { ok: met('service_proof'), label: t('hosted.collections.fProof') },
     { ok: true, label: `${t('hosted.collections.log')} · ${tp('hosted.collections.contactsN', entry.attempts)}` },
@@ -299,9 +310,9 @@ export function DownloadPane({ profile, customerId, currency, onDone, entry }: P
     <div className="hp-coll-card" data-testid="chase-download-pane">
       {!online && <Offline />}
       <ul className="hp-coll-list">
-        {rows.map((row) => (
-          <li key={row.label}>
-            <span aria-hidden="true">{row.ok ? <CheckIcon size={20} /> : '·'}</span>
+        {rows.map((row, i) => (
+          <li key={row.key ?? i}>
+            <span aria-hidden="true">{row.ok ? <CheckIcon size={20} /> : <MissingIcon size={20} />}</span>
             <span className="hp-coll-grow">{row.label}</span>
             {!row.ok && <span className="hp-muted">{tp('hosted.collections.missingN', 1)}</span>}
           </li>

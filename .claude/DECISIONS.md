@@ -12615,3 +12615,13 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 6. The list export takes `undocumented=with` and adds a mark column; filters the merged list does not have answer 422. Without the switch the file is unchanged.
 **Known gap.** When one receipt pays both a billed Owed (hidden by the billing list) and an unbilled one, the part of the unbilled Owed it paid has no row of its own; it is documented money, visible through the invoice's `paidBy`.
 **Consequences.** No migration, no flag. The undocumented side is read whole and paged in memory, as the Without document bucket already is.
+
+## ADR-731 (2026-12-22): Collections before it goes on: the list carries the file and the closed runs, and its writes take an optional Idempotency-Key (MUT-2389, epic MUT-2321)
+**Status.** Accepted (technical decisions by the epic-ops builder and dispatcher; release-bound on Basel's word that COLLECTIONS goes on).
+**Decision.**
+1. `GET /v1/collections`: an item has `file: {ready, missing} | null`, set only for an active run with every step sent where a collection file applies. The first page also has `closedFiles: [{customerId, currency, closedAt}]`: files the owner closed (`case/act`) for a customer still on Escalate with no new run in that currency. Additive; a client that ignores them is unchanged.
+2. `GET /v1/customers/{id}/collections` lists each currency's overdue documents (`documents: [{id, docType, number}]`), the ones the file's ZIP holds.
+3. `POST` contact-attempts, reminders, `.../stop` and `.../case/act` take an **optional** `Idempotency-Key` (`idempotentWhenKeyed`): the phone replays queued writes after a lost answer. Required keys would break released phone builds and the portal. Home dismissals need none: repeating one computes the same day.
+4. Not added: an "Other" contact kind (needs a server channel, a log enum and a migration), and the quote line "Quote 0012 · accepted" (the API gives no quote number; no such string is in the code).
+**Known limit.** "File closed" follows the chase card: a customer who paid and is late again reads File closed until Reopen.
+**Consequences.** No migration, no new flag, no new analytics event.
