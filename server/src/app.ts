@@ -109,6 +109,7 @@ import { SCOPES } from './auth/scopes.js';
 import { requestScopedStore } from './auth/store-guard.js';
 import { ARGON2_MINIMUMS, createArgon2Hasher, type PasswordHasher } from './auth/users.js';
 import { ApiError, ERROR_CODES } from './errors.js';
+import { edgeClosedPaths } from './http/edge-closed.js';
 import { jsonBodyCap } from './http/json-body-cap.js';
 import { hostGuard } from './http/host-guard.js';
 import { CURRENT_TERMS, type CurrentTerms } from './legal.js';
@@ -134,7 +135,7 @@ import type { AttachmentStorage } from './attachments/storage.js';
 import { partnerEntitlementsRoutes } from './platform/entitlements/routes.js';
 import { partnerProvisioningRoutes, partnerServiceAuth, partnerTenant, type PartnerServiceTokens } from './routes/partner-provisioning.js';
 import { PARTNER_BUSINESS_IDENTITY_PATTERN, partnerBusinessIdentityRoutes } from './routes/partner-business-identity.js';
-import { adminAuth, adminRoutes, jobAuth, MALAFAT_DELEGATION_ADMIN_ENDPOINTS } from './routes/admin.js';
+import { adminAuth, adminRoutes, BAD_ADMIN_TOKENS_PER_MINUTE, jobAuth, MALAFAT_DELEGATION_ADMIN_ENDPOINTS, tokenFailureGuard } from './routes/admin.js';
 import { adminOAuthClientRoutes } from './routes/admin-oauth-clients.js';
 import { MALAFAT_SIGN_IN_ENDPOINTS, malafatSignInRoutes } from './routes/malafat-sign-in.js';
 import type { EmailCodeClient } from './identity/email-code-client.js';
@@ -413,6 +414,8 @@ export interface AppDependencies {
   mcpAllowedOrigins?: string[];
   /** MUT-2237: failed /mcp token lookups one address may make per minute. Absent = BAD_TOKEN_LOOKUPS_PER_MINUTE. */
   mcpBadTokenLimit?: number;
+  /** MUT-2233: failed /admin and /jobs token tries one address may make per minute. Absent = BAD_ADMIN_TOKENS_PER_MINUTE. */
+  adminBadTokenLimit?: number;
   /** MUT-1157: the website's origin (https://<apex>), for the public help URL `how_to` returns. Unset = no public URL. */
   websiteOrigin?: string;
   /**
@@ -1114,6 +1117,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // Every route reaches the ledger through the guard authenticate() sets (ADR-037 decision 7); authenticate itself reads the base store.
   const store = requestScopedStore(deps.store);
   const sessions = deps.sessions ?? defaultSessionSettings();
+  // MUT-2233: /admin, /jobs and /openapi.json are closed to anything that came in through the public front door.
+  app.use('*', edgeClosedPaths(sessions.frontDoorToken));
   // MUT-1406: off, no route reaches the vault; this stands in so the routes register either way.
   const clientIdentityVault = deps.clientIdentity?.vault ?? profileIdVault(`pepper:${sessions.pepper}`, sessions.pepper);
   // MUT-1726: links an office's client books to customers on its books, on the store beneath the guard (the office's books, not the client's).
@@ -1256,14 +1261,20 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   );
   // MUT-459 (ADR-212): after authenticate(), so a signed-out caller has its 401; a signed-in non-operator gets 404.
   app.use('/v1/operator/*', operatorGate());
-  app.use('/admin/*', adminAuth(deps.adminToken));
+  // MUT-2233: one failed-token budget per address for /admin and /jobs, so guessing a token is limited on the direct run.app host too.
+  const tokenGuard = tokenFailureGuard(limiterFor('adminBadToken', deps.adminBadTokenLimit ?? BAD_ADMIN_TOKENS_PER_MINUTE), {
+    trustedProxyHops: sessions.trustedProxyHops,
+    ...(sessions.frontDoorToken ? { frontDoorToken: sessions.frontDoorToken } : {}),
+    ...(sessions.forwarderToken ? { forwarderToken: sessions.forwarderToken } : {}),
+  });
+  app.use('/admin/*', adminAuth(deps.adminToken, tokenGuard));
   // MUT-1881: a partner app's backend, with its own service token (no person signs in on these).
   // MUT-1970 (ADR-557): the business identity routes take any of the app's credentials and check them themselves.
   const partnerServiceDoor = partnerServiceAuth(deps.partnerServiceTokens ?? {});
   app.use('/partner/v1/:provider/*', (c, next) => (PARTNER_BUSINESS_IDENTITY_PATTERN.test(c.req.path) ? next() : partnerServiceDoor(c, next)));
   app.use('/partner/v1/:provider/people/*', partnerTenant(deps.store));
   // MUT-441 (R8): the receipt read job takes only Google's OIDC tokens (its own middleware), never the shared token.
-  const sharedJobAuth = jobAuth(deps.jobToken ?? null);
+  const sharedJobAuth = jobAuth(deps.jobToken ?? null, tokenGuard);
   // The read jobs take Google's OIDC tokens on their own routes, never the shared X-Job-Token.
   // MUT-1073: the inbound email task is a Cloud Task too (Google OIDC on its own route).
   app.use('/jobs/*', (c, next) => (c.req.path === RECEIPT_READ_JOB_PATH || c.req.path === STATEMENT_READ_JOB_PATH || c.req.path === INCOME_INVOICE_READ_JOB_PATH || c.req.path === INBOUND_JOB_PATH || c.req.path === BOOKS_CHECK_JOB_PATH ? next() : sharedJobAuth(c, next)));

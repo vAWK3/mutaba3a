@@ -12565,3 +12565,8 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 - **ADR-638 d3** (MUT-2120: "the default beats last-used on phone cold launch"). *Why:* the person returns to the profile they were working in. *What replaces it:* d3 above, last used first, then the default. *Date:* 2026-12-19. *By:* Basel. The portal and the server's `resolveLandingProfile` keep ADR-638's order.
 
 **Consequences.** Phone and iPad only; the portal keeps its chip (out of scope). The server change is the flag alone. Rolling back is turning the flag off: the per-page providers are still there.
+
+## ADR-727 (2026-12-22): /admin, /jobs and /openapi.json are closed to the public front door; failed operator tokens are limited per address (MUT-2233, epic MUT-2232)
+1. **Two layers, one rule.** The front-door Worker answers 404 for `/admin`, `/jobs` and `/openapi.json`; the API repeats it (`http/edge-closed.ts`) for any request that proves it came through the front door (valid front-door token), so it holds when the Worker is stale. Operators, Cloud Scheduler and Cloud Tasks call the run.app host without that token and are untouched. The run.app host itself stays open until MUT-2097 (WAF / run.app bypass).
+2. **Failed token tries are limited per client address**: 10 a minute across `X-Admin-Token` and `X-Job-Token` (shared limiter `adminBadToken`), 429 + Retry-After, on the direct host too. A good token is never counted.
+3. Operator step, never run by the builder: front-door `terraform apply`, then `server/scripts/check-edge-closed.sh` (before-release.md).
