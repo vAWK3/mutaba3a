@@ -7155,3 +7155,7 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 
 ## General ledger: posting rules (MUT-1282)
 - `repositories/__tests__/store-contract-gl-posting.ts` (memory and Postgres): each record's lines, edit, delete, approve, reject, reverse; exchange gain and loss; cheques; documents 320, 305 + 400, 330 kept and refunded, a receipt's 305; closed month; a month of every record in two currencies balances and the control accounts equal what is open. `general-ledger/__tests__/wiring.test.ts`: no money table without a rule or a reason, no raw SQL behind the client. `__tests__/routes-gl-posting.test.ts`: the phone's write paths, and the same answers with and without books.
+
+## MUT-1452 closed month on income (2026-12-23)
+- `routes-month-close-income.test.ts`: who can close; create, re-date (both dates), delete, reverse, write-off refused; today's money settles an old Owed; reopen.
+- `store-contract-statement-confirm.ts` (both stores): an income row in a closed month refuses the Confirm.

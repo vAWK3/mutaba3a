@@ -1,3 +1,4 @@
+import { PeriodClosed } from '../close/period.js';
 import { dueDateFor, type IsoDate, type IsoMonth } from '../dates.js';
 import type { AgreementRecord, JsonObject, LedgerStore, Organization } from '../repositories/ports.js';
 import { chargeDate, chargeMonths } from '../retainers/schedule.js';
@@ -14,6 +15,9 @@ import { installmentDueDate, postingDateFor } from './compose.js';
  * read that renders agreements or receivables and on `POST /v1/retainers/
  * reconcile`; the store makes both operations idempotent, so running it
  * twice (or concurrently) can never double-post.
+ *
+ * MUT-1452: an item dated in a closed month is left unposted (the read goes on); reopening the month posts it on the
+ * next read. A close posts what is due first (routes/month-close.ts), so only a back-dated plan can leave one.
  */
 export interface PostingSummary {
   installmentsPosted: number;
@@ -37,7 +41,7 @@ export async function postDueItems(store: LedgerStore, organization: Organizatio
     if (!agreement) continue;
     const postingDate = postingDateFor(installment, agreement.agreementDate, today);
     // MUT-480 (E1): claim on the version listed; a line changed since is skipped now and billed on the next read.
-    const result = await store.agreements.postInstallment(organization.id, installment.id, { postingDate, dueDate: installmentDueDate(installment, agreement, postingDate), at: now, expectedVersion: installment.version });
+    const result = await unlessClosed(store.agreements.postInstallment(organization.id, installment.id, { postingDate, dueDate: installmentDueDate(installment, agreement, postingDate), at: now, expectedVersion: installment.version }));
     if (result?.created) {
       installmentsPosted += 1;
       await audit(store, organization.id, actor, 'installment.posted', 'installment', installment.id, { agreementId: agreement.id, receivableId: result.receivable.id, trigger: installment.triggerType });
@@ -64,7 +68,7 @@ export async function generateCharges(store: LedgerStore, organization: Organiza
     // The cancellation month under PRORATE charges the days up to and including the cancellation date (M5 decision 4).
     const amountMinor = retainer.finalMonth === 'PRORATE' && retainer.cancelEffectiveDate && month === retainer.cancelEffectiveMonth ? prorate({ amountMinor: terms.monthlyAmountMinor, effectiveDate: retainer.cancelEffectiveDate }).amountMinor : terms.monthlyAmountMinor;
     const vat = computeVat({ amountMinor, pricingBasis: terms.pricingBasis, treatment: terms.vatTreatment, rateBasisPoints: terms.rateBasisPoints });
-    const result = await store.agreements.createPostedCharge(
+    const result = await unlessClosed(store.agreements.createPostedCharge(
       {
         organizationId: organization.id,
         agreementId: retainer.id,
@@ -83,13 +87,23 @@ export async function generateCharges(store: LedgerStore, organization: Organiza
         version: terms.version,
       },
       now,
-    );
-    if (result.created) {
+    ));
+    if (result?.created) {
       created += 1;
       await audit(store, organization.id, actor, 'retainer.charged', 'retainer_charge', result.charge.id, { agreementId: retainer.id, serviceMonth: month, receivableId: result.receivable.id, version: terms.version, ...(amountMinor !== terms.monthlyAmountMinor ? { prorated: true } : {}) });
     }
   }
   return created;
+}
+
+/** The write's result, or null when its date is in a closed month (MUT-1452). */
+async function unlessClosed<T>(write: Promise<T>): Promise<T | null> {
+  try {
+    return await write;
+  } catch (err) {
+    if (err instanceof PeriodClosed) return null;
+    throw err;
+  }
 }
 
 /**

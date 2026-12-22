@@ -1,3 +1,8 @@
+## 2026-12-23 - MUT-1452: a closed month locks income, payments and receivables (overrides D11)
+- What: Owed and Received writes dated in a closed month answer 409 `PERIOD_CLOSED` (create, re-date, delete, reversal, credit, write-off, refund, cheque bounce, statement Confirm). Money received today still pays an old Owed. The close also opens for a business an accountant serves. Portal: Closed pill on Owed and Received rows, the closed-month notice in the income drawers. No flag: live behaviour. No migration.
+- Why: a filed month must stay as filed (Basel, 2026-12-10).
+- Files: server/src/{close/period.ts,repositories/{prisma,memory}.ts,agreements/posting.ts,routes/{month-close,bank-statements}.ts}, src/hosted/.
+
 ## 2026-12-23 - MUT-823: list rows stack on a phone instead of scrolling sideways
 - Below 760px every HostedTable list shows title and amount, then details (date always; a status only when late, due or actionable, never "paid"). Layout and rule are Basel's pick. `Column.phone` says where a cell goes; a column without one is left out on a phone.
 - Not covered: the portal's hand-written tables (Issued documents, group members, client ledger, client invoices).

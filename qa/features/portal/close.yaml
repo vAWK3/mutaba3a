@@ -11,6 +11,9 @@ paths:
   - src/hosted/pages/home/NotClosedGroup.tsx
   - src/hosted/components/ClosedMonthNotice.tsx
   - src/hosted/data/closeQueries.ts
+  - src/hosted/data/closeRules.ts
+  - src/hosted/components/RedateDrawer.tsx
+  - server/src/close/period.ts
 features:
   - id: refuse-and-reopen
     title: An owner closes October; an October edit is refused naming the month; reopening with a reason lets it save
@@ -34,3 +37,16 @@ features:
       - As the bookkeeper, open Firm › Month close with an October expense waiting for approval
     expect:
       - October shows "1 waiting for approval" with Review, and Close October is off
+  - id: income-locked
+    title: Income in a closed month is marked and refused; money received today still pays it
+    tier: secondary
+    tickets: [MUT-1452]
+    manual: true
+    steps:
+      - As the owner of a firm that closed October, open Owed and Received
+      - Change the date of an October Owed
+      - Record today's payment on it
+    expect:
+      - October rows carry the Closed pill
+      - The drawer names October 2026 as closed and keeps the typed date
+      - The payment is saved

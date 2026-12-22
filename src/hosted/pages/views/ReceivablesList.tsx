@@ -35,6 +35,8 @@ import { OfficeWroteMark } from '../../components/OfficeWroteMark';
 import { writerOf, type OfficeWriterOf } from '../client-books/clientBookWriteRules';
 import { useMe, useProfile, useWriteGate } from '../../session/me';
 import { nextStepForOwed } from './incomeViews';
+import { ClosedDate } from '../../components/ClosedMonthNotice';
+import { isInClosedMonth } from '../../data/closeRules';
 import { NoMatch, ShowMore, StatusBadge } from './shared';
 import type { Language } from '../../../lib/i18n/types';
 
@@ -48,6 +50,8 @@ import type { Language } from '../../../lib/i18n/types';
 
 interface ReceivableRow {
   id: string;
+  /** MUT-1452: dated in a closed month. */
+  closed: boolean;
   /** MUT-1777: the accountant's office wrote or amended it. */
   writer: OfficeWriterOf | null;
   client: string;
@@ -91,6 +95,7 @@ function shape(items: Receivable[], customers: Map<string, Customer>, projects: 
     client: customers.get(r.customerId)?.name ?? '—',
     matter: (r.projectId ? projects.get(r.projectId)?.name : undefined) ?? '—',
     date: formatDay(r.postingDate, language),
+    closed: isInClosedMonth(profile.closedThroughMonth, r.postingDate),
     due: formatDay(r.dueDate, language),
     currency: r.currency,
     gross: r.gross,
@@ -288,7 +293,12 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
           </>
         ),
       },
-      { key: 'date', phone: 'detail', header: t('hosted.receivables.columns.date'), cell: (r) => r.date },
+      {
+        key: 'date',
+        phone: 'detail',
+        header: t('hosted.receivables.columns.date'),
+        cell: (r) => (r.closed ? <ClosedDate date={r.date} testId="owed-month-closed" /> : r.date),
+      },
       { key: 'due', header: t('hosted.receivables.columns.due'), cell: (r) => r.due },
       { key: 'gross', phone: (r) => (amountIsGross(r) ? 'amount' : 'hide'), header: t('hosted.receivables.columns.gross'), numeric: true, cell: (r) => <DecimalAmount value={r.gross} currency={r.currency} /> },
       { key: 'paid', header: t('hosted.receivables.columns.paid'), numeric: true, cell: (r) => <DecimalAmount value={r.paid} currency={r.currency} /> },
