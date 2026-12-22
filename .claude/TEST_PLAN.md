@@ -7144,3 +7144,5 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 
 ## Mail kinds and one-click (MUT-2051)
 - `server/src/email/__tests__/mail-kinds.test.ts`: every template has a kind; optional ones render their footer link in ar/en/he and are only sent by code that signs `unsubscribeHeaders`; essential and internal ones render no mail-off link. `vat-periods/__tests__/run.test.ts` (headers, footer, opted-out owner, opted-out accountant), `__tests__/routes-accountant-sweep.test.ts` (digest headers, opted-out accountant, setup reminder carries none), `__tests__/mail-prefs.test.ts` (one-click event). QA feature `one-click-optional` is manual.
+
+- `server/src/email/inbound/__tests__/attribute-exchange.test.ts` (ADR-733): a forward whose signature omits To files marked `to_unsigned`; one whose signature covers To files unmarked; a mail with no aligned signature, a changed body, or a To added above the signed one does not file; one not naming receipts@ is `NOT_ADDRESSED` with `reason: not_named` and the signed header names.

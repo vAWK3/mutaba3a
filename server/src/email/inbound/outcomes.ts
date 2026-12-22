@@ -48,9 +48,11 @@ export interface ReceivedLine {
   attachments: number;
   receipts: number;
   reason?: string;
+  /** Header names (never values) the sender's aligned DKIM signature covers: tells which provider signs what. */
+  signed?: string[] | undefined;
 }
 
-export function receivedLine(outcome: InboundOutcome, facts: { mode?: InboundMode | null; attachments?: number; receipts?: number; reason?: string } = {}): ReceivedLine {
+export function receivedLine(outcome: InboundOutcome, facts: { mode?: InboundMode | null; attachments?: number; receipts?: number; reason?: string; signed?: string[] | undefined } = {}): ReceivedLine {
   return {
     event: 'receipt_email_received',
     outcome: outcome.toLowerCase() as Lowercase<InboundOutcome>,
@@ -58,6 +60,7 @@ export function receivedLine(outcome: InboundOutcome, facts: { mode?: InboundMod
     attachments: facts.attachments ?? 0,
     receipts: facts.receipts ?? 0,
     ...(facts.reason ? { reason: facts.reason } : {}),
+    ...(facts.signed ? { signed: facts.signed } : {}),
   };
 }
 
