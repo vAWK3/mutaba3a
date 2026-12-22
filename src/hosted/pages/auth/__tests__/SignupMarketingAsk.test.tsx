@@ -145,7 +145,7 @@ describe('the marketing ask after sign-up (MUT-2378)', () => {
     await user.type(await screen.findByLabelText('كلمة المرور الجديدة'), PASSWORD);
     await user.click(screen.getByRole('checkbox'));
     await user.click(container.querySelector('button[type="submit"]')!);
-    expect(await screen.findByRole('heading', { name: 'لا تفوّت جديد MTB3A وعروضه' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'لا تفوّت جديد متابعة وعروضه' })).toBeInTheDocument();
     expect(document.documentElement).toHaveAttribute('dir', 'rtl');
     expect(container.querySelector('[data-scene-art="marketing-ask-rtl"]')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'نعم، أرسلوها إليّ' })).toBeInTheDocument();

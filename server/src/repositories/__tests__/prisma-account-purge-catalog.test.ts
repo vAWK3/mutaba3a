@@ -100,7 +100,9 @@ if (!url) {
     // the used-token ids (no foreign key) are deleted by their integration in the purge, and name no person.
     'integration_step_up_keys', 'step_up_jtis',
     // MUT-2339: the day of a person's last collections push goes with the person (PURGE_USER_COLUMNS).
-    'collection_push_log']);
+    'collection_push_log',
+    // BAR-38: the person's Identity link goes with them (PURGE_USER_COLUMNS, ON DELETE CASCADE); no profile key.
+    'barmajiyat_identities']);
 
   describe('Prisma account purge catalog (MUT-333)', () => {
     it('knows every table with an organizationId column', async () => {
@@ -169,6 +171,11 @@ if (!url) {
           VALUES (${randomUUID()}::uuid, ${organizationId}::uuid, 'expense', ${randomUUID()}::uuid, ${user.id}::uuid, ${user.id}::uuid, ${T0})`;
       }
       await db.$executeRaw`INSERT INTO "office_member_scopes" ("officeOrganizationId", "userId", "allClients", "updatedAt") VALUES (${firm.id}::uuid, ${user.id}::uuid, true, ${T0})`;
+      // BAR-38 / MUT-2009: an Identity link, and an import they uploaded in each profile.
+      await store.barmajiyatIdentities.link({ uid: `uid-${unique}`, userId: user.id, proof: 'EMAIL', at: T0, audit: [] });
+      for (const organizationId of [personalOrganization.id, firm.id]) {
+        await db.contactImport.create({ data: { id: randomUUID(), organizationId, createdByUserId: user.id, kind: 'CUSTOMERS', format: 'CSV', sizeBytes: 10, rowCount: 1, expiresAt: DUE, createdAt: T0, updatedAt: T0 } });
+      }
       await store.accountSetup.issueSignup({ email: user.email, locale: 'ar', domainClass: 'BUSINESS', domainReasons: [], tokenDigest: randomUUID().replace(/-/g, '').padEnd(64, '1'), at: T0, expiresAt: DUE });
       const claim = await store.idempotency.claim({ organizationId: firm.id, key: `key-${unique}`, operation: 'POST /v1/expenses', fingerprint: 'f'.repeat(64), at: T0 });
       expect(claim).toBeTruthy();

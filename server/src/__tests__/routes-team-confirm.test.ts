@@ -7,7 +7,7 @@ import { harness, json, person, read, T0, type Harness, type Person } from './he
 /** BAR-85 (decision A): confirm on the Barmajiyat page, then the Team write call. A fake Identity and a fake Team service. */
 
 const ORG = '11111111-1111-4111-8111-111111111111';
-const RETURN = 'https://app.mtb3a.com/identity/return';
+const RETURN = 'https://app.example.com/identity/return';
 const ADMIN_ROW: TeamMembership = { id: 'uid-1', role: 'ADMIN', status: 'ACTIVE', isOwner: true, source: 'TEAM', cacheTtlSeconds: 60, outageGraceSeconds: 600 };
 
 function setup(over: { row?: TeamMembership | null; requireStrong?: boolean; teamStatus?: number; teamBody?: Record<string, unknown> } = {}) {
@@ -19,13 +19,12 @@ function setup(over: { row?: TeamMembership | null; requireStrong?: boolean; tea
     memberOf: async () => team.state.row,
     personChange: async (orgId: string, change: TeamChange, token: string) => { calls.push({ orgId, change, token }); return { status: team.state.status, body: team.state.body }; },
   };
-  let h!: Harness;
   const uids = new Map<string, string>();
   const confirm = createTeamConfirm({
     verifier, team, uidOf: async (userId) => uids.get(userId) ?? null, pageOrigin: 'https://id.brmajiyat.com', returnUrl: RETURN,
     requireStrong: over.requireStrong ?? false, now: () => h.now(),
   });
-  h = harness({ app: { teamConfirm: confirm, identityVerifier: verifier } });
+  const h: Harness = harness({ app: { teamConfirm: confirm, identityVerifier: verifier } });
   const token = (uid: string, extra: Partial<IdentityClaims> = {}) => {
     const t = `token-for-${uid}-${tokens.size}`.padEnd(24, 'x');
     tokens.set(t, { uid, email: null, emailVerified: true, authTime: h.now(), ...extra });
