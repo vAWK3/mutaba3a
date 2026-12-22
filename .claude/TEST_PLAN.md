@@ -7105,6 +7105,10 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 ## Daily collections push (MUT-2339)
 - `__tests__/routes-collections.test.ts` (one a day, count and profile, quiet day and hour, dismissed, Owed reminder off, job token, flag off, copy per locale), `store-contract-collections.ts` (`collectionPushLog`, memory + Postgres). No recorded flow: the tap is MUT-2325.
 
+## Collections on the portal (MUT-2324)
+- `src/hosted/data/__tests__/collectionRules.test.ts` (gating, track, row action, next box, `?chase=`, Home cards, step messages in ar/en/he), `src/hosted/pages/__tests__/Collections.test.tsx` (due row Send records stage and sequence, level rollback, flag off, Home item dismiss and Undo).
+- Not covered by a test: pause, log, attach, download, settings panes; held Stop and Close; reduced motion. QA: `qa/features/portal/collections.yaml`, spec written, never run.
+
 ## Mail effect read (MUT-2049)
 - `server/src/scripts/__tests__/mail-effect.test.ts`: digest match per audience, baseline, bounce after the send, 7-day cut, first vs any entry, `<3`, no id or address in output, grouped reads, refusal without `--read-only-ack`. Production run is an operator step; QA feature `effect-read` is manual.
 

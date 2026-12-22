@@ -1,3 +1,18 @@
+## 2026-12-22 - Collections portal follow-up (MUT-2324)
+- Level change also morphs the track and hides the file at once; chase card state tests; the 13 glossary rows are in `docs/i18n/glossary.json` too.
+
+## 2026-12-22 - Collections review gate met (MUT-2326, ADR-725 override)
+- Why: Basel approved the wording and asked for the feature in the next release.
+- `reviewed` set in `server/src/jurisdictions/il/collections.ts`; comments, config error and terraform descriptions updated; before-release.md has the switch-on order. `production.tfvars` and the `COLLECTIONS` default are unchanged.
+
+## 2026-12-22 - Portal (MUT-2324, epic MUT-2321, ADR-725): Collections on the portal (dark behind COLLECTIONS)
+- Why: the reminder steps built on the server (MUT-2322/2323/2338/2341) need their portal surfaces.
+- Home (business): one "Reminders to send" item from the grouped card, hidden until tomorrow with Undo; a "Collection file ready" line. Chase card drawer (`?chase=`) with level, track, pause, contact log, collection file, download and the steps for every customer; the customer page shows it per currency. To collect rows carry the step (Send / Open / Remind in steps); Late to pay lists only customers with no steps running.
+- Stop steps and Close file are held writes (sent when the Undo toast goes): the server has no un-stop or un-close.
+- Analytics 2.229.0; nine delivered icons; glossary section "Collections". Strings are drafts until Basel approves (Review Desk, mut-2324).
+- Tests: `data/__tests__/collectionRules.test.ts`, `pages/__tests__/Collections.test.tsx`; QA specs written, not run (sprint mode).
+- Files: `src/hosted/components/collections/**`, `src/hosted/data/collection{Rules,Queries}.ts`, `src/hosted/components/reminders/RemindDrawer.tsx`, the pages that carry the rows, `docs/analytics/events.json`, `qa/features/portal/collections.yaml`, `qa/specs/portal/collections.spec.ts`.
+
 ## 2026-12-22 - Server and portal (MUT-2050, epic MUT-2048): no «פרסומת» in any mail subject
 - Why: Basel, 2026-12-15: remove the advertisement label from all mails (ADR-602 amendment; overrides ADR-446 d2 and the come-back offer's label of ADR-279).
 - Server: `ADVERTISEMENT_LABEL` removed from `email/templates/copy.ts`; the product-news and come-back-offer subjects (ar/en/he) start with their own words. Sender block, the promotional footer line and the one-click Unsubscribe unchanged. Operator hint text and the OpenAPI description no longer say the mail adds «פרסומת:».

@@ -656,7 +656,7 @@ const envSchema = z.object({
   /**
    * MUT-2322 (epic MUT-2321): Collections (sequences, steps through Remind, the contact log, the daily run). Off (the
    * default): `collections` is absent from /v1/me, its routes and the job answer 404, Home shows no step. An environment
-   * flag only (never a per-person grant). Production refuses it while a country's collection rules are unreviewed
+   * flag only (never a per-person grant). Production refuses it while a country's collection rules are not reviewed and approved
    * (MUT-2326, `reviewed.on` in the pack); dev, test, staging and QA may turn it on.
    */
   COLLECTIONS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
@@ -1269,12 +1269,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return { ...config, ...attachments, SENTRY_ENVIRONMENT: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, ...mailConfig(config), TURNSTILE_SECRET: turnstileSecret(config), EMAIL_DOMAIN_CHECKER: domainChecker(config) };
 }
 
-/** MUT-2322 (the MUT-2326 gate): production runs Collections only once a lawyer has reviewed each country's rules and wording. */
+/** MUT-2322 (the MUT-2326 gate): production runs Collections only once each country's rules and wording are reviewed and approved. */
 export function collectionsConfig(config: Pick<z.infer<typeof envSchema>, 'COLLECTIONS' | 'NODE_ENV'>, unreviewed: () => string[] = unreviewedCollectionCountries): void {
   if (!config.COLLECTIONS || config.NODE_ENV !== 'production') return;
   const pending = unreviewed();
   if (pending.length > 0) {
-    throw new ConfigError(`Invalid configuration:\n  COLLECTIONS: the collection rules and wording for ${pending.join(', ')} wait for the lawyer's review (MUT-2326; set reviewed.on in the jurisdiction pack); keep COLLECTIONS=false in production until then`);
+    throw new ConfigError(`Invalid configuration:\n  COLLECTIONS: the collection rules and wording for ${pending.join(', ')} are not yet reviewed and approved (MUT-2326; set reviewed.on in the jurisdiction pack); keep COLLECTIONS=false in production until then`);
   }
 }
 

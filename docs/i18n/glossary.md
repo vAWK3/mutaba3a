@@ -540,3 +540,21 @@ Template entries (wholesale, services, farm) are listed with their three names i
 | two-step-sign-in (P) | Two-step sign-in | الدخول بخطوتين | אימות דו-שלבי | common | - | none: product word | - | - | The portal already ships this Hebrew. Used on the website home (MUT-2262). Draft until Basel approves. |
 | create-account (P) | Create an account | إنشاء حساب | פתיחת חשבון | common | - | none: product word | - | - | The signup action. Hebrew follows the help centre (MUT-692). The portal still ships יצירת חשבון, which the copy sweep aligns. Website home (MUT-2262). Draft until Basel approves. |
 | request-account (P) | Request an account | طلب حساب | בקשת חשבון | common | - | none: product word | - | - | Asks us for an offer when signup is closed. Hebrew follows the help centre (MUT-692). Website home (MUT-2262). Draft until Basel approves. |
+
+## Collections (MUT-2321)
+
+| id | en | ar | he | register | ar source | official source | replaces (ships today) | avoid | note |
+|---|---|---|---|---|---|---|---|---|---|
+| collection-file | Collection file | ملف التحصيل | תיק גבייה | common | - | none: MUT-2321 | - | - | The bundle for one customer: agreement, proof, contact attempts, notice. Not «القضية»; «الملف» alone stays a matter, so always say ملف التحصيل. |
+| reminder-steps | Reminder steps | خطوات التذكير | שלבי תזכורת | common | - | none: MUT-2321 | - | - | Four steps per customer. Reminder (P) is already تذكير / תזכורת. |
+| reminder-friendly | Friendly reminder | تذكير ودّي | תזכורת ידידותית | common | - | none: MUT-2321 | - | - | Step 1. |
+| reminder-firm | Firm reminder | تذكير حازم | תזכורת נחרצת | common | - | none: MUT-2321 | - | - | Step 2. Hebrew word needs a native check (alt: תקיפה). |
+| reminder-final | Final reminder | تذكير أخير | תזכורת אחרונה | common | - | none: MUT-2321 | - | - | Step 3. Replaces the draft «Final notice / إنذار أخير»: «إنذار» is kept for pre-legal only. |
+| pre-legal-notice | Pre-legal notice | إنذار قبل إجراء قانوني | התראה לפני הליכים | common | - | none: MUT-2321 | - | - | Step 4, the formal notice. Formal term: lawyer confirms the Arabic and Hebrew wording (Tax-Authority-style source rule: copy, not coin). |
+| contact-log | Contact log | سجلّ التواصل | יומן פניות | common | - | none: MUT-2321 | - | - | List of what the business did to reach the customer. |
+| contact-attempt | Contact attempt | محاولة تواصل | ניסיון פנייה | common | - | none: MUT-2321 | - | - | One entry: call, meeting, registered letter, or a sent step. Plural محاولات التواصل. |
+| registered-letter | Registered letter | بريد مسجّل | דואר רשום | common | - | none: MUT-2321 | - | - | Postal receipt is إيصال البريد المسجّل / אישור דואר רשום. |
+| chasing | Chasing | المطالبات | מעקב גבייה | common | - | none: MUT-2321 | - | - | Tab name (layout B only). Not المتابعة: that is the product's name. |
+| promised-to-pay | Promised to pay | وعد بالدفع | הבטחה לשלם | common | - | none: MUT-2321 | - | - | Contact outcome. |
+| disputes-amount | Disputes the amount | اعتراض على المبلغ | חולק על הסכום | common | - | none: MUT-2321 | - | - | Pause reason. |
+| payment-plan-instalments | Payment plan | دفع بالتقسيط | הסדר תשלומים | common | - | none: MUT-2321 | - | - | Pause reason; «خطة» stays out per the plan-word rule. |

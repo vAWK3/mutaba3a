@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { CollectionRowActions } from '../../components/collections/CollectionRowActions';
 import { ExportListButton } from '../../components/transfer/ExportListButton';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { useLanguage } from '../../../lib/i18n/core';
@@ -57,6 +58,20 @@ export function IncomeDocumentsList({ profile, state, search, onChange, customer
     value,
     label: value === 'all' ? t('hosted.incomeDocuments.filter.all') : value === 'to-collect' ? t('hosted.invoices.tabs.owed') : t('hosted.invoices.tabs.received'),
   }));
+  // MUT-2324: on To collect, each customer's first late document in a currency carries their steps (nothing while Collections is off).
+  const chaseRows = useMemo(() => {
+    const byDoc = new Map<string, string>();
+    if (state !== 'to-collect') return byDoc;
+    const customerOf = new Map((list.data?.pages ?? []).flatMap((page) => page.items).map((doc) => [doc.id, doc.customerId]));
+    const seen = new Set<string>();
+    for (const row of rows ?? []) {
+      const id = customerOf.get(row.id);
+      if (!id || row.chip?.kind !== 'overdue' || seen.has(`${id}:${row.currency}`)) continue;
+      seen.add(`${id}:${row.currency}`);
+      byDoc.set(row.id, id);
+    }
+    return byDoc;
+  }, [state, rows, list.data]);
   const open = (row: Row) => onChange({ doc: row.id });
   const docId = search.doc;
   const showClient = !customerId;
@@ -95,7 +110,9 @@ export function IncomeDocumentsList({ profile, state, search, onChange, customer
                   <IncomeDocumentsHead showClient={showClient} />
                 </li>
                 {r.map((row) => (
-                  <IncomeDocumentRow key={row.id} row={row} showClient={showClient} onOpen={open} />
+                  <IncomeDocumentRow key={row.id} row={row} showClient={showClient} onOpen={open}>
+                    {chaseRows.has(row.id) && <CollectionRowActions profile={profile} customerId={chaseRows.get(row.id)!} customerName={row.client} currency={row.currency} late />}
+                  </IncomeDocumentRow>
                 ))}
               </ul>
             </section>

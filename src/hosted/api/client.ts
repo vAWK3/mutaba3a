@@ -64,6 +64,22 @@ export type ReminderDraftRequest = Schemas['CustomerReminderDraftRequest'];
 export type ReminderRecordRequest = Schemas['CustomerReminderRecordRequest'];
 export type ReminderRecorded = Schemas['CustomerReminderRecorded'];
 export type ReminderHistory = Schemas['CustomerReminderHistory'];
+/** MUT-2322/2323/2333/2338 (epic MUT-2321): Collections. */
+export type CustomerCollections = Schemas['CustomerCollections'];
+export type CollectionCurrency = CustomerCollections['currencies'][number];
+export type CollectionSequence = NonNullable<Schemas['CollectionSequence']>;
+export type CollectionStage = Schemas['CollectionStage'];
+export type CollectionLevel = Schemas['CollectionLevel'];
+export type CollectionPolicy = Schemas['CollectionPolicy'];
+export type PutCollectionPolicyRequest = Schemas['PutCollectionPolicyRequest'];
+export type CollectionListItem = Schemas['CollectionListItem'];
+export type CollectionFile = Schemas['CollectionFile'];
+export type CollectionEvidence = Schemas['CollectionFileEvidence'];
+export type CollectionEvidenceKind = CollectionEvidence['kind'];
+export type PauseCollectionRequest = Schemas['PauseCollectionRequest'];
+export type ContactAttemptRequest = Schemas['ContactAttemptRequest'];
+export type HomeCard = Schemas['HomeCard'];
+export type HomeCollectionStep = Schemas['HomeCollectionStep'];
 /** MUT-980/981 (epic MUT-977): accountant messages. */
 export type MessageTemplate = Schemas['MessageTemplate'];
 export type MessageStarter = Schemas['MessageStarter'];
@@ -1648,6 +1664,42 @@ export const api = {
   undoReminder: (profileId: string, reminderId: string) => request<void>('POST', `/v1/customer-reminders/${encodeURIComponent(reminderId)}/undo`, { profileId }),
   customerReminders: (profileId: string, customerId: string, signal?: AbortSignal) =>
     request<ReminderHistory>('GET', `/v1/customers/${encodeURIComponent(customerId)}/reminders`, { profileId, signal }),
+  /** MUT-2322 (COLLECTIONS): a customer's collections, per currency. */
+  customerCollections: (profileId: string, customerId: string, signal?: AbortSignal) =>
+    request<CustomerCollections>('GET', `/v1/customers/${encodeURIComponent(customerId)}/collections`, { profileId, signal }),
+  collections: (profileId: string, query: { state: 'due' | 'active' | 'paused' | 'case_ready'; cursor?: string | undefined; limit?: number }, signal?: AbortSignal) =>
+    request<Schemas['CollectionList']>('GET', '/v1/collections', { profileId, query: { ...query }, signal }),
+  collectionPolicy: (profileId: string, signal?: AbortSignal) => request<CollectionPolicy>('GET', '/v1/collections/policy', { profileId, signal }),
+  saveCollectionPolicy: (profileId: string, version: number, body: PutCollectionPolicyRequest) =>
+    request<CollectionPolicy>('PUT', '/v1/collections/policy', { profileId, body, ifMatchVersion: String(version) }),
+  setCollectionLevel: (profileId: string, customerId: string, level: CollectionLevel) =>
+    request<Schemas['CustomerCollectionLevel']>('PUT', `/v1/customers/${encodeURIComponent(customerId)}/collections/level`, { profileId, body: { level } }),
+  startCollection: (profileId: string, customerId: string, currency: Currency, level?: CollectionLevel) =>
+    request<CollectionSequence>('POST', `/v1/customers/${encodeURIComponent(customerId)}/collections/${currency}/start`, { profileId, ...(level ? { body: { level } } : {}) }),
+  pauseCollection: (profileId: string, customerId: string, currency: Currency, body: PauseCollectionRequest) =>
+    request<CollectionSequence>('POST', `/v1/customers/${encodeURIComponent(customerId)}/collections/${currency}/pause`, { profileId, body }),
+  resumeCollection: (profileId: string, customerId: string, currency: Currency) =>
+    request<CollectionSequence>('POST', `/v1/customers/${encodeURIComponent(customerId)}/collections/${currency}/resume`, { profileId }),
+  stopCollection: (profileId: string, customerId: string, currency: Currency) =>
+    request<CollectionSequence>('POST', `/v1/customers/${encodeURIComponent(customerId)}/collections/${currency}/stop`, { profileId }),
+  logCollectionContact: (profileId: string, customerId: string, body: ContactAttemptRequest) =>
+    request<Schemas['ContactAttemptRecorded']>('POST', `/v1/customers/${encodeURIComponent(customerId)}/contact-attempts`, { profileId, body }),
+  closeCollectionFile: (profileId: string, customerId: string, currency: Currency) =>
+    request<CollectionFile>('POST', `/v1/customers/${encodeURIComponent(customerId)}/collections/${currency}/case/act`, { profileId }),
+  startCollectionEvidence: (profileId: string, customerId: string, currency: Currency, body: Schemas['CollectionEvidenceUploadRequest']) =>
+    request<Schemas['CollectionEvidenceUpload']>('POST', `/v1/customers/${encodeURIComponent(customerId)}/collections/${currency}/case/evidence/upload`, { profileId, body }),
+  completeCollectionEvidence: (profileId: string, customerId: string, currency: Currency, evidenceId: string) =>
+    request<CollectionEvidence>('POST', `/v1/customers/${encodeURIComponent(customerId)}/collections/${currency}/case/evidence/${evidenceId}/complete`, { profileId }),
+  collectionEvidenceFile: (profileId: string, customerId: string, currency: Currency, evidenceId: string) =>
+    request<Schemas['CollectionEvidenceDownload']>('GET', `/v1/customers/${encodeURIComponent(customerId)}/collections/${currency}/case/evidence/${evidenceId}/file`, { profileId }),
+  collectionCaseFile: async (profileId: string, customerId: string, currency: Currency, language: string) =>
+    (await send('POST', `/v1/customers/${encodeURIComponent(customerId)}/collections/${currency}/case-file`, { profileId, query: { language }, accept: 'application/zip' })).blob(),
+  collectionLetter: async (profileId: string, customerId: string, currency: Currency, stage: 'final' | 'prelegal', language: string) =>
+    (await send('GET', `/v1/customers/${encodeURIComponent(customerId)}/collections/${currency}/letter`, { profileId, query: { stage, language }, accept: 'application/pdf' })).blob(),
+  /** MUT-2341: put a Home item away until tomorrow, and back. */
+  dismissHomeItem: (profileId: string, item: 'collection_steps_due') =>
+    request<{ item: string; until: string }>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/home/dismissals`, { body: { item } }),
+  restoreHomeItem: (profileId: string, item: 'collection_steps_due') => request<void>('DELETE', `/v1/profiles/${encodeURIComponent(profileId)}/home/dismissals/${item}`),
   /** MUT-1443: several cheques from one client, one payment each, one write, under one Idempotency-Key. */
   createChequeBundle: (profileId: string, body: ChequeBundleRequest, idempotencyKey: string, keepalive = false) =>
     request<ChequeBundleResponse>('POST', '/v1/cheque-bundles', { profileId, body, idempotencyKey, keepalive }),

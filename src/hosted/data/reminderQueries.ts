@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type Currency, type ReminderRecordRequest } from '../api/client';
+import { api, type Currency, type ReminderDraftRequest, type ReminderRecordRequest } from '../api/client';
 import { profileKey } from '../session/me';
+import { invalidateCollections } from './collectionQueries';
 import type { MessageLanguage } from './reminderRules';
 
 /**
@@ -13,7 +14,7 @@ export const remindersKey = (profileId: string, customerId: string) => profileKe
 
 export function useReminderDraft(profileId: string, customerId: string) {
   return useMutation({
-    mutationFn: ({ currency, language }: { currency: Currency; language: MessageLanguage }) => api.reminderDraft(profileId, customerId, { currency, language }),
+    mutationFn: (body: { currency: Currency; language: MessageLanguage } & Pick<ReminderDraftRequest, 'stage' | 'sequenceId'>) => api.reminderDraft(profileId, customerId, body),
   });
 }
 
@@ -23,6 +24,8 @@ export function invalidateReminded(queryClient: ReturnType<typeof useQueryClient
   void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'receivables') });
   void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'directory', 'customers') });
   void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'customer', customerId) });
+  // MUT-2324: a send moves the step on; a no-op while Collections is off (nothing is cached under these keys).
+  invalidateCollections(queryClient, profileId, customerId);
 }
 
 export function useRecordReminder(profileId: string, customerId: string) {

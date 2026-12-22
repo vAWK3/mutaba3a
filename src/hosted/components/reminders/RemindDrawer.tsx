@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { Input } from '../../../components/ui/Input';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import { WhatsappIcon, WhatsappRtlIcon } from '../../../components/icons/generated';
-import { ApiError, type Currency, type HostedProfile, type ReminderDraft } from '../../api/client';
+import { ApiError, type CollectionStage, type Currency, type HostedProfile, type ReminderDraft } from '../../api/client';
 import { trackPayMethodsChanged } from '../../analytics/payMethodsAnalytics';
 import { trackReminderSent } from '../../analytics/reminderAnalytics';
 import { hasBank } from '../../data/payMethodRules';
@@ -13,10 +13,11 @@ import { usePayMethods } from '../../data/payMethodQueries';
 import { useCustomer, useCustomerSummary } from '../../data/queries';
 import { useUpdateCustomer } from '../../data/customerQueries';
 import { useRecordReminder, useReminderDraft, useUndoReminder } from '../../data/reminderQueries';
-import { composeReminder, daysSince, lateCurrencies, mailtoUrl, messageLanguageOf, recordedIds, reminderItems, reminderSubject, whatsappUrl, type MessageLanguage, type ReminderChannel, type ReminderPlace } from '../../data/reminderRules';
+import { composeStepMessage, stageLabelKey } from '../../data/collectionRules';
+import { formatDay, todayInZone } from '../../format/dates';
+import { composeReminder, daysSince, firstNameOf, lateCurrencies, mailtoUrl, messageLanguageOf, recordedIds, reminderItems, reminderSubject, whatsappUrl, type MessageLanguage, type ReminderChannel, type ReminderPlace } from '../../data/reminderRules';
 import { useOnline } from '../../data/useOnline';
 import { formatDecimal } from '../../format/DecimalAmount';
-import { formatDay } from '../../format/dates';
 import { Drawer } from '../Drawer';
 import { PayMethodsPane } from '../payMethods/PayMethodsPane';
 import { RequestPayMethods } from '../payMethods/RequestPayMethods';
@@ -44,7 +45,39 @@ export interface RemindDrawerProps {
 
 const LANGUAGE_LABELS: Readonly<Record<MessageLanguage, string>> = { ar: 'ع', en: 'EN', he: 'עב' };
 
-export function RemindDrawer({ profile, customerId, customerName, currency: given, place, onClose, queue }: RemindDrawerProps) {
+export function RemindDrawer(props: RemindDrawerProps) {
+  const { t } = useLanguage();
+  return (
+    <RemindPane
+      {...props}
+      frame={(body, footer) => (
+        <Drawer title={t('hosted.remind.title', { name: props.customerName })} onClose={props.onClose} closeLabel={t('common.close')} footer={footer}>
+          {body}
+        </Drawer>
+      )}
+    />
+  );
+}
+
+/** MUT-2324: the step this send is, when Collections opens the pane. */
+export interface RemindStep {
+  stage: CollectionStage;
+  sequenceId: string;
+  deadlineOn: string | null;
+}
+
+export interface RemindPaneProps extends RemindDrawerProps {
+  /** The frame draws the drawer (or a pane of one) around the body and its footer. */
+  frame: (body: ReactNode, footer: ReactNode) => ReactNode;
+  step?: RemindStep | undefined;
+  /** Final and pre-legal steps: print the letter instead of (or beside) a message. */
+  onPrintLetter?: ((language: MessageLanguage) => void) | undefined;
+  /** "I called instead": log the step as a call. */
+  onCalledInstead?: (() => void) | undefined;
+}
+
+/** The Remind drawer's content; `RemindDrawer` frames it as the drawer, the chase drawer (MUT-2324) as its step pane. */
+export function RemindPane({ profile, customerId, customerName, currency: given, place, onClose, queue, frame, step, onPrintLetter, onCalledInstead }: RemindPaneProps) {
   const { t, language: ui, direction } = useLanguage();
   const tp = useTp();
   const showToast = useToast();
@@ -87,7 +120,7 @@ export function RemindDrawer({ profile, customerId, customerName, currency: give
     // and drops a mutate() callback of the first run, which left the drawer on "Loading..." for ever.
     let live = true;
     draftMutation
-      .mutateAsync({ currency, language: language ?? 'ar' })
+      .mutateAsync({ currency, language: language ?? 'ar', ...(step ? { stage: step.stage, sequenceId: step.sequenceId } : {}) })
       .then((next) => {
         if (!live) return;
         setDraft(next);
@@ -109,10 +142,13 @@ export function RemindDrawer({ profile, customerId, customerName, currency: give
   }, [currency, language, nonce, online]);
 
   const messageLanguage = language ?? messageLanguageOf(draft?.language);
-  const composed = useMemo(
-    () => (draft && currency ? composeReminder({ language: messageLanguage, customerName: draft.customerName, business: profile.name, currency, items: draft.items, ticked, statementUrl: draft.statementUrl, hasPayMethods: (ways?.size ?? draft.payMethodIds?.length ?? 0) > 0 }) : ''),
-    [draft, currency, messageLanguage, profile.name, ticked, ways],
-  );
+  const composed = useMemo(() => {
+    if (!draft || !currency) return '';
+    if (step) {
+      return composeStepMessage({ stage: step.stage, language: messageLanguage, firstName: firstNameOf(draft.customerName), business: profile.name, currency, items: draft.items.filter((i) => ticked.has(i.receivableId)), statementUrl: draft.statementUrl, deadlineOn: step.deadlineOn, today: todayInZone(profile.timezone) });
+    }
+    return composeReminder({ language: messageLanguage, customerName: draft.customerName, business: profile.name, currency, items: draft.items, ticked, statementUrl: draft.statementUrl, hasPayMethods: (ways?.size ?? draft.payMethodIds?.length ?? 0) > 0 });
+  }, [draft, currency, messageLanguage, profile.name, profile.timezone, ticked, ways, step]);
   const text = edited ?? composed;
   const shown = draft ? reminderItems({ items: draft.items, ticked }) : [];
   const ready = !!draft && !failed && online && shown.length > 0 && !editingWays;
@@ -148,12 +184,13 @@ export function RemindDrawer({ profile, customerId, customerName, currency: give
     const waysChanged = ways !== null && (ways.size !== resolved.length || resolved.some((id) => !ways.has(id)));
     const payMethodIds = waysChanged && ways ? [...ways] : undefined;
     record.mutate(
-      { currency, channel, language: messageLanguage, surface: 'portal', ...(receivableIds ? { receivableIds } : {}), ...(payMethodIds ? { payMethodIds } : {}) },
+      { currency, channel, language: messageLanguage, surface: 'portal', ...(step ? { stage: step.stage, sequenceId: step.sequenceId } : {}), ...(receivableIds ? { receivableIds } : {}), ...(payMethodIds ? { payMethodIds } : {}) },
       {
         onSuccess: (done) => {
           trackReminderSent({ place, channel, isRepeat: draft.lastRemindedAt !== null, ...(ways ? { hasPayMethods: ways.size > 0 } : {}) });
           if (payMethodIds && business.data) trackPayMethodsChanged({ scope: 'request', count: payMethodIds.length, hasBank: hasBank(business.data, payMethodIds) });
-          showToast(channel === 'copy' ? t('hosted.remind.toastCopied') : t('hosted.remind.toastReminded', { name: customerName }), {
+          const sent = step ? t('hosted.collections.toastRec', { stage: t(stageLabelKey(step.stage)), name: customerName }) : t('hosted.remind.toastReminded', { name: customerName });
+          showToast(channel === 'copy' && !step ? t('hosted.remind.toastCopied') : sent, {
             tone: 'info',
             motion: 'undo',
             action: { label: t('hosted.remind.undo'), onAction: () => undo.mutate(done.id) },
@@ -196,6 +233,11 @@ export function RemindDrawer({ profile, customerId, customerName, currency: give
 
   const channelButtons = (
     <div className="hp-remind-channels" role="group" aria-label={t('hosted.remind.action')}>
+      {onPrintLetter && (
+        <Button type="button" variant="secondary" onClick={() => onPrintLetter(messageLanguage)} disabled={!ready} data-testid="remind-letter">
+          {t('hosted.collections.printLetter')}
+        </Button>
+      )}
       {draft && !draft.contact.whatsapp ? (
         <Button type="button" variant="secondary" onClick={() => setAdding('phone')} disabled={!ready}>
           {t('hosted.remind.addMobile')}
@@ -218,6 +260,11 @@ export function RemindDrawer({ profile, customerId, customerName, currency: give
       <Button type="button" variant="secondary" onClick={() => onChannel('copy')} disabled={!ready} data-testid="remind-copy">
         {t('hosted.remind.copy')}
       </Button>
+      {onCalledInstead && (
+        <Button type="button" variant="ghost" onClick={onCalledInstead} disabled={!online} data-testid="remind-called">
+          {t('hosted.collections.calledInstead')}
+        </Button>
+      )}
     </div>
   );
 
@@ -238,8 +285,7 @@ export function RemindDrawer({ profile, customerId, customerName, currency: give
       channelButtons
     );
 
-  return (
-    <Drawer title={t('hosted.remind.title', { name: customerName })} onClose={onClose} closeLabel={t('common.close')} footer={footer}>
+  return frame(
       <div className="hp-remind" data-testid="remind-drawer">
         {!online && (
           <p className="hp-banner hp-banner-info" role="status">
@@ -262,7 +308,7 @@ export function RemindDrawer({ profile, customerId, customerName, currency: give
             </Button>
           </div>
         )}
-        {lates.length > 1 && (
+        {!step && lates.length > 1 && (
           <SegmentedTabs<Currency> label={t('hosted.remind.currencyChoice')} options={lates.map((c) => ({ value: c, label: c }))} value={currency as Currency} onChange={(c) => { setPicked(c); setLanguage(undefined); }} />
         )}
         {draft && draft.items.length === 0 && <p className="hp-muted">{t('hosted.remind.noLate')}</p>}
@@ -327,7 +373,7 @@ export function RemindDrawer({ profile, customerId, customerName, currency: give
           </div>
         )}
         {!draft && !failed && online && <p className="hp-muted" aria-live="polite">{t('common.loading')}</p>}
-      </div>
-    </Drawer>
+      </div>,
+    footer,
   );
 }
