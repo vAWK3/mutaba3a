@@ -311,6 +311,8 @@ const ISSUING_OPERATIONS = [
   'GET /v1/collections/policy', 'PUT /v1/collections/policy', 'GET /v1/collections', 'GET /v1/customers/{customerId}/collections', 'POST /v1/customers/{customerId}/collections/{currency}/start', 'POST /v1/customers/{customerId}/collections/{currency}/pause', 'POST /v1/customers/{customerId}/collections/{currency}/resume', 'POST /v1/customers/{customerId}/collections/{currency}/stop', 'POST /v1/customers/{customerId}/contact-attempts',
   // MUT-2323: the collection file: act, dismiss and its evidence.
   'POST /v1/customers/{customerId}/collections/{currency}/case/act', 'POST /v1/customers/{customerId}/collections/{currency}/case/dismiss', 'POST /v1/customers/{customerId}/collections/{currency}/case/evidence/upload', 'POST /v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}/complete', 'DELETE /v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}', 'GET /v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}/file',
+  // MUT-2333: the collection file as one ZIP and the printed letter.
+  'POST /v1/customers/{customerId}/collections/{currency}/case-file', 'GET /v1/customers/{customerId}/collections/{currency}/letter',
   'POST /v1/documents-due/issue',
   'POST /v1/documents-due/not-for-invoice',
   // MUT-661: a payment and its document in one step.

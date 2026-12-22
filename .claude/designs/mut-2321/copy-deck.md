@@ -125,3 +125,21 @@ Columns as in docs/i18n/glossary.md: term id | en | ar | he | tier | note.
 - he: תזכורת נחרצת (firm) vs תזכורת תקיפה; תיעוד פנייה vs רישום פנייה; מעקב גבייה for the tab.
 - ar: المطالبات as the tab name (readers may take it as "claims").
 - ar: تذكير على مراحل as a button (noun form, matches the glossary's تذكير).
+
+## 8. Collection file PDF and printed letter (MUT-2333, DRAFT, added by the builder)
+
+Server strings in `server/src/collections/case-file/labels.ts`; reuse §2's words where they exist. Draft until Basel or a native reviewer approves; the disclaimer and both letters need the lawyer (MUT-2326).
+
+| key | ar | en | he |
+|---|---|---|---|
+| title | ملف التحصيل | Collection file | תיק גבייה |
+| business / customer / currency / printed | المصلحة · الزبون · العملة · طُبع | Business · Customer · Currency · Printed | העסק · הלקוח · מטבע · הודפס |
+| debt / document / due / daysLate / outstanding / total | المبالغ المستحقة · المستند · موعد الدفع · أيام التأخير · المتبقي · المجموع | Amounts owed · Document · Due · Days late · Outstanding · Total | סכומים לתשלום · מסמך · מועד תשלום · ימי איחור · יתרה · סה״כ |
+| timeline / date / how / step / noContacts | سجلّ التواصل · التاريخ · الطريقة · الخطوة · لا تواصل بعد | Contact log · Date · How · Step · No contact yet | יומן פניות · תאריך · אופן · שלב · עדיין אין פניות |
+| checklist / met / missing | ما في الملف · موجود · ناقص | In the file · Yes · Missing | מה בתיק · יש · חסר |
+| daysOverdue / attempts / smallClaimsCeiling | أيام منذ أقدم موعد دفع · محاولات التواصل · سقف دعاوى المبالغ الصغيرة | Days since the oldest due date · Contact attempts · Small-claims ceiling | ימים מאז מועד התשלום הראשון · ניסיונות פנייה · תקרת תביעות קטנות |
+| channels | واتساب · بريد إلكتروني · نسخ · مكالمة · لقاء · رسالة · بريد مسجّل | WhatsApp · Email · Copied · Call · Meeting · Letter · Registered letter | וואטסאפ · דוא״ל · הועתק · שיחה · פגישה · מכתב · דואר רשום |
+| collections.caseFile.disclaimer (lawyer) | هذا الملف ملخّص من سجلات المصلحة نفسها، أعدّته المصلحة. ليس استشارة قانونية. | A summary of the business's own records, prepared by the business. Not legal advice. | סיכום של רישומי העסק עצמו, שהכין העסק. אין בו ייעוץ משפטי. |
+| letter subject / signature | الموضوع · التوقيع | Subject · Signature | הנדון · חתימה |
+
+Letters: §1's Final and Pre-legal templates without the statement link and its line (paper), signed by the business; the pre-legal subject is «إنذار قبل اتخاذ إجراءات قانونية» / "Notice before legal action" / «התראה לפני נקיטת הליכים משפטיים».

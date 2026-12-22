@@ -1,5 +1,5 @@
 {
-  "version": "2.222.0",
+  "version": "2.223.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -3387,6 +3387,22 @@
       "description": "MUT-2323 (contract 2.222.0): an evidence file was uploaded to a collection file. Never its name or contents.",
       "properties": {
         "kind": { "type": "enum", "values": ["agreement", "service_proof", "correspondence", "postal_receipt", "other"], "description": "What it proves." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "collection_case_exported": {
+      "description": "MUT-2333 (contract 2.223.0, epic MUT-2321): an owner downloaded a collection file (the ZIP for a lawyer or the court). Never the customer, an amount, a date or a file name.",
+      "properties": {
+        "evidence_bucket": { "type": "enum", "values": ["none", "one_two", "three_plus"], "description": "How many evidence files it carried." },
+        "language": { "type": "enum", "values": ["ar", "en", "he"], "description": "The PDFs' language." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "collection_letter_printed": {
+      "description": "MUT-2333 (contract 2.223.0): a final or pre-legal step was printed as a letter.",
+      "properties": {
+        "stage": { "type": "enum", "values": ["final", "prelegal"], "description": "The step." },
+        "language": { "type": "enum", "values": ["ar", "en", "he"], "description": "The letter's language." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },

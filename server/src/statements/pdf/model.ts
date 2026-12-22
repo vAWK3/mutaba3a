@@ -172,7 +172,7 @@ function pdfLine(line: StatementLine, tags: StatementLineTags, input: StatementP
   };
 }
 
-function businessOf(input: StatementPdfInput): StatementPdfModel['business'] {
+export function businessOf(input: Pick<StatementPdfInput, 'issuer' | 'language' | 'organizationName'>): StatementPdfModel['business'] {
   const { issuer, language } = input;
   if (!issuer) return { name: input.organizationName, idLine: null, address: null, contact: [] };
   const dealer = PDF_LABELS[language].issuerId[issuer.dealerType] ?? PDF_LABELS[language].customerId;
