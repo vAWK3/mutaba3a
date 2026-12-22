@@ -407,6 +407,13 @@ release-web: preflight-web
 	  printf '$(C_DIM)Undo the bump with: git checkout -- package.json package-lock.json$(C_OFF)\n'; \
 	  exit 1; \
 	fi; \
+	printf '\n$(C_BOLD)Netlify build command (netlify.toml: build:web with the prerender, then the bundle guard)$(C_OFF)\n'; \
+	netlify_cmd=$$(sed -n 's/^ *command *= *"\(.*\)"$$/\1/p' netlify.toml | head -1); \
+	if [ -z "$$netlify_cmd" ] || ! sh -c "$$netlify_cmd"; then \
+	  printf '\n$(C_YEL)The build Netlify runs failed after the version bump (test:bundles does not prerender). Nothing was committed.$(C_OFF)\n'; \
+	  printf '$(C_DIM)Undo the bump with: git checkout -- package.json package-lock.json$(C_OFF)\n'; \
+	  exit 1; \
+	fi; \
 	printf '\n$(C_BOLD)About to deploy the web app$(C_OFF)\n'; \
 	printf '  version   %s\n' "$$version"; \
 	printf '  branch    %s → origin, then the release gate deploys it to Netlify\n' '$(RELEASE_BRANCH)'; \
