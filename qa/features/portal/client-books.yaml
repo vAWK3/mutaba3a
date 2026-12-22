@@ -266,7 +266,7 @@ features:
       - Give a client to a staff member from the client drawer
       - Move all of that member's clients back to the partners
     expect:
-      - A Manager column names each client's manager, Partners when none
+      - A Manager column names each client's manager, Partners when none; at phone width the row names the manager
       - The drawer's Manager picker sends PUT /v1/clients/<id>/manager and the row follows
       - Move clients sends POST /v1/clients/manager-reassign and says how many moved
   - id: office-desk-staff
