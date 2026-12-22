@@ -391,6 +391,8 @@ const ACCOUNTANT_OPERATIONS = [
   'POST /v1/accountant/customers/{userId}/link',
   'PUT /v1/accountant/customers/{userId}/email',
   'PUT /v1/accountant/customers/{userId}/trial',
+  // MUT-2375: what the customer told the accountant about marketing email, until they claim the account.
+  'PUT /v1/accountant/customers/{userId}/marketing-email',
   // MUT-766: the activation Checkout for an unclaimed customer.
   'POST /v1/accountant/customers/{userId}/checkout-session',
   // MUT-782 (ADR-343): VAT periods. The client's Done and read, and the accountant's two writes under /v1/clients.

@@ -9,9 +9,30 @@
 - Why: the reminder steps built on the server (MUT-2322/2323/2338/2341) need their portal surfaces.
 - Home (business): one "Reminders to send" item from the grouped card, hidden until tomorrow with Undo; a "Collection file ready" line. Chase card drawer (`?chase=`) with level, track, pause, contact log, collection file, download and the steps for every customer; the customer page shows it per currency. To collect rows carry the step (Send / Open / Remind in steps); Late to pay lists only customers with no steps running.
 - Stop steps and Close file are held writes (sent when the Undo toast goes): the server has no un-stop or un-close.
-- Analytics 2.228.0; nine delivered icons; glossary section "Collections". Strings are drafts until Basel approves (Review Desk, mut-2324).
+- Analytics 2.229.0; nine delivered icons; glossary section "Collections". Strings are drafts until Basel approves (Review Desk, mut-2324).
 - Tests: `data/__tests__/collectionRules.test.ts`, `pages/__tests__/Collections.test.tsx`; QA specs written, not run (sprint mode).
 - Files: `src/hosted/components/collections/**`, `src/hosted/data/collection{Rules,Queries}.ts`, `src/hosted/components/reminders/RemindDrawer.tsx`, the pages that carry the rows, `docs/analytics/events.json`, `qa/features/portal/collections.yaml`, `qa/specs/portal/collections.spec.ts`.
+
+## 2026-12-22 - Server and portal (MUT-2050, epic MUT-2048): no «פרסומת» in any mail subject
+- Why: Basel, 2026-12-15: remove the advertisement label from all mails (ADR-602 amendment; overrides ADR-446 d2 and the come-back offer's label of ADR-279).
+- Server: `ADVERTISEMENT_LABEL` removed from `email/templates/copy.ts`; the product-news and come-back-offer subjects (ar/en/he) start with their own words. Sender block, the promotional footer line and the one-click Unsubscribe unchanged. Operator hint text and the OpenAPI description no longer say the mail adds «פרסומת:».
+- Landing (ar/en privacy policy): two sentences that said the subject is labelled lose that clause (deletions only, no new wording; for Basel's review).
+- Tests: new `server/src/email/__tests__/no-advert-label.test.ts` (every template id and variant, ar/en/he); existing assertions flipped (templates, templates-he, comeback-mail, product-news, OperatorProductNews, PrivacyPolicyPage, qa specs `operator.spec.ts`, `mail.spec.ts`). `mail-preview.ts` now exports `SAMPLE` and `VARIANTS`.
+- No migration, flag or API contract change (OpenAPI description only).
+
+## 2026-12-22 - Server (MUT-2049, epic MUT-2048): `mail:effect`, a read-only script that counts what the MUT-1852 earlier-accounts mail did
+- Why: PostHog cannot answer it (no tagged links, no click log); the send log is pruned at 30 days, so it must run before 2027-01-11.
+- Server: `npm --prefix server run mail:effect -- --read-only-ack` rebuilds who was mailed from `email_deliveries.keyDigest` (`earlier:<audience>:<id>`), and prints counts per audience (setup, welcome, baseline of unmailed earlier accounts) for 7 days and to now: mailed, sent, bounced, signed in, finished setup, first entry, any entry. Refuses without the flag or `DATABASE_URL`; reads in `SET TRANSACTION READ ONLY`; cells under 3 print `<3`; no id, address or name printed.
+- Not run against production yet: Basel's answer is an agent may run it as a separate logged step after the merge.
+- No migration, flag, API or analytics change.
+- Files: `server/src/scripts/mail-effect.ts`, `server/src/scripts/mail-effect-core.ts`, `server/package.json`, `qa/features/portal-selfservice/mail.yaml` (manual `effect-read`); test `server/src/scripts/__tests__/mail-effect.test.ts`.
+
+## 2026-12-22 - Server (MUT-2375, epic MUT-2316, ADR-728): who opens an account for someone else may record their yes to marketing email
+- Why: Basel's decision on MUT-2337: the accountant, the operator or Malafat asks the person and sets the choice; the person's own answer always wins.
+- Server: `marketingEmail` on `POST /v1/accountant/customers` and `POST /admin/v1/users` (true only is recorded, in the create transaction); `PUT /v1/accountant/customers/{userId}/marketing-email` while unclaimed; the desk row's `marketingEmail` true, false or null; `members[].marketingEmail {on, askedAt, bySubject}` on `PUT /v1/integration/members`, held on the pending seat and recorded when Sign in with Malafat makes the account; users script `--marketing-email on|off`. Sources `by_accountant`, `by_operator`, `by_malafat`; `consent_events.recordedByUserId` / `recordedByRef`.
+- One write rule for both stores (`consent/rules.ts` `replacesAnswer`); a provisioner's yes sends nothing until the account is claimed (`marketingMailAllowed`: Product news, come-back mail); a pilot grant leaves a provisioner's no.
+- Migration `20261222230000_mut2375_provisioned_marketing_consent` (nullable columns only). API 1.518.0-mut2375; analytics 2.228.0.
+- Files: `server/src/consent/{rules,marketing-email}.ts`, `server/src/repositories/{ports,memory,memory-consents,memory-product-news,prisma,prisma-consents,prisma-product-news,prisma-purge-tables}.ts`, `server/src/routes/{accountant-customers,admin-users,integration,malafat-sign-in}.ts`, `server/src/billing/comeback-mail.ts`, `server/src/scripts/users.ts`; tests `server/src/__tests__/provisioned-marketing-mut2375.test.ts`, `migration-mut2375.test.ts`, the consents and accountant-provision store contracts, `users-cli.test.ts`.
 
 ## 2026-12-22 - Server (MUT-2233, epic MUT-2232): /admin, /jobs and /openapi.json closed to the public front door; failed admin/job token tries limited per address
 - Why: pen-test finding (Infoguard Gray-Box): operator and job endpoints and the API spec were reachable from the public internet.

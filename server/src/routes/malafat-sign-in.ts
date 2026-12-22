@@ -9,6 +9,8 @@ import { isSamePortalOrigin, requestClientIp, sessionCookieName, sessionDigest, 
 import { auditToMembers, beginOrIssue, invalidCredentials, verifyPasskey, verifyPassword, type PassedSecondStep } from '../auth/sign-in.js';
 import { challengeExpired, twoFactorRequired, type TwoFactorFlow } from '../auth/two-factor-flow.js';
 import { normalizeEmail, type PasswordHasher } from '../auth/users.js';
+import type { ServerEvents } from '../analytics/server-events.js';
+import { emitMarketingEmailChanged, marketingEmailRow } from '../consent/marketing-email.js';
 import type { WebauthnConfig } from '../auth/webauthn.js';
 import { ApiError } from '../errors.js';
 import type { CurrentTerms } from '../legal.js';
@@ -77,6 +79,8 @@ export interface MalafatSignInRouteOptions {
   config: MalafatSignInConfig | null;
   /** MUT-580: the partner program's switches (a /join code on the consent attributes a new account). Absent = off. */
   partnerProgram?: PartnerProgramConfig;
+  /** MUT-2375: where `marketing_email_consent_changed` goes. Absent = nowhere. */
+  serverEvents?: ServerEvents;
 }
 
 const secret = () => randomBytes(SECRET_BYTES).toString('base64url');
@@ -439,6 +443,10 @@ export function malafatSignInRoutes(options: MalafatSignInRouteOptions): OpenAPI
         // D5/DF1: an ordinary account, ACTIVE, the normal trial. Its password is a random one nobody holds, so every
         // session rule that binds to a password hash holds; the person can set their own through account recovery.
         const passwordHash = await options.passwordHasher.hash(secret());
+        // MUT-2375 (ADR-728): what Malafat's screen recorded for this person, held on their pending seat until now; the
+        // time is when they were asked. An existing account being linked never gets it (its held value is dropped).
+        const held = existing?.marketingEmail ?? null;
+        const marketing = held ? { on: held.on, source: 'by_malafat' as const, surface: 'malafat' as const, at: held.askedAt, recordedByRef: held.bySubject } : null;
         const created = await store.users.create({
           email: normalizeEmail(facts.email),
           displayName: facts.name?.trim() || defaultDisplayName(facts.email),
@@ -446,8 +454,10 @@ export function malafatSignInRoutes(options: MalafatSignInRouteOptions): OpenAPI
           passwordChosen: false,
           locale,
           personal: personalProfileFor(locale, { defaultCurrency: body.defaultCurrency!, timezone: body.timezone! }),
+          consentChange: marketing ? marketingEmailRow(marketing) : null,
           at: now,
         });
+        if (marketing) emitMarketingEmailChanged(options.serverEvents, marketing);
         // MUT-731 (ADR-284): with Starter on, a new Malafat sign-in account starts on Starter, with no trial.
         if (!store.billing.starterPlan) await store.billing.setTrialStart(created.user.id, now);
         // MUT-580 (ADR-374): a /join code carried into the consent; right after the account (users.create has no referral input).

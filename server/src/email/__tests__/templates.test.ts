@@ -457,8 +457,8 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'offer-renewing-soon': { en: 'Your MTB3A first year ends on November 12, 2027', ar: 'تنتهي سنتك الأولى في متابعة يوم 12 تشرين الثاني 2027' },
   'card-failed': { en: "Your card didn't go through", ar: 'لم تنجح عملية الدفع ببطاقتك' },
   'card-failed-reminder': { en: 'Your card still isn’t going through', ar: 'ما زالت عملية الدفع ببطاقتك لا تنجح' },
-  'product-news': { en: 'פרסומת: Receipts now read themselves · December 2026', ar: 'פרסומת: Receipts now read themselves · كانون الأول 2026' },
-  'comeback-offer': { en: 'פרסומת: Come back to MTB3A for ₪9 your first month', ar: 'פרסומת: عُد إلى متابعة بـ \u2068₪9\u2069 لشهرك الأول' },
+  'product-news': { en: 'Receipts now read themselves · December 2026', ar: 'Receipts now read themselves · كانون الأول 2026' },
+  'comeback-offer': { en: 'Come back to MTB3A for ₪9 your first month', ar: 'عُد إلى متابعة بـ \u2068₪9\u2069 لشهرك الأول' },
   'accountant-invite': { en: 'Basel Sader shared “Sader Studio” with you on MTB3A', ar: 'Basel Sader يشاركك ملف «Sader Studio» في متابعة' },
   'firm-invite': { en: 'Rana Saleh invited you to “Saleh & Co” on MTB3A', ar: 'Rana Saleh يدعوك إلى «Saleh & Co» في متابعة' },
   'owner-invite': { en: 'Basel Sader invited you to Sader Studio on MTB3A', ar: 'دعاك Basel Sader إلى «Sader Studio» على متابعة' },
@@ -786,9 +786,9 @@ describe('the come-back offer is an advertisement (Communications Law s.30A)', (
   const vars = SAMPLE['comeback-offer'];
   for (const stage of ['day-30', 'day-90'] as const) {
     for (const locale of ['en', 'ar'] as const) {
-      it(`${stage} in ${locale}: «פרסומת» opens the subject, the sender's details are in both parts, and the unsubscribe stays`, () => {
+      it(`${stage} in ${locale}: no label opens the subject, the sender's details are in both parts, and the unsubscribe stays`, () => {
         const mail = renderMail('comeback-offer', locale, { ...vars, stage }, FRAME);
-        expect(mail.subject.startsWith('פרסומת: ')).toBe(true);
+        expect(mail.subject).not.toContain('פרסומת');
         for (const part of [mail.html, mail.text]) {
           expect(part).toContain('Narabnd Studio Ltd');
           expect(part).toContain('18');
@@ -801,7 +801,7 @@ describe('the come-back offer is an advertisement (Communications Law s.30A)', (
     }
   }
 
-  it('no other mail carries a sender block or the advertisement label', () => {
+  it('no other mail carries a sender block', () => {
     for (const id of CUSTOMER_IDS.filter((t) => t !== 'comeback-offer' && t !== 'product-news' && t !== 'earlier-welcome')) {
       const mail = renderMail(id, 'en', SAMPLE[id] as never, FRAME);
       expect(mail.subject).not.toContain('פרסומת');

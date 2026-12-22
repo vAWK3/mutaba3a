@@ -296,6 +296,8 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'consent_answers.userId': 'delete',
   // MUT-2318 (ADR-724): the history of the person's marketing_email answers (also ON DELETE CASCADE).
   'consent_events.userId': 'delete',
+  // MUT-2375 (ADR-728): who recorded it for someone else (an accountant); the other person's history stays, naming no one (SET NULL).
+  'consent_events.recordedByUserId': 'anonymize',
   // MUT-1240: the person's support threads go with them (their messages cascade; also ON DELETE CASCADE). Threads an
   // operator owned, and the replies they wrote, stay without their id (SET NULL).
   // M3 (epic MUT-1238 security review): threads whose requesterEmail is the person's address go too (prisma.ts purge).

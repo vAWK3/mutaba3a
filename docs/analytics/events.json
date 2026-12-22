@@ -1,5 +1,5 @@
 {
-  "version": "2.228.0",
+  "version": "2.229.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -3363,8 +3363,8 @@
       "description": "MUT-2318 (epic MUT-2316, ADR-724, contract 2.220.0): a person's marketing_email consent was recorded or changed (the sign-up box, the Product news switch, a mail's opt-out link or one-click unsubscribe, a pilot grant); sent by the API after the change is stored, once per change (a repeat of the same choice is not one), never for the migration's backfill (existing_account). Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never the person, an address or a token.",
       "properties": {
         "choice": { "type": "enum", "values": ["in", "out"], "description": "in = marketing mail on; out = off." },
-        "source": { "type": "enum", "values": ["signup", "settings", "unsubscribe", "pilot_offline"], "description": "signup = the sign-up screen's box; settings = the Product news switch; unsubscribe = a mail's opt-out page or a mail client's one-click; pilot_offline = a pilot grant (the pilot agreed offline)." },
-        "surface": { "type": "enum", "values": ["portal", "ios", "android", "email", "operator"], "description": "Where: the portal, the phone (X-App-Platform), a mail's link, or the operator's pilot grant." },
+        "source": { "type": "enum", "values": ["signup", "settings", "unsubscribe", "pilot_offline", "by_accountant", "by_operator", "by_malafat"], "description": "signup = the sign-up screen's box; settings = the Product news switch; unsubscribe = a mail's opt-out page or a mail client's one-click; pilot_offline = a pilot grant (the pilot agreed offline). MUT-2375 (contract 2.228.0), recorded by whoever opened the account, not by the person: by_accountant = the accountant who added the client; by_operator = the operator; by_malafat = Malafat's screen, when Sign in with Malafat makes the account." },
+        "surface": { "type": "enum", "values": ["portal", "ios", "android", "email", "operator", "malafat"], "description": "Where: the portal, the phone (X-App-Platform), a mail's link, the operator (a pilot grant, or an account they opened), or Malafat's own screen (MUT-2375)." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },
