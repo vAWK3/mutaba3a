@@ -3,8 +3,10 @@ import { memoryServerEvents } from '../analytics/server-events.js';
 import { MARKETING_EMAIL_ID, marketingEmailRow } from '../consent/marketing-email.js';
 import type { ConsentSource } from '../consent/rules.js';
 import { CURRENT_TERMS } from '../legal.js';
+import { DEFAULT_MOMENTS_BUDGET } from '../moments/budget.js';
+import { eligibleMoments } from '../moments/eligibility.js';
 import { MARKETING_ASK_MOMENT_ID } from '../prompts/marketing-email-ask.js';
-import { get, harness, json, PASSWORD, passwordSignIn, person, read, SAME_ORIGIN, withSession, type Harness } from './helpers/operator-harness.js';
+import { get, harness, json, PASSWORD, passwordSignIn, person, post, read, SAME_ORIGIN, type Harness } from './helpers/operator-harness.js';
 import { setupTokenOf } from './helpers/provision.js';
 
 /**
@@ -16,7 +18,7 @@ let seq = 0;
 
 function setup() {
   const events = memoryServerEvents();
-  return { h: harness({ openSignup: true, moments: {}, serverEvents: events }), events };
+  return { h: harness({ openSignup: true, moments: { engine: true, budget: DEFAULT_MOMENTS_BUDGET }, serverEvents: events }), events };
 }
 type Events = ReturnType<typeof memoryServerEvents>;
 
@@ -27,19 +29,19 @@ async function signedUp(h: Harness, marketingEmail: boolean) {
   const token = setupTokenOf(h.outbox.list({ to: email }).at(-1)!.text.match(/http:\/\/localhost\/setup#[A-Za-z0-9_-]{43}/)![0]);
   expect((await h.app.request('/v1/account-setup', json({ token, password: PASSWORD, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, SAME_ORIGIN))).status).toBe(200);
   const user = (await h.store.users.findByEmail(email))!;
-  return { userId: user.id, email, token: await passwordSignIn(h, email) };
+  return { userId: user.id, email, token: await passwordSignIn(h, email, PASSWORD) };
 }
 
 /** Someone with this latest answer (or none), not from the self-service screen. */
 async function answered(h: Harness, source: ConsentSource | null, on = false) {
-  const p = await person(h, `ask${++seq}@studio.example`);
-  if (source) await h.store.consents.recordWithHistory({ userId: p.user.id, ...marketingEmailRow({ on, source: source as 'settings', surface: 'portal', at: h.clock.now }) });
-  return { userId: p.user.id, token: await passwordSignIn(h, p.user.email) };
+  const p = await person(h);
+  if (source) await h.store.consents.recordWithHistory({ userId: p.id, ...marketingEmailRow({ on, source: source as 'settings', surface: 'portal', at: h.clock.now }) });
+  return { userId: p.id, token: await passwordSignIn(h, p.email, p.password) };
 }
 
 const me = async (h: Harness, token: string) => (await read(await get(h, '/v1/me', token))) as { marketingEmailAsk?: unknown };
 const step = (h: Harness, token: string, value: string, headers: Record<string, string> = {}) =>
-  h.app.request('/v1/me/marketing-email-ask', withSession(json({ step: value }, { ...SAME_ORIGIN, ...headers }), token));
+  post(h, '/v1/me/marketing-email-ask', token, { step: value }, { ...SAME_ORIGIN, ...headers });
 const answerOf = async (h: Harness, userId: string) => (await h.store.consents.answersOf(userId)).find((a) => a.consentId === MARKETING_EMAIL_ID) ?? null;
 const historyOf = (h: Harness, userId: string) => h.store.consents.historyOf(userId, MARKETING_EMAIL_ID);
 const asked = (events: Events) => events.events.filter((e) => e.name === 'marketing_ask').map((e) => e.properties);
@@ -54,7 +56,7 @@ describe('MUT-2381 the marketing-email ask after sign-up', () => {
     expect((await me(h, p.token)).marketingEmailAsk).toEqual({ due: true });
     const start = h.clock.now.getTime();
     h.clock.now = new Date(start + 7 * DAY);
-    const late = await passwordSignIn(h, p.email);
+    const late = await passwordSignIn(h, p.email, PASSWORD);
     expect((await me(h, late)).marketingEmailAsk).toEqual({ due: true });
     h.clock.now = new Date(start + 7 * DAY + 1000);
     expect(await me(h, late)).not.toHaveProperty('marketingEmailAsk');
@@ -86,7 +88,7 @@ describe('MUT-2381 the marketing-email ask after sign-up', () => {
   it.each(['shown', 'accept', 'decline'])('AC3: %s ends the ask on every device, and a repeat changes nothing', async (value) => {
     const { h, events } = setup();
     const p = await signedUp(h, false);
-    const other = await passwordSignIn(h, p.email);
+    const other = await passwordSignIn(h, p.email, PASSWORD);
     const on = value === 'accept';
     expect(await read(await step(h, p.token, value))).toEqual({ marketingEmail: on });
     expect(await me(h, other)).not.toHaveProperty('marketingEmailAsk');
@@ -117,9 +119,10 @@ describe('MUT-2381 the marketing-email ask after sign-up', () => {
     const p = await signedUp(h, false);
     await step(h, p.token, 'shown');
     h.clock.now = new Date(h.clock.now.getTime() + 60_000);
-    await h.store.consents.recordWithHistory({ userId: p.userId, ...marketingEmailRow({ on: false, source: 'settings', surface: 'portal', at: h.clock.now }) });
+    // On and off again: the no is now the person's own from Settings, not the sign-up's.
+    for (const on of [true, false]) await h.store.consents.recordWithHistory({ userId: p.userId, ...marketingEmailRow({ on, source: 'settings', surface: 'portal', at: h.clock.now }) });
     const before = [await answerOf(h, p.userId), await historyOf(h, p.userId), changed(events)];
-    expect(await read(await step(h, p.token, 'accept'))).toEqual({ marketingEmail: before[0] !== null && (before[0] as { choice: string }).choice === 'yes' });
+    expect(await read(await step(h, p.token, 'accept'))).toEqual({ marketingEmail: false });
     expect([await answerOf(h, p.userId), await historyOf(h, p.userId), changed(events)]).toEqual(before);
   });
 
@@ -137,9 +140,9 @@ describe('MUT-2381 the marketing-email ask after sign-up', () => {
   it('AC6: the generic prompt routes do not know the key, and the moments route takes no answer for it', async () => {
     const { h } = setup();
     const p = await signedUp(h, false);
-    for (const answer of ['accept', 'ignored']) expect((await h.app.request('/v1/me/prompts/marketingEmail/answer', withSession(json({ answer }, SAME_ORIGIN), p.token))).status).toBe(404);
+    for (const answer of ['accept', 'ignored']) expect((await post(h, '/v1/me/prompts/marketingEmail/answer', p.token, { answer })).status).toBe(404);
     const event = { momentId: MARKETING_ASK_MOMENT_ID, kind: 'answered', answer: 'accept', channel: 'portal', at: h.clock.now.toISOString(), clientEventId: crypto.randomUUID() };
-    expect((await h.app.request('/v1/me/moments/events', withSession(json({ events: [event] }, SAME_ORIGIN), p.token))).status).toBe(422);
+    expect((await post(h, '/v1/me/moments/events', p.token, { events: [event] })).status).toBe(422);
     expect((await me(h, p.token)).marketingEmailAsk).toEqual({ due: true });
     await step(h, p.token, 'shown');
     expect(JSON.stringify(await read(await get(h, '/v1/me/prompts', p.token)))).not.toContain('marketingEmail');
@@ -148,11 +151,14 @@ describe('MUT-2381 the marketing-email ask after sign-up', () => {
   it('AC7: the arbiter never picks it, even named; showing it writes one shown row', async () => {
     const { h } = setup();
     const p = await signedUp(h, false);
-    for (const slot of ['launch', 'idle']) {
-      const res = await get(h, `/v1/me/moments/next?channel=portal&slot=${slot}&candidates=${MARKETING_ASK_MOMENT_ID}`, p.token);
-      expect(res.status).toBe(200);
-      expect(JSON.stringify(await read(res))).not.toContain(MARKETING_ASK_MOMENT_ID);
-    }
+    // Named by the client and nothing in its way: only the guard in `eligibleMoments` keeps it out.
+    const { candidates } = await eligibleMoments({ store: h.store, userId: p.userId, surface: 'portal', clientCandidates: new Set([MARKETING_ASK_MOMENT_ID, 'ask.passkey']), profileId: null, userPrompts: null, discoveryPossible: false, periodReviewedOnPhone: false, invoicingForAll: false, taxEnvironment: null, now: h.clock.now } as never);
+    const ids = candidates.map((c) => c.entry.id);
+    expect(ids).toContain('ask.passkey');
+    expect(ids).not.toContain(MARKETING_ASK_MOMENT_ID);
+    const next = await get(h, `/v1/me/moments/next?surface=portal&slot=idle&candidates=${MARKETING_ASK_MOMENT_ID}`, p.token);
+    expect(next.status).toBe(200);
+    expect(JSON.stringify(await read(next))).not.toContain(MARKETING_ASK_MOMENT_ID);
     for (const value of ['shown', 'shown', 'decline']) await step(h, p.token, value);
     const rows = (await h.store.moments.eventsOf(p.userId, new Date(0))).filter((e) => e.momentId === MARKETING_ASK_MOMENT_ID);
     expect(rows.map((r) => [r.kind, r.class, r.channel])).toEqual([['shown', 'consent', 'portal']]);

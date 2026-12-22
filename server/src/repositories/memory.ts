@@ -9186,7 +9186,7 @@ export class MemoryLedgerStore implements LedgerStore {
         case 'issued_document':
           return mine([...this.issuedDocMap.values()].map((d) => ({ userId: this.orgs.get(d.organizationId)?.ownerUserId ?? null, at: d.issuedAt })));
         case 'consent':
-          return mine((await Promise.all([...users].map((u) => this.consents.answersOf(u)))).flat().filter((a) => a.consentId === fact.consentId).map((a) => ({ userId: a.userId, at: a.answeredAt })));
+          return mine((await Promise.all([...users].map((u) => this.consents.answersOf(u)))).flat().filter((a) => a.consentId === fact.consentId && (!fact.source || a.source === fact.source)).map((a) => ({ userId: a.userId, at: a.answeredAt })));
       }
     },
   };

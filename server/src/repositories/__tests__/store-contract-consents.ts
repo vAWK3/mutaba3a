@@ -256,6 +256,10 @@ export function describeLedgerStoreConsentsContract(name: string, makeStore: () 
       expect(await take(changed, 'accept', 4)).toMatchObject({ marketingEmail: false, recorded: false });
       expect(await sources(changed)).toEqual(['signup:no', 'settings:yes', 'settings:no']);
 
+      // The ask's goal counts the yes given to the ask alone.
+      const goal = await store.goalFacts.times({ kind: 'consent', consentId: id, source: 'signup_ask' }, [raced, declined, changed], T0, plus(10));
+      expect(goal).toEqual([{ userId: raced, at: plus(2) }]);
+
       const { user: other } = await store.users.create(userInput());
       expect(await take(other.id, 'accept', 1)).toEqual({ marketingEmail: false, counted: false, recorded: false, spent: false });
       expect(await store.reminders.userPromptsOf(other.id)).toBeNull();

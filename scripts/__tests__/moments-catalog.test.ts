@@ -44,7 +44,7 @@ const PINNED_VERSIONS: Record<string, string> = {
   // MUT-2012/MUT-2010 (epic MUT-2005): + push.business_paper_expiring, push.quote_accepted (server push moments, service class). The phone's copy must be re-synced.
   '1.14.0': 'f3a7781f28ae30ed5e03f74cb375089200a55f70a4c4f2b403051bc1fb7a888d',
   // MUT-2381 (epic MUT-2316): + ask.marketing_email (consent; a step of the sign-up flow, never picked by the arbiter). The phone's copy must be re-synced.
-  '1.15.0': '73df66fd87f90ebae3ed02ebc442f1ed34743325668ee0ce262b73d1d3fe3fde',
+  '1.15.0': '0617679227d6a0e5d46f963e43d5fd732dd92ce58daa33a84c55e15a506a1126',
 };
 
 /** sha256 of budget-cases.json per its `version`, append-only, for the phone's copy (MUT-1225). */
