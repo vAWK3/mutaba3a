@@ -600,6 +600,9 @@
       "reload": "Reload"
     },
     "auth": {
+      "method": { "code": "Email code", "passkey": "Passkey" },
+      "otherWay": "Another way",
+      "changeEmail": "Change",
       "checking": "Checking your session",
       "title": "Sign in",
       "email": "Email",
@@ -3156,7 +3159,10 @@
       "title": "Create your account",
       "lead": "Enter your email.",
       "termsLink": "Read the terms",
-      "submit": "Continue",
+      "submit": "Next",
+      "agree": { "terms": "I agree to the Terms of service and Privacy policy", "marketing": "I agree to receive marketing emails", "privacyName": "Privacy policy" },
+      "optional": "optional",
+      "termsRequired": "Tick to agree to the Terms of service and Privacy policy.",
       "sent": {
         "title": "Check your email",
         "body": "We sent a link to {email}. Open it within 24 hours."

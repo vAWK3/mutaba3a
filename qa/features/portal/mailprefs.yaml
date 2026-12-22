@@ -1,0 +1,19 @@
+app: portal
+area: mailprefs
+title: Marketing email consent in mail settings
+tier: secondary
+paths:
+  - src/hosted/components/MailPrefsGroup.tsx
+  - src/hosted/pages/mail-off/MailOffPage.tsx
+features:
+  # MUT-2319 (epic MUT-2316, ADR-724): Product news is the one marketing consent; the server maps the switch to marketing_email.
+  - id: marketing-consent
+    title: "The Product news switch is the marketing email consent: it turns off, sends its own change and stays off after a reload (MUT-2319)"
+    tier: secondary
+    tickets: [MUT-2319]
+    steps:
+      - Open You > Notifications
+      - Turn Product news off, then reload
+    expect:
+      - The switch sends { category productNews, on false } and reads off after the reload
+      - The row reads Unsubscribed

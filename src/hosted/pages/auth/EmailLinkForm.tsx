@@ -1,5 +1,9 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useLanguage, useT } from '../../../lib/i18n/core';
+import { api, ApiError, type SignupRequest } from '../../api/client';
+import { countPublicPage } from '../../analytics/portalAnalytics';
+import { ConsentBoxes } from '../../components/ConsentBoxes';
+import { useCurrentTermsVersion } from '../../session/termsVersion';
 import { useTp } from '../../../lib/i18n/plural';
 import { ErrorIcon } from '../../../components/icons/generated';
 import { TurnstileWidget } from '../../components/turnstile/TurnstileWidget';
@@ -22,6 +26,8 @@ export interface EmailLinkRequest {
   email: string;
   locale: Language;
   turnstileToken: string;
+  /** MUT-2319: the sign-up screen's two boxes, when the form shows them. */
+  consent?: SignupRequest['consent'];
 }
 
 interface EmailLinkFormProps {
@@ -36,6 +42,8 @@ interface EmailLinkFormProps {
   onSent: (email: string) => void;
   /** POST /v1/signups answered 404: signup closed while the page was open. */
   onClosed?: () => void;
+  /** MUT-2319 (ADR-724): show the terms and marketing boxes; Next waits for the terms box and `send` carries `consent`. */
+  consentBoxes?: boolean;
   /** Lines under the button (signup's terms line). */
   children?: ReactNode;
 }
@@ -46,7 +54,7 @@ const NOT_ACCEPTED_KEYS: Record<NotAcceptedReason, string> = {
   other: 'hosted.selfService.refused.other',
 };
 
-export function EmailLinkForm({ action, title, eyebrow, lead, submitLabel, initialEmail, send, onSent, onClosed, children }: EmailLinkFormProps) {
+export function EmailLinkForm({ action, title, eyebrow, lead, submitLabel, initialEmail, send, onSent, onClosed, consentBoxes = false, children }: EmailLinkFormProps) {
   const t = useT();
   const tp = useTp();
   const { language } = useLanguage();
@@ -61,6 +69,14 @@ export function EmailLinkForm({ action, title, eyebrow, lead, submitLabel, initi
   const [fieldError, setFieldError] = useState<FieldError | null>(null);
   const [banner, setBanner] = useState<Banner | null>(null);
   const [phase, setPhase] = useState<Phase>('idle');
+  const termsRef = useRef<HTMLInputElement>(null);
+  const [terms, setTerms] = useState(false);
+  const [marketing, setMarketing] = useState(false);
+  const [termsMissing, setTermsMissing] = useState(false);
+  const knownTerms = useCurrentTermsVersion(consentBoxes);
+  /** The version a stale answer named, which wins over the one learnt at load. */
+  const [namedTerms, setNamedTerms] = useState<string | null>(null);
+  const termsVersion = namedTerms ?? knownTerms;
 
   const { containerRef, token, status, reset, retry } = useTurnstile({
     action,
@@ -85,10 +101,27 @@ export function EmailLinkForm({ action, title, eyebrow, lead, submitLabel, initi
     const address = checkedEmail.current;
     setPhase('sending');
     try {
-      await send({ email: address, locale, turnstileToken });
+      let consent: SignupRequest['consent'];
+      if (consentBoxes) {
+        const version = termsVersion ?? (await api.currentTermsVersion());
+        if (!version) throw new Error('terms version unknown');
+        consent = { termsVersion: version, marketingEmail: marketing };
+      }
+      await send({ email: address, locale, turnstileToken, ...(consent ? { consent } : {}) });
       onSent(address);
       return;
     } catch (error) {
+      if (error instanceof ApiError && error.code === 'TERMS_VERSION_STALE') {
+        // The terms changed while the page was open: what was ticked is not what would be recorded; read and tick again.
+        const current = (error.details as { current?: unknown } | null)?.current;
+        if (typeof current === 'string') setNamedTerms(current);
+        setTerms(false);
+        setTermsMissing(true);
+        termsRef.current?.focus();
+        reset();
+        setPhase('idle');
+        return;
+      }
       const failure = selfServiceFailure(error);
       // A 404 means "signup closed" only where the page offers that screen; anywhere else it's an outage.
       if (failure.kind === 'closed') {
@@ -110,6 +143,15 @@ export function EmailLinkForm({ action, title, eyebrow, lead, submitLabel, initi
     const address = email.trim();
     if (!address) return refuse({ kind: 'emailRequired' });
     if (!EMAIL_SHAPE.test(address)) return refuse({ kind: 'emailInvalid' });
+    if (consentBoxes) {
+      // A tap on the dimmed Next lands here: the box takes the focus and says what is missing.
+      if (!terms) {
+        setTermsMissing(true);
+        termsRef.current?.focus();
+        return;
+      }
+      countPublicPage({ event: 'signup_submitted', properties: { marketing_opt_in: marketing } });
+    }
     checkedEmail.current = address;
     setFieldError(null);
     setBanner(null);
@@ -169,9 +211,25 @@ export function EmailLinkForm({ action, title, eyebrow, lead, submitLabel, initi
         )}
       </div>
 
+      {consentBoxes && (
+        <ConsentBoxes
+          termsVersion={termsVersion}
+          terms={terms}
+          marketing={marketing}
+          onTerms={(ticked) => {
+            setTerms(ticked);
+            if (ticked) setTermsMissing(false);
+          }}
+          onMarketing={setMarketing}
+          termsMissing={termsMissing}
+          disabled={busy}
+          termsRef={termsRef}
+        />
+      )}
+
       <TurnstileWidget containerRef={containerRef} status={status} onRetry={retry} id={checkId} />
 
-      <button type="submit" className="btn btn-primary btn-md hp-block" disabled={busy} aria-busy={busy}>
+      <button type="submit" className="btn btn-primary btn-md hp-block" disabled={busy} aria-busy={busy} aria-disabled={consentBoxes && !terms ? true : undefined}>
         {busy && <span className="btn-spinner hp-inline-spinner" aria-hidden="true" />}
         <span>{shown === 'waiting' ? t('hosted.selfService.checking') : shown === 'sending' ? t('hosted.selfService.sending') : submitLabel}</span>
       </button>

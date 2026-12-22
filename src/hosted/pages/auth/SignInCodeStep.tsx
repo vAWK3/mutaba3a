@@ -35,6 +35,8 @@ interface SignInCodeStepProps {
   onSignedIn: (me: Me) => void;
   onUnderReview: () => void;
   onUsePassword: () => void;
+  /** MUT-2319: the way back's label in the email-first card ("Another way"); default "Use my password instead". */
+  otherWayLabel?: string;
   /** MUT-710: the code was right and the account asks for its second step (an authenticator app's code). */
   onTwoFactor: (challenge: TwoFactorChallenge) => void;
 }
@@ -45,7 +47,7 @@ function isUnexpected(error: unknown): boolean {
   return error.status >= 500;
 }
 
-export function SignInCodeStep({ email, sentAt: resumedAt = null, onSent, onSignedIn, onUnderReview, onUsePassword, onTwoFactor }: SignInCodeStepProps) {
+export function SignInCodeStep({ email, sentAt: resumedAt = null, onSent, onSignedIn, onUnderReview, onUsePassword, otherWayLabel, onTwoFactor }: SignInCodeStepProps) {
   const t = useT();
   const tp = useTp();
   const { language } = useLanguage();
@@ -258,7 +260,7 @@ export function SignInCodeStep({ email, sentAt: resumedAt = null, onSent, onSign
 
       <p className="hp-help">
         <button type="button" className="hp-link-button press" onClick={onUsePassword} disabled={phase === 'signingIn'}>
-          {t('hosted.signInCode.usePassword')}
+          {otherWayLabel ?? t('hosted.signInCode.usePassword')}
         </button>
       </p>
     </form>

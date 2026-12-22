@@ -41,7 +41,7 @@ describe('/join/<code>', () => {
     expect(view.email).toHaveAttribute('type', 'email');
     expect(view.email).toHaveAttribute('autocomplete', 'email');
     await view.user.type(view.email, 'rana@studio.example');
-    await view.user.click(screen.getByRole('button', { name: 'Continue' }));
+    await view.user.click(screen.getByRole('button', { name: 'Next' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Check your email' })).toBeInTheDocument();
     expect(view.api.calls.find((c) => `${c.method} ${c.url.pathname}` === SIGNUP)?.body).toEqual({ email: 'rana@studio.example', locale: 'en', turnstileToken: 'token-1', partnerCode: 'abc123' });
   });
@@ -51,7 +51,7 @@ describe('/join/<code>', () => {
     expect(screen.queryByText('Invited by your accountant')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     await view.user.type(view.email, 'rana@studio.example');
-    await view.user.click(screen.getByRole('button', { name: 'Continue' }));
+    await view.user.click(screen.getByRole('button', { name: 'Next' }));
     await screen.findByRole('heading', { level: 1, name: 'Check your email' });
     expect(view.api.calls.find((c) => `${c.method} ${c.url.pathname}` === SIGNUP)?.body).not.toHaveProperty('partnerCode');
   });
@@ -66,7 +66,7 @@ describe('/join/<code>', () => {
     const before = { local: Object.keys(localStorage).sort(), session: Object.keys(sessionStorage).sort(), cookie: document.cookie };
     const view = await open();
     await view.user.type(view.email, 'rana@studio.example');
-    await view.user.click(screen.getByRole('button', { name: 'Continue' }));
+    await view.user.click(screen.getByRole('button', { name: 'Next' }));
     await screen.findByRole('heading', { level: 1, name: 'Check your email' });
     expect(document.cookie).toBe(before.cookie);
     expect(Object.keys(sessionStorage).sort()).toEqual(before.session);
