@@ -1,3 +1,9 @@
+## 2026-12-22 - mac-main checks green before release (MUT-2334)
+- Account deletion: `contact_imports` goes with its profile (and loses its uploader on a surviving one); `barmajiyat_identities` goes with the person. Postgres and memory stores.
+- Arabic names the product متابعة in the signup marketing title and the older-passkey button.
+- Page and font editor: the margin boxes are placed by CSS areas in right-to-left, with no computed `dir`; `DIR_SITES` re-baselined.
+- Fixed: three server lint errors; three hardcoded `app.mtb3a.com` mentions.
+
 ## 2026-12-22 - Server (MUT-2386, epic MUT-2025, ADR-730): the read behind "Show without document"
 - Why: Basel's decision: Income and Expenses stay document-first; a switch mixes undocumented records into the same list by date, each marked.
 - Server: `GET /v1/income/amounts` (documents + undocumented Owed and Received, each amount once, filters, paging, `count=only`); the income export follows `undocumented=with` and both exports add a mark column then. Expenses need no new read (pinned by test).

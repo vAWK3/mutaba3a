@@ -59,7 +59,7 @@ export interface TeamConfirmDeps {
   uidOf(userId: string): Promise<string | null>;
   /** `https://id.brmajiyat.com`. */
   pageOrigin: string;
-  /** The portal's `https://app.mtb3a.com/identity/return` (an exact entry in the page's allowlist). */
+  /** The portal's `/identity/return` (an exact entry in the page's allowlist). */
   returnUrl: string;
   /** BAR-51: demand a passkey or a `second_factor` claim. Off until the page can emit the claim for an email code. */
   requireStrong: boolean;

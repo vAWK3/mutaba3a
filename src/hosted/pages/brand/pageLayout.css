@@ -11,8 +11,9 @@
 .hp-pl-banner-actions .btn, .hp-pl-banner-actions button { min-block-size: 44px; }
 .hp-pl-conflict { display: grid; animation: content-enter var(--duration-fade, 150ms) var(--ease-spring, ease-out); }
 
-/* The four margins at their physical sides of a page: the container is left to right in every language. */
+/* The four margins at their physical sides of a page: right to left, the columns run the other way, so the areas are mirrored. */
 .hp-pl-diagram { display: grid; grid-template-columns: 1fr minmax(72px, 1.2fr) 1fr; grid-template-areas: '. top .' 'left page right' '. bottom .'; gap: var(--space-2); align-items: center; }
+[dir='rtl'] .hp-pl-diagram { grid-template-areas: '. top .' 'right page left' '. bottom .'; }
 .hp-pl-top { grid-area: top; }
 .hp-pl-bottom { grid-area: bottom; }
 .hp-pl-left { grid-area: left; }

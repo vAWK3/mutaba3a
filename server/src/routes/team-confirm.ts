@@ -95,8 +95,8 @@ export function teamConfirmRoutes(options: { confirm: TeamConfirm }): OpenAPIHon
       const events = c.get('serverEventSink');
       try {
         const done = await confirm.complete({ ...sessionOf(c), state: body.state, ...(body.idToken ? { idToken: body.idToken } : {}), ...(body.error ? { error: body.error } : {}) });
-        events.emit('team_change_confirmed', { method: done.method });
-        const { method: _method, ...out } = done;
+        const { method, ...out } = done;
+        events.emit('team_change_confirmed', { method });
         return c.json(out, 200);
       } catch (e) {
         if (e instanceof ApiError && e.code === 'CONFLICT' && ['CANCELLED', 'FAILED'].includes((e.details as { reason?: string } | undefined)?.reason ?? '')) events.emit('team_change_confirm_cancelled', {});

@@ -9955,6 +9955,7 @@ export class MemoryLedgerStore implements LedgerStore {
       this.convs, this.expGroups, this.groupMarks, this.vendorMap, this.vendorNames, this.refundMap, this.paymentAccountMap, this.chequeMap,
       // MUT-308: a firm's bills, their payments and allocations.
       this.billMap, this.billPaymentMap, this.billAllocMap,
+      this.contactImportMap,
     ];
     for (const map of maps) for (const [key, row] of map) if (inDeleted(row)) map.delete(key);
     // MUT-992: the deleted profiles' employees and checklist items (ON DELETE CASCADE); their files went with `files`.
@@ -10020,6 +10021,7 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const g of this.expGroups.values()) if (g.createdByUserId === userId) g.createdByUserId = null;
     for (const a of this.paymentAccountMap.values()) if (a.createdByUserId === userId) a.createdByUserId = null;
     for (const c of this.chequeMap.values()) if (c.createdByUserId === userId) c.createdByUserId = null;
+    for (const i of this.contactImportMap.values()) if (i.createdByUserId === userId) i.createdByUserId = null;
     for (const p of this.pays.values()) if (p.createdByUserId === userId) p.createdByUserId = null;
     for (const r of this.recs.values()) if (r.createdByUserId === userId) r.createdByUserId = null;
     for (const [key, row] of this.idem) if (mentions(row.responseBody, userId)) this.idem.delete(key);
@@ -10040,6 +10042,7 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const [key, d] of this.pushDeviceBySession) if (d.userId === id) this.pushDeviceBySession.delete(key);
     for (const [key, s] of this.sessionsById) if (s.userId === id) this.sessionsById.delete(key);
     for (const [key, p] of this.passkeyMap) if (p.userId === id) this.passkeyMap.delete(key);
+    for (const [key, link] of this.identityLinks) if (link.userId === id) this.identityLinks.delete(key);
     this.passkeyPrompts.delete(id);
     this.userPrompts.delete(id);
     this.reminderPrefMap.delete(id);

@@ -3,7 +3,7 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import { ChevronIcon, ErrorIcon } from '../../../components/icons/generated';
 import { Button } from '../../../components/ui/Button';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
-import { useT, useDirection } from '../../../lib/i18n/core';
+import { useT } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import { trackPageLayout } from '../../analytics/portalAnalytics';
 import { ApiError, apiErrorReason, type BusinessBrand, type HostedProfile, type IssuerDetails } from '../../api/client';
@@ -265,7 +265,6 @@ function ReadOnlyValues({ layout, summary }: { layout: PageLayoutDraft; summary:
 
 function Controls({ draft, bounds, onChange }: { draft: PageLayoutDraft; bounds: BusinessBrand['pageLayoutBounds']; onChange: (patch: Partial<PageLayoutDraft>) => void }) {
   const t = useT();
-  const direction = useDirection();
   const ids = useId();
   return (
     <>
@@ -275,9 +274,9 @@ function Controls({ draft, bounds, onChange }: { draft: PageLayoutDraft; bounds:
       <SegmentedControl labelledBy={`${ids}-size`} value={draft.pageSize} options={PAGE_SIZES.map((value) => ({ value, label: t(value === 'A4' ? 'hosted.pageLayout.a4' : 'hosted.pageLayout.letter') }))} onChange={(pageSize) => onChange({ pageSize })} />
 
       <span className="hp-setup-label">{t('hosted.pageLayout.margins')}</span>
-      <div className="hp-pl-diagram" dir="ltr">
+      <div className="hp-pl-diagram">
         {MARGIN_FIELDS.map((field) => (
-          <div key={field} className={`hp-pl-side hp-pl-${MARGIN_SIDE[field]}`} dir={direction}>
+          <div key={field} className={`hp-pl-side hp-pl-${MARGIN_SIDE[field]}`}>
             <NumberBox field={field} value={draft[field]} bounds={bounds} label={t(MARGIN_A11Y[field])} caption={t(`hosted.pageLayout.${MARGIN_SIDE[field]}`)} unit={t('hosted.pageLayout.cm')} rangeKey="hosted.pageLayout.rangeCm" onCommit={(value) => onChange({ [field]: value })} />
           </div>
         ))}

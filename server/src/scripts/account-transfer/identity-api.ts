@@ -120,7 +120,10 @@ export function createIdentityApi(config: IdentityApiConfig): IdentityApi {
         const json = await post('/accounts:batchDelete', { localIds: part, force: true });
         const bad = new Map<string, string>();
         for (const e of (json.errors as Array<{ localId?: string; message?: unknown }> | undefined) ?? []) bad.set(String(e.localId), safeCode(e.message));
-        for (const uid of part) (bad.has(uid) ? failed.push({ uid, code: bad.get(uid) as string }) : removed.push(uid));
+        for (const uid of part) {
+          if (bad.has(uid)) failed.push({ uid, code: bad.get(uid) as string });
+          else removed.push(uid);
+        }
       }
       return { removed, failed };
     },
