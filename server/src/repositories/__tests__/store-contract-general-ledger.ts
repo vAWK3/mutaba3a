@@ -63,6 +63,7 @@ export function describeGeneralLedgerStoreContract(name: string, makeStore: () =
       await openBooks(store, organization, { at, status: 'ACTIVE' });
       const audit = { actorId: userId, requestId: randomUUID(), fields: ['defaultCurrency'], preset: null };
       expect((await store.organizations.updateOwned(organization.id, userId, organization.version, { defaultCurrency: 'ILS' }, null, at, audit)).kind).toBe('ledger_locked');
+      expect(await store.organizations.updateOwned(organization.id, userId, organization.version, { profileType: 'PERSONAL' }, null, at, audit)).toEqual({ kind: 'ledger_locked', field: 'profileType' });
       expect((await store.organizations.updateOwned(organization.id, userId, organization.version, { defaultCurrency: 'USD', name: 'Studio 2' }, null, at, audit)).kind).toBe('updated');
     });
   });

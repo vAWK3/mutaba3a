@@ -67,6 +67,11 @@ export class MemoryJournal implements MemoryJournalPort {
     };
   }
 
+  /** Every record that ever posted. */
+  sources(organizationId: string): SourceRef[] {
+    return this.#of(organizationId).flatMap((e) => (e.kind === 'SOURCE' ? [{ type: e.sourceType as SourceRef['type'], id: e.sourceId! }] : []));
+  }
+
   #reversalOf(organizationId: string, id: string): string | null {
     return this.#of(organizationId).find((e) => e.reversalOfId === id)?.id ?? null;
   }

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ApiError } from '../errors.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
-import { accountOf, archived, assertDeletable, assertPostable, booksNotOpen, newAccount, patched, type AccountPatch, type NewAccount } from './chart.js';
+import { accountOf, archived, assertDeletable, assertMappable, assertPostable, booksNotOpen, newAccount, patched, type AccountPatch, type NewAccount } from './chart.js';
 import { keyShapeOk } from './mappings.js';
 import { dealerTypeOfProfile } from './reader.js';
 import type { BooksStatus, GlAccount, GlBooks, GlMapping, MappingKind } from './records.js';
@@ -87,6 +87,7 @@ export async function putMapping(store: LedgerStore, organizationId: string, inp
     if (accountId === null) return { change: current ? { deleteMappings: [{ kind, key }] } : {}, result: { mapping: null, changed: current !== null } };
     if (current?.accountId === accountId) return { change: {}, result: { mapping: current, changed: false } };
     assertPostable(snapshot.accounts, accountId);
+    assertMappable(snapshot.accounts, kind, key, accountId);
     const mapping: GlMapping = { organizationId, kind, key, accountId, version: (current?.version ?? 0) + 1 };
     return { change: { putMappings: [mapping] }, result: { mapping, changed: true } };
   });

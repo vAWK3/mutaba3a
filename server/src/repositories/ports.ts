@@ -358,8 +358,8 @@ export type UpdateOwnedOrganizationResult =
   | { kind: 'stale'; record: Organization }
   /** MUT-373: a profile with more than one owner stays BUSINESS (checked under the row lock, outside voice OV3). */
   | { kind: 'co_owned' }
-  /** MUT-1280: the default currency is the books' home currency once they open (checked under the row lock). */
-  | { kind: 'ledger_locked' }
+  /** MUT-1280: open books keep the default currency they opened in and (MUT-1282) the profile a business (checked under the row lock). */
+  | { kind: 'ledger_locked'; field: 'defaultCurrency' | 'profileType' }
   /** MUT-1296: `issuesInvoicesElsewhere: true` on a profile that is not, or would not stay, BUSINESS; nothing was written. */
   | { kind: 'not_business' }
   /** No such profile, or not owned by this user (an operator firm included). */

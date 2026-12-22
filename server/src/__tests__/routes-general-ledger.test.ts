@@ -234,5 +234,7 @@ describe('the journal', () => {
     expect((await get(`/entries/${randomUUID()}`)).status).toBe(404);
     for (const bad of ['cursor=nope', 'kind=ODD', 'from=yesterday', 'limit=0']) expect((await get(`/entries?${bad}`)).status, bad).toBe(422);
     expect(await codeOf(await get('/entries', owner))).toBe('LEDGER_ACCOUNTANT_ONLY');
+    // The accountant has their own door; the Bookkeeper's stays shut to them, reads and writes.
+    for (const [method, path] of [['GET', '/v1/ledger/entries'], ['GET', '/v1/ledger/books'], ['POST', '/v1/ledger/accounts']] as const) expect((await call(h, accountant.on(profileId), method, path)).status, `${method} ${path}`).toBe(403);
   });
 });

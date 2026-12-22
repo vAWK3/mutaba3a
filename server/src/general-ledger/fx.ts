@@ -1,7 +1,7 @@
 import { USD_PEGS, MAX_RATE_AGE_DAYS } from '../fx-rates.js';
 import { daysBetween } from '../dates.js';
 import { scaledRate } from '../issuing/fx.js';
-import type { Currency } from '../money.js';
+import { isSupportedCurrency, type Currency } from '../money.js';
 import { roundHalfUpDiv } from '../vat.js';
 
 /** MUT-1281 (general-ledger.md T8): the home-currency rate of a posting, from the rates the server already stores. */
@@ -45,9 +45,10 @@ function perEur(day: EcbDayRates, currency: Currency): bigint {
 /**
  * Home currency per 1 of `from` on `date`: the newest stored rate published on or before it, ECB before BOI on the same
  * day (BOI prices shekels only). A rate from after the date, or older than MAX_RATE_AGE_DAYS, posts as `stale` (books
- * check lists it, MUT-1284). Null: no rate was ever stored.
+ * check lists it, MUT-1284). Null: no rate was ever stored, or the server no longer prices the currency (MUT-388).
  */
 export function rateFor(stored: StoredRates, from: Currency, home: Currency, date: string): PostingRate | null {
+  if (!isSupportedCurrency(from)) return null;
   const found: Array<{ scaled: bigint; date: string; source: 'ECB' | 'BOI' }> = [];
   if (stored.ecb) found.push({ scaled: roundHalfUpDiv(perEur(stored.ecb, home) * SCALE, perEur(stored.ecb, from)), date: stored.ecb.publishedOn, source: 'ECB' });
   if (stored.boi && home === 'ILS') found.push({ scaled: scaledRate(stored.boi.rate), date: stored.boi.publishedOn, source: 'BOI' });

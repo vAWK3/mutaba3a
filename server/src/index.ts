@@ -39,12 +39,14 @@ import { posthogReceiptAiEvents } from './receipts/ai/posthog-events.js';
 import { posthogAiLimitEvents } from './receipts/ai/limit-reached.js';
 import { posthogCardTrialMailEvents, posthogTrialEvents } from './billing/trial-events.js';
 import { posthogForm101Events } from './payroll/form101/events.js';
-import { posthogServerEvents } from './analytics/server-events.js';
+import { loggedServerEvents, posthogServerEvents } from './analytics/server-events.js';
 import { Form101Sealer } from './payroll/form101/seal.js';
 import { trustAnchorsFrom } from './payroll/form101/signer.js';
 import { limiterFor, useSharedRateLimits } from './rate-limit.js';
 import { createSharedRateLimits } from './rate-limit-shared.js';
 import { createUpstashWindowStore } from './rate-limit-upstash.js';
+import { reportPosted } from './general-ledger/events.js';
+import { prismaPosting } from './repositories/prisma-gl-posting.js';
 import { PrismaLedgerStore } from './repositories/prisma.js';
 import { GcsAttachmentStorage } from './attachments/storage.js';
 import { runSweep } from './attachments/scan/scan-sweep.js';
@@ -105,9 +107,13 @@ const reporter = createSentryReporter({
   environment: config.SENTRY_ENVIRONMENT,
   release: apiRelease(serverPackageVersion(), config.SERVICE_VERSION),
 });
+const posthogKey = config.POSTHOG_PROJECT_KEY;
+const posthogEnabled = serverPostHogEnabled({ runtimeEnv: config.NODE_ENV, flag: parseTelemetryFlag(POSTHOG_ENABLED_FLAG, config.POSTHOG_ENABLED), key: posthogKey });
+const serverEvents = posthogEnabled && posthogKey ? posthogServerEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) : loggedServerEvents(logger);
 // MUT-731 (ADR-284): STARTER_PLAN is the store's, so every entitlement reader (routes and jobs) resolves the same way.
 // MUT-1102 (ADR-388): PILOT_END likewise, so the pilot grace resolves the same in every reader.
-const store = PrismaLedgerStore.connect(config.DATABASE_URL, { starterPlan: config.STARTER_PLAN, pilotEnd: config.PILOT_END, paidBusinessCaps: config.PAID_BUSINESS_CAPS, paidHardCaps: config.PAID_HARD_CAPS, onPlanLimitsError: (error) => logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'plan limits could not be read; serving the last good rows or the code values') });
+// MUT-1282 (epic MUT-1277): with GENERAL_LEDGER on, every money write posts to the profile's books; off, the store is as before.
+const store = PrismaLedgerStore.connect(config.DATABASE_URL, { starterPlan: config.STARTER_PLAN, pilotEnd: config.PILOT_END, paidBusinessCaps: config.PAID_BUSINESS_CAPS, paidHardCaps: config.PAID_HARD_CAPS, onPlanLimitsError: (error) => logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'plan limits could not be read; serving the last good rows or the code values'), ...(config.GENERAL_LEDGER ? { posting: prismaPosting, postWrites: { onPosted: (_organizationId, result) => reportPosted(result, serverEvents, logger) } } : {}) });
 // MUT-872 (ADR-550): every budget below is counted in Upstash when it is configured (always, on production and staging),
 // so the limits hold across Cloud Run instances; it is installed before the first limiter is built.
 /** BAR-66/BAR-69: the membership cache in Upstash when configured (shared by every instance), this process as the fallback. */
@@ -353,8 +359,6 @@ const pushService = config.FCM_PROJECT_ID
   ? createPushService({ store, sender: new FcmPushSender({ projectId: config.FCM_PROJECT_ID, account: config.FCM_SERVICE_ACCOUNT_JSON ? parseServiceAccount(config.FCM_SERVICE_ACCOUNT_JSON) : undefined }), logger })
   : DISABLED_PUSH;
 // MUT-1018 (ADR-236): `receipt_ai_read` reaches PostHog only from a production API (POSTHOG_ENABLED overrides); otherwise a log line.
-const posthogKey = config.POSTHOG_PROJECT_KEY;
-const posthogEnabled = serverPostHogEnabled({ runtimeEnv: config.NODE_ENV, flag: parseTelemetryFlag(POSTHOG_ENABLED_FLAG, config.POSTHOG_ENABLED), key: posthogKey });
 const app = createApp({
   store,
   logger,
@@ -366,7 +370,7 @@ const app = createApp({
   ...(posthogEnabled && posthogKey ? { trialEvents: posthogTrialEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   // MUT-1356: card_trial_mail_sent, behind the same telemetry gate.
   // MUT-1902: the employee's Form 101 events, behind the same gate.
-  ...(posthogEnabled && posthogKey ? { serverEvents: posthogServerEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
+  serverEvents,
   ...(posthogEnabled && posthogKey ? { form101Events: posthogForm101Events({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   ...(posthogEnabled && posthogKey ? { cardTrialMailEvents: posthogCardTrialMailEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   rateLimiter,

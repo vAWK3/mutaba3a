@@ -63,7 +63,7 @@ const dimensionsOf = (line: { dimensions?: LineDimensions | undefined }) => DIME
 export function fingerprintOf(proposal: Proposal): string {
   const lines = proposal.lines.filter((l) => l.amountMinor !== 0n);
   const amounts = (l: ProposedLine) => [choiceKey(l.to), l.side, String(l.amountMinor), l.currency, l.homeMinor === undefined ? null : String(l.homeMinor)];
-  const event = [proposal.entryDate, proposal.documentRate?.rate ?? null, lines.filter((l) => !l.settles).map(amounts)];
+  const event = [proposal.entryDate, proposal.fixedRate?.rate ?? null, lines.filter((l) => !l.settles).map(amounts)];
   return digest(event) + digest([lines.filter((l) => l.settles).map(amounts), lines.map(dimensionsOf)]);
 }
 const sameEvent = (a: string | null, b: string) => a !== null && a.slice(0, 32) === b.slice(0, 32);
@@ -85,7 +85,7 @@ function accountIdOf(chart: Chart, to: AccountChoice): string {
 async function linesOf(tx: JournalTx, chart: Chart, home: Currency, proposal: Proposal): Promise<GlLine[] | null> {
   const rates = new Map<string, { rate: string; source: string; date: string | null } | null>();
   const rateOf = async (currency: string) => {
-    if (proposal.documentRate) return { rate: proposal.documentRate.rate, source: 'document', date: proposal.documentRate.date };
+    if (proposal.fixedRate) return proposal.fixedRate;
     if (!rates.has(currency)) rates.set(currency, await tx.rate(currency as Currency, home, proposal.entryDate));
     return rates.get(currency) ?? null;
   };
@@ -144,6 +144,7 @@ export async function syncSources(tx: JournalTx, posting: Posting, organizationI
   const { closedThroughMonth, timezone } = await tx.lock(organizationId);
   const chart = await tx.chart(organizationId);
   const today = todayIn(timezone, options.at);
+  const { template } = books;
   const home = books.homeCurrency as Currency;
   const isClosed = (date: string) => !options.replay && closedMonthAmong(closedThroughMonth, [date]) !== null;
 
@@ -168,7 +169,7 @@ export async function syncSources(tx: JournalTx, posting: Posting, organizationI
     const live = await tx.liveEntry(organizationId, ref);
     const needed = new Map<string, GlEntry | null>();
     if (snapshot !== null) for (const need of rule.needs?.(snapshot) ?? []) needed.set(refKey(need), await tx.liveEntry(organizationId, need));
-    const proposal = snapshot === null ? null : rule.propose(snapshot, { homeCurrency: home, live, entryOf: (r) => needed.get(refKey(r)) ?? null });
+    const proposal = snapshot === null ? null : rule.propose(snapshot, { homeCurrency: home, template, live, entryOf: (r) => needed.get(refKey(r)) ?? null });
     const fingerprint = proposal ? fingerprintOf(proposal) : null;
     if ((live?.fingerprint ?? null) === fingerprint) return false;
 

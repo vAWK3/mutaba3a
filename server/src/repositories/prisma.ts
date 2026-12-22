@@ -54,6 +54,8 @@ import { prismaBusinessBrand } from './prisma-business-brand.js';
 import { prismaOfficeEntries } from './prisma-office-entries.js';
 import { prismaDocumentNotes } from './prisma-document-notes.js';
 import { prismaAccountingExport } from './prisma-accounting-export.js';
+import { withPosting, type PostingOptions } from './prisma-gl-posting.js';
+import { lockBooks } from './prisma-gl-journal.js';
 import { prismaGeneralLedger, type PrismaPosting } from './prisma-general-ledger.js';
 import { applyIssuerCopy, prismaTaxIdentities, syncTaxIdentityFromIssuer, toTaxIdentity } from './prisma-tax-identities.js';
 import { businessIdentityChanged, prismaPartnerEvents } from './prisma-partner-events.js';
@@ -98,7 +100,7 @@ import { applyPromptAnswer } from '../prompts/policy.js';
 import { mergeReminderPrefs, resolveReminderPrefs } from '../reminders/prefs.js';
 import type { TermsLocale } from '../legal.js';
 import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
-import { isBusinessProfile, issuesElsewhereWrite, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
+import { isBusinessProfile, issuesElsewhereWrite, ledgerLock, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
 import { firmAuditRow, invitationDeadState, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, TEAM_SWITCH_GRANTED_BY, teamEnableRefusal, teamOwnersOf, teamRefusal, withOwnerTeamAccessOne } from '../firm.js';
 import { grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
@@ -555,20 +557,21 @@ export class PrismaLedgerStore implements LedgerStore {
   /** MUT-731 (ADR-284): `starterPlan` is the server's STARTER_PLAN (BillingRepository.starterPlan). Absent = off. */
   constructor(
     private readonly prisma: PrismaClient,
-    options: { starterPlan?: boolean; pilotEnd?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean; onPlanLimitsError?: (error: unknown) => void; posting?: PrismaPosting } = {},
+    options: { starterPlan?: boolean; pilotEnd?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean; onPlanLimitsError?: (error: unknown) => void; posting?: PrismaPosting; postWrites?: PostingOptions } = {},
   ) {
     this.planLimitRows = cachedRows(async () => (await this.prisma.planLimitChange.findMany({ orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toPlanLimitRow), options.onPlanLimitsError ? { onError: options.onPlanLimitsError } : {});
     this.posting = options.posting ?? null;
+    if (options.postWrites) this.prisma = withPosting(prisma, options.postWrites);
     (this.billing as { starterPlan: boolean }).starterPlan = options.starterPlan === true;
     (this.billing as { pilotEnd: boolean }).pilotEnd = options.pilotEnd === true;
     (this.billing as { paidBusinessCaps: boolean }).paidBusinessCaps = options.paidBusinessCaps === true;
     (this.billing as { paidHardCaps: boolean }).paidHardCaps = options.paidHardCaps === true;
   }
 
-  /** MUT-1281: the ledger's posting rules; null posts nothing (GENERAL_LEDGER off). */
+  /** MUT-1281: the ledger's posting rules, for `generalLedger.sync`; null posts nothing. `postWrites` (MUT-1282) makes every money write post. Both are GENERAL_LEDGER's. */
   private readonly posting: PrismaPosting | null;
 
-  static connect(databaseUrl: string, options: { starterPlan?: boolean; pilotEnd?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean; onPlanLimitsError?: (error: unknown) => void; posting?: PrismaPosting } = {}): PrismaLedgerStore {
+  static connect(databaseUrl: string, options: { starterPlan?: boolean; pilotEnd?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean; onPlanLimitsError?: (error: unknown) => void; posting?: PrismaPosting; postWrites?: PostingOptions } = {}): PrismaLedgerStore {
     // ADR-091 (MUT-148): a minimal error never prints the query input into a log line or an error report.
     // MUTABA3A-API-4: a read is retried once when Postgres closed an idle connection (P1017).
     return new PrismaLedgerStore(withReadRetry(new PrismaClient({ datasources: { db: { url: databaseUrl } }, errorFormat: SENTRY_RULES.serverPrismaErrorFormat })), options);
@@ -637,9 +640,9 @@ export class PrismaLedgerStore implements LedgerStore {
             return { kind: 'co_owned' as const };
           }
           // MUT-1280: the books keep the currency they opened in (under the lock opening them takes).
-          if (patch.defaultCurrency !== undefined && patch.defaultCurrency !== current.defaultCurrency && (await tx.glBooks.findUnique({ where: { organizationId: id }, select: { organizationId: true } }))) {
-            return { kind: 'ledger_locked' as const };
-          }
+          // MUT-1282: and they are a business's: a profile that keeps books stays one.
+          const locks = ledgerLock(current.defaultCurrency, patch, retype);
+          if (locks && (await tx.glBooks.findUnique({ where: { organizationId: id }, select: { organizationId: true } }))) return { kind: 'ledger_locked' as const, field: locks };
           // MUT-1296: refused before any write (the CHECK would refuse it anyway); a change to PERSONAL clears it.
           const elsewhere = issuesElsewhereWrite(current, patch.profileType ?? from, patch.issuesInvoicesElsewhere);
           if (elsewhere === 'refuse') return { kind: 'not_business' as const };
@@ -727,6 +730,8 @@ export class PrismaLedgerStore implements LedgerStore {
         this.prisma.$transaction(async (tx) => {
           // MUT-312: the UPDATE-strength lock waits for every expense write holding FOR SHARE, then holds new ones off.
           await lockOrganization(tx, id);
+          // MUT-1282: and the books' row, which every posting takes: none lands in the month after it closes.
+          await lockBooks(tx, id);
           const current = await tx.organization.findUnique({ where: { id }, select: { closedThroughMonth: true } });
           if (!current) return { kind: 'not_found' as const };
           if (current.closedThroughMonth !== expectedThrough) return { kind: 'moved' as const, closedThrough: current.closedThroughMonth };
@@ -746,6 +751,8 @@ export class PrismaLedgerStore implements LedgerStore {
       translate(() =>
         this.prisma.$transaction(async (tx) => {
           await lockOrganization(tx, id);
+          // MUT-1282: and the books' row, which every posting takes: none lands in the month after it closes.
+          await lockBooks(tx, id);
           const current = await tx.organization.findUnique({ where: { id }, select: { closedThroughMonth: true } });
           if (!current) return { kind: 'not_found' as const };
           if (current.closedThroughMonth !== month) return { kind: 'not_latest' as const, closedThrough: current.closedThroughMonth };
