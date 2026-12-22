@@ -1,4 +1,4 @@
-import { ApiError, apiErrorReason } from '../api/client';
+import { ApiError, apiErrorField, apiErrorReason } from '../api/client';
 import { planLimitOf, type PlanLimit } from '../data/planUsage';
 
 /**
@@ -68,7 +68,7 @@ function conflict(error: ApiError, shared: boolean): MappedProfileError {
 }
 
 function validation(error: ApiError): MappedProfileError {
-  const field = (error.details as { field?: unknown } | null)?.field;
+  const field = apiErrorField(error);
   if (field === 'name' || field === 'timezone' || field === 'defaultCurrency') return { field: { field, key: FIELD_KEYS[field] } };
   return banner('hosted.profiles.errors.generic');
 }

@@ -690,6 +690,12 @@ export class ApiError extends Error {
   }
 }
 
+/** The one request field a refusal names, `details.field` (MUT-903). */
+export function apiErrorField(error: ApiError): string | undefined {
+  const details = error.details as { field?: unknown } | null;
+  return typeof details?.field === 'string' ? details.field : undefined;
+}
+
 /**
  * Why the server refused: `details.reason` on a 409 CONFLICT or 422
  * VALIDATION_FAILED, which carry the specific reason there, not in `code`.
