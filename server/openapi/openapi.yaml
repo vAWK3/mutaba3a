@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MTB3A Financial API
-  version: 1.516.0-mut2341
+  version: 1.517.0-mut2339
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -39185,6 +39185,19 @@ components:
         - started
         - casesReady
         - evidencePurged
+        - failed
+    CollectionsPushSummary:
+      type: object
+      properties:
+        people:
+          type: integer
+        sent:
+          type: integer
+        failed:
+          type: integer
+      required:
+        - people
+        - sent
         - failed
     VatPeriodSweepSummary:
       type: object
@@ -87991,6 +88004,39 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CollectionsSweepSummary"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: The feature is off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: JOBS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/collections/push:
+    post:
+      tags:
+        - Collections
+      summary: "Daily at 09:00: one push per person with reminders due (Cloud Scheduler)"
+      description: "For each person who sends collection steps (owners, co-owners, bookkeepers), has a live phone and keeps the Owed reminder on: one push across their business profiles with the number of reminders due (capped per profile as on Home, dismissed profiles left out). Never a name or an amount. Nothing is sent or queued on a profile in the jurisdiction’s quiet hours, or on the person’s days off. A second run the same day sends nothing again."
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: The run’s counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionsPushSummary"
         "401":
           description: JOB_UNAUTHORIZED
           content:

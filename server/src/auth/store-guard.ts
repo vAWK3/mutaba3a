@@ -409,6 +409,8 @@ export const STORE_ACCESS: StoreAccess = {
    */
   // MUT-2341: the person's own dismissals on a profile's Home (a preference, not a record; the routes are session-only).
   homeDismissals: { listOf: 'sessionOnly', put: 'sessionOnly', remove: 'sessionOnly' },
+  // MUT-2339: the daily push job's claim.
+  collectionPushLog: { claim: 'operator' },
   collectionPolicies: { get: 'read', put: { write: 'customers' }, autoStartProfiles: 'operator' },
   collectionSequences: { start: { write: 'customers' }, get: 'read', openOf: 'read', latestOf: 'read', update: { write: 'customers' }, list: 'read', listOpen: 'operator' },
   /**

@@ -7095,3 +7095,6 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 
 ## Reminders to send and dismissals (MUT-2341)
 - `__tests__/routes-collections.test.ts` (grouped card and cap, dismiss, undo, next day, other person, access, `collectionsDueToday`), `store-contract-collections.ts` (`homeDismissals`, memory + Postgres). No recorded flow: MUT-2324 / MUT-2325.
+
+## Daily collections push (MUT-2339)
+- `__tests__/routes-collections.test.ts` (one a day, count and profile, quiet day and hour, dismissed, Owed reminder off, job token, flag off, copy per locale), `store-contract-collections.ts` (`collectionPushLog`, memory + Postgres). No recorded flow: the tap is MUT-2325.

@@ -98,7 +98,9 @@ if (!url) {
     'support_calls', 'support_thread_reads',
     // MUT-1738: a Malafat integration's step-up keys go with it (ON DELETE CASCADE, and 'integrations' is purged with the profile);
     // the used-token ids (no foreign key) are deleted by their integration in the purge, and name no person.
-    'integration_step_up_keys', 'step_up_jtis']);
+    'integration_step_up_keys', 'step_up_jtis',
+    // MUT-2339: the day of a person's last collections push goes with the person (PURGE_USER_COLUMNS).
+    'collection_push_log']);
 
   describe('Prisma account purge catalog (MUT-333)', () => {
     it('knows every table with an organizationId column', async () => {

@@ -72,6 +72,8 @@ locals {
   business_papers_sweep_job = "mutaba3a-business-papers-sweep${local.suffix}"
   # MUT-2322 (epic MUT-2321): the daily collections run (ends paid ones, resumes lapsed promises, auto start).
   collections_sweep_job = "mutaba3a-collections-sweep${local.suffix}"
+  # MUT-2339: the daily collections push.
+  collections_push_job = "mutaba3a-collections-push${local.suffix}"
   # MUT-1374 (ADR-476): the support desk's reply-clock sweep, every 10 minutes.
   support_sweep_job  = "mutaba3a-support-sweep${local.suffix}"
   support_weekly_job = "mutaba3a-support-weekly${local.suffix}"
@@ -2565,6 +2567,35 @@ resource "google_cloud_scheduler_job" "vat_period_sweep" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/vat-periods/sweep"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-2339: one push per person at 09:00 Israel time when reminders are due; a second run the same day sends nothing.
+resource "google_cloud_scheduler_job" "collections_push" {
+  count = var.collections ? 1 : 0
+
+  project          = var.project_id
+  name             = local.collections_push_job
+  region           = var.region
+  description      = "Daily collections push (MUT-2339)."
+  schedule         = "0 9 * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "280s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 2
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/collections/push"
     headers = {
       "X-Job-Token"  = random_password.job_token.result
       "Content-Type" = "application/json"

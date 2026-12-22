@@ -3,6 +3,9 @@ import { memoryServerEvents } from '../analytics/server-events.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import { overdueItemsOf } from '../reminders/customer-reminder.js';
 import { collectionsDueToday } from '../collections/due.js';
+import { renderPush } from '../push/messages.js';
+import type { PushRequest } from '../push/ports.js';
+import type { PushService } from '../push/service.js';
 import type { HomeCard } from '../home/types.js';
 import { reroleMember } from './helpers/roles.js';
 import { ADMIN, businessOf, idem, issuingHarness, JOB, json, person, read, shared, type AccountantHarness } from './helpers/accountants.js';
@@ -14,9 +17,9 @@ import { ADMIN, businessOf, idem, issuingHarness, JOB, json, person, read, share
  */
 const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' };
 
-function harness(options: { on?: boolean; reminders?: boolean } = {}) {
+function harness(options: { on?: boolean; reminders?: boolean; push?: PushService } = {}) {
   const events = memoryServerEvents();
-  return { ...issuingHarness({ store: new MemoryLedgerStore(), customerReminders: options.reminders ?? true, collections: options.on ?? true, businessHome: true, serverEvents: events }), events };
+  return { ...issuingHarness({ store: new MemoryLedgerStore(), customerReminders: options.reminders ?? true, collections: options.on ?? true, businessHome: true, serverEvents: events, ...(options.push ? { push: options.push } : {}) }), events };
 }
 type H = ReturnType<typeof harness> & AccountantHarness;
 
@@ -446,5 +449,56 @@ describe('Collections: the Reminders to send card and dismiss for today (MUT-234
     const o = await world(off);
     expect((await dismiss(off, o)).status).toBe(404);
     expect((await undo(off, o)).status).toBe(404);
+  });
+});
+
+describe('Collections: the daily push (MUT-2339)', () => {
+  const PUSH = '/jobs/v1/collections/push';
+  const run = async (h: H) => read(await h.app.request(PUSH, { method: 'POST', headers: JOB }));
+  async function phoned(options: Parameters<typeof harness>[0] = {}) {
+    const sent: PushRequest[] = [];
+    const push: PushService = { enabled: true, sendTest: async () => [], notifyUser: async (_userId, request) => (sent.push(request), { sent: 1, failed: 0, removed: 0 }) };
+    const h = harness({ ...options, push });
+    const w = await world(h);
+    expect((await h.app.request('/v1/push-devices', json({ platform: 'ios', token: 'owner-phone' }, w.owner.auth))).status).toBeLessThan(300);
+    await w.invoice();
+    await w.post(`${w.seq}/start`, {});
+    return { h, w, sent };
+  }
+
+  it('one push a day with the count across profiles, the profile with the most due first', async () => {
+    const { h, w, sent } = await phoned();
+    expect(await run(h)).toEqual({ people: 1, sent: 1, failed: 0 });
+    expect(sent).toEqual([{ kind: 'collections_due', vars: { count: 1 }, data: { profileId: w.profileId, route: `/p/${w.profileId}/home?item=collection_steps_due` } }]);
+    expect(await run(h)).toEqual({ people: 0, sent: 0, failed: 0 });
+    expect(h.events.events.filter((e) => e.name === 'collection_push_sent').map((e) => e.properties)).toEqual([{ count_bucket: 'one' }]);
+    h.setNow(new Date('2026-11-08T07:00:00Z'));
+    expect((await run(h)).sent).toBe(1);
+  });
+
+  it('nothing on a quiet day or hour, when dismissed, or with the Owed reminder off; a job token is needed', async () => {
+    const { h, w, sent } = await phoned();
+    const now = h.now();
+    h.setNow(new Date('2026-11-07T07:00:00Z')); // Saturday
+    expect((await run(h)).people).toBe(0);
+    h.setNow(new Date('2026-11-06T14:30:00Z')); // Friday 16:30
+    expect((await run(h)).people).toBe(0);
+    h.setNow(now);
+    await h.app.request(`/v1/profiles/${w.profileId}/home/dismissals`, json({ item: 'collection_steps_due' }, w.on));
+    expect((await run(h)).people).toBe(0);
+    await h.app.request(`/v1/profiles/${w.profileId}/home/dismissals/collection_steps_due`, { method: 'DELETE', headers: w.on });
+    await h.store.reminders.updatePrefs({ userId: w.owner.userId, patch: { kinds: { owed: false } }, at: h.now() });
+    expect((await run(h)).people).toBe(0);
+    expect(sent).toEqual([]);
+    expect((await h.app.request(PUSH, { method: 'POST' })).status).toBe(401);
+    const off = harness({ on: false });
+    expect((await off.app.request(PUSH, { method: 'POST', headers: JOB })).status).toBe(404);
+  });
+
+  it('words the count in each language', () => {
+    const body = (count: number, locale: 'ar' | 'en' | 'he') => renderPush('collections_due', { count }, locale).body;
+    expect([1, 2, 3, 11].map((n) => body(n, 'ar'))).toEqual(['تذكير واحد للإرسال اليوم', 'تذكيران للإرسال اليوم', '3 تذكيرات للإرسال اليوم', '11 تذكيرًا للإرسال اليوم']);
+    expect([1, 2].map((n) => body(n, 'en'))).toEqual(['1 reminder to send today', '2 reminders to send today']);
+    expect([1, 2].map((n) => body(n, 'he'))).toEqual(['תזכורת אחת לשליחה היום', '2 תזכורות לשליחה היום']);
   });
 });

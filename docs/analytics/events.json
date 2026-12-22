@@ -1,5 +1,5 @@
 {
-  "version": "2.226.0",
+  "version": "2.227.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -3438,6 +3438,13 @@
       "properties": {
         "level": { "type": "enum", "values": ["reminders", "escalate"], "description": "Reminders only, or through the final and pre-legal notices." },
         "source": { "type": "enum", "values": ["page", "start"], "description": "Set on its own, or while starting a collection." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "collection_push_sent": {
+      "description": "MUT-2339 (contract 2.227.0): the daily collections push reached a phone.",
+      "properties": {
+        "count_bucket": { "type": "enum", "values": ["one", "two_to_five", "six_to_twenty", "over_twenty"], "description": "How many reminders it counted, bucketed." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },

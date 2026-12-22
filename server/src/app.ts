@@ -1,3 +1,4 @@
+import { collectionsPushRoutes } from './routes/collections-push.js';
 import type { TeamProfilesView } from './identity/team-profiles.js';
 import { coverageEndingOf, warnCoOwners } from './billing/coverage-ending.js';
 import { usagePruneRoutes } from './routes/usage-prune.js';
@@ -1012,7 +1013,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.516.0-mut2341';
+export const API_VERSION = '1.517.0-mut2339';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1970,6 +1971,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   );
   // MUT-2322: the daily collections run (COLLECTIONS).
   app.route('/', collectionsSweepRoutes({ store: deps.store, events: deps.serverEvents ?? loggedServerEvents(deps.logger), logger: deps.logger, enabled: deps.collections ?? false, storage: deps.attachments ?? null }));
+  // MUT-2339: the daily collections push (COLLECTIONS; it opens a Home item, so BUSINESS_HOME too).
+  app.route('/', collectionsPushRoutes({ store: deps.store, push: deps.push ?? DISABLED_PUSH, events: deps.serverEvents ?? loggedServerEvents(deps.logger), logger: deps.logger, enabled: Boolean(deps.collections && deps.businessHome), customerReminders: deps.customerReminders ?? false }));
   app.route('/', vatPeriodSweepRoutes({ store: deps.store, mailer, logger: deps.logger, settings: sessions, enabled: deps.vatPeriodReminders ?? false }));
   // MUT-950: the plan limits through the admin token (the portal's operator console, MUT-951, calls the same action).
   app.route('/', adminPlanLimitsRoutes(store, { logger: deps.logger }));

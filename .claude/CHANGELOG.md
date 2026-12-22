@@ -5,6 +5,11 @@
 - No migration, no flag, no API contract change.
 - Files: `server/src/http/edge-closed.ts`, `server/src/app.ts`, `server/src/routes/admin.ts`, `server/infrastructure/frontdoor/worker/front-door.js`, `server/scripts/check-edge-closed.sh`, `docs/operations/before-release.md`; tests `server/src/http/__tests__/edge-closed.test.ts`, `server/src/__tests__/routes-admin-token-limit.test.ts`, `scripts/__tests__/front-door-worker.test.ts`.
 
+## 2026-12-22 - Server (MUT-2339, epic MUT-2321, ADR-725): one daily "reminders due" push (dark behind COLLECTIONS)
+- Why: Basel's decision: one push a day at 09:00, count only, never in quiet hours.
+- Server: `POST /jobs/v1/collections/push` (job token; Cloud Scheduler `collections_push`, 09:00 Asia/Jerusalem) sends one `collections_due` push per person across their business profiles; `collection_push_log` (migration `20261222220000_mut2339_collection_push_log`, additive) keeps it to one a day.
+- API 1.517.0-mut2339; analytics 2.227.0 (`collection_push_sent`). Also pins events.json 2.225.0 and 2.226.0, which MUT-2338 and MUT-2341 had left unpinned.
+
 ## 2026-12-22 - Server (MUT-2314, epic MUT-2310, ADR-726): ONE_PROFILE flag, current-profile analytics events, ADR-487 override
 - Why: the phone gets one app-wide current profile (Basel, 2026-12-19); this is the server flag, the analytics contract and the decision record the phone tickets (MUT-2312, MUT-2313) build on. No UI.
 - Server: `ONE_PROFILE` (env, default false) → `one_profile` in `/v1/me` `user.features`, wired like the other features flags (`config.ts`, `index.ts`, `app.ts`, `app-shell.ts`, `auth/middleware.ts`, `routes/me.ts`). Terraform `one_profile` (default false) in `variables.tf` and `main.tf`; `production.tfvars.example` lists it off. `server/.env.next-release-flags` untouched.

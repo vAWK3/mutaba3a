@@ -707,6 +707,7 @@ model User {
   momentEvents                 MomentEvent[]
   notificationEvents           NotificationEvent[]
   homeDismissals               HomeDismissal[]
+  collectionPushLog            CollectionPushLog?
   /// MUT-1060 (ADR-432): who asked for a books-check run, dismissed or applied a finding (SET NULL when they go).
   booksCheckRunsRequested      BooksCheckRun[]           @relation("BooksCheckRunRequestedBy")
   booksCheckFindingsApplied    BooksCheckFinding[]       @relation("BooksCheckFindingAppliedBy")
@@ -6784,4 +6785,14 @@ model HomeDismissal {
   @@id([organizationId, userId, item])
   @@index([userId])
   @@map("home_dismissals")
+}
+
+/// MUT-2339 (epic MUT-2321): the day of a person's last collections push: one a day.
+model CollectionPushLog {
+  userId    String   @id @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sentOn    String   @db.VarChar(10)
+  updatedAt DateTime
+
+  @@map("collection_push_log")
 }

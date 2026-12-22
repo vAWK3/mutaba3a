@@ -263,6 +263,8 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'inbox_entries.userId': 'delete',
   // MUT-2341: the person's dismissed Home items (also ON DELETE CASCADE).
   'home_dismissals.userId': 'delete',
+  // MUT-2339: the day of the person's last collections push (also ON DELETE CASCADE).
+  'collection_push_log.userId': 'delete',
   'memberships.userId': 'delete',
   'passkeys.userId': 'delete',
   // MUT-780: the person's phone push tokens (also ON DELETE CASCADE).
