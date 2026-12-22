@@ -126,6 +126,8 @@ Home-currency amounts at the line's rate. "Pay acct" = the payment account's map
 | Opening balances (replay) | replay | 1 January of the first open year | Balance-sheet accounts from history before that year; P&L before it to Retained earnings |
 | Year close (MUT-1285) | close year | 31 December | Every income and expense account to zero against Retained earnings |
 
+**As built (MUT-1282, 2026-12-23; reasons in ADR-564 decision 6):** a Received that never settled an Owed posts to income, not as an advance; VAT follows the VAT report (an Owed with only the person's own VAT split posts none; a tax invoice for money already received posts its VAT on its own date; a supplier credit's VAT waits for MUT-1811; exempt dealers and nonprofits have no input VAT); a supplier credit applied to a paid expense returns to the account that paid; a bounced cheque is the reversal of its deposit and its payment, and its bank fee is an ordinary expense; an agent's expense to review posts nothing.
+
 Card payments post to card clearing (per acquirer, accountant question 3) until a `card.settlement` partner event or a manual entry clears them to the bank; until a POS sends settlements, the template's default maps `CARD` to the bank (today's uniform file behaviour) and the accountant can switch it.
 
 ### Currency (T8)
@@ -225,6 +227,9 @@ Provisional defaults stand until answered.
 8. The Arabic and Hebrew terms on the terms page marked [kn] (for example מפתח חשבונות vs אינדקס חשבונות, כרטסת חשבון). *Default: as listed in §10.*
 9. Year close: do you want the closing entry posted on 31 December, or kept out of the December trial balance (a separate period 13)? *Default: 31 December, excluded from period reports by `kind = YEAR_CLOSE` filter.*
 10. When books open on an existing client, how far back do you need entry-by-entry detail? *Default: the current year in detail; earlier years as one opening entry on 1 January.*
+11. (MUT-1282) Money received that no invoice or recorded debt stands behind: income on the day it came in, or a customer advance until a document exists? *Default: income, before VAT is known; its tax invoice then moves the VAT part to output VAT.*
+12. (MUT-1282) A debt recorded with VAT but not invoiced yet: should the VAT part wait in income, or stand in an account of its own until the invoice? *Default: income, so the VAT account always equals the VAT report.*
+13. (MUT-1282) A supplier's credit note against a purchase already paid: money back to the account that paid, or a balance with the supplier? *Default: money back.*
 
 ## 13. Product questions for Basel (put once, block nothing)
 

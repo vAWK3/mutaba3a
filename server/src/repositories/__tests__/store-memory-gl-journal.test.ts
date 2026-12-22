@@ -34,8 +34,8 @@ describe('the memory journal alone (MUT-1281)', () => {
     const store = enabled(sources.posting);
     const organization = await store.organizations.create({ name: 'B', slug: 'b', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' } as never);
     await openBooks(store, organization, { at: new Date(), status: 'ACTIVE' });
-    const documentRate = { rate: '3.33330000', date: null };
-    const ref = sources.set(sources.income(randomUUID()), { date: '2026-12-01', minor: 101n, currency: 'USD', documentRate });
+    const fixedRate = { rate: '3.33330000', date: null, source: 'document' as const };
+    const ref = sources.set(sources.income(randomUUID()), { date: '2026-12-01', minor: 101n, currency: 'USD', fixedRate });
     await store.generalLedger.sync(organization.id, [ref], { at: new Date() });
     const [entry] = (await store.generalLedger.listEntries(organization.id, {}, { limit: 1, cursor: null })).items;
     // 1.01 USD: 337; 0.68 + 0.33: 227 + 110 = 337.

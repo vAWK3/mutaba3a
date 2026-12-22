@@ -7,7 +7,7 @@ export interface TestIncome {
   minor: bigint;
   currency?: string;
   customerId?: string | null;
-  documentRate?: Proposal['documentRate'];
+  fixedRate?: Proposal['fixedRate'];
   documentRef?: string | null;
 }
 export interface TestPayment extends TestIncome {
@@ -35,7 +35,7 @@ export class TestSources {
         propose: (r) => {
           const currency = r.currency ?? 'ILS';
           return {
-            entryDate: r.date, gap: 'ROUNDING', documentRate: r.documentRate, documentRef: r.documentRef,
+            entryDate: r.date, gap: 'ROUNDING', fixedRate: r.fixedRate, documentRef: r.documentRef,
             lines: [
               { to: { role: 'CUSTOMERS_CONTROL' }, side: 'DEBIT', amountMinor: r.minor, currency, dimensions: { customerId: r.customerId ?? null } },
               { to: { map: 'INCOME_RATE', key: '1800' }, side: 'CREDIT', amountMinor: r.minor - r.minor / 3n, currency },

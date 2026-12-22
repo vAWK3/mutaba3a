@@ -2,6 +2,13 @@
 - Below 760px every HostedTable list shows title and amount, then details (date always; a status only when late, due or actionable, never "paid"). Layout and rule are Basel's pick. `Column.phone` says where a cell goes; a column without one is left out on a phone.
 - Not covered: the portal's hand-written tables (Issued documents, group members, client ledger, client invoices).
 
+## 2026-12-23 - MUT-1282: general ledger, posting rules for every money record (ADR-564, epic MUT-1277), dark behind `GENERAL_LEDGER`
+- What: with the flag on and books open, every money write posts in its own transaction: income, write-off, credit, money in (withheld part and exchange difference included), refund, expense, bill, bill payment, supplier credit, exchange, cheque deposited or cleared, and the VAT of a tax invoice issued for money already received. Documents, supplier credit applications, statement Confirms and payslips post through the records they create. Server event `gl_entry_posted` (contract 2.237.0). API 1.526.0-mut1282 (`sourceType` gains `receipt_invoice`).
+- How: `withPosting` wraps the store's Prisma client, notes the money rows each transaction wrote and posts before the commit. Flag off: the client is not wrapped, nothing changes. `wiring.test.ts` fails when a table with amounts has neither a rule nor a stated reason, or raw SQL writes a money table.
+- With books open: income and payments dated in a closed month are refused (409 `PERIOD_CLOSED`); the profile can't become Personal; nothing maps onto a control account.
+- No migration. Decisions where the brief's table did not fit are in ADR-564 decision 6; the accountant's questions are in the brief §12.
+- Files: server/src/general-ledger/{rules/,sources.ts,events.ts}, server/src/repositories/{prisma,memory}-gl-posting.ts, server/src/repositories/prisma.ts, server/src/index.ts, docs/analytics/events.json.
+
 ## 2026-12-23 - MUT-896: paused-plan lines for a refused write, New profile and the active trial
 - A paused plan's write refusal and the capped New profile row say until when (never "Subscribe"); the active trial points to Billing. Wording approved by Basel. ar/en/he.
 - Files: src/hosted/components/pausedRefusal.ts and its callers, src/hosted/shell/NewProfileRow.tsx, src/hosted/i18n/*.json.

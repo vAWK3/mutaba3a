@@ -98,8 +98,8 @@ export function describeJournalStoreContract(name: string, makeStore: (posting: 
     it('carries the original currency, the document’s rate first, and re-posts what depends on it', async () => {
       const { store, sync, entries, shown } = await setup({ currency: 'JOD' });
       const usd = { currency: 'USD', minor: 30_000n };
-      const documentRate = { rate: '0.70000000', date: '2026-12-01' };
-      const ref = sources.set(income(randomUUID()), { ...usd, date: '2026-12-01', documentRate });
+      const fixedRate = { rate: '0.70000000', date: '2026-12-01', source: 'document' as const };
+      const ref = sources.set(income(randomUUID()), { ...usd, date: '2026-12-01', fixedRate });
       for (const [quote, rate] of [['USD', '1.10000000'], ['ILS', '4.00000000']] as const) await store.fxDaily.put({ date: '2026-12-14', base: 'EUR', quote, rate, publishedOn: '2026-12-14', source: 'ECB', fetchedAt: at });
       const paid = sources.set(payment(randomUUID()), { ...usd, date: '2026-12-15', settles: ref.id });
       await sync(paid, ref);
@@ -108,7 +108,7 @@ export function describeJournalStoreContract(name: string, makeStore: (posting: 
       // 300 USD at the peg is 212.700 JOD; the income stood at 210.000, so 2.700 is an exchange gain.
       expect(shown(settled!)).toEqual(['Dr 1200 212700', 'Cr 1300 210000', 'Cr 5800 2700']);
       expect(settled!.lines.map((l) => l.rateSource)).toEqual(['ECB', 'record', null]);
-      sources.set(ref, { ...usd, date: '2026-12-01', documentRate: { ...documentRate, rate: '0.70900000' } });
+      sources.set(ref, { ...usd, date: '2026-12-01', fixedRate: { ...fixedRate, rate: '0.70900000' } });
       const { posted: again } = await sync(ref);
       expect(again.map((p) => `${p.sourceType} ${p.kind}`)).toEqual(['receivable REVERSAL', 'receivable SOURCE', 'payment REVERSAL', 'payment SOURCE']);
       expect(shown((await entries()).at(-1)!)).toEqual(['Dr 1200 212700', 'Cr 1300 212700']);

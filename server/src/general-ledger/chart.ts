@@ -1,5 +1,5 @@
 import { ApiError } from '../errors.js';
-import type { AccountType, ChartSnapshot, GlAccount } from './records.js';
+import { CONTROL_ROLES, type AccountType, type ChartSnapshot, type GlAccount, type MappingKind } from './records.js';
 
 /** MUT-1280: the chart's rules, pure over a snapshot. */
 export interface NewAccount {
@@ -29,6 +29,13 @@ export function postingRefusal(accounts: readonly GlAccount[], accountId: string
 export function assertPostable(accounts: readonly GlAccount[], accountId: string): void {
   const refusal = postingRefusal(accounts, accountId);
   if (refusal) throw new ApiError('ACCOUNT_NOT_POSTABLE', 'Records can’t post to this account', { reason: refusal, accountId });
+}
+
+/** MUT-1282: a control account is what its records add up to, so nothing else is mapped onto it. Cheques in hand is where cheques go. */
+export function assertMappable(accounts: readonly GlAccount[], kind: MappingKind, key: string, accountId: string): void {
+  const role = accounts.find((a) => a.id === accountId)?.systemRole;
+  if (!role || !CONTROL_ROLES.has(role) || (role === 'CHEQUES_IN_HAND' && kind === 'PAYMENT_METHOD' && key === 'CHEQUE')) return;
+  throw new ApiError('ACCOUNT_NOT_POSTABLE', 'Records can’t be mapped to a control account', { reason: 'CONTROL', accountId });
 }
 
 export function accountOf(snapshot: ChartSnapshot, id: string, expectedVersion: number): GlAccount {
