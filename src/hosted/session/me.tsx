@@ -23,6 +23,8 @@ export const ME_TIMEOUT_MS = 15_000;
 export const meQuery = queryOptions({
   queryKey: ME_KEY,
   queryFn: ({ signal }) => api.me({ signal: AbortSignal.any([signal, AbortSignal.timeout(ME_TIMEOUT_MS)]) }),
+  // MUT-2128: an answer without `profiles` (Sentry MUTABA3A-WEB-E) reads as none, never a crash.
+  select: (me) => (me.profiles ? me : { ...me, profiles: [] }),
   staleTime: ME_STALE_MS,
   retry: false,
 });
