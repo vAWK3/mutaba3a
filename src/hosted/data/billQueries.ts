@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { trackPortal } from '../analytics/portalAnalytics';
 import { api, type Bill, type BillPayment, type CreateBillPaymentRequest, type RecordedBillPayment, type CreateBillRequest, type Currency, type UpdateBillRequest } from '../api/client';
 import { profileKey } from '../session/me';
 import { addDays, billListQuery, DUE_SOON_DAYS, type BillFilter } from './billRules';
@@ -88,7 +89,11 @@ export function useUpdateBill(profileId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ billId, body, version }: { billId: string; body: UpdateBillRequest; version: string }) => api.updateBill(profileId, billId, body, version),
-    onSuccess: (_bill: Bill, { billId }) => invalidateBills(queryClient, profileId, billId),
+    onSuccess: (bill: Bill, { billId }) => {
+      invalidateBills(queryClient, profileId, billId);
+      // MUT-2415: whether something was already paid; never the amount.
+      void trackPortal('bill_edited', { partly_paid: /[1-9]/.test(bill.paid) });
+    },
   });
 }
 
@@ -101,6 +106,7 @@ export function useDeleteBill(profileId: string) {
       queryClient.removeQueries({ queryKey: billKey(profileId, billId) });
       // B308-12: its receipt went back to To review.
       invalidateReceipts(queryClient, profileId);
+      void trackPortal('bill_deleted', {});
     },
   });
 }

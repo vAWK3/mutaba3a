@@ -1,5 +1,5 @@
 {
-  "version": "2.237.0",
+  "version": "2.238.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -920,9 +920,9 @@
     },
     "expenses_place_opened": {
       "emitters": ["ios", "android"],
-      "description": "MUT-1567 (epic MUT-1530, contract 2.62.0): the person tapped a row of the Expenses page's places block. Once per tap. Never a count or an amount.",
+      "description": "MUT-1567 (epic MUT-1530, contract 2.62.0): the person tapped a row of the Expenses page's places block. Once per tap. Never a count or an amount. MUT-2415 (epic MUT-2343, contract 2.238.0): `place` gains to_approve (MUT-2345).",
       "properties": {
-        "place": { "type": "enum", "values": ["to_review", "books_check", "needs_receipt", "bills"], "description": "Which row was tapped." },
+        "place": { "type": "enum", "values": ["to_review", "books_check", "needs_receipt", "bills", "to_approve"], "description": "Which row was tapped." },
         "from": { "type": "enum", "values": ["expenses", "more"], "description": "MUT-1937 (contract 2.150.0): the Expenses page's places block, or the Open block of the ✦ More sheet, where Books check, Needs receipt and Bills moved on the phone." }
       }
     },
@@ -970,9 +970,27 @@
       "description": "MUT-959 (ADR-512, contract 2.109.0): an operator turned team access on for a person on the operator's account page (the server answered 200). Never the person or the operator.",
       "properties": {}
     },
+    "tax_authority_connect_started": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2415 (epic MUT-2343, contract 2.238.0): Connect to the Tax Authority was pressed and the server answered the sign-in address, just before the browser leaves for it. A refused Connect sends nothing. Never a name, a number or an id.",
+      "properties": {
+        "place": { "type": "enum", "values": ["setup", "issue", "check"], "description": "Where Connect was pressed: Invoicing setup, the issue flow, or the allocation number check (phone, MUT-2346)." }
+      }
+    },
+    "tax_authority_connect_finished": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2415 (epic MUT-2343, contract 2.238.0): the person came back from the Tax Authority's sign-in. Once per attempt. Never a name, a reason, a number or an id.",
+      "properties": {
+        "outcome": { "type": "enum", "values": ["connected", "refused", "failed", "plan", "closed"], "description": "How it ended. `closed` = the person closed the browser (phone only)." }
+      }
+    },
+    "tax_authority_disconnected": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2415 (epic MUT-2343, contract 2.238.0): the Tax Authority connection was removed. Sent when the server confirms. Never a name, a number or an id."
+    },
     "expense_decided": {
-      "emitters": ["portal"],
-      "description": "MUT-307: an owner or bookkeeper approved or rejected a submitter's expense (the server answered 200). Never the amount, the reason, the person or the firm.",
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-307: an owner or bookkeeper approved or rejected a submitter's expense (the server answered 200). Never the amount, the reason, the person or the firm. MUT-2415 (epic MUT-2343, contract 2.238.0): the phone sends it too.",
       "properties": {
         "decision": { "type": "enum", "values": ["approved", "rejected"], "description": "What was decided." }
       }
@@ -2198,11 +2216,22 @@
       "description": "MUT-1256: an expense group was created. Sent when the server confirms the create."
     },
     "bill_created": {
-      "emitters": ["portal"],
-      "description": "MUT-1256: a vendor bill was saved in the new-bill drawer, with or without a receipt. Sent when the server confirms the save.",
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1256: a vendor bill was saved in the new-bill drawer, with or without a receipt. Sent when the server confirms the save. MUT-2415 (epic MUT-2343, contract 2.238.0): the phone sends it too.",
       "properties": {
         "currency": { "type": "currency", "description": "The bill's currency." }
       }
+    },
+    "bill_edited": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2415 (epic MUT-2343, contract 2.238.0): changes to a vendor bill were saved. Sent when the server confirms; a save that changed nothing sends no request and no event. Never the amount, the vendor, the number or an id.",
+      "properties": {
+        "partly_paid": { "type": "boolean", "description": "true when something had already been paid on the bill." }
+      }
+    },
+    "bill_deleted": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2415 (epic MUT-2343, contract 2.238.0): a vendor bill was deleted. Sent when the server confirms. Never the amount, the vendor or an id."
     },
     "invoicing_setup_completed": {
       "emitters": ["portal"],
@@ -2242,17 +2271,17 @@
     },
     "more_item_opened": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-1657 (epic MUT-1404, contract 2.90.0; used by MUT-1660/MUT-1661): a row of the ✦ More menu or sheet was opened. Once per tap. Never a name or an id.",
+      "description": "MUT-1657 (epic MUT-1404, contract 2.90.0; used by MUT-1660/MUT-1661): a row of the ✦ More menu or sheet was opened. Once per tap. Never a name or an id. MUT-2415 (epic MUT-2343, contract 2.238.0): `item` gains bill, the Bill tile of the Expenses add sheet (phone, MUT-2344).",
       "properties": {
-        "item": { "type": "enum", "values": ["client_books", "reports", "exchange", "groups", "customers", "income", "issue_document", "invoice", "cheque_in", "cheque_out", "expense", "statement", "shortcuts", "choose_photo", "allocation_check", "messages"], "description": "`messages` (MUT-2043, contract 2.172.0) is the Messages row a business or firm More gains when Home takes the bar slot. Which row. `customers` and `income` (MUT-1819, contract 2.128.0) are the rows the bar gave up: Customers on a business or firm bar, Income on an accountant's. `issue_document`, `invoice`, `cheque_in`, `cheque_out`, `expense`, `statement` and `shortcuts` (MUT-1929, contract 2.149.0) are the quick-entry tiles of the Add block (the phone's ✦ More sheet; the portal's ✦ corner too since MUT-1944, contract 2.168.0). `choose_photo` (MUT-1988, contract 2.156.0) is the Expenses section's Choose photo tile. `allocation_check` (MUT-1939, contract 2.161.0) is the allocation number tile (phone; the portal's ✦ corner since MUT-1935, contract 2.171.0)." },
+        "item": { "type": "enum", "values": ["client_books", "reports", "exchange", "groups", "customers", "income", "issue_document", "invoice", "cheque_in", "cheque_out", "expense", "statement", "shortcuts", "choose_photo", "allocation_check", "messages", "bill"], "description": "`messages` (MUT-2043, contract 2.172.0) is the Messages row a business or firm More gains when Home takes the bar slot. Which row. `customers` and `income` (MUT-1819, contract 2.128.0) are the rows the bar gave up: Customers on a business or firm bar, Income on an accountant's. `issue_document`, `invoice`, `cheque_in`, `cheque_out`, `expense`, `statement` and `shortcuts` (MUT-1929, contract 2.149.0) are the quick-entry tiles of the Add block (the phone's ✦ More sheet; the portal's ✦ corner too since MUT-1944, contract 2.168.0). `choose_photo` (MUT-1988, contract 2.156.0) is the Expenses section's Choose photo tile. `allocation_check` (MUT-1939, contract 2.161.0) is the allocation number tile (phone; the portal's ✦ corner since MUT-1935, contract 2.171.0)." },
         "entry_point": { "type": "enum", "values": ["more", "section_sheet", "section_row"], "description": "MUT-1988 (epic MUT-1986, contract 2.156.0), phone only: where the tile was tapped: the ✦ More sheet, an Expenses or Income page's + sheet, or that page's own row of tiles. Absent on the portal and on older apps (read as `more`). Not `surface`, which is the shared platform property." }
       }
     },
     "quick_entry_completed": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-1929 (epic MUT-1928, contract 2.149.0): a quick entry started from the ✦ More sheet's Add block ended: the flow it launched finished with something saved, or the person left it (including leaving the profile picker an Unsorted target opens first). Once per tap on a tile. The portal's ✦ corner tiles send it too since MUT-1944 (contract 2.168.0), when the drawer a tile opened closes. Never a name, an amount or an id.",
+      "description": "MUT-1929 (epic MUT-1928, contract 2.149.0): a quick entry started from the ✦ More sheet's Add block ended: the flow it launched finished with something saved, or the person left it (including leaving the profile picker an Unsorted target opens first). Once per tap on a tile. The portal's ✦ corner tiles send it too since MUT-1944 (contract 2.168.0), when the drawer a tile opened closes. Never a name, an amount or an id. MUT-2415 (epic MUT-2343, contract 2.238.0): `item` gains bill, the Bill tile of the Expenses add sheet (phone, MUT-2344).",
       "properties": {
-        "item": { "type": "enum", "values": ["issue_document", "invoice", "cheque_in", "cheque_out", "expense", "statement", "shortcuts", "choose_photo", "allocation_check"], "description": "Which tile, the same values as `more_item_opened.item` for the Add block (`choose_photo` since MUT-1988, contract 2.156.0; `allocation_check` since MUT-1939, contract 2.161.0, the allocation number tile)." },
+        "item": { "type": "enum", "values": ["issue_document", "invoice", "cheque_in", "cheque_out", "expense", "statement", "shortcuts", "choose_photo", "allocation_check", "bill"], "description": "Which tile, the same values as `more_item_opened.item` for the Add block (`choose_photo` since MUT-1988, contract 2.156.0; `allocation_check` since MUT-1939, contract 2.161.0, the allocation number tile)." },
         "outcome": { "type": "enum", "values": ["saved", "cancelled"], "description": "`saved` when the flow made something (an entry, a document, a cheque, a statement upload); `cancelled` when the person left without." },
         "entry_point": { "type": "enum", "values": ["more", "section_sheet", "section_row"], "description": "MUT-1988 (contract 2.156.0): where the tile was tapped, as on `more_item_opened.entry_point`. Absent on older apps (read as `more`)." }
       }
@@ -3090,7 +3119,7 @@
       "emitters": ["ios", "android"],
       "description": "MUT-2043 (contract 2.172.0): a Needs you card was on screen, once per card id per day (not per render).",
       "properties": {
-        "type": { "type": "enum", "values": ["vat_period_due", "accountant_request", "business_details_missing", "to_issue", "overdue_owed", "collection_step_due", "collection_steps_due", "collection_case_ready", "needs_receipt", "cheque_to_clear", "cheque_received_to_clear", "bill_due", "books_check"], "description": "The card's type. MUT-2322 (contract 2.221.0): collection_step_due; MUT-2323 (2.222.0): collection_case_ready; both behind COLLECTIONS. MUT-2341 (2.226.0): collection_steps_due, one card for every due step, replaces collection_step_due." },
+        "type": { "type": "enum", "values": ["vat_period_due", "accountant_request", "business_details_missing", "to_issue", "overdue_owed", "collection_step_due", "collection_steps_due", "collection_case_ready", "needs_receipt", "cheque_to_clear", "cheque_received_to_clear", "bill_due", "books_check", "expenses_to_approve", "month_not_closed", "clients_no_tax_id"], "description": "The card's type. MUT-2322 (contract 2.221.0): collection_step_due; MUT-2323 (2.222.0): collection_case_ready; both behind COLLECTIONS. MUT-2341 (2.226.0): collection_steps_due, one card for every due step, replaces collection_step_due. MUT-2415 (epic MUT-2343, contract 2.238.0): expenses_to_approve, month_not_closed, clients_no_tax_id." },
         "rank": { "type": "integer", "description": "Its position in Needs you, from 1." }
       }
     },
@@ -3098,7 +3127,7 @@
       "emitters": ["ios", "android"],
       "description": "MUT-2043 (contract 2.172.0): the person acted on a Needs you card (its button or the card). Never a name, number or amount.",
       "properties": {
-        "type": { "type": "enum", "values": ["vat_period_due", "accountant_request", "business_details_missing", "to_issue", "overdue_owed", "collection_step_due", "collection_steps_due", "collection_case_ready", "needs_receipt", "cheque_to_clear", "cheque_received_to_clear", "bill_due", "books_check"], "description": "The card's type. MUT-2322 (contract 2.221.0): collection_step_due; MUT-2323 (2.222.0): collection_case_ready; both behind COLLECTIONS. MUT-2341 (2.226.0): collection_steps_due, one card for every due step, replaces collection_step_due." },
+        "type": { "type": "enum", "values": ["vat_period_due", "accountant_request", "business_details_missing", "to_issue", "overdue_owed", "collection_step_due", "collection_steps_due", "collection_case_ready", "needs_receipt", "cheque_to_clear", "cheque_received_to_clear", "bill_due", "books_check", "expenses_to_approve", "month_not_closed", "clients_no_tax_id"], "description": "The card's type. MUT-2322 (contract 2.221.0): collection_step_due; MUT-2323 (2.222.0): collection_case_ready; both behind COLLECTIONS. MUT-2341 (2.226.0): collection_steps_due, one card for every due step, replaces collection_step_due. MUT-2415 (epic MUT-2343, contract 2.238.0): expenses_to_approve, month_not_closed, clients_no_tax_id." },
         "rank": { "type": "integer", "description": "Its position in Needs you, from 1." }
       }
     },

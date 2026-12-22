@@ -13,6 +13,7 @@ import { profileKey, useMeOrNull } from '../../session/me';
 import { clientIdentityOn, dealerTypeOf, maskedId, oneBusinessIdentityOn } from '../../data/taxIdentityRules';
 import { gapsOf } from '../../data/identityGroups';
 import { trackPortal } from '../../analytics/portalAnalytics';
+import { trackTaxConnectStarted, trackTaxDisconnected, useTaxConnectFinished } from '../../analytics/taxAuthorityAnalytics';
 import { BusinessDetailsDrawer } from '../../components/BusinessDetailsDrawer';
 import { IdentityFacts } from '../../components/IdentityFacts';
 import type { FactRow } from '../../data/identityFactRows';
@@ -709,12 +710,15 @@ export function TaxAuthorityStep({ profileId, onDone }: { profileId: string; onD
   /** MUT-710 (D10): connecting needs two-step sign-in; the refusal shows the prompt in the general failure's place. */
   const [refusedForTwoFactor, setRefusedForTwoFactor] = useState<unknown>(null);
   const returned = new URLSearchParams(window.location.search).get('taxAuthority');
+  useTaxConnectFinished(profileId, returned);
   const connect = async () => {
     setBusy(true);
     setFailed(false);
     setRefusedForTwoFactor(null);
     try {
-      window.location.assign((await api.taxAuthorityConnect(profileId)).authorizeUrl);
+      const { authorizeUrl } = await api.taxAuthorityConnect(profileId);
+      trackTaxConnectStarted(profileId);
+      window.location.assign(authorizeUrl);
     } catch (error) {
       if (isTwoFactorRefusal(error)) setRefusedForTwoFactor(error);
       else if (error instanceof ApiError && error.code === 'PLAN_LIMIT') void status.refetch();
@@ -726,6 +730,7 @@ export function TaxAuthorityStep({ profileId, onDone }: { profileId: string; onD
     setBusy(true);
     try {
       await api.taxAuthorityDisconnect(profileId);
+      trackTaxDisconnected();
     } finally {
       setBusy(false);
       void status.refetch();

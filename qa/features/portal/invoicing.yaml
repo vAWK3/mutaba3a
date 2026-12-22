@@ -445,6 +445,7 @@ features:
     tickets: [MUT-736]
     paths:
       - src/hosted/pages/invoicing/InvoicingSteps.tsx
+      - src/hosted/analytics/taxAuthorityAnalytics.ts
     steps:
       - As a Starter person, open the profile chip's sheet › Invoicing on Nour Studio and choose step 5, the Tax Authority
       - Choose Upgrade to Solo
