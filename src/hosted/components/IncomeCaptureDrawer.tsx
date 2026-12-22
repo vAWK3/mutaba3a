@@ -69,6 +69,7 @@ import {
   type IncomeFormValues,
 } from './incomeForm';
 import { DateInput } from '../../components/ui/DateInput';
+import { useRefusalText } from './pausedRefusal';
 
 /**
  * Add income on the signed-in user's personal profile (MUT-133). Create-only,
@@ -112,6 +113,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, i
   const { t, language } = useLanguage();
   const tp = useTp();
   const showToast = useToast();
+  const refusalText = useRefusalText();
   // MUT-1883: the save toast's Complete opens a page of this portal (no router in a bare drawer test).
   const router = useRouter({ warn: false });
   const attempt = useAttemptKey();
@@ -393,7 +395,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, i
       const mapped = mapIncomeError(error, values.kind);
       setErrorParams(Object.fromEntries(mapped.fields.map(({ field, params }) => [field, params])));
       for (const { field, key } of mapped.fields) setError(field as keyof IncomeFormValues, { type: 'server', message: key });
-      if (mapped.toast) showToast(t(mapped.toast));
+      if (mapped.toast) showToast(refusalText(mapped.toast));
     } finally {
       saving.current = false;
     }

@@ -1,7 +1,7 @@
-import { useT } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
 import { ErrorIcon, InfoIcon } from '../../components/icons/generated';
 import type { ProfileBanner as Banner } from './profileApiErrors';
+import { useRefusalText } from './pausedRefusal';
 
 /**
  * The top-of-drawer message slot in the profile drawers (design review
@@ -9,9 +9,9 @@ import type { ProfileBanner as Banner } from './profileApiErrors';
  * toast. Errors are announced (`role="alert"`); the cap is a quiet note.
  */
 export function ProfileBanner({ banner, children }: { banner: Banner; children?: React.ReactNode }) {
-  const t = useT();
+  const refusalText = useRefusalText();
   const tp = useTp();
-  const text = banner.count === undefined ? t(banner.key, banner.vars) : tp(banner.key, banner.count, banner.vars);
+  const text = banner.count === undefined ? refusalText(banner.key, banner.vars) : tp(banner.key, banner.count, banner.vars);
   const error = banner.tone === 'error';
   return (
     <div className={`hp-banner ${error ? 'hp-banner-error' : 'hp-banner-info'}`} role={error ? 'alert' : 'note'}>
