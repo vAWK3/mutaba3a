@@ -1,3 +1,10 @@
+## 2026-12-22 - Server and portal (MUT-2050, epic MUT-2048): no «פרסומת» in any mail subject
+- Why: Basel, 2026-12-15: remove the advertisement label from all mails (ADR-602 amendment; overrides ADR-446 d2 and the come-back offer's label of ADR-279).
+- Server: `ADVERTISEMENT_LABEL` removed from `email/templates/copy.ts`; the product-news and come-back-offer subjects (ar/en/he) start with their own words. Sender block, the promotional footer line and the one-click Unsubscribe unchanged. Operator hint text and the OpenAPI description no longer say the mail adds «פרסומת:».
+- Landing (ar/en privacy policy): two sentences that said the subject is labelled lose that clause (deletions only, no new wording; for Basel's review).
+- Tests: new `server/src/email/__tests__/no-advert-label.test.ts` (every template id and variant, ar/en/he); existing assertions flipped (templates, templates-he, comeback-mail, product-news, OperatorProductNews, PrivacyPolicyPage, qa specs `operator.spec.ts`, `mail.spec.ts`). `mail-preview.ts` now exports `SAMPLE` and `VARIANTS`.
+- No migration, flag or API contract change (OpenAPI description only).
+
 ## 2026-12-22 - Server (MUT-2049, epic MUT-2048): `mail:effect`, a read-only script that counts what the MUT-1852 earlier-accounts mail did
 - Why: PostHog cannot answer it (no tagged links, no click log); the send log is pruned at 30 days, so it must run before 2027-01-11.
 - Server: `npm --prefix server run mail:effect -- --read-only-ack` rebuilds who was mailed from `email_deliveries.keyDigest` (`earlier:<audience>:<id>`), and prints counts per audience (setup, welcome, baseline of unmailed earlier accounts) for 7 days and to now: mailed, sent, bounced, signed in, finished setup, first entry, any entry. Refuses without the flag or `DATABASE_URL`; reads in `SET TRANSACTION READ ONLY`; cells under 3 print `<3`; no id, address or name printed.

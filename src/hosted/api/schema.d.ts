@@ -90368,7 +90368,7 @@ export interface components {
             problems: ("month" | "ar" | "en" | "he")[];
         };
         ProductNewsDraftRequest: {
-            /** @description One plain line per language; the mail adds «פרסומת:» and the month. */
+            /** @description One plain line per language; the mail adds the month. */
             subject: {
                 ar: string;
                 en: string;
