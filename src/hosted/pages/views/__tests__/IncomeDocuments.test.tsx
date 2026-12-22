@@ -268,6 +268,18 @@ describe('Show without document on Income (MUT-2387)', () => {
     expect(await screen.findByTestId('entry-issue-document')).toHaveTextContent('Issue document');
   });
 
+  it('sends undocumented=with to the export while on', async () => {
+    const { stub, user } = setup(['business_terms', 'list_export'], () => ok({ items: [doc(1)], nextCursor: null }), `/p/${ORG_A}/owed`, BUSINESS, {
+      'GET /v1/income/amounts': amounts(entry()),
+      'POST /v1/list-exports': () => ok({ ticket: 't1', expiresAt: '2099-01-01T00:00:00.000Z', rows: 2, filename: 'documents.xlsx' }),
+      'POST /v1/list-exports/stream': () => ok({}),
+    });
+    await user.click(await screen.findByRole('switch'));
+    await user.click(await screen.findByTestId('list-export-documents'));
+    await waitFor(() => expect(stub.calls.some((c) => c.url.pathname === '/v1/list-exports')).toBe(true));
+    expect(stub.calls.find((c) => c.url.pathname === '/v1/list-exports')!.body).toMatchObject({ list: 'documents', filters: { undocumented: 'with' } });
+  });
+
   it('has no switch on the client page or without business_terms', async () => {
     setup([], () => ok({ items: [doc(1)], nextCursor: null }), `/p/${ORG_A}/owed?view=documents`);
     await screen.findByTestId('issued-chip-unpaid');
