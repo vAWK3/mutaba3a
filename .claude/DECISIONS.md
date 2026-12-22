@@ -12533,7 +12533,7 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 
 ## ADR-725 (2026-12-21): Every action has at least one way on every surface; planning covers both (Basel, 2026-12-21; amends ADR-099, ADR-474, ADR-497, ADR-628, ADR-641, ADR-671 and the "phone has no X" lines of the design briefs)
 
-**Status:** Decided (Basel, 2026-12-21). Number claimed at 725; renumber on merge if taken. The matrix is `docs/surface-parity.md`.
+**Status:** Decided (Basel, 2026-12-21). Number claimed at 725; renumber on merge if taken. The matrix is `docs/surface-parity.md`, mirrored on Confluence (https://barmajiyat.atlassian.net/wiki/spaces/MTB3A/pages/46792705).
 
 **Context.** The phone grew into a smaller app than the portal without anyone deciding it. About 75 design briefs say "portal only" or "phone: nothing" and about 25 say "phone has no X", nearly all as a build-order choice with the phone ticket left as "a follow-up". The result is a phone that cannot finish things a person can finish on the web. Basel: the phone should be like the web, able to do everything, though not fully for power users, but at least every action in one way.
 
