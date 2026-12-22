@@ -1,13 +1,115 @@
 openapi: 3.1.0
+x-partner-scopes:
+  MALAFAT:
+    apiKey:
+      - integration:read
+      - integration:write
+      - customers:read
+      - customers:write
+      - projects:read
+      - projects:write
+      - agreements:read
+      - agreements:write
+      - payments:read
+      - payments:write
+      - attachments:read
+      - attachments:write
+      - summaries:read
+      - audit:read
+      - expenses:read
+      - business:read
+      - business:write
+      - entitlements:read
+      - entitlements:grant
+      - ledger:read
+      - ledger:post
+    service:
+      - integration:read
+      - integration:write
+      - customers:read
+      - customers:write
+      - projects:read
+      - projects:write
+      - agreements:read
+      - agreements:write
+      - payments:read
+      - payments:write
+      - attachments:read
+      - attachments:write
+      - summaries:read
+      - audit:read
+      - expenses:read
+      - business:read
+      - business:write
+      - entitlements:read
+      - entitlements:grant
+      - ledger:read
+      - ledger:post
+    delegated:
+      - business:read
+      - business:write
+      - entitlements:read
+    device: []
+  MTHOOL:
+    apiKey:
+      - integration:read
+      - integration:write
+      - people:read
+      - people:write
+      - business:read
+      - business:write
+      - entitlements:read
+      - ledger:read
+      - ledger:post
+    service:
+      - integration:read
+      - integration:write
+      - people:read
+      - people:write
+      - business:read
+      - business:write
+      - entitlements:read
+      - ledger:read
+      - ledger:post
+    delegated:
+      - business:read
+      - business:write
+      - entitlements:read
+    device: []
+  SONDOK:
+    apiKey:
+      - integration:read
+      - integration:write
+      - business:read
+      - business:write
+      - entitlements:read
+      - ledger:read
+      - ledger:post
+    service:
+      - integration:read
+      - integration:write
+      - business:read
+      - business:write
+      - entitlements:read
+      - ledger:read
+      - ledger:post
+    delegated:
+      - business:read
+      - business:write
+      - entitlements:read
+    device:
+      - issuing:device
+      - entitlements:read
+      - ledger:post
 info:
   title: MTB3A Financial API
-  version: 1.527.0-mut1750
+  version: 1.528.0-mut1752
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
-    Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read, people:read, people:write, business:read, business:write.
+    Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read, people:read, people:write, business:read, business:write, entitlements:read, entitlements:grant, ledger:read, ledger:post.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, SERVICE_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, CAPABILITY_NOT_ALLOWED, READ_ONLY_PROFILE, THREAD_BLOCKED, NOT_NOTE_AUTHOR, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, LEDGER_ACCOUNTANT_ONLY, LEDGER_BUSINESS_ONLY, LEDGER_CURRENCY_LOCKED, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, ACCOUNT_NOT_POSTABLE, NO_OTHER_PROFILE, PRECONDITION_FAILED, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, ASK_NOT_DUE, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, GONE, VALIDATION_FAILED, NOT_AVAILABLE, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, SERVICE_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, SCAN_UNAVAILABLE, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, PARTNER_SERVICE_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, SCOPE_NOT_ALLOWED_FOR_APP, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, SERVICE_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, CAPABILITY_NOT_ALLOWED, READ_ONLY_PROFILE, THREAD_BLOCKED, NOT_NOTE_AUTHOR, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, LEDGER_ACCOUNTANT_ONLY, LEDGER_BUSINESS_ONLY, LEDGER_CURRENCY_LOCKED, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, ACCOUNT_NOT_POSTABLE, NO_OTHER_PROFILE, PRECONDITION_FAILED, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, ASK_NOT_DUE, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, GONE, VALIDATION_FAILED, NOT_AVAILABLE, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, SERVICE_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, SCAN_UNAVAILABLE, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, PARTNER_SERVICE_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -1324,6 +1426,7 @@ components:
               x-extensible-enum:
                 - INVALID_SIGNATURE
                 - EMAIL_NOT_ACCEPTED
+                - SCOPE_NOT_ALLOWED_FOR_APP
                 - UNAUTHENTICATED
                 - INVALID_API_KEY
                 - API_KEY_REVOKED
@@ -7271,6 +7374,10 @@ components:
         - people:write
         - business:read
         - business:write
+        - entitlements:read
+        - entitlements:grant
+        - ledger:read
+        - ledger:post
     Integration:
       type: object
       nullable: true
@@ -35113,7 +35220,7 @@ components:
         provider:
           allOf:
             - $ref: "#/components/schemas/IntegrationProvider"
-            - description: "The partner app the key is for: name it. Left out = MALAFAT, as before 1.527.0-mut1750. The key binds, reads and ends only this app’s connection."
+            - description: "The partner app the key is for: name it. Left out = MALAFAT, as before 1.527.0-mut1750, and only then may the key also hold `people:*`. The key binds, reads and ends only this app’s connection, and holds only scopes of the app’s `apiKey` set (`x-partner-scopes`)."
         scopes:
           type: array
           items:
@@ -35697,6 +35804,8 @@ components:
       properties:
         clientId:
           type: string
+        provider:
+          $ref: "#/components/schemas/IntegrationProvider"
         name:
           type: string
         redirectUris:
@@ -35718,6 +35827,7 @@ components:
           type: integer
       required:
         - clientId
+        - provider
         - name
         - redirectUris
         - jwksUri
@@ -35742,6 +35852,10 @@ components:
           type: string
           maxLength: 2048
           format: uri
+        provider:
+          allOf:
+            - $ref: "#/components/schemas/IntegrationProvider"
+            - description: "The partner app the client acts for: its tenants are that app’s, and it may ask only for that app’s delegated scopes (`x-partner-scopes`). Left out = MALAFAT. Since 1.528.0-mut1752."
       required:
         - name
         - redirectUris
@@ -84052,6 +84166,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CreateApiKeyResponse"
+        "400":
+          description: "SCOPE_NOT_ALLOWED_FOR_APP: a scope this app’s keys can’t hold (details.scopes); no key is issued"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
         "401":
           description: Missing or invalid admin token
           content:

@@ -136,6 +136,7 @@ import { remoteKeys } from './oauth/client-assertion.js';
 import type { JWTVerifyGetKey } from 'jose';
 import type { AttachmentStorage } from './attachments/storage.js';
 import { partnerEntitlementsRoutes } from './platform/entitlements/routes.js';
+import { partnerScopeTable } from './platform/partner-apps.js';
 import { partnerAppGate, partnerProvisioningRoutes, partnerServiceAuth, partnerTenant, type PartnerServiceTokens } from './routes/partner-provisioning.js';
 import { PARTNER_BUSINESS_IDENTITY_PATTERN, partnerBusinessIdentityRoutes } from './routes/partner-business-identity.js';
 import { adminAuth, adminRoutes, BAD_ADMIN_TOKENS_PER_MINUTE, jobAuth, MALAFAT_DELEGATION_ADMIN_ENDPOINTS, tokenFailureGuard } from './routes/admin.js';
@@ -1022,7 +1023,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.527.0-mut1750';
+export const API_VERSION = '1.528.0-mut1752';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -2415,6 +2416,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
 
   app.doc('/openapi.json', {
     openapi: '3.1.0',
+    // MUT-1752 (ADR-518): which partner app may hold which scope, per kind of credential.
+    'x-partner-scopes': partnerScopeTable(),
     info: {
       title: API_TITLE,
       version: API_VERSION,

@@ -26,6 +26,19 @@ export function parseScopeParam(raw: string | undefined | null): ParseScopeResul
   return { ok: true, scopes: OAUTH_SCOPES.filter((s) => requested.includes(s)) };
 }
 
+export function isOAuthScope(value: string): value is OAuthScope {
+  return (OAUTH_SCOPES as readonly string[]).includes(value);
+}
+
+/**
+ * MUT-1752: a registered app's scope parameter, its own scopes (`entitlements:read`) apart from `read` and `write`. With
+ * none of the latter it still means both, as an empty parameter does.
+ */
+export function splitScopeParam(raw: string | undefined | null): { base: string; partner: string[] } {
+  const requested = (raw ?? '').split(' ').filter(Boolean);
+  return { base: requested.filter((s) => !s.includes(':')).join(' '), partner: requested.filter((s) => s.includes(':')) };
+}
+
 // ---- PKCE (RFC 7636), S256 only ---------------------------------------------
 
 const VERIFIER_RE = /^[A-Za-z0-9\-._~]{43,128}$/;

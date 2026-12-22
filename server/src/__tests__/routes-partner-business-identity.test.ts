@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MALAFAT_OPTIONAL_SCOPES, SCOPES } from '../auth/scopes.js';
-import { partnerHoldsScope, partnerScopeSet } from '../platform/partner-apps.js';
+import { partnerMayHold, partnerScopeSet } from '../platform/partner-apps.js';
 import { profileIdVault } from '../pii/sealed-id.js';
 import { connectDelegated, delegatedHarness, lawyer, malafatFirm, type DelegatedHarness, type MalafatFirm } from './helpers/delegated.js';
 import { registerStepUpKey, stepUpFor, type StepUpKey } from './helpers/malafat-issuing.js';
@@ -57,10 +57,9 @@ describe('scopes', () => {
     expect(MALAFAT_OPTIONAL_SCOPES).toEqual(expect.arrayContaining(['business:read', 'business:write']));
     for (const provider of ['MALAFAT', 'MTHOOL'] as const) {
       expect(partnerScopeSet(provider).required).not.toContain('business:write');
-      expect(partnerHoldsScope(provider, 'business:read')).toBe(true);
-      expect(partnerHoldsScope(provider, 'business:write')).toBe(true);
+      for (const kind of ['service', 'delegated', 'apiKey'] as const) for (const scope of ['business:read', 'business:write'] as const) expect(partnerMayHold(provider, kind, scope)).toBe(true);
     }
-    expect(partnerHoldsScope('MTHOOL', 'payments:write')).toBe(false);
+    expect(partnerMayHold('MTHOOL', 'service', 'payments:write')).toBe(false);
   });
 });
 

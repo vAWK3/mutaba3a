@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
  *
  *   npm run oauth:client -- register --url "$URL" --name Malafat \
  *     --jwks-uri https://office.malafat.app/.well-known/mtb3a-jwks.json --redirect-uri https://office.malafat.app/mtb3a/callback
+ *   (another partner app: add --provider MTHOOL or SONDOK; left out = MALAFAT)
  *   npm run oauth:client -- disable --url "$URL" --client-id mcc_…   (a compromised key: every token ends)
  *
  * A routine key rotation needs neither: Malafat publishes the new key at its JWKS URL and MTB3A picks it up.
@@ -24,7 +25,7 @@ export async function runOAuthClientCli(argv: string[], deps: OAuthClientCliDeps
   const [command, ...rest] = argv;
   const { values } = parseArgs({
     args: rest,
-    options: { url: { type: 'string' }, name: { type: 'string' }, 'jwks-uri': { type: 'string' }, 'redirect-uri': { type: 'string', multiple: true }, 'client-id': { type: 'string' } },
+    options: { url: { type: 'string' }, name: { type: 'string' }, provider: { type: 'string' }, 'jwks-uri': { type: 'string' }, 'redirect-uri': { type: 'string', multiple: true }, 'client-id': { type: 'string' } },
     strict: true,
   });
   if (!deps.token) {
@@ -42,7 +43,7 @@ export async function runOAuthClientCli(argv: string[], deps: OAuthClientCliDeps
     res = await deps.fetch(`${base}/admin/v1/oauth/confidential-clients`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ name: values.name, jwksUri: values['jwks-uri'], redirectUris: values['redirect-uri'] }),
+      body: JSON.stringify({ name: values.name, ...(values.provider ? { provider: values.provider } : {}), jwksUri: values['jwks-uri'], redirectUris: values['redirect-uri'] }),
     });
   } else if (command === 'disable') {
     if (!values['client-id']) {

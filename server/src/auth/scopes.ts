@@ -34,6 +34,14 @@ export const SCOPES = [
   // details and writes them only through MTB3A (the write also needs the owner's delegated token).
   'business:read',
   'business:write',
+  // MUT-1752 (ADR-518): the suite's own scopes. Which app may hold which, and in which credential, is one table:
+  // `grants` in platform/partner-apps.ts. A scope may stand here before a route enforces it.
+  // What a profile has switched on (MUT-1751), and switching on what the app itself sells (MUT-1782).
+  'entitlements:read',
+  'entitlements:grant',
+  // The books: read (MUT-2406; a session holds it by its role, never by default) and post business events (MUT-1290).
+  'ledger:read',
+  'ledger:post',
 ] as const;
 
 /** A scope an API key may hold: the published vocabulary above. */
@@ -45,8 +53,16 @@ export type KeyScope = (typeof SCOPES)[number];
  * in. Never issuable to a key, never in SCOPES, so the vocabulary Malafat sees
  * is unchanged.
  */
-export const SESSION_ONLY_SCOPES = ['expenses:write', 'capture:write', 'conversions:read', 'conversions:write', 'issuing:read', 'issuing:write', 'bills:read', 'bills:write', 'ledger:read', 'ledger:write'] as const;
+export const SESSION_ONLY_SCOPES = ['expenses:write', 'capture:write', 'conversions:read', 'conversions:write', 'issuing:read', 'issuing:write', 'bills:read', 'bills:write', 'ledger:write'] as const;
 export type SessionOnlyScope = (typeof SESSION_ONLY_SCOPES)[number];
+
+/**
+ * MUT-1752: scopes only a paired device holds (MUT-1176). Not in SCOPES, so no key is ever issued one.
+ */
+export const DEVICE_ONLY_SCOPES = ['issuing:device'] as const;
+export type DeviceOnlyScope = (typeof DEVICE_ONLY_SCOPES)[number];
+/** Anything a partner app's credential may hold. */
+export type PartnerScope = KeyScope | DeviceOnlyScope;
 
 /** Anything requireScope can demand. */
 export type Scope = KeyScope | SessionOnlyScope;

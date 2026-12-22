@@ -32,6 +32,8 @@ import {
   OperatorMalafatDelegationRequestSchema,
   OperatorMalafatDelegationSchema,
 } from '../schemas.js';
+import type { KeyScope } from '../auth/scopes.js';
+import { allowedScopes } from '../platform/partner-apps.js';
 import { serializeAdminOrganization, serializeAdminApiKey, serializeAuditEvent, serializeIntegration, serializeMembership } from '../serializers.js';
 
 /** MUT-255: the longest range one edit-rate read covers. */
@@ -132,6 +134,13 @@ const MemberParams = OrganizationIdParam.extend({ userId: z.string().uuid().open
 const SetMemberRoleRequestSchema = z.object({ role: z.enum(['OWNER', 'BOOKKEEPER', 'SUBMITTER']) }).openapi('SetMemberRoleRequest');
 const ApiKeyIdParam = z.object({ apiKeyId: z.string().uuid().openapi({ param: { name: 'apiKeyId', in: 'path' } }) });
 
+/**
+ * MUT-1752: a key request that names no app is the form from before MUT-1750, when any published scope was issued.
+ * Malafat's own QA sends every scope of its contract that way, the people directory's included; that still works. New
+ * scopes never enter this list: they go through the app's table.
+ */
+const UNNAMED_APP_EXTRA_SCOPES: ReadonlySet<KeyScope> = new Set<KeyScope>(['people:read', 'people:write']);
+
 export function adminRoutes(options: AdminOptions): OpenAPIHono<AppEnv> {
   const { store } = options;
   // MUT-462 (ADR-212 D1): the firm switch and requests live in operator/actions/firms.ts, shared with /v1/operator.
@@ -227,6 +236,7 @@ export function adminRoutes(options: AdminOptions): OpenAPIHono<AppEnv> {
         201: { description: 'Issued', content: { 'application/json': { schema: CreateApiKeyResponseSchema } } },
         404: { description: 'Unknown organization', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
         409: { description: 'A profile a person owns cannot hold an API key (CONFLICT, details.reason PERSONAL_PROFILE on the built-in personal profile, OWNED_PROFILE on one they created)', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+        400: { description: 'SCOPE_NOT_ALLOWED_FOR_APP: a scope this app’s keys can’t hold (details.scopes); no key is issued', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
         422: { description: 'Validation failed', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
         ...adminErrors,
       },
@@ -242,10 +252,16 @@ export function adminRoutes(options: AdminOptions): OpenAPIHono<AppEnv> {
         throw new ApiError('VALIDATION_FAILED', 'expiresAt must be in the future');
       }
 
+      const provider = body.provider ?? 'MALAFAT';
+      // MUT-1752: only what the app's keys may hold. A caller from before keys named an app may still ask for the directory.
+      const asked = body.provider === undefined ? body.scopes.filter((s) => !UNNAMED_APP_EXTRA_SCOPES.has(s)) : body.scopes;
+      const allowed = allowedScopes({ provider, kind: 'apiKey', requested: asked });
+      if (!allowed.ok) throw new ApiError('SCOPE_NOT_ALLOWED_FOR_APP', `${provider} keys can’t hold: ${allowed.notAllowed.join(', ')}`, { provider, kind: 'apiKey', scopes: allowed.notAllowed });
+
       const generated = generateApiKey(options.keyEnvironment);
       const record = await store.apiKeys.create({
         organizationId: org.id,
-        provider: body.provider,
+        provider,
         name: body.name,
         environment: generated.environment,
         prefix: generated.prefix,
@@ -260,7 +276,7 @@ export function adminRoutes(options: AdminOptions): OpenAPIHono<AppEnv> {
         action: 'api_key.issued',
         entityType: 'api_key',
         entityId: record.id,
-        metadata: { provider: body.provider, scopes: body.scopes, prefix: record.prefix },
+        metadata: { provider, scopes: body.scopes, prefix: record.prefix },
         requestId: c.get('requestId'),
       });
       return c.json({ apiKey: serializeAdminApiKey(record), secret: generated.secret }, 201);

@@ -254,7 +254,7 @@ export const CreateOrganizationRequestSchema = z
 export const CreateApiKeyRequestSchema = z
   .object({
     name: z.string().min(1).max(200),
-    provider: IntegrationProviderSchema.default('MALAFAT').openapi({ description: 'The partner app the key is for: name it. Left out = MALAFAT, as before 1.527.0-mut1750. The key binds, reads and ends only this app’s connection.' }),
+    provider: IntegrationProviderSchema.optional().openapi({ description: 'The partner app the key is for: name it. Left out = MALAFAT, as before 1.527.0-mut1750, and only then may the key also hold `people:*`. The key binds, reads and ends only this app’s connection, and holds only scopes of the app’s `apiKey` set (`x-partner-scopes`).' }),
     scopes: z.array(ScopeSchema).min(1),
     expiresAt: z.string().datetime().nullable().optional(),
   })

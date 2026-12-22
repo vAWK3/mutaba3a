@@ -109,16 +109,16 @@ export function authorizeDelegated(h: DelegatedHarness, tenant: string, extra: R
 }
 
 /** The person approves on MTB3A's consent page; Malafat exchanges the code with a signed assertion. */
-export async function connectDelegated(h: DelegatedHarness, p: Person, firm: MalafatFirm) {
-  const started = await authorizeDelegated(h, firm.tenant);
+export async function connectDelegated(h: DelegatedHarness, p: Person, firm: MalafatFirm, extra: Record<string, string> = {}, chosen?: string[]) {
+  const started = await authorizeDelegated(h, firm.tenant, extra);
   expect(started.status).toBe(302);
   const requestId = new URL(started.headers.get('location') ?? '', ORIGIN).searchParams.get('request') ?? '';
-  const decided = await h.app.request(`/v1/oauth/requests/${requestId}/decision`, json({ decision: 'approve' }, p.cookie));
+  const decided = await h.app.request(`/v1/oauth/requests/${requestId}/decision`, json({ decision: 'approve', ...(chosen ? { scopes: chosen } : {}) }, p.cookie));
   expect(decided.status).toBe(200);
   const code = new URL((await read(decided)).redirectTo).searchParams.get('code') ?? '';
   const res = await h.app.request('/oauth/token', form({ grant_type: 'authorization_code', client_id: h.clientId, code, code_verifier: VERIFIER, redirect_uri: MALAFAT_CB, resource: V1, client_assertion_type: ASSERTION_TYPE, client_assertion: await assertion(h) }));
   expect(res.status).toBe(200);
-  const tokens = (await read(res)) as { access_token: string; refresh_token: string };
+  const tokens = (await read(res)) as { access_token: string; refresh_token: string; scope: string };
   return { ...tokens, headers: (profileId: string = firm.organizationId) => ({ authorization: `Bearer ${tokens.access_token}`, 'x-mutaba3a-profile': profileId }) };
 }
 export type DelegatedConnection = Awaited<ReturnType<typeof connectDelegated>>;

@@ -6,7 +6,7 @@ import type { Logger } from '../logger.js';
 import { isLocalHttpUrl } from '../oauth/client-assertion.js';
 import { canonicalResource, mcpResourceUrl, v1ResourceUrl } from '../oauth/protocol.js';
 import type { LedgerStore, OAuthClientRecord } from '../repositories/ports.js';
-import { ErrorEnvelopeSchema } from '../schemas.js';
+import { ErrorEnvelopeSchema, IntegrationProviderSchema } from '../schemas.js';
 
 /**
  * MUT-593 (ADR-254 §4.1): the operator registers a confidential client (Malafat) and, if its key is ever compromised,
@@ -29,12 +29,14 @@ const RegisterConfidentialClientSchema = z
     name: z.string().trim().min(1).max(100),
     redirectUris: z.array(httpsUrl).min(1).max(5),
     jwksUri: httpsUrl,
+    provider: IntegrationProviderSchema.default('MALAFAT').openapi({ description: 'The partner app the client acts for: its tenants are that app’s, and it may ask only for that app’s delegated scopes (`x-partner-scopes`). Left out = MALAFAT. Since 1.528.0-mut1752.' }),
   })
   .openapi('RegisterConfidentialClientRequest');
 
 const ConfidentialClientSchema = z
   .object({
     clientId: z.string(),
+    provider: IntegrationProviderSchema,
     name: z.string(),
     redirectUris: z.array(z.string()),
     jwksUri: z.string().nullable(),
@@ -49,6 +51,7 @@ const ClientIdParam = z.object({ clientId: z.string().max(64).openapi({ param: {
 function serialize(client: OAuthClientRecord, grantsRevoked?: number) {
   return {
     clientId: client.id,
+    provider: client.provider,
     name: client.clientName,
     redirectUris: client.redirectUris,
     jwksUri: client.jwksUri,
@@ -95,6 +98,7 @@ export function adminOAuthClientRoutes(options: { store: LedgerStore; logger: Lo
         clientName: body.name,
         redirectUris: body.redirectUris,
         jwksUri: body.jwksUri,
+        provider: body.provider,
         allowedResources: resources(),
         at: c.get('now')(),
       });
