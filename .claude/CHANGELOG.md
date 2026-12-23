@@ -1,3 +1,9 @@
+## 2026-12-23 - Server (MUT-2259, epic MUT-2250): the reviewer's daily mail, dark
+- Why: the reviewer should hear about new items once a morning, not per item.
+- Changed: `server/src/reviews/notify.ts` (`planNotice`, `runReviewNotices`) on `/jobs/v1/support/sweep`: 08:00–09:00 Jerusalem, never Saturday, at most one a day, only when something opened since the last mail (new item, new version, meeting answer) or one reminder after 3 days; template `review-open` (he/ar/en, up to 8 titles, link to the first open item with `via=email`), under the accountant-notices mail category (its one-click off). `notice_sent` review event; server event `review_notice_sent {reason, open}` (contract 2.252.0). API 1.557.0-mut2259.
+- Files: `server/src/reviews/{notify,records}.ts`, `server/src/repositories/{memory,prisma}-reviews.ts`, `server/src/auth/store-guard.ts`, `server/src/email/{ports,mail-kinds}.ts`, `server/src/email/templates/{review-copy,copy,look}.ts`, `server/src/routes/support-sweep.ts`, `scripts/mail-preview.ts`.
+- Tests: `server/src/reviews/__tests__/notify.test.ts`.
+
 ## 2026-12-23 - Server (MUT-2258, epic MUT-2250, ADR-661): the review desk's API, dark
 - Why: the reviewer, the operator and agents need routes over MUT-2257's rules.
 - Changed: `/v1/reviews` (list, item, decisions, withdraw within 10 s, notes, seen, `me/profile`), `/v1/operator/reviews` and `/admin/v1/reviews` (list, create, get, versions, send, meeting-answer, close, notes, `approved`), `/v1/operator/reviewers` (roster, grant, remove); `/v1/me.reviewer {open}`; errors REVIEW_CLOSED, REVIEW_VERSION_STALE, REVIEW_NOT_MEETING, REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED, REVIEW_PERSONAL_DATA, REVIEW_WITHDRAW_EXPIRED (409). Server events `review_item_created`, `review_decided` (contract 2.251.0). API 1.556.0-mut2258.
