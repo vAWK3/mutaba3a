@@ -524,6 +524,19 @@ features:
       - One that left the list in between is not counted
       - Unpicking one leaves two; the second press posts a ticket for those two
       - Cancel, Esc or a tab change lets the saved selection go
+  - id: gallery-reading
+    title: A card that is still being read turns from Reading… to its vendor and amount on the gallery, with no reload (MUT-934)
+    tier: secondary
+    tickets: [MUT-934]
+    paths:
+      - src/hosted/data/receiptQueries.ts
+      - src/hosted/data/queries.ts
+    steps:
+      - Open the gallery with a To-review card that is still being read
+      - Stay on the page while the read finishes
+    expect:
+      - The card says Reading…, the list is asked again about every 3 s, and the card shows its vendor and amount without a reload
+      - Once nothing is reading the list is no longer polled (two minutes at most)
   - id: select-read-only
     title: "A read-only viewer selects and downloads, with no write action (MUT-1333 AC7)"
     tier: secondary

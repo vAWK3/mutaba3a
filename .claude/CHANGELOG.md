@@ -1,3 +1,8 @@
+## 2026-12-23 - MUT-934: the Receipts gallery polls while a card is still being read (epic MUT-1371, TD-276)
+- What: the gallery's lists (`useReceiptsPage`, `useReceipts`) re-read every 3 s while any loaded card is `reading: 'pending'`, for two minutes from when one was first seen (wall clock, kept across remounts), stopping on a failed refetch or when nothing is pending; a new pending card starts a fresh window. A card that turns read refreshes that receipt's own query for an open review page. The review page's poll shares the same bounded helper (`boundedPoll`), behaviour unchanged.
+- Why: Reading… stayed on a card until a focus refetch or a new upload.
+- Files: src/hosted/data/{receiptQueries,queries}.ts, qa/{features,specs}/portal/receipts.*
+
 ## 2026-12-23 - MUT-1343: a refused zip download keeps the Receipts selection (epic MUT-1371)
 - What: pressing Download zip saves the selection (ids or all matching) in sessionStorage; when the stream refuses and the page reloads with `#download-error=`, the same receipts are picked again with the bar and its failure line; receipts that left the list drop out of the count. Cancel, Esc, Clear, a tab or filter change, a fresh visit, ten minutes, or a minute without a reload let it go.
 - Why: a refused zip lost the selection, so nothing could be unpicked before trying again.
