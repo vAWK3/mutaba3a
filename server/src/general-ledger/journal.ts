@@ -20,6 +20,11 @@ export interface SourceRef {
   type: SourceType;
   id: string;
 }
+/** MUT-1283: a record with the day and the currencies it moves money in, to replay in order and to fetch rates for. */
+export interface DatedRef extends SourceRef {
+  date: string;
+  currencies: readonly string[];
+}
 export const refKey = (ref: SourceRef): string => `${ref.type}:${ref.id}`;
 
 /** What a line is about, for the account card's filters. Plain ids, no foreign keys. */
@@ -153,7 +158,7 @@ export interface SourceRule<S> {
 /** Loads records for the rules, inside the write's own transaction. */
 export interface SourceReader {
   /** MUT-1284: every record of the profile that could post, for books check's dry run. */
-  refs?(organizationId: string): Promise<SourceRef[]>;
+  refs?(organizationId: string): Promise<DatedRef[]>;
   /** Null: the record is gone. */
   load(organizationId: string, ref: SourceRef): Promise<unknown>;
   /** Records whose lines read this one's entry: they sync again when it changes. */

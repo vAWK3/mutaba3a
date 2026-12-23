@@ -280,6 +280,7 @@ describe('STORE_ACCESS', () => {
       // MUT-1284: books check's reading of the books, beneath the guard.
       'generalLedger.audit',
       'generalLedger.partner',
+      'generalLedger.replay',
       'generalLedger.sync',
       'goalFacts.times',
       // MUT-593: the operator's per-firm Malafat switch.

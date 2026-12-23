@@ -1,6 +1,7 @@
 import { collectionsPushRoutes } from './routes/collections-push.js';
 import type { TeamProfilesView } from './identity/team-profiles.js';
 import { coverageEndingOf, warnCoOwners } from './billing/coverage-ending.js';
+import { replayHandler } from './general-ledger/replay/job.js';
 import { backgroundRoutes } from './background/routes.js';
 import { JobRunner } from './background/runner.js';
 import { usagePruneRoutes } from './routes/usage-prune.js';
@@ -1051,7 +1052,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.546.0-mut2053';
+export const API_VERSION = '1.547.0-mut2053';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -2019,7 +2020,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-735 (ADR-281 §12): the daily usage retention job (/jobs/*, the job token), on the unguarded store.
   app.route('/', usagePruneRoutes({ store: deps.store, logger: deps.logger, storage: deps.attachments ?? null }));
   // MUT-1640 (ADR-742): long work outside the request, and MUT-2407's daily exchange rate (/jobs/*, the job token), on the unguarded store.
-  const jobRunner = new JobRunner({ store: deps.store, handlers: {}, now, logger: deps.logger, report: (error) => reporter.captureException(error) });
+  const jobRunner = new JobRunner({ store: deps.store, handlers: deps.generalLedger ? { gl_replay: replayHandler({ store: deps.store, logger: deps.logger, fx: deps.fxHistory ?? null }) } : {}, now, logger: deps.logger, report: (error) => reporter.captureException(error) });
   app.route('/', backgroundRoutes({ store: deps.store, runner: jobRunner, logger: deps.logger, fx: deps.fxHistory ?? null }));
   // MUT-1232 (ADR-444): the nightly moment goals (/jobs/*, the job token), on the unguarded store.
   app.route('/', momentsGoalsJobRoutes({ store: deps.store, logger: deps.logger }));

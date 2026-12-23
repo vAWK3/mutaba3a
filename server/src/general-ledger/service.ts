@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { todayIn } from '../dates.js';
 import { ApiError } from '../errors.js';
+import type { DealerType } from '../issuing/types.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
 import { accountOf, archived, assertDeletable, assertMappable, assertPostable, booksNotOpen, newAccount, patched, type AccountPatch, type NewAccount } from './chart.js';
 import { keyShapeOk } from './mappings.js';
@@ -13,10 +15,18 @@ export async function openBooks(store: LedgerStore, organization: Organization, 
   return store.generalLedger.change(organization.id, (snapshot) => {
     if (snapshot.books) throw new ApiError('CONFLICT', 'This profile’s books are already open', { reason: 'BOOKS_OPEN' });
     if (snapshot.defaultCurrency === null) throw new ApiError('NOT_FOUND', 'Not found');
-    const books: GlBooks = { organizationId: organization.id, status: options.status, homeCurrency: snapshot.defaultCurrency, template, activatedAt: options.status === 'ACTIVE' ? options.at : null, createdAt: options.at };
-    const accounts = templateFor(template).map((t): GlAccount => ({ ...t, id: randomUUID(), organizationId: organization.id, parentId: null, archivedAt: null, version: 1 }));
+    const { books, accounts } = newBooks(organization, snapshot.defaultCurrency, template, options);
     return { change: { openBooks: books, putAccounts: accounts }, result: books };
   });
+}
+
+/** The books and chart a profile starts from. Waiting for the replay, they open on the first day of this year: earlier years go into one entry. */
+export function newBooks(organization: Pick<Organization, 'id' | 'timezone'>, homeCurrency: string, template: DealerType, options: { at: Date; status: BooksStatus }): { books: GlBooks; accounts: GlAccount[] } {
+  const active = options.status === 'ACTIVE';
+  return {
+    books: { organizationId: organization.id, status: options.status, homeCurrency, template, activatedAt: active ? options.at : null, createdAt: options.at, openingDate: active ? null : `${todayIn(organization.timezone, options.at).slice(0, 4)}-01-01` },
+    accounts: templateFor(template).map((t): GlAccount => ({ ...t, id: randomUUID(), organizationId: organization.id, parentId: null, archivedAt: null, version: 1 })),
+  };
 }
 
 export const readChart = (store: LedgerStore, organizationId: string) => store.generalLedger.read(organizationId);

@@ -507,7 +507,7 @@ const app = createApp({
   accountingExport: config.ACCOUNTING_EXPORT,
   fxHistory: { url: config.FX_RATES_URL, timeoutMs: config.FX_RATES_TIMEOUT_MS },
   // MUT-1280 (epic MUT-1277): the general ledger, dark unless GENERAL_LEDGER.
-  generalLedger: config.GENERAL_LEDGER ? {} : undefined,
+  generalLedger: config.GENERAL_LEDGER ? { accountantOpens: config.GENERAL_LEDGER_ACCOUNTANT_OPEN } : undefined,
   // MUT-1795 (ADR-635): the VAT at risk and Books check R17, dark unless VAT_AT_RISK_ENABLED.
   vatAtRisk: config.VAT_AT_RISK_ENABLED,
   // MUT-1804 (ADR-636): Books check R18–R21 and the scoped run on filing, dark unless BOOKS_RECONCILE_ENABLED.

@@ -5,7 +5,7 @@ import { ApiError } from '../errors.js';
 import { convertMinor } from '../issuing/fx.js';
 import { formatMoney, MoneyParseError, parseMoney, type Currency } from '../money.js';
 import { isPayrollKind } from '../repositories/memory-payroll.js';
-import { booksNotOpen } from './chart.js';
+import { assertInBooks, booksNotOpen } from './chart.js';
 import { reversalOf, type JournalTx } from './engine.js';
 import type { GlActorType, GlEntry, GlEntryDraft, GlEntryView, GlLine } from './journal.js';
 
@@ -91,6 +91,7 @@ async function assertOwn(tx: ManualJournalTx, organizationId: string, lines: rea
 
 export async function postManualEntry(tx: ManualJournalTx, organizationId: string, input: ManualEntryInput, author: ManualAuthor, at: Date): Promise<GlEntry> {
   const { books, closedThroughMonth } = await open(tx, organizationId);
+  assertInBooks(books, input.entryDate, 'entryDate');
   assertOpenDate(closedThroughMonth, input.entryDate);
   const home = books.homeCurrency as Currency;
   const { accounts } = await tx.chart(organizationId);
@@ -155,12 +156,13 @@ function roundingLine(input: readonly ManualLineInput[], lines: readonly GlLine[
 }
 
 export async function reverseManualEntry(tx: ManualJournalTx, organizationId: string, entryId: string, date: string | undefined, author: ManualAuthor, at: Date): Promise<GlEntry> {
-  const { closedThroughMonth, timezone } = await open(tx, organizationId);
+  const { books, closedThroughMonth, timezone } = await open(tx, organizationId);
   const entry = await tx.entry(organizationId, entryId);
   if (!entry) throw new ApiError('NOT_FOUND', 'Entry not found');
   if (entry.kind !== 'MANUAL') throw new ApiError('CONFLICT', 'Only a hand-written entry is reversed here', { reason: 'NOT_MANUAL' });
   if (entry.reversedById) throw new ApiError('ALREADY_REVERSED', 'The entry is already reversed');
   const entryDate = date ?? todayIn(timezone, at);
+  assertInBooks(books, entryDate, 'date');
   assertOpenDate(closedThroughMonth, entryDate);
   return tx.insert(reversalOf(entry, entryDate, at, author));
 }

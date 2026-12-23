@@ -388,7 +388,7 @@ export function monthlySummaryMailRoutes(options: MonthlySummaryMailRouteOptions
       tags: ['Sessions'],
       summary: 'Stop all marketing mail from a mail’s link (MUT-2053)',
       description:
-        'Since 1.546.0-mut2053. The weekly guide’s opt-out page, “Stop all marketing mail”: the token from the link’s fragment, as the other pages’. Records a no to marketing email, which stops the weekly guide, product news and offers. ' +
+        'Since 1.547.0-mut2053. The weekly guide’s opt-out page, “Stop all marketing mail”: the token from the link’s fragment, as the other pages’. Records a no to marketing email, which stops the weekly guide, product news and offers. ' +
         'Turning it back on is POST /v1/mail-preferences/category with `productNews`. An unknown or voided token answers 404.',
       security: [],
       request: { body: { required: true, content: { 'application/json': { schema: MarketingOffRequestSchema } } } },

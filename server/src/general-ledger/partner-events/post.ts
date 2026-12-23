@@ -4,7 +4,7 @@ import { todayIn } from '../../dates.js';
 import { ApiError } from '../../errors.js';
 import type { Currency } from '../../money.js';
 import type { IntegrationProvider, LedgerStore } from '../../repositories/ports.js';
-import { postingRefusal } from '../chart.js';
+import { assertInBooks, postingRefusal } from '../chart.js';
 import { linesOf, reversalOf } from '../engine.js';
 import type { GlEntry, ProposedLine } from '../journal.js';
 import { resolveAccount } from '../mappings.js';
@@ -81,6 +81,7 @@ export async function receiveEvent(tx: PartnerJournalTx, input: NewPartnerEvent,
   const refusal = eventTypeOf(sent.type).refusal(sent.payload);
   if (refusal) throw invalid('The event’s figures do not add up', { field: 'payload', reason: refusal });
   const corrected = supersedes === null ? null : await correctable(tx, sent, supersedes);
+  assertInBooks(open.books, sent.occurredOn, 'occurredOn');
   assertOpen(open.closedThroughMonth, sent.occurredOn);
 
   const event: PartnerLedgerEvent = {

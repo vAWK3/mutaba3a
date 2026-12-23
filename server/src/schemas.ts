@@ -1419,15 +1419,15 @@ export const GetStartedSchema = z.object({ steps: z.array(GetStartedStepSchema),
 export const OfferMailSchema = z.object({ on: z.boolean() }).openapi('OfferMail');
 /** ADR-279: a mail client's one-click unsubscribe (RFC 8058): which mail, and the person's mail-off token, in the URL. */
 export const UnsubscribeQuerySchema = z.object({ mail: z.enum(OPT_OUT_MAILS), token: z.string().min(1).max(200) }).openapi('UnsubscribeQuery');
-const MailCategoryEnum = z.enum(['accountantNotices', 'periodNotices', 'dailyCheckin', 'pilotEnd', 'productNews', 'documentNotices', 'weeklyGuide']).openapi({ description: 'MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.546.0-mut2053.' });
-export const MailPrefsSchema = z.object({ accountantNotices: OfferMailSchema, periodNotices: OfferMailSchema, dailyCheckin: OfferMailSchema, pilotEnd: OfferMailSchema, productNews: OfferMailSchema, documentNotices: OfferMailSchema.optional().openapi({ description: 'MUT-2010: the documents notices (a quote accepted, a business paper expiring), mail and push. Since 1.477.0-mut2005.' }), weeklyGuide: OfferMailSchema.nullable().optional().openapi({ description: 'MUT-2053: the weekly guide mail’s own switch; it reaches the person only while `productNews` (marketing email) is on too. Null = show no switch: the mail is off on this server, or never goes to this person (an accountant with no business of their own). Since 1.546.0-mut2053.' }) }).openapi('MailPrefs');
+const MailCategoryEnum = z.enum(['accountantNotices', 'periodNotices', 'dailyCheckin', 'pilotEnd', 'productNews', 'documentNotices', 'weeklyGuide']).openapi({ description: 'MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.547.0-mut2053.' });
+export const MailPrefsSchema = z.object({ accountantNotices: OfferMailSchema, periodNotices: OfferMailSchema, dailyCheckin: OfferMailSchema, pilotEnd: OfferMailSchema, productNews: OfferMailSchema, documentNotices: OfferMailSchema.optional().openapi({ description: 'MUT-2010: the documents notices (a quote accepted, a business paper expiring), mail and push. Since 1.477.0-mut2005.' }), weeklyGuide: OfferMailSchema.nullable().optional().openapi({ description: 'MUT-2053: the weekly guide mail’s own switch; it reaches the person only while `productNews` (marketing email) is on too. Null = show no switch: the mail is off on this server, or never goes to this person (an accountant with no business of their own). Since 1.547.0-mut2053.' }) }).openapi('MailPrefs');
 export const MailPrefChangeSchema = z.object({ category: MailCategoryEnum, on: z.boolean() }).strict().openapi('MailPrefChange');
 export const MailCategoryOffRequestSchema = z.object({ token: z.string().min(1).max(200), category: MailCategoryEnum, on: z.boolean() }).strict().openapi('MailCategoryOffRequest');
 export const MailCategoryStateSchema = z
   .object({
     category: MailCategoryEnum,
     on: z.boolean(),
-    marketingEmail: OfferMailSchema.optional().openapi({ description: 'MUT-2053: only for `weeklyGuide` from a mail’s link: whether marketing email is on, so the page knows if “Stop all marketing mail” has anything to stop. Since 1.546.0-mut2053.' }),
+    marketingEmail: OfferMailSchema.optional().openapi({ description: 'MUT-2053: only for `weeklyGuide` from a mail’s link: whether marketing email is on, so the page knows if “Stop all marketing mail” has anything to stop. Since 1.547.0-mut2053.' }),
   })
   .openapi('MailCategoryState');
 /** MUT-2053: the mail-off page's "Stop all marketing mail". */

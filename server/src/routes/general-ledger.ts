@@ -11,6 +11,9 @@ import {
   LedgerAccountCreateSchema, LedgerAccountListSchema, LedgerAccountParamSchema, LedgerAccountPatchSchema, LedgerAccountSchema, LedgerBooksSchema, LedgerBooksStateSchema,
   LedgerEntriesQuerySchema, LedgerEntryListSchema, LedgerEntryParamSchema, LedgerEntrySchema, LedgerManualEntrySchema, LedgerReversalSchema, LedgerMappingListSchema, LedgerMappingParamSchema, LedgerMappingPutSchema, LedgerMappingSchema,
 } from '../general-ledger/schemas.js';
+import type { BackgroundJob } from '../background/records.js';
+import { startReplay } from '../general-ledger/replay/job.js';
+import type { ReplayProgress } from '../general-ledger/replay/records.js';
 import { booksNotOpen } from '../general-ledger/chart.js';
 import { releaseHeldEvents } from '../general-ledger/partner-events/post.js';
 import { LedgerHeldEventListSchema } from '../general-ledger/partner-events/schemas.js';
@@ -60,13 +63,15 @@ const DOOR_ERRORS = {
 };
 const WRITE_ERRORS = {
   ...DOOR_ERRORS,
-  409: errorResponse('LEDGER_BUSINESS_ONLY, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, or CONFLICT with details.reason BOOKS_NOT_OPEN | BOOKS_OPEN | VERSION_MISMATCH | ACCOUNT_MAPPED | ACCOUNT_HAS_CHILDREN'),
+  409: errorResponse('LEDGER_BUSINESS_ONLY, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, or CONFLICT with details.reason BOOKS_NOT_OPEN | BOOKS_OPEN | OPERATOR_OPENS | VERSION_MISMATCH | ACCOUNT_MAPPED | ACCOUNT_HAS_CHILDREN'),
   422: errorResponse('VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN | CONTROL)'),
 };
 
 export interface GeneralLedgerOptions {
   /** Tests only: books open ACTIVE with no history. Otherwise they wait in REPLAYING for MUT-1283's replay. */
   activateWithoutReplay?: boolean;
+  /** MUT-1283 (GENERAL_LEDGER_ACCOUNTANT_OPEN): an accountant may open the books. Absent = only the operator does. */
+  accountantOpens?: boolean;
 }
 
 export interface GeneralLedgerRouteOptions extends GeneralLedgerOptions {
@@ -76,7 +81,12 @@ export interface GeneralLedgerRouteOptions extends GeneralLedgerOptions {
   accountantPlan?: AccountantPlanConfig;
 }
 
-const booksView = (books: GlBooks) => ({ status: books.status, homeCurrency: books.homeCurrency, template: books.template, activatedAt: books.activatedAt?.toISOString() ?? null });
+const booksView = (books: GlBooks) => ({ status: books.status, homeCurrency: books.homeCurrency, template: books.template, activatedAt: books.activatedAt?.toISOString() ?? null, openingDate: books.openingDate });
+/** How far the replay is: counts, and FAILED once it was given up (POST …/books starts it again). */
+function replayView(job: BackgroundJob | null) {
+  const { done, total, withoutRate, refused } = (job?.progress as ReplayProgress | null) ?? { done: 0, total: 0, withoutRate: 0, refused: 0 };
+  return { status: job?.status ?? ('QUEUED' as const), done, total, withoutRate, refused };
+}
 const accountView = ({ id, code, nameAr, nameEn, nameHe, type, parentId, form6111Code, systemRole, allowManual, archivedAt, version }: GlAccount) => ({ id, code, nameAr, nameEn, nameHe, type, parentId, form6111Code, systemRole, allowManual, archivedAt: archivedAt?.toISOString() ?? null, version });
 
 const SINCE_MANUAL = ' MUT-1286 (epic MUT-1277). Additive since 1.530.0-mut1286.';
@@ -100,6 +110,7 @@ const entryView = (entry: GlEntryView, homeCurrency: string) => ({
 export function generalLedgerRoutes(options: GeneralLedgerRouteOptions): OpenAPIHono<AppEnv> {
   const { store, baseStore } = options;
   const deps = { store, baseStore, plan: options.accountantPlan ?? ACCOUNTANT_PLAN_OFF };
+  const mayOpen = options.accountantOpens === true || options.activateWithoutReplay === true;
   const app = new OpenAPIHono<AppEnv>();
   mount(app, CLIENT_BASE);
   mount(app, PROFILE_BASE);
@@ -124,11 +135,12 @@ export function generalLedgerRoutes(options: GeneralLedgerRouteOptions): OpenAPI
     const accountId = (c: Context<AppEnv>) => LedgerAccountParamSchema.parse({ accountId: c.req.param('accountId') }).accountId;
 
     router.openapi(
-      createRoute({ method: 'get', path: `${base}/books`, tags, summary: `${whose} books`, description: `Whether the books are open, their home currency and template.${SINCE}`, security: SECURITY, request: request({}), responses: { 200: jsonResponse('The books', LedgerBooksStateSchema), ...WRITE_ERRORS } }),
+      createRoute({ method: 'get', path: `${base}/books`, tags, summary: `${whose} books`, description: `Whether the books are open, their home currency and template; while their history is still being brought in, how far it is (MUT-1283).${SINCE}`, security: SECURITY, request: request({}), responses: { 200: jsonResponse('The books', LedgerBooksStateSchema), ...WRITE_ERRORS } }),
       async (c) => {
         const who = await actor(c, 'read');
         const { books } = await readChart(store, who.organization.id);
-        return c.json({ books: books ? booksView(books) : null }, 200);
+        const waiting = books?.status === 'REPLAYING';
+        return c.json({ books: books ? booksView(books) : null, canOpen: !books && mayOpen, replay: waiting ? replayView(await baseStore.backgroundJobs.latest(who.organization.id, 'gl_replay')) : null }, 200);
       },
     );
 
@@ -138,14 +150,22 @@ export function generalLedgerRoutes(options: GeneralLedgerRouteOptions): OpenAPI
         path: `${base}/books`,
         tags,
         summary: 'Open the books',
-        description: `Seeds the chart of the business type’s template and keeps the profile’s default currency as the home currency; it can’t change afterwards. The books start as REPLAYING. Audited general_ledger.books_opened.${SINCE}`,
+        description: `Seeds the chart of the business type’s template and keeps the profile’s default currency as the home currency; it can’t change afterwards. The books start as REPLAYING: the profile’s history is brought in, in the background (GET tells how far), and then they are ACTIVE. Asked again while REPLAYING, it answers the same books and starts the work again if it had stopped. 409 CONFLICT reason OPERATOR_OPENS while only the operator may (MUT-1283). Audited general_ledger.books_opened.${SINCE}`,
         security: SECURITY,
         request: request({}),
         responses: { 201: jsonResponse('Opened', LedgerBooksSchema), ...WRITE_ERRORS },
       }),
       async (c) => {
         const who = await actor(c, 'write');
-        const books = await openBooks(store, who.organization, { at: c.get('now')(), status: options.activateWithoutReplay ? 'ACTIVE' : 'REPLAYING' });
+        const at = c.get('now')();
+        if (!mayOpen) throw new ApiError('CONFLICT', 'The operator opens the books', { reason: 'OPERATOR_OPENS' });
+        const open = (await readChart(store, who.organization.id)).books;
+        if (open?.status === 'REPLAYING') {
+          await startReplay(baseStore, who.organization.id, at);
+          return c.json(booksView(open), 201);
+        }
+        const books = await openBooks(store, who.organization, { at, status: options.activateWithoutReplay ? 'ACTIVE' : 'REPLAYING' });
+        if (books.status === 'REPLAYING') await startReplay(baseStore, who.organization.id, at);
         await audit(c, who, 'general_ledger.books_opened', 'gl_books', who.organization.id, { template: books.template, homeCurrency: books.homeCurrency });
         c.get('serverEventSink').emit('gl_books_opened', { template: books.template.toLowerCase(), as: who.as });
         return c.json(booksView(books), 201);

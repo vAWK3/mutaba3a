@@ -1,6 +1,6 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { syncSources, type SyncResult } from '../general-ledger/engine.js';
-import type { SourceRef, SourceType } from '../general-ledger/journal.js';
+import type { DatedRef, SourceRef, SourceType } from '../general-ledger/journal.js';
 import { refKey } from '../general-ledger/journal.js';
 import { POSTING_RULES } from '../general-ledger/rules/index.js';
 import { sourceReader, type RecordFinder } from '../general-ledger/sources.js';
@@ -13,19 +13,23 @@ type Tx = Prisma.TransactionClient;
 const OLDEST = [{ createdAt: 'asc' }, { id: 'asc' }] as const satisfies Prisma.PaymentAllocationOrderByWithRelationInput[];
 
 function prismaRecordFinder(tx: Tx): RecordFinder {
-  const ids = async (types: readonly SourceType[], rows: Promise<Array<{ id: string }>>) => (await rows).flatMap(({ id }) => types.map((type) => ({ type, id })));
   return {
     async refs(organizationId) {
-      const args = { where: { organizationId }, select: { id: true } } as const;
-      const lists = [
-        () => ids(['receivable', 'receivable_write_off'], tx.receivable.findMany(args)), () => ids(['receivable_credit'], tx.receivableCredit.findMany(args)),
-        () => ids(['payment'], tx.payment.findMany(args)), () => ids(['refund'], tx.refund.findMany(args)), () => ids(['expense'], tx.expense.findMany(args)),
-        () => ids(['bill'], tx.bill.findMany(args)), () => ids(['bill_payment'], tx.billPayment.findMany(args)), () => ids(['supplier_credit'], tx.supplierCredit.findMany(args)),
-        () => ids(['conversion'], tx.conversion.findMany(args)), () => ids(['cheque'], tx.cheque.findMany(args)), () => ids(['receipt_invoice'], tx.issuedDocument.findMany(args)),
+      const of = { organizationId };
+      const dated = (type: SourceType, id: string, date: string, ...currencies: string[]): DatedRef => ({ type, id, date, currencies });
+      return [
+        ...(await tx.receivable.findMany({ where: of, select: { id: true, postingDate: true, writtenOffOn: true, currency: true } })).flatMap((r) => [dated('receivable', r.id, r.postingDate, r.currency), dated('receivable_write_off', r.id, r.writtenOffOn ?? r.postingDate)]),
+        ...(await tx.receivableCredit.findMany({ where: of, select: { id: true, effectiveDate: true } })).map((r) => dated('receivable_credit', r.id, r.effectiveDate)),
+        ...(await tx.payment.findMany({ where: of, select: { id: true, receivedOn: true, currency: true } })).map((r) => dated('payment', r.id, r.receivedOn, r.currency)),
+        ...(await tx.refund.findMany({ where: of, select: { id: true, refundedOn: true, currency: true } })).map((r) => dated('refund', r.id, r.refundedOn, r.currency)),
+        ...(await tx.expense.findMany({ where: of, select: { id: true, occurredOn: true, currency: true } })).map((r) => dated('expense', r.id, r.occurredOn, r.currency)),
+        ...(await tx.bill.findMany({ where: of, select: { id: true, issueDate: true, currency: true } })).map((r) => dated('bill', r.id, r.issueDate, r.currency)),
+        ...(await tx.billPayment.findMany({ where: of, select: { id: true, paidOn: true, currency: true } })).map((r) => dated('bill_payment', r.id, r.paidOn, r.currency)),
+        ...(await tx.supplierCredit.findMany({ where: of, select: { id: true, issueDate: true, currency: true } })).map((r) => dated('supplier_credit', r.id, r.issueDate, r.currency)),
+        ...(await tx.conversion.findMany({ where: of, select: { id: true, occurredOn: true, currency: true, toCurrency: true } })).map((r) => dated('conversion', r.id, r.occurredOn, r.currency, r.toCurrency)),
+        ...(await tx.cheque.findMany({ where: of, select: { id: true, stateOn: true, currency: true } })).map((r) => dated('cheque', r.id, r.stateOn, r.currency)),
+        ...(await tx.issuedDocument.findMany({ where: of, select: { id: true, documentDate: true, currency: true } })).map((r) => dated('receipt_invoice', r.id, r.documentDate, r.currency)),
       ];
-      const refs = [];
-      for (const list of lists) refs.push(...(await list()));
-      return refs;
     },
     receivable: (organizationId, id) => tx.receivable.findFirst({ where: { id, organizationId, deletedAt: null } }),
     payment: (organizationId, id) => tx.payment.findFirst({ where: { id, organizationId } }),

@@ -602,6 +602,11 @@ const envSchema = z.object({
   /** MUT-1280 (epic MUT-1277): the general ledger. Off: no books open and every ledger route answers 404. */
   GENERAL_LEDGER: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1283 (Basel, 2026-12-15: the operator first, then the accountant): whether a client's accountant may open the books
+   * from the desk. Off: only the operator does (`npm run gl:replay`). Does nothing without GENERAL_LEDGER.
+   */
+  GENERAL_LEDGER_ACCOUNTANT_OPEN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1795 (epic MUT-1402, ADR-635): the VAT at risk on expenses still needing a receipt (GET /v1/expenses/vat-at-risk)
    * and Books check R17. Off (the default): the route answers 404 FEATURE_OFF and R17 never runs. On with the portal and
    * phone tickets (MUT-1796, MUT-1797).

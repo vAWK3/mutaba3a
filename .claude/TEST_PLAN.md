@@ -7169,6 +7169,11 @@ MUT-1752: `partner-scopes.test.ts` (the exact table; a scope of another app refu
 
 ## The suite's entitlements (MUT-1751)
 `resolve.test.ts` (golden: every tier, state and cover against today's gates; stored rows; next change), `routes-entitlements.test.ts` (who may ask, ETag, versions that move with time, the partner read), `store-contract-entitlements.ts` (memory and Postgres).
+## MUT-1283 ledger replay (2026-12-23)
+- Store contract (`store-contract-gl-posting.ts`, memory and Postgres): two years of records, then books check's own audit finds nothing (every record is what the books hold; control accounts equal the open balances per currency); each step run twice, and a whole second run; the dry run equals the run; an old record deleted or redated later; closed months; writes between steps and at the same time.
+- Routes and CLI (`routes-general-ledger.test.ts`): who may open, progress, one job, trial balance; missing rates fetched first.
+- QA owed: `portal.ledger.open-books` with MUT-1288; the rehearsal on a copy of production.
+
 ## MUT-1640 background jobs, MUT-2407 daily rates (2026-12-23)
 - Store contract (`store-contract-background-jobs.ts`, memory and Postgres): asked at once, one job; one holder; a dead run's job resumed and its late save refused; retry, give up; limits.
 - Runner (`background/__tests__/runner.test.ts`): resumes over runs, backoff and cap, a lost lease; the two routes and their token; rates stored once under their own day, missed days made up.

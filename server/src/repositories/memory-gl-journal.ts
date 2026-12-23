@@ -2,10 +2,16 @@ import { auditLedger, type LedgerFacts } from '../general-ledger/audit.js';
 import { assertBalanced, syncSources, type JournalTx, type SyncOptions, type SyncResult } from '../general-ledger/engine.js';
 import { rateFor } from '../general-ledger/fx.js';
 import type { ManualJournalTx } from '../general-ledger/manual.js';
+import { OPENING_KEY, type ReplayTx } from '../general-ledger/replay/records.js';
 import type { PartnerJournalTx, PartnerLedgerEvent } from '../general-ledger/partner-events/records.js';
 import type { ReportFilter, ReportLine } from '../general-ledger/reports.js';
-import type { EntryCursor, EntryFilter, EntryPage, GlEntry, GlEntryView, Posting, SourceRef } from '../general-ledger/journal.js';
+import { refKey, type EntryCursor, type EntryFilter, type EntryPage, type GlEntry, type GlEntryView, type Posting, type SourceRef } from '../general-ledger/journal.js';
 import type { MemoryGeneralLedger, MemoryJournalPort } from './memory-general-ledger.js';
+
+interface OpeningRow {
+  entry: GlEntry;
+  retired: boolean;
+}
 
 const newestFirst = (a: EntryCursor, b: EntryCursor) => b.entryDate.localeCompare(a.entryDate) || b.number - a.number;
 
@@ -18,6 +24,8 @@ export class MemoryJournal implements MemoryJournalPort {
   readonly #entries = new Map<string, GlEntry[]>();
 
   readonly #attachments = new Map<string, string[]>();
+  /** MUT-1283: what earlier records added to the opening entry, by record. */
+  readonly #opening = new Map<string, Map<string, OpeningRow>>();
   /** MUT-1290: partner events by profile, in the order they came. */
   readonly #events = new Map<string, PartnerLedgerEvent[]>();
 
@@ -32,10 +40,12 @@ export class MemoryJournal implements MemoryJournalPort {
    */
   async sync(organizationId: string, refs: readonly SourceRef[], options: SyncOptions): Promise<SyncResult> {
     const kept = [...(this.#entries.get(organizationId) ?? [])];
+    const opening = new Map(this.#openingOf(organizationId));
     try {
       return await syncSources(this.#tx(), this.posting, organizationId, refs, options);
     } catch (error) {
       this.#entries.set(organizationId, kept);
+      this.#opening.set(organizationId, opening);
       throw error;
     }
   }
@@ -95,6 +105,30 @@ export class MemoryJournal implements MemoryJournalPort {
     return structuredClone((this.#events.get(organizationId) ?? []).filter((e) => e.status === 'HELD'));
   }
 
+  /** MUT-1283: all or nothing, like `sync`. */
+  async replay<T>(organizationId: string, work: (tx: Omit<ReplayTx, 'activate'>) => Promise<T>): Promise<T> {
+    const kept = [...this.#of(organizationId)];
+    const opening = new Map(this.#openingOf(organizationId));
+    try {
+      return await work({
+        ...this.#tx(),
+        posting: this.posting,
+        everyOpeningRecord: async (org) => [...this.#openingOf(org).values()].map((r) => r.entry),
+        hasOpeningEntry: async (org) => this.#of(org).some((e) => e.sourceKey === OPENING_KEY),
+      });
+    } catch (error) {
+      this.#entries.set(organizationId, kept);
+      this.#opening.set(organizationId, opening);
+      throw error;
+    }
+  }
+
+  #openingOf(organizationId: string): Map<string, OpeningRow> {
+    const rows = this.#opening.get(organizationId) ?? new Map<string, OpeningRow>();
+    this.#opening.set(organizationId, rows);
+    return rows;
+  }
+
   #of(organizationId: string): GlEntry[] {
     const entries = this.#entries.get(organizationId) ?? [];
     this.#entries.set(organizationId, entries);
@@ -121,6 +155,20 @@ export class MemoryJournal implements MemoryJournalPort {
         const entry: GlEntry = Object.freeze({ ...draft, fiscalYear, number: entries.filter((e) => e.fiscalYear === fiscalYear).length + 1 });
         entries.push(entry);
         return entry;
+      },
+      openingRecord: async (organizationId, ref) => {
+        const row = this.#openingOf(organizationId).get(refKey(ref));
+        return row && !row.retired ? row.entry : null;
+      },
+      openingRecords: async (organizationId) => [...this.#openingOf(organizationId).values()].filter((r) => !r.retired).map((r) => r.entry),
+      putOpeningRecord: async (organizationId, ref, entry) => {
+        const rows = this.#openingOf(organizationId);
+        if (entry) rows.set(refKey(ref), { entry: { ...entry, sourceKey: null, fiscalYear: Number(entry.entryDate.slice(0, 4)), number: 0 }, retired: false });
+        else rows.delete(refKey(ref));
+      },
+      retireOpeningRecord: async (organizationId, ref) => {
+        const rows = this.#openingOf(organizationId);
+        rows.set(refKey(ref), { ...rows.get(refKey(ref))!, retired: true });
       },
       heldEvents: async (organizationId) => this.heldPartnerEvents(organizationId).length,
       rate: async (from, home, date) => {
@@ -184,6 +232,7 @@ export class MemoryJournal implements MemoryJournalPort {
   drop(organizationId: string): void {
     this.#entries.delete(organizationId);
     this.#events.delete(organizationId);
+    this.#opening.delete(organizationId);
   }
 }
 

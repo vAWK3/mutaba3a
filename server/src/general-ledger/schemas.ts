@@ -11,10 +11,26 @@ export const LedgerBooksSchema = z
     homeCurrency: z.string().openapi({ description: 'The profile’s default currency when the books opened; it can’t change afterwards.' }),
     template: z.string().openapi({ description: 'The dealer type whose template seeded the chart.' }),
     activatedAt: z.string().datetime().nullable(),
+    openingDate: z.string().nullable().openapi({ description: 'MUT-1283: the first day the books cover; what came before is in one opening entry. Null: opened with no history. Since 1.545.0-mut1283.' }),
   })
   .openapi('LedgerBooks');
 
-export const LedgerBooksStateSchema = z.object({ books: LedgerBooksSchema.nullable().openapi({ description: 'Null: the books were never opened.' }) }).openapi('LedgerBooksState');
+export const LedgerReplaySchema = z
+  .object({
+    status: z.enum(['QUEUED', 'RUNNING', 'DONE', 'FAILED']).openapi({ description: 'FAILED: it was given up; opening the books again starts it from where it stood or from the beginning, with the same result.' }),
+    done: z.number().int().openapi({ description: 'Records brought in so far.' }),
+    total: z.number().int(),
+    withoutRate: z.number().int().openapi({ description: 'Records left out: no exchange rate was found.' }),
+    refused: z.number().int().openapi({ description: 'Records left out: the books could not take them.' }),
+  })
+  .openapi('LedgerReplay');
+export const LedgerBooksStateSchema = z
+  .object({
+    books: LedgerBooksSchema.nullable().openapi({ description: 'Null: the books were never opened.' }),
+    canOpen: z.boolean().openapi({ description: 'The accountant may open them now (POST …/books). Since 1.545.0-mut1283.' }),
+    replay: LedgerReplaySchema.nullable().openapi({ description: 'While the books are REPLAYING. Since 1.545.0-mut1283.' }),
+  })
+  .openapi('LedgerBooksState');
 
 export const LedgerAccountSchema = z
   .object({

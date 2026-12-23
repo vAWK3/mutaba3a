@@ -1511,7 +1511,10 @@ resource "google_cloud_run_v2_service" "api" {
         }
         # MUT-1280 (epic MUT-1277): the general ledger; off = its routes answer 404 and no books open.
         dynamic "env" {
-          for_each = var.general_ledger ? { GENERAL_LEDGER = "true" } : {}
+          for_each = merge(
+            var.general_ledger ? { GENERAL_LEDGER = "true" } : {},
+            var.general_ledger && var.general_ledger_accountant_open ? { GENERAL_LEDGER_ACCOUNTANT_OPEN = "true" } : {},
+          )
           content {
             name  = env.key
             value = env.value

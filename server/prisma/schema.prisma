@@ -343,6 +343,7 @@ model Organization {
   glLines GlLine[]
   glEntryCounters GlEntryCounter[]
   glPartnerEvents GlPartnerEvent[]
+  glOpeningRecords GlOpeningRecord[]
   backgroundJobs BackgroundJob[]
   accountingCards            AccountingCard[]
   /// MUT-1407: each accountant's number, notes and identity-seen stamp for this profile.
@@ -3791,6 +3792,8 @@ model GlBooks {
   template       String        @db.VarChar(16)
   activatedAt    DateTime?
   createdAt      DateTime
+  /// MUT-1283: the first day the books cover; earlier records are inside the opening entry. Null: opened with no history.
+  openingDate    String?       @db.VarChar(10)
 
   @@map("gl_books")
 }
@@ -3921,6 +3924,28 @@ model GlEntryAttachment {
   @@id([entryId, attachmentId])
   @@index([organizationId])
   @@map("gl_entry_attachments")
+}
+
+/// MUT-1283: what a record from before the books' opening day added to the opening entry: it stands for the record's own
+/// entry until the record changes (`retiredAt`), when its share is reversed and the record posts for itself.
+model GlOpeningRecord {
+  id             String       @id @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sourceType     String       @db.VarChar(32)
+  sourceId       String       @db.Uuid
+  /// The record's own date.
+  entryDate      String       @db.VarChar(10)
+  fingerprint    String       @db.VarChar(64)
+  sourceVersion  Int?
+  documentRef    String?      @db.Uuid
+  /// GlLine[] with amounts as text.
+  lines          Json
+  postedAt       DateTime
+  retiredAt      DateTime?
+
+  @@unique([organizationId, sourceType, sourceId])
+  @@map("gl_opening_records")
 }
 
 /// MUT-1640 (ADR-742): long work done in steps outside the request. `input`, `cursor` and `progress` hold ids and counts

@@ -2,6 +2,7 @@ import type { LedgerFacts } from '../general-ledger/audit.js';
 import type { ChartChange, ChartSnapshot, GeneralLedgerRepository, GlAccount, GlBooks, GlMapping } from '../general-ledger/records.js';
 import type { SyncOptions, SyncResult } from '../general-ledger/engine.js';
 import type { ManualDimension, ManualJournalTx } from '../general-ledger/manual.js';
+import type { ReplayTx } from '../general-ledger/replay/records.js';
 import type { PartnerJournalTx, PartnerLedgerEvent } from '../general-ledger/partner-events/records.js';
 import type { ReportFilter, ReportLine } from '../general-ledger/reports.js';
 import type { EntryCursor, EntryFilter, EntryPage, GlEntryView, SourceRef } from '../general-ledger/journal.js';
@@ -27,6 +28,7 @@ export interface MemoryJournalPort {
   list(organizationId: string, filter: EntryFilter, page: { limit: number; cursor: EntryCursor | null }): EntryPage;
   get(organizationId: string, id: string): GlEntryView | null;
   manual<T>(organizationId: string, work: (tx: ManualJournalTx) => Promise<T>): Promise<T>;
+  replay<T>(organizationId: string, work: (tx: Omit<ReplayTx, 'activate'>) => Promise<T>): Promise<T>;
   partner<T>(organizationId: string, work: (tx: PartnerJournalTx) => Promise<T>): Promise<T>;
   heldPartnerEvents(organizationId: string): PartnerLedgerEvent[];
   reportLines(organizationId: string, filter: ReportFilter): ReportLine[];
@@ -104,6 +106,18 @@ export class MemoryGeneralLedger implements GeneralLedgerRepository {
     const { journal } = this;
     if (!journal) return Promise.reject(new Error('general ledger: no journal'));
     return this.#queue.run(organizationId, () => journal.partner(organizationId, work));
+  };
+
+  replay: GeneralLedgerRepository['replay'] = (organizationId, work) => {
+    const { journal } = this;
+    if (!journal) return Promise.reject(new Error('general ledger: no journal'));
+    const activate: ReplayTx['activate'] = async (id, at) => {
+      const books = this.#books.get(id);
+      if (books?.status !== 'REPLAYING') return false;
+      this.#books.set(id, { ...books, status: 'ACTIVE', activatedAt: at });
+      return true;
+    };
+    return this.#queue.run(organizationId, () => journal.replay(organizationId, (tx) => work({ ...tx, activate })));
   };
 
   heldPartnerEvents: GeneralLedgerRepository['heldPartnerEvents'] = async (organizationId) => this.journal?.heldPartnerEvents(organizationId) ?? [];
