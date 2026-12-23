@@ -54,7 +54,10 @@ test('An owner builds, approves and follows a budget on the release’s own swit
     await page.getByRole('menuitem', { name: 'Budget' }).click();
     await expect(page.getByLabel('Amount for Office Rent (ILS)')).toHaveValue('4200');
   });
-  await step('Add the lines and approve', async () => {
+  await step('Choose this year, add the lines and approve', async () => {
+    // Late in the year, with nothing budgeted, the page opens on the next one.
+    await page.goto(`/p/${studio}/budget?year=${today().slice(0, 4)}&budgetBuilder=1`);
+    await expect(page.getByLabel('Amount for Office Rent (ILS)')).toHaveValue('4200');
     await page.getByTestId('budget-builder-add').click();
     await expect(page.getByTestId('budget-status')).toContainText('Draft');
     await expect(row('Office Rent')).toContainText('₪4,200');

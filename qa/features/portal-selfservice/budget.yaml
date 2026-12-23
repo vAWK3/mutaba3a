@@ -14,7 +14,7 @@ features:
     tickets: [MUT-1513]
     steps:
       - Sign in to a studio that has a few months of rent and income
-      - Open Budget from the special features corner and add the suggested lines
+      - Open Budget from the special features corner then add the suggested lines to this year
       - Approve, then log this month's rent above plan
       - Open Expenses by category
     expect:
