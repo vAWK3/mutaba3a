@@ -158,10 +158,15 @@ export function useSaveIssuerSignImage(profileId: string, kind: SignImageKind) {
 
 function useRefresh(profileId: string) {
   const queryClient = useQueryClient();
-  return (setup?: IssuingSetup) => {
+  const canIssue = () => queryClient.getQueryData<IssuingSetup>(setupKey(profileId))?.canIssue;
+  const refreshed = async (setup?: IssuingSetup) => {
+    const before = canIssue();
     if (setup) queryClient.setQueryData(setupKey(profileId), setup);
-    else void queryClient.invalidateQueries({ queryKey: setupKey(profileId) });
+    else await queryClient.invalidateQueries({ queryKey: setupKey(profileId) });
+    // MUT-1256: the save that opened issuing. A saved required step is never undone, so this is once per profile.
+    if (before === false && canIssue()) void trackPortal('invoicing_setup_completed', {});
   };
+  return (setup?: IssuingSetup) => void refreshed(setup);
 }
 
 /** Step 1. A 409 (someone saved in between) reloads the details so the next save carries their version. */

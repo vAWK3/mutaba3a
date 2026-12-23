@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, type CreateExpenseGroupRequest, type Currency, type Expense, type ExpenseGroupSummary, type UpdateExpenseGroupRequest } from '../api/client';
+import { trackPortal } from '../analytics/portalAnalytics';
 import { profileKey } from '../session/me';
 import { VERB_MARK, applyMarks, applyRowMarks, runSequential, sortOldestFirst, type PendingMark, type SeenReads, type Verb } from './expenseGroups';
 
@@ -90,7 +91,10 @@ export function useCreateGroup(profileId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ body, idempotencyKey }: { body: CreateExpenseGroupRequest; idempotencyKey: string }) => api.createExpenseGroup(profileId, body, idempotencyKey),
-    onSuccess: () => invalidateGroups(queryClient, profileId),
+    onSuccess: () => {
+      void trackPortal('expense_group_created', {});
+      return invalidateGroups(queryClient, profileId);
+    },
   });
 }
 

@@ -1,3 +1,8 @@
+## 2026-12-23 - MUT-1256: the portal sends the seven feature events the contract already listed (epic MUT-1370)
+- What: `conversion_recorded`, `expense_group_created`, `bill_created`, `invoicing_setup_completed`, `home_view_changed`, `connect_approved` and `two_factor_enabled` leave through `trackPortal` when the server confirms (the home view: on the switch). `language_changed` was sent already (MUT-1577). No contract change. `invoicing_setup_completed` leaves when a save turns the setup's `canIssue` on; `two_factor_enabled` does not leave on a change of method.
+- Why: the PostHog dashboard "MTB3A feature usage" could not show these features.
+- Files: src/hosted/analytics/portalAnalytics.ts, src/hosted/data/{conversion,expenseGroup,bill,issuing}Queries.ts, src/hosted/pages/views/HomePage.tsx, src/hosted/pages/connect/ConsentPage.tsx, src/hosted/twoFactor/TwoFactorDrawer.tsx, src/hosted/analytics/__tests__/featureUseEvents.test.tsx
+
 ## 2026-12-23: sign-up boxes and connect-approval pages were drawn as the consent drawer
 
 - `.hp-consent` is the consent ask's fixed side drawer; the sign-up boxes (live since 2026-12-22) and the connect-approval and Malafat sign-in pages shared the class. They now use `hp-signup-consents` and `hp-grant`. Guard: `src/hosted/__tests__/consentClass.test.ts`.
