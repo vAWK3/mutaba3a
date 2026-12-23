@@ -38,6 +38,8 @@ if (!url) {
     'notification_events',
     // MUT-1233: a month's product-news issue is the operator's own text for everyone; it names no one (the approver is a display label).
     'product_news_issues',
+    // MUT-2052 (ADR-745): the campaign mails sent to a person go with them (PURGE_USER_COLUMNS, ON DELETE CASCADE), the clicks with their send.
+    'mail_sends', 'mail_clicks',
     // MUT-1240: a thread's messages and operator reads cascade with the thread (which goes with the person and the profile);
     // saved replies and the desk's settings are the operators' own and name no one.
     'support_messages', 'support_thread_views', 'support_saved_replies', 'support_settings',

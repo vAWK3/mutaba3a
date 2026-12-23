@@ -2,25 +2,28 @@ import type { PrismaClient } from '@prisma/client';
 import { MARKETING_EMAIL_ID } from '../consent/marketing-email.js';
 import type { MailCampaignRecord, MailMeasurementRepository } from './ports.js';
 
-/** MUT-2052 (ADR-745): the campaign sends and clicks on Postgres. Every write is one statement, so two of the same change it once. */
+/** Rows written; 0 when the person (or the send) was erased in the meantime (the foreign key refuses the row). */
+async function unlessGone(write: () => Promise<{ count: number }>): Promise<number> {
+  try {
+    return (await write()).count;
+  } catch (err) {
+    if ((err as { code?: string }).code === 'P2003') return 0;
+    throw err;
+  }
+}
+
+/** MUT-2052 (ADR-745): the campaign sends and clicks on Postgres. Every write is one conditional statement, so two of the same change a row once. */
 export function prismaMailMeasurement(db: () => PrismaClient): MailMeasurementRepository {
   return {
-    // From `users`, so a person erased while their mail was on its way is no error.
-    recordSend: async (s) =>
-      (await db().$executeRaw`
-        INSERT INTO "mail_sends" ("id", "userId", "mail", "campaign", "feature", "locale", "sentAt")
-        SELECT ${s.id}::uuid, "id", ${s.mail}::varchar, ${s.campaign}::varchar, ${s.feature}::varchar, ${s.locale}::varchar, ${s.sentAt}::timestamp FROM "users" WHERE "id" = ${s.userId}::uuid
-        ON CONFLICT ("id") DO NOTHING`) > 0,
+    recordSend: async (send) => (await unlessGone(() => db().mailSend.createMany({ data: [send], skipDuplicates: true }))) > 0,
 
     sendOf: (id) => db().mailSend.findUnique({ where: { id } }),
 
     recordClick: async ({ sendId, linkId, at, prefetch }) => {
-      const written = await db().$executeRaw`
-        INSERT INTO "mail_clicks" ("sendId", "linkId", "firstAt", "prefetch")
-        SELECT "id", ${linkId}::varchar, ${at}::timestamp, ${prefetch}::boolean FROM "mail_sends" WHERE "id" = ${sendId}::uuid
-        ON CONFLICT ("sendId", "linkId") DO UPDATE SET "firstAt" = EXCLUDED."firstAt", "prefetch" = false
-        WHERE "mail_clicks"."prefetch" AND NOT EXCLUDED."prefetch"`;
-      return written > 0 ? 'new' : 'repeat';
+      if ((await unlessGone(() => db().mailClick.createMany({ data: [{ sendId, linkId, firstAt: at, prefetch }], skipDuplicates: true }))) > 0) return 'new';
+      if (prefetch) return 'repeat';
+      const { count } = await db().mailClick.updateMany({ where: { sendId, linkId, prefetch: true }, data: { prefetch: false, firstAt: at } });
+      return count > 0 ? 'new' : 'repeat';
     },
 
     openConversions: ({ after, limit }) =>

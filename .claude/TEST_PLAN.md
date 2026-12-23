@@ -7194,3 +7194,8 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - `__tests__/routes-pilot-allowance.test.ts` (500 issues, revoke, PATCH and audit, refusals, /v1/plans unchanged), `store-contract-billing.ts` (the store read and write, memory and Postgres).
 - No release-QA flow: no MTB3A screen changes. The CLI flag has no test (users.ts has no harness).
 
+
+## MUT-2052: campaign mail measured (2026-12-23)
+- Server: `email/__tests__/mail-links.test.ts` (round trip, tampering, every off-site spelling), `__tests__/mail-measurement.test.ts` (the link door, scanner's first minute, limits, flag off, day 3 / day 9 conversions, Operator › Mail, product news tagged and plain), `store-contract-mail-measurement.ts` (memory and Postgres: once per id and link, prefetch replaced, window counts, prune, erasure).
+- Portal: `MailLinkPage.test.tsx`, `OperatorMail.test.tsx`, `client-mode.test.ts` (the link always asks the server). Terraform: `mail_link_tracking.tftest.hcl`.
+- Release QA: `portal-selfservice.operator.mail-measurement` (written, not run by the builder).

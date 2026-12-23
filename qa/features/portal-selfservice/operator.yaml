@@ -585,3 +585,27 @@ features:
       - The row reads Sent with the count, and a Sent to line says how many
       - The mail carries the advertisement label, the sender line and an unsubscribe link, and the link asks first and turns Product news off
       - A second Send is a no-op (the issue has no Send button)
+  # MUT-2052 (epic MUT-2048): the QA API runs with MAIL_LINK_TRACKING on. The issue is stored approved for a month of its own and sent by the
+  # job route; the send is then set back five minutes, since an open in its first minute is taken for a link scanner's.
+  - id: mail-measurement
+    title: A campaign mail's link leads to its page and is counted once; Operator › Mail shows each campaign's counts
+    tickets: [MUT-2052]
+    paths:
+      - src/hosted/pages/operator/OperatorMail.tsx
+      - src/hosted/data/operatorMailQueries.ts
+      - src/hosted/pages/mail-link/MailLinkPage.tsx
+      - server/src/routes/mail-measurement.ts
+      - server/src/email/mail-links.ts
+      - server/src/email/mail-measurement.ts
+      - server/src/repositories/prisma-mail-measurement.ts
+      - server/src/repositories/memory-mail-measurement.ts
+    steps:
+      - As the operator, with another account that gets this month's product news and a weekly guide on record, open the news mail and press its link to Reports
+      - Open the same link again
+      - Open the link with its signature changed
+      - Open a link whose page is another website
+      - Open Operator › Mail
+    expect:
+      - The mail shows the plain address of Reports, and pressing it lands on Reports
+      - The changed link still lands on Reports; the link to another website lands on the start page of the portal
+      - Operator › Mail shows the product news with one person clicked, and the weekly guide with one sent and one who used the feature

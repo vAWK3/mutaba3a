@@ -327,7 +327,7 @@ describe('MUT-2375 AC9: no marketing mail before the account is claimed', () => 
     const transport = new MemoryMailTransport(h.now);
     const logger = pino({ level: 'silent' });
     const mailer = createMailer({ transport, store: h.store, logger, now: h.now, fromAddress: 'no-reply@mail.example.test', replyTo: null, limits: { daily: 500, securityReserve: 50, perRecipient: 5 } });
-    await runProductNewsSend({ store: h.store, mailer, logger, now: h.now(), month, enabled: true, hebrew: false, origin: 'http://localhost', pepper: PEPPER });
+    await runProductNewsSend({ tracking: null, store: h.store, mailer, logger, now: h.now(), month, enabled: true, hebrew: false, origin: 'http://localhost', pepper: PEPPER });
     expect(transport.list({ to: c.email })).toEqual([]);
 
     await claim(h, c);
