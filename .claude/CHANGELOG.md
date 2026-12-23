@@ -1,3 +1,10 @@
+## 2026-12-23 - MUT-1782: a connected app switches on what it sells; the operator grants any sold item (ADR-519, epic MUT-1747), dark behind `ENTITLEMENTS_API`
+- What: `PUT|DELETE /v1/entitlements/{key}` with the profile's API key (`entitlements:grant`), the same at `/partner/v1/{provider}/profiles/{profileId}/entitlements/{key}` with the app's service token (the only way to a profile a person owns), and `GET|POST|DELETE /admin/v1/organizations/{id}/entitlements` with `npm run entitlements -- list|grant|end`. An app touches only items it sells (403 `NOT_A_SELLER`) and only its own row; items that come with the plan can't be sold or granted. Audited `entitlement.granted|ended`. API 1.538.0-mut1782.
+- Mthool and Sondok may now hold `entitlements:grant` (MUT-1752's table gave it to Malafat alone): the catalog names them as sellers of their own items.
+- A replayed Idempotency-Key with another body is 422 `IDEMPOTENCY_KEY_REUSED`, as everywhere in this API (the ticket said 409).
+- The dark-launch gate now covers `/partner/v1/*` too. No migration.
+- Files: server/src/platform/entitlements/{grant,grant-routes}.ts, server/src/scripts/entitlements.ts.
+
 ## 2026-12-23 - MUT-1751: one catalog and per-profile entitlements every app reads (ADR-519, epic MUT-1747), dark behind `ENTITLEMENTS_API`
 - What: `server/src/platform/entitlements/catalog.ts` lists what a profile may have: `mtb3a.*` (this product's own, derived from plans, limits and grants as their own gates answer), `hr.work_hours`, `pos.issuing`, `legal.case_management` (on only by a stored row). `GET /v1/entitlements` answers the whole catalog with a version (ETag, 304) and `nextChangeAt`, the same to a member's session, a key, a delegated token and a device holding `entitlements:read`. The partner read (`GET /partner/v1/{provider}/entitlements`) gains `version`, `nextChangeAt`, `items`; its `granted` now comes from the catalog. API 1.537.0-mut1751.
 - The version counts changes of the answer, not of rows: each reading is compared with the last one kept, so a trial that just ends moves it too, and no billing code had to learn about it (the plan had a call in every writer).

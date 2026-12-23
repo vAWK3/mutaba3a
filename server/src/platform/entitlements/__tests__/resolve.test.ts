@@ -4,7 +4,7 @@ import { limitsAt } from '../../../billing/plan-limits.js';
 import { PLAN_FEATURES, planOfTier, type ProfilePlanTier } from '../../../billing/plans.js';
 import { taxAuthorityPlanFor } from '../../../issuing/tax-authority-plan.js';
 import { booksCheckAccessFor } from '../../../books-check/access.js';
-import { INTEGRATION_PROVIDERS, PARTNER_APPS } from '../../partner-apps.js';
+import { INTEGRATION_PROVIDERS, PARTNER_APPS, partnerMayHold } from '../../partner-apps.js';
 import type { UsagePlan } from '../../../usage/kinds.js';
 import { CATALOG, CATALOG_KEYS, catalogItem, GRANT_KEYS, PLAN_LIMIT_KEYS } from '../catalog.js';
 import { digestOf, resolveEntitlements, type EntitlementFacts, type ProfileEntitlementRecord } from '../resolve.js';
@@ -26,6 +26,8 @@ describe('the catalog', () => {
       expect(key).toMatch(new RegExp(`^${namespace}\\.[a-z0-9_]+$`));
       // MTB3A's own are derived from its plans; an app's are sold by someone.
       expect(item.sellers.length > 0).toBe(item.app !== 'MTB3A');
+      // MUT-1782: an app that sells something may say so, with its key and its service token.
+      for (const seller of item.sellers) if (seller !== 'MTB3A') for (const kind of ['apiKey', 'service'] as const) expect(partnerMayHold(seller, kind, 'entitlements:grant')).toBe(true);
     }
     expect(catalogItem('hr.work_hours')?.sellers).toEqual(['MTB3A', 'MALAFAT', 'MTHOOL']);
     for (const p of INTEGRATION_PROVIDERS) expect(CATALOG_KEYS.some((k) => k.startsWith(`${PARTNER_APPS[p].catalogNamespace}.`))).toBe(true);

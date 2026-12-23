@@ -8,7 +8,7 @@ import { ADMIN, harness, json, read, type Harness } from './helpers/operator-har
 
 describe('the scope table', () => {
   it('is this, exactly', () => {
-    const keyOf = (app: 'MTHOOL' | 'SONDOK') => [...PARTNER_APPS[app].scopes.required, ...PARTNER_APPS[app].scopes.optional, 'entitlements:read', 'ledger:read', 'ledger:post'];
+    const keyOf = (app: 'MTHOOL' | 'SONDOK') => [...PARTNER_APPS[app].scopes.required, ...PARTNER_APPS[app].scopes.optional, 'entitlements:read', 'entitlements:grant', 'ledger:read', 'ledger:post'];
     const malafat = [...MALAFAT_REQUIRED_SCOPES, ...MALAFAT_OPTIONAL_SCOPES, 'entitlements:read', 'entitlements:grant', 'ledger:read', 'ledger:post'];
     const person = ['business:read', 'business:write', 'entitlements:read'];
     expect(partnerScopeTable()).toEqual({
@@ -50,7 +50,7 @@ describe('issuing an API key', () => {
     const id = await org(h);
     for (const [provider, scopes, notAllowed] of [
       ['MALAFAT', ['integration:read', 'people:read'], ['people:read']],
-      ['MTHOOL', ['people:read', 'payments:write', 'entitlements:grant'], ['payments:write', 'entitlements:grant']],
+      ['MTHOOL', ['people:read', 'payments:write', 'audit:read'], ['payments:write', 'audit:read']],
       ['SONDOK', ['integration:read', 'people:read', 'customers:read'], ['people:read', 'customers:read']],
     ] as const) {
       const res = await issue(h, id, { provider, scopes });

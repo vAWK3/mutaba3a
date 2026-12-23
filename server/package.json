@@ -43,6 +43,7 @@
     "provision:user": "tsx src/scripts/users.ts create",
     "oauth:client": "tsx src/scripts/oauth-clients.ts",
     "partner:connect": "tsx src/scripts/partner-connect.ts",
+    "entitlements": "tsx src/scripts/entitlements.ts",
     "partner:device": "tsx src/scripts/partner-device.ts",
     "brand:import": "tsx src/scripts/import-brand-pack.ts",
     "brand:import-layout": "tsx src/scripts/import-page-layout.ts",
