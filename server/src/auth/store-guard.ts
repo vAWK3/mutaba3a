@@ -400,7 +400,7 @@ export const STORE_ACCESS: StoreAccess = {
   entitlements: { liveRows: 'operator', observe: 'operator', grant: 'operator', end: 'operator' },
   // MUT-1176: the owner lists, pairs and ends; the code and the token are looked up beneath the guard.
   partnerDevices: { create: 'sessionOnly', list: 'sessionOnly', getById: 'sessionOnly', revoke: 'sessionOnly', findByCodeDigest: 'operator', findByPrefix: 'operator', activate: 'operator', touch: 'operator' },
-  partnerEvents: { businessIdentityVersion: 'operator', feed: 'operator', laggingConnections: 'operator', entityChanged: 'control' },
+  partnerEvents: { businessIdentityVersion: 'operator', feed: 'operator', laggingConnections: 'operator', entityChanged: 'control', connectedProfiles: 'operator', registerWebhook: 'operator', removeWebhook: 'operator', claimDue: 'operator', pushed: 'operator', pushFailed: 'operator', pushList: 'operator', pushAgain: 'operator' },
   audit: { append: 'control', listByOrganization: 'read', list: 'read', countSince: 'read' },
   idempotency: { claim: 'control', get: 'read', complete: 'control', fail: 'control' },
   // MUT-131: partitioned by user, not organization — an API key has no person behind it (MUT-66's rationale for inboxEntries, below).

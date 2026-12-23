@@ -1287,6 +1287,11 @@ model Integration {
   externalTenantId    String
   displayName         String
   status              IntegrationStatus
+  /// MUT-1783: where the app hears of changes, and what signs the notices, sealed (platform/webhooks). Both or neither (CHECK).
+  webhookUrl            String?   @db.VarChar(2048)
+  webhookSecret         String?   @db.VarChar(255)
+  webhookPreviousSecret String?   @db.VarChar(255)
+  webhookPreviousUntil  DateTime?
   connectedByApiKeyId String?                @db.Uuid
   connectedAt         DateTime
   disconnectedAt      DateTime?
@@ -4972,6 +4977,14 @@ model PartnerEvent {
   entityId       String?             @db.Uuid
   createdAt      DateTime
   deliveredAt    DateTime?
+  /// MUT-1783: the sending to the app's registered address. `nextAttemptAt` null = nothing waits (never queued, sent, or given
+  /// up); a partial index on it is in the migration. `queuedAt` starts the 72 hours.
+  attempts       Int                 @default(0)
+  queuedAt       DateTime?
+  nextAttemptAt  DateTime?
+  deadAt         DateTime?
+  lastStatus     Int?
+  lastError      String?             @db.VarChar(200)
 
   @@index([provider, seq])
   @@index([organizationId])

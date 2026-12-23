@@ -7,16 +7,21 @@ export class MemoryEntitlements implements EntitlementRepository {
   protected readonly rows = new Map<string, ProfileEntitlementRecord>();
   readonly #versions = new Map<string, { version: number; digest: string }>();
 
-  constructor(private readonly audit: (events: AuditEventInput[], at: Date) => void = () => undefined) {}
+  constructor(
+    private readonly audit: (events: AuditEventInput[], at: Date) => void = () => undefined,
+    /** MUT-1783: the partner outbox. */
+    private readonly outbox: (event: { organizationId: string; type: 'entitlements.changed'; version: number; at: Date }) => void = () => undefined,
+  ) {}
 
   liveRows: EntitlementRepository['liveRows'] = async (organizationId) => [...this.rows.values()].filter((r) => r.organizationId === organizationId && r.revokedAt === null).map((r) => ({ ...r }));
 
-  observe: EntitlementRepository['observe'] = async ({ organizationId, digest }) => {
+  observe: EntitlementRepository['observe'] = async ({ organizationId, digest, at }) => {
     const known = this.#versions.get(organizationId);
     if (known?.digest === digest) return { version: known.version, changed: false };
     const version = (known?.version ?? 0) + 1;
     this.#versions.set(organizationId, { version, digest });
-    return { version, changed: known !== undefined };
+    this.outbox({ organizationId, type: 'entitlements.changed', version, at });
+    return { version, changed: true };
   };
 
   #standing(row: Pick<ProfileEntitlementRecord, 'organizationId' | 'key' | 'source' | 'sourceProvider'>): ProfileEntitlementRecord | undefined {

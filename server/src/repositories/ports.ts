@@ -1,5 +1,6 @@
 import type { CollectionPushLogRepository } from '../collections/push.js';
 import type { EntitlementRepository } from '../platform/entitlements/records.js';
+import type { DueWebhook } from '../platform/webhooks/records.js';
 import type { PartnerDeviceRepository } from '../platform/devices/records.js';
 import type { HomeDismissalRepository } from '../home/dismissals.js';
 import type { SiteAcquisition } from '../analytics/site-acquisition.js';
@@ -11996,7 +11997,8 @@ export interface PayrollFileRecord extends ScanState {
 
 /** MUT-1970 (ADR-557): what the partner outbox carries. Ids and a version, never a value. */
 /** MUT-1899 (ADR-662 d5): `customer.changed` and `matter.created` go to Malafat only, for a profile whose money MTB3A owns. */
-export type PartnerEventType = 'business_identity.changed' | 'customer.changed' | 'matter.created';
+/** MUT-1783: `entitlements.changed` carries the version of the profile's entitlements (GET /v1/entitlements). */
+export type PartnerEventType = 'business_identity.changed' | 'customer.changed' | 'matter.created' | 'entitlements.changed';
 
 export interface PartnerEventRecord {
   /** Orders the feed, per server; an app keeps the last one it handled. */
@@ -12014,6 +12016,19 @@ export interface PartnerEventRecord {
   deliveredAt: Date | null;
 }
 
+/** MUT-1783: an event with how its sending goes. */
+export interface PushedEventRecord extends PartnerEventRecord {
+  attempts: number;
+  /** When it was (last) queued; null = never: the connection had no address. */
+  queuedAt: Date | null;
+  /** When it is due, or its lease ends; null = nothing waits. */
+  nextAttemptAt: Date | null;
+  /** Given up: refused for 72 hours, or the connection ended. */
+  deadAt: Date | null;
+  lastStatus: number | null;
+  lastError: string | null;
+}
+
 export interface PartnerEventRepository {
   /** The profile's business identity version: 0 until its first change. */
   businessIdentityVersion(organizationId: string): Promise<number>;
@@ -12029,7 +12044,26 @@ export interface PartnerEventRepository {
    * caller decides the profile qualifies (`moneyInMtb3a`). Not in the writer's transaction: a lost event is repaired by
    * the app's periodic re-read of GET /v1/customers.
    */
-  entityChanged(organizationId: string, type: Exclude<PartnerEventType, 'business_identity.changed'>, entityId: string, version: number, at: Date): Promise<void>;
+  entityChanged(organizationId: string, type: 'customer.changed' | 'matter.created', entityId: string, version: number, at: Date): Promise<void>;
+  /** MUT-1783: every profile with a CONNECTED app, once each. */
+  connectedProfiles(): Promise<string[]>;
+  /** Registers where a CONNECTED app hears of changes; the secret it replaces is kept until `previousUntil`. Secrets come sealed. */
+  registerWebhook(input: { integrationId: string; url: string; secret: string; previousUntil: Date; at: Date; audit: Array<Omit<AuditEventInput, 'organizationId'>> }): Promise<{ kind: 'registered'; replaced: boolean } | { kind: 'not_found' } | { kind: 'not_connected' }>;
+  /** Forgets the address and its secrets, and stops what was waiting. False: no such connection. */
+  removeWebhook(input: { integrationId: string; at: Date; audit: Array<Omit<AuditEventInput, 'organizationId'>> }): Promise<boolean>;
+  /**
+   * Leases up to `limit` due events until `leaseUntil`, counting the attempt: two runs at once never take the same one, and
+   * one a run did not finish comes back when its lease ends. Events of an ended connection are given up on the way.
+   */
+  claimDue(input: { at: Date; leaseUntil: Date; limit: number; organizationId?: string }): Promise<DueWebhook[]>;
+  /** The app answered 2xx: delivered, as if it had read past it in the feed. */
+  pushed(input: { seq: number; at: Date; status: number }): Promise<void>;
+  /** Not delivered: tried again at `nextAttemptAt`, or given up (null). */
+  pushFailed(input: { seq: number; at: Date; status: number | null; error: string; nextAttemptAt: Date | null }): Promise<void>;
+  /** A connection's undelivered events, newest first: waiting to be sent, or given up. */
+  pushList(integrationId: string, state: 'pending' | 'dead', limit: number): Promise<PushedEventRecord[]>;
+  /** Queues one undelivered event again, from the first attempt. */
+  pushAgain(input: { integrationId: string; seq: number; at: Date }): Promise<'queued' | 'delivered' | 'no_webhook' | 'not_found'>;
 }
 
 export type PeopleEventType = 'EMPLOYEE_CREATED' | 'EMPLOYEE_UPDATED' | 'EMPLOYEE_ENDED';

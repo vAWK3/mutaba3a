@@ -7183,3 +7183,4 @@ MUT-1752: `partner-scopes.test.ts` (the exact table; a scope of another app refu
 - `server/src/__tests__/routes-walk-in.test.ts`; the walk-in case in `store-contract-issuing.ts` (memory and Postgres); `src/hosted/data/buyerName.test.ts`.
 - Owed: release-QA `portal.invoicing.walk-in-labels`.
 MUT-1782: `routes-entitlement-grants.test.ts` (sellers, scopes, tenancy at both doors, replays, two sellers of one item, the CLI over the admin routes).
+MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, retries to 72 hours, rotation, disconnect, flag off), `outbound.test.ts` (private addresses at send time, redirects, timeout), `store-contract-partner-webhooks.ts` (memory and Postgres: leases, two runs at once).

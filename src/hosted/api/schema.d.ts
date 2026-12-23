@@ -54477,6 +54477,331 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/v1/integrations/{integrationId}/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register where a connected app hears of changes, with a new secret (MUT-1783)
+         * @description https, a public domain name, the default port. Registering again, with the same address or another, makes a new secret; the one before it signs beside it for 24 hours. Events from now on are sent; earlier ones are in the feed.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    integrationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RegisterPartnerWebhookRequest"];
+                };
+            };
+            responses: {
+                /** @description Registered; hand the secret to the app over a secure channel */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartnerWebhook"];
+                    };
+                };
+                /** @description Missing or wrong admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such connection, or PARTNER_WEBHOOKS is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT reason NOT_CONNECTED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed: details.reason URL_NOT_ALLOWED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Stop sending changes to a connected app (MUT-1783)
+         * @description Its secrets are deleted and what was waiting is not sent; the feed keeps everything. Idempotent.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    integrationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Stopped */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Missing or wrong admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such connection, or PARTNER_WEBHOOKS is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/integrations/{integrationId}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is waiting to be sent to a connected app, or was given up (MUT-1783)
+         * @description The newest 100. `dead`: refused for 72 hours, or the connection ended.
+         */
+        get: {
+            parameters: {
+                query: {
+                    state: "pending" | "dead";
+                };
+                header?: never;
+                path: {
+                    integrationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The events */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartnerWebhookEventList"];
+                    };
+                };
+                /** @description Missing or wrong admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such connection, or PARTNER_WEBHOOKS is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/integrations/{integrationId}/events/{eventId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send one event again, a given-up one included (MUT-1783)
+         * @description Queued for the next run, with a fresh 72 hours.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    integrationId: string;
+                    eventId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Queued */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Missing or wrong admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such connection, or PARTNER_WEBHOOKS is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT reason ALREADY_DELIVERED or NO_WEBHOOK */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/v1/partner-events/deliver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tell connected apps what changed (MUT-1783, every minute)
+         * @description Reads every connected profile’s entitlements, so a change nobody wrote is recorded, then sends what is due. Two runs at once send each event once. PARTNER_WEBHOOKS off: does nothing and answers zeros.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What the run did */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartnerEventsDelivery"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/entitlements/{key}": {
         parameters: {
             query?: never;
@@ -79593,7 +79918,71 @@ export interface paths {
         trace?: never;
     };
 }
-export type webhooks = Record<string, never>;
+export interface webhooks {
+    partnerEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Something changed on a connected profile (MUT-1783)
+         * @description Sent to the address the operator registered for the connection, soon after the change and at the latest within a minute. It says what changed, never the value: read again. Every notice is also in GET /partner/v1/{provider}/events, where `seq` is this `id`.
+         *
+         *     Check it before anything else: `MTB3A-Signature: t=<unix seconds>,v1=<hex>` (two `v1` while a secret is being replaced).
+         *     1. Take the raw body, byte for byte, before parsing it.
+         *     2. Compute the hex HMAC-SHA256 of `t + "." + body` under your secret.
+         *     3. Accept when it equals any `v1`, compared in constant time, and `t` is within 5 minutes of now.
+         *
+         *     Answer 2xx within 5 seconds and do the work after. Anything else, a redirect included, is tried again after 1, 5, 15 and 60 minutes, then every hour for 72 hours. The same `id` may arrive twice, and notices may arrive out of order: act on `version`, not on the order. Ignore a `type` you do not know.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @example 4211 */
+                        id: string;
+                        /** @example entitlements.changed */
+                        type: string;
+                        /** Format: uuid */
+                        profileId: string;
+                        version: number;
+                        /**
+                         * Format: uuid
+                         * @description The customer or matter of an entity event
+                         */
+                        entityId?: string;
+                        /** Format: date-time */
+                        at: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Received */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
 export interface components {
     schemas: {
         /** @enum {string} */
@@ -94462,6 +94851,50 @@ export interface components {
                 until: string | null;
             }[];
         };
+        PartnerWebhook: {
+            /** Format: uuid */
+            integrationId: string;
+            url: string;
+            /** @description whs_…: signs every notice. Shown only here. */
+            secret: string;
+            /**
+             * Format: date-time
+             * @description Until when the secret this one replaces signs too; null for the first
+             */
+            previousSecretValidUntil: string | null;
+        };
+        RegisterPartnerWebhookRequest: {
+            /** Format: uri */
+            url: string;
+        };
+        PartnerWebhookEventList: {
+            items: components["schemas"]["PartnerWebhookEvent"][];
+        };
+        PartnerWebhookEvent: {
+            /** @description The event’s `seq` in the app’s feed */
+            id: string;
+            provider: components["schemas"]["IntegrationProvider"];
+            type: string;
+            /** Format: uuid */
+            profileId: string;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            attempts: number;
+            /** Format: date-time */
+            nextAttemptAt: string | null;
+            /** Format: date-time */
+            deadAt: string | null;
+            lastStatus: number | null;
+            lastError: string | null;
+        };
+        PartnerEventsDelivery: {
+            profilesRead: number;
+            profilesChanged: number;
+            delivered: number;
+            failed: number;
+            dead: number;
+        };
         GrantEntitlementRequest: {
             /** @description By the item’s limit names (`employees`); null, or left out, is no limit. */
             limits?: {
@@ -94625,10 +95058,10 @@ export interface components {
             /** @description Orders the feed. Pass the last one you handled as `after`. */
             seq: number;
             /**
-             * @description MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. Ignore a type you do not know.
+             * @description MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. MUT-1783: `entitlements.changed` (re-read GET /partner/v1/{provider}/entitlements; `version` is that answer’s). Ignore a type you do not know.
              * @enum {string}
              */
-            type: "business_identity.changed" | "customer.changed" | "matter.created";
+            type: "business_identity.changed" | "customer.changed" | "matter.created" | "entitlements.changed";
             /** Format: uuid */
             profileId: string;
             /**

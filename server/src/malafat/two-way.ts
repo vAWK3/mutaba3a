@@ -16,7 +16,7 @@ export function moneyInMtb3a(organization: Pick<Organization, 'memberSyncAt' | '
   return organization.memberSyncAt !== null && organization.moneyOwnerMtb3aAt !== null;
 }
 
-type EntityEvent = Exclude<PartnerEventType, 'business_identity.changed'>;
+type EntityEvent = Extract<PartnerEventType, 'customer.changed' | 'matter.created'>;
 
 /** Tells Malafat a customer or matter changed here. Nothing on any other profile. */
 export async function announce(store: Pick<LedgerStore, 'partnerEvents'>, organization: Pick<Organization, 'id' | 'memberSyncAt' | 'moneyOwnerMtb3aAt'>, type: EntityEvent, entity: { id: string; version: number }, at: Date): Promise<void> {
