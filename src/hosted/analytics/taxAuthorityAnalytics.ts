@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { trackPortal, usePortalUsage } from './portalAnalytics';
 
 /**
- * MUT-2415 (contract 2.238.0, epic MUT-2343): the Tax Authority connection from the portal. Never a name, a number or an id
+ * MUT-2415 (contract 2.239.0, epic MUT-2343): the Tax Authority connection from the portal. Never a name, a number or an id
  * in an event; the profile id below stays in this tab.
  */
 

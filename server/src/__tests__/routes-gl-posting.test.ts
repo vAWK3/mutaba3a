@@ -42,7 +42,7 @@ describe('the phone’s writes post (MUT-1282)', () => {
     const { post, call, balances, customerId, events } = await setup(true);
     const received = await post('/v1/income', { kind: 'received', amount: '50.00', ...on, customerId, method: 'CASH' });
     expect(await balances()).toEqual({ 1100: 5000n, 4000: -5000n });
-    expect(events.events).toEqual([{ name: 'gl_entry_posted', properties: { kind: 'SOURCE', sourceType: 'payment', entries: 1 } }]);
+    expect(events.events).toEqual([{ name: 'gl_entry_posted', properties: { kind: 'source', source_type: 'payment', entries: 1 } }]);
     const owed = await post('/v1/income', { kind: 'owed', amount: '80.00', ...on, customerId });
     expect(await balances()).toEqual({ 1100: 5000n, 1300: 8000n, 4000: -13000n });
     for (const { id } of [received, owed]) await call('DELETE', `/v1/income/${id}`);

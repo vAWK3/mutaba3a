@@ -483,8 +483,9 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.234.0': '36f16895167c5e26236ff68fa0431b2cfb3136836c99bcc630fdff1505dd5b6b',
   // BAR-69 release fix: team_access_lost's trigger wording names no API path (the bundle check refuses one). Wording only; the phone's fixture must carry the same bytes.
   '2.235.0': '828ae24ae7983cb30a361bac5c7e54115fb0d74fcebaffa03385aaccfc48b329',
+  '2.238.0': '418a5465f35d79f687d8cb3b857668ad290ae3be32f86ad7f2977dad39730f61',
   // MUT-2415 (epic MUT-2343): bill_edited, bill_deleted, tax_authority_connect_started/_finished, tax_authority_disconnected; bill_created and expense_decided add the phone; new bill, to_approve and Home card values. The phone's fixture must carry the same bytes.
-  '2.238.0': 'f62dac6836eae1a59d235fb380465d9bef380bf5177535b1270d2ef233ba767b',
+  '2.239.0': 'bbaaf774c3321463146313d523cb5bc565878ecd893bbc1dac189a64b7750d60',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -886,7 +887,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       conversion_recorded: ['portal'],
       expense_group_created: ['portal'],
       bill_created: ['portal', 'ios', 'android'],
-      // MUT-2415 (contract 2.238.0, epic MUT-2343): a bill changed or deleted, and the Tax Authority connection.
+      // MUT-2415 (contract 2.239.0, epic MUT-2343): a bill changed or deleted, and the Tax Authority connection.
       bill_edited: ['portal', 'ios', 'android'],
       bill_deleted: ['portal', 'ios', 'android'],
       tax_authority_connect_started: ['portal', 'ios', 'android'],

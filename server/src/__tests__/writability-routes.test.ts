@@ -368,6 +368,8 @@ describe('the escape hatch', () => {
       'routes/customers.ts',
       // MUT-664: GET /v1/customer-balances.
       'routes/customers.ts',
+      // MUT-1452: POST /v1/close bills what is due before it closes the month.
+      'routes/month-close.ts',
       // MUT-718: a person's allocation-engine write (create, allocate, correct) bills due items first, as SYSTEM, as a session read does.
       'routes/payments.ts',
       'routes/receivables.ts',

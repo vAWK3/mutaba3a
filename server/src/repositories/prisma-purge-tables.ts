@@ -150,6 +150,7 @@ export const PURGE_PROFILE_TABLES = [
   'accounting_cards',
   'accounting_card_maps',
   // MUT-1281: the journal, lines before entries (the purge sets app.gl_purge, or the triggers refuse), before the accounts they name.
+  'gl_entry_attachments',
   'gl_lines',
   'gl_entries',
   'gl_entry_counters',

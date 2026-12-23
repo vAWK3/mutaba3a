@@ -606,7 +606,7 @@ describe('contact details step (MUT-1964)', () => {
   });
 });
 
-/** MUT-2415 (contract 2.238.0): the connection's events. The browser leaving and coming back is one attempt. */
+/** MUT-2415 (contract 2.239.0): the connection's events. The browser leaving and coming back is one attempt. */
 describe('the Tax Authority events (MUT-2415)', () => {
   const NONE = { state: 'none', connectedAt: null, until: null, environment: null, plan: { allowed: true, nextPlan: null } };
   const CONNECTED = { ...NONE, state: 'connected', connectedAt: new Date().toISOString(), until: new Date(Date.now() + 60 * 86_400_000).toISOString(), environment: 'sandbox' };

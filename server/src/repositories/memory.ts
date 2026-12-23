@@ -9196,6 +9196,12 @@ export class MemoryLedgerStore implements LedgerStore {
     closeOf: (id) => ({ closedThroughMonth: this.orgs.get(id)?.closedThroughMonth ?? null, timezone: this.orgs.get(id)?.timezone ?? 'Asia/Jerusalem' }),
     fxDaily: () => this.fxDailyRows.values(),
     representativeRates: () => this.representativeRateRows.values(),
+    owns: (organizationId, dimension, id) =>
+      ({ customerId: this.custs, vendorId: this.vendorMap, projectId: this.projs, paymentAccountId: this.paymentAccountMap })[dimension].get(id)?.organizationId === organizationId,
+    linkable: (organizationId, id) => {
+      const file = this.files.get(id);
+      return !!file && file.organizationId === organizationId && file.status === 'READY' && !file.deletedAt && !notApiFile(file.kind);
+    },
   });
   readonly taxIdentities: MemoryTaxIdentities = new MemoryTaxIdentities({
     vatIdOf: (organizationId) => this.issuerMap.get(organizationId)?.vatId ?? null,
