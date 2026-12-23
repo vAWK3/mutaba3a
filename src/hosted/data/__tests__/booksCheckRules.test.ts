@@ -140,7 +140,7 @@ describe('what the page is', () => {
   const exactOne = () => finding({ rule: 'R1', action: 'DELETE_COPY' }, 99);
 
   it('counts per kind for a free plan', () => {
-    expect(kindCountsOf({ R1: 2, R2: 1, R3: 3, R4: 4, R5: 5, R6: 1, R7: 6, R8: 2 } as Parameters<typeof kindCountsOf>[0])).toEqual({ copy: 3, profiles: 2, match: 6, unfiled: 3, noreceipt: 4, billproof: 0, billdue: 0, paywith: 0, cheque: 0, writtenoff: 0, recon: 0, detail: 6 });
+    expect(kindCountsOf({ R1: 2, R2: 1, R3: 3, R4: 4, R5: 5, R6: 1, R7: 6, R8: 2 } as Parameters<typeof kindCountsOf>[0])).toEqual({ copy: 3, profiles: 2, match: 6, unfiled: 3, noreceipt: 4, billproof: 0, billdue: 0, paywith: 0, cheque: 0, writtenoff: 0, recon: 0, books: 0, detail: 6 });
   });
 
   it('the banner says nothing for a batch still reading, not checked, or with nothing to say', () => {

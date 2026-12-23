@@ -1,3 +1,4 @@
+import { auditLedger, type LedgerFacts } from '../general-ledger/audit.js';
 import { assertBalanced, syncSources, type JournalTx, type SyncOptions, type SyncResult } from '../general-ledger/engine.js';
 import { rateFor } from '../general-ledger/fx.js';
 import type { ManualJournalTx } from '../general-ledger/manual.js';
@@ -36,6 +37,10 @@ export class MemoryJournal implements MemoryJournalPort {
     }
   }
 
+  audit(organizationId: string): Promise<LedgerFacts | null> {
+    return auditLedger(this.#tx(), this.posting, organizationId);
+  }
+
   /** MUT-1286: all or nothing, like `sync`. */
   async manual<T>(organizationId: string, work: (tx: ManualJournalTx) => Promise<T>): Promise<T> {
     const kept = [...this.#of(organizationId)];
@@ -67,6 +72,11 @@ export class MemoryJournal implements MemoryJournalPort {
       lock: async (organizationId) => this.ledger.facts.closeOf(organizationId),
       chart: (organizationId) => this.ledger.read(organizationId),
       liveEntry: async (organizationId, ref) => sourced(organizationId, ref).find((e) => !this.#reversalOf(organizationId, e.id)) ?? null,
+      liveEntries: async (organizationId) => this.#of(organizationId).filter((e) => e.kind === 'SOURCE' && e.sourceType !== null && !this.#reversalOf(organizationId, e.id)),
+      originalTotals: async (organizationId, accountIds) =>
+        this.#of(organizationId).flatMap((e) => e.lines).filter((l) => accountIds.includes(l.accountId)).map((l) => ({
+          accountId: l.accountId, currency: l.originalCurrency, debitMinorOriginal: l.debitMinor > 0n ? l.originalMinor : 0n, creditMinorOriginal: l.creditMinor > 0n ? l.originalMinor : 0n,
+        })),
       postings: async (organizationId, ref) => sourced(organizationId, ref).length,
       insert: async (draft) => {
         assertBalanced(draft.lines);

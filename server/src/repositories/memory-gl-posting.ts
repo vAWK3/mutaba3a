@@ -22,6 +22,7 @@ function memoryRecordFinder(rows: MemoryMoneyRows): RecordFinder {
   };
   const matches = (by: object) => (row: object) => Object.entries(by).every(([key, value]) => (row as Record<string, unknown>)[key] === value);
   return {
+    refs: async (o) => TYPES_OF.flatMap(([table, types]) => [...(rows[table] as ReadonlyMap<string, { id: string; organizationId: string }>).values()].filter((r) => r.organizationId === o).flatMap((row) => types.map((type) => ({ type, id: row.id })))),
     receivable: async (o, id) => live(rows.receivables, o, id),
     payment: async (o, id) => one(rows.payments, o, id),
     allocations: async (o, by) => of(rows.allocations, o, matches(by)),
@@ -54,10 +55,14 @@ const TYPES_OF: ReadonlyArray<[Exclude<keyof MemoryMoneyRows, 'allocations' | 'b
  * puts the money rows back. Postgres notes only the rows a transaction wrote (prisma-gl-posting.ts); the rules, the reader
  * and the engine are the same. Never imported by local mode (P2).
  */
+export function memoryJournalOf(store: MemoryLedgerStore): MemoryJournal {
+  return new MemoryJournal(store.generalLedger, { rules: POSTING_RULES, reader: sourceReader(memoryRecordFinder(store.moneyRows())) });
+}
+
 export function enableMemoryPosting(store: MemoryLedgerStore, options: { now?: () => Date; onPosted?: (organizationId: string, result: SyncResult) => void } = {}): void {
   const now = options.now ?? (() => new Date());
   const rows = store.moneyRows();
-  const journal = new MemoryJournal(store.generalLedger, { rules: POSTING_RULES, reader: sourceReader(memoryRecordFinder(rows)) });
+  const journal = memoryJournalOf(store);
   store.generalLedger.journal = journal;
   const running = new AsyncLocalStorage<true>();
 

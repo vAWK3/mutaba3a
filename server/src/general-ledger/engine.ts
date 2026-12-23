@@ -34,7 +34,18 @@ export interface JournalTx {
   postings(organizationId: string, ref: SourceRef): Promise<number>;
   /** Inserts it with the next number of its year. */
   insert(draft: GlEntryDraft): Promise<GlEntry>;
+  /** MUT-1284: every record's SOURCE entry that no reversal undid. */
+  liveEntries(organizationId: string): Promise<GlEntry[]>;
+  /** MUT-1284: debits and credits of these accounts in their lines' original currencies, over all dates. */
+  originalTotals(organizationId: string, accountIds: readonly string[]): Promise<OriginalTotal[]>;
   rate(from: Currency, home: Currency, date: string): Promise<PostingRate | null>;
+}
+
+export interface OriginalTotal {
+  accountId: string;
+  currency: string;
+  debitMinorOriginal: bigint;
+  creditMinorOriginal: bigint;
 }
 
 export interface SyncOptions {
@@ -82,7 +93,7 @@ function accountIdOf(chart: Chart, to: AccountChoice): string {
 }
 
 /** The proposal in home currency, balanced. Null: a rate it needs was never stored. */
-async function linesOf(tx: JournalTx, chart: Chart, home: Currency, proposal: Proposal): Promise<GlLine[] | null> {
+export async function linesOf(tx: JournalTx, chart: Chart, home: Currency, proposal: Proposal): Promise<GlLine[] | null> {
   const rates = new Map<string, { rate: string; source: string; date: string | null } | null>();
   const rateOf = async (currency: string) => {
     if (proposal.fixedRate) return proposal.fixedRate;
