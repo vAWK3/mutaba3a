@@ -236,6 +236,14 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/components/MalafatMembersSection.tsx': { auto: 1 },
   'src/hosted/pages/connect/ConsentPage.tsx': { ltr: 1, auto: 3 }, // MUT-2237: the step count (the host is FSI-isolated in its sentence); the client's name on each step
   'src/hosted/pages/firm-invite/JoinFirmPage.tsx': { auto: 1, ltr: 2 }, // MUT-1130: the invitee's name; the invited email and the password fields
+  // MUT-1288: the accountant's ledger views. Account names, memos, event references and the typed text take their own direction (D).
+  'src/hosted/pages/ledger/AccountsDrawer.tsx': { auto: 2 },
+  'src/hosted/pages/ledger/CloseDrawer.tsx': { auto: 1 },
+  'src/hosted/pages/ledger/HeldEventsDrawer.tsx': { auto: 2 },
+  'src/hosted/pages/ledger/Journal.tsx': { auto: 1 },
+  'src/hosted/pages/ledger/LedgerDrawer.tsx': { auto: 4 },
+  'src/hosted/pages/ledger/ManualEntryDrawer.tsx': { auto: 1 },
+  'src/hosted/pages/ledger/Reports.tsx': { auto: 1 },
   'src/hosted/pages/members/InviteDrawer.tsx': { ltr: 1 }, // MUT-1130: the invited email
   'src/hosted/pages/members/MemberRow.tsx': { auto: 1 }, // MUT-1130: a member's name
   'src/hosted/pages/operator/OperatorAccountsPage.tsx': { ltr: 1, auto: 2 }, // MUT-527: each row's address; the search field (an address or a name) and each row's name

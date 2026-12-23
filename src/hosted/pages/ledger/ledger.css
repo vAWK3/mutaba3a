@@ -50,8 +50,8 @@
 .hp-gl-draft-totals dd { margin: 0; }
 
 .hp-gl-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: var(--space-6); align-items: start; }
-.hp-gl-two h3, .hp-gl-maps h3 { margin: 0 0 var(--space-3); font-size: var(--text-body); font-weight: var(--weight-semibold); }
-.hp-gl-maps h4 { margin: 0; font-size: var(--text-label); font-weight: var(--weight-medium); color: var(--muted); }
+.hp-gl-two h3, .hp-gl-maps h3 { margin: 0 0 var(--space-3); font-size: var(--text-body); font-weight: var(--weight-bold); }
+.hp-gl-maps h4 { margin: 0; font-size: var(--text-label); font-weight: var(--weight-normal); color: var(--muted); }
 .hp-gl-maps { display: flex; flex-direction: column; gap: var(--space-2); margin-block-end: var(--space-4); }
 .hp-gl-map { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; align-items: center; gap: var(--space-2); }
 .hp-gl-held-list, .hp-gl-years { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
