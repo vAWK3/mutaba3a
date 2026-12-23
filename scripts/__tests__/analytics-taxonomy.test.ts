@@ -484,6 +484,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   // BAR-69 release fix: team_access_lost's trigger wording names no API path (the bundle check refuses one). Wording only; the phone's fixture must carry the same bytes.
   '2.235.0': '828ae24ae7983cb30a361bac5c7e54115fb0d74fcebaffa03385aaccfc48b329',
   '2.238.0': '418a5465f35d79f687d8cb3b857668ad290ae3be32f86ad7f2977dad39730f61',
+  // MUT-2423 (epic MUT-2343): brand_logo_changed (action, place, shrunk) on the phone. The phone's fixture must carry the same bytes.
+  '2.239.0': 'e983ed9d0bf3c591fff3b1aff9b65c0608d946a3b6bb930880a95dc7eaaf8f31',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -867,6 +869,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       brand_page_layout_opened: ['portal', 'ios', 'android'],
       brand_page_layout_saved: ['portal', 'ios', 'android'],
       brand_page_layout_reset: ['portal', 'ios', 'android'],
+      brand_logo_changed: ['ios', 'android'],
       member_invited: ['portal'],
       invite_accepted: ['portal', 'ios', 'android'],
       // MUT-1099 / MUT-1100: co-owners and the handover (portal and phone).
