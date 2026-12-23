@@ -38,6 +38,8 @@ export const PLAN_LIMIT_KEYS = {
   accountantMessagesPerMonth: 'mtb3a.accountant_messages_per_month',
   documentSmsPerMonth: 'mtb3a.document_sms_per_month',
   savedItemsMax: 'mtb3a.saved_items',
+  budgetLinesMax: 'mtb3a.budget_lines',
+  budgetYears: 'mtb3a.budget_years',
 } as const satisfies Record<LimitField, string>;
 
 /** The owner's operator grants that say what a profile may do, by key. Denials and per-person switches are not items. */

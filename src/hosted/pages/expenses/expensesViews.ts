@@ -14,6 +14,8 @@ export interface ExpenseViewFacts {
   toClear?: number | null;
   /** MUT-2070 (layout C): a business profile with `business_terms` that reads bills. Documents then replaces Bills and Receipts. */
   documents?: boolean;
+  /** MUT-1519 (ADR-743, G1): the profile has an approved budget for this month, so spending by category has something to be read against. */
+  budget?: boolean;
 }
 
 export interface ExpenseViewChip {
@@ -27,6 +29,7 @@ export function expenseViewChips(facts: ExpenseViewFacts, active?: ExpenseView |
     return [
       ...(facts.library ? [{ value: 'review' as const, ...(facts.toReview > 0 ? { count: facts.toReview } : {}) }] : []),
       { value: 'documents' as const },
+      ...(facts.budget ? [{ value: 'categories' as const }] : []),
       ...(facts.needs !== null && facts.needs > 0 ? [{ value: 'needs' as const, count: facts.needs }] : []),
       ...(toClear !== null && (toClear > 0 || active === 'clear') ? [{ value: 'clear' as const, ...(toClear > 0 ? { count: toClear } : {}) }] : []),
     ];
@@ -35,6 +38,7 @@ export function expenseViewChips(facts: ExpenseViewFacts, active?: ExpenseView |
     ...(facts.library ? [{ value: 'review' as const, ...(facts.toReview > 0 ? { count: facts.toReview } : {}) }] : []),
     ...(facts.bills ? [{ value: 'bills' as const }] : []),
     { value: 'receipts' as const },
+    ...(facts.budget ? [{ value: 'categories' as const }] : []),
     ...(facts.needs !== null && facts.needs > 0 ? [{ value: 'needs' as const, count: facts.needs }] : []),
     // Hidden at 0; it stays while it is the open view, so the last cheque leaving shows "Nothing to clear." rather than a vanished page.
     ...(toClear !== null && (toClear > 0 || active === 'clear') ? [{ value: 'clear' as const, ...(toClear > 0 ? { count: toClear } : {}) }] : []),

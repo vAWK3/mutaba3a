@@ -15,7 +15,7 @@ export type NotificationDestination =
   | null;
 
 /** The reminders the server pushes, worded as the push (ADR-531); an unknown kind from a newer server has no sentence. */
-const REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'business_paper_expiring'] as const;
+const REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'business_paper_expiring', 'budget_ready'] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 export const isReminderKind = (value: string | null): value is ReminderKind => REMINDER_KINDS.includes(value as ReminderKind);
@@ -41,6 +41,9 @@ export function destinationOf(item: NotificationItem): NotificationDestination {
     case 'document':
       if (!profileId) return null;
       return { kind: 'page', to: target.documentId ? `/p/${profileId}/documents/issued/${target.documentId}` : `/p/${profileId}/documents` };
+    // MUT-1515: a budget waiting for the owner's approval.
+    case 'budget':
+      return profileId ? { kind: 'page', to: `/p/${profileId}/budget` } : null;
     // MUT-2012: a business paper about to expire opens the profile's Business papers section (MUT-2224).
     case 'business_papers':
       return profileId ? { kind: 'page', to: profilePagePath(profileId, profileId, 'papers') } : null;

@@ -30,6 +30,8 @@ export const GRANTABLE_FLAGS = {
   how_to_pay: 'howToPay',
   // MUT-2257 (epic MUT-2250): the accountant review desk (REVIEW_DESK), granted with the reviewer role.
   review_desk: 'reviewDesk',
+  // MUT-1515 (epic MUT-1513): budgets (BUDGET).
+  budget: 'budget',
 } as const satisfies Partial<Record<Feature, keyof AppEnv['Variables']>>;
 
 export type GrantableFeature = keyof typeof GRANTABLE_FLAGS;

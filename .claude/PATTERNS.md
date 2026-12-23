@@ -3257,3 +3257,6 @@ A new mail template is added to `TEMPLATE_IDS` and to `MAIL_KINDS` in `server/sr
 
 ## Derived records follow by desired state, not by event (MUT-1281, ADR-564)
 When one record must follow another (a journal entry follows an income), write one pure rule from the record's current state to what should exist, keep a digest of the last result, and post the difference. Create, edit, delete and replay share that path, and running it twice changes nothing.
+
+## A QA spec answered by the server's own app (MUT-1513)
+When a flow's outcome is arithmetic the server does (a budget against the books), do not write a stub that repeats the arithmetic. `qa/support/budgetServer.ts` starts the real Hono app in process over the memory store and answers the page's `/v1` calls, so the recorded flow checks the real rules. Use the hand-written stubs in `portalApi.ts` where the screen is what is under test.

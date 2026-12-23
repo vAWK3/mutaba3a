@@ -496,6 +496,11 @@ function addGroupProjects(snapshot: StoredSnapshot): StoredSnapshot {
   return { ...snapshot, maps: { ...snapshot.maps, groupProjects: new Map<string, GroupProjectRecord>() } };
 }
 
+/** MUT-1515 (ADR-743), 46 → 47: budgets, none on a device yet. */
+function addBudgets(snapshot: StoredSnapshot): StoredSnapshot {
+  return { ...snapshot, maps: { ...snapshot.maps, budgets: new Map(), budgetLines: new Map(), budgetLineChanges: new Map(), budgetSettings: new Map() } };
+}
+
 /**
  * MUT-1456 (ADR-475): once projects are on, every live expense group on the device becomes a project with no customer and
  * its members join it, by the rules of the server's step (`server/src/projects/groups-to-projects.ts`). Not a format
@@ -580,6 +585,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { from: 43, to: 44, migrate: addMoneyOwner },
   { from: 44, to: 45, migrate: addChequeReturn },
   { from: 45, to: 46, migrate: addGroupProjects },
+  { from: 46, to: 47, migrate: addBudgets },
 ];
 
 /**

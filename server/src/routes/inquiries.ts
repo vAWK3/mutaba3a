@@ -33,7 +33,7 @@ export interface InquiryRouteTools {
   detailOf: (thread: ConversationThreadRecord, access: ThreadAccess, userId: string) => Promise<z.infer<typeof ThreadDetailSchema>>;
 }
 
-const SINCE = 'Since 1.560.0-mut1563.';
+const SINCE = 'Since 1.562.0-mut1563.';
 const error = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 const ok = <T extends z.ZodTypeAny>(description: string, schema: T) => ({ description, content: { 'application/json': { schema } } });
 const personErrors = { 401: error('No valid session'), 404: error('Not found') };

@@ -76,6 +76,9 @@ import { ShareLinkPage } from './pages/share-link/ShareLinkPage';
 import { StatementLinkPage } from './pages/statement-link/StatementLinkPage';
 import { QuoteLinkPage } from './pages/quote-link/QuoteLinkPage';
 import { BusinessPaperLinkPage } from './pages/business-paper-link/BusinessPaperLinkPage';
+import { isSubmitter } from './data/roleAccess';
+import { BudgetPage } from './pages/budget/BudgetPage';
+import { BUDGET_FEATURE, parseBudgetSearch } from './pages/budget/budgetRules';
 import { PriceListPage } from './pages/price-list/PriceListPage';
 import { priceListOn } from './data/priceList';
 import { ClientBooksPage } from './pages/client-books/ClientBooksPage';
@@ -426,6 +429,23 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     validateSearch: parseDocuments,
     component: function Documents() {
       return <DocumentsPage filters={omitShellOverlay(documentsRoute.useSearch())} setFilters={useReplaceSearch()} />;
+    },
+  });
+
+  /** MUT-1518 (ADR-743): the Budget page, from ✦ More. */
+  const budgetRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/budget',
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseBudgetSearch(raw) }),
+    component: function BudgetRoute() {
+      const profile = useProfile();
+      const me = useMeOrNull();
+      const setSearch = useReplaceSearch();
+      if (!me) return null;
+      // Off for the person, or a submitter (no money summaries): the address goes Home.
+      if (!me.user.features.includes(BUDGET_FEATURE) || isSubmitter(profile)) return <Navigate to={`/p/${profile.id}`} replace />;
+      return <BudgetPage key={profile.id} profile={profile} search={parseBudgetSearch(budgetRoute.useSearch() as Raw)} setSearch={setSearch as never} />;
     },
   });
 
@@ -1238,6 +1258,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         approvalRoute,
         conversionsRoute,
         priceListRoute,
+    budgetRoute,
         ...youRoutes.map((route) => route.inProfile),
         ...settingsRoutes.map((route) => route.inProfile),
         ...youProfilesRedirects.map((route) => route.inProfile),

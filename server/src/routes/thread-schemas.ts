@@ -59,7 +59,7 @@ export const ThreadMessageSchema = z
 export const ThreadSummarySchema = z
   .object({
     id: Uuid,
-    kind: z.enum(['accountant', 'document_inquiry']).openapi({ description: 'document_inquiry (since 1.560.0-mut1563): a question about one record, listed only when asked for with `kinds`.' }),
+    kind: z.enum(['accountant', 'document_inquiry']).openapi({ description: 'document_inquiry (since 1.562.0-mut1563): a question about one record, listed only when asked for with `kinds`.' }),
     inquiry: InquirySchema.optional().openapi({ description: 'MUT-1563: present on a document_inquiry.' }),
     profileId: Uuid,
     accountantUserId: Uuid.nullable().openapi({ description: "Null once the accountant's account is gone." }),
@@ -101,7 +101,7 @@ const kindsField = z
   .optional()
   .transform((v) => (v === undefined ? undefined : v.split(',')))
   .pipe(z.array(z.enum(THREAD_KINDS)).min(1).optional())
-  .openapi({ param: { name: 'kinds', in: 'query' }, type: 'string', description: 'Comma-separated: accountant, document_inquiry. Absent = accountant. Since 1.560.0-mut1563.' });
+  .openapi({ param: { name: 'kinds', in: 'query' }, type: 'string', description: 'Comma-separated: accountant, document_inquiry. Absent = accountant. Since 1.562.0-mut1563.' });
 
 export const ThreadListQuerySchema = z.object({
   profileId: Uuid.openapi({ param: { name: 'profileId', in: 'query' } }),
@@ -111,7 +111,7 @@ export const ThreadListQuerySchema = z.object({
 });
 
 export const AccountantInboxItemSchema = z
-  .object({ id: Uuid, kind: z.enum(['accountant', 'document_inquiry']).optional().openapi({ description: 'Since 1.560.0-mut1563.' }), inquiry: InquirySchema.optional(), profileId: Uuid, profileName: z.string(), lastMessageAt: Iso, unread: z.boolean(), lastFrom: z.enum(['client', 'accountant']).openapi({ description: 'Who wrote last; accountant means waiting on the client.' }) })
+  .object({ id: Uuid, kind: z.enum(['accountant', 'document_inquiry']).optional().openapi({ description: 'Since 1.562.0-mut1563.' }), inquiry: InquirySchema.optional(), profileId: Uuid, profileName: z.string(), lastMessageAt: Iso, unread: z.boolean(), lastFrom: z.enum(['client', 'accountant']).openapi({ description: 'Who wrote last; accountant means waiting on the client.' }) })
   .openapi('AccountantInboxItem');
 
 export const AccountantInboxSchema = z.object({ threads: z.array(AccountantInboxItemSchema), nextCursor: z.string().nullable() }).openapi('AccountantInbox');

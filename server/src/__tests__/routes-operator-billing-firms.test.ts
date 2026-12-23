@@ -133,7 +133,7 @@ describe('MUT-462 feature flags on an account', () => {
       // Epic MUT-2005 (saved_items, customer_reminders, quote_accept, business_papers, repeat_documents, contact_import, list_export), MUT-2057/MUT-2017 IQR (issued_iqr, iqr_reader) and MUT-2274 (how_to_pay): each flag an operator may grant.
       'saved_items', 'customer_reminders', 'quote_accept', 'business_papers', 'repeat_documents', 'contact_import', 'list_export', 'issued_iqr', 'iqr_reader', 'how_to_pay',
       // MUT-2257 (ADR-661): the review desk, granted with the reviewer role.
-      'review_desk',
+      'review_desk', 'budget',
     ]);
 
     const on = await send(h, 'PUT', accountPath(p.id, 'features/agent_access'), op.token);

@@ -204,6 +204,7 @@ An API key still implies its organization, and no API-key request accepts an org
 | bills | bills:read, bills:write | /v1/bills*, /v1/bill-payments*, /v1/summaries/payables | none | read-write | USER | device |
 | people | people:read, people:write | /v1/people/* | read-write | none | — | device |
 | ledger | ledger:read, ledger:write | /v1/ledger/* | none | none | — | device |
+| budgets | budgets:read, budgets:write | /v1/budgets*, /v1/budget-lines*, /v1/profile/fiscal-year | none | read-write | USER | device |
 | entitlements | entitlements:read, entitlements:grant | /v1/entitlements* | read-write | read | — | device |
 <!-- writability-matrix:end -->
 

@@ -7592,5 +7592,194 @@
     "section": "Collections (MUT-2321)",
     "personal": "shared",
     "note": "Pause reason; «خطة» stays out per the plan-word rule."
+  },
+  {
+    "id": "budget",
+    "en": "Budget",
+    "ar": "الموازنة",
+    "he": "תקציב",
+    "register": "common",
+    "official": "none: MUT-1513",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "ar": [],
+      "en": [],
+      "he": []
+    },
+    "section": "Budget (MUT-1513)",
+    "personal": "shared",
+    "note": "What a profile plans for a financial year. Basel 2026-12-19: never «الميزانية» (balance sheet), never Plan (the subscription)."
+  },
+  {
+    "id": "budget-line",
+    "en": "Line",
+    "ar": "بند",
+    "he": "סעיף",
+    "register": "common",
+    "official": "none: MUT-1513",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Budget (MUT-1513)",
+    "personal": "shared",
+    "note": "One planned amount on a budget. Draft until Basel approves."
+  },
+  {
+    "id": "budget-draft",
+    "en": "Draft",
+    "ar": "مسودة",
+    "he": "טיוטה",
+    "register": "common",
+    "official": "none: MUT-1513",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Budget (MUT-1513)",
+    "personal": "shared",
+    "note": "A budget no owner approved yet. Draft until Basel approves."
+  },
+  {
+    "id": "not-budgeted",
+    "en": "Not budgeted",
+    "ar": "خارج الموازنة",
+    "he": "מחוץ לתקציב",
+    "register": "common",
+    "official": "none: MUT-1513",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Budget (MUT-1513)",
+    "personal": "shared",
+    "note": "Spent or received with no line that month. Draft until Basel approves."
+  },
+  {
+    "id": "every-month",
+    "en": "Every month",
+    "ar": "كل شهر",
+    "he": "כל חודש",
+    "register": "common",
+    "official": "none: MUT-1513",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Budget (MUT-1513)",
+    "personal": "shared",
+    "note": "Budget group: an amount in each month. Draft until Basel approves."
+  },
+  {
+    "id": "not-every-month",
+    "en": "Not every month",
+    "ar": "ليس كل شهر",
+    "he": "לא כל חודש",
+    "register": "common",
+    "official": "none: MUT-1513",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Budget (MUT-1513)",
+    "personal": "shared",
+    "note": "Budget group: amounts in some months only. Draft until Basel approves."
+  },
+  {
+    "id": "between-your-profiles",
+    "en": "Between your profiles",
+    "ar": "بين ملفاتك",
+    "he": "בין הפרופילים שלך",
+    "register": "common",
+    "official": "none: MUT-1513",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Budget (MUT-1513)",
+    "personal": "shared",
+    "note": "Money planned from one of a person’s profiles to another; no verb, «تحويل» means conversion or a bank transfer. Draft until Basel approves."
+  },
+  {
+    "id": "financial-year",
+    "en": "Financial year",
+    "ar": "السنة المالية",
+    "he": "שנת הכספים",
+    "register": "common",
+    "official": "none: MUT-1513",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Budget (MUT-1513)",
+    "personal": "shared",
+    "note": "Twelve months from the profile’s start month. Draft until Basel approves."
+  },
+  {
+    "id": "over-budget",
+    "en": "Over by {amount}",
+    "ar": "تجاوز {amount}",
+    "he": "חריגה של {amount}",
+    "register": "common",
+    "official": "none: MUT-1513",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Budget (MUT-1513)",
+    "personal": "shared",
+    "note": "Shown only when a line is over. Draft until Basel approves."
   }
 ]

@@ -191,7 +191,7 @@ export const parseExpensesPage = (raw: Raw): ExpensesPageSearch => ({ ...parseEx
  * receipts wait, else Receipts. Receipts is the expenses list, `?layout=grid` its receipts gallery (MUT-1331). Each view
  * keeps the search of the list it was: the gallery's, the bills', the expenses' with their drawers.
  */
-export const EXPENSE_VIEWS = ['review', 'documents', 'bills', 'receipts', 'needs', 'clear'] as const;
+export const EXPENSE_VIEWS = ['review', 'documents', 'bills', 'receipts', 'needs', 'clear', 'categories'] as const;
 export type ExpenseView = (typeof EXPENSE_VIEWS)[number];
 export const EXPENSE_LAYOUTS = ['grid'] as const;
 
@@ -199,10 +199,11 @@ export const EXPENSE_LAYOUTS = ['grid'] as const;
 export const EXPENSE_DOC_STATES = ['all', 'to-pay', 'paid'] as const;
 export type ExpenseDocState = (typeof EXPENSE_DOC_STATES)[number];
 
-export type ExpensesViewSearch = { view?: ExpenseView; layout?: 'grid'; state?: ExpenseDocState } & ExpensesPageSearch & ReceiptsPageSearch & BillsPageSearch;
+export type ExpensesViewSearch = { view?: ExpenseView; layout?: 'grid'; state?: ExpenseDocState; /** MUT-1519: By category's month. */ month?: string } & ExpensesPageSearch & ReceiptsPageSearch & BillsPageSearch;
 export function parseExpensesViewPage(raw: Raw): ExpensesViewSearch {
   const view = oneOf(raw.view, EXPENSE_VIEWS);
   const layout = oneOf(raw.layout, EXPENSE_LAYOUTS);
+  if (view === 'categories') return compact({ view, month: typeof raw.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(raw.month) ? raw.month : undefined }) as ExpensesViewSearch;
   const own =
     view === 'bills'
       ? parseBillsPage(raw)

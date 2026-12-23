@@ -4,6 +4,7 @@ import { NeedsReceiptPage } from '../statements/NeedsReceiptPage';
 import { BillsPage } from '../views/BillsList';
 import { ExpensesList } from '../views/ExpensesList';
 import { ReceiptsGallery } from '../views/ReceiptsGallery';
+import { ExpenseCategoriesPage } from './ExpenseCategoriesPage';
 import { ToClearPage } from './ToClearPage';
 import { useExpenseViewFacts } from './useExpenseViewFacts';
 import { expenseViewShown, legacyDocumentState } from './expensesViews';
@@ -51,6 +52,7 @@ export function ExpensesPage({ search, setSearch }: ExpensesPageProps) {
   }
   if (view === 'bills') return <BillsPage search={rest as BillsPageSearch} setSearch={keep} />;
   if (view === 'clear') return <ToClearPage />;
+  if (view === 'categories') return <ExpenseCategoriesPage month={search.month} setMonth={(month) => setSearch({ view: 'categories', month })} />;
   if (view === 'needs') return <NeedsReceiptPage search={rest as NeedsPageSearch} setSearch={keep} />;
   return <ExpensesList filters={rest as ExpensesPageSearch} setFilters={keep} />;
 }
