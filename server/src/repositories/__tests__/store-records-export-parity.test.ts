@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { lockDbSweep } from '../../test/db-sweep-lock.js';
 import { MemoryLedgerStore } from '../memory.js';
 import { PrismaLedgerStore } from '../prisma.js';
 import type { LedgerStore, ProfileExportField } from '../ports.js';
@@ -135,7 +136,15 @@ if (!url) {
   });
 } else {
   const prisma = PrismaLedgerStore.connect(url);
-  afterAll(() => prisma.disconnect());
+  // MUT-372: the personal-categories backfill test sweeps every personal profile, including this file's; take turns with it.
+  let releaseSweep: () => Promise<void>;
+  beforeAll(async () => {
+    releaseSweep = await lockDbSweep(url);
+  }, 150_000);
+  afterAll(async () => {
+    await releaseSweep?.();
+    await prisma.disconnect();
+  });
 
   describe('Prisma records export parity (MUT-325)', () => {
     it('reads every profile field and the inbox exactly as the memory store holds them', async () => {
