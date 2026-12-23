@@ -7217,6 +7217,7 @@ export class PrismaLedgerStore implements LedgerStore {
               suggested: input.suggested ? (input.suggested as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
               ...(input.captureHint ? { captureHint: input.captureHint } : {}),
               ...(input.uploadBatchId ? { uploadBatchId: input.uploadBatchId } : {}),
+              ...(input.source ? { source: input.source } : {}),
               storageKey: '',
               status: 'PENDING_UPLOAD',
               createdAt: at,

@@ -7876,7 +7876,8 @@ export interface ReceiptReadState {
 }
 
 /** MUT-1073 (epic MUT-1067): how a receipt arrived. */
-export type ReceiptSource = 'UPLOAD' | 'EMAIL';
+/** MUT-1337: `PHONE` = started by a device session (the phone app). Not backfilled. */
+export type ReceiptSource = 'UPLOAD' | 'EMAIL' | 'PHONE';
 
 /**
  * MUT-1009: an OCR total under the re-check threshold, read again by the AI. `replaced`: the AI's total differed and its
@@ -8002,6 +8003,8 @@ export interface CreateExpenseReceiptInput {
   captureHint?: ReceiptCaptureHint;
   /** MUT-1092: the upload batch the client says this belongs to. */
   uploadBatchId?: string | null;
+  /** MUT-1337: who started it; absent = UPLOAD. */
+  source?: 'UPLOAD' | 'PHONE';
 }
 
 export interface ReceiptLibraryFilter {

@@ -177,7 +177,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.555.0-mut2053
+  version: 1.556.0-mut1337
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -18517,7 +18517,8 @@ components:
           enum:
             - upload
             - email
-          description: "MUT-1075: how it arrived: `email` when it was filed from a forwarded email (MUT-1073), `upload` otherwise. Since 1.266.0-mut1075."
+            - phone
+          description: "MUT-1075: how it arrived: `email` when it was filed from a forwarded email (MUT-1073), `phone` when the phone app started it (MUT-1337, since 1.556.0-mut1337; receipts before that stay `upload`), `upload` otherwise. Clients treat a value they do not know as `upload`. Since 1.266.0-mut1075."
         documentKind:
           allOf:
             - $ref: "#/components/schemas/ReceiptDocumentKind"

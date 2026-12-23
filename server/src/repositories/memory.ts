@@ -8448,6 +8448,7 @@ export class MemoryLedgerStore implements LedgerStore {
         // MUT-441: server-only, so only when sent: a local-mode record keeps the local records format (MUT-436's pattern).
         ...(input.captureHint ? { captureHint: input.captureHint } : {}),
         ...(input.uploadBatchId ? { uploadBatchId: input.uploadBatchId } : {}),
+        ...(input.source ? { source: input.source } : {}),
       };
       this.expReceipts.set(record.id, record);
       return { ...record };

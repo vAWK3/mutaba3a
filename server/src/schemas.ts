@@ -6492,7 +6492,7 @@ export const ExpenseReceiptSchema = z
     createdAt: z.string().datetime(),
     completedAt: z.string().datetime().nullable(),
     uploadBatchId: uuid.nullable().openapi({ description: 'MUT-1092: the batch id the upload was sent with; null when it had none. Since 1.245.0-mut1092.' }),
-    source: z.enum(['upload', 'email']).openapi({ description: 'MUT-1075: how it arrived: `email` when it was filed from a forwarded email (MUT-1073), `upload` otherwise. Since 1.266.0-mut1075.' }),
+    source: z.enum(['upload', 'email', 'phone']).openapi({ description: 'MUT-1075: how it arrived: `email` when it was filed from a forwarded email (MUT-1073), `phone` when the phone app started it (MUT-1337, since 1.556.0-mut1337; receipts before that stay `upload`), `upload` otherwise. Clients treat a value they do not know as `upload`. Since 1.266.0-mut1075.' }),
     documentKind: ReceiptDocumentKindSchema.nullable().openapi({ description: 'MUT-1421: what kind of document it is, from its title (the reader) or as a person set it; null = not read (no chip). Since 1.352.0-mut1421.' }),
     documentKindSource: z.enum(['READER', 'PERSON']).nullable().openapi({ description: 'MUT-1421: who set `documentKind`. A PERSON value is never overwritten by a read.' }),
     aiSkipped: z.enum(['limit']).nullable().optional().openapi({ description: "MUT-1647: `limit` when the AI fallback was not asked for this receipt because the payer's AI reads for the week or the month were used up (the fields it left empty are for the person to type; the review says when the reads come back); null otherwise, including when the person never turned AI reading on. Additive since 1.456.0-mut1647." }),

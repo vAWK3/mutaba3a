@@ -1,3 +1,8 @@
+## 2026-12-23 - MUT-1337: receipts started by the phone are `phone` (epic MUT-1371), API 1.556.0-mut1337
+- What: a receipt started by a device session (library start and expense-receipt start) is stored `PHONE` and serialised `source: "phone"` on the list item, the detail and the expense's receipts; portal, Malafat, MCP and agents stay `upload`, email stays `email`. Additive enum value, nothing backfilled, no migration (`VarChar(8)`); clients treat an unknown value as `upload`. The portal and the zip index treat `phone` as `upload` (no mark, no filter).
+- Why: MUT-2181 learns portal-or-phone habits from the source. No filter now (Basel, 2026-12-06).
+- Files: server/src/routes/receipt-source.ts, routes/{receipts,expenses}.ts, expenses/receipts-compose.ts, repositories/{ports,memory,prisma}.ts, serializers.ts, schemas.ts, app.ts, openapi/openapi.yaml, src/hosted/api/schema.d.ts, __tests__/routes-receipts-source.test.ts
+
 ## 2026-12-23 - MUT-2054: the portal's Weekly guide switch and its mail-off page (epic MUT-2048)
 - What: You › Notifications nests Weekly guide under Marketing email where the server answers `weeklyGuide` (else the Product news row stays); `/mail-off?mail=weekly-guide` also offers "Stop all marketing mail". Analytics 2.250.0: `mail_prefs_changed` gains `weekly_guide`, `phone_settings` and the phone apps.
 - Why: the weekly guide must be stoppable without losing product news, and all marketing mail stoppable from the mail.

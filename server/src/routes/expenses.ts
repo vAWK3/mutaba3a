@@ -4,6 +4,7 @@ import { expenseBackingFor } from '../expenses/backing-load.js';
 import { spendCreditsBetween, withSpendCredits } from '../summaries/spend-credits.js';
 import { auditCheque, chequeFromBody, chequeOf, serializeCheque, type ChequeBody } from '../cheques/service.js';
 import { requestUsage } from '../usage/request.js';
+import { receiptSourceOf } from './receipt-source.js';
 import { removeThumbnail } from '../receipts/thumbnails/keys.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
@@ -132,7 +133,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
 
   function receiptActor(c: Context<AppEnv>): ReceiptActor {
     const { organization, user } = sessionAuth(c);
-    return { organization, userId: user.id, requestId: c.get('requestId'), now: c.get('now')(), audit: (...args) => audit(c, ...args), usage: options.metering ? requestUsage(store, c, organization) : undefined, canUpgrade: c.get('planCheckout') };
+    return { organization, userId: user.id, requestId: c.get('requestId'), now: c.get('now')(), audit: (...args) => audit(c, ...args), usage: options.metering ? requestUsage(store, c, organization) : undefined, canUpgrade: c.get('planCheckout'), source: receiptSourceOf(c) };
   }
 
   async function mustGet(organizationId: string, id: string): Promise<ExpenseRecord> {
