@@ -492,6 +492,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.243.0': 'efa50fda18ad1fb2f8ccee5bb0dadc2daccbc4128b30b00ae793087a695836ae',
   // MUT-1288 (epic MUT-1277): the ledger views' seven events (portal); more_item_opened.item gains ledger.
   '2.244.0': '917b4948b5b81ff3973e5d2248760dacc8ad73c85712abe950ea47f085369202',
+  // MUT-2415 (epic MUT-2343): bill_edited, bill_deleted, tax_authority_connect_started/_finished, tax_authority_disconnected; bill_created and expense_decided add the phone; new bill, to_approve and Home card values. The phone's fixture must carry the same bytes.
+  '2.245.0': 'bcc56decb6147e2385a12caf5c18b7a11e7d31ca9bfc6596fd8e57fd2c9fef97',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -839,8 +841,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       empty_guide_shown: ['portal'],
       empty_guide_opened: ['portal'],
       empty_guide_hidden: ['portal'],
-      // MUT-307: an owner or bookkeeper decided a waiting expense (portal only).
-      expense_decided: ['portal'],
+      // MUT-307: an owner or bookkeeper decided a waiting expense (the phone too since MUT-2415).
+      expense_decided: ['portal', 'ios', 'android'],
       // MUT-312: the month close (portal only).
       month_closed: ['portal'],
       month_reopened: ['portal'],
@@ -893,7 +895,13 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-1256: features nothing else counted (portal only).
       conversion_recorded: ['portal'],
       expense_group_created: ['portal'],
-      bill_created: ['portal'],
+      bill_created: ['portal', 'ios', 'android'],
+      // MUT-2415 (contract 2.245.0, epic MUT-2343): a bill changed or deleted, and the Tax Authority connection.
+      bill_edited: ['portal', 'ios', 'android'],
+      bill_deleted: ['portal', 'ios', 'android'],
+      tax_authority_connect_started: ['portal', 'ios', 'android'],
+      tax_authority_connect_finished: ['portal', 'ios', 'android'],
+      tax_authority_disconnected: ['portal', 'ios', 'android'],
       invoicing_setup_completed: ['portal'],
       // MUT-1964 (contract 2.153.0): Invoicing step 1 reads the business details.
       invoicing_identity_change_opened: ['portal', 'ios', 'android'],

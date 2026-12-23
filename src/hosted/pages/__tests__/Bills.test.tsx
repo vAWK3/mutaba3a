@@ -244,6 +244,20 @@ describe('the bill drawer (S3)', () => {
     await user.click(within(drawer).getAllByRole('button', { name: 'Delete' }).at(-1)!);
     await waitFor(() => expect(api.count(`DELETE /v1/bills/${B1}`)).toBe(1));
     await waitFor(() => expect(locationOf(router)).not.toContain('bill='));
+    // MUT-2415: once, with no properties.
+    expect(trackPortal.mock.calls.filter((call) => (call as unknown[])[0] === 'bill_deleted')).toEqual([['bill_deleted', {}]]);
+  });
+
+  it('counts no deletion the server refuses (MUT-2415)', async () => {
+    const { user, api } = portal(`${BILLS}?bill=${B1}`, {
+      [`GET /v1/bills/${B1}`]: () => ok(billDetail(bill())),
+      [`DELETE /v1/bills/${B1}`]: () => fail(409, 'CONFLICT', { reason: 'BILL_HAS_PAYMENTS' }),
+    });
+    const drawer = await screen.findByRole('dialog', { name: 'Al-Quds Office Supplies' });
+    await user.click(within(drawer).getByRole('button', { name: 'Delete' }));
+    await user.click(within(drawer).getAllByRole('button', { name: 'Delete' }).at(-1)!);
+    await waitFor(() => expect(api.count(`DELETE /v1/bills/${B1}`)).toBe(1));
+    expect(trackPortal).not.toHaveBeenCalledWith('bill_deleted', expect.anything());
   });
 
   it('offers no change on a profile that may only read bills', async () => {
@@ -430,6 +444,46 @@ describe('Edit (S5)', () => {
     const call = lastCall(api, `PATCH /v1/bills/${B1}`)!;
     expect(call.body).toEqual({ title: 'Toner' });
     expect(call.headers.get('If-Match')).toBe('2');
+    // MUT-2415: whether something was already paid, nothing else.
+    await waitFor(() => expect(trackPortal).toHaveBeenCalledWith('bill_edited', { partly_paid: true }));
+  });
+
+  it('counts an edit of an unpaid bill as not partly paid, and nothing when nothing changed (MUT-2415)', async () => {
+    const { user, api } = portal(`${BILLS}?bill=${B1}&billPane=edit`, {
+      [`GET /v1/bills/${B1}`]: () => ok(billDetail(bill())),
+      [`PATCH /v1/bills/${B1}`]: () => ok(bill({ title: 'Toner', version: 3 })),
+    });
+    const pane = await screen.findByRole('dialog', { name: 'Edit bill' });
+    const title = within(pane).getByLabelText(/^Title/);
+    await user.clear(title);
+    await user.type(title, 'Toner');
+    await user.click(within(pane).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(trackPortal).toHaveBeenCalledWith('bill_edited', { partly_paid: false }));
+    expect(api.count(`PATCH /v1/bills/${B1}`)).toBe(1);
+  });
+
+  it('sends no request and no event for a save that changed nothing (MUT-2415)', async () => {
+    const { user, api } = portal(`${BILLS}?bill=${B1}&billPane=edit`, { [`GET /v1/bills/${B1}`]: () => ok(billDetail(bill())) });
+    const pane = await screen.findByRole('dialog', { name: 'Edit bill' });
+    await user.click(within(pane).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit bill' })).not.toBeInTheDocument());
+    expect(api.count(`PATCH /v1/bills/${B1}`)).toBe(0);
+    expect(trackPortal).not.toHaveBeenCalledWith('bill_edited', expect.anything());
+  });
+
+  it('counts no edit the server refuses (MUT-2415)', async () => {
+    const { user, api } = portal(`${BILLS}?bill=${B1}&billPane=edit`, {
+      [`GET /v1/bills/${B1}`]: () => ok(billDetail(bill())),
+      [`PATCH /v1/bills/${B1}`]: () => fail(409, 'CONFLICT', { reason: 'BILL_HAS_PAYMENTS' }),
+    });
+    const pane = await screen.findByRole('dialog', { name: 'Edit bill' });
+    const title = within(pane).getByLabelText(/^Title/);
+    await user.clear(title);
+    await user.type(title, 'Toner');
+    await user.click(within(pane).getByRole('button', { name: 'Save' }));
+    await within(pane).findByRole('alert');
+    expect(api.count(`PATCH /v1/bills/${B1}`)).toBe(1);
+    expect(trackPortal).not.toHaveBeenCalledWith('bill_edited', expect.anything());
   });
 
   it('says why when the server refuses a money change on a bill that was paid meanwhile', async () => {
