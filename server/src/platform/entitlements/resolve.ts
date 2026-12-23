@@ -125,3 +125,11 @@ export function resolveEntitlements(facts: EntitlementFacts, rows: readonly Prof
 export function digestOf(items: readonly EntitlementItem[]): string {
   return createHash('sha256').update(JSON.stringify(items.filter((i) => i.on))).digest('hex');
 }
+
+/** MUT-1782: whether a new row says what the standing one already does (then nothing is written). */
+export function sameTerms(standing: ProfileEntitlementRecord, next: ProfileEntitlementRecord): boolean {
+  const limits = (r: ProfileEntitlementRecord) => JSON.stringify(Object.entries(r.limits ?? {}).sort(([a], [b]) => a.localeCompare(b)));
+  // One that ran out does not stand for the same terms any more: granting them again is a new row.
+  const running = standing.endsAt === null || standing.endsAt > next.startsAt;
+  return running && limits(standing) === limits(next) && standing.endsAt?.getTime() === next.endsAt?.getTime() && standing.sourceRef === next.sourceRef;
+}

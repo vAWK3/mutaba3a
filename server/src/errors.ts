@@ -45,6 +45,10 @@ export const ERROR_CODES = {
   /** MUT-1176: a pairing code that is wrong, used, revoked or past its 10 minutes; the same answer for each. */
   PAIRING_CODE_INVALID: 401,
   INSUFFICIENT_SCOPE: 403,
+  /** MUT-1782 (ADR-519): the item is not this app's to switch on or off, or comes with the plan and is not sold. `details`: { key, provider? }. */
+  NOT_A_SELLER: 403,
+  /** MUT-1782: a key that is not in the entitlements catalog. */
+  UNKNOWN_CATALOG_ITEM: 404,
   PRINCIPAL_NOT_ACCEPTED: 403,
   /** MUT-1750 (ADR-518): the key's partner app has no such capability (member sync, step-up key, brand pack are Malafat's). `details`: { capability, provider }. */
   CAPABILITY_NOT_ALLOWED: 403,

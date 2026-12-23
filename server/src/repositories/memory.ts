@@ -9244,11 +9244,13 @@ export class MemoryLedgerStore implements LedgerStore {
     entityChanged: (organizationId, type, entityId, version, at) => this.partnerEventRows.entityChanged(organizationId, type, entityId, version, at),
   };
   /** MUT-1751: the stored entitlements and each profile's version. */
-  private readonly entitlementRows = new MemoryEntitlements();
+  private readonly entitlementRows = new MemoryEntitlements((events, at) => this.pushEvents(events, at));
   /** The repository's own members only, as every guarded repository lists them (store-guard STORE_ACCESS). */
   readonly entitlements: EntitlementRepository = {
     liveRows: (organizationId) => this.entitlementRows.liveRows(organizationId),
     observe: (input) => this.entitlementRows.observe(input),
+    grant: (input) => this.entitlementRows.grant(input),
+    end: (input) => this.entitlementRows.end(input),
   };
   /** MUT-1176: partner apps' paired devices. */
   private readonly partnerDeviceRows = new MemoryPartnerDevices((events, at) => this.pushEvents(events, at));

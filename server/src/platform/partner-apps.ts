@@ -40,8 +40,8 @@ export interface PartnerApp {
 }
 
 const MALAFAT_KEY: readonly PartnerScope[] = [...MALAFAT_REQUIRED_SCOPES, ...MALAFAT_OPTIONAL_SCOPES, 'entitlements:read', 'entitlements:grant', 'ledger:read', 'ledger:post'];
-const MTHOOL_KEY: readonly PartnerScope[] = [...MTHOOL_REQUIRED_SCOPES, ...MTHOOL_OPTIONAL_SCOPES, 'entitlements:read', 'ledger:read', 'ledger:post'];
-const SONDOK_KEY: readonly PartnerScope[] = [...SONDOK_REQUIRED_SCOPES, ...SONDOK_OPTIONAL_SCOPES, 'entitlements:read', 'ledger:read', 'ledger:post'];
+const MTHOOL_KEY: readonly PartnerScope[] = [...MTHOOL_REQUIRED_SCOPES, ...MTHOOL_OPTIONAL_SCOPES, 'entitlements:read', 'entitlements:grant', 'ledger:read', 'ledger:post'];
+const SONDOK_KEY: readonly PartnerScope[] = [...SONDOK_REQUIRED_SCOPES, ...SONDOK_OPTIONAL_SCOPES, 'entitlements:read', 'entitlements:grant', 'ledger:read', 'ledger:post'];
 /** The owner's own business details (ADR-557) and what the profile has switched on; the books are never a person's (G3). */
 const PERSON: readonly PartnerScope[] = ['business:read', 'business:write', 'entitlements:read'];
 

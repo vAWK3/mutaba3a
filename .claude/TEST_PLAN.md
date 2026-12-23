@@ -7182,6 +7182,8 @@ MUT-1752: `partner-scopes.test.ts` (the exact table; a scope of another app refu
 ## MUT-1177: walk-in buyer (2026-12-23)
 - `server/src/__tests__/routes-walk-in.test.ts`; the walk-in case in `store-contract-issuing.ts` (memory and Postgres); `src/hosted/data/buyerName.test.ts`.
 - Owed: release-QA `portal.invoicing.walk-in-labels`.
+MUT-1782: `routes-entitlement-grants.test.ts` (sellers, scopes, tenancy at both doors, replays, two sellers of one item, the CLI over the admin routes).
+
 
 ## MUT-1274: day close (2026-12-23)
 - `issuing/__tests__/day-close.test.ts`, `__tests__/routes-day-closes.test.ts`, the device case in `routes-partner-devices.test.ts`; concurrency in `store-contract-issuing.ts` and the trigger in `store-prisma-issuing.test.ts`.

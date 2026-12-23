@@ -136,6 +136,7 @@ import { remoteKeys } from './oauth/client-assertion.js';
 import type { JWTVerifyGetKey } from 'jose';
 import type { AttachmentStorage } from './attachments/storage.js';
 import { ENTITLEMENT_ENDPOINTS, entitlementRoutes, partnerEntitlementsRoutes } from './platform/entitlements/routes.js';
+import { ENTITLEMENT_GRANT_ENDPOINTS, entitlementGrantRoutes } from './platform/entitlements/grant-routes.js';
 import { EntitlementService } from './platform/entitlements/service.js';
 import { authLog } from './observability/auth-log.js';
 import { DEVICE_CORS_PATH, DEVICE_ENDPOINTS, DEVICE_OWNER_ROUTES, deviceCors, partnerDeviceRoutes } from './platform/devices/routes.js';
@@ -1030,7 +1031,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.538.0-mut1274';
+export const API_VERSION = '1.539.0-mut1274';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1232,7 +1233,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     // MUT-1164: the accounting-software export's card map (ACCOUNTING_EXPORT).
     { endpoints: ACCOUNTING_EXPORT_ENDPOINTS, on: deps.accountingExport ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1751: the suite's entitlements (ENTITLEMENTS_API).
-    { endpoints: ENTITLEMENT_ENDPOINTS, on: deps.entitlementsApi ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    { endpoints: new Set([...ENTITLEMENT_ENDPOINTS, ...ENTITLEMENT_GRANT_ENDPOINTS]), on: deps.entitlementsApi ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1176: partner apps' paired devices (ISSUING_DEVICES).
     { endpoints: DEVICE_ENDPOINTS, on: issuingDevicesOn, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1280: the general ledger (GENERAL_LEDGER).
@@ -1302,6 +1303,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.use('/partner/v1/:provider/*', partnerAppGate(deps.partnerApps ?? false));
   const partnerServiceDoor = partnerServiceAuth(deps.partnerServiceTokens ?? {});
   app.use('/partner/v1/:provider/*', (c, next) => (PARTNER_BUSINESS_IDENTITY_PATTERN.test(c.req.path) ? next() : partnerServiceDoor(c, next)));
+  // MUT-1782: a dark feature's partner routes are dark too, once the app's token has been checked.
+  app.use('/partner/v1/*', darkLaunchGate);
   app.use('/partner/v1/:provider/people/*', partnerTenant(deps.store));
   // MUT-441 (R8): the receipt read job takes only Google's OIDC tokens (its own middleware), never the shared token.
   const sharedJobAuth = jobAuth(deps.jobToken ?? null, tokenGuard);
@@ -1960,6 +1963,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     accountantAccess,
   });
   app.route('/', entitlementRoutes({ store, service: entitlements }));
+  // MUT-1782: an app switches on what it sells; the operator anything that is sold.
+  app.route('/', entitlementGrantRoutes({ store, baseStore: deps.store, service: entitlements }));
   app.route('/', partnerEntitlementsRoutes(deps.store, deps.entitlementsApi ? entitlements : null));
   // MUT-1970 (ADR-557): a connected profile's business identity, read and written by partner apps, and their change feed.
   app.route('/', partnerBusinessIdentityRoutes({ store: deps.store, vault: deps.clientIdentity?.vault ?? null, tokens: deps.partnerServiceTokens ?? {}, logoPrints: portalRouteDeps.issuedPdf?.logoPrints ?? null, bearer: { store: deps.store, environment: deps.keyEnvironment, rateLimiter: deps.rateLimiter, delegation: { service: oauthService, on: malafatDelegation } } }));

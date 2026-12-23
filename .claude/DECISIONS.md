@@ -11940,7 +11940,7 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 | today's required and optional sets | key, service | key, service | key, service |
 | `business:read`, `business:write` | key, service, delegated | key, service, delegated | key, service, delegated |
 | `entitlements:read` | key, service, delegated | key, service, delegated | key, service, delegated, device |
-| `entitlements:grant` | key, service | – | – |
+| `entitlements:grant` (MUT-1782: only for items the app sells) | key, service | key, service | key, service |
 | `ledger:read` | key, service | key, service | key, service |
 | `ledger:post` | key, service | key, service | key, service, device |
 | `issuing:device` | – | – | device |
