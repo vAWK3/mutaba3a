@@ -154,6 +154,8 @@ export const PURGE_PROFILE_TABLES = [
   // MUT-1164: the profile's accounting-export cards and card map (also ON DELETE CASCADE).
   'accounting_cards',
   'accounting_card_maps',
+  // MUT-1640: the profile's background jobs (also ON DELETE CASCADE).
+  'background_jobs',
   // MUT-1290: the partner apps' ledger events (also ON DELETE CASCADE).
   'gl_partner_events',
   // MUT-1281: the journal, lines before entries (the purge sets app.gl_purge, or the triggers refuse), before the accounts they name.

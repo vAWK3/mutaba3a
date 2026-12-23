@@ -15,6 +15,7 @@ import type { OfficeEntryRepository } from '../office-writes/entries.js';
 import type { SupportRepository } from '../support/records.js';
 import type { BooksCheckWindow } from '../books-check/window.js';
 import type { AccountingExportRepository } from '../accounting-export/records.js';
+import type { BackgroundJobRepository } from '../background/records.js';
 import type { GeneralLedgerRepository } from '../general-ledger/records.js';
 import type { TaxIdentityRepository } from '../tax-identity/records.js';
 import type { CaseEvidenceRepository, CollectionCaseRepository, CollectionPolicyRepository, CollectionSequenceRepository, CollectionStage } from '../collections/records.js';
@@ -4349,6 +4350,8 @@ export interface LedgerStore {
   entitlements: EntitlementRepository;
   /** MUT-1176: partner apps' paired devices. */
   partnerDevices: PartnerDeviceRepository;
+  /** MUT-1640: long work outside the request. */
+  backgroundJobs: BackgroundJobRepository;
   /** MUT-1274: day closes (Z). */
   dayCloses: IssuedDayCloseRepository;
   /** MUT-644 (ADR-277): closed profiles' issued documents: the retention sweep and the operator's archive. Operator only. */

@@ -115,16 +115,48 @@ async function ecbDay(deps: FxHistoryDeps, date: string): Promise<EcbDay | null>
   if (!fetched) return null;
   if (now - Date.parse(`${date}T00:00:00Z`) >= FX_HISTORY_CACHE_AFTER_DAYS * DAY_MS) {
     const fetchedAt = new Date(now);
-    const rows = (day: string): FxDailyRateRecord[] => [
-      { date: day, base: 'EUR', quote: 'USD', rate: fetched.usd, publishedOn: fetched.publishedOn, source: 'ECB', fetchedAt },
-      { date: day, base: 'EUR', quote: 'ILS', rate: fetched.ils, publishedOn: fetched.publishedOn, source: 'ECB', fetchedAt },
-    ];
     // The day asked for and the day published: the next ask for either is one lookup.
     const days = date === fetched.publishedOn ? [date] : [date, fetched.publishedOn];
     // A failed write only costs a refetch; the rate in hand is still right.
-    await Promise.all(days.flatMap(rows).map((row) => deps.store.fxDaily.put(row))).catch((err: unknown) => deps.logger?.warn({ code: 'fx_history_store_failed', err: err instanceof Error ? err.name : 'error' }, 'historical FX rate not stored'));
+    await Promise.all(days.flatMap((d) => ecbRows(fetched, d, fetchedAt)).map((row) => deps.store.fxDaily.put(row))).catch((err: unknown) => deps.logger?.warn({ code: 'fx_history_store_failed', err: err instanceof Error ? err.name : 'error' }, 'historical FX rate not stored'));
   }
   return fetched;
+}
+
+const ecbRows = (day: EcbDay, date: string, fetchedAt: Date): FxDailyRateRecord[] => [
+  { date, base: 'EUR', quote: 'USD', rate: day.usd, publishedOn: day.publishedOn, source: 'ECB', fetchedAt },
+  { date, base: 'EUR', quote: 'ILS', rate: day.ils, publishedOn: day.publishedOn, source: 'ECB', fetchedAt },
+];
+
+/**
+ * MUT-2407: stores the rates of these days that have none, for the ledger, which never waits on the network. A rate is stored
+ * only under the day the ECB published it, so yesterday is safe to ask for: an answer from an earlier day means it had none. Weekend days need no rate of their own (a posting takes the last one before).
+ */
+export async function storeMissingDays(deps: FxHistoryDeps, dates: readonly string[]): Promise<{ stored: number; missing: number }> {
+  const today = (deps.now?.() ?? new Date()).toISOString().slice(0, 10);
+  const queue = [...new Set(dates.map(lastBusinessDay))].filter((d) => d < today).sort();
+  const counts = { stored: 0, missing: 0 };
+  async function worker(): Promise<void> {
+    for (let date = queue.shift(); date; date = queue.shift()) {
+      if (await readStored(deps, date)) continue;
+      const day = await fetchDay(deps, date);
+      if (day?.publishedOn !== date) {
+        counts.missing += 1;
+        continue;
+      }
+      for (const row of ecbRows(day, date, deps.now?.() ?? new Date())) await deps.store.fxDaily.put(row);
+      counts.stored += 1;
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(FX_HISTORY_CONCURRENCY, queue.length) }, worker));
+  return counts;
+}
+
+/** The day itself, or the Friday before a weekend day. */
+function lastBusinessDay(date: string): string {
+  const t = Date.parse(`${date}T00:00:00Z`);
+  const weekday = new Date(t).getUTCDay();
+  return new Date(t - (weekday === 6 ? 1 : weekday === 0 ? 2 : 0) * DAY_MS).toISOString().slice(0, 10);
 }
 
 /** Units of each currency per 1 EUR on a day. EUR is 1; JOD is its USD peg. */
