@@ -188,6 +188,8 @@ async function main() {
       PRODUCT_NEWS_MAIL: 'true',
       // MUT-2052: tagged links in campaign mail, and what they did (operator.spec.ts mail-measurement).
       MAIL_LINK_TRACKING: 'true',
+      // MUT-2053: the weekly guide mail (weekly-guide.spec.ts); nobody is mailed until its order is approved in code (MUT-2055).
+      WEEKLY_GUIDE_MAIL: 'true',
       // MUT-1374 (ADR-476): the support desk's person routes, mail and sweep (the job token above).
       SUPPORT_DESK_ENABLED: 'true',
       MUTABA3A_JOB_TOKEN: 'qa-selfservice-job-token-0123456789abcdef',
@@ -301,7 +303,7 @@ async function main() {
   process.on('SIGTERM', () => stop());
 
   mkdirSync(path.dirname(STATE), { recursive: true });
-  writeFileSync(STATE, JSON.stringify({ origin: ORIGIN, adminToken: ADMIN_TOKEN, database: DB_NAME, container: PG_CONTAINER, operatorDigest: OPERATOR_DIGEST_ADDRESS, ocr: Boolean(ocr), receiptAi: Boolean(ocr) }, null, 2));
+  writeFileSync(STATE, JSON.stringify({ origin: ORIGIN, adminToken: ADMIN_TOKEN, database: DB_NAME, container: PG_CONTAINER, pepper: PEPPER, operatorDigest: OPERATOR_DIGEST_ADDRESS, ocr: Boolean(ocr), receiptAi: Boolean(ocr) }, null, 2));
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

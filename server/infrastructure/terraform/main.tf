@@ -69,6 +69,8 @@ locals {
   moments_learn_job = "mutaba3a-moments-learn${local.suffix}"
   # MUT-2052 (ADR-745): the daily check of whether a campaign mail led to its feature being used.
   mail_conversions_job = "mutaba3a-mail-conversions${local.suffix}"
+  # MUT-2053 (ADR-745): the Sunday guide mail.
+  weekly_guide_job = "mutaba3a-weekly-guide-send${local.suffix}"
   # MUT-1002 (ADR-385): the opt-in daily check-in, every 15 minutes.
   daily_checkin_sweep_job   = "mutaba3a-daily-checkin-sweep${local.suffix}"
   business_papers_sweep_job = "mutaba3a-business-papers-sweep${local.suffix}"
@@ -93,6 +95,8 @@ locals {
   comeback_mail_enabled = var.mailer == "resend" && var.stripe_enabled && var.comeback_mail_enabled
   # MUT-535: the monthly summary needs mail and the operator's go-ahead; without Stripe it mails without the yearly line.
   monthly_summary_mail_enabled = var.mailer == "resend" && var.monthly_summary_mail_enabled
+  # MUT-2053: the weekly guide needs mail and its switch.
+  weekly_guide_mail_enabled = var.mailer == "resend" && var.weekly_guide_mail
   # MUT-571 AC3: the Tax Authority re-consent reminders need mail and the operator's go-ahead (the connection is configured).
   tax_authority_reminders_enabled = var.mailer == "resend" && var.tax_authority_reminders_enabled
 
@@ -2567,6 +2571,37 @@ resource "google_cloud_scheduler_job" "mail_conversions" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/mail/conversions"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-2053 (ADR-745): the weekly guide mail, Sundays at 10:00 Jerusalem, and at 14:00 for whoever the first run did not reach
+# (the day's mail cap, a failure). Once per person and week (the send log), so a retry or the second run mails nobody twice.
+# Only with mail on and weekly_guide_mail.
+resource "google_cloud_scheduler_job" "weekly_guide" {
+  count = local.weekly_guide_mail_enabled ? 1 : 0
+
+  project          = var.project_id
+  name             = local.weekly_guide_job
+  region           = var.region
+  description      = "Weekly guide mail, Sundays (MUT-2053)."
+  schedule         = "0 10,14 * * 0"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "280s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 3
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/weekly-guide/send"
     headers = {
       "X-Job-Token"  = random_password.job_token.result
       "Content-Type" = "application/json"

@@ -2,6 +2,7 @@ import { DOC_TYPE_TITLES } from '../../issuing/labels.js';
 import type { IssuedDocType } from '../../issuing/types.js';
 import type { UserLocale } from '../../repositories/ports.js';
 import { categoryOptOut } from './opt-out.js';
+import { guideTextOf } from '../../weekly-guide/catalog.js';
 import { pilotEndBody } from './pilot-end-copy.js';
 import { accountantTrialBody } from './accountant-trial-copy.js';
 import { cardTrialChargedBody, cardTrialDay, cardTrialReminderBody, planName } from './card-trial-copy.js';
@@ -2555,6 +2556,12 @@ function productNewsBody(vars: TemplateVars['product-news'], locale: UserLocale)
     sender: ADVERTISER_SENDER[locale],
   };
 }
+/** MUT-2053: only the guide's own approved words and the shipped opt-out line; MUT-2055 brings the subjects, the button labels and the layout. */
+function weeklyGuideBody({ guideId, link, offLink }: TemplateVars['weekly-guide'], locale: UserLocale): CustomerMailBody {
+  const text = guideTextOf(guideId, locale);
+  if (!text) throw new Error(`guide ${guideId} is not written in ${locale}: the sender passes it over`);
+  return { subject: text.title, preheader: text.lead, headline: text.title, intro: [[text.lead]], action: { label: text.title, href: link }, optOut: categoryOptOut(locale, offLink), plainFooter: true };
+}
 const productNews: Copy<'product-news'> = { en: (v) => productNewsBody(v, 'en'), ar: (v) => productNewsBody(v, 'ar'), he: (v) => productNewsBody(v, 'he') };
 
 /**
@@ -2798,6 +2805,7 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'support-call-booked': { en: (v) => supportCallBody('booked', v, 'en'), ar: (v) => supportCallBody('booked', v, 'ar'), he: (v) => supportCallBody('booked', v, 'he') },
   'support-call-reminder': { en: (v) => supportCallBody('reminder', v, 'en'), ar: (v) => supportCallBody('reminder', v, 'ar'), he: (v) => supportCallBody('reminder', v, 'he') },
   'product-news': productNews,
+  'weekly-guide': { en: (v) => weeklyGuideBody(v, 'en'), ar: (v) => weeklyGuideBody(v, 'ar'), he: (v) => weeklyGuideBody(v, 'he') },
   'tax-identity-changed': taxIdentityChanged,
   'tax-details-reminder': taxDetailsReminder,
   'office-write-notice': officeWriteNotice,

@@ -177,7 +177,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.554.0-mut2052
+  version: 1.555.0-mut2053
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -41247,6 +41247,134 @@ components:
         - users
         - batches
         - more
+    WeeklyGuideSummary:
+      type: object
+      properties:
+        week:
+          type: string
+          example: 2026-W52
+          description: The ISO week in Asia/Jerusalem
+        dryRun:
+          type: boolean
+        skipped:
+          type: string
+          nullable: true
+          enum:
+            - flag-off
+            - order-not-approved
+            - mailer-off
+            - null
+          description: Why nobody is mailed; null when the mail is on
+        checked:
+          type: integer
+          description: Active accounts looked at
+        due:
+          type: integer
+          description: Mailed, or in a dry run would be
+        sent:
+          type: integer
+        duplicate:
+          type: integer
+          description: Already mailed this week by a run that stopped before recording it
+        notSent:
+          type: integer
+          description: "Due but the mailer did not send it: capped, refused, suppressed or off"
+        failed:
+          type: integer
+        passedOver:
+          type: integer
+          description: Not due; the operator’s run says why for each
+        incomplete:
+          type: boolean
+          description: The time ran out, a mail cap was met or someone failed; the next run continues
+      required:
+        - week
+        - dryRun
+        - skipped
+        - checked
+        - due
+        - sent
+        - duplicate
+        - notSent
+        - failed
+        - passedOver
+        - incomplete
+    WeeklyGuideRun:
+      type: object
+      properties:
+        summary:
+          $ref: "#/components/schemas/WeeklyGuideSummary"
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/WeeklyGuideRow"
+      required:
+        - summary
+        - rows
+    WeeklyGuideRow:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        locale:
+          type: string
+          enum:
+            - en
+            - ar
+            - he
+          description: The language the mail is written in
+        action:
+          type: string
+          enum:
+            - send
+            - skip
+        skip:
+          type: string
+          nullable: true
+          enum:
+            - closing
+            - new-account
+            - never-signed-in
+            - no-consent
+            - opted-out
+            - not-an-owner
+            - already-sent
+            - recent-news
+            - suppressed
+            - nothing-left
+            - null
+        guideId:
+          type: string
+          nullable: true
+        outcome:
+          type: string
+          nullable: true
+          enum:
+            - sent
+            - duplicate
+            - suppressed
+            - refused
+            - capped
+            - disabled
+            - failed
+            - null
+          description: The mailer's answer, or failed; null on a skip or a dry run
+      required:
+        - userId
+        - locale
+        - action
+        - skip
+        - guideId
+        - outcome
+    TrialMailRequest:
+      type: object
+      properties:
+        dryRun:
+          type: boolean
+      required:
+        - dryRun
+      additionalProperties: false
     UnclaimedSweepSummary:
       type: object
       properties:
@@ -42701,14 +42829,6 @@ components:
         - action
         - skip
         - outcome
-    TrialMailRequest:
-      type: object
-      properties:
-        dryRun:
-          type: boolean
-      required:
-        - dryRun
-      additionalProperties: false
     AccountantTrialMailSummary:
       type: object
       properties:
@@ -43546,6 +43666,15 @@ components:
           allOf:
             - $ref: "#/components/schemas/OfferMail"
             - description: "MUT-2010: the documents notices (a quote accepted, a business paper expiring), mail and push. Since 1.477.0-mut2005."
+        weeklyGuide:
+          type: object
+          nullable: true
+          properties:
+            on:
+              type: boolean
+          required:
+            - on
+          description: "MUT-2053: the weekly guide mail’s own switch; it reaches the person only while `productNews` (marketing email) is on too. Null = show no switch: the mail is off on this server, or never goes to this person (an accountant with no business of their own). Since 1.555.0-mut2053."
       required:
         - accountantNotices
         - periodNotices
@@ -43564,9 +43693,14 @@ components:
             - pilotEnd
             - productNews
             - documentNotices
-          description: "MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005."
+            - weeklyGuide
+          description: "MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053."
         on:
           type: boolean
+        marketingEmail:
+          allOf:
+            - $ref: "#/components/schemas/OfferMail"
+            - description: "MUT-2053: only for `weeklyGuide` from a mail’s link: whether marketing email is on, so the page knows if “Stop all marketing mail” has anything to stop. Since 1.555.0-mut2053."
       required:
         - category
         - on
@@ -43582,7 +43716,8 @@ components:
             - pilotEnd
             - productNews
             - documentNotices
-          description: "MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005."
+            - weeklyGuide
+          description: "MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053."
         on:
           type: boolean
       required:
@@ -43605,13 +43740,24 @@ components:
             - pilotEnd
             - productNews
             - documentNotices
-          description: "MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005."
+            - weeklyGuide
+          description: "MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053."
         on:
           type: boolean
       required:
         - token
         - category
         - on
+      additionalProperties: false
+    MarketingOffRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 200
+      required:
+        - token
       additionalProperties: false
     Unsubscribed:
       type: object
@@ -93096,6 +93242,72 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/weekly-guide/send:
+    post:
+      tags:
+        - Operator
+      summary: The weekly guide mail (Cloud Scheduler, Sundays, MUT-2053)
+      description: Mails each owner who said yes to marketing email, and did not turn the weekly guide off, the next guide about a feature they do not use yet. Once per person and ISO week (Asia/Jerusalem), never the same feature twice. Not in the account’s first 7 days, to someone who never signed in, or within 7 days of a product-news mail. Mails nobody while WEEKLY_GUIDE_MAIL is off or the order is not approved; `skipped` says why. `incomplete` means the next run continues. Counts only.
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: The run’s counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeeklyGuideSummary"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: JOBS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/v1/weekly-guide/send:
+    post:
+      tags:
+        - Admin
+      summary: Run the weekly guide mail now, or see who it would mail (MUT-2053)
+      description: "The same run as the job, with one row per active account: the guide it gets, or why none. No address. `dryRun` mails and writes nothing, and looks at everyone also while the mail is off. In production a real run whose links would point at a local address is refused (409 LINK_ORIGIN_LOOPBACK)."
+      security:
+        - adminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrialMailRequest"
+      responses:
+        "200":
+          description: The run
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeeklyGuideRun"
+        "401":
+          description: Missing or invalid admin token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: LINK_ORIGIN_LOOPBACK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /jobs/v1/accountants/unclaimed-sweep:
     post:
       tags:
@@ -94856,6 +95068,50 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/mail-preferences/marketing-off:
+    post:
+      tags:
+        - Sessions
+      summary: Stop all marketing mail from a mail’s link (MUT-2053)
+      description: "Since 1.555.0-mut2053. The weekly guide’s opt-out page, “Stop all marketing mail”: the token from the link’s fragment, as the other pages’. Records a no to marketing email, which stops the weekly guide, product news and offers. Turning it back on is POST /v1/mail-preferences/category with `productNews`. An unknown or voided token answers 404."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarketingOffRequest"
+      responses:
+        "200":
+          description: Marketing mail now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfferMail"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND: the link no longer works"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Too many attempts from this address
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/mail-preferences/unsubscribe:
     post:
       tags:
@@ -94875,6 +95131,7 @@ paths:
               - pilot-end
               - product-news
               - document-notices
+              - weekly-guide
           required: true
           name: mail
           in: query

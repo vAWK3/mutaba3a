@@ -1,0 +1,154 @@
+{
+  "scan-a-receipt": {
+    "title": {
+      "ar": "مسح إيصال",
+      "en": "Scan a receipt"
+    },
+    "lead": {
+      "ar": "صوّر الإيصال فيقرأ «متابعة» المورّد والمجموع والعملة والتاريخ.",
+      "en": "Photograph a receipt and MTB3A reads the supplier, total, currency and date."
+    }
+  },
+  "receipts-by-email": {
+    "title": {
+      "ar": "الإيصالات بالبريد",
+      "en": "Receipts by email",
+      "he": "קבלות בדוא״ל"
+    },
+    "lead": {
+      "ar": "أعِد توجيه إيصالاتك من بريدك إلى «متابعة» فتصل إلى «للمراجعة».",
+      "en": "Forward your receipts from your email to MTB3A and they land in To review.",
+      "he": "העבירו קבלות מהדוא״ל שלכם ל-MTB3A, והן יגיעו ל«לבדיקה»."
+    }
+  },
+  "share-a-bank-text": {
+    "title": {
+      "ar": "مشاركة رسالة البنك",
+      "en": "Share a bank text"
+    },
+    "lead": {
+      "ar": "ابدأ مصروفًا من رسالة وصلتك من البنك أو من تطبيق دفع، دون أن تكتب المبلغ.",
+      "en": "Start an expense from a message from your bank or a payment app, without typing the amount."
+    }
+  },
+  "issue-first-invoice": {
+    "title": {
+      "ar": "إصدار أول فاتورة",
+      "en": "Issue your first invoice",
+      "he": "הפקת החשבונית הראשונה"
+    },
+    "lead": {
+      "ar": "أصدِر أول مستند من «متابعة».",
+      "en": "Issue your first document from MTB3A.",
+      "he": "הפיקו את המסמך הראשון שלכם מ-MTB3A."
+    }
+  },
+  "owed-and-payments": {
+    "title": {
+      "ar": "المستحق والدفعات",
+      "en": "Owed and payments",
+      "he": "חובות פתוחים ותשלומים"
+    },
+    "lead": {
+      "ar": "المستحق دخل سجّلته ولم يُدفع لك كاملًا. سجّل كل دفعة عليه حين تصل.",
+      "en": "Owed is income you recorded and have not been paid in full. Record each payment on it when it arrives.",
+      "he": "חוב פתוח הוא הכנסה שרשמתם ושלא שולמה לכם במלואה. רשמו כל תשלום עליה כשהוא מגיע."
+    }
+  },
+  "add-a-client-and-read-a-statement": {
+    "title": {
+      "ar": "أضف زبونًا واقرأ كشف حسابه",
+      "en": "Add a client and read their statement",
+      "he": "הוספת לקוח וקריאת דף החשבון שלו"
+    },
+    "lead": {
+      "ar": "أضف زبونًا، ثم حمّل كشف حساب بما فوترته له وما دفعه.",
+      "en": "Add a client, then download a statement of what they were billed and what they paid.",
+      "he": "הוסיפו לקוח, ואז הורידו דף חשבון עם מה שחויב ומה ששילם."
+    }
+  },
+  "record-and-pay-a-bill": {
+    "title": {
+      "ar": "سجّل فاتورة مورّد ودفعاتها",
+      "en": "Record a bill and its payments",
+      "he": "רישום חשבונית ספק והתשלומים שלה"
+    },
+    "lead": {
+      "ar": "سجّل ما تدين به لمورّد، ثم سجّل كل دفعة وإيصالها.",
+      "en": "Record what you owe a supplier, then record each payment and its receipt.",
+      "he": "רשמו מה שאתם חייבים לספק, ואז רשמו כל תשלום והקבלה שלו."
+    }
+  },
+  "use-mtb3a-on-the-web": {
+    "title": {
+      "ar": "استخدم «متابعة» على الويب",
+      "en": "Use MTB3A on the web",
+      "he": "שימוש ב-MTB3A באינטרנט"
+    },
+    "lead": {
+      "ar": "افتح «متابعة» في المتصفح بالحساب نفسه الذي في الهاتف، للتقارير والمستندات وشاشة أكبر.",
+      "en": "Open MTB3A in a browser with the same account as the phone, for reports, documents and a bigger screen.",
+      "he": "פתחו את MTB3A בדפדפן עם אותו חשבון כמו בטלפון, לדוחות, למסמכים ולמסך גדול יותר."
+    }
+  },
+  "accountant-access": {
+    "title": {
+      "ar": "دعوة المحاسب",
+      "en": "Invite your accountant",
+      "he": "הזמנת רואה החשבון"
+    },
+    "lead": {
+      "ar": "يستطيع محاسبك قراءة ملفك، ولا يستطيع تغيير شيء.",
+      "en": "Your accountant can read your profile. They can't change anything.",
+      "he": "רואה החשבון שלכם יכול לקרוא את הפרופיל שלכם, ולא יכול לשנות דבר."
+    }
+  },
+  "add-a-co-owner": {
+    "title": {
+      "ar": "إضافة شريك مالك",
+      "en": "Add a co-owner",
+      "he": "הוספת שותף בעלים"
+    },
+    "lead": {
+      "ar": "يرى شريكك الملف ويديره معك.",
+      "en": "A partner sees the profile and manages it with you.",
+      "he": "שותף שלכם רואה את הפרופיל ומנהל אותו איתכם."
+    }
+  },
+  "tax-authority": {
+    "title": {
+      "ar": "الربط بسلطة الضرائب",
+      "en": "Connect to the Tax Authority",
+      "he": "חיבור לרשות המסים"
+    },
+    "lead": {
+      "ar": "تحتاج بعض الفواتير إلى رقم تخصيص من سلطة الضرائب. اربط ملفك بها وستطلب «متابعة» الرقم نيابةً عنك.",
+      "en": "Some invoices need an allocation number from the Tax Authority. Connect and MTB3A requests it for you.",
+      "he": "חלק מהחשבוניות דורשות מספר הקצאה מרשות המסים. חברו את הפרופיל, וMTB3A יבקש את המספר בשמכם."
+    }
+  },
+  "convert-between-currencies": {
+    "title": {
+      "ar": "التحويل بين العملات",
+      "en": "Convert between currencies",
+      "he": "המרת מטבע"
+    },
+    "lead": {
+      "ar": "سجّل ما حوّلته من عملة إلى أخرى فتعرض «متابعة» السعر الذي حصلت عليه.",
+      "en": "Log money you exchanged from one currency to another and MTB3A shows the rate you got.",
+      "he": "רשמו כסף שהמרתם ממטבע אחד לאחר, וMTB3A מציג את השער שקיבלתם."
+    }
+  },
+  "connect-claude": {
+    "title": {
+      "ar": "ربط Claude",
+      "en": "Connect your Claude",
+      "he": "חיבור Claude"
+    },
+    "lead": {
+      "ar": "يستطيع Claude الخاص بك قراءة سجلاتك، وإضافة المصاريف عندما توافق عليها في المحادثة.",
+      "en": "Your own Claude can read your records and, when you approve it in the chat, add expenses.",
+      "he": "ה-Claude שלכם יכול לקרוא את הרשומות שלכם, ולהוסיף הוצאות כשתאשרו בשיחה."
+    }
+  }
+}

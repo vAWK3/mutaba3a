@@ -167,7 +167,7 @@ export async function eligibleMoments(input: EligibilityInput): Promise<Eligibil
   const receiptAiAsk =
     input.receiptAi && needs((m) => m.source.kind === 'prompt' && m.source.key === RECEIPT_AI_ASK_KEY) && !receiptAiAskClosed(input.userPrompts, now) ? await receiptAiAskFor(store, userId, now, true) : null;
   // MUT-1233: only read when a feature tip could be offered at all.
-  const heldByNews = features.length > 0 ? await heldByNewsOf(store, now, catalog) : new Set<string>();
+  const heldByNews = features.length > 0 ? await heldByNewsOf(store, userId, now, catalog) : new Set<string>();
   const consentAsk = new Map(consentStatesOf(answers).map((s) => [s.id, s.ask]));
   const featureByKey = new Map(features.map((f) => [f.key, f]));
 

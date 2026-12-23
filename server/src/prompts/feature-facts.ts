@@ -92,5 +92,10 @@ export async function ladderOf(store: LedgerStore, userId: string, now: Date, in
   if (usage.taxAuthorityConnections > 0) used.add('taxAuthority');
   if (usage.agentGrants > 0) used.add('claude');
   if (usage.issuedDocuments > 0) used.add('invoicing');
+  if (usage.emailReceipts > 0) used.add('emailReceipts');
+  if (usage.clients > 0) used.add('clients');
+  if (usage.payments > 0) used.add('payments');
+  if (usage.bills > 0) used.add('bills');
+  if (usage.conversions > 0) used.add('conversions');
   return { rungs: input.rungs, facts, used };
 }

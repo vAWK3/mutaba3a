@@ -12,13 +12,14 @@ import type { ConsentEventSurface } from '../repositories/ports.js';
 import type { PlanGateway } from '../billing/stripe/plan-gateway.js';
 import { offerCatalogsOf } from '../billing/yearly-switch-line.js';
 import { verifyMailOffToken } from '../email/mail-off-token.js';
-import { CATEGORY_OF, isCategoryMail, mailWanted, verifyUnsubscribeToken } from '../email/unsubscribe.js';
+import { CATEGORY_OF, isCategoryMail, MAIL_OF, mailWanted, verifyUnsubscribeToken } from '../email/unsubscribe.js';
 import type { Mailer } from '../email/ports.js';
 import { ApiError } from '../errors.js';
 import type { Logger } from '../logger.js';
 import type { RateLimiter } from '../rate-limit.js';
+import { guideProfilesOf, isGuideOwner } from '../weekly-guide/audience.js';
 import type { LedgerStore, MailCategory, UserRecord } from '../repositories/ports.js';
-import { ErrorEnvelopeSchema, MailCategoryOffRequestSchema, MailCategoryStateSchema, MailOffRequestSchema, MailPrefChangeSchema, MailPrefsSchema, MonthlySummaryMailChangeSchema, MonthlySummaryMailRunSchema, MonthlySummaryMailSchema, MonthlySummaryMailSummarySchema, OfferMailSchema, TrialMailRequestSchema, UnsubscribedSchema, UnsubscribeQuerySchema } from '../schemas.js';
+import { ErrorEnvelopeSchema, MailCategoryOffRequestSchema, MailCategoryStateSchema, MailOffRequestSchema, MailPrefChangeSchema, MailPrefsSchema, MarketingOffRequestSchema, MonthlySummaryMailChangeSchema, MonthlySummaryMailRunSchema, MonthlySummaryMailSchema, MonthlySummaryMailSummarySchema, OfferMailSchema, TrialMailRequestSchema, UnsubscribedSchema, UnsubscribeQuerySchema } from '../schemas.js';
 
 /**
  * MUT-535 (plan D6–D8, D12, D13; ADR-259): the monthly summary mail's doors.
@@ -31,6 +32,7 @@ import { ErrorEnvelopeSchema, MailCategoryOffRequestSchema, MailCategoryStateSch
  *   POST /v1/mail-preferences/unsubscribe          ADR-279: a mail client's one-click unsubscribe (RFC 8058), any opt-out mail
  *   GET|PUT /v1/me/mail-prefs                      MUT-615: You › Notifications' Email group (a session)
  *   POST /v1/mail-preferences/category             MUT-615: the opt-out page of an accountant notice, a period notice or the check-in mail
+ *   POST /v1/mail-preferences/marketing-off        MUT-2053: the weekly guide's opt-out page, "Stop all marketing mail"
  *
  * Without Stripe the run still mails, with no yearly line (D9).
  */
@@ -54,6 +56,8 @@ export interface MonthlySummaryMailRouteOptions {
   refuseLoopbackLinks: boolean;
   /** MUT-2318 (ADR-724): where `marketing_email_consent_changed` goes. Absent = nowhere. */
   serverEvents?: ServerEvents;
+  /** MUT-2053 (WEEKLY_GUIDE_MAIL): off, `weeklyGuide` reads null and no app shows the switch. Its links and one-click work either way. */
+  weeklyGuide: boolean;
 }
 
 const LOOPBACK = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
@@ -277,9 +281,24 @@ export function monthlySummaryMailRoutes(options: MonthlySummaryMailRouteOptions
     const user = await on.users.setMailCategory(userId, category, off, now);
     if (!user) throw new ApiError('NOT_FOUND', 'No such person');
     options.logger.info({ userId, category, mail: off ? 'OFF' : 'ON' }, 'mail category changed');
+    if (category === 'weeklyGuide' && off && via.source === 'unsubscribe') await dateGuideOptOut(userId, now);
     return { category, on: mailWanted(user.mailPrefs, category) };
   };
-  const prefsView = (user: UserRecord, marketingEmail: boolean) => ({
+  /** MUT-2053: a stored switch has no date, and Operator › Mail counts who left within days of a mail. Counting never fails the opt-out. */
+  async function dateGuideOptOut(userId: string, at: Date): Promise<void> {
+    try {
+      await store.mailMeasurement.markOptedOut({ userId, mail: MAIL_OF.weeklyGuide, at });
+    } catch (err) {
+      options.logger.warn({ err, userId }, 'weekly guide opt-out not dated');
+    }
+  }
+  /** MUT-2053: the weekly guide's switch; null while the mail is off here, or for someone it never goes to. */
+  const weeklyGuideView = async (user: UserRecord) => {
+    if (!options.weeklyGuide) return null;
+    const person = await store.productNews.guidePersonOf(user.id);
+    return person && isGuideOwner(person, await guideProfilesOf(store, user.id)) ? { on: !person.optedOut } : null;
+  };
+  const prefsView = async (user: UserRecord, marketingEmail: boolean) => ({
     accountantNotices: { on: mailWanted(user.mailPrefs, 'accountantNotices') },
     periodNotices: { on: mailWanted(user.mailPrefs, 'periodNotices') },
     dailyCheckin: { on: mailWanted(user.mailPrefs, 'dailyCheckin') },
@@ -287,6 +306,7 @@ export function monthlySummaryMailRoutes(options: MonthlySummaryMailRouteOptions
     // MUT-1233: the monthly product-news email's own switch. MUT-2318 (ADR-724): it shows marketing_email (no answer = off).
     productNews: { on: marketingEmail },
     documentNotices: { on: mailWanted(user.mailPrefs, 'documentNotices') },
+    weeklyGuide: await weeklyGuideView(user),
   });
 
   app.openapi(
@@ -305,7 +325,7 @@ export function monthlySummaryMailRoutes(options: MonthlySummaryMailRouteOptions
     }),
     async (c) => {
       const userId = c.get('identity').user.id;
-      return c.json(prefsView((await options.sessionStore.users.getById(userId)) ?? c.get('identity').user, await marketingEmailOf(options.sessionStore, userId)), 200);
+      return c.json(await prefsView((await options.sessionStore.users.getById(userId)) ?? c.get('identity').user, await marketingEmailOf(options.sessionStore, userId)), 200);
     },
   );
 
@@ -354,7 +374,35 @@ export function monthlySummaryMailRoutes(options: MonthlySummaryMailRouteOptions
     async (c) => {
       const now = await publicGuard(c);
       const { token, category, on } = c.req.valid('json');
-      return c.json(await setCategory(store, (await personOf(token)).id, category, !on, now, { source: 'unsubscribe', surface: 'email' }), 200);
+      const { id } = await personOf(token);
+      // MUT-2053: turning marketing mail back on from a mail's page is the person's own yes, not an unsubscribe.
+      const state = await setCategory(store, id, category, !on, now, { source: on ? 'settings' : 'unsubscribe', surface: 'email' });
+      return c.json(category === 'weeklyGuide' ? { ...state, marketingEmail: { on: await marketingEmailOf(store, id) } } : state, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/mail-preferences/marketing-off',
+      tags: ['Sessions'],
+      summary: 'Stop all marketing mail from a mail’s link (MUT-2053)',
+      description:
+        'Since 1.555.0-mut2053. The weekly guide’s opt-out page, “Stop all marketing mail”: the token from the link’s fragment, as the other pages’. Records a no to marketing email, which stops the weekly guide, product news and offers. ' +
+        'Turning it back on is POST /v1/mail-preferences/category with `productNews`. An unknown or voided token answers 404.',
+      security: [],
+      request: { body: { required: true, content: { 'application/json': { schema: MarketingOffRequestSchema } } } },
+      responses: {
+        200: { description: 'Marketing mail now', content: { 'application/json': { schema: OfferMailSchema } } },
+        403: errorResponse('CROSS_SITE_REQUEST'),
+        404: errorResponse('NOT_FOUND: the link no longer works'),
+        422: errorResponse('Validation failed'),
+        429: errorResponse('Too many attempts from this address'),
+      },
+    }),
+    async (c) => {
+      const now = await publicGuard(c);
+      return c.json(await setOffers((await personOf(c.req.valid('json').token)).id, false, now), 200);
     },
   );
 

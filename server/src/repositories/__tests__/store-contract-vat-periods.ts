@@ -119,7 +119,7 @@ export function describeLedgerStoreVatPeriodContract(name: string, makeStore: ()
     it('MUT-1229: ladder usage counts phone entries, widget entries, receipts, browser sessions, grants and closed periods, nothing else', async () => {
       const store = await makeStore();
       const { organizationId, ownerId } = await client(store);
-      const none = { phoneEntries: 0, widgetEntries: 0, scanReceipts: 0, portalSessions: 0, accountantGrants: 0, periodsClosed: 0, malafatLinks: 0, coOwners: 0, taxAuthorityConnections: 0, agentGrants: 0, issuedDocuments: 0 };
+      const none = { phoneEntries: 0, widgetEntries: 0, scanReceipts: 0, portalSessions: 0, accountantGrants: 0, periodsClosed: 0, malafatLinks: 0, coOwners: 0, taxAuthorityConnections: 0, agentGrants: 0, issuedDocuments: 0, emailReceipts: 0, clients: 0, payments: 0, bills: 0, conversions: 0 };
       expect(await store.reminders.ladderUsage(ownerId, [organizationId])).toEqual(none);
       const make = (captureSource: string | null) =>
         store.expenses.create(
@@ -137,10 +137,21 @@ export function describeLedgerStoreVatPeriodContract(name: string, makeStore: ()
       const store = await makeStore();
       const { organizationId, ownerId } = await client(store);
       const other = await client(store);
-      const none = { phoneEntries: 0, widgetEntries: 0, scanReceipts: 0, portalSessions: 0, accountantGrants: 0, periodsClosed: 0, malafatLinks: 0, coOwners: 0, taxAuthorityConnections: 0, agentGrants: 0, issuedDocuments: 0 };
+      const none = { phoneEntries: 0, widgetEntries: 0, scanReceipts: 0, portalSessions: 0, accountantGrants: 0, periodsClosed: 0, malafatLinks: 0, coOwners: 0, taxAuthorityConnections: 0, agentGrants: 0, issuedDocuments: 0, emailReceipts: 0, clients: 0, payments: 0, bills: 0, conversions: 0 };
       await store.issuing.putTaxConnection({ organizationId, environment: 'sandbox', accessTokenSealed: 'x', accessExpiresAt: at(1), refreshTokenSealed: null, refreshExpiresAt: at(1), connectedByUserId: ownerId, connectedAt: at(1) });
       expect(await store.reminders.ladderUsage(ownerId, [organizationId])).toEqual({ ...none, taxAuthorityConnections: 1 });
       expect(await store.reminders.ladderUsage(other.ownerId, [other.organizationId])).toEqual(none);
+    });
+
+    it('MUT-2053: ladder usage counts clients, applied payments, bills, conversions and receipts by email, on their profiles only', async () => {
+      const store = await makeStore();
+      const { organizationId, ownerId } = await client(store);
+      const other = await client(store);
+      const customer = await store.customers.create({ organizationId, name: 'Haddad', email: null, phone: null, notes: null }, at(1));
+      await store.conversions.create({ organizationId, occurredOn: '2026-11-01', amountMinor: 100n, currency: 'USD', toAmountMinor: 360n, toCurrency: 'ILS', notes: null, createdByUserId: ownerId }, at(1));
+      expect(customer.organizationId).toBe(organizationId);
+      expect(await store.reminders.ladderUsage(ownerId, [organizationId])).toMatchObject({ clients: 1, conversions: 1, bills: 0, payments: 0, emailReceipts: 0 });
+      expect(await store.reminders.ladderUsage(other.ownerId, [other.organizationId])).toMatchObject({ clients: 0, conversions: 0 });
     });
 
     it('announces a period once: the second call inserts nothing, even raced', async () => {

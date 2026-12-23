@@ -37,7 +37,7 @@ export const read = (res: Response): Promise<Loose> => res.json() as Promise<Loo
 let seq = 0;
 
 export function harness(
-  options: { billingGate?: boolean; webauthn?: boolean; malafatDelegation?: boolean; receiptAi?: boolean; receiptAiRequester?: ReceiptAiRequester; partnerProgram?: PartnerProgramConfig; openSignup?: boolean; emailReceipts?: EmailReceiptsConfig; accountantAccess?: boolean; attachments?: AttachmentStorage; inboundEmail?: AppDependencies['inboundEmail']; moments?: AppDependencies['moments']; productNews?: AppDependencies['productNews']; mailLinkTracking?: boolean; mailLinkLimiter?: AppDependencies['mailLinkLimiter']; receiptsLibrary?: boolean; supportDesk?: boolean; supportEvents?: AppDependencies['supportEvents']; supportPublicLimiter?: AppDependencies['supportPublicLimiter']; supportDraftModel?: AppDependencies['supportDraftModel']; supportDraftLimiter?: AppDependencies['supportDraftLimiter']; supportGuides?: AppDependencies['supportGuides']; supportLimits?: AppDependencies['supportLimits']; push?: AppDependencies['push']; partnerServiceTokens?: AppDependencies['partnerServiceTokens']; partnerApps?: boolean; serverEvents?: AppDependencies['serverEvents'] } = {},
+  options: { billingGate?: boolean; webauthn?: boolean; malafatDelegation?: boolean; receiptAi?: boolean; receiptAiRequester?: ReceiptAiRequester; partnerProgram?: PartnerProgramConfig; openSignup?: boolean; emailReceipts?: EmailReceiptsConfig; accountantAccess?: boolean; attachments?: AttachmentStorage; inboundEmail?: AppDependencies['inboundEmail']; moments?: AppDependencies['moments']; productNews?: AppDependencies['productNews']; mailLinkTracking?: boolean; weeklyGuideMail?: boolean; mailLinkLimiter?: AppDependencies['mailLinkLimiter']; receiptsLibrary?: boolean; supportDesk?: boolean; supportEvents?: AppDependencies['supportEvents']; supportPublicLimiter?: AppDependencies['supportPublicLimiter']; supportDraftModel?: AppDependencies['supportDraftModel']; supportDraftLimiter?: AppDependencies['supportDraftLimiter']; supportGuides?: AppDependencies['supportGuides']; supportLimits?: AppDependencies['supportLimits']; push?: AppDependencies['push']; partnerServiceTokens?: AppDependencies['partnerServiceTokens']; partnerApps?: boolean; serverEvents?: AppDependencies['serverEvents'] } = {},
 ) {
   const store = new MemoryLedgerStore(options.openSignup ? { starterPlan: true } : undefined);
   const logger = pino({ level: 'silent' });
@@ -80,6 +80,8 @@ export function harness(
     ...(options.productNews ? { productNews: options.productNews, jobToken: NEWS_JOB_TOKEN } : {}),
     // MUT-2052: tagged links and what campaign mail did (its daily job needs the token too).
     ...(options.mailLinkTracking !== undefined ? { mailLinkTracking: options.mailLinkTracking, jobToken: NEWS_JOB_TOKEN } : {}),
+    // MUT-2053: the weekly guide mail and its switch.
+    ...(options.weeklyGuideMail !== undefined ? { weeklyGuideMail: options.weeklyGuideMail, jobToken: NEWS_JOB_TOKEN } : {}),
     ...(options.mailLinkLimiter ? { mailLinkLimiter: options.mailLinkLimiter } : {}),
     // MUT-1240: the support desk's switch, its event sink and the signed-out Ask's ip limit.
     // MUT-1374: the desk's sweep needs the job token too; `push` is the operators' (and a person's) phones.

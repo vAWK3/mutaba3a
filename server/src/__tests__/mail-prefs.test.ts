@@ -95,7 +95,7 @@ describe('mail preferences: the categories (MUT-615)', () => {
   it('starts with every category on (Product news follows marketing_email: off with no answer, MUT-2318), and the signed-in switch round-trips', async () => {
     const h = await harness();
     const p = await h.person();
-    const on = { accountantNotices: { on: true }, periodNotices: { on: true }, dailyCheckin: { on: true }, pilotEnd: { on: true }, productNews: { on: false }, documentNotices: { on: true } };
+    const on = { accountantNotices: { on: true }, periodNotices: { on: true }, dailyCheckin: { on: true }, pilotEnd: { on: true }, productNews: { on: false }, documentNotices: { on: true }, weeklyGuide: null };
     expect(await read(await h.request(PREFS, { method: 'GET', headers: p.session }))).toEqual(on);
     expect(await read(await h.request(PREFS, { method: 'PUT', headers: p.session, body: { category: 'periodNotices', on: false } }))).toEqual({ category: 'periodNotices', on: false });
     expect(await read(await h.request(PREFS, { method: 'GET', headers: p.session }))).toEqual({ ...on, periodNotices: { on: false } });

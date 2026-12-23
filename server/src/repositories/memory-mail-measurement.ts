@@ -23,7 +23,7 @@ export class MemoryMailMeasurement implements MailMeasurementRepository {
 
   recordSend: MailMeasurementRepository['recordSend'] = async (input) => {
     if (this.#sends.has(input.id) || !this.#people.has(input.userId)) return false;
-    this.#sends.set(input.id, { ...input, convertedAt: null, conversionClosedAt: null });
+    this.#sends.set(input.id, { ...input, convertedAt: null, conversionClosedAt: null, optedOutAt: null });
     return true;
   };
 
@@ -60,6 +60,11 @@ export class MemoryMailMeasurement implements MailMeasurementRepository {
     if (send && !send.convertedAt && !send.conversionClosedAt) send.conversionClosedAt = at;
   };
 
+  markOptedOut: MailMeasurementRepository['markOptedOut'] = async ({ userId, mail, at }) => {
+    const last = [...this.#sends.values()].filter((s) => s.userId === userId && s.mail === mail).sort((a, b) => b.sentAt.getTime() - a.sentAt.getTime() || (a.id < b.id ? 1 : -1))[0];
+    if (last && !last.optedOutAt) last.optedOutAt = at;
+  };
+
   measurement: MailMeasurementRepository['measurement'] = async (windowDays) => {
     const rows = new Map<string, MailCampaignRecord>();
     const clicked = new Set([...this.#clicks.values()].filter((c) => !c.prefetch).map((c) => c.sendId));
@@ -72,7 +77,7 @@ export class MemoryMailMeasurement implements MailMeasurementRepository {
       if (clicked.has(send.id)) row.clicked++;
       if (send.convertedAt) row.converted++;
       if (suppressedAt && inWindow(suppressedAt)) row.bounced++;
-      if ((await this.#people.marketingHistory(send.userId)).some((e) => e.choice === 'no' && e.source === 'unsubscribe' && inWindow(e.at))) row.optedOut++;
+      if ((send.optedOutAt && inWindow(send.optedOutAt)) || (await this.#people.marketingHistory(send.userId)).some((e) => e.choice === 'no' && e.source === 'unsubscribe' && inWindow(e.at))) row.optedOut++;
       if (send.sentAt > row.lastSentAt) row.lastSentAt = send.sentAt;
       rows.set(key, row);
     }

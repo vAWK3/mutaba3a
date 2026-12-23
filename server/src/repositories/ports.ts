@@ -2461,9 +2461,9 @@ export interface UserRecord {
 /** ADR-279: the one stored choice for promotional mail; turning it back on stores null. */
 export type OfferMailChoice = 'OFF';
 /** MUT-615: the categories a person can switch (their mail's List-Unsubscribe turns the matching one off). */
-export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd' | 'productNews' | 'documentNotices';
+export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd' | 'productNews' | 'documentNotices' | 'weeklyGuide';
 export type MailPrefs = Partial<Record<MailCategory, 'OFF'>>;
-export const MAIL_CATEGORIES: readonly MailCategory[] = ['accountantNotices', 'periodNotices', 'dailyCheckin', 'pilotEnd', 'productNews', 'documentNotices'];
+export const MAIL_CATEGORIES: readonly MailCategory[] = ['accountantNotices', 'periodNotices', 'dailyCheckin', 'pilotEnd', 'productNews', 'documentNotices', 'weeklyGuide'];
 /** The stored JSON as MailPrefs: only known categories set to 'OFF' survive. */
 export function mailPrefsOf(raw: unknown): MailPrefs {
   const out: MailPrefs = {};
@@ -6098,6 +6098,24 @@ export interface ProductNewsRecipient {
   optedOut: boolean;
 }
 
+/** MUT-2053 (ADR-745): an ACTIVE account as the weekly guide's sender sees it: what decides whether it may be mailed. */
+export interface GuidePerson {
+  userId: string;
+  email: string;
+  locale: UserLocale;
+  createdAt: Date;
+  /** They have opened the product at least once. */
+  signedIn: boolean;
+  /** An account deletion is asked for. */
+  closing: boolean;
+  /** Holds or held a grant as an accountant, or may open accounts for clients. */
+  accountant: boolean;
+  /** A yes to marketing_email that may be mailed (`marketingMailAllowed`). */
+  marketing: boolean;
+  /** They turned the weekly guide off. */
+  optedOut: boolean;
+}
+
 /** MUT-1233: the monthly product-news issues, and who they go to. */
 export interface ProductNewsRepository {
   /** Every issue, newest month first. */
@@ -6116,6 +6134,10 @@ export interface ProductNewsRepository {
   sentSince(since: Date): Promise<ProductNewsIssueRecord[]>;
   /** ACTIVE accounts not closing, keyset by user id (after `after`), at most `limit`: every registered person, never-opened ones too. */
   recipientsPage(input: { after: string | null; limit: number }): Promise<ProductNewsRecipient[]>;
+  /** MUT-2053: every ACTIVE account, closing ones and accountants too (the run says why each is passed over), keyset by user id. */
+  guidePeople(input: { after: string | null; limit: number }): Promise<GuidePerson[]>;
+  /** MUT-2053: one of them; null for anyone not ACTIVE. */
+  guidePersonOf(userId: string): Promise<GuidePerson | null>;
 }
 
 /** MUT-2052 (epic MUT-2048, ADR-745): one campaign mail that reached one person. */
@@ -6133,6 +6155,8 @@ export interface MailSendRecord {
   convertedAt: Date | null;
   /** When its days ended without a conversion. */
   conversionClosedAt: Date | null;
+  /** MUT-2053: when the person turned this mail off from the mail itself; only on the last one they got. */
+  optedOutAt: Date | null;
 }
 
 /** One mail and campaign, counted in people. */
@@ -6149,7 +6173,7 @@ export interface MailCampaignRecord {
 
 export interface MailMeasurementRepository {
   /** False when this id is already recorded, or the person no longer exists. */
-  recordSend(send: Omit<MailSendRecord, 'convertedAt' | 'conversionClosedAt'>): Promise<boolean>;
+  recordSend(send: Omit<MailSendRecord, 'convertedAt' | 'conversionClosedAt' | 'optedOutAt'>): Promise<boolean>;
   sendOf(id: string): Promise<MailSendRecord | null>;
   /**
    * Once per send and link: `new` when this click was written. A counted click takes the place of a `prefetch` one (a
@@ -6161,6 +6185,8 @@ export interface MailMeasurementRepository {
   /** True when this call converted it (an open one only). */
   markConverted(id: string, at: Date): Promise<boolean>;
   closeConversion(id: string, at: Date): Promise<void>;
+  /** MUT-2053: the person turned `mail` off from the mail: dates it on their latest send of it (the first date stays). Nothing with no send. */
+  markOptedOut(input: { userId: string; mail: string; at: Date }): Promise<void>;
   /** Every mail and campaign on record, last sent first. Bounces and mail opt-outs count within `windowDays` of each person's own send. */
   measurement(windowDays: number): Promise<MailCampaignRecord[]>;
   /** The features `mail` already taught this person (MUT-2053: nobody gets a guide twice). */
@@ -10287,6 +10313,16 @@ export interface LadderUsage {
   agentGrants: number;
   /** MUT-1209: documents issued on their profiles. */
   issuedDocuments: number;
+  /** MUT-2053: receipts on their profiles that came in by email. */
+  emailReceipts: number;
+  /** MUT-2053: clients on their profiles, without the hidden walk-in one. */
+  clients: number;
+  /** MUT-2053: payments a person applied to an Owed entry on their profiles. */
+  payments: number;
+  /** MUT-2053: bills on their profiles. */
+  bills: number;
+  /** MUT-2053: currency conversions on their profiles. */
+  conversions: number;
 }
 
 export interface ReminderRepository {

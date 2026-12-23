@@ -1,3 +1,13 @@
+## 2026-12-23 - MUT-2053: the weekly guide mail: one feature the person does not use yet, Sundays (ADR-745, epic MUT-2048), dark behind `WEEKLY_GUIDE_MAIL`
+- What: `POST /jobs/v1/weekly-guide/send` (Sundays 10:00 and 14:00 Jerusalem) mails each owner with a yes to marketing email the next guide about a feature that is on for them and they do not use, once a week and never the same twice. `POST /admin/v1/weekly-guide/send {dryRun}` answers a row per person with the guide or the reason. New mail category `weeklyGuide` with its own one-click, and `POST /v1/mail-preferences/marketing-off` ("Stop all marketing mail"). API 1.555.0-mut2053, analytics 2.249.0 (five more `feature` values, `weekly_guide` on the one-click event).
+- Why: people sign up and never find the features that save them time.
+- Nothing is sent: the switch is off, `WEEKLY_GUIDE_APPROVED` is false until MUT-2055, and the privacy policy does not name the mail yet.
+- The guide's sends are recorded whatever `MAIL_LINK_TRACKING` says; "never twice" reads them, and the moments ledger as well.
+- The guide's opt-outs are dated on the person's last send (`mail_sends.optedOutAt`), for Operator › Mail.
+- Undoing "Stop all marketing mail" (or Product news) from a mail's page now records source `settings`, not `unsubscribe`: a yes is not an unsubscribe.
+- Migration: mut2053_mail_send_opted_out (one nullable column).
+- Files: server/src/weekly-guide/, server/src/routes/{weekly-guide,monthly-summary-mail}.ts, server/src/moments/{ladder,ledger,news-hold}.ts, server/src/email/templates/{copy,layout,look}.ts, server/infrastructure/terraform/{main,moments,variables}.tf.
+
 ## 2026-12-23 - MUT-1640: the documents zip can be built in the background (ADR-742, MUT-1194), dark behind `DOCUMENTS_ZIP_JOB`
 - What: `POST` and `GET /v1/period-downloads/documents-job` build a period's documents zip on the background queue (signed copies 40 at a time, then the zip streamed into the bucket) and answer `preparing`, `failed` or `ready` with a 15-minute signed link. The ticket says `background: true` when the period is too large to stream in one request. API 1.549.0-mut1640.
 - Why: every copy is rendered and signed, about a second each, and a request ends at 900 s.
