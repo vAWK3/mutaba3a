@@ -184,6 +184,10 @@ export const PURGE_PROFILE_TABLES = [
   'payment_accounts',
   // MUT-2007: a profile's saved items go with it (also ON DELETE CASCADE).
   'saved_items',
+  // MUT-1515: budgets, their lines and each line's history (also ON DELETE CASCADE, as a transfer line to a deleted profile is).
+  'budget_line_changes',
+  'budget_lines',
+  'budgets',
   // MUT-1072: receipts-by-email senders pointing to the deleted profile, whoever's (also ON DELETE CASCADE).
   'receipt_email_senders',
   // MUT-1073: forwarded emails (after expense_receipts, which point at them; also ON DELETE CASCADE; their .eml files
@@ -488,6 +492,12 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'payment_accounts.createdByUserId',
   // MUT-2007: who saved an item; a plain id.
   'saved_items.createdByUserId',
+  // MUT-1515: who approved, prepared, added or changed a budget; plain ids (the figures stay).
+  'budgets.approvedByUserId',
+  'budgets.preparedByUserId',
+  'budget_lines.createdByUserId',
+  'budget_lines.changedByUserId',
+  'budget_line_changes.userId',
   // MUT-2274: who turned the bank account on for customers, who last changed the ways to pay; plain ids.
   'pay_methods.bankSharedConfirmedByUserId',
   'pay_method_sets.updatedByUserId',

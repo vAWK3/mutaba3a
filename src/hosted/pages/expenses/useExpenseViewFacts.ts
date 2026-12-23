@@ -4,6 +4,8 @@ import { needsCountOf } from '../../data/needsReceiptCounts';
 import { useReviewInbox } from '../../data/reviewQueries';
 import { useReceiptsAvailability } from '../../data/receiptQueries';
 import { useChequesOn, useToClear } from '../../data/chequeQueries';
+import { useBudgetGlimpse, useBudgetOn } from '../../data/budgetQueries';
+import { todayInZone } from '../../format/dates';
 import { useBusinessTerms } from '../../i18n/BusinessTerms';
 import { useProfile } from '../../session/me';
 import { useIsLocalMode } from '../../session/mode';
@@ -23,8 +25,12 @@ export function useExpenseViewFacts(): ExpenseViewFacts & { ready: boolean } {
   const toClear = useToClear(profile.id, 'ISSUED', chequesOn);
   // MUT-2070: layout C needs the bills (To pay), so only where this profile reads them.
   const businessTerms = useBusinessTerms(profile);
+  // MUT-1519 (G1): By category is offered while a budget is approved for this month.
+  const budgetOn = useBudgetOn() && profile.role !== 'SUBMITTER';
+  const glimpse = useBudgetGlimpse(profile.id, todayInZone(profile.timezone).slice(0, 7), budgetOn);
   return {
     documents: businessTerms && billsVisible(profile, local),
+    budget: budgetOn && Boolean(glimpse.data?.budgetId),
     toClear: chequesOn ? (toClear.data?.length ?? 0) : null,
     // MUT-2150: where To review is the inbox, Expenses has its line, not the receipts library's chip.
     library: receipts.availability === 'on' && !reviewOn,

@@ -12,7 +12,7 @@ import { nextPlanAbove, TIER_OF, type PlanName } from './plans.js';
  *   nextPlan   the plan to upgrade to (solo); null above Firm
  *   canUpgrade a paid plan can be bought on this server now (Checkout configured); false = no Upgrade button
  */
-export type PlanLimitKind = 'documents' | 'scans' | 'businesses' | 'partners' | 'taxAuthority' | 'members' | 'accountantMessages' | 'documentSms' | 'employees' | 'savedItems';
+export type PlanLimitKind = 'documents' | 'scans' | 'businesses' | 'partners' | 'taxAuthority' | 'members' | 'accountantMessages' | 'documentSms' | 'employees' | 'savedItems' | 'budgetLines' | 'budgetYears';
 
 export interface PlanLimitDetails {
   limit: PlanLimitKind;
@@ -49,6 +49,9 @@ const MESSAGES: Readonly<Record<PlanLimitKind, string>> = {
   employees: 'Your plan includes no more employees on this business',
   // MUT-2007: saved items per business profile (stock, with used and cap).
   savedItems: 'Your plan includes no more saved items',
+  // MUT-1515: lines on one budget, and the financial years a profile may budget (stock, with used and cap).
+  budgetLines: 'Your plan includes no more lines on this budget',
+  budgetYears: 'Your plan includes no budget for this year',
 };
 
 export function planLimitError(details: PlanLimitDetails): ApiError {

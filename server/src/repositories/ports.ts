@@ -4196,6 +4196,8 @@ export interface LedgerStore {
   cheques: ChequeRepository;
   /** MUT-2007 (epic MUT-2005): a profile's saved items for document lines. */
   savedItems: SavedItemRepository;
+  /** MUT-1515 (epic MUT-1513, ADR-743): a profile's budgets and their lines. */
+  budgets: BudgetRepository;
   /** MUT-1483: cheques that arrived by email, waiting to be confirmed. Domain `payments`. */
   chequeIntakes: ChequeIntakeRepository;
   expenseReceipts: ExpenseReceiptRepository;
@@ -8535,6 +8537,11 @@ export interface ProfileExportRecords {
   paymentAccounts: PaymentAccountRecord;
   /** MUT-1443 (format 34): cheques with their states, so a restored ledger keeps what is to clear and what bounced. */
   cheques: ChequeRecord;
+  /** MUT-1515 (format 47): budgets, their lines and each line's history; the financial-year start, keyed by organization id. */
+  budgets: BudgetRecord;
+  budgetLines: BudgetLineRecord;
+  budgetLineChanges: BudgetLineChangeRecord;
+  budgetSettings: { organizationId: string; fiscalYearStartMonth: number };
 }
 
 export type ProfileExportField = keyof ProfileExportRecords;
@@ -13155,7 +13162,7 @@ export interface CustomerReminderLogRecord {
 // ---- MUT-2083 (epic MUT-2041, ADR-631): the bell's own rows --------------------------------------------------------
 
 /** The server pushes the bell lists as reminders (ADR-531); an accountant's request is its own source. */
-export const NOTIFICATION_REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'business_paper_expiring'] as const;
+export const NOTIFICATION_REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'business_paper_expiring', 'budget_ready'] as const;
 export type NotificationReminderKind = (typeof NOTIFICATION_REMINDER_KINDS)[number];
 
 export interface NotificationEventRecord {
@@ -13241,4 +13248,124 @@ export interface SavedItemRepository {
   countLive(organizationId: string): Promise<number>;
   /** An issue used these items: use count + 1 and the last used time, for those that are the profile's. */
   touch(organizationId: string, ids: readonly string[], at: Date): Promise<void>;
+}
+
+// ---- MUT-1515 (epic MUT-1513, ADR-743): budgets --------------------------------------------------------------------
+
+export type BudgetStatus = 'DRAFT' | 'APPROVED';
+
+/** One budget per profile and financial year. */
+export interface BudgetRecord {
+  id: string;
+  organizationId: string;
+  /** The calendar year the financial year starts in. */
+  fiscalYear: number;
+  /** 1–12, as the profile's setting was when it was made; an approved budget keeps its months when the setting changes. */
+  startMonth: number;
+  status: BudgetStatus;
+  approvedAt: Date | null;
+  approvedByUserId: string | null;
+  /** Who prepared it for the owners (an accountant or a bookkeeper); null when an owner made it. */
+  preparedByUserId: string | null;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type BudgetDirection = 'IN' | 'OUT' | 'TRANSFER';
+export const BUDGET_LINE_SOURCES = ['TYPED', 'SUGGESTED', 'QUESTION', 'FROM_AGREEMENT'] as const;
+export type BudgetLineSource = (typeof BUDGET_LINE_SOURCES)[number];
+
+/**
+ * One planned amount per month, in the line's own currency (ADR-004). OUT is an expense category (null = uncategorised),
+ * IN is a customer's money (null = everything else received), TRANSFER is money this profile gives another profile of the
+ * same owner: one stored row, read by both budgets, never income or cost.
+ */
+export interface BudgetLineRecord {
+  id: string;
+  budgetId: string;
+  organizationId: string;
+  direction: BudgetDirection;
+  /** A name the person typed; null shows the category's, the customer's or the profile's. */
+  name: string | null;
+  currency: string;
+  /** Month (YYYY-MM) → minor units; a month with nothing is absent. */
+  amounts: Record<IsoMonth, bigint>;
+  categoryId: string | null;
+  customerId: string | null;
+  projectId: string | null;
+  transferProfileId: string | null;
+  source: BudgetLineSource;
+  createdByUserId: string | null;
+  /** Added by the profile's accountant, through their grant. */
+  createdByOffice: boolean;
+  /** The last change; null while nobody changed it. */
+  changedByUserId: string | null;
+  changedByOffice: boolean;
+  changedAt: Date | null;
+  /** Set with `deletedAt` on an approved budget: the line plans nothing from this month on, and keeps what came before. */
+  endedFrom: IsoMonth | null;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+  deletedAt: Date | null;
+}
+
+export type NewBudgetLine = Pick<BudgetLineRecord, 'direction' | 'name' | 'currency' | 'amounts' | 'categoryId' | 'customerId' | 'projectId' | 'transferProfileId' | 'source'>;
+export type BudgetLinePatch = Partial<Pick<BudgetLineRecord, 'name' | 'currency' | 'amounts' | 'categoryId' | 'customerId' | 'projectId'>>;
+
+/** The line's History: only the months that differ, in the line's currency. Never edited. */
+export interface BudgetLineChangeRecord {
+  id: string;
+  lineId: string;
+  organizationId: string;
+  userId: string | null;
+  byOffice: boolean;
+  before: Record<IsoMonth, bigint>;
+  after: Record<IsoMonth, bigint>;
+  at: Date;
+}
+
+export interface BudgetActor {
+  userId: string;
+  /** The write came through an accountant's grant. */
+  office: boolean;
+}
+
+export type BudgetLinesRefusal = { kind: 'cap'; used: number } | { kind: 'duplicate'; line: Pick<BudgetLineRecord, 'direction' | 'currency' | 'categoryId' | 'customerId' | 'projectId' | 'transferProfileId'> };
+export type CreateBudgetResult = { kind: 'created'; budget: BudgetRecord; lines: BudgetLineRecord[] } | { kind: 'exists'; budget: BudgetRecord } | BudgetLinesRefusal;
+export type AddBudgetLinesResult = { kind: 'added'; lines: BudgetLineRecord[] } | { kind: 'not_found' } | BudgetLinesRefusal;
+export type UpdateBudgetLineResult = UpdateResult<BudgetLineRecord> | BudgetLinesRefusal;
+
+/**
+ * Every write is one transaction under the profile's row lock (Postgres), so the plan's cap and the one-line-per-key rule
+ * can't race. A line is visible to the profile it was made on and, when it is a transfer, to the profile it goes to; the
+ * routes check that the caller owns both before a transfer is written.
+ */
+export interface BudgetRepository {
+  /** The profile's financial-year start month, 1 (January) until set. */
+  fiscalStartOf(organizationId: string): Promise<number>;
+  /** Sets it and moves every DRAFT budget onto the new months (each amount keeps its calendar month). Approved ones stay. */
+  setFiscalStart(organizationId: string, startMonth: number, at: Date): Promise<void>;
+  /** Oldest year first. */
+  list(organizationId: string): Promise<BudgetRecord[]>;
+  getById(organizationId: string, id: string): Promise<BudgetRecord | null>;
+  create(input: { organizationId: string; fiscalYear: number; startMonth: number; preparedByUserId: string | null; lines: readonly NewBudgetLine[]; actor: BudgetActor; cap: number | null }, at: Date): Promise<CreateBudgetResult>;
+  /** Approving stamps who and when; back to DRAFT clears both. */
+  setStatus(organizationId: string, id: string, expectedVersion: number, status: BudgetStatus, userId: string, at: Date): Promise<UpdateResult<BudgetRecord>>;
+  /** A draft and its lines, for good. False when it isn't there or is approved. */
+  deleteDraft(organizationId: string, id: string): Promise<boolean>;
+  /** The budget's own lines, then the transfers other profiles make to this one that touch its months. Ended lines stay in; deleted ones don't. */
+  linesOf(budget: Pick<BudgetRecord, 'id' | 'organizationId' | 'fiscalYear' | 'startMonth'>): Promise<BudgetLineRecord[]>;
+  /** One line this profile sees, deleted ones too. */
+  getLine(organizationId: string, id: string): Promise<BudgetLineRecord | null>;
+  addLines(input: { organizationId: string; budgetId: string; lines: readonly NewBudgetLine[]; actor: BudgetActor; cap: number | null }, at: Date): Promise<AddBudgetLinesResult>;
+  /** Writes the History row when an amount changed. */
+  updateLine(organizationId: string, id: string, expectedVersion: number, patch: BudgetLinePatch, actor: BudgetActor, at: Date): Promise<UpdateBudgetLineResult>;
+  /** Removes live lines; `endedFrom` keeps the months before it (an approved budget). Answers the lines it removed. */
+  removeLines(organizationId: string, ids: readonly string[], endedFrom: IsoMonth | null, actor: BudgetActor, at: Date): Promise<BudgetLineRecord[]>;
+  /** Undoes a removal. */
+  restoreLines(organizationId: string, ids: readonly string[], cap: number | null, at: Date): Promise<AddBudgetLinesResult>;
+  /** Newest first. */
+  changesOf(organizationId: string, lineId: string): Promise<BudgetLineChangeRecord[]>;
 }

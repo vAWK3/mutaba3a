@@ -17,7 +17,7 @@ import { ownsProfile } from '../personal-profile.js';
  * authenticate() and requireScope(), and drives the store guard
  * (store-guard.ts) from the same rows.
  */
-export type Domain = 'integration' | 'customers' | 'projects' | 'agreements' | 'payments' | 'attachments' | 'summaries' | 'audit' | 'expenses' | 'capture' | 'identity' | 'conversions' | 'issuing' | 'bills' | 'people' | 'ledger' | 'entitlements';
+export type Domain = 'integration' | 'customers' | 'projects' | 'agreements' | 'payments' | 'attachments' | 'summaries' | 'audit' | 'expenses' | 'capture' | 'identity' | 'conversions' | 'issuing' | 'bills' | 'people' | 'ledger' | 'entitlements' | 'budgets';
 export type Access = 'read-write' | 'read' | 'none';
 export type WriterOfRecord = 'MALAFAT' | 'USER' | null;
 /** The two columns of the matrix that are enforced on the server. */
@@ -68,6 +68,8 @@ export const WRITABILITY_MATRIX: readonly MatrixRow[] = [
   // MUT-1280 (ADR-564 d7): the books. No session holds it by default: a firm's Bookkeeper does (LEDGER_ROLE), and a writing
   // accountant through /v1/clients. Owners never (G3).
   { domain: 'ledger', scopes: ['ledger:read', 'ledger:write'], routes: '/v1/ledger/*', apiKey: 'none', session: 'none', writerOfRecord: null },
+  // MUT-1515 (ADR-743): a profile's budgets. Session-only; approving is the owners' (the route checks), a submitter sees none.
+  { domain: 'budgets', scopes: ['budgets:read', 'budgets:write'], routes: '/v1/budgets*, /v1/budget-lines*, /v1/profile/fiscal-year', apiKey: 'none', session: 'read-write', writerOfRecord: 'USER' },
   // MUT-1751 (ADR-519): what the profile has switched on. Every member reads it; only an app grants (MUT-1782), never a session.
   { domain: 'entitlements', scopes: ['entitlements:read', 'entitlements:grant'], routes: '/v1/entitlements*', apiKey: 'read-write', session: 'read', writerOfRecord: null },
 ];
@@ -211,14 +213,14 @@ export function writeRefusal(domain: Domain, profileWriter: ProfileWriter, role?
  * MUT-799 (TD-390, Basel 2026-12-03): `bills` too, so an accountant reads what a firm owes (its bills, bill payments and
  * payables summary); only the `bills:read` scope is theirs, so every bill write stays refused.
  */
-export const ACCOUNTANT_DOMAINS: ReadonlySet<Domain> = new Set(['expenses', 'payments', 'attachments', 'summaries', 'conversions', 'customers', 'projects', 'issuing', 'bills']);
+export const ACCOUNTANT_DOMAINS: ReadonlySet<Domain> = new Set(['expenses', 'payments', 'attachments', 'summaries', 'conversions', 'customers', 'projects', 'issuing', 'bills', 'budgets']);
 
 /**
  * MUT-1725 (ADR-512 d5): the domains an office with a writing grant writes in a client's books: expenses (with vendors,
- * categories, groups and receipts), money (`payments`: owed, settle, credits; `capture`: income), the receipts library's
+ * categories, groups and receipts), budgets (MUT-1515, never approving one), money (`payments`: owed, settle, credits; `capture`: income), the receipts library's
  * attachments, customers, and (MUT-1280) the ledger. Never issuing, bills, conversions, projects, agreements, integration or identity.
  */
-export const ACCOUNTANT_WRITE_DOMAINS: ReadonlySet<Domain> = new Set(['expenses', 'payments', 'capture', 'attachments', 'customers', 'ledger']);
+export const ACCOUNTANT_WRITE_DOMAINS: ReadonlySet<Domain> = new Set(['expenses', 'payments', 'capture', 'attachments', 'customers', 'ledger', 'budgets']);
 
 /**
  * MUT-1725: the money role an office writes with: BOOKKEEPER-equivalent, never OWNER (ADR-512 d5). On a Malafat-fed

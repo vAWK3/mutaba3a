@@ -24,6 +24,7 @@ How to read this file:
 | Statements | 7 | 2 | 0 | 0 | 0 | 0 | 0 | 9 |
 | Conversions | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 3 |
 | Documents and issuing | 34 | 1 | 0 | 0 | 0 | 0 | 0 | 35 |
+| Budget | 0 | 7 | 0 | 0 | 0 | 0 | 0 | 7 |
 | Reports and VAT | 10 | 4 | 0 | 0 | 0 | 0 | 0 | 14 |
 | Profile settings | 17 | 3 | 0 | 1 | 1 | 0 | 0 | 22 |
 | Sharing and owners | 11 | 0 | 0 | 0 | 0 | 0 | 0 | 11 |
@@ -35,7 +36,7 @@ How to read this file:
 | Support and messages | 10 | 1 | 0 | 0 | 0 | 0 | 0 | 11 |
 | Accountant desk | 14 | 15 | 1 | 0 | 3 | 1 | 0 | 34 |
 | Operator | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 1 |
-| **All** | **271** | **44** | **3** | **3** | **11** | **13** | **2** | **347** |
+| **All** | **271** | **51** | **3** | **3** | **11** | **13** | **2** | **354** |
 
 ## Home
 
@@ -268,6 +269,18 @@ How to read this file:
 | Documents and issuing | Add, edit, archive or restore a saved price item | PriceItemDrawer, PriceListPage | Price list | both |  | |
 | Documents and issuing | Add document lines from the price list | PriceLinesCard | Price list picker | both |  | |
 | Documents and issuing | Store and share business papers (replace, remove, link with expiry) | Papers section | Business papers | both |  | |
+
+## Budget
+
+| Area | Action | Portal (route/drawer) | Phone (screen) | Status | Notes | Ticket |
+|---|---|---|---|---|---|---|
+| Budget | See the month's budget against what was spent and received | P/budget | none | gap: phone | Dark behind `budget` (MUT-1513) | MUT-2296 |
+| Budget | Build a budget from suggestions and questions | P/budget, BudgetBuilderDrawer | none | gap: phone | Dark behind `budget` (MUT-1513) | MUT-2296 |
+| Budget | Add, change, remove or restore a budget line, transfers between own profiles included | P/budget, BudgetLineDrawer | none | gap: phone | Dark behind `budget` (MUT-1513) | MUT-2296 |
+| Budget | Approve a budget, and undo | P/budget | none | gap: phone | Dark behind `budget` (MUT-1513) | MUT-2296 |
+| Budget | Read spending by category against the approved budget | P/expenses?view=categories | none | gap: phone | Dark behind `budget` (MUT-1513) | MUT-2296 |
+| Budget | Set the month the financial year starts in | P/profiles/$editId, FiscalYearRow | none | gap: phone | Dark behind `budget` (MUT-1513) | MUT-2296 |
+| Budget | Prepare or read a client's budget (accountant) | /client-books/$profileId?view=budget | none | gap: phone | Dark behind `budget` (MUT-1513) | MUT-2296 |
 
 ## Reports and VAT
 

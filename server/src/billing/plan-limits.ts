@@ -15,7 +15,7 @@ export const LIMITED_PLANS = ['starter', 'solo', 'business', 'firm', 'accountant
 /** MUT-959: the plans the website lists (GET /v1/plans): every limited plan but the Accountant plan, which is offered only to approved accountants. */
 export const PUBLIC_PLANS = ['starter', 'solo', 'business', 'firm'] as const satisfies readonly LimitedPlan[];
 export type LimitField = keyof PlanLimits;
-export const LIMIT_FIELDS = ['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth', 'aiReadsPerWeek', 'emailReceiptsPerMonth', 'accountantMessagesPerMonth', 'documentSmsPerMonth', 'members', 'employees', 'savedItemsMax'] as const satisfies readonly LimitField[];
+export const LIMIT_FIELDS = ['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth', 'aiReadsPerWeek', 'emailReceiptsPerMonth', 'accountantMessagesPerMonth', 'documentSmsPerMonth', 'members', 'employees', 'savedItemsMax', 'budgetLinesMax', 'budgetYears'] as const satisfies readonly LimitField[];
 
 /** A sanity ceiling on any one limit. */
 export const LIMIT_MAX = 1_000_000;
@@ -79,6 +79,8 @@ function build(valueOf: (plan: LimitedPlan, field: LimitField) => number): Limit
       aiReadsPerWeek: valueOf(plan, 'aiReadsPerWeek'),
       employees: valueOf(plan, 'employees'),
       savedItemsMax: valueOf(plan, 'savedItemsMax'),
+      budgetLinesMax: valueOf(plan, 'budgetLinesMax'),
+      budgetYears: valueOf(plan, 'budgetYears'),
       members: valueOf(plan, 'members'),
       emailReceiptsPerMonth: valueOf(plan, 'emailReceiptsPerMonth'),
       accountantMessagesPerMonth: valueOf(plan, 'accountantMessagesPerMonth'),
@@ -124,7 +126,7 @@ export interface LimitProblem {
   reason: 'range' | 'order' | 'starter-partners' | 'ai-week-over-month' | 'starter-email-receipts';
 }
 
-const MIN_OF: Readonly<Record<LimitField, number>> = { businesses: 1, partners: 0, documentsPerMonth: 1, scansPerMonth: 1, aiReadsPerMonth: 0, aiReadsPerWeek: 0, emailReceiptsPerMonth: 0, accountantMessagesPerMonth: 0, documentSmsPerMonth: 0, members: 0, employees: 0, savedItemsMax: 0 };
+const MIN_OF: Readonly<Record<LimitField, number>> = { businesses: 1, partners: 0, documentsPerMonth: 1, scansPerMonth: 1, aiReadsPerMonth: 0, aiReadsPerWeek: 0, emailReceiptsPerMonth: 0, accountantMessagesPerMonth: 0, documentSmsPerMonth: 0, members: 0, employees: 0, savedItemsMax: 0, budgetLinesMax: 0, budgetYears: 0 };
 
 /**
  * The rules a table must hold: whole numbers in range, each field non-decreasing up the plans, Starter with no

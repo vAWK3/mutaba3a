@@ -13,6 +13,8 @@ export { BooksCheckIcon } from './BooksCheckIcon';
 export { BoxesIcon } from './BoxesIcon';
 export { BoxesRtlIcon } from './BoxesRtlIcon';
 export { BriefcaseIcon } from './BriefcaseIcon';
+export { BudgetIcon } from './BudgetIcon';
+export { BudgetRtlIcon } from './BudgetRtlIcon';
 export { CalendarIcon } from './CalendarIcon';
 export { CardIcon } from './CardIcon';
 export { CarriedOverIcon } from './CarriedOverIcon';

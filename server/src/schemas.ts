@@ -689,6 +689,9 @@ const MembersLimitSchema = z.number().int().optional().openapi({ description: 'M
 
 /** MUT-992: active employees per business profile (LIMIT_MAX on every plan while payroll is open to all). */
 /** MUT-2007: saved items per business profile (500 on every plan). */
+/** MUT-1515 (ADR-743): additive. */
+const BudgetLinesLimitSchema = z.number().int().optional().openapi({ description: 'MUT-1515: lines on one budget; 1000000 = unlimited. Additive.' });
+const BudgetYearsLimitSchema = z.number().int().optional().openapi({ description: 'MUT-1515: financial years a profile may budget at once: 1 = the current one, 2 = the next one too. Additive.' });
 const SavedItemsLimitSchema = z.number().int().optional().openapi({ description: 'MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.477.0-mut2005.' });
 const EmployeesLimitSchema = z.number().int().optional().openapi({ description: 'MUT-992: active employees on one business profile (payroll). Every plan 1,000,000 for now. Additive since 1.271.0-mut992.' });
 
@@ -699,13 +702,13 @@ const DocumentSmsLimitSchema = z.number().int().optional().openapi({ description
 
 /** MUT-950: one plan's limits (businesses and partners are counts, the others are per Asia/Jerusalem month). */
 export const PlanLimitsSchema = z
-  .object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, aiReadsPerWeek: AiReadsWeekLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema, accountantMessagesPerMonth: AccountantMessagesLimitSchema, documentSmsPerMonth: DocumentSmsLimitSchema, members: MembersLimitSchema, employees: EmployeesLimitSchema, savedItemsMax: SavedItemsLimitSchema })
+  .object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, aiReadsPerWeek: AiReadsWeekLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema, accountantMessagesPerMonth: AccountantMessagesLimitSchema, documentSmsPerMonth: DocumentSmsLimitSchema, members: MembersLimitSchema, employees: EmployeesLimitSchema, savedItemsMax: SavedItemsLimitSchema, budgetLinesMax: BudgetLinesLimitSchema, budgetYears: BudgetYearsLimitSchema })
   .openapi('PlanLimits');
 
 /** MUT-950: a change to the person's own plan, announced since they last saw one. An increase is a congratulations, a decrease a notice. */
 export const PlanNoticeSchema = z
   .object({
-    field: z.enum(['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth', 'aiReadsPerWeek', 'emailReceiptsPerMonth', 'accountantMessagesPerMonth', 'documentSmsPerMonth', 'members', 'employees', 'savedItemsMax']),
+    field: z.enum(['businesses', 'partners', 'documentsPerMonth', 'scansPerMonth', 'aiReadsPerMonth', 'aiReadsPerWeek', 'emailReceiptsPerMonth', 'accountantMessagesPerMonth', 'documentSmsPerMonth', 'members', 'employees', 'savedItemsMax', 'budgetLinesMax', 'budgetYears']),
     from: z.number().int(),
     to: z.number().int(),
     direction: z.enum(['increase', 'decrease']),
@@ -811,7 +814,7 @@ export const BillingPilotSchema = z
       z.object({
         plan: z.enum(['solo', 'business', 'firm']),
         expectedMonthly: PerCurrencyAmountSchema,
-        limits: z.object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, aiReadsPerWeek: AiReadsWeekLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema, accountantMessagesPerMonth: AccountantMessagesLimitSchema, documentSmsPerMonth: DocumentSmsLimitSchema, members: MembersLimitSchema, employees: EmployeesLimitSchema, savedItemsMax: SavedItemsLimitSchema }),
+        limits: z.object({ businesses: z.number().int(), partners: z.number().int(), documentsPerMonth: z.number().int(), scansPerMonth: z.number().int(), aiReadsPerMonth: AiReadsLimitSchema, aiReadsPerWeek: AiReadsWeekLimitSchema, emailReceiptsPerMonth: EmailReceiptsLimitSchema, accountantMessagesPerMonth: AccountantMessagesLimitSchema, documentSmsPerMonth: DocumentSmsLimitSchema, members: MembersLimitSchema, employees: EmployeesLimitSchema, savedItemsMax: SavedItemsLimitSchema, budgetLinesMax: BudgetLinesLimitSchema, budgetYears: BudgetYearsLimitSchema }),
       }),
     ),
   })
@@ -9514,7 +9517,7 @@ export const IssueDueRequestSchema = z
  */
 export const PlanLimitDetailsSchema = z
   .object({
-    limit: z.enum(['documents', 'scans', 'businesses', 'partners', 'taxAuthority', 'members', 'accountantMessages', 'documentSms', 'employees', 'savedItems']).openapi({ description: 'MUT-1436: `documentSms` (monthly; documents sent by SMS) additive since 1.357.0-mut1436. MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.266.0-mut981.' }),
+    limit: z.enum(['documents', 'scans', 'businesses', 'partners', 'taxAuthority', 'members', 'accountantMessages', 'documentSms', 'employees', 'savedItems', 'budgetLines', 'budgetYears']).openapi({ description: 'MUT-1436: `documentSms` (monthly; documents sent by SMS) additive since 1.357.0-mut1436. MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.266.0-mut981.' }),
     plan: z.string(),
     nextPlan: z.enum(['solo', 'business', 'firm']).nullable(),
     canUpgrade: z.boolean(),

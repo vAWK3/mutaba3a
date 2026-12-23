@@ -962,3 +962,6 @@ Agents file and read review items with `scripts/reviews/*.mjs` over the admin AP
 
 ## MUT-2271 — Operator › Reviews (2026-12-23, epic MUT-2250)
 The operator files items, records meeting answers, sends new versions, closes, and keeps the reviewer roster.
+
+## MUT-1513 — The budget (2026-12-23, ADR-748, ADR-743), dark behind `BUDGET` / `VITE_BUDGET`
+One budget per profile per financial year (`organizations.fiscalYearStartMonth`), Draft then Approved. Lines hold twelve monthly amounts in their own currency; spent and received are counted from the books on each read. Owners and co-owners approve; an accountant with write access and a bookkeeper prepare drafts. Portal: ✦ More › Budget, Expenses › By category, a client's books. Limits are plan data. The year view (MUT-2293), cash flow (MUT-2292), project budgets (MUT-2294), export (MUT-2295) and the phone (MUT-2296) are separate.

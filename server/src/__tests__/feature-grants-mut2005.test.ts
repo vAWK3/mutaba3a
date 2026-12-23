@@ -14,7 +14,7 @@ const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: '
 const LINES = [{ description: 'Website', kind: 'SERVICE', quantity: '1', unitPrice: '4000.00' }];
 /** The features a client reads in /v1/me (the server-only grants are never named there). */
 const CLIENT_FEATURES = GRANTABLE_FEATURES.filter((f) => !(SERVER_ONLY_GRANTS as readonly string[]).includes(f));
-const ALL_ON = { savedItems: true, customerReminders: true, quoteAccept: true, businessPapers: true, repeatDocuments: true, contactImport: true, listExport: true, howToPay: true };
+const ALL_ON = { savedItems: true, customerReminders: true, quoteAccept: true, businessPapers: true, repeatDocuments: true, contactImport: true, listExport: true, howToPay: true, budget: true };
 
 function harness(flagsOn: boolean): AccountantHarness {
   return issuingHarness({ store: new MemoryLedgerStore(), quotes: true, ...(flagsOn ? ALL_ON : {}) });
@@ -39,6 +39,7 @@ async function owner(h: AccountantHarness, name: string) {
   /** One read or write per feature: 404 means off. */
   const doors = async (): Promise<Record<string, number>> => ({
     saved_items: await status('GET', '/v1/saved-items'),
+    budget: await status('GET', '/v1/budgets'),
     customer_reminders: await status('GET', `/v1/customers/${customer.id}/reminders`),
     business_papers: await status('GET', '/v1/business-papers'),
     repeat_documents: await status('GET', '/v1/repeat-schedules'),

@@ -1772,7 +1772,7 @@
         "bills": "Bills",
         "receipts": "Documents",
         "needs": "Needs receipt",
-        "clear": "To clear"
+        "clear": "To clear", "categories": "By category"
       },
       "layout": {
         "label": "Layout",
@@ -5217,7 +5217,7 @@
         "entries": "Entries",
         "invoices": "Invoices",
         "payroll": "Payroll",
-        "customers": "Customers", "ledger": "Ledger"
+        "customers": "Customers", "ledger": "Ledger", "budget": "Budget"
       },
       "tabs": {
         "clients": "Clients",
@@ -9579,10 +9579,145 @@
         "period_ready": "{client}: period ready for review",
         "accountant_accepted": "Invite accepted · {accountant}",
         "quote_accepted": "Quote accepted · {quote}",
-        "business_paper_expiring": "Business paper expiring"
+        "business_paper_expiring": "Business paper expiring",
+        "budget_ready": "Budget ready for your approval · {accountant}"
       }
     },
+    "budget": {
+      "title": "Budget",
+      "year": "Financial year",
+      "addLine": "Add line",
+      "addLineFor": "Add line: {name}",
+      "newLine": "New line",
+      "readOnly": "Read only",
+      "preparedBy": "Prepared by {name} · {date}",
+      "preparedByAccountant": "Prepared by accountant {name} · {date}",
+      "preparedByAccountantPlain": "Prepared by the accountant · {date}",
+      "empty": "No budget for {year}",
+      "build": "Build budget",
+      "draft": "Draft",
+      "approve": "Approve",
+      "approvedToast": "{year} budget approved",
+      "undo": "Undo",
+      "month": "Month",
+      "months": "Months",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "currency": "Currency",
+      "allIn": "All in {currency}",
+      "noRate": "No exchange rate now. Pick a currency.",
+      "rate": "Exchange rate",
+      "rateSource": "European Central Bank · {date}",
+      "monthEmpty": "No lines this month",
+      "incomeLine": "Income",
+      "uncategorized": "Uncategorized",
+      "notBudgeted": "Not budgeted",
+      "over": "Over by {amount}",
+      "openSpent": "Expenses: {name}",
+      "of": "of {amount}",
+      "transfer": {
+        "to": "To: {profile}",
+        "from": "From: {profile}"
+      },
+      "groups": {
+        "income": "Income",
+        "everyMonth": "Every month",
+        "someMonths": "Not every month",
+        "transfers": "Between your profiles"
+      },
+      "columns": {
+        "line": "Line",
+        "budget": "Budget",
+        "spent": "Spent",
+        "collected": "Collected",
+        "received": "Received",
+        "remaining": "Remaining"
+      },
+      "figures": {
+        "expenses": "Expenses budget",
+        "income": "Income budget"
+      },
+      "limit": {
+        "years": "Your plan doesn't include next year's budget",
+        "lines": {
+          "one": "Your plan includes 1 line",
+          "other": "Your plan includes {count} lines"
+        }
+      },
+      "direction": {
+        "label": "Line type",
+        "OUT": "Expense",
+        "IN": "Income",
+        "TRANSFER": "Between your profiles"
+      },
+      "category": "Category",
+      "customer": "Customer",
+      "anyCustomer": "All customers",
+      "transferTo": "To profile",
+      "name": "Name",
+      "nameOptional": "Optional",
+      "amount": "Amount",
+      "timing": {
+        "label": "When",
+        "every": "Every month",
+        "chosen": "Chosen months",
+        "once": "Once",
+        "each": "An amount for each month"
+      },
+      "appliesFrom": "Applies from",
+      "earlierMonths": "Earlier months",
+      "changeEarlier": "Change earlier months",
+      "history": "History",
+      "changedBy": "Changed by {name}",
+      "approvedBy": "Budget approved by {name}",
+      "remove": "Delete",
+      "removeDraft": "Delete “{name}”?",
+      "removeFromNow": "Delete “{name}” from {month} on?",
+      "lineRemoved": "“{name}” deleted",
+      "errors": {
+        "failed": "Not saved. Try again.",
+        "exists": "The budget already has a line for this, in this currency",
+        "changed": "The budget changed. Open it again.",
+        "currencyLocked": "Earlier months are in another currency. Add a line in the new one.",
+        "notYours": "Pick another profile of yours",
+        "amount": "Enter an amount",
+        "months": "Pick a month"
+      },
+      "builder": {
+        "title": "{year} budget",
+        "perMonth": "/ month",
+        "amountOf": "Amount for {name}",
+        "currencyOf": "Currency for {name}",
+        "fromAgreement": "From the agreement",
+        "questions": "Questions",
+        "questionsInfo": "About the questions",
+        "questionsHelp": "Each answer becomes a monthly line",
+        "howMuch": "How much a month?",
+        "count": "{used}/{cap} lines",
+        "fromMonths": {
+          "one": "From the last month",
+          "other": "From the last {count} months"
+        },
+        "add": {
+          "one": "Add 1 line",
+          "other": "Add {count} lines"
+        },
+        "added": {
+          "one": "1 line added",
+          "other": "{count} lines added"
+        },
+        "everyMonths": {
+          "one": "Every month",
+          "other": "Every {count} months"
+        }
+      },
+      "fiscalYear": "Financial year starts",
+      "byCategoryEmpty": "No expenses this month",
+      "link": "Budget",
+      "linkFor": "Budget, {month}"
+    },
     "special": {
+      "budget": { "name": "Budget" },
       "label": "Special features",
       "issueDocument": { "name": "Issue a document" },
       "invoice": { "name": "Invoice" },

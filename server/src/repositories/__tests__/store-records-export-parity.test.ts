@@ -18,7 +18,7 @@ const url = process.env.MUTABA3A_TEST_DATABASE_URL;
 const AT = new Date('2026-10-01T08:00:00.000Z');
 const LATER = new Date('2026-10-05T08:00:00.000Z');
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
-const FIELDS: readonly ProfileExportField[] = ['custs', 'projs', 'refs', 'rates', 'agrs', 'insts', 'charges', 'recs', 'supps', 'versions', 'pays', 'allocs', 'credits', 'counters', 'props', 'exps', 'expCats', 'expReceipts', 'convs', 'expGroups', 'groupMarks', 'groupProjects', 'vendors', 'vendorNames', 'paymentAccounts'];
+const FIELDS: readonly ProfileExportField[] = ['custs', 'projs', 'refs', 'rates', 'agrs', 'insts', 'charges', 'recs', 'supps', 'versions', 'pays', 'allocs', 'credits', 'counters', 'props', 'exps', 'expCats', 'expReceipts', 'convs', 'expGroups', 'groupMarks', 'groupProjects', 'budgets', 'budgetLines', 'budgetLineChanges', 'budgetSettings', 'vendors', 'vendorNames', 'paymentAccounts'];
 
 async function seed(store: LedgerStore) {
   const tag = randomUUID().slice(0, 8);
@@ -72,6 +72,18 @@ async function seed(store: LedgerStore) {
     expenses.push(await store.expenses.create({ organizationId: org, occurredOn: '2026-10-02', amountMinor: 4_500n, currency: 'ILS', title, vendor: 'Yellow', vendorId: yellow.id, categoryId: category.id, customerId: customer.id, projectId: project.id, notes: null, vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, allocationNumber: null, createdByUserId: user.id }, AT));
   }
   await store.vendors.touch(org, yellow.id, { categoryId: category.id }, LATER);
+  // budgets (MUT-1515, format 47): an approved budget someone else prepared, on a moved financial year; a renamed line whose amount
+  // changed, an ended customer line, one deleted, and a transfer; both ids an accountant may leave
+  await store.budgets.setFiscalStart(org, 4, AT);
+  const budgetActor = { userId: user.id, office: false };
+  const budgetLine = { direction: 'OUT' as const, name: null, currency: 'ILS', amounts: { '2026-10': 110_000n, '2026-11': 110_000n }, categoryId: null, customerId: null, projectId: null, transferProfileId: null, source: 'TYPED' as const };
+  const budgeted = await store.budgets.create({ organizationId: org, fiscalYear: 2026, startMonth: 4, preparedByUserId: user.id, actor: budgetActor, cap: null, lines: [{ ...budgetLine, categoryId: category.id, projectId: project.id }, { ...budgetLine, direction: 'IN', customerId: customer.id }, { ...budgetLine, currency: 'USD' }] }, AT);
+  if (budgeted.kind !== 'created') throw new Error('the fixture budget was not created');
+  const [fuelLine, incomeLine, usdLine] = budgeted.lines;
+  await store.budgets.updateLine(org, fuelLine!.id, 1, { name: 'Fuel', amounts: { '2026-10': 110_000n, '2026-11': 130_000n } }, { ...budgetActor, office: true }, LATER);
+  await store.budgets.setStatus(org, budgeted.budget.id, 1, 'APPROVED', user.id, LATER);
+  await store.budgets.removeLines(org, [incomeLine!.id], '2026-11', budgetActor, LATER);
+  await store.budgets.removeLines(org, [usdLine!.id], null, budgetActor, LATER);
   const receipt = await store.expenseReceipts.create({ organizationId: org, expenseId: expenses[0]!.id, filename: 'taxi.pdf', mimeType: 'application/pdf', sizeBytes: 512, receivedOn: '2026-10-11', uploadedByUserId: user.id, requestId: null }, AT);
   await store.expenseReceipts.setKey(org, receipt.id, `org/${org}/expense-receipts/${receipt.id}`);
   await store.expenseReceipts.complete(org, receipt.id, AT);

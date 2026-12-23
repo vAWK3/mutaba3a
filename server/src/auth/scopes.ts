@@ -53,7 +53,7 @@ export type KeyScope = (typeof SCOPES)[number];
  * in. Never issuable to a key, never in SCOPES, so the vocabulary Malafat sees
  * is unchanged.
  */
-export const SESSION_ONLY_SCOPES = ['expenses:write', 'capture:write', 'conversions:read', 'conversions:write', 'issuing:read', 'issuing:write', 'bills:read', 'bills:write', 'ledger:write'] as const;
+export const SESSION_ONLY_SCOPES = ['expenses:write', 'capture:write', 'conversions:read', 'conversions:write', 'issuing:read', 'issuing:write', 'bills:read', 'bills:write', 'ledger:write', 'budgets:read', 'budgets:write'] as const;
 export type SessionOnlyScope = (typeof SESSION_ONLY_SCOPES)[number];
 
 /**

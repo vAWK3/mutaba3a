@@ -515,6 +515,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.254.0': '73dbec338c20d61cf12176554aae9dbe157d5d79d190aef8d2a479d191e6d318',
   // Merge of MUT-2271 (2.251.0 to 2.254.0 above) with MUT-2434 (receipt_deleted, documents_zip_prepared, period_downloaded.file documents; its seconds_bucket values renamed to snake_case), one bump.
   '2.255.0': '4f0d78f3e29f23101260dd031a54571a433baf483cd200eaf5d43978fe3f6f32',
+  // MUT-1520 (epic MUT-1513): the budget_* events and fiscal_year_set; `budget` on more_item_opened and category_created, `categories` on expense_view_opened (portal).
+  '2.257.0': '325e1d5fd035654b9ecd2c697859eb07f6e09a4d6c278914d0c82352a207dfe3',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -1046,6 +1048,18 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       daily_checkin_setting_changed: ['portal', 'ios', 'android'],
       mail_prefs_changed: ['portal', 'ios', 'android'],
       receipt_preview_opened: ['portal'],
+      budget_built: ['portal'],
+      budget_suggestions_accepted: ['portal'],
+      budget_question_set_toggled: ['portal'],
+      budget_line_added: ['portal'],
+      budget_line_edited: ['portal'],
+      budget_line_removed: ['portal'],
+      budget_approved: ['portal'],
+      budget_approval_undone: ['portal'],
+      budget_month_viewed: ['portal'],
+      budget_glimpse_opened: ['portal'],
+      budget_limit_reached: ['portal'],
+      fiscal_year_set: ['portal'],
       ledger_books_open_started: ['portal'],
       ledger_drilled: ['portal'],
       ledger_exported: ['portal'],

@@ -1,3 +1,4 @@
+import { budgetRoutes, type BudgetRouteDeps } from './budgets.js';
 import type { SealedIdVault } from '../pii/sealed-id.js';
 import type { ServerEvents } from '../analytics/server-events.js';
 import { issuedDocumentNoteRoutes } from './issued-document-notes.js';
@@ -107,6 +108,9 @@ export interface PortalRouteDependencies {
   identityVault?: SealedIdVault | null;
   /** MUT-2322: the API's own events (archiving a customer ends its collections). Absent signed out, which has no collections. */
   serverEvents?: ServerEvents;
+  /** MUT-1515: the owners' bell when someone else prepared a budget. Absent signed out. */
+  budgetReady?: BudgetRouteDeps['budgetReady'];
+  budgetOfficeName?: BudgetRouteDeps['officeName'];
 }
 
 export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => OpenAPIHono<AppEnv>> = [
@@ -142,6 +146,8 @@ export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => Ope
   // MUT-2178: a To-review file onto an issued document, and the Link to… picker's read.
   (deps) => paperLinkRoutes(deps.store, deps.attachments, deps.receiptsLibrary),
   (deps) => fxRateRoutes(deps.fxRates),
+  // MUT-1515 (epic MUT-1513, ADR-743): budgets, behind BUDGET.
+  (deps) => budgetRoutes(deps.store, { fxRates: deps.fxRates, budgetReady: deps.budgetReady, officeName: deps.budgetOfficeName }),
   (deps) => profileRoutes(deps.store),
   // MUT-596: who is on the profile, read-only (a Malafat firm's seats).
   (deps) => memberRoutes(deps.store),

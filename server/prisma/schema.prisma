@@ -291,6 +291,12 @@ model Organization {
   vendors               Vendor[]
   vendorNames           VendorName[]
   savedItems            SavedItem[]
+  /// MUT-1515 (ADR-743): 1–12, the month the profile's financial year starts in.
+  fiscalYearStartMonth  Int                 @default(1) @db.SmallInt
+  budgets               Budget[]
+  budgetLines           BudgetLine[]        @relation("budgetLineProfile")
+  budgetTransfersIn     BudgetLine[]        @relation("budgetLineTransfer")
+  budgetLineChanges     BudgetLineChange[]
   expenseReceipts       ExpenseReceipt[]
   conversions           Conversion[]
   /// MUT-267: expense groups (trips) and their keep/leave-out marks.
@@ -7465,4 +7471,83 @@ model MailClick {
 
   @@id([sendId, linkId])
   @@map("mail_clicks")
+}
+
+/// MUT-1515 (epic MUT-1513, ADR-743): one budget per profile and financial year.
+model Budget {
+  id               String       @id @default(uuid()) @db.Uuid
+  organizationId   String       @db.Uuid
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// The calendar year the financial year starts in.
+  fiscalYear       Int
+  /// The profile's start month when it was made; an approved budget keeps it.
+  startMonth       Int          @db.SmallInt
+  /// DRAFT or APPROVED.
+  status           String       @db.VarChar(8)
+  approvedAt       DateTime?
+  approvedByUserId String?      @db.Uuid
+  preparedByUserId String?      @db.Uuid
+  version          Int          @default(1)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  lines            BudgetLine[]
+
+  @@unique([organizationId, fiscalYear])
+  @@map("budgets")
+}
+
+/// MUT-1515: a planned amount per month in the line's own currency (ADR-004). A TRANSFER is one row both budgets read.
+model BudgetLine {
+  id                String             @id @default(uuid()) @db.Uuid
+  budgetId          String             @db.Uuid
+  budget            Budget             @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  organizationId    String             @db.Uuid
+  organization      Organization       @relation("budgetLineProfile", fields: [organizationId], references: [id], onDelete: Cascade)
+  /// IN, OUT or TRANSFER.
+  direction         String             @db.VarChar(8)
+  name              String?            @db.VarChar(80)
+  currency          String             @db.VarChar(3)
+  /// `{ "YYYY-MM": minor units }`; budgets/amounts.ts is the one validator.
+  amounts           Json
+  categoryId        String?            @db.Uuid
+  customerId        String?            @db.Uuid
+  projectId         String?            @db.Uuid
+  transferProfileId String?            @db.Uuid
+  transferProfile   Organization?      @relation("budgetLineTransfer", fields: [transferProfileId], references: [id], onDelete: Cascade)
+  /// BUDGET_LINE_SOURCES.
+  source            String             @db.VarChar(16)
+  createdByUserId   String?            @db.Uuid
+  createdByOffice   Boolean            @default(false)
+  changedByUserId   String?            @db.Uuid
+  changedByOffice   Boolean            @default(false)
+  changedAt         DateTime?
+  /// With deletedAt: plans nothing from this month on (an approved budget keeps the months before).
+  endedFrom         String?            @db.VarChar(7)
+  version           Int                @default(1)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  deletedAt         DateTime?
+  changes           BudgetLineChange[]
+
+  @@index([budgetId])
+  @@index([transferProfileId])
+  @@index([organizationId])
+  @@map("budget_lines")
+}
+
+/// MUT-1515: a line's history, the months that changed. INSERT-only.
+model BudgetLineChange {
+  id             String       @id @default(uuid()) @db.Uuid
+  lineId         String       @db.Uuid
+  line           BudgetLine   @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String?      @db.Uuid
+  byOffice       Boolean
+  before         Json
+  after          Json
+  at             DateTime
+
+  @@index([lineId, at(sort: Desc)])
+  @@map("budget_line_changes")
 }

@@ -1,3 +1,9 @@
+## MUT-1513 (2026-12-23): the budget (server and portal)
+- Pure (`server/src/budgets/__tests__`): financial-year months, amounts and line keys, budget against actual, suggestions.
+- Store contract (`store-contract-budgets.ts`), memory and Postgres. Routes (`routes-budgets.test.ts`): roles, approval, limits, transfers between two profiles, earlier months, history.
+- Portal: `budgetRules.test.ts`, `BudgetPage.test.tsx`; signed out: `src/hosted/local/__tests__/budgets.test.ts`.
+- Release-QA: twelve flows `portal.budget.*`, run against the server's own app in process (`qa/support/budgetServer.ts`).
+
 ## MUT-2054 (2026-12-23): the Weekly guide switch and its mail-off page (epic MUT-2048)
 - `MailPrefsGroup.test.tsx`: nesting, fold with Marketing email, failed save, (i), Product news kept on null. `MailOffPage.test.tsx`: guide only, stop-all, undo, already off, unreachable.
 - Release-QA `portal.mailprefs.weekly-guide-switch`, `portal.mailprefs.weekly-guide-mail-off`: written, not run.

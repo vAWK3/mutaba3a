@@ -1,3 +1,12 @@
+## 2026-12-23 - MUT-1513 (MUT-1514 to MUT-1520): the budget, on the server and the portal (ADR-748, builds ADR-743), dark behind `BUDGET` / `VITE_BUDGET`
+- What: ✦ More › Budget (`/p/:id/budget`): build a budget for the financial year from past spending and a few questions, add, change, remove and restore lines (each in its own currency; transfers between a person's own profiles), approve and undo, and read the month's budget against what was spent and received. Expenses gains By category while the month has an approved budget. Profile › Details gains the month the financial year starts in. An accountant prepares a client's draft at `/client-books/:id?view=budget`; the owner gets one bell row.
+- Why: people know what they spent, not whether it was what they meant to spend.
+- Server: migration `mut1515_budgets` (additive: `organizations.fiscalYearStartMonth`, `budgets`, `budget_lines`, `budget_line_changes`); routes `/v1/budgets*`, `/v1/budget-lines*`, `/v1/profile/fiscal-year`; API 1.561.0-mut1513. The signed-out portal runs the same routes (snapshot format 47).
+- Off: nothing changes for anyone.
+- Not here: salaries and VAT are suggested from past expenses, not from amounts due (MUT-2292); export (MUT-2295); the phone (MUT-2296).
+- Files: server/src/{budgets/**,routes/budgets.ts,expenses/seed.ts,repositories/*budgets*}, src/hosted/{pages/budget/**,pages/expenses/ExpenseCategoriesPage.tsx,data/budgetQueries.ts,components/FiscalYearRow.tsx,analytics/budgetAnalytics.ts}, qa/{features,specs}/portal/budget.*, qa/support/budgetServer.ts.
+- Analytics: twelve budget events, no amounts or names (contract 2.257.0).
+
 ## 2026-12-23 - MUT-1256: the portal sends the seven feature events the contract already listed (epic MUT-1370)
 - What: `conversion_recorded`, `expense_group_created`, `bill_created`, `invoicing_setup_completed`, `home_view_changed`, `connect_approved` and `two_factor_enabled` leave through `trackPortal` when the server confirms (the home view: on the switch). `language_changed` was sent already (MUT-1577). No contract change. `invoicing_setup_completed` leaves when a save turns the setup's `canIssue` on; `two_factor_enabled` does not leave on a change of method.
 - Why: the PostHog dashboard "MTB3A feature usage" could not show these features.

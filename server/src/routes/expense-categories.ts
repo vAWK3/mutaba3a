@@ -4,7 +4,8 @@ import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
 import { CATEGORY_GROUPS, resolveGroupAndIcon } from '../expenses/category-groups.js';
 import { categoryNameKey } from '../expenses/names.js';
-import { displayCategoryNames, presetEntry, presetFor, presetInput, presetKeyForName } from '../expenses/presets.js';
+import { displayCategoryNames, presetEntry, presetInput, presetKeyForName } from '../expenses/presets.js';
+import { seedCategoriesIfEmpty } from '../expenses/seed.js';
 import { OFFERABLE_KEYS, offersFor, TEMPLATES } from '../expenses/templates.js';
 import { profileTypeOf } from '../personal-profile.js';
 import { idempotent } from '../idempotency.js';
@@ -214,19 +215,7 @@ export function expenseCategoryRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     },
   );
 
-  /**
-   * The first read or write of a profile with no categories seeds its preset in the person's language, as SYSTEM. MUT-2136:
-   * the offers and the review run it too, so a setup review on a brand-new profile adds to the preset, never replaces it.
-   */
-  async function seedIfEmpty(c: Context<AppEnv>) {
-    const { organization, user, writerOfRecord } = sessionAuth(c);
-    if ((await store.expenseCategories.list(organization.id, { includeArchived: true })).length > 0) return;
-    // profileTypeOf: a MUT-120 profile the old revision wrote unstamped is still PERSONAL (qa-reconcile D1); it seeds once, so it must be right.
-    const { preset, categories } = presetFor({ writerOfRecord, profileType: profileTypeOf(organization) }, user.locale);
-    if (await store.expenseCategories.seed(organization.id, categories, c.get('now')())) {
-      await store.audit.append({ organizationId: organization.id, actorType: 'SYSTEM', actorId: null, action: 'expense_category.seeded', entityType: 'expense_category', entityId: null, metadata: { preset, count: categories.length, locale: user.locale }, requestId: c.get('requestId') });
-    }
-  }
+  const seedIfEmpty = (c: Context<AppEnv>) => seedCategoriesIfEmpty(c, store);
 
   /** Every category, archived too: the whole list decides which row of a cross-language pair follows the language. */
   async function displayedAll(organizationId: string, lang: UserLocale) {
