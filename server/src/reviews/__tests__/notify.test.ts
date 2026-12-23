@@ -194,7 +194,7 @@ describe('runReviewNotices (MUT-2259)', () => {
   it('a new version reopens a page and mails with reason new_version', async () => {
     const { deps, run, events, op, reviewer, operator } = await setup();
     void operator;
-    const r = await createReview(deps, { kind: 'content', contentKind: 'help_page', title: { he: 'מספר הקצאה' }, body: { he: 'v1' }, contextUrl: 'https://mtb3a.com/help/allocation-number', reviewerUserId: reviewer, via: 'operator' }, op);
+    const r = await createReview(deps, { kind: 'content', contentKind: 'help_page', title: { he: 'מספר הקצאה' }, body: { he: 'v1' }, reviewerUserId: reviewer, via: 'operator' }, op);
     if (!r.ok) throw new Error(r.refusal.refused);
     await run('2026-12-22T06:05:00Z');
     await run('2026-12-22T15:00:00Z'); // outside the window: mails nothing, moves the clock to the afternoon

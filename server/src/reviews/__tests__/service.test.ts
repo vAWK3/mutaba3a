@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { MemoryLedgerStore } from '../../repositories/memory.js';
 import { REVIEW_POLICY } from '../../support/kinds/review.js';
-import { WITHDRAW_WINDOW_MS } from '../rules.js';
+import { contextHostsOf, WITHDRAW_WINDOW_MS } from '../rules.js';
 import { addNote, addVersion, closeReview, createReview, decideAsReviewer, markSeen, putReviewerProfile, recordMeetingAnswer, sendDraft, setReviewerRole, withdrawDecision } from '../service.js';
 
 /** MUT-2257 AC4-AC8: the review desk's rules over the memory store. */
 async function setup() {
   const store = new MemoryLedgerStore();
   let clock = new Date(Date.UTC(2026, 11, 18, 9, 0));
-  const deps = { store, now: () => clock };
+  const deps = { store, now: () => clock, contextHosts: contextHostsOf('https://site.example') };
   const tick = (ms: number) => (clock = new Date(clock.getTime() + ms));
   const person = async (name: string) =>
     (await store.users.create({ email: `${name}-${Math.random().toString(36).slice(2, 8)}@review.test`, displayName: name, passwordHash: null, locale: 'he', personal: { name: 'Personal', slug: `p-${Math.random().toString(36).slice(2, 10)}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: clock })).user.id;
@@ -23,7 +23,7 @@ async function setup() {
     return r.state;
   };
   const page = async () => {
-    const r = await createReview(deps, { kind: 'content', contentKind: 'help_page', title: { en: 'Allocation number' }, body: { en: 'v1 text' }, contextUrl: 'https://mtb3a.com/help/allocation-number', reviewerUserId: reviewer, via: 'agent' }, { kind: 'admin_token', userId: null });
+    const r = await createReview(deps, { kind: 'content', contentKind: 'help_page', title: { en: 'Allocation number' }, body: { en: 'v1 text' }, contextUrl: 'https://site.example/help/allocation-number', reviewerUserId: reviewer, via: 'agent' }, { kind: 'admin_token', userId: null });
     if (!r.ok) throw new Error(r.refusal.refused);
     return r.state;
   };

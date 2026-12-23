@@ -40121,7 +40121,7 @@ export interface paths {
         put?: never;
         /**
          * File a question or a page for review (MUT-2258)
-         * @description Refused with 409 REVIEW_PERSONAL_DATA when any text or file name carries an e-mail, phone, Israeli ID, IBAN or card number. `contextUrl` only on https://mtb3a.com. The reviewer is mailed by the daily notice (MUT-2259).
+         * @description Refused with 409 REVIEW_PERSONAL_DATA when any text or file name carries an e-mail, phone, Israeli ID, IBAN or card number. `contextUrl` only on the website (WEBSITE_ORIGIN). The reviewer is mailed by the daily notice (MUT-2259).
          */
         post: {
             parameters: {
@@ -40414,7 +40414,7 @@ export interface paths {
         put?: never;
         /**
          * File a question or a page for review (MUT-2258)
-         * @description Refused with 409 REVIEW_PERSONAL_DATA when any text or file name carries an e-mail, phone, Israeli ID, IBAN or card number. `contextUrl` only on https://mtb3a.com. The reviewer is mailed by the daily notice (MUT-2259).
+         * @description Refused with 409 REVIEW_PERSONAL_DATA when any text or file name carries an e-mail, phone, Israeli ID, IBAN or card number. `contextUrl` only on the website (WEBSITE_ORIGIN). The reviewer is mailed by the daily notice (MUT-2259).
          */
         post: {
             parameters: {

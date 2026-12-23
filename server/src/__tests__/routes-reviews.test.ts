@@ -12,7 +12,7 @@ const del = (h: Harness, path: string, token: string) => h.app.request(path, { m
 const put = (h: Harness, path: string, token: string, body: unknown = {}) => h.app.request(path, json(body, withSession(token), 'PUT'));
 
 async function setup() {
-  const h = harness();
+  const h = harness({ websiteOrigin: 'https://site.example' });
   const op = await operator(h);
   expect((await stepUp(h, op.token, op.auth)).status).toBe(200);
   const rev = await person(h);
@@ -22,7 +22,7 @@ async function setup() {
   return { h, op, rev, revToken, stranger, strangerToken };
 }
 
-const QUESTION = { kind: 'question', title: { he: 'פיקדון', en: 'Refundable deposit' }, body: { en: 'Is a refundable deposit income?' }, options: [{ key: 'yes', label: { en: 'Yes' } }, { key: 'no', label: { en: 'No' } }], ticketKey: 'MUT-2247', contextUrl: 'https://mtb3a.com/help/deposits' };
+const QUESTION = { kind: 'question', title: { he: 'פיקדון', en: 'Refundable deposit' }, body: { en: 'Is a refundable deposit income?' }, options: [{ key: 'yes', label: { en: 'Yes' } }, { key: 'no', label: { en: 'No' } }], ticketKey: 'MUT-2247', contextUrl: 'https://site.example/help/deposits' };
 
 describe('review desk routes (MUT-2258)', () => {
   it('is 404 for everyone until the operator makes a reviewer; then /v1/me names his open count', async () => {
@@ -75,7 +75,7 @@ describe('review desk routes (MUT-2258)', () => {
     const leak = await read(await admin(h, '/admin/v1/reviews', { ...QUESTION, body: { en: 'Call 050-1234567' } }));
     expect(leak.error).toMatchObject({ code: 'REVIEW_PERSONAL_DATA', details: { field: 'body.en', kind: 'phone' } });
     expect((await admin(h, '/admin/v1/reviews', { ...QUESTION, contextUrl: 'https://example.com/x' })).status).toBe(422);
-    const page = await read(await admin(h, '/admin/v1/reviews', { kind: 'content', contentKind: 'help_page', title: { en: 'Allocation number' }, body: { en: 'v1' }, contextUrl: 'https://mtb3a.com/help/allocation-number' }));
+    const page = await read(await admin(h, '/admin/v1/reviews', { kind: 'content', contentKind: 'help_page', title: { en: 'Allocation number' }, body: { en: 'v1' }, contextUrl: 'https://www.site.example/help/allocation-number' }));
     expect(page.createdVia).toBe('agent');
     const v1 = page.versions[0].id;
     expect((await read(await post(h, `/v1/reviews/${page.id}/decisions`, revToken, { versionId: v1, outcome: 'approved' }))).error.code).toBe('REVIEWER_NAME_REQUIRED');
