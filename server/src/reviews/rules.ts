@@ -36,8 +36,16 @@ import { latestSentVersion, liveDecisionsOn, statusOf } from './status.js';
 
 /** The window in which the reviewer's own decision may be withdrawn (the client's Undo is 6 s; the server allows 10). */
 export const WITHDRAW_WINDOW_MS = 10_000;
-/** Hosts a context link may point at: our public site only. */
-export const CONTEXT_HOSTS: readonly string[] = ['mtb3a.com', 'www.mtb3a.com'];
+/**
+ * Hosts a context link may point at: our public site only, the apex and its www, from the website's origin
+ * (WEBSITE_ORIGIN, which Terraform sets from config/hosts.json). No origin: no link is ours.
+ */
+export function contextHostsOf(websiteOrigin: string | null | undefined): readonly string[] {
+  if (!websiteOrigin) return [];
+  const host = new URL(websiteOrigin).hostname;
+  const apex = host.startsWith('www.') ? host.slice(4) : host;
+  return [apex, `www.${apex}`];
+}
 export const MAX_TITLE = 200;
 export const MAX_BODY = 20_000;
 export const MAX_NOTE = 4_000;
@@ -79,7 +87,7 @@ export function cleanText(value: unknown, field: string, max: number): Localized
   return Object.keys(out).length === 0 ? invalid(field, 'empty') : out;
 }
 
-export function checkContextUrl(url: string | null | undefined): string | null | ReviewRefusal {
+export function checkContextUrl(url: string | null | undefined, hosts: readonly string[]): string | null | ReviewRefusal {
   if (url === null || url === undefined || url === '') return null;
   let parsed: URL;
   try {
@@ -87,7 +95,7 @@ export function checkContextUrl(url: string | null | undefined): string | null |
   } catch {
     return invalid('contextUrl', 'not_url');
   }
-  if (parsed.protocol !== 'https:' || !CONTEXT_HOSTS.includes(parsed.hostname) || parsed.username || parsed.password || parsed.port) return invalid('contextUrl', 'not_our_site');
+  if (parsed.protocol !== 'https:' || !hosts.includes(parsed.hostname) || parsed.username || parsed.password || parsed.port) return invalid('contextUrl', 'not_our_site');
   if (url.length > 300) return invalid('contextUrl', 'too_long');
   return parsed.toString();
 }
@@ -138,7 +146,7 @@ export interface CleanItem {
 }
 
 /** A new item's input, checked and trimmed, or the first refusal. */
-export function checkNewItem(input: NewItemInput): CleanItem | ReviewRefusal {
+export function checkNewItem(input: NewItemInput, contextHosts: readonly string[] = []): CleanItem | ReviewRefusal {
   if (input.kind !== 'question' && input.kind !== 'content') return invalid('kind', 'unknown');
   const contentKind = input.kind === 'content' ? (input.contentKind ?? null) : null;
   if (input.kind === 'content' && (contentKind === null || !REVIEW_CONTENT_KINDS.includes(contentKind))) return invalid('contentKind', 'required');
@@ -157,7 +165,7 @@ export function checkNewItem(input: NewItemInput): CleanItem | ReviewRefusal {
     if (isRefusal(label)) return label;
     options.push({ key: o.key, label });
   }
-  const contextUrl = checkContextUrl(input.contextUrl);
+  const contextUrl = checkContextUrl(input.contextUrl, contextHosts);
   if (isRefusal(contextUrl)) return contextUrl;
   const ticketKey = input.ticketKey ?? null;
   if (ticketKey !== null && !TICKET_KEY.test(ticketKey)) return invalid('ticketKey', 'format');
