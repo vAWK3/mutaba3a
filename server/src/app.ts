@@ -135,7 +135,8 @@ import type { LedgerStore, OAuthClientRecord } from './repositories/ports.js';
 import { remoteKeys } from './oauth/client-assertion.js';
 import type { JWTVerifyGetKey } from 'jose';
 import type { AttachmentStorage } from './attachments/storage.js';
-import { partnerEntitlementsRoutes } from './platform/entitlements/routes.js';
+import { ENTITLEMENT_ENDPOINTS, entitlementRoutes, partnerEntitlementsRoutes } from './platform/entitlements/routes.js';
+import { EntitlementService } from './platform/entitlements/service.js';
 import { authLog } from './observability/auth-log.js';
 import { DEVICE_CORS_PATH, DEVICE_ENDPOINTS, DEVICE_OWNER_ROUTES, deviceCors, partnerDeviceRoutes } from './platform/devices/routes.js';
 import { partnerScopeTable } from './platform/partner-apps.js';
@@ -798,6 +799,8 @@ export interface AppDependencies {
   oneProfile?: boolean;
   /** MUT-1750 (PARTNER_APPS): apps that joined after Malafat and Mthool (Sondok) may be connected. Absent = off: 404 wherever one is named. */
   partnerApps?: boolean;
+  /** MUT-1751 (ENTITLEMENTS_API): the suite's entitlements read. Absent = off: 404, and the partner read as before. */
+  entitlementsApi?: boolean;
   /** MUT-1176 (ISSUING_DEVICES): partner apps' paired devices, and the web origins that may call their routes. Absent = off. */
   issuingDevices?: { on: boolean; origins?: readonly string[] };
   /** MUT-1662 (WRITE_OFF, ADR-537): Won't be paid. Absent = ON (the default); false: its routes answer 404 before authentication and /v1/me never names `write_off`. */
@@ -1027,7 +1030,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.530.0-mut1176';
+export const API_VERSION = '1.531.0-mut1751';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1228,6 +1231,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     { endpoints: new Set([...CHEQUE_ENDPOINTS, ...CHEQUE_READ_ENDPOINTS, ...CHEQUE_INTAKE_ENDPOINTS]), on: deps.cheques ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1164: the accounting-software export's card map (ACCOUNTING_EXPORT).
     { endpoints: ACCOUNTING_EXPORT_ENDPOINTS, on: deps.accountingExport ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    // MUT-1751: the suite's entitlements (ENTITLEMENTS_API).
+    { endpoints: ENTITLEMENT_ENDPOINTS, on: deps.entitlementsApi ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1176: partner apps' paired devices (ISSUING_DEVICES).
     { endpoints: DEVICE_ENDPOINTS, on: issuingDevicesOn, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1280: the general ledger (GENERAL_LEDGER).
@@ -1945,7 +1950,17 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-459 (ADR-212): the portal's operator console. The unguarded base store, as /admin's: the store guard refuses
   // `operator` methods to every principal, and these routes reach them only through operatorGate.
   app.route('/', partnerProvisioningRoutes(deps.store, { vault: deps.clientIdentity?.vault ?? null }));
-  app.route('/', partnerEntitlementsRoutes(deps.store));
+  // MUT-1751 (ADR-519): one answer for every app, with the switches the product's own gates read. Beneath the guard: the routes decide who asks.
+  const entitlements = new EntitlementService(deps.store, {
+    invoicingForAll: deps.invoicingForAll ?? false,
+    malafatFirmIssuing: deps.malafatFirmIssuing ?? false,
+    agentAccessForAll: deps.agentAccessForAll ?? false,
+    invoiceInbox: invoiceInboxOn ? (deps.invoiceInbox?.forAll ? 'all' : 'granted') : 'off',
+    emailReceipts: emailReceipts.on ? (emailReceipts.allPaid ? 'all' : 'granted') : 'off',
+    accountantAccess,
+  });
+  app.route('/', entitlementRoutes({ store, service: entitlements }));
+  app.route('/', partnerEntitlementsRoutes(deps.store, deps.entitlementsApi ? entitlements : null));
   // MUT-1970 (ADR-557): a connected profile's business identity, read and written by partner apps, and their change feed.
   app.route('/', partnerBusinessIdentityRoutes({ store: deps.store, vault: deps.clientIdentity?.vault ?? null, tokens: deps.partnerServiceTokens ?? {}, logoPrints: portalRouteDeps.issuedPdf?.logoPrints ?? null, bearer: { store: deps.store, environment: deps.keyEnvironment, rateLimiter: deps.rateLimiter, delegation: { service: oauthService, on: malafatDelegation } } }));
   app.route('/', operatorRoutes({ store: deps.store, mailer, logger: deps.logger, settings: sessions, supportAddress: signupReview.supportAddress, openSignup, welcomeMail, webauthn: deps.webauthn ?? null, reporter, partnerProgram, serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger) }));

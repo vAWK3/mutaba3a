@@ -7166,3 +7166,6 @@ MUT-1752: `partner-scopes.test.ts` (the exact table; a scope of another app refu
 
 ## Partner apps' paired devices (MUT-1176)
 `routes-partner-devices.test.ts` (pair, issue, revoke; every other `/v1` route refused, walked from the contract; keys per device; owner gone, app disconnected, idle, expired, two-step off; allocation; CORS; flag off), `store-contract-partner-devices.ts` (memory and Postgres: numbers, one use of a code, tenancy), `partner-device.test.ts` (CLI), `route-security.test.ts` (inventories).
+
+## The suite's entitlements (MUT-1751)
+`resolve.test.ts` (golden: every tier, state and cover against today's gates; stored rows; next change), `routes-entitlements.test.ts` (who may ask, ETag, versions that move with time, the partner read), `store-contract-entitlements.ts` (memory and Postgres).

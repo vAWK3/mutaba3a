@@ -56,6 +56,7 @@ import { MemoryAccountingExport } from './memory-accounting-export.js';
 import { MemoryGeneralLedger } from './memory-general-ledger.js';
 import { MemoryTaxIdentities } from './memory-tax-identities.js';
 import type { PartnerDeviceRepository } from '../platform/devices/records.js';
+import { MemoryEntitlements } from './memory-entitlements.js';
 import { MemoryPartnerDevices } from './memory-partner-devices.js';
 import { MemoryPartnerEvents } from './memory-partner-events.js';
 import { MemoryClientRecords } from './memory-client-records.js';
@@ -9218,6 +9219,8 @@ export class MemoryLedgerStore implements LedgerStore {
     laggingConnections: (before) => this.partnerEventRows.laggingConnections(before),
     entityChanged: (organizationId, type, entityId, version, at) => this.partnerEventRows.entityChanged(organizationId, type, entityId, version, at),
   };
+  /** MUT-1751: the stored entitlements and each profile's version. */
+  readonly entitlements: MemoryEntitlements = new MemoryEntitlements();
   /** MUT-1176: partner apps' paired devices. */
   private readonly partnerDeviceRows = new MemoryPartnerDevices((events, at) => this.pushEvents(events, at));
   readonly partnerDevices: PartnerDeviceRepository = {
@@ -10056,6 +10059,7 @@ export class MemoryLedgerStore implements LedgerStore {
     // MUT-1970: their business identity version and partner events.
     this.partnerEventRows.dropProfiles(deleted);
     this.partnerDeviceRows.dropProfiles(deleted);
+    this.entitlements.dropProfiles(deleted);
     // MUT-1740 / MUT-1883: their brand pack and brand.
     for (const id of deleted) {
       this.brandPackMap.delete(id);

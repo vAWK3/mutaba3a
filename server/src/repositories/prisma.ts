@@ -58,6 +58,7 @@ import { withPosting, type PostingOptions } from './prisma-gl-posting.js';
 import { lockBooks } from './prisma-gl-journal.js';
 import { prismaGeneralLedger, type PrismaPosting } from './prisma-general-ledger.js';
 import { applyIssuerCopy, prismaTaxIdentities, syncTaxIdentityFromIssuer, toTaxIdentity } from './prisma-tax-identities.js';
+import { prismaEntitlements } from './prisma-entitlements.js';
 import { prismaPartnerDevices } from './prisma-partner-devices.js';
 import { businessIdentityChanged, prismaPartnerEvents } from './prisma-partner-events.js';
 import { prismaMoments } from './prisma-moments.js';
@@ -7779,6 +7780,7 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly brandPacks = prismaBrandPacks(() => this.prisma);
   readonly businessBrand = prismaBusinessBrand(() => this.prisma, auditRows);
   readonly partnerEvents = prismaPartnerEvents(() => this.prisma);
+  readonly entitlements = prismaEntitlements(() => this.prisma);
   readonly partnerDevices = prismaPartnerDevices(() => this.prisma);
   /** MUT-1407 (ADR-474): accountants' client numbers, notes and numbering ranges. */
   readonly clientRecords = prismaClientRecords(() => this.prisma);

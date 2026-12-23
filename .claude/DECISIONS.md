@@ -11945,7 +11945,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 ## ADR-519: One add-on catalog and per-profile entitlements in MTB3A; existing plans and grants are derived, not migrated; connected apps read `GET /v1/entitlements`, may grant only what they sell, and are poked by signed webhooks (MUT-1751, MUT-1782, MUT-1783; implements ADR-514 item 4; amends ADR-160 rule 1 and ADR-281 by extension), 2026-12-12
 
-**Status:** Proposed (epic-ops planner, MUT-1747). Renumber at merge if taken.
+**Status:** Accepted; items 1 to 5 built by MUT-1751 (2026-12-23). As built: the catalog is `server/src/platform/entitlements/catalog.ts`; the version is a counter in `entitlement_versions` moved by comparing each reading with the last, not by a call in every writer; `mtb3a.*` items are never stored (the plan and the owner's grants decide them); the partner read by service token carries the same answer, because a profile a person owns holds no API key.
 
 **Decision.**
 1. **Catalog** = `server/src/catalog/catalog.ts` (code, reviewed like plans.ts): items keyed `<namespace>.<feature>` (`mtb3a.*`, `legal.*`, `pos.*`, `hr.*`), each `{ key, app, kind: 'feature' | 'limit', limits?, sellers: Provider[] | ['MTB3A'] }`. Prices are not here (MUT-1748). An unknown key grants nothing.

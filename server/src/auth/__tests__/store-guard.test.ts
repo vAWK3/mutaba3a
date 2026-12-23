@@ -210,6 +210,9 @@ describe('STORE_ACCESS', () => {
       'email.recentOutcomes',
       'email.sentKeys',
       'email.suppress',
+      // MUT-1751: the entitlements service reads beneath the guard, once the route has decided who may ask.
+      'entitlements.liveRows',
+      'entitlements.observe',
       // MUT-441: the read job, its sweep and the grant backlog, across every profile.
       'expenseReceipts.claimAiRead',
       'expenseReceipts.claimRead',

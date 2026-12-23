@@ -41,6 +41,9 @@ export const PURGE_PROFILE_TABLES = [
   'receivable_credits',
   'vendor_names',
   'api_keys',
+  // MUT-1751: what was switched on for the profile, and its answer's version.
+  'profile_entitlements',
+  'entitlement_versions',
   // MUT-1176: partner apps' paired devices; issued documents keep the device's number and name.
   'partner_devices',
   // MUT-1970: the partner outbox names its connection (no foreign keys), so it goes before the integrations.

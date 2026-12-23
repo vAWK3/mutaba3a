@@ -1,9 +1,13 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
-import type { AppEnv } from '../../auth/middleware.js';
+import { requireScope, type AppEnv } from '../../auth/middleware.js';
 import { ApiError } from '../../errors.js';
 import type { LedgerStore } from '../../repositories/ports.js';
 import { ErrorEnvelopeSchema, IntegrationProviderSchema } from '../../schemas.js';
-import { connectedProfile, entitlementsOf } from './read.js';
+import { DEVICE_ONLY, PERSON_OR_MALAFAT_KEY_READ } from '../../routes/security.js';
+import { partnerMayHold } from '../partner-apps.js';
+import { answersOf, connectedProfile } from './read.js';
+import { EntitlementItemSchema, entitlementsEtag, ProfileEntitlementsSchema, serializeEntitlements } from './schemas.js';
+import type { EntitlementService } from './service.js';
 
 /**
  * MUT-1881 follow-up (ADR-514 d4, ADR-541 §6): `GET /partner/v1/{provider}/entitlements?profileId=`, on the same
@@ -21,11 +25,55 @@ const Response = z
   .object({
     profileId: z.string().uuid(),
     entitlements: z.array(z.object({ key: z.string(), granted: z.boolean() })),
+    version: z.number().int().optional().openapi({ description: 'MUT-1751: as GET /v1/entitlements answers it, with `nextChangeAt` and `items`. Absent while ENTITLEMENTS_API is off. Since 1.531.0-mut1751.' }),
+    nextChangeAt: z.string().datetime().nullable().optional(),
+    items: z.array(EntitlementItemSchema).optional(),
   })
   .openapi('PartnerEntitlements');
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 
-export function partnerEntitlementsRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
+/** MUT-1751: every route the switch closes. */
+export const ENTITLEMENT_ENDPOINTS: ReadonlySet<string> = new Set(['GET /v1/entitlements']);
+
+/**
+ * MUT-1751 (ADR-519): `GET /v1/entitlements`: what the profile has, for a member's own session and for any credential of a
+ * connected app that holds `entitlements:read`. The same answer whoever asks.
+ */
+export function entitlementRoutes(options: { store: LedgerStore; service: EntitlementService }): OpenAPIHono<AppEnv> {
+  const app = new OpenAPIHono<AppEnv>();
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/entitlements',
+      tags: ['Entitlements'],
+      summary: 'What a profile has: the suite’s catalog, on or off, with its limits (MUT-1751)',
+      description:
+        'A session names the profile with X-Mutaba3a-Profile; an API key, a delegated token and a paired device answer for their own, and need `entitlements:read` (a delegated token must have asked for it). An API key’s app must be connected to the profile. The answer is the same for all of them. Keep it, and ask again with `If-None-Match`: 304 while nothing changed. A partner app’s backend reads it at GET /partner/v1/{provider}/entitlements.',
+      security: [...PERSON_OR_MALAFAT_KEY_READ, ...DEVICE_ONLY],
+      middleware: [requireScope('entitlements:read')] as const,
+      responses: {
+        200: { description: 'The whole catalog', content: { 'application/json': { schema: ProfileEntitlementsSchema } } },
+        304: { description: 'Unchanged since the `ETag` sent in `If-None-Match`' },
+        401: errorResponse('No valid credential'),
+        403: errorResponse('INSUFFICIENT_SCOPE; READ_ONLY_PROFILE for an accountant'),
+        404: errorResponse('Not a profile of the caller’s, or ENTITLEMENTS_API is off'),
+        409: errorResponse('CONFLICT reason NOT_CONNECTED: the key’s app is not connected to the profile'),
+      },
+    }),
+    async (c) => {
+      const auth = c.get('auth');
+      if (auth.kind === 'apiKey' && !(await connectedProfile(options.store, auth.apiKey.provider, auth.organization.id))) throw new ApiError('CONFLICT', 'Connect this app to the profile first', { reason: 'NOT_CONNECTED' });
+      const answer = await options.service.of(auth.organization, c.get('now')());
+      const etag = entitlementsEtag(answer);
+      c.header('ETag', etag);
+      if (c.req.header('if-none-match') === etag) return c.body(null, 304);
+      return c.json(serializeEntitlements(answer), 200);
+    },
+  );
+  return app;
+}
+
+export function partnerEntitlementsRoutes(store: LedgerStore, service: EntitlementService | null = null): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
   app.openapi(
     createRoute({
@@ -38,6 +86,7 @@ export function partnerEntitlementsRoutes(store: LedgerStore): OpenAPIHono<AppEn
       request: { params: Params, query: Query },
       responses: {
         200: { description: 'The keys', content: { 'application/json': { schema: Response } } },
+        304: { description: 'Unchanged since the `ETag` sent in `If-None-Match`' },
         401: errorResponse('SERVICE_UNAUTHORIZED'),
         404: errorResponse('The profile is not connected to this app'),
         503: errorResponse('PARTNER_SERVICE_NOT_CONFIGURED'),
@@ -46,8 +95,14 @@ export function partnerEntitlementsRoutes(store: LedgerStore): OpenAPIHono<AppEn
     async (c) => {
       const { provider } = c.req.valid('param');
       const { profileId, key } = c.req.valid('query');
-      if (!(await connectedProfile(store, provider, profileId))) throw new ApiError('NOT_FOUND', 'Not found');
-      return c.json({ profileId, entitlements: await entitlementsOf(key) }, 200);
+      const organization = (await connectedProfile(store, provider, profileId)) ? await store.organizations.getById(profileId) : null;
+      if (!organization) throw new ApiError('NOT_FOUND', 'Not found');
+      if (!service || !partnerMayHold(provider, 'service', 'entitlements:read')) return c.json({ profileId, entitlements: answersOf(null, key) }, 200);
+      const answer = await service.of(organization, c.get('now')());
+      const etag = entitlementsEtag(answer);
+      c.header('ETag', etag);
+      if (c.req.header('if-none-match') === etag) return c.body(null, 304);
+      return c.json({ ...serializeEntitlements(answer), entitlements: answersOf(answer.items, key) }, 200);
     },
   );
   return app;

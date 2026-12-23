@@ -11,6 +11,8 @@ export interface DelegatedVia {
   tenantId: string;
   /** The profile the tenant's CONNECTED integration names. */
   organizationId: string;
+  /** MUT-1752: what the person granted: `read`, `write` and the app's own scopes (`entitlements:read`). */
+  scopes: readonly string[];
 }
 
 /** What an audit row written on a delegated call carries in `metadata.via` (AC9: "Rana (via Malafat)"). */
