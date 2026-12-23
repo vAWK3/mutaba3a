@@ -509,6 +509,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.251.0': '05fdc97079146befedf65127abf8c259a0e1e77497439f5d91bea72136da449d',
   // MUT-2259 (epic MUT-2250): serverEvents review_notice_sent {reason, open}.
   '2.252.0': '64aaaa3ed781dc302865bfb57f9fc23c8568a02d753a59da20c7442e6630900f',
+  // MUT-2270 (epic MUT-2250): the reviewer's page: review_list_opened, review_desk_item_opened, review_answered, review_approved, review_changes_asked, review_confirmed, review_decision_undone.
+  '2.253.0': '5fce79febcea4837b14d6c96cabf0e9fa2bec9f60ec9b10d54e08a506fd1ac0a',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -977,6 +979,13 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       receipt_filed: ['portal', 'ios', 'android'],
       uniform_file_downloaded: ['portal'],
       accountant_messages_pill_tapped: ['portal'],
+      review_list_opened: ['portal'],
+      review_desk_item_opened: ['portal'],
+      review_answered: ['portal'],
+      review_approved: ['portal'],
+      review_changes_asked: ['portal'],
+      review_confirmed: ['portal'],
+      review_decision_undone: ['portal'],
       accountant_plan_offer_shown: ['portal', 'ios', 'android'],
       // MUT-1368 merge: events whose branches did not list their emitters.
       accountant_plan_subscribed: ['portal'],

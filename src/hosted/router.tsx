@@ -25,7 +25,7 @@ import { CrashCard, Skeleton } from './components/QueryView';
 import { useIncomeViewFacts } from './pages/views/incomeViews';
 import { useBusinessTerms } from './i18n/BusinessTerms';
 import { reportBoundaryError } from './observability/errorReporting';
-import { type SearchWriteOptions, legacyOwedSearch, omitShellOverlay, type IncomeView, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseReviewPage, parseDeskSearch, parseDocuments, parseExpensesViewPage, parseGroupDetail, parseGroupsPage, parseHome, parseIncomePage, parseInvoicesPage, parseReceiptReview, type ExpenseView, parseReports, pickShellOverlay } from './data/filters';
+import { type SearchWriteOptions, legacyOwedSearch, omitShellOverlay, type IncomeView, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseReviewPage, parseDeskSearch, parseDocuments, parseExpensesViewPage, parseGroupDetail, parseGroupsPage, parseHome, parseIncomePage, parseInvoicesPage, parseReceiptReview, type ExpenseView, parseReports, pickShellOverlay, parseReviewsSearch, type ReviewsSearch } from './data/filters';
 import { IncomePage } from './pages/income/IncomePage';
 import { InvoicesPage } from './pages/views/InvoicesPage';
 import { InvoiceCopiesRow } from './components/invoices/InvoiceCopiesRow';
@@ -75,6 +75,7 @@ import { BusinessPaperLinkPage } from './pages/business-paper-link/BusinessPaper
 import { PriceListPage } from './pages/price-list/PriceListPage';
 import { priceListOn } from './data/priceList';
 import { ClientBooksPage } from './pages/client-books/ClientBooksPage';
+import { ReviewsPage } from './pages/client-books/reviews/ReviewsPage';
 import { ClientBookPage } from './pages/client-books/ClientBookPage';
 import { ClientDetailsPage } from './pages/client-books/ClientDetailsPage';
 import { DeskPill } from './pages/client-books/DeskPill';
@@ -763,6 +764,27 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
+  /**
+   * MUT-2270 (epic MUT-2250, layout B): the reviewer's Reviews, a desk page with the item in the URL. The page itself sends
+   * anyone who isn't a reviewer with the desk on to `/`, as an unknown address does.
+   */
+  const reviewsRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/client-books/reviews',
+    validateSearch: (raw: Raw) => parseReviewsSearch(raw),
+    component: function Reviews() {
+      const navigate = useNavigate();
+      const search = parseReviewsSearch(reviewsRoute.useSearch());
+      const setSearch = (next: ReviewsSearch, push = false) => void navigate({ to: '.', search: parseReviewsSearch(next as Raw), replace: !push });
+      return (
+        <Desk>
+          <ReviewsPage search={search} setSearch={setSearch} />
+        </Desk>
+      );
+    },
+  });
+
   const clientBookRoute = createRoute({
     getParentRoute: () => authedRoute,
     ...PAGE_CRASH,
@@ -1105,6 +1127,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       connectApproveRoute,
       glanceRoute,
       clientBooksRoute,
+      reviewsRoute,
       clientBookRoute,
       clientBooksCheckRoute,
       clientDetailsRoute,

@@ -2,59 +2,63 @@ app: portal
 area: review-desk
 title: Accountant review desk, reviewer and operator (epic MUT-2250; MUT-2270, MUT-2271)
 tier: secondary
-# Builder sprint 2026-12-18: written now, run once in the end-of-sprint QA pass (no per-ticket recording).
-# Reviewer code lives in src/hosted/reviews/** (placement per Basel's wireframe pick); operator page in
-# src/hosted/pages/operator/OperatorReviews*.tsx. Server rules (flag off = 404, isolation, append-only) are server tests.
+# MUT-2270 (layout B, ADR-661): the reviewer's Reviews at /client-books/reviews; MUT-2271: the operator's Reviews tab.
+# In-memory API: qa/support/reviewsStub.ts on ClientBooksApi; where the operator acts in a reviewer scenario, the spec
+# calls the stub's methods. Server rules (flag off = 404, isolation, append-only) are server tests. The website byline
+# from an approval is MUT-2272 (scripts/reviews/pull.mjs, help-review tests).
 paths:
   - src/hosted/reviews/**
+  - src/hosted/pages/client-books/reviews/**
+  - src/hosted/pages/client-books/DeskPill.tsx
   - src/hosted/pages/operator/OperatorReviews*.tsx
 features:
   - id: reviewer-answers-question
-    title: The reviewer picks an option on an open question and it moves to Done
+    title: The reviewer answers a question with one of its options
     tier: secondary
-    tickets: [MUT-2270, MUT-2259]
+    tickets: [MUT-2270]
     steps:
-      - The reviewer opens the review email link (dev outbox) and lands on the open list
-      - The reviewer opens the question about a returned cheque
-      - The reviewer picks an option, adds a short note and presses Send
+      - Open Reviews from the mail link on "Refundable deposit"
+      - Pick "Income when applied" and send
     expect:
-      - The item leaves the open list and shows in Done with his answer and today's date
+      - The answer is sent with Undo offered, and the next open item opens
+      - History shows the item with "Your answer" and the time
   - id: reviewer-approves-content
-    title: The reviewer approves version 2 of a help page
+    title: The reviewer approves a help page, naming himself on the first approval
     tier: secondary
     tickets: [MUT-2270]
     steps:
-      - The reviewer opens the content item "Allocation number, when required" (v2)
-      - The reviewer presses Approve
+      - Open "Allocation number" and approve version 1
+      - Fill the name and professional title; the byline preview reads them
+      - Approve and show this name
     expect:
-      - The item shows Approved, v2, his name and today's date; Approve is gone
+      - The item is in History as approved version 1, locked, with the byline
   - id: reviewer-asks-changes-then-approves-v2
-    title: Ask for changes on v1, the operator sends v2, the reviewer approves v2
-    tier: secondary
-    tickets: [MUT-2270, MUT-2271]
-    steps:
-      - The reviewer opens a content item at v1, presses Ask for changes and writes a note
-      - The operator opens the item in the console and sends a new version
-      - The reviewer opens the item again and presses Approve
-    expect:
-      - v1 shows Changes asked with the note; v2 shows Approved; v1 stays unapproved
-  - id: reviewer-confirms-meeting-answer
-    title: The reviewer confirms an answer the operator recorded from the meeting
-    tier: secondary
-    tickets: [MUT-2270, MUT-2271]
-    steps:
-      - The operator records a meeting answer on a question
-      - The reviewer opens the question and presses Confirm
-    expect:
-      - The item shows the answer as his, confirmed today
-  - id: non-reviewer-gets-404
-    title: An accountant without the reviewer role cannot open reviews
+    title: The reviewer asks for changes, the operator sends version 2, and he approves it
     tier: secondary
     tickets: [MUT-2270]
     steps:
-      - An accountant without the role opens the reviews address directly
+      - Ask for changes on version 1 with a note
+      - The operator sends version 2 with what changed
+      - Open it again, see what changed and his note on version 1, approve version 2
     expect:
-      - The not-found page shows, and no Reviews entry is in the desk
+      - Version 2 is approved; version 1 stays "changes asked"
+  - id: reviewer-confirms-meeting-answer
+    title: The reviewer confirms one meeting answer and corrects another
+    tier: secondary
+    tickets: [MUT-2270]
+    steps:
+      - The operator records meeting answers on two questions
+      - Confirm the first; Correct the second with his own text
+    expect:
+      - Both leave Open; the corrected one shows his text in History
+  - id: non-reviewer-gets-404
+    title: Someone who is not a reviewer has no Reviews
+    tier: secondary
+    tickets: [MUT-2270]
+    steps:
+      - As an accountant without the reviewer role, open /client-books/reviews
+    expect:
+      - The address does not open Reviews, and the desk pill has no Reviews entry
   - id: operator-files-item
     title: The operator files a question and the reviewer sees it
     tier: secondary

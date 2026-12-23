@@ -107,7 +107,7 @@ export function lastNoticeOf(event: ReviewEventRecord | null): LastNotice | null
 
 /** The reviewer's place in the portal (Basel's layout B), opened on one item. */
 export function reviewItemLink(origin: string, itemId: string): string {
-  return `${origin.replace(/\/+$/, '')}/client-books/reviews?item=${encodeURIComponent(itemId)}`;
+  return `${origin.replace(/\/+$/, '')}/client-books/reviews?item=${encodeURIComponent(itemId)}&via=email`;
 }
 
 export interface ReviewNoticeSummary {
