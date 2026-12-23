@@ -186,7 +186,7 @@ test('the privacy policy says AI reading is off by default, and receipts go to A
     await expect(others).toContainText('Anthropic processes it in whatever region it uses');
     await expect(others).not.toContainText('Vertex');
     await expect(others).toContainText('does not use this data to train models');
-    await expect(others).toContainText('We keep only the suggested fields. Turn it off at any time and nothing more is sent');
+    await expect(others).toContainText('We keep only the suggested fields. Turn it off at any time and no more receipts are sent');
   });
 
   await step('Open it in Arabic: the same, right to left', async () => {

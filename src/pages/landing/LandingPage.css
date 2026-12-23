@@ -343,6 +343,37 @@ html:has(.landing-header) {
   box-shadow: var(--focus-ring);
 }
 
+/* Narrow phones: the three-language switch left the wordmark no room, so it offers the other two languages
+   (the page itself shows the current one), tighter. 44px tall targets stay. */
+@media (max-width: 400px) {
+  .landing-header .landing-header-bar {
+    gap: var(--space-2);
+  }
+
+  .landing-header-actions {
+    gap: var(--space-1);
+  }
+
+  .landing-lang-toggle {
+    gap: 0;
+    padding-inline: 0;
+  }
+
+  .landing-lang-option {
+    min-width: var(--space-8);
+    padding-inline: var(--space-1);
+  }
+
+  .landing-lang-option.active,
+  .landing-lang-divider {
+    display: none;
+  }
+
+  .landing-header-cta {
+    padding-inline: var(--space-2);
+  }
+}
+
 /* Sections */
 .landing-section {
   padding: var(--landing-section-pad) 0;

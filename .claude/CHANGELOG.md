@@ -2,11 +2,20 @@
 - What: `receipt_deleted` (portal) and `documents_zip_prepared` (portal, ios, android) join the contract; `period_downloaded.file` gains `documents`. `DOCUMENTS_ZIP_DIRECT_MAX_SECONDS` (default 600) sets the estimate above which a Documents zip goes to the job; QA sets 1 to force `background: true`. Production and staging refuse any other value.
 - Why: events ship in the contract before their emitters; the portal and phone QA flows need the large-zip path with a small period.
 - Files: docs/analytics/events.json, src/hosted/analytics/portalAnalytics.ts, server/src/{config,app,index}.ts, server/src/routes/{documents-zip-job,period-downloads}.ts, server tests.
+## 2026-12-23: sign-up boxes and connect-approval pages were drawn as the consent drawer
+
+- `.hp-consent` is the consent ask's fixed side drawer; the sign-up boxes (live since 2026-12-22) and the connect-approval and Malafat sign-in pages shared the class. They now use `hp-signup-consents` and `hp-grant`. Guard: `src/hosted/__tests__/consentClass.test.ts`.
 
 ## 2026-12-23 - MUT-2054: the portal's Weekly guide switch and its mail-off page (epic MUT-2048)
 - What: You › Notifications nests Weekly guide under Marketing email where the server answers `weeklyGuide` (else the Product news row stays); `/mail-off?mail=weekly-guide` also offers "Stop all marketing mail". Analytics 2.250.0: `mail_prefs_changed` gains `weekly_guide`, `phone_settings` and the phone apps.
 - Why: the weekly guide must be stoppable without losing product news, and all marketing mail stoppable from the mail.
 - Files: src/hosted/{components/MailPrefsGroup,pages/mail-off/MailOffPage}.tsx, src/hosted/analytics/mailAnalytics.ts, src/hosted/api/client.ts, src/hosted/i18n/*, docs/analytics/events.json, qa/{features,specs}/portal/mailprefs.*.
+
+## 2026-12-23: fixes found by release QA (portal and website)
+
+- Why: release QA before the portal/API release.
+- What: the portal keeps its own `from`/`tool` parameters; the missing-tax-ID line opens Details; the delivery-note month line shows on the client's Documents tab; the To review count refreshes after an upload; a trial user can subscribe to Business (it was hidden as the current plan); on the website, answer source links are underlined, the header fits narrow phones, the FAQ heading no longer repeats the answers heading, store badges are 44px with press feedback. Outdated QA specs updated.
+- Files: `src/lib/analytics/siteAcquisition.ts`, `src/hosted/{pages,data}/**`, `src/pages/landing/**`, `src/lib/i18n/translations/{en,he}/landing.json`, `qa/**`.
 
 ## 2026-12-23 - MUT-2053: the weekly guide mail: one feature the person does not use yet, Sundays (ADR-745, epic MUT-2048), dark behind `WEEKLY_GUIDE_MAIL`
 - What: `POST /jobs/v1/weekly-guide/send` (Sundays 10:00 and 14:00 Jerusalem) mails each owner with a yes to marketing email the next guide about a feature that is on for them and they do not use, once a week and never the same twice. `POST /admin/v1/weekly-guide/send {dryRun}` answers a row per person with the guide or the reason. New mail category `weeklyGuide` with its own one-click, and `POST /v1/mail-preferences/marketing-off` ("Stop all marketing mail"). API 1.555.0-mut2053, analytics 2.249.0 (five more `feature` values, `weekly_guide` on the one-click event).

@@ -15,7 +15,7 @@ async function unlessGone(write: () => Promise<{ count: number }>): Promise<numb
 /** MUT-2052 (ADR-745): the campaign sends and clicks on Postgres. Every write is one conditional statement, so two of the same change a row once. */
 export function prismaMailMeasurement(db: () => PrismaClient): MailMeasurementRepository {
   return {
-    recordSend: async (send) => (await unlessGone(() => db().mailSend.createMany({ data: [send], skipDuplicates: true }))) > 0,
+    recordMailSend: async (send) => (await unlessGone(() => db().mailSend.createMany({ data: [send], skipDuplicates: true }))) > 0,
 
     sendOf: (id) => db().mailSend.findUnique({ where: { id } }),
 

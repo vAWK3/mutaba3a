@@ -183,7 +183,10 @@ export class BooksCheckStub {
       if (this.seed.changed?.includes(id)) return stale('CHANGED');
       if (this.seed.gone?.includes(id)) return stale('NOT_OPEN');
       this.status.set(id, 'APPLIED');
-      this.hooks.applied?.(f, (e.body as { expenseId?: string } | undefined)?.expenseId);
+      // MUT-2091: a receipt taken out of an R2 group is not filed with the rest (`excludeReceiptIds`).
+      const excluded = (e.body as { excludeReceiptIds?: string[] } | undefined)?.excludeReceiptIds ?? [];
+      const filed = excluded.length > 0 ? { ...f, receiptIds: f.receiptIds.filter((r) => !excluded.includes(r)) } : f;
+      this.hooks.applied?.(filed, (e.body as { expenseId?: string } | undefined)?.expenseId);
       return json({ finding: this.wire(f, 'APPLIED'), affected: { receipts: f.receiptIds, expenses: f.expenseIds } });
     }
     if (verb === 'undo') {

@@ -108,7 +108,8 @@ test('signed in, the portal opens on home: an Add lane beside what is waiting, a
 });
 
 test('with nothing waiting, home says one calm sentence; the old ?currency= address opens Owed', { tag: '@portal.home.clear' }, async ({ page, step }) => {
-  const api = world({ receipts: [], summary: [currencyBlock('ILS', { outstanding: '2100.00', overdue: '0.00', customers: [{ customerId: C3, outstanding: '2100.00', overdue: '0.00', status: 'OUTSTANDING' }] }), currencyBlock('USD', { outstanding: '950.00', overdue: '0.00', customers: [{ customerId: C3, outstanding: '950.00', overdue: '0.00', status: 'OUTSTANDING' }] })] });
+  // Every client has a tax number: a missing one is itself something waiting (MUT-1899).
+  const api = world({ receipts: [], clientTaxIds: ['511111111', '522222222', '533333333'], summary: [currencyBlock('ILS', { outstanding: '2100.00', overdue: '0.00', customers: [{ customerId: C3, outstanding: '2100.00', overdue: '0.00', status: 'OUTSTANDING' }] }), currencyBlock('USD', { outstanding: '950.00', overdue: '0.00', customers: [{ customerId: C3, outstanding: '950.00', overdue: '0.00', status: 'OUTSTANDING' }] })] });
 
   await step('Open home with no receipts to review and nobody overdue', async () => {
     await api.open(page, HOME);

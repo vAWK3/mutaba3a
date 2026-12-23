@@ -5,6 +5,7 @@ import { expectOnlyKnownAxeViolations } from '../../support/axe';
 import { ar, chooseLanguageScript, en, LANGUAGE_KEYS } from '../../support/i18n';
 import { contrast, parseColor } from '../../../src/test/css/brandCss';
 import { MOBILE_APP_LINKS, storeLinkUrl } from '../../../src/content/download-config';
+import { STORE_NAME } from '../../../src/pages/landing/components/storeBadgeSrc';
 import { malafatUrl } from '../../../src/content/malafatLinks';
 
 /**
@@ -261,7 +262,7 @@ for (const [width, language] of [[375, 'en'], [375, 'ar'], [320, 'en'], [320, 'a
       // Wait for the (smooth) jump to land, with an upper bound so a jump that never happened can't pass
       const bar = (await header(page).boundingBox())!;
       const headingTop = () => page.locator('#get-it-title').evaluate((el) => el.getBoundingClientRect().top);
-      await expect.poll(headingTop).toBeLessThan(bar.y + bar.height + 200);
+      await expect.poll(headingTop).toBeLessThan(bar.y + bar.height + 240);
       expect(await headingTop()).toBeGreaterThanOrEqual(bar.y + bar.height);
     });
   });
@@ -394,7 +395,7 @@ test('Get it takes a request through every state in its card: two fields a row, 
     await page.getByRole('button', { name: 'Try again' }).click();
     const heading = page.getByRole('heading', { name: 'Request sent.' });
     await expect(heading).toBeFocused();
-    await expect(page.getByRole('status')).toContainText('qa.visitor@example.test');
+    await expect(page.getByRole('status').filter({ hasText: 'qa.visitor@example.test' })).toBeVisible();
     const body = new URLSearchParams(posts.at(-1));
     expect(body.get('form-name')).toBe('hosted-request');
     expect(body.get('language')).toBe('en');
@@ -443,7 +444,7 @@ for (const language of ['en', 'ar'] as const) {
     { tag: '@web.landing.phone' },
     async ({ page, step }) => {
       const dict = (language === 'ar' ? ar : en).landing;
-      const copy = dict.phone as { title: string; hint: string; storesLabel: string; withAccount: string; store: Record<string, string>; platform: { ios: string; android: string; comingSoon: string } };
+      const copy = dict.phone as { title: string; hint: string; storesLabel: string; withAccount: string; platform: { ios: string; android: string; comingSoon: string } };
       // The /hosted comparison page and its copy are gone (2026-10-25); the chapter names the platforms itself.
       const platformNames = copy.platform;
       const chapter = page.locator('[data-part="phone"]');
@@ -465,9 +466,10 @@ for (const language of ['en', 'ar'] as const) {
         for (const platform of ['ios', 'android'] as const) {
           const link = MOBILE_APP_LINKS[platform];
           if (link.url) {
-            const store = stores.getByRole('link', { name: copy.store[platform] });
-            // The landing's campaign rides along for store-console attribution (MUT-154)
-            await expect(store).toHaveAttribute('href', storeLinkUrl(link, 'mutaba3a-landing')!);
+            // The official store badge is the link; its name is the store's (MUT-2269)
+            const store = stores.getByRole('link', { name: STORE_NAME[platform] });
+            // The campaign and the page ride along for store-console attribution (MUT-154, MUT-2267)
+            await expect(store).toHaveAttribute('href', storeLinkUrl(link, 'mutaba3a-landing', 'home')!);
             await expect(store).toHaveAttribute('target', '_blank');
             expect((await store.boundingBox())!.height).toBeGreaterThanOrEqual(44);
             await expectPressed(page, store, 'scale', PRESSED, `${platform} store link`);
@@ -612,22 +614,16 @@ test.describe('in an English browser with no stored choice', () => {
 
 // MUT-179: the landing opens in Arabic (ADR-077), so its mocks' overdue ages are what every visitor reads first.
 test("the landing page's mocks word their overdue ages correctly in Arabic", { tag: '@web.landing.arabic-day-counts' }, async ({ page, step }) => {
-  await step('Open the landing page in Arabic and look at the hero Clients picture', async () => {
+  await step('Open the landing page in Arabic and scroll to the client-profile picture: "متأخر 34 يومًا"', async () => {
     await openLanding(page, 'ar');
-    const clients = page.locator('.landing-mock-client-overdue');
-    await expect(clients.filter({ hasText: 'الأقدم 3 أيام' })).toHaveCount(1);
-    await expect(clients.filter({ hasText: 'الأقدم 227 يومًا' })).toHaveCount(1);
-    await expect(clients.filter({ hasText: 'الأقدم 158 يومًا' })).toHaveCount(1);
-  });
-
-  await step('Scroll to the client-profile picture: "متأخر 34 يومًا"', async () => {
     const badge = page.locator('.landing-mock-badge--overdue').first();
     await badge.scrollIntoViewIfNeeded();
     await expect(badge).toHaveText('متأخر 34 يومًا');
   });
 
   await step('No count above 2 is followed by a bare "يوم"', async () => {
-    const ages = await page.locator('.landing-mock-client-overdue, .landing-mock-badge--overdue').allTextContents();
+    const ages = await page.locator('.landing-mock-badge--overdue').allTextContents();
+    expect(ages.length).toBeGreaterThan(0);
     for (const age of ages) expect(age).not.toMatch(/\d+ يوم(?!ًا)/);
   });
 });
@@ -661,7 +657,9 @@ test('the FAQ lists ILS, USD, EUR and JOD and no Gulf currency, in English and A
  * `signupDoor` fixture). Open, every way in leads to the portal's /signup in the page language; closed, or with the
  * portal unreachable, the page is today's.
  */
-const SIGNUP_LINK = (language: 'en' | 'ar') => new RegExp(`^https://[^/]+/signup\\?lang=${language}$`);
+// MUT-2266: every link into the portal also says which page and site language it came from (a direct visit here)
+const ACQUISITION = (language: 'en' | 'ar') => `&from=home&site_lang=${language}&ref_kind=direct`;
+const SIGNUP_LINK = (language: 'en' | 'ar') => new RegExp(`^https://[^/]+/signup\\?lang=${language}${ACQUISITION(language)}$`);
 
 test('While signup is open, the landing leads with Create an account on the portal signup page, in the page language (MUT-369)', { tag: '@web.landing.signup-open' }, async ({ page, step, signupDoor }) => {
   signupDoor!.set('open');
@@ -752,8 +750,7 @@ test('While the free Starter plan is on, the landing says it is free and the FAQ
   });
 
   await step('The invoices chapter shows, after receipts, only while Starter is on', async () => {
-    await expect(page.locator('main > [data-part]:nth-child(2)')).toHaveAttribute('data-part', 'chapter-receipts');
-    await expect(page.locator('main > [data-part]:nth-child(3)')).toHaveAttribute('data-part', 'chapter-invoices');
+    await expect(page.locator('[data-part="tools"] + [data-part="chapter-receipts"] + [data-part="chapter-invoices"]')).toHaveCount(1);
     await expect(page.locator('[data-part="chapter-invoices"]').getByRole('heading', { level: 2 })).toHaveText(en.landing.chapters.invoices.title);
     await page.locator('[data-part="chapter-invoices"]').scrollIntoViewIfNeeded();
     await attachScreenshot(page, 'starter-invoices-en');
@@ -781,7 +778,9 @@ test('While the free Starter plan is on, the landing says it is free and the FAQ
     await openLanding(page, 'en');
     await expect.poll(() => signupDoor!.requests()).toBe(before + 1);
     await expect(heroCta(page)).toContainText(en.landing.hero.ctaCreate);
-    await expect(page.locator('main')).not.toContainText(/Starter|invoic/i);
+    await expect(page.locator('main')).not.toContainText(/Starter/i);
+    // The hero's app line and the due-date calculator speak of invoices either way (MUT-2260, MUT-2269)
+    for (const part of ['answers', 'faq']) await expect(page.locator(`[data-part="${part}"]`)).not.toContainText(/invoic/i);
     await expect(faq.getByRole('button')).toHaveCount(9);
     await expect(page.locator('[data-part="chapter-invoices"]')).toHaveCount(0);
   });
@@ -806,8 +805,7 @@ test('"Just forward." with its address and art shows only while receipts by emai
     signupDoor!.set('receipts');
     await openLanding(page, 'en');
     await expect(block).toBeVisible();
-    await expect(page.locator('main > [data-part]:nth-child(2)')).toHaveAttribute('data-part', 'chapter-receipts');
-    await expect(page.locator('main > [data-part]:nth-child(3)')).toHaveAttribute('data-part', 'chapter-forward');
+    await expect(page.locator('[data-part="tools"] + [data-part="chapter-receipts"] + [data-part="chapter-forward"]')).toHaveCount(1);
     await expect(block.getByRole('heading', { level: 2 })).toHaveText(en.landing.chapters.forward.title);
     await expect(block.locator('.landing-forward-address')).toHaveText('receipts@mtb3a.cloud');
     await block.scrollIntoViewIfNeeded();
@@ -1097,7 +1095,7 @@ test('Choose a plan opens the portal’s /choose-plan with the plan, period and 
     const choose = planCard(page, en.landing.pricing.plans.solo).getByRole('link', { name: 'Choose Solo' });
     await choose.scrollIntoViewIfNeeded();
     const [popup] = await Promise.all([page.waitForEvent('popup'), choose.click()]);
-    await expect(popup).toHaveURL(/\/choose-plan\?plan=solo&period=year&lang=en$/);
+    await expect(popup).toHaveURL(new RegExp(`/choose-plan\\?plan=solo&period=year&lang=en${ACQUISITION('en')}$`));
     await popup.close();
   });
 

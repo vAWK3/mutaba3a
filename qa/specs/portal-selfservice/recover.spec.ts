@@ -13,6 +13,9 @@ const NEW_PASSWORD = 'a brand new long passphrase';
 
 async function askForReset(page: Page, email: string) {
   await page.goto('/sign-in');
+  // MUT-2319: Forgot sits under Password, one of the three ways in that show once the email is typed.
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByRole('button', { name: 'Password', exact: true }).click();
   await page.getByRole('link', { name: 'Forgot your password?' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Reset your password' })).toBeVisible();
   await page.getByLabel('Email').fill(email);
@@ -37,7 +40,7 @@ test('Forgot your password? resets it, signs you in, signs out another browser, 
     await signInThroughForm(otherPage, email, OLD_PASSWORD);
     await expect(otherPage).toHaveURL(/\/p\/[0-9a-f-]{36}$/);
   });
-  await step('On sign-in press Forgot your password?, type the address and press Send link', async () => {
+  await step('On sign-in type the address, press Password, then Forgot your password?, type the address and press Send link', async () => {
     await askForReset(page, email);
   });
   await step('Open the mail’s link and choose a new password', async () => {

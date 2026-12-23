@@ -20,7 +20,7 @@ features:
       - server/src/routes/sessions.ts
       - server/src/email/templates/copy.ts
     steps:
-      - On sign-in type your email and press Email me a sign-in code
+      - On sign-in type your email and press Email code
       - Open the mail and type its code; a wrong code first says how many tries are left
       - Ask for a code for an address with no account
     expect:
@@ -37,7 +37,7 @@ features:
       - src/hosted/session/keptStep.ts
       - src/hosted/pages/auth/SignInPage.tsx
     steps:
-      - On sign-in type your email and press Email me a sign-in code
+      - On sign-in type your email and press Email code
       - The browser reloads the page while you read the mail
       - Type the mail's code and press Sign in
     expect:

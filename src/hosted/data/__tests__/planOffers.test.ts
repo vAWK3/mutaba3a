@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BillingOverview } from '../../api/client';
 import { eligibleOfferOf, planComebackOf, planLaunchOf, planOfferFor, renewalPriceOf } from '../billingView';
+import { plansOnOffer } from '../billingPlans';
 
 const NOW = new Date('2026-12-01T09:00:00Z');
 const solo = {
@@ -52,5 +53,19 @@ describe('renewalPriceOf', () => {
   const sub = { tier: 'SOLO', status: 'active', interval: 'year', currency: 'ILS', cancelAtPeriodEnd: false, renewsAtListPrice: true };
   it('a plan subscription renews at its own plan list price', () => {
     expect(renewalPriceOf(overview({ currentPlan: 'solo', subscription: sub as never }))).toEqual({ minor: 39000, currency: 'ILS' });
+  });
+});
+
+describe('plansOnOffer', () => {
+  const trialEnding = (days: number) => ({ startedAt: '', endsAt: new Date(Date.now() + days * 86_400_000).toISOString(), lockAt: '' });
+  const business = { ...solo, plan: 'business' as const };
+  const offered = (over: Partial<BillingOverview>) => plansOnOffer(overview({ plans: [solo, business], currentPlan: 'business', ...over })).map((p) => p.plan);
+
+  it('keeps Business on offer during the trial, which reads as Business', () => {
+    expect(offered({ trial: trialEnding(10) })).toEqual(['solo', 'business']);
+  });
+  it('leaves out the plan paid for, trial or not, and after the trial', () => {
+    expect(offered({ trial: trialEnding(10), subscription: {} as never })).toEqual(['solo']);
+    expect(offered({ trial: trialEnding(-1) })).toEqual(['solo']);
   });
 });
