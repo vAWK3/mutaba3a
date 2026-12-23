@@ -1225,7 +1225,7 @@ Resolved this review: none by Basel (questions declined). Deferred: none. All DR
 - Bulk approve (DR11 default): after the pilot.
 - A separate firm dashboard: the Overview attention rows cover it (DR3).
 - Onboarding checklist or tour (DR5).
-- Phone UI for Members, Close and the pack: portal-only in v3–v5; the phone gets Accept (DR12), approval status, bills due (MUT-310) and refusals.
+- Phone UI for Members, Close and the pack: portal-only in v3–v5; the phone gets Accept (DR12), approval status, bills due (MUT-310) and refusals. **Amended by ADR-744 (2026-12-21): the phone gets its own way to each of these; this was sequencing.**
 - DESIGN.md / /design-consultation: the brand v2 kit suffices.
 
 ## What already exists (design)
