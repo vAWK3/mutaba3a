@@ -98,6 +98,7 @@ live_label          = false
 # cheques = false                 # MUT-1443 (ADR-493): cheques received and paid with; on after QA with MUT-1415/MUT-1480
 # accounting_export = false       # MUT-1164 (epic MUT-1162): accounting-software export card map; on after QA with MUT-1166
 # partner_apps = false            # MUT-1750 (ADR-518): Sondok may be connected; with sondok_service_token_secret = "sondok-service-token"
+# issuing_devices = false         # MUT-1176 (ADR-518): paired points of sale; with issuing_device_origins = ["https://..."] for Sondok's web app
 # general_ledger = false          # MUT-1280 (ADR-564): the general ledger; off until posting and replay (MUT-1281..1283) ship
 # supplier_credits = false        # MUT-1800 (ADR-529): supplier credits; on after QA with MUT-1809
 vat_at_risk_enabled = true     # MUT-1795 (ADR-635): VAT at risk on Needs receipt and Books check R17; on from the 2026-12-18 release, portal first (Basel, 2026-12-17)

@@ -25,8 +25,10 @@ import type { Entitlement } from '../billing/entitlement.js';
 import type { AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { hasScope, isScope, type Scope } from './scopes.js';
 import { hasCapability, type PartnerCapability } from '../platform/partner-apps.js';
+import { authenticatePartnerDevice, type DeviceIdentity } from '../platform/devices/auth.js';
+import { isPartnerDeviceToken } from '../platform/devices/token.js';
 import { DEFAULT_DEVICE_IDLE_DAYS, isDeviceSessionToken, isSamePortalOrigin, sessionCookieName, sessionDigest } from './sessions.js';
-import { accountantStoreGuard, principalStoreGuard, unguarded, type OfficeWrite, type StoreGuard } from './store-guard.js';
+import { accountantStoreGuard, deviceStoreGuard, principalStoreGuard, unguarded, type OfficeWrite, type StoreGuard } from './store-guard.js';
 import { withOwnerTeamAccessOne } from '../firm.js';
 import { firmRoleOf, roleNotPermitted, type FirmRole } from './firm-roles.js';
 import { ACCOUNTANT_NOTE_ROUTES, ACCOUNTANT_READ_POSTS, ACCOUNTANT_WRITE_ROUTES, accountantMayRead, accountantMayWrite, accountantReadOnly, accountantScopes, domainOfScope, firmRecordsRefusal, firmRecordsWriteAllowed, matrixRow, profileWriterOf, ROLE_GATED_DOMAINS, sessionScopesFor, writeRefusal, type Principal, type ProfileWriter } from './writability.js';
@@ -76,6 +78,8 @@ export interface SessionAuth {
    * the person writes for (its id, null for an office-of-one grant not yet keyed by an office) and its name. Absent = reads only.
    */
   writingFor?: { officeId: string | null; officeName: string | null };
+  /** MUT-1176: set when a partner app's paired device calls: it acts as the owner who paired it, on its one profile, on the device routes only. */
+  device?: DeviceIdentity;
 }
 
 /** What every organization-scoped route can read from the context. */
@@ -281,7 +285,7 @@ export type AppEnv = {
 };
 
 /** MUT-593: what a route may declare; `delegated` reaches the matrix as the session it stands in for. */
-export type RoutePrincipal = Principal | 'delegated';
+export type RoutePrincipal = Principal | 'delegated' | 'device';
 
 export interface RouteAccess {
   public: boolean;
@@ -329,6 +333,7 @@ export function buildRouteAccessIndex(definitions: readonly RouteDefinition[], h
       // A device session (MUT-64) is the 'session' Principal too — same writability, different transport.
       if ('deviceSession' in requirement) principals.add('session');
       if ('delegated' in requirement) principals.add('delegated');
+      if ('issuingDevice' in requirement) principals.add('device');
     }
     const key = `${def.route.method.toUpperCase()} ${def.route.path.replace(/\{([^}]+)\}/g, ':$1')}`;
     index.set(key, { public: Array.isArray(def.route.security) && security.length === 0, principals, scopes: scopes.get(key) ?? [] });
@@ -370,6 +375,8 @@ export interface AuthenticateOptions {
   accountantPlan?: AccountantPlanConfig;
   /** MUT-593 (MALAFAT_DELEGATION): the authorization server that issued delegated tokens; absent or off = refused. */
   delegation?: { service: OAuthService | null; on: boolean };
+  /** MUT-1176 (ISSUING_DEVICES): partner apps' paired devices. Absent or off = a device token opens nothing. */
+  devices?: { on: boolean; refused: (c: Context<AppEnv>, reason: string) => void };
   /** MUT-718: see AppDeps.refuseKeyMoneyWrites. */
   refuseKeyMoneyWrites?: boolean;
 }
@@ -406,6 +413,10 @@ export function authenticate(options: AuthenticateOptions): MiddlewareHandler<Ap
         await finishSessionAuth(c, identity, endpoint, options);
         return next();
       }
+      if (isPartnerDeviceToken(bearer)) {
+        await authenticateDevice(c, bearer, endpoint, access, options);
+        return next();
+      }
       const auth = await authenticateApiKey(c, bearer, options);
       if (access && !access.principals.has('apiKey')) throw ledgerPrincipalRefusal(endpoint) ?? principalNotAccepted();
       // MUT-718 (ADR-367 d5): on a firm whose members Malafat syncs, money is written as the person, not with the firm-wide key.
@@ -429,6 +440,33 @@ export function authenticate(options: AuthenticateOptions): MiddlewareHandler<Ap
 
     throw new ApiError('UNAUTHENTICATED', 'Missing credentials: an API key (Authorization: Bearer) or a session cookie');
   };
+}
+
+/**
+ * MUT-1176: a paired device's request. It is refused on every route that does not name `issuingDevice`, before anything
+ * else is read; then it passes the profile's lapse gate and the owner's two-step rule (MUT-710), as the owner's own
+ * request would, and reaches only the store methods its scopes need (deviceStoreGuard).
+ */
+async function authenticateDevice(c: Context<AppEnv>, bearer: string, endpoint: string | null, access: RouteAccess | undefined, options: AuthenticateOptions): Promise<void> {
+  if (access && !access.principals.has('device')) throw ledgerPrincipalRefusal(endpoint) ?? principalNotAccepted();
+  const { store } = options;
+  let auth: SessionAuth & { device: DeviceIdentity };
+  try {
+    auth = await authenticatePartnerDevice(c, bearer, { store, environment: options.environment, pepper: options.sessions.pepper, on: options.devices?.on === true });
+  } catch (err) {
+    if (err instanceof ApiError) options.devices?.refused(c, String((err.details as { reason?: string } | undefined)?.reason ?? err.code));
+    throw err;
+  }
+  const now = c.get('now')();
+  await enforceRateLimit(c, options.rateLimiter, `partner-device:${auth.device.id}`, now, 'Too many requests from this device');
+  if (c.get('twoFactorIssuingGate') === true && !(await store.twoFactor.get(auth.user.id))) {
+    throw new ApiError('TWO_FACTOR_SETUP_REQUIRED', 'The owner must turn on two-step sign-in before this device works', { enrolled: false, reason: 'OWNER_TWO_STEP_REQUIRED' });
+  }
+  c.set('identity', { user: auth.user, session: null });
+  c.set('auth', auth);
+  if (endpoint && c.get('billingGate') === true) await gateSelectedProfile(c, auth, endpoint, store);
+  await store.partnerDevices.touch(auth.device.id, now);
+  c.set('storeGuard', deviceStoreGuard(auth.device.scopes));
 }
 
 /**

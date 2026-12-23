@@ -29585,6 +29585,183 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/issuing-device/issued-documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a sale’s document from a paired device (MUT-1176)
+         * @description An invoice-receipt (320) or a receipt (400), by the same rules, numbering and allocation as POST /v1/issued-documents, which describes each field. The document carries `device`. An Idempotency-Key is the device’s own: the same key from another device, or from the owner, is another document. A field this route does not take is 422. Where an allocation number is needed and MTB3A can’t request it: 409 ALLOCATION_NUMBER_REQUIRED or TAX_AUTHORITY_NOT_CONNECTED, with no number typed by hand.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DeviceIssueDocumentRequest"];
+                };
+            };
+            responses: {
+                /** @description Issued */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IssuedDocument"];
+                    };
+                };
+                /** @description DEVICE_REVOKED or DEVICE_EXPIRED: pair again */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED; INSUFFICIENT_SCOPE; TWO_FACTOR_SETUP_REQUIRED (the owner turned two-step off) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/issuing-device/issued-documents/{documentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A document this device issued (MUT-1176)
+         * @description Any other document of the business, another device’s included, is 404.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The document */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IssuedDocument"];
+                    };
+                };
+                /** @description DEVICE_REVOKED or DEVICE_EXPIRED: pair again */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED; INSUFFICIENT_SCOPE; TWO_FACTOR_SETUP_REQUIRED (the owner turned two-step off) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/issued-documents/counts": {
         parameters: {
             query?: never;
@@ -71977,6 +72154,374 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/profiles/{profileId}/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The profile’s partner devices, newest first (MUT-1176) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The devices */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartnerDeviceList"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE reason NOT_OWNER; PRINCIPAL_NOT_ACCEPTED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such profile or device, or ISSUING_DEVICES is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * A pairing code for a partner app’s device (MUT-1176)
+         * @description The profile’s owner or co-owner, with two-step sign-in where issuing needs it. The profile must be connected to the app. 404 while ISSUING_DEVICES is off, or for an app that is not open here.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StartDevicePairingRequest"];
+                };
+            };
+            responses: {
+                /** @description The code */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartnerDevicePairing"];
+                    };
+                };
+                /** @description SCOPE_NOT_ALLOWED_FOR_APP */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE reason NOT_OWNER; CAPABILITY_NOT_ALLOWED (an app without devices); TWO_FACTOR_SETUP_REQUIRED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such profile or device, or ISSUING_DEVICES is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT reason NOT_CONNECTED or DEVICE_LIMIT */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/devices/{deviceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End a partner device, or its open pairing code, at once (MUT-1176)
+         * @description Its next call is 401 DEVICE_REVOKED. Idempotent. Never asks for two-step.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    deviceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Ended */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartnerDevice"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE reason NOT_OWNER; PRINCIPAL_NOT_ACCEPTED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such profile or device, or ISSUING_DEVICES is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/issuing-device/pair": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use a pairing code: the device’s token, shown once (MUT-1176)
+         * @description Public: the code is the credential. A code that is wrong, used, revoked or older than 10 minutes gets the same answer. An answer lost on the way leaves a device the owner sees as never used and can end.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PairDeviceRequest"];
+                };
+            };
+            responses: {
+                /** @description Paired */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PairedDevice"];
+                    };
+                };
+                /** @description PAIRING_CODE_INVALID */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ISSUING_DEVICES is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: too many tries from this address */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/issuing-device/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The device, its profile and what it can issue (MUT-1176) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The device */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DeviceMe"];
+                    };
+                };
+                /** @description DEVICE_REVOKED or DEVICE_EXPIRED: pair again */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PRINCIPAL_NOT_ACCEPTED; TWO_FACTOR_SETUP_REQUIRED (the owner turned two-step off) */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/clients/{profileId}/ledger/books": {
         parameters: {
             query?: never;
@@ -81266,7 +81811,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            actorType: "API_KEY" | "ADMIN" | "SYSTEM" | "USER" | "GUEST_LINK";
+            actorType: "API_KEY" | "ADMIN" | "SYSTEM" | "USER" | "GUEST_LINK" | "DEVICE";
             actorId: string | null;
             action: string;
             entityType: string;
@@ -82405,6 +82950,13 @@ export interface components {
             exitTime: string | null;
             /** @description MUT-2017 (ADR-673): the PDF carries an iQR (a QR with the document's own data for the buyer's expense app). Decided at issue; false on every document issued before it. Since 1.477.0-mut2005, contract 2.204.0. */
             hasIqr: boolean;
+            /** @description MUT-1176: the partner device (a point of sale) that issued it, as it was named then; null for a document a person issued. Since 1.529.0-mut1176. */
+            device: {
+                /** Format: uuid */
+                id: string;
+                number: number;
+                name: string;
+            } | null;
             deliveryNote: components["schemas"]["DeliveryNoteFacts"];
             /** @description MUT-1975: the quote this document was converted from, and the share it covers; null otherwise (and where a document is only issued). Since 1.450.0-mut1975. */
             fromQuote: {
@@ -86320,6 +86872,124 @@ export interface components {
             mode: "AMOUNT";
             /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
             amount: string;
+        };
+        DeviceIssueDocumentRequest: {
+            /** @enum {string} */
+            docType: "TAX_INVOICE_RECEIPT" | "RECEIPT";
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            documentDate: string;
+            currency: components["schemas"]["Currency"] & unknown;
+            /**
+             * @description MUT-1866 (ADR-544): ZERO_RATED_EXPORT puts every line at 0% VAT with the pack's export legend (Israel: VAT Law section 30(a)(5)), in any currency. Absent: the server's default, ZERO_RATED_EXPORT for a client abroad (`country` not the issuer's, or a client with no country marked ZERO_RATED) on a VAT-bearing document of a dealer who charges VAT, else STANDARD. 422 ZERO_RATED_NEEDS_FOREIGN_CUSTOMER for a client in Israel, VAT_TREATMENT_NOT_APPLICABLE on a document without VAT (a receipt, an exempt dealer), VAT_TREATMENT_FIXED_BY_ORIGINAL on a credit note (it keeps its original's), FEATURE_OFF while the profile owner does not hold `issuing_foreign_currency`. Since 1.418.0-mut1866.
+             * @enum {string}
+             */
+            vatTreatment?: "STANDARD" | "ZERO_RATED_EXPORT";
+            /** @description MUT-667 (T3b): the person's own rate for this document, replacing the official one (`fx.source` ISSUER, dated the document date; the official one is kept in `fx.proposed` when there was one). Also accepted when no official rate is available. 422 FX_RATE_NOT_APPLICABLE on a document in ILS; 422 FX_RATE_FIXED_BY_ORIGINAL on a credit note. Since 1.417.0-mut667. */
+            fxRateOverride?: {
+                /**
+                 * @description Shekels per 1 unit of `currency`: above 0, at most 6 digits before the point and 4 after it (422 FX_RATE_INVALID)
+                 * @example 3.6512
+                 */
+                rate: string;
+            };
+            language: components["schemas"]["DocumentLanguage"];
+            /**
+             * Format: uuid
+             * @description Required except for a receipt
+             */
+            customerId?: string | null;
+            /**
+             * Format: uuid
+             * @description MUT-725 (ADR-513 d4): the matter (a project of this profile whose client is `customerId`) the document is for; printed on it. Required on a free-standing document on a Malafat firm (422 MATTER_REQUIRED); a project of another client is 422 PROJECT_CUSTOMER_MISMATCH. Ignored when issued from an entry or as a credit note (they take the entry's or the original's). Since 1.389.0-mut725.
+             */
+            projectId?: string | null;
+            /** @description A tax invoice: when its Owed falls due (default: the document date) */
+            dueDate?: string;
+            /** @description An invoice-receipt or a receipt: how the money came in, as one line for the whole amount. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED without `cheque` (MUT-1443); issuing from a Received paid by cheque takes the cheque recorded with it. MUT-1481: send `payments` instead for several lines (not both: 422 PAYMENT_OR_PAYMENTS). */
+            payment?: {
+                method: components["schemas"]["PaymentMethod"];
+                reference?: string | null;
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                receivedOn: string;
+                /** @description MUT-1443: the cheque the receipt prints (and the uniform file writes, 1307–1311); checked as on recording. Only with method CHEQUE (422 CHEQUE_METHOD_MISMATCH); 422 FEATURE_OFF while CHEQUES is off. Since 1.353.0-mut1443. */
+                cheque?: {
+                    /**
+                     * @description The cheque number: 1 to 10 digits (spaces and dashes dropped); else 422 CHEQUE_NUMBER_INVALID.
+                     * @example 000123
+                     */
+                    number: string;
+                    /**
+                     * @description The bank code as the cheque prints it, 1 to 3 digits (e.g. 12); else 422 BANK_CODE_INVALID.
+                     * @example 12
+                     */
+                    bankCode: string;
+                    /**
+                     * @description The branch, 1 to 5 digits; else 422 BRANCH_INVALID.
+                     * @example 600
+                     */
+                    branch: string;
+                    /**
+                     * @description The whole account number, 1 to 15 digits; else 422 ACCOUNT_INVALID. Printed on the receipt and in the uniform file (1309); never logged.
+                     * @example 123456
+                     */
+                    account: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    maturityOn: string;
+                };
+            };
+            withholding?: components["schemas"]["WithholdingInput"] & unknown;
+            /** @description MUT-1481 (ADR-534): an invoice-receipt or a receipt paid in several ways: 1–24 lines, each its own Received with its own method. Not with `payment` (422 PAYMENT_OR_PAYMENTS) nor with a `fromEntry` (the entry says how it was paid). The amounts add up to the document's gross (422 PAYMENT_LINES_TOTAL, `details.gross`); VAT stays on the document. More than one line is 422 PAYMENT_LINES_OFF while PAYMENT_LINES is off. Per line (`field` payments[i].…): CHEQUE needs its `cheque` (422 CHEQUE_DETAILS_REQUIRED), OTHER its `reference` (422 REFERENCE_REQUIRED), only CARD takes `cardLast4`/`cardIssuer` and only CASH `tendered` (422 FIELD_NOT_ALLOWED_FOR_METHOD), `tendered` is at least the amount (422 TENDERED_BELOW_AMOUNT). Since 1.408.0-mut1481. */
+            payments?: components["schemas"]["IssuePaymentLine"][];
+            /** @description A discount on the whole document, in the document's terms (VAT included or not) */
+            discount?: string;
+            /** @description V1-a: whether the prices typed include VAT; default from the business details */
+            pricesIncludeVat?: boolean;
+            notes?: string | null;
+            /** @description MUT-1607 (ADR-488, BUSINESS_DETAILS; 422 VALIDATION_FAILED reason FEATURE_OFF while off): the account this tax invoice or payment request asks to be paid into. Omitted: the profile's printed account when its customers pay by transfer (older clients land here); null: none. Frozen on the document at issue (`issuer.transfer`). 422 reason TRANSFER_ACCOUNT_INVALID (not a live bank account of the profile, or no details), TRANSFER_DETAILS_REQUIRED, DETAILS_NOT_NEEDED, TRANSFER_NOT_FOR_TYPE (any other type, receipts included), and the bank-detail checks (BANK_DETAILS_INVALID, IBAN_INVALID, IBAN_MISMATCH, TAIL_MISMATCH, never echoing a value). MUT-1620: `details` alone (no saved account) types one invoice's account. Since 1.345.0-mut1607. */
+            transfer?: {
+                /**
+                 * Format: uuid
+                 * @description A live BANK account of the profile. Left out: `details` name the account for this document alone (MUT-1620).
+                 */
+                paymentAccountId?: string;
+                /** @description Print the IBAN too. Omitted: yes on an English document, when the account has one. */
+                iban?: boolean;
+                /** @description For an account that is not the one printed on invoices, or for no saved account: its details for this document only (ADR-488 keeps the full number on the printed account alone). Required then, refused for the printed account. With `paymentAccountId` the number must end with that account's last 4 digits and a bank named here must be the account's; without it a bank (`bankCode` or `bankName`) and the account number are required. Never saved, logged or audited. Since 1.350.0-mut1416. */
+                details?: {
+                    bankCode?: string | null;
+                    bankName?: string | null;
+                    branchCode?: string | null;
+                    accountNumber?: string | null;
+                    holderName?: string | null;
+                    iban?: string | null;
+                };
+            } | null;
+            /** @description MUT-2056: the customer's own order (PO) number, up to 40 characters, trimmed; empty is none. A quote, tax invoice, payment request, invoice-receipt or delivery note only; a receipt or a credit note refuses it (422 FIELD_NOT_ALLOWED_FOR_TYPE, field customerOrderRef; a credit note copies its tax invoice's). A conversion starts with the quote's. Printed on the document. Since 1.477.0-mut2005. */
+            customerOrderRef?: string;
+            /** @description MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957. MUT-1956 (S4, since 1.500.0-mut1956, only while the server flag CUSTOMER_FIRST_STRICT is on, ADR-712; off by default: the bare request issues): a receipt, or an invoice-receipt from a Received, with neither a customerId nor skipCustomer is 422 CUSTOMER_OR_SKIP_REQUIRED (field customerId); with skipCustomer on a Received the payment is remembered as a private sale (To issue lists it until a document is issued). */
+            skipCustomer?: boolean;
+            lines: {
+                description: string;
+                /** @enum {string} */
+                kind: "GOODS" | "SERVICE";
+                /** @description Positive, up to 3 decimals, e.g. "40" or "1.5" */
+                quantity: string;
+                /** @description Required, except on a type whose rules say `pricesOptional` (MUT-2143: a delivery note, where a missing price is no price and the line counts 0); else 422 FIELD_NOT_ALLOWED_FOR_TYPE (field unitPrice). Optional Since 1.468.0-mut2143. */
+                unitPrice?: string;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                discount?: string;
+                /** @description V1-a: overrides the document for this line */
+                pricesIncludeVat?: boolean;
+                /** @description No VAT on this line */
+                vatExempt?: boolean;
+                /**
+                 * Format: uuid
+                 * @description MUT-2007: the saved item this line was filled from. The line is a copy; the id only counts the item's use when the document is issued (a preview ignores it).
+                 */
+                savedItemId?: string;
+                /** @description MUT-2143 (ADR-639): the unit of measure as typed (e.g. head, kg), on a type whose rules say `hasUnit` (a delivery note) only; else 422 FIELD_NOT_ALLOWED_FOR_TYPE (field unit). Absent: none printed (the uniform file writes יחידה). Since 1.468.0-mut2143. */
+                unit?: string;
+            }[];
         };
         IssuedDocumentPage: {
             items: components["schemas"]["IssuedDocumentListItem"][];
@@ -95820,6 +96490,79 @@ export interface components {
             format: string;
             /** @description Account keys the period’s journal lines use that have no card (sorted), then `MOVEMENT_TYPE:<expense|document|creditNote>` for a movement type the format needs and the period has no code for. Empty = ready. */
             missing: string[];
+        };
+        PartnerDevicePairing: {
+            device: components["schemas"]["PartnerDevice"];
+            /** @description XXXX-XXXX: typed on the device within 10 minutes, used once. Shown only here. */
+            code: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        PartnerDevice: {
+            /** Format: uuid */
+            id: string;
+            /** @description Per profile, never reused */
+            number: number;
+            app: components["schemas"]["IntegrationProvider"];
+            name: string;
+            scopes: components["schemas"]["DeviceScope"][];
+            /**
+             * @description PENDING: its code is out. EXPIRED: the code or the device ran out; pair again. An ACTIVE device with no `lastUsedAt` never called: its pairing answer may have been lost.
+             * @enum {string}
+             */
+            status: "PENDING" | "ACTIVE" | "EXPIRED" | "REVOKED";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+        };
+        /** @enum {string} */
+        DeviceScope: "issuing:device" | "entitlements:read" | "ledger:post";
+        StartDevicePairingRequest: {
+            app: components["schemas"]["IntegrationProvider"];
+            name: string;
+            /** @description Left out: issue documents and read what the profile has switched on. A scope outside the app’s `device` set (`x-partner-scopes`) refuses the request. */
+            scopes?: string[];
+        };
+        PartnerDeviceList: {
+            items: components["schemas"]["PartnerDevice"][];
+        };
+        PairedDevice: {
+            /** @description mid_…: the device’s credential, sent as `Authorization: Bearer`. Shown only here. */
+            token: string;
+            device: components["schemas"]["DeviceSelf"];
+            profile: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+        };
+        DeviceSelf: {
+            /** Format: uuid */
+            id: string;
+            number: number;
+            name: string;
+            app: components["schemas"]["IntegrationProvider"];
+            scopes: components["schemas"]["DeviceScope"][];
+        };
+        PairDeviceRequest: {
+            code: string;
+            platform?: string;
+            appVersion?: string;
+        };
+        DeviceMe: {
+            device: components["schemas"]["DeviceSelf"];
+            profile: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            /** @description The business’s dealer type, which decides the document it gives (320 or 400); null until invoicing is set up */
+            dealerType: string | null;
+            /** @description Whether the invoicing setup is saved, so a document can be issued */
+            invoicingReady: boolean;
         };
         LedgerBooksState: {
             books: components["schemas"]["LedgerBooks"];

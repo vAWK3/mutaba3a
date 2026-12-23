@@ -34,7 +34,7 @@ import { collectBytes } from '../http/collect-bytes.js';
 import { pullStream } from '../http/pull-stream.js';
 import { uniformFileBooksOf } from '../issuing/uniform-file-books.js';
 import { EARLIEST_ISSUING_DATE, storeUniformFileSource } from '../issuing/uniform-file-source.js';
-import { idempotent } from '../idempotency.js';
+import { claimKeyFor, idempotent } from '../idempotency.js';
 import { pastMoneyDate } from '../income/compose.js';
 import { composeDocument, parseQuantity, type ComposeInput } from '../issuing/compose.js';
 import { DOC_TYPE_TITLES, documentNumberLabel } from '../issuing/labels.js';
@@ -141,6 +141,9 @@ import { registerAllocationCheckRoutes } from './allocation-check.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import type { OcrClient } from '../receipts/ocr-client.js';
 import type { ComposedDocument } from '../issuing/compose.js';
+import { assertDeviceScope, deviceOf } from '../platform/devices/auth.js';
+import { DEVICE_ONLY } from './security.js';
+import { DeviceIssueDocumentRequestSchema } from '../schemas.js';
 import { invoicesEarlierDocument } from '../issuing/receipt-invoice.js';
 
 /**
@@ -497,6 +500,12 @@ export async function issuingProfileOf(store: LedgerStore, c: Context<AppEnv>, a
   return organization;
 }
 
+/** MUT-1176: the device as the document keeps it. */
+function deviceSnapshotOf(c: Context<AppEnv>): { id: string; number: number; name: string } {
+  const { id, number, name } = deviceOf(c);
+  return { id, number, name };
+}
+
 /** MUT-726: the setup writes `issuing_setup_changed` counts, by their audit action. */
 const SETUP_CHANGE_FIELDS: Readonly<Record<string, SetupChangeField>> = {
   'issuer_details.saved': 'details',
@@ -551,7 +560,7 @@ export interface IssuingFx {
   logger?: Pick<Logger, 'warn'>;
 }
 
-export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = null, tax: IssuingTaxAuthority = { deps: null, portalOrigin: null }, external: IssuingExternalInvoices = { storage: null, ocr: null, urlTtlSeconds: 900 }, uniformFileHouse: UniformFileHouse = defaultPack().statutoryFile!.housePlaceholder, metering = false, send: DocumentSendDeps | null = null, events: IssuingEvents = SILENT_ISSUING_EVENTS, fx: IssuingFx | null = null, identityVault: SealedIdVault | null = null): OpenAPIHono<AppEnv> {
+export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = null, tax: IssuingTaxAuthority = { deps: null, portalOrigin: null }, external: IssuingExternalInvoices = { storage: null, ocr: null, urlTtlSeconds: 900 }, uniformFileHouse: UniformFileHouse = defaultPack().statutoryFile!.housePlaceholder, metering = false, send: DocumentSendDeps | null = null, events: IssuingEvents = SILENT_ISSUING_EVENTS, fx: IssuingFx | null = null, identityVault: SealedIdVault | null = null, devices = false): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
   // MUT-667 (ADR-544): the official rates a foreign-currency document is issued at; no `fx` = the stored rates only.
   const rateDeps: RepresentativeRateDeps = { store, url: fx?.url ?? null, timeoutMs: fx?.timeoutMs ?? 5000, attempts: new Map(), ...(fx?.fetch ? { fetch: fx.fetch } : {}), ...(fx?.logger ? { logger: fx.logger } : {}), ...(fx?.now ? { now: fx.now } : {}) };
@@ -798,6 +807,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         jurisdiction: issuer.country,
         jurisdictionPackVersion: packFor(issuer.country).version,
         createdByUserId: user.id,
+        // MUT-1176: a paired device's sale keeps the device; its owner stays the creator.
+        ...(sessionAuth(c).device ? { device: deviceSnapshotOf(c) } : {}),
         requestKey,
         requestId: c.get('requestId'),
       };
@@ -1048,7 +1059,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   }
 
   function audit(c: Context<AppEnv>, action: string, entityType: string, entityId: string, metadata?: JsonObject) {
-    const { organization, user, via } = sessionAuth(c);
+    const { organization, user, via, device } = sessionAuth(c);
+    // MUT-1176: what a device did is the device's, not its owner's.
+    if (device) return store.audit.append({ organizationId: organization.id, actorType: 'DEVICE', actorId: device.id, action, entityType, entityId, ...(metadata ? { metadata } : {}), requestId: c.get('requestId') });
     // MUT-726: every change to a managed firm's setup is counted (`issuing_setup_changed`, codes only).
     const field = SETUP_CHANGE_FIELDS[action];
     if (field && managedByOf(organization, c.get('malafatFirmIssuing'))) events.setupChanged({ managed_by: 'malafat', field });
@@ -2045,6 +2058,59 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       return c.json({ ...read!, ...(warnings.length ? { warnings: warnings.map((w) => ({ code: w.code, limit: formatMoney({ minor: w.limitMinor, currency: w.currency as Currency }), currency: w.currency })) } : {}) }, 201);
     },
   );
+
+  // MUT-1176: a partner app's paired device issues through the same issueOne: one numbering, one allocation, one audit.
+  if (devices) registerDeviceIssuing();
+  function registerDeviceIssuing(): void {
+    /** The device's profile, if it issues here: the owner's own rule (issuingProfileOf), and never a firm Malafat feeds. */
+    const deviceIssuingProfile = async (c: Context<AppEnv>): Promise<Organization> => {
+      assertDeviceScope(c, 'issuing:device');
+      const { organization, writerOfRecord } = sessionAuth(c);
+      const issues = writerOfRecord !== 'MALAFAT' && !isMalafatFirm(organization) && isBusinessProfile(organization) && (await invoicingOn(store, organization, c.get('invoicingForAll')));
+      if (!issues) throw new ApiError('CONFLICT', 'This business does not issue documents in MTB3A', { reason: 'ISSUING_OFF' });
+      return organization;
+    };
+    const deviceErrors = { 401: json('DEVICE_REVOKED or DEVICE_EXPIRED: pair again', ErrorEnvelopeSchema), 403: json('PRINCIPAL_NOT_ACCEPTED; INSUFFICIENT_SCOPE; TWO_FACTOR_SETUP_REQUIRED (the owner turned two-step off)', ErrorEnvelopeSchema) } as const;
+
+    app.openapi(
+      createRoute({
+        method: 'post',
+        path: '/v1/issuing-device/issued-documents',
+        tags: ['Partner devices'],
+        summary: 'Issue a sale’s document from a paired device (MUT-1176)',
+        description: 'An invoice-receipt (320) or a receipt (400), by the same rules, numbering and allocation as POST /v1/issued-documents, which describes each field. The document carries `device`. An Idempotency-Key is the device’s own: the same key from another device, or from the owner, is another document. A field this route does not take is 422. Where an allocation number is needed and MTB3A can’t request it: 409 ALLOCATION_NUMBER_REQUIRED or TAX_AUTHORITY_NOT_CONNECTED, with no number typed by hand.',
+        security: DEVICE_ONLY,
+        middleware: [idempotent(store, 'issued_document.issue_device')] as const,
+        request: { headers: IdempotencyHeaderSchema, body: jsonBody(DeviceIssueDocumentRequestSchema) },
+        responses: { 201: json('Issued', IssuedDocumentSchema), ...notFoundResponse, ...conflictResponse, ...validationResponse, ...deviceErrors },
+      }),
+      async (c) => {
+        const organization = await deviceIssuingProfile(c);
+        const { document, warnings } = await issueOne(c, organization, c.req.valid('json'), claimKeyFor(c.get('auth'), c.req.valid('header')['idempotency-key']));
+        const [read] = await withState(c, organization, [document]);
+        return c.json({ ...read!, ...(warnings.length ? { warnings: warnings.map((w) => ({ code: w.code, limit: formatMoney({ minor: w.limitMinor, currency: w.currency as Currency }), currency: w.currency })) } : {}) }, 201);
+      },
+    );
+
+    app.openapi(
+      createRoute({
+        method: 'get',
+        path: '/v1/issuing-device/issued-documents/{documentId}',
+        tags: ['Partner devices'],
+        summary: 'A document this device issued (MUT-1176)',
+        description: 'Any other document of the business, another device’s included, is 404.',
+        security: DEVICE_ONLY,
+        request: { params: IssuedDocumentIdParamSchema },
+        responses: { 200: json('The document', IssuedDocumentSchema), ...notFoundResponse, ...conflictResponse, ...validationResponse, ...deviceErrors },
+      }),
+      async (c) => {
+        const organization = await deviceIssuingProfile(c);
+        const document = await store.issuing.getById(organization.id, c.req.valid('param').documentId);
+        if (!document || document.device?.id !== deviceOf(c).id) throw new ApiError('NOT_FOUND', 'No such document');
+        return c.json((await withState(c, organization, [document]))[0]!, 200);
+      },
+    );
+  }
 
   app.openapi(
     createRoute({

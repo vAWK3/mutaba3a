@@ -103,13 +103,13 @@ x-partner-scopes:
       - ledger:post
 info:
   title: MTB3A Financial API
-  version: 1.528.0-mut1752
+  version: 1.529.0-mut1176
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
     Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read, people:read, people:write, business:read, business:write, entitlements:read, entitlements:grant, ledger:read, ledger:post.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, SCOPE_NOT_ALLOWED_FOR_APP, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, SERVICE_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, CAPABILITY_NOT_ALLOWED, READ_ONLY_PROFILE, THREAD_BLOCKED, NOT_NOTE_AUTHOR, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, LEDGER_ACCOUNTANT_ONLY, LEDGER_BUSINESS_ONLY, LEDGER_CURRENCY_LOCKED, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, ACCOUNT_NOT_POSTABLE, NO_OTHER_PROFILE, PRECONDITION_FAILED, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, ASK_NOT_DUE, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, GONE, VALIDATION_FAILED, NOT_AVAILABLE, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, SERVICE_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, SCAN_UNAVAILABLE, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, PARTNER_SERVICE_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, SCOPE_NOT_ALLOWED_FOR_APP, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, SERVICE_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, DEVICE_REVOKED, DEVICE_EXPIRED, PAIRING_CODE_INVALID, INSUFFICIENT_SCOPE, PRINCIPAL_NOT_ACCEPTED, CAPABILITY_NOT_ALLOWED, READ_ONLY_PROFILE, THREAD_BLOCKED, NOT_NOTE_AUTHOR, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, LEDGER_ACCOUNTANT_ONLY, LEDGER_BUSINESS_ONLY, LEDGER_CURRENCY_LOCKED, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, ACCOUNT_NOT_POSTABLE, NO_OTHER_PROFILE, PRECONDITION_FAILED, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, ASK_NOT_DUE, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, GONE, VALIDATION_FAILED, NOT_AVAILABLE, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, SERVICE_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, SCAN_UNAVAILABLE, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, PARTNER_SERVICE_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -226,6 +226,10 @@ components:
       type: http
       scheme: bearer
       description: "Malafat acting as one person (MUT-593, ADR-254): `Authorization: Bearer mat_…`, an OAuth access token issued to Malafat's confidential client for resource <origin>/v1 and bound to one Malafat tenant. The person's own permissions apply unchanged, on the tenant's profile only (X-Mutaba3a-Profile must name it; any other profile is 404 PROFILE_NOT_FOUND). Only routes that list this scheme accept it."
+    issuingDevice:
+      type: http
+      scheme: bearer
+      description: "A partner app’s paired device (MUT-1176): `Authorization: Bearer mid_…`, answered once by POST /v1/issuing-device/pair. Bound to one profile and to the owner who paired it. Opens only the routes that list this scheme; each needs its scope (`issuing:device`, never held by a key or a delegated token). 401 DEVICE_REVOKED or DEVICE_EXPIRED: pair again."
     jobToken:
       type: apiKey
       in: header
@@ -1441,6 +1445,9 @@ components:
                 - SIGN_IN_CODE_EXPIRED
                 - SIGN_IN_CODE_TOO_MANY_TRIES
                 - SESSION_EXPIRED
+                - DEVICE_REVOKED
+                - DEVICE_EXPIRED
+                - PAIRING_CODE_INVALID
                 - INSUFFICIENT_SCOPE
                 - PRINCIPAL_NOT_ACCEPTED
                 - CAPABILITY_NOT_ALLOWED
@@ -10724,6 +10731,7 @@ components:
             - SYSTEM
             - USER
             - GUEST_LINK
+            - DEVICE
         actorId:
           type: string
           nullable: true
@@ -13342,6 +13350,22 @@ components:
         hasIqr:
           type: boolean
           description: "MUT-2017 (ADR-673): the PDF carries an iQR (a QR with the document's own data for the buyer's expense app). Decided at issue; false on every document issued before it. Since 1.477.0-mut2005, contract 2.204.0."
+        device:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            number:
+              type: integer
+            name:
+              type: string
+          required:
+            - id
+            - number
+            - name
+          description: "MUT-1176: the partner device (a point of sale) that issued it, as it was named then; null for a document a person issued. Since 1.529.0-mut1176."
         deliveryNote:
           $ref: "#/components/schemas/DeliveryNoteFacts"
         fromQuote:
@@ -13434,6 +13458,7 @@ components:
         - customerOrderRef
         - exitTime
         - hasIqr
+        - device
         - deliveryNote
         - fromQuote
       description: An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue).
@@ -22964,6 +22989,232 @@ components:
             - mode
             - amount
       description: "FULL: what remains, exactly. PERCENT: of the quoted gross. AMOUNT: as typed. Each counts the share chosen, whatever the issued total (N3). Since 1.450.0-mut1975."
+    DeviceIssueDocumentRequest:
+      type: object
+      properties:
+        docType:
+          type: string
+          enum:
+            - TAX_INVOICE_RECEIPT
+            - RECEIPT
+        documentDate:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        currency:
+          allOf:
+            - $ref: "#/components/schemas/Currency"
+            - description: "The document's currency. ILS; MUT-667 (ADR-544): also the issuing rules' `currency.foreign` (USD, EUR, JOD) while the profile owner holds `issuing_foreign_currency`, else 422 CURRENCY_NOT_SUPPORTED as before. A foreign-currency document keeps its own amounts and carries its shekel equivalent (`fx`) at the Bank of Israel representative rate published on or before its date, frozen at issue (422 FX_RATE_UNAVAILABLE when there is none: nothing is issued or numbered). A credit note is in its original's currency (422 CURRENCY_MISMATCH) and keeps its rate. Was the literal ILS before 1.417.0-mut667."
+        vatTreatment:
+          type: string
+          enum:
+            - STANDARD
+            - ZERO_RATED_EXPORT
+          description: "MUT-1866 (ADR-544): ZERO_RATED_EXPORT puts every line at 0% VAT with the pack's export legend (Israel: VAT Law section 30(a)(5)), in any currency. Absent: the server's default, ZERO_RATED_EXPORT for a client abroad (`country` not the issuer's, or a client with no country marked ZERO_RATED) on a VAT-bearing document of a dealer who charges VAT, else STANDARD. 422 ZERO_RATED_NEEDS_FOREIGN_CUSTOMER for a client in Israel, VAT_TREATMENT_NOT_APPLICABLE on a document without VAT (a receipt, an exempt dealer), VAT_TREATMENT_FIXED_BY_ORIGINAL on a credit note (it keeps its original's), FEATURE_OFF while the profile owner does not hold `issuing_foreign_currency`. Since 1.418.0-mut1866."
+        fxRateOverride:
+          type: object
+          properties:
+            rate:
+              type: string
+              maxLength: 16
+              description: "Shekels per 1 unit of `currency`: above 0, at most 6 digits before the point and 4 after it (422 FX_RATE_INVALID)"
+              example: "3.6512"
+          required:
+            - rate
+          description: "MUT-667 (T3b): the person's own rate for this document, replacing the official one (`fx.source` ISSUER, dated the document date; the official one is kept in `fx.proposed` when there was one). Also accepted when no official rate is available. 422 FX_RATE_NOT_APPLICABLE on a document in ILS; 422 FX_RATE_FIXED_BY_ORIGINAL on a credit note. Since 1.417.0-mut667."
+        language:
+          $ref: "#/components/schemas/DocumentLanguage"
+        customerId:
+          type: string
+          nullable: true
+          format: uuid
+          description: Required except for a receipt
+        projectId:
+          type: string
+          nullable: true
+          format: uuid
+          description: "MUT-725 (ADR-513 d4): the matter (a project of this profile whose client is `customerId`) the document is for; printed on it. Required on a free-standing document on a Malafat firm (422 MATTER_REQUIRED); a project of another client is 422 PROJECT_CUSTOMER_MISMATCH. Ignored when issued from an entry or as a credit note (they take the entry's or the original's). Since 1.389.0-mut725."
+        dueDate:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "A tax invoice: when its Owed falls due (default: the document date)"
+        payment:
+          type: object
+          properties:
+            method:
+              $ref: "#/components/schemas/PaymentMethod"
+            reference:
+              type: string
+              nullable: true
+              maxLength: 100
+            receivedOn:
+              type: string
+              pattern: ^\d{4}-\d{2}-\d{2}$
+              description: Calendar date in the organization timezone, YYYY-MM-DD
+            cheque:
+              type: object
+              properties:
+                number:
+                  type: string
+                  minLength: 1
+                  maxLength: 20
+                  description: "The cheque number: 1 to 10 digits (spaces and dashes dropped); else 422 CHEQUE_NUMBER_INVALID."
+                  example: "000123"
+                bankCode:
+                  type: string
+                  minLength: 1
+                  maxLength: 5
+                  description: The bank code as the cheque prints it, 1 to 3 digits (e.g. 12); else 422 BANK_CODE_INVALID.
+                  example: "12"
+                branch:
+                  type: string
+                  minLength: 1
+                  maxLength: 8
+                  description: The branch, 1 to 5 digits; else 422 BRANCH_INVALID.
+                  example: "600"
+                account:
+                  type: string
+                  minLength: 1
+                  maxLength: 30
+                  description: The whole account number, 1 to 15 digits; else 422 ACCOUNT_INVALID. Printed on the receipt and in the uniform file (1309); never logged.
+                  example: "123456"
+                maturityOn:
+                  type: string
+                  pattern: ^\d{4}-\d{2}-\d{2}$
+                  description: Calendar date in the organization timezone, YYYY-MM-DD
+              required:
+                - number
+                - bankCode
+                - branch
+                - account
+                - maturityOn
+              additionalProperties: false
+              description: "MUT-1443: the cheque the receipt prints (and the uniform file writes, 1307–1311); checked as on recording. Only with method CHEQUE (422 CHEQUE_METHOD_MISMATCH); 422 FEATURE_OFF while CHEQUES is off. Since 1.353.0-mut1443."
+          required:
+            - method
+            - receivedOn
+          description: "An invoice-receipt or a receipt: how the money came in, as one line for the whole amount. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED without `cheque` (MUT-1443); issuing from a Received paid by cheque takes the cheque recorded with it. MUT-1481: send `payments` instead for several lines (not both: 422 PAYMENT_OR_PAYMENTS)."
+        withholding:
+          allOf:
+            - $ref: "#/components/schemas/WithholdingInput"
+            - description: "MUT-1322 (ADR-705): an invoice-receipt or receipt: the withholding tax the client kept, of the document's gross. The payment lines (or the one `payment`) then hold gross − withheld (422 PAYMENT_LINES_TOTAL). Only on 320/400, not with a `fromEntry` (the Received's own withholding is used) nor a cheque bundle: else 422 FIELD_NOT_ALLOWED_FOR_TYPE, field withholding. Since 1.501.0-mut1322."
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/IssuePaymentLine"
+          minItems: 1
+          maxItems: 24
+          description: "MUT-1481 (ADR-534): an invoice-receipt or a receipt paid in several ways: 1–24 lines, each its own Received with its own method. Not with `payment` (422 PAYMENT_OR_PAYMENTS) nor with a `fromEntry` (the entry says how it was paid). The amounts add up to the document's gross (422 PAYMENT_LINES_TOTAL, `details.gross`); VAT stays on the document. More than one line is 422 PAYMENT_LINES_OFF while PAYMENT_LINES is off. Per line (`field` payments[i].…): CHEQUE needs its `cheque` (422 CHEQUE_DETAILS_REQUIRED), OTHER its `reference` (422 REFERENCE_REQUIRED), only CARD takes `cardLast4`/`cardIssuer` and only CASH `tendered` (422 FIELD_NOT_ALLOWED_FOR_METHOD), `tendered` is at least the amount (422 TENDERED_BELOW_AMOUNT). Since 1.408.0-mut1481."
+        discount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: A discount on the whole document, in the document's terms (VAT included or not)
+        pricesIncludeVat:
+          type: boolean
+          description: "V1-a: whether the prices typed include VAT; default from the business details"
+        notes:
+          type: string
+          nullable: true
+          maxLength: 1000
+        transfer:
+          type: object
+          nullable: true
+          properties:
+            paymentAccountId:
+              type: string
+              format: uuid
+              description: "A live BANK account of the profile. Left out: `details` name the account for this document alone (MUT-1620)."
+            iban:
+              type: boolean
+              description: "Print the IBAN too. Omitted: yes on an English document, when the account has one."
+            details:
+              type: object
+              properties:
+                bankCode:
+                  type: string
+                  nullable: true
+                  maxLength: 8
+                bankName:
+                  type: string
+                  nullable: true
+                  maxLength: 200
+                branchCode:
+                  type: string
+                  nullable: true
+                  maxLength: 10
+                accountNumber:
+                  type: string
+                  nullable: true
+                  maxLength: 40
+                holderName:
+                  type: string
+                  nullable: true
+                  maxLength: 80
+                iban:
+                  type: string
+                  nullable: true
+                  maxLength: 50
+              description: "For an account that is not the one printed on invoices, or for no saved account: its details for this document only (ADR-488 keeps the full number on the printed account alone). Required then, refused for the printed account. With `paymentAccountId` the number must end with that account's last 4 digits and a bank named here must be the account's; without it a bank (`bankCode` or `bankName`) and the account number are required. Never saved, logged or audited. Since 1.350.0-mut1416."
+          description: "MUT-1607 (ADR-488, BUSINESS_DETAILS; 422 VALIDATION_FAILED reason FEATURE_OFF while off): the account this tax invoice or payment request asks to be paid into. Omitted: the profile's printed account when its customers pay by transfer (older clients land here); null: none. Frozen on the document at issue (`issuer.transfer`). 422 reason TRANSFER_ACCOUNT_INVALID (not a live bank account of the profile, or no details), TRANSFER_DETAILS_REQUIRED, DETAILS_NOT_NEEDED, TRANSFER_NOT_FOR_TYPE (any other type, receipts included), and the bank-detail checks (BANK_DETAILS_INVALID, IBAN_INVALID, IBAN_MISMATCH, TAIL_MISMATCH, never echoing a value). MUT-1620: `details` alone (no saved account) types one invoice's account. Since 1.345.0-mut1607."
+        customerOrderRef:
+          type: string
+          maxLength: 40
+          description: "MUT-2056: the customer's own order (PO) number, up to 40 characters, trimmed; empty is none. A quote, tax invoice, payment request, invoice-receipt or delivery note only; a receipt or a credit note refuses it (422 FIELD_NOT_ALLOWED_FOR_TYPE, field customerOrderRef; a credit note copies its tax invoice's). A conversion starts with the quote's. Printed on the document. Since 1.477.0-mut2005."
+        skipCustomer:
+          type: boolean
+          description: "MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957. MUT-1956 (S4, since 1.500.0-mut1956, only while the server flag CUSTOMER_FIRST_STRICT is on, ADR-712; off by default: the bare request issues): a receipt, or an invoice-receipt from a Received, with neither a customerId nor skipCustomer is 422 CUSTOMER_OR_SKIP_REQUIRED (field customerId); with skipCustomer on a Received the payment is remembered as a private sale (To issue lists it until a document is issued)."
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              description:
+                type: string
+                maxLength: 300
+              kind:
+                type: string
+                enum:
+                  - GOODS
+                  - SERVICE
+              quantity:
+                type: string
+                description: Positive, up to 3 decimals, e.g. "40" or "1.5"
+              unitPrice:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: "Required, except on a type whose rules say `pricesOptional` (MUT-2143: a delivery note, where a missing price is no price and the line counts 0); else 422 FIELD_NOT_ALLOWED_FOR_TYPE (field unitPrice). Optional Since 1.468.0-mut2143."
+              discount:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+              pricesIncludeVat:
+                type: boolean
+                description: "V1-a: overrides the document for this line"
+              vatExempt:
+                type: boolean
+                description: No VAT on this line
+              savedItemId:
+                type: string
+                format: uuid
+                description: "MUT-2007: the saved item this line was filled from. The line is a copy; the id only counts the item's use when the document is issued (a preview ignores it)."
+              unit:
+                type: string
+                minLength: 1
+                maxLength: 20
+                description: "MUT-2143 (ADR-639): the unit of measure as typed (e.g. head, kg), on a type whose rules say `hasUnit` (a delivery note) only; else 422 FIELD_NOT_ALLOWED_FOR_TYPE (field unit). Absent: none printed (the uniform file writes יחידה). Since 1.468.0-mut2143."
+            required:
+              - description
+              - kind
+              - quantity
+          minItems: 1
+          maxItems: 200
+      required:
+        - docType
+        - documentDate
+        - currency
+        - language
+        - lines
+      additionalProperties: false
     IssuedDocumentPage:
       type: object
       properties:
@@ -47092,6 +47343,192 @@ components:
         - to
         - format
         - missing
+    PartnerDevicePairing:
+      type: object
+      properties:
+        device:
+          $ref: "#/components/schemas/PartnerDevice"
+        code:
+          type: string
+          description: "XXXX-XXXX: typed on the device within 10 minutes, used once. Shown only here."
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+        - device
+        - code
+        - expiresAt
+    PartnerDevice:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          description: Per profile, never reused
+        app:
+          $ref: "#/components/schemas/IntegrationProvider"
+        name:
+          type: string
+        scopes:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeviceScope"
+        status:
+          type: string
+          enum:
+            - PENDING
+            - ACTIVE
+            - EXPIRED
+            - REVOKED
+          description: "PENDING: its code is out. EXPIRED: the code or the device ran out; pair again. An ACTIVE device with no `lastUsedAt` never called: its pairing answer may have been lost."
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: string
+          nullable: true
+          format: date-time
+        revokedAt:
+          type: string
+          nullable: true
+          format: date-time
+      required:
+        - id
+        - number
+        - app
+        - name
+        - scopes
+        - status
+        - createdAt
+        - lastUsedAt
+        - revokedAt
+    DeviceScope:
+      type: string
+      enum:
+        - issuing:device
+        - entitlements:read
+        - ledger:post
+    StartDevicePairingRequest:
+      type: object
+      properties:
+        app:
+          $ref: "#/components/schemas/IntegrationProvider"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          pattern: ^[^\p{Cc}]*$/u
+        scopes:
+          type: array
+          items:
+            type: string
+            maxLength: 64
+          minItems: 1
+          maxItems: 10
+          description: "Left out: issue documents and read what the profile has switched on. A scope outside the app’s `device` set (`x-partner-scopes`) refuses the request."
+      required:
+        - app
+        - name
+      additionalProperties: false
+    PartnerDeviceList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartnerDevice"
+      required:
+        - items
+    PairedDevice:
+      type: object
+      properties:
+        token:
+          type: string
+          description: "mid_…: the device’s credential, sent as `Authorization: Bearer`. Shown only here."
+        device:
+          $ref: "#/components/schemas/DeviceSelf"
+        profile:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+          required:
+            - id
+            - name
+      required:
+        - token
+        - device
+        - profile
+    DeviceSelf:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+        name:
+          type: string
+        app:
+          $ref: "#/components/schemas/IntegrationProvider"
+        scopes:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeviceScope"
+      required:
+        - id
+        - number
+        - name
+        - app
+        - scopes
+    PairDeviceRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 32
+        platform:
+          type: string
+          maxLength: 40
+        appVersion:
+          type: string
+          maxLength: 40
+      required:
+        - code
+      additionalProperties: false
+    DeviceMe:
+      type: object
+      properties:
+        device:
+          $ref: "#/components/schemas/DeviceSelf"
+        profile:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+          required:
+            - id
+            - name
+        dealerType:
+          type: string
+          nullable: true
+          description: The business’s dealer type, which decides the document it gives (320 or 400); null until invoicing is set up
+        invoicingReady:
+          type: boolean
+          description: Whether the invoicing setup is saved, so a document can be issued
+      required:
+        - device
+        - profile
+        - dealerType
+        - invoicingReady
     LedgerBooksState:
       type: object
       properties:
@@ -68929,6 +69366,119 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "429":
           description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issuing-device/issued-documents:
+    post:
+      tags:
+        - Partner devices
+      summary: Issue a sale’s document from a paired device (MUT-1176)
+      description: "An invoice-receipt (320) or a receipt (400), by the same rules, numbering and allocation as POST /v1/issued-documents, which describes each field. The document carries `device`. An Idempotency-Key is the device’s own: the same key from another device, or from the owner, is another document. A field this route does not take is 422. Where an allocation number is needed and MTB3A can’t request it: 409 ALLOCATION_NUMBER_REQUIRED or TAX_AUTHORITY_NOT_CONNECTED, with no number typed by hand."
+      security:
+        - issuingDevice: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceIssueDocumentRequest"
+      responses:
+        "201":
+          description: Issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedDocument"
+        "401":
+          description: "DEVICE_REVOKED or DEVICE_EXPIRED: pair again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED; INSUFFICIENT_SCOPE; TWO_FACTOR_SETUP_REQUIRED (the owner turned two-step off)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issuing-device/issued-documents/{documentId}:
+    get:
+      tags:
+        - Partner devices
+      summary: A document this device issued (MUT-1176)
+      description: Any other document of the business, another device’s included, is 404.
+      security:
+        - issuingDevice: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+      responses:
+        "200":
+          description: The document
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedDocument"
+        "401":
+          description: "DEVICE_REVOKED or DEVICE_EXPIRED: pair again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED; INSUFFICIENT_SCOPE; TWO_FACTOR_SETUP_REQUIRED (the owner turned two-step off)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
           content:
             application/json:
               schema:
@@ -97196,6 +97746,239 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: VALIDATION_FAILED, details.reason PERIOD_RANGE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/devices:
+    post:
+      tags:
+        - Partner devices
+      summary: A pairing code for a partner app’s device (MUT-1176)
+      description: The profile’s owner or co-owner, with two-step sign-in where issuing needs it. The profile must be connected to the app. 404 while ISSUING_DEVICES is off, or for an app that is not open here.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartDevicePairingRequest"
+      responses:
+        "201":
+          description: The code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerDevicePairing"
+        "400":
+          description: SCOPE_NOT_ALLOWED_FOR_APP
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: READ_ONLY_PROFILE reason NOT_OWNER; CAPABILITY_NOT_ALLOWED (an app without devices); TWO_FACTOR_SETUP_REQUIRED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such profile or device, or ISSUING_DEVICES is off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT reason NOT_CONNECTED or DEVICE_LIMIT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    get:
+      tags:
+        - Partner devices
+      summary: The profile’s partner devices, newest first (MUT-1176)
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The devices
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerDeviceList"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: READ_ONLY_PROFILE reason NOT_OWNER; PRINCIPAL_NOT_ACCEPTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such profile or device, or ISSUING_DEVICES is off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profiles/{profileId}/devices/{deviceId}:
+    delete:
+      tags:
+        - Partner devices
+      summary: End a partner device, or its open pairing code, at once (MUT-1176)
+      description: Its next call is 401 DEVICE_REVOKED. Idempotent. Never asks for two-step.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: deviceId
+          in: path
+      responses:
+        "200":
+          description: Ended
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerDevice"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: READ_ONLY_PROFILE reason NOT_OWNER; PRINCIPAL_NOT_ACCEPTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such profile or device, or ISSUING_DEVICES is off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issuing-device/pair:
+    post:
+      tags:
+        - Partner devices
+      summary: "Use a pairing code: the device’s token, shown once (MUT-1176)"
+      description: "Public: the code is the credential. A code that is wrong, used, revoked or older than 10 minutes gets the same answer. An answer lost on the way leaves a device the owner sees as never used and can end."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PairDeviceRequest"
+      responses:
+        "201":
+          description: Paired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PairedDevice"
+        "401":
+          description: PAIRING_CODE_INVALID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: ISSUING_DEVICES is off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: too many tries from this address"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issuing-device/me:
+    get:
+      tags:
+        - Partner devices
+      summary: The device, its profile and what it can issue (MUT-1176)
+      security:
+        - issuingDevice: []
+      responses:
+        "200":
+          description: The device
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceMe"
+        "401":
+          description: "DEVICE_REVOKED or DEVICE_EXPIRED: pair again"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: PRINCIPAL_NOT_ACCEPTED; TWO_FACTOR_SETUP_REQUIRED (the owner turned two-step off)
           content:
             application/json:
               schema:

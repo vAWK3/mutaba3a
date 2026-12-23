@@ -1,4 +1,5 @@
 import type { CollectionPushLogRepository } from '../collections/push.js';
+import type { PartnerDeviceRepository } from '../platform/devices/records.js';
 import type { HomeDismissalRepository } from '../home/dismissals.js';
 import type { SiteAcquisition } from '../analytics/site-acquisition.js';
 import type { ContactImportRecord, ImportMapping, ImportResult } from '../contact-import/types.js';
@@ -211,7 +212,7 @@ export interface ConnectIntegrationInput {
 }
 
 /** USER (MUT-38): a signed-in person acting through a session; actorId is the user id. */
-export type AuditActorType = 'API_KEY' | 'ADMIN' | 'SYSTEM' | 'USER' | 'GUEST_LINK';
+export type AuditActorType = 'API_KEY' | 'ADMIN' | 'SYSTEM' | 'USER' | 'GUEST_LINK' | 'DEVICE';
 
 /**
  * A value Postgres' `jsonb` stores as given (MUT-100, eng re-review R9). Audit
@@ -4333,6 +4334,8 @@ export interface LedgerStore {
    * Read on the store beneath the guard (the partner door has no person).
    */
   partnerEvents: PartnerEventRepository;
+  /** MUT-1176: partner apps' paired devices. */
+  partnerDevices: PartnerDeviceRepository;
   /** MUT-644 (ADR-277): closed profiles' issued documents: the retention sweep and the operator's archive. Operator only. */
   issuingRetention: IssuingRetentionRepository;
   /** MUT-643: refunds written by credit notes. */
@@ -8978,6 +8981,8 @@ export interface IssuedDocumentRecord {
   customerOrderRef?: string | null;
   /** MUT-2017 (ADR-673): issued with an iQR on its PDF; decided at issue and never changed (false before it and when ISSUED_IQR is off). */
   hasIqr?: boolean;
+  /** MUT-1176: the partner device that issued it; null (or absent) for a person's. */
+  device?: IssuingDeviceSnapshot | null;
   lines: IssuedDocumentLineRecord[];
   /**
    * MUT-667 (ADR-544): a foreign-currency document's shekel (base) equivalent, frozen at issue; null (or absent) on a
@@ -9039,6 +9044,13 @@ export interface RefundRepository {
 }
 
 /** What the route hands the store: composed and validated (issuing/compose.ts), snapshots taken. */
+/** MUT-1176: a partner device as a document names it, as it was at issue. */
+export interface IssuingDeviceSnapshot {
+  id: string;
+  number: number;
+  name: string;
+}
+
 export interface IssueDocumentInput {
   organizationId: string;
   docType: IssuedDocType;
@@ -9065,6 +9077,8 @@ export interface IssueDocumentInput {
   customerOrderRef?: string | null;
   /** MUT-2017 (ADR-673): print an iQR on this document's PDF; absent = no. */
   hasIqr?: boolean;
+  /** MUT-1176: the partner device that asks for it; its number and name are kept on the document. */
+  device?: IssuingDeviceSnapshot | null;
   /**
    * MUT-1975 (ADR-627): the quote this document converts, and the share it covers. The store locks the quote, re-derives
    * what remains from its live conversions and refuses as the route would (`quote_refused`), then writes the conversion

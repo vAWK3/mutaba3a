@@ -55,6 +55,8 @@ import { creditLeft, creditStatusFor, leavesReview, sameVendorName, validateAppl
 import { MemoryAccountingExport } from './memory-accounting-export.js';
 import { MemoryGeneralLedger } from './memory-general-ledger.js';
 import { MemoryTaxIdentities } from './memory-tax-identities.js';
+import type { PartnerDeviceRepository } from '../platform/devices/records.js';
+import { MemoryPartnerDevices } from './memory-partner-devices.js';
 import { MemoryPartnerEvents } from './memory-partner-events.js';
 import { MemoryClientRecords } from './memory-client-records.js';
 import { FINAL_REJECTION_PREFIX, keyDigestOf } from '../email/key-digest.js';
@@ -3860,6 +3862,7 @@ export class MemoryLedgerStore implements LedgerStore {
       exitTime: input.exitTime ?? null,
       customerOrderRef: input.customerOrderRef ?? null,
       hasIqr: input.hasIqr === true,
+      device: input.device ? { ...input.device } : null,
       ...fxColumnsOf(composed, input.vatTreatment),
       lines: composed.lines.map((l, i) => ({
         index: l.index,
@@ -9184,6 +9187,18 @@ export class MemoryLedgerStore implements LedgerStore {
     laggingConnections: (before) => this.partnerEventRows.laggingConnections(before),
     entityChanged: (organizationId, type, entityId, version, at) => this.partnerEventRows.entityChanged(organizationId, type, entityId, version, at),
   };
+  /** MUT-1176: partner apps' paired devices. */
+  private readonly partnerDeviceRows = new MemoryPartnerDevices((events, at) => this.pushEvents(events, at));
+  readonly partnerDevices: PartnerDeviceRepository = {
+    create: (input) => this.partnerDeviceRows.create(input),
+    findByCodeDigest: (codeDigest) => this.partnerDeviceRows.findByCodeDigest(codeDigest),
+    findByPrefix: (prefix) => this.partnerDeviceRows.findByPrefix(prefix),
+    getById: (organizationId, id) => this.partnerDeviceRows.getById(organizationId, id),
+    list: (organizationId) => this.partnerDeviceRows.list(organizationId),
+    activate: (input) => this.partnerDeviceRows.activate(input),
+    revoke: (input) => this.partnerDeviceRows.revoke(input),
+    touch: (id, at) => this.partnerDeviceRows.touch(id, at),
+  };
   /** MUT-1599: internal notes on issued documents; each write appends its own audit row. */
   private readonly documentNoteRows = new MemoryDocumentNotes((event) => this.audit.append(event));
   /** The repository's own members only, as every guarded repository lists them (store-guard STORE_ACCESS). */
@@ -10009,6 +10024,7 @@ export class MemoryLedgerStore implements LedgerStore {
     this.generalLedger.dropProfiles(deleted);
     // MUT-1970: their business identity version and partner events.
     this.partnerEventRows.dropProfiles(deleted);
+    this.partnerDeviceRows.dropProfiles(deleted);
     // MUT-1740 / MUT-1883: their brand pack and brand.
     for (const id of deleted) {
       this.brandPackMap.delete(id);

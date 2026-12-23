@@ -543,6 +543,8 @@ const ACCOUNTANT_OPERATIONS = [
   // MUT-994: the desk's month status and MUT-997's ID match (accountant only).
   'GET /v1/clients/payroll/month-status',
   'POST /v1/clients/{profileId}/payroll/match-ids',
+  // MUT-1176: the owner's door to partner devices (session-only, the profile named in the path).
+  'POST /v1/profiles/{profileId}/devices', 'GET /v1/profiles/{profileId}/devices', 'DELETE /v1/profiles/{profileId}/devices/{deviceId}',
   // MUT-1406 (ADR-474): a business profile's tax identity, the owner's door (session-only, the profile named in the path).
   'GET /v1/profiles/{profileId}/tax-identity',
   'PUT /v1/profiles/{profileId}/tax-identity',
@@ -988,6 +990,8 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
   'POST /v1/invitations/check', 'POST /v1/invitations/redeem',
   // MUT-1098: an owner invite's check, decline and signup (the token in the body).
   'POST /v1/owner-invites/check', 'POST /v1/owner-invites/decline', 'POST /v1/owner-invites/signup',
+  // MUT-1176: a partner device's pairing code (the code in the body is the credential).
+  'POST /v1/issuing-device/pair',
   // MUT-1240: the signed-out Ask for help (Turnstile and an ip limit).
   'POST /v1/support/public',
   // MUT-560: a share link's visitor has no account; the token and the viewer token travel in the body.
@@ -1090,6 +1094,9 @@ beforeAll(async () => {
     // MUT-1072/1073: receipts by email on, so its routes answer their auth refusals rather than the dark-launch 404.
     emailReceipts: { on: true, allPaid: true },
     malafatDelegation: true,
+    // MUT-1176: and partner devices (ISSUING_DEVICES), whose routes otherwise answer 404 first.
+    partnerApps: true,
+    issuingDevices: { on: true },
     // BAR-85: team changes confirmed on the Barmajiyat page, so their doors answer their auth refusals.
     teamConfirm: {} as never,
     // MUT-560: and share links (SHARE_LINKS).

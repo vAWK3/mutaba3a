@@ -58,6 +58,7 @@ import { withPosting, type PostingOptions } from './prisma-gl-posting.js';
 import { lockBooks } from './prisma-gl-journal.js';
 import { prismaGeneralLedger, type PrismaPosting } from './prisma-general-ledger.js';
 import { applyIssuerCopy, prismaTaxIdentities, syncTaxIdentityFromIssuer, toTaxIdentity } from './prisma-tax-identities.js';
+import { prismaPartnerDevices } from './prisma-partner-devices.js';
 import { businessIdentityChanged, prismaPartnerEvents } from './prisma-partner-events.js';
 import { prismaMoments } from './prisma-moments.js';
 import { prismaGoalFacts } from './prisma-goal-facts.js';
@@ -7757,6 +7758,7 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly brandPacks = prismaBrandPacks(() => this.prisma);
   readonly businessBrand = prismaBusinessBrand(() => this.prisma, auditRows);
   readonly partnerEvents = prismaPartnerEvents(() => this.prisma);
+  readonly partnerDevices = prismaPartnerDevices(() => this.prisma);
   /** MUT-1407 (ADR-474): accountants' client numbers, notes and numbering ranges. */
   readonly clientRecords = prismaClientRecords(() => this.prisma);
   readonly officeEntries = prismaOfficeEntries(() => this.prisma);
@@ -10903,6 +10905,7 @@ function issuedRecord(row: IssuedRow, lines: IssuedLineRow[], paymentLines: Issu
     // MUT-667: the rates leave as canonical 8-decimal strings, never Decimal objects.
     fxRate: row.fxRate === null ? null : row.fxRate.toFixed(8),
     fxRateProposed: row.fxRateProposed === null ? null : row.fxRateProposed.toFixed(8),
+    device: row.deviceId !== null && row.deviceNumber !== null && row.deviceName !== null ? { id: row.deviceId, number: row.deviceNumber, name: row.deviceName } : null,
     lines: lines.map((l) => ({ index: l.index, description: l.description, kind: l.kind, quantityMilli: l.quantityMilli, unitPriceMinor: l.unitPriceMinor, discountMinor: l.discountMinor, netMinor: l.netMinor, pricesIncludeVat: l.pricesIncludeVat, vatRateBasisPoints: l.vatRateBasisPoints, vatMinor: l.vatMinor, netBaseMinor: l.netBaseMinor, unit: l.unit })),
   };
 }
@@ -11552,6 +11555,10 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
       customerOrderRef: input.customerOrderRef ?? null,
       // MUT-2017: the iQR decision, made at issue (the row is INSERT-only).
       hasIqr: input.hasIqr === true,
+      // MUT-1176: the partner device, as it is named now (CHECK: all three or none).
+      deviceId: input.device?.id ?? null,
+      deviceNumber: input.device?.number ?? null,
+      deviceName: input.device?.name ?? null,
       // MUT-667 (ADR-544): the shekel equivalent, now or never (the row is INSERT-only).
       ...fxColumnsOf(composed, input.vatTreatment),
     },
