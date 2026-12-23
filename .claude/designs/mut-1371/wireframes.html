@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MUT-1371 wireframes: delete, Documents zip, refused zip</title>
+<title>MUT-1371 wireframes (A, refined): delete, Documents zip, refused zip</title>
 <meta name="claude:search" content="Three clickable wireframe alternatives for a bookkeeping app's receipts library: deleting files waiting for review with Undo, downloading a period's documents as one zip that is prepared in the background when large, and keeping a selection after a refused zip. Desktop portal beside a phone frame, with Arabic, English and Hebrew and light and dark toggles.">
 <style>
 :root{
@@ -104,7 +104,11 @@ body[data-theme="light"] .toast .b.txt{color:#E0D7FF}
 .toast .drain{position:absolute;bottom:6px;inset-inline-start:14px;width:60px;height:3px;background:rgba(255,255,255,.25);border-radius:2px;overflow:hidden}
 .toast .drain i{display:block;height:100%;background:var(--primary);animation:drain 6s linear forwards}
 @keyframes drain{from{width:100%}to{width:0}}
-@media (prefers-reduced-motion:reduce){.toast .drain{display:none}.prog.ind i{animation:none}}
+@media (prefers-reduced-motion:reduce){.toast .drain{display:none}.prog.ind i{animation:none;width:100%;opacity:.35}}
+body[data-motion="reduced"] .toast .drain{display:none}
+body[data-motion="reduced"] .prog.ind i{animation:none;width:100%;opacity:.35}
+.selbar .errline{font-weight:600}
+@media (prefers-reduced-transparency:reduce){.selbar{background:var(--surface);backdrop-filter:none}}
 .sect{margin-top:16px}
 .dl{display:grid;grid-template-columns:repeat(2,minmax(200px,260px));gap:12px;margin:10px 0}
 .prog{height:6px;border-radius:3px;background:var(--field);overflow:hidden;margin:8px 0;max-width:420px}
@@ -153,13 +157,13 @@ body[data-theme="light"] .toast .b.txt{color:#E0D7FF}
 <script>
 (function () {
   'use strict';
-  var S = { alt: 'A', m: 1, lang: 'ar', theme: 'light', p: null, ph: null };
+  var S = { alt: 'A', m: 1, lang: 'ar', theme: 'light', motion: 'full', p: null, ph: null };
 
   var ALTS = {
     A: { name: 'A · In place', rec: true,
       thesis: 'Every moment happens where the person already is: Delete beside Move and Link to…, the Download row turns into Preparing and then Download, the refusal sits in the bar that holds the count.',
       best: 'Nothing new to find; only existing parts (header tools, Undo toast with drain, the download row, the selection bar). Cheapest to build and QA.',
-      cost: 'Leaving the Sharing page means learning it is ready only on coming back there (no portal-wide notice). The phone notification carries "ready" on the phone.',
+      cost: 'Leaving the Sharing page means learning it is ready only on coming back there (no portal-wide notice). Phone: a notification only while the app is open on another screen; nothing while it is in the background.',
       learns: 'Google Photos (delete + Undo), Expensify (in-place status that survives a refresh), QuickBooks (Delete beside the batch verbs).' },
     B: { name: 'B · A dedicated place',
       thesis: 'Actions and files get their own place: Delete in the review page\'s action row, a bar docked under the To review tabs, and big zips in a Downloads tray (Sharing, client book, phone) with a portal-wide toast when ready.',
@@ -177,14 +181,14 @@ body[data-theme="light"] .toast .b.txt{color:#E0D7FF}
 
   var STATES = {
     1: {
-      A: { p: [['review', 'Review page'], ['deleted', 'Deleted → next + Undo'], ['last', 'Last one deleted'], ['failed', 'DELETE failed after window'], ['gsel', 'To review: 3 selected'], ['gdel', 'Bulk deleted + Undo'], ['gall', 'All tab: no Delete']] },
+      A: { p: [['review', 'Review page'], ['deleted', 'Deleted → next + Undo'], ['last', 'Last one deleted'], ['failed', 'DELETE failed after window'], ['gsel', 'To review: 3 selected'], ['gmatch', 'All matching: Delete off'], ['gdel', 'Bulk deleted + Undo'], ['gall', 'All tab: no Delete']] },
       B: { p: [['review', 'Review page'], ['deleted', 'Deleted → next + Undo'], ['last', 'Last one deleted'], ['failed', 'DELETE failed after window'], ['gsel', 'To review: docked bar'], ['gdel', 'Bulk deleted + Undo'], ['gall', 'All tab: no Delete']] },
       C: { p: [['review', 'Review page'], ['deleted', 'Deleted → next + Undo'], ['last', 'Last one deleted'], ['ggroup', 'To review: "Nothing read" group'], ['grpdel', 'Group deleted + Undo'], ['gsel', 'To review: 2 selected'], ['gdel', 'Bulk deleted + Undo'], ['gall', 'All tab: no Delete']] },
       phone: [['viewer', 'Viewer (as today)'], ['confirm', 'Confirm (as today)'], ['snack', 'Deleted + Undo (as today)']]
     },
     2: {
       A: { p: [['form', 'Owner row'], ['esmall', 'Small: estimate'], ['started', 'Download started'], ['ebig', 'Big: estimate'], ['prep0', 'Preparing (no number yet)'], ['prep', 'Preparing 120 of 480'], ['offline', 'Preparing, offline'], ['ready', 'Ready'], ['failed', 'Failed / timed out'], ['acct', 'Accountant client book'], ['acctprep', 'Accountant: preparing'], ['share', 'Share-link page (stream only)']],
-           ph: [['idle', 'Period screen'], ['prep', 'Preparing'], ['lock', 'Locked: notification'], ['ready', 'Ready → Share'], ['sheet', 'Share sheet'], ['failed', 'Failed']] },
+           ph: [['idle', 'Period screen'], ['prep', 'Preparing'], ['elsewhere', 'Elsewhere in app: notification'], ['ready', 'Ready → Share'], ['bgback', 'Back from background'], ['sheet', 'Share sheet'], ['failed', 'Failed']] },
       B: { p: [['form', 'Owner row'], ['esmall', 'Small: estimate'], ['started', 'Download started'], ['ebig', 'Big: estimate'], ['tprep', 'Tray: preparing'], ['away', 'Elsewhere: ready toast'], ['tready', 'Tray: ready'], ['failed', 'Tray: failed'], ['acct', 'Accountant client book'], ['share', 'Share-link page (stream only)']],
            ph: [['idle', 'Period screen'], ['tprep', 'Downloads: preparing'], ['lock', 'Locked: notification'], ['tready', 'Downloads: ready'], ['sheet', 'Share sheet'], ['failed', 'Failed']] },
       C: { p: [['form', 'Owner row (small period)'], ['started', 'Download started'], ['auto', 'Big months chosen → preparing at once'], ['prep', 'Preparing 120 of 480'], ['away', 'Elsewhere: toast + tab title'], ['ready', 'Ready'], ['failed', 'Failed / timed out'], ['acct', 'Accountant client book'], ['share', 'Share-link page (stream only)']],
@@ -267,7 +271,11 @@ body[data-theme="light"] .toast .b.txt{color:#E0D7FF}
     month: { ar: 'الشهر', en: 'Month', he: 'חודש' },
     phoneMonths: { ar: 'أشهر كاملة، حتى 24 شهراً.', en: 'Whole months, up to 24.', he: 'חודשים שלמים, עד 24.' },
     dateLock: { ar: 'الأربعاء 23 كانون الأول', en: 'Wednesday 23 December', he: 'יום רביעי, 23 בדצמבר' },
-    now: { ar: 'الآن', en: 'now', he: 'עכשיו' }
+    now: { ar: 'الآن', en: 'now', he: 'עכשיו' },
+    allSelected: { ar: 'الكل محدّد · {n}', en: 'All {n} selected', he: 'כל ה־{n} נבחרו' },
+    pickToDelete: { ar: 'حدّد مستندات بعينها للحذف', en: 'Pick documents to delete', he: 'בחרו מסמכים למחיקה' },
+    receiptsZip: { ar: 'الإيصالات (zip)', en: 'Receipts (zip)', he: 'קבלות (zip)' },
+    customersT: { ar: 'الزبائن', en: 'Customers', he: 'לקוחות' }
   };
   var P = {
     selected: { ar: ['{n} مستند محدّد', 'مستند واحد محدّد', 'مستندان محدّدان', '{n} مستندات محدّدة', '{n} مستندًا محدّدًا', '{n} مستند محدّد'], en: ['{n} selected', '{n} selected'], he: ['נבחר מסמך אחד', 'נבחרו {n}'] },
@@ -369,6 +377,10 @@ body[data-theme="light"] .toast .b.txt{color:#E0D7FF}
       var g = gallery({ files: files, sel: all ? [1, 8] : sel, tab: all ? 'all' : 'review', count: 7 });
       return h + g + '<div class="selbar">' + (all ? '<b>' + esc(pl('selected', 2)) + '</b>' + go(t('zip'), 'pri') + go(t('clear'), 'txt') : barInner) + '</div>';
     }
+    if (st === 'gmatch') {
+      var gm = gallery({ files: FILES, sel: FILES.map(function (f) { return f.id; }), tab: 'review', count: 23 });
+      return h + gm + '<div class="selbar"><b>' + esc(t('allSelected', { n: 23 })) + '</b><button class="b dng" disabled title="' + esc(t('pickToDelete')) + '" aria-describedby="del-why">' + esc(t('del')) + '</button><span id="del-why" class="muted small">' + esc(t('pickToDelete')) + '</span>' + go(t('zip'), 'pri') + go(t('clear'), 'txt', 'gsel') + '</div>';
+    }
     if (st === 'gdel') {
       var gone = alt === 'C' ? [1, 4] : junkIds;
       var left = FILES.filter(function (f) { return gone.indexOf(f.id) < 0; });
@@ -456,7 +468,7 @@ body[data-theme="light"] .toast .b.txt{color:#E0D7FF}
       else if (st === 'failed') body = ownerButtons(null) + prepBlock('failed', 'C');
       return h + sharingPage(alt, st, body);
     }
-    if (st === 'form') body = ownerButtons('esmall');
+    if (st === 'form') body = ownerButtons('esmall') + '<div style="margin-top:8px"><span class="wf" style="cursor:default">if Basel picks "both": one more button here, ' + esc(t('receiptsZip')) + ', same row</span></div>';
     else if (st === 'esmall') body = ownerButtons(null) + estimateBox(false, 'started');
     else if (st === 'started') body = ownerButtons(null) + '<p class="muted small">' + esc(t('started')) + '</p>';
     else if (st === 'ebig') body = ownerButtons(null) + estimateBox(true, alt === 'B' ? 'tprep' : 'prep0');
@@ -531,6 +543,11 @@ body[data-theme="light"] .toast .b.txt{color:#E0D7FF}
   function phoneSheet() {
     return phoneFrame(phonePeriod(docHead('<b class="small">' + esc(t('ready')) + '</b>')) + '<div class="scrim" style="place-items:end stretch;padding:0"></div><div class="sheet"><b>Documents 2026-01..06.zip</b><div class="muted small">' + esc(t('bigSize')) + '</div><div class="apps"><div><i></i>WhatsApp</div><div><i></i>Mail</div><div><i></i>Drive</div><div><i></i>Files</div></div><p class="muted small" style="direction:ltr">System share sheet</p></div>');
   }
+  function phoneElsewhere() {
+    var home = '<div class="ptitle">' + esc(t('customersT')) + '</div><div class="plist">' + ['مكتب حدّاد', 'شركة الجليل', 'مطبعة النور', 'عيادة سلام'].map(function (n, i) { var en = ['Haddad Office', 'Galilee Co.', 'Al-Nour Print', 'Salam Clinic'][i]; var he = ['משרד חדאד', 'חברת הגליל', 'דפוס אל-נור', 'מרפאת סלאם'][i]; return '<div class="li"><span class="th" style="border-radius:50%"></span><b>' + esc(S.lang === 'ar' ? n : S.lang === 'en' ? en : he) + '</b></div>'; }).join('') + '</div>';
+    var banner = '<div class="notif" data-pgo="ready" style="position:absolute;top:6px;left:8px;right:8px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow);border:1px solid var(--line)"><span class="ic">' + ph('app icon', 'P6') + '</span><div style="flex:1"><div class="row" style="justify-content:space-between;font-size:12px;color:var(--ink2)"><span>' + esc(t('app')) + '</span><span>' + esc(t('now')) + '</span></div><b>' + esc(t('notif', { p: t('big') })) + '</b></div></div>';
+    return phoneFrame(home + banner);
+  }
   function phoneM2(alt, st) {
     var prepRow = '<div class="small" style="margin-top:8px">' + esc(t('preparing')) + ' <span class="num">' + esc(t('progress', { d: 120, t: 480 })) + '</span></div><div class="prog"><i style="width:25%"></i></div>' + ph('motion + haptic: preparing → ready', 'P7');
     if (st === 'lock') return phoneLock(alt === 'C' ? 'sheet' : alt === 'B' ? 'tready' : 'ready');
@@ -548,7 +565,9 @@ body[data-theme="light"] .toast .b.txt{color:#E0D7FF}
       return phoneFrame(phonePeriod(docHead('') + prepRow) + '<div style="padding:4px 0">' + wf('lock the phone', 'lock', 'pgo') + '</div>');
     }
     if (st === 'idle') return phoneFrame(phonePeriod(docHead(pgo(t('download'), 'pbtn', 'prep'))));
-    if (st === 'prep') return phoneFrame(phonePeriod(docHead('') + prepRow) + '<div style="padding:4px 0">' + wf('lock the phone', 'lock', 'pgo') + '</div>');
+    if (st === 'prep') return phoneFrame(phonePeriod(docHead('') + prepRow) + '<div style="padding:4px 0">' + wf('go to another screen; job turns ready', 'elsewhere', 'pgo') + ' ' + wf('app to background, back later', 'bgback', 'pgo') + '</div>');
+    if (st === 'elsewhere') return phoneElsewhere();
+    if (st === 'bgback') return phoneFrame(phonePeriod(docHead(pgo(t('share'), 'pbtn', 'sheet')) + '<div class="small" style="margin-top:6px"><b>' + esc(t('ready')) + '</b> · ' + esc(t('bigSize')) + '</div>') + '<p class="note" style="direction:ltr">No notification while the app was in the background (no background fetch, no push). On return the poll resumes: Ready if within 15 min of finishing, otherwise the row is back to normal and Download prepares a fresh zip.</p>');
     if (st === 'ready') return phoneFrame(phonePeriod(docHead(pgo(t('share'), 'pbtn', 'sheet')) + '<div class="small" style="margin-top:6px"><b>' + esc(t('ready')) + '</b> · ' + esc(t('bigSize')) + '</div>'));
     return phoneFrame('');
   }
@@ -560,26 +579,28 @@ body[data-theme="light"] .toast .b.txt{color:#E0D7FF}
   function seg(group, val, label) { return '<button class="seg" data-set="' + group + ':' + val + '" aria-pressed="' + (String(S[group]) === String(val)) + '">' + esc(label) + '</button>'; }
   function renderCtl() {
     document.getElementById('ctl').innerHTML = '<h1>MUT-1371 · wireframes</h1>' +
-      '<div class="grp"><span>Alternative</span>' + seg('alt', 'A', 'A · In place ★') + seg('alt', 'B', 'B · Dedicated place') + seg('alt', 'C', 'C · Proactive') + '</div>' +
+      '<div class="grp"><span>Alternative</span><span class="seg" aria-pressed="true" style="cursor:default">A · In place (picked 2026-12-23)</span></div>' +
       '<div class="grp"><span>Moment</span>' + seg('m', 1, '1 Delete') + seg('m', 2, '2 Documents zip') + seg('m', 3, '3 Refused zip') + '</div>' +
       '<div class="grp"><span>Language</span>' + seg('lang', 'ar', 'العربية') + seg('lang', 'en', 'English') + seg('lang', 'he', 'עברית') + '</div>' +
-      '<div class="grp"><span>Theme</span>' + seg('theme', 'light', 'Light') + seg('theme', 'dark', 'Dark') + '</div>';
+      '<div class="grp"><span>Theme</span>' + seg('theme', 'light', 'Light') + seg('theme', 'dark', 'Dark') + '</div>' +
+      '<div class="grp"><span>Motion</span>' + seg('motion', 'full', 'Full') + seg('motion', 'reduced', 'Reduced') + '</div>';
   }
   function renderThesis() {
-    var a = ALTS[S.alt];
-    document.getElementById('thesis').innerHTML = '<h2>' + esc(a.name) + (a.rec ? '<span class="rec">Recommended</span>' : '') + ' — ' + esc(MOMENTS[S.m]) + '</h2>' +
+    var a = ALTS.A;
+    document.getElementById('thesis').innerHTML = '<h2>' + esc(a.name) + '<span class="rec">Picked by Basel · refined</span>' + ' — ' + esc(MOMENTS[S.m]) + '</h2>' +
       '<div><b>Thesis</b>' + esc(a.thesis) + '</div><div><b>Best at</b>' + esc(a.best) + '</div><div><b>Costs</b>' + esc(a.cost) + '</div><div><b>Learns from</b>' + esc(a.learns) + '</div>';
   }
   function portalStates() { return STATES[S.m][S.alt].p; }
   function phoneStates() { var m = STATES[S.m]; return m.phone || m[S.alt].ph; }
   function stateRow(list, curId, attr) { return '<div class="states">' + list.map(function (s) { return '<button class="st" data-' + attr + '="' + s[0] + '" aria-pressed="' + (s[0] === curId) + '">' + esc(s[1]) + '</button>'; }).join('') + '</div>'; }
   var NOTES = {
-    1: 'Bulk Delete exists only on the To review tab, so a selection never mixes Filed receipts (they are managed from their expense). Undo instead of a confirm; DELETE is sent when the 6 s window closes (keepalive on tab close). Phone shown as it is (MUT-1327): it asks and offers Undo.',
-    2: 'The receipts zip is replaced by the Documents zip (recommended; Basel picks). Small periods stream as today; Preparing appears only when the ticket says background:true. No expiry date: a ready zip is handed out again for 15 min, then the row quietly returns to normal. Every Preparing ends: client cap max(30 min, 2 × estimate) → failed + Try again.',
+    1: 'Bulk Delete: To review tab only, explicit picks only (Select all matching turns it off). Undo instead of a confirm; DELETE is sent when the 6 s window closes (keepalive on tab close). A second delete inside the window sends the first one at once and the toast shows the latest (phone parity). Focus lands on the next file\'s heading. Motion: the file leaves toward Next and Undo brings it back the same way (P1); reduced motion = cross-fade. Phone shown as it is (MUT-1327): it asks and offers Undo.',
+    2: 'Drawn as replace (still open with Basel: "both" adds one Receipts (zip) button to the same row). Phone: a local notification only when the job is seen ready while the person is elsewhere in the app (foreground poll); on the period screen the row just turns Ready; nothing while backgrounded. The progress number is tabular and the bar never moves backward. Small periods stream as today; Preparing appears only when the ticket says background:true. No expiry date: a ready zip is handed out again for 15 min, then the row quietly returns to normal. Every Preparing ends: client cap max(30 min, 2 × estimate) → failed + Try again.',
     3: 'After the stream refuses and the page comes back, the selection is read back from sessionStorage (same tab, filters, sort). Download stays off until the selection changes. The count cap is already caught before asking; the reload case is mostly the 500 MB one.'
   };
   function render() {
     document.body.setAttribute('data-theme', S.theme);
+    document.body.setAttribute('data-motion', S.motion);
     var pl0 = portalStates(), ph0 = phoneStates();
     if (!S.p || !pl0.some(function (s) { return s[0] === S.p; })) S.p = pl0[0][0];
     if (!S.ph || !ph0.some(function (s) { return s[0] === S.ph; })) S.ph = ph0[0][0];
