@@ -3227,6 +3227,10 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 - `idempotentWhenKeyed(store, operation)` (`server/src/idempotency.ts`): `idempotent` for a route whose clients may send no key.
 - `captureRowExit` (`src/lib/motion/rowExit.ts`) takes a list row as well as a table row. Read the container ref inside the effect's cleanup, not on mount.
 
+## Portal Projects (MUT-1457, ADR-475)
+- `data/projects.ts` (`pickerRows`, `figureRows`, `checkProject`, `undoPlan`, `customerProjectRows`): the pure rules; `data/projectQueries.ts` (`useProjectList`, `useProject`, `useProjectFigures`, `useSaveProject`, `useProjectLifecycle`, `useAddProjectEntries`, `useRemoveProjectEntries`, `useDrawerEntrySaved`): the hooks.
+- `ProjectDrawer` (new or edit), `AddEntriesDrawer` (several entries onto a project, Undo), `useProjectActions` (archive, bring back, delete with Undo), `ProjectPicker` (v2 mode: the Project field), `ClientProjects` (a customer's Projects tab), `GroupsGone` (old Groups addresses).
+- `i18n/ProjectsTerms.tsx`: an I18nOverlay like BusinessTerms; `projects/{en,ar,he}.json` hold the matter→project words, active only with `projects_v2`. Add a matter string there, never rename it in the base dictionary (the switch-off state reads it).
 ## Review notices (server, MUT-2259)
 `server/src/reviews/notify.ts`: `planNotice` (pure: window, Saturday, once a day, fresh vs reminder) and `runReviewNotices` (per reviewer, template `review-open`, idempotent per day). Reuse the plan shape for any once-a-morning digest.
 

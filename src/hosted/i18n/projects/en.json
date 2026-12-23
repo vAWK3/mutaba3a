@@ -1,0 +1,68 @@
+{
+  "hosted": {
+    "filters": {
+      "matter": "Project"
+    },
+    "client": {
+      "matters": "Projects",
+      "matterColumns": {
+        "matter": "Project"
+      },
+      "noMatters": "No projects for this customer yet.",
+      "tabs": {
+        "matters": "Projects"
+      }
+    },
+    "matters": {
+      "add": "Add project",
+      "addFailed": "Couldn't add the project. Try again.",
+      "needsClient": "Choose a customer first to add a project."
+    },
+    "receivables": {
+      "columns": {
+        "matter": "Project"
+      }
+    },
+    "payments": {
+      "allocations": {
+        "matter": "Project"
+      }
+    },
+    "expenses": {
+      "drawer": {
+        "matter": "Project",
+        "matterPlaceholder": "Search for a project"
+      },
+      "errors": {
+        "projectNotFound": "This project is no longer available",
+        "projectCustomerMismatch": "This project belongs to another customer"
+      },
+      "move": {
+        "field": {
+          "matter": "Project"
+        }
+      }
+    },
+    "income": {
+      "matter": "Project (optional)",
+      "matterPlaceholder": "Choose a project",
+      "errors": {
+        "matterNotFound": "This project isn't on this profile",
+        "matterMismatch": "This project belongs to another customer",
+        "matterRequiredOwed": "Choose the project"
+      }
+    },
+    "ledger": {
+      "statement": {
+        "csv": {
+          "cols": {
+            "matter": "Project"
+          }
+        }
+      }
+    },
+    "vatSummary": {
+      "matter": "Project"
+    }
+  }
+}

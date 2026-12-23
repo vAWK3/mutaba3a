@@ -1,0 +1,68 @@
+{
+  "hosted": {
+    "filters": {
+      "matter": "פרויקט"
+    },
+    "client": {
+      "matters": "פרויקטים",
+      "matterColumns": {
+        "matter": "פרויקט"
+      },
+      "noMatters": "אין עדיין פרויקטים ללקוח זה.",
+      "tabs": {
+        "matters": "פרויקטים"
+      }
+    },
+    "matters": {
+      "add": "הוספת פרויקט",
+      "addFailed": "לא ניתן להוסיף את הפרויקט. נסו שוב.",
+      "needsClient": "בחרו לקוח לפני הוספת פרויקט."
+    },
+    "receivables": {
+      "columns": {
+        "matter": "פרויקט"
+      }
+    },
+    "payments": {
+      "allocations": {
+        "matter": "פרויקט"
+      }
+    },
+    "expenses": {
+      "drawer": {
+        "matter": "פרויקט",
+        "matterPlaceholder": "חיפוש פרויקט"
+      },
+      "errors": {
+        "projectNotFound": "הפרויקט הזה אינו זמין עוד",
+        "projectCustomerMismatch": "הפרויקט הזה שייך ללקוח אחר"
+      },
+      "move": {
+        "field": {
+          "matter": "פרויקט"
+        }
+      }
+    },
+    "income": {
+      "matter": "פרויקט (אופציונלי)",
+      "matterPlaceholder": "בחירת פרויקט",
+      "errors": {
+        "matterNotFound": "הפרויקט הזה אינו נמצא בפרופיל זה",
+        "matterMismatch": "הפרויקט הזה שייך ללקוח אחר",
+        "matterRequiredOwed": "בחירת הפרויקט"
+      }
+    },
+    "ledger": {
+      "statement": {
+        "csv": {
+          "cols": {
+            "matter": "פרויקט"
+          }
+        }
+      }
+    },
+    "vatSummary": {
+      "matter": "פרויקט"
+    }
+  }
+}

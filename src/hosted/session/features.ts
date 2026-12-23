@@ -1,4 +1,4 @@
-import { useMe } from './me';
+import { useMe, useMeOrNull } from './me';
 
 /**
  * MUT-434: whether the signed-in person holds an operator-granted feature (MUT-433), from /v1/me. The server still
@@ -20,4 +20,11 @@ export function useAgentAccess(): boolean {
 /** MUT-460: whether the signed-in person is an operator (MUT-459): /v1/me names it only for them. The server's gate decides. */
 export function useIsOperator(): boolean {
   return useMe().user.operator === true;
+}
+
+/** MUT-1457 (ADR-475, MUT-1456): `projects_v2` in /v1/me's features, set with the server's PROJECTS_V2 (signed out: VITE_PROJECTS_V2). Off = groups and matters as before. */
+export const PROJECTS_FEATURE = 'projects_v2';
+export function useProjectsV2(): boolean {
+  // `OrNull`: shared fields (the Project picker, the Project filter) also mount in tests and drawers outside the authenticated routes
+  return useMeOrNull()?.user.features.includes(PROJECTS_FEATURE) === true;
 }

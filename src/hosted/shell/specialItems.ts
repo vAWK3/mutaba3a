@@ -1,6 +1,7 @@
 import type { HostedProfile } from '../api/client';
 import { LEDGER_FEATURE } from '../data/ledgerFeature';
-import { isSubmitter, maySeeExpenseGroups } from '../data/roleAccess';
+import { isSubmitter, maySeeExpenseGroups, maySeeProjects } from '../data/roleAccess';
+import { PROJECTS_FEATURE } from '../session/features';
 
 /**
  * The ✦ Special menu's rows (MUT-1430, ADR-486). The menu is a dropdown, never a page: each row opens a page that
@@ -10,14 +11,14 @@ import { isSubmitter, maySeeExpenseGroups } from '../data/roleAccess';
  * address is `/reports`. MUT-1935 (option A): the rows lost their sub-lines, and the Add tiles above them
  * (`quickEntries.ts`) are the entries, the allocation number check among them.
  */
-export type SpecialItemId = 'reports' | 'ledger' | 'exchange' | 'groups';
+export type SpecialItemId = 'reports' | 'ledger' | 'exchange' | 'groups' | 'projects';
 
 export interface SpecialItem {
   id: SpecialItemId;
-  icon: 'insights' | 'ledger' | 'convert' | 'trip';
+  icon: 'insights' | 'ledger' | 'convert' | 'trip' | 'matter';
 }
 
-const SPECIAL_PATH: Record<SpecialItemId, string> = { reports: '/reports', ledger: '/ledger', exchange: '/conversions', groups: '/expenses/groups' };
+const SPECIAL_PATH: Record<SpecialItemId, string> = { reports: '/reports', ledger: '/ledger', exchange: '/conversions', groups: '/expenses/groups', projects: '/projects' };
 
 export function specialItems(profile: Pick<HostedProfile, 'role'>, features: readonly string[] = []): SpecialItem[] {
   // A firm submitter's portal is Expenses only (DR2): no exchange, and Groups total everyone's spending (D6)
@@ -25,7 +26,10 @@ export function specialItems(profile: Pick<HostedProfile, 'role'>, features: rea
   // MUT-1288: the firm's books are its Bookkeeper's; an owner is never shown them (ADR-564 G3)
   if (profile.role === 'BOOKKEEPER' && features.includes(LEDGER_FEATURE)) items.push({ id: 'ledger', icon: 'ledger' });
   if (!isSubmitter(profile)) items.push({ id: 'exchange', icon: 'convert' });
-  if (maySeeExpenseGroups(profile)) items.push({ id: 'groups', icon: 'trip' });
+  // MUT-1457 (ADR-475): with projects_v2 on, the Groups row is Projects (the matter folder icon); off, Groups as before
+  if (features.includes(PROJECTS_FEATURE)) {
+    if (maySeeProjects(profile)) items.push({ id: 'projects', icon: 'matter' });
+  } else if (maySeeExpenseGroups(profile)) items.push({ id: 'groups', icon: 'trip' });
   return items;
 }
 
