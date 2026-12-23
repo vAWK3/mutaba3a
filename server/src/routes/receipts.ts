@@ -14,7 +14,7 @@ import { readAll } from '../email/inbound/pipeline.js';
 import { inboundViewKey, renderOriginalEmailPdf } from '../email/inbound/original-view.js';
 import type { ReceiptReadTrigger } from '../receipts/reading/reader.js';
 import { completeLibraryReceipt, MAX_PENDING_LIBRARY_UPLOADS, moveLibraryReceipt, receiptAudit, signReceiptUpload, startLibraryReceipt, type ReceiptActor, type ReceiptDeps } from '../expenses/receipts-compose.js';
-import { MAX_RECEIPTS_PER_EXPENSE, tooManyReceipts } from '../expenses/compose.js';
+import { assertCategoryChoosable, MAX_RECEIPTS_PER_EXPENSE, tooManyReceipts } from '../expenses/compose.js';
 import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
 import type { RateLimiter } from '../rate-limit.js';
@@ -50,6 +50,8 @@ import {
   RefileReceiptRequestSchema,
   SetReceiptDocumentKindRequestSchema,
   SignedUploadSchema,
+  ReceiptDraftFillRequestSchema,
+  ReceiptDraftFillSchema,
 } from '../schemas.js';
 import { expectsAllocationNumber } from '../receipts/extract/merge.js';
 import { expenseContextOf, serializeExpense, serializeExpenseReceipt, serializeReceiptLibraryItem } from '../serializers.js';
@@ -410,6 +412,42 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       const filename = 'original-email.pdf';
       const signed = await s.signDownload(viewKey, { filename, mimeType: 'application/pdf', ttlSeconds: options.urlTtlSeconds, now: c.get('now')(), disposition: 'inline', generation: null });
       return c.json({ url: signed.url, expiresAt: signed.expiresAt.toISOString(), filename, mimeType: 'application/pdf' as const }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/receipts/draft-fill',
+      tags: ['Receipts'],
+      summary: 'Fill a category and/or customer on several To-review receipts, without filing any (MUT-970)',
+      description:
+        'Each receipt is changed on its own at the version sent; the others still apply when one is refused (NOT_FOUND, VERSION_CONFLICT or FILED). Nothing is recorded as an expense: each receipt is still reviewed, and its draft wins over what was read. 422 for an unknown or archived category or customer, before any change. Since 1.532.0-mut970.',
+      security: PERSON,
+      middleware: [requireScope('expenses:write')] as const,
+      request: { body: jsonBody(ReceiptDraftFillRequestSchema) },
+      responses: { 200: { description: 'Per receipt', content: { 'application/json': { schema: ReceiptDraftFillSchema } } }, ...validationResponse, ...errorResponses, ...notConfigured },
+    }),
+    async (c) => {
+      storage();
+      const { organization } = sessionAuth(c);
+      const { items, categoryId, customerId } = c.req.valid('json');
+      if (categoryId) await assertCategoryChoosable(store, organization.id, categoryId);
+      if (customerId) {
+        const customer = await store.customers.getById(organization.id, customerId);
+        if (!customer || customer.archivedAt) throw validationError('CUSTOMER_NOT_FOUND', 'No such customer in this profile', { field: 'customerId' });
+      }
+      const draft = { ...(categoryId ? { categoryId } : {}), ...(customerId ? { customerId } : {}) };
+      const results: Array<{ id: string; status: 'updated' | 'refused'; reason: 'NOT_FOUND' | 'VERSION_CONFLICT' | 'FILED' | null; version: number | null }> = [];
+      for (const { id, version } of items) {
+        // Read first: a submitter's view holds only their own rows.
+        const held = await store.expenseReceipts.getById(organization.id, id);
+        const result = held ? await store.expenseReceipts.setDraft(organization.id, id, version, draft) : { kind: 'not_found' as const };
+        if (result.kind === 'updated') results.push({ id, status: 'updated', reason: null, version: result.record.version });
+        else if (result.kind === 'stale') results.push({ id, status: 'refused', reason: 'VERSION_CONFLICT', version: result.record.version });
+        else results.push({ id, status: 'refused', reason: result.kind === 'filed' ? 'FILED' : 'NOT_FOUND', version: null });
+      }
+      return c.json({ results, updated: results.filter((r) => r.status === 'updated').length }, 200);
     },
   );
 

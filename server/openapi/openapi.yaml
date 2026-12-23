@@ -103,7 +103,7 @@ x-partner-scopes:
       - ledger:post
 info:
   title: MTB3A Financial API
-  version: 1.531.0-mut1287
+  version: 1.532.0-mut970
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -18175,6 +18175,17 @@ components:
           description: "MUT-1647: `limit` when the AI fallback was not asked for this receipt because the payer's AI reads for the week or the month were used up (the fields it left empty are for the person to type; the review says when the reads come back); null otherwise, including when the person never turned AI reading on. Additive since 1.456.0-mut1647."
         reading:
           $ref: "#/components/schemas/ReceiptReading"
+        draft:
+          type: object
+          nullable: true
+          properties:
+            categoryId:
+              type: string
+              format: uuid
+            customerId:
+              type: string
+              format: uuid
+          description: "MUT-970: the category and customer a person set before reviewing a To-review receipt; they win over what was read. Since 1.532.0-mut970."
       required:
         - id
         - expenseId
@@ -18197,6 +18208,7 @@ components:
         - documentKind
         - documentKindSource
         - reading
+        - draft
     ReceiptSuggestion:
       type: object
       nullable: true
@@ -34755,6 +34767,73 @@ components:
                 - image/png
                 - image/webp
               description: The stored type; `image/webp` for `variant=thumbnail` (since 1.321.0-mut1332).
+    ReceiptDraftFill:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              status:
+                type: string
+                enum:
+                  - updated
+                  - refused
+              reason:
+                type: string
+                nullable: true
+                enum:
+                  - NOT_FOUND
+                  - VERSION_CONFLICT
+                  - FILED
+                  - null
+              version:
+                type: integer
+                nullable: true
+                description: The receipt’s version now; null when it was not found or is filed.
+            required:
+              - id
+              - status
+              - reason
+              - version
+        updated:
+          type: integer
+      required:
+        - results
+        - updated
+    ReceiptDraftFillRequest:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              version:
+                type: integer
+                minimum: 0
+                exclusiveMinimum: true
+            required:
+              - id
+              - version
+          minItems: 1
+          maxItems: 50
+        categoryId:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          format: uuid
+      required:
+        - items
+      additionalProperties: false
     SetReceiptDocumentKindRequest:
       type: object
       properties:
@@ -83913,6 +83992,58 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: No attachments bucket is configured for this deployment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/receipts/draft-fill:
+    post:
+      tags:
+        - Receipts
+      summary: Fill a category and/or customer on several To-review receipts, without filing any (MUT-970)
+      description: "Each receipt is changed on its own at the version sent; the others still apply when one is refused (NOT_FOUND, VERSION_CONFLICT or FILED). Nothing is recorded as an expense: each receipt is still reviewed, and its draft wins over what was read. 422 for an unknown or archived category or customer, before any change. Since 1.532.0-mut970."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReceiptDraftFillRequest"
+      responses:
+        "200":
+          description: Per receipt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReceiptDraftFill"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
           content:
             application/json:
               schema:

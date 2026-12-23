@@ -843,6 +843,7 @@ export function serializeExpenseReceipt(r: ExpenseReceiptRecord) {
     reading: readingOf(r.readStatus, r.aiReadStatus),
     documentKind: r.documentKind ?? null,
     documentKindSource: r.documentKindSource ?? null,
+    draft: r.draft ?? null,
   };
 }
 

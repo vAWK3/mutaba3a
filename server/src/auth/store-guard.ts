@@ -667,6 +667,8 @@ export const STORE_ACCESS: StoreAccess = {
     setSuggested: { write: 'expenses' },
     // MUT-1421: a person's correction of the document kind.
     setDocumentKind: { write: 'expenses' },
+    // MUT-970: the category and customer filled in before review.
+    setDraft: { write: 'expenses' },
     fileAsExpense: { write: 'expenses' },
     // MUT-1219: approve with the other documents of its payment (an open R2 finding) filed onto the new expense.
     fileAsExpenseWithPair: { write: 'expenses' },
