@@ -1,3 +1,8 @@
+## 2026-12-23 - MUT-1177: walk-in buyer on a tax invoice/receipt and a receipt (ADR-738, epic MUT-1175), API 1.534.0
+- What: `walkIn: { name?, phone?, taxId?, address? }` on `POST /v1/issued-documents` and the device route. No client record; a 320's Owed and Received go to a hidden walk-in client so its VAT stays in the summary; Owed and Received carry `walkIn: true`; the PDF and the portal print the walk-in label.
+- Why: a restaurant counter sells to people it doesn't know.
+- Files: server/src/{customers/walk-in.ts,routes/{issuing,summaries}.ts,repositories/{prisma,memory,ports}.ts,schemas.ts,serializers.ts,issuing/pdf/}, src/hosted/{data/buyerName.ts,pages/,i18n/}.
+
 ## 2026-12-23 - MUT-1176: partner apps' paired devices, first for Sondok's points of sale (ADR-518 d3, ADR-737, epic MUT-1175), dark behind `ISSUING_DEVICES`
 - What: an owner pairs a device to one profile with a code (8 characters, 10 minutes, one use); the device gets a token (`mid_…`) and issues invoice-receipts and receipts through the same `issueOne` as the portal. The document keeps the device's id, number and name; the uniform file's 1233 says `POS-<number>`. Audit actor and usage door `DEVICE`. API 1.533.0-mut1176.
 - A device acts as the owner who paired it, on that profile only. It opens three routes and nothing else (`issuingDevice` in the contract), through a listed set of store methods. It stops at once when the owner ends it, loses the profile, closes or is disabled, turns two-step off (where issuing needs it), when the app is disconnected, after 90 days unused, or after a year.

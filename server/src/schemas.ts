@@ -4858,6 +4858,7 @@ export const ReceivableSchema = z
     /** MUT-2006 (CUSTOMER_REMINDERS): when the customer was last reminded to pay; null when never. Absent while the flag is off. */
     lastRemindedAt: z.string().datetime().nullable().optional(),
     customerId: uuid,
+    walkIn: z.boolean().optional().openapi({ description: 'MUT-1177: true when its client is the profile’s hidden walk-in buyer (show the walk-in label; the client is in no list and its page is 404). Absent otherwise.' }),
     /** Null for an "Owed" capture with no matter (MUT-65); always set for INSTALLMENT/RETAINER_CHARGE. */
     projectId: uuid.nullable(),
     agreementId: uuid.nullable(),
@@ -5514,6 +5515,7 @@ export const PaymentSchema = z
     number: z.string(),
     /** Null for "Received" captured with no client (MUT-65). */
     customerId: uuid.nullable(),
+    walkIn: z.boolean().optional().openapi({ description: 'MUT-1177: true when its client is the profile’s hidden walk-in buyer (show the walk-in label; the client is in no list and its page is 404). Absent otherwise.' }),
     /** MUT-61: the matter picked when the payment was captured — a hint until it is allocated, after which its allocations say where it went. Null for payments Malafat recorded. */
     projectId: uuid.nullable().openapi({ description: 'The matter picked when a person captured this payment — a hint until it is allocated; after that its allocations say where the money went. Null for payments recorded through the API key.' }),
     /** MUT-61: `capture` for money a person recorded (the phone, the portal); filter on it with `allocationState` to find what still needs allocating. */
@@ -8664,6 +8666,15 @@ export const IssueDocumentRequestSchema = z
       }),
     language: DocumentLanguageSchema,
     customerId: uuid.nullable().optional().openapi({ description: 'Required except for a receipt' }),
+    walkIn: z
+      .object({
+        name: z.string().trim().max(100).optional(),
+        phone: z.string().trim().max(20).optional(),
+        taxId: z.string().trim().max(32).optional().openapi({ description: 'The buyer’s VAT file, company or ID number (422 VAT_ID_INVALID, field walkIn.taxId). With one, a tax invoice/receipt at or over the allocation threshold needs its allocation number like a named client’s.' }),
+        address: z.string().trim().max(200).optional(),
+      })
+      .optional()
+      .openapi({ description: 'MUT-1177: a sale to a walk-in buyer, on an invoice-receipt or a receipt (all fields optional; `{}` is anonymous). No client record is made or listed: the document has `customerId: null` and `customer.walkIn: true`. Not with customerId, skipCustomer, fromEntry, fromQuote, fromRepeat, appliesToDocumentId or projectId (422 FIELD_NOT_ALLOWED_FOR_TYPE, field walkIn), and not on another type. Since 1.534.0-mut1177.' }),
     projectId: uuid.nullable().optional().openapi({ description: 'MUT-725 (ADR-513 d4): the matter (a project of this profile whose client is `customerId`) the document is for; printed on it. Required on a free-standing document on a Malafat firm (422 MATTER_REQUIRED); a project of another client is 422 PROJECT_CUSTOMER_MISMATCH. Ignored when issued from an entry or as a credit note (they take the entry\'s or the original\'s). Since 1.389.0-mut725.' }),
     dueDate: IsoDateSchema.optional().openapi({ description: 'A tax invoice: when its Owed falls due (default: the document date)' }),
     originalId: uuid.optional().openapi({ description: 'A credit note: the tax invoice or (MUT-643) invoice-receipt it credits' }),

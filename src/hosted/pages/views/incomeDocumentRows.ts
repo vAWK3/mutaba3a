@@ -1,3 +1,4 @@
+import { buyerName } from '../../data/buyerName';
 import type { Currency, IssuedDocumentListItem, UndocumentedAmount } from '../../api/client';
 import type { IncomeDocState } from '../../data/filters';
 import { daysOverdue, statusOf, type ChipKey } from './issuedStatus';
@@ -31,7 +32,7 @@ export interface IncomeDocumentRow {
   left: string | null;
 }
 
-export function incomeRow(doc: IssuedDocumentListItem, today: string): IncomeDocumentRow {
+export function incomeRow(doc: IssuedDocumentListItem, today: string, walkInLabel = ''): IncomeDocumentRow {
   const status = statusOf(doc, today);
   const key = status.chip.key;
   const owing = status.owed !== null;
@@ -42,7 +43,7 @@ export function incomeRow(doc: IssuedDocumentListItem, today: string): IncomeDoc
     docType: doc.docType,
     number: doc.displayNumber ?? String(doc.number),
     paidBy: (doc.paidBy ?? []).map((p) => ({ docType: p.docType, number: p.displayNumber })),
-    client: typeof doc.customer.name === 'string' ? doc.customer.name : '',
+    client: buyerName(doc, walkInLabel),
     date: doc.documentDate,
     word,
     chip,

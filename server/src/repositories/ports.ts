@@ -9062,6 +9062,8 @@ export interface IssuingDeviceSnapshot {
 }
 
 export interface IssueDocumentInput {
+  /** MUT-1177: a walk-in sale: `customerId` stays null on the document; a 320's Owed and Received go to the hidden walk-in client. */
+  walkIn?: boolean;
   organizationId: string;
   docType: IssuedDocType;
   documentDate: IsoDate;

@@ -1,5 +1,6 @@
 {
   "common": {
+    "walkInCustomer": "Walk-in customer",
     "back": "Back",
     "dateField": {
       "between": "Between {min} and {max}",

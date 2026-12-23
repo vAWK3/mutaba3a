@@ -1,3 +1,4 @@
+import { walkInSalesCustomerIdOf } from '../../customers/walk-in.js';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { composeDocument, type ComposeInput } from '../../issuing/compose.js';
@@ -301,6 +302,20 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       const docs = await Promise.all(Array.from({ length: 25 }, (_, i) => w.issued(store, w.issue(), i)));
       expect(docs.map((d) => d.number).sort((x, y) => x - y)).toEqual(Array.from({ length: 25 }, (_, i) => i + 1));
       expect(await store.issuing.gaps(w.a.id)).toEqual([{ docType: 'TAX_INVOICE', start: 1, last: 25, missing: [] }]);
+    });
+
+    it('MUT-1177: walk-in sales at once share one hidden client; the documents name none', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const walkIn = () => w.issue({ docType: 'TAX_INVOICE_RECEIPT', customerId: null, customer: { walkIn: true }, walkIn: true, dueDate: null });
+      const [one, two] = await Promise.all([w.issued(store, walkIn(), 1), w.issued(store, walkIn(), 2)]);
+      const id = walkInSalesCustomerIdOf(w.a.id);
+      expect([one.customerId, two.customerId]).toEqual([null, null]);
+      expect(await store.receivables.getById(w.a.id, one.receivableId!)).toMatchObject({ customerId: id, status: 'SETTLED' });
+      expect(await store.payments.getById(w.a.id, two.paymentId!)).toMatchObject({ customerId: id });
+      expect(await store.customers.getById(w.a.id, id)).toBeNull();
+      expect((await store.customers.list(w.a.id, {}, { limit: 50, cursor: null })).items.map((c) => c.name).sort()).toEqual(['Acme Digital Ltd.', 'Galil Services']);
+      expect((await store.customers.listRecent(w.a.id, 10)).map((c) => c.id)).not.toContain(id);
     });
 
     it('a refused issue takes no number', async () => {

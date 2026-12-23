@@ -103,7 +103,7 @@ x-partner-scopes:
       - ledger:post
 info:
   title: MTB3A Financial API
-  version: 1.533.0-mut1176
+  version: 1.534.0-mut1177
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -9784,6 +9784,9 @@ components:
         customerId:
           type: string
           format: uuid
+        walkIn:
+          type: boolean
+          description: "MUT-1177: true when its client is the profile’s hidden walk-in buyer (show the walk-in label; the client is in no list and its page is 404). Absent otherwise."
         projectId:
           type: string
           nullable: true
@@ -15511,6 +15514,9 @@ components:
           type: string
           nullable: true
           format: uuid
+        walkIn:
+          type: boolean
+          description: "MUT-1177: true when its client is the profile’s hidden walk-in buyer (show the walk-in label; the client is in no list and its page is 404). Absent otherwise."
         projectId:
           type: string
           nullable: true
@@ -22558,6 +22564,23 @@ components:
           nullable: true
           format: uuid
           description: Required except for a receipt
+        walkIn:
+          type: object
+          properties:
+            name:
+              type: string
+              maxLength: 100
+            phone:
+              type: string
+              maxLength: 20
+            taxId:
+              type: string
+              maxLength: 32
+              description: The buyer’s VAT file, company or ID number (422 VAT_ID_INVALID, field walkIn.taxId). With one, a tax invoice/receipt at or over the allocation threshold needs its allocation number like a named client’s.
+            address:
+              type: string
+              maxLength: 200
+          description: "MUT-1177: a sale to a walk-in buyer, on an invoice-receipt or a receipt (all fields optional; `{}` is anonymous). No client record is made or listed: the document has `customerId: null` and `customer.walkIn: true`. Not with customerId, skipCustomer, fromEntry, fromQuote, fromRepeat, appliesToDocumentId or projectId (422 FIELD_NOT_ALLOWED_FOR_TYPE, field walkIn), and not on another type. Since 1.534.0-mut1177."
         projectId:
           type: string
           nullable: true
@@ -23045,6 +23068,23 @@ components:
           nullable: true
           format: uuid
           description: Required except for a receipt
+        walkIn:
+          type: object
+          properties:
+            name:
+              type: string
+              maxLength: 100
+            phone:
+              type: string
+              maxLength: 20
+            taxId:
+              type: string
+              maxLength: 32
+              description: The buyer’s VAT file, company or ID number (422 VAT_ID_INVALID, field walkIn.taxId). With one, a tax invoice/receipt at or over the allocation threshold needs its allocation number like a named client’s.
+            address:
+              type: string
+              maxLength: 200
+          description: "MUT-1177: a sale to a walk-in buyer, on an invoice-receipt or a receipt (all fields optional; `{}` is anonymous). No client record is made or listed: the document has `customerId: null` and `customer.walkIn: true`. Not with customerId, skipCustomer, fromEntry, fromQuote, fromRepeat, appliesToDocumentId or projectId (422 FIELD_NOT_ALLOWED_FOR_TYPE, field walkIn), and not on another type. Since 1.534.0-mut1177."
         projectId:
           type: string
           nullable: true

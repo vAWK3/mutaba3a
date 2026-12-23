@@ -12,6 +12,8 @@ export interface PdfLabels {
   copy: string;
   draft: string;
   billTo: string;
+  /** MUT-1177: the buyer of a sale to nobody by name (Basel, 2026-12-05). */
+  walkIn: string;
   attn: string;
   from: string;
   issuerId: Record<'LICENSED' | 'EXEMPT' | 'COMPANY' | 'NONPROFIT', string>;
@@ -103,6 +105,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     copy: 'העתק',
     draft: 'טיוטה',
     billTo: 'לכבוד',
+    walkIn: 'לקוח מזדמן',
     attn: 'לידי',
     from: 'מאת',
     issuerId: { LICENSED: 'עוסק מורשה', EXEMPT: 'עוסק פטור', COMPANY: 'ח.פ.', NONPROFIT: 'ע״ר' },
@@ -172,6 +175,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     copy: 'نسخة',
     draft: 'مسودة',
     billTo: 'إلى',
+    walkIn: 'زبون عابر',
     attn: 'لعناية',
     from: 'من',
     issuerId: { LICENSED: 'مشتغل مرخّص', EXEMPT: 'مشتغل معفى', COMPANY: 'رقم الشركة', NONPROFIT: 'رقم الجمعية' },
@@ -241,6 +245,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     copy: 'Copy',
     draft: 'Draft',
     billTo: 'Bill to',
+    walkIn: 'Walk-in customer',
     attn: 'Attn',
     from: 'From',
     issuerId: { LICENSED: 'Licensed dealer no.', EXEMPT: 'Exempt dealer no.', COMPANY: 'Company no.', NONPROFIT: 'Nonprofit no.' },

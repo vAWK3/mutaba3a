@@ -70,12 +70,12 @@ interface PaymentRow {
 const takesExternal = (r: PaymentRow) => r.status === 'POSTED';
 const amountOf = (r: PaymentRow) => r.amount;
 
-function shape(items: Payment[], customers: Map<string, Customer>, language: Language, methodLabel: (method: string) => string, redatable: (p: Payment) => boolean, userId: string, closedThrough: string | null): PaymentRow[] {
+function shape(items: Payment[], customers: Map<string, Customer>, language: Language, methodLabel: (method: string) => string, redatable: (p: Payment) => boolean, userId: string, closedThrough: string | null, walkInLabel: string): PaymentRow[] {
   return items.map((p) => ({
     id: p.id,
     writer: writerOf({ createdBy: p.createdBy, createdByUserId: p.capturedBy?.userId ?? null }, userId),
     number: p.number,
-    client: (p.customerId ? customers.get(p.customerId)?.name : undefined) ?? '—',
+    client: p.walkIn ? walkInLabel : ((p.customerId ? customers.get(p.customerId)?.name : undefined) ?? '—'),
     received: formatDay(p.receivedOn, language),
     closed: isInClosedMonth(closedThrough, p.receivedOn),
     method: methodLabel(p.method),
@@ -117,7 +117,7 @@ export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, 
   const rows = useMemo(
     () =>
       list.data && customers.data
-        ? shape(list.data, customers.data, language, (m) => t(`hosted.payments.method.${m}`), (p) => canOpenPayment(profile, p, userId, writable), userId, profile.closedThroughMonth ?? null)
+        ? shape(list.data, customers.data, language, (m) => t(`hosted.payments.method.${m}`), (p) => canOpenPayment(profile, p, userId, writable), userId, profile.closedThroughMonth ?? null, t('hosted.common.walkInCustomer'))
         : undefined,
     [list.data, customers.data, language, t, profile, userId, writable],
   );

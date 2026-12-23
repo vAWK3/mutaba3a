@@ -1,3 +1,4 @@
+import { isWalkInSalesCustomer } from './customers/walk-in.js';
 import type { RankedVendorSuggestion } from './vendors/suggest.js';
 import { outstandingMinorOf } from './money/outstanding.js';
 import { percentText } from './issuing/withholding.js';
@@ -426,6 +427,7 @@ export function serializeReceivable(r: ReceivableRecord, today: IsoDate) {
   return {
     id: r.id,
     customerId: r.customerId,
+    ...(isWalkInSalesCustomer(r.organizationId, r.customerId) ? { walkIn: true } : {}),
     projectId: r.projectId,
     agreementId: r.agreementId,
     origin: r.origin,
@@ -519,6 +521,7 @@ export function serializePayment(p: PaymentRecord, allocations: Array<ReturnType
     id: p.id,
     number: p.number,
     customerId: p.customerId,
+    ...(isWalkInSalesCustomer(p.organizationId, p.customerId) ? { walkIn: true } : {}),
     projectId: p.projectId,
     origin: paymentOriginWire(p.origin),
     madeIn: madeInOf({ kind: 'payment', origin: p.origin, captureSource: p.captureSource ?? null }),
