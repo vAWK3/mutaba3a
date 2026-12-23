@@ -1283,4 +1283,4 @@ Payroll ships dark. Nothing here is done by the build; the release is Basel's co
   3. The signed-out portal follows that line by itself (`deploy.sh` reads `budget` from the tfvars into `VITE_BUDGET`). Nothing to export.
   4. After the deploy: signed in, ✦ More shows Budget; build one line on a test profile, approve it, press Undo, then delete the line. Then the same row signed out.
   5. To turn it off again: `budget = false` and apply. Budgets already made stay stored and come back with the switch.
-  6. Words: Arabic and English approved by Basel 2026-12-23; the Hebrew waits for a native read (MUT-2443).
+  6. Words: Arabic and English approved by Basel 2026-12-23. The Hebrew ships as drafted (Basel) and is corrected after a native read (MUT-2443); it does not hold the release.
