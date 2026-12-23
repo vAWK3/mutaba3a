@@ -1374,7 +1374,8 @@ test('Money received on a profile that issues elsewhere waits in To attach', { t
     await pickClient(page, /^Client/, 'Client 1');
     const [response] = await Promise.all([page.waitForResponse((r) => r.request().method() === 'POST' && /\/v1\/income$/.test(r.url())), drawer.getByRole('button', { name: 'Save income' }).click()]);
     recorded = ((await response.json()) as { id: string }).id;
-    await expect(drawer).toHaveCount(0);
+    // A poll, not toHaveCount: the latter would run the fixture’s save-moment handler on a confirm that is already leaving.
+    await expect.poll(() => drawer.count(), { timeout: 10_000 }).toBe(0);
   });
   await step('Open Income › To attach: the item offers Attach invoice, never Issue', async () => {
     await openToAttach();
