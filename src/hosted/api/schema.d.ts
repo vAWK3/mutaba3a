@@ -56631,7 +56631,7 @@ export interface paths {
         };
         /**
          * What became of a posted business event
-         * @description Its status now, by the app’s own event id. Scope `ledger:post`; only events this app posted. MUT-1290 (ADR-565). Since 1.542.0-mut1290.
+         * @description Its status now, by the app’s own event id. Scope `ledger:post` or `ledger:read`; only events this app posted. With `ledger:read` it also carries the event’s entries. MUT-1290 (ADR-565). Since 1.542.0-mut1290.
          */
         get: {
             parameters: {
@@ -56677,6 +56677,294 @@ export interface paths {
                 };
                 /** @description Not connected to this app, not a business profile, its books are not open, or off on this server */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PARTNER_SERVICE_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner/v1/{provider}/profiles/{profileId}/ledger/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A connected profile’s chart of accounts
+         * @description Every account, archived ones included, and where this app’s own events post. Scope `ledger:read`: the app’s service token or the profile’s API key. 404 while the profile’s books are not open. MUT-2406. Since 1.543.0-mut2406.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
+                    provider: components["schemas"]["IntegrationProvider"];
+                    /** @description The MTB3A profile the app maps its tenant to. */
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A connected profile’s chart of accounts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartnerLedgerAccounts"];
+                    };
+                };
+                /** @description UNAUTHENTICATED, SERVICE_UNAUTHORIZED, or a key or device token that does not verify */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description INSUFFICIENT_SCOPE; PRINCIPAL_NOT_ACCEPTED: a person’s token */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not connected to this app, not a business profile, its books are not open, or off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: a bad period, or details.reason CASH_ILS_ONLY */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PARTNER_SERVICE_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner/v1/{provider}/profiles/{profileId}/ledger/balances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A connected profile’s account balances
+         * @description Opening, debit, credit and closing per account, with totals: the accountant’s trial balance for the same period and basis. Scope `ledger:read`: the app’s service token or the profile’s API key. 404 while the profile’s books are not open. MUT-2406. Since 1.543.0-mut2406.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description 2026, 2026-Q4 or 2026-10. Or give from and to. Default: this year to today. */
+                    period?: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    from?: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    to?: string;
+                    /** @description Default accrual. Cash is derived from the records (ADR-422): shekel books only, no dimension. */
+                    basis?: "accrual" | "cash";
+                };
+                header?: never;
+                path: {
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
+                    provider: components["schemas"]["IntegrationProvider"];
+                    /** @description The MTB3A profile the app maps its tenant to. */
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A connected profile’s account balances */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerTrialBalance"];
+                    };
+                };
+                /** @description UNAUTHENTICATED, SERVICE_UNAUTHORIZED, or a key or device token that does not verify */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description INSUFFICIENT_SCOPE; PRINCIPAL_NOT_ACCEPTED: a person’s token */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not connected to this app, not a business profile, its books are not open, or off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: a bad period, or details.reason CASH_ILS_ONLY */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PARTNER_SERVICE_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner/v1/{provider}/profiles/{profileId}/ledger/account-card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One account’s lines
+         * @description Oldest first, with a running balance; pass `nextCursor` back for the next page. No memo: it is the accountant’s own text. Scope `ledger:read`: the app’s service token or the profile’s API key. 404 while the profile’s books are not open. MUT-2406. Since 1.543.0-mut2406.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description 2026, 2026-Q4 or 2026-10. Or give from and to. Default: this year to today. */
+                    period?: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    from?: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    to?: string;
+                    /** @description Default accrual. Cash is derived from the records (ADR-422): shekel books only, no dimension. */
+                    basis?: "accrual" | "cash";
+                    accountId: string;
+                    cursor?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path: {
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
+                    provider: components["schemas"]["IntegrationProvider"];
+                    /** @description The MTB3A profile the app maps its tenant to. */
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description One account’s lines */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PartnerLedgerAccountCard"];
+                    };
+                };
+                /** @description UNAUTHENTICATED, SERVICE_UNAUTHORIZED, or a key or device token that does not verify */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description INSUFFICIENT_SCOPE; PRINCIPAL_NOT_ACCEPTED: a person’s token */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not connected to this app, not a business profile, its books are not open, or off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: a bad period, or details.reason CASH_ILS_ONLY */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -96303,6 +96591,135 @@ export interface components {
             version: number;
             /** Format: date-time */
             receivedAt: string;
+            /** @description In the books’ home currency. Only for a credential that holds `ledger:read` (MUT-2406). */
+            entries?: components["schemas"]["LedgerEventEntry"][];
+        };
+        LedgerEventEntry: {
+            number: number;
+            entryDate: string;
+            /**
+             * @description PARTNER: the event’s own entry. REVERSAL: what undid it once a later event corrected it.
+             * @enum {string}
+             */
+            kind: "SOURCE" | "REVERSAL" | "MANUAL" | "OPENING" | "YEAR_CLOSE" | "PARTNER";
+            lines: components["schemas"]["LedgerEventEntryLine"][];
+        };
+        LedgerEventEntryLine: {
+            /** Format: uuid */
+            accountId: string;
+            debit: string | null;
+            credit: string | null;
+        };
+        PartnerLedgerAccounts: {
+            homeCurrency: string;
+            accounts: components["schemas"]["PartnerLedgerAccount"][];
+            /** @description Where the accountant sends this app’s own events: PROVIDER:type:role. A part that is not listed posts to its default account, or is held. */
+            mappings: components["schemas"]["PartnerLedgerMapping"][];
+        };
+        PartnerLedgerAccount: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            nameAr: string;
+            nameEn: string;
+            nameHe: string;
+            /** @enum {string} */
+            type: "ASSET" | "LIABILITY" | "EQUITY" | "INCOME" | "EXPENSE";
+            /**
+             * Format: uuid
+             * @description Grouping only; records post to accounts that group nothing.
+             */
+            parentId: string | null;
+            form6111Code: string | null;
+            /** @enum {string|null} */
+            systemRole: "CUSTOMERS_CONTROL" | "SUPPLIERS_CONTROL" | "VAT_OUTPUT" | "VAT_INPUT" | "CASH" | "BANK_DEFAULT" | "CARD_CLEARING_DEFAULT" | "CHEQUES_IN_HAND" | "CHEQUES_ISSUED" | "WITHHOLDING_RECEIVABLE" | "INCOME_DEFAULT" | "INCOME_EXEMPT" | "EXPENSE_UNCATEGORISED" | "BAD_DEBTS" | "FX_DIFFERENCE" | "ROUNDING" | "RETAINED_EARNINGS" | "OPENING_BALANCES" | "SUSPENSE" | null;
+            /** Format: date-time */
+            archivedAt: string | null;
+        };
+        PartnerLedgerMapping: {
+            key: string;
+            /** Format: uuid */
+            accountId: string;
+        };
+        LedgerTrialBalance: {
+            /** @enum {string} */
+            basis: "accrual" | "cash";
+            from: string | null;
+            to: string;
+            homeCurrency: string;
+            rows: components["schemas"]["LedgerTrialBalanceRow"][];
+            totals: components["schemas"]["LedgerTrialBalanceTotals"];
+        };
+        LedgerTrialBalanceRow: {
+            /** @description The account’s id; on the cash basis, the derived account key. */
+            accountId: string;
+            code: string | null;
+            names: components["schemas"]["LedgerReportNames"];
+            /** @enum {string} */
+            type: "ASSET" | "LIABILITY" | "EQUITY" | "INCOME" | "EXPENSE";
+            opening: string;
+            debit: string;
+            credit: string;
+            closing: string;
+        };
+        LedgerReportNames: {
+            ar: string;
+            en: string;
+            he: string;
+        };
+        LedgerTrialBalanceTotals: {
+            opening: string;
+            debit: string;
+            credit: string;
+            closing: string;
+        };
+        PartnerLedgerAccountCard: components["schemas"]["LedgerAccountCard"] & {
+            items?: components["schemas"]["PartnerLedgerAccountCardLine"][];
+        };
+        LedgerReportAccount: {
+            /** @description The account’s id; on the cash basis, the derived account key. */
+            accountId: string;
+            code: string | null;
+            names: components["schemas"]["LedgerReportNames"];
+            /** @enum {string} */
+            type: "ASSET" | "LIABILITY" | "EQUITY" | "INCOME" | "EXPENSE";
+        };
+        PartnerLedgerAccountCardLine: {
+            entryId: string;
+            number: number;
+            date: string;
+            source: {
+                type: string;
+                id: string;
+            } | null;
+            debit: string;
+            credit: string;
+            balance: string;
+        };
+        LedgerAccountCard: {
+            /** @enum {string} */
+            basis: "accrual" | "cash";
+            from: string | null;
+            to: string;
+            homeCurrency: string;
+            account: components["schemas"]["LedgerReportAccount"];
+            opening: string;
+            closing: string;
+            items: components["schemas"]["LedgerAccountCardLine"][];
+            nextCursor: string | null;
+        };
+        LedgerAccountCardLine: {
+            entryId: string;
+            number: number;
+            date: string;
+            memo: string | null;
+            source: {
+                type: string;
+                id: string;
+            } | null;
+            debit: string;
+            credit: string;
+            balance: string;
         };
         OperatorSignupReviewList: components["schemas"]["SignupReviewList"] & {
             /** Format: date-time */
@@ -100404,38 +100821,6 @@ export interface components {
             paymentAccountId: string | null;
             memo: string | null;
         };
-        LedgerTrialBalance: {
-            /** @enum {string} */
-            basis: "accrual" | "cash";
-            from: string | null;
-            to: string;
-            homeCurrency: string;
-            rows: components["schemas"]["LedgerTrialBalanceRow"][];
-            totals: components["schemas"]["LedgerTrialBalanceTotals"];
-        };
-        LedgerTrialBalanceRow: {
-            /** @description The account’s id; on the cash basis, the derived account key. */
-            accountId: string;
-            code: string | null;
-            names: components["schemas"]["LedgerReportNames"];
-            /** @enum {string} */
-            type: "ASSET" | "LIABILITY" | "EQUITY" | "INCOME" | "EXPENSE";
-            opening: string;
-            debit: string;
-            credit: string;
-            closing: string;
-        };
-        LedgerReportNames: {
-            ar: string;
-            en: string;
-            he: string;
-        };
-        LedgerTrialBalanceTotals: {
-            opening: string;
-            debit: string;
-            credit: string;
-            closing: string;
-        };
         LedgerProfitAndLoss: {
             /** @enum {string} */
             basis: "accrual" | "cash";
@@ -100472,39 +100857,6 @@ export interface components {
             totalLiabilities: string;
             /** @description Equity accounts plus `earnings`. */
             totalEquity: string;
-        };
-        LedgerAccountCard: {
-            /** @enum {string} */
-            basis: "accrual" | "cash";
-            from: string | null;
-            to: string;
-            homeCurrency: string;
-            account: components["schemas"]["LedgerReportAccount"];
-            opening: string;
-            closing: string;
-            items: components["schemas"]["LedgerAccountCardLine"][];
-            nextCursor: string | null;
-        };
-        LedgerReportAccount: {
-            /** @description The account’s id; on the cash basis, the derived account key. */
-            accountId: string;
-            code: string | null;
-            names: components["schemas"]["LedgerReportNames"];
-            /** @enum {string} */
-            type: "ASSET" | "LIABILITY" | "EQUITY" | "INCOME" | "EXPENSE";
-        };
-        LedgerAccountCardLine: {
-            entryId: string;
-            number: number;
-            date: string;
-            memo: string | null;
-            source: {
-                type: string;
-                id: string;
-            } | null;
-            debit: string;
-            credit: string;
-            balance: string;
         };
         LedgerManualEntry: {
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */

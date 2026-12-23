@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { memoryServerEvents } from '../analytics/server-events.js';
-import { openBooks } from '../general-ledger/service.js';
+import { openBooks, putMapping } from '../general-ledger/service.js';
 import { MemoryJournal } from '../repositories/memory-gl-journal.js';
 import type { AppDependencies } from '../app.js';
 import type { IntegrationProvider } from '../repositories/ports.js';
@@ -174,6 +174,109 @@ describe('what is sent', () => {
     expect((await read(await s.h.app.request(`${base}/held-events`, { headers: accountant.auth }))).items).toEqual([]);
     expect(await s.entries()).toHaveLength(1);
     expect((await s.h.store.partnerEvents.feed('SONDOK', { afterSeq: 0, limit: 50, at: s.h.now() })).map((e) => [e.type, e.entityId, e.version])).toEqual([['ledger_event.held', event.id, 1], ['ledger_event.posted', event.id, 2]]);
+  });
+});
+
+describe('reading the books (MUT-2406)', () => {
+  async function traded() {
+    const s = await setup();
+    const base = `/partner/v1/SONDOK/profiles/${s.profileId}/ledger`;
+    const get = (path: string, headers: Record<string, string> = service('SONDOK')) => s.h.app.request(`${base}${path}`, { headers });
+    for (const [day, minor] of [['2026-09-30', 118], ['2026-10-01', 236], ['2026-10-02', 354], ['2026-11-05', 472]] as const) {
+      const net = Math.round(minor / 1.18);
+      const sent = await s.send(service('SONDOK'), { ...Z, occurredOn: day, payload: { issuedThroughMtb3a: false, sales: [{ rate: '1800', netMinor: net, vatMinor: minor - net }], tenders: [{ method: 'CASH', amountMinor: minor }] } });
+      expect(sent.status).toBe(201);
+    }
+    const chart = await read(await get('/accounts'));
+    const cash = chart.accounts.find((a: { systemRole: string }) => a.systemRole === 'CASH').id as string;
+    return { ...s, base, get, chart, cash };
+  }
+
+  it('gives the chart, this app’s own mappings, and balances equal to the accountant’s trial balance', async () => {
+    const s = await traded();
+    const suspense = s.chart.accounts.find((a: { systemRole: string }) => a.systemRole === 'SUSPENSE').id as string;
+    for (const key of ['SONDOK:pos.daily_close:tips', 'MTHOOL:payroll.run_summary:net_pay_due']) await putMapping(s.h.store, s.profileId, { kind: 'PARTNER_EVENT', key, accountId: suspense, expectedVersion: null });
+    expect((await read(await s.get('/accounts'))).mappings).toEqual([{ key: 'SONDOK:pos.daily_close:tips', accountId: suspense }]);
+
+    const accountant = await shared(s.h, s.owner, s.profileId);
+    for (const query of ['period=2026-10', 'period=2026-10&basis=cash', 'from=2026-10-02&to=2026-11-30']) {
+      const own = await s.get(`/balances?${query}`);
+      expect(own.status, await own.clone().text()).toBe(200);
+      expect(await read(own)).toEqual(await read(await s.h.app.request(`/v1/clients/${s.profileId}/ledger/reports/trial-balance?${query}`, { headers: accountant.auth })));
+    }
+    expect((await read(await s.get('/balances?period=2026-10'))).rows.find((r: { accountId: string }) => r.accountId === s.cash)).toMatchObject({ opening: '1.18', debit: '5.90', credit: '0.00', closing: '7.08' });
+    expect((await s.get('/balances?period=2026-13')).status).toBe(422);
+  });
+
+  it('pages an account card without repeating or dropping a line, and gives no memo', async () => {
+    const s = await traded();
+    const whole = await read(await s.get(`/account-card?accountId=${s.cash}&period=2026`));
+    expect(whole.items.map((i: { balance: string }) => i.balance)).toEqual(['1.18', '3.54', '7.08', '11.80']);
+    expect(whole.items[0]).not.toHaveProperty('memo');
+    const paged = [];
+    for (let cursor = ''; ; ) {
+      const page = await read(await s.get(`/account-card?accountId=${s.cash}&period=2026&limit=3${cursor ? `&cursor=${cursor}` : ''}`));
+      paged.push(...page.items);
+      if (!page.nextCursor) break;
+      cursor = page.nextCursor;
+    }
+    expect(paged).toEqual(whole.items);
+    expect((await s.get('/account-card?accountId=00000000-0000-4000-8000-000000000000')).status).toBe(404);
+  });
+
+  it('shows an event with its entry, and the reversal once it is corrected', async () => {
+    const s = await setup();
+    await s.send({ ...service('SONDOK'), 'idempotency-key': 'z-close-0001' });
+    await s.send({ ...service('SONDOK'), 'idempotency-key': 'z-close-0002' }, { ...Z, supersedes: 'z-close-0001' });
+    const first = await read(await s.h.app.request(`${s.url()}/z-close-0001`, { headers: service('SONDOK') }));
+    expect(first).toMatchObject({ status: 'reversed', version: 2, entries: [{ number: 1, kind: 'PARTNER' }, { number: 2, kind: 'REVERSAL' }] });
+    expect(first.entries[0].lines.map((l: { debit: string; credit: string }) => [l.debit, l.credit])).toEqual([['118.00', null], [null, '100.00'], [null, '18.00']]);
+  });
+
+  it('is refused without ledger:read, on another profile, and to a device or a person; and writes nothing', async () => {
+    const s = await traded();
+    const before = await s.entries();
+    const other = await businessOf(s.h, await person(s.h));
+    await s.withBooks(other);
+    const paths = ['/accounts', '/balances', `/account-card?accountId=${s.cash}`];
+    const started = await read(await s.h.app.request(`/v1/profiles/${s.profileId}/devices`, json({ app: 'SONDOK', name: 'Counter', scopes: ['issuing:device', 'ledger:post'] }, s.owner.auth)));
+    const { token } = await read(await s.h.app.request('/v1/issuing-device/pair', json({ code: started.code, platform: 'android', appVersion: '1.0.0' })));
+    const device = { authorization: `Bearer ${token}` };
+    for (const path of paths) {
+      expect((await s.get(path, {})).status).toBe(401);
+      expect(await refusal(await s.get(path, device))).toEqual([403, 'INSUFFICIENT_SCOPE', null]);
+      expect((await s.get(path, s.owner.auth)).status).toBe(403);
+      expect((await s.h.app.request(`/partner/v1/SONDOK/profiles/${other}/ledger${path}`, { headers: service('SONDOK') })).status).toBe(404);
+      expect((await s.h.app.request(`/partner/v1/MTHOOL/profiles/${s.profileId}/ledger${path}`, { headers: service('MTHOOL') })).status).toBe(404);
+      for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) expect((await s.h.app.request(`${s.base}${path}`, json({}, service('SONDOK'), method))).status).toBe(404);
+    }
+    // A device reads what became of its event, never its lines.
+    await s.send({ ...device, 'idempotency-key': 'z-close-0009' });
+    expect(await read(await s.h.app.request(`${s.url()}/z-close-0009`, { headers: device }))).not.toHaveProperty('entries');
+    expect(await s.entries()).toHaveLength(before.length + 1);
+  });
+
+  it('is 404 until the books are open with their history in', async () => {
+    const s = await setup();
+    const replaying = await businessOf(s.h, s.owner, 'Replaying');
+    await s.connect(replaying);
+    await openBooks(s.h.store, (await s.h.store.organizations.getById(replaying))!, { at: s.h.now(), status: 'REPLAYING' });
+    expect((await s.h.app.request(`/partner/v1/SONDOK/profiles/${replaying}/ledger/balances`, { headers: service('SONDOK') })).status).toBe(404);
+    expect((await s.send(service('SONDOK'), Z, s.url(replaying))).status).toBe(404);
+  });
+});
+
+describe('an API key that reads (MUT-2406)', () => {
+  it('needs ledger:read; ledger:post alone opens no figures', async () => {
+    const s = await setup();
+    const id = (await read(await s.h.app.request('/admin/v1/organizations', json({ name: 'Firm', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, ADMIN)))).id as string;
+    await s.connect(id, 'MALAFAT');
+    await s.withBooks(id);
+    const statusWith = async (scopes: string[]) => {
+      const made = await read(await s.h.app.request(`/admin/v1/organizations/${id}/api-keys`, json({ name: 'k', provider: 'MALAFAT', scopes }, ADMIN)));
+      return (await s.h.app.request(`/partner/v1/MALAFAT/profiles/${id}/ledger/balances`, { headers: { authorization: `Bearer ${made.secret ?? made.key ?? made.apiKey?.secret}` } })).status;
+    };
+    expect([await statusWith(['ledger:read']), await statusWith(['ledger:post'])]).toEqual([200, 403]);
   });
 });
 

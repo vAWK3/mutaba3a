@@ -1,3 +1,15 @@
+## 2026-12-23 - MUT-1689: the payroll posting contract for an HR app (ADR-565 d12)
+- What: `docs/contracts/payroll-posting.md`: who posts what, the fields and errors of `payroll.run_summary`, what the accountant and owner see, and how the run and the Salaries expense (MUT-1575) count wages once. A test posts the page's own example, pays the Salaries expense and checks the books.
+- Why: Mthool (MTHOOL-38) builds against it.
+- No API change, no migration.
+
+## 2026-12-23 - MUT-2406: partner apps read the books (ADR-565, epic MUT-1277), dark behind `GENERAL_LEDGER`
+- What: with `ledger:read` (an app's service token, or the profile's API key), `GET /partner/v1/{provider}/profiles/{profileId}/ledger/accounts` gives the chart and where this app's own events post, `…/balances` the trial balance for a period and basis, `…/account-card` one account's lines, paged. `GET …/events/{eventId}` carries the event's entries for a holder of `ledger:read`. API 1.543.0-mut2406.
+- Why: Mthool, Malafat and Sondok read the ledger as well as write to it.
+- The accountant's reports and these share one reader (`general-ledger/report-source.ts`), so the figures can't differ. A card gives an app no memo: it is the accountant's own text. A device or a person never holds the scope.
+- No migration, no writes.
+- Files: server/src/general-ledger/report-source.ts, server/src/routes/{partner-ledger,general-ledger-reports}.ts, server/src/platform/partner-door.ts.
+
 ## 2026-12-23 - MUT-1274 / MUT-1177: two red server tests on mac-main
 - What: the three day-close GETs are on the reviewed accountant route list (MUT-1274 AC6); walk-in.ts, webhooks/deliver.ts and routes/issuing.ts import pack values through `jurisdictions/index.ts`.
 - Why: `accountant-route-matrix` and `jurisdictions/boundary` AC3 failed after the no-QA sprint. No behaviour change.

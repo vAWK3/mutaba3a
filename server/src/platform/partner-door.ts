@@ -36,15 +36,17 @@ export interface PartnerCaller {
   /** The API key's or the device's id; null for the service token. */
   credentialId: string | null;
   organization: Organization;
+  /** Whether this credential also holds another scope. */
+  holds(scope: PartnerScope): boolean;
 }
 
 /**
  * MUT-1290 (ADR-565 d1): the ledger's partner door. The app's service token opens any profile connected to it; an API key
  * its own profile, in its own app's path; a device the one profile it is paired to. Anything about the profile the caller
- * may not see is the same 404; then the scope, from the key or device itself, or for the service token from the app's set.
+ * may not see is the same 404; then the scope (any one of those named), from the key or device itself, or for the service token from the app's set.
  * A person's delegated token is refused: the books are never a person's (ADR-564 G3).
  */
-export async function partnerLedgerCaller(c: Context<AppEnv>, options: PartnerDoorOptions, provider: IntegrationProvider, profileId: string, scope: PartnerScope): Promise<PartnerCaller> {
+export async function partnerLedgerCaller(c: Context<AppEnv>, options: PartnerDoorOptions, provider: IntegrationProvider, profileId: string, ...anyOf: [PartnerScope, ...PartnerScope[]]): Promise<PartnerCaller> {
   const service = appServiceToken(c, options.tokens, provider);
   const bearer = await partnerBearer(c, options.bearer);
   if (bearer?.kind === 'delegated') throw new ApiError('PRINCIPAL_NOT_ACCEPTED', 'The books take the app’s own credential, not a person’s token');
@@ -67,6 +69,7 @@ export async function partnerLedgerCaller(c: Context<AppEnv>, options: PartnerDo
   if (!(await connectedProfile(options.store, provider, profileId))) throw notFound();
   const organization = await options.store.organizations.getById(profileId);
   if (!organization || !isBusinessProfile(organization)) throw notFound();
-  if (!partnerMayHold(provider, caller.kind, scope) || (held !== null && !held.includes(scope))) throw new ApiError('INSUFFICIENT_SCOPE', `This operation requires the "${scope}" scope`, { required: scope });
-  return { ...caller, provider, organization };
+  const holds = (scope: PartnerScope) => partnerMayHold(provider, caller.kind, scope) && (held === null || held.includes(scope));
+  if (!anyOf.some(holds)) throw new ApiError('INSUFFICIENT_SCOPE', `This operation requires the "${anyOf[0]}" scope`, { required: anyOf[0] });
+  return { ...caller, provider, organization, holds };
 }
