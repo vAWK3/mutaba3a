@@ -21,6 +21,8 @@ type Owner = { paymentId: string } | { billPaymentId: string } | { expenseId: st
 
 /** Every row of one profile. Lists come oldest first. */
 export interface RecordFinder {
+  /** MUT-1284: the ids of the profile's records, by source type. */
+  refs(organizationId: string): Promise<SourceRef[]>;
   /** Not deleted. */
   receivable(organizationId: string, id: string): Promise<ReceivableRecord | null>;
   payment(organizationId: string, id: string): Promise<PaymentRecord | null>;
@@ -173,6 +175,7 @@ export function sourceReader(find: RecordFinder): SourceReader {
   };
 
   return {
+    refs: (organizationId) => find.refs(organizationId),
     load: (organizationId, ref) => loaders[ref.type](organizationId, ref.id),
     dependents: async (organizationId, ref) => (await dependents[ref.type]?.(organizationId, ref.id)) ?? [],
   };

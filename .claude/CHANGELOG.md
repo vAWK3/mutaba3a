@@ -1,3 +1,7 @@
+## 2026-12-23 - MUT-1284: books check against the books (epic MUT-1277), dark behind `GENERAL_LEDGER`
+- What: Books check R22–R26 (`books-check/rules/ledger-rules.ts`, reading `general-ledger/audit.ts`), engine version 10. R23 "Books out of date" has a fix that posts the record again (`RESYNC_SOURCE`, not undoable). Actions `RESYNC_SOURCE`, `OPEN_LEDGER`. Portal rows under "Books". Contract 2.241.0, API 1.533.0-mut1284. No migration.
+- Why: find gaps in the books before a month is closed.
+- The ticket named these R16–R20; those ids were taken.
 ## 2026-12-23 - MUT-2423: analytics contract 2.240.0, `brand_logo_changed` (phone)
 - What: the phone counts a logo added, replaced, removed or restored on a business (`action`, `place`, `shrunk`). No route changed: the phone uses the existing `/v1/issuer/logo`.
 - Files: docs/analytics/events.json, scripts/__tests__/analytics-taxonomy.test.ts.

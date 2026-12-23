@@ -52,6 +52,18 @@ export function prismaJournalTx(tx: Tx): JournalTx {
       const row = await tx.glEntry.findFirst({ where: { organizationId, sourceType: type, sourceId: id, kind: 'SOURCE', reversedBy: { is: null } }, include: WITH_LINES });
       return row ? toEntry(row) : null;
     },
+    async liveEntries(organizationId) {
+      const rows = await tx.glEntry.findMany({ where: { organizationId, sourceType: { not: null }, kind: 'SOURCE', reversedBy: { is: null } }, include: WITH_LINES });
+      return rows.map(toEntry);
+    },
+    async originalTotals(organizationId, accountIds) {
+      const side = (where: Prisma.GlLineWhereInput) => tx.glLine.groupBy({ by: ['accountId', 'originalCurrency'], where: { organizationId, accountId: { in: [...accountIds] }, ...where }, _sum: { originalMinor: true } });
+      const [debits, credits] = [await side({ debitMinor: { gt: 0 } }), await side({ creditMinor: { gt: 0 } })];
+      return [
+        ...debits.map((r) => ({ accountId: r.accountId, currency: r.originalCurrency, debitMinorOriginal: r._sum.originalMinor ?? 0n, creditMinorOriginal: 0n })),
+        ...credits.map((r) => ({ accountId: r.accountId, currency: r.originalCurrency, debitMinorOriginal: 0n, creditMinorOriginal: r._sum.originalMinor ?? 0n })),
+      ];
+    },
     postings: (organizationId, { type, id }) => tx.glEntry.count({ where: { organizationId, sourceType: type, sourceId: id, kind: 'SOURCE' } }),
     async insert({ lines, ...draft }) {
       const { organizationId, entryDate } = draft;

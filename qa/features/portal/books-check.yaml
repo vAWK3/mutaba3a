@@ -281,3 +281,13 @@ features:
       - Open Books check and check again
     expect:
       - The statements group lists the same findings (R20 Set to the card, R19 and R21 Open), R13 under the cheques group; Ignore on either surface removes it from both
+  - id: ledger-gap
+    title: A control account that differs from the open balances shows on the check page (MUT-1284)
+    tier: secondary
+    manual: true
+    tickets: [MUT-1284]
+    steps:
+      - With GENERAL_LEDGER on and the profile's books open, leave a customers balance that differs from the open Owed
+      - Open Books check and check again
+    expect:
+      - The Books group shows "Balance differs" with its currency; a record not in the books offers Update the books

@@ -3,6 +3,7 @@ import { ExpenseIndex } from './match.js';
 import type { DraftFinding } from './rules/draft.js';
 import { findCopies } from './rules/r1-copies.js';
 import { r2Findings, samePaymentGroups, type PaymentGroup } from './rules/r2-same-payment.js';
+import { ledgerFindings } from './rules/ledger-rules.js';
 import { r3Findings } from './rules/r3-unfiled.js';
 import { r4Findings } from './rules/r4-no-receipt.js';
 import { matchProbes, probeOf, r5Findings, type ProbeInput, type ProbeResult } from './rules/r5-receipt-expense.js';
@@ -104,9 +105,12 @@ export function runBooksCheck(snapshot: Snapshot): EngineResult {
   // MUT-1804 (BOOKS_RECONCILE_ENABLED on): statements against expenses and cheques, the pairs built once.
   const reconciled = snapshot.reconcile ? reconcileOf(snapshot, expenses) : [];
 
+  // MUT-1284: the records against the books (GENERAL_LEDGER, open books).
+  const ledger = ledgerFindings(snapshot.ledger, snapshot.today);
+
   let suppressed = 0;
   const findings: Finding[] = [];
-  for (const draft of [...r1, ...r2, ...r3, ...r4, ...r5, ...r6, ...r7, ...r8, ...r9, ...r10, ...r11, ...r12, ...r13, ...r14, ...r15, ...r16, ...r17, ...reconciled]) {
+  for (const draft of [...r1, ...r2, ...r3, ...r4, ...r5, ...r6, ...r7, ...r8, ...r9, ...r10, ...r11, ...r12, ...r13, ...r14, ...r15, ...r16, ...r17, ...reconciled, ...ledger]) {
     const finding = withFingerprint(draft, receiptById, expenseById, others);
     if (snapshot.dismissals.get(finding.subjectKey) === finding.dataFingerprint) {
       suppressed += 1;
