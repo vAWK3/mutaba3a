@@ -177,7 +177,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.548.0-mut1288
+  version: 1.549.0-mut1640
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -27209,6 +27209,11 @@ components:
             - inputs
             - excluded
           description: "Since 1.417.0 (MUT-1323): `type=vat-detailed` only, what the file holds."
+        background:
+          type: boolean
+          enum:
+            - true
+          description: "Since 1.549.0-mut1640 (MUT-1640, DOCUMENTS_ZIP_JOB): `type=documents` only, the zip may not finish streaming in one request. Prepare it with POST /v1/period-downloads/documents-job instead."
       required:
         - type
         - ticket
@@ -27266,6 +27271,43 @@ components:
           description: "Form posts only: the portal path to return to when the download is refused (303 to it with #download-error=…). Ignored unless it is a portal page path."
       required:
         - ticket
+    DocumentsZipJob:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - preparing
+            - ready
+            - failed
+        progress:
+          type: object
+          properties:
+            done:
+              type: integer
+            total:
+              type: integer
+          required:
+            - done
+            - total
+          description: Issued documents prepared so far, once the first batch is done.
+        file:
+          type: object
+          properties:
+            url:
+              type: string
+            expiresAt:
+              type: string
+              format: date-time
+            filename:
+              type: string
+          required:
+            - url
+            - expiresAt
+            - filename
+          description: "`ready` only: a signed link to the zip."
+      required:
+        - status
     StatementPdfRequest:
       type: object
       properties:
@@ -76986,6 +77028,113 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "503":
           description: ATTACHMENTS_NOT_CONFIGURED (receipts only)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/period-downloads/documents-job:
+    post:
+      tags:
+        - Your data
+      summary: Prepare a large period’s documents zip in the background
+      description: "MUT-1640 (ADR-742, DOCUMENTS_ZIP_JOB). The same months, access and caps as GET /v1/period-downloads/ticket?type=documents, for a zip too large to stream (the ticket then says `background: true`). Asking again finds the zip being prepared, or one finished in the last 15 minutes; then poll the GET. Counts against the same hourly limit of download starts."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                from:
+                  type: string
+                  pattern: ^\d{4}-\d{2}$
+                to:
+                  type: string
+                  pattern: ^\d{4}-\d{2}$
+                lang:
+                  type: string
+                  enum:
+                    - ar
+                    - he
+                    - en
+              required:
+                - from
+                - to
+      responses:
+        "200":
+          description: Preparing, or already ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentsZipJob"
+        "404":
+          description: Off on this server, or no such profile for you
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: PERIOD_RANGE or PERIOD_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    get:
+      tags:
+        - Your data
+      summary: Is the documents zip ready
+      description: MUT-1640. `preparing`, `failed` (start it again) or `ready` with a link that works for 15 minutes; ask again for a new one, for about a day. 404 when none was started, or its file is gone. A ready answer is audited as period.downloaded.
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+      parameters:
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}$
+          required: true
+          name: from
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}$
+          required: true
+          name: to
+          in: query
+        - schema:
+            type: string
+            enum:
+              - ar
+              - he
+              - en
+          required: false
+          name: lang
+          in: query
+      responses:
+        "200":
+          description: The zip
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentsZipJob"
+        "404":
+          description: NOT_FOUND, details.reason DOWNLOAD_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: PERIOD_RANGE
           content:
             application/json:
               schema:

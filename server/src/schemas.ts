@@ -8075,6 +8075,7 @@ export const PeriodDownloadTicketSchema = z
       })
       .optional()
       .openapi({ description: 'Since 1.417.0 (MUT-1323): `type=vat-detailed` only, what the file holds.' }),
+    background: z.literal(true).optional().openapi({ description: 'Since 1.549.0-mut1640 (MUT-1640, DOCUMENTS_ZIP_JOB): `type=documents` only, the zip may not finish streaming in one request. Prepare it with POST /v1/period-downloads/documents-job instead.' }),
   })
   .openapi('PeriodDownloadTicket');
 

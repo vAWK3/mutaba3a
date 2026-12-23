@@ -5,6 +5,7 @@ import { uniformFileLedgerOf } from './general-ledger/reader.js';
 import { ledgerClose } from './general-ledger/close-gate.js';
 import { replayHandler } from './general-ledger/replay/job.js';
 import { backgroundRoutes } from './background/routes.js';
+import { DOCUMENTS_JOB_ENDPOINTS, documentsZipHandler } from './routes/documents-zip-job.js';
 import { JobRunner } from './background/runner.js';
 import { usagePruneRoutes } from './routes/usage-prune.js';
 import { momentsGoalsJobRoutes } from './routes/moments-goals-job.js';
@@ -939,6 +940,11 @@ export interface AppDependencies {
   /** MUT-560 review: summaries per viewer per minute. Defaults to SHARE_LINK_SUMMARY_POLICY. */
   shareLinkSummaryLimiter?: RateLimiter;
   /**
+   * MUT-1640 (DOCUMENTS_ZIP_JOB, ADR-742): a period's documents zip too large to stream is built by the background
+   * queue. Absent or false = its two routes answer 404. Needs periodDownloads and attachments.
+   */
+  documentsZipJob?: boolean;
+  /**
    * MUT-314 (PERIOD_DOWNLOADS, ADR-248): period downloads (the Excel report and the receipts zip). Absent or false =
    * every download route answers 404 before authentication (the server deploys dark). A link's also needs `shareLinks`.
    */
@@ -1046,7 +1052,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.548.0-mut1288';
+export const API_VERSION = '1.549.0-mut1640';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1205,6 +1211,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     }),
   );
   const periodDownloads = deps.periodDownloads ?? false;
+  const documentsZipJob = Boolean(deps.documentsZipJob && periodDownloads && deps.attachments);
   // MUT-314 (ADR-248): one set of download services for both mints (owner/accountant, share link) and the stream.
   const downloadServices: PeriodDownloadServices = {
     limits: deps.periodPackLimits ?? { maxRows: PERIOD_PACK_MAX_ROWS_DEFAULT, maxReceiptBytes: PERIOD_PACK_MAX_RECEIPT_BYTES_DEFAULT },
@@ -1263,6 +1270,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     { endpoints: new Set([...REVIEW_ENDPOINTS, ...REVIEW_ACTION_ENDPOINTS]), on: deps.reviewInbox ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     { endpoints: SHARE_LINK_ENDPOINTS, on: deps.shareLinks ?? false, refusal: shareLinkUnavailable },
     { endpoints: PERIOD_DOWNLOAD_ENDPOINTS, on: periodDownloads, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    // MUT-1640: the large documents zip's job (DOCUMENTS_ZIP_JOB).
+    { endpoints: DOCUMENTS_JOB_ENDPOINTS, on: documentsZipJob, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-593 (ADR-254 D10): Connected apps and the operator's per-firm switch.
     { endpoints: new Set([...CONNECTED_APPS_ENDPOINTS, ...MALAFAT_DELEGATION_OPERATOR_ENDPOINTS, ...MALAFAT_DELEGATION_ADMIN_ENDPOINTS]), on: malafatDelegation, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // BAR-38: Sign in with Barmajiyat Identity (R1, beside the old sign-in).
@@ -1636,6 +1645,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route(
     '/',
     periodDownloadRoutes({
+      documentsJob: documentsZipJob,
       store,
       baseStore: deps.store,
       settings: sessions,
@@ -2012,7 +2022,10 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-735 (ADR-281 §12): the daily usage retention job (/jobs/*, the job token), on the unguarded store.
   app.route('/', usagePruneRoutes({ store: deps.store, logger: deps.logger, storage: deps.attachments ?? null }));
   // MUT-1640 (ADR-742): long work outside the request, and MUT-2407's daily exchange rate (/jobs/*, the job token), on the unguarded store.
-  const jobRunner = new JobRunner({ store: deps.store, handlers: deps.generalLedger ? { gl_replay: replayHandler({ store: deps.store, logger: deps.logger, fx: deps.fxHistory ?? null }) } : {}, now, logger: deps.logger, report: (error) => reporter.captureException(error) });
+  const jobRunner = new JobRunner({ store: deps.store, handlers: {
+    ...(deps.generalLedger ? { gl_replay: replayHandler({ store: deps.store, logger: deps.logger, fx: deps.fxHistory ?? null }) } : {}),
+    ...(documentsZipJob && deps.attachments ? { documents_zip: documentsZipHandler({ store: deps.store, storage: deps.attachments, issuedPdf: portalRouteDeps.issuedPdf ?? null, scanning: scanOn, logger: deps.logger }) } : {}),
+  }, now, logger: deps.logger, report: (error) => reporter.captureException(error) });
   app.route('/', backgroundRoutes({ store: deps.store, runner: jobRunner, logger: deps.logger, fx: deps.fxHistory ?? null }));
   // MUT-1232 (ADR-444): the nightly moment goals (/jobs/*, the job token), on the unguarded store.
   app.route('/', momentsGoalsJobRoutes({ store: deps.store, logger: deps.logger }));

@@ -1,5 +1,5 @@
 /** MUT-1640 (ADR-742): long work done in steps outside the request. Ids and counts only in `input`, `cursor` and `progress`: never a name or an amount. */
-export const BACKGROUND_JOB_KINDS = ['gl_replay'] as const;
+export const BACKGROUND_JOB_KINDS = ['gl_replay', 'documents_zip'] as const;
 export type BackgroundJobKind = (typeof BACKGROUND_JOB_KINDS)[number];
 export type BackgroundJobStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED';
 
@@ -41,6 +41,8 @@ export interface BackgroundJobRepository {
   enqueue(input: Pick<BackgroundJob, 'id' | 'kind' | 'organizationId' | 'key' | 'input'> & { at: Date }): Promise<{ job: BackgroundJob; created: boolean }>;
   /** The latest of its kind on the profile, whatever its status. */
   latest(organizationId: string, kind: BackgroundJobKind): Promise<BackgroundJob | null>;
+  /** The latest of its kind and key on the profile, whatever its status. */
+  find(organizationId: string, kind: BackgroundJobKind, key: string): Promise<BackgroundJob | null>;
   /**
    * Leases one due job, oldest first, or null: queued, or running with its lease over (the run died). At most `limits[kind]`
    * of a kind run at once; a kind that is not in `limits` is left alone. `id`: that job only.

@@ -21,6 +21,11 @@ export class MemoryBackgroundJobs implements BackgroundJobRepository {
     return last ? structuredClone(last) : null;
   };
 
+  find: BackgroundJobRepository['find'] = async (organizationId, kind, key) => {
+    const [last] = [...this.#jobs.values()].filter((j) => j.organizationId === organizationId && j.kind === kind && j.key === key).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id.localeCompare(a.id));
+    return last ? structuredClone(last) : null;
+  };
+
   claim: BackgroundJobRepository['claim'] = async ({ at, leaseId, leaseUntil, limits, id }) => {
     const running = (kind: string) => [...this.#jobs.values()].filter((j) => j.kind === kind && j.status === 'RUNNING' && j.leaseUntil! > at).length;
     const due = this.#oldest().find((j) => (!id || j.id === id) && ((j.status === 'QUEUED' && j.nextRunAt <= at) || (j.status === 'RUNNING' && j.leaseUntil! <= at)) && running(j.kind) < (limits[j.kind] ?? 0));

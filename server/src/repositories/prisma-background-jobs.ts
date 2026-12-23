@@ -41,6 +41,10 @@ export function prismaBackgroundJobs(client: () => PrismaClient): BackgroundJobR
       const row = await client().backgroundJob.findFirst({ where: { organizationId, kind }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] });
       return row ? toJob(row) : null;
     },
+    async find(organizationId, kind, key) {
+      const row = await client().backgroundJob.findFirst({ where: { organizationId, kind, key }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] });
+      return row ? toJob(row) : null;
+    },
     async claim({ at, leaseId, leaseUntil, limits, id }) {
       return client().$transaction(async (tx) => {
         // One claim at a time, so the count of running ones is true when the next is taken.

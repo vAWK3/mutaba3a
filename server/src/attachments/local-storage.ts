@@ -125,6 +125,17 @@ export class LocalAttachmentStorage implements AttachmentStorage {
     await writeFile(target, bytes);
   }
 
+  async writeStream(key: string, chunks: AsyncIterable<Uint8Array>): Promise<void> {
+    const target = this.pathOf(key);
+    await mkdir(dirname(target), { recursive: true });
+    try {
+      await writeFile(target, chunks);
+    } catch (error) {
+      await rm(target, { force: true });
+      throw error;
+    }
+  }
+
   async read(key: string): Promise<ReadableStream<Uint8Array> | null> {
     const path = this.pathOf(key);
     if (!(await this.head(key))) return null;

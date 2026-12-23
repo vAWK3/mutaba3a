@@ -32,6 +32,8 @@ export function describeBackgroundJobsContract(name: string, makeStore: () => Pr
       const again = await s.enqueue({ at: plus(1000) });
       expect(again.created).toBe(true);
       expect((await s.store.backgroundJobs.latest(s.organizationId, 'gl_replay'))!.id).toBe(again.job.id);
+      expect((await s.store.backgroundJobs.find(s.organizationId, 'gl_replay', 'books'))!.id).toBe(again.job.id);
+      expect(await s.store.backgroundJobs.find(s.organizationId, 'gl_replay', 'none')).toBeNull();
     });
 
     it('one run holds a job; a dead run’s is taken up where it stopped, and the dead run saves nothing', async () => {

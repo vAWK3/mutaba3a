@@ -137,6 +137,12 @@ variable "share_links_enabled" {
   default     = true
 }
 
+variable "documents_zip_job" {
+  description = "MUT-1640 (ADR-742): sets DOCUMENTS_ZIP_JOB=true: a period's documents zip too large to stream in one request is built by the background queue (POST/GET /v1/period-downloads/documents-job) and downloaded by a signed link. Also schedules the background run. false (default) = the routes answer 404."
+  type        = bool
+  default     = false
+}
+
 variable "period_downloads_enabled" {
   description = "MUT-314/MUT-558 (ADR-248; MUT-577/579): sets PERIOD_DOWNLOADS=true, the global switch for period downloads (the Excel report and the receipts zip) for owners, accountants and share links (a link's download also needs share_links_enabled). true (default): on. false = the kill switch: every download route answers 404. The Cloud Run request timeout (900 s, MUT-314) is sized for these."
   type        = bool

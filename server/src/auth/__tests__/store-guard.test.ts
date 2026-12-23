@@ -128,6 +128,7 @@ describe('STORE_ACCESS', () => {
       'apiKeys.create',
       'backgroundJobs.claim',
       'backgroundJobs.enqueue',
+      'backgroundJobs.find',
       'backgroundJobs.latest',
       'backgroundJobs.prune',
       'backgroundJobs.save',
