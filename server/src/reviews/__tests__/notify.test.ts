@@ -188,6 +188,7 @@ describe('runReviewNotices (MUT-2259)', () => {
     const r = await createReview(deps, { kind: 'content', contentKind: 'help_page', title: { he: 'מספר הקצאה' }, body: { he: 'v1' }, contextUrl: 'https://mtb3a.com/help/allocation-number', reviewerUserId: reviewer, via: 'operator' }, op);
     if (!r.ok) throw new Error(r.refusal.refused);
     await run('2026-12-22T06:05:00Z');
+    await run('2026-12-22T15:00:00Z'); // outside the window: mails nothing, moves the clock to the afternoon
     await decideAsReviewer(deps, r.state.item.id, { versionId: r.state.versions[0]!.id, outcome: 'changes_asked', text: 'שנה' }, reviewer);
     await addVersion(deps, r.state.item.id, { body: { he: 'v2' }, whatChanged: { he: 'תיקון' } }, op);
     await run('2026-12-23T06:05:00Z');
