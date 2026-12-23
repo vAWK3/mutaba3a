@@ -68,7 +68,7 @@ const featureAudit = async (h: Harness, organizationId: string) =>
 
 describe('the feature list (D2)', () => {
   it('names agent_access, accountant_access (MUT-577) and invoicing (MUT-568) and nothing else; anything else is not a feature (MUT-659 retired receipt_reading)', () => {
-    expect(FEATURES).toEqual(['agent_access', 'agent_access_off', 'accountant_access', 'invoicing', 'partner_program', 'email_receipts', 'invoice_inbox', 'invoice_inbox_off', 'trial_cap_90', 'team_access', 'issuing_foreign_currency', 'saved_items', 'customer_reminders', 'quote_accept', 'business_papers', 'repeat_documents', 'contact_import', 'list_export', 'issued_iqr', 'iqr_reader', 'how_to_pay']);
+    expect(FEATURES).toEqual(['agent_access', 'agent_access_off', 'accountant_access', 'invoicing', 'partner_program', 'email_receipts', 'invoice_inbox', 'invoice_inbox_off', 'trial_cap_90', 'team_access', 'issuing_foreign_currency', 'saved_items', 'customer_reminders', 'quote_accept', 'business_papers', 'repeat_documents', 'contact_import', 'list_export', 'issued_iqr', 'iqr_reader', 'how_to_pay', 'review_desk']);
     expect(isFeature('agent_access')).toBe(true);
     expect(isFeature('receipt_reading')).toBe(false);
     expect(isFeature('AGENT_ACCESS')).toBe(false);
