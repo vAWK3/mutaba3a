@@ -8856,6 +8856,20 @@ export interface IssuedPaymentDetails {
    * (1307–1311). Present only on a CHEQUE payment line; absent on every document issued before.
    */
   cheque?: IssuedCheque;
+  /** MUT-1273: what the terminal's slip says about a card payment. Never a card number. Present only with CARD. */
+  card?: IssuedCardDetails;
+}
+
+export const CARD_ACQUIRERS = ['ISRACARD', 'CAL', 'DINERS', 'AMEX', 'MAX', 'OTHER'] as const;
+/** In the order of the uniform file's D120 1315 codes: 1 regular, 2 instalments, 3 credit, 4 deferred, 5 other. */
+export const CARD_DEAL_TYPES = ['REGULAR', 'INSTALLMENTS', 'CREDIT', 'DEFERRED', 'OTHER'] as const;
+
+export interface IssuedCardDetails {
+  last4?: string | undefined;
+  acquirer?: (typeof CARD_ACQUIRERS)[number] | undefined;
+  dealType?: (typeof CARD_DEAL_TYPES)[number] | undefined;
+  installments?: number | undefined;
+  approvalCode?: string | undefined;
 }
 
 /** MUT-1443: what a receipt prints of a cheque. */

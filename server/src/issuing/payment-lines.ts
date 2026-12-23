@@ -1,4 +1,4 @@
-import type { CustomerKind, IssueDocumentInput, IssuedDocumentRecord, IssuedPaymentLine, IssuedPaymentLineInput } from '../repositories/ports.js';
+import type { CustomerKind, IssueDocumentInput, IssuedCardDetails, IssuedDocumentRecord, IssuedPaymentLine, IssuedPaymentLineInput } from '../repositories/ports.js';
 import type { CashLimits } from '../jurisdictions/pack.js';
 
 /**
@@ -13,6 +13,13 @@ import type { CashLimits } from '../jurisdictions/pack.js';
 /** The most lines one document takes (L2). */
 export const PAYMENT_LINES_MAX = 24;
 
+/** MUT-1273: the names a line keeps for the clearing company; the uniform file reads 1313 from them. */
+const ACQUIRER_NAMES: Partial<Record<NonNullable<IssuedCardDetails['acquirer']>, string>> = { ISRACARD: 'Isracard', CAL: 'Cal', DINERS: 'Diners', AMEX: 'American Express', MAX: 'Max' };
+
+function cardColumns(card: IssuedCardDetails | undefined): Pick<IssuedPaymentLineInput, 'cardLast4' | 'cardIssuer'> {
+  return { cardLast4: card?.last4 ?? null, cardIssuer: (card?.acquirer && ACQUIRER_NAMES[card.acquirer]) || null };
+}
+
 /**
  * The lines an issue writes: the request's own, or one line for the gross from `payment` (every older caller). MUT-1322
  * (ADR-705): with withholding the lines are the money that came in, gross − withheld.
@@ -20,8 +27,8 @@ export const PAYMENT_LINES_MAX = 24;
 export function lineInputsOf(input: Pick<IssueDocumentInput, 'payment' | 'paymentLines' | 'composed' | 'withheldMinor'>): IssuedPaymentLineInput[] {
   if (input.paymentLines && input.paymentLines.length > 0) return input.paymentLines;
   if (!input.payment) return [];
-  const { method, reference, receivedOn, cheque } = input.payment;
-  return [{ method, reference, receivedOn, cheque: cheque ?? null, cardLast4: null, cardIssuer: null, tenderedMinor: null, amountMinor: input.composed.grossMinor - (input.withheldMinor ?? 0n) }];
+  const { method, reference, receivedOn, cheque, card } = input.payment;
+  return [{ method, reference, receivedOn, cheque: cheque ?? null, ...cardColumns(card), tenderedMinor: null, amountMinor: input.composed.grossMinor - (input.withheldMinor ?? 0n) }];
 }
 
 /** The rows a document keeps: numbered from 0, each with the Payment (and cheque) the store linked it to. */
@@ -49,7 +56,7 @@ export function legacyPaymentLines(doc: Pick<IssuedDocumentRecord, 'paymentDetai
   const p = doc.paymentDetails;
   if (!p) return [];
   // MUT-1322: the one line is the money; what was withheld at source is not.
-  return [{ index: 0, method: p.method, amountMinor: doc.grossMinor - (doc.withheldMinor ?? 0n), receivedOn: p.receivedOn, reference: p.reference || null, cheque: p.cheque ? { ...p.cheque } : null, cardLast4: null, cardIssuer: null, tenderedMinor: null, paymentId: doc.paymentId, chequeId: null }];
+  return [{ index: 0, method: p.method, amountMinor: doc.grossMinor - (doc.withheldMinor ?? 0n), receivedOn: p.receivedOn, reference: p.reference || null, cheque: p.cheque ? { ...p.cheque } : null, ...cardColumns(p.card), tenderedMinor: null, paymentId: doc.paymentId, chequeId: null }];
 }
 
 /** A document's lines as every reader takes them: its own, or (a record built without them) the one `paymentDetails` says. */

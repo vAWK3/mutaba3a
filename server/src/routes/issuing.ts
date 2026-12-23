@@ -1001,11 +1001,12 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     const line = fromPayment
       ? { method: fromPayment.method, reference: fromPayment.reference, receivedOn: fromPayment.receivedOn }
       : body.payment
-        ? { method: body.payment.method, reference: body.payment.reference ?? null, receivedOn: pastMoneyDate(body.payment.receivedOn, today, 'payment.receivedOn') }
+        ? { method: body.payment.method, reference: body.payment.reference ?? null, receivedOn: pastMoneyDate(body.payment.receivedOn, today, 'payment.receivedOn'), ...(body.payment.card ? { card: body.payment.card } : {}) }
         : null;
     // MUT-1443 (ADR-493): a cheque line prints its cheque; from a Received, the one recorded with it.
     const cheque = await issuedChequeOf(c, store, organization.id, line, { fromPaymentId: fromPayment?.id ?? null, typed: body.payment?.cheque });
     assertIssuablePaymentMethod(line?.method, cheque);
+    if (body.payment?.card && line?.method !== 'CARD') throw validationError('FIELD_NOT_ALLOWED_FOR_TYPE', 'Card details go with a card payment', { field: 'payment.card' });
     // MUT-1481: OTHER names itself (e.g. Bit).
     if (line?.method === 'OTHER' && !line.reference?.trim()) throw validationError('REFERENCE_REQUIRED', 'Say how it was paid (e.g. Bit)', { field: 'payment.reference' });
     return { payment: line ? { ...line, ...(cheque ? { cheque } : {}) } : null, paymentLines: null };

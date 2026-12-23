@@ -6,7 +6,7 @@ import { uniformFileBooksOf } from '../issuing/uniform-file-books.js';
 import { EARLIEST_ISSUING_DATE, storeUniformFileSource } from '../issuing/uniform-file-source.js';
 import { ISRAEL_STANDARD_VAT_RATES } from '../jurisdictions/il/vat.js';
 import {
-  BANK, CASH, EXPENSE_PAYMENTS, UNCATEGORIZED_EXPENSE, VAT_IN, VAT_OUT, WALK_IN_KEY, WITHHOLDING_RECEIVABLE, WALK_IN_NAME, customerKeyOf, expenseAccount, incomeAccount,
+  BANK, CARDS, CASH, EXPENSE_PAYMENTS, UNCATEGORIZED_EXPENSE, VAT_IN, VAT_OUT, WALK_IN_KEY, WITHHOLDING_RECEIVABLE, WALK_IN_NAME, customerKeyOf, expenseAccount, incomeAccount,
 } from '../jurisdictions/il/uniform-file/accounts.js';
 import { inShekels } from '../jurisdictions/il/uniform-file/export.js';
 import { buildJournal, type JournalEntry } from '../jurisdictions/il/uniform-file/journal.js';
@@ -45,6 +45,7 @@ const LIST_PAGE = 500;
 const FIXED: readonly LedgerAccount[] = [
   { key: CASH.key, names: named(CASH.name, 'الصندوق', 'Cash'), group: 'money' },
   { key: BANK.key, names: named(BANK.name, 'البنك', 'Bank'), group: 'money' },
+  { key: CARDS.key, names: named(CARDS.name, 'بطاقات الائتمان', 'Credit cards'), group: 'money' },
   { key: VAT_OUT.key, names: named(VAT_OUT.name, 'ضريبة المخرجات', 'Output VAT'), group: 'vat' },
   { key: VAT_IN.key, names: named(VAT_IN.name, 'ضريبة المدخلات', 'Input VAT'), group: 'vat' },
   { key: EXPENSE_PAYMENTS.key, names: named(EXPENSE_PAYMENTS.name, 'الموردون', 'Suppliers'), group: 'suppliers' },

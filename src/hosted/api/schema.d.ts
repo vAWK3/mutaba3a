@@ -84199,6 +84199,16 @@ export interface components {
                     /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                     maturityOn: string;
                 };
+                /** @description MUT-1273: the card payment’s details as sent. Since 1.536.0-mut1273. */
+                card?: {
+                    last4?: string;
+                    /** @enum {string} */
+                    acquirer?: "ISRACARD" | "CAL" | "DINERS" | "AMEX" | "MAX" | "OTHER";
+                    /** @enum {string} */
+                    dealType?: "REGULAR" | "INSTALLMENTS" | "CREDIT" | "DEFERRED" | "OTHER";
+                    installments?: number;
+                    approvalCode?: string;
+                };
             } | null;
             /** @description MUT-1322 (ADR-705): a 320/400's withholding tax; its payment lines hold gross − withheld. "0.00" when none, and on other types. Since 1.501.0-mut1322. */
             withheld: string;
@@ -87996,8 +88006,11 @@ export interface components {
                 mode: "REFUND";
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                 refundedOn: string;
-                /** @enum {string} */
-                method: "CASH" | "BANK";
+                /**
+                 * @description CARD since 1.536.0-mut1273
+                 * @enum {string}
+                 */
+                method: "CASH" | "BANK" | "CARD";
                 reference?: string | null;
             };
             /**
@@ -88011,6 +88024,16 @@ export interface components {
                 reference?: string | null;
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                 receivedOn: string;
+                /** @description MUT-1273: only with method CARD (422 FIELD_NOT_ALLOWED_FOR_TYPE, field payment.card). Since 1.536.0-mut1273. */
+                card?: {
+                    last4?: string;
+                    /** @enum {string} */
+                    acquirer?: "ISRACARD" | "CAL" | "DINERS" | "AMEX" | "MAX" | "OTHER";
+                    /** @enum {string} */
+                    dealType?: "REGULAR" | "INSTALLMENTS" | "CREDIT" | "DEFERRED" | "OTHER";
+                    installments?: number;
+                    approvalCode?: string;
+                };
                 /** @description MUT-1443: the cheque the receipt prints (and the uniform file writes, 1307–1311); checked as on recording. Only with method CHEQUE (422 CHEQUE_METHOD_MISMATCH); 422 FEATURE_OFF while CHEQUES is off. Since 1.353.0-mut1443. */
                 cheque?: {
                     /**
@@ -88247,6 +88270,16 @@ export interface components {
                 reference?: string | null;
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                 receivedOn: string;
+                /** @description MUT-1273: only with method CARD (422 FIELD_NOT_ALLOWED_FOR_TYPE, field payment.card). Since 1.536.0-mut1273. */
+                card?: {
+                    last4?: string;
+                    /** @enum {string} */
+                    acquirer?: "ISRACARD" | "CAL" | "DINERS" | "AMEX" | "MAX" | "OTHER";
+                    /** @enum {string} */
+                    dealType?: "REGULAR" | "INSTALLMENTS" | "CREDIT" | "DEFERRED" | "OTHER";
+                    installments?: number;
+                    approvalCode?: string;
+                };
                 /** @description MUT-1443: the cheque the receipt prints (and the uniform file writes, 1307–1311); checked as on recording. Only with method CHEQUE (422 CHEQUE_METHOD_MISMATCH); 422 FEATURE_OFF while CHEQUES is off. Since 1.353.0-mut1443. */
                 cheque?: {
                     /**
@@ -93851,7 +93884,7 @@ export interface components {
             vatFileNumber?: string | null;
             address?: components["schemas"]["OrganizationAddress"] & unknown;
         };
-        /** @description Since 1.536.0-mut1751. */
+        /** @description Since 1.537.0-mut1751. */
         ProfileEntitlements: {
             /** Format: uuid */
             profileId: string;
@@ -93898,7 +93931,7 @@ export interface components {
                 key: string;
                 granted: boolean;
             }[];
-            /** @description MUT-1751: as GET /v1/entitlements answers it, with `nextChangeAt` and `items`. Absent while ENTITLEMENTS_API is off. Since 1.536.0-mut1751. */
+            /** @description MUT-1751: as GET /v1/entitlements answers it, with `nextChangeAt` and `items`. Absent while ENTITLEMENTS_API is off. Since 1.537.0-mut1751. */
             version?: number;
             /** Format: date-time */
             nextChangeAt?: string | null;

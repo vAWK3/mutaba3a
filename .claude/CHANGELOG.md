@@ -1,9 +1,16 @@
 ## 2026-12-23 - MUT-1751: one catalog and per-profile entitlements every app reads (ADR-519, epic MUT-1747), dark behind `ENTITLEMENTS_API`
-- What: `server/src/platform/entitlements/catalog.ts` lists what a profile may have: `mtb3a.*` (this product's own, derived from plans, limits and grants as their own gates answer), `hr.work_hours`, `pos.issuing`, `legal.case_management` (on only by a stored row). `GET /v1/entitlements` answers the whole catalog with a version (ETag, 304) and `nextChangeAt`, the same to a member's session, a key, a delegated token and a device holding `entitlements:read`. The partner read (`GET /partner/v1/{provider}/entitlements`) gains `version`, `nextChangeAt`, `items`; its `granted` now comes from the catalog. API 1.536.0-mut1751.
+- What: `server/src/platform/entitlements/catalog.ts` lists what a profile may have: `mtb3a.*` (this product's own, derived from plans, limits and grants as their own gates answer), `hr.work_hours`, `pos.issuing`, `legal.case_management` (on only by a stored row). `GET /v1/entitlements` answers the whole catalog with a version (ETag, 304) and `nextChangeAt`, the same to a member's session, a key, a delegated token and a device holding `entitlements:read`. The partner read (`GET /partner/v1/{provider}/entitlements`) gains `version`, `nextChangeAt`, `items`; its `granted` now comes from the catalog. API 1.537.0-mut1751.
 - The version counts changes of the answer, not of rows: each reading is compared with the last one kept, so a trial that just ends moves it too, and no billing code had to learn about it (the plan had a call in every writer).
 - Flag off: 404, and the partner read is as it was.
 - Migration mut1751_profile_entitlements (two tables). Nothing writes a row yet (MUT-1782).
 - Files: server/src/platform/entitlements/, server/src/repositories/{prisma,memory}-entitlements.ts, server/src/auth/{middleware,writability,delegation}.ts.
+## 2026-12-23 - MUT-1273: card as a recorded payment method on 320 and 400 (ADR-739), API 1.536.0
+- What: `payment.card { last4, acquirer, dealType, installments, approvalCode }`; a credit note refunds by CARD; the uniform file writes the deal type (1315) and debits a new `CARDS` account; the PDF prints the transaction type.
+- Why: a Sondok counter takes cards on its own terminal.
+- Files: server/src/{issuing,jurisdictions/il/uniform-file,general-ledger/reader.ts,schemas.ts,routes/issuing.ts}.
+
+## 2026-12-23 - MUT-1177: walk-in buyer on a tax invoice/receipt and a receipt (ADR-738, epic MUT-1175), API 1.534.0
+
 ## 2026-12-23 - MUT-1177: walk-in buyer on a tax invoice/receipt and a receipt (ADR-738, epic MUT-1175), API 1.535.0
 - What: `walkIn: { name?, phone?, taxId?, address? }` on `POST /v1/issued-documents` and the device route. No client record; a 320's Owed and Received go to a hidden walk-in client so its VAT stays in the summary; Owed and Received carry `walkIn: true`; the PDF and the portal print the walk-in label.
 - Why: a restaurant counter sells to people it doesn't know.
@@ -16,6 +23,7 @@
 - Owner routes `/v1/profiles/{profileId}/devices`; no screen yet (MUT-1291), so the operator pairs with `npm run partner:device`.
 - Migrations: mut1176_device_actor (enum value, can't be rolled back), mut1176_partner_devices.
 - Files: server/src/platform/devices/, server/src/routes/issuing.ts, server/src/auth/{middleware,store-guard}.ts, server/src/repositories/{prisma,memory}-partner-devices.ts, server/src/scripts/partner-device.ts, server/infrastructure/terraform/.
+
 ## 2026-12-23 - MUT-1284: books check against the books (epic MUT-1277), dark behind `GENERAL_LEDGER`
 - What: Books check R22–R26 (`books-check/rules/ledger-rules.ts`, reading `general-ledger/audit.ts`), engine version 10. R23 "Books out of date" has a fix that posts the record again (`RESYNC_SOURCE`, not undoable). Actions `RESYNC_SOURCE`, `OPEN_LEDGER`. Portal rows under "Books". Contract 2.241.0, API 1.533.0-mut1284. No migration.
 - Why: find gaps in the books before a month is closed.
