@@ -191,17 +191,18 @@ describe('the weekly guide: the run', () => {
     expect(await s.h.store.mailMeasurement.sentFeatures(p.id, 'weekly-guide')).toEqual([]);
   });
 
-  it('as shipped the order is not approved: the job and the operator’s run send nothing', async () => {
+  it('as shipped the order is approved: the Sunday job mails the owner the first guide, and the job needs its token', async () => {
     const s = setup();
-    await owner(s);
+    const p = await owner(s);
     s.h.clock.now = SUNDAY;
+    expect((await s.h.app.request('/jobs/v1/weekly-guide/send', { method: 'POST' })).status).toBe(401);
     const job = await s.h.app.request('/jobs/v1/weekly-guide/send', { method: 'POST', headers: { 'x-job-token': NEWS_JOB_TOKEN } });
     expect(job.status).toBe(200);
-    expect(await read(job)).toMatchObject({ skipped: 'order-not-approved', sent: 0 });
-    expect((await s.h.app.request('/jobs/v1/weekly-guide/send', { method: 'POST' })).status).toBe(401);
-    const admin = await s.h.app.request('/admin/v1/weekly-guide/send', json({ dryRun: false }, ADMIN));
-    expect(await read(admin)).toMatchObject({ summary: { skipped: 'order-not-approved' }, rows: [] });
-    expect(s.h.outbox.list().filter((m) => m.template === 'weekly-guide')).toEqual([]);
+    expect(await read(job)).toMatchObject({ skipped: null, sent: 1 });
+    const mails = s.h.outbox.list().filter((m) => m.template === 'weekly-guide');
+    expect(mails).toHaveLength(1);
+    expect(mails[0]!.subject).toBe('امسح إيصالًا في ثوانٍ');
+    expect(p.id).toBeTruthy();
   });
 
   it('the operator’s dry run has a row per person and no address', async () => {
@@ -278,7 +279,7 @@ describe('the weekly guide: the run', () => {
     await s.h.store.users.setLocale(p.id, 'ar', SUNDAY);
     await s.run();
     const [mail] = mailsTo(s, p.email);
-    expect(mail!.subject).toBe('مسح إيصال');
+    expect(mail!.subject).toBe('امسح إيصالًا في ثوانٍ');
     expect(mail!.html).toContain('dir="rtl"');
     expect(mail!.html).not.toMatch(/إعلانية|رسالة خدمة|פרסומת/);
     expect(mail!.headers?.['List-Unsubscribe']).toContain('mail=weekly-guide&token=');

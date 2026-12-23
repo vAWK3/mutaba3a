@@ -2,8 +2,8 @@ import { test, expect } from '../../support/qa';
 import { address, isoWeekNow, liveSession, mailOffPage, operatorAccount, outbox, putMailPref, runWeeklyGuide, runWeeklyGuideJob, seedGuideSent, setAccountAge } from '../../support/selfService';
 
 /**
- * MUT-2053 (epic MUT-2048): the weekly guide's run, over the live API and Postgres. The order is not approved yet
- * (WEEKLY_GUIDE_APPROVED, MUT-2055), so the dry run is where the choice shows and the real run must mail nobody.
+ * MUT-2053 (epic MUT-2048): the weekly guide's run, over the live API and Postgres. The order is approved (MUT-2055), so the
+ * real run mails the due owners and the dry run is where the choice shows first.
  */
 const PASSWORD = 'a long enough passphrase';
 
@@ -42,9 +42,12 @@ test('The weekly guide: who gets which guide, every way out, and nobody is maile
     expect((await rowsOf())(first.id)).toMatchObject({ action: 'send' });
   });
 
-  await step('The real run, from the operator and from the Sunday job: the order is not approved, and nobody is mailed', async () => {
-    expect((await runWeeklyGuide(false)).run).toMatchObject({ summary: { skipped: 'order-not-approved', sent: 0 }, rows: [] });
-    expect(await runWeeklyGuideJob()).toMatchObject({ skipped: 'order-not-approved', sent: 0 });
-    for (const { email } of [first, second]) expect((await outbox(email)).filter((m) => m.template === 'weekly-guide')).toEqual([]);
+  await step('The real run, from the Sunday job: the first owner gets the first guide in Arabic, and the owner who already got it gets another', async () => {
+    expect(await runWeeklyGuideJob()).toMatchObject({ skipped: null });
+    const mail = (await outbox(first.email)).filter((m) => m.template === 'weekly-guide');
+    expect(mail).toHaveLength(1);
+    expect(mail[0]!.subject).toBe('امسح إيصالًا في ثوانٍ');
+    expect((await outbox(second.email)).filter((m) => m.template === 'weekly-guide')).toHaveLength(1);
+    for (const { email } of [noAnswer, off, thisWeek]) expect((await outbox(email)).filter((m) => m.template === 'weekly-guide')).toEqual([]);
   });
 });
