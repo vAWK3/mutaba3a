@@ -2,21 +2,22 @@ import { describe, expect, it } from 'vitest';
 import type { AppDependencies } from '../app.js';
 import { CATALOG_KEYS } from '../platform/entitlements/catalog.js';
 import type { ProfileEntitlementRecord } from '../platform/entitlements/resolve.js';
-import type { MemoryLedgerStore } from '../repositories/memory.js';
+import { MemoryLedgerStore } from '../repositories/memory.js';
 import { ADMIN, accountantHarness, businessOf, idem, json, person, read, shared, type AccountantHarness } from './helpers/accountants.js';
 import { connectDelegated, delegatedHarness, lawyer, malafatFirm } from './helpers/delegated.js';
 
 /** MUT-1751 (ADR-519): one answer about a profile for every app and credential, its version, and who may ask. */
 const TOKENS = { MTHOOL: 'mthool-service-token-with-at-least-32-chars', SONDOK: 'sondok-service-token-with-at-least-32-chars' };
 const ON = { entitlementsApi: true, partnerApps: true, partnerServiceTokens: TOKENS } satisfies Partial<AppDependencies>;
-const make = (over: Partial<AppDependencies> = {}) => accountantHarness({ ...ON, ...over });
+/** On Starter (STARTER_PLAN), so a person with no trial is covered, as in production. */
+const make = (over: Partial<AppDependencies> = {}) => accountantHarness({ store: new MemoryLedgerStore({ starterPlan: true }), ...ON, ...over });
 type Answer = { profileId: string; version: number; nextChangeAt: string | null; items: Array<{ key: string; on: boolean; limits: Record<string, number | null>; sources: unknown[] }> };
 const get = (h: { app: AccountantHarness['app'] }, headers: Record<string, string>) => h.app.request('/v1/entitlements', { headers });
 const on = (a: Answer) => a.items.filter((i) => i.on).map((i) => i.key);
 /** A stored row, as MUT-1782 will write it. */
 function store(h: { store: MemoryLedgerStore; now: () => Date }, organizationId: string, over: Partial<ProfileEntitlementRecord> = {}) {
   const row: ProfileEntitlementRecord = { id: crypto.randomUUID(), organizationId, key: 'hr.work_hours', limits: { employees: 20 }, source: 'PARTNER', sourceProvider: 'MALAFAT', sourceRef: 'a-1', startsAt: h.now(), endsAt: null, revokedAt: null, grantedBy: 'test', createdAt: h.now(), ...over };
-  (h.store.entitlements as unknown as { rows: Map<string, ProfileEntitlementRecord> }).rows.set(row.id, row);
+  (h.store as unknown as { entitlementRows: { rows: Map<string, ProfileEntitlementRecord> } }).entitlementRows.rows.set(row.id, row);
   return row;
 }
 async function owned(h: AccountantHarness) {
@@ -52,7 +53,7 @@ describe('GET /v1/entitlements', () => {
     expect(body.version).toBe(2);
     expect(on(body)).toContain('hr.work_hours');
     expect(body.nextChangeAt).toBe(new Date(h.now().getTime() + 3_600_000).toISOString());
-    await h.store.features.grant({ userId: w.owner.userId, feature: 'team_access', grantedBy: 'test', at: h.now(), audit: [] });
+    await h.store.features.grant({ userId: w.owner.userId, feature: 'agent_access', grantedBy: 'test', at: h.now(), audit: [] });
     expect((await read(await get(h, w.on))).version).toBe(3);
     // Nobody writes anything: the row just runs out.
     h.setNow(new Date(h.now().getTime() + 3_600_001));
@@ -63,7 +64,7 @@ describe('GET /v1/entitlements', () => {
   });
 
   it('follows a Malafat connection made and ended elsewhere', async () => {
-    const h = make({ billingGate: true });
+    const h = make();
     const w = await owned(h);
     const before = (await read(await get(h, w.on))) as Answer;
     const integration = await h.store.integrations.connect({ organizationId: w.profileId, provider: 'MALAFAT', externalTenantId: 'ml', displayName: 'x', connectedByApiKeyId: null, at: h.now() });

@@ -26,7 +26,7 @@ const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 
 /** MUT-42: a hosted profile's expenses — sessions only, never a key. */
 /** MUT-717: the four expense reads Malafat's key makes too, on its connected firm (the handlers check that). */
-const EXPENSE_KEY_READS = ['GET /v1/expenses', 'GET /v1/expenses/{expenseId}', 'GET /v1/expenses/{expenseId}/receipts/{receiptId}/download', 'GET /v1/summaries/expenses'];
+const EXPENSE_KEY_READS = ['GET /v1/entitlements', 'GET /v1/expenses', 'GET /v1/expenses/{expenseId}', 'GET /v1/expenses/{expenseId}/receipts/{receiptId}/download', 'GET /v1/summaries/expenses'];
 
 const EXPENSE_OPERATIONS = [
   'GET /v1/expenses',
@@ -300,6 +300,8 @@ const ISSUING_OPERATIONS = [
   // MUT-660: documents due, Issue all and the not-for-invoice marks.
   'GET /v1/documents-due',
   'GET /v1/documents-due/count',
+  // MUT-1751: what the profile has switched on.
+  'GET /v1/entitlements',
   // MUT-2008 (ADR-657): repeat schedules, beside documents due.
   'POST /v1/repeat-schedules', 'GET /v1/repeat-schedules', 'GET /v1/repeat-schedules/{scheduleId}', 'PATCH /v1/repeat-schedules/{scheduleId}', 'POST /v1/repeat-schedules/{scheduleId}/pause', 'POST /v1/repeat-schedules/{scheduleId}/resume', 'POST /v1/repeat-schedules/{scheduleId}/end', 'POST /v1/repeat-schedules/{scheduleId}/skip', 'GET /v1/repeat-schedules/{scheduleId}/issue-start', 'GET /v1/issued-documents/{documentId}/repeat',
   // MUT-2007 (ADR-649): saved items, per profile (SAVED_ITEMS).
@@ -1102,6 +1104,8 @@ beforeAll(async () => {
     // MUT-1176: and partner devices (ISSUING_DEVICES), whose routes otherwise answer 404 first.
     partnerApps: true,
     issuingDevices: { on: true },
+    // MUT-1751: and the entitlements read (ENTITLEMENTS_API).
+    entitlementsApi: true,
     // BAR-85: team changes confirmed on the Barmajiyat page, so their doors answer their auth refusals.
     teamConfirm: {} as never,
     // MUT-560: and share links (SHARE_LINKS).

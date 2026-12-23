@@ -912,6 +912,8 @@ export function requireScope(scope: Scope): MiddlewareHandler<AppEnv> {
     const granted = grantedScopesOf(auth, scope);
     if (!hasScope(granted, scope)) {
       const domain = domainOfScope(scope);
+      // MUT-1176, MUT-1752: a scope the credential itself lacks; nobody's role or profile took it away.
+      if (auth.kind === 'session' && granted !== auth.scopes) throw new ApiError('INSUFFICIENT_SCOPE', `This operation requires the "${scope}" scope`, { required: scope, granted });
       // MUT-712: money on a Malafat firm is refused by role, and says which.
       if (auth.kind === 'session' && scope.endsWith(':write') && domain && auth.writerOfRecord === 'MALAFAT' && ROLE_GATED_DOMAINS.has(domain)) {
         throw writeRefusal(domain, auth.writerOfRecord, auth.membershipRole);
