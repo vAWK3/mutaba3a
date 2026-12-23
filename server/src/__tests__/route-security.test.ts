@@ -246,6 +246,8 @@ const ISSUING_OPERATIONS = [
   'GET /v1/issuing/settings',
   'PUT /v1/issuing/starting-numbers/{docType}',
   'GET /v1/issuing/gaps',
+  // MUT-1274: the day close (Z), its X and the closes.
+  'GET /v1/issuing/day-closes/current', 'POST /v1/issuing/day-closes', 'GET /v1/issuing/day-closes', 'GET /v1/issuing/day-closes/{id}',
   // MUT-569: the uniform file.
   'GET /v1/issuing/uniform-file',
   // MUT-1321: sending the uniform files to the Tax Authority.

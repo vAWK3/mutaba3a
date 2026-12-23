@@ -1,3 +1,9 @@
+## 2026-12-23 - MUT-1274: day close, Z and X (ADR-740, epic MUT-1175), API 1.537.0
+- What: `GET/POST /v1/issuing/day-closes[/current|/{id}]` (CSV with Hebrew headers on the list) and the same for a paired device. Numbered per profile, once a business day, never changed. Portal error-code list synced (the GL and device codes were missing).
+- Why: a counter closes its day.
+- Migration: mut1274_day_closes (two new tables, immutability triggers).
+- Files: server/src/{issuing/day-close*.ts,repositories/{prisma-day-closes,memory}.ts,routes/day-closes.ts}.
+
 ## 2026-12-23 - MUT-1273: card as a recorded payment method on 320 and 400 (ADR-739), API 1.536.0
 - What: `payment.card { last4, acquirer, dealType, installments, approvalCode }`; a credit note refunds by CARD; the uniform file writes the deal type (1315) and debits a new `CARDS` account; the PDF prints the transaction type.
 - Why: a Sondok counter takes cards on its own terminal.

@@ -526,6 +526,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-737 | A partner app's paired device acts as the owner who paired it, on one profile, through listed routes and store methods; it issues through the same path as a person (MUT-1176; implements ADR-514 d3 and ADR-518; ADR-565 d1 posts with it later), 2026-12-23 | Accepted (technical, RULES §3; built, dark behind `ISSUING_DEVICES`). | 2026-12-23 |
 | ADR-738 | The walk-in buyer is a hidden client of the profile with a derived id; the document names no client (MUT-1177) | Accepted | 2026-12-23 |
 | ADR-739 | A card sale keeps its slip details on the document; card money has its own account in the uniform file (MUT-1273) | Accepted | 2026-12-23 |
+| ADR-740 | A day close covers documents by number since the last close, under the issue counters’ locks, and is never changed (MUT-1274) | Accepted | 2026-12-23 |
 <!-- index:end -->
 
 ---
@@ -12734,4 +12735,15 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 3. D120 1315 follows the deal type (1 regular, 2 instalments, 3 credit, 4 deferred, 5 other; spec 1.31). The spec has cancelled the instalment-count fields, so the count is printed on the PDF only.
 4. The uniform file's journal debits card money to `CARDS` instead of the bank (amends MUT-1448). The general ledger keeps mapping `CARD` to the bank until the business chooses its clearing account.
 5. Not taken from the ticket: bill payments keep every method MUT-1623 gave them.
+
+## ADR-740: A day close covers documents by number since the last close, under the issue counters’ locks, and is never changed (MUT-1274)
+
+**Status:** Accepted (technical, RULES §3; ADR-C of the MUT-1175 plan).
+
+**Decision.**
+1. A close takes every 320, 400 and 330 numbered since the previous close, never by date: a document dated earlier but issued later lands in the next close.
+2. It locks its own counter, then the three document counters `FOR SHARE` in one order, so an issue in flight is either in this close or the next, with no gap.
+3. One per profile per business day; the Z is business-wide, also when a paired device closes it (`closedByDeviceId` records which). Per-device closes wait for the accountant's answer (MUT-1180).
+4. The row is immutable by trigger and kept with the issued documents. Money is by method, all five (the plan had three). Expected cash is base currency only.
+5. No posting to the general ledger: a close moves no money.
 

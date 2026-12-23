@@ -1,4 +1,7 @@
 import { isWalkInSalesCustomer, walkInSalesCustomer, walkInSalesCustomerIdOf } from '../customers/walk-in.js';
+import { linesOfDocument } from '../issuing/payment-lines.js';
+import { dayCloseFigures, dayCloseWindow, type DayCloseCash, type DayCloseDocument } from '../issuing/day-close.js';
+import type { DayCloseRecord, IssuedDayCloseRepository } from '../issuing/day-close-records.js';
 import type { CollectionPushLogRepository } from '../collections/push.js';
 import { takeMarketingAskStep } from '../prompts/marketing-email-ask.js';
 import { deskMarketingEmail, MARKETING_EMAIL_ID, marketingMailAllowed } from '../consent/marketing-email.js';
@@ -9250,6 +9253,50 @@ export class MemoryLedgerStore implements LedgerStore {
     revoke: (input) => this.partnerDeviceRows.revoke(input),
     touch: (id, at) => this.partnerDeviceRows.touch(id, at),
   };
+  private readonly dayCloseRows: DayCloseRecord[] = [];
+  private dayCloseFiguresOf(organizationId: string, cash: DayCloseCash) {
+    const previous = this.dayCloseRows.filter((c) => c.organizationId === organizationId).at(-1)?.ranges ?? null;
+    const next = Object.fromEntries([...this.issuedCounterMap.values()].filter((c) => c.organizationId === organizationId).map((c) => [c.docType, c.next]));
+    const window = dayCloseWindow(previous, next);
+    const documents = [...this.issuedDocMap.values()]
+      .filter((d) => d.organizationId === organizationId && window.some((w) => w.docType === d.docType && d.number > w.after && d.number < w.before))
+      .map((d): DayCloseDocument => {
+        const refund = d.refundId ? this.refundMap.get(d.refundId) : undefined;
+        return {
+          docType: d.docType as DayCloseDocument['docType'], number: d.number, currency: d.currency, grossMinor: d.grossMinor, netMinor: d.netMinor, vatMinor: d.vatMinor,
+          payments: d.docType === 'CREDIT_NOTE' ? [] : linesOfDocument(d),
+          refund: refund ? { method: refund.method, amountMinor: refund.amountMinor } : null,
+        };
+      });
+    return dayCloseFigures(previous, documents, cash);
+  }
+  /** MUT-1274: synchronous, so two closes and an issue never interleave. */
+  readonly dayCloses: IssuedDayCloseRepository = {
+    draft: async (organizationId, cash) => this.dayCloseFiguresOf(organizationId, cash),
+    close: async (input, at) => {
+      const own = this.dayCloseRows.filter((c) => c.organizationId === input.organizationId);
+      const replay = own.find((c) => c.requestKey === input.requestKey);
+      if (replay) return { kind: 'closed', close: structuredClone(replay), created: false };
+      const same = own.find((c) => c.businessDate === input.businessDate);
+      if (same) return { kind: 'already_closed', number: same.number, closedAt: same.closedAt };
+      const { cash, ...rest } = input;
+      const close: DayCloseRecord = { ...rest, ...this.dayCloseFiguresOf(input.organizationId, cash), id: randomUUID(), number: own.length + 1, closedAt: at, cashCurrency: cash.currency, openingFloatMinor: cash.openingFloatMinor };
+      this.dayCloseRows.push(close);
+      return { kind: 'closed', close: structuredClone(close), created: true };
+    },
+    list: async (organizationId, { from, to, before, limit }) =>
+      structuredClone(
+        this.dayCloseRows
+          .filter((c) => c.organizationId === organizationId && (!before || c.number < before) && (!from || c.businessDate >= from) && (!to || c.businessDate <= to))
+          .sort((a, b) => b.number - a.number)
+          .slice(0, limit),
+      ),
+    getById: async (organizationId, id) => {
+      const row = this.dayCloseRows.find((c) => c.id === id && c.organizationId === organizationId);
+      return row ? structuredClone(row) : null;
+    },
+  };
+
   /** MUT-1599: internal notes on issued documents; each write appends its own audit row. */
   private readonly documentNoteRows = new MemoryDocumentNotes((event) => this.audit.append(event));
   /** The repository's own members only, as every guarded repository lists them (store-guard STORE_ACCESS). */

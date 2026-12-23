@@ -7180,3 +7180,7 @@ MUT-1752: `partner-scopes.test.ts` (the exact table; a scope of another app refu
 - `server/src/__tests__/routes-walk-in.test.ts`; the walk-in case in `store-contract-issuing.ts` (memory and Postgres); `src/hosted/data/buyerName.test.ts`.
 - Owed: release-QA `portal.invoicing.walk-in-labels`.
 
+## MUT-1274: day close (2026-12-23)
+- `issuing/__tests__/day-close.test.ts`, `__tests__/routes-day-closes.test.ts`, the device case in `routes-partner-devices.test.ts`; concurrency in `store-contract-issuing.ts` and the trigger in `store-prisma-issuing.test.ts`.
+- No release-QA flow: MTB3A has no screen (SONDOK-8 owns it).
+
