@@ -103,7 +103,7 @@ x-partner-scopes:
       - ledger:post
 info:
   title: MTB3A Financial API
-  version: 1.535.0-mut1273
+  version: 1.536.0-mut1273
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -13286,7 +13286,7 @@ components:
                   type: integer
                 approvalCode:
                   type: string
-              description: "MUT-1273: the card payment’s details as sent. Since 1.535.0-mut1273."
+              description: "MUT-1273: the card payment’s details as sent. Since 1.536.0-mut1273."
           required:
             - method
             - reference
@@ -13399,7 +13399,7 @@ components:
             - id
             - number
             - name
-          description: "MUT-1176: the partner device (a point of sale) that issued it, as it was named then; null for a document a person issued. Since 1.533.0-mut1176."
+          description: "MUT-1176: the partner device (a point of sale) that issued it, as it was named then; null for a document a person issued. Since 1.534.0-mut1176."
         deliveryNote:
           $ref: "#/components/schemas/DeliveryNoteFacts"
         fromQuote:
@@ -22629,7 +22629,7 @@ components:
             address:
               type: string
               maxLength: 200
-          description: "MUT-1177: a sale to a walk-in buyer, on an invoice-receipt or a receipt (all fields optional; `{}` is anonymous). No client record is made or listed: the document has `customerId: null` and `customer.walkIn: true`. Not with customerId, skipCustomer, fromEntry, fromQuote, fromRepeat, appliesToDocumentId or projectId (422 FIELD_NOT_ALLOWED_FOR_TYPE, field walkIn), and not on another type. Since 1.534.0-mut1177."
+          description: "MUT-1177: a sale to a walk-in buyer, on an invoice-receipt or a receipt (all fields optional; `{}` is anonymous). No client record is made or listed: the document has `customerId: null` and `customer.walkIn: true`. Not with customerId, skipCustomer, fromEntry, fromQuote, fromRepeat, appliesToDocumentId or projectId (422 FIELD_NOT_ALLOWED_FOR_TYPE, field walkIn), and not on another type. Since 1.535.0-mut1177."
         projectId:
           type: string
           nullable: true
@@ -22669,7 +22669,7 @@ components:
                     - CASH
                     - BANK
                     - CARD
-                  description: CARD since 1.535.0-mut1273
+                  description: CARD since 1.536.0-mut1273
                 reference:
                   type: string
                   nullable: true
@@ -22727,7 +22727,7 @@ components:
                   type: string
                   minLength: 1
                   maxLength: 20
-              description: "MUT-1273: only with method CARD (422 FIELD_NOT_ALLOWED_FOR_TYPE, field payment.card). Since 1.535.0-mut1273."
+              description: "MUT-1273: only with method CARD (422 FIELD_NOT_ALLOWED_FOR_TYPE, field payment.card). Since 1.536.0-mut1273."
             cheque:
               type: object
               properties:
@@ -23167,7 +23167,7 @@ components:
             address:
               type: string
               maxLength: 200
-          description: "MUT-1177: a sale to a walk-in buyer, on an invoice-receipt or a receipt (all fields optional; `{}` is anonymous). No client record is made or listed: the document has `customerId: null` and `customer.walkIn: true`. Not with customerId, skipCustomer, fromEntry, fromQuote, fromRepeat, appliesToDocumentId or projectId (422 FIELD_NOT_ALLOWED_FOR_TYPE, field walkIn), and not on another type. Since 1.534.0-mut1177."
+          description: "MUT-1177: a sale to a walk-in buyer, on an invoice-receipt or a receipt (all fields optional; `{}` is anonymous). No client record is made or listed: the document has `customerId: null` and `customer.walkIn: true`. Not with customerId, skipCustomer, fromEntry, fromQuote, fromRepeat, appliesToDocumentId or projectId (422 FIELD_NOT_ALLOWED_FOR_TYPE, field walkIn), and not on another type. Since 1.535.0-mut1177."
         projectId:
           type: string
           nullable: true
@@ -23221,7 +23221,7 @@ components:
                   type: string
                   minLength: 1
                   maxLength: 20
-              description: "MUT-1273: only with method CARD (422 FIELD_NOT_ALLOWED_FOR_TYPE, field payment.card). Since 1.535.0-mut1273."
+              description: "MUT-1273: only with method CARD (422 FIELD_NOT_ALLOWED_FOR_TYPE, field payment.card). Since 1.536.0-mut1273."
             cheque:
               type: object
               properties:

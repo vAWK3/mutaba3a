@@ -286,7 +286,7 @@ export const OrganizationDetailSchema = z
 export const AuditEventSchema = z
   .object({
     id: z.string().uuid(),
-    // MUT-1176: DEVICE, a partner app's paired device (actorId = the device id). Additive since 1.533.0-mut1176.
+    // MUT-1176: DEVICE, a partner app's paired device (actorId = the device id). Additive since 1.534.0-mut1176.
     // MUT-992/993: GUEST_LINK, an employee uploading through an upload link (actorId = the link id). Additive since 1.271.0-mut992.
     actorType: z.enum(['API_KEY', 'ADMIN', 'SYSTEM', 'USER', 'GUEST_LINK', 'DEVICE']),
     actorId: z.string().nullable(),
@@ -8604,7 +8604,7 @@ const IssueCardSchema = z
     approvalCode: z.string().trim().min(1).max(20).refine((v) => !/\d{12}/.test(v.replace(/[\s-]/g, '')), 'not a card number').optional(),
   })
   .refine((c) => c.installments === undefined || c.dealType === 'INSTALLMENTS', { message: 'installments only with INSTALLMENTS', path: ['installments'] })
-  .openapi({ description: 'MUT-1273: only with method CARD (422 FIELD_NOT_ALLOWED_FOR_TYPE, field payment.card). Since 1.535.0-mut1273.' });
+  .openapi({ description: 'MUT-1273: only with method CARD (422 FIELD_NOT_ALLOWED_FOR_TYPE, field payment.card). Since 1.536.0-mut1273.' });
 
 /** MUT-1443: the cheque an issued payment line prints. */
 const IssueChequeSchema = z
@@ -8687,14 +8687,14 @@ export const IssueDocumentRequestSchema = z
         address: z.string().trim().max(200).optional(),
       })
       .optional()
-      .openapi({ description: 'MUT-1177: a sale to a walk-in buyer, on an invoice-receipt or a receipt (all fields optional; `{}` is anonymous). No client record is made or listed: the document has `customerId: null` and `customer.walkIn: true`. Not with customerId, skipCustomer, fromEntry, fromQuote, fromRepeat, appliesToDocumentId or projectId (422 FIELD_NOT_ALLOWED_FOR_TYPE, field walkIn), and not on another type. Since 1.534.0-mut1177.' }),
+      .openapi({ description: 'MUT-1177: a sale to a walk-in buyer, on an invoice-receipt or a receipt (all fields optional; `{}` is anonymous). No client record is made or listed: the document has `customerId: null` and `customer.walkIn: true`. Not with customerId, skipCustomer, fromEntry, fromQuote, fromRepeat, appliesToDocumentId or projectId (422 FIELD_NOT_ALLOWED_FOR_TYPE, field walkIn), and not on another type. Since 1.535.0-mut1177.' }),
     projectId: uuid.nullable().optional().openapi({ description: 'MUT-725 (ADR-513 d4): the matter (a project of this profile whose client is `customerId`) the document is for; printed on it. Required on a free-standing document on a Malafat firm (422 MATTER_REQUIRED); a project of another client is 422 PROJECT_CUSTOMER_MISMATCH. Ignored when issued from an entry or as a credit note (they take the entry\'s or the original\'s). Since 1.389.0-mut725.' }),
     dueDate: IsoDateSchema.optional().openapi({ description: 'A tax invoice: when its Owed falls due (default: the document date)' }),
     originalId: uuid.optional().openapi({ description: 'A credit note: the tax invoice or (MUT-643) invoice-receipt it credits' }),
     paidPart: z
       .discriminatedUnion('mode', [
         z.object({ mode: z.literal('KEEP') }),
-        z.object({ mode: z.literal('REFUND'), refundedOn: IsoDateSchema, method: z.enum(['CASH', 'BANK', 'CARD']).openapi({ description: 'CARD since 1.535.0-mut1273' }), reference: z.string().max(100).nullable().optional() }),
+        z.object({ mode: z.literal('REFUND'), refundedOn: IsoDateSchema, method: z.enum(['CASH', 'BANK', 'CARD']).openapi({ description: 'CARD since 1.536.0-mut1273' }), reference: z.string().max(100).nullable().optional() }),
       ])
       .optional()
       .openapi({
@@ -8985,7 +8985,7 @@ export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
       card: z
         .object({ last4: z.string().optional(), acquirer: z.enum(CARD_ACQUIRERS).optional(), dealType: z.enum(CARD_DEAL_TYPES).optional(), installments: z.number().int().optional(), approvalCode: z.string().optional() })
         .optional()
-        .openapi({ description: 'MUT-1273: the card payment’s details as sent. Since 1.535.0-mut1273.' }),
+        .openapi({ description: 'MUT-1273: the card payment’s details as sent. Since 1.536.0-mut1273.' }),
     })
     .nullable()
     .openapi({ deprecated: true, description: 'Deprecated since 1.408.0-mut1481: the first of `paymentLines`, kept for older readers.' }),
@@ -9013,7 +9013,7 @@ export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
   customerOrderRef: z.string().nullable().openapi({ description: `MUT-2056: the customer's own order number; null when none (and on every receipt). Since ${ORDER_REF_SINCE}.` }),
   exitTime: z.string().nullable().openapi({ description: `MUT-2143: when a delivery note's goods left (HH:mm); null when not given and on every other type. ${DELIVERY_NOTE_SINCE}` }),
   hasIqr: z.boolean().openapi({ description: 'MUT-2017 (ADR-673): the PDF carries an iQR (a QR with the document\'s own data for the buyer\'s expense app). Decided at issue; false on every document issued before it. Since 1.477.0-mut2005, contract 2.204.0.' }),
-  device: z.object({ id: uuid, number: z.number().int(), name: z.string() }).nullable().openapi({ description: 'MUT-1176: the partner device (a point of sale) that issued it, as it was named then; null for a document a person issued. Since 1.533.0-mut1176.' }),
+  device: z.object({ id: uuid, number: z.number().int(), name: z.string() }).nullable().openapi({ description: 'MUT-1176: the partner device (a point of sale) that issued it, as it was named then; null for a document a person issued. Since 1.534.0-mut1176.' }),
   deliveryNote: DeliveryNoteFactsSchema.nullable().openapi({ description: `MUT-2143 (ADR-639): a delivery note's facts; null for other types. ${DELIVERY_NOTE_SINCE}` }),
   fromQuote: z
     .object({ id: uuid, number: z.number().int(), displayNumber: z.string(), mode: z.enum(['FULL', 'PERCENT', 'AMOUNT']), percent: z.string().nullable(), covers: AmountSchema, outcome: z.enum(['AS_QUOTED', 'NEGOTIATED', 'COUNTER_OFFER']), note: z.string().nullable() })

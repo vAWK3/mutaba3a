@@ -84110,7 +84110,7 @@ export interface components {
                     /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                     maturityOn: string;
                 };
-                /** @description MUT-1273: the card payment’s details as sent. Since 1.535.0-mut1273. */
+                /** @description MUT-1273: the card payment’s details as sent. Since 1.536.0-mut1273. */
                 card?: {
                     last4?: string;
                     /** @enum {string} */
@@ -84177,7 +84177,7 @@ export interface components {
             exitTime: string | null;
             /** @description MUT-2017 (ADR-673): the PDF carries an iQR (a QR with the document's own data for the buyer's expense app). Decided at issue; false on every document issued before it. Since 1.477.0-mut2005, contract 2.204.0. */
             hasIqr: boolean;
-            /** @description MUT-1176: the partner device (a point of sale) that issued it, as it was named then; null for a document a person issued. Since 1.533.0-mut1176. */
+            /** @description MUT-1176: the partner device (a point of sale) that issued it, as it was named then; null for a document a person issued. Since 1.534.0-mut1176. */
             device: {
                 /** Format: uuid */
                 id: string;
@@ -87888,7 +87888,7 @@ export interface components {
              * @description Required except for a receipt
              */
             customerId?: string | null;
-            /** @description MUT-1177: a sale to a walk-in buyer, on an invoice-receipt or a receipt (all fields optional; `{}` is anonymous). No client record is made or listed: the document has `customerId: null` and `customer.walkIn: true`. Not with customerId, skipCustomer, fromEntry, fromQuote, fromRepeat, appliesToDocumentId or projectId (422 FIELD_NOT_ALLOWED_FOR_TYPE, field walkIn), and not on another type. Since 1.534.0-mut1177. */
+            /** @description MUT-1177: a sale to a walk-in buyer, on an invoice-receipt or a receipt (all fields optional; `{}` is anonymous). No client record is made or listed: the document has `customerId: null` and `customer.walkIn: true`. Not with customerId, skipCustomer, fromEntry, fromQuote, fromRepeat, appliesToDocumentId or projectId (422 FIELD_NOT_ALLOWED_FOR_TYPE, field walkIn), and not on another type. Since 1.535.0-mut1177. */
             walkIn?: {
                 name?: string;
                 phone?: string;
@@ -87918,7 +87918,7 @@ export interface components {
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                 refundedOn: string;
                 /**
-                 * @description CARD since 1.535.0-mut1273
+                 * @description CARD since 1.536.0-mut1273
                  * @enum {string}
                  */
                 method: "CASH" | "BANK" | "CARD";
@@ -87935,7 +87935,7 @@ export interface components {
                 reference?: string | null;
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                 receivedOn: string;
-                /** @description MUT-1273: only with method CARD (422 FIELD_NOT_ALLOWED_FOR_TYPE, field payment.card). Since 1.535.0-mut1273. */
+                /** @description MUT-1273: only with method CARD (422 FIELD_NOT_ALLOWED_FOR_TYPE, field payment.card). Since 1.536.0-mut1273. */
                 card?: {
                     last4?: string;
                     /** @enum {string} */
@@ -88160,7 +88160,7 @@ export interface components {
              * @description Required except for a receipt
              */
             customerId?: string | null;
-            /** @description MUT-1177: a sale to a walk-in buyer, on an invoice-receipt or a receipt (all fields optional; `{}` is anonymous). No client record is made or listed: the document has `customerId: null` and `customer.walkIn: true`. Not with customerId, skipCustomer, fromEntry, fromQuote, fromRepeat, appliesToDocumentId or projectId (422 FIELD_NOT_ALLOWED_FOR_TYPE, field walkIn), and not on another type. Since 1.534.0-mut1177. */
+            /** @description MUT-1177: a sale to a walk-in buyer, on an invoice-receipt or a receipt (all fields optional; `{}` is anonymous). No client record is made or listed: the document has `customerId: null` and `customer.walkIn: true`. Not with customerId, skipCustomer, fromEntry, fromQuote, fromRepeat, appliesToDocumentId or projectId (422 FIELD_NOT_ALLOWED_FOR_TYPE, field walkIn), and not on another type. Since 1.535.0-mut1177. */
             walkIn?: {
                 name?: string;
                 phone?: string;
@@ -88181,7 +88181,7 @@ export interface components {
                 reference?: string | null;
                 /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                 receivedOn: string;
-                /** @description MUT-1273: only with method CARD (422 FIELD_NOT_ALLOWED_FOR_TYPE, field payment.card). Since 1.535.0-mut1273. */
+                /** @description MUT-1273: only with method CARD (422 FIELD_NOT_ALLOWED_FOR_TYPE, field payment.card). Since 1.536.0-mut1273. */
                 card?: {
                     last4?: string;
                     /** @enum {string} */

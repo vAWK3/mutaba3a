@@ -93,6 +93,16 @@ describe('pair, issue, revoke (AC 1, AC 2)', () => {
     expect(own).toMatchObject({ number: 2, device: null });
   });
 
+  it('sells to a walk-in buyer: no client, and the Owed goes to the hidden one (MUT-1177)', async () => {
+    const h = make();
+    const w = await shop(h);
+    const d = await device(h, w);
+    const res = await issue(h, d.auth, sale(h, { docType: 'TAX_INVOICE_RECEIPT', walkIn: { name: 'Sami' } }));
+    expect(res.status, await res.clone().text()).toBe(201);
+    expect(await read(res)).toMatchObject({ customerId: null, customer: { walkIn: true, name: 'Sami' } });
+    expect((await read(await h.app.request('/v1/receivables', { headers: w.on }))).items).toEqual([expect.objectContaining({ walkIn: true })]);
+  });
+
   it('takes only a sale: another type, an entry, or a number typed by hand is refused, not ignored', async () => {
     const h = make();
     const w = await shop(h);
