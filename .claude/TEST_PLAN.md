@@ -7171,3 +7171,8 @@ MUT-1752: `partner-scopes.test.ts` (the exact table; a scope of another app refu
 
 ## MUT-1287 ledger reports (2026-12-23)
 - `routes-gl-reports.test.ts`: periods, the four reports agree, card paging, CSV and PDF in ar/en/he, refusals, cash view.
+
+## MUT-1284: books check against the books
+- `server/src/__tests__/routes-gl-books-check.test.ts`: no books, clean books, R22/R23/R24/R26 on seeded gaps, apply and undo of R23. The posting store contract (memory and Postgres) audits a month of everything and finds no control, sync or orphan gap. R25 has no source until MUT-1290.
+- QA `books-check.ledger-gap` is manual: no seed for the books in qa/ yet.
+

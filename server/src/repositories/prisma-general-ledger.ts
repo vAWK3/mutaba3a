@@ -1,5 +1,6 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { ChartChange, ChartSnapshot, GeneralLedgerRepository } from '../general-ledger/records.js';
+import { auditLedger } from '../general-ledger/audit.js';
 import { syncSources } from '../general-ledger/engine.js';
 import type { Posting } from '../general-ledger/journal.js';
 import { getGlEntry, glReportLines, listGlEntries, prismaJournalTx, prismaManualTx } from './prisma-gl-journal.js';
@@ -47,6 +48,11 @@ export function prismaGeneralLedger(client: () => PrismaClient, postingOf: () =>
     getEntry: (organizationId, id) => getGlEntry(client(), organizationId, id),
     reportLines: (organizationId, filter) => glReportLines(client(), organizationId, filter),
     manual: (_organizationId, work) => client().$transaction((tx) => work(prismaManualTx(tx))),
+    async audit(organizationId) {
+      const posting = postingOf();
+      // Reads only, outside a transaction: a long check must not hold a posting up, and a row written meanwhile shows next run.
+      return posting ? auditLedger(prismaJournalTx(client()), posting(client()), organizationId) : null;
+    },
     async sync(organizationId, refs, options) {
       const posting = postingOf();
       if (!posting) return { posted: [], withoutRate: [] };

@@ -1,10 +1,14 @@
 ## 2026-12-23 - MUT-1176: partner apps' paired devices, first for Sondok's points of sale (ADR-518 d3, ADR-737, epic MUT-1175), dark behind `ISSUING_DEVICES`
-- What: an owner pairs a device to one profile with a code (8 characters, 10 minutes, one use); the device gets a token (`mid_…`) and issues invoice-receipts and receipts through the same `issueOne` as the portal. The document keeps the device's id, number and name; the uniform file's 1233 says `POS-<number>`. Audit actor and usage door `DEVICE`. API 1.533.0-mut1176.
+- What: an owner pairs a device to one profile with a code (8 characters, 10 minutes, one use); the device gets a token (`mid_…`) and issues invoice-receipts and receipts through the same `issueOne` as the portal. The document keeps the device's id, number and name; the uniform file's 1233 says `POS-<number>`. Audit actor and usage door `DEVICE`. API 1.534.0-mut1176.
 - A device acts as the owner who paired it, on that profile only. It opens three routes and nothing else (`issuingDevice` in the contract), through a listed set of store methods. It stops at once when the owner ends it, loses the profile, closes or is disabled, turns two-step off (where issuing needs it), when the app is disconnected, after 90 days unused, or after a year.
 - Its Idempotency-Key is its own: the same key from another device or from the owner is another document.
 - Owner routes `/v1/profiles/{profileId}/devices`; no screen yet (MUT-1291), so the operator pairs with `npm run partner:device`.
 - Migrations: mut1176_device_actor (enum value, can't be rolled back), mut1176_partner_devices.
 - Files: server/src/platform/devices/, server/src/routes/issuing.ts, server/src/auth/{middleware,store-guard}.ts, server/src/repositories/{prisma,memory}-partner-devices.ts, server/src/scripts/partner-device.ts, server/infrastructure/terraform/.
+## 2026-12-23 - MUT-1284: books check against the books (epic MUT-1277), dark behind `GENERAL_LEDGER`
+- What: Books check R22–R26 (`books-check/rules/ledger-rules.ts`, reading `general-ledger/audit.ts`), engine version 10. R23 "Books out of date" has a fix that posts the record again (`RESYNC_SOURCE`, not undoable). Actions `RESYNC_SOURCE`, `OPEN_LEDGER`. Portal rows under "Books". Contract 2.241.0, API 1.533.0-mut1284. No migration.
+- Why: find gaps in the books before a month is closed.
+- The ticket named these R16–R20; those ids were taken.
 ## 2026-12-23 - MUT-2423: analytics contract 2.240.0, `brand_logo_changed` (phone)
 - What: the phone counts a logo added, replaced, removed or restored on a business (`action`, `place`, `shrunk`). No route changed: the phone uses the existing `/v1/issuer/logo`.
 - Files: docs/analytics/events.json, scripts/__tests__/analytics-taxonomy.test.ts.

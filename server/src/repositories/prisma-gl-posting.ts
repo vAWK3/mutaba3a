@@ -13,7 +13,20 @@ type Tx = Prisma.TransactionClient;
 const OLDEST = [{ createdAt: 'asc' }, { id: 'asc' }] as const satisfies Prisma.PaymentAllocationOrderByWithRelationInput[];
 
 function prismaRecordFinder(tx: Tx): RecordFinder {
+  const ids = async (types: readonly SourceType[], rows: Promise<Array<{ id: string }>>) => (await rows).flatMap(({ id }) => types.map((type) => ({ type, id })));
   return {
+    async refs(organizationId) {
+      const args = { where: { organizationId }, select: { id: true } } as const;
+      const lists = [
+        () => ids(['receivable', 'receivable_write_off'], tx.receivable.findMany(args)), () => ids(['receivable_credit'], tx.receivableCredit.findMany(args)),
+        () => ids(['payment'], tx.payment.findMany(args)), () => ids(['refund'], tx.refund.findMany(args)), () => ids(['expense'], tx.expense.findMany(args)),
+        () => ids(['bill'], tx.bill.findMany(args)), () => ids(['bill_payment'], tx.billPayment.findMany(args)), () => ids(['supplier_credit'], tx.supplierCredit.findMany(args)),
+        () => ids(['conversion'], tx.conversion.findMany(args)), () => ids(['cheque'], tx.cheque.findMany(args)), () => ids(['receipt_invoice'], tx.issuedDocument.findMany(args)),
+      ];
+      const refs = [];
+      for (const list of lists) refs.push(...(await list()));
+      return refs;
+    },
     receivable: (organizationId, id) => tx.receivable.findFirst({ where: { id, organizationId, deletedAt: null } }),
     payment: (organizationId, id) => tx.payment.findFirst({ where: { id, organizationId } }),
     allocations: (organizationId, by) => tx.paymentAllocation.findMany({ where: { organizationId, ...by }, orderBy: [...OLDEST] }),

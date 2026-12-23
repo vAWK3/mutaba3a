@@ -1,4 +1,5 @@
 import { assertNotPostedByBill } from '../bills/posted.js';
+import type { SourceType } from '../general-ledger/journal.js';
 import { assertOpenPeriod } from '../close/period.js';
 import { ApiError } from '../errors.js';
 import { MAX_RECEIPTS_PER_EXPENSE } from '../expenses/compose.js';
@@ -30,7 +31,7 @@ export const FIX_ALL_RULES: ReadonlySet<string> = new Set(['R1', 'R2', 'R5']);
 export type ApplyStore = Pick<LedgerStore, 'booksCheck' | 'expenseReceipts' | 'expenses' | 'vendors' | 'audit' | 'organizations' | 'memberships'> & { paymentAccounts?: Pick<LedgerStore['paymentAccounts'], 'getById'> };
 
 /** MUT-1795, MUT-1804: findings whose fix opens a screen; their fingerprint is their own parts, so they are refused before the freshness read. */
-const OPEN_ONLY: ReadonlySet<string> = new Set(['OPEN_NEEDS_RECEIPT', 'REVIEW_STATEMENT_ROW', 'REVIEW_EXPENSE_STATEMENT', 'REVIEW_CHEQUE', 'ADD_CHEQUE_IMAGE']);
+const OPEN_ONLY: ReadonlySet<string> = new Set(['OPEN_NEEDS_RECEIPT', 'REVIEW_STATEMENT_ROW', 'REVIEW_EXPENSE_STATEMENT', 'REVIEW_CHEQUE', 'ADD_CHEQUE_IMAGE', 'OPEN_LEDGER']);
 
 export interface ApplyContext {
   store: ApplyStore;
@@ -38,6 +39,8 @@ export interface ApplyContext {
   userId: string;
   now: Date;
   requestId: string | null;
+  /** MUT-1284: the books, beneath the guard; absent while GENERAL_LEDGER is off. */
+  ledger?: Pick<LedgerStore['generalLedger'], 'sync'> | null;
 }
 
 export interface Applied {
@@ -256,6 +259,13 @@ async function runAction(ctx: ApplyContext, finding: BooksCheckFindingRecord): P
       case 'KEEP_ONE_OF_PAIR':
         steps.push(await keepOneOfPair(ctx, finding));
         break;
+      case 'RESYNC_SOURCE': {
+        if (!ctx.ledger) throw notApplicable(finding.action);
+        // A closed month refuses as PERIOD_CLOSED; a record with no rate stays out, and the finding stays open.
+        const { withoutRate } = await ctx.ledger.sync(ctx.organizationId, [{ type: String(args.sourceType) as SourceType, id: String(args.sourceId) }], { at: ctx.now });
+        if (withoutRate.length > 0) throw new ApiError('CONFLICT', 'No exchange rate is stored for this record yet', { reason: 'NO_RATE' });
+        break;
+      }
       default:
         throw notApplicable(finding.action);
     }
@@ -289,7 +299,8 @@ function audit(ctx: ApplyContext, action: string, entityId: string, metadata: Re
 async function applyOne(ctx: ApplyContext, finding: BooksCheckFindingRecord, fixAllId: string | null): Promise<Applied> {
   if (finding.status !== 'OPEN') throw stale('NOT_OPEN');
   if (OPEN_ONLY.has(finding.action)) throw notApplicable(finding.action);
-  await assertFresh(ctx, finding);
+  // MUT-1284: posting a record again changes nothing when it is already in step, so it needs no freshness read.
+  if (finding.action !== 'RESYNC_SOURCE') await assertFresh(ctx, finding);
   const steps = await runAction(ctx, finding);
   if (!(await ctx.store.booksCheck.markApplied(finding.id, { at: ctx.now, userId: ctx.userId, inverse: steps, fixAllId }))) {
     // Applied twice at once: the other one won; this one's writes go back.
@@ -464,6 +475,8 @@ async function undoStep(ctx: ApplyContext, step: BooksCheckUndoStep): Promise<'d
 /** Undo one applied finding's steps, newest first; the first record that moved since stops it (`reason`). */
 async function undoOne(ctx: ApplyContext, finding: BooksCheckFindingRecord): Promise<{ undone: true } | { undone: false; reason: string }> {
   if (finding.status !== 'APPLIED') return { undone: false, reason: 'NOT_APPLIED' };
+  // MUT-1284: an entry in the books is never taken back.
+  if (finding.action === 'RESYNC_SOURCE') return { undone: false, reason: 'NOT_APPLIED' };
   const steps = (await ctx.store.booksCheck.inverseOf(finding.id)) ?? [];
   // MUT-1364: a step in another profile is undone only by someone who owns that profile now.
   for (const id of new Set(steps.flatMap((s) => (s.organizationId && s.organizationId !== ctx.organizationId ? [s.organizationId] : [])))) {
