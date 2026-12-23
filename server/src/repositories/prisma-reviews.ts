@@ -257,8 +257,8 @@ export function prismaReviews(db: () => PrismaClient): ReviewRepository {
 
     setReviewer: async ({ userId, at, event }) =>
       db().$transaction(async (tx) => {
-        // A second grant keeps the first time.
-        const changed = at ? await tx.$executeRaw`UPDATE "users" SET "reviewerAt" = COALESCE("reviewerAt", ${at}) WHERE id = ${userId}::uuid` : (await tx.user.updateMany({ where: { id: userId }, data: { reviewerAt: null } })).count;
+        // A second grant keeps the first time. A raw Date binds as timestamptz: store it as UTC, whatever the session's TimeZone.
+        const changed = at ? await tx.$executeRaw`UPDATE "users" SET "reviewerAt" = COALESCE("reviewerAt", (${at}::timestamptz AT TIME ZONE 'UTC')) WHERE id = ${userId}::uuid` : (await tx.user.updateMany({ where: { id: userId }, data: { reviewerAt: null } })).count;
         if (changed === 0) return false;
         await tx.reviewEvent.create({ data: eventData(event) });
         return true;
@@ -279,7 +279,7 @@ export function prismaReviews(db: () => PrismaClient): ReviewRepository {
 
     markSeen: async ({ itemId, userId, at }) => {
       await db().$executeRaw`
-        INSERT INTO "support_thread_reads" ("threadId", "userId", "seenAt") VALUES (${itemId}::uuid, ${userId}::uuid, ${at})
+        INSERT INTO "support_thread_reads" ("threadId", "userId", "seenAt") VALUES (${itemId}::uuid, ${userId}::uuid, (${at}::timestamptz AT TIME ZONE 'UTC'))
         ON CONFLICT ("threadId", "userId") DO UPDATE SET "seenAt" = GREATEST("support_thread_reads"."seenAt", EXCLUDED."seenAt")`;
     },
 
