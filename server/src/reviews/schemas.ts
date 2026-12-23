@@ -73,7 +73,12 @@ export const OperatorReviewSchema = ReviewDetailSchema.extend({
 
 export const ReviewListSchema = z.object({ items: z.array(ReviewSummarySchema), nextCursor: z.string().nullable() }).openapi('ReviewList');
 export const OperatorReviewListSchema = z
-  .object({ items: z.array(ReviewSummarySchema.extend({ ticketKey: z.string().nullable(), reviewerUserId: z.string().uuid().nullable() })), nextCursor: z.string().nullable() })
+  .object({
+    items: z.array(ReviewSummarySchema.extend({ ticketKey: z.string().nullable(), reviewerUserId: z.string().uuid().nullable() })),
+    nextCursor: z.string().nullable(),
+    /** Operator console only: until when the passkey step-up lets its writes through (null: the next write asks). */
+    stepUpUntil: z.string().datetime().nullable().optional(),
+  })
   .openapi('OperatorReviewList');
 
 export const NewReviewSchema = z
@@ -111,7 +116,11 @@ export const ReviewerProfileSchema = z
 export const ReviewerProfileRequestSchema = z.object({ names: ReviewTextSchema, titles: ReviewTextSchema.nullable().optional() }).openapi('ReviewerProfileRequest');
 
 export const ReviewerRosterSchema = z
-  .object({ reviewers: z.array(z.object({ userId: z.string().uuid(), name: z.string().nullable(), email: z.string().nullable(), reviewerAt: z.string().datetime(), profile: ReviewerProfileSchema.nullable(), open: z.number().int() })) })
+  .object({
+    reviewers: z.array(z.object({ userId: z.string().uuid(), name: z.string().nullable(), email: z.string().nullable(), reviewerAt: z.string().datetime(), profile: ReviewerProfileSchema.nullable(), open: z.number().int() })),
+    /** Until when the passkey step-up lets a grant or removal through (null: the next one asks). */
+    stepUpUntil: z.string().datetime().nullable(),
+  })
   .openapi('ReviewerRoster');
 
 export const ApprovedReviewSchema = z
