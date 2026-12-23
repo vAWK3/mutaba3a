@@ -1,10 +1,7 @@
 import type { CollectionPushLogRepository } from '../collections/push.js';
 import type { EntitlementRepository } from '../platform/entitlements/records.js';
-<<<<<<< HEAD
 import type { DueWebhook } from '../platform/webhooks/records.js';
-=======
 import type { IssuedDayCloseRepository } from '../issuing/day-close-records.js';
->>>>>>> origin/mac-main
 import type { PartnerDeviceRepository } from '../platform/devices/records.js';
 import type { HomeDismissalRepository } from '../home/dismissals.js';
 import type { SiteAcquisition } from '../analytics/site-acquisition.js';
