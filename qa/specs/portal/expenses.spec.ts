@@ -5,7 +5,7 @@ import { switchLanguage } from '../../support/you';
 import { stubBill } from '../../support/billsApi';
 import { CREDIT_BILL, CREDIT_PARTY, OTHER_BILL, PROFILE as REVIEW_PROFILE, REVIEW, ReviewApi } from '../../support/reviewApi';
 import { ADDRESS as VAT_ADDRESS, PROFILE as VAT_PROFILE, VatAtRiskApi } from '../../support/vatAtRiskApi';
-import { FakeApi, STORAGE, apiError, category, ceilingOf, daysAfter, expense, libraryReceipt, project, todayInJerusalem, dmy } from '../../support/portalApi';
+import { FakeApi, STORAGE, apiError, category, ceilingOf, daysAfter, expense, libraryReceipt, project, todayInJerusalem, dmy, type FakeApiSeed } from '../../support/portalApi';
 
 /**
  * Expenses in the portal (MUT-44): the list, the Record/Edit expense drawer and
@@ -1504,5 +1504,144 @@ test('Assign to a customer: on shows the customer; off says it is removed and sa
   await step('Save: the customer and matter are sent as null', async () => {
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect.poll(() => api.last('PATCH', /^\/v1\/expenses\//)?.body).toMatchObject({ customerId: null, projectId: null });
+  });
+});
+
+/**
+ * MUT-1652 (MUT-1650 D5-D8): a business profile's Documents, Needs receipt and Without receipt. The three reads and
+ * writes the FakeApi lacks are stubbed over the same expense objects it lists, so a mark moves a row as the server does.
+ */
+const NOUR_WITH_BILLS: StubProfile = { ...office(OFFICE_A, 'Nour Studio'), bills: true };
+type Spent = ReturnType<typeof expense>;
+type Backed = Spent & { backing: { state: string; documents: { receiptId: string; kind: string }[]; proof: boolean; vatDeductible: boolean; awaiting: 'NEEDS_RECEIPT' | null }; waived?: boolean };
+const backed = (n: number, vendor: string, amount: string, documented: boolean, extra: Partial<Spent> & { waived?: boolean } = {}): Backed => ({
+  ...expense(n, { amount, vendor, title: vendor, categoryId: travel.id, occurredOn: `2026-11-0${n}` }),
+  backing: { state: 'PAID', documents: documented ? [{ receiptId: 'c0000000-0000-4000-8000-000000000001', kind: 'TAX_INVOICE_RECEIPT' }] : [], proof: documented, vatDeductible: false, awaiting: documented || extra.waived ? null : 'NEEDS_RECEIPT' },
+  ...extra,
+});
+async function documentWorld(expenses: Backed[], extra: Partial<FakeApiSeed> = {}) {
+  const api = new FakeApi({ profiles: [NOUR_WITH_BILLS], categories: [travel], extraFeatures: ['business_terms'], expenses, ...extra });
+  const mark = (ids: string[], waived: boolean) => {
+    for (const x of expenses.filter((e) => ids.includes(e.id))) Object.assign(x, { waived, backing: { ...x.backing, awaiting: waived ? null : 'NEEDS_RECEIPT' } });
+    return ids;
+  };
+  await api.stub('**/v1/expenses/without-receipt', (route) => {
+    const items = expenses.filter((x) => x.waived);
+    const currencies = [...new Set(items.map((x) => x.currency))].map((currency) => {
+      const mine = items.filter((x) => x.currency === currency);
+      const minor = (rows: Backed[]) => rows.reduce((sum, x) => sum + Math.round(Number(x.amount) * 100), 0);
+      const categories = [...new Set(mine.map((x) => x.categoryId))]
+        .map((categoryId) => ({ categoryId, rows: mine.filter((x) => x.categoryId === categoryId) }))
+        .sort((a, b) => Number(a.categoryId === null) - Number(b.categoryId === null) || minor(b.rows) - minor(a.rows))
+        .map(({ categoryId, rows }) => ({ categoryId, totalMinor: String(minor(rows)), count: rows.length, share: Math.round((minor(rows) / minor(mine)) * 100) }));
+      return { currency, total: (minor(mine) / 100).toFixed(2), count: mine.length, categories };
+    });
+    return route.fulfill({ json: { currencies, items, nextCursor: null } });
+  });
+  await api.stub('**/v1/expenses/needs-receipt/waive-month', (route) => {
+    const { month } = route.request().postDataJSON() as { month: string };
+    return route.fulfill({ json: { ids: mark(expenses.filter((x) => x.occurredOn.startsWith(month) && x.backing.awaiting === 'NEEDS_RECEIPT').map((x) => x.id), true) } });
+  });
+  await api.stub('**/v1/expenses/needs-receipt/unwaive', (route) => route.fulfill({ json: { ids: mark((route.request().postDataJSON() as { ids: string[] }).ids, false) } }));
+  return api;
+}
+const expensePages = (page: Page) => page.getByRole('navigation', { name: 'Expenses pages' });
+
+test('A business profile’s Expenses keeps the documented ones; the rest wait in Needs receipt', { tag: '@portal.expenses.document-first' }, async ({ page, step }) => {
+  const documented = backed(1, 'Paz fuel', '120.00', true);
+  const bare = backed(2, 'Corner cafe', '30.00', false);
+  const personal: StubProfile = { ...office(OFFICE_B, 'Home'), type: 'PERSONAL' };
+  const api = await documentWorld([documented, bare], { profiles: [NOUR_WITH_BILLS, personal] });
+  const rows = page.getByTestId('expense-document-row');
+
+  await step('Record one expense with a receipt and one without, then open Expenses › Documents', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses`);
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText('Paz fuel');
+    expect(api.last('GET', /^\/v1\/expenses$/)?.query.get('receipt')).toBe('with');
+  });
+  await step('Open Needs receipt: only the one without a receipt is listed', async () => {
+    await expensePages(page).getByRole('link', { name: /Needs receipt/ }).click();
+    await expect(page.getByTestId('needs-receipt-row')).toHaveCount(1);
+    await expect(page.getByTestId('needs-receipt-row')).toContainText('Corner cafe');
+  });
+  await step('Switch to a personal profile and open Expenses: every expense, no Without receipt row', async () => {
+    await page.goto(`/p/${OFFICE_B}/expenses`);
+    const table = page.getByRole('table', { name: 'Expenses' });
+    await expect(table).toContainText('Paz fuel');
+    await expect(table).toContainText('Corner cafe');
+    await expect(page.getByTestId('bucket-row-expense')).toHaveCount(0);
+  });
+});
+
+test('A whole Needs receipt month is marked No receipt, and Undo brings it back', { tag: '@portal.expenses.no-receipt-month' }, async ({ page, step }) => {
+  const expenses = [backed(1, 'Corner cafe', '30.00', false), backed(2, 'Kiosk', '20.00', false)];
+  const api = await documentWorld(expenses);
+  const rows = page.getByTestId('needs-receipt-row');
+
+  await step('Open Expenses › Needs receipt with two November expenses', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses`);
+    await expensePages(page).getByRole('link', { name: /Needs receipt/ }).click();
+    await expect(rows).toHaveCount(2);
+  });
+  await step('Choose Without receipt this month on November', async () => {
+    await page.getByTestId('needs-month-waive-2026-11').click();
+    await expect(page.getByTestId('toast-live')).toHaveText(/2 marked Without receipt/);
+    expect(api.last('POST', /^\/v1\/expenses\/needs-receipt\/waive-month$/)?.body).toEqual({ month: '2026-11' });
+  });
+  await step('Open Expenses › Documents: Without receipt is the last row, with its count and total', async () => {
+    await expensePages(page).getByRole('link', { name: /Documents/ }).click();
+    const bucket = page.getByTestId('bucket-row-expense');
+    await expect(bucket).toContainText('Without receipt');
+    await expect(bucket).toContainText('2 expenses');
+    await expect(bucket).toContainText('50.00');
+    await expect(page.locator('[data-testid="expense-document-row"], [data-testid="bucket-row-expense"]').last()).toHaveAttribute('data-testid', 'bucket-row-expense');
+  });
+  await step('Choose Undo on the toast: the rows are back in Needs receipt', async () => {
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(() => api.last('POST', /^\/v1\/expenses\/needs-receipt\/unwaive$/)?.body).toEqual({ ids: expenses.map((x) => x.id) });
+    await expensePages(page).getByRole('link', { name: /Needs receipt/ }).click();
+    await expect(rows).toHaveCount(2);
+  });
+});
+
+test('The Without receipt row opens a drawer by currency and category, and a row goes back', { tag: '@portal.expenses.without-receipt-drawer' }, async ({ page, step }) => {
+  const expenses = [
+    backed(1, 'Corner cafe', '30.00', false, { waived: true }),
+    backed(2, 'Kiosk', '10.00', false, { waived: true, categoryId: null }),
+    backed(3, 'Cloud host', '12.00', false, { waived: true, currency: 'USD' }),
+  ];
+  const api = await documentWorld(expenses);
+  const drawer = page.getByRole('dialog', { name: 'Without receipt' });
+  const byCategory = drawer.getByRole('region', { name: 'By category' });
+
+  await step('With expenses marked No receipt in ILS and USD, open Expenses › Documents', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses`);
+    await expect(page.getByTestId('bucket-row-expense')).toContainText('3 expenses');
+  });
+  await step('Open the Without receipt row', async () => {
+    await page.getByTestId('bucket-row-expense').click();
+    await expect(page).toHaveURL(/withoutReceipt=(1|true)/);
+    await expect(drawer.getByRole('tablist', { name: 'Currency' })).toBeVisible();
+    await expect(drawer).toContainText('40.00');
+    await expect(drawer).toContainText('2 expenses');
+    await expect(byCategory).toContainText('75%');
+    await expect(byCategory).toContainText('25%');
+    await expect(byCategory).toContainText(/Travel[\s\S]*No category/);
+  });
+  await step('Switch to USD, then back to ILS', async () => {
+    await drawer.getByRole('tab', { name: 'USD' }).click();
+    await expect(drawer).toContainText('12.00');
+    await expect(drawer).toContainText('1 expense');
+    await drawer.getByRole('tab', { name: 'ILS' }).click();
+    await expect(drawer).toContainText('40.00');
+  });
+  await step('Choose Needs receipt on one expense: it is back in Needs receipt', async () => {
+    await page.getByTestId(`bucket-expense-${expenses[0]!.id}`).getByRole('button', { name: 'Needs receipt' }).click();
+    await expect(page.getByTestId('toast-live')).toHaveText(/Back in Needs receipt/);
+    expect(api.last('POST', /^\/v1\/expenses\/needs-receipt\/unwaive$/)?.body).toEqual({ ids: [expenses[0]!.id] });
+    await drawer.getByRole('button', { name: 'Close' }).click();
+    await expensePages(page).getByRole('link', { name: /Needs receipt/ }).click();
+    await expect(page.getByTestId('needs-receipt-row')).toContainText('Corner cafe');
   });
 });

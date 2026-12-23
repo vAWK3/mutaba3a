@@ -443,13 +443,14 @@ test('Your categories: Farm & livestock, remove one, add one, Next, and the expe
     await page.getByRole('button', { name: 'Farm & livestock' }).click();
     await expect(page.getByRole('region', { name: 'Animals' })).toBeVisible();
   });
-  await step('Remove Office Rent (struck, Undo shows) and add Stationery under Workplace', async () => {
-    await page.getByRole('button', { name: 'Remove: Office Rent' }).click();
+  await step('Office Rent is already off for a farm; remove Utilities (struck, Undo shows) and add Stationery under Workplace', async () => {
     await expect(page.getByRole('button', { name: 'Undo: Office Rent' })).toBeVisible();
+    await page.getByRole('button', { name: 'Remove: Utilities' }).click();
+    await expect(page.getByRole('button', { name: 'Undo: Utilities' })).toBeVisible();
     await page.getByRole('region', { name: 'Workplace' }).getByRole('button', { name: '+ Add' }).click();
     await page.getByRole('textbox', { name: 'Name' }).fill('Stationery');
     await page.keyboard.press('Enter');
-    await expect(page.getByText('Stationery')).toBeVisible();
+    await expect(page.getByText('Stationery', { exact: true })).toBeVisible();
   });
   await step('Next writes the review; Get started shows the row ticked', async () => {
     await page.getByRole('button', { name: 'Next' }).click();
@@ -473,7 +474,9 @@ test('Your categories can be skipped in one tap and leaves the standard list', {
     await reachHome(page);
   });
   await step('The standard list is untouched and the Get started row stays', async () => {
-    const list = (await (await page.request.get('/v1/expense-categories')).json()) as { items: Array<{ name: string }> };
+    const me = (await (await page.request.get('/v1/me')).json()) as { profiles: Array<{ id: string; isPersonalDefault: boolean }> };
+    const headers = { 'x-mutaba3a-profile': me.profiles.find((p) => !p.isPersonalDefault)!.id };
+    const list = (await (await page.request.get('/v1/expense-categories', { headers })).json()) as { items: Array<{ name: string }> };
     expect(list.items.some((c) => c.name === 'Office Rent')).toBe(true);
     expect((await stepsOf(page)).steps.find((s) => s.id === 'categories')?.done).toBe(false);
   });
