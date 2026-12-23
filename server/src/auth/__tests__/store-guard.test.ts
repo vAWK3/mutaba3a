@@ -357,7 +357,7 @@ describe('STORE_ACCESS', () => {
       'mailMeasurement.openConversions',
       'mailMeasurement.prune',
       'mailMeasurement.recordClick',
-      'mailMeasurement.recordSend',
+      'mailMeasurement.recordMailSend',
       'mailMeasurement.sendOf',
       'mailMeasurement.sentFeatures',
       // MUT-595: Sign in with Malafat runs on public routes, unguarded.

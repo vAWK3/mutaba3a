@@ -44,10 +44,10 @@ export function describeLedgerStoreMailMeasurementContract(name: string, makeSto
       const store = await makeStore();
       const user = await personIn(store);
       const send = sendTo(user.id, unique(), { feature: 'scan' });
-      expect(await store.mailMeasurement.recordSend(send)).toBe(true);
-      expect(await store.mailMeasurement.recordSend({ ...send, campaign: 'other' })).toBe(false);
+      expect(await store.mailMeasurement.recordMailSend(send)).toBe(true);
+      expect(await store.mailMeasurement.recordMailSend({ ...send, campaign: 'other' })).toBe(false);
       expect(await store.mailMeasurement.sendOf(send.id)).toEqual({ ...send, convertedAt: null, conversionClosedAt: null, optedOutAt: null });
-      expect(await store.mailMeasurement.recordSend(sendTo(crypto.randomUUID(), unique()))).toBe(false);
+      expect(await store.mailMeasurement.recordMailSend(sendTo(crypto.randomUUID(), unique()))).toBe(false);
       expect(await store.mailMeasurement.sendOf(crypto.randomUUID())).toBeNull();
     });
 
@@ -56,7 +56,7 @@ export function describeLedgerStoreMailMeasurementContract(name: string, makeSto
       const user = await personIn(store);
       const mail = unique();
       const send = sendTo(user.id, mail);
-      await store.mailMeasurement.recordSend(send);
+      await store.mailMeasurement.recordMailSend(send);
       const click = (linkId: string, prefetch: boolean, ms: number) => store.mailMeasurement.recordClick({ sendId: send.id, linkId, at: later(ms), prefetch });
       expect(await click('1', true, 1_000)).toBe('new');
       expect(await click('1', true, 2_000)).toBe('repeat');
@@ -74,7 +74,7 @@ export function describeLedgerStoreMailMeasurementContract(name: string, makeSto
       const user = await personIn(store);
       const mail = unique();
       const [a, b, c, plain] = [sendTo(user.id, mail, { feature: 'scan' }), sendTo(user.id, mail, { feature: 'portal' }), sendTo(user.id, mail, { feature: 'claude' }), sendTo(user.id, mail)];
-      for (const send of [a, b, c, plain]) await store.mailMeasurement.recordSend(send);
+      for (const send of [a, b, c, plain]) await store.mailMeasurement.recordMailSend(send);
       expect((await openOf(store, mail)).map((s) => s.id).sort()).toEqual([a.id, b.id, c.id].sort());
       expect(await store.mailMeasurement.markConverted(a.id, later(DAY))).toBe(true);
       expect(await store.mailMeasurement.markConverted(a.id, later(2 * DAY))).toBe(false);
@@ -92,8 +92,8 @@ export function describeLedgerStoreMailMeasurementContract(name: string, makeSto
       const store = await makeStore();
       const mail = unique();
       const [bounced, left, leftLate, switchedOff] = [await personIn(store), await personIn(store), await personIn(store), await personIn(store)];
-      for (const user of [bounced, left, leftLate, switchedOff]) await store.mailMeasurement.recordSend(sendTo(user.id, mail));
-      await store.mailMeasurement.recordSend(sendTo(left.id, mail, { campaign: '2033-02', sentAt: later(30 * DAY) }));
+      for (const user of [bounced, left, leftLate, switchedOff]) await store.mailMeasurement.recordMailSend(sendTo(user.id, mail));
+      await store.mailMeasurement.recordMailSend(sendTo(left.id, mail, { campaign: '2033-02', sentAt: later(30 * DAY) }));
       await store.email.suppress({ email: bounced.email, reason: 'HARD_BOUNCE', eventId: unique(), at: later(60_000) });
       const no = (userId: string, source: 'unsubscribe' | 'settings', at: Date) => store.consents.recordWithHistory({ userId, consentId: 'marketing_email', version: 1, choice: 'no', source, surface: 'email', at });
       await no(left.id, 'unsubscribe', later(2 * DAY));
@@ -111,7 +111,7 @@ export function describeLedgerStoreMailMeasurementContract(name: string, makeSto
       const [stopped, tooLate] = [await personIn(store), await personIn(store)];
       const first = sendTo(stopped.id, mail, { campaign: '2033-W01' });
       const last = sendTo(stopped.id, mail, { campaign: '2033-W02', sentAt: later(7 * DAY) });
-      for (const send of [first, last, sendTo(stopped.id, unique(), { sentAt: later(8 * DAY) }), sendTo(tooLate.id, mail, { campaign: '2033-W01' })]) await store.mailMeasurement.recordSend(send);
+      for (const send of [first, last, sendTo(stopped.id, unique(), { sentAt: later(8 * DAY) }), sendTo(tooLate.id, mail, { campaign: '2033-W01' })]) await store.mailMeasurement.recordMailSend(send);
       await store.mailMeasurement.markOptedOut({ userId: stopped.id, mail, at: later(9 * DAY) });
       await store.mailMeasurement.markOptedOut({ userId: stopped.id, mail, at: later(10 * DAY) });
       await store.mailMeasurement.markOptedOut({ userId: tooLate.id, mail, at: later(8 * DAY) });
@@ -129,7 +129,7 @@ export function describeLedgerStoreMailMeasurementContract(name: string, makeSto
       const old = sendTo(user.id, mail, { sentAt: new Date('2001-01-01T00:00:00Z') });
       const kept = sendTo(user.id, mail, { sentAt: new Date('2001-03-01T00:00:00Z') });
       for (const send of [old, kept]) {
-        await store.mailMeasurement.recordSend(send);
+        await store.mailMeasurement.recordMailSend(send);
         await store.mailMeasurement.recordClick({ sendId: send.id, linkId: '1', at: send.sentAt, prefetch: false });
       }
       expect(await store.mailMeasurement.prune(new Date('2001-02-01T00:00:00Z'))).toBe(1);
@@ -142,7 +142,7 @@ export function describeLedgerStoreMailMeasurementContract(name: string, makeSto
       const store = await makeStore();
       const user = await personIn(store);
       const send = sendTo(user.id, unique());
-      await store.mailMeasurement.recordSend(send);
+      await store.mailMeasurement.recordMailSend(send);
       await store.mailMeasurement.recordClick({ sendId: send.id, linkId: '1', at: later(DAY), prefetch: false });
       const session = await store.sessions.create({ userId: user.id, tokenDigest: unique().padEnd(64, '0'), kind: 'cookie', at: T0, idleExpiresAt: later(DAY), absoluteExpiresAt: later(DAY), userAgent: null });
       await store.users.requestClosure({ userId: user.id, at: T0, deleteAfter: closureDeadline(T0), endedSubscriptionIds: [], exceptSessionId: session.id, audit: [] });
