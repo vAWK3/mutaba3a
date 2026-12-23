@@ -293,6 +293,7 @@ const ISSUING_OPERATIONS = [
   // MUT-1435: send to a customer by email.
   'POST /v1/issued-documents/send-batch',
   'POST /v1/issued-documents/zip-ticket',
+  'POST /v1/period-downloads/documents-job',
   'POST /v1/issued-documents/{documentId}/send',
   'POST /v1/issued-documents/preview/pdf',
   // MUT-1615: the letterhead picker's preview PDF (a person's session; DOCUMENT_LOOK_V2).
@@ -304,6 +305,7 @@ const ISSUING_OPERATIONS = [
   'GET /v1/documents-due/count',
   // MUT-1751: what the profile has switched on.
   'GET /v1/entitlements',
+  'GET /v1/period-downloads/documents-job',
   // MUT-2008 (ADR-657): repeat schedules, beside documents due.
   'POST /v1/repeat-schedules', 'GET /v1/repeat-schedules', 'GET /v1/repeat-schedules/{scheduleId}', 'PATCH /v1/repeat-schedules/{scheduleId}', 'POST /v1/repeat-schedules/{scheduleId}/pause', 'POST /v1/repeat-schedules/{scheduleId}/resume', 'POST /v1/repeat-schedules/{scheduleId}/end', 'POST /v1/repeat-schedules/{scheduleId}/skip', 'GET /v1/repeat-schedules/{scheduleId}/issue-start', 'GET /v1/issued-documents/{documentId}/repeat',
   // MUT-2007 (ADR-649): saved items, per profile (SAVED_ITEMS).
@@ -1116,6 +1118,7 @@ beforeAll(async () => {
     ownerInvites: true,
     // MUT-314: and period downloads (PERIOD_DOWNLOADS).
     periodDownloads: true,
+    documentsZipJob: true,
     // MUT-791: and bank statements (BANK_STATEMENTS), which mount only with a reader and a bucket.
     attachments: new MemoryAttachmentStorage(),
     receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } },

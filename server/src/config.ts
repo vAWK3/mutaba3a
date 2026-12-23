@@ -970,6 +970,11 @@ const envSchema = z.object({
    * it on; a link's download also needs SHARE_LINKS.
    */
   PERIOD_DOWNLOADS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1640 (ADR-742): a period's documents zip too large to stream inside one request is built by the background queue
+   * and downloaded by a signed link. Needs PERIOD_DOWNLOADS, attachments and the Scheduler's background run.
+   */
+  DOCUMENTS_ZIP_JOB: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-314: expense and income rows one Excel report may hold. */
   PERIOD_PACK_MAX_ROWS: z.coerce.number().int().min(1).max(200_000).default(20_000),
   /** MUT-314: bytes of receipts one receipts zip may hold (500 MiB; no ZIP64, so well below 4 GiB). */

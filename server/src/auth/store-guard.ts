@@ -402,7 +402,7 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-1274: day closes; the close itself is kept to the owners (or a paired device) by its route.
   dayCloses: { draft: { read: 'issuing' }, close: { write: 'issuing' }, list: { read: 'issuing' }, getById: { read: 'issuing' } },
   // MUT-1640: a person's request starts or reads a job only through a route that checked them, beneath the guard.
-  backgroundJobs: { enqueue: 'operator', latest: 'operator', claim: 'operator', save: 'operator', prune: 'operator' },
+  backgroundJobs: { enqueue: 'operator', latest: 'operator', find: 'operator', claim: 'operator', save: 'operator', prune: 'operator' },
   partnerDevices: { create: 'sessionOnly', list: 'sessionOnly', getById: 'sessionOnly', revoke: 'sessionOnly', findByCodeDigest: 'operator', findByPrefix: 'operator', activate: 'operator', touch: 'operator' },
   partnerEvents: { businessIdentityVersion: 'operator', feed: 'operator', laggingConnections: 'operator', entityChanged: 'control', connectedProfiles: 'operator', registerWebhook: 'operator', removeWebhook: 'operator', claimDue: 'operator', pushed: 'operator', pushFailed: 'operator', pushList: 'operator', pushAgain: 'operator' },
   audit: { append: 'control', listByOrganization: 'read', list: 'read', countSince: 'read' },

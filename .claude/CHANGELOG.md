@@ -1,3 +1,10 @@
+## 2026-12-23 - MUT-1640: the documents zip can be built in the background (ADR-742, MUT-1194), dark behind `DOCUMENTS_ZIP_JOB`
+- What: `POST` and `GET /v1/period-downloads/documents-job` build a period's documents zip on the background queue (signed copies 40 at a time, then the zip streamed into the bucket) and answer `preparing`, `failed` or `ready` with a 15-minute signed link. The ticket says `background: true` when the period is too large to stream in one request. API 1.549.0-mut1640.
+- Why: every copy is rendered and signed, about a second each, and a request ends at 900 s.
+- No client calls it yet (the phone's download is the only one that asks for the documents zip), and nothing tells the person when it is ready (no push or mail).
+- No migration. Bucket lifecycle: `zip-exports/` is emptied after a day.
+- Files: server/src/routes/{documents-zip-job,period-downloads}.ts, server/src/attachments/, server/src/repositories/*background-jobs.ts, server/infrastructure/terraform/.
+
 ## 2026-12-23 - MUT-1288: the accountant's ledger views (ADR-564, epic MUT-1277), dark behind `GENERAL_LEDGER`
 - What: a client's book has Ledger: trial balance, profit and loss, balance sheet and journal, for a period and basis, as CSV or PDF. A figure drills to its account card, its journal entry and the record behind it. With a writing grant: journal entries by hand and their reversal, where each record posts, what the apps sent that waits, closing and reopening a year, and opening the books after a count of what comes in. A firm's Bookkeeper has the same at `/p/{id}/ledger`, from the ✦ menu.
 - Why: the books were on the API only.

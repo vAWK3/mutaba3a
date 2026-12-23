@@ -592,6 +592,7 @@ const app = createApp({
   shareLinks: config.SHARE_LINKS,
   shareLinksPerProfileMax: config.SHARE_LINKS_PER_PROFILE_MAX,
   periodDownloads: config.PERIOD_DOWNLOADS,
+  documentsZipJob: config.DOCUMENTS_ZIP_JOB,
   periodPackLimits: { maxRows: config.PERIOD_PACK_MAX_ROWS, maxReceiptBytes: config.PERIOD_PACK_MAX_RECEIPT_BYTES },
   periodPackConcurrency: config.PERIOD_PACK_CONCURRENCY,
   billingGate: config.BILLING_GATE,

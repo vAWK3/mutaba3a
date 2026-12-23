@@ -19,7 +19,7 @@ import { ADMIN, issuingHarness, businessOf, expenseOn, idem, receiptedExpenseOn,
  * looked at and added, so nothing becomes readable to an accountant by accident.
  */
 /** MUT-665: a read that is a POST only for its body; routes-statements.test.ts prints it as an accountant. */
-const ALLOWED_READ_POSTS = ['POST /v1/customers/{customerId}/statement/pdf', 'POST /v1/receipts/zip-ticket', 'POST /v1/issued-documents/zip-ticket'];
+const ALLOWED_READ_POSTS = ['POST /v1/customers/{customerId}/statement/pdf', 'POST /v1/receipts/zip-ticket', 'POST /v1/issued-documents/zip-ticket', 'POST /v1/period-downloads/documents-job'];
 /** MUT-1599 (Basel 2026-12-13, A): the writes every accountant with a grant makes: their own internal notes (routes-issued-document-notes.test.ts runs them). */
 const ALLOWED_NOTE_WRITES = ['POST /v1/issued-documents/{documentId}/notes', 'PATCH /v1/issued-documents/{documentId}/notes/{noteId}', 'DELETE /v1/issued-documents/{documentId}/notes/{noteId}', 'POST /v1/issued-documents/{documentId}/notes/{noteId}/restore'];
 
@@ -138,6 +138,7 @@ const ALLOWED_GETS = [
   'GET /v1/expenses/vat-at-risk',
   'GET /v1/payments',
   // MUT-314: the period download's mint, tagged expenses/payments/attachments:read (no list edit: D7).
+  'GET /v1/period-downloads/documents-job',
   'GET /v1/period-downloads/ticket',
   'GET /v1/payments/{paymentId}',
   // MUT-575: a client's feed, admitted by its scope tags alone (expenses, payments and conversions read).
@@ -188,6 +189,7 @@ const QUERIES: Record<string, string> = {
   'GET /v1/summaries/vat/rows': '?from=2026-11-01&to=2026-11-30&currency=ILS&side=output',
   'GET /v1/customers/{customerId}/statement': '?currency=ILS',
   'GET /v1/period-downloads/ticket': '?type=report&from=2026-10&to=2026-10',
+  'GET /v1/period-downloads/documents-job': '?from=2026-10&to=2026-10',
   'GET /v1/issuing/uniform-file': '?from=2026-11-01&to=2026-11-05',
   'GET /v1/books-check/counts': '?month=2026-11',
   'GET /v1/issuing/document-consents': '?email=client@example.com',
@@ -228,7 +230,7 @@ const call = (op: Operation, query = '') =>
 beforeAll(async () => {
   storage = new MemoryAttachmentStorage();
   // MUT-507: the invoice inbox is mounted (INVOICE_INBOX, on the OCR reader), so its routes are walked too: never an accountant's.
-  h = issuingHarness({ entitlementsApi: true, partnerApps: true, issuingDevices: { on: true }, customerReminders: true, collections: true, howToPay: true, businessPapers: true, repeatDocuments: true, savedItems: true, cheques: true, supplierCredits: true, linkedPapers: true, vatAtRisk: true, reviewInbox: true, booksCheck: { fx: null }, receiptsLibrary: true, attachments: storage, periodDownloads: true, receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } }, invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true }, invoiceCopies: true, taxAuthority: { client: new FakeTaxAuthority(), box: new TokenBox('matrix-secret-with-at-least-32-characters'), stateSecret: 'matrix-state', accountingSoftwareNumber: 987654321 } });
+  h = issuingHarness({ entitlementsApi: true, partnerApps: true, issuingDevices: { on: true }, customerReminders: true, collections: true, howToPay: true, businessPapers: true, repeatDocuments: true, savedItems: true, cheques: true, supplierCredits: true, linkedPapers: true, vatAtRisk: true, reviewInbox: true, booksCheck: { fx: null }, receiptsLibrary: true, attachments: storage, periodDownloads: true, documentsZipJob: true, receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } }, invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true }, invoiceCopies: true, taxAuthority: { client: new FakeTaxAuthority(), box: new TokenBox('matrix-secret-with-at-least-32-characters'), stateSecret: 'matrix-state', accountingSoftwareNumber: 987654321 } });
   owner = await person(h, { displayName: 'Basel Sader' });
   profileId = await businessOf(h, owner, 'Sader Studio');
   const other = await businessOf(h, owner, 'Other Studio');
@@ -382,8 +384,8 @@ describe('the accountant route matrix (MUT-559)', () => {
       const path = op.path.replace(/\{([^}]+)\}/g, (_m, name: string) => (name === 'receiptId' && op.path.startsWith('/v1/expenses/') ? ids.expenseReceiptId : name === 'id' && op.path.startsWith('/v1/issuing/day-closes/') ? ids.dayCloseId : name === 'batchId' || name === 'scheduleId' || name === 'evidenceId' ? PLACEHOLDER : name === 'currency' ? 'ILS' : name === 'kind' ? 'books_approval' : ids[name]) ?? `missing-${name}`);
       const res = await h.app.request(`${path}${QUERIES[key] ?? ''}`, { headers: accountant.on(profileId) });
       // The streak is a person's own personal profile's (409 NOT_PERSONAL on a shared business profile).
-      // A schedule nobody made (MUT-2008) and a kind with no paper (MUT-2012) are 404 from the handler too. A batch nobody uploaded is 404 from the handler itself (MUT-1061), after the guard let the accountant in; so is the original email of a receipt that was uploaded (MUT-1143).
-      const expected = key === 'GET /v1/expenses/streak' ? 409 : key === 'GET /v1/issued-documents/{documentId}/repeat' ? 200 : key === 'GET /v1/books-check/batches/{batchId}' || key === 'GET /v1/receipts/{receiptId}/original-email' || key === 'GET /v1/repeat-schedules/{scheduleId}' || key === 'GET /v1/business-papers/{kind}/file' || key === 'GET /v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}/file' ? 404 : 200;
+      // No zip was asked for (MUT-1640). A schedule nobody made (MUT-2008) and a kind with no paper (MUT-2012) are 404 from the handler too. A batch nobody uploaded is 404 from the handler itself (MUT-1061), after the guard let the accountant in; so is the original email of a receipt that was uploaded (MUT-1143).
+      const expected = key === 'GET /v1/expenses/streak' ? 409 : key === 'GET /v1/issued-documents/{documentId}/repeat' ? 200 : key === 'GET /v1/books-check/batches/{batchId}' || key === 'GET /v1/receipts/{receiptId}/original-email' || key === 'GET /v1/repeat-schedules/{scheduleId}' || key === 'GET /v1/business-papers/{kind}/file' || key === 'GET /v1/period-downloads/documents-job' || key === 'GET /v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}/file' ? 404 : 200;
       if (res.status !== expected) wrong.push(`${key} → ${res.status} ${await res.text()}`);
     }
     expect(wrong).toEqual([]);

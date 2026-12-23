@@ -12818,6 +12818,8 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Not chosen.** Cloud Tasks: a queue per kind to run and secure, and it still needs a table for the cursor and progress. A Cloud Run job: an image start per run, and only an operator could start it. pg-boss or graphile-worker: a worker process that must stay up, on a service that scales to zero.
 
-**Still open.** A result file with a signed link and its expiry, and telling the person it is ready: with the first kind that makes a file (MUT-1194).
+**Result files (documents zip, MUT-1194).** A kind that makes a file writes it under `zip-exports/<profile>/<job>/` in the attachments bucket, which a lifecycle rule empties after a day; it is downloaded by a 15-minute signed link given only to the person who asked, after the same checks as asking. The zip is one step (`writeStream`), its slow part (signing copies) is cut into steps before it. The direct stream stays for periods that fit the request.
+
+**Still open.** Telling the person the file is ready (push, mail as fallback), and the clients that call the job.
 
 **Consequences.** A job starts within a minute, not at once. **Reversible:** pause the Scheduler job; the table is additive.

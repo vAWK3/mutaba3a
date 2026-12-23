@@ -49,6 +49,11 @@ export class LocalAttachmentStorage implements AttachmentStorage {
     for (const key of await this.blobs.keys()) if (key.startsWith(`${prefix}/`)) this.staged.add(key);
   }
 
+  /** The interface's, for the documents zip's job (MUT-1640); local mode never registers it. */
+  async writeStream(): Promise<void> {
+    throw new Error('not on this device');
+  }
+
   /** The interface's, for the hosted export (MUT-325); local mode never registers those routes. */
   async read(key: string): Promise<ReadableStream<Uint8Array> | null> {
     const file = await this.blobs.get(key);

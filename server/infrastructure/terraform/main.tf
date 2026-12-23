@@ -124,6 +124,7 @@ locals {
     var.accountant_access_enabled ? { ACCOUNTANT_ACCESS = "true" } : {},
     var.share_links_enabled ? { SHARE_LINKS = "true" } : {},
     var.period_downloads_enabled ? { PERIOD_DOWNLOADS = "true" } : {},
+    var.documents_zip_job ? { DOCUMENTS_ZIP_JOB = "true" } : {},
     var.accountant_plan_enabled ? { ACCOUNTANT_PLAN = "true" } : {},
     # MUT-1098 (ADR-387): co-owner invites.
     var.owner_invites_enabled ? { OWNER_INVITES = "true" } : {},
@@ -2666,7 +2667,7 @@ resource "google_cloud_scheduler_job" "partner_events_deliver" {
 
 # MUT-1640 (ADR-742): the background queue; its first work is the general ledger's replay. MUT-2407: the ECB's daily rate.
 resource "google_cloud_scheduler_job" "background_run" {
-  count = var.general_ledger ? 1 : 0
+  count = var.general_ledger || var.documents_zip_job ? 1 : 0
 
   project          = var.project_id
   name             = "mutaba3a-background-run${local.suffix}"
@@ -2987,6 +2988,17 @@ resource "google_storage_bucket" "attachments" {
     condition {
       age            = 1
       matches_prefix = ["list-exports/"]
+    }
+  }
+
+  # MUT-1640 (ADR-742): a documents zip built in the background, and the copies made for it, go after a day.
+  lifecycle_rule {
+    action {
+      type = "Delete"
+    }
+    condition {
+      age            = 1
+      matches_prefix = ["zip-exports/"]
     }
   }
 }

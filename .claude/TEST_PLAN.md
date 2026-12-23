@@ -7227,3 +7227,7 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - `__tests__/routes-pilot-allowance.test.ts` (500 issues, revoke, PATCH and audit, refusals, /v1/plans unchanged), `store-contract-billing.ts` (the store read and write, memory and Postgres).
 - No release-QA flow: no MTB3A screen changes. The CLI flag has no test (users.ts has no harness).
 
+## MUT-1640 the documents zip in the background (2026-12-23)
+- `__tests__/routes-documents-zip-job.test.ts`: preparing, ready, link, one job per ask, file gone, another person, retry, flag off, the size estimate.
+- `store-contract-background-jobs.ts`: `find`.
+- Owed: a real bucket (`writeStream`), a large period end to end.

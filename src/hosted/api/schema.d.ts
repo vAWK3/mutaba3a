@@ -37763,6 +37763,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/period-downloads/documents-job": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Is the documents zip ready
+         * @description MUT-1640. `preparing`, `failed` (start it again) or `ready` with a link that works for 15 minutes; ask again for a new one, for about a day. 404 when none was started, or its file is gone. A ready answer is audited as period.downloaded.
+         */
+        get: {
+            parameters: {
+                query: {
+                    from: string;
+                    to: string;
+                    lang?: "ar" | "he" | "en";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The zip */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentsZipJob"];
+                    };
+                };
+                /** @description NOT_FOUND, details.reason DOWNLOAD_UNAVAILABLE */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PERIOD_RANGE */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Prepare a large period’s documents zip in the background
+         * @description MUT-1640 (ADR-742, DOCUMENTS_ZIP_JOB). The same months, access and caps as GET /v1/period-downloads/ticket?type=documents, for a zip too large to stream (the ticket then says `background: true`). Asking again finds the zip being prepared, or one finished in the last 15 minutes; then poll the GET. Counts against the same hourly limit of download starts.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        from: string;
+                        to: string;
+                        /** @enum {string} */
+                        lang?: "ar" | "he" | "en";
+                    };
+                };
+            };
+            responses: {
+                /** @description Preparing, or already ready */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentsZipJob"];
+                    };
+                };
+                /** @description Off on this server, or no such profile for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PERIOD_RANGE or PERIOD_TOO_LARGE */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/customers/{customerId}/statement/pdf": {
         parameters: {
             query?: never;
@@ -92878,6 +92998,11 @@ export interface components {
                 /** @description Expenses with VAT left out: no supplier VAT number, or not in shekels. */
                 excluded: number;
             };
+            /**
+             * @description Since 1.549.0-mut1640 (MUT-1640, DOCUMENTS_ZIP_JOB): `type=documents` only, the zip may not finish streaming in one request. Prepare it with POST /v1/period-downloads/documents-job instead.
+             * @enum {boolean}
+             */
+            background?: true;
         };
         IssuedZipTicket: {
             ticket: string;
@@ -92902,6 +93027,22 @@ export interface components {
             viewerToken?: string;
             /** @description Form posts only: the portal path to return to when the download is refused (303 to it with #download-error=…). Ignored unless it is a portal page path. */
             returnTo?: string;
+        };
+        DocumentsZipJob: {
+            /** @enum {string} */
+            status: "preparing" | "ready" | "failed";
+            /** @description Issued documents prepared so far, once the first batch is done. */
+            progress?: {
+                done: number;
+                total: number;
+            };
+            /** @description `ready` only: a signed link to the zip. */
+            file?: {
+                url: string;
+                /** Format: date-time */
+                expiresAt: string;
+                filename: string;
+            };
         };
         StatementPdfRequest: {
             /**

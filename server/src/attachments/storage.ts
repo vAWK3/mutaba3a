@@ -1,4 +1,5 @@
 import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { Storage } from '@google-cloud/storage';
 import { matchesDeclaredType } from './magic-bytes.js';
 import { contentDisposition, type DownloadDisposition } from './rules.js';
@@ -67,6 +68,8 @@ export interface AttachmentStorage {
    * CORS, so a browser can't PUT to a signed URL). At most the upload cap (10 MB), so buffered.
    */
   write(key: string, bytes: Uint8Array, contentType: string): Promise<void>;
+  /** MUT-1640: a file the API builds, too large to hold (a documents zip), chunk by chunk. A failed source leaves no object. */
+  writeStream(key: string, chunks: AsyncIterable<Uint8Array>, contentType: string): Promise<void>;
 }
 
 export class GcsAttachmentStorage implements AttachmentStorage {
@@ -131,6 +134,10 @@ export class GcsAttachmentStorage implements AttachmentStorage {
     await this.storage.bucket(this.bucket).file(key).save(Buffer.from(bytes), { contentType, resumable: false });
   }
 
+  async writeStream(key: string, chunks: AsyncIterable<Uint8Array>, contentType: string): Promise<void> {
+    await pipeline(Readable.from(chunks, { objectMode: false }), this.storage.bucket(this.bucket).file(key).createWriteStream({ contentType }));
+  }
+
   async read(key: string, generation?: string | null): Promise<ReadableStream<Uint8Array> | null> {
     const file = this.storage.bucket(this.bucket).file(key, generation ? { generation } : undefined);
     const [exists] = await file.exists();
@@ -188,6 +195,12 @@ export class MemoryAttachmentStorage implements AttachmentStorage {
 
   async write(key: string, bytes: Uint8Array, contentType: string): Promise<void> {
     this.put(key, { sizeBytes: bytes.byteLength, contentType }, bytes);
+  }
+
+  async writeStream(key: string, chunks: AsyncIterable<Uint8Array>, contentType: string): Promise<void> {
+    const parts: Uint8Array[] = [];
+    for await (const chunk of chunks) parts.push(chunk);
+    await this.write(key, new Uint8Array(Buffer.concat(parts)), contentType);
   }
 
   async signUpload(key: string, input: { mimeType: string; sizeBytes: number; ttlSeconds: number; now: Date }) {
