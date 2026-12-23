@@ -7386,6 +7386,8 @@ model ReviewerProfile {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("reviewer_profiles")
+}
+
 /// BAR-38 (ADR-711 d5): one MTB3A person's Barmajiyat Identity account (the Firebase uid). Linked by proof of control, a
 /// password of this account or a fresh verified mailbox, never by email alone. One uid per person, one person per uid.
 model BarmajiyatIdentity {
