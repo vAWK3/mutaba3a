@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
-import { trackPortal } from '../../analytics/portalAnalytics';
 import { AddEntriesDrawer } from '../../components/AddEntriesDrawer';
 import { MoreActionsMenu, type MoreAction } from '../../components/MoreActionsMenu';
 import { ProjectDrawer } from '../../components/ProjectDrawer';
@@ -49,10 +48,6 @@ export function ProjectPage({ projectId, search, setSearch }: { projectId: strin
   const add = useAddProjectEntries(profile.id);
   const remove = useRemoveProjectEntries(profile.id);
   const [show, setShow] = useState<Show>(search.show ?? 'all');
-
-  useEffect(() => {
-    if (project.data) void trackPortal('project_page_viewed', {});
-  }, [project.data?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- once per project opened
 
   const p = project.data;
   const customer = p?.customerId ? customers.data?.get(p.customerId) : undefined;

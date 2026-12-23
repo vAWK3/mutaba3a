@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import { api, type CreateProjectRequest, type Project, type ProjectEntriesRequest, type UpdateProjectRequest } from '../api/client';
 import { trackPortal } from '../analytics/portalAnalytics';
 import { everyPage } from './queries';
-import { profileKey } from '../session/me';
+import { profileKey, useMeOrNull } from '../session/me';
+import { PROJECTS_FEATURE } from '../session/features';
 import { useAttemptKey } from './attemptKey';
 
 /**
@@ -95,4 +96,18 @@ export function useRemoveProjectEntries(profileId: string) {
     mutationFn: ({ projectId, entries }: { projectId: string; entries: ProjectEntriesRequest }) => api.removeProjectEntries(profileId, projectId, entries),
     onSuccess: () => invalidateProjects(queryClient, profileId),
   });
+}
+
+/**
+ * MUT-1457: after a drawer saved an entry with a Project set (the Project field of Income, Expense or Payment), refresh the
+ * project's lists and figures and, with `projects_v2` on, send `project_entry_added {source: drawer, count: 1}` (MUT-1456's contract).
+ */
+export function useDrawerEntrySaved(profileId: string) {
+  const queryClient = useQueryClient();
+  const on = useMeOrNull()?.user.features.includes(PROJECTS_FEATURE) === true;
+  return (projectId: string | null | undefined) => {
+    if (!projectId) return;
+    void invalidateProjects(queryClient, profileId);
+    if (on) void trackPortal('project_entry_added', { source: 'drawer', count: 1 });
+  };
 }

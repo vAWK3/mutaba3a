@@ -85,7 +85,7 @@ export function ProjectPicker({ profileId, customerId, value, onChange, placehol
   const options: TypeaheadOption<Project>[] = useMemo(() => {
     if (!projects) return [];
     if (v2) {
-      const rows = pickerRows(list, { customerId, query: trimmed, submitter }).map<TypeaheadOption<Project>>(({ project }) => ({
+      const rows = pickerRows(list, { customerId, query: trimmed }).map<TypeaheadOption<Project>>(({ project }) => ({
         id: project.id,
         label: project.name,
         isNew: false,
@@ -107,7 +107,7 @@ export function ProjectPicker({ profileId, customerId, value, onChange, placehol
     }));
     if (offersAdd) results.push({ id: NEW_OPTION_ID, label: trimmed, isNew: true });
     return results;
-  }, [projects, list, trimmed, offersAdd, customerId, customers, v2, submitter, t]);
+  }, [projects, list, trimmed, offersAdd, customerId, customers, v2, t]);
 
   async function select(option: TypeaheadOption<Project>): Promise<boolean> {
     if (!option.isNew) {

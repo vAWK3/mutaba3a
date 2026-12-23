@@ -107,15 +107,19 @@ const QUOTE_STATE_OF: Record<string, string> = { OPEN: 'open', PARTLY_CONVERTED:
 const shown = (minor: number) => (minor / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dayMonthYear = (iso: string) => iso.split('-').reverse().join('/');
 
-export function project(n: number, customerId: string, name: string, currency: Currency = 'ILS') {
+export function project(n: number, customerId: string | null, name: string, currency: Currency = 'ILS', more: { startOn?: string | null; endOn?: string | null; status?: 'ACTIVE' | 'ARCHIVED' } = {}) {
   return {
     id: uid(0xa, n),
-    customerId,
+    customerId: customerId as string | null,
     name,
     currency,
     vatTreatment: 'STANDARD_RATED',
-    status: 'ACTIVE',
-    archivedAt: null,
+    status: more.status ?? 'ACTIVE',
+    archivedAt: more.status === 'ARCHIVED' ? STAMP : (null as string | null),
+    /** MUT-1456 (projects_v2). */
+    startOn: more.startOn ?? (null as string | null),
+    endOn: more.endOn ?? (null as string | null),
+    notes: null as string | null,
     externalReference: null,
     version: 1,
     createdAt: STAMP,
@@ -2760,6 +2764,15 @@ export class FakeApi {
       // MUT-1955 (S2): the single read carries the currency of the client's last document (null when none).
       return found ? json({ ...found, lastCurrency: this.lastCurrencies[this.customers.indexOf(found)] ?? null }) : notFound();
     }
+    // MUT-1457 (ADR-475): with `projects_v2` among the world's features the projects routes answer as the server does.
+    if ((resource === 'projects' || (resource === 'summaries' && id === 'projects')) && this.extraFeatures?.includes('projects_v2')) {
+      const answered = this.projectsV2Answer(e, resource === 'summaries' ? sub : id, resource === 'summaries' ? 'summary' : sub);
+      if (answered) return answered;
+    }
+    if (resource === 'expense-groups' && this.extraFeatures?.includes('projects_v2')) {
+      const map = Object.fromEntries(this.groups.map((g, i) => [g.id, this.projects.find((p) => p.name === g.name)?.id ?? this.projects[i]?.id ?? '']));
+      return json({ error: { code: 'GONE_USE_PROJECTS', message: 'Expense groups are projects now', details: { projects: map } } }, 410);
+    }
     if (resource === 'projects' && method === 'POST' && !id) {
       // MUT-318: the matter picker's Add «name». The new matter joins every matter list the next GET returns.
       const b = (e.body ?? {}) as { customerId?: string; name?: string; currency?: Currency };
@@ -2779,6 +2792,7 @@ export class FakeApi {
           (p) =>
             (!q('status') || p.status === q('status')) &&
             (!q('customerId') || p.customerId === q('customerId')) &&
+            (!q('projectId') || (p as { projectId?: string | null }).projectId === q('projectId')) &&
             (!q('origin') || p.origin === q('origin')) &&
             (!q('allocationState') || (p.status === 'POSTED' && p.allocationState === q('allocationState'))),
         ),
@@ -4428,6 +4442,98 @@ export class FakeApi {
     if (change.name) state.stub = { ...state.stub, name: change.name };
   }
 
+  /** MUT-1457: projects as MUT-1456's server answers them (kind, no customer, archive, entries, figures per currency). */
+  private projectsV2Answer(e: Logged, id?: string, sub?: string) {
+    const q = (key: string) => e.query.get(key) ?? undefined;
+    const body = (e.body ?? {}) as { name?: string; customerId?: string; startOn?: string | null; endOn?: string | null; expenseIds?: string[]; receivableIds?: string[]; paymentIds?: string[] };
+    if (!id) {
+      if (e.method === 'GET') {
+        const kind = q('kind') ?? 'matters';
+        return page(
+          this.projects.filter(
+            (p) =>
+              (kind === 'all' || (kind === 'no-customer' ? p.customerId === null : p.customerId !== null)) &&
+              (!q('status') || p.status === q('status')) &&
+              (!q('customerId') || p.customerId === q('customerId')),
+          ),
+        );
+      }
+      if (e.method === 'POST') {
+        const name = (body.name ?? '').trim();
+        if (this.projects.some((p) => p.status === 'ACTIVE' && p.customerId === (body.customerId ?? null) && p.name.toLowerCase() === name.toLowerCase())) return apiError(409, 'CONFLICT', { reason: 'PROJECT_NAME_TAKEN' }) as never;
+        const created = project(this.projects.length + 900, body.customerId ?? null, name, 'ILS', { startOn: body.startOn ?? null, endOn: body.endOn ?? null });
+        this.projects.push(created);
+        return json(created, 201);
+      }
+      return undefined;
+    }
+    const found = this.projects.find((p) => p.id === id);
+    if (!found) return notFound();
+    if (sub === 'summary') return json(this.projectFigures(found));
+    if (sub === 'archive' || sub === 'unarchive') {
+      found.status = sub === 'archive' ? 'ARCHIVED' : 'ACTIVE';
+      found.archivedAt = sub === 'archive' ? STAMP : null;
+      found.version += 1;
+      return json(found);
+    }
+    if (sub === 'entries') {
+      const ids = { expense: body.expenseIds ?? [], receivable: body.receivableIds ?? [], payment: body.paymentIds ?? [] };
+      const rows = [
+        ...ids.expense.map((x) => ({ kind: 'expense' as const, row: this.expenses.find((r) => r.id === x) })),
+        ...ids.receivable.map((x) => ({ kind: 'receivable' as const, row: this.receivables.find((r) => r.id === x) })),
+        ...ids.payment.map((x) => ({ kind: 'payment' as const, row: this.payments.find((r) => r.id === x) })),
+      ].filter((r): r is { kind: 'expense' | 'receivable' | 'payment'; row: NonNullable<typeof r.row> } => Boolean(r.row));
+      if (e.method === 'DELETE') {
+        for (const { row } of rows) if ((row as { projectId?: string | null }).projectId === id) (row as { projectId?: string | null }).projectId = null;
+        return json({ removed: rows.length });
+      }
+      const moved: Array<{ kind: string; id: string; fromProjectId: string | null }> = [];
+      let added = 0;
+      for (const { kind, row } of rows) {
+        const r = row as { id: string; projectId?: string | null };
+        if (r.projectId === id) continue;
+        if (r.projectId) moved.push({ kind, id: r.id, fromProjectId: r.projectId });
+        r.projectId = id;
+        added += 1;
+      }
+      return json({ added, moved });
+    }
+    if (e.method === 'GET') return json(found);
+    if (e.method === 'PATCH') {
+      Object.assign(found, { ...(body.name !== undefined ? { name: body.name } : {}), ...(body.startOn !== undefined ? { startOn: body.startOn } : {}), ...(body.endOn !== undefined ? { endOn: body.endOn } : {}) });
+      found.version += 1;
+      return json(found);
+    }
+    if (e.method === 'DELETE') {
+      this.projects.splice(this.projects.indexOf(found), 1);
+      return { status: 204, contentType: 'application/json', body: '' };
+    }
+    return undefined;
+  }
+
+  /** Figures per currency, never summed: income (billed Owed + Received), expenses, left (with income only), owed. */
+  private projectFigures(found: { id: string; currency: Currency }) {
+    const cents = (v: string) => Math.round(Number(v) * 100);
+    const money = (n: number) => (n / 100).toFixed(2);
+    const by = new Map<string, { income: number | null; expenses: number; owed: number }>();
+    const slot = (c: string) => by.get(c) ?? by.set(c, { income: null, expenses: 0, owed: 0 }).get(c)!;
+    for (const x of this.expenses.filter((r) => r.projectId === found.id)) slot(x.currency).expenses += cents(x.amount);
+    for (const r of this.receivables.filter((r) => r.projectId === found.id)) {
+      const b = slot(r.currency);
+      b.income = (b.income ?? 0) + cents(r.gross);
+      b.owed += cents(r.gross) - cents(r.paid ?? '0');
+    }
+    for (const p of this.payments.filter((r) => (r as { projectId?: string | null }).projectId === found.id)) {
+      const b = slot(p.currency);
+      b.income = (b.income ?? 0) + cents(p.amount);
+    }
+    return {
+      projectId: found.id, currency: found.currency, kind: 'NONE', agreed: null, monthly: null, posted: '0.00', paid: '0.00', credited: '0.00', outstanding: '0.00', overdue: '0.00', dueToday: '0.00', notYetDue: '0.00',
+      pending: { count: 0, amount: '0.00' }, status: 'ACTIVE', proposal: null, contingency: null, asOf: '2026-10-15',
+      byCurrency: [...by].sort(([a], [b]) => a.localeCompare(b)).map(([currency, v]) => ({ currency, income: v.income === null ? null : money(v.income), expenses: money(v.expenses), left: v.income === null ? null : money(v.income - v.expenses), owed: money(v.owed) })),
+    };
+  }
+
   private receivableAnswer(e: Logged, id?: string, sub?: string) {
     const q = (key: string) => e.query.get(key) ?? undefined;
     if (e.method === 'GET' && !id) {
@@ -4890,6 +4996,7 @@ export class FakeApi {
         const rows = this.expenses
           .filter((x) => !x.profileId || x.profileId === e.headers['x-mutaba3a-profile'])
           .filter((x) => (!q('categoryId') || x.categoryId === q('categoryId')) && (!q('customerId') || x.customerId === q('customerId')))
+          .filter((x) => !q('projectId') || x.projectId === q('projectId'))
           // MUT-2251 / MUT-2252: a vendor's page and a payment account's page list their own expenses.
           .filter((x) => (!q('vendorId') || x.vendorId === q('vendorId')) && (!q('paymentAccountId') || (x as { paymentAccountId?: string }).paymentAccountId === q('paymentAccountId')))
           .filter((x) => (!q('from') || x.occurredOn >= q('from')!) && (!q('to') || x.occurredOn <= q('to')!))

@@ -6,6 +6,7 @@ import { GET_STARTED_KEY } from './getStartedQueries';
 import { profileKey } from '../session/me';
 import type { ExpenseFilters } from './filters';
 import { invalidateGroups } from './expenseGroupQueries';
+import { useDrawerEntrySaved } from './projectQueries';
 import { useLanguage } from '../../lib/i18n/core';
 import type { Language } from '../../lib/i18n/types';
 
@@ -246,21 +247,27 @@ export function invalidateExpenses(queryClient: ReturnType<typeof useQueryClient
 
 export function useCreateExpense(profileId: string) {
   const queryClient = useQueryClient();
+  const entrySaved = useDrawerEntrySaved(profileId);
   return useMutation({
     // MUT-133 D5: the key comes from the drawer's attempt (data/attemptKey.ts), so a retry after a
     // timeout that actually landed replays instead of recording the expense twice.
     // MUT-628: `keepalive` is the save confirmation's held request going out as the tab closes.
     mutationFn: ({ body, idempotencyKey, keepalive }: { body: CreateExpenseRequest; idempotencyKey: string; keepalive?: boolean }) => api.createExpense(profileId, body, idempotencyKey, keepalive),
-    onSuccess: () => invalidateExpenses(queryClient, profileId),
+    onSuccess: (_result, { body }) => {
+      entrySaved(body.projectId);
+      invalidateExpenses(queryClient, profileId);
+    },
   });
 }
 
 export function useUpdateExpense(profileId: string) {
   const queryClient = useQueryClient();
+  const entrySaved = useDrawerEntrySaved(profileId);
   return useMutation({
     mutationFn: ({ expenseId, body, version }: { expenseId: string; body: UpdateExpenseRequest; version: string }) =>
       api.updateExpense(profileId, expenseId, body, version),
-    onSuccess: (_result: Expense, { expenseId }) => {
+    onSuccess: (_result: Expense, { expenseId, body }) => {
+      entrySaved(body.projectId);
       invalidateExpenses(queryClient, profileId);
       queryClient.invalidateQueries({ queryKey: expenseKey(profileId, expenseId) });
     },

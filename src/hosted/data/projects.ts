@@ -25,13 +25,12 @@ export interface PickerRow {
 /**
  * The Project field's rows (ux.md §1.5.2, refinement 2026-12-08). With a customer set: that customer's projects, then
  * projects with no customer; other customers' projects only when the person searches. With none set: every active
- * project, newest first. A firm submitter only ever sees projects with no customer. Archived projects are never offered.
+ * project, newest first. A firm submitter sees them all (AC11, Basel 2026-12-08: a submitter can put an expense on any project). Archived projects are never offered.
  */
-export function pickerRows(projects: readonly Project[], opts: { customerId?: string; query: string; submitter: boolean }): PickerRow[] {
+export function pickerRows(projects: readonly Project[], opts: { customerId?: string; query: string }): PickerRow[] {
   const q = opts.query.trim().toLowerCase();
   const matches = (p: Project) => q === '' || p.name.toLowerCase().includes(q);
   const active = projects.filter((p) => p.status === 'ACTIVE' && matches(p));
-  if (opts.submitter) return active.filter((p) => p.customerId === null).map((project) => ({ project, mismatch: false }));
   if (!opts.customerId) {
     return [...active].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((project) => ({ project, mismatch: false }));
   }
