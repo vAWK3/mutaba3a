@@ -12683,3 +12683,8 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - No `sourceKey`: the Idempotency-Key replays a retry.
 - Files are linked in `gl_entry_attachments` (no foreign key to attachments). No ledger upload path exists yet: a line links a file the profile already holds.
 
+### ADR-564 amendment (MUT-1287, 2026-12-23): reports
+- One adding-up (`general-ledger/reports.ts`) over two inputs: the journal (accrual) and the derived cash journal (`reader.ts`, which calls ADR-422's `buildJournal`). The rules were not moved to `cash-view.ts`: the reader already is the one port, and it is the file allowed to import Israel's pack.
+- The cash view is shekel books only and takes no dimension (its lines carry none). Accounts are named by the derived key.
+- Lines are read and added up in the API, not by SQL aggregates.
+

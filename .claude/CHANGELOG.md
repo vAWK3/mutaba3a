@@ -1,3 +1,7 @@
+## 2026-12-23 - MUT-1287: general ledger, the four reports (epic MUT-1277), dark behind `GENERAL_LEDGER`
+- What: `…/ledger/reports/{trial-balance,account-card,profit-and-loss,balance-sheet}`, accrual or cash, by period and dimension, as JSON, CSV or PDF (ar, en, he). Server event `gl_report_exported` (contract 2.239.0). API 1.531.0-mut1287. No migration.
+- Files: server/src/general-ledger/{reports,report-files,reader}.ts, routes/general-ledger-reports.ts, repositories.
+
 ## 2026-12-23 - MUT-1286: general ledger, hand-written journal entries (ADR-564, epic MUT-1277), dark behind `GENERAL_LEDGER`
 - What: `POST …/ledger/entries` and `…/entries/{entryId}/reversal` (Idempotency-Key), for a writing accountant or the Bookkeeper. Refused: `ENTRY_UNBALANCED`, `CONTROL_ACCOUNT`, `ACCOUNT_ARCHIVED`, `PERIOD_CLOSED`, `ALREADY_REVERSED`. Only a MANUAL entry is reversed by hand. Files can be linked. Server event `gl_manual_entry_posted` (contract 2.238.0). API 1.530.0-mut1286. Migration mut1286_gl_entry_attachments (additive).
 - Files: server/src/general-ledger/manual.ts, routes/general-ledger.ts, repositories/{prisma,memory}-gl-journal.ts, server/prisma/.

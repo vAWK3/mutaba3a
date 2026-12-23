@@ -147,3 +147,47 @@ export const LedgerEntriesQuerySchema = z.object({
   cursor: z.string().max(80).optional().openapi({ description: 'Opaque `nextCursor` from the previous page, with the same filters.' }),
 });
 export const LedgerEntryParamSchema = z.object({ entryId: z.string().uuid().openapi({ param: { name: 'entryId', in: 'path' } }) });
+
+/** MUT-1287: the reports. Amounts are signed decimals in the home currency; a balance is debit minus credit. */
+const reportNames = z.object({ ar: z.string(), en: z.string(), he: z.string() }).openapi('LedgerReportNames');
+const reportAccount = {
+  accountId: z.string().openapi({ description: 'The account’s id; on the cash basis, the derived account key.' }),
+  code: z.string().nullable(),
+  names: reportNames,
+  type: z.enum(ACCOUNT_TYPES),
+};
+const reportHead = { basis: z.enum(['accrual', 'cash']), from: z.string().nullable(), to: z.string(), homeCurrency: z.string() };
+const trialAmounts = { opening: z.string(), debit: z.string(), credit: z.string(), closing: z.string() };
+export const LedgerTrialBalanceSchema = z
+  .object({ ...reportHead, rows: z.array(z.object({ ...reportAccount, ...trialAmounts }).openapi('LedgerTrialBalanceRow')), totals: z.object(trialAmounts).openapi('LedgerTrialBalanceTotals') })
+  .openapi('LedgerTrialBalance');
+const amountRows = z.array(z.object({ ...reportAccount, amount: z.string() }).openapi('LedgerReportAmountRow'));
+export const LedgerProfitAndLossSchema = z.object({ ...reportHead, income: amountRows, expenses: amountRows, totalIncome: z.string(), totalExpenses: z.string(), net: z.string() }).openapi('LedgerProfitAndLoss');
+export const LedgerBalanceSheetSchema = z
+  .object({ ...reportHead, assets: amountRows, liabilities: amountRows, equity: amountRows, earnings: z.string().openapi({ description: 'Income less expenses not yet closed into equity.' }), totalAssets: z.string(), totalLiabilities: z.string(), totalEquity: z.string().openapi({ description: 'Equity accounts plus `earnings`.' }) })
+  .openapi('LedgerBalanceSheet');
+export const LedgerAccountCardSchema = z
+  .object({
+    ...reportHead,
+    account: z.object(reportAccount).openapi('LedgerReportAccount'),
+    opening: z.string(),
+    closing: z.string(),
+    items: z.array(
+      z.object({ entryId: z.string(), number: z.number().int(), date: z.string(), memo: z.string().nullable(), source: z.object({ type: z.string(), id: z.string() }).nullable(), debit: z.string(), credit: z.string(), balance: z.string() }).openapi('LedgerAccountCardLine'),
+    ),
+    nextCursor: z.string().nullable(),
+  })
+  .openapi('LedgerAccountCard');
+
+export const LedgerReportQuerySchema = z.object({
+  period: z.string().optional().openapi({ description: '2026, 2026-Q4 or 2026-10. Or give from and to. Default: this year to today.' }),
+  from: IsoDateSchema.optional(),
+  to: IsoDateSchema.optional(),
+  basis: z.enum(['accrual', 'cash']).optional().openapi({ description: 'Default accrual. Cash is derived from the records (ADR-422): shekel books only, no dimension.' }),
+  dimension: z.enum(['customer', 'vendor', 'project', 'paymentAccount', 'branch']).optional(),
+  dimensionId: z.string().max(64).optional(),
+  format: z.enum(['json', 'csv', 'pdf']).optional(),
+  lang: z.enum(['ar', 'en', 'he']).optional().openapi({ description: 'The language of a CSV or PDF. Default ar.' }),
+});
+export const LedgerProfitAndLossQuerySchema = LedgerReportQuerySchema.extend({ includeYearClose: z.enum(['true', 'false']).optional() });
+export const LedgerAccountCardQuerySchema = LedgerReportQuerySchema.extend({ accountId: z.string().min(1).max(80), cursor: z.string().max(200).optional(), limit: z.coerce.number().int().min(1).max(200).optional() });

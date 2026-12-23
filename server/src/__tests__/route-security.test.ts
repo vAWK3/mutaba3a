@@ -803,6 +803,8 @@ const LEDGER_OPERATIONS = ['/v1/clients/{profileId}/ledger', '/v1/ledger'].flatM
   `GET ${base}/entries`, `GET ${base}/entries/{entryId}`,
   // MUT-1286: hand-written entries.
   `POST ${base}/entries`, `POST ${base}/entries/{entryId}/reversal`,
+  // MUT-1287: the reports.
+  `GET ${base}/reports/trial-balance`, `GET ${base}/reports/account-card`, `GET ${base}/reports/profit-and-loss`, `GET ${base}/reports/balance-sheet`,
 ]);
 /** The portal's read surface (hosted-portal.md §5–§6), the two identity routes, and the expense operations. */
 

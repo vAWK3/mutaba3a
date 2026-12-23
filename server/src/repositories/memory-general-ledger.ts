@@ -1,6 +1,7 @@
 import type { ChartChange, ChartSnapshot, GeneralLedgerRepository, GlAccount, GlBooks, GlMapping } from '../general-ledger/records.js';
 import type { SyncOptions, SyncResult } from '../general-ledger/engine.js';
 import type { ManualDimension, ManualJournalTx } from '../general-ledger/manual.js';
+import type { ReportFilter, ReportLine } from '../general-ledger/reports.js';
 import type { EntryCursor, EntryFilter, EntryPage, GlEntryView, SourceRef } from '../general-ledger/journal.js';
 import type { FxDailyRateRecord, RepresentativeRateRecord } from './ports.js';
 import { KeyedQueue } from './keyed-queue.js';
@@ -22,6 +23,7 @@ export interface MemoryJournalPort {
   list(organizationId: string, filter: EntryFilter, page: { limit: number; cursor: EntryCursor | null }): EntryPage;
   get(organizationId: string, id: string): GlEntryView | null;
   manual<T>(organizationId: string, work: (tx: ManualJournalTx) => Promise<T>): Promise<T>;
+  reportLines(organizationId: string, filter: ReportFilter): ReportLine[];
   usedAccountIds(organizationId: string): string[];
   drop(organizationId: string): void;
 }
@@ -80,6 +82,8 @@ export class MemoryGeneralLedger implements GeneralLedgerRepository {
     const { journal } = this;
     return journal ? this.#queue.run(organizationId, () => journal.sync(organizationId, refs, options)) : Promise.resolve({ posted: [], withoutRate: [] });
   };
+
+  reportLines: GeneralLedgerRepository['reportLines'] = async (organizationId, filter) => this.journal?.reportLines(organizationId, filter) ?? [];
 
   manual: GeneralLedgerRepository['manual'] = (organizationId, work) => {
     const { journal } = this;

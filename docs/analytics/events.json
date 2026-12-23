@@ -1,5 +1,5 @@
 {
-  "version": "2.238.0",
+  "version": "2.239.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -3367,6 +3367,15 @@
     }
   },
   "serverEvents": {
+    "gl_report_exported": {
+      "description": "MUT-1287 (epic MUT-1277, contract 2.239.0): an accountant or bookkeeper took a ledger report as a CSV or PDF file; sent by the API when it answers the file (GENERAL_LEDGER). Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never an amount, a name, a period or an id.",
+      "properties": {
+        "report": { "type": "enum", "values": ["trial_balance", "account_card", "profit_and_loss", "balance_sheet"], "description": "Which report." },
+        "format": { "type": "enum", "values": ["csv", "pdf"], "description": "The file." },
+        "basis": { "type": "enum", "values": ["accrual", "cash"], "description": "The view." },
+        "as": { "type": "enum", "values": ["accountant", "bookkeeper"], "description": "Who took it." }
+      }
+    },
     "gl_manual_entry_posted": {
       "description": "MUT-1286 (epic MUT-1277, contract 2.238.0): an accountant or bookkeeper posted or reversed a hand-written journal entry; sent by the API after the write (GENERAL_LEDGER). Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never an amount, a currency, a name, a memo or an id.",
       "properties": {
