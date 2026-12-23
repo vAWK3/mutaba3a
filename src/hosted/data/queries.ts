@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, type InfiniteData } from '@tanstack/react-query';
 import { api, type Attachment, type Customer, type Payment, type Project, type Receivable } from '../api/client';
 import { profileKey } from '../session/me';
 import { DEFAULT_RECEIVABLE_STATUS, type DocumentFilters, type PaymentFilters, type ReceivableFilters } from './filters';
@@ -83,7 +83,14 @@ export function useProjectDirectory(profileId: string, customerId?: string) {
 /** MUT-56: how often a list looks again while a file is still being checked for malware. */
 export const SCAN_POLL_MS = 10_000;
 
-export function useCursorList<T>(key: readonly unknown[], load: (cursor: string | undefined) => Promise<Page<T>>, pollWhile?: (item: T) => boolean, enabled = true) {
+export function useCursorList<T>(
+  key: readonly unknown[],
+  load: (cursor: string | undefined) => Promise<Page<T>>,
+  pollWhile?: (item: T) => boolean,
+  enabled = true,
+  /** MUT-934: a bounded poll of the caller's own (it replaces `pollWhile`'s fixed one). */
+  refetchInterval?: (query: { state: { data?: InfiniteData<Page<T>> | undefined; status: string } }) => number | false,
+) {
   return useInfiniteQuery({
     queryKey: key,
     enabled,
@@ -92,7 +99,7 @@ export function useCursorList<T>(key: readonly unknown[], load: (cursor: string 
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     select: (data) => data.pages.flatMap((page) => page.items),
     staleTime: STALE_MS,
-    ...(pollWhile ? { refetchInterval: (query: { state: { data?: { pages: Array<{ items: T[] }> } } }) => (query.state.data?.pages.some((page) => page.items.some(pollWhile)) ? SCAN_POLL_MS : false) } : {}),
+    ...(refetchInterval ? { refetchInterval } : pollWhile ? { refetchInterval: (query: { state: { data?: { pages: Array<{ items: T[] }> } } }) => (query.state.data?.pages.some((page) => page.items.some(pollWhile)) ? SCAN_POLL_MS : false) } : {}),
   });
 }
 

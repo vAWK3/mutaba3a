@@ -1469,3 +1469,28 @@ test('A zip the stream refuses sends the page back with the same receipts still 
     await expect.poll(() => (api.last('POST', /^\/v1\/receipts\/zip-ticket$/)?.body as { ids?: string[] })?.ids?.length).toBe(2);
   });
 });
+
+test('A card still being read turns from Reading… to its read on the gallery with no reload', { tag: '@portal.receipts.gallery-reading' }, async ({ page, step }) => {
+  const api = world();
+  let lists = 0;
+  const reading = async () => {
+    // The first two answers say the first card is being read; then the read is done (the fake API has no reader).
+    await page.route(/\/v1\/receipts(\?.*)?$/, async (route) => {
+      const res = await route.fetch();
+      const body = (await res.json()) as { items: Array<Record<string, unknown>> };
+      lists += 1;
+      if (lists <= 2 && body.items[0]) body.items[0] = { ...body.items[0], reading: 'pending', suggested: null };
+      await route.fulfill({ response: res, json: body });
+    });
+  };
+
+  await step('open the gallery: the card says Reading…', async () => {
+    await api.open(page, `${BASE}/receipts`, 'en', { beforeGoto: reading });
+    await expect(page.getByText('Reading…').first()).toBeVisible();
+  });
+
+  await step('without a reload the card turns to its read', async () => {
+    await expect(page.getByText('Reading…')).toHaveCount(0, { timeout: 15_000 });
+    expect(lists).toBeGreaterThanOrEqual(3);
+  });
+});
