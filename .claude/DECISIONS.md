@@ -11508,6 +11508,8 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 3. **Narabnd Studio Ltd has no role.** There is no licence and no intercompany fee; MUT-748 closes on that basis. Anything naming Narabnd as signer, software house, seller or advertiser is out of date.
 4. Still to rewrite before they are built: MUT-638, MUT-567 and the filing pack (`docs/operations/tax-authority/filing-pack/`), which still name Narabnd. Where a mail still names an advertiser (ADR-446 d2), it is Barmajiyat Ltd.
 
+**Amendment (ownership, Basel, 2026-12-23).** Basel personally owns MTB3A, the IP and the code; Barmajiyat Ltd owns no rights in it and sells it under a licence from him. Override log: replaces ADR-286 d1's "owns the IP and code" for Barmajiyat Ltd, the line above that this role stands, and d3's "there is no licence" (MUT-748 stays open and becomes the licence from Basel to Barmajiyat Ltd, excluding SHAAM access). Unchanged: d1, d2, Narabnd has no role, and Barmajiyat's Stripe, store accounts and cloud billing. Why: Basel wrote the code and the drafted assignment to Barmajiyat was never signed; the SHAAM confidentiality letters (MUT-710) name him as owner. The lawyer still confirms that he holds the rights.
+
 ## ADR-606: Barmajiyat Identity MFA: Identity Platform is upgraded; Firebase MFA is on for Mthool; MTB3A (MUT-2063) and Malafat (MAL-1708) follow (closes the open note of ADR-541 Identity), 2026-12-15
 
 **Status:** Accepted (Basel, 2026-12-15, ADR review D17g). Mthool done; MTB3A and Malafat not built.
