@@ -66,7 +66,7 @@
 .hp-budget-open { min-block-size: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; overflow-wrap: anywhere; }
 .hp-budget-open:hover { text-decoration: underline; }
 .hp-budget-door { color: inherit; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
-.hp-budget-over { padding: 2px var(--space-2); border-radius: var(--radius-pill); background: var(--error-subtle); color: var(--error); font-size: var(--text-label); font-weight: var(--weight-semibold); white-space: nowrap; }
+.hp-budget-over { padding: var(--space-0-5) var(--space-2); border-radius: var(--radius-pill); background: var(--error-subtle); color: var(--error); font-size: var(--text-label); font-weight: var(--weight-semibold); white-space: nowrap; }
 .hp-budget-track { position: relative; flex: 1 1 55%; block-size: 6px; border-radius: var(--radius-pill); background: var(--surface-2); }
 .hp-budget-track > span { display: block; block-size: 100%; border-radius: inherit; background: var(--accent); }
 .hp-budget-track[data-tone='income'] > span { background: var(--success); }
@@ -74,7 +74,7 @@
 .hp-budget-track > i { position: absolute; inset-block: -4px; inline-size: 2px; background: var(--border-strong); }
 
 .hp-budget-loose { margin-block-start: var(--space-5); }
-.hp-budget-loose h3, .hp-budget-earlier h3, .hp-budget-history h3, .hp-budget-questions h3 { margin: 0 0 var(--space-2); font-family: inherit; font-size: var(--text-label); font-weight: var(--weight-semibold); }
+.hp-budget-loose h3, .hp-budget-earlier h3, .hp-budget-history h3, .hp-budget-questions h3 { margin: 0 0 var(--space-2); font-size: var(--text-label); }
 .hp-budget-loose ul, .hp-budget-earlier ul, .hp-budget-history ul, .hp-budget-cats { list-style: none; margin: 0; padding: 0; }
 .hp-budget-loose li { display: flex; align-items: center; gap: var(--space-4); min-block-size: 48px; border-block-start: 1px solid var(--divider); }
 .hp-budget-loose li > span:first-child { flex: 1; min-inline-size: 0; }
@@ -97,7 +97,7 @@ a.hp-budget-cat:hover { background: var(--surface-hover); }
 .hp-budget-box { position: relative; display: block; min-inline-size: 0; }
 /* The code sits where the number starts from, which is the left in every language (the field is left-to-right). */
 .hp-budget-box-currency { position: absolute; left: var(--space-2); top: 0; block-size: 44px; display: grid; place-items: center; color: var(--muted); font-size: var(--text-micro); pointer-events: none; }
-.hp-budget-box .input { inline-size: 100%; block-size: 44px; padding-left: 2.75rem; font-family: var(--font-mono); }
+.hp-budget-box .input { inline-size: 100%; block-size: 44px; padding-left: var(--space-12); font-family: var(--font-mono); }
 .hp-budget-box .input::placeholder { font-size: var(--text-label); }
 .hp-budget-questions h3 { margin: 0; }
 .hp-budget-questions { display: flex; flex-direction: column; gap: var(--space-2); }

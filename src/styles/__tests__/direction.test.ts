@@ -70,6 +70,10 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/settings/SettingsPage.tsx': { ltr: 1, auto: 1 }, // MUT-425: the account's email; the person's name (D)
   'src/hosted/pages/home/HomeInOut.tsx': { auto: 1 }, // MUT-657: a category's name (D)
   'src/hosted/pages/home/OverdueGroup.tsx': { auto: 1 }, // MUT-657: a client's name (D)
+  'src/hosted/pages/budget/BudgetBuilderDrawer.tsx': { auto: 2, ltr: 1 }, // MUT-1518: a category's or customer's name; an amount
+  'src/hosted/pages/budget/BudgetLineDrawer.tsx': { ltr: 2 }, // MUT-1518: amounts
+  'src/hosted/pages/budget/BudgetMonthView.tsx': { auto: 2 }, // MUT-1519: a line's name
+  'src/hosted/pages/expenses/ExpenseCategoriesPage.tsx': { auto: 1 }, // MUT-1519: a category's name
   'src/hosted/pages/check/BooksCheck.tsx': { auto: 1 }, // MUT-1062: a vendor's name on a row, a side or a dismissed row; a client's name in the breadcrumb (D)
   'src/hosted/pages/check/BooksCheckPage.tsx': { auto: 1 }, // MUT-1062: a vendor's name on a row, a side or a dismissed row; a client's name in the breadcrumb (D)
   'src/hosted/pages/check/BooksCheckParts.tsx': { auto: 3 }, // MUT-1062: a vendor's name on a row, a side or a dismissed row; a client's name in the breadcrumb (D)
