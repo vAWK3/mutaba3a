@@ -34,8 +34,10 @@ export function useMatterCascade(
     const owner = matters?.get(projectId)?.customerId;
     if (owner && !form.getValues(clientFieldName)) {
       form.setValue(clientFieldName, owner, { shouldDirty: true });
-      setClientFlash((n) => n + 1);
+      // the flash is a one-shot cue for the field this effect just filled in the form (an external store)
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- same one-shot cue as useClientProjectCascade's onAutoFill
+      onAutoFill();
     }
-  }, [v2, projectId, matters, form, clientFieldName]);
+  }, [v2, projectId, matters, form, clientFieldName, onAutoFill]);
   return clientFlash;
 }

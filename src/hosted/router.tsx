@@ -502,8 +502,10 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     component: function Groups() {
       // MUT-1457 (ADR-475): with projects_v2 on, the groups became projects; off, the pages work as before (MUT-1460 removes them)
       const projectsOn = useProjectsV2();
+      const search = omitShellOverlay(groupsRoute.useSearch());
+      const setSearch = useReplaceSearch();
       if (projectsOn) return <GroupsGone />;
-      return <ExpenseGroupsPage search={omitShellOverlay(groupsRoute.useSearch())} setSearch={useReplaceSearch()} />;
+      return <ExpenseGroupsPage search={search} setSearch={setSearch} />;
     },
   });
 
@@ -515,9 +517,11 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     component: function Group() {
       const { groupId } = groupRoute.useParams();
       const projectsOn = useProjectsV2();
+      const search = omitShellOverlay(groupRoute.useSearch());
+      const setSearch = useReplaceSearch();
       if (projectsOn) return <GroupsGone groupId={groupId} />;
       // Keyed: a different group starts with fresh marks, currency and filter (eng R9)
-      return <ExpenseGroupDetail key={groupId} groupId={groupId} search={omitShellOverlay(groupRoute.useSearch())} setSearch={useReplaceSearch()} />;
+      return <ExpenseGroupDetail key={groupId} groupId={groupId} search={search} setSearch={setSearch} />;
     },
   });
 
