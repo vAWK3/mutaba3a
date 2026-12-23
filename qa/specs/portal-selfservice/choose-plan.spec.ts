@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { attachScreenshot } from '../../support/brand';
-import { address, chooseLanguage, mailTo, operatorAccount, setupLinkIn, signInThroughForm, skipSetupPasskey } from '../../support/selfService';
+import { address, chooseLanguage, declineMarketingAsk, mailTo, operatorAccount, passSetupAiStep, setupLinkIn, signInThroughForm, skipSetupPasskey } from '../../support/selfService';
 import { plansBody } from '../../support/signupDoor';
 import { stubTurnstile } from '../../support/turnstile';
 
@@ -60,17 +60,20 @@ test('Choosing Business, Yearly signed out opens /signup with them picked and en
     await attachScreenshot(page, 'choose-plan-signup');
   });
   await step('Type a new business address and press Continue with Business: "Check your email"', async () => {
-    await page.getByLabel('Email').fill(email);
+    await page.getByLabel('Email', { exact: true }).fill(email);
+    // MUT-2319 (ADR-724): the terms are accepted here, on /signup, and ride the link to setup.
+    await page.getByRole('checkbox', { name: /Terms of service/ }).check();
     await page.getByRole('button', { name: 'Continue with Business' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
   });
-  await step('Open the mail’s link, choose For a business, set a password and accept the terms; Not now on the passkey step', async () => {
+  await step('Open the mail’s link, choose For a business, set a password (no terms box again); Not now on the passkey step, No thanks on the marketing ask', async () => {
     await page.goto(setupLinkIn(await mailTo(email, 'finish-signup')));
     await page.getByRole('button', { name: 'For a business' }).click();
     await page.getByLabel('New password').fill(PASSWORD);
-    await page.getByRole('checkbox', { name: /terms of service/ }).check();
+    await expect(page.getByRole('checkbox', { name: /terms of service/i })).toHaveCount(0);
     await page.getByRole('button', { name: 'Create account' }).click();
     await skipSetupPasskey(page, 'en');
+    await declineMarketingAsk(page, 'en');
   });
   await step('Fill the business screen and press Continue: Billing › Subscribe is open on Business, yearly', async () => {
     await page.getByLabel('Business name').fill('QA business');
@@ -80,6 +83,8 @@ test('Choosing Business, Yearly signed out opens /signup with them picked and en
     await page.getByRole('button', { name: 'Continue' }).click();
     // MUT-1578: the transfer question follows Your business (BUSINESS_DETAILS on, as production).
     await page.getByRole('button', { name: 'Later' }).click();
+    // MUT-2139: Your categories (and the AI-reading ask) come before the path ends.
+    await passSetupAiStep(page, 'en');
     await expectSubscribeOnBusinessYearly(page);
     await attachScreenshot(page, 'choose-plan-subscribe');
   });

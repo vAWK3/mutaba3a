@@ -276,6 +276,8 @@ export function useUploadReceipts(profileId: string) {
         const receipt = await uploadLibraryReceipt(profileId, file, key, batchId);
         outcomes.push({ file, error: null, receipt });
         invalidateReceipts(queryClient, profileId);
+        // MUT-2150: with To review on, a new upload waits there, so its count moves too.
+        void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'review') });
         // MUT-731: a finished scan moves Starter's meter (Home's notice and Billing read it).
         void queryClient.invalidateQueries({ queryKey: BILLING_KEY });
       } catch (error) {

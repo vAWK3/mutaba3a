@@ -10,7 +10,7 @@ test('A client with no tax ID shows "No tax ID" and Add in its details; saving a
   const api = new FakeApi({
     profiles: [office(OFFICE_A, 'Nour Studio')],
     clients: 1,
-    customerSummaries: [customerSummary(C1, { currency: 'ILS', outstanding: '0.00', overdue: '0.00', lastPaymentOn: null, status: 'ACTIVE', matters: [] })],
+    customerSummaries: [customerSummary(C1, { currency: 'ILS', outstanding: '0.00', overdue: '0.00', lastPaymentOn: null, status: 'UP_TO_DATE', matters: [] })],
   });
   const card = page.getByRole('region', { name: 'Details' });
 
@@ -22,7 +22,7 @@ test('A client with no tax ID shows "No tax ID" and Add in its details; saving a
 
   await step('Choose Add, type a company number and Save', async () => {
     await card.getByTestId('client-no-tax-id').getByRole('button', { name: 'Add' }).click();
-    await card.getByLabel('VAT file or company number').fill('512345679');
+    await card.getByLabel('ID or VAT file number').fill('512345679');
     await card.getByRole('button', { name: 'Save' }).click();
   });
 
@@ -45,13 +45,13 @@ test('Home counts the clients without a tax ID once and opens the first one', { 
 
   await step('Open Home: the line counts two', async () => {
     await api.open(page, `/p/${OFFICE_A}`);
-    const line = page.getByRole('link', { name: /Clients without a tax ID/ });
+    const line = page.getByRole('region', { name: 'Clients without a tax ID' });
     await expect(line).toBeVisible();
-    await expect(line).toContainText('2');
+    await expect(line).toContainText('2 clients without a tax ID');
   });
 
   await step('Choose the line: the first client by name opens with the flag', async () => {
-    await page.getByRole('link', { name: /Clients without a tax ID/ }).click();
+    await page.getByRole('link', { name: 'Show clients without a tax ID' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Haddad' })).toBeVisible();
     await expect(page.getByTestId('client-no-tax-id')).toBeVisible();
   });

@@ -98,6 +98,17 @@ async function callTool(accessToken: string, name: string, args: Record<string, 
   return { isError: Boolean(result?.isError), text, structured: result?.structuredContent as Record<string, unknown> | undefined };
 }
 
+/**
+ * MUT-2236 (ADR-708): what an agent adds to a profile waits in To review and counts nowhere until its person confirms it.
+ */
+async function confirmFromClaude(page: import('@playwright/test').Page, profileId: string, count: number) {
+  await page.goto(`/p/${profileId}/review`);
+  const group = page.getByRole('region', { name: 'Expenses from Claude' });
+  await expect(group.getByRole('listitem')).toHaveCount(count);
+  await group.getByRole('button', { name: count === 1 ? 'Confirm' : 'Confirm all', exact: true }).click();
+  await expect(group).toHaveCount(0);
+}
+
 /** Expenses lists date, title, category, client and amount (not the vendor): open the row by its amount. */
 async function openExpense(page: import('@playwright/test').Page, profileId: string, amount: string) {
   await page.goto(`/p/${profileId}/expenses`);
@@ -124,6 +135,9 @@ test('Claude asks where an expense goes, adds it to my profile, and the drawer s
     expenseId = String((first.structured?.expense as { id: string }).id);
     const again = await callTool(accessToken, 'add_expense', withDestination);
     expect(again.structured).toMatchObject({ expense: { id: expenseId }, replayed: true });
+  });
+  await step('Confirm what Claude added in To review', async () => {
+    await confirmFromClaude(page, me.profileId, 1);
   });
   await step('Open that expense in Expenses: it says "Added by Claude"', async () => {
     await openExpense(page, me.profileId, '45.90');
@@ -161,6 +175,9 @@ test('Claude uploads a receipt to an expense it added, and the receipt shows on 
     expect(done.isError, done.text).toBe(false);
     expect(done.structured).toMatchObject({ status: 'READY', filingStatus: 'FILED' });
   });
+  await step('Confirm what Claude added in To review', async () => {
+    await confirmFromClaude(page, me.profileId, 1);
+  });
   await step('Open that expense in Expenses: the receipt is listed', async () => {
     await openExpense(page, me.profileId, '12.50');
     await expect(page.getByRole('dialog').getByText('shufersal-receipt.pdf')).toBeVisible();
@@ -197,6 +214,9 @@ test('Claude gives back the expense I already recorded instead of adding the sta
     const created = await callTool(accessToken, 'add_expense', { ...line, notDuplicateOf: [receiptExpenseId] });
     expect(created.structured, created.text).toMatchObject({ outcome: 'created', replayed: false });
   });
+  await step('Confirm what Claude added in To review', async () => {
+    await confirmFromClaude(page, me.profileId, 2);
+  });
   await step('Expenses shows the two purchases', async () => {
     await page.goto(`/p/${me.profileId}/expenses`);
     await expect(page.getByRole('row').filter({ hasText: '45.90' })).toHaveCount(2);
@@ -229,6 +249,9 @@ test('Claude files my phone capture from the inbox into a profile and attaches t
     const done = await callTool(accessToken, 'complete_receipt_upload', { profileId: me.profileId, receiptId: String(started.structured?.receiptId) });
     expect(done.structured, done.text).toMatchObject({ status: 'READY', filingStatus: 'FILED' });
   });
+  await step('Confirm what Claude added in To review', async () => {
+    await confirmFromClaude(page, me.profileId, 1);
+  });
   await step('Open that expense in Expenses: the receipt is listed', async () => {
     await openExpense(page, me.profileId, '33.20');
     await expect(page.getByRole('dialog').getByText('super-pharm.pdf')).toBeVisible();
@@ -258,6 +281,9 @@ test('Claude attaches my receipt to the expense it already recorded from my card
     expect(put.ok, `PUT ${put.status}`).toBe(true);
     const done = await callTool(accessToken, 'complete_receipt_upload', { profileId: me.profileId, receiptId: String(started.structured?.receiptId) });
     expect(done.structured, done.text).toMatchObject({ status: 'READY', expenseId: lineId });
+  });
+  await step('Confirm what Claude added in To review', async () => {
+    await confirmFromClaude(page, me.profileId, 1);
   });
   await step('Open that expense in Expenses: one 61.40 expense, with the receipt listed', async () => {
     await page.goto(`/p/${me.profileId}/expenses`);
@@ -295,6 +321,8 @@ test('Claude shows me every look-alike and records nothing until I choose', { ta
 });
 
 test('Claude sends a whole card statement; I confirm it once and each line lands in its profile, and Undo takes it back', { tag: '@portal-selfservice.mcp.send-for-review' }, async ({ page, step }) => {
+  // MUT-1391 (ADR-746): AGENT_REVIEWS is off in production; the env turns it on only when asked (selfservice-live.mjs).
+  test.skip(process.env.QA_AGENT_REVIEWS !== 'true', 'AGENT_REVIEWS is off in production: run with QA_AGENT_REVIEWS=true');
   const me = await person(page, { agentAccess: true });
   await grantCoverage(me.id);
   const accessToken = await connect(page);

@@ -11,8 +11,8 @@ import { stubTurnstile } from '../../support/turnstile';
 const PASSWORD = 'the account long passphrase';
 
 const COPY = {
-  en: { email: 'Email', link: 'Email me a sign-in code', title: 'Check your email', code: 'Sign-in code', submit: 'Sign in', lead: /has an MTB3A account, we’ve sent it a 6-digit code/, wrong: 'That code isn’t right. 4 tries left.' },
-  ar: { email: 'البريد الإلكتروني', link: 'أرسل لي رمز دخول بالبريد', title: 'تفقّد بريدك الإلكتروني', code: 'رمز الدخول', submit: 'تسجيل الدخول', lead: /حساب في متابعة، فقد أرسلنا إليه رمزًا من 6 أرقام/, wrong: 'هذا الرمز غير صحيح. بقيت 4 محاولات.' },
+  en: { email: 'Email', link: 'Email code', title: 'Check your email', code: 'Sign-in code', lead: /has an MTB3A account, we’ve sent it a 6-digit code/, wrong: 'That code isn’t right. 4 tries left.' },
+  ar: { email: 'البريد الإلكتروني', link: 'رمز عبر البريد الإلكتروني', title: 'تفقّد بريدك الإلكتروني', code: 'رمز الدخول', lead: /حساب في متابعة، فقد أرسلنا إليه رمزًا من 6 أرقام/, wrong: 'هذا الرمز غير صحيح. بقيت 4 محاولات.' },
 } as const;
 
 function codeIn(mail: Mail): string {
@@ -25,15 +25,14 @@ async function askForCode(page: Page, email: string, language: 'en' | 'ar') {
   const copy = COPY[language];
   await page.goto('/sign-in');
   await page.getByLabel(copy.email).fill(email);
-  await page.getByRole('button', { name: copy.link }).click();
+  await page.getByRole('button', { name: copy.link, exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: copy.title })).toBeVisible();
   await expect(page.getByText(copy.lead)).toBeVisible();
 }
 
 async function typeCode(page: Page, code: string, language: 'en' | 'ar') {
-  const copy = COPY[language];
-  await page.getByLabel(copy.code).fill(code);
-  await page.getByRole('button', { name: copy.submit, exact: true }).click();
+  // MUT-2319: on the email-first card the sixth digit signs in, with no button.
+  await page.getByLabel(COPY[language].code).fill(code);
 }
 
 test.beforeEach(async ({ page }) => {
@@ -48,7 +47,7 @@ for (const language of ['en', 'ar'] as const) {
     await chooseLanguage(page, language);
     let code = '';
 
-    await step('On sign-in type your email and press Email me a sign-in code', async () => {
+    await step('On sign-in type your email and press Email code', async () => {
       await askForCode(page, email, language);
       await expect(page.getByLabel(copy.code)).toHaveAttribute('autocomplete', 'one-time-code');
     });

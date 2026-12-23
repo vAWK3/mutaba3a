@@ -59,12 +59,13 @@ test('pressing a counted call to action sends landing_cta_clicked', { tag: '@web
     await nextEvent(analytics, '$pageview');
   });
 
-  await step('Press "iPhone, on the App Store" in Get MTB3A', async () => {
+  // MUT-2269: the store links are the official badges, named by the store.
+  await step('Press the App Store badge in Get MTB3A', async () => {
     const getIt = page.locator('#get-it');
     await getIt.scrollIntoViewIfNeeded();
     const [listing] = await Promise.all([
       page.waitForEvent('popup'),
-      getIt.getByRole('link', { name: /^iPhone, on the App Store/ }).click(),
+      getIt.getByRole('link', { name: 'App Store', exact: true }).click(),
     ]);
     await expect(listing).toHaveURL(/^https:\/\/apps\.apple\.com\//);
     await listing.close();
@@ -82,10 +83,18 @@ test('a visit says where it came from as two enums, never the referrer', { tag: 
     await openLanding(page, '/?utm_source=chatgpt.com');
     expect((await nextEvent(analytics, 'landing_page_viewed')).properties).toMatchObject({ page_kind: 'home', ref_kind: 'ai', ai_source: 'chatgpt' });
   });
-  await step('Nothing sent names the address, the query or a referrer', async () => {
-    const wire = JSON.stringify(analytics.events().filter((e) => e.event.startsWith('landing_')));
+  await step('What the page adds about the visit names no address, query or referrer', async () => {
+    // ADR-090 (docs/analytics/README.md rule 1): a landing event may keep PostHog's own URL, UTM and referrer fields.
+    const sdkFields = ['$current_url', '$pathname', '$referrer', '$referring_domain', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
+    const ours = analytics
+      .events()
+      .filter((e) => e.event.startsWith('landing_'))
+      .map((e) => Object.fromEntries(Object.entries(e.properties).filter(([key]) => !sdkFields.includes(key))));
+    expect(ours.length).toBeGreaterThan(0);
+    const wire = JSON.stringify(ours);
     expect(wire).not.toContain('utm_source');
     expect(wire).not.toContain('chatgpt.com');
+    expect(wire).not.toMatch(/https?:/);
   });
   await step('Open the home page with no referrer and no campaign: direct', async () => {
     const other = await context.newPage();

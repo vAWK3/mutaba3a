@@ -77,7 +77,10 @@ function tabStorage(): StorageLike | null {
  */
 export function takeSiteAcquisition(location: LocationLike = window.location, history: HistoryLike = window.history, storage: StorageLike | null = tabStorage()): SiteAcquisition | null {
   const params = new URLSearchParams(location.search);
-  const named = [...Object.values(PARAMS), 'utm_source', 'utm_medium', 'utm_content'].filter((p) => params.has(p));
+  // `from` and `tool` are also the portal's own parameters (a report's first month, the carry-over's source): they
+  // belong to the site only on a site link, which always says its language.
+  const fromSite = params.has(PARAMS.lang);
+  const named = [...Object.values(PARAMS), 'utm_source', 'utm_medium', 'utm_content'].filter((p) => params.has(p) && (fromSite || (p !== PARAMS.from && p !== PARAMS.tool)));
   if (named.length === 0) return null;
   const acquisition = siteAcquisitionOf(location.search);
   if (acquisition) {

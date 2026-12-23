@@ -102,13 +102,14 @@ features:
     tier: secondary
     paths:
       - server/src/routes/billing.ts
+      - src/hosted/data/billingPlans.ts
     steps:
       - The launch coupon runs in Stripe
       - Sign up, press Not now, open Billing and press Subscribe
       - Switch to Monthly, choose Israel and continue to Stripe's page
     expect:
-      - The step opens on Yearly while the offer applies; on Monthly it shows ₪29.00, no struck price, and "Yearly is 50% off the first year until <date>"
-      - Stripe's page charges ₪29.00 a month with no discount, and the Checkout carries no coupon
+      - The step opens on Yearly while the offer applies; on Monthly it shows ₪39.00, no struck price, and "Yearly is 50% off the first year until <date>"
+      - Stripe's page charges ₪39.00 a month with no discount, and the Checkout carries no coupon
   - id: launch-offer-ended
     title: Launch offer - ended early mid-Subscribe, the drawer says so before any charge; the next Checkout is at full price
     tier: secondary
@@ -121,11 +122,11 @@ features:
       - Press Continue to payment again
       - Go back to Home
     expect:
-      - The first Continue makes no Checkout and shows "The launch offer has ended. The yearly price is ₪290.00." in the drawer
-      - The second goes to Stripe's page at ₪290.00 a year with no discount
+      - The first Continue makes no Checkout and shows "The launch offer has ended. The yearly price is ₪390.00." in the drawer
+      - The second goes to Stripe's page at ₪390.00 a year with no discount
       - Home's trial line is back to Add a card, and GET /v1/billing answers offer null
   - id: launch-offer-trial-carry
-    title: Launch offer - with more than 48 hours of trial left the trial carries over and the first paid invoice is ₪145
+    title: Launch offer - with more than 48 hours of trial left the trial carries over and the first paid invoice is ₪195
     tier: secondary
     paths:
       - server/src/billing/checkout.ts
@@ -135,9 +136,9 @@ features:
       - Add the card (through Stripe's API, with the trial's end and the coupon)
       - End the trial in Stripe (its API's trial_end=now bills the first paid period at once)
     expect:
-      - The step says "Your free trial continues. On <trial end> you pay ₪145.00 for your first year, then ₪290.00 a year from <a year later>"
+      - The step says "Your free trial continues. On <trial end> you pay ₪195.00 for your first year, then ₪390.00 a year from <a year later>"
       - Back in the portal "Card added. Your first charge is on <trial end>" and "Launch offer applied"
-      - Stripe's invoices are ₪0 for the trial, then ₪145.00 with a ₪145.00 discount (the D5 spike's result, recorded)
+      - Stripe's invoices are ₪0 for the trial, then ₪195.00 with a ₪195.00 discount (the D5 spike's result, recorded)
   # MUT-531 (ADR-238): the switch from monthly to yearly. A test clock started a month back makes two real monthly
   # payments, and Stripe prorates on that clock's time (plan-gateway clockNow).
   - id: yearly-switch

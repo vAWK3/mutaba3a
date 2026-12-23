@@ -104,7 +104,7 @@ function OtherLines({ profile, w, filing }: { profile: HostedProfile; w: Waiting
         <NeedsLine to={`/p/${id}/owed/invoices`} title={t('hosted.invoices.home.title')} count={w.invoicesToReview} label={tp('hosted.invoices.home.count', w.invoicesToReview)} />
       )}
       {w.noTaxIdCount > 0 && w.noTaxIdFirst && (
-        <NeedsLine to={`/p/${id}/clients/${w.noTaxIdFirst}`} title={t('hosted.home.noTaxId.title')} count={w.noTaxIdCount} label={tp('hosted.home.noTaxId.count', w.noTaxIdCount)} />
+        <NeedsLine to={`/p/${id}/clients/${w.noTaxIdFirst}`} search={{ tab: 'details' }} title={t('hosted.home.noTaxId.title')} count={w.noTaxIdCount} label={tp('hosted.home.noTaxId.count', w.noTaxIdCount)} />
       )}
       {filing && <Filing profile={profile} w={w} />}
       {w.rhythmAsk && <RhythmCard profileId={id} />}
@@ -113,9 +113,9 @@ function OtherLines({ profile, w, filing }: { profile: HostedProfile; w: Waiting
 }
 
 /** One kind that waits: its name, how many and where it opens. The count is a number to the eye and a sentence to a screen reader. */
-function NeedsLine({ to, title, count, label }: { to: string; title: string; count?: number | string; label?: string }): ReactNode {
+function NeedsLine({ to, search, title, count, label }: { to: string; search?: Record<string, string>; title: string; count?: number | string; label?: string }): ReactNode {
   return (
-    <Link to={to} className="hp-home-line">
+    <Link to={to} {...(search ? { search } : {})} className="hp-home-line">
       <span className="hp-home-line-title">
         <bdi>{title}</bdi>
       </span>
