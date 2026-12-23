@@ -3229,3 +3229,6 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 
 ## Review notices (server, MUT-2259)
 `server/src/reviews/notify.ts`: `planNotice` (pure: window, Saturday, once a day, fresh vs reminder) and `runReviewNotices` (per reviewer, template `review-open`, idempotent per day). Reuse the plan shape for any once-a-morning digest.
+
+## Review desk scripts (MUT-2272)
+`scripts/reviews/lib.mjs`: `parseBatch` (markdown batch → items), `mergeApproved` (append-only help review entries from approvals), `slugOf`, `formatAnswers`, `api` (admin token client). `src/content/help/reviewRules.ts` `bylineOf` and `REVIEW_DECISION_CUTOFF`.

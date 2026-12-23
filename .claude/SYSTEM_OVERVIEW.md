@@ -953,3 +953,6 @@ A campaign sender (product news today, the weekly guide with MUT-2053) takes `ma
 
 ## MUT-2259 — The reviewer's daily mail (2026-12-23, epic MUT-2250, dark)
 The support sweep mails each reviewer once a morning (08:00–09:00 Jerusalem, not Saturday) when something opened since the last mail, or one reminder after 3 days; accountant-notices category.
+
+## MUT-2272 — Review desk scripts and bylines (2026-12-23, epic MUT-2250)
+Agents file and read review items with `scripts/reviews/*.mjs` over the admin API. A help page names its reviewer only from a review-desk approval pulled into `src/content/help/reviews.json`; from `REVIEW_DECISION_CUTOFF` every new entry must carry one.
