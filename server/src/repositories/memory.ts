@@ -8722,6 +8722,15 @@ export class MemoryLedgerStore implements LedgerStore {
       r.version += 1;
       return { kind: 'updated', record: { ...r } };
     },
+    setDraft: async (organizationId, id, expectedVersion, draft) => {
+      const r = this.expReceipts.get(id);
+      if (!r || r.organizationId !== organizationId || r.deletedAt) return { kind: 'not_found' };
+      if (r.filingStatus === 'FILED') return { kind: 'filed' };
+      if (r.version !== expectedVersion) return { kind: 'stale', record: { ...r } };
+      r.draft = { ...r.draft, ...draft };
+      r.version += 1;
+      return { kind: 'updated', record: { ...r } };
+    },
     setDocumentKind: async (organizationId, id, expectedVersion, kind) => {
       const r = this.expReceipts.get(id);
       if (!r || r.organizationId !== organizationId || r.deletedAt) return { kind: 'not_found' };
@@ -8813,7 +8822,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const refused = toReviewRefusal(r, params.organizationId);
       if (refused || !r) return refused ?? { kind: 'not_found' };
       const previousStorageKey = r.storageKey;
-      Object.assign(r, { organizationId: params.targetOrganizationId, storageKey: params.storageKey, approved: null, approvedAt: null, approvedByUserId: null }, rescanFields(r), thumbnailFields(r));
+      Object.assign(r, { organizationId: params.targetOrganizationId, storageKey: params.storageKey, approved: null, approvedAt: null, approvedByUserId: null, draft: null }, rescanFields(r), thumbnailFields(r));
       r.version += 1;
       return { kind: 'moved', receipt: { ...r }, previousStorageKey };
     },

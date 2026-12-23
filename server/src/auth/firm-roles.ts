@@ -135,6 +135,8 @@ export const SUBMITTER_OWN_WRITES: ReadonlySet<string> = new Set([
   'expenseReceipts.completeOnExpense',
   /** MUT-1421: correct the kind of their own scan (the chip). */
   'expenseReceipts.setDocumentKind',
+  /** MUT-970: fill in their own scans before review. */
+  'expenseReceipts.setDraft',
   'inboxEntries.fileAsExpense',
   /** MUT-1456: their own expenses onto a project with no customer (the route checks both). */
   'projects.setEntries',

@@ -1,6 +1,7 @@
 import { assertBalanced, syncSources, type JournalTx, type SyncOptions, type SyncResult } from '../general-ledger/engine.js';
 import { rateFor } from '../general-ledger/fx.js';
 import type { ManualJournalTx } from '../general-ledger/manual.js';
+import type { ReportFilter, ReportLine } from '../general-ledger/reports.js';
 import type { EntryCursor, EntryFilter, EntryPage, GlEntry, GlEntryView, Posting, SourceRef } from '../general-ledger/journal.js';
 import type { MemoryGeneralLedger, MemoryJournalPort } from './memory-general-ledger.js';
 
@@ -114,6 +115,19 @@ export class MemoryJournal implements MemoryJournalPort {
   get(organizationId: string, id: string): GlEntryView | null {
     const entry = this.#of(organizationId).find((e) => e.id === id);
     return entry ? this.#view(organizationId, entry) : null;
+  }
+
+  reportLines(organizationId: string, { to, dimension }: ReportFilter): ReportLine[] {
+    return this.#of(organizationId)
+      .filter((e) => e.entryDate <= to)
+      .flatMap((e) =>
+        e.lines
+          .filter((l) => !dimension || l[dimension.key] === dimension.value)
+          .map((l) => ({
+            entryId: e.id, entryDate: e.entryDate, number: e.number, lineNo: l.lineNo, accountId: l.accountId, debitMinor: l.debitMinor, creditMinor: l.creditMinor,
+            kind: e.kind, memo: l.memo ?? e.memo, source: e.sourceType && e.sourceId ? { type: e.sourceType, id: e.sourceId } : null,
+          })),
+      );
   }
 
   #view(organizationId: string, entry: GlEntry): GlEntryView {

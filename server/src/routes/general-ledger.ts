@@ -19,6 +19,7 @@ import { decodeEntryCursor, encodeEntryCursor, parseLimit } from '../pagination.
 import { ifMatch } from '../if-match.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, IfMatchHeaderSchema, ProfileIdParamSchema } from '../schemas.js';
+import { LEDGER_REPORT_PATHS, mountLedgerReports } from './general-ledger-reports.js';
 import { expectedVersionOf } from './tax-identity.js';
 
 /**
@@ -37,7 +38,7 @@ const PROFILE_BASE = '/v1/ledger';
 const PATHS = [
   ['get', '/books'], ['post', '/books'], ['get', '/accounts'], ['post', '/accounts'], ['patch', '/accounts/{accountId}'],
   ['delete', '/accounts/{accountId}'], ['post', '/accounts/{accountId}/archive'], ['get', '/mappings'], ['put', '/mappings/{kind}/{key}'],
-  ['get', '/entries'], ['get', '/entries/{entryId}'], ['post', '/entries'], ['post', '/entries/{entryId}/reversal'],
+  ['get', '/entries'], ['get', '/entries/{entryId}'], ['post', '/entries'], ['post', '/entries/{entryId}/reversal'], ...LEDGER_REPORT_PATHS,
 ] as const;
 
 const keysOf = (base: string) => PATHS.map(([method, path]) => `${method.toUpperCase()} ${`${base}${path}`.replace(/\{([^}]+)\}/g, ':$1')}`);
@@ -313,6 +314,8 @@ export function generalLedgerRoutes(options: GeneralLedgerRouteOptions): OpenAPI
         return c.json(entryView(entry, homeCurrency), 200);
       },
     );
+
+    mountLedgerReports(router, { store, base, tags, security: SECURITY, actor: (c) => actor(c, 'read'), request: (query) => ({ ...request({}), query }) });
 
     // MUT-1286. A retry replays by its Idempotency-Key: the accountant's keys are their own, the Bookkeeper's the profile's.
     const keyed = (operation: string) => (byClient ? identityIdempotent(store, operation) : idempotent(store, operation));
