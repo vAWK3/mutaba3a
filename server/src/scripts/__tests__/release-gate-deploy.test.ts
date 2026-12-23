@@ -230,6 +230,20 @@ describe('scripts/lib/release-gate.sh', { timeout: 30_000 }, () => {
       expect(phases(r.calls)).toEqual([]);
     });
 
+    // Review 21378 note: a rollback that stops between its two applies is re-run as the rollback, not as a release.
+    it.each([
+      ['the rc smoke fails', { SMOKE_FAILS: 'https://rc---api.run.app' }],
+      ['the switch apply fails', { TF_SWITCH_FAILS: '1' }],
+    ])('a rollback (ROLLBACK_TO) that stops half-rolled (%s) names the rollback again, not a forward release', (_, env) => {
+      fakeCloud();
+      const r = run('gate_init; apply_release', { env: { ROLLBACK_TO: 'api-v0.9.0', RELEASE_GATE_RUN: 'feed0beef1', ...env } });
+      expect(r.status).not.toBe(0);
+      expect(r.err).toMatch(/half-rolled/);
+      expect(r.err).toMatch(/re-run the rollback: make rollback-server SHA=api-v0\.9\.0/);
+      expect(r.err).not.toMatch(/re-run \.\/scripts\/deploy\.sh/);
+      expect(r.err).toMatch(/no plain terraform apply/);
+    });
+
     it('a rollback (ROLLBACK_TO) rolls in two steps too, labelled with the gate’s run, and runs no gate phase', () => {
       fakeCloud();
       const r = run('gate_init; apply_release', { env: { ROLLBACK_TO: 'api-v0.9.0', RELEASE_GATE_RUN: 'feed0beef1' } });
@@ -342,8 +356,25 @@ describe('lib/rollback.sh with the release-gate label (MUT-542)', { timeout: 30_
       const r = run(`source "${ROLLBACK}"; (cd "$TF_DIR" && rollback_infra_gate c0ffee0 "" a1b2c3d4e5 mutaba3a-api-00041-old)`);
       expect(r.status).not.toBe(0);
       expect(r.err).toMatch(/infrastructure differs from what is deployed/);
+      // Review 21378 note: traffic is pinned by name, so the way out is a forward deploy.sh (it rolls two-step from the
+      // pinned revision), not a checkout of the commit that deployed the template's image.
+      expect(r.err).toMatch(/traffic is pinned to mutaba3a-api-00041-old.*\.\/scripts\/deploy\.sh.*two applies from mutaba3a-api-00041-old/s);
+      expect(r.err).not.toMatch(/Check out the commit that deployed/);
       plan([api({ traffic: [] }, { traffic: [{ percent: 100 }] }), { address: 'google_cloud_run_v2_service.scanner', change: { actions: ['update'], before: { a: 1 }, after: { a: 2 } } }]);
       expect(run(`source "${ROLLBACK}"; (cd "$TF_DIR" && rollback_infra_gate c0ffee0 "" a1b2c3d4e5 mutaba3a-api-00041-old)`).status).not.toBe(0);
+    });
+
+    // Review 21378 note: an api attribute that becomes wholly unknown at plan time (a var that changed to a computed
+    // value) is a real change. Only the attributes Cloud Run computes may be unknown.
+    it('refuses a top-level api attribute that is unknown at plan time unless Cloud Run computes it', () => {
+      fakeCloud();
+      tf(2);
+      const traffic = { traffic: [{ revision: 'mutaba3a-api-00041-old', percent: 100 }] };
+      plan([api({ ...TEMPLATE, ...traffic, ingress: 'INGRESS_TRAFFIC_ALL' }, { ...TEMPLATE, traffic: [] }, { ingress: true })]);
+      expect(run(`source "${ROLLBACK}"; (cd "$TF_DIR" && rollback_infra_gate c0ffee0 "" a1b2c3d4e5 mutaba3a-api-00041-old)`).status).not.toBe(0);
+      plan([api({ ...TEMPLATE, ...traffic, etag: 'a', uid: 'u', latest_ready_revision: 'r', conditions: [], update_time: 't' }, { ...TEMPLATE, traffic: [] }, { etag: true, uid: true, latest_ready_revision: true, conditions: true, update_time: true, traffic_statuses: true })]);
+      const r = run(`source "${ROLLBACK}"; (cd "$TF_DIR" && rollback_infra_gate c0ffee0 "" a1b2c3d4e5 mutaba3a-api-00041-old)`);
+      expect(r.status, r.err).toBe(0);
     });
 
     it('without a pinned revision the plan, and its refusal of a traffic change, are as before', () => {

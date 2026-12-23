@@ -69,12 +69,14 @@ rollback_pinned_revision() {
 }
 
 # rollback_traffic_only <plan file>: 0 when the saved plan changes nothing but google_cloud_run_v2_service.api's traffic
-# (and attributes known only after apply). Anything else, or a plan it can't read, is 1.
+# (and the attributes Cloud Run computes, which are unknown until apply). Any other attribute, known or not, that
+# differs is a change (review 21378: a wholly unknown ingress or template must not pass). A plan it can't read is 1.
 rollback_traffic_only() {
   terraform show -json "$1" 2>/dev/null | node -e 'let s="";process.stdin.on("data",(d)=>(s+=d)).on("end",()=>{
+    const computed=new Set(["traffic_statuses","etag","uid","generation","observed_generation","reconciling","conditions","terminal_condition","latest_ready_revision","latest_created_revision","create_time","update_time","uri","urls","effective_annotations","effective_labels","terraform_labels"]);
     const changed=(JSON.parse(s).resource_changes??[]).filter((r)=>!r.change.actions.every((a)=>a==="no-op"||a==="read"));
     const same=(r)=>{const b=r.change.before??{},a=r.change.after??{},u=r.change.after_unknown??{};
-      return [...new Set([...Object.keys(b),...Object.keys(a)])].every((k)=>k==="traffic"||k==="traffic_statuses"||u[k]===true||JSON.stringify(b[k])===JSON.stringify(a[k]));};
+      return [...new Set([...Object.keys(b),...Object.keys(a)])].every((k)=>k==="traffic"||(computed.has(k)&&u[k]===true)||JSON.stringify(b[k])===JSON.stringify(a[k]));};
     process.exit(changed.length&&changed.every((r)=>r.address==="google_cloud_run_v2_service.api"&&r.change.actions.join()==="update"&&same(r))?0:1);})'
 }
 
@@ -106,6 +108,11 @@ rollback_infra_gate() {
     0) rm -f "${out}"; info "infra-drift gate: this checkout's terraform matches what serves ${deployed}" ;;
     2) grep -E '^  # |^Plan:' "${out}" >&2 || cat "${out}" >&2
        rm -f "${out}"
+       if [[ -n "${pinned}" ]]; then
+         # Review 21378: after the fast path (or a stopped release) traffic is pinned by name. The way out is a forward
+         # release from this checkout: it rolls in two applies from the pinned revision.
+         die "this checkout's infrastructure differs from what is deployed (above, planned at ${deployed}) in more than the api service's traffic, and traffic is pinned to ${pinned} by name. A rollback would apply that difference too. Next: release forward with ./scripts/deploy.sh from the checkout you mean to serve: it rolls in two applies from ${pinned}, which keeps 100% until the new revision passes its smoke. Run no plain terraform apply meanwhile"
+       fi
        die "this checkout's infrastructure differs from what is deployed (above, planned at ${deployed}); a rollback would apply that too. Check out the commit that deployed ${deployed}, or release the difference first" ;;
     *) cat "${out}" >&2; rm -f "${out}"; die "terraform plan failed (above); refusing to roll back on a guess" ;;
   esac
