@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { choosePayment, listVisibility, resolveOutcome, waitingPayments, type OutcomeInput } from '../linkedPapers';
+import { ApiError } from '../../api/client';
+import { choosePayment, linkRefusalOf, listVisibility, resolveOutcome, waitingPayments, type OutcomeInput } from '../linkedPapers';
 
 const base: OutcomeInput = { target: 'bill', kind: null, creditsOn: true, expenseNeedsReceipt: false, billOpen: true, waiting: [], paymentId: null };
 const pays = [
@@ -55,5 +56,21 @@ describe('MUT-2178: visibility', () => {
     expect(listVisibility({ canWrite: true, rowsOtherThanCurrent: 2 })).toBe('list');
     expect(listVisibility({ canWrite: false, rowsOtherThanCurrent: 0 })).toBe('none');
     expect(listVisibility({ canWrite: false, rowsOtherThanCurrent: 1 })).toBe('list-no-link');
+  });
+});
+
+describe('MUT-429: why a link onto an expense was refused', () => {
+  const refused = (status: number, code: ConstructorParameters<typeof ApiError>[1], reason?: string) => new ApiError(status, code, 'x', reason ? { reason } : null);
+  it.each([
+    ['the expense holds the most receipts', refused(422, 'VALIDATION_FAILED' as never, 'TOO_MANY_RECEIPTS'), 'expense', 'full'],
+    ['another validation failure', refused(422, 'VALIDATION_FAILED' as never, 'ATTACHMENT_NOT_READY'), 'expense', 'other'],
+    ['the expense was deleted', refused(404, 'NOT_FOUND' as never, 'EXPENSE_NOT_FOUND'), 'expense', 'expenseGone'],
+    ['the file was filed meanwhile', refused(409, 'CONFLICT' as never, 'RECEIPT_ALREADY_FILED'), 'expense', 'alreadyFiled'],
+    ['a missing file is not the expense', refused(404, 'NOT_FOUND' as never, 'RECEIPT_NOT_FOUND'), 'expense', 'other'],
+    ['a server failure', refused(500, 'INTERNAL' as never), 'expense', 'other'],
+    ['a network failure', new Error('offline'), 'expense', 'other'],
+    ['the same answer from a bill keeps the generic line', refused(422, 'VALIDATION_FAILED' as never, 'TOO_MANY_RECEIPTS'), 'bill', 'other'],
+  ])('%s', (_name, error, target, line) => {
+    expect(linkRefusalOf(error, target as 'expense' | 'bill')).toBe(line);
   });
 });
