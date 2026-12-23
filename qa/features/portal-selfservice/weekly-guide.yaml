@@ -6,10 +6,9 @@ paths:
   - server/src/weekly-guide/**
   - server/src/routes/weekly-guide.ts
 features:
-  # The QA API runs with WEEKLY_GUIDE_MAIL on. The order waits for Basel's approval (MUT-2055), so the real run mails nobody and says
-  # so; the operator's dry run shows who would get which guide. MUT-2055 adds the sent mail (weekly-guide.mail-render).
+  # The QA API runs with WEEKLY_GUIDE_MAIL on. The order is approved (MUT-2055, Basel 2026-12-23); the real run mails the due owners.
   - id: job
-    title: The Sunday run picks the next guide per person, passes over whoever said no, and mails nobody before the order is approved
+    title: The Sunday run picks the next guide per person, passes over whoever said no, and and mails the due owners now the order is approved
     tier: secondary
     tickets: [MUT-2053]
     paths:
@@ -21,9 +20,9 @@ features:
       - As the operator, run the weekly guide as a dry run
       - Press Stop all marketing mail with the first owner's mail-off link, and run it again
       - Turn marketing mail back on from the same link, and run it again
-      - Run it for real, as the operator and as the Sunday job
+      - Run it for real, as the Sunday job
     expect:
       - The first owner is due the first guide; the one who got it is due another
       - The others are passed over, each with its reason (no-consent, opted-out, already-sent), and no address is in the answer
       - After Stop all marketing mail the first owner is passed over for no-consent, and is due again once it is back on
-      - The real run answers order-not-approved and nobody has a weekly guide in the outbox
+      - The real run mails the first owner the first guide (subject in Arabic) and the second owner another; the owners passed over have nothing in the outbox
