@@ -956,3 +956,6 @@ The support sweep mails each reviewer once a morning (08:00–09:00 Jerusalem, n
 
 ## MUT-2272 — Review desk scripts and bylines (2026-12-23, epic MUT-2250)
 Agents file and read review items with `scripts/reviews/*.mjs` over the admin API. A help page names its reviewer only from a review-desk approval pulled into `src/content/help/reviews.json`; from `REVIEW_DECISION_CUTOFF` every new entry must carry one.
+
+## MUT-2270 — Reviews for the reviewer (2026-12-23, epic MUT-2250, layout B, dark)
+`/client-books/reviews`: the accountant's list and item pane, reachable only with `/v1/me.reviewer`.

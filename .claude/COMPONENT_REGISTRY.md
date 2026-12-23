@@ -3232,3 +3232,6 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 
 ## Review desk scripts (MUT-2272)
 `scripts/reviews/lib.mjs`: `parseBatch` (markdown batch → items), `mergeApproved` (append-only help review entries from approvals), `slugOf`, `formatAnswers`, `api` (admin token client). `src/content/help/reviewRules.ts` `bylineOf` and `REVIEW_DECISION_CUTOFF`.
+
+## Reviews, reviewer (portal, MUT-2270)
+`src/hosted/reviews/`: `reviewsApi.ts` (typed client for `/v1/reviews` and the operator routes), `useReviews.ts` (queries, `useIsReviewer`, `reviewerOf`), `reviewRules.ts` (grouping, next item, drafts on the device, byline preview, status labels). `src/hosted/pages/client-books/reviews/`: `ReviewsPage` (layout B on the `.hp-settings` grid), `ReviewItemPane` (`NameStep` reusable for the name and title).
