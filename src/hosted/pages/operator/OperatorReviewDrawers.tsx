@@ -11,6 +11,8 @@ import { formatInstant, formatInstantTime } from '../../format/dates';
 import { STATUS_LABEL, latestVersion, liveDecisions, textIn } from '../../reviews/reviewRules';
 import type { OperatorReview, ReviewDecision, ReviewFile, ReviewLocale, ReviewText } from '../../reviews/reviewsApi';
 import { useAddVersion, useCloseReview, useCreateReview, useMeetingAnswer, useOperatorNote, useOperatorReview, useReviewerRoster } from '../../reviews/useOperatorReviews';
+import { StepUpFailureBanner, type useOperatorRun } from '../../operator/OperatorStepUp';
+import { useReviewWrite } from '../../reviews/useReviewWrite';
 import { ReplyComposer } from '../../support/ReplyComposer';
 import '../../support/support.css';
 
@@ -26,6 +28,10 @@ const CONTEXT = /^https:\/\/(www\.)?mtb3a\.com(\/|$)/;
 const FILE_TYPES = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'];
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const today = () => new Date().toISOString().slice(0, 10);
+
+function StepUpLine({ run }: { run: ReturnType<typeof useOperatorRun> }) {
+  return run.failure ? <StepUpFailureBanner failure={run.failure} error={run.failureError} /> : null;
+}
 
 /** MUT-2271 (ux.md O2–O4): one item, its record, and the operator's actions; each action swaps the drawer to a pane. */
 export function OperatorReviewDrawer({ id, onClose }: { id: string; onClose: () => void }) {
@@ -50,6 +56,7 @@ function ItemBody({ review, onClose }: { review: OperatorReview; onClose: () => 
   const showToast = useToast();
   const [pane, setPane] = useState<Pane>('record');
   const close = useCloseReview(review.id);
+  const { run, write } = useReviewWrite();
   const latest = latestVersion(review);
   const closed = review.status === 'closed';
   if (pane === 'meeting' && latest) return <MeetingPane review={review} versionId={latest.id} onDone={() => setPane('record')} />;
@@ -124,20 +131,18 @@ function ItemBody({ review, onClose }: { review: OperatorReview; onClose: () => 
           )}
           <Button
             variant="ghost"
-            isLoading={close.isPending}
-            onClick={() =>
-              close.mutate(undefined, {
-                onSuccess: () => {
-                  showToast(t('hosted.operator.reviews.toastClosed'), { tone: 'info' });
-                  onClose();
-                },
-              })
-            }
+            isLoading={close.isPending || run.busy}
+            onClick={async () => {
+              if ((await write(() => close.mutateAsync(undefined))) === null) return;
+              showToast(t('hosted.operator.reviews.toastClosed'), { tone: 'info' });
+              onClose();
+            }}
           >
-            {t('hosted.operator.reviews.close')}
+            {run.label === 'confirm' ? t('hosted.operator.stepUp.confirmWithPasskey') : t('hosted.operator.reviews.close')}
           </Button>
         </div>
       )}
+      <StepUpLine run={run} />
     </div>
   );
 }
@@ -162,6 +167,7 @@ function Notes({ review }: { review: OperatorReview }) {
   const t = useT();
   const { language } = useLanguage();
   const note = useOperatorNote(review.id);
+  const { run } = useReviewWrite();
   return (
     <>
       {review.notes.length > 0 && (
@@ -177,9 +183,11 @@ function Notes({ review }: { review: OperatorReview }) {
       <ReplyComposer
         label={t('hosted.operator.reviews.writeNote')}
         send={async (body, idempotencyKey) => {
-          await note.mutateAsync({ body, idempotencyKey });
+          // Null: the step-up stopped it; throwing keeps the text in the composer.
+          if ((await run.run(() => note.mutateAsync({ body, idempotencyKey }))) === null) throw new Error('step-up');
         }}
       />
+      <StepUpLine run={run} />
     </>
   );
 }
@@ -190,6 +198,7 @@ function MeetingPane({ review, versionId, onDone }: { review: OperatorReview; ve
   const l = lang(language);
   const showToast = useToast();
   const meeting = useMeetingAnswer(review.id);
+  const { run, write } = useReviewWrite();
   const [optionKey, setOptionKey] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [saidOn, setSaidOn] = useState(today());
@@ -198,18 +207,12 @@ function MeetingPane({ review, versionId, onDone }: { review: OperatorReview; ve
   return (
     <form
       className="hp-review-form"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
         if (!ready) return;
-        meeting.mutate(
-          { body: { versionId, optionKey, text: text.trim() || null, saidOn }, idempotencyKey: key.current },
-          {
-            onSuccess: () => {
-              showToast(t('hosted.operator.reviews.toastSent'), { tone: 'info' });
-              onDone();
-            },
-          },
-        );
+        if ((await write(() => meeting.mutateAsync({ body: { versionId, optionKey, text: text.trim() || null, saidOn }, idempotencyKey: key.current }))) === null) return;
+        showToast(t('hosted.operator.reviews.toastSent'), { tone: 'info' });
+        onDone();
       }}
     >
       <h3>{t('hosted.operator.reviews.recordMeeting')}</h3>
@@ -227,9 +230,10 @@ function MeetingPane({ review, versionId, onDone }: { review: OperatorReview; ve
       <Textarea label={t('hosted.operator.reviews.answer')} value={text} onChange={(e) => setText(e.target.value)} rows={4} />
       <Input id="hp-operator-said-on" type="date" label={t('hosted.operator.reviews.saidOn')} value={saidOn} onChange={(e) => setSaidOn(e.target.value)} max={today()} />
       {meeting.isError && <WriteError error={meeting.error} />}
+      <StepUpLine run={run} />
       <div className="hp-review-actions">
-        <Button type="submit" variant="primary" disabled={!ready} isLoading={meeting.isPending}>
-          {t('hosted.operator.reviews.sendToConfirm')}
+        <Button type="submit" variant="primary" disabled={!ready} isLoading={meeting.isPending || run.busy}>
+          {run.label === 'confirm' ? t('hosted.operator.stepUp.confirmWithPasskey') : t('hosted.operator.reviews.sendToConfirm')}
         </Button>
         <Button type="button" variant="ghost" onClick={onDone}>
           {t('common.cancel')}
@@ -245,6 +249,7 @@ function VersionPane({ review, body, onDone }: { review: OperatorReview; body: R
   const l = lang(language);
   const showToast = useToast();
   const add = useAddVersion(review.id);
+  const { run, write } = useReviewWrite();
   const [text, setText] = useState(textIn(body, l));
   const [changed, setChanged] = useState('');
   const key = useRef(crypto.randomUUID());
@@ -252,27 +257,22 @@ function VersionPane({ review, body, onDone }: { review: OperatorReview; body: R
   return (
     <form
       className="hp-review-form"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
         if (!ready) return;
-        add.mutate(
-          { body: { body: { ...body, [l]: text.trim() }, whatChanged: { [l]: changed.trim() } }, idempotencyKey: key.current },
-          {
-            onSuccess: () => {
-              showToast(t('hosted.operator.reviews.toastSent'), { tone: 'info' });
-              onDone();
-            },
-          },
-        );
+        if ((await write(() => add.mutateAsync({ body: { body: { ...body, [l]: text.trim() }, whatChanged: { [l]: changed.trim() } }, idempotencyKey: key.current }))) === null) return;
+        showToast(t('hosted.operator.reviews.toastSent'), { tone: 'info' });
+        onDone();
       }}
     >
       <h3>{t('hosted.operator.reviews.newVersion')}</h3>
       <Textarea label={t('hosted.operator.reviews.fieldText')} value={text} onChange={(e) => setText(e.target.value)} rows={10} />
       <Input id="hp-operator-what-changed" label={t('hosted.operator.reviews.whatChanged')} value={changed} onChange={(e) => setChanged(e.target.value)} />
       {add.isError && <WriteError error={add.error} />}
+      <StepUpLine run={run} />
       <div className="hp-review-actions">
-        <Button type="submit" variant="primary" disabled={!ready} isLoading={add.isPending}>
-          {t('hosted.operator.reviews.send')}
+        <Button type="submit" variant="primary" disabled={!ready} isLoading={add.isPending || run.busy}>
+          {run.label === 'confirm' ? t('hosted.operator.stepUp.confirmWithPasskey') : t('hosted.operator.reviews.send')}
         </Button>
         <Button type="button" variant="ghost" onClick={onDone}>
           {t('common.cancel')}
@@ -313,6 +313,7 @@ export function OperatorNewReviewDrawer({ onClose }: { onClose: (id: string | nu
   const showToast = useToast();
   const create = useCreateReview();
   const roster = useReviewerRoster();
+  const { run, write } = useReviewWrite();
   const [kind, setKind] = useState<'question' | 'content'>('question');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
@@ -339,8 +340,8 @@ export function OperatorNewReviewDrawer({ onClose }: { onClose: (id: string | nu
     setTried(true);
     if (Object.values(errors).some(Boolean) || !chosen) return;
     const facts = await Promise.all(files.map(factsOf));
-    create.mutate(
-      {
+    const item = await write(() =>
+      create.mutateAsync({
         body: {
           kind,
           contentKind: kind === 'content' ? 'help_page' : null,
@@ -353,14 +354,11 @@ export function OperatorNewReviewDrawer({ onClose }: { onClose: (id: string | nu
           reviewerUserId: chosen,
         },
         idempotencyKey: key.current,
-      },
-      {
-        onSuccess: (item) => {
-          showToast(t('hosted.operator.reviews.toastSent'), { tone: 'info' });
-          onClose(item.id);
-        },
-      },
+      }),
     );
+    if (!item) return;
+    showToast(t('hosted.operator.reviews.toastSent'), { tone: 'info' });
+    onClose(item.id);
   };
   return (
     <Drawer
@@ -369,8 +367,8 @@ export function OperatorNewReviewDrawer({ onClose }: { onClose: (id: string | nu
       closeLabel={t('common.close')}
       size="wide"
       footer={
-        <Button variant="primary" isLoading={create.isPending} onClick={() => void submit()}>
-          {t('hosted.operator.reviews.send')}
+        <Button variant="primary" isLoading={create.isPending || run.busy} onClick={() => void submit()}>
+          {run.label === 'confirm' ? t('hosted.operator.stepUp.confirmWithPasskey') : t('hosted.operator.reviews.send')}
         </Button>
       }
     >
@@ -437,6 +435,7 @@ export function OperatorNewReviewDrawer({ onClose }: { onClose: (id: string | nu
           </Select>
         )}
         {create.isError && !personal && refused !== 'contextUrl' && <WriteError error={create.error} />}
+        <StepUpLine run={run} />
       </form>
     </Drawer>
   );

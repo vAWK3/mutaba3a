@@ -15,6 +15,8 @@ const REVIEWER = '7a1d5c3e-2b4f-4e6a-9c8d-0f1e2d3c4b5a';
 const Q = '0b9f6d4e-1c2a-4f3b-9d8e-7a6b5c4d3e21';
 const C = '0b9f6d4e-1c2a-4f3b-9d8e-7a6b5c4d3e22';
 const V1 = '1b9f6d4e-1c2a-4f3b-9d8e-7a6b5c4d3e31';
+/** A step-up window still open: writes go straight through. */
+const STEPPED_UP = '2099-01-01T00:00:00.000Z';
 const operator = (): Me => {
   const account = me([profile()], 'en');
   return { ...account, user: { ...account.user, operator: true } };
@@ -41,7 +43,7 @@ function portal(path: string, routes: Record<string, Handler> = {}) {
     'GET /v1/operator/reviews': (r) => ok({ items: [row(Q, { title: question.title }), row(C, { kind: 'content', contentKind: 'help_page', title: page.title, status: 'changes_asked' })].filter((x) => !r.url.searchParams.get('status') || x.status === r.url.searchParams.get('status')), nextCursor: null }),
     [`GET /v1/operator/reviews/${Q}`]: () => ok(question),
     [`GET /v1/operator/reviews/${C}`]: () => ok(page),
-    'GET /v1/operator/reviewers': () => ok({ reviewers: [{ userId: REVIEWER, name: 'Samer Khoury', email: 'samer@khoury-cpa.com', reviewerAt: '2026-12-18T10:00:00.000Z', profile: { names: { en: 'Samer Khoury' }, titles: { en: 'CPA' }, consentedAt: '2026-12-20T08:00:00.000Z' }, open: 1 }] }),
+    'GET /v1/operator/reviewers': () => ok({ reviewers: [{ userId: REVIEWER, name: 'Samer Khoury', email: 'samer@khoury-cpa.com', reviewerAt: '2026-12-18T10:00:00.000Z', profile: { names: { en: 'Samer Khoury' }, titles: { en: 'CPA' }, consentedAt: '2026-12-20T08:00:00.000Z' }, open: 1 }], stepUpUntil: STEPPED_UP }),
     'POST /v1/operator/reviews': (r) => ok(detail('0b9f6d4e-1c2a-4f3b-9d8e-7a6b5c4d3e29', { kind: r.body.kind, title: r.body.title }), 201),
     [`POST /v1/operator/reviews/${Q}/meeting-answer`]: () => ok({ ...question, status: 'to_confirm' }, 201),
     [`POST /v1/operator/reviews/${C}/versions`]: () => ok({ ...page, status: 'open' }, 201),
@@ -77,6 +79,17 @@ describe('Operator › Reviews (MUT-2271)', () => {
     const sent = api.calls.find((c) => c.url.pathname.endsWith('/meeting-answer'))!;
     expect(sent.body).toMatchObject({ versionId: V1, optionKey: 'o1', text: 'On the invoice' });
     expect(sent.body.saidOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('a write the server refuses for the step-up stays undone and asks to confirm with the passkey', async () => {
+    const { api, user } = portal(`/operator/reviews?item=${Q}`, {
+      [`POST /v1/operator/reviews/${Q}/close`]: () => fail(403, 'RECENT_SIGN_IN_REQUIRED', { method: 'passkey', windowMinutes: 10 }),
+    });
+    await screen.findByRole('button', { name: 'Record meeting answer' });
+    await user.click(screen.getAllByRole('button', { name: 'Close' }).at(-1)!);
+    expect(await screen.findByRole('button', { name: 'Confirm with passkey' })).toBeInTheDocument();
+    expect(api.calls.filter((c) => c.url.pathname.endsWith('/close'))).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Record meeting answer' })).toBeInTheDocument();
   });
 
   it('shows the reviewer’s note and sends a new version with what changed', async () => {

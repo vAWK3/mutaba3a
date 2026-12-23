@@ -84,6 +84,8 @@ export interface ReviewList {
 export interface OperatorReviewList {
   items: Array<ReviewSummary & { ticketKey: string | null; reviewerUserId: string | null }>;
   nextCursor: string | null;
+  /** Until when the passkey step-up lets operator writes through (null: the next write asks). */
+  stepUpUntil?: string | null;
 }
 export interface ReviewerProfile {
   names: ReviewText;
@@ -92,6 +94,7 @@ export interface ReviewerProfile {
 }
 export interface ReviewerRoster {
   reviewers: Array<{ userId: string; name: string | null; email: string | null; reviewerAt: string; profile: ReviewerProfile | null; open: number }>;
+  stepUpUntil: string | null;
 }
 export interface DecisionRequest {
   versionId: string;

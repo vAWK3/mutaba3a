@@ -10,6 +10,8 @@ import { formatInstant } from '../../format/dates';
 import { REVIEW_FILTERS, STATUS_LABEL, textIn, type ReviewFilter } from '../../reviews/reviewRules';
 import type { ReviewLocale, ReviewStatus } from '../../reviews/reviewsApi';
 import { useOperatorReviewList, useReviewerRoster, useSetReviewer } from '../../reviews/useOperatorReviews';
+import { StepUpFailureBanner } from '../../operator/OperatorStepUp';
+import { useReviewWrite } from '../../reviews/useReviewWrite';
 import { OperatorNewReviewDrawer, OperatorReviewDrawer } from './OperatorReviewDrawers';
 import '../client-books/reviews/reviews.css';
 
@@ -79,6 +81,7 @@ function Reviewers() {
   const l: ReviewLocale = language === 'ar' || language === 'en' ? language : 'he';
   const roster = useReviewerRoster();
   const set = useSetReviewer();
+  const { run, write } = useReviewWrite();
   const [userId, setUserId] = useState('');
   const valid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId.trim());
   return (
@@ -102,8 +105,8 @@ function Reviewers() {
                         .join(' · ')}
                     </span>
                   </span>
-                  <Button variant="ghost" size="sm" isLoading={set.isPending && set.variables?.userId === r.userId} onClick={() => set.mutate({ userId: r.userId, on: false })}>
-                    {t('hosted.operator.reviews.remove')}
+                  <Button variant="ghost" size="sm" isLoading={(set.isPending || run.busy) && set.variables?.userId === r.userId} onClick={() => void write(() => set.mutateAsync({ userId: r.userId, on: false }))}>
+                    {run.label === 'confirm' ? t('hosted.operator.stepUp.confirmWithPasskey') : t('hosted.operator.reviews.remove')}
                   </Button>
                 </li>
               );
@@ -113,17 +116,18 @@ function Reviewers() {
       </QueryView>
       <form
         className="hp-operator-reviewer-add"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
           if (!valid) return;
-          set.mutate({ userId: userId.trim(), on: true }, { onSuccess: () => setUserId('') });
+          if ((await write(() => set.mutateAsync({ userId: userId.trim(), on: true }))) !== null) setUserId('');
         }}
       >
         <Input id="hp-operator-reviewer-id" label={t('hosted.operator.reviews.userId')} value={userId} onChange={(e) => setUserId(e.target.value)} dir="ltr" autoComplete="off" />
-        <Button type="submit" variant="secondary" size="sm" disabled={!valid} isLoading={set.isPending && set.variables?.on === true}>
-          {t('hosted.operator.reviews.grant')}
+        <Button type="submit" variant="secondary" size="sm" disabled={!valid} isLoading={(set.isPending || run.busy) && set.variables?.on !== false}>
+          {run.label === 'confirm' ? t('hosted.operator.stepUp.confirmWithPasskey') : t('hosted.operator.reviews.grant')}
         </Button>
       </form>
+      {run.failure && <StepUpFailureBanner failure={run.failure} error={run.failureError} />}
     </RowGroup>
   );
 }

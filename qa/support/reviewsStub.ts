@@ -207,7 +207,7 @@ export class ReviewsStub {
       return json(this.detail(item, true), 201);
     }
     if (path === '/v1/operator/reviewers' && method === 'GET') {
-      return json({ reviewers: [{ userId: REVIEWER_ID, name: NAMES.en, email: 'samer@khoury-cpa.com', reviewerAt: '2026-12-18T10:00:00.000Z', profile: this.consentedAt ? { names: this.names, titles: this.titles, consentedAt: this.consentedAt } : null, open: this.openCount() }] });
+      return json({ reviewers: [{ userId: REVIEWER_ID, name: NAMES.en, email: 'samer@khoury-cpa.com', reviewerAt: '2026-12-18T10:00:00.000Z', profile: this.consentedAt ? { names: this.names, titles: this.titles, consentedAt: this.consentedAt } : null, open: this.openCount() }], stepUpUntil: '2099-01-01T00:00:00.000Z' });
     }
     const m = /^\/v1\/operator\/reviews\/([\w-]+)(?:\/(versions|meeting-answer|close|notes|send))?$/.exec(path);
     if (!m) return null;
