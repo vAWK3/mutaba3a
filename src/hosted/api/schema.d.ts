@@ -36227,7 +36227,7 @@ export interface paths {
         };
         /**
          * Everything waiting before the books, money in and out, newest first
-         * @description One list over every intake source (receipts, invoice copies, statement reads, your own unsorted entries), each a row with what was read, what it still lacks (`missing`) and which existing review opens it. Nothing here is money until a person confirms it. `direction=UNKNOWN` lists rows that lack their direction. A source the caller or the deployment has closed contributes nothing. 404 while REVIEW_INBOX is off and for an accountant.
+         * @description One list over every intake source (receipts, invoice copies, statement reads, your own unsorted entries, what your own agent sent for review), each a row with what was read, what it still lacks (`missing`) and which existing review opens it. Nothing here is money until a person confirms it. `direction=UNKNOWN` lists rows that lack their direction. A source the caller or the deployment has closed contributes nothing. 404 while REVIEW_INBOX is off and for an accountant.
          */
         get: {
             parameters: {
@@ -36310,7 +36310,7 @@ export interface paths {
         };
         /**
          * How many items wait To review, in total and by direction
-         * @description One count per source, added: `total`, `unknownDirection` (rows lacking their direction) and `byDirection`. Statement reads count in `total` only: they hold both directions.
+         * @description One count per source, added: `total`, `unknownDirection` (rows lacking their direction) and `byDirection`. Statement reads and an agent’s reviews count in `total` only: they hold both directions.
          */
         get: {
             parameters: {
@@ -45979,7 +45979,7 @@ export interface paths {
         put?: never;
         /**
          * Write a reviewed statement to the books, in one transaction (MUT-1135)
-         * @description Every row as chosen (else as suggested): EXPENSE and INCOME rows become entries made from the statement (`captureSource` `statement`), each in its own currency and amount, never converted; LINK rows mark the chosen expense and attach nothing; SKIP rows write nothing but their row key. Every row’s key is stored hashed, so next month’s statement flags it as a duplicate. A failure anywhere writes nothing. The read, its rows and its file are then kept until you delete them (ADR-510; the file used to go at Confirm), and Undo can still bring the review back. Answers counts only. Needs Idempotency-Key: the same key again answers the same counts and writes nothing. 409 ALREADY_CONFIRMED (another Confirm), STATEMENT_NOT_READY, VERSION_MISMATCH (a choice was saved meanwhile), PERIOD_CLOSED (an expense or income row is dated in a closed month, MUT-1200, MUT-1452: nothing is written; links and skips are never locked); 422 with a `reason` when a row can’t be written as chosen. Entries made here count against no plan cap (the read was counted at upload). 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.
+         * @description Every row as chosen (else as suggested): EXPENSE and INCOME rows become entries made from the statement (`captureSource` `statement`), each in its own currency and amount, never converted; LINK rows mark the chosen expense and attach nothing; SKIP rows write nothing but their row key. An agent’s review (`source` `agent`, MUT-1391) writes each row to its own profile with `captureSource` `mcp` and its receipt attached; 422 TARGET_REQUIRED while a row has no profile, and only the person themself confirms it. Every row’s key is stored hashed, so next month’s statement flags it as a duplicate. A failure anywhere writes nothing. The read, its rows and its file are then kept until you delete them (ADR-510; the file used to go at Confirm), and Undo can still bring the review back. Answers counts only. Needs Idempotency-Key: the same key again answers the same counts and writes nothing. 409 ALREADY_CONFIRMED (another Confirm), STATEMENT_NOT_READY, VERSION_MISMATCH (a choice was saved meanwhile), PERIOD_CLOSED (an expense or income row is dated in a closed month, MUT-1200, MUT-1452: nothing is written; links and skips are never locked); 422 with a `reason` when a row can’t be written as chosen. Entries made here count against no plan cap (the read was counted at upload). 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.
          */
         post: {
             parameters: {
@@ -89611,6 +89611,20 @@ export interface components {
             };
             /** @description MUT-2236: of `total`, the expenses an agent (MCP) added that wait for the caller to confirm (Home's Needs you line). Since 1.503.0-mut2236. */
             fromAgent?: number;
+            /** @description MUT-1391: the reviews the caller’s own agent sent (MCP send_for_review) that touch this profile: where one is stored and each line’s profile. The sender only; counts only. Absent when none, and once confirmed. Since 1.539.0-mut1391. */
+            fromClaude?: {
+                /**
+                 * Format: uuid
+                 * @description The newest one: open it with GET /v1/bank-statements/reads/{readId}, on any profile.
+                 */
+                reviewId: string;
+                /** @description How many wait; each is one of `total` (a BATCH row, `claude:<id>`). */
+                reviews: number;
+                /** @description Their lines together. */
+                rows: number;
+                /** Format: date-time */
+                sentAt: string;
+            };
         };
         ProfilePreferences: {
             /** Format: uuid */
@@ -91601,6 +91615,11 @@ export interface components {
              * @enum {string}
              */
             status: "PENDING" | "DONE" | "FAILED" | "REVIEW" | "CONFIRMED";
+            /**
+             * @description MUT-1391: `upload` = a file the person uploaded. `agent` = lines their connected agent sent (MCP): no file, only its sender finds it, on any of their profiles; it is in To review (`claude:<id>`), never in this list. Since 1.539.0-mut1391.
+             * @enum {string}
+             */
+            source: "upload" | "agent";
             /** @description Send it in If-Match with PUT …/choices. */
             version: number;
             failReason: string | null;
@@ -91650,6 +91669,11 @@ export interface components {
                     printedMinor: string;
                     readMinor: string;
                     matches: boolean;
+                    /**
+                     * @description MUT-1391: the total’s currency when it is not the reading’s own.
+                     * @enum {string}
+                     */
+                    currency?: "ILS" | "USD" | "EUR" | "JOD";
                 }[];
             } | null;
             /** @description MUT-1358: the profiles a row may go to: this one and the others where the person writes expenses. Show the picker only with 2 or more. Since 1.380.0-mut1358. */
@@ -91688,6 +91712,13 @@ export interface components {
                 of: number;
             } | null;
             balanceMinor: string | null;
+            /**
+             * Format: uuid
+             * @description MUT-1391, an agent’s review only: the To-review receipt that came with the line; Confirm attaches it to the row’s expense. Since 1.539.0-mut1391.
+             */
+            receiptId?: string | null;
+            /** @description MUT-1391, an agent’s review only: what the agent wrote beside the vendor; Confirm keeps it as the entry’s note. */
+            note?: string | null;
             /** @description The same for the same row when the same statement is uploaded again (MUT-792 dedupes on it). */
             rowKey: string;
             suggestion: components["schemas"]["StatementSuggestion"];
@@ -91696,9 +91727,14 @@ export interface components {
             choice: components["schemas"]["StatementChoice"];
             /**
              * Format: uuid
-             * @description MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358.
+             * @description MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358. On an agent’s review (MUT-1391): the profile suggested when the line was sent, whichever it is.
              */
             suggestedProfileId: string | null;
+            /**
+             * Format: uuid
+             * @description MUT-1391, an agent’s review only (`source` `agent`): the profile the row goes to now, chosen or suggested, or where the same purchase already is. Null: the person must choose one (`targetProfileId` on the choice) or skip the row before Confirm. Absent on an uploaded statement. Since 1.539.0-mut1391.
+             */
+            profileId?: string | null;
         };
         StatementSuggestion: {
             /** @enum {string} */
@@ -91804,9 +91840,14 @@ export interface components {
             choice: components["schemas"]["StatementChoice"];
             /**
              * Format: uuid
-             * @description MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358.
+             * @description MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358. On an agent’s review (MUT-1391): the profile suggested when the line was sent, whichever it is.
              */
             suggestedProfileId: string | null;
+            /**
+             * Format: uuid
+             * @description MUT-1391, an agent’s review only (`source` `agent`): the profile the row goes to now, chosen or suggested, or where the same purchase already is. Null: the person must choose one (`targetProfileId` on the choice) or skip the row before Confirm. Absent on an uploaded statement. Since 1.539.0-mut1391.
+             */
+            profileId?: string | null;
         };
         StatementTarget: {
             /** Format: uuid */

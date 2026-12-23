@@ -418,7 +418,7 @@ import type {
 } from './ports.js';
 import { isGroupMember } from '../expenses/groups.js';
 import { allocationCheckColumns, clearsAllocationCheck } from './allocation-check-columns.js';
-import { SCHEDULE_READS_LIMIT, CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, STATEMENT_CAPTURE_SOURCE, READY_RECEIPT, pickFirstReceipts, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, holdsPrintedOnlyDetails, transferFieldsOf, definedTransferFields, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES, SENT_REMINDER_CHANNELS } from './ports.js';
+import { SCHEDULE_READS_LIMIT, CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, STATEMENT_CAPTURE_SOURCE, MCP_CAPTURE_SOURCE, AGENT_REVIEW_MIME, READY_RECEIPT, pickFirstReceipts, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, holdsPrintedOnlyDetails, transferFieldsOf, definedTransferFields, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES, SENT_REMINDER_CHANNELS } from './ports.js';
 import type { ApproveIncomeInvoicesInput, ApproveIncomeInvoicesResult, ExternalEntryKind, InboxApprovalItem, InboxApprovalMade, InboxApprovalRefusal, InboxPaymentFields, IncomeInvoiceApprovalRepository, IncomeInvoiceOutcome } from './ports.js';
 import { isFeature } from '../features.js';
 import { isAutomaticOtherCategory, registrationKey, scoreVendorName, vendorNameKey, VENDOR_NAME_SCAN_CAP } from '../vendors/keys.js';
@@ -576,6 +576,9 @@ function pilotEndNoticeKey(n: Pick<PilotEndNoticeRecord, 'userId' | 'grantId' | 
 }
 
 /** MUT-1495 (ADR-510 d5): the summary fields of a finished read (bank-statements/summary.ts). */
+/** MUT-1391: which reads a call may find: uploaded statements, or the agent reviews of one sender (prisma.ts holds the same rule). */
+const statementOwnedBy = (r: BankStatementReadRecord, agentOf?: string | null): boolean => (agentOf === undefined ? (r.source ?? 'upload') === 'upload' : r.source === 'agent' && r.uploadedByUserId === agentOf);
+
 function memorySummary(reading: StatementReading) {
   const s = statementSummaryOf(reading);
   return { periodFrom: s.periodFrom, periodTo: s.periodTo, totalMinor: s.totalMinor, summaryCurrency: s.currency };
@@ -9495,8 +9498,9 @@ export class MemoryLedgerStore implements LedgerStore {
     // every check before the first write, since the memory store has no rollback: a refusal writes nothing.
     confirm: async (input) => {
       const { organizationId, readId, confirmId, userId, at } = input;
+      const captureSource = input.agentOf ? MCP_CAPTURE_SOURCE : STATEMENT_CAPTURE_SOURCE;
       const r = this.statementReadMap.get(readId);
-      if (!r || r.organizationId !== organizationId) return { kind: 'not_found' };
+      if (!r || r.organizationId !== organizationId || !statementOwnedBy(r, input.agentOf)) return { kind: 'not_found' };
       if (r.status === 'CONFIRMED') {
         const confirm = r.confirmId ? this.statementConfirmMap.get(r.confirmId) : undefined;
         return { kind: 'already_confirmed', record: this.statementReadCopy(r), confirm: confirm ? structuredClone(confirm) : null };
@@ -9523,7 +9527,7 @@ export class MemoryLedgerStore implements LedgerStore {
             if (taken || toReviewRefusal(this.expReceipts.get(entry.receipt.id), targetOf(entry))) return { kind: 'link_gone', expenseId: entry.receipt.id };
           }
         } else if (entry.kind === 'income') {
-          this.assertPaymentRefs({ ...entry.income, organizationId: targetOf(entry), createdByUserId: userId, captureSource: STATEMENT_CAPTURE_SOURCE, reference: null, receiptNumber: null, replacesPaymentId: null, origin: 'CAPTURE', allocations: [] });
+          this.assertPaymentRefs({ ...entry.income, organizationId: targetOf(entry), createdByUserId: userId, captureSource, reference: null, receiptNumber: null, replacesPaymentId: null, origin: 'CAPTURE', allocations: [] });
         } else if (entry.kind === 'link') {
           const e = this.exps.get(entry.expenseId);
           if (!e || e.organizationId !== targetOf(entry) || e.deletedAt) return { kind: 'link_gone', expenseId: entry.expenseId };
@@ -9536,7 +9540,7 @@ export class MemoryLedgerStore implements LedgerStore {
         if (entry.kind === 'expense') {
           const approves = entry.receipt;
           const record: ExpenseRecord = {
-            id: randomUUID(), ...entry.expense, organizationId: target, createdByUserId: userId, captureSource: STATEMENT_CAPTURE_SOURCE, statementConfirmId: confirmId,
+            id: randomUUID(), ...entry.expense, organizationId: target, createdByUserId: userId, captureSource, statementConfirmId: confirmId,
             vendorId: entry.expense.vendorId ?? null, allocationNumber: entry.expense.allocationNumber ?? null, occurredTime: entry.expense.occurredTime ?? null,
             version: 1, createdAt: at, updatedAt: at, deletedAt: null,
           };
@@ -9554,7 +9558,7 @@ export class MemoryLedgerStore implements LedgerStore {
           keys.push({ organizationId: target, rowKeySha256: entry.rowKeySha256, entryKind: 'expense', entryId: record.id });
         } else if (entry.kind === 'income') {
           const { payment } = this.insertPayment(
-            { ...entry.income, organizationId: target, createdByUserId: userId, captureSource: STATEMENT_CAPTURE_SOURCE, statementConfirmId: confirmId, reference: null, receiptNumber: null, replacesPaymentId: null, origin: 'CAPTURE', allocations: [], clientRequestKey: null },
+            { ...entry.income, organizationId: target, createdByUserId: userId, captureSource, statementConfirmId: confirmId, reference: null, receiptNumber: null, replacesPaymentId: null, origin: 'CAPTURE', allocations: [], clientRequestKey: null },
             at,
           );
           made.paymentIds.push(payment.id);
@@ -9579,7 +9583,7 @@ export class MemoryLedgerStore implements LedgerStore {
         ...(input.paymentAccountId ? { paymentAccountId: input.paymentAccountId } : {}),
       };
       this.statementConfirmMap.set(confirmId, confirm);
-      Object.assign(r, { status: 'CONFIRMED', confirmId, confirmedAt: at, expiresAt: null, windows: [], version: r.version + 1, updatedAt: at });
+      Object.assign(r, { status: 'CONFIRMED', confirmId, confirmedAt: at, expiresAt: input.agentOf ? new Date(at.getTime() + STATEMENT_RETENTION_MS) : null, windows: [], version: r.version + 1, updatedAt: at });
       for (const event of input.audit(made)) void this.audit.append(event);
       return { kind: 'confirmed', record: this.statementReadCopy(r), confirm: structuredClone(confirm), made };
     },
@@ -9590,7 +9594,7 @@ export class MemoryLedgerStore implements LedgerStore {
     undoConfirm: async (input) => {
       const { organizationId, readId, at } = input;
       const r = this.statementReadMap.get(readId);
-      if (!r || r.organizationId !== organizationId) return { kind: 'not_found' };
+      if (!r || r.organizationId !== organizationId || !statementOwnedBy(r, input.agentOf)) return { kind: 'not_found' };
       const confirmId = r.confirmId ?? null;
       if (r.status !== 'CONFIRMED' || !confirmId) return { kind: 'not_confirmed', record: this.statementReadCopy(r) };
       // MUT-1358: the Confirm's entries may be in several profiles; its id is unique to this read.
@@ -9627,9 +9631,9 @@ export class MemoryLedgerStore implements LedgerStore {
       if (r && r.organizationId === organizationId && r.storageKey === storageKey) r.storageKey = null;
     },
     choices: async (readId) => [...(this.statementChoiceMap.get(readId)?.values() ?? [])].map((c) => ({ ...c, link: c.link ? { ...c.link } : null })),
-    saveChoices: async (organizationId, readId, expectedVersion, changes, _by, at) => {
+    saveChoices: async (organizationId, readId, expectedVersion, changes, _by, at, agentOf) => {
       const r = this.statementReadMap.get(readId);
-      if (!r || r.organizationId !== organizationId) return { kind: 'not_found' };
+      if (!r || r.organizationId !== organizationId || !statementOwnedBy(r, agentOf)) return { kind: 'not_found' };
       if (r.status !== 'DONE' && r.status !== 'REVIEW') return { kind: 'not_ready', record: this.statementReadCopy(r) };
       if (r.version !== expectedVersion) return { kind: 'stale', record: this.statementReadCopy(r) };
       const rows = this.statementChoiceMap.get(readId) ?? new Map<string, StatementChoiceRecord>();
@@ -9656,11 +9660,11 @@ export class MemoryLedgerStore implements LedgerStore {
     create: async (input) => {
       if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('bank_statement_reads.organizationId');
       const live = [...this.statementReadMap.values()].find(
-        (r) => r.organizationId === input.organizationId && r.fileSha256 === input.fileSha256 && r.status !== 'FAILED' && (r.expiresAt === null || r.expiresAt > input.at),
+        (r) => r.organizationId === input.organizationId && statementOwnedBy(r) && r.fileSha256 === input.fileSha256 && r.status !== 'FAILED' && (r.expiresAt === null || r.expiresAt > input.at),
       );
       if (live) return { kind: 'exists', record: this.statementReadCopy(live) };
       const record: BankStatementReadRecord = {
-        id: input.id, organizationId: input.organizationId, uploadedByUserId: input.uploadedByUserId, storageKey: input.storageKey, fileSha256: input.fileSha256,
+        id: input.id, organizationId: input.organizationId, uploadedByUserId: input.uploadedByUserId, source: 'upload', storageKey: input.storageKey, fileSha256: input.fileSha256,
         mimeType: input.mimeType, sizeBytes: input.sizeBytes, status: 'PENDING', failReason: null, pagesTotal: null, pagesDone: 0, attempts: 0, leaseUntil: null,
         firstClaimedAt: null, windows: [], result: null, expiresAt: input.expiresAt, version: 1, createdAt: input.at, updatedAt: input.at,
         paymentAccountId: input.paymentAccountId ?? null,
@@ -9668,9 +9672,51 @@ export class MemoryLedgerStore implements LedgerStore {
       this.statementReadMap.set(record.id, record);
       return { kind: 'created', record: this.statementReadCopy(record) };
     },
+    createAgentReview: async (input) => {
+      if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('bank_statement_reads.organizationId');
+      const live = [...this.statementReadMap.values()].find((r) => statementOwnedBy(r, input.userId) && r.fileSha256 === input.linesSha256 && r.expiresAt !== null && r.expiresAt > input.at);
+      if (live) return { kind: 'exists', record: this.statementReadCopy(live) };
+      const record: BankStatementReadRecord = {
+        id: input.id, organizationId: input.organizationId, uploadedByUserId: input.userId, source: 'agent', openedAt: null, pushedAt: null, storageKey: null, fileSha256: input.linesSha256, mimeType: AGENT_REVIEW_MIME, sizeBytes: 0,
+        status: 'DONE', failReason: null, pagesTotal: 1, pagesDone: 1, attempts: 0, leaseUntil: null, firstClaimedAt: null, windows: [], result: structuredClone(input.result), expiresAt: input.expiresAt, version: 1,
+        createdAt: input.at, updatedAt: input.at, paymentAccountId: null, ...memorySummary(input.result),
+      };
+      this.statementReadMap.set(record.id, record);
+      return { kind: 'created', record: this.statementReadCopy(record) };
+    },
+    getAgentReview: async (userId, id) => {
+      const r = this.statementReadMap.get(id);
+      return r && statementOwnedBy(r, userId) ? this.statementReadCopy(r) : null;
+    },
+    listAgentReviews: async (userId, at, limit) =>
+      [...this.statementReadMap.values()]
+        .filter((r) => statementOwnedBy(r, userId) && (r.status === 'DONE' || r.status === 'REVIEW') && r.expiresAt !== null && r.expiresAt > at)
+        .sort((a, b) => -compareByCreatedAtThenId(a, b))
+        .slice(0, limit)
+        .map((r) => this.statementReadCopy(r)),
+    markAgentReviewOpened: async (userId, id, at) => {
+      const r = this.statementReadMap.get(id);
+      if (r && statementOwnedBy(r, userId) && !r.openedAt) r.openedAt = at;
+    },
+    listAgentPushDue: async (createdBefore, at, limit) =>
+      [...this.statementReadMap.values()]
+        .filter((r) => r.source === 'agent' && r.uploadedByUserId !== null && (r.status === 'DONE' || r.status === 'REVIEW') && !r.openedAt && !r.pushedAt && r.createdAt <= createdBefore && r.expiresAt !== null && r.expiresAt > at)
+        .sort(compareByCreatedAtThenId)
+        .slice(0, limit)
+        .map((r) => this.statementReadCopy(r)),
+    claimAgentPush: async (id, at) => {
+      const r = this.statementReadMap.get(id);
+      if (!r || r.source !== 'agent' || r.openedAt || r.pushedAt) return false;
+      r.pushedAt = at;
+      return true;
+    },
+    releaseAgentPush: async (id) => {
+      const r = this.statementReadMap.get(id);
+      if (r && r.source === 'agent') r.pushedAt = null;
+    },
     get: async (organizationId, id) => {
       const r = this.statementReadMap.get(id);
-      return r && r.organizationId === organizationId ? this.statementReadCopy(r) : null;
+      return r && r.organizationId === organizationId && statementOwnedBy(r) ? this.statementReadCopy(r) : null;
     },
     claim: async (id, at, leaseMs) => {
       const r = this.statementReadMap.get(id);
@@ -9700,7 +9746,7 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     setPaymentAccount: async (organizationId, id, paymentAccountId, at) => {
       const r = this.statementReadMap.get(id);
-      if (!r || r.organizationId !== organizationId) return null;
+      if (!r || r.organizationId !== organizationId || !statementOwnedBy(r)) return null;
       if (paymentAccountId && !this.paymentAccountMap.has(paymentAccountId)) throw new ForeignKeyViolation('bank_statement_reads_paymentAccountId_fkey');
       Object.assign(r, { paymentAccountId, updatedAt: at });
       return this.statementReadCopy(r);
@@ -9717,25 +9763,25 @@ export class MemoryLedgerStore implements LedgerStore {
         .map((r) => this.statementReadCopy(r)),
     listFor: async (organizationId, limit) =>
       [...this.statementReadMap.values()]
-        .filter((r) => r.organizationId === organizationId)
+        .filter((r) => r.organizationId === organizationId && statementOwnedBy(r))
         .sort((a, b) => -compareByCreatedAtThenId(a, b))
         .slice(0, limit)
         .map((r) => this.statementReadCopy(r)),
     scheduleReads: async (organizationId) =>
       [...this.statementReadMap.values()]
-        .filter((r) => r.organizationId === organizationId && r.paymentAccountId && (r.status === 'DONE' || r.status === 'REVIEW' || r.status === 'CONFIRMED'))
+        .filter((r) => r.organizationId === organizationId && statementOwnedBy(r) && r.paymentAccountId && (r.status === 'DONE' || r.status === 'REVIEW' || r.status === 'CONFIRMED'))
         .sort((a, b) => -compareByCreatedAtThenId(a, b))
         .slice(0, SCHEDULE_READS_LIMIT)
         .map((r) => ({ id: r.id, paymentAccountId: r.paymentAccountId!, status: r.status as StatementScheduleReadRecord['status'], createdAt: r.createdAt, periodTo: r.periodTo ?? null })),
     listExpired: async (at, limit) =>
       [...this.statementReadMap.values()]
-        .filter((r) => r.expiresAt !== null && r.expiresAt <= at && r.status !== 'CONFIRMED')
+        .filter((r) => r.expiresAt !== null && r.expiresAt <= at && (r.status !== 'CONFIRMED' || r.source === 'agent'))
         .sort(compareByCreatedAtThenId)
         .slice(0, limit)
         .map((r) => this.statementReadCopy(r)),
-    remove: async (organizationId, id) => {
+    remove: async (organizationId, id, agentOf) => {
       const r = this.statementReadMap.get(id);
-      if (!r || r.organizationId !== organizationId) return null;
+      if (!r || r.organizationId !== organizationId || !statementOwnedBy(r, agentOf)) return null;
       this.statementReadMap.delete(id);
       this.statementChoiceMap.delete(id);
       return this.statementReadCopy(r);
@@ -10416,7 +10462,7 @@ export class MemoryLedgerStore implements LedgerStore {
         quick_capture: expenses.filter((e) => e.captureSource && quick.has(e.captureSource)).length + bare.filter((x) => x.captureSource && quick.has(x.captureSource)).length,
         payment_matches: live.filter((a) => capturedIds.has(a.paymentId) && orgs.has(a.organizationId) && inWindow(a.createdAt)).length,
         conversions: [...this.convs.values()].filter((c) => orgs.has(c.organizationId) && c.deletedAt === null && inWindow(c.createdAt)).length,
-        statements_read: [...this.statementReadMap.values()].filter((r) => orgs.has(r.organizationId) && r.status === 'DONE' && inWindow(r.createdAt)).length,
+        statements_read: [...this.statementReadMap.values()].filter((r) => orgs.has(r.organizationId) && statementOwnedBy(r) && r.status === 'DONE' && inWindow(r.createdAt)).length,
         links_sent:
           [...this.statementLinkMap.values()].filter((l) => orgs.has(l.organizationId) && inWindow(l.createdAt)).length +
           [...this.shareLinkMap.values()].filter((l) => orgs.has(l.organizationId) && inWindow(l.createdAt)).length,

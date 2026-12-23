@@ -492,6 +492,11 @@ const envSchema = z.object({
   /** MUT-1489 (epic MUT-1402): To review, one list and one count over every intake source (`/v1/review*`), and `review_inbox` in /v1/me features. Off: the routes answer 404 before auth and clients keep today's views. */
   REVIEW_INBOX: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1391 (epic MUT-432, ADR-741): the MCP tools send_for_review and list_reviews, what they send in To review, its push, and
+   * `agent_reviews` in /v1/me features. Works only where statements are on (BANK_STATEMENTS); shown in To review (REVIEW_INBOX).
+   */
+  AGENT_REVIEWS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1511 (epic MUT-1238, security review H2): the desk's intake caps (support/limits.ts). New threads per person (by
    * account, or by verified address for mail), P1 operator alerts per requester, mail per verified sender, mail from
    * unverified senders for the whole desk, and acknowledgements for the whole desk.

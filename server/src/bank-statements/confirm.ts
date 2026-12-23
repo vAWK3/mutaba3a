@@ -17,7 +17,7 @@ import type { StatementReading } from './types.js';
  */
 
 /** MUT-2089: AMOUNT_INVALID, a row of zero written as an expense (never an empty expense). */
-export type ConfirmRefusalReason = 'SIGN_REQUIRED' | 'CHOICE_NOT_ALLOWED' | 'INCOME_NOT_ALLOWED' | 'LINK_REQUIRED' | 'AMOUNT_INVALID';
+export type ConfirmRefusalReason = 'SIGN_REQUIRED' | 'CHOICE_NOT_ALLOWED' | 'INCOME_NOT_ALLOWED' | 'LINK_REQUIRED' | 'AMOUNT_INVALID' | 'TARGET_REQUIRED';
 
 export interface ConfirmRefusal {
   rowKey: string;
@@ -57,6 +57,13 @@ export interface ConfirmPlanOptions {
    * category is passed only while it is live there). Absent from the map: the row's own date and text stand in.
    */
   receipts?: ReadonlyMap<string, LinkedReceipt>;
+  /**
+   * MUT-1391: an agent's review has no upload profile: every written row names its own here, and one with none refuses
+   * the Confirm (TARGET_REQUIRED). Absent: an uploaded statement, whose rows go to its profile unless sent elsewhere.
+   */
+  profileOf?: ReadonlyMap<string, string | null>;
+  /** MUT-1391: the receipt that came with a line, by row key, while it still waits To review. */
+  ownReceipts?: ReadonlyMap<string, string>;
 }
 
 /** MUT-1831: what was read off a To-review receipt a row links to. */
@@ -78,23 +85,25 @@ interface PlanRow {
   direction: 1 | -1 | null;
   original: { amountMinor: string; currency: Currency } | null;
   installment: { number: number; of: number } | null;
+  note?: string | null;
 }
 
 function rowsOf(reading: StatementReading): PlanRow[] {
   return [
     ...reading.transactions.map((t): PlanRow => {
       const signed = BigInt(t.amountMinor);
-      return { rowKey: t.rowKey, date: t.date, description: t.description, amountMinor: signed < 0n ? -signed : signed, currency: t.currency, direction: signed < 0n ? -1 : 1, original: t.original, installment: t.installment };
+      return { rowKey: t.rowKey, date: t.date, description: t.description, amountMinor: signed < 0n ? -signed : signed, currency: t.currency, direction: signed < 0n ? -1 : 1, original: t.original, installment: t.installment, note: t.note ?? null };
     }),
     ...(reading.undecided ?? []).map((u): PlanRow => ({ rowKey: u.rowKey, date: u.date, description: u.description, amountMinor: BigInt(u.amountMinor), currency: u.currency, direction: null, original: null, installment: null })),
   ];
 }
 
 /** What the person keeps of the statement on an expense: the original price and the instalment, figures only. */
-export function statementNote(row: Pick<PlanRow, 'original' | 'installment'>): string | null {
+export function statementNote(row: Pick<PlanRow, 'original' | 'installment' | 'note'>): string | null {
   const parts: string[] = [];
   if (row.original) parts.push(`${formatMoney({ minor: BigInt(row.original.amountMinor), currency: row.original.currency })} ${row.original.currency}`);
   if (row.installment) parts.push(`${row.installment.number}/${row.installment.of}`);
+  if (row.note) parts.push(row.note);
   return parts.length > 0 ? parts.join(' · ') : null;
 }
 
@@ -127,6 +136,9 @@ function expenseOf(fields: Pick<ExpenseFields, 'occurredOn' | 'amountMinor' | 'c
   };
 }
 
+/** What an approved receipt remembers of the expense it became. */
+const approvedFields = (e: ExpenseFields) => ({ occurredOn: e.occurredOn, amountMinor: e.amountMinor.toString(), currency: e.currency, vendor: e.vendor, categoryId: e.categoryId });
+
 export function planConfirm(
   reading: StatementReading,
   results: ReadonlyMap<string, RowResult>,
@@ -146,7 +158,7 @@ export function planConfirm(
     const choice = choices.get(row.rowKey);
     // MUT-1358: a row may have only its profile chosen; what to do with it is then the suggestion (for that profile).
     const explicit = choice?.choice ? choice : undefined;
-    const target = choice?.targetProfileId ?? undefined;
+    const target = (options.profileOf ? options.profileOf.get(row.rowKey) : choice?.targetProfileId) ?? undefined;
     const here = { ...(target ? { targetProfileId: target } : {}) };
     const where = target ?? options.profileId ?? '';
     const account = (target ? options.accounts?.get(target) : options.account) ?? undefined;
@@ -162,6 +174,7 @@ export function planConfirm(
       if (suggestion.reason === 'dup') counts.duplicates += 1;
       continue;
     }
+    if (options.profileOf && !target) return refuse('TARGET_REQUIRED');
     if (direction === null) return refuse('SIGN_REQUIRED');
     // MUT-2089: a row of zero is never written as an expense or income; skip it instead.
     if (row.amountMinor === 0n) return refuse('AMOUNT_INVALID');
@@ -181,8 +194,7 @@ export function planConfirm(
           },
           account,
         );
-        const approved = { occurredOn: expense.occurredOn, amountMinor: expense.amountMinor.toString(), currency: expense.currency, vendor: expense.vendor, categoryId: expense.categoryId };
-        entries.push({ kind: 'expense', rowKeySha256, expense, receipt: { id: link.id, approved }, ...here });
+        entries.push({ kind: 'expense', rowKeySha256, expense, receipt: { id: link.id, approved: approvedFields(expense) }, ...here });
         counts.linkedReceipts = (counts.linkedReceipts ?? 0) + 1;
       } else {
         entries.push({ kind: 'link', rowKeySha256, expenseId: link.id, ...here });
@@ -218,23 +230,26 @@ export function planConfirm(
       categoryIds.add(categoryId);
       refsOf(target ?? null).categoryIds.add(categoryId);
     }
+    const expense = expenseOf(
+      {
+        occurredOn,
+        amountMinor: direction === -1 ? row.amountMinor : -row.amountMinor,
+        currency: row.currency,
+        // The vendor as the person wrote it, else the AI's clean name (MUT-1361), else as the bank printed it;
+        // MUT-254's linking resolves it to a vendor later (vendorId stays null here).
+        vendor: choice?.description?.trim() ? textOf(row, choice) : (suggestion.vendor?.trim().slice(0, 200) || textOf(row, choice)),
+        categoryId,
+        notes: statementNote(row),
+      },
+      account,
+    );
+    const ownReceipt = direction === -1 ? options.ownReceipts?.get(row.rowKey) : undefined;
     entries.push({
       kind: 'expense',
       rowKeySha256,
       ...here,
-      expense: expenseOf(
-        {
-          occurredOn,
-          amountMinor: direction === -1 ? row.amountMinor : -row.amountMinor,
-          currency: row.currency,
-          // The vendor as the person wrote it, else the AI's clean name (MUT-1361), else as the bank printed it;
-          // MUT-254's linking resolves it to a vendor later (vendorId stays null here).
-          vendor: choice?.description?.trim() ? textOf(row, choice) : (suggestion.vendor?.trim().slice(0, 200) || textOf(row, choice)),
-          categoryId,
-          notes: statementNote(row),
-        },
-        account,
-      ),
+      expense,
+      ...(ownReceipt ? { receipt: { id: ownReceipt, approved: approvedFields(expense) } } : {}),
     });
     counts.addedExpense += 1;
     profileCounts(where).addedExpense += 1;

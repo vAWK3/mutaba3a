@@ -477,6 +477,8 @@ const app = createApp({
   smsDlr: config.SMS_DLR_SECRET ? { secret: config.SMS_DLR_SECRET } : null,
   // MUT-1489 (epic MUT-1402): To review's routes and its feature name, dark unless REVIEW_INBOX.
   reviewInbox: config.REVIEW_INBOX,
+  // MUT-1391 (epic MUT-432): what a person's Claude sends for review, dark unless AGENT_REVIEWS (and only where statements are read).
+  agentReviews: config.AGENT_REVIEWS,
   // MUT-1606 (ADR-488): the business's transfer details and answer, dark unless BUSINESS_DETAILS.
   businessDetails: config.BUSINESS_DETAILS,
   // MUT-1853 (ADR-541): tax details required, dark unless TAX_DETAILS_REQUIRED.

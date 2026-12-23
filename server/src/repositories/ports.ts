@@ -2201,6 +2201,10 @@ export function tallyByCurrency(rows: Iterable<{ currency: string }>): Array<{ c
 
 /** MUT-1135: the capture source of an entry a statement Confirm made. */
 export const STATEMENT_CAPTURE_SOURCE = 'statement';
+/** ADR-201: written by a person's own agent (MCP), or confirmed from what it sent (MUT-1391). */
+export const MCP_CAPTURE_SOURCE = 'mcp';
+/** MUT-1391: an agent review has no file; the column says what its lines came as. */
+export const AGENT_REVIEW_MIME = 'application/json';
 
 /**
  * MUT-367 (D9): the statuses a person's own setup link (SETUP, RESET) works for: a PENDING_REVIEW person owns the
@@ -10753,6 +10757,24 @@ export interface BankStatementReadRecord {
   paymentAccountId?: string | null;
   /** MUT-1361 (ADR-536): the AI step's answer for the upload's profile, kept with the read. Optional: absent reads null. */
   aiSuggestions?: StatementAiSuggestions | null;
+  /** MUT-1391: `agent` = lines an agent sent (no file, seen by `uploadedByUserId` only). Optional: absent reads `upload`. */
+  source?: 'upload' | 'agent';
+  /** MUT-1391 (agent only): when the sender first opened it. */
+  openedAt?: Date | null;
+  /** MUT-1391 (agent only): when its one push was handled. */
+  pushedAt?: Date | null;
+}
+
+/** MUT-1391: an agent's lines as a review, DONE from the start. */
+export interface CreateAgentReviewInput {
+  id: string;
+  /** Where the record lives; it gives nobody but the sender a way to see it. */
+  organizationId: string;
+  userId: string;
+  linesSha256: string;
+  result: StatementReading;
+  expiresAt: Date;
+  at: Date;
 }
 
 /** A window as stored: the OCR lines, with the page each was read on. */
@@ -10907,6 +10929,11 @@ export interface ConfirmStatementInput {
   counts: StatementConfirmCounts;
   /** MUT-1472: the account the statement is from; stored on the Confirm. Absent = none. */
   paymentAccountId?: string | null;
+  /**
+   * MUT-1391: the person confirming their agent's review. The read is found only as theirs, its entries carry
+   * captureSource `mcp`, and it keeps an expiry (7 days). Absent: an uploaded statement, and only one.
+   */
+  agentOf?: string;
   /** Written in the same transaction. */
   audit: (made: StatementConfirmMade) => AuditEventInput[];
 }
@@ -10927,6 +10954,8 @@ export interface UndoStatementConfirmInput {
   organizationId: string;
   readId: string;
   at: Date;
+  /** MUT-1391: as on Confirm. */
+  agentOf?: string;
   /** Written in the same transaction. */
   audit: (undone: StatementConfirmMade) => AuditEventInput[];
 }
@@ -10953,7 +10982,25 @@ export interface StatementScheduleReadRecord {
 /** MUT-2088: the most reads the schedule looks at (the newest). */
 export const SCHEDULE_READS_LIMIT = 500;
 
+/**
+ * MUT-1391 (sender only, enforced here and not in the routes): every method that takes an `organizationId` finds uploaded
+ * statements only. An agent's review is reached by its own methods, or by passing `agentOf`, the sender's user id.
+ */
 export interface BankStatementReadRepository {
+  /** MUT-1391: one review per person and set of lines: a live one with the same hash is returned instead (`exists`), whatever profile it lives in. */
+  createAgentReview(input: CreateAgentReviewInput): Promise<CreateBankStatementReadResult>;
+  /** MUT-1391: the sender's own review in any state, or null. */
+  getAgentReview(userId: string, id: string): Promise<BankStatementReadRecord | null>;
+  /** MUT-1391: the sender's reviews still waiting (not confirmed, not expired at `at`), newest first, at most `limit`. */
+  listAgentReviews(userId: string, at: Date, limit: number): Promise<BankStatementReadRecord[]>;
+  /** MUT-1391: stamps the first time the sender opened it; later calls change nothing. */
+  markAgentReviewOpened(userId: string, id: string, at: Date): Promise<void>;
+  /** MUT-1391: waiting reviews nobody opened, created at or before `createdBefore`, whose push was not handled; oldest first. */
+  listAgentPushDue(createdBefore: Date, at: Date, limit: number): Promise<BankStatementReadRecord[]>;
+  /** MUT-1391: true for the one run that takes the push (still unopened and unhandled). */
+  claimAgentPush(id: string, at: Date): Promise<boolean>;
+  /** MUT-1391: gives it back: held for quiet hours. */
+  releaseAgentPush(id: string): Promise<void>;
   /**
    * MUT-1135: Confirm, one transaction under the read's row lock. Only while the read is DONE or REVIEW at
    * `expectedVersion`. Creates each expense (captureSource 'statement') and Received (origin CAPTURE, captureSource
@@ -10978,7 +11025,7 @@ export interface BankStatementReadRepository {
    * MUT-792: stores a batch in one transaction, only while the read's `version` is `expectedVersion` and it is DONE or
    * REVIEW. The first write moves DONE to REVIEW; every write bumps the version.
    */
-  saveChoices(organizationId: string, readId: string, expectedVersion: number, changes: readonly StatementChoiceChange[], by: string, at: Date): Promise<SaveStatementChoicesResult>;
+  saveChoices(organizationId: string, readId: string, expectedVersion: number, changes: readonly StatementChoiceChange[], by: string, at: Date, agentOf?: string): Promise<SaveStatementChoicesResult>;
   /** MUT-792: which of these rows (SHA-256 of the row key) the profile already took from a statement. */
   priorRowKeys(organizationId: string, rowKeySha256s: readonly string[]): Promise<StatementRowKeyRecord[]>;
   /** MUT-792: records rows as taken from a statement (MUT-1135's Confirm writes them; an existing key is replaced). */
@@ -11011,10 +11058,10 @@ export interface BankStatementReadRepository {
   release(id: string): Promise<void>;
   /** PENDING reads whose lease is free, oldest first. */
   listPendingForSweep(at: Date, limit: number): Promise<BankStatementReadRecord[]>;
-  /** Reads past `expiresAt`, oldest first. */
+  /** Reads past `expiresAt`, oldest first: never a confirmed statement; a confirmed agent review too (MUT-1391: its rows are in the books). */
   listExpired(at: Date, limit: number): Promise<BankStatementReadRecord[]>;
-  /** Deletes the read; the caller removes its file. Null when there was none (or it is another profile's). */
-  remove(organizationId: string, id: string): Promise<BankStatementReadRecord | null>;
+  /** Deletes the read (`agentOf` null: an agent's review whose sender's account is gone, the sweep only); the caller removes its file. Null when there was none (or it is another profile's). */
+  remove(organizationId: string, id: string, agentOf?: string | null): Promise<BankStatementReadRecord | null>;
 }
 
 /** MUT-950: stored plan-limit changes (billing/plan-limits.ts decides what they mean). */

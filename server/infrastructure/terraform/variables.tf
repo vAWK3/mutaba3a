@@ -766,6 +766,12 @@ variable "review_inbox" {
   default     = false
 }
 
+variable "agent_reviews" {
+  description = "MUT-1391 (epic MUT-432): sets AGENT_REVIEWS=true: the MCP tools send_for_review and list_reviews, their rows in To review, one push, and `agent_reviews` in /v1/me features. Needs the mut1391 migration, bank statements and review_inbox. false (default) = none of it. Turn on only once the phone build with MUT-1393 is live."
+  type        = bool
+  default     = false
+}
+
 variable "tax_details_required" {
   description = "MUT-1853 (epic MUT-1401, ADR-541): sets TAX_DETAILS_REQUIRED=true: `tax_details_required` in /v1/me features; a business customer is created (or switched to Business) only with its number and gets a tax invoice, invoice-receipt or credit note only with it; a business profile issues only once its tax identity is complete (409 ISSUING_SETUP_INCOMPLETE with TAX_IDENTITY); bookkeepers may remind the owners. Needs the mut1853 migration. false (default) = none of it. Turn on only after MUT-1855..1858 are merged and the phone build with MUT-1857/1858 is live (docs/operations/before-release.md)."
   type        = bool

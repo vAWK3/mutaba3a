@@ -39,6 +39,12 @@ export interface StatementTransaction {
    * description and how many identical rows came before this one in the file. MUT-792 dedupes on it.
    */
   rowKey: string;
+  /** MUT-1391 (an agent's lines only): the profile suggested for the row when it was sent; null: the person chooses. */
+  suggestedProfileId?: string | null;
+  /** MUT-1391: the To-review receipt the agent uploaded for this line. */
+  receiptId?: string | null;
+  /** MUT-1391: what the agent wrote beside the vendor; Confirm keeps it as the entry's note. */
+  note?: string | null;
 }
 
 export type UnreadableReason =
@@ -87,6 +93,8 @@ export interface SectionCheck {
   /** The rows read in the section, summed the same way (unsigned). */
   readMinor: string;
   matches: boolean;
+  /** MUT-1391: the total's currency, when the lines are in several; absent: the reading's own. */
+  currency?: Currency;
 }
 
 export interface StatementReading {
