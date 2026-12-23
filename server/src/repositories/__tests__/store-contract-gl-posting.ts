@@ -4,7 +4,9 @@ import { postManualEntry } from '../../general-ledger/manual.js';
 import { dryRunReplay } from '../../general-ledger/replay/dry-run.js';
 import { replayHandler } from '../../general-ledger/replay/job.js';
 import type { ReplayProgress } from '../../general-ledger/replay/records.js';
+import { trialBalance, type ReportAccount } from '../../general-ledger/reports.js';
 import { openBooks, putMapping } from '../../general-ledger/service.js';
+import { closeYear, reopenYear } from '../../general-ledger/year-close.js';
 import { withIssuingCurrencies } from '../../issuing/foreign-currency.js';
 import { composeDocument } from '../../issuing/compose.js';
 import { IL_PACK } from '../../jurisdictions/il/index.js';
@@ -554,6 +556,96 @@ export function describePostingStoreContract(name: string, makeStore: () => Prom
       await Promise.all([replay(w), ...writes, w.store.receivables.softDeleteAdjustment(w.organizationId, w.open26.id, at()), w.store.receivables.softDeleteAdjustment(w.organizationId, w.open25.id, at())]);
       await sound(w);
       expect((await home(w))['1300']).toBe(24000n + 6n * 1180n);
+    });
+  });
+
+  describe(`${name} month and year close (MUT-1285)`, () => {
+    type World = Awaited<ReturnType<typeof world>>;
+    const by = (w: World) => ({ actorType: 'ACCOUNTANT', actorId: w.userId }) as const;
+    const closeMonth = async (w: World, month: string, through: string | null = null) => expect((await w.store.organizations.closeMonth(w.organizationId, month, through, at(), { actorId: w.userId, requestId: null })).kind).toBe('closed');
+    const reopenMonth = (w: World, month: string) => w.store.organizations.reopenMonth(w.organizationId, month, 'late invoice', at(), { actorId: w.userId, requestId: null });
+    const close = (w: World, year: number) => w.store.generalLedger.manual(w.organizationId, (tx) => closeYear(tx, w.organizationId, year, by(w), at()));
+    const reopen = (w: World, year: number) => w.store.generalLedger.manual(w.organizationId, (tx) => reopenYear(tx, w.organizationId, year, by(w), at()));
+    const reason = (value: string) => expect.objectContaining({ details: expect.objectContaining({ reason: value }) });
+    /** Opening and closing per account, as the accountant's trial balance shows them. */
+    const trial = async (w: World, from: string, to: string) => {
+      const { accounts } = await w.store.generalLedger.read(w.organizationId);
+      const { rows, totals } = trialBalance(accounts.map((a): ReportAccount => ({ id: a.id, code: a.code, names: { ar: '', en: '', he: '' }, type: a.type, systemRole: a.systemRole })), await w.store.generalLedger.reportLines(w.organizationId, { to }), from);
+      expect([totals.opening, totals.closing, totals.debit - totals.credit]).toEqual([0n, 0n, 0n]);
+      return Object.fromEntries(rows.map((r) => [r.account.code, [r.opening, r.debit, r.credit, r.closing]]));
+    };
+
+    it('takes the year’s result to retained earnings; the next year opens at zero; reopening and closing again changes no figure', async () => {
+      const w = await world();
+      await w.owed();
+      await w.spend({ netMinor: 400n, vatMinor: 72n, amountMinor: 472n });
+      const before = await trial(w, '2026-01-01', '2026-12-31');
+      await closeMonth(w, '2026-12');
+      const { entry } = await close(w, 2026);
+      const codes = new Map((await w.store.generalLedger.read(w.organizationId)).accounts.map((a) => [a.id, a.code]));
+      expect(entry).toMatchObject({ kind: 'YEAR_CLOSE', entryDate: '2026-12-31', fiscalYear: 2026, actorType: 'ACCOUNTANT' });
+      expect(entry!.lines.map((l) => `${l.debitMinor > 0n ? 'Dr' : 'Cr'} ${codes.get(l.accountId)} ${l.debitMinor + l.creditMinor}`)).toEqual(['Dr 4000 1000', 'Cr 5000 400', 'Cr 3800 600']);
+      expect(await trial(w, '2026-01-01', '2026-12-31')).toEqual(before);
+      const next = await trial(w, '2027-01-01', '2027-01-31');
+      expect([next['4000']![0], next['5000']![0], next['3800']![0]]).toEqual([0n, 0n, -600n]);
+
+      await reopen(w, 2026);
+      expect((await trial(w, '2027-01-01', '2027-01-31'))['4000']![0]).toBe(-1000n);
+      await close(w, 2026);
+      expect(await trial(w, '2026-01-01', '2026-12-31')).toEqual(before);
+      expect(await trial(w, '2027-01-01', '2027-01-31')).toEqual(next);
+      expect((await w.all()).filter((e) => e.sourceType === 'year_close').map((e) => [e.kind, e.entryDate])).toEqual([['YEAR_CLOSE', '2026-12-31'], ['REVERSAL', '2026-12-31'], ['YEAR_CLOSE', '2026-12-31']]);
+      expect(await w.store.generalLedger.audit(w.organizationId)).toMatchObject({ outOfSync: [], orphans: [], controls: [] });
+    });
+
+    it('needs every month closed, keeps the order, and holds its months closed until it reopens', async () => {
+      const w = await world();
+      await w.owed({ postingDate: '2025-04-01' });
+      await w.owed();
+      await closeMonth(w, '2025-11');
+      await expect(close(w, 2025)).rejects.toMatchObject({ code: 'YEAR_OPEN_MONTHS', details: { closedThrough: '2025-11' } });
+      await closeMonth(w, '2026-12', '2025-11');
+      await expect(close(w, 2026)).rejects.toEqual(reason('YEAR_NOT_NEXT'));
+      await close(w, 2025);
+      await expect(close(w, 2025)).rejects.toMatchObject({ code: 'YEAR_CLOSED' });
+      // The second year's entry holds that year alone.
+      const { entry } = await close(w, 2026);
+      expect(entry!.lines.map((l) => l.debitMinor + l.creditMinor)).toEqual([1000n, 1000n]);
+      await expect(reopen(w, 2025)).rejects.toEqual(reason('NOT_LATEST'));
+      expect(await reopenMonth(w, '2026-12')).toEqual({ kind: 'year_closed', year: 2026 });
+      await reopen(w, 2026);
+      expect((await reopenMonth(w, '2026-12')).kind).toBe('reopened');
+    });
+
+    it('a year with no result closes with no entry', async () => {
+      const w = await world();
+      await w.store.conversions.create({ organizationId: w.organizationId, occurredOn: '2026-12-03', currency: 'USD', amountMinor: 1000n, toCurrency: 'ILS', toAmountMinor: 3800n, notes: null, createdByUserId: w.userId } as never, at());
+      await closeMonth(w, '2026-12');
+      expect(await close(w, 2026)).toMatchObject({ entry: null, year: { closingEntryId: null } });
+      await reopen(w, 2026);
+    });
+
+    it('refuses every kind of write in a closed month, a currency exchange and a journal entry too', async () => {
+      const w = await world();
+      const [owed, paid, spent, bill] = [await w.owed(), await w.pay(), await w.spend(), await w.bill()];
+      await closeMonth(w, '2026-12');
+      const count = (await w.all()).length;
+      const conversion = () => w.store.conversions.create({ organizationId: w.organizationId, occurredOn: '2026-12-03', currency: 'USD', amountMinor: 1000n, toCurrency: 'ILS', toAmountMinor: 3800n, notes: null, createdByUserId: w.userId } as never, at());
+      const manual = () => w.store.generalLedger.manual(w.organizationId, (tx) => postManualEntry(tx, w.organizationId, { entryDate: '2026-12-09', lines: [] }, by(w), at()));
+      for (const write of [() => w.owed(), () => w.pay(), () => w.spend(), () => w.bill(), () => w.payBill(bill.id, 100n), conversion, manual, () => w.store.receivables.softDeleteAdjustment(w.organizationId, owed.id, at())]) await expect(write()).rejects.toThrow(/2026-12 is closed/);
+      expect((await w.all()).length).toBe(count);
+      expect([paid.id, spent.id].every(Boolean)).toBe(true);
+    });
+
+    // Postgres only: the memory store puts every row back when one of several writes at once is refused (enableMemoryPosting).
+    it.runIf(name === 'Prisma')('a write racing the close is in the books before it, or refused', async () => {
+      const w = await world();
+      const writes = Array.from({ length: 12 }, () => w.owed().then(() => 1, () => 0));
+      const [, ...landed] = await Promise.all([closeMonth(w, '2026-12'), ...writes]);
+      const posted = landed.reduce<number>((sum, n) => sum + (n as number), 0);
+      expect(await w.all()).toHaveLength(posted);
+      expect(await w.store.generalLedger.audit(w.organizationId)).toMatchObject({ outOfSync: [], controls: [] });
+      await expect(w.owed()).rejects.toThrow(/2026-12 is closed/);
     });
   });
 }

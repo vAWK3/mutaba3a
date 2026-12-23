@@ -7,6 +7,7 @@ import { formatMoney, MoneyParseError, parseMoney, type Currency } from '../mone
 import { isPayrollKind } from '../repositories/memory-payroll.js';
 import { assertInBooks, booksNotOpen } from './chart.js';
 import { reversalOf, type JournalTx } from './engine.js';
+import type { GlFiscalYear } from './records.js';
 import type { GlActorType, GlEntry, GlEntryDraft, GlEntryView, GlLine } from './journal.js';
 
 /**
@@ -50,6 +51,14 @@ export interface ManualJournalTx extends JournalTx {
   /** The ids among `ids` that are this profile's READY, live files (never payroll's). */
   linkableAttachments(organizationId: string, ids: readonly string[]): Promise<ReadonlySet<string>>;
   linkAttachments(organizationId: string, entryId: string, ids: readonly string[]): Promise<void>;
+  /** MUT-1285 (year-close.ts): the closed years, oldest first. */
+  closedYears(organizationId: string): Promise<GlFiscalYear[]>;
+  putYear(year: GlFiscalYear): Promise<void>;
+  dropYear(organizationId: string, year: number): Promise<void>;
+  /** The first year with an entry. */
+  firstYear(organizationId: string): Promise<number | null>;
+  /** Debits less credits per account, over entries dated up to `to`. */
+  balances(organizationId: string, to: string): Promise<Array<{ accountId: string; balance: bigint }>>;
 }
 
 export const isLinkableFileKind = (kind: string): boolean => !isPayrollKind(kind) && kind !== 'BUSINESS_PAPER' && kind !== 'CASE_EVIDENCE';

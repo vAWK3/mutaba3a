@@ -166,6 +166,14 @@ export function prismaManualTx(tx: Tx): ManualJournalTx {
     async linkAttachments(organizationId, entryId, ids) {
       await tx.glEntryAttachment.createMany({ data: ids.map((attachmentId) => ({ entryId, attachmentId, organizationId })) });
     },
+    closedYears: (organizationId) => tx.glFiscalYear.findMany({ where: { organizationId }, orderBy: { year: 'asc' } }),
+    putYear: async (year) => void (await tx.glFiscalYear.create({ data: year })),
+    dropYear: async (organizationId, year) => void (await tx.glFiscalYear.delete({ where: { organizationId_year: { organizationId, year } } })),
+    firstYear: async (organizationId) => (await tx.glEntry.aggregate({ where: { organizationId }, _min: { fiscalYear: true } }))._min.fiscalYear,
+    async balances(organizationId, to) {
+      const rows = await tx.glLine.groupBy({ by: ['accountId'], where: { organizationId, entryDate: { lte: to } }, _sum: { debitMinor: true, creditMinor: true } });
+      return rows.map((r) => ({ accountId: r.accountId, balance: (r._sum.debitMinor ?? 0n) - (r._sum.creditMinor ?? 0n) }));
+    },
   };
 }
 

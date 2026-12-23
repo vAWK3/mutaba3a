@@ -75,6 +75,17 @@ export const LedgerMappingParamSchema = z.object({
   key: z.string().min(1).max(128).openapi({ param: { name: 'key', in: 'path' } }),
 });
 
+/** MUT-1285: the closed years. */
+export const LedgerYearsSchema = z
+  .object({
+    items: z.array(z.object({ year: z.number().int(), closedAt: z.string().datetime(), closingEntryId: z.string().uuid().nullable().openapi({ description: 'Null: the year had no income and no expense.' }) }).openapi('LedgerYear')),
+    next: z.number().int().nullable().openapi({ description: 'The year to close next; null while the books hold nothing.' }),
+    closedThrough: z.string().nullable().openapi({ description: 'The last closed month: a year closes once its December is.' }),
+  })
+  .openapi('LedgerYears');
+export const LedgerYearParamSchema = z.object({ year: z.string().regex(/^\d{4}$/).openapi({ param: { name: 'year', in: 'path' }, example: '2026' }) });
+export const LedgerYearReopenSchema = z.object({ reason: z.string().trim().min(1).max(500) }).strict().openapi('LedgerYearReopen');
+
 /** MUT-1281: the journal. */
 const dimension = z.string().uuid().nullable();
 export const LedgerEntryLineSchema = z

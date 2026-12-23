@@ -66,6 +66,17 @@ export interface GlMapping {
   version: number;
 }
 
+/** MUT-1285: a closed year. Reopening it removes the row. */
+export interface GlFiscalYear {
+  organizationId: string;
+  year: number;
+  closedAt: Date;
+  /** Null: the year had no income and no expense. */
+  closingEntryId: string | null;
+}
+/** The `sourceType` of a closing entry and of its reversal; `sourceId` is the closing entry's own id. */
+export const YEAR_CLOSE_SOURCE = 'year_close';
+
 export interface ChartSnapshot {
   /** The profile's default currency now (what opening books copies). Null: no such profile. */
   defaultCurrency: string | null;

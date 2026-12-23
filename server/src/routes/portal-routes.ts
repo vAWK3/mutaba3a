@@ -7,6 +7,7 @@ import type { OcrClient } from '../receipts/ocr-client.js';
 import type { TaxAuthorityDeps, UniformFileHouse } from '../jurisdictions/index.js';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import type { AppEnv } from '../auth/middleware.js';
+import type { LedgerClose } from '../general-ledger/close-gate.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import type { CachedFxRates } from '../fx-rates.js';
 import type { Logger } from '../logger.js';
@@ -77,6 +78,8 @@ export interface PortalRouteDependencies {
    * receipts back to the library instead of deleting them; false in the portal's signed-out mode, which has none, and
    * on the hosted server unless RECEIPTS_LIBRARY is on (MUT-389).
    */
+  /** MUT-1285: the general ledger's part in a month close. Absent (local mode, GENERAL_LEDGER off): none. */
+  ledgerClose?: LedgerClose | null;
   receiptsLibrary: boolean;
   /** MUT-735 (ADR-281): issued documents and finished scans are metered; absent (off) in the portal's signed-out mode. */
   metering?: boolean;
@@ -138,7 +141,7 @@ export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => Ope
   // MUT-596: who is on the profile, read-only (a Malafat firm's seats).
   (deps) => memberRoutes(deps.store),
   // MUT-312: a firm's month close.
-  (deps) => monthCloseRoutes(deps.store),
+  (deps) => monthCloseRoutes(deps.store, deps.ledgerClose ?? null),
   // MUT-1489 (epic MUT-1402): To review, one read model over every intake source; empty and zero signed out.
   (deps) => reviewRoutes(deps.store, deps.review ?? {}),
   (deps) => meRoutes(deps.store, deps.terms, deps.billing),
