@@ -176,7 +176,7 @@ const RowDecisionSchema = {
     description: 'MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358. On an agent’s review (MUT-1391): the profile suggested when the line was sent, whichever it is.',
   }),
   profileId: z.string().uuid().nullable().optional().openapi({
-    description: 'MUT-1391, an agent’s review only (`source` `agent`): the profile the row goes to now, chosen or suggested, or where the same purchase already is. Null: the person must choose one (`targetProfileId` on the choice) or skip the row before Confirm. Absent on an uploaded statement. Since 1.539.0-mut1391.',
+    description: 'MUT-1391, an agent’s review only (`source` `agent`): the profile the row goes to now, chosen or suggested, or where the same purchase already is. Null: the person must choose one (`targetProfileId` on the choice) or skip the row before Confirm. Absent on an uploaded statement. Since 1.543.0-mut1391.',
   }),
 };
 
@@ -203,7 +203,7 @@ const StatementTransactionSchema = z
     original: MoneySchema.nullable().openapi({ description: 'What was spent before it was charged: a purchase in another currency, or an instalment purchase’s full price.' }),
     installment: z.object({ number: z.number().int(), of: z.number().int() }).nullable(),
     balanceMinor: z.string().regex(/^-?\d+$/).nullable(),
-    receiptId: z.string().uuid().nullable().optional().openapi({ description: 'MUT-1391, an agent’s review only: the To-review receipt that came with the line; Confirm attaches it to the row’s expense. Since 1.539.0-mut1391.' }),
+    receiptId: z.string().uuid().nullable().optional().openapi({ description: 'MUT-1391, an agent’s review only: the To-review receipt that came with the line; Confirm attaches it to the row’s expense. Since 1.543.0-mut1391.' }),
     note: z.string().nullable().optional().openapi({ description: 'MUT-1391, an agent’s review only: what the agent wrote beside the vendor; Confirm keeps it as the entry’s note.' }),
     rowKey: z.string().openapi({ description: 'The same for the same row when the same statement is uploaded again (MUT-792 dedupes on it).' }),
     ...RowDecisionSchema,
@@ -231,7 +231,7 @@ const StatementReadSchema = z
   .object({
     id: z.string().uuid(),
     status: z.enum(['PENDING', 'DONE', 'FAILED', 'REVIEW', 'CONFIRMED']).openapi({ description: 'REVIEW: a choice was saved. CONFIRMED: written to the books (MUT-1135).' }),
-    source: z.enum(['upload', 'agent']).openapi({ description: 'MUT-1391: `upload` = a file the person uploaded. `agent` = lines their connected agent sent (MCP): no file, only its sender finds it, on any of their profiles; it is in To review (`claude:<id>`), never in this list. Since 1.539.0-mut1391.' }),
+    source: z.enum(['upload', 'agent']).openapi({ description: 'MUT-1391: `upload` = a file the person uploaded. `agent` = lines their connected agent sent (MCP): no file, only its sender finds it, on any of their profiles; it is in To review (`claude:<id>`), never in this list. Since 1.543.0-mut1391.' }),
     version: z.number().int().openapi({ description: 'Send it in If-Match with PUT …/choices.' }),
     failReason: z.string().nullable(),
     pagesTotal: z.number().int().nullable(),

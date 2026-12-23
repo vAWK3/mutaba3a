@@ -6,7 +6,7 @@ import { doorOf, type DoorPrincipal, type UsagePlan } from './kinds.js';
 import { subjectKeyOf, userIdOfSubject } from './subject.js';
 import { giftAvailable, giftCovers, NO_GIFT } from './gift.js';
 import { usageMonthOf } from './month.js';
-import { limitsOf } from '../billing/plan-limits-store.js';
+import { payerLimitsOf } from '../billing/pilot-allowance.js';
 
 type PlanStore = Pick<LedgerStore, 'billing' | 'memberships' | 'organizations' | 'integrations' | 'planLimits'>;
 
@@ -58,7 +58,7 @@ export async function usageStampFor(
   const plan = byMalafat ? 'malafat' : await payerPlanOf(store, action.organization, now);
   const subjectKey = subjectKeyOf(action.organization);
   const caps = await capRuleOf(store, subjectKey, plan, now);
-  const limits = await limitsOf(store, now);
+  const limits = await payerLimitsOf(store, userIdOfSubject(subjectKey), plan, now);
   return { subjectKey, plan, door, actorUserId: action.actorUserId, ...(caps ? { caps } : {}), limits };
 }
 

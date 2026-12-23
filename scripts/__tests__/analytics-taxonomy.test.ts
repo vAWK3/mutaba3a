@@ -488,9 +488,9 @@ const PINNED_VERSIONS: Record<string, string> = {
   // MUT-2423 (epic MUT-2343): brand_logo_changed (action, place, shrunk) on the phone. The phone's fixture must carry the same bytes.
   '2.240.0': 'e6cfe81cfbd524aa143dd4bd665b9f06da4599c2242b2469d01a9d3a975fd065',
   '2.241.0': 'ee27670f87d219481c2490c777651e143cf637133eb849f9d9b6374219047806',
-  // MUT-1391 (epic MUT-432, ADR-741): claude_review_opened (portal, ios, android); home_review_group_opened.group gains claude; moment_shown and moment_answered list push_claude_review (catalog 1.16.0);
+  // MUT-1391 (epic MUT-432, ADR-743): claude_review_opened (portal, ios, android); home_review_group_opened.group gains claude; moment_shown and moment_answered list push_claude_review (catalog 1.16.0);
   // `serverEvents` documents claude_review_confirmed (rows, profiles, changed_from_suggestion), claude_review_undone and claude_review_expired. The phone's fixture must carry the same bytes (MUT-1393). 2.242.0 is MUT-1456's.
-  '2.243.0': 'e4d9c85972dbc7fa82f819971fbecfe5d9798864b10b87a61fc56a0bd0a13791',
+  '2.243.0': '68d095066918a02ed6c72ec449f01702eacd080eda38eed3c72529fc23ca103d',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

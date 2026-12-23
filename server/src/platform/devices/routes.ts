@@ -25,10 +25,11 @@ import { completePairing, revokeDevice, startPairing, type PartnerDeviceDeps } f
  *   Device:
  *     POST   /v1/issuing-device/pair                       public: the code → the device's token
  *     GET    /v1/issuing-device/me                         who it is and where it works
- *   and routes/issuing.ts: POST and GET /v1/issuing-device/issued-documents.
+ *   and routes/issuing.ts: POST and GET /v1/issuing-device/issued-documents;
+ *   routes/day-closes.ts: the day close and its X (MUT-1274).
  */
 export const DEVICE_OWNER_ROUTES: ReadonlySet<string> = new Set(['POST /v1/profiles/:profileId/devices', 'GET /v1/profiles/:profileId/devices', 'DELETE /v1/profiles/:profileId/devices/:deviceId']);
-export const DEVICE_ISSUING_ROUTES: ReadonlySet<string> = new Set(['POST /v1/issuing-device/issued-documents', 'GET /v1/issuing-device/issued-documents/:documentId']);
+export const DEVICE_ISSUING_ROUTES: ReadonlySet<string> = new Set(['POST /v1/issuing-device/issued-documents', 'GET /v1/issuing-device/issued-documents/:documentId', 'POST /v1/issuing-device/day-closes', 'GET /v1/issuing-device/day-closes/current', 'GET /v1/issuing-device/day-closes/:id']);
 /** Every endpoint this ticket adds: 404 while ISSUING_DEVICES is off. */
 export const DEVICE_ENDPOINTS: ReadonlySet<string> = new Set([...DEVICE_OWNER_ROUTES, ...DEVICE_ISSUING_ROUTES, 'POST /v1/issuing-device/pair', 'GET /v1/issuing-device/me']);
 const DEVICE_PATH = '/v1/issuing-device/';

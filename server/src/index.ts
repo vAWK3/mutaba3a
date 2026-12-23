@@ -656,6 +656,8 @@ const app = createApp({
   partnerServiceTokens: { ...(config.MTHOOL_SERVICE_TOKEN ? { MTHOOL: config.MTHOOL_SERVICE_TOKEN } : {}), ...(config.MALAFAT_SERVICE_TOKEN ? { MALAFAT: config.MALAFAT_SERVICE_TOKEN } : {}), ...(config.SONDOK_SERVICE_TOKEN ? { SONDOK: config.SONDOK_SERVICE_TOKEN } : {}) },
   // MUT-1750 (epic MUT-1747): Sondok may be connected; dark unless PARTNER_APPS.
   partnerApps: config.PARTNER_APPS,
+  // MUT-1783: change notices to connected apps; dark unless PARTNER_WEBHOOKS.
+  partnerWebhooks: { on: config.PARTNER_WEBHOOKS },
   // MUT-1751: the suite's entitlements read; dark unless ENTITLEMENTS_API.
   entitlementsApi: config.ENTITLEMENTS_API,
   // MUT-1176: paired devices; dark unless ISSUING_DEVICES.

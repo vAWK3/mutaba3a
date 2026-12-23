@@ -136,6 +136,10 @@ import { remoteKeys } from './oauth/client-assertion.js';
 import type { JWTVerifyGetKey } from 'jose';
 import type { AttachmentStorage } from './attachments/storage.js';
 import { ENTITLEMENT_ENDPOINTS, entitlementRoutes, partnerEntitlementsRoutes } from './platform/entitlements/routes.js';
+import { ENTITLEMENT_GRANT_ENDPOINTS, entitlementGrantRoutes } from './platform/entitlements/grant-routes.js';
+import { WebhookDelivery, webhookBox, type PostWebhook } from './platform/webhooks/deliver.js';
+import { PARTNER_WEBHOOK_CONTRACT } from './platform/webhooks/contract.js';
+import { partnerWebhookRoutes } from './platform/webhooks/routes.js';
 import { EntitlementService } from './platform/entitlements/service.js';
 import { authLog } from './observability/auth-log.js';
 import { DEVICE_CORS_PATH, DEVICE_ENDPOINTS, DEVICE_OWNER_ROUTES, deviceCors, partnerDeviceRoutes } from './platform/devices/routes.js';
@@ -802,6 +806,8 @@ export interface AppDependencies {
   oneProfile?: boolean;
   /** MUT-1750 (PARTNER_APPS): apps that joined after Malafat and Mthool (Sondok) may be connected. Absent = off: 404 wherever one is named. */
   partnerApps?: boolean;
+  /** MUT-1783 (PARTNER_WEBHOOKS): change notices to connected apps' registered addresses; `post` is a test's. Absent = off. */
+  partnerWebhooks?: { on: boolean; post?: PostWebhook };
   /** MUT-1751 (ENTITLEMENTS_API): the suite's entitlements read. Absent = off: 404, and the partner read as before. */
   entitlementsApi?: boolean;
   /** MUT-1176 (ISSUING_DEVICES): partner apps' paired devices, and the web origins that may call their routes. Absent = off. */
@@ -1033,7 +1039,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.539.0-mut1391';
+export const API_VERSION = '1.543.0-mut1391';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1237,7 +1243,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     // MUT-1164: the accounting-software export's card map (ACCOUNTING_EXPORT).
     { endpoints: ACCOUNTING_EXPORT_ENDPOINTS, on: deps.accountingExport ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1751: the suite's entitlements (ENTITLEMENTS_API).
-    { endpoints: ENTITLEMENT_ENDPOINTS, on: deps.entitlementsApi ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    { endpoints: new Set([...ENTITLEMENT_ENDPOINTS, ...ENTITLEMENT_GRANT_ENDPOINTS]), on: deps.entitlementsApi ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1176: partner apps' paired devices (ISSUING_DEVICES).
     { endpoints: DEVICE_ENDPOINTS, on: issuingDevicesOn, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1280: the general ledger (GENERAL_LEDGER).
@@ -1307,6 +1313,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.use('/partner/v1/:provider/*', partnerAppGate(deps.partnerApps ?? false));
   const partnerServiceDoor = partnerServiceAuth(deps.partnerServiceTokens ?? {});
   app.use('/partner/v1/:provider/*', (c, next) => (PARTNER_BUSINESS_IDENTITY_PATTERN.test(c.req.path) ? next() : partnerServiceDoor(c, next)));
+  // MUT-1782: a dark feature's partner routes are dark too, once the app's token has been checked.
+  app.use('/partner/v1/*', darkLaunchGate);
   app.use('/partner/v1/:provider/people/*', partnerTenant(deps.store));
   // MUT-441 (R8): the receipt read job takes only Google's OIDC tokens (its own middleware), never the shared token.
   const sharedJobAuth = jobAuth(deps.jobToken ?? null, tokenGuard);
@@ -1966,6 +1974,13 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     accountantAccess,
   });
   app.route('/', entitlementRoutes({ store, service: entitlements }));
+  // MUT-1783 (ADR-519 d7): the partner outbox, sent as well as read.
+  const webhooksOn = deps.partnerWebhooks?.on ?? false;
+  const webhookSecrets = webhookBox(sessions.pepper);
+  const webhooks = new WebhookDelivery({ store: deps.store, box: webhookSecrets, logger: deps.logger, now, ...(deps.partnerWebhooks?.post ? { post: deps.partnerWebhooks.post } : {}) });
+  app.route('/', partnerWebhookRoutes({ store: deps.store, box: webhookSecrets, delivery: webhooks, on: webhooksOn, entitlements: deps.entitlementsApi ? entitlements : null, logger: deps.logger }));
+  // MUT-1782: an app switches on what it sells; the operator anything that is sold.
+  app.route('/', entitlementGrantRoutes({ store, baseStore: deps.store, service: entitlements, announce: webhooksOn ? (organizationId) => webhooks.soon(organizationId) : null }));
   app.route('/', partnerEntitlementsRoutes(deps.store, deps.entitlementsApi ? entitlements : null));
   // MUT-1970 (ADR-557): a connected profile's business identity, read and written by partner apps, and their change feed.
   app.route('/', partnerBusinessIdentityRoutes({ store: deps.store, vault: deps.clientIdentity?.vault ?? null, tokens: deps.partnerServiceTokens ?? {}, logoPrints: portalRouteDeps.issuedPdf?.logoPrints ?? null, bearer: { store: deps.store, environment: deps.keyEnvironment, rateLimiter: deps.rateLimiter, delegation: { service: oauthService, on: malafatDelegation } } }));
@@ -2473,6 +2488,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     openapi: '3.1.0',
     // MUT-1752 (ADR-518): which partner app may hold which scope, per kind of credential.
     'x-partner-scopes': partnerScopeTable(),
+    // MUT-1783: what connected apps receive.
+    ...({ webhooks: PARTNER_WEBHOOK_CONTRACT } as object),
     info: {
       title: API_TITLE,
       version: API_VERSION,

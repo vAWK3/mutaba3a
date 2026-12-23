@@ -167,6 +167,7 @@ describe('STORE_ACCESS', () => {
       'billing.revokeGrant',
       'billing.saveAccount',
       'billing.saveSubscription',
+      'billing.setGrantAllowance',
       'billing.setTrialStart',
       'billing.trialMailCandidates',
       // MUT-581: the paid-invoice mirror, written by the Stripe webhook and read by the operator report.
@@ -214,6 +215,8 @@ describe('STORE_ACCESS', () => {
       'email.sentKeys',
       'email.suppress',
       // MUT-1751: the entitlements service reads beneath the guard, once the route has decided who may ask.
+      'entitlements.end',
+      'entitlements.grant',
       'entitlements.liveRows',
       'entitlements.observe',
       // MUT-441: the read job, its sweep and the grant backlog, across every profile.
@@ -398,8 +401,16 @@ describe('STORE_ACCESS', () => {
       'partnerDevices.findByPrefix',
       'partnerDevices.touch',
       'partnerEvents.businessIdentityVersion',
+      'partnerEvents.claimDue',
+      'partnerEvents.connectedProfiles',
       'partnerEvents.feed',
       'partnerEvents.laggingConnections',
+      'partnerEvents.pushAgain',
+      'partnerEvents.pushFailed',
+      'partnerEvents.pushList',
+      'partnerEvents.pushed',
+      'partnerEvents.registerWebhook',
+      'partnerEvents.removeWebhook',
       // MUT-580: the partner program (referrals, links, report facts); reached from sessions-checked routes and jobs.
       'partners.activeLinkOf',
       'partners.expireDue',

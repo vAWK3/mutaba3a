@@ -7182,8 +7182,19 @@ MUT-1752: `partner-scopes.test.ts` (the exact table; a scope of another app refu
 ## MUT-1177: walk-in buyer (2026-12-23)
 - `server/src/__tests__/routes-walk-in.test.ts`; the walk-in case in `store-contract-issuing.ts` (memory and Postgres); `src/hosted/data/buyerName.test.ts`.
 - Owed: release-QA `portal.invoicing.walk-in-labels`.
+MUT-1782: `routes-entitlement-grants.test.ts` (sellers, scopes, tenancy at both doors, replays, two sellers of one item, the CLI over the admin routes).
+MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, retries to 72 hours, rotation, disconnect, flag off), `outbound.test.ts` (private addresses at send time, redirects, timeout), `store-contract-partner-webhooks.ts` (memory and Postgres: leases, two runs at once).
 
-## MUT-1391 (2026-12-23): Claude sends a statement for review (epic MUT-432, ADR-741)
+
+## MUT-1274: day close (2026-12-23)
+- `issuing/__tests__/day-close.test.ts`, `__tests__/routes-day-closes.test.ts`, the device case in `routes-partner-devices.test.ts`; concurrency in `store-contract-issuing.ts` and the trigger in `store-prisma-issuing.test.ts`.
+- No release-QA flow: MTB3A has no screen (SONDOK-8 owns it).
+
+## MUT-1275: pilot document allowance (2026-12-23)
+- `__tests__/routes-pilot-allowance.test.ts` (500 issues, revoke, PATCH and audit, refusals, /v1/plans unchanged), `store-contract-billing.ts` (the store read and write, memory and Postgres).
+- No release-QA flow: no MTB3A screen changes. The CLI flag has no test (users.ts has no harness).
+
+## MUT-1391 (2026-12-23): Claude sends a statement for review (epic MUT-432, ADR-743)
 - Through the real /mcp and routes (`server/src/__tests__/mcp-agent-reviews.test.ts`): suggestions, look-alikes in another profile, credits; replay, same lines in any order; 500 and 501; the flag off; a printed total per currency; a co-owner's 404 on every route; To review and counts in each touched profile; TARGET_REQUIRED, Confirm across profiles, Undo; a closed month in one of three; a receipt that moves with its line; expiry; the push (15 minutes, once, opened, quiet hours, cap, reminders off).
 - Store contract (`store-contract-agent-reviews.ts`), memory and Postgres: invisible to every profile-scoped method, one per sender and set of lines, Confirm and Undo, the push's claim.
 - Portal (`ClaudeReview.test.tsx`): the row, the link, To decide and Confirm, the summary, Home's line, events.

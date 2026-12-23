@@ -150,7 +150,7 @@ features:
   - id: send-for-review
     title: Claude sends a whole card statement; I confirm it once and each line lands in its profile, and Undo takes it back
     tier: secondary
-    # MUT-1391 (ADR-741). Start the env with QA_AGENT_REVIEWS=true (To review, statements and AGENT_REVIEWS on; needs the OCR sidecar).
+    # MUT-1391 (ADR-743). Start the env with QA_AGENT_REVIEWS=true (To review, statements and AGENT_REVIEWS on; needs the OCR sidecar).
     tickets: [MUT-1391]
     paths:
       - server/src/mcp/review-tools.ts

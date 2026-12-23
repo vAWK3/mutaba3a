@@ -396,11 +396,13 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-1970 (ADR-557): the partner outbox. Written only inside the identity writers' own transactions; read by the
   // partner door and the drift job, both on the store beneath the guard (no person).
   // MUT-1899: an entity event is bookkeeping of a write the route already allowed.
-  // MUT-1751: read by the entitlements service beneath the guard, once the route has decided who may ask.
-  entitlements: { liveRows: 'operator', observe: 'operator' },
+  // MUT-1751, MUT-1782: read and written beneath the guard, once the route has decided who may.
+  entitlements: { liveRows: 'operator', observe: 'operator', grant: 'operator', end: 'operator' },
   // MUT-1176: the owner lists, pairs and ends; the code and the token are looked up beneath the guard.
+  // MUT-1274: day closes; the close itself is kept to the owners (or a paired device) by its route.
+  dayCloses: { draft: { read: 'issuing' }, close: { write: 'issuing' }, list: { read: 'issuing' }, getById: { read: 'issuing' } },
   partnerDevices: { create: 'sessionOnly', list: 'sessionOnly', getById: 'sessionOnly', revoke: 'sessionOnly', findByCodeDigest: 'operator', findByPrefix: 'operator', activate: 'operator', touch: 'operator' },
-  partnerEvents: { businessIdentityVersion: 'operator', feed: 'operator', laggingConnections: 'operator', entityChanged: 'control' },
+  partnerEvents: { businessIdentityVersion: 'operator', feed: 'operator', laggingConnections: 'operator', entityChanged: 'control', connectedProfiles: 'operator', registerWebhook: 'operator', removeWebhook: 'operator', claimDue: 'operator', pushed: 'operator', pushFailed: 'operator', pushList: 'operator', pushAgain: 'operator' },
   audit: { append: 'control', listByOrganization: 'read', list: 'read', countSince: 'read' },
   idempotency: { claim: 'control', get: 'read', complete: 'control', fail: 'control' },
   // MUT-131: partitioned by user, not organization — an API key has no person behind it (MUT-66's rationale for inboxEntries, below).
@@ -908,6 +910,8 @@ export const STORE_ACCESS: StoreAccess = {
     pilotWelcomeSeenOf: 'sessionOnly',
     // MUT-752: the paid-cap rule asks it beside overCapGiftOf, for the payer of the write.
     hasLivePilot: 'sessionOnly',
+    // MUT-1275: read beside it for the payer of the write and of GET /v1/billing.
+    pilotDocumentsAllowanceOf: 'sessionOnly',
     markPilotWelcomeSeen: 'sessionOnly',
     // MUT-777: the tester's own yes (the route passes the session's user); the operator's grant records it on their behalf.
     // MUT-1215: the person's own first sight of the grace's end (the route passes the session's user).
@@ -949,6 +953,7 @@ export const STORE_ACCESS: StoreAccess = {
     createGrant: 'operator',
     revokeGrant: 'operator',
     getGrant: 'operator',
+    setGrantAllowance: 'operator',
     listGrants: 'operator',
     // MUT-1352: an accountant's Change length and desk read; replaceGrant replaces only a trial the same accountant gave.
     replaceGrant: 'provision',
@@ -1845,6 +1850,7 @@ export const DEVICE_STORE_METHODS: Readonly<Partial<Record<PartnerScope, Readonl
     'billing.paidHardCaps',
     'billing.overCapGiftOf',
     'billing.hasLivePilot',
+    'billing.pilotDocumentsAllowanceOf',
     'planLimits.rows',
     // The document read back, with its state (issuing/derive-states.ts).
     'issuing.getById',
@@ -1855,6 +1861,10 @@ export const DEVICE_STORE_METHODS: Readonly<Partial<Record<PartnerScope, Readonl
     'issuing.fromQuoteOf',
     'issuing.cancellationsOf',
     'receivables.getByIds',
+    // MUT-1274: the day close and its X, from the counter.
+    'dayCloses.draft',
+    'dayCloses.close',
+    'dayCloses.getById',
   ]),
 };
 /** GET /v1/issuing-device/me, whatever the scopes. */
@@ -1897,7 +1907,7 @@ export const PROFILE_FEED_READS: ReadonlySet<string> = new Set(['entries.list', 
  * but GET /v1/expenses/vat-period reads it for the one shared profile only, so an accountant with a grant sees the VAT
  * period preset on the client's Bills and Needs receipt. A read; every vatPeriods write stays refused.
  */
-export const ACCOUNTANT_EXTRA_READS: ReadonlySet<string> = new Set([...PROFILE_FEED_READS, 'features.activeFor', 'billing.factsFor', 'billing.ownedBusinessesOf', 'vatPeriods.viewsOf']);
+export const ACCOUNTANT_EXTRA_READS: ReadonlySet<string> = new Set([...PROFILE_FEED_READS, 'features.activeFor', 'billing.factsFor', 'billing.pilotDocumentsAllowanceOf', 'billing.ownedBusinessesOf', 'vatPeriods.viewsOf']);
 
 /**
  * MUT-1651 (ADR-258, D10): reads that return expense ROWS with no receipt behind them. An accountant never gets them:

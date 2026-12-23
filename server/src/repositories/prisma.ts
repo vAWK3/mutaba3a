@@ -60,6 +60,7 @@ import { lockBooks } from './prisma-gl-journal.js';
 import { prismaGeneralLedger, type PrismaPosting } from './prisma-general-ledger.js';
 import { applyIssuerCopy, prismaTaxIdentities, syncTaxIdentityFromIssuer, toTaxIdentity } from './prisma-tax-identities.js';
 import { prismaEntitlements } from './prisma-entitlements.js';
+import { prismaDayCloses } from './prisma-day-closes.js';
 import { prismaPartnerDevices } from './prisma-partner-devices.js';
 import { businessIdentityChanged, prismaPartnerEvents } from './prisma-partner-events.js';
 import { prismaMoments } from './prisma-moments.js';
@@ -7801,6 +7802,7 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly partnerEvents = prismaPartnerEvents(() => this.prisma);
   readonly entitlements = prismaEntitlements(() => this.prisma);
   readonly partnerDevices = prismaPartnerDevices(() => this.prisma);
+  readonly dayCloses = prismaDayCloses(() => this.prisma);
   /** MUT-1407 (ADR-474): accountants' client numbers, notes and numbering ranges. */
   readonly clientRecords = prismaClientRecords(() => this.prisma);
   readonly officeEntries = prismaOfficeEntries(() => this.prisma);
@@ -8215,6 +8217,8 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     hasLivePilot: async (userId, at) =>
       (await this.prisma.entitlementGrant.count({ where: { userId, cohort: { not: null }, tier: { not: 'ACCOUNTANT' }, revokedAt: null, expiresAt: { gt: at } }, take: 1 })) > 0,
+    pilotDocumentsAllowanceOf: async (userId, at) =>
+      (await this.prisma.entitlementGrant.aggregate({ _max: { documentsPerMonth: true }, where: { userId, cohort: { not: null }, revokedAt: null, expiresAt: { gt: at } } }))._max.documentsPerMonth,
     pilotWelcomeSeenOf: async (userId) => (await this.prisma.user.findUnique({ where: { id: userId }, select: { pilotWelcomeSeenAt: true } }))?.pilotWelcomeSeenAt ?? null,
     pilotDroppedSeenOf: async (userId) => (await this.prisma.user.findUnique({ where: { id: userId }, select: { pilotDroppedSeenAt: true } }))?.pilotDroppedSeenAt ?? null,
     markPilotDroppedSeen: async (userId, at, notBefore) => {
@@ -8390,6 +8394,13 @@ export class PrismaLedgerStore implements LedgerStore {
         return { grant, revoked: count > 0 };
       }),
     getGrant: (id) => this.prisma.entitlementGrant.findUnique({ where: { id } }),
+    setGrantAllowance: (id, documentsPerMonth, at, audit) =>
+      this.prisma.$transaction(async (tx) => {
+        const { count } = await tx.entitlementGrant.updateMany({ where: { id, revokedAt: null, cohort: { not: null } }, data: { documentsPerMonth } });
+        if (count === 0) return null;
+        if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(audit, at) });
+        return tx.entitlementGrant.findUnique({ where: { id } });
+      }),
     listGrants: ({ userId, organizationId, activeAt }) =>
       this.prisma.entitlementGrant.findMany({
         where: {
@@ -9604,13 +9615,15 @@ async function createGrantTx(tx: Prisma.TransactionClient, input: CreateGrantInp
   const cohort = input.cohort ?? null;
   const referredByUserId = input.referredByUserId ?? null;
   const givenByUserId = input.givenByUserId ?? null;
+  const documentsPerMonth = input.documentsPerMonth ?? null;
+  if (documentsPerMonth !== null && cohort === null) throw new StateConflict('entitlement_grant', 'ALLOWANCE_NEEDS_PILOT');
   // MUT-565: the Accountant plan is a person's.
   if (tier === 'ACCOUNTANT' && userId === null) throw new StateConflict('entitlement_grant', 'ACCOUNTANT_PERSON_ONLY');
   // MUT-752: the two pilot CHECKs; MUT-1352: the trial CHECK.
   if (cohort !== null && expiresAt === null) throw new StateConflict('entitlement_grant', 'PILOT_NEEDS_EXPIRY');
   if (referredByUserId !== null && cohort === null) throw new StateConflict('entitlement_grant', 'REFERRAL_NEEDS_PILOT');
   if (givenByUserId !== null && expiresAt === null) throw new StateConflict('entitlement_grant', 'TRIAL_NEEDS_EXPIRY');
-  const grant = await tx.entitlementGrant.create({ data: { id, userId, organizationId, tier, reason, expiresAt, grantedBy, createdAt: at, cohort, referredByUserId, givenByUserId } });
+  const grant = await tx.entitlementGrant.create({ data: { id, userId, organizationId, tier, reason, expiresAt, grantedBy, createdAt: at, cohort, referredByUserId, givenByUserId, documentsPerMonth } });
   if (input.audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(input.audit, at) });
   return grant;
 }
@@ -10934,7 +10947,7 @@ function paymentLineData(documentId: string, organizationId: string, line: Issue
 }
 
 /** The rows as records, in the order given: their lines (chunked: a whole history can pass Postgres's bind-parameter limit in one IN list) and payment lines. */
-async function issuedRecordsOf(db: Pick<PrismaClient, 'issuedDocumentLine' | 'issuedDocumentPaymentLine'>, organizationId: string, rows: IssuedRow[]): Promise<IssuedDocumentRecord[]> {
+export async function issuedRecordsOf(db: Pick<PrismaClient, 'issuedDocumentLine' | 'issuedDocumentPaymentLine'>, organizationId: string, rows: IssuedRow[]): Promise<IssuedDocumentRecord[]> {
   const byDocument = new Map<string, IssuedLineRow[]>();
   for (let i = 0; i < rows.length; i += ISSUED_LINES_CHUNK) {
     const ids = rows.slice(i, i + ISSUED_LINES_CHUNK).map((r) => r.id);

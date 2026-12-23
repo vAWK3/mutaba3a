@@ -28,7 +28,7 @@ import { RECORDS_ARE_DATA, STATEMENT_LINES } from './read-tools.js';
 import { assertUnderWriteCap, recordWrite, type WriteCapOptions } from './write-cap.js';
 
 /**
- * MUT-1391 (epic MUT-432, ADR-741): `send_for_review` hands a whole statement to the person's To review in one call, a
+ * MUT-1391 (epic MUT-432, ADR-743): `send_for_review` hands a whole statement to the person's To review in one call, a
  * profile suggested per line, and writes nothing to any book; the person confirms it in MTB3A. `list_reviews` says what
  * still waits. Both are the person's own: never reached through Malafat's connector.
  */

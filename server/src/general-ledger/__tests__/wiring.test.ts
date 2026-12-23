@@ -26,6 +26,7 @@ const POSTS_NOTHING: Record<string, string> = {
   AllocationHold: 'an issue waiting for a decision',
   BankStatementRead: 'a reading; its Confirm creates expenses and payments',
   SavedItem: 'a price list',
+  IssuedDayClose: 'totals of documents that already post; the counted cash is what was seen, no adjustment is booked (ADR-740)',
 };
 
 type Delegates = Record<string, Record<string, (args: unknown) => Promise<unknown>>>;

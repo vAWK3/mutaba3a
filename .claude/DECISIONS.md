@@ -526,7 +526,9 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-737 | A partner app's paired device acts as the owner who paired it, on one profile, through listed routes and store methods; it issues through the same path as a person (MUT-1176; implements ADR-514 d3 and ADR-518; ADR-565 d1 posts with it later), 2026-12-23 | Accepted (technical, RULES §3; built, dark behind `ISSUING_DEVICES`). | 2026-12-23 |
 | ADR-738 | The walk-in buyer is a hidden client of the profile with a derived id; the document names no client (MUT-1177) | Accepted (technical, RULES §3; ADR-A of the MUT-1175 plan, adapted to today's main). |  |
 | ADR-739 | A card sale keeps its slip details on the document; card money has its own account in the uniform file (MUT-1273) | Accepted (technical, RULES §3; ADR-B of the MUT-1175 plan, adapted to today's main). |  |
-| ADR-741 | What a person's Claude sends at once is a statement read with no file, seen by its sender only, and one group of To review (MUT-1391, epic MUT-432, 2026-12-23) | Accepted (Basel: pick B, 2026-12-07; "a group of rows in the one To review", 2026-12-10; the rest technical, RULES §3). Dark behind `AGENT_REVIEWS`. Amends ADR… | 2026-12-23 |
+| ADR-740 | A day close covers documents by number since the last close, under the issue counters’ locks, and is never changed (MUT-1274) | Accepted (technical, RULES §3; ADR-C of the MUT-1175 plan). |  |
+| ADR-741 | A pilot document allowance is a higher plan limit for one payer, applied where the limits are read (MUT-1275) | Accepted (Basel, 2026-12-05: an allowance on the pilot grant). | 2026-12-05 |
+| ADR-743 | What a person's Claude sends at once is a statement read with no file, seen by its sender only, and one group of To review (MUT-1391, epic MUT-432, 2026-12-23) | Accepted (Basel: pick B, 2026-12-07; "a group of rows in the one To review", 2026-12-10; the rest technical, RULES §3). Dark behind `AGENT_REVIEWS`. Amends ADR… | 2026-12-23 |
 <!-- index:end -->
 
 ---
@@ -11937,7 +11939,7 @@ Basel, 2026-12-09 and 2026-12-10 (pilot priority): the owner files a payslip, it
 | today's required and optional sets | key, service | key, service | key, service |
 | `business:read`, `business:write` | key, service, delegated | key, service, delegated | key, service, delegated |
 | `entitlements:read` | key, service, delegated | key, service, delegated | key, service, delegated, device |
-| `entitlements:grant` | key, service | – | – |
+| `entitlements:grant` (MUT-1782: only for items the app sells) | key, service | key, service | key, service |
 | `ledger:read` | key, service | key, service | key, service |
 | `ledger:post` | key, service | key, service | key, service, device |
 | `issuing:device` | – | – | device |
@@ -12736,7 +12738,28 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 4. The uniform file's journal debits card money to `CARDS` instead of the bank (amends MUT-1448). The general ledger keeps mapping `CARD` to the bank until the business chooses its clearing account.
 5. Not taken from the ticket: bill payments keep every method MUT-1623 gave them.
 
-## ADR-741: What a person's Claude sends at once is a statement read with no file, seen by its sender only, and one group of To review (MUT-1391, epic MUT-432, 2026-12-23)
+## ADR-740: A day close covers documents by number since the last close, under the issue counters’ locks, and is never changed (MUT-1274)
+
+**Status:** Accepted (technical, RULES §3; ADR-C of the MUT-1175 plan).
+
+**Decision.**
+1. A close takes every 320, 400 and 330 numbered since the previous close, never by date: a document dated earlier but issued later lands in the next close.
+2. It locks its own counter, then the three document counters `FOR SHARE` in one order, so an issue in flight is either in this close or the next, with no gap.
+3. One per profile per business day; the Z is business-wide, also when a paired device closes it (`closedByDeviceId` records which). Per-device closes wait for the accountant's answer (MUT-1180).
+4. The row is immutable by trigger and kept with the issued documents. Money is by method, all five (the plan had three). Expected cash is base currency only.
+5. No posting to the general ledger: a close moves no money.
+
+## ADR-741: A pilot document allowance is a higher plan limit for one payer, applied where the limits are read (MUT-1275)
+
+**Status:** Accepted (Basel, 2026-12-05: an allowance on the pilot grant).
+
+**Decision.**
+1. `entitlement_grants.documentsPerMonth`, only on a pilot grant (CHECK). It ends with the grant.
+2. One helper (`billing/pilot-allowance.ts`) lifts the payer's limits table, so the usage stamp, the billing view, the gift and the operator's report read it without new cap signatures (the plan had a separate override argument).
+3. A scoped exception to "no per-account overrides" (2026-11-29). Public plans never show it.
+4. Not lifted: the recap's "what Starter would drop" (it compares with Starter, not with the payer) and the operator list's near/capped SQL filter (tech debt).
+
+## ADR-743: What a person's Claude sends at once is a statement read with no file, seen by its sender only, and one group of To review (MUT-1391, epic MUT-432, 2026-12-23)
 
 **Status:** Accepted (Basel: pick B, 2026-12-07; "a group of rows in the one To review", 2026-12-10; the rest technical, RULES §3). Dark behind `AGENT_REVIEWS`. Amends ADR-362 and ADR-391 (a read may have no file and no upload profile), ADR-489 (a new To review source) and ADR-510 (these reads are not kept after Confirm); uses ADR-503, ADR-504, ADR-701 and ADR-708.
 

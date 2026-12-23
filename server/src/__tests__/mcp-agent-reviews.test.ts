@@ -8,7 +8,7 @@ import pino from 'pino';
 import { ADMIN, JOB_TOKEN, connect, harness, json, person, read, rpc, tool, toolError, type Harness, type Loose, type Person } from './helpers/oauth-agent.js';
 
 /**
- * MUT-1391 (epic MUT-432, ADR-741): Claude sends a statement in one call; it waits in To review for its sender only, a
+ * MUT-1391 (epic MUT-432, ADR-743): Claude sends a statement in one call; it waits in To review for its sender only, a
  * profile per line, and Confirm lands each line in its profile. Through the real /mcp and the real routes.
  */
 let seq = 0;

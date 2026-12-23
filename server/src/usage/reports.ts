@@ -1,6 +1,8 @@
 import type { IsoDate, IsoMonth } from '../dates.js';
 import { guardFormula } from '../period-pack/index.js';
 import type { LedgerStore, RouteUsageTotal, UsageCounterRecord, UsagePeopleFilter, UsagePlanStanding, UsageRollupRow } from '../repositories/ports.js';
+import { liftDocuments } from '../billing/pilot-allowance.js';
+import { PLAN_LIMITS } from '../billing/plans.js';
 import { meterView, type MeterView } from './caps.js';
 import { USAGE_METERS, type UsageKind, type UsagePlan } from './kinds.js';
 import { lastMonths } from './month.js';
@@ -12,7 +14,7 @@ import { userIdOfSubject, userSubjectKey } from './subject.js';
  * reads; the CSV export writes the same rows.
  */
 
-type ReportStore = Pick<LedgerStore, 'usage' | 'users' | 'organizations'>;
+type ReportStore = Pick<LedgerStore, 'usage' | 'users' | 'organizations' | 'billing'>;
 
 export interface PlanOverview extends UsagePlanStanding {
   kinds: Array<{ kind: UsageKind; events: number; payers: number }>;
@@ -46,14 +48,17 @@ export interface UsagePerson {
   meters: MeterView[];
 }
 
-function metersOf(counters: readonly UsageCounterRecord[], plan: UsagePlan): MeterView[] {
-  return USAGE_METERS.map((meter) => meterView(meter, counters.find((c) => c.meter === meter)?.count ?? 0, plan));
+function metersOf(counters: readonly UsageCounterRecord[], plan: UsagePlan, allowance: number | null = null): MeterView[] {
+  // MUT-1275: a pilot's allowance lifts the documents cap shown for the month it is read in.
+  const table = liftDocuments(PLAN_LIMITS, plan, allowance);
+  return USAGE_METERS.map((meter) => meterView(meter, counters.find((c) => c.meter === meter)?.count ?? 0, plan, table));
 }
 
 /** The people list ("upgrade leads"): payers with counters this month, filtered, keyset-paged. */
 export async function usagePeople(
   store: ReportStore,
   query: { month: IsoMonth; plan?: UsagePlan; filter?: UsagePeopleFilter; limit: number; after: string | null },
+  now: Date,
 ): Promise<{ items: UsagePerson[]; nextCursor: string | null }> {
   const page = await store.usage.people(query);
   const items = await Promise.all(
@@ -61,7 +66,7 @@ export async function usagePeople(
       const userId = userIdOfSubject(subjectKey);
       const user = userId ? await store.users.getById(userId) : null;
       const firm = userId ? null : await store.organizations.getById(subjectKey.slice('org:'.length));
-      return { subjectKey, userId, email: user?.email ?? null, name: user?.displayName ?? firm?.name ?? subjectKey, plan, meters: metersOf(counters, plan) };
+      return { subjectKey, userId, email: user?.email ?? null, name: user?.displayName ?? firm?.name ?? subjectKey, plan, meters: metersOf(counters, plan, userId ? await store.billing.pilotDocumentsAllowanceOf(userId, now) : null) };
     }),
   );
   return { items, nextCursor: page.nextAfter };
@@ -73,15 +78,16 @@ export interface AccountUsage {
 }
 
 /** One account's last `n` months: its meters against the plan it had, and its documents and scans per profile. */
-export async function accountUsage(store: ReportStore, userId: string, month: IsoMonth, n = 6): Promise<AccountUsage> {
+export async function accountUsage(store: ReportStore, userId: string, month: IsoMonth, now: Date, n = 6): Promise<AccountUsage> {
   const months = lastMonths(month, n);
   const subjectKey = userSubjectKey(userId);
   const [counters, rows] = await Promise.all([store.usage.countersFor(subjectKey, months), store.usage.byProfile(subjectKey, months)]);
+  const allowance = await store.billing.pilotDocumentsAllowanceOf(userId, now);
   const byMonth = months.map((m) => {
     const own = counters.filter((c) => c.month === m);
     // The plan the month's last count was made under; a month with no count shows none.
     const plan = own.find((c) => c.plan !== 'none')?.plan ?? 'none';
-    return { month: m, plan, meters: metersOf(own, plan) };
+    return { month: m, plan, meters: metersOf(own, plan, m === month ? allowance : null) };
   });
   const ids = [...new Set(rows.map((r) => r.organizationId))];
   const names = new Map(await Promise.all(ids.map(async (id) => [id, id ? ((await store.organizations.getById(id))?.name ?? null) : null] as const)));

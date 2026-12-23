@@ -9,7 +9,7 @@ import { suggest, type RowResult, type SuggestContext } from './suggest.js';
 import type { SectionCheck, StatementReading, StatementTransaction } from './types.js';
 
 /**
- * MUT-1391 (epic MUT-432, ADR-741): lines an agent sent through MCP, held as a statement read with no file (`source`
+ * MUT-1391 (epic MUT-432, ADR-743): lines an agent sent through MCP, held as a statement read with no file (`source`
  * 'agent') until the person who connected it confirms them, a profile per row. The reading has the statements' own shape,
  * so suggestions, choices, Confirm and Undo are the statements'. What differs is here: a row's profile is part of the
  * reading (there is no upload profile to fall back on, so a row may have none and waits for the person), money back is

@@ -2541,7 +2541,7 @@
     },
     "claude_review_opened": {
       "emitters": ["portal", "ios", "android"],
-      "description": "MUT-1391 (contract 2.243.0, epic MUT-432, ADR-741): the person opened the rows their Claude sent for review (MCP send_for_review) while they still waited, once per visit. Where is the shared `surface`. Never a count, a vendor, an amount or an id. The API sends what came of it: claude_review_confirmed, claude_review_undone, claude_review_expired."
+      "description": "MUT-1391 (contract 2.243.0, epic MUT-432, ADR-743): the person opened the rows their Claude sent for review (MCP send_for_review) while they still waited, once per visit. Where is the shared `surface`. Never a count, a vendor, an amount or an id. The API sends what came of it: claude_review_confirmed, claude_review_undone, claude_review_expired."
     },
     "review_item_confirmed": {
       "emitters": ["portal", "ios", "android"],
@@ -3381,7 +3381,7 @@
   },
   "serverEvents": {
     "claude_review_confirmed": {
-      "description": "MUT-1391 (epic MUT-432, ADR-741, contract 2.243.0): a person confirmed the rows their Claude sent for review; sent by the API once they are in the books. Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never a vendor, an amount, a name or an id.",
+      "description": "MUT-1391 (epic MUT-432, ADR-743, contract 2.243.0): a person confirmed the rows their Claude sent for review; sent by the API once they are in the books. Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never a vendor, an amount, a name or an id.",
       "properties": {
         "rows": { "type": "integer", "description": "Rows that reached the books: added, or linked to an expense already there." },
         "profiles": { "type": "integer", "description": "How many profiles they went to." },

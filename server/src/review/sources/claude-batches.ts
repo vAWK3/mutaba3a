@@ -8,7 +8,7 @@ export const CLAUDE_BATCH_PREFIX = 'claude';
 const rowsOf = (r: BankStatementReadRecord) => r.result?.transactions.length ?? 0;
 
 /**
- * MUT-1391 (ADR-741): what the person's agent sent at once is one row of To review, opening its lines (the statement
+ * MUT-1391 (ADR-743): what the person's agent sent at once is one row of To review, opening its lines (the statement
  * review, by the same id). It shows to the sender only, in every profile it touches (where it is stored and each line's
  * profile), and leaves on Confirm, on delete, or after 7 days. Confirmed as a group there, never from the list.
  */

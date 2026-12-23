@@ -45,6 +45,10 @@ export const ERROR_CODES = {
   /** MUT-1176: a pairing code that is wrong, used, revoked or past its 10 minutes; the same answer for each. */
   PAIRING_CODE_INVALID: 401,
   INSUFFICIENT_SCOPE: 403,
+  /** MUT-1782 (ADR-519): the item is not this app's to switch on or off, or comes with the plan and is not sold. `details`: { key, provider? }. */
+  NOT_A_SELLER: 403,
+  /** MUT-1782: a key that is not in the entitlements catalog. */
+  UNKNOWN_CATALOG_ITEM: 404,
   PRINCIPAL_NOT_ACCEPTED: 403,
   /** MUT-1750 (ADR-518): the key's partner app has no such capability (member sync, step-up key, brand pack are Malafat's). `details`: { capability, provider }. */
   CAPABILITY_NOT_ALLOWED: 403,
@@ -78,6 +82,8 @@ export const ERROR_CODES = {
   CROSS_SITE_REQUEST: 403,
   /** MUT-366: the Turnstile check on signup or recovery was missing, failed, or Cloudflare couldn't be asked (fails closed). */
   CHECK_FAILED: 403,
+  /** MUT-1274: this business day has its close already (`details.number`, `details.closedAt`). */
+  DAY_ALREADY_CLOSED: 409,
   /** MUT-367: the right password for a self-service account the operator hasn't approved yet; no session is issued. */
   ACCOUNT_UNDER_REVIEW: 403,
   /** MUT-237: the typed current password is wrong, or the account is locked. Not 401 — the session is still valid; a
