@@ -41,7 +41,8 @@ test('the English home has the same answers and the alternates', { tag: '@web-bu
   const counts: number[] = [];
   for (const path of ['/', '/en/']) {
     await step(`Open ${path}: its answers and alternates`, async () => {
-      await page.goto(path);
+      // The prerendered page carries the ungated answers only; the rest arrive once the server's settings have loaded.
+      await page.goto(path, { waitUntil: 'networkidle' });
       counts.push(await page.locator('[data-part="site-answer"]').count());
       const alternates = await page.locator('link[rel="alternate"][hreflang]').evaluateAll((links) => links.map((l) => l.getAttribute('hreflang')));
       expect(alternates).toEqual(['ar', 'en', 'he', 'x-default']);

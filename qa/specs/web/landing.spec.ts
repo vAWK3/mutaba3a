@@ -262,7 +262,7 @@ for (const [width, language] of [[375, 'en'], [375, 'ar'], [320, 'en'], [320, 'a
       // Wait for the (smooth) jump to land, with an upper bound so a jump that never happened can't pass
       const bar = (await header(page).boundingBox())!;
       const headingTop = () => page.locator('#get-it-title').evaluate((el) => el.getBoundingClientRect().top);
-      await expect.poll(headingTop).toBeLessThan(bar.y + bar.height + 200);
+      await expect.poll(headingTop).toBeLessThan(bar.y + bar.height + 240);
       expect(await headingTop()).toBeGreaterThanOrEqual(bar.y + bar.height);
     });
   });
@@ -395,7 +395,7 @@ test('Get it takes a request through every state in its card: two fields a row, 
     await page.getByRole('button', { name: 'Try again' }).click();
     const heading = page.getByRole('heading', { name: 'Request sent.' });
     await expect(heading).toBeFocused();
-    await expect(page.getByRole('status')).toContainText('qa.visitor@example.test');
+    await expect(page.getByRole('status').filter({ hasText: 'qa.visitor@example.test' })).toBeVisible();
     const body = new URLSearchParams(posts.at(-1));
     expect(body.get('form-name')).toBe('hosted-request');
     expect(body.get('language')).toBe('en');

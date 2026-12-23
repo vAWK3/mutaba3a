@@ -136,7 +136,7 @@ export async function untilSubscriptionMirrored(page: Page): Promise<void> {
 export async function createOfferCoupon(redeemBy = Math.floor(Date.now() / 1000) + 3 * 24 * 60 * 60): Promise<string> {
   const id = liveState().offerCouponId;
   await deleteOfferCoupon();
-  await stripeApi('POST', 'coupons', { id, name: 'Launch offer · عرض الإطلاق', percent_off: '50', duration: 'once', 'applies_to[products][0]': 'mutaba3a_qa_freelancer', redeem_by: String(redeemBy) });
+  await stripeApi('POST', 'coupons', { id, name: 'Launch offer · عرض الإطلاق', percent_off: '50', duration: 'once', 'applies_to[products][0]': 'mutaba3a_qa_solo', 'applies_to[products][1]': 'mutaba3a_qa_business', 'applies_to[products][2]': 'mutaba3a_qa_firm', redeem_by: String(redeemBy) });
   return id;
 }
 

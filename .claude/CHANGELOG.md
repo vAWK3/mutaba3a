@@ -6,7 +6,7 @@
 ## 2026-12-23: fixes found by release QA (portal and website)
 
 - Why: release QA before the portal/API release.
-- What: the portal keeps its own `from`/`tool` parameters; the missing-tax-ID line opens Details; the delivery-note month line shows on the client's Documents tab; the To review count refreshes after an upload; on the website, answer source links are underlined, the header fits narrow phones, the FAQ heading no longer repeats the answers heading, store badges are 44px with press feedback. Outdated QA specs updated.
+- What: the portal keeps its own `from`/`tool` parameters; the missing-tax-ID line opens Details; the delivery-note month line shows on the client's Documents tab; the To review count refreshes after an upload; a trial user can subscribe to Business (it was hidden as the current plan); on the website, answer source links are underlined, the header fits narrow phones, the FAQ heading no longer repeats the answers heading, store badges are 44px with press feedback. Outdated QA specs updated.
 - Files: `src/lib/analytics/siteAcquisition.ts`, `src/hosted/{pages,data}/**`, `src/pages/landing/**`, `src/lib/i18n/translations/{en,he}/landing.json`, `qa/**`.
 
 ## 2026-12-23 - MUT-2053: the weekly guide mail: one feature the person does not use yet, Sundays (ADR-745, epic MUT-2048), dark behind `WEEKLY_GUIDE_MAIL`
