@@ -670,6 +670,8 @@ export const STORE_ACCESS: StoreAccess = {
     setSuggested: { write: 'expenses' },
     // MUT-1421: a person's correction of the document kind.
     setDocumentKind: { write: 'expenses' },
+    // MUT-970: the category and customer filled in before review.
+    setDraft: { write: 'expenses' },
     fileAsExpense: { write: 'expenses' },
     // MUT-1219: approve with the other documents of its payment (an open R2 finding) filed onto the new expense.
     fileAsExpenseWithPair: { write: 'expenses' },
@@ -1278,6 +1280,8 @@ export const STORE_ACCESS: StoreAccess = {
     getEntry: 'sessionOnly',
     // MUT-1281: the replay and books check only, on the store beneath the guard.
     sync: 'operator',
+    manual: 'sessionOnly',
+    reportLines: 'sessionOnly',
   },
   // MUT-1407 (epic MUT-1400, ADR-474): an accountant's client numbers, notes and ranges. Session only; the routes check the
   // ACTIVE grant (clientReadable) before any call. markIdentitySeen is MUT-1410's.

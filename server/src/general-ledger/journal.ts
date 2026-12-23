@@ -85,6 +85,8 @@ export type GlEntryDraft = Omit<GlEntry, 'number' | 'fiscalYear'>;
 /** An entry as read back: with the reversal that undid it, if any. */
 export interface GlEntryView extends GlEntry {
   reversedById: string | null;
+  /** MUT-1286: the files linked to a hand-written entry. */
+  attachmentIds: string[];
 }
 
 export interface EntryCursor {

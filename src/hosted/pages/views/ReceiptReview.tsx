@@ -329,7 +329,9 @@ function ReviewForm({ profile, receipt, pair = null, onUnpaid }: { profile: Host
     vendorDefaultFills(receipt.vendorDefaults, { ...emptyExpenseValues(profile.timezone), ...prefill.values }, readFields, profile.business),
   );
   const [vendorFilled, setVendorFilled] = useState<VendorFilled>(mountFill);
-  const expenseForm = useHostedExpenseForm({ profileId: profile.id, timezone: profile.timezone, initialValues: { ...prefill.values, ...mountFill } });
+  // MUT-970: what the person filled in for this receipt wins over what was read and the vendor's usual.
+  const draft = { ...(receipt.draft?.categoryId ? { categoryId: receipt.draft.categoryId } : {}), ...(receipt.draft?.customerId ? { clientId: receipt.draft.customerId } : {}) };
+  const expenseForm = useHostedExpenseForm({ profileId: profile.id, timezone: profile.timezone, initialValues: { ...prefill.values, ...mountFill, ...draft } });
   const { form, categoriesLoading, errorLabels, picks } = expenseForm;
   const chequesOn = useChequesOn();
   // Before the late suggestion, so a value the receipt reads in the same answer still wins over the vendor's.

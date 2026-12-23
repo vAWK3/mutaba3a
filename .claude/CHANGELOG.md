@@ -1,10 +1,22 @@
 ## 2026-12-23 - MUT-1176: partner apps' paired devices, first for Sondok's points of sale (ADR-518 d3, ADR-737, epic MUT-1175), dark behind `ISSUING_DEVICES`
-- What: an owner pairs a device to one profile with a code (8 characters, 10 minutes, one use); the device gets a token (`mid_…`) and issues invoice-receipts and receipts through the same `issueOne` as the portal. The document keeps the device's id, number and name; the uniform file's 1233 says `POS-<number>`. Audit actor and usage door `DEVICE`. API 1.530.0-mut1176.
+- What: an owner pairs a device to one profile with a code (8 characters, 10 minutes, one use); the device gets a token (`mid_…`) and issues invoice-receipts and receipts through the same `issueOne` as the portal. The document keeps the device's id, number and name; the uniform file's 1233 says `POS-<number>`. Audit actor and usage door `DEVICE`. API 1.533.0-mut1176.
 - A device acts as the owner who paired it, on that profile only. It opens three routes and nothing else (`issuingDevice` in the contract), through a listed set of store methods. It stops at once when the owner ends it, loses the profile, closes or is disabled, turns two-step off (where issuing needs it), when the app is disconnected, after 90 days unused, or after a year.
 - Its Idempotency-Key is its own: the same key from another device or from the owner is another document.
 - Owner routes `/v1/profiles/{profileId}/devices`; no screen yet (MUT-1291), so the operator pairs with `npm run partner:device`.
 - Migrations: mut1176_device_actor (enum value, can't be rolled back), mut1176_partner_devices.
 - Files: server/src/platform/devices/, server/src/routes/issuing.ts, server/src/auth/{middleware,store-guard}.ts, server/src/repositories/{prisma,memory}-partner-devices.ts, server/src/scripts/partner-device.ts, server/infrastructure/terraform/.
+## 2026-12-23 - MUT-2423: analytics contract 2.240.0, `brand_logo_changed` (phone)
+- What: the phone counts a logo added, replaced, removed or restored on a business (`action`, `place`, `shrunk`). No route changed: the phone uses the existing `/v1/issuer/logo`.
+- Files: docs/analytics/events.json, scripts/__tests__/analytics-taxonomy.test.ts.
+
+## 2026-12-23 - MUT-1287: general ledger, the four reports (epic MUT-1277), dark behind `GENERAL_LEDGER`
+- What: `…/ledger/reports/{trial-balance,account-card,profit-and-loss,balance-sheet}`, accrual or cash, by period and dimension, as JSON, CSV or PDF (ar, en, he). Server event `gl_report_exported` (contract 2.239.0). API 1.531.0-mut1287. No migration.
+- Files: server/src/general-ledger/{reports,report-files,reader}.ts, routes/general-ledger-reports.ts, repositories.
+
+## 2026-12-23 - MUT-1286: general ledger, hand-written journal entries (ADR-564, epic MUT-1277), dark behind `GENERAL_LEDGER`
+- What: `POST …/ledger/entries` and `…/entries/{entryId}/reversal` (Idempotency-Key), for a writing accountant or the Bookkeeper. Refused: `ENTRY_UNBALANCED`, `CONTROL_ACCOUNT`, `ACCOUNT_ARCHIVED`, `PERIOD_CLOSED`, `ALREADY_REVERSED`. Only a MANUAL entry is reversed by hand. Files can be linked. Server event `gl_manual_entry_posted` (contract 2.238.0). API 1.530.0-mut1286. Migration mut1286_gl_entry_attachments (additive).
+- Files: server/src/general-ledger/manual.ts, routes/general-ledger.ts, repositories/{prisma,memory}-gl-journal.ts, server/prisma/.
+
 ## 2026-12-23 - MUT-1452: a closed month locks income, payments and receivables (overrides D11)
 - What: Owed and Received writes dated in a closed month answer 409 `PERIOD_CLOSED` (create, re-date, delete, reversal, credit, write-off, refund, cheque bounce, statement Confirm). Money received today still pays an old Owed. The close also opens for a business an accountant serves. Portal: Closed pill on Owed and Received rows, the closed-month notice in the income drawers. No flag: live behaviour. No migration.
 - Why: a filed month must stay as filed (Basel, 2026-12-10).

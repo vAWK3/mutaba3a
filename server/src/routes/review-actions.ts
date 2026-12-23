@@ -190,7 +190,9 @@ export function reviewActionRoutes(store: LedgerStore, rawStore: LedgerStore, op
         amount: formatMoney({ minor: BigInt(s.totalMinor!.value), currency }),
         currency,
         vendor: s.vendorName!.value,
-        ...(s.categoryId?.value ? { categoryId: s.categoryId.value } : {}),
+        // MUT-970: what the person filled in wins over what was read.
+        ...(receipt.draft?.categoryId ? { categoryId: receipt.draft.categoryId } : s.categoryId?.value ? { categoryId: s.categoryId.value } : {}),
+        ...(receipt.draft?.customerId ? { customerId: receipt.draft.customerId } : {}),
       };
       try {
         const done = await approveReceipt({ store, organization, userId: user.id, requestId: c.get('requestId'), now, receiptId: receipt.id, body: body as never, pair: null });

@@ -189,6 +189,11 @@ export const ERROR_CODES = {
   ACCOUNT_HAS_LINES: 409,
   ACCOUNT_CODE_TAKEN: 409,
   ACCOUNT_NOT_POSTABLE: 422,
+  /** MUT-1286: a hand-written entry. `details.line` is the line's index; `details.difference` what is left over, in the home currency. */
+  ENTRY_UNBALANCED: 422,
+  CONTROL_ACCOUNT: 422,
+  ACCOUNT_ARCHIVED: 422,
+  ALREADY_REVERSED: 409,
   /** MUT-2121 (ADR-638): hiding Personal needs another profile the person owns; show one first. */
   NO_OTHER_PROFILE: 409,
   /** MUT-1164: an If-Match that names a stale version of the accounting-export card map; `details.currentVersion`. */

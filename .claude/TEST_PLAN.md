@@ -7166,3 +7166,8 @@ MUT-1752: `partner-scopes.test.ts` (the exact table; a scope of another app refu
 
 ## Partner apps' paired devices (MUT-1176)
 `routes-partner-devices.test.ts` (pair, issue, revoke; every other `/v1` route refused, walked from the contract; keys per device; owner gone, app disconnected, idle, expired, two-step off; allocation; CORS; flag off), `store-contract-partner-devices.ts` (memory and Postgres: numbers, one use of a code, tenancy), `partner-device.test.ts` (CLI), `route-security.test.ts` (inventories).
+## MUT-1286 hand-written journal entries (2026-12-23)
+- `routes-gl-manual.test.ts`: post, replay, reverse once, every refusal, foreign rate, closed month, read-only and owner refused.
+
+## MUT-1287 ledger reports (2026-12-23)
+- `routes-gl-reports.test.ts`: periods, the four reports agree, card paging, CSV and PDF in ar/en/he, refusals, cash view.

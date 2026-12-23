@@ -77,6 +77,7 @@ const EXPENSE_OPERATIONS = [
   // MUT-1143: the original email behind a receipt from email.
   'GET /v1/receipts/{receiptId}/original-email',
   'PATCH /v1/receipts/{receiptId}/suggestion',
+  'POST /v1/receipts/draft-fill',
   // MUT-1421: what kind of document a To-review receipt is.
   'PATCH /v1/receipts/{receiptId}',
   'POST /v1/receipts/{receiptId}/approve',
@@ -803,6 +804,10 @@ const LEDGER_OPERATIONS = ['/v1/clients/{profileId}/ledger', '/v1/ledger'].flatM
   `DELETE ${base}/accounts/{accountId}`, `POST ${base}/accounts/{accountId}/archive`, `GET ${base}/mappings`, `PUT ${base}/mappings/{kind}/{key}`,
   // MUT-1281: the journal.
   `GET ${base}/entries`, `GET ${base}/entries/{entryId}`,
+  // MUT-1286: hand-written entries.
+  `POST ${base}/entries`, `POST ${base}/entries/{entryId}/reversal`,
+  // MUT-1287: the reports.
+  `GET ${base}/reports/trial-balance`, `GET ${base}/reports/account-card`, `GET ${base}/reports/profit-and-loss`, `GET ${base}/reports/balance-sheet`,
 ]);
 /** The portal's read surface (hosted-portal.md §5–§6), the two identity routes, and the expense operations. */
 

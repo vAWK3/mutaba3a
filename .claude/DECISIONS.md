@@ -12693,3 +12693,14 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 **Not built.** The owner's screen (MUT-1291; the operator pairs with `npm run partner:device` until then), telling the owner of a pairing beyond the auth log, and devices on the ledger door (MUT-1290 adds `ledger:post`'s store methods to the guard).
 
 **Reversible:** flag off closes every route and token. The enum value and the document columns stay.
+### ADR-564 amendment (MUT-1286, 2026-12-23): hand-written entries
+- Only a `MANUAL` entry is reversed by hand. A record's entry follows the record: reversing it by hand would make the next write post it again.
+- A foreign line takes the given rate (`rateSource` `manual`) or the day's published rate; with neither it is refused. A converting leftover is posted to Rounding only when the lines are in one currency at one rate and balance in it.
+- No `sourceKey`: the Idempotency-Key replays a retry.
+- Files are linked in `gl_entry_attachments` (no foreign key to attachments). No ledger upload path exists yet: a line links a file the profile already holds.
+
+### ADR-564 amendment (MUT-1287, 2026-12-23): reports
+- One adding-up (`general-ledger/reports.ts`) over two inputs: the journal (accrual) and the derived cash journal (`reader.ts`, which calls ADR-422's `buildJournal`). The rules were not moved to `cash-view.ts`: the reader already is the one port, and it is the file allowed to import Israel's pack.
+- The cash view is shekel books only and takes no dimension (its lines carry none). Accounts are named by the derived key.
+- Lines are read and added up in the API, not by SQL aggregates.
+

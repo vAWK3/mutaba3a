@@ -8725,6 +8725,15 @@ export class MemoryLedgerStore implements LedgerStore {
       r.version += 1;
       return { kind: 'updated', record: { ...r } };
     },
+    setDraft: async (organizationId, id, expectedVersion, draft) => {
+      const r = this.expReceipts.get(id);
+      if (!r || r.organizationId !== organizationId || r.deletedAt) return { kind: 'not_found' };
+      if (r.filingStatus === 'FILED') return { kind: 'filed' };
+      if (r.version !== expectedVersion) return { kind: 'stale', record: { ...r } };
+      r.draft = { ...r.draft, ...draft };
+      r.version += 1;
+      return { kind: 'updated', record: { ...r } };
+    },
     setDocumentKind: async (organizationId, id, expectedVersion, kind) => {
       const r = this.expReceipts.get(id);
       if (!r || r.organizationId !== organizationId || r.deletedAt) return { kind: 'not_found' };
@@ -8816,7 +8825,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const refused = toReviewRefusal(r, params.organizationId);
       if (refused || !r) return refused ?? { kind: 'not_found' };
       const previousStorageKey = r.storageKey;
-      Object.assign(r, { organizationId: params.targetOrganizationId, storageKey: params.storageKey, approved: null, approvedAt: null, approvedByUserId: null }, rescanFields(r), thumbnailFields(r));
+      Object.assign(r, { organizationId: params.targetOrganizationId, storageKey: params.storageKey, approved: null, approvedAt: null, approvedByUserId: null, draft: null }, rescanFields(r), thumbnailFields(r));
       r.version += 1;
       return { kind: 'moved', receipt: { ...r }, previousStorageKey };
     },
@@ -9199,6 +9208,12 @@ export class MemoryLedgerStore implements LedgerStore {
     closeOf: (id) => ({ closedThroughMonth: this.orgs.get(id)?.closedThroughMonth ?? null, timezone: this.orgs.get(id)?.timezone ?? 'Asia/Jerusalem' }),
     fxDaily: () => this.fxDailyRows.values(),
     representativeRates: () => this.representativeRateRows.values(),
+    owns: (organizationId, dimension, id) =>
+      ({ customerId: this.custs, vendorId: this.vendorMap, projectId: this.projs, paymentAccountId: this.paymentAccountMap })[dimension].get(id)?.organizationId === organizationId,
+    linkable: (organizationId, id) => {
+      const file = this.files.get(id);
+      return !!file && file.organizationId === organizationId && file.status === 'READY' && !file.deletedAt && !notApiFile(file.kind);
+    },
   });
   readonly taxIdentities: MemoryTaxIdentities = new MemoryTaxIdentities({
     vatIdOf: (organizationId) => this.issuerMap.get(organizationId)?.vatId ?? null,

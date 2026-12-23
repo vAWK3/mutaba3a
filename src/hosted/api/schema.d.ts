@@ -51114,6 +51114,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/receipts/draft-fill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fill a category and/or customer on several To-review receipts, without filing any (MUT-970)
+         * @description Each receipt is changed on its own at the version sent; the others still apply when one is refused (NOT_FOUND, VERSION_CONFLICT or FILED). Nothing is recorded as an expense: each receipt is still reviewed, and its draft wins over what was read. 422 for an unknown or archived category or customer, before any change. Since 1.532.0-mut970.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReceiptDraftFillRequest"];
+                };
+            };
+            responses: {
+                /** @description Per receipt */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReceiptDraftFill"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No attachments bucket is configured for this deployment */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/receipts/{receiptId}/suggestion": {
         parameters: {
             query?: never;
@@ -73364,7 +73452,81 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        /**
+         * Post a hand-written journal entry
+         * @description Debits must equal credits in the home currency. Control accounts (customers, suppliers, cheques and the like) take no hand-written lines. No edit and no delete: reverse it. Audited general_ledger.entry_posted. MUT-1286 (epic MUT-1277). Additive since 1.530.0-mut1286.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LedgerManualEntry"];
+                };
+            };
+            responses: {
+                /** @description Posted */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerEntry"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, or this is off on this server (GENERAL_LEDGER) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PERIOD_CLOSED (details.month), ALREADY_REVERSED, LEDGER_BUSINESS_ONLY, OPERATION_IN_PROGRESS, or CONFLICT with details.reason BOOKS_NOT_OPEN | NOT_MANUAL */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ENTRY_UNBALANCED (details.difference), CONTROL_ACCOUNT, ACCOUNT_ARCHIVED, ACCOUNT_NOT_POSTABLE, IDEMPOTENCY_KEY_REUSED or VALIDATION_FAILED; details.line is the line’s index */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -73452,6 +73614,501 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/ledger/reports/trial-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Trial balance
+         * @description Opening, debit, credit and closing per account, with totals. `format=csv|pdf` answers the file. MUT-1287 (epic MUT-1277). Additive since 1.531.0-mut1287.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description 2026, 2026-Q4 or 2026-10. Or give from and to. Default: this year to today. */
+                    period?: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    from?: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    to?: string;
+                    /** @description Default accrual. Cash is derived from the records (ADR-422): shekel books only, no dimension. */
+                    basis?: "accrual" | "cash";
+                    dimension?: "customer" | "vendor" | "project" | "paymentAccount" | "branch";
+                    dimensionId?: string;
+                    format?: "json" | "csv" | "pdf";
+                    /** @description The language of a CSV or PDF. Default ar. */
+                    lang?: "ar" | "en" | "he";
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Trial balance */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerTrialBalance"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_ACCOUNTANT_ONLY */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, no such account, or this is off on this server (GENERAL_LEDGER) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_BUSINESS_ONLY, or CONFLICT with details.reason BOOKS_NOT_OPEN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: details.reason CASH_ILS_ONLY | CASH_NO_DIMENSION, or a bad period */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/ledger/reports/profit-and-loss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Profit and loss
+         * @description Income less expenses in the period. A year close is left out unless asked. `format=csv|pdf` answers the file. MUT-1287 (epic MUT-1277). Additive since 1.531.0-mut1287.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description 2026, 2026-Q4 or 2026-10. Or give from and to. Default: this year to today. */
+                    period?: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    from?: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    to?: string;
+                    /** @description Default accrual. Cash is derived from the records (ADR-422): shekel books only, no dimension. */
+                    basis?: "accrual" | "cash";
+                    dimension?: "customer" | "vendor" | "project" | "paymentAccount" | "branch";
+                    dimensionId?: string;
+                    format?: "json" | "csv" | "pdf";
+                    /** @description The language of a CSV or PDF. Default ar. */
+                    lang?: "ar" | "en" | "he";
+                    includeYearClose?: "true" | "false";
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Profit and loss */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerProfitAndLoss"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_ACCOUNTANT_ONLY */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, no such account, or this is off on this server (GENERAL_LEDGER) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_BUSINESS_ONLY, or CONFLICT with details.reason BOOKS_NOT_OPEN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: details.reason CASH_ILS_ONLY | CASH_NO_DIMENSION, or a bad period */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/ledger/reports/balance-sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Balance sheet
+         * @description Assets, liabilities and equity as of `to`. `format=csv|pdf` answers the file. MUT-1287 (epic MUT-1277). Additive since 1.531.0-mut1287.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description 2026, 2026-Q4 or 2026-10. Or give from and to. Default: this year to today. */
+                    period?: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    from?: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    to?: string;
+                    /** @description Default accrual. Cash is derived from the records (ADR-422): shekel books only, no dimension. */
+                    basis?: "accrual" | "cash";
+                    dimension?: "customer" | "vendor" | "project" | "paymentAccount" | "branch";
+                    dimensionId?: string;
+                    format?: "json" | "csv" | "pdf";
+                    /** @description The language of a CSV or PDF. Default ar. */
+                    lang?: "ar" | "en" | "he";
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Balance sheet */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerBalanceSheet"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_ACCOUNTANT_ONLY */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, no such account, or this is off on this server (GENERAL_LEDGER) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_BUSINESS_ONLY, or CONFLICT with details.reason BOOKS_NOT_OPEN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: details.reason CASH_ILS_ONLY | CASH_NO_DIMENSION, or a bad period */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/ledger/reports/account-card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Account card
+         * @description One account’s lines, oldest first, with a running balance. Keyset paged; a file holds the whole period. `format=csv|pdf` answers the file. MUT-1287 (epic MUT-1277). Additive since 1.531.0-mut1287.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description 2026, 2026-Q4 or 2026-10. Or give from and to. Default: this year to today. */
+                    period?: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    from?: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    to?: string;
+                    /** @description Default accrual. Cash is derived from the records (ADR-422): shekel books only, no dimension. */
+                    basis?: "accrual" | "cash";
+                    dimension?: "customer" | "vendor" | "project" | "paymentAccount" | "branch";
+                    dimensionId?: string;
+                    format?: "json" | "csv" | "pdf";
+                    /** @description The language of a CSV or PDF. Default ar. */
+                    lang?: "ar" | "en" | "he";
+                    accountId: string;
+                    cursor?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Account card */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerAccountCard"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_ACCOUNTANT_ONLY */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, no such account, or this is off on this server (GENERAL_LEDGER) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_BUSINESS_ONLY, or CONFLICT with details.reason BOOKS_NOT_OPEN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: details.reason CASH_ILS_ONLY | CASH_NO_DIMENSION, or a bad period */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/ledger/entries/{entryId}/reversal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reverse a hand-written journal entry
+         * @description Posts the same lines with the sides swapped. Only a MANUAL entry: a record’s own entry follows the record. Audited general_ledger.entry_reversed. MUT-1286 (epic MUT-1277). Additive since 1.530.0-mut1286.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    entryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LedgerReversal"];
+                };
+            };
+            responses: {
+                /** @description The reversal */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerEntry"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, or this is off on this server (GENERAL_LEDGER) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PERIOD_CLOSED (details.month), ALREADY_REVERSED, LEDGER_BUSINESS_ONLY, OPERATION_IN_PROGRESS, or CONFLICT with details.reason BOOKS_NOT_OPEN | NOT_MANUAL */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ENTRY_UNBALANCED (details.difference), CONTROL_ACCOUNT, ACCOUNT_ARCHIVED, ACCOUNT_NOT_POSTABLE, IDEMPOTENCY_KEY_REUSED or VALIDATION_FAILED; details.line is the line’s index */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -74284,7 +74941,79 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        /**
+         * Post a hand-written journal entry
+         * @description Debits must equal credits in the home currency. Control accounts (customers, suppliers, cheques and the like) take no hand-written lines. No edit and no delete: reverse it. Audited general_ledger.entry_posted. MUT-1286 (epic MUT-1277). Additive since 1.530.0-mut1286.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LedgerManualEntry"];
+                };
+            };
+            responses: {
+                /** @description Posted */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerEntry"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, or this is off on this server (GENERAL_LEDGER) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PERIOD_CLOSED (details.month), ALREADY_REVERSED, LEDGER_BUSINESS_ONLY, OPERATION_IN_PROGRESS, or CONFLICT with details.reason BOOKS_NOT_OPEN | NOT_MANUAL */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ENTRY_UNBALANCED (details.difference), CONTROL_ACCOUNT, ACCOUNT_ARCHIVED, ACCOUNT_NOT_POSTABLE, IDEMPOTENCY_KEY_REUSED or VALIDATION_FAILED; details.line is the line’s index */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -74371,6 +75100,492 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ledger/reports/trial-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Trial balance
+         * @description Opening, debit, credit and closing per account, with totals. `format=csv|pdf` answers the file. MUT-1287 (epic MUT-1277). Additive since 1.531.0-mut1287.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description 2026, 2026-Q4 or 2026-10. Or give from and to. Default: this year to today. */
+                    period?: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    from?: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    to?: string;
+                    /** @description Default accrual. Cash is derived from the records (ADR-422): shekel books only, no dimension. */
+                    basis?: "accrual" | "cash";
+                    dimension?: "customer" | "vendor" | "project" | "paymentAccount" | "branch";
+                    dimensionId?: string;
+                    format?: "json" | "csv" | "pdf";
+                    /** @description The language of a CSV or PDF. Default ar. */
+                    lang?: "ar" | "en" | "he";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Trial balance */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerTrialBalance"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_ACCOUNTANT_ONLY */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, no such account, or this is off on this server (GENERAL_LEDGER) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_BUSINESS_ONLY, or CONFLICT with details.reason BOOKS_NOT_OPEN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: details.reason CASH_ILS_ONLY | CASH_NO_DIMENSION, or a bad period */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ledger/reports/profit-and-loss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Profit and loss
+         * @description Income less expenses in the period. A year close is left out unless asked. `format=csv|pdf` answers the file. MUT-1287 (epic MUT-1277). Additive since 1.531.0-mut1287.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description 2026, 2026-Q4 or 2026-10. Or give from and to. Default: this year to today. */
+                    period?: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    from?: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    to?: string;
+                    /** @description Default accrual. Cash is derived from the records (ADR-422): shekel books only, no dimension. */
+                    basis?: "accrual" | "cash";
+                    dimension?: "customer" | "vendor" | "project" | "paymentAccount" | "branch";
+                    dimensionId?: string;
+                    format?: "json" | "csv" | "pdf";
+                    /** @description The language of a CSV or PDF. Default ar. */
+                    lang?: "ar" | "en" | "he";
+                    includeYearClose?: "true" | "false";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Profit and loss */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerProfitAndLoss"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_ACCOUNTANT_ONLY */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, no such account, or this is off on this server (GENERAL_LEDGER) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_BUSINESS_ONLY, or CONFLICT with details.reason BOOKS_NOT_OPEN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: details.reason CASH_ILS_ONLY | CASH_NO_DIMENSION, or a bad period */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ledger/reports/balance-sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Balance sheet
+         * @description Assets, liabilities and equity as of `to`. `format=csv|pdf` answers the file. MUT-1287 (epic MUT-1277). Additive since 1.531.0-mut1287.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description 2026, 2026-Q4 or 2026-10. Or give from and to. Default: this year to today. */
+                    period?: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    from?: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    to?: string;
+                    /** @description Default accrual. Cash is derived from the records (ADR-422): shekel books only, no dimension. */
+                    basis?: "accrual" | "cash";
+                    dimension?: "customer" | "vendor" | "project" | "paymentAccount" | "branch";
+                    dimensionId?: string;
+                    format?: "json" | "csv" | "pdf";
+                    /** @description The language of a CSV or PDF. Default ar. */
+                    lang?: "ar" | "en" | "he";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Balance sheet */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerBalanceSheet"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_ACCOUNTANT_ONLY */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, no such account, or this is off on this server (GENERAL_LEDGER) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_BUSINESS_ONLY, or CONFLICT with details.reason BOOKS_NOT_OPEN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: details.reason CASH_ILS_ONLY | CASH_NO_DIMENSION, or a bad period */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ledger/reports/account-card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Account card
+         * @description One account’s lines, oldest first, with a running balance. Keyset paged; a file holds the whole period. `format=csv|pdf` answers the file. MUT-1287 (epic MUT-1277). Additive since 1.531.0-mut1287.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description 2026, 2026-Q4 or 2026-10. Or give from and to. Default: this year to today. */
+                    period?: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    from?: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    to?: string;
+                    /** @description Default accrual. Cash is derived from the records (ADR-422): shekel books only, no dimension. */
+                    basis?: "accrual" | "cash";
+                    dimension?: "customer" | "vendor" | "project" | "paymentAccount" | "branch";
+                    dimensionId?: string;
+                    format?: "json" | "csv" | "pdf";
+                    /** @description The language of a CSV or PDF. Default ar. */
+                    lang?: "ar" | "en" | "he";
+                    accountId: string;
+                    cursor?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Account card */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerAccountCard"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_ACCOUNTANT_ONLY */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, no such account, or this is off on this server (GENERAL_LEDGER) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_BUSINESS_ONLY, or CONFLICT with details.reason BOOKS_NOT_OPEN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: details.reason CASH_ILS_ONLY | CASH_NO_DIMENSION, or a bad period */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ledger/entries/{entryId}/reversal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reverse a hand-written journal entry
+         * @description Posts the same lines with the sides swapped. Only a MANUAL entry: a record’s own entry follows the record. Audited general_ledger.entry_reversed. MUT-1286 (epic MUT-1277). Additive since 1.530.0-mut1286.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    entryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LedgerReversal"];
+                };
+            };
+            responses: {
+                /** @description The reversal */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerEntry"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, or this is off on this server (GENERAL_LEDGER) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PERIOD_CLOSED (details.month), ALREADY_REVERSED, LEDGER_BUSINESS_ONLY, OPERATION_IN_PROGRESS, or CONFLICT with details.reason BOOKS_NOT_OPEN | NOT_MANUAL */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ENTRY_UNBALANCED (details.difference), CONTROL_ACCOUNT, ACCOUNT_ARCHIVED, ACCOUNT_NOT_POSTABLE, IDEMPOTENCY_KEY_REUSED or VALIDATION_FAILED; details.line is the line’s index */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -82950,7 +84165,7 @@ export interface components {
             exitTime: string | null;
             /** @description MUT-2017 (ADR-673): the PDF carries an iQR (a QR with the document's own data for the buyer's expense app). Decided at issue; false on every document issued before it. Since 1.477.0-mut2005, contract 2.204.0. */
             hasIqr: boolean;
-            /** @description MUT-1176: the partner device (a point of sale) that issued it, as it was named then; null for a document a person issued. Since 1.530.0-mut1176. */
+            /** @description MUT-1176: the partner device (a point of sale) that issued it, as it was named then; null for a document a person issued. Since 1.533.0-mut1176. */
             device: {
                 /** Format: uuid */
                 id: string;
@@ -84832,6 +86047,13 @@ export interface components {
              */
             aiSkipped?: "limit" | null;
             reading: components["schemas"]["ReceiptReading"];
+            /** @description MUT-970: the category and customer a person set before reviewing a To-review receipt; they win over what was read. Since 1.532.0-mut970. */
+            draft: {
+                /** Format: uuid */
+                categoryId?: string;
+                /** Format: uuid */
+                customerId?: string;
+            } | null;
         };
         ReceiptSuggestion: {
             readerVersion: string;
@@ -91755,6 +92977,30 @@ export interface components {
              */
             mimeType?: "application/pdf" | "image/jpeg" | "image/png" | "image/webp";
         };
+        ReceiptDraftFill: {
+            results: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                status: "updated" | "refused";
+                /** @enum {string|null} */
+                reason: "NOT_FOUND" | "VERSION_CONFLICT" | "FILED" | null;
+                /** @description The receipt’s version now; null when it was not found or is filed. */
+                version: number | null;
+            }[];
+            updated: number;
+        };
+        ReceiptDraftFillRequest: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                version: number;
+            }[];
+            /** Format: uuid */
+            categoryId?: string;
+            /** Format: uuid */
+            customerId?: string;
+        };
         SetReceiptDocumentKindRequest: {
             documentKind: components["schemas"]["ReceiptDocumentKind"];
         };
@@ -96685,6 +97931,8 @@ export interface components {
         };
         LedgerEntry: components["schemas"]["LedgerEntrySummary"] & {
             lines: components["schemas"]["LedgerEntryLine"][];
+            /** @description MUT-1286: files linked to a hand-written entry. */
+            attachmentIds: string[];
         };
         LedgerEntryLine: {
             lineNo: number;
@@ -96698,7 +97946,7 @@ export interface components {
             originalCurrency: string;
             /** @description Home currency per 1 of the original currency, 8 decimals. */
             rate: string;
-            /** @description ECB, BOI, document (the issued document’s own rate), record (the value of the record it settles) or stale (no rate near the date). Null in the home currency. */
+            /** @description ECB, BOI, manual (given on a hand-written line), document (the issued document’s own rate), record (the value of the record it settles) or stale (no rate near the date). Null in the home currency. */
             rateSource: string | null;
             rateDate: string | null;
             /** Format: uuid */
@@ -96712,6 +97960,138 @@ export interface components {
             /** Format: uuid */
             paymentAccountId: string | null;
             memo: string | null;
+        };
+        LedgerTrialBalance: {
+            /** @enum {string} */
+            basis: "accrual" | "cash";
+            from: string | null;
+            to: string;
+            homeCurrency: string;
+            rows: components["schemas"]["LedgerTrialBalanceRow"][];
+            totals: components["schemas"]["LedgerTrialBalanceTotals"];
+        };
+        LedgerTrialBalanceRow: {
+            /** @description The account’s id; on the cash basis, the derived account key. */
+            accountId: string;
+            code: string | null;
+            names: components["schemas"]["LedgerReportNames"];
+            /** @enum {string} */
+            type: "ASSET" | "LIABILITY" | "EQUITY" | "INCOME" | "EXPENSE";
+            opening: string;
+            debit: string;
+            credit: string;
+            closing: string;
+        };
+        LedgerReportNames: {
+            ar: string;
+            en: string;
+            he: string;
+        };
+        LedgerTrialBalanceTotals: {
+            opening: string;
+            debit: string;
+            credit: string;
+            closing: string;
+        };
+        LedgerProfitAndLoss: {
+            /** @enum {string} */
+            basis: "accrual" | "cash";
+            from: string | null;
+            to: string;
+            homeCurrency: string;
+            income: components["schemas"]["LedgerReportAmountRow"][];
+            expenses: components["schemas"]["LedgerReportAmountRow"][];
+            totalIncome: string;
+            totalExpenses: string;
+            net: string;
+        };
+        LedgerReportAmountRow: {
+            /** @description The account’s id; on the cash basis, the derived account key. */
+            accountId: string;
+            code: string | null;
+            names: components["schemas"]["LedgerReportNames"];
+            /** @enum {string} */
+            type: "ASSET" | "LIABILITY" | "EQUITY" | "INCOME" | "EXPENSE";
+            amount: string;
+        };
+        LedgerBalanceSheet: {
+            /** @enum {string} */
+            basis: "accrual" | "cash";
+            from: string | null;
+            to: string;
+            homeCurrency: string;
+            assets: components["schemas"]["LedgerReportAmountRow"][];
+            liabilities: components["schemas"]["LedgerReportAmountRow"][];
+            equity: components["schemas"]["LedgerReportAmountRow"][];
+            /** @description Income less expenses not yet closed into equity. */
+            earnings: string;
+            totalAssets: string;
+            totalLiabilities: string;
+            /** @description Equity accounts plus `earnings`. */
+            totalEquity: string;
+        };
+        LedgerAccountCard: {
+            /** @enum {string} */
+            basis: "accrual" | "cash";
+            from: string | null;
+            to: string;
+            homeCurrency: string;
+            account: components["schemas"]["LedgerReportAccount"];
+            opening: string;
+            closing: string;
+            items: components["schemas"]["LedgerAccountCardLine"][];
+            nextCursor: string | null;
+        };
+        LedgerReportAccount: {
+            /** @description The account’s id; on the cash basis, the derived account key. */
+            accountId: string;
+            code: string | null;
+            names: components["schemas"]["LedgerReportNames"];
+            /** @enum {string} */
+            type: "ASSET" | "LIABILITY" | "EQUITY" | "INCOME" | "EXPENSE";
+        };
+        LedgerAccountCardLine: {
+            entryId: string;
+            number: number;
+            date: string;
+            memo: string | null;
+            source: {
+                type: string;
+                id: string;
+            } | null;
+            debit: string;
+            credit: string;
+            balance: string;
+        };
+        LedgerManualEntry: {
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            entryDate: string;
+            memo?: string | null;
+            lines: {
+                /** Format: uuid */
+                accountId: string;
+                /** @description In `currency`. A line has `debit` or `credit`. */
+                debit?: string;
+                credit?: string;
+                /** @enum {string} */
+                currency: "ILS" | "USD" | "EUR" | "JOD";
+                /** @description Home currency per 1 of `currency`; absent: the day’s published rate. Ignored in the home currency. */
+                rate?: string;
+                /** Format: uuid */
+                customerId?: string | null;
+                /** Format: uuid */
+                vendorId?: string | null;
+                /** Format: uuid */
+                projectId?: string | null;
+                /** Format: uuid */
+                paymentAccountId?: string | null;
+                memo?: string | null;
+            }[];
+            attachmentIds?: string[];
+        };
+        LedgerReversal: {
+            /** @description Default: today. Must be in an open month. */
+            date?: string;
         };
         ClientTaxIdentity: components["schemas"]["TaxIdentity"] & {
             /** @description Registration fields the client changed since you last opened this client (POST …/seen clears them), else since you took the client on. The trade name never marks; your own edits never do. */

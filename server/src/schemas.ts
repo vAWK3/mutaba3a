@@ -285,7 +285,7 @@ export const OrganizationDetailSchema = z
 export const AuditEventSchema = z
   .object({
     id: z.string().uuid(),
-    // MUT-1176: DEVICE, a partner app's paired device (actorId = the device id). Additive since 1.530.0-mut1176.
+    // MUT-1176: DEVICE, a partner app's paired device (actorId = the device id). Additive since 1.533.0-mut1176.
     // MUT-992/993: GUEST_LINK, an employee uploading through an upload link (actorId = the link id). Additive since 1.271.0-mut992.
     actorType: z.enum(['API_KEY', 'ADMIN', 'SYSTEM', 'USER', 'GUEST_LINK', 'DEVICE']),
     actorId: z.string().nullable(),
@@ -6394,6 +6394,31 @@ export const ReceiptDocumentKindSchema = z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE
 
 export const SetReceiptDocumentKindRequestSchema = z.object({ documentKind: ReceiptDocumentKindSchema }).strict().openapi('SetReceiptDocumentKindRequest');
 
+const DRAFT_FILL_SINCE = 'Since 1.532.0-mut970.';
+export const MAX_RECEIPT_DRAFT_FILL = 50;
+export const ReceiptDraftFillRequestSchema = z
+  .object({
+    items: z.array(z.object({ id: uuid, version: z.number().int().positive() })).min(1).max(MAX_RECEIPT_DRAFT_FILL),
+    categoryId: uuid.optional(),
+    customerId: uuid.optional(),
+  })
+  .strict()
+  .refine((v) => v.categoryId !== undefined || v.customerId !== undefined, { message: 'Give a category or a customer' })
+  .openapi('ReceiptDraftFillRequest');
+export const ReceiptDraftFillSchema = z
+  .object({
+    results: z.array(
+      z.object({
+        id: uuid,
+        status: z.enum(['updated', 'refused']),
+        reason: z.enum(['NOT_FOUND', 'VERSION_CONFLICT', 'FILED']).nullable(),
+        version: z.number().int().nullable().openapi({ description: 'The receipt\u2019s version now; null when it was not found or is filed.' }),
+      }),
+    ),
+    updated: z.number().int(),
+  })
+  .openapi('ReceiptDraftFill');
+
 export const ExpenseReceiptSchema = z
   .object({
     id: uuid,
@@ -6422,6 +6447,7 @@ export const ExpenseReceiptSchema = z
     reading: ReceiptReadingSchema.nullable().openapi({
       description: "MUT-441: the server reading the receipt. 'pending' while it reads (poll the receipt); 'done' once what it read is merged into `suggested` (only fields that were absent); 'failed' when it gave up (type the fields). Null when it isn't reading this receipt. Since 1.84.0-mut441. MUT-1009: also 'pending' while the AI fallback reads it, for a person who turned AI reading on (since 1.233.0-mut1009).",
     }),
+    draft: z.object({ categoryId: uuid.optional(), customerId: uuid.optional() }).nullable().openapi({ description: `MUT-970: the category and customer a person set before reviewing a To-review receipt; they win over what was read. ${DRAFT_FILL_SINCE}` }),
   })
   .openapi('ExpenseReceipt');
 
@@ -8958,7 +8984,7 @@ export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
   customerOrderRef: z.string().nullable().openapi({ description: `MUT-2056: the customer's own order number; null when none (and on every receipt). Since ${ORDER_REF_SINCE}.` }),
   exitTime: z.string().nullable().openapi({ description: `MUT-2143: when a delivery note's goods left (HH:mm); null when not given and on every other type. ${DELIVERY_NOTE_SINCE}` }),
   hasIqr: z.boolean().openapi({ description: 'MUT-2017 (ADR-673): the PDF carries an iQR (a QR with the document\'s own data for the buyer\'s expense app). Decided at issue; false on every document issued before it. Since 1.477.0-mut2005, contract 2.204.0.' }),
-  device: z.object({ id: uuid, number: z.number().int(), name: z.string() }).nullable().openapi({ description: 'MUT-1176: the partner device (a point of sale) that issued it, as it was named then; null for a document a person issued. Since 1.530.0-mut1176.' }),
+  device: z.object({ id: uuid, number: z.number().int(), name: z.string() }).nullable().openapi({ description: 'MUT-1176: the partner device (a point of sale) that issued it, as it was named then; null for a document a person issued. Since 1.533.0-mut1176.' }),
   deliveryNote: DeliveryNoteFactsSchema.nullable().openapi({ description: `MUT-2143 (ADR-639): a delivery note's facts; null for other types. ${DELIVERY_NOTE_SINCE}` }),
   fromQuote: z
     .object({ id: uuid, number: z.number().int(), displayNumber: z.string(), mode: z.enum(['FULL', 'PERCENT', 'AMOUNT']), percent: z.string().nullable(), covers: AmountSchema, outcome: z.enum(['AS_QUOTED', 'NEGOTIATED', 'COUNTER_OFFER']), note: z.string().nullable() })
