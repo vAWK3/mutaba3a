@@ -10,6 +10,10 @@
 - No migration, no writes.
 - Files: server/src/general-ledger/report-source.ts, server/src/routes/{partner-ledger,general-ledger-reports}.ts, server/src/platform/partner-door.ts.
 
+## 2026-12-23 - MUT-1274 / MUT-1177: two red server tests on mac-main
+- What: the three day-close GETs are on the reviewed accountant route list (MUT-1274 AC6); walk-in.ts, webhooks/deliver.ts and routes/issuing.ts import pack values through `jurisdictions/index.ts`.
+- Why: `accountant-route-matrix` and `jurisdictions/boundary` AC3 failed after the no-QA sprint. No behaviour change.
+
 ## 2026-12-23 - MUT-1290: partner apps post business events into the books (ADR-565, epic MUT-1277), dark behind `GENERAL_LEDGER`
 - What: `POST /partner/v1/{provider}/profiles/{profileId}/ledger/events` (scope `ledger:post`; the app's service token, the profile's API key or a paired device) takes `pos.daily_close`, `pos.cash_over_short`, `card.settlement` and `payroll.run_summary`; `GET …/events/{eventId}` reads the status. One event is one balanced entry, by its own id for ever; an event with an unmapped part is held (202) and posts when the accountant maps it; `supersedes` corrects. Accountants see what waits at `GET …/ledger/held-events`. The change feed carries `ledger_event.posted|held|reversed`. API 1.542.0-mut1290, analytics 2.242.0 (`gl_partner_event_received`).
 - Why: Sondok's day and Mthool's payroll reach the books without anyone typing them, and no app writes a debit or a credit.
