@@ -528,6 +528,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-739 | A card sale keeps its slip details on the document; card money has its own account in the uniform file (MUT-1273) | Accepted (technical, RULES §3; ADR-B of the MUT-1175 plan, adapted to today's main). |  |
 | ADR-740 | A day close covers documents by number since the last close, under the issue counters’ locks, and is never changed (MUT-1274) | Accepted (technical, RULES §3; ADR-C of the MUT-1175 plan). |  |
 | ADR-741 | A pilot document allowance is a higher plan limit for one payer, applied where the limits are read (MUT-1275) | Accepted (Basel, 2026-12-05: an allowance on the pilot grant). | 2026-12-05 |
+| ADR-742 | Long work runs in steps from a Postgres queue the Scheduler works every minute; each step saves its cursor under a lease (MUT-1640; first consumer the ledger's replay, MUT-1283; the daily exchange rate, MUT-2407), 2026-12-23 | Accepted (technical choice, epic-ops builder). | 2026-12-23 |
 <!-- index:end -->
 
 ---
@@ -12768,6 +12769,28 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 2. One helper (`billing/pilot-allowance.ts`) lifts the payer's limits table, so the usage stamp, the billing view, the gift and the operator's report read it without new cap signatures (the plan had a separate override argument).
 3. A scoped exception to "no per-account overrides" (2026-11-29). Public plans never show it.
 4. Not lifted: the recap's "what Starter would drop" (it compares with Starter, not with the payer) and the operator list's near/capped SQL filter (tech debt).
+
+## ADR-742: Long work runs in steps from a Postgres queue the Scheduler works every minute; each step saves its cursor under a lease (MUT-1640; first consumer the ledger's replay, MUT-1283; the daily exchange rate, MUT-2407), 2026-12-23
+
+**Status:** Accepted (technical choice, epic-ops builder).
+
+**Context.** Five tickets each need work longer than one request may take (Cloud Run ends one at 900 s): the ledger's replay, a large documents zip, a closed profile's archive, async PDFs, the uniform file upload.
+
+**Decisions.**
+1. **One table, `background_jobs`,** and one route, `POST /jobs/v1/background/run`, called every minute with the shared job token. No new service and no new cost beyond one Scheduler job; the work runs on the API's own instances.
+2. **Work is cut in steps.** A kind registers a handler; a step does a bounded piece, returns where it stands (`cursor`) and what it did (`progress`), and the runner saves both. Work of any length survives the request cap, a crash and a deploy. A step must be safe to run twice: a run may die between the work and the save.
+3. **A lease with its own id.** A run holds a job for five minutes past its last save; a dead run's job is taken up again, and whatever the dead run still tries to save is refused.
+4. **One live job per kind, profile and key** (a partial unique index): asking again finds the job. A finished one can be asked for anew.
+5. **Failure:** a failed step is tried again after 1, 2, 4… minutes from the same cursor, six times in a row at most, then the job is FAILED and reported. The row keeps the error's name, never its message.
+6. **Ids and counts only** in `input`, `cursor` and `progress`. Rows go with the profile, and 30 days after they finish.
+7. **A limit per kind,** over every instance.
+8. **The ledger's daily rate (MUT-2407)** is its own small route, `POST /jobs/v1/fx-rates/store`, every morning: the ECB's rate of each of the last 14 days that has none, stored only under the day it was published.
+
+**Not chosen.** Cloud Tasks: a queue per kind to run and secure, and it still needs a table for the cursor and progress. A Cloud Run job: an image start per run, and only an operator could start it. pg-boss or graphile-worker: a worker process that must stay up, on a service that scales to zero.
+
+**Still open.** A result file with a signed link and its expiry, and telling the person it is ready: with the first kind that makes a file (MUT-1194).
+
+**Consequences.** A job starts within a minute, not at once. **Reversible:** pause the Scheduler job; the table is additive.
 
 ## ADR-745 (2026-12-22): The weekly guide mail is gated by the recorded marketing-email yes and has its own opt-out; campaign mail is measured (MUT-2048, MUT-2052, MUT-2053)
 **Status.** Accepted (technical, epic-ops planner on Basel's ADR-602 and ADR-724). Settings and mail layout follow the wireframe Basel picks; d6 pending Basel. Planned as ADR-728, which MUT-2337 took first; renumbered by MUT-2052.

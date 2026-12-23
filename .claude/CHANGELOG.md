@@ -6,6 +6,14 @@
 - Migration: mut2052_mail_measurement (two new tables).
 - Files: server/src/{email/mail-links.ts,email/mail-measurement.ts,routes/mail-measurement.ts,product-news/run.ts,repositories/{prisma,memory}-mail-measurement.ts}, src/hosted/pages/{mail-link/MailLinkPage,operator/OperatorMail}.tsx, server/infrastructure/terraform/{main,moments,variables}.tf.
 
+## 2026-12-23 - MUT-1640 (part), MUT-2407: a runner for long work, and the daily exchange rate (ADR-742)
+- What: `background_jobs` and `POST /jobs/v1/background/run` (every minute): work in steps, each saving its cursor under a lease, retried with backoff, one live job per kind, profile and key. `POST /jobs/v1/fx-rates/store` (every morning) keeps the ECB's rate of each of the last 14 days. API 1.544.0-mut1640.
+- Why: the ledger's replay (MUT-1283) outlasts a request, and a foreign record should post at its own day's rate, not a stale one.
+- Open on MUT-1640: the Documents zip (MUT-1194) with its result file and "preparing" state.
+- Terraform: `background_run` and `fx_rates_store`, only with `general_ledger`.
+- Migration mut1640_background_jobs (one table).
+- Files: server/src/background/, server/src/repositories/{prisma,memory}-background-jobs.ts, server/src/fx-history.ts.
+
 ## 2026-12-23 - MUT-1689: the payroll posting contract for an HR app (ADR-565 d12)
 - What: `docs/contracts/payroll-posting.md`: who posts what, the fields and errors of `payroll.run_summary`, what the accountant and owner see, and how the run and the Salaries expense (MUT-1575) count wages once. A test posts the page's own example, pays the Salaries expense and checks the books.
 - Why: Mthool (MTHOOL-38) builds against it.

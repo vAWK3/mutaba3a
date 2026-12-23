@@ -343,6 +343,7 @@ model Organization {
   glLines GlLine[]
   glEntryCounters GlEntryCounter[]
   glPartnerEvents GlPartnerEvent[]
+  backgroundJobs BackgroundJob[]
   accountingCards            AccountingCard[]
   /// MUT-1407: each accountant's number, notes and identity-seen stamp for this profile.
   accountantClientRecords    AccountantClientRecord[]    @relation("ClientRecordProfile")
@@ -3920,6 +3921,39 @@ model GlEntryAttachment {
   @@id([entryId, attachmentId])
   @@index([organizationId])
   @@map("gl_entry_attachments")
+}
+
+/// MUT-1640 (ADR-742): long work done in steps outside the request. `input`, `cursor` and `progress` hold ids and counts
+/// only. One live job per kind, profile and key: a partial unique index, in the migration.
+model BackgroundJob {
+  id             String              @id @db.Uuid
+  kind           String              @db.VarChar(40)
+  organizationId String              @db.Uuid
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  key            String              @db.VarChar(128)
+  status         BackgroundJobStatus
+  input          Json
+  cursor         Json?
+  progress       Json?
+  attempts       Int                 @default(0)
+  nextRunAt      DateTime
+  leaseId        String?             @db.Uuid
+  leaseUntil     DateTime?
+  lastError      String?             @db.VarChar(200)
+  createdAt      DateTime
+  startedAt      DateTime?
+  finishedAt     DateTime?
+
+  @@index([status, nextRunAt])
+  @@index([organizationId, kind, createdAt])
+  @@map("background_jobs")
+}
+
+enum BackgroundJobStatus {
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
 }
 
 /// MUT-1290 (ADR-565): a business event a partner app posted, and what the books did with it. `entryId` and `supersedesId`

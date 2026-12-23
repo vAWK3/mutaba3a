@@ -504,6 +504,7 @@ const app = createApp({
   supplierCredits: config.SUPPLIER_CREDITS,
   // MUT-1164 (epic MUT-1162): the accounting-software export, dark unless ACCOUNTING_EXPORT.
   accountingExport: config.ACCOUNTING_EXPORT,
+  fxHistory: { url: config.FX_RATES_URL, timeoutMs: config.FX_RATES_TIMEOUT_MS },
   // MUT-1280 (epic MUT-1277): the general ledger, dark unless GENERAL_LEDGER.
   generalLedger: config.GENERAL_LEDGER ? {} : undefined,
   // MUT-1795 (ADR-635): the VAT at risk and Books check R17, dark unless VAT_AT_RISK_ENABLED.
