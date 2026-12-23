@@ -7,6 +7,7 @@
 import { test, expect } from '../../support/qa';
 import {
   advanceClock,
+  ageMomentLedger,
   createOfferCoupon,
   customerOnClock,
   declinedRenewal,
@@ -167,6 +168,8 @@ test('The Home trial banner in Arabic on a 375 px phone: Not now, hide, the last
   const noOverflow = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   const welcome = page.getByRole('dialog', { name: 'تجربتك المجانية' });
   await step('Go to Home: the trial step opens in Arabic, right to left, and nothing overflows', async () => {
+    // Sign-up's AI-reading ask spent today's one moment (the arbiter's day cap): this is Home on a later visit.
+    ageMomentLedger(person.userId);
     await page.goto(`/p/${person.personalId}`);
     await expect(welcome.getByRole('heading', { name: 'بدأت تجربتك المجانية لمدة 30 يومًا' })).toBeVisible({ timeout: 30_000 });
     await expect(welcome.getByRole('button', { name: 'أضف بطاقة الآن (موصى به)' })).toBeVisible();
@@ -220,7 +223,9 @@ async function trialist(page: import('@playwright/test').Page, label: string) {
   await page.addInitScript((key) => localStorage.setItem(key, 'en'), PORTAL_LANGUAGE_KEY);
   const person = await finishSignupInPage(page, await requestSignup('en', label), 'en');
   // The signup tour ends on capture (MUT-788), the page the shell first lands on, so the moments arbiter keeps it clear
-  // (MUT-1226 AC2, no moment over a landing page's first render); the trial step (notice.trial) comes on Home.
+  // (MUT-1226 AC2, no moment over a landing page's first render); the trial step (notice.trial) comes on Home, on a
+  // later visit: sign-up's AI-reading ask spent today's one moment.
+  ageMomentLedger(person.userId);
   await page.goto(`/p/${person.personalId}`);
   const welcome = page.getByRole('dialog', { name: 'Your free trial' });
   await expect(welcome.getByRole('button', { name: 'Not now' })).toBeVisible({ timeout: 30_000 });

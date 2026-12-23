@@ -596,8 +596,8 @@ export function seedMomentRows(rows: SeededMomentRow[]): void {
 }
 
 /**
- * MUT-1230: stores a learned moments profile on the person (what the nightly job writes). The QA API runs with MOMENTS_LEARNING
- * off, so the job does nothing there; the console's reading of a stored profile is what the flow records.
+ * MUT-1230: stores a learned moments profile on the person (what the nightly job writes); the console's reading of a stored
+ * profile is what the flow records.
  */
 export function seedMomentProfile(userId: string, profile: { rhythm: 'daily' | 'batcher' | 'unclear'; multiplier: number; pushHour: number | null }): void {
   const { container, database } = liveState();

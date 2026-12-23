@@ -291,6 +291,8 @@ test('After signup, a Not now on the setup step means Home does not ask again ri
   });
   await step('MUT-788: the receipt tour opens capture; Home is one press away', async () => {
     await passReceiptTour(page, 'en');
+    // The marketing ask and the AI-reading ask spent the moment budget (MUT-1224): Home is opened on a later day.
+    ageMomentLedger(email);
     await page.goto('/');
   });
   await step('Home opens on the free-trial step (MUT-1721); answer it with Continue: no passkey card, the offer was just answered', async () => {

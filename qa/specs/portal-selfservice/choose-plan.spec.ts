@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { attachScreenshot } from '../../support/brand';
-import { address, chooseLanguage, declineMarketingAsk, mailTo, operatorAccount, setupLinkIn, signInThroughForm, skipSetupPasskey } from '../../support/selfService';
+import { address, chooseLanguage, declineMarketingAsk, mailTo, operatorAccount, passSetupAiStep, setupLinkIn, signInThroughForm, skipSetupPasskey } from '../../support/selfService';
 import { plansBody } from '../../support/signupDoor';
 import { stubTurnstile } from '../../support/turnstile';
 
@@ -83,6 +83,8 @@ test('Choosing Business, Yearly signed out opens /signup with them picked and en
     await page.getByRole('button', { name: 'Continue' }).click();
     // MUT-1578: the transfer question follows Your business (BUSINESS_DETAILS on, as production).
     await page.getByRole('button', { name: 'Later' }).click();
+    // MUT-2139: Your categories (and the AI-reading ask) come before the path ends.
+    await passSetupAiStep(page, 'en');
     await expectSubscribeOnBusinessYearly(page);
     await attachScreenshot(page, 'choose-plan-subscribe');
   });

@@ -313,8 +313,8 @@ export async function finishSignupInPage(page: Page, signup: { email: string; se
   await page.getByRole('button', { name: copy.create }).click();
   // ...then the three receipt screens, the last of which opens capture (the first profile's Expenses)
   await page.getByRole('button', { name: copy.next }).click({ timeout: 30_000 });
-  // The first-run AI-reading ask (consentAsk.receiptAi) would take this visit's one moment and push the trial step to a later
-  // day (the arbiter's day cap), so it is answered "Not now" through the API, as its own button does; 409 = not due, fine.
+  // The first-run AI-reading ask (consentAsk.receiptAi) is answered "Not now" through the API, as its own button does, so
+  // the tour's next screen is the camera; 409 = not due, fine. The answer spends today's moment (see ageMomentLedger).
   const ownMe = await (await page.request.get('/v1/me')).json();
   if (ownMe.receiptAi?.ask) await page.request.post('/v1/me/prompts/receiptAi/answer', { data: { answer: 'later', approach: ownMe.receiptAi.ask }, headers: { origin: liveState().portalOrigin } });
   await page.getByRole('button', { name: copy.next }).click();
@@ -328,6 +328,12 @@ export async function finishSignupInPage(page: Page, signup: { email: string; se
 /** Moves the person's trial start in the QA database (no clock route exists): `daysAgo` days before now. */
 export function setTrialStartedDaysAgo(userId: string, daysAgo: number): void {
   const sql = `UPDATE users SET "trialStartedAt" = now() - interval '${Number(daysAgo)} days' WHERE id = '${userId.replace(/[^0-9a-f-]/g, '')}'`;
+  execFileSync('docker', ['exec', DB.container, 'psql', '-U', 'mutaba3a', '-d', DB.database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+}
+
+/** The sign-up's own asks spend the in-app moment budget (MUT-1224); moves the person's ledger 30 days back: a later visit. */
+export function ageMomentLedger(userId: string): void {
+  const sql = `UPDATE moment_events SET "at" = "at" - interval '30 days' WHERE "userId" = '${userId.replace(/[^0-9a-f-]/g, '')}'`;
   execFileSync('docker', ['exec', DB.container, 'psql', '-U', 'mutaba3a', '-d', DB.database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
 }
 

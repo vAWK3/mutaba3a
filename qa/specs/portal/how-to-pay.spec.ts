@@ -122,8 +122,11 @@ test('The owner gives one customer a different set, then returns them to Default
   await step('Choose Different for this customer and untick Phone: the customer holds Bank transfer only', async () => {
     const drawer = page.getByTestId('customer-ways-drawer');
     await drawer.getByRole('tab', { name: 'Different for this customer' }).click();
-    await drawer.getByRole('checkbox', { name: 'Phone' }).uncheck();
+    // The tick is the server's set: it changes once the save is read back, so click and wait (uncheck() checks at once).
+    const phone = drawer.getByRole('checkbox', { name: 'Phone' });
+    await phone.click();
     await expect.poll(() => getCustom()).toEqual([BANK_ID]);
+    await expect(phone).not.toBeChecked();
   });
 
   await step('Choose Default: the choice is cleared and Undo is offered', async () => {
