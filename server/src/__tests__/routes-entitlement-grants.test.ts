@@ -20,7 +20,7 @@ const put = (h: AccountantHarness, auth: Record<string, string>, key: string, bo
 const del = (h: AccountantHarness, auth: Record<string, string>, key: string) => h.app.request(`/v1/entitlements/${key}`, { method: 'DELETE', headers: auth });
 const service = (h: AccountantHarness, app: App, profileId: string, key: string, method: 'PUT' | 'DELETE' = 'PUT', body: object = { sourceRef: 'sub-1' }) =>
   h.app.request(`/partner/v1/${app}/profiles/${profileId}/entitlements/${key}`, method === 'PUT' ? json(body, { 'x-service-token': TOKENS[app] }, 'PUT') : { method, headers: { 'x-service-token': TOKENS[app] } });
-const item = (body: { items: Array<{ key: string }> }, key = 'hr.work_hours') => body.items.find((i) => i.key === key) as { on: boolean; limits: object; sources: object[] };
+const item = (body: { items: Array<{ key: string }> }, key = 'hr.work_hours') => body.items.find((i) => i.key === key) as unknown as { on: boolean; limits: object; sources: object[] };
 const audited = async (h: AccountantHarness, id: string) => (await h.store.audit.listByOrganization(id, 50)).filter((e) => e.action.startsWith('entitlement.'));
 const code = async (res: Response) => ({ status: res.status, code: (await read(res)).error.code as string });
 
