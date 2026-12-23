@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path id="bars" d="M20 8H12M20 12.5H13M20 17H15"/>
+  <path id="tick" d="M5 4.5V19.5"/>
+  <circle id="nuqta" cx="9.4" cy="12.5" r="1.5" fill="currentColor" stroke="none"/>
+</svg>

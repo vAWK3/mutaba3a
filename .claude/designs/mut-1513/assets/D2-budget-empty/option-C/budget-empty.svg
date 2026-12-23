@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+<rect id="backdrop" x="12" y="16" width="136" height="128" rx="36" fill="#F4F2FB"/>
+<g id="sheet">
+<rect x="28" y="40" width="104" height="84" rx="12" fill="#F4F2FB" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<path id="limit" d="M40 60H120" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 8"/>
+<g id="cells">
+<path d="M38 110H122" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round"/>
+<path d="M40 104V110M47.27 104V110M54.54 104V110M61.81 104V110M69.08 104V110M76.35 104V110M83.62 104V110M90.89 104V110M98.16 104V110M105.43 104V110M112.7 104V110M119.97 104V110" fill="none" stroke="#795DBA" stroke-width="3" stroke-linecap="round"/>
+</g>
+<circle id="nuqta" cx="40" cy="88" r="5.5" fill="#E89960"/>
+</svg>
