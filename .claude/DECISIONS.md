@@ -12715,6 +12715,13 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - No `sourceKey`: the Idempotency-Key replays a retry.
 - Files are linked in `gl_entry_attachments` (no foreign key to attachments). No ledger upload path exists yet: a line links a file the profile already holds.
 
+### ADR-564 amendment (MUT-1285, 2026-12-23): closing
+1. **A month,** by an accountant or bookkeeper, is refused (`LEDGER_FINDINGS_OPEN`) while books check's ledger rules (R22 to R26) find something in the months being closed, or a connected app's event waits there. A control account's difference has no day and always blocks. A finding dismissed in books check does not block. The owner is never asked (G3).
+2. **A year** (`gl_fiscal_years`) closes in order, once its December is closed: one `YEAR_CLOSE` entry on 31 December takes every income and expense account to zero against retained earnings. Only the latest reopens, with a reason; its entry is reversed on the same day. A month of a closed year reopens after its year (`YEAR_CLOSED`), checked in the reopen's own transaction.
+3. **Reports of the closed year** leave the closing entry and its reversal out, so its trial balance and profit and loss read the same before and after; the next year opens at zero. An account card shows them, since they are entries of that account.
+4. **Reopening a month** posts the partner events that waited for it.
+5. Conversions have no lock of their own (ADR-099); with open books the ledger refuses one dated in a closed month.
+
 ### ADR-564 amendment (MUT-1283, 2026-12-23): history
 1. **The opening day** is 1 January of the year the books open (`gl_books.openingDate`). Earlier records are one `OPENING` entry on that day, their income and expense in retained earnings; the opening year posts line by line, in date order, also into months closed before the books existed.
 2. **An earlier record is still live.** `gl_opening_records` keeps what each one added to the opening entry, and the engine reads it as the record's own entry. When the record changes, its share is reversed (a `REVERSAL` that names no entry) and the record posts for itself, on the opening day or today if that month is closed. So an old debt settled, edited or deleted this year counts once, and books check compares old records like any other.

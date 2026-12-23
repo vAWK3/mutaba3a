@@ -7169,6 +7169,11 @@ MUT-1752: `partner-scopes.test.ts` (the exact table; a scope of another app refu
 
 ## The suite's entitlements (MUT-1751)
 `resolve.test.ts` (golden: every tier, state and cover against today's gates; stored rows; next change), `routes-entitlements.test.ts` (who may ask, ETag, versions that move with time, the partner read), `store-contract-entitlements.ts` (memory and Postgres).
+## MUT-1285 month and year close (2026-12-23)
+- Store contract (`store-contract-gl-posting.ts`): the closing entry, the next year at zero, reopen and close again with the trial balance unchanged; order and open months; a year with no result; every kind of write refused in a closed month; twelve writes racing a close (Postgres).
+- Routes (`routes-gl-close.test.ts`): the gate per caller and per month, a held event, who closes a year, audit and events.
+- QA owed: `portal.ledger.year-close` with MUT-1288.
+
 ## MUT-1283 ledger replay (2026-12-23)
 - Store contract (`store-contract-gl-posting.ts`, memory and Postgres): two years of records, then books check's own audit finds nothing (every record is what the books hold; control accounts equal the open balances per currency); each step run twice, and a whole second run; the dry run equals the run; an old record deleted or redated later; closed months; writes between steps and at the same time.
 - Routes and CLI (`routes-general-ledger.test.ts`): who may open, progress, one job, trial balance; missing rates fetched first.

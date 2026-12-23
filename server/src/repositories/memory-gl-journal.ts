@@ -4,6 +4,7 @@ import { rateFor } from '../general-ledger/fx.js';
 import type { ManualJournalTx } from '../general-ledger/manual.js';
 import { OPENING_KEY, type ReplayTx } from '../general-ledger/replay/records.js';
 import type { PartnerJournalTx, PartnerLedgerEvent } from '../general-ledger/partner-events/records.js';
+import type { GlFiscalYear } from '../general-ledger/records.js';
 import type { ReportFilter, ReportLine } from '../general-ledger/reports.js';
 import { refKey, type EntryCursor, type EntryFilter, type EntryPage, type GlEntry, type GlEntryView, type Posting, type SourceRef } from '../general-ledger/journal.js';
 import type { MemoryGeneralLedger, MemoryJournalPort } from './memory-general-ledger.js';
@@ -24,6 +25,8 @@ export class MemoryJournal implements MemoryJournalPort {
   readonly #entries = new Map<string, GlEntry[]>();
 
   readonly #attachments = new Map<string, string[]>();
+  /** MUT-1285: closed years, oldest first. */
+  readonly #years = new Map<string, GlFiscalYear[]>();
   /** MUT-1283: what earlier records added to the opening entry, by record. */
   readonly #opening = new Map<string, Map<string, OpeningRow>>();
   /** MUT-1290: partner events by profile, in the order they came. */
@@ -58,6 +61,7 @@ export class MemoryJournal implements MemoryJournalPort {
   async manual<T>(organizationId: string, work: (tx: ManualJournalTx) => Promise<T>): Promise<T> {
     const kept = [...this.#of(organizationId)];
     const { facts } = this.ledger;
+    const years = this.closedYears(organizationId);
     try {
       return await work({
         ...this.#tx(),
@@ -65,9 +69,19 @@ export class MemoryJournal implements MemoryJournalPort {
         ownIds: async (org, dimension, ids) => new Set(ids.filter((id) => facts.owns(org, dimension, id))),
         linkableAttachments: async (org, ids) => new Set(ids.filter((id) => facts.linkable(org, id))),
         linkAttachments: async (_org, entryId, ids) => void this.#attachments.set(entryId, [...ids].sort()),
+        closedYears: async (org) => this.closedYears(org),
+        putYear: async (year) => void this.#years.set(year.organizationId, [...this.closedYears(year.organizationId), year].sort((a, b) => a.year - b.year)),
+        dropYear: async (org, year) => void this.#years.set(org, this.closedYears(org).filter((y) => y.year !== year)),
+        firstYear: async (org) => this.#of(org).reduce<number | null>((first, e) => (first === null || e.fiscalYear < first ? e.fiscalYear : first), null),
+        balances: async (org, to) => {
+          const sums = new Map<string, bigint>();
+          for (const l of this.#of(org).filter((e) => e.entryDate <= to).flatMap((e) => e.lines)) sums.set(l.accountId, (sums.get(l.accountId) ?? 0n) + l.debitMinor - l.creditMinor);
+          return [...sums].map(([accountId, balance]) => ({ accountId, balance }));
+        },
       });
     } catch (error) {
       this.#entries.set(organizationId, kept);
+      this.#years.set(organizationId, years);
       throw error;
     }
   }
@@ -99,6 +113,10 @@ export class MemoryJournal implements MemoryJournalPort {
       this.#entries.set(organizationId, kept);
       throw error;
     }
+  }
+
+  closedYears(organizationId: string): GlFiscalYear[] {
+    return [...(this.#years.get(organizationId) ?? [])];
   }
 
   heldPartnerEvents(organizationId: string): PartnerLedgerEvent[] {
@@ -233,6 +251,7 @@ export class MemoryJournal implements MemoryJournalPort {
     this.#entries.delete(organizationId);
     this.#events.delete(organizationId);
     this.#opening.delete(organizationId);
+    this.#years.delete(organizationId);
   }
 }
 

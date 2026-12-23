@@ -200,6 +200,10 @@ export const ERROR_CODES = {
   CONTROL_ACCOUNT: 422,
   ACCOUNT_ARCHIVED: 422,
   ALREADY_REVERSED: 409,
+  /** MUT-1285: `details.rules` counts them by rule (R22–R26). */
+  LEDGER_FINDINGS_OPEN: 409,
+  YEAR_OPEN_MONTHS: 409,
+  YEAR_CLOSED: 409,
   /** MUT-1290 (ADR-565): a ledger event type named in the contract and not taken yet. */
   EVENT_TYPE_NOT_ENABLED: 422,
   /** MUT-2121 (ADR-638): hiding Personal needs another profile the person owns; show one first. */

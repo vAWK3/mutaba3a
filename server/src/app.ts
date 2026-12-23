@@ -1,6 +1,7 @@
 import { collectionsPushRoutes } from './routes/collections-push.js';
 import type { TeamProfilesView } from './identity/team-profiles.js';
 import { coverageEndingOf, warnCoOwners } from './billing/coverage-ending.js';
+import { ledgerClose } from './general-ledger/close-gate.js';
 import { replayHandler } from './general-ledger/replay/job.js';
 import { backgroundRoutes } from './background/routes.js';
 import { JobRunner } from './background/runner.js';
@@ -1592,6 +1593,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     // MUT-735 (ADR-281): the hosted server meters issued documents and scans.
     metering: true,
     receiptsLibrary: deps.receiptsLibrary ?? false,
+    ledgerClose: deps.generalLedger ? ledgerClose(deps.store, deps.logger) : null,
     logger: deps.logger,
     // MUT-507: where the invoice inbox is mounted (below, under the same condition).
     issuingDevices: true,

@@ -3385,6 +3385,19 @@
         "as": { "type": "enum", "values": ["accountant", "bookkeeper"], "description": "Who took it." }
       }
     },
+    "gl_period_closed": {
+      "description": "MUT-1285 (epic MUT-1277, contract 2.243.0): a month was closed on a business profile with open books; sent by the API after the close (GENERAL_LEDGER). Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never a month, a name or an id.",
+      "properties": {
+        "as": { "type": "enum", "values": ["owner", "accountant", "bookkeeper"], "description": "Who closed it." }
+      }
+    },
+    "gl_year_closed": {
+      "description": "MUT-1285 (epic MUT-1277, contract 2.243.0): an accountant or bookkeeper closed a year of the books, or reopened it; sent by the API after the write (GENERAL_LEDGER). Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never a year, an amount, a name or an id.",
+      "properties": {
+        "action": { "type": "enum", "values": ["close", "reopen"], "description": "Closed, or reopened." },
+        "as": { "type": "enum", "values": ["accountant", "bookkeeper"], "description": "Who did it." }
+      }
+    },
     "gl_partner_event_received": {
       "description": "MUT-1290 (epic MUT-1277, contract 2.242.0): a connected app posted a business event into a profile's books, or one the books held was posted after the accountant mapped it; sent by the API after the write (GENERAL_LEDGER). A repeat of an event already received sends nothing. Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never an amount, a currency, a name or an id.",
       "properties": {

@@ -16,6 +16,13 @@
 - Migration: mut2052_mail_measurement (two new tables).
 - Files: server/src/{email/mail-links.ts,email/mail-measurement.ts,routes/mail-measurement.ts,product-news/run.ts,repositories/{prisma,memory}-mail-measurement.ts}, src/hosted/pages/{mail-link/MailLinkPage,operator/OperatorMail}.tsx, server/infrastructure/terraform/{main,moments,variables}.tf.
 
+## 2026-12-23 - MUT-1285: month and year close on the books (ADR-564, epic MUT-1277), dark behind `GENERAL_LEDGER`
+- What: an accountant or bookkeeper can't close a month while the books and the records disagree in it, or a connected app's event waits (409 `LEDGER_FINDINGS_OPEN`); an owner still can. `GET …/ledger/years`, `POST …/ledger/years/{year}/close` and `/reopen`: the year's result goes to retained earnings and the next year starts at zero. A month of a closed year reopens only after its year (409 `YEAR_CLOSED`). API 1.546.0-mut1285, analytics 2.243.0 (`gl_period_closed`, `gl_year_closed`).
+- Why: closed books must stay what the accountant filed.
+- Reports of a closed year still show its income and expenses. Reopening a month posts the app events that waited for it.
+- Migration mut1285_gl_fiscal_years (one table).
+- Files: server/src/general-ledger/{year-close,close-gate,reports}.ts, server/src/routes/{month-close,general-ledger}.ts.
+
 ## 2026-12-23 - MUT-1283: books open on a business that has a history (ADR-564, epic MUT-1277), dark behind `GENERAL_LEDGER`
 - What: a job brings the records in: exchange rates first, earlier years as one opening entry on 1 January, this year line by line, then ACTIVE. Operator: `npm run gl:replay -- --org <id> [--dry-run]`. Accountant: `POST …/ledger/books` once `GENERAL_LEDGER_ACCOUNTANT_OPEN` is on (off); `GET …/ledger/books` says how far it is. API 1.545.0-mut1283.
 - Why: the books must agree with the records from the first day.

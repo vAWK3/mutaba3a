@@ -1,4 +1,4 @@
-import type { AccountType, SystemRole } from './records.js';
+import { YEAR_CLOSE_SOURCE, type AccountType, type SystemRole } from './records.js';
 import type { EntryKind } from './journal.js';
 
 /**
@@ -44,6 +44,8 @@ export interface TrialRow {
   closing: bigint;
 }
 
+/** MUT-1285: a year's closing entry or its reversal. A period's report shows the year as it was before it closed; the next year opens after it. */
+const isYearClose = (l: ReportLine) => l.kind === 'YEAR_CLOSE' || l.source?.type === YEAR_CLOSE_SOURCE;
 /** Before the period, or brought into it by the opening entry (MUT-1283). */
 const isOpening = (l: ReportLine, from: string) => l.entryDate < from || (l.kind === 'OPENING' && l.entryDate === from);
 const balanceOf = (l: ReportLine) => l.debitMinor - l.creditMinor;
@@ -52,6 +54,7 @@ const byCode = (a: ReportAccount, b: ReportAccount) => (a.code ?? a.id).localeCo
 export function trialBalance(accounts: readonly ReportAccount[], lines: readonly ReportLine[], from: string) {
   const sums = new Map<string, { opening: bigint; debit: bigint; credit: bigint }>();
   for (const line of lines) {
+    if (isYearClose(line) && !isOpening(line, from)) continue;
     const sum = sums.get(line.accountId) ?? { opening: 0n, debit: 0n, credit: 0n };
     sums.set(line.accountId, sum);
     if (isOpening(line, from)) sum.opening += balanceOf(line);
@@ -88,7 +91,7 @@ function section(accounts: readonly ReportAccount[], lines: readonly ReportLine[
 }
 
 export function profitAndLoss(accounts: readonly ReportAccount[], lines: readonly ReportLine[], from: string, includeYearClose: boolean) {
-  const inRange = lines.filter((l) => l.entryDate >= from && (includeYearClose || l.kind !== 'YEAR_CLOSE'));
+  const inRange = lines.filter((l) => l.entryDate >= from && (includeYearClose || !isYearClose(l)));
   const income = section(accounts, inRange, 'INCOME');
   const expenses = section(accounts, inRange, 'EXPENSE');
   return { income, expenses, net: income.total - expenses.total };

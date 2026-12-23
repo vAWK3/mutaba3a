@@ -9,11 +9,12 @@ import { accountantDoor, bookkeeperDoor, type LedgerActor } from '../general-led
 import { MAPPING_KINDS, type GlAccount, type GlBooks, type MappingKind } from '../general-ledger/records.js';
 import {
   LedgerAccountCreateSchema, LedgerAccountListSchema, LedgerAccountParamSchema, LedgerAccountPatchSchema, LedgerAccountSchema, LedgerBooksSchema, LedgerBooksStateSchema,
-  LedgerEntriesQuerySchema, LedgerEntryListSchema, LedgerEntryParamSchema, LedgerEntrySchema, LedgerManualEntrySchema, LedgerReversalSchema, LedgerMappingListSchema, LedgerMappingParamSchema, LedgerMappingPutSchema, LedgerMappingSchema,
+  LedgerYearParamSchema, LedgerYearReopenSchema, LedgerYearsSchema, LedgerEntriesQuerySchema, LedgerEntryListSchema, LedgerEntryParamSchema, LedgerEntrySchema, LedgerManualEntrySchema, LedgerReversalSchema, LedgerMappingListSchema, LedgerMappingParamSchema, LedgerMappingPutSchema, LedgerMappingSchema,
 } from '../general-ledger/schemas.js';
 import type { BackgroundJob } from '../background/records.js';
 import { startReplay } from '../general-ledger/replay/job.js';
 import type { ReplayProgress } from '../general-ledger/replay/records.js';
+import { closeYear, nextYear, reopenYear } from '../general-ledger/year-close.js';
 import { booksNotOpen } from '../general-ledger/chart.js';
 import { releaseHeldEvents } from '../general-ledger/partner-events/post.js';
 import { LedgerHeldEventListSchema } from '../general-ledger/partner-events/schemas.js';
@@ -43,6 +44,7 @@ const PROFILE_BASE = '/v1/ledger';
 const PATHS = [
   ['get', '/books'], ['post', '/books'], ['get', '/accounts'], ['post', '/accounts'], ['patch', '/accounts/{accountId}'],
   ['delete', '/accounts/{accountId}'], ['post', '/accounts/{accountId}/archive'], ['get', '/mappings'], ['put', '/mappings/{kind}/{key}'], ['get', '/held-events'],
+  ['get', '/years'], ['post', '/years/{year}/close'], ['post', '/years/{year}/reopen'],
   ['get', '/entries'], ['get', '/entries/{entryId}'], ['post', '/entries'], ['post', '/entries/{entryId}/reversal'], ...LEDGER_REPORT_PATHS,
 ] as const;
 
@@ -418,6 +420,73 @@ export function generalLedgerRoutes(options: GeneralLedgerRouteOptions): OpenAPI
         const entry = await store.generalLedger.manual(who.organization.id, (tx) => reverseManualEntry(tx, who.organization.id, entryId, date, author(who), c.get('now')()));
         c.get('serverEventSink').emit('gl_manual_entry_posted', { kind: 'reversal', lines: entry.lines.length, has_attachment: false, as: who.as });
         return written(c, who, 'general_ledger.entry_reversed', entry.id);
+      },
+    );
+
+    const SINCE_YEARS = ' MUT-1285 (epic MUT-1277). Additive since 1.546.0-mut1285.';
+    const yearOf = (c: Context<AppEnv>): number => {
+      const parsed = LedgerYearParamSchema.safeParse({ year: c.req.param('year') });
+      if (!parsed.success) throw new ApiError('VALIDATION_FAILED', 'A year is four digits', { field: 'year' });
+      return Number(parsed.data.year);
+    };
+    const years = async (organizationId: string) => {
+      const read = await store.generalLedger.manual(organizationId, async (tx) => ({ items: await tx.closedYears(organizationId), next: await nextYear(tx, organizationId) }));
+      const { closedThroughMonth } = (await store.organizations.getById(organizationId))!;
+      return { items: read.items.map(({ year, closedAt, closingEntryId }) => ({ year, closedAt: closedAt.toISOString(), closingEntryId })), next: read.next, closedThrough: closedThroughMonth ?? null };
+    };
+
+    router.openapi(
+      createRoute({
+        method: 'get', path: `${base}/years`, tags, summary: `${whose} closed years`, description: `Oldest first, and the year to close next.${SINCE_YEARS}`, security: SECURITY, request: request({}),
+        responses: { 200: jsonResponse('The years', LedgerYearsSchema), ...WRITE_ERRORS },
+      }),
+      async (c) => {
+        const who = await actor(c, 'read');
+        await homeCurrencyOf(who);
+        return c.json(await years(who.organization.id), 200);
+      },
+    );
+
+    router.openapi(
+      createRoute({
+        method: 'post',
+        path: `${base}/years/{year}/close`,
+        tags,
+        summary: 'Close a year',
+        description: `Posts one entry on 31 December that takes every income and expense account to zero against retained earnings; the next year starts at zero. Years close in order (409 CONFLICT reason YEAR_NOT_NEXT, details.next), once every month of the year is closed (409 YEAR_OPEN_MONTHS). Reports of the closed year still show its income and expenses. Audited general_ledger.year_closed.${SINCE_YEARS}`,
+        security: SECURITY,
+        request: request(LedgerYearParamSchema.shape),
+        responses: { 200: jsonResponse('The years', LedgerYearsSchema), ...WRITE_ERRORS, 409: errorResponse('YEAR_OPEN_MONTHS, YEAR_CLOSED, LEDGER_BUSINESS_ONLY, or CONFLICT with details.reason YEAR_NOT_NEXT | BOOKS_NOT_OPEN | BOOKS_REPLAYING') },
+      }),
+      async (c) => {
+        const who = await actor(c, 'write');
+        const year = yearOf(c);
+        const { entry } = await store.generalLedger.manual(who.organization.id, (tx) => closeYear(tx, who.organization.id, year, author(who), c.get('now')()));
+        await audit(c, who, 'general_ledger.year_closed', 'gl_fiscal_year', who.organization.id, { year: String(year), ...(entry ? { entryId: entry.id } : {}) });
+        c.get('serverEventSink').emit('gl_year_closed', { action: 'close', as: who.as });
+        return c.json(await years(who.organization.id), 200);
+      },
+    );
+
+    router.openapi(
+      createRoute({
+        method: 'post',
+        path: `${base}/years/{year}/reopen`,
+        tags,
+        summary: 'Reopen the latest closed year',
+        description: `Reverses its closing entry on 31 December; its months stay closed until they are reopened one by one (POST /v1/close/reopen). A reason is required. Audited general_ledger.period_reopened with the reason.${SINCE_YEARS}`,
+        security: SECURITY,
+        request: { ...request(LedgerYearParamSchema.shape), body: jsonBody(LedgerYearReopenSchema) },
+        responses: { 200: jsonResponse('The years', LedgerYearsSchema), ...WRITE_ERRORS, 409: errorResponse('LEDGER_BUSINESS_ONLY, or CONFLICT with details.reason NOT_LATEST (details.closedThrough) | BOOKS_NOT_OPEN') },
+      }),
+      async (c) => {
+        const who = await actor(c, 'write');
+        const year = yearOf(c);
+        const { reason } = c.req.valid('json' as never) as z.infer<typeof LedgerYearReopenSchema>;
+        await store.generalLedger.manual(who.organization.id, (tx) => reopenYear(tx, who.organization.id, year, author(who), c.get('now')()));
+        await audit(c, who, 'general_ledger.period_reopened', 'gl_fiscal_year', who.organization.id, { year: String(year), reason });
+        c.get('serverEventSink').emit('gl_year_closed', { action: 'reopen', as: who.as });
+        return c.json(await years(who.organization.id), 200);
       },
     );
   }
