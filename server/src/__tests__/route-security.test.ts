@@ -801,6 +801,8 @@ const LEDGER_OPERATIONS = ['/v1/clients/{profileId}/ledger', '/v1/ledger'].flatM
   `DELETE ${base}/accounts/{accountId}`, `POST ${base}/accounts/{accountId}/archive`, `GET ${base}/mappings`, `PUT ${base}/mappings/{kind}/{key}`,
   // MUT-1281: the journal.
   `GET ${base}/entries`, `GET ${base}/entries/{entryId}`,
+  // MUT-1286: hand-written entries.
+  `POST ${base}/entries`, `POST ${base}/entries/{entryId}/reversal`,
 ]);
 /** The portal's read surface (hosted-portal.md §5–§6), the two identity routes, and the expense operations. */
 

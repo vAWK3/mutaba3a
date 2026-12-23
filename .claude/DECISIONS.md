@@ -12677,3 +12677,9 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 **Why.** ADR-733 let anyone holding a genuine Microsoft 365 mail re-send it with `To: receipts@`. Basel asked for it closed: most businesses use Outlook.
 **Consequences.** A sender whose outbound gateway is missing from their SPF record cannot file by forward. Left open: a sender able to relay through the same provider under that domain, within 30 days of the original forward, lands one item in To review. A private per-user forwarding address would close it.
 
+### ADR-564 amendment (MUT-1286, 2026-12-23): hand-written entries
+- Only a `MANUAL` entry is reversed by hand. A record's entry follows the record: reversing it by hand would make the next write post it again.
+- A foreign line takes the given rate (`rateSource` `manual`) or the day's published rate; with neither it is refused. A converting leftover is posted to Rounding only when the lines are in one currency at one rate and balance in it.
+- No `sourceKey`: the Idempotency-Key replays a retry.
+- Files are linked in `gl_entry_attachments` (no foreign key to attachments). No ledger upload path exists yet: a line links a file the profile already holds.
+

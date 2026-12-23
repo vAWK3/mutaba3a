@@ -61,7 +61,7 @@ describe('who may', () => {
     expect(await reasonOf(await open(h, accountant, profileId))).toBe('BOOKS_OPEN');
     const audit = await h.store.audit.listByOrganization(profileId, 50);
     expect(audit.find((a) => a.action === 'general_ledger.books_opened')).toMatchObject({ actorId: accountant.userId });
-    expect(events.events.at(-1)).toMatchObject({ name: 'gl_books_opened', properties: { template: 'LICENSED', as: 'accountant' } });
+    expect(events.events.at(-1)).toMatchObject({ name: 'gl_books_opened', properties: { template: 'licensed', as: 'accountant' } });
   });
 
   it('books wait in REPLAYING unless the test flag is on', async () => {

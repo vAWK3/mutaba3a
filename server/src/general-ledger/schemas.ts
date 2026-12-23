@@ -1,3 +1,4 @@
+import { SUPPORTED_CURRENCIES } from '../money.js';
 import { z } from '@hono/zod-openapi';
 import { IsoDateSchema } from '../schemas.js';
 import { ACTOR_TYPES, ENTRY_KINDS, SOURCE_TYPES } from './journal.js';
@@ -69,7 +70,7 @@ export const LedgerEntryLineSchema = z
     originalAmount: z.string(),
     originalCurrency: z.string(),
     rate: z.string().openapi({ description: 'Home currency per 1 of the original currency, 8 decimals.' }),
-    rateSource: z.string().nullable().openapi({ description: 'ECB, BOI, document (the issued document’s own rate), record (the value of the record it settles) or stale (no rate near the date). Null in the home currency.' }),
+    rateSource: z.string().nullable().openapi({ description: 'ECB, BOI, manual (given on a hand-written line), document (the issued document’s own rate), record (the value of the record it settles) or stale (no rate near the date). Null in the home currency.' }),
     rateDate: z.string().nullable(),
     customerId: dimension,
     vendorId: dimension,
@@ -98,7 +99,42 @@ export const LedgerEntrySummarySchema = z
     postedAt: z.string().datetime(),
   })
   .openapi('LedgerEntrySummary');
-export const LedgerEntrySchema = LedgerEntrySummarySchema.extend({ lines: z.array(LedgerEntryLineSchema) }).openapi('LedgerEntry');
+export const LedgerEntrySchema = LedgerEntrySummarySchema.extend({
+  lines: z.array(LedgerEntryLineSchema),
+  attachmentIds: z.array(z.string().uuid()).openapi({ description: 'MUT-1286: files linked to a hand-written entry.' }),
+}).openapi('LedgerEntry');
+
+/** MUT-1286: a hand-written entry. */
+const manualAmount = z.string().max(24).optional();
+const manualMemo = z.string().max(500).nullable().optional();
+export const LedgerManualEntrySchema = z
+  .object({
+    entryDate: IsoDateSchema,
+    memo: manualMemo,
+    lines: z
+      .array(
+        z
+          .object({
+            accountId: z.string().uuid(),
+            debit: manualAmount.openapi({ description: 'In `currency`. A line has `debit` or `credit`.' }),
+            credit: manualAmount,
+            currency: z.enum(SUPPORTED_CURRENCIES),
+            rate: z.string().regex(/^(?!0+(\.0+)?$)\d{1,9}(\.\d{1,8})?$/).optional().openapi({ description: 'Home currency per 1 of `currency`; absent: the day’s published rate. Ignored in the home currency.' }),
+            customerId: z.string().uuid().nullable().optional(),
+            vendorId: z.string().uuid().nullable().optional(),
+            projectId: z.string().uuid().nullable().optional(),
+            paymentAccountId: z.string().uuid().nullable().optional(),
+            memo: manualMemo,
+          })
+          .strict(),
+      )
+      .min(2)
+      .max(100),
+    attachmentIds: z.array(z.string().uuid()).max(10).optional(),
+  })
+  .strict()
+  .openapi('LedgerManualEntry');
+export const LedgerReversalSchema = z.object({ date: IsoDateSchema.optional().openapi({ description: 'Default: today. Must be in an open month.' }) }).strict().openapi('LedgerReversal');
 export const LedgerEntryListSchema = z.object({ items: z.array(LedgerEntrySummarySchema), nextCursor: z.string().nullable() }).openapi('LedgerEntryList');
 
 export const LedgerEntriesQuerySchema = z.object({
