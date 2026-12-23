@@ -142,7 +142,7 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
       enum, `customers.kind` default PERSON, `customers.contactName`, `issuer_details.offerSendAfterIssue` default false) and
       a backfill UPDATE: customers whose tax number starts 51, 52 or 58 become BUSINESS. Nothing to run by hand; merging it
       restarts the main dev server. No flag: the setting is exposed only with `DOCUMENT_SEND`.
-- [ ] **MUT-1456 (API 1.535.0-mut1456, analytics 2.242.0, ADR-475): ⚠️ MIGRATION `20261223050000_mut1456_projects_optional_customer`.**
+- [ ] **MUT-1456 (API 1.535.0-mut1456, analytics 2.242.0, ADR-475): ⚠️ MIGRATION `20261223060000_mut1456_projects_optional_customer`.**
       It changes no row: `projects.customerId` and `projects.currency` become nullable, and one partial unique index is
       added. Keep `projects_v2` (Terraform, default false) off. No env var, nothing to run with this release.
       **Rolling back the API after it is safe** while `projects_v2` was never on.
