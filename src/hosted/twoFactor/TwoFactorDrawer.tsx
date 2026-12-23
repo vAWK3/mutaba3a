@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { trackPortal } from '../analytics/portalAnalytics';
 import { Button } from '../../components/ui/Button';
 import { useT } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
@@ -92,6 +93,8 @@ export function TwoFactorDrawer({ onClose }: { onClose: () => void }) {
 
   if (pane.kind === 'prove') {
     return <ProvePane enrolment={pane.enrolment} banner={banner} setBanner={setBanner} onBack={() => go({ kind: 'overview' })} onRestart={() => go({ kind: 'overview' }, { kind: 'restart' })} onEnabled={(codes) => {
+      // MUT-1256: turned on, not a change of method while it was already on.
+      if (state.data?.enabled === false) void trackPortal('two_factor_enabled', {});
       changed();
       go({ kind: 'codes', codes, after: 'enabled' });
     }} onClose={onClose} />;

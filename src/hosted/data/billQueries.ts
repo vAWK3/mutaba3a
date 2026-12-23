@@ -81,6 +81,7 @@ export function useCreateBill(profileId: string) {
       invalidateBills(queryClient, profileId);
       // B308-13: the receipt left To review.
       if (body.receiptId) invalidateReceipts(queryClient, profileId);
+      void trackPortal('bill_created', { currency: body.currency });
     },
   });
 }
