@@ -4,6 +4,10 @@
 # run; it uses deploy.sh's helpers (info, die, warn, need, guard_release, start_proxy, apply_release,
 # smoke_release). Bash 3.2 compatible (macOS /bin/bash).
 #
+# MUT-542: `make rollback-server` runs `release-gate rollback mini-crm api`, which runs this with the version the
+# last release's switch saved and RELEASE_GATE_RUN, so the revision it makes carries that rollback's record. Like a
+# release, it rolls in two applies (rc at 0%, smoke, then 100%: deploy.sh apply_release), but runs no gate phase:
+# rollbacks are never blocked.
 # Step matrix (DEPLOYMENT.md §6 "Roll back the service"):
 #   Runs:  clean-tree and IMAGE_TAG refusals; the terms check against the commit's own CURRENT_TERMS; the image
 #          lookup (the commit's short-sha tag, its revision and dirty labels); the infra-drift gate; the 4 release
@@ -41,12 +45,21 @@ rollback_deployed_tag() {
   printf '%s\n' "${tag}"
 }
 
-# rollback_infra_gate <deployed tag> [<deployed receipt-ocr tag>]: terraform apply -var image_tag=<old> also applies
-# this checkout's main.tf and tfvars. Plan them at the tags that serve now: anything but "no changes" means this
-# checkout's infrastructure differs from what is deployed, and the rollback would ship that difference too. Run in TF_DIR.
+# rollback_deployed_label: the release-gate label of the live service's template (MUT-542, WD-1), or empty.
+rollback_deployed_label() {
+  gcloud run services describe "${SERVICE_NAME}" --region="${GCP_REGION}" --project="${GCP_PROJECT_ID}" --format=json \
+    | node -e 'let s="";process.stdin.on("data",(d)=>(s+=d)).on("end",()=>{process.stdout.write(JSON.parse(s).spec?.template?.metadata?.labels?.["release-gate"]??"")})'
+}
+
+# rollback_infra_gate <deployed tag> [<deployed receipt-ocr tag>] [<deployed release-gate label>]: terraform apply
+# -var image_tag=<old> also applies this checkout's main.tf and tfvars. Plan them at the tags that serve now: anything
+# but "no changes" means this checkout's infrastructure differs from what is deployed, and the rollback would ship
+# that difference too. MUT-542: with the serving revision's release-gate label, so the label alone is never drift.
+# Run in TF_DIR.
 rollback_infra_gate() {
-  local deployed="$1" deployed_ocr="${2:-}" out rc=0 ocr_args=()
+  local deployed="$1" deployed_ocr="${2:-}" deployed_label="${3:-}" out rc=0 ocr_args=()
   [[ -n "${deployed_ocr}" ]] && ocr_args=(-var "ocr_image_tag=${deployed_ocr}")
+  [[ -n "${deployed_label}" ]] && ocr_args+=(-var "release_gate_run=${deployed_label}")
   out="$(mktemp "${TMPDIR:-/tmp}/rollback-plan-XXXX")"
   terraform plan -detailed-exitcode -input=false -no-color -var-file="${TFVARS_FILE:-${ENVIRONMENT}.tfvars}" -var "image_tag=${deployed}" \
     ${ocr_args[@]+"${ocr_args[@]}"} >"${out}" 2>&1 || rc=$?
@@ -83,7 +96,7 @@ rollback_expects_error_reporting() {
 # are read by deploy.sh's apply_release, smoke_release and start_proxy.
 # shellcheck disable=SC2034
 rollback_main() {
-  local commit tag deployed deployed_commit deployed_ocr="" ocr_tag
+  local commit tag deployed deployed_commit deployed_ocr="" deployed_label="" ocr_tag
   [[ -z "${IMAGE_TAG:-}" ]] || die "ROLLBACK_TO and IMAGE_TAG are both set: a rollback deploys the commit's existing image, so unset IMAGE_TAG"
   need gcloud "https://cloud.google.com/sdk/docs/install"
   need cloud-sql-proxy "brew install cloud-sql-proxy"
@@ -134,7 +147,8 @@ rollback_main() {
     ocr_tag="$(ocr_rollback_tag "${commit}" "${deployed_ocr}" "${REGISTRY}/receipt-ocr")"
     TF_ARGS+=(-var "ocr_image_tag=${ocr_tag}")
   fi
-  (cd "${TF_DIR}" && rollback_infra_gate "${deployed}" "${deployed_ocr}")
+  deployed_label="$(rollback_deployed_label)" || die "could not read ${SERVICE_NAME}'s release-gate label (above)"
+  (cd "${TF_DIR}" && rollback_infra_gate "${deployed}" "${deployed_ocr}" "${deployed_label}")
   guard_release
   # guard_release runs in a subshell, so SENTRY_ENABLED never reaches here from it: read it at the top level,
   # as deploy.sh's step 0 does, or smoke would expect error reporting off on a service that has it on.

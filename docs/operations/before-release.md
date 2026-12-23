@@ -270,6 +270,7 @@ Wording draft in `landing.privacyPolicy.support` (en, ar; the website policy has
 
 ## server
 
+- MUT-542 (WR-1, WR-2): the first server release through the release gate. Needs the gate's branch `feature/mut-542-cloudrun-phases` merged in `~/Work/tools/release-gate` first (Basel's call); without it `release-gate web phase` doesn't exist and deploy.sh stops at the preflight. The release then asks for two `terraform apply`s: the first starts the new revision at 0% under the tag `rc` (the old one keeps 100%; check the plan shows only that traffic change, the `release-gate` label and the image), the second sends 100% to it after the rc smoke. Afterwards check: `gcloud run services describe mutaba3a-api --region=europe-west1 --format='value(status.traffic)'`, `make rollback-server DRY_RUN=1` names the previous revision's version. Delete this line after that release.
 - [x] **2026-12-23 ~17:11 Jerusalem, released: web 0.23.0 (`web-v0.23.0`) and API 0.40.0 (`api-v0.40.0`, image 768d58150).** 20 additive migrations; Terraform 0 added / 4 changed / 0 destroyed. deploy.sh stopped at the front-door smoke again (MUT-2404), so post-roll was run by hand (all 0 rows).
 
 - **MUT-1795 + MUT-1796 (ADR-635): the VAT line goes live on the portal.** `vat_at_risk_enabled = true` is set in `production.tfvars` (Basel, 2026-12-17); the server release's `terraform apply` sets `VAT_AT_RISK_ENABLED=true`. No migration. Release the API before or with the web (the portal reads 404 FEATURE_OFF until then). Phone line MUT-1797 not built yet.

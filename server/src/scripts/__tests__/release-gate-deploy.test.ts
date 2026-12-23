@@ -1,0 +1,289 @@
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+/**
+ * MUT-542: deploy.sh through the release gate (scripts/lib/release-gate.sh). The two-step roll (WR-1: the new
+ * revision at 0% under the tag rc, smoked, then 100%), the gate's phases, and the stacks and rollbacks that keep
+ * the one-step roll or run no phase. gcloud, terraform, npm and the gate are fakes on PATH, driven by a state file
+ * that the fake terraform moves the way the real applies move the service's traffic. Nothing reaches GCP.
+ */
+const LIB = resolve(process.cwd(), 'scripts/lib/release-gate.sh');
+const ROLLBACK = resolve(process.cwd(), 'scripts/lib/rollback.sh');
+const DEPLOY = resolve(process.cwd(), 'scripts/deploy.sh');
+const HEAD = 'c0ffee0123456789abcdef0123456789abcdef01';
+let dir: string;
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'release-gate-deploy-'));
+  mkdirSync(join(dir, 'bin'));
+  mkdirSync(join(dir, 'tf'));
+  writeFileSync(join(dir, 'state'), 'old');
+});
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
+
+function fake(name: string, body: string) {
+  const path = join(dir, 'bin', name);
+  writeFileSync(path, `#!/bin/bash\necho "${name} $*" >> "${join(dir, 'calls.log')}"\n${body}\n`);
+  chmodSync(path, 0o755);
+}
+
+/**
+ * The service as gcloud reports it, per state: "old" (the old revision at 100%), "rc" (old at 100%, the new one at
+ * 0% under the tag rc), "new" (the new one at 100%), or "missing" (no service yet).
+ */
+function fakeCloud({ describeError = '' } = {}) {
+  const state = join(dir, 'state');
+  fake(
+    'gcloud',
+    `s="$(cat "${state}")"
+if [[ "$1 $2 $3" == "run services describe" ]]; then
+  ${describeError ? `echo "${describeError}" >&2; exit 1` : ''}
+  case "$s" in
+    missing) echo "ERROR: (gcloud.run.services.describe) Cannot find service [mutaba3a-api]: could not be found" >&2; exit 1 ;;
+    old) echo '{"spec":{"template":{"metadata":{"labels":{}}}},"status":{"traffic":[{"revisionName":"mutaba3a-api-00041-old","percent":100,"latestRevision":true}]}}' ;;
+    rc) echo '{"spec":{"template":{"metadata":{"labels":{"release-gate":"a1b2c3d4e5"}}}},"status":{"traffic":[{"revisionName":"mutaba3a-api-00041-old","percent":100},{"revisionName":"mutaba3a-api-00042-new","percent":0,"tag":"rc","url":"https://rc---api.run.app"}]}}' ;;
+    new) echo '{"spec":{"template":{"metadata":{"labels":{"release-gate":"a1b2c3d4e5"}}}},"status":{"traffic":[{"revisionName":"mutaba3a-api-00042-new","percent":100,"latestRevision":true}]}}' ;;
+  esac
+  exit 0
+fi
+if [[ "$1 $2 $3" == "run revisions describe" ]]; then
+  echo '{"spec":{"containers":[{"env":[{"name":"SERVICE_VERSION","value":"0ld0ld0"}]}]}}'
+  exit 0
+fi
+exit 1`,
+  );
+  fake(
+    'terraform',
+    `if [[ "$1" == "apply" ]]; then
+  if [[ " $* " == *" serving_revision="* ]]; then echo rc > "${state}"; else echo new > "${state}"; fi
+  exit 0
+fi
+if [[ "$1 $2" == "output -raw" ]]; then
+  case "$3" in
+    service_url) echo "https://mutaba3a-api.run.app" ;;
+    public_portal_origin) echo "https://mutaba3a-api.run.app" ;;
+    rc_url) [[ "$(cat "${state}")" == "rc" ]] && echo "https://rc---api.run.app" || exit 1 ;;
+  esac
+  exit 0
+fi
+exit 0`,
+  );
+  fake('npm', '[[ -n "${SMOKE_FAILS:-}" && " $* " == *" $SMOKE_FAILS "* ]] && exit 1; exit 0');
+  // The gate: logs each phase and its facts; GATE_BLOCKS=<phase> makes that phase blocked.
+  fake(
+    'release-gate',
+    `[[ $# == 0 ]] && { [[ -n "\${GATE_OLD:-}" ]] && echo "release-gate web <app> <surface> --env" || echo "release-gate web phase <app> <surface[,surface]> …"; exit 0; }
+phase="$5"; facts=""; for ((i=1;i<=$#;i++)); do [[ "\${!i}" == "--facts" ]] && { j=$((i+1)); facts="$(cat "\${!j}")"; }; done
+echo "FACTS $phase $facts" >> "${join(dir, 'calls.log')}"
+[[ "\${GATE_BLOCKS:-}" == "$phase" ]] && exit 1; exit 0`,
+  );
+}
+
+function run(call: string, o: { env?: Record<string, string> } = {}) {
+  const cmd = [
+    'info() { echo "INFO $*" >&2; }; die() { echo "DIE $*" >&2; exit 1; }; warn() { echo "WARN $*" >&2; }',
+    `guard_release() { echo "guard_release" >> "${join(dir, 'calls.log')}"; }`,
+    `REPO_ROOT="${dir}"; SERVER_DIR="${dir}"; TF_DIR="${join(dir, 'tf')}"; ENVIRONMENT="\${ENVIRONMENT:-production}"`,
+    'SERVICE_NAME=mutaba3a-api; GCP_REGION=europe-west1; GCP_PROJECT_ID=mtb3a-production',
+    'LEGACY_STACK="${LEGACY_STACK:-0}"; PREVIOUS_STACK="${PREVIOUS_STACK:-0}"; ROLLBACK_TO="${ROLLBACK_TO:-}"',
+    `SHORT_SHA=c0ffee0; HEAD_SHA=${HEAD}; EXPECT_ERROR_REPORTING=on`,
+    'TF_ARGS=(-input=false -var-file=production.tfvars -var image_tag=c0ffee0); APPROVE=()',
+    `RELEASE_GATE="${join(dir, 'bin', 'release-gate')}"`,
+    `source "${LIB}"`,
+    call,
+  ].join('\n');
+  const env = { ...process.env, RELEASE_GATE_RUN: 'a1b2c3d4e5', ...o.env, PATH: `${join(dir, 'bin')}:${process.env.PATH}` };
+  const r = spawnSync('bash', ['-euo', 'pipefail', '-c', cmd], { cwd: dir, encoding: 'utf-8', env });
+  const log = join(dir, 'calls.log');
+  const calls = existsSync(log) ? readFileSync(log, 'utf-8').trim().split('\n') : [];
+  return { status: r.status, out: r.stdout.trim(), err: r.stderr, calls, state: readFileSync(join(dir, 'state'), 'utf-8').trim() };
+}
+
+const applies = (calls: string[]) => calls.filter((c) => c.startsWith('terraform apply'));
+const phases = (calls: string[]) => calls.filter((c) => c.startsWith('FACTS')).map((c) => c.split(' ')[1]);
+const facts = (calls: string[], phase: string) => JSON.parse(calls.find((c) => c.startsWith(`FACTS ${phase} `))!.slice(`FACTS ${phase} `.length));
+
+// Each case spawns bash and fake CLIs; under the full suite's parallel load one can pass 5 s.
+describe('scripts/lib/release-gate.sh', { timeout: 30_000 }, () => {
+  describe('apply_release: the two-step roll (WR-1)', () => {
+    it('keeps the serving revision at 100% while the new one is smoked at 0% under rc, then switches; gate rc and switch in between', () => {
+      fakeCloud();
+      const r = run('gate_init; apply_release; echo "url=$SERVICE_URL rc=$RC_URL"');
+      expect(r.status, r.err).toBe(0);
+      expect(r.state).toBe('new');
+      const a = applies(r.calls);
+      expect(a).toHaveLength(2);
+      expect(a[0]).toBe('terraform apply -input=false -var-file=production.tfvars -var image_tag=c0ffee0 -var release_gate_run=a1b2c3d4e5 -var serving_revision=mutaba3a-api-00041-old');
+      expect(a[1]).toBe('terraform apply -input=false -var-file=production.tfvars -var image_tag=c0ffee0 -var release_gate_run=a1b2c3d4e5');
+      // Order: guards, read what serves, rc apply, smoke the rc URL, gate rc, gate switch, then the switch apply.
+      const i = (re: RegExp) => r.calls.findIndex((c) => re.test(c));
+      expect(i(/^guard_release/)).toBeLessThan(i(/^gcloud run services describe/));
+      expect(i(/serving_revision=/)).toBeLessThan(i(/^npm run --silent smoke -- --url https:\/\/rc---api\.run\.app --expect-version c0ffee0 --expect-error-reporting on/));
+      expect(i(/^npm run --silent smoke -- --url https:\/\/rc---/)).toBeLessThan(i(/^FACTS rc /));
+      expect(i(/^FACTS rc /)).toBeLessThan(i(/^FACTS switch /));
+      expect(i(/^FACTS switch /)).toBeLessThan(r.calls.lastIndexOf(a[1]));
+      expect(phases(r.calls)).toEqual(['rc', 'switch']);
+      expect(facts(r.calls, 'rc')).toEqual({ rc: { id: 'mutaba3a-api-00042-new', url: 'https://rc---api.run.app', sha: HEAD } });
+      expect(facts(r.calls, 'switch')).toEqual({ previous: { id: 'mutaba3a-api-00041-old', version: '0ld0ld0' }, current: { id: 'mutaba3a-api-00042-new', version: 'c0ffee0' } });
+      expect(r.calls.find((c) => c.startsWith('release-gate web'))).toMatch(/^release-gate web phase mini-crm api,portal rc --run a1b2c3d4e5 --dir /);
+      expect(r.out).toBe('url=https://mutaba3a-api.run.app rc=');
+    });
+
+    it('a failing rc smoke stops before the switch: what served keeps 100%, the gate is not asked to switch', () => {
+      fakeCloud();
+      const r = run('gate_init; apply_release', { env: { SMOKE_FAILS: 'https://rc---api.run.app' } });
+      expect(r.status).not.toBe(0);
+      expect(r.state).toBe('rc');
+      expect(applies(r.calls)).toHaveLength(1);
+      expect(phases(r.calls)).toEqual([]);
+    });
+
+    it('a blocked rc phase (enforced) stops before the switch and says the old revision still serves', () => {
+      fakeCloud();
+      const r = run('gate_init; apply_release', { env: { GATE_BLOCKS: 'rc' } });
+      expect(r.status).not.toBe(0);
+      expect(r.err).toMatch(/blocked phase rc.*what served before still does/);
+      expect(r.state).toBe('rc');
+      expect(applies(r.calls)).toHaveLength(1);
+      expect(phases(r.calls)).toEqual(['rc']);
+    });
+
+    it('resume: a re-run after a failed rc reads the old revision (still at 100%) and goes again', () => {
+      fakeCloud();
+      run('gate_init; apply_release', { env: { SMOKE_FAILS: 'https://rc---api.run.app' } });
+      rmSync(join(dir, 'calls.log'));
+      const r = run('gate_init; apply_release');
+      expect(r.status, r.err).toBe(0);
+      expect(applies(r.calls)[0]).toMatch(/serving_revision=mutaba3a-api-00041-old$/);
+      expect(r.state).toBe('new');
+    });
+
+    it('a first deploy (no service yet) takes 100% in one apply, labelled', () => {
+      fakeCloud();
+      writeFileSync(join(dir, 'state'), 'missing');
+      const r = run('gate_init; apply_release');
+      expect(r.status, r.err).toBe(0);
+      expect(applies(r.calls)).toEqual(['terraform apply -input=false -var-file=production.tfvars -var image_tag=c0ffee0 -var release_gate_run=a1b2c3d4e5']);
+      expect(r.err).toMatch(/doesn't exist yet: the first deploy takes 100% at once/);
+      expect(phases(r.calls)).toEqual([]);
+    });
+
+    it('a service it can’t read stops the release: it never guesses "no service" and sends 100% unsmoked', () => {
+      fakeCloud({ describeError: 'ERROR: (gcloud.run.services.describe) PERMISSION_DENIED' });
+      const r = run('gate_init; apply_release');
+      expect(r.status).not.toBe(0);
+      expect(r.err).toMatch(/PERMISSION_DENIED/);
+      expect(applies(r.calls)).toEqual([]);
+    });
+
+    it.each([
+      ['LEGACY_STACK', { LEGACY_STACK: '1' }],
+      ['PREVIOUS_STACK', { PREVIOUS_STACK: '1' }],
+      ['ENVIRONMENT=staging', { ENVIRONMENT: 'staging' }],
+    ])('%s: one apply as before MUT-542, no label, no read, no gate', (_, env) => {
+      fakeCloud();
+      const r = run('gate_init; apply_release', { env });
+      expect(r.status, r.err).toBe(0);
+      expect(applies(r.calls)).toEqual(['terraform apply -input=false -var-file=production.tfvars -var image_tag=c0ffee0']);
+      expect(r.calls.some((c) => c.startsWith('gcloud'))).toBe(false);
+      expect(phases(r.calls)).toEqual([]);
+    });
+
+    it('a rollback (ROLLBACK_TO) rolls in two steps too, labelled with the gate’s run, and runs no gate phase', () => {
+      fakeCloud();
+      const r = run('gate_init; apply_release', { env: { ROLLBACK_TO: 'api-v0.9.0', RELEASE_GATE_RUN: 'feed0beef1' } });
+      expect(r.status, r.err).toBe(0);
+      expect(applies(r.calls)).toHaveLength(2);
+      expect(applies(r.calls)[0]).toMatch(/-var release_gate_run=feed0beef1 -var serving_revision=mutaba3a-api-00041-old$/);
+      expect(phases(r.calls)).toEqual([]);
+    });
+  });
+
+  describe('gate_phase', () => {
+    it('passes the run, the surfaces and the facts; a blocked preflight stops with nothing changed', () => {
+      fakeCloud();
+      const ok = run('gate_init; gate_phase db \'{"database":{"connection":"p:r:i"}}\'');
+      expect(ok.status, ok.err).toBe(0);
+      expect(facts(ok.calls, 'db')).toEqual({ database: { connection: 'p:r:i' } });
+      const r = run('gate_init; gate_phase preflight', { env: { GATE_BLOCKS: 'preflight' } });
+      expect(r.status).not.toBe(0);
+      expect(r.err).toMatch(/blocked phase preflight.*nothing was changed/);
+    });
+
+    it('a failed post_deploy names the rollback', () => {
+      fakeCloud();
+      const r = run('gate_init; gate_phase post_deploy', { env: { GATE_BLOCKS: 'post_deploy' } });
+      expect(r.status).not.toBe(0);
+      expect(r.err).toMatch(/post-deploy checks failed.*make rollback-server/);
+    });
+
+    it('runs nothing for the old projects, a non-production environment or a rollback', () => {
+      fakeCloud();
+      for (const env of [{ LEGACY_STACK: '1' }, { PREVIOUS_STACK: '1' }, { ENVIRONMENT: 'staging' }, { ROLLBACK_TO: 'api-v0.9.0' }]) {
+        const r = run('gate_init; gate_phase preflight', { env: { ...env, GATE_BLOCKS: 'preflight' } });
+        expect(r.status, JSON.stringify(env)).toBe(0);
+      }
+      expect(existsSync(join(dir, 'calls.log'))).toBe(false);
+    });
+
+    it('a gate without web phase (its MUT-542 branch not merged) stops a release up front, not a rollback', () => {
+      fakeCloud();
+      const r = run('gate_init', { env: { GATE_OLD: '1' } });
+      expect(r.status).not.toBe(0);
+      expect(r.err).toMatch(/has no 'web phase' yet.*feature\/mut-542-cloudrun-phases/);
+      expect(run('gate_init', { env: { GATE_OLD: '1', ROLLBACK_TO: 'api-v0.9.0' } }).status).toBe(0);
+      expect(run('gate_init', { env: { GATE_OLD: '1', LEGACY_STACK: '1' } }).status).toBe(0);
+    });
+
+    it('gate_init keeps the run id the gate’s rollback passed in, makes one otherwise, and refuses a bad one', () => {
+      fakeCloud();
+      expect(run('gate_init; echo "$RELEASE_GATE_RUN"', { env: { RELEASE_GATE_RUN: 'feed0beef1' } }).out).toBe('feed0beef1');
+      expect(run('unset RELEASE_GATE_RUN; gate_init; echo "$RELEASE_GATE_RUN"').out).toMatch(/^[0-9a-f]{10}$/);
+      expect(run('gate_init', { env: { RELEASE_GATE_RUN: 'Bad Run' } }).status).not.toBe(0);
+    });
+  });
+});
+
+describe('lib/rollback.sh with the release-gate label (MUT-542)', { timeout: 30_000 }, () => {
+  it('the infra-drift plan passes the serving revision’s label, so the label alone is never drift', () => {
+    fakeCloud();
+    writeFileSync(join(dir, 'state'), 'new');
+    fake('terraform', 'exit 0');
+    const r = run(`source "${ROLLBACK}"; label="$(rollback_deployed_label)"; echo "label=$label"; (cd "$TF_DIR" && rollback_infra_gate 5119667b "" "$label")`);
+    expect(r.status, r.err).toBe(0);
+    expect(r.out).toMatch(/^label=a1b2c3d4e5/);
+    expect(r.calls).toContain('terraform plan -detailed-exitcode -input=false -no-color -var-file=production.tfvars -var image_tag=5119667b -var release_gate_run=a1b2c3d4e5');
+  });
+
+  it('a revision from before MUT-542 (no label) plans as before', () => {
+    fakeCloud();
+    fake('terraform', 'exit 0');
+    const r = run(`source "${ROLLBACK}"; label="$(rollback_deployed_label)"; (cd "$TF_DIR" && rollback_infra_gate 5119667b "" "$label")`);
+    expect(r.status, r.err).toBe(0);
+    expect(r.calls).toContain('terraform plan -detailed-exitcode -input=false -no-color -var-file=production.tfvars -var image_tag=5119667b');
+  });
+});
+
+describe('deploy.sh runs the gate at its steps (MUT-542)', () => {
+  const src = readFileSync(DEPLOY, 'utf-8');
+  const at = (s: string) => {
+    const i = src.indexOf(s);
+    expect(i, s).toBeGreaterThan(-1);
+    return i;
+  };
+
+  it('preflight before anything builds, db before the migration, post_deploy after the post-roll repairs', () => {
+    expect(at('gate_init')).toBeLessThan(at('rollback_main'));
+    expect(at('gate_phase preflight')).toBeLessThan(at('npm ci --no-audit'));
+    expect(at('gate_phase preflight')).toBeLessThan(at('terraform init -reconfigure'));
+    expect(at('gate_phase db')).toBeLessThan(at('npx prisma migrate deploy'));
+    expect(at('gate_phase db')).toBeGreaterThan(at('docker push "${IMAGE}"'));
+    expect(at('gate_phase post_deploy')).toBeGreaterThan(at('npm run --silent post-roll'));
+    expect(src).toContain('source "${SERVER_DIR}/scripts/lib/release-gate.sh"');
+  });
+});

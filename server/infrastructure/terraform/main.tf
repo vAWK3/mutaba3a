@@ -560,6 +560,10 @@ resource "google_cloud_run_v2_service" "api" {
   labels = merge(local.labels, { "mtb3a-live" = tostring(var.live_label) })
 
   template {
+    # MUT-542 (WD-1): each revision a gated release makes carries its release-gate record id, which
+    # `release-gate audit` and the post-deploy WD-1 check read back. Unset (every other apply) adds no label.
+    labels = var.release_gate_run == null ? null : { "release-gate" = var.release_gate_run }
+
     # MUT-487 (D6, AM4): the legacy forwarder runs as its own account, which may read only the forwarder token.
     service_account = var.legacy_forwarder ? one(google_service_account.forwarder[*].email) : google_service_account.api.email
 
@@ -1957,9 +1961,23 @@ resource "google_cloud_run_v2_service" "api" {
     }
   }
 
+  # MUT-542 (WR-1): deploy before traffic. scripts/deploy.sh applies twice. First with serving_revision = the
+  # revision that serves now: it keeps 100% and the new revision (LATEST) starts at 0% under the tag "rc", whose
+  # URL (output rc_url) the smoke and the release gate's rc phase check. Then without it: LATEST takes 100%. The
+  # template is the same in both applies, so the second makes no new revision. Unset (first deploys, the legacy
+  # forwarder, project-move.sh, a plain apply) is the one-step LATEST at 100% it always was.
+  dynamic "traffic" {
+    for_each = var.serving_revision == null ? [] : [var.serving_revision]
+    content {
+      type     = "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION"
+      revision = traffic.value
+      percent  = 100
+    }
+  }
   traffic {
     type    = "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST"
-    percent = 100
+    percent = var.serving_revision == null ? 100 : 0
+    tag     = var.serving_revision == null ? null : "rc"
   }
 
   lifecycle {

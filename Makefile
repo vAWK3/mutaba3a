@@ -174,7 +174,7 @@ endif
 # Printed at the end of each release: CI no longer starts on push.
 CI_REMINDER = printf '\n$(C_YEL)Reminder: CI runs only when started. Run it on what you just pushed: make ci %s$(C_OFF)\n\n'
 
-.PHONY: sentry-check help release release-web release-server release-full rollback-server ci create deploy deploy-web \
+.PHONY: sentry-check help release release-web release-server release-full rollback-server _rollback-server rollback-web ci create deploy deploy-web \
         deploy-check deploy-preview release-check \
         preflight-web preflight-server doctor \
         check-web check-server check check-e2e qa-view \
@@ -193,7 +193,8 @@ help:
 	@printf '  $(C_GREEN)make release server$(C_OFF)    deploy the API + hosted portal to Cloud Run ($(ENVIRONMENT))\n'
 	@printf '  $(C_GREEN)make release full$(C_OFF)      web, then server — each gated and confirmed on its own\n'
 	@printf '  $(C_DIM)  after a terms bump: make release web, then make release server$(C_OFF)\n'
-	@printf '  $(C_GREEN)make rollback-server SHA=<sha|api-vX.Y.Z>$(C_OFF)   roll the API + portal back to that commit'"'"'s image (no build, no migration)\n'
+	@printf '  $(C_GREEN)make rollback-server [SHA=<sha|api-vX.Y.Z>]$(C_OFF)   roll the API + portal back to the last release'"'"'s previous revision, or that commit'"'"'s image (no build, no migration)\n'
+	@printf '  $(C_GREEN)make rollback-web [DEPLOY=<id>]$(C_OFF)   publish the website deploy the last release replaced\n'
 	@printf '\n$(C_BOLD)Accounts$(C_OFF) $(C_DIM)(live admin API of $(ENVIRONMENT); prompts, then confirms)$(C_OFF)\n'
 	@printf '  $(C_GREEN)make create user$(C_OFF)       a person with their personal profile (optionally joining an existing firm)\n'
 	@printf '  $(C_GREEN)make create business$(C_OFF)   a new firm, then its first person (personal profile + the firm'"'"'s)\n'
@@ -267,7 +268,7 @@ deploy-preview:
 	@scripts/netlify-deploy.sh preview
 
 # Report only (never deploys, never blocks): WD-1, WD-2 and each surface's smoke list on production as it is now.
-# The portal and API are on Cloud Run (server/scripts/deploy.sh), which the gate has no adapter for yet.
+# The portal and API are on Cloud Run: server/scripts/deploy.sh deploys them and runs the gate's phases (MUT-542).
 release-check:
 	@for surface in web portal api; do $(RELEASE_GATE) web mini-crm "$$surface" --check; done
 
@@ -529,9 +530,20 @@ release-full: release-web release-server
 # No preflight: that checks HEAD, and a rollback checks the commit.
 # ---------------------------------------------------------------------------
 
+# MUT-542 (WR-2): every rollback goes through the release gate, which records it and is never blocked.
+# rollback-server: back to the revision the last release's switch saved, or SHA=<sha|api-vX.Y.Z>. The gate runs
+# _rollback-server (deploy.sh's ROLLBACK_TO path, lib/rollback.sh) with RELEASE_GATE_RUN set; run that directly
+# only when the gate itself can't run. DRY_RUN=1 prints what it would do.
 rollback-server:
-	@if [ -z '$(SHA)' ]; then printf 'usage: make rollback-server SHA=<sha|api-vX.Y.Z>\n' >&2; exit 2; fi
+	@$(RELEASE_GATE) rollback mini-crm api $(if $(SHA),--to '$(SHA)') $(if $(DRY_RUN),--dry-run)
+
+_rollback-server:
+	@if [ -z '$(SHA)' ]; then printf 'usage: make _rollback-server SHA=<sha|api-vX.Y.Z>\n' >&2; exit 2; fi
 	@cd server && ROLLBACK_TO='$(SHA)' ./scripts/deploy.sh
+
+# rollback-web: publish the Netlify deploy the last website release replaced, or DEPLOY=<deploy id>; the gate checks it serves.
+rollback-web:
+	@$(RELEASE_GATE) rollback mini-crm web $(if $(DEPLOY),--to '$(DEPLOY)') $(if $(DRY_RUN),--dry-run)
 
 # ---------------------------------------------------------------------------
 

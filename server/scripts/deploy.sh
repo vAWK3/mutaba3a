@@ -30,13 +30,26 @@
 #      touched.
 #   4. terraform apply -var image_tag=<sha>: the service rolls to the new
 #      image with SERVICE_VERSION=<sha>. Everything else is reconciled too.
+#      MUT-542 (WR-1): in two applies once a revision serves. The first keeps
+#      that revision at 100% and starts the new one at 0% under the tag rc;
+#      scripts/smoke.ts and the release gate's rc phase check the rc URL; the
+#      gate's switch phase saves the serving revision for rollback (WR-2); the
+#      second apply sends 100% to the new revision. Terraform asks before each.
 #   5. scripts/smoke.ts against the service URL, API and portal both.
+#
+# MUT-542: the release gate runs at each step (lib/release-gate.sh): preflight
+# before anything builds, db before step 3's migration (MUT-543's backup and
+# clone dry run go there), rc and switch in step 4, post_deploy at the end.
+# Each revision carries the label release-gate=<run>. LEGACY_STACK and
+# PREVIOUS_STACK (the old projects) run no phase and roll in one step, as before.
 #   6. Post-roll data repairs (src/scripts/post-roll.ts) through the proxy
 #      again: idempotent fixes for rows the old revision wrote after step 3's
 #      migration, which a migration's backfill cannot see. Usually 0 rows.
 #
-# Roll back (MUT-347): ROLLBACK_TO=<sha|api-vX.Y.Z> ./scripts/deploy.sh, or
-# make rollback-server SHA=…, rolls back to the image that commit already has.
+# Roll back (MUT-347): make rollback-server (MUT-542: release-gate rollback
+# mini-crm api, to the revision the last release's switch saved) or
+# make rollback-server SHA=…, which runs ROLLBACK_TO=<sha|api-vX.Y.Z> ./scripts/deploy.sh
+# and rolls back to the image that commit already has.
 # No build and no migration; its gates and step matrix are in lib/rollback.sh.
 #
 # Prerequisites (DEPLOYMENT.md §1): gcloud (authenticated), docker daemon
@@ -81,7 +94,10 @@ info() { printf '\033[0;36m[deploy]\033[0m %s\n' "$*"; }
 die()  { printf '\033[0;31m[deploy] %s\033[0m\n' "$*" >&2; exit 1; }
 warn() { printf '\033[0;33m[deploy] %s\033[0m\n' "$*" >&2; }
 need() { command -v "$1" >/dev/null 2>&1 || die "missing tool: $1 ($2)"; }
-cleanup() { if [[ -n "${PROXY_PID}" ]]; then kill "${PROXY_PID}" 2>/dev/null || true; fi; }
+cleanup() {
+  if [[ -n "${PROXY_PID}" ]]; then kill "${PROXY_PID}" 2>/dev/null || true; fi
+  if [[ -n "${GATE_FACTS_DIR:-}" ]]; then rm -rf "${GATE_FACTS_DIR}"; fi
+}
 trap cleanup EXIT
 # MUT-523: deploy.env's GCP_ACCOUNT / GCP_ADC_FILE, for this run only.
 # shellcheck source=lib/gcp-identity.sh
@@ -97,6 +113,8 @@ source "${SERVER_DIR}/scripts/lib/db-checks.sh"
 source "${SERVER_DIR}/scripts/lib/receipt-ocr.sh"
 # shellcheck source=lib/rollback.sh
 source "${SERVER_DIR}/scripts/lib/rollback.sh"
+# shellcheck source=lib/release-gate.sh
+source "${SERVER_DIR}/scripts/lib/release-gate.sh"
 # MUT-487 / MUT-360 / MUT-148 / MUT-359 / MUT-471: the release guards with this release's own terraform arguments; run inside TF_DIR.
 guard_release() {
   guard_project_release "${GCP_PROJECT_ID}"
@@ -128,18 +146,7 @@ start_proxy() {
   PROXY_PID="${DB_PROXY_PID}"
 }
 stop_proxy() { kill "${PROXY_PID}" 2>/dev/null || true; PROXY_PID=""; }
-# Step 4: roll the service to TF_ARGS's image_tag and reconcile everything else. Sets SERVICE_URL and PUBLIC_PORTAL_ORIGIN.
-apply_release() {
-  guard_release
-  pushd "${TF_DIR}" >/dev/null
-  info "applying the full stack at ${SHORT_SHA}"
-  terraform apply "${TF_ARGS[@]}" "${APPROVE[@]+"${APPROVE[@]}"}"
-  SERVICE_URL="$(terraform output -raw service_url 2>/dev/null || true)"
-  # MUT-326: where users reach the portal (the custom domain from config/hosts.json's stage "live" on).
-  PUBLIC_PORTAL_ORIGIN="$(terraform output -raw public_portal_origin 2>/dev/null || true)"
-  popd >/dev/null
-  [[ -n "${SERVICE_URL}" ]] || die "terraform did not create the Cloud Run service (no service_url output); fix the error above and re-run this script — everything already created is kept"
-}
+# Step 4 (apply_release, apply_stack, smoke_url): lib/release-gate.sh, MUT-542.
 # Step 5: smoke the API and portal both (server/src/smoke.ts). An empty EXPECT_ERROR_REPORTING skips that check.
 smoke_release() {
   local expect=()
@@ -169,6 +176,8 @@ fi
 guard_region_release "${GCP_PROJECT_ID}" "${GCP_REGION}" "${TF_DIR}/${TFVARS_FILE}"
 info "stack: project=${GCP_PROJECT_ID} region=${GCP_REGION} bucket=${TF_STATE_BUCKET} LEGACY_STACK=${LEGACY_STACK} PREVIOUS_STACK=${PREVIOUS_STACK} tfvars=${TFVARS_FILE} TF_DATA_DIR=${TF_DATA_DIR}"
 info "identity: $(gcp_identity_summary)"
+# MUT-542: this run's release-gate record id (kept when `release-gate rollback` passed one in).
+gate_init
 
 # MUT-347: a rollback builds nothing and migrates nothing; lib/rollback.sh runs it end to end.
 if [[ -n "${ROLLBACK_TO}" ]]; then
@@ -190,6 +199,9 @@ if [[ "${TREE_DIRTY}" == "true" && -z "${IMAGE_TAG:-}" ]]; then
   die "the repo has uncommitted changes; commit first so the image tag names what you deploy (or pass IMAGE_TAG=)"
 fi
 HEAD_SHA="$(git -C "${REPO_ROOT}" rev-parse HEAD)"
+# MUT-542: the release gate's preflight (WD-1 what serves now, WD-2 no raw deploy call, WD-3 clean local main =
+# HEAD), before anything builds. Blocks only while the gate enforces.
+gate_phase preflight
 
 # MUT-324 (D11): web first. People are asked to accept the terms this release names, so that exact
 # text must already be on the public site. `make release server` also checks it in its preflight,
@@ -334,6 +346,9 @@ pushd "${SERVER_DIR}" >/dev/null
 # 3. Migrate from this machine through the Cloud SQL Auth Proxy
 # ---------------------------------------------------------------------------
 guard_release # the build took minutes: a cutover may have started since step 0
+# MUT-542: the gate's db phase, before anything touches the database. MUT-543 adds WM-1 (an on-demand backup),
+# WM-3 (a dry run on a clone) and WM-4 (contract-after) here; these facts are what it needs.
+gate_phase db "{\"database\":{\"connection\":$(gate_json_string "${SQL_CONNECTION}")},\"migrations\":{\"dir\":\"server/prisma/migrations\"}}"
 start_proxy
 info "running prisma migrate deploy"
 DATABASE_URL="${LOCAL_DATABASE_URL}" npx prisma migrate deploy \
@@ -370,5 +385,8 @@ env "${SCRIPT_SENTRY_ENV[@]}" DATABASE_URL="${LOCAL_DATABASE_URL}" npm run --sil
   || die "post-roll repairs failed; the service IS rolled and healthy. Re-run ./scripts/deploy.sh (every step is idempotent) or 'DATABASE_URL=… npm run post-roll' through 'npm run db:proxy'."
 stop_proxy
 popd >/dev/null
+
+# MUT-542: the gate's post-deploy checks on what serves now (WD-1 its label, WR-3 the production smoke list).
+gate_phase post_deploy
 
 info "done: ${SERVICE_NAME} serves ${SHORT_SHA} at ${SERVICE_URL}"

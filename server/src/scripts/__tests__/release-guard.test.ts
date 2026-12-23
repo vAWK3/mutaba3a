@@ -306,9 +306,13 @@ describe('deploy.sh calls the guard before every step that can move or reopen an
     const guardAt = [...src.matchAll(/^(?:guard_ingress_release "|guard_release(?!\(\))|apply_release$)/gm)].map((m) => m.index ?? -1);
     const bootstrap = src.indexOf('ensure_bootstrap "');
     const migrate = src.indexOf('npx prisma migrate deploy');
-    const applyRelease = /^apply_release\(\) \{\n[\s\S]*?\n\}/m.exec(src)?.[0] ?? '';
+    // MUT-542: apply_release (the two-step roll) and apply_stack, its terraform apply, live in lib/release-gate.sh.
+    const lib = readFileSync(resolve(process.cwd(), 'scripts/lib/release-gate.sh'), 'utf-8');
+    const applyRelease = /^apply_release\(\) \{\n[\s\S]*?\n\}/m.exec(lib)?.[0] ?? '';
+    const applyStack = /^apply_stack\(\) \{\n[\s\S]*?\n\}/m.exec(lib)?.[0] ?? '';
     expect(applyRelease.indexOf('guard_release')).toBeGreaterThan(-1);
-    expect(applyRelease.indexOf('guard_release')).toBeLessThan(applyRelease.indexOf('terraform apply "${TF_ARGS[@]}"'));
+    expect(applyRelease.indexOf('guard_release')).toBeLessThan(applyRelease.indexOf('apply_stack'));
+    expect(applyStack).toContain('terraform apply "${TF_ARGS[@]}"');
     expect(guardAt.length).toBeGreaterThanOrEqual(3);
     expect(guardAt.some((g) => g < bootstrap)).toBe(true);
     expect(guardAt.some((g) => g > bootstrap && g < migrate)).toBe(true);

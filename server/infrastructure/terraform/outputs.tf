@@ -3,6 +3,12 @@ output "service_url" {
   value       = google_cloud_run_v2_service.api.uri
 }
 
+# MUT-542 (WR-1): the URL of the revision tagged rc at 0% (deploy.sh's first apply), or null when there is none.
+output "rc_url" {
+  description = "URL of the new revision while it takes no traffic (tag rc); null after the switch."
+  value       = try(one([for t in google_cloud_run_v2_service.api.traffic_statuses : t.uri if t.tag == "rc"]), null)
+}
+
 output "service_name" {
   value = google_cloud_run_v2_service.api.name
 }
