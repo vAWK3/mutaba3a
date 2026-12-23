@@ -308,6 +308,10 @@ const ISSUING_OPERATIONS = [
   'GET /v1/period-downloads/documents-job',
   // MUT-2008 (ADR-657): repeat schedules, beside documents due.
   'POST /v1/repeat-schedules', 'GET /v1/repeat-schedules', 'GET /v1/repeat-schedules/{scheduleId}', 'PATCH /v1/repeat-schedules/{scheduleId}', 'POST /v1/repeat-schedules/{scheduleId}/pause', 'POST /v1/repeat-schedules/{scheduleId}/resume', 'POST /v1/repeat-schedules/{scheduleId}/end', 'POST /v1/repeat-schedules/{scheduleId}/skip', 'GET /v1/repeat-schedules/{scheduleId}/issue-start', 'GET /v1/issued-documents/{documentId}/repeat',
+  // MUT-1515..1517 (ADR-743): a profile's budgets (BUDGET).
+  'GET /v1/profile/fiscal-year', 'PUT /v1/profile/fiscal-year', 'GET /v1/budgets', 'POST /v1/budgets', 'GET /v1/budgets/suggestions', 'GET /v1/budgets/question-sets', 'GET /v1/budgets/glimpse',
+  'GET /v1/budgets/{budgetId}', 'DELETE /v1/budgets/{budgetId}', 'POST /v1/budgets/{budgetId}/approve', 'POST /v1/budgets/{budgetId}/unapprove', 'POST /v1/budgets/{budgetId}/lines', 'GET /v1/budgets/{budgetId}/month/{month}',
+  'GET /v1/budget-lines/{lineId}', 'PATCH /v1/budget-lines/{lineId}', 'POST /v1/budget-lines/remove', 'POST /v1/budget-lines/restore',
   // MUT-2007 (ADR-649): saved items, per profile (SAVED_ITEMS).
   'GET /v1/saved-items', 'POST /v1/saved-items', 'PATCH /v1/saved-items/{itemId}', 'POST /v1/saved-items/{itemId}/archive', 'POST /v1/saved-items/{itemId}/restore',
   // MUT-2006 (ADR-630 d7): customer reminders (CUSTOMER_REMINDERS).
@@ -449,6 +453,8 @@ const ACCOUNTANT_OPERATIONS = [
   'GET /v1/threads/{id}/files/{fileId}/download',
   'GET /v1/threads/{id}/file-sources',
   'POST /v1/threads/{id}/files/from-source',
+  // MUT-1563 (ADR-747): questions about one record; the accountant's behind a live grant, the owner's own.
+  'GET /v1/inquiries', 'GET /v1/clients/{profileId}/inquiries', 'POST /v1/clients/{profileId}/inquiries', 'POST /v1/clients/{profileId}/inquiries/{id}/close',
   'POST /v1/me/accountant-message-blocks/{accountantUserId}',
   'DELETE /v1/me/accountant-message-blocks/{accountantUserId}',
   'GET /v1/clients/threads',
@@ -1098,6 +1104,8 @@ const scopedKeys: string[] = [];
 
 beforeAll(async () => {
   app = createApp({
+    // MUT-1563: the question routes mounted, so they are walked too (dark they answer 404 before authentication).
+    documentInquiries: true,
     // MUT-1443: cheques mounted, so their routes are walked too.
     cheques: true,
     // MUT-1800: supplier credits mounted, so their routes are walked too (dark they answer 404 before authentication).

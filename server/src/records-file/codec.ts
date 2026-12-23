@@ -25,13 +25,15 @@ export const SNAPSHOT_FIELDS: readonly (keyof LocalSnapshotMaps)[] = [
   'cheques',
   // MUT-1456 (format 46)
   'groupProjects',
+  // MUT-1515 (format 47)
+  'budgets', 'budgetLines', 'budgetLineChanges', 'budgetSettings',
 ];
 
 /**
  * The format a field first appeared in. A file older than that has no such map and still restores (the local-mode
  * migrations add it empty); every other field must be present in every file.
  */
-export const SNAPSHOT_FIELD_SINCE: Partial<Record<keyof LocalSnapshotMaps, number>> = { vendors: 6, vendorNames: 6, refunds: 22, paymentAccounts: 31, cheques: 33, groupProjects: 46 };
+export const SNAPSHOT_FIELD_SINCE: Partial<Record<keyof LocalSnapshotMaps, number>> = { vendors: 6, vendorNames: 6, refunds: 22, paymentAccounts: 31, cheques: 33, groupProjects: 46, budgets: 47, budgetLines: 47, budgetLineChanges: 47, budgetSettings: 47 };
 
 /** The fields a file of `formatVersion` must carry; a missing one is refused, never half-restored. */
 export function requiredSnapshotFields(formatVersion: number): readonly (keyof LocalSnapshotMaps)[] {

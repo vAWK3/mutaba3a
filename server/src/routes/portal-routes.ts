@@ -1,3 +1,4 @@
+import { budgetRoutes, type BudgetRouteDeps } from './budgets.js';
 import type { SealedIdVault } from '../pii/sealed-id.js';
 import type { ServerEvents } from '../analytics/server-events.js';
 import { issuedDocumentNoteRoutes } from './issued-document-notes.js';
@@ -9,6 +10,7 @@ import type { OpenAPIHono } from '@hono/zod-openapi';
 import type { AppEnv } from '../auth/middleware.js';
 import type { LedgerClose } from '../general-ledger/close-gate.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
+import type { RateLimiter } from '../rate-limit.js';
 import type { CachedFxRates } from '../fx-rates.js';
 import type { Logger } from '../logger.js';
 import type { LedgerStore } from '../repositories/ports.js';
@@ -67,6 +69,8 @@ export interface PortalRouteDependencies {
   ocr?: OcrClient | null;
   /** MUT-569: the uniform file's software fields (config); absent = the placeholders. */
   uniformFileSoftware?: UniformFileHouse | null;
+  /** MUT-818: the per-person budget for starting a receipt upload on an expense; absent signed out (the device has no server to budget). */
+  receiptUploadLimiter?: RateLimiter;
   attachments: { storage: AttachmentStorage | null; urlTtlSeconds: number; /** MUT-56: false only in the signed-out portal (no scanner; files never leave the device). */ scanning?: boolean };
   fxRates: CachedFxRates | null;
   /** MUT-324: the terms /v1/me reports; null where none apply (the portal's signed-out mode). */
@@ -104,6 +108,9 @@ export interface PortalRouteDependencies {
   identityVault?: SealedIdVault | null;
   /** MUT-2322: the API's own events (archiving a customer ends its collections). Absent signed out, which has no collections. */
   serverEvents?: ServerEvents;
+  /** MUT-1515: the owners' bell when someone else prepared a budget. Absent signed out. */
+  budgetReady?: BudgetRouteDeps['budgetReady'];
+  budgetOfficeName?: BudgetRouteDeps['officeName'];
 }
 
 export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => OpenAPIHono<AppEnv>> = [
@@ -115,7 +122,7 @@ export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => Ope
   (deps) => paymentRoutes(deps.store),
   (deps) => summaryRoutes(deps.store, deps.fxRates, deps.logger ?? null),
   (deps) => attachmentRoutes(deps.store, deps.attachments),
-  (deps) => expenseRoutes(deps.store, { ...deps.attachments, receiptsLibrary: deps.receiptsLibrary, metering: deps.metering ?? false }),
+  (deps) => expenseRoutes(deps.store, { ...deps.attachments, receiptsLibrary: deps.receiptsLibrary, metering: deps.metering ?? false, ...(deps.receiptUploadLimiter ? { uploadLimiter: deps.receiptUploadLimiter } : {}) }),
   (deps) => expenseCategoryRoutes(deps.store),
   (deps) => vendorRoutes(deps.store),
   // MUT-1990: the Suppliers list (vendors with their expense counts).
@@ -139,6 +146,8 @@ export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => Ope
   // MUT-2178: a To-review file onto an issued document, and the Link to… picker's read.
   (deps) => paperLinkRoutes(deps.store, deps.attachments, deps.receiptsLibrary),
   (deps) => fxRateRoutes(deps.fxRates),
+  // MUT-1515 (epic MUT-1513, ADR-743): budgets, behind BUDGET.
+  (deps) => budgetRoutes(deps.store, { fxRates: deps.fxRates, budgetReady: deps.budgetReady, officeName: deps.budgetOfficeName }),
   (deps) => profileRoutes(deps.store),
   // MUT-596: who is on the profile, read-only (a Malafat firm's seats).
   (deps) => memberRoutes(deps.store),

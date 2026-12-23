@@ -11,7 +11,9 @@ import { CLIENT_NOTICE_WINDOW_MS, clientNoticePlan, type NoticePlan } from './ki
 import { checkNotBlocked, checkRate, checkStarterCadence, startsConversation, type ThreadLimiters } from './kinds/accountant-rules.js';
 import type { ThreadEvents } from './kinds/events.js';
 import type { ThreadAccess, ThreadSide } from './kinds/policy.js';
-import { ThreadFileUnavailable, type ConversationThreadRecord, type SupportChannel, type SupportMessageRecord } from './records.js';
+import { DOCUMENT_INQUIRY_POLICY } from './kinds/document-inquiry.js';
+import type { ThreadKindPolicy } from './kinds/policy.js';
+import { InquiryClosed, ThreadFileUnavailable, type ConversationKind, type InquiryAnswer, type InquiryReason, type ConversationThreadRecord, type SupportChannel, type SupportMessageRecord } from './records.js';
 
 /**
  * MUT-1711 (MUT-1427 S1, ADR-508): the conversation service, the generalised open / write / read of the support thread
@@ -45,7 +47,14 @@ export interface ThreadDeps {
   limiters: ThreadLimiters;
   events: ThreadEvents;
   logger: Pick<Logger, 'info'>;
+  /** MUT-1563 (DOCUMENT_INQUIRIES): absent = off, and a document inquiry is nobody's (404). */
+  inquiries?: boolean;
 }
+
+/** One policy per kind; a kind with none is 404. */
+const POLICIES: Partial<Record<ConversationKind, ThreadKindPolicy<ConversationThreadRecord, ResolverDeps>>> = { accountant: ACCOUNTANT_POLICY, document_inquiry: DOCUMENT_INQUIRY_POLICY };
+
+export const inquiryClosed = () => new ApiError('INQUIRY_CLOSED', 'This question is closed');
 
 export interface WriteResult {
   thread: ConversationThreadRecord;
@@ -57,7 +66,8 @@ export interface WriteResult {
 /** The caller's access to a conversation, or 404 (not one, or not theirs). */
 export async function conversationAccess(deps: ThreadDeps, threadId: string, userId: string, now: Date): Promise<{ thread: ConversationThreadRecord; access: ThreadAccess }> {
   const thread = await deps.store.support.getConversation(threadId);
-  const access = thread && thread.kind === 'accountant' ? await ACCOUNTANT_POLICY.access(deps.resolver, thread, userId, now) : null;
+  const policy = thread && (thread.kind !== 'document_inquiry' || deps.inquiries) ? POLICIES[thread.kind] : undefined;
+  const access = thread && policy ? await policy.access(deps.resolver, thread, userId, now) : null;
   if (!thread || !access) throw new ApiError('NOT_FOUND', 'Not found');
   return { thread, access };
 }
@@ -66,7 +76,7 @@ export async function conversationAccess(deps: ThreadDeps, threadId: string, use
 export async function openPairThread(deps: ThreadDeps, input: { accountantUserId: string; organizationId: string; locale: UserLocale; channel: SupportChannel; now: Date; requestId: string | null }): Promise<{ thread: ConversationThreadRecord; created: boolean }> {
   if (!(await accountantSideOf(deps.resolver, input.organizationId, input.now)).includes(input.accountantUserId)) throw new ApiError('NOT_FOUND', 'Not found');
   const opened = await deps.store.support.pairThread({ organizationId: input.organizationId, counterpartyUserId: input.accountantUserId, locale: input.locale, channel: input.channel, at: input.now });
-  if (opened.created) await audit(deps, opened.thread, { action: 'thread.created', actorId: input.accountantUserId, requestId: input.requestId, metadata: { kind: 'accountant' } });
+  if (opened.created) await recordThreadAudit(deps, opened.thread, { action: 'thread.created', actorId: input.accountantUserId, requestId: input.requestId, metadata: { kind: 'accountant' } });
   return opened;
 }
 
@@ -96,7 +106,7 @@ export async function clientOpensThread(deps: ThreadDeps, input: { userId: strin
   const grant = (await deps.resolver.store.accountantGrants.listByOrganization(input.organizationId)).find((g) => g.id === input.grantId && g.status === 'ACTIVE' && g.accountantUserId !== null);
   if (!grant || !(await accountantSideOf(deps.resolver, input.organizationId, input.now)).includes(grant.accountantUserId!)) throw notFound();
   const opened = await deps.store.support.pairThread({ organizationId: input.organizationId, counterpartyUserId: grant.accountantUserId!, locale: input.locale, channel: input.channel, at: input.now });
-  if (opened.created) await audit(deps, opened.thread, { action: 'thread.created', actorId: input.userId, requestId: input.requestId, metadata: { kind: 'accountant', by: 'client' } });
+  if (opened.created) await recordThreadAudit(deps, opened.thread, { action: 'thread.created', actorId: input.userId, requestId: input.requestId, metadata: { kind: 'accountant', by: 'client' } });
   return opened;
 }
 
@@ -118,6 +128,10 @@ export interface WriteInput {
   retryAfter: (seconds: number) => void;
   help?: AskForHelp;
   fileId?: string | undefined;
+  /** MUT-1563, in a document inquiry: the reasons an ask adds, the client's one-tap answer, the receipt the file became. */
+  reasons?: readonly InquiryReason[];
+  answerCode?: InquiryAnswer | undefined;
+  filedReceiptId?: string | undefined;
 }
 
 export async function writeInThread(
@@ -127,6 +141,7 @@ export async function writeInThread(
   input: WriteInput,
 ): Promise<WriteResult> {
   if (access.write === 'ended') throw new ApiError('THREAD_ENDED', 'This conversation has ended');
+  if (thread.closedAt) throw inquiryClosed();
   return access.side === 'accountant' ? accountantWrites(deps, thread, input) : clientWrites(deps, thread, input);
 }
 
@@ -134,30 +149,42 @@ async function accountantWrites(deps: ThreadDeps, thread: ConversationThreadReco
   const owners = await clientSideOf(deps.resolver, thread.organizationId);
   await checkNotBlocked(deps.resolver.store, input.userId, owners);
   await checkRate(deps.limiters, thread.id, 'accountant', input.now, input.retryAfter);
-  if (startsConversation(await deps.store.support.messages(thread.id, { includeNotes: false }))) {
+  // ADR-747 d5: questions about records are exempt from the cadence; the monthly cap counts them instead.
+  if (thread.kind !== 'document_inquiry' && startsConversation(await deps.store.support.messages(thread.id, { includeNotes: false }))) {
     await checkStarterCadence(deps.store, { accountantUserId: input.userId, organizationId: thread.organizationId, now: input.now });
   }
   const author = await deps.resolver.store.users.getById(input.userId);
-  const written = await append(deps, thread, { authorKind: 'accountant', authorUserId: input.userId, authorName: (author?.displayName ?? '').slice(0, 120), body: input.body, now: input.now, fileId: input.fileId });
+  const written = await append(deps, thread, { authorKind: 'accountant', authorUserId: input.userId, authorName: (author?.displayName ?? '').slice(0, 120), body: input.body, now: input.now, fileId: input.fileId, reasons: input.reasons });
+  const deferredUntil = await noticeOwners(deps, thread, written.message.id, input.userId, input.now, input.reasons !== undefined);
+  await finish(deps, written, { side: 'accountant', actorId: input.userId, requestId: input.requestId, deferred: deferredUntil !== null, fileId: input.fileId });
+  return { ...written, deferredUntil };
+}
+
+/**
+ * The owners' delivery rows for an accountant's message; answers when their push and email go (null: now, or none).
+ * `quietFollowUp` (MUT-1563: another reason on an open question): no push or email on a channel that carried this thread's
+ * last one within 15 minutes.
+ */
+export async function noticeOwners(deps: ThreadDeps, thread: ConversationThreadRecord, messageId: string, accountantUserId: string, now: Date, quietFollowUp = false): Promise<Date | null> {
+  const input = { userId: accountantUserId, now };
   // The owners' channels, exactly as a broadcast decides them for this accountant now (no template: no text to fill).
   const [book] = await resolveBooks(deps.resolver, [thread.organizationId], { accountantUserId: input.userId, bodies: null, sendAt: input.now, now: input.now });
   // MUT-1814: an owner who is also on the accountant side (the writer, another accountant) gets the app row only.
   const staff = await accountantStaffOf(deps.resolver, thread.organizationId);
   staff.add(input.userId);
-  const rows: NewThreadDelivery[] = (book?.owners ?? []).flatMap((owner) => clientChannelsOnly(owner.channels, staff.has(owner.userId)).map((p) => ({ messageId: written.message.id, recipientUserId: owner.userId, channel: p.channel, status: p.status, reason: p.reason, notBefore: p.notBefore })));
+  const covered = new Map(await Promise.all((quietFollowUp ? (book?.owners ?? []) : []).map(async (owner) => [owner.userId, await deps.store.accountantMessages.coveredNotices({ threadId: thread.id, recipientUserId: owner.userId, since: new Date(now.getTime() - CLIENT_NOTICE_WINDOW_MS) })] as const)));
+  const rows: NewThreadDelivery[] = (book?.owners ?? []).flatMap((owner) => clientChannelsOnly(owner.channels, staff.has(owner.userId)).filter((p) => (p.channel !== 'PUSH' && p.channel !== 'EMAIL') || !covered.get(owner.userId)?.has(p.channel)).map((p) => ({ messageId, recipientUserId: owner.userId, channel: p.channel, status: p.status, reason: p.reason, notBefore: p.notBefore })));
   await deps.store.accountantMessages.recordDeliveries(rows, input.now);
   const waits = rows.filter((r) => r.status === 'PENDING' && r.notBefore !== null).map((r) => r.notBefore!.getTime());
-  const deferredUntil = waits.length > 0 ? new Date(Math.min(...waits)) : null;
-  await finish(deps, written, { side: 'accountant', actorId: input.userId, requestId: input.requestId, deferred: deferredUntil !== null, fileId: input.fileId });
-  return { ...written, deferredUntil };
+  return waits.length > 0 ? new Date(Math.min(...waits)) : null;
 }
 
 async function clientWrites(deps: ThreadDeps, thread: ConversationThreadRecord, input: WriteInput): Promise<WriteResult> {
   await checkRate(deps.limiters, thread.id, 'client', input.now, input.retryAfter);
-  const written = await append(deps, thread, { authorKind: 'person', authorUserId: input.userId, authorName: null, body: input.body, now: input.now, fileId: input.fileId });
+  const written = await append(deps, thread, { authorKind: 'person', authorUserId: input.userId, authorName: null, body: input.body, now: input.now, fileId: input.fileId, answerCode: input.answerCode, filedReceiptId: input.filedReceiptId });
   // MUT-1732: the accountant gets the app row, and push and mail at most once per 15 minutes per conversation, not in quiet hours.
   // MUT-1550: an office's client reaches its account manager, else the office owners; otherwise the conversation's accountant.
-  const routed = (await routedSideOf(deps.resolver, thread.organizationId, input.now)).filter((r) => r.to !== 'holder' || r.userId === thread.counterpartyUserId);
+  const routed = (await routedSideOf(deps.resolver, thread.organizationId, input.now)).filter((r) => r.to !== 'holder' || r.userId === thread.counterpartyUserId || thread.kind === 'document_inquiry');
   const side = routed.map((r) => r.userId);
   for (const r of routed) deps.events.routed?.({ kind: 'message_reply', to: r.to });
   const plans = await Promise.all(side.map(async (recipientUserId) => ({ recipientUserId, plan: await noticePlanFor(deps, thread.id, recipientUserId, input.now, input.help !== undefined) })));
@@ -191,16 +218,17 @@ async function noticePlanFor(deps: ThreadDeps, threadId: string, recipientUserId
   return clientNoticePlan(facts, now, nextSendableAt(now), covered, urgent);
 }
 
-async function append(deps: ThreadDeps, thread: ConversationThreadRecord, input: { authorKind: 'accountant' | 'person'; authorUserId: string; authorName: string | null; body: string; now: Date; fileId: string | undefined }) {
+async function append(deps: ThreadDeps, thread: ConversationThreadRecord, input: { authorKind: 'accountant' | 'person'; authorUserId: string; authorName: string | null; body: string; now: Date; fileId: string | undefined; reasons?: readonly InquiryReason[] | undefined; answerCode?: InquiryAnswer | undefined; filedReceiptId?: string | undefined }) {
   const written = await deps.store.support
     .appendConversationMessage({
       threadId: thread.id,
-      message: { authorKind: input.authorKind, authorUserId: input.authorUserId, kind: 'message', body: input.body, draftUsed: false, authorName: input.authorName, sendId: null, createdAt: input.now },
+      message: { authorKind: input.authorKind, authorUserId: input.authorUserId, kind: 'message', body: input.body, draftUsed: false, authorName: input.authorName, sendId: null, ...(input.reasons ? { reasons: [...input.reasons] } : {}), ...(input.answerCode ? { answerCode: input.answerCode } : {}), ...(input.filedReceiptId ? { filedReceiptId: input.filedReceiptId } : {}), createdAt: input.now },
       writerUserId: input.authorUserId,
       fileId: input.fileId,
     })
     // A file that is not this person's READY, unsent file of this thread: nothing was written; not found, as a stranger's is.
     .catch((err: unknown) => {
+      if (err instanceof InquiryClosed) throw inquiryClosed();
       if (err instanceof ThreadFileUnavailable) throw new ApiError('NOT_FOUND', 'Not found');
       throw err;
     });
@@ -210,9 +238,9 @@ async function append(deps: ThreadDeps, thread: ConversationThreadRecord, input:
 
 async function finish(deps: ThreadDeps, written: { thread: ConversationThreadRecord; message: SupportMessageRecord }, input: { side: ThreadSide; actorId: string; requestId: string | null; deferred: boolean; fileId?: string | undefined; help?: AskForHelp }): Promise<void> {
   // MUT-1952: an Ask for help names the refusal's code and the request that was refused (ids and codes only, never the text).
-  await audit(deps, written.thread, { action: 'thread.message', actorId: input.actorId, requestId: input.requestId, metadata: { senderKind: input.side, messageId: written.message.id, ...(input.help ? { askForHelp: 'true', errorCode: input.help.code, ...(input.help.requestId ? { refusedRequestId: input.help.requestId } : {}) } : {}) } });
+  await recordThreadAudit(deps, written.thread, { action: 'thread.message', actorId: input.actorId, requestId: input.requestId, metadata: { senderKind: input.side, messageId: written.message.id, ...(input.help ? { askForHelp: 'true', errorCode: input.help.code, ...(input.help.requestId ? { refusedRequestId: input.help.requestId } : {}) } : {}) } });
   // MUT-1714: a message with a file: ids only, never the file's name.
-  if (input.fileId) await audit(deps, written.thread, { action: 'thread.attachment', actorId: input.actorId, requestId: input.requestId, metadata: { threadId: written.thread.id, messageId: written.message.id, fileId: input.fileId } });
+  if (input.fileId) await recordThreadAudit(deps, written.thread, { action: 'thread.attachment', actorId: input.actorId, requestId: input.requestId, metadata: { threadId: written.thread.id, messageId: written.message.id, fileId: input.fileId } });
   deps.events.message({ from: input.side, deferred: input.deferred });
 }
 
@@ -221,7 +249,7 @@ export async function markThreadSeen(deps: ThreadDeps, thread: ConversationThrea
   await deps.store.support.markRead({ threadId: thread.id, userId, at: now });
 }
 
-async function audit(deps: ThreadDeps, thread: ConversationThreadRecord, input: { action: string; actorId: string; requestId: string | null; metadata: Record<string, string> }): Promise<void> {
+export async function recordThreadAudit(deps: ThreadDeps, thread: ConversationThreadRecord, input: { action: string; actorId: string; requestId: string | null; metadata: Record<string, string> }): Promise<void> {
   await deps.store.audit.append({ organizationId: thread.organizationId, actorType: 'USER', actorId: input.actorId, action: input.action, entityType: 'support_thread', entityId: thread.id, metadata: input.metadata, requestId: input.requestId });
 }
 

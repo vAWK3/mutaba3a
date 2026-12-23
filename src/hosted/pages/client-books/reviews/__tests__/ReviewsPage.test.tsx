@@ -3,6 +3,10 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, type Handler, type StubRequest } from '../../../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../../../i18n/HostedLanguageProvider';
 
+/** The list answers without what only the item's own page reads. */
+const DETAIL_ONLY = ['contextUrl', 'options', 'versions', 'decisions', 'notes'];
+const listRow = (item: object) => Object.fromEntries(Object.entries(item).filter(([key]) => !DETAIL_ONLY.includes(key)));
+
 const { trackPortal } = vi.hoisted(() => ({ trackPortal: vi.fn(async () => {}) }));
 vi.mock('../../../../analytics/portalAnalytics', async (original) => ({ ...(await original<typeof import('../../../../analytics/portalAnalytics')>()), trackPortal }));
 
@@ -61,7 +65,7 @@ function portal(path: string, opts: { reviewer?: boolean; routes?: Record<string
     ...emptyProfileRoutes(),
     'GET /v1/billing': () => ok({ configured: false }),
     'GET /v1/clients': () => ok({ items: [] }),
-    'GET /v1/reviews': (r) => ok({ items: r.url.searchParams.get('status') === 'done' ? [] : [question, content, meeting].map(({ contextUrl: _c, options: _o, versions: _v, decisions: _d, notes: _n, ...s }) => s), nextCursor: null }),
+    'GET /v1/reviews': (r) => ok({ items: r.url.searchParams.get('status') === 'done' ? [] : [question, content, meeting].map(listRow), nextCursor: null }),
     [`GET /v1/reviews/${Q}`]: () => ok(question),
     [`GET /v1/reviews/${C}`]: () => ok(content),
     [`GET /v1/reviews/${M}`]: () => ok(meeting),

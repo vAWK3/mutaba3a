@@ -1,3 +1,4 @@
+import { QuestionMark } from '../../inquiries/QuestionMark';
 import { Badge } from '../../../components/ui/Badge';
 import { useLanguage } from '../../../lib/i18n/core';
 import { stateLabel } from '../../components/stateLabel';
@@ -62,7 +63,7 @@ export function IncomeDocumentRow({ row, showClient, onOpen, children }: IncomeD
   const cells = (
     <>
       <span className="hp-idoc-doc">
-        <span>{row.entry ? <bdi dir="auto">{row.entry.title || row.number}</bdi> : name(row.docType!, row.number)}</span>
+        <span>{row.entry ? <bdi dir="auto">{row.entry.title || row.number}</bdi> : name(row.docType!, row.number)}<QuestionMark inquiry={row.question} side="client" /></span>
         {row.paidBy.length > 0 && (
           <span className="hp-idoc-paidby" data-testid="income-document-paidby">
             {row.paidBy.map((p) => name(p.docType, p.number)).join(' · ')}

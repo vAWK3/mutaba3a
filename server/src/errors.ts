@@ -248,6 +248,8 @@ export const ERROR_CODES = {
   SUPPORT_OUTCOME_REQUIRED: 409,
   /** MUT-1711 (ADR-508): the accountant's access to this profile ended; its conversation is read-only for the client. */
   THREAD_ENDED: 409,
+  /** MUT-1563 (ADR-747): the document inquiry was closed; the accountant asks again instead. */
+  INQUIRY_CLOSED: 409,
   /** MUT-2258 (ADR-661): the review item is closed; its record stays readable. */
   REVIEW_CLOSED: 409,
   /** MUT-2258: the decision names a version that is not the item's latest sent one (a newer version came in). */

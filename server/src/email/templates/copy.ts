@@ -1,3 +1,4 @@
+import { inquiryRecord, reasonLabel, shortDate } from '../../support/inquiry-words.js';
 import { DOC_TYPE_TITLES } from '../../issuing/labels.js';
 import type { IssuedDocType } from '../../issuing/types.js';
 import type { UserLocale } from '../../repositories/ports.js';
@@ -2478,6 +2479,32 @@ const clientMessage: Copy<'client-message'> = {
 };
 
 /**
+ * MUT-1563 (epic MUT-1561, copy deck ux.md §5; Hebrew draft until MUT-689): the accountant asks about one record. The
+ * record as it was when asked and the reason chips; the accountant's own line stays in the app. One button to the record.
+ */
+const inquiryMail =
+  (locale: UserLocale, words: { subject: (sender: string, record: string) => string; generic: string; open: { expense: string; other: string } }) =>
+  ({ senderName, record, reasons, link, offLink }: TemplateVars['document-inquiry']) => {
+    const sender = locale === 'en' ? nameOr(senderName, words.generic) : rtlNameOr(senderName, words.generic);
+    const subject = words.subject(sender, inquiryRecord(locale, record));
+    const party = record.party ? (locale === 'en' ? record.party : isolate(record.party)) : null;
+    const line = [party, shortDate(locale, record.date)].filter(Boolean).join(' · ');
+    return {
+      subject,
+      preheader: line,
+      headline: subject,
+      intro: [[line], ...reasons.map((r) => [reasonLabel(locale, r, record)])],
+      action: { label: record.kind === 'expense' ? words.open.expense : words.open.other, href: link },
+      optOut: categoryOptOut(locale, offLink),
+    };
+  };
+const documentInquiry: Copy<'document-inquiry'> = {
+  ar: inquiryMail('ar', { subject: (s, r) => `سؤال من ${s} عن ${r}`, generic: 'محاسبك', open: { expense: 'فتح المصروف', other: 'فتح السؤال' } }),
+  en: inquiryMail('en', { subject: (s, r) => `A question from ${s} about ${r}`, generic: 'your accountant', open: { expense: 'Open expense', other: 'Open the question' } }),
+  he: inquiryMail('he', { subject: (s, r) => `שאלה מ־${s} על ${r}`, generic: 'רואה החשבון', open: { expense: 'פתיחת ההוצאה', other: 'פתיחת השאלה' } }),
+};
+
+/**
  * MUT-1435 (epic MUT-1400): an issued document sent to a customer, as a link to its PDF. DRAFT Arabic and Hebrew: both wait
  * for the copy pass (docs/i18n/arabic-copy.md). The subject names the document and the business, never an amount. A
  * transactional mail to a customer: no opt-out line.
@@ -2804,6 +2831,7 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'receipt-email-gmail-confirm': receiptEmailGmailConfirm,
   'accountant-message': accountantMessage,
   'client-message': clientMessage,
+  'document-inquiry': documentInquiry,
   'issued-document': issuedDocument,
   // MUT-1104: one body builder for the six stages (pilot-end-copy.ts).
   'pilot-end-d30': { en: (v) => pilotEndBody('d30', v, 'en'), ar: (v) => pilotEndBody('d30', v, 'ar'), he: (v) => pilotEndBody('d30', v, 'he') },

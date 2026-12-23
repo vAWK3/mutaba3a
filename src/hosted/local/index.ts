@@ -63,7 +63,7 @@ async function boot(): Promise<LocalBackend> {
   const fxRates = new CachedFxRates({ source: new PublicFxRateSource(), ttlMs: LOCAL_FX_TTL_MS, now });
   // MUT-1853: tax details required signed out follow VITE_TAX_DETAILS_REQUIRED (set with the server's TAX_DETAILS_REQUIRED).
   // MUT-1578: the business's details signed out follow the build's flag (VITE_BUSINESS_DETAILS, set with the server's BUSINESS_DETAILS).
-  const app = createLocalApp({ store, now, attachments, fxRates, businessDetails: (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_BUSINESS_DETAILS === 'true', cheques: (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_CHEQUES === 'true', paymentLines: (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_PAYMENT_LINES === 'true', taxDetailsRequired: (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_TAX_DETAILS_REQUIRED === 'true', projectsV2: projectsSignedOut() });
+  const app = createLocalApp({ store, now, attachments, fxRates, businessDetails: (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_BUSINESS_DETAILS === 'true', cheques: (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_CHEQUES === 'true', paymentLines: (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_PAYMENT_LINES === 'true', taxDetailsRequired: (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_TAX_DETAILS_REQUIRED === 'true', projectsV2: projectsSignedOut(), budget: (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_BUDGET === 'true' });
   const transport = createLocalTransport({ app, store, persistence, lock, now, removals: attachments });
   let persistRequested = false;
 
@@ -173,11 +173,14 @@ function withBearer(headers: Headers, token: string): Headers {
 }
 
 function readsFxRates(request: Request): boolean {
-  return request.method === 'GET' && FX_RATE_READERS.has(new URL(request.url).pathname);
+  const { pathname } = new URL(request.url);
+  return request.method === 'GET' && (FX_RATE_READERS.has(pathname) || BUDGET_MONTH.test(pathname));
 }
 
 /** The local routes that read reference rates, the ones `send` warms outside the lock. */
 const FX_RATE_READERS: ReadonlySet<string> = new Set(['/v1/fx-rates', '/v1/summaries/verdict']);
+/** MUT-1517: a budget's month converts its totals. */
+const BUDGET_MONTH = /^\/v1\/budgets\/[^/]+\/month\/[^/]+$/;
 
 function isWrite(method: string): boolean {
   return method !== 'GET' && method !== 'HEAD';

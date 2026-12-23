@@ -191,7 +191,7 @@ export const parseExpensesPage = (raw: Raw): ExpensesPageSearch => ({ ...parseEx
  * receipts wait, else Receipts. Receipts is the expenses list, `?layout=grid` its receipts gallery (MUT-1331). Each view
  * keeps the search of the list it was: the gallery's, the bills', the expenses' with their drawers.
  */
-export const EXPENSE_VIEWS = ['review', 'documents', 'bills', 'receipts', 'needs', 'clear'] as const;
+export const EXPENSE_VIEWS = ['review', 'documents', 'bills', 'receipts', 'needs', 'clear', 'categories'] as const;
 export type ExpenseView = (typeof EXPENSE_VIEWS)[number];
 export const EXPENSE_LAYOUTS = ['grid'] as const;
 
@@ -199,10 +199,11 @@ export const EXPENSE_LAYOUTS = ['grid'] as const;
 export const EXPENSE_DOC_STATES = ['all', 'to-pay', 'paid'] as const;
 export type ExpenseDocState = (typeof EXPENSE_DOC_STATES)[number];
 
-export type ExpensesViewSearch = { view?: ExpenseView; layout?: 'grid'; state?: ExpenseDocState } & ExpensesPageSearch & ReceiptsPageSearch & BillsPageSearch;
+export type ExpensesViewSearch = { view?: ExpenseView; layout?: 'grid'; state?: ExpenseDocState; /** MUT-1519: By category's month. */ month?: string } & ExpensesPageSearch & ReceiptsPageSearch & BillsPageSearch;
 export function parseExpensesViewPage(raw: Raw): ExpensesViewSearch {
   const view = oneOf(raw.view, EXPENSE_VIEWS);
   const layout = oneOf(raw.layout, EXPENSE_LAYOUTS);
+  if (view === 'categories') return compact({ view, month: typeof raw.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(raw.month) ? raw.month : undefined }) as ExpensesViewSearch;
   const own =
     view === 'bills'
       ? parseBillsPage(raw)
@@ -677,6 +678,8 @@ export interface ProfileDrawerSearch {
   talk?: string;
   /** MUT-1712: the client's conversations on one profile (`?talks=<profileId>`), the list when there are 2+ accountants. */
   talks?: string;
+  /** MUT-2439: a question about a record (`?inquiry=<threadId>`), the mail's and the lists' address; it goes on to the record. */
+  inquiry?: string;
   /** MUT-2002 (MUT-1425 R2): an accountant's connection request in its accept drawer (`?request=<id>`), over any page; the push and the mail land here. */
   request?: string;
   /**
@@ -700,7 +703,7 @@ export interface ProfileDrawerSearch {
   /** MUT-2324: `?chase=<customerId>:<currency>`, the collections chase drawer. */
   chase?: string;
 }
-export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'issueDocument', 'addInvoices', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'businessDetails', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'help', 'askFeature', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'askSubject', 'thread', 'talk', 'talks', 'request', 'chase'] as const;
+export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'issueDocument', 'addInvoices', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'businessDetails', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'help', 'askFeature', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'askSubject', 'thread', 'talk', 'talks', 'inquiry', 'request', 'chase'] as const;
 
 /** MUT-1384: the server's support categories (server/src/support/priority.ts), for `?askCategory=`. */
 const SUPPORT_CATEGORY_KEYS = ['signin', 'money', 'tax_authority', 'security', 'how_to', 'billing', 'idea', 'other'] as const;
@@ -818,6 +821,7 @@ export const parseProfileDrawer = (raw: Raw): ProfileDrawerSearch =>
     thread: id(raw.thread),
     talk: id(raw.talk),
     talks: id(raw.talks),
+    inquiry: id(raw.inquiry),
     request: id(raw.request),
     chase: typeof raw.chase === 'string' && /^[0-9a-f-]{36}:[A-Z]{3}$/i.test(raw.chase) ? raw.chase : undefined,
     step: raw.step === 'subscribe' || raw.step === 'welcome' || raw.step === 'switch' || raw.step === 'cancel' || raw.step === 'change' ? raw.step : undefined,

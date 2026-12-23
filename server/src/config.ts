@@ -515,6 +515,11 @@ const envSchema = z.object({
    */
   PROJECTS_V2: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1563 (epic MUT-1561, ADR-747): the accountant's questions about one record. On (with ACCOUNTANT_MESSAGES), /v1/me
+   * names `document_inquiries`, the inquiry routes answer and list rows carry `openInquiry`. Off (the default): 404.
+   */
+  DOCUMENT_INQUIRIES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1606 (plan mut-1580-1578, ADR-488): the business's details. On, /v1/me names `business_details`, a profile takes
    * and returns `customersPayByTransfer` (and a new one its printed `transferAccount`), and bank accounts take and return
    * their transfer details and the print mark. Off (the default): those fields are refused (422 FEATURE_OFF) and absent.
@@ -656,6 +661,8 @@ const envSchema = z.object({
    */
   CATEGORY_SETUP: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-2007 (epic MUT-2005): saved items for document lines: the per-profile list, its routes and filling a line. Off (the default): `saved_items` is absent from /v1/me and its routes answer 404. */
+  /** MUT-1515 (epic MUT-1513, ADR-743): budgets for everyone; off = only people with the `budget` grant. */
+  BUDGET: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   SAVED_ITEMS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-2006 (epic MUT-2005): customer reminders: a draft with the overdue items and the statement link, and a record of the send. Off (the default): `customer_reminders` is absent from /v1/me and its routes answer 404. */
   CUSTOMER_REMINDERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),

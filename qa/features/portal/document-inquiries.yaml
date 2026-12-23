@@ -1,0 +1,49 @@
+app: portal
+area: document-inquiries
+title: Questions on a record, accountant and client (MUT-1564, MUT-2439, MUT-2440; epic MUT-1561)
+tier: secondary
+# Layout A: the question is a section of the record's own pane. In-memory API: qa/support/inquiriesStub.ts mounted as
+# `conversations`, with `features: ['accountant_threads', 'document_inquiries']`. Who may ask, the monthly cap, the grant's
+# end, the receipt filed from an answer and what the push says are server tests (server/src/__tests__/document-inquiries.test.ts).
+paths:
+  - src/hosted/inquiries/**
+  - src/hosted/conversations/ThreadBubble.tsx
+  - src/hosted/pages/client-books/ClientReceiptPane.tsx
+  - src/hosted/pages/client-books/ClientDocumentPreview.tsx
+  - src/hosted/pages/client-books/IncomeQuestionPane.tsx
+features:
+  - id: accountant-asks-from-expense
+    title: The accountant asks about an expense from its pane, with a reason and a line
+    tier: secondary
+    tickets: [MUT-1564]
+    steps:
+      - The accountant opens an expense in the client's book and presses Ask the client
+      - The accountant chooses Receipt missing, adds a line and presses Send
+    expect:
+      - The question shows on the record with the reason and the line, and the composer is gone
+  - id: client-quick-answer
+    title: The owner answers «I don't have it» on the expense
+    tier: secondary
+    tickets: [MUT-2439]
+    steps:
+      - The owner opens the expense the accountant asked about
+      - The owner presses I don't have it
+    expect:
+      - The question folds to Question · answered, and Show brings the exchange back
+  - id: accountant-closes
+    title: The accountant reads the answer and closes the question
+    tier: secondary
+    tickets: [MUT-1564]
+    steps:
+      - The accountant opens the expense and reads the answer
+      - The accountant presses Close question
+    expect:
+      - The question is one line, Question · closed, and Ask the client is back
+  - id: address-opens-record
+    title: The mail's address opens the record with the question on it
+    tier: secondary
+    tickets: [MUT-2439]
+    steps:
+      - The owner opens the address of a question
+    expect:
+      - The expense opens with the question at the top

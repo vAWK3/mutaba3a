@@ -529,9 +529,10 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-740 | A day close covers documents by number since the last close, under the issue counters’ locks, and is never changed (MUT-1274) | Accepted (technical, RULES §3; ADR-C of the MUT-1175 plan). |  |
 | ADR-741 | A pilot document allowance is a higher plan limit for one payer, applied where the limits are read (MUT-1275) | Accepted (Basel, 2026-12-05: an allowance on the pilot grant). | 2026-12-05 |
 | ADR-742 | Long work runs in steps from a Postgres queue the Scheduler works every minute; each step saves its cursor under a lease (MUT-1640; first consumer the ledger's replay, MUT-1283; the daily exchange rate, MUT-2407), 2026-12-23 | Accepted (technical choice, epic-ops builder). | 2026-12-23 |
-| ADR-743 | Planning family: one budget per profile per financial year, four views, Draft → Approved, read-only glimpses (MUT-1513, overrides parts of ADR-609), decided 2026-12-19 (filed as ADR-701) | Accepted (decided 2026-12-19); not built. Design approved 2026-12-19; brief `.claude/designs/mut-1513-planning.md`. | 2026-12-19 |
+| ADR-743 | Planning family: one budget per profile per financial year, four views, Draft → Approved, read-only glimpses (MUT-1513, overrides parts of ADR-609), decided 2026-12-19 (filed as ADR-701) | Accepted (decided 2026-12-19). The month view, building and approving are built (MUT-1513, ADR-748, 2026-12-23), dark behind `BUDGET`; the year, cash flow, pro… | 2026-12-19 |
 | ADR-746 | What a person's Claude sends at once is a statement read with no file, seen by its sender only, and one group of To review (MUT-1391, epic MUT-432, 2026-12-23) | Accepted (Basel: pick B, 2026-12-07; "a group of rows in the one To review", 2026-12-10; the rest technical, RULES §3). Dark behind `AGENT_REVIEWS`. Amends ADR… | 2026-12-23 |
-| ADR-747 | A document inquiry is a `document_inquiry` thread on one record: one open per record, state from the last author plus a close, exempt from starter cadence and counted in the monthly cap (MUT-1561; builds on ADR-508, amends ADR-393 for this kind), 2026-12-23 | Proposed (epic-ops planner, technical choices under Basel's MUT-1561 decisions of 2026-12-09/10; renumber at merge if taken) | 2026-12-23 |
+| ADR-747 | A document inquiry is a `document_inquiry` thread on one record: one open per record, state from the last author plus a close, exempt from starter cadence and counted in the monthly cap (MUT-1561; builds on ADR-508, amends ADR-393 for this kind), 2026-12-23 | Proposed (epic-ops planner, plan branch `plan/mut-1561`; technical choices under Basel's MUT-1561 decisions of 2026-12-09, 2026-12-10 and 2026-12-23: layout A,… | 2026-12-23 |
+| ADR-748 | The budget as built: one plan of lines in their own currencies, read against the books each time; a transfer is one line both budgets read (MUT-1513; builds ADR-743), 2026-12-23 | Accepted; built on the server and the portal, dark behind `BUDGET` / `VITE_BUDGET`, with the per-person operator grant `budget`. | 2026-12-23 |
 <!-- index:end -->
 
 ---
@@ -12854,7 +12855,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 **Consequences.** A job starts within a minute, not at once. **Reversible:** pause the Scheduler job; the table is additive.
 ## ADR-743: Planning family: one budget per profile per financial year, four views, Draft → Approved, read-only glimpses (MUT-1513, overrides parts of ADR-609), decided 2026-12-19 (filed as ADR-701)
 
-**Status:** Accepted (decided 2026-12-19); not built. Design approved 2026-12-19; brief `.claude/designs/mut-1513-planning.md`.
+**Status:** Accepted (decided 2026-12-19). The month view, building and approving are built (MUT-1513, ADR-748, 2026-12-23), dark behind `BUDGET`; the year, cash flow, project, export and phone parts are not (MUT-2292 to MUT-2296). Design approved 2026-12-19; brief `.claude/designs/mut-1513-planning.md`.
 
 **Override of ADR-609** (Basel, 2026-12-19). What it said: one currency, accountants read, no warnings, one profile. Why it changes: Basel wants business, cash-flow and project budgeting from one plan. What replaces it:
 1. Each budget line keeps its own currency (ADR-004); views total per currency plus a base-currency total with the rate's source and date, nothing stored converted.
@@ -12932,7 +12933,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 ## ADR-747: A document inquiry is a `document_inquiry` thread on one record: one open per record, state from the last author plus a close, exempt from starter cadence and counted in the monthly cap (MUT-1561; builds on ADR-508, amends ADR-393 for this kind), 2026-12-23
 
-**Status:** Proposed (epic-ops planner, plan branch `plan/mut-1561`; technical choices under Basel's MUT-1561 decisions of 2026-12-09, 2026-12-10 and 2026-12-23: layout A, the four rules in d3 and d7). Renumber at merge if the number is taken. Design: `.claude/designs/mut-1561/` (shape, ux, code-today, wireframes).
+**Status:** Accepted (Basel's rules, 2026-12-23; built in MUT-1563, where the state is answered as `inquiry.state` and over the cap is the existing 409 PLAN_LIMIT) (epic-ops planner, plan branch `plan/mut-1561`; technical choices under Basel's MUT-1561 decisions of 2026-12-09, 2026-12-10 and 2026-12-23: layout A, the four rules in d3 and d7). Renumber at merge if the number is taken. Design: `.claude/designs/mut-1561/` (shape, ux, code-today, wireframes).
 
 1. **Kind and policy.** `document_inquiry` threads use the `accountant` participant rule (ADR-508 d3): every owner of the profile is the client side; the counterparty is the accountant side while `accountantSideOf` includes them (routed manager or office owner as for conversations, MUT-1550). Only the accountant side opens and closes. A `DOCUMENT_INQUIRY_POLICY` in `server/src/support/kinds/` sits beside `ACCOUNTANT_POLICY`; `conversationAccess` picks the policy by kind from one map.
 2. **Subject.** `subjectType` ∈ `expense | issued_document | external_invoice | income_entry` (an `income_entry` is a `Payment` row); `subjectId` its id. Opening validates the record through the accountant's normal read guard (`store-guard.ts`, ADR-258 / ADR-512): what the accountant cannot read, they cannot ask about (404). A `subjectLabel` JSON snapshot (kind, date, counterparty name, document number; no amount) is stored at open so the thread reads well after the record changes or is deleted.
@@ -12945,3 +12946,26 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 9. **Flag.** `DOCUMENT_INQUIRIES` (Terraform `document_inquiries`, default off; `darkLaunches`; feature `document_inquiries` in `/v1/me`). Off: inquiry routes 404, list rows omit inquiries, `openInquiry` absent.
 
 **Consequences:** one additive migration (three nullable columns, one partial unique index); contract bump (new routes, `ThreadSummary.kind` widens to `accountant | document_inquiry`, new fields optional so old phones keep working); events in `events.json` first; Home and bell inquiry rows stop 404ing.
+
+## ADR-748: The budget as built: one plan of lines in their own currencies, read against the books each time; a transfer is one line both budgets read (MUT-1513; builds ADR-743), 2026-12-23
+
+**Status:** Accepted; built on the server and the portal, dark behind `BUDGET` / `VITE_BUDGET`, with the per-person operator grant `budget`.
+
+**Context.** ADR-743 set the shape. These are the choices the build had to make.
+
+**Decision.**
+1. **Three tables.** `budgets` (one per profile per financial year, DRAFT or APPROVED), `budget_lines` (twelve monthly amounts in minor units, in the line's own currency), `budget_line_changes` (the history). Spent and received are never stored: each read counts the books again.
+2. **A planned transfer is one stored line that both budgets read**, not two mirrored rows that could drift apart. It never makes a draft on the other profile. Only the person who created both profiles can write one or see the other profile's name.
+3. **One live line per direction, category, customer, project and currency** (409 `BUDGET_LINE_EXISTS`). An income line may name a customer; there is no `kind` column.
+4. **Removing a line from an approved budget ends it from the current month**; earlier months keep it. Restore undoes it. Earlier months change only when the request says so on purpose.
+5. **Changing the month the financial year starts in** moves a draft by calendar month and loses nothing. An approved budget keeps its months.
+6. **Writability domain `budgets`** (scopes `budgets:read`, `budgets:write`): owners and co-owners write and approve; an accountant with write access and a bookkeeper prepare drafts; a submitter sees nothing.
+7. **Totals are per currency.** The base-currency total uses the European Central Bank rate and says so with its date. Nothing converted is stored.
+8. **The owner's notice that a draft is ready is a bell row** (`budget_ready`), no push and no mail. It names the accountant's office, never a member of staff (ADR-512 B12).
+9. **Limits are plan data** (ADR-489's tables): Starter 25 lines and the current year, Solo 100 lines, others without a practical limit; paid plans plan two years.
+10. **An accountant who may only read sees spending from expenses that have a receipt**, as everywhere else (ADR-258).
+11. **Spending by category** is a new Expenses view, shown only while the month has an approved budget.
+
+**Not in this decision.** Salaries and VAT enter the suggestions through past expenses. Suggesting them from amounts due belongs to the cash view (MUT-2292). The phone is MUT-2296.
+
+**Consequences.** Editing an old expense changes the budget page at once, with nothing to recompute. The page costs one read of the month's books each time.

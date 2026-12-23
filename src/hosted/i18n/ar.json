@@ -1880,7 +1880,7 @@
         "bills": "فواتير",
         "receipts": "مستندات",
         "needs": "ينقصها إيصال",
-        "clear": "بانتظار الصرف"
+        "clear": "بانتظار الصرف", "categories": "حسب التصنيف"
       },
       "layout": {
         "label": "العرض",
@@ -5581,7 +5581,7 @@
         "entries": "القيود",
         "invoices": "الفواتير",
         "payroll": "الرواتب",
-        "customers": "الزبائن", "ledger": "دفتر الأستاذ"
+        "customers": "الزبائن", "ledger": "دفتر الأستاذ", "budget": "الموازنة"
       },
       "tabs": {
         "clients": "العملاء",
@@ -9675,6 +9675,39 @@
       "plans": "برامج الاشتراك",
       "profileLimit": "لديك أكبر عدد من الملفات يمكن لشخص واحد امتلاكه."
     },
+    "inquiry": {
+      "toClient": "سؤال للعميل",
+      "fromAccountant": "سؤال من محاسبك",
+      "line": "سطر إضافي",
+      "reasonButton": "سبب",
+      "close": "إغلاق السؤال",
+      "closedLine": "سؤال · مغلق · {date}",
+      "answeredLine": "سؤال · تم الرد · {time}",
+      "show": "عرض",
+      "hide": "إخفاء",
+      "replied": "وصل ردّ العميل",
+      "asksYou": "سؤال من محاسبك",
+      "noReceipt": "ليس عندي إيصال",
+      "noDocument": "ليس عندي مستند",
+      "attach": "إرفاق",
+      "asReceipt": "إرفاق كإيصال",
+      "filed": "أُرفقت كإيصال",
+      "closedNow": "السؤال مغلق",
+      "deleted": "حُذف",
+      "kind": {
+        "expense": "مصروف",
+        "income": "دخل"
+      },
+      "reason": {
+        "missingReceipt": "الإيصال ناقص",
+        "unclearReceipt": "الإيصال غير واضح",
+        "missingDocument": "المستند ناقص",
+        "unclearAmount": "المبلغ غير واضح",
+        "category": "التصنيف صحيح؟",
+        "whoSupplier": "مَن هذا المورّد؟",
+        "whoCustomer": "مَن هذا الزبون؟"
+      }
+    },
     "conv": {
       "write": "اكتب رسالة",
       "quiet": "يصل الإشعار والبريد الساعة {time}",
@@ -10271,10 +10304,165 @@
         "period_ready": "{client}: فترة جاهزة للمراجعة",
         "accountant_accepted": "قُبلت الدعوة · {accountant}",
         "quote_accepted": "قُبل عرض السعر · {quote}",
-        "business_paper_expiring": "ورقة تنتهي قريبًا"
+        "business_paper_expiring": "ورقة تنتهي قريبًا",
+        "budget_ready": "موازنة جاهزة لموافقتك · {accountant}"
       }
     },
+    "budget": {
+      "title": "الموازنة",
+      "year": "السنة المالية",
+      "addLine": "إضافة بند",
+      "addLineFor": "إضافة بند: {name}",
+      "newLine": "بند جديد",
+      "readOnly": "للقراءة فقط",
+      "preparedBy": "إعداد {name} · {date}",
+      "preparedByAccountant": "إعداد المحاسب {name} · {date}",
+      "preparedByAccountantPlain": "إعداد المحاسب · {date}",
+      "empty": "لا موازنة لسنة {year}",
+      "build": "إعداد الموازنة",
+      "draft": "مسودة",
+      "approve": "موافقة",
+      "approvedToast": "وافقت على موازنة {year}",
+      "undo": "تراجع",
+      "month": "الشهر",
+      "months": "الأشهر",
+      "previousMonth": "الشهر السابق",
+      "nextMonth": "الشهر التالي",
+      "currency": "العملة",
+      "allIn": "الكل بعملة {currency}",
+      "noRate": "لا سعر صرف الآن. اختر عملة.",
+      "rate": "سعر الصرف",
+      "rateSource": "البنك المركزي الأوروبي · {date}",
+      "monthEmpty": "لا بنود في هذا الشهر",
+      "incomeLine": "الدخل",
+      "uncategorized": "بلا تصنيف",
+      "notBudgeted": "خارج الموازنة",
+      "over": "تجاوز {amount}",
+      "openSpent": "مصاريف {name}",
+      "of": "من {amount}",
+      "transfer": {
+        "to": "إلى: {profile}",
+        "from": "من: {profile}"
+      },
+      "groups": {
+        "income": "الدخل",
+        "everyMonth": "كل شهر",
+        "someMonths": "ليس كل شهر",
+        "transfers": "بين ملفاتك"
+      },
+      "columns": {
+        "line": "البند",
+        "budget": "الموازنة",
+        "spent": "المصروف",
+        "collected": "محصَّل",
+        "received": "المستلَم",
+        "remaining": "المتبقي"
+      },
+      "figures": {
+        "expenses": "موازنة المصاريف",
+        "income": "موازنة الدخل"
+      },
+      "limit": {
+        "years": "موازنة السنة القادمة ليست ضمن برنامج اشتراكك",
+        "lines": {
+          "zero": "برنامج اشتراكك لا يشمل بنودًا",
+          "one": "برنامج اشتراكك يشمل بندًا واحدًا",
+          "two": "برنامج اشتراكك يشمل بندين",
+          "few": "برنامج اشتراكك يشمل {count} بنود",
+          "many": "برنامج اشتراكك يشمل {count} بندًا",
+          "other": "برنامج اشتراكك يشمل {count} بند"
+        }
+      },
+      "direction": {
+        "label": "نوع البند",
+        "OUT": "مصروف",
+        "IN": "دخل",
+        "TRANSFER": "بين ملفاتك"
+      },
+      "category": "التصنيف",
+      "customer": "الزبون",
+      "anyCustomer": "كل الزبائن",
+      "transferTo": "إلى الملف",
+      "name": "الاسم",
+      "nameOptional": "اختياري",
+      "amount": "المبلغ",
+      "timing": {
+        "label": "متى",
+        "every": "كل شهر",
+        "chosen": "أشهر محددة",
+        "once": "مرة واحدة",
+        "each": "مبلغ لكل شهر"
+      },
+      "appliesFrom": "يُطبَّق من",
+      "earlierMonths": "الأشهر السابقة",
+      "changeEarlier": "تعديل الأشهر السابقة",
+      "history": "السجل",
+      "changedBy": "تعديل {name}",
+      "approvedBy": "موافقة {name} على الموازنة",
+      "remove": "حذف",
+      "removeDraft": "حذف بند «{name}»؟",
+      "removeFromNow": "حذف بند «{name}» ابتداءً من {month}؟",
+      "lineRemoved": "حُذف بند «{name}»",
+      "errors": {
+        "failed": "لم يُحفظ. حاول مجددًا.",
+        "exists": "للموازنة بند بهذا التصنيف أو الزبون وبهذه العملة",
+        "changed": "تغيّرت الموازنة. افتحها من جديد.",
+        "currencyLocked": "الأشهر السابقة بعملة أخرى. يلزم بند جديد بالعملة الجديدة.",
+        "notYours": "اختر ملفًا آخر من ملفاتك",
+        "amount": "اكتب مبلغًا",
+        "months": "اختر شهرًا"
+      },
+      "builder": {
+        "title": "موازنة {year}",
+        "perMonth": "شهريًا",
+        "amountOf": "مبلغ {name}",
+        "currencyOf": "عملة {name}",
+        "fromAgreement": "من الاتفاق",
+        "questions": "أسئلة",
+        "questionsInfo": "عن الأسئلة",
+        "questionsHelp": "كل جواب يصبح بندًا شهريًا",
+        "howMuch": "كم شهريًا؟",
+        "count": "{used}/{cap} بندًا",
+        "fromMonths": {
+          "zero": "من الأشهر الأخيرة",
+          "one": "من الشهر الأخير",
+          "two": "من آخر شهرين",
+          "few": "من آخر {count} أشهر",
+          "many": "من آخر {count} شهرًا",
+          "other": "من آخر {count} شهر"
+        },
+        "add": {
+          "zero": "إضافة",
+          "one": "إضافة بند واحد",
+          "two": "إضافة بندين",
+          "few": "إضافة {count} بنود",
+          "many": "إضافة {count} بندًا",
+          "other": "إضافة {count} بند"
+        },
+        "added": {
+          "zero": "لم يُضَف شيء",
+          "one": "أُضيف بند واحد",
+          "two": "أُضيف بندان",
+          "few": "أُضيفت {count} بنود",
+          "many": "أُضيف {count} بندًا",
+          "other": "أُضيف {count} بند"
+        },
+        "everyMonths": {
+          "zero": "كل شهر",
+          "one": "كل شهر",
+          "two": "كل شهرين",
+          "few": "كل {count} أشهر",
+          "many": "كل {count} شهرًا",
+          "other": "كل {count} شهر"
+        }
+      },
+      "fiscalYear": "بداية السنة المالية",
+      "byCategoryEmpty": "لا مصاريف في هذا الشهر",
+      "link": "الموازنة",
+      "linkFor": "الموازنة، {month}"
+    },
     "special": {
+      "budget": { "name": "الموازنة" },
       "label": "ميزات خاصة",
       "issueDocument": { "name": "إصدار مستند" },
       "invoice": { "name": "فاتورة" },

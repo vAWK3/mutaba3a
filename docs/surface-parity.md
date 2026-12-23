@@ -24,6 +24,7 @@ How to read this file:
 | Statements | 7 | 2 | 0 | 0 | 0 | 0 | 0 | 9 |
 | Conversions | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 3 |
 | Documents and issuing | 34 | 1 | 0 | 0 | 0 | 0 | 0 | 35 |
+| Budget | 0 | 7 | 0 | 0 | 0 | 0 | 0 | 7 |
 | Reports and VAT | 10 | 4 | 0 | 0 | 0 | 0 | 0 | 14 |
 | Profile settings | 17 | 3 | 0 | 1 | 1 | 0 | 0 | 22 |
 | Sharing and owners | 11 | 0 | 0 | 0 | 0 | 0 | 0 | 11 |
@@ -32,10 +33,10 @@ How to read this file:
 | Account and security | 23 | 3 | 1 | 0 | 1 | 5 | 1 | 34 |
 | Auth and onboarding | 11 | 2 | 0 | 0 | 0 | 1 | 1 | 15 |
 | Billing | 4 | 0 | 0 | 0 | 0 | 1 | 0 | 5 |
-| Support and messages | 10 | 1 | 0 | 0 | 0 | 0 | 0 | 11 |
+| Support and messages | 12 | 1 | 0 | 0 | 0 | 0 | 0 | 13 |
 | Accountant desk | 14 | 15 | 1 | 0 | 3 | 1 | 0 | 34 |
 | Operator | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 1 |
-| **All** | **271** | **44** | **3** | **3** | **11** | **13** | **2** | **347** |
+| **All** | **273** | **51** | **3** | **3** | **11** | **13** | **2** | **356** |
 
 ## Home
 
@@ -269,6 +270,18 @@ How to read this file:
 | Documents and issuing | Add document lines from the price list | PriceLinesCard | Price list picker | both |  | |
 | Documents and issuing | Store and share business papers (replace, remove, link with expiry) | Papers section | Business papers | both |  | |
 
+## Budget
+
+| Area | Action | Portal (route/drawer) | Phone (screen) | Status | Notes | Ticket |
+|---|---|---|---|---|---|---|
+| Budget | See the month's budget against what was spent and received | P/budget | none | gap: phone | Dark behind `budget` (MUT-1513) | MUT-2296 |
+| Budget | Build a budget from suggestions and questions | P/budget, BudgetBuilderDrawer | none | gap: phone | Dark behind `budget` (MUT-1513) | MUT-2296 |
+| Budget | Add, change, remove or restore a budget line, transfers between own profiles included | P/budget, BudgetLineDrawer | none | gap: phone | Dark behind `budget` (MUT-1513) | MUT-2296 |
+| Budget | Approve a budget, and undo | P/budget | none | gap: phone | Dark behind `budget` (MUT-1513) | MUT-2296 |
+| Budget | Read spending by category against the approved budget | P/expenses?view=categories | none | gap: phone | Dark behind `budget` (MUT-1513) | MUT-2296 |
+| Budget | Set the month the financial year starts in | P/profiles/$editId, FiscalYearRow | none | gap: phone | Dark behind `budget` (MUT-1513) | MUT-2296 |
+| Budget | Prepare or read a client's budget (accountant) | /client-books/$profileId?view=budget | none | gap: phone | Dark behind `budget` (MUT-1513) | MUT-2296 |
+
 ## Reports and VAT
 
 | Area | Action | Portal (route/drawer) | Phone (screen) | Status | Notes | Ticket |
@@ -441,6 +454,8 @@ How to read this file:
 | Support and messages | Browse accountant conversations | ?talks | Messages screen | both |  | |
 | Support and messages | Open and reply in a conversation | ?talk | Conversation thread | both |  | |
 | Support and messages | Attach a file or document to a message | AttachMenu | Attach sheet | both |  | |
+| Support and messages | Answer the accountant's question on a record (line, file, add as receipt, I don't have it) | inquiries/RecordQuestionSection (expense, Received and document pages; ?inquiry) | record_question_section on the expense, Received and issued document; a push, Home, the bell and Messages open it (photo or file) | both | Portal MUT-2439, phone MUT-1565, dark behind DOCUMENT_INQUIRIES | |
+| Support and messages | Ask a client about a record, add a reason, close | inquiries/RecordQuestionSection (client book panes, gallery, Books check) | record_question_section on the client entry sheet, and the inbox’s question row | both | Portal MUT-1564, MUT-2440, phone MUT-2441, dark behind DOCUMENT_INQUIRIES | |
 | Support and messages | Mute or block a conversation | ConversationDrawer (⋯ menu: Mute, Block) + AccountantMessageMutes | conversation_thread_screen.dart (overflow: Mute, Block, Unblock) | both | Portal conversations/ConversationDrawer.tsx has the client's mute switch (useSetMessageMute) and Block/Unblock (useBlockAccountant > conversationsApi.block); phone screens/conversations/conversation_thread_screen.dart has muteKey, blockKey, unblockKey; mutes also listed in portal components/AccountantMessageMutes.tsx (YouNotifications) |  |
 | Support and messages | Start a conversation as the owner | ?talk (ConversationDrawer from ProfileSheet) | Conversation start (_StartRow, profile chip) | both | Portal conversations/ConversationDrawer.tsx opened from shell/ProfileSheet.tsx and ClientConversationRow/ProfileConversationRow (?talk); phone screens/conversations/conversation_list_screen.dart _StartRow and widgets/profile_chip.dart route to AppRoutes.startConversation. |  |
 

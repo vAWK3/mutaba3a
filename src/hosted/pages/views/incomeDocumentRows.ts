@@ -1,3 +1,4 @@
+import type { OpenInquiry } from '../../inquiries/inquiryRules';
 import { buyerName } from '../../data/buyerName';
 import type { Currency, IssuedDocumentListItem, UndocumentedAmount } from '../../api/client';
 import type { IncomeDocState } from '../../data/filters';
@@ -30,6 +31,8 @@ export interface IncomeDocumentRow {
   amount: string;
   /** What is left of a partly collected document. */
   left: string | null;
+  /** MUT-2439: the accountant's open question about it. */
+  question?: OpenInquiry | undefined;
 }
 
 export function incomeRow(doc: IssuedDocumentListItem, today: string, walkInLabel = ''): IncomeDocumentRow {
@@ -39,6 +42,7 @@ export function incomeRow(doc: IssuedDocumentListItem, today: string, walkInLabe
   const chip: IncomeDocumentRow['chip'] = key === 'OVERDUE' ? { kind: 'overdue', days: status.chip.days ?? 1 } : owing && doc.dueDate === today ? { kind: 'due' } : null;
   const word: IncomeRowWord = key === 'OVERDUE' ? (doc.settlement === 'PARTLY_PAID' ? 'PARTLY_PAID' : 'UNPAID') : (key as IncomeRowWord);
   return {
+    question: doc.openInquiry,
     id: doc.id,
     docType: doc.docType,
     number: doc.displayNumber ?? String(doc.number),

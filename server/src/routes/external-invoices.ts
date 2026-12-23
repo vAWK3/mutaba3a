@@ -1,3 +1,4 @@
+import { withOpenInquiries } from './inquiries.js';
 import { createRoute, z, type OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { validationError } from '../agreements/compose.js';
@@ -236,7 +237,7 @@ export function registerExternalInvoiceRoutes(app: OpenAPIHono<AppEnv>, deps: Ex
           return serialize(x, file ?? { filename: 'invoice', mimeType: 'application/pdf' });
         }),
       );
-      return c.json({ items }, 200);
+      return c.json({ items: await withOpenInquiries(c, store, organization.id, items, (x) => ({ type: 'external_invoice', id: x.id })) }, 200);
     },
   );
 

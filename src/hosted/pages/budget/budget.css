@@ -1,0 +1,133 @@
+/* MUT-1518, 1519 (ADR-743): the Budget page, its drawers, and Expenses › By category. */
+.hp-budget { display: flex; flex-direction: column; gap: var(--space-4); }
+/* The header keeps its height through the approval (motion spec D4): nothing under it moves. */
+.hp-budget-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); min-block-size: 48px; }
+.hp-budget-title { margin: 0; }
+.hp-budget-head-end { margin-inline-start: auto; }
+
+.hp-budget-status { display: inline-flex; align-items: center; }
+.hp-budget-draft { position: relative; display: inline-grid; place-items: center; }
+.hp-budget-draft-chip { padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); background: var(--warning-subtle); color: var(--warning); font-size: var(--text-label); font-weight: var(--weight-semibold); }
+.hp-budget-approve-slot { display: inline-grid; margin-inline-start: var(--space-4); overflow: clip; overflow-clip-margin: 4px; }
+.hp-budget-ok { position: absolute; display: grid; color: var(--success); }
+.hp-budget-ok [data-part='ring'] { stroke-dasharray: 56.55; stroke-dashoffset: 56.55; }
+.hp-budget-ok [data-part='check'] { stroke-dasharray: 12.05; stroke-dashoffset: 12.05; }
+.hp-budget-status[data-state='approving'] .hp-budget-draft-chip { animation: hp-budget-out 120ms linear both; }
+.hp-budget-status[data-state='approving'] .hp-budget-ok { animation: hp-budget-ok 550ms linear both; }
+.hp-budget-status[data-state='approving'] .hp-budget-ok [data-part='ring'] { animation: hp-budget-draw 200ms var(--ease-spring) 40ms both; }
+.hp-budget-status[data-state='approving'] .hp-budget-ok [data-part='check'] { animation: hp-budget-draw 160ms var(--ease-spring) 140ms both; }
+.hp-budget-status[data-state='approving'] .hp-budget-approve-slot { grid-template-columns: 1fr; interpolate-size: allow-keywords; animation: hp-budget-close 300ms var(--ease-spring) 160ms both; }
+.hp-budget-status[data-state='approving'] .hp-budget-approve-slot > * { animation: hp-budget-out 180ms linear 120ms both; }
+.hp-budget-status[data-state='undoing'] .hp-budget-draft-chip { animation: hp-budget-in 150ms linear both; }
+.hp-budget-status[data-state='undoing'] .hp-budget-approve-slot { interpolate-size: allow-keywords; animation: hp-budget-open 240ms var(--ease-spring) both; }
+.hp-budget-status[data-state='undoing'] .hp-budget-approve-slot > * { animation: hp-budget-in 180ms linear 60ms both; }
+@keyframes hp-budget-out { to { opacity: 0; } }
+@keyframes hp-budget-in { from { opacity: 0; } }
+@keyframes hp-budget-ok { 0% { opacity: 0; } 7.3%, 72.7% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes hp-budget-draw { to { stroke-dashoffset: 0; } }
+@keyframes hp-budget-close { from { inline-size: auto; } to { inline-size: 0; margin-inline-start: 0; } }
+@keyframes hp-budget-open { from { inline-size: 0; margin-inline-start: 0; } to { inline-size: auto; } }
+@media (prefers-reduced-motion: reduce) {
+  .hp-budget-status[data-state] :is(.hp-budget-draft-chip, .hp-budget-ok [data-part='ring'], .hp-budget-ok [data-part='check'], .hp-budget-approve-slot, .hp-budget-approve-slot > *) { animation: none; }
+  .hp-budget-status[data-state='approving'] .hp-budget-ok { display: none; }
+  .hp-budget-status[data-state='approving'] { animation: hp-budget-out 150ms linear both; }
+  .hp-budget-status[data-state='undoing'] { animation: hp-budget-in 150ms linear both; }
+}
+
+.hp-budget-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-block-end: var(--space-3); }
+.hp-budget-stepper { display: inline-flex; align-items: center; gap: var(--space-1); }
+.hp-budget-step { inline-size: 44px; block-size: 44px; display: grid; place-items: center; border: 0; border-radius: var(--radius-pill); background: none; color: inherit; font-size: var(--text-title); cursor: pointer; }
+.hp-budget-step:hover:not(:disabled) { background: var(--surface-hover); }
+.hp-budget-step:disabled { opacity: 0.35; cursor: default; }
+/* `›` mirrors by itself in right-to-left; the way back is the same mark turned round. */
+.hp-budget-chevron { display: inline-block; line-height: 1; }
+.hp-budget-chevron--back { transform: scaleX(-1); }
+.hp-budget-month { margin: 0; font-family: inherit; min-inline-size: 9rem; text-align: center; font-size: var(--text-body); font-weight: var(--weight-semibold); }
+
+.hp-budget-amount { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hp-budget-figures { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: 0 0 var(--space-4); }
+.hp-budget-figure { flex: 1 1 13rem; padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.hp-budget-figure dt { color: var(--muted); font-size: var(--text-label); }
+.hp-budget-figure dd { margin: var(--space-1) 0 0; display: flex; flex-direction: column; font-size: var(--text-title); font-weight: var(--weight-semibold); }
+.hp-budget-figure small { color: var(--muted); font-size: var(--text-label); font-weight: var(--weight-normal); }
+.hp-budget-rates { flex-basis: 100%; color: var(--muted); font-size: var(--text-label); }
+.hp-budget-rates dd { margin: 0; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+
+.hp-budget-table-wrap { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
+.hp-budget-table { inline-size: 100%; border-collapse: collapse; table-layout: fixed; }
+.hp-budget-table caption { padding: var(--space-2) var(--space-4); background: var(--surface-2); text-align: start; font-size: var(--text-label); font-weight: var(--weight-semibold); }
+.hp-budget-table thead th { padding: var(--space-2) var(--space-4); color: var(--muted); font-size: var(--text-label); font-weight: var(--weight-normal); text-align: end; }
+.hp-budget-table th:not(:first-child), .hp-budget-table td { inline-size: 8.5rem; }
+.hp-budget-table td { padding: var(--space-2) var(--space-4); text-align: end; }
+.hp-budget-table tbody th { padding: 0 var(--space-4); text-align: start; font-weight: var(--weight-normal); }
+.hp-budget-table tbody tr { border-block-start: 1px solid var(--divider); }
+.hp-budget-table tbody th { display: flex; align-items: center; gap: var(--space-4); min-block-size: 48px; }
+.hp-budget-name { flex: 1 1 45%; min-inline-size: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.hp-budget-open { min-block-size: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; overflow-wrap: anywhere; }
+.hp-budget-open:hover { text-decoration: underline; }
+.hp-budget-door { color: inherit; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+.hp-budget-over { padding: var(--space-0-5) var(--space-2); border-radius: var(--radius-pill); background: var(--error-subtle); color: var(--error); font-size: var(--text-label); font-weight: var(--weight-semibold); white-space: nowrap; }
+.hp-budget-track { position: relative; flex: 1 1 55%; block-size: 6px; border-radius: var(--radius-pill); background: var(--surface-2); }
+.hp-budget-track > span { display: block; block-size: 100%; border-radius: inherit; background: var(--accent); }
+.hp-budget-track[data-tone='income'] > span { background: var(--success); }
+.hp-budget-track[data-tone='over'] > span { background: var(--error); }
+.hp-budget-track > i { position: absolute; inset-block: -4px; inline-size: 2px; background: var(--border-strong); }
+
+.hp-budget-loose { margin-block-start: var(--space-5); }
+.hp-budget-loose h3, .hp-budget-earlier h3, .hp-budget-history h3, .hp-budget-questions h3 { margin: 0 0 var(--space-2); font-size: var(--text-label); }
+.hp-budget-loose ul, .hp-budget-earlier ul, .hp-budget-history ul, .hp-budget-cats { list-style: none; margin: 0; padding: 0; }
+.hp-budget-loose li { display: flex; align-items: center; gap: var(--space-4); min-block-size: 48px; border-block-start: 1px solid var(--divider); }
+.hp-budget-loose li > span:first-child { flex: 1; min-inline-size: 0; }
+
+.hp-budget-cats { max-inline-size: 760px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
+.hp-budget-cats li + li { border-block-start: 1px solid var(--divider); }
+.hp-budget-cat { display: flex; align-items: center; gap: var(--space-4); min-block-size: 48px; padding-inline: var(--space-4); color: inherit; text-decoration: none; }
+a.hp-budget-cat:hover { background: var(--surface-hover); }
+.hp-budget-cat-name { flex: 1; min-inline-size: 0; }
+
+.hp-budget-builder, .hp-budget-line { display: flex; flex-direction: column; gap: var(--space-4); }
+.hp-budget-suggest { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+.hp-budget-suggest legend { padding: 0; margin-block-end: var(--space-1); font-size: var(--text-label); font-weight: var(--weight-semibold); }
+.hp-budget-suggest-row { display: grid; grid-template-columns: 1fr 10rem 3.5rem; align-items: center; gap: var(--space-2); min-block-size: 52px; border-block-start: 1px solid var(--divider); }
+.hp-budget-suggest-row[data-off] { color: var(--muted); }
+.hp-budget-suggest-row .hp-check-row { margin: 0; min-block-size: 44px; font-size: var(--text-body); }
+.hp-budget-suggest-row small { display: block; }
+.hp-budget-source { margin-inline-start: var(--space-1); vertical-align: middle; color: var(--muted); }
+.hp-budget-per { color: var(--muted); font-size: var(--text-label); }
+.hp-budget-box { position: relative; display: block; min-inline-size: 0; }
+/* The code sits where the number starts from, which is the left in every language (the field is left-to-right). */
+.hp-budget-box-currency { position: absolute; left: var(--space-2); top: 0; block-size: 44px; display: grid; place-items: center; color: var(--muted); font-size: var(--text-micro); pointer-events: none; }
+.hp-budget-box .input { inline-size: 100%; block-size: 44px; padding-left: var(--space-12); font-family: var(--font-mono); }
+.hp-budget-box .input::placeholder { font-size: var(--text-label); }
+.hp-budget-questions h3 { margin: 0; }
+.hp-budget-questions { display: flex; flex-direction: column; gap: var(--space-2); }
+.hp-budget-set { border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; }
+.hp-budget-question { display: grid; grid-template-columns: 1fr 11rem 5.5rem; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-3); border-block-start: 1px solid var(--divider); }
+.hp-budget-currency { block-size: 44px; }
+.hp-budget-money { display: grid; grid-template-columns: 1fr 7.5rem; gap: var(--space-3); }
+.hp-budget-months { display: flex; flex-wrap: wrap; gap: var(--space-2); border: 0; margin: 0; padding: 0; }
+.hp-budget-months legend { inline-size: 100%; margin-block-end: var(--space-1); }
+.hp-budget-each { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-3); }
+.hp-budget-line .hp-readonly-fields, .hp-budget-line { row-gap: var(--space-4); }
+.hp-budget-earlier li, .hp-budget-history li { display: flex; justify-content: space-between; gap: var(--space-3); padding-block: var(--space-2); border-block-start: 1px solid var(--divider); }
+.hp-budget-history small { display: block; color: var(--muted); }
+.hp-budget-history time { color: var(--muted); font-size: var(--text-label); white-space: nowrap; }
+
+/* The chrome's breakpoint: each line stacks: its name and bar on their own line, the figures in a row of thirds under it. */
+@media (max-width: 760px) {
+  .hp-budget-table, .hp-budget-table tbody { display: block; }
+  .hp-budget-table caption { display: block; }
+  .hp-budget-table thead { display: block; }
+  .hp-budget-table tr { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .hp-budget-table thead th:first-child { display: none; }
+  .hp-budget-table tbody th { grid-column: 1 / -1; padding-block-start: var(--space-1); }
+  .hp-budget-table th:not(:first-child), .hp-budget-table td { inline-size: auto; padding: var(--space-1) var(--space-2) var(--space-2); text-align: start; }
+  .hp-budget-table :is(td, thead th):nth-child(2) { padding-inline-start: var(--space-4); }
+  .hp-budget-track { flex-basis: 35%; }
+}
+@media (max-width: 480px) {
+  .hp-budget-suggest-row { grid-template-columns: 1fr 8rem; }
+  .hp-budget-per { display: none; }
+  .hp-budget-question { grid-template-columns: 1fr 5.5rem; }
+  .hp-budget-question > span:first-child { grid-column: 1 / -1; }
+}

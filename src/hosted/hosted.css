@@ -2830,7 +2830,6 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
    keeps the maximum). Ready turns in with a 150 ms fade only when it was Preparing a moment ago. Reduced motion: the
    stripe is hidden (the static words stay) and the fill jumps. */
 .hp-documents-job { margin: var(--space-2) 0 0; }
-.hp-documents-job-count { font-variant-numeric: tabular-nums; }
 .hp-documents-job-indeterminate { animation: hp-making-in var(--duration-fade) linear 400ms both; }
 .hp-statement-making-bar--fill i { inset-inline-start: 0; animation: none; inline-size: 0; transition: inline-size var(--duration-toggle) var(--ease-spring); }
 .hp-documents-job-turned .hp-statement-making-line { animation: hp-making-in var(--duration-fade) linear both; }

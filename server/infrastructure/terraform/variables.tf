@@ -979,6 +979,12 @@ variable "customer_reminders" {
   default     = false
 }
 
+variable "budget" {
+  description = "MUT-1515 (epic MUT-1513, ADR-743): sets BUDGET=true: `budget` in /v1/me and its routes, for everyone."
+  type        = bool
+  default     = false
+}
+
 variable "saved_items" {
   description = "MUT-2007 (epic MUT-2005): sets SAVED_ITEMS=true: `saved_items` in /v1/me and its routes."
   type        = bool
@@ -1053,6 +1059,12 @@ variable "page_layout" {
 
 variable "document_look_v2" {
   description = "MUT-1614 (epic MUT-1611): sets DOCUMENT_LOOK_V2=true: issued-document PDFs print in the second look (direction B, colour band: the document's accent, the signature area with signature and stamp images, the footer band). Read at render time, so every copy, already-issued documents included, re-prints in the look that is on. false (default) = the first look (black or blue ink). Turn on after QA of MUT-1614/1615/1616."
+  type        = bool
+  default     = false
+}
+
+variable "document_inquiries" {
+  description = "MUT-1563 (epic MUT-1561, ADR-747): sets DOCUMENT_INQUIRIES=true: the accountant asks a client about one record. Needs accountant messages. On only once the portal (MUT-1564, MUT-2439) is live; off, every inquiry route is 404."
   type        = bool
   default     = false
 }

@@ -1250,6 +1250,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1563 (ADR-747): the accountant's questions about one record; off = every inquiry route is 404.
+        dynamic "env" {
+          for_each = var.document_inquiries ? { DOCUMENT_INQUIRIES = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1456 (ADR-475): projects replace expense groups for the clients; off = the group routes answer as before.
         dynamic "env" {
           for_each = var.projects_v2 ? { PROJECTS_V2 = "true" } : {}
@@ -1445,6 +1453,14 @@ resource "google_cloud_run_v2_service" "api" {
         # MUT-2257 (epic MUT-2250): review_desk; off = only people with the `review_desk` grant (given with the reviewer role).
         dynamic "env" {
           for_each = var.review_desk ? { REVIEW_DESK = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1515 (epic MUT-1513, ADR-743): budget; off = only people with the `budget` grant.
+        dynamic "env" {
+          for_each = var.budget ? { BUDGET = "true" } : {}
           content {
             name  = env.key
             value = env.value

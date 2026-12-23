@@ -293,6 +293,12 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-1711 (ADR-508): conversations. The client's and the accountant's own (the policy in support/kinds/ decides who
     // may read or write: 404 otherwise); /v1/me reads the per-profile unread for any principal that may read /v1/me.
     createConversation: 'sessionOnly',
+    // MUT-1563 (ADR-747): document inquiries. The list rows' open question is a read of the selected profile's own.
+    openInquiry: 'sessionOnly',
+    addInquiryReasons: 'sessionOnly',
+    closeInquiry: 'sessionOnly',
+    inquiriesOf: 'sessionOnly',
+    openInquiriesFor: 'read',
     pairThread: 'sessionOnly',
     getConversation: 'sessionOnly',
     listForProfile: 'sessionOnly',
@@ -638,6 +644,23 @@ export const STORE_ACCESS: StoreAccess = {
   },
   // MUT-2007: saved items are the issuer's: who may issue writes them, an accountant reads.
   savedItems: { create: { write: 'issuing' }, getById: { read: 'issuing' }, list: { read: 'issuing' }, update: { write: 'issuing' }, setArchived: { write: 'issuing' }, countLive: { read: 'issuing' }, touch: { write: 'issuing' } },
+  // MUT-1515 (ADR-743): who may write a profile's budgets writes them (an accountant with a writing grant too); approving is the owners' (the route).
+  budgets: {
+    fiscalStartOf: { read: 'budgets' },
+    setFiscalStart: { write: 'budgets' },
+    list: { read: 'budgets' },
+    getById: { read: 'budgets' },
+    create: { write: 'budgets' },
+    setStatus: { write: 'budgets' },
+    deleteDraft: { write: 'budgets' },
+    linesOf: { read: 'budgets' },
+    getLine: { read: 'budgets' },
+    addLines: { write: 'budgets' },
+    updateLine: { write: 'budgets' },
+    removeLines: { write: 'budgets' },
+    restoreLines: { write: 'budgets' },
+    changesOf: { read: 'budgets' },
+  },
   // MUT-1443 (ADR-493): cheques ride on their money: income's are the person's capture writes, a paid-with cheque's
   // return is a bills write; every read is the payments domain (an accountant reads, never writes).
   cheques: {

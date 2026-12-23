@@ -1,3 +1,5 @@
+import { RecordQuestionSection } from '../../inquiries/RecordQuestionSection';
+import { questionOfFinding } from '../../inquiries/inquiryRules';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { useAccountDrawers } from '../../shell/AccountDrawers';
@@ -676,6 +678,7 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
             chosen={chosenExpense[selected.id] ?? selected.candidates[0]?.expenseId ?? ''}
             onChoose={(expenseId) => setChosenExpense((current) => ({ ...current, [selected.id]: expenseId }))}
             readOnly={readOnly}
+            accountant={accountant}
             canAct={canAct}
             busy={(apply.isPending && apply.variables?.finding.id === selected.id) || (attach.isPending && selected.action.type === 'addReceipt' && attach.variables?.expenseId === selected.action.expenseId)}
             onApply={() => onApply(selected)}
@@ -764,6 +767,7 @@ function Pane({
   chosen,
   onChoose,
   readOnly,
+  accountant,
   canAct,
   busy,
   onApply,
@@ -781,6 +785,7 @@ function Pane({
   chosen: string;
   onChoose: (expenseId: string) => void;
   readOnly: boolean;
+  accountant: boolean;
   canAct: boolean;
   busy: boolean;
   onApply: () => void;
@@ -801,6 +806,7 @@ function Pane({
   // MUT-2091 (R2): a receipt comes out of the group while two or more are left (one left with no expense ends the group).
   const receipts = sides.filter((side) => side.of === 'receipt').length;
   const removable = (side: Side) => row.finding.rule === 'R2' && side.of === 'receipt' && canAct && !changed && receipts >= 2 && (action.type === 'apply' || receipts === 2);
+  const question = accountant ? questionOfFinding(row.finding, sides) : null;
   return (
     <aside className="hp-bc-pane" aria-label={t('hosted.booksCheck.title')} data-rule={row.finding.rule}>
       <div className="hp-bc-sides">
@@ -841,6 +847,8 @@ function Pane({
           </Button>
         </div>
       )}
+      {/* MUT-2440: the finding becomes a question about its one record, the chip chosen from the rule. */}
+      {question && <RecordQuestionSection key={question.subject.id} side="accountant" profileId={profileId} subject={question.subject} facts={{ expense: true, hasFile: row.finding.rule !== 'R4' }} place="books_check" startWith={question.reason} />}
     </aside>
   );
 }

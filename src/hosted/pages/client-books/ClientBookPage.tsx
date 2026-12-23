@@ -1,3 +1,5 @@
+import { IncomeQuestionPane } from './IncomeQuestionPane';
+import { useInquiriesOn } from '../../inquiries/useInquiries';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
@@ -28,6 +30,8 @@ import { ExpenseDrawer } from '../../components/ExpenseDrawer';
 import { AddClientDrawer } from '../../components/AddClientDrawer';
 import { IncomeDrawerHost } from '../../components/IncomeDrawerHost';
 import type { IncomeDrawerSearch } from '../../data/filters';
+import { BudgetPage } from '../budget/BudgetPage';
+import { useBudgetOn, useBudgets } from '../../data/budgetQueries';
 import { clientBookProfile } from './clientBookProfile';
 import { ClientBookCustomers } from './ClientBookCustomers';
 import { EditCustomerDrawer } from './EditCustomerDrawer';
@@ -163,7 +167,10 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
   const documentsJob = useDocumentsZipJob(profileId, { from: period.from, to: period.to }, language, 'client_books');
   const canWriteEntries = useCanWriteEntries(ledgerDoor, writes, showLedger);
   const [drawer, setDrawer] = useState<{ mode: 'create' } | { mode: 'edit'; id: string } | null>(null);
+  // MUT-1564: an address that names an expense (`?entry=`, a question's link) opens it in the office's own drawer too.
+  const shownDrawer = drawer ?? (writes && search.entry ? { mode: 'edit' as const, id: search.entry } : null);
   const closeDrawer = () => {
+    if (search.entry) setSearch({ ...search, entry: undefined });
     setDrawer(null);
     refresh();
     if (showLedger) void refetchLedger();
@@ -197,6 +204,9 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
   const hasPayroll = useEmployees(payrollDoor, payrollOn).isSuccess;
   const showPayroll = hasPayroll && search.view === 'payroll';
   const showCustomers = writes && search.view === 'customers';
+  // MUT-1518 (ADR-743): the client's budget, prepared here and approved by its owner; `useBudgets` answers 404 where it is off.
+  const hasBudget = useBudgets(profileId, useBudgetOn()).isSuccess;
+  const showBudget = hasBudget && search.view === 'budget';
   const booksCheckOn = useBooksCheckAccess() !== null;
 
   const goneError = [entries.error, totals.error].some(isClientGone);
@@ -223,7 +233,10 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
     void trackPortal('client_documents_opened', { layout });
     update({ layout: layout === 'gallery' ? 'gallery' : undefined, entry: undefined, doc: undefined });
   };
-  const openRow = (row: EntryRow) => row.receiptRef && update({ entry: row.receiptRef });
+  // MUT-1564: a read-only Received opens its own small pane, only for the question on it.
+  const inquiriesOn = useInquiriesOn();
+  const [incomePane, setIncomePane] = useState<EntryRow | null>(null);
+  const openRow = (row: EntryRow) => (row.receiptRef ? update({ entry: row.receiptRef }) : row.incomeId && setIncomePane(row));
   // MUT-1728: with writing on, a row opens the normal expense drawer (edit, Delete at its start); income rows open nothing here.
   const openExpense = (row: EntryRow) => row.kind === 'expense' && row.receiptRef && setDrawer({ mode: 'edit', id: row.receiptRef });
   // MUT-1777: a received row opens its payment in the income drawers.
@@ -339,16 +352,18 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
               )}
             </div>
           )}
-          {(hasInvoices || hasPayroll || writes || hasLedger) && (
-            <SegmentedControl<'entries' | 'invoices' | 'payroll' | 'customers' | 'ledger'>
+          {(hasInvoices || hasPayroll || writes || hasLedger || hasBudget) && (
+            <SegmentedControl<'entries' | 'invoices' | 'payroll' | 'customers' | 'ledger' | 'budget'>
               ariaLabel={t('hosted.clientBooks.views.label')}
-              value={showLedger ? 'ledger' : showCustomers ? 'customers' : showPayroll ? 'payroll' : showInvoices ? 'invoices' : 'entries'}
-              onChange={(view) => update({ view: view === 'entries' ? undefined : view, entry: undefined, invoice: undefined, employee: undefined })}
-              options={(['entries', ...(hasInvoices ? (['invoices'] as const) : []), ...(hasPayroll ? (['payroll'] as const) : []), ...(writes ? (['customers'] as const) : []), ...(hasLedger ? (['ledger'] as const) : [])] as const).map((value) => ({ value, label: t(`hosted.clientBooks.views.${value}`) }))}
+              value={showBudget ? 'budget' : showLedger ? 'ledger' : showCustomers ? 'customers' : showPayroll ? 'payroll' : showInvoices ? 'invoices' : 'entries'}
+              onChange={(view) => update({ view: view === 'entries' ? undefined : view, entry: undefined, invoice: undefined, employee: undefined, ...NO_BUDGET_KEYS })}
+              options={(['entries', ...(hasInvoices ? (['invoices'] as const) : []), ...(hasPayroll ? (['payroll'] as const) : []), ...(writes ? (['customers'] as const) : []), ...(hasLedger ? (['ledger'] as const) : []), ...(hasBudget ? (['budget'] as const) : [])] as const).map((value) => ({ value, label: t(`hosted.clientBooks.views.${value}`) }))}
             />
           )}
-          {!showPayroll && !showInvoices && !showCustomers && !showLedger && !gallery && <LayoutControl gallery={false} onChange={setLayout} />}
-          {showLedger ? (
+          {!showPayroll && !showInvoices && !showCustomers && !showLedger && !showBudget && !gallery && <LayoutControl gallery={false} onChange={setLayout} />}
+          {showBudget ? (
+            <BudgetPage key={profileId} office profile={clientProfile} search={search} setSearch={(next) => setSearch({ view: 'budget', ...next })} />
+          ) : showLedger ? (
             !periodChosen && vatPeriods.isPending ? (
               <Skeleton rows={8} />
             ) : (
@@ -401,7 +416,7 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
                 rows={tableRows}
                 label={t('hosted.clientBooks.table.label')}
                 onOpenReceipt={writes ? openWritable : openRow}
-                canOpenRow={writes ? (row) => row.kind === 'expense' || row.incomeId != null : undefined}
+                canOpenRow={writes ? (row) => row.kind === 'expense' || row.incomeId != null : inquiriesOn ? (row) => (row.receiptCount ?? 0) > 0 || row.incomeId != null : undefined}
                 flashed={(row) => (row.kind === 'expense' ? row.receiptRef !== null && flashed(row.receiptRef) : row.incomeId != null && flashed(row.incomeId))}
                 openKey={search.entry ? `e:${search.entry}` : null}
               />
@@ -421,11 +436,11 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
           )}
         </section>
       </div>
-      {drawer && (
+      {shownDrawer && (
         <ExpenseDrawer
           profileId={profileId}
-          mode={drawer.mode}
-          {...(drawer.mode === 'edit' ? { expenseId: drawer.id } : {})}
+          mode={shownDrawer.mode}
+          {...(shownDrawer.mode === 'edit' ? { expenseId: shownDrawer.id } : {})}
           onClose={closeDrawer}
           onDeleted={closeDrawer}
           onCreated={(id) => setDrawer({ mode: 'edit', id })}
@@ -452,10 +467,14 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
         />
       )}
       {customerDrawer?.mode === 'edit' && writes && <EditCustomerDrawer profileId={profileId} customer={customerDrawer.customer} onClose={() => setCustomerDrawer(null)} onSaved={flashCustomer} />}
+      {incomePane && !writes && <IncomeQuestionPane profileId={profileId} entry={incomePane} onClose={() => setIncomePane(null)} />}
       {search.entry && !writes && <ClientReceiptPane profileId={profileId} expenseId={search.entry} onClose={() => update({ entry: undefined })} onGone={onGone} />}
     </div>
   );
 }
+
+/** Leaving the budget drops its own keys. */
+const NO_BUDGET_KEYS = { year: undefined, month: undefined, budgetLine: undefined, budgetBuilder: undefined };
 
 /** MUT-1451: Entries as the table (default) or the gallery of the client's documents. */
 function LayoutControl({ gallery, onChange }: { gallery: boolean; onChange: (layout: 'table' | 'gallery') => void }) {

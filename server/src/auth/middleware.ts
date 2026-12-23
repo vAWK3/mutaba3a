@@ -180,6 +180,8 @@ export type AppEnv = {
      * phone switch to projects together, and /v1/expense-groups* answers 410 GONE_USE_PROJECTS.
      */
     projectsV2: boolean;
+    /** MUT-1563 (app-shell.ts, from DOCUMENT_INQUIRIES, ADR-747): /v1/me names `document_inquiries` and list rows carry `openInquiry`. */
+    documentInquiries: boolean;
     /** MUT-1589 (app-shell.ts, from DOCUMENT_ACTIONS): /v1/me names `document_actions` in features. */
     documentActions: boolean;
     /** MUT-1435 (DOCUMENT_SEND): /v1/me names `document_send` in features. */
@@ -237,6 +239,8 @@ export type AppEnv = {
     categorySetup: boolean;
     /** MUT-2007 (app-shell.ts, from SAVED_ITEMS): `saved_items` in /v1/me; its routes answer 404 while off. */
     savedItems: boolean;
+    /** MUT-1515 (app-shell.ts, from BUDGET): `budget` in /v1/me; its routes answer 404 while off. */
+    budget: boolean;
     /** MUT-2006 (app-shell.ts, from CUSTOMER_REMINDERS): `customer_reminders` in /v1/me; its routes answer 404 while off. */
     customerReminders: boolean;
     /** MUT-2012 (app-shell.ts, from BUSINESS_PAPERS): standard business papers with expiry reminders and share links (the business paper routes, the daily sweep). */

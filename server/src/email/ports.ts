@@ -1,3 +1,4 @@
+import type { InquiryLabel, InquiryReason } from '../support/records.js';
 import type { GuideId } from '../weekly-guide/catalog.js';
 import type { IssuedDocType } from '../issuing/types.js';
 import type { UserLocale } from '../repositories/ports.js';
@@ -83,6 +84,8 @@ export const TEMPLATE_IDS = [
   'accountant-message',
   // MUT-1732: a client wrote in a conversation, to the accountant (at most once per 15 minutes per conversation).
   'client-message',
+  // MUT-1563: the accountant asks about one record, to each owner.
+  'document-inquiry',
   // MUT-1104 (ADR-388): the pilot-end series.
   'pilot-end-d30',
   'pilot-end-d14',
@@ -585,6 +588,8 @@ export interface TemplateVars {
    * replies happen in the app.
    */
   'client-message': { profileName: string; link: string; offLink: string };
+  /** MUT-1563 (ADR-747 d6): which record and why (the reason chips), one button to it; never the text or an amount. `offLink` mutes this accountant by email. */
+  'document-inquiry': { senderName: string; record: InquiryLabel; reasons: readonly InquiryReason[]; link: string; offLink: string };
   /**
    * MUT-1435 (epic MUT-1400, ADR-159 §5 override log): to a customer, an issued document as a link to its PDF (no attachment). It
    * names the business, the document's type and its display number (an identifier, never an amount or a date) and how long

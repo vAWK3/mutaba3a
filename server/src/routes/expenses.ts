@@ -1,3 +1,4 @@
+import { withOpenInquiries } from './inquiries.js';
 import { officeWriterField, officeWritersOf } from '../office-writes/writers.js';
 
 import { expenseBackingFor } from '../expenses/backing-load.js';
@@ -15,6 +16,7 @@ import { todayFor, validationError } from '../agreements/compose.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import { endOfMonth, monthOf } from '../dates.js';
 import { ApiError } from '../errors.js';
+import type { RateLimiter } from '../rate-limit.js';
 import { assertNotPostedByBill } from '../bills/posted.js';
 import { PAID_ANSWER_IN_CLOSED_MONTH } from '../bills/from-expense.js';
 import { assertReceiptExpenseWritable } from '../expenses/receipt-lock.js';
@@ -82,6 +84,8 @@ export interface ExpenseRouteOptions {
   receiptsLibrary: boolean;
   /** MUT-735 (ADR-281): a finished receipt upload is metered as a scan; false in the portal's signed-out mode. */
   metering?: boolean;
+  /** MUT-818: the per-person start budget (and the profile's pending cap) for a receipt upload; absent signed out. */
+  uploadLimiter?: RateLimiter;
 }
 
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
@@ -210,7 +214,8 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       // MUT-1725: "Added by ‹office›" on the rows an accountant's office wrote (one read for the page).
       // MUT-2029: each row's supplier documents, proof and deductible VAT (business profiles only).
       const [firstReceipts, writers, backing] = await Promise.all([store.expenseReceipts.firstReadyByExpenseIds(organization.id, ids), officeWritersOf(store, organization.id, 'expense', ids), expenseBackingFor(store, organization, { expenses: page.items })]);
-      return c.json({ items: page.items.map((e) => ({ ...serializeExpense(e, context), ...backing.expense(e), ...officeWriterField(writers, e.id), firstReceipt: firstReceipts.get(e.id) ?? null })), nextCursor: page.nextCursor ? encodeExpenseCursor(page.nextCursor) : null }, 200);
+      const items = page.items.map((e) => ({ ...serializeExpense(e, context), ...backing.expense(e), ...officeWriterField(writers, e.id), firstReceipt: firstReceipts.get(e.id) ?? null }));
+      return c.json({ items: await withOpenInquiries(c, store, organization.id, items, (e) => ({ type: 'expense', id: e.id })), nextCursor: page.nextCursor ? encodeExpenseCursor(page.nextCursor) : null }, 200);
     },
   );
 
@@ -477,7 +482,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       path: '/v1/expenses/{expenseId}/receipts',
       tags: ['Expenses'],
       summary: 'Start a receipt upload: a PENDING_UPLOAD receipt and a short-lived signed PUT URL',
-      description: `PDF, JPEG or PNG up to 10 MB; at most ${MAX_RECEIPTS_PER_EXPENSE} per expense. PUT the bytes to upload.url with upload.headers, then POST …/receipts/{receiptId}/complete. The object key never contains the filename.`,
+      description: `PDF, JPEG or PNG up to 10 MB; at most ${MAX_RECEIPTS_PER_EXPENSE} per expense. PUT the bytes to upload.url with upload.headers, then POST …/receipts/{receiptId}/complete. The object key never contains the filename. 429 (Retry-After) when this person starts too many uploads in a minute, or reason TOO_MANY_PENDING_UPLOADS when the profile already holds too many unfinished ones (MUT-818); either leaves the Idempotency-Key free, so the same request can be sent again with it.`,
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:write')] as const,
       request: { params: ExpenseIdParamSchema, body: jsonBody(CreateReceiptUploadRequestSchema) },
@@ -485,8 +490,15 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
     }),
     async (c) => {
       const body = c.req.valid('json');
-      const { receipt, upload } = await startExpenseReceipt(receiptDeps, receiptActor(c), c.req.valid('param').expenseId, body);
-      return c.json({ receipt: serializeExpenseReceipt(receipt), upload }, 201);
+      try {
+        const { receipt, upload } = await startExpenseReceipt(options.uploadLimiter ? { ...receiptDeps, uploadLimiter: options.uploadLimiter } : receiptDeps, receiptActor(c), c.req.valid('param').expenseId, body);
+        return c.json({ receipt: serializeExpenseReceipt(receipt), upload }, 201);
+      } catch (err) {
+        // MUT-818: the same budget as the library's start; a 429 leaves the Idempotency-Key free.
+        const retryAfter = err instanceof ApiError ? (err.details as { retryAfterSeconds?: number } | undefined)?.retryAfterSeconds : undefined;
+        if (retryAfter !== undefined) c.header('Retry-After', String(retryAfter));
+        throw err;
+      }
     },
   );
 

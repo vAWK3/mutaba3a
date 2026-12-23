@@ -3242,3 +3242,6 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 
 ## Reviews, operator (portal, MUT-2271)
 `src/hosted/pages/operator/OperatorReviewsPage.tsx` and `OperatorReviewDrawers.tsx` (item drawer with panes, New review); `src/hosted/reviews/useOperatorReviews.ts`.
+
+## Budget (portal, MUT-1513)
+`src/hosted/pages/budget/`: `BudgetPage` (also drawn inside a client's books), `BudgetMonthView`, `BudgetBuilderDrawer`, `BudgetLineDrawer`, `BudgetApprove`, `BudgetAmount` (an amount with its currency), `budgetRules.ts` (pure page rules), `useBudgetNames.ts` (a line's name from its category, customer or project). `src/hosted/data/budgetQueries.ts` holds every read and write. `src/hosted/components/FiscalYearRow.tsx` is the financial-year row of Profile › Details. Server: `server/src/budgets/` (`months`, `amounts`, `vs-actual`, `suggest` are pure) and `server/src/expenses/seed.ts` `seedCategoriesIfEmpty`.

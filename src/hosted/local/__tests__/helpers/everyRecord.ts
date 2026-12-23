@@ -213,6 +213,21 @@ export async function storeWithEveryRecord(): Promise<MemoryLedgerStore> {
     AT,
   );
 
+  // budgets (MUT-1515, format 47): an approved budget someone else prepared, on a moved financial year: a line renamed and changed by
+  // the accountant, a customer's line that was ended, one deleted, and a transfer to another profile.
+  await store.budgets.setFiscalStart(org, 4, AT);
+  const actor = { userId: user.id, office: false };
+  const planned = { direction: 'OUT' as const, name: null, currency: 'ILS', amounts: { '2026-10': 110_000n, '2026-11': 110_000n }, categoryId: null, customerId: null, projectId: null, transferProfileId: null, source: 'TYPED' as const };
+  const budgeted = await store.budgets.create({ organizationId: org, fiscalYear: 2026, startMonth: 4, preparedByUserId: user.id, actor, cap: null, lines: [{ ...planned, categoryId: category.id, projectId: project.id }, { ...planned, direction: 'IN', customerId: customer.id }, { ...planned, currency: 'USD' }, { ...planned, direction: 'TRANSFER', transferProfileId: '00000000-0000-4000-8000-0000000000b1' }] }, AT);
+  if (budgeted.kind !== 'created') throw new Error('the fixture budget was not created');
+  const [fuelLine, incomeLine, dollarLine] = budgeted.lines;
+  await store.budgets.updateLine(org, fuelLine!.id, 1, { name: 'Fuel', amounts: { '2026-10': 110_000n, '2026-11': 130_000n } }, { ...actor, office: true }, LATER);
+  await store.budgets.setStatus(org, budgeted.budget.id, 1, 'APPROVED', user.id, LATER);
+  await store.budgets.removeLines(org, [incomeLine!.id], '2026-11', actor, LATER);
+  await store.budgets.removeLines(org, [dollarLine!.id], null, actor, LATER);
+  const next = await store.budgets.create({ organizationId: org, fiscalYear: 2027, startMonth: 4, preparedByUserId: null, actor, cap: null, lines: [] }, AT);
+  if (next.kind !== 'created') throw new Error('the fixture draft was not created');
+
   // convs: a conversion
   await store.conversions.create({ organizationId: org, occurredOn: '2026-10-03', amountMinor: 10_000n, currency: 'USD', toAmountMinor: 36_500n, toCurrency: 'ILS', notes: null, createdByUserId: user.id }, AT);
 

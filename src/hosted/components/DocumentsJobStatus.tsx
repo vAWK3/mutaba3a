@@ -32,7 +32,7 @@ export function DocumentsJobStatus({ view, estimate, onDownload, onRetry, busy }
             {determinate && (
               <>
                 {' '}
-                <span className="hp-documents-job-count">{t('hosted.sharing.download.progress', { done: String(view.done), total: String(view.total) })}</span>
+                <span>{t('hosted.sharing.download.progress', { done: String(view.done), total: String(view.total) })}</span>
               </>
             )}
           </span>

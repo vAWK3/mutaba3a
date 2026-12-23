@@ -11,6 +11,7 @@ import type { HostedProfile, Me } from '../../api/client';
 import { trackProfileSettingsOpened, type ProfileSettingsEntry } from '../../analytics/profileSettingsAnalytics';
 import { CategoriesDrawer } from '../../components/CategoriesDrawer';
 import { BusinessDetailsPane } from '../../components/BusinessDetailsDrawer';
+import { FiscalYearRow } from '../../components/FiscalYearRow';
 import { HidePersonalRow } from '../../components/HidePersonalRow';
 import { ContactImportSection } from '../../components/transfer/ContactImportSection';
 import { ListExportSection } from '../../components/transfer/ListExportSection';
@@ -180,6 +181,7 @@ function Pane({ section, work, edited, search }: { section: ProfileSection; work
       return (
         <>
           <DetailsPane edited={edited} />
+          <FiscalYearRow profile={edited} />
           {edited.isPersonalDefault && <HidePersonalRow />}
         </>
       );

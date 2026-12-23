@@ -13,7 +13,7 @@ export function ClientConversationRow({ profileId }: { profileId: string }) {
   const drawers = useConversationDrawers();
   const inbox = useConversationInbox(on);
   if (!on) return null;
-  const unread = inbox.data?.pages.some((page) => page.threads.some((item) => item.profileId === profileId && item.unread)) === true;
+  const unread = inbox.data?.pages.some((page) => page.threads.some((item) => !item.inquiry && item.profileId === profileId && item.unread)) === true;
   return (
     <RowGroup>
       <RowButton

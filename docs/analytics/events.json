@@ -1,5 +1,5 @@
 {
-  "version": "2.255.0",
+  "version": "2.258.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -586,16 +586,104 @@
       "emitters": ["portal"],
       "description": "MUT-1418 (epic MUT-1404, contract 2.49.0): a person landed on one of Expenses' views. Once per view shown. Never an amount, a vendor or a receipt.",
       "properties": {
-        "view": { "type": "enum", "values": ["documents", "review", "bills", "needs", "clear"], "description": "The view Expenses opened on. MUT-2150: documents includes what was Receipts; review only where the server has no review inbox (the receipts library's To review chip)." },
+        "view": { "type": "enum", "values": ["documents", "review", "bills", "needs", "clear", "categories"], "description": "The view Expenses opened on. MUT-2150: documents includes what was Receipts; review only where the server has no review inbox (the receipts library's To review chip)." },
         "layout": { "type": "enum", "values": ["list", "grid"], "description": "MUT-2150 (contract 2.196.0): with view documents, the layout shown; grid is the receipts grid." },
         "filter": { "type": "enum", "values": ["supplier", "date", "vat_period"], "description": "MUT-1423: set when the person narrowed Bills or Needs receipt by Supplier or Date; the event then reports that use of the filter, not a new view. MUT-1486: vat_period when the Date preset was the profile's VAT period." }
+      }
+    },
+    "budget_built": {
+      "emitters": ["portal"],
+      "description": "MUT-1520 (epic MUT-1513, contract 2.251.0): a person saved a new draft budget from the builder. Never an amount, a currency or a name.",
+      "properties": {
+        "lines": { "type": "integer", "description": "How many lines it was saved with." },
+        "history": { "type": "enum", "values": ["none", "thin", "rich"], "description": "How much there was to suggest from: no full month, under three, or three and more." }
+      }
+    },
+    "budget_suggestions_accepted": {
+      "emitters": ["portal"],
+      "description": "MUT-1520 (epic MUT-1513, contract 2.251.0): with budget_built, how many of the suggested lines were kept. Not sent when none was.",
+      "properties": {
+        "kept": { "type": "integer", "description": "Suggested lines saved." },
+        "offered": { "type": "integer", "description": "Suggested lines shown." }
+      }
+    },
+    "budget_question_set_toggled": {
+      "emitters": ["portal"],
+      "description": "MUT-1520 (epic MUT-1513, contract 2.251.0): a question set in the builder was turned on or off.",
+      "properties": {
+        "set": { "type": "enum", "values": ["workplace", "workers", "vehicles", "tech", "fees", "marketing", "wholesale", "services", "animals", "upkeep", "home", "transport", "family", "income"], "description": "Which set: a business's category groups, or a person's." },
+        "on": { "type": "boolean", "description": "Turned on." }
+      }
+    },
+    "budget_line_added": {
+      "emitters": ["portal"],
+      "description": "MUT-1520 (epic MUT-1513, contract 2.251.0): one line was added to a budget in the line drawer (the builder's are budget_built).",
+      "properties": {
+        "direction": { "type": "enum", "values": ["expense", "income", "transfer"], "description": "transfer is money to another of the person's own profiles." },
+        "timing": { "type": "enum", "values": ["every", "chosen", "once", "each"], "description": "Every month, chosen months, once, or an amount for each month." }
+      }
+    },
+    "budget_line_edited": {
+      "emitters": ["portal"],
+      "description": "MUT-1520 (epic MUT-1513, contract 2.251.0): a budget line was changed.",
+      "properties": {
+        "status": { "type": "enum", "values": ["draft", "approved"], "description": "The budget's status." },
+        "earlier_months": { "type": "boolean", "description": "The change reached months already past on an approved budget." }
+      }
+    },
+    "budget_line_removed": {
+      "emitters": ["portal"],
+      "description": "MUT-1520 (epic MUT-1513, contract 2.251.0): a budget line was deleted (sent before any Undo).",
+      "properties": {
+        "status": { "type": "enum", "values": ["draft", "approved"], "description": "The budget's status." }
+      }
+    },
+    "budget_approved": {
+      "emitters": ["portal"],
+      "description": "MUT-1520 (epic MUT-1513, contract 2.251.0): an owner approved a budget.",
+      "properties": {
+        "prepared_by": { "type": "enum", "values": ["owner", "bookkeeper", "accountant"], "description": "Who made the draft." }
+      }
+    },
+    "budget_approval_undone": {
+      "emitters": ["portal"],
+      "description": "MUT-1520 (epic MUT-1513, contract 2.251.0): Undo after approving put the budget back to draft.",
+      "properties": {}
+    },
+    "budget_month_viewed": {
+      "emitters": ["portal"],
+      "description": "MUT-1520 (epic MUT-1513, contract 2.251.0): the budget's month view was opened. Once per opening, not per month stepped.",
+      "properties": {
+        "status": { "type": "enum", "values": ["draft", "approved"], "description": "The budget's status." },
+        "place": { "type": "enum", "values": ["profile", "client_books"], "description": "client_books is an accountant in a client's book." }
+      }
+    },
+    "budget_glimpse_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-1520 (epic MUT-1513, contract 2.251.0): the Budget link beside another page's figures was pressed.",
+      "properties": {
+        "place": { "type": "enum", "values": ["expenses"], "description": "The page it was on: expenses is Expenses, By category." }
+      }
+    },
+    "budget_limit_reached": {
+      "emitters": ["portal"],
+      "description": "MUT-1520 (epic MUT-1513, contract 2.251.0): a budget limit of the plan was shown. The upgrade it leads to is plan_upgrade_chosen.",
+      "properties": {
+        "limit": { "type": "enum", "values": ["lines", "years"], "description": "Lines on one budget, or the years that may be budgeted." }
+      }
+    },
+    "fiscal_year_set": {
+      "emitters": ["portal"],
+      "description": "MUT-1520 (epic MUT-1513, contract 2.251.0): an owner set the month the profile's financial year starts in.",
+      "properties": {
+        "start_month": { "type": "integer", "description": "1 to 12." }
       }
     },
     "category_created": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-2136 (epic MUT-1402, contract 2.201.0): a person added an expense category. Never its name.",
       "properties": {
-        "place": { "type": "enum", "values": ["expense_form", "receipt_review", "bill", "statement", "setup", "settings"], "description": "Where New category was used: a category picker in the expense form, in receipt review, in a bill or on a statement row; the categories review; Categories in settings." },
+        "place": { "type": "enum", "values": ["expense_form", "receipt_review", "bill", "statement", "setup", "settings", "budget"], "description": "Where New category was used: a category picker in the expense form, in receipt review, in a bill or on a statement row; the categories review; Categories in settings." },
         "group": { "type": "enum", "values": ["workplace", "workers", "vehicles", "tech", "fees", "marketing", "wholesale", "services", "animals", "upkeep", "other"], "description": "The group it was put under (Under)." }
       }
     },
@@ -2354,7 +2442,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1657 (epic MUT-1404, contract 2.90.0; used by MUT-1660/MUT-1661): a row of the ✦ More menu or sheet was opened. Once per tap. Never a name or an id. MUT-2415 (epic MUT-2343, contract 2.245.0): `item` gains bill, the Bill tile of the Expenses add sheet (phone, MUT-2344).",
       "properties": {
-        "item": { "type": "enum", "values": ["client_books", "reports", "ledger", "exchange", "groups", "customers", "income", "issue_document", "invoice", "cheque_in", "cheque_out", "expense", "statement", "shortcuts", "choose_photo", "allocation_check", "messages", "bill"], "description": "`ledger` (MUT-1288, contract 2.244.0, portal only) is the Bookkeeper's Ledger row. `messages` (MUT-2043, contract 2.172.0) is the Messages row a business or firm More gains when Home takes the bar slot. Which row. `customers` and `income` (MUT-1819, contract 2.128.0) are the rows the bar gave up: Customers on a business or firm bar, Income on an accountant's. `issue_document`, `invoice`, `cheque_in`, `cheque_out`, `expense`, `statement` and `shortcuts` (MUT-1929, contract 2.149.0) are the quick-entry tiles of the Add block (the phone's ✦ More sheet; the portal's ✦ corner too since MUT-1944, contract 2.168.0). `choose_photo` (MUT-1988, contract 2.156.0) is the Expenses section's Choose photo tile. `allocation_check` (MUT-1939, contract 2.161.0) is the allocation number tile (phone; the portal's ✦ corner since MUT-1935, contract 2.171.0)." },
+        "item": { "type": "enum", "values": ["client_books", "reports", "budget", "ledger", "exchange", "groups", "customers", "income", "issue_document", "invoice", "cheque_in", "cheque_out", "expense", "statement", "shortcuts", "choose_photo", "allocation_check", "messages", "bill"], "description": "`budget` (MUT-1520, contract 2.251.0, portal only) is the Budget row. `ledger` (MUT-1288, contract 2.244.0, portal only) is the Bookkeeper's Ledger row. `messages` (MUT-2043, contract 2.172.0) is the Messages row a business or firm More gains when Home takes the bar slot. Which row. `customers` and `income` (MUT-1819, contract 2.128.0) are the rows the bar gave up: Customers on a business or firm bar, Income on an accountant's. `issue_document`, `invoice`, `cheque_in`, `cheque_out`, `expense`, `statement` and `shortcuts` (MUT-1929, contract 2.149.0) are the quick-entry tiles of the Add block (the phone's ✦ More sheet; the portal's ✦ corner too since MUT-1944, contract 2.168.0). `choose_photo` (MUT-1988, contract 2.156.0) is the Expenses section's Choose photo tile. `allocation_check` (MUT-1939, contract 2.161.0) is the allocation number tile (phone; the portal's ✦ corner since MUT-1935, contract 2.171.0)." },
         "entry_point": { "type": "enum", "values": ["more", "section_sheet", "section_row"], "description": "MUT-1988 (epic MUT-1986, contract 2.156.0), phone only: where the tile was tapped: the ✦ More sheet, an Expenses or Income page's + sheet, or that page's own row of tiles. Absent on the portal and on older apps (read as `more`). Not `surface`, which is the shared platform property." }
       }
     },
@@ -3162,6 +3250,47 @@
         "on": { "type": "boolean", "description": "true = blocked; false = unblocked." }
       }
     },
+    "document_inquiry_composer_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1563 (epic MUT-1561, ADR-747, contract 2.258.0): an accountant opened the composer to ask a client about one record. Never the record, the client or an amount.",
+      "properties": {
+        "place": { "type": "enum", "values": ["record", "gallery", "books_check", "list", "push", "bell", "home", "mail"], "description": "Where: record = the record's own pane or sheet; gallery = the documents gallery; books_check = a finding; list = Conversations or «From your accountant»; push, bell, home, mail = the notice that was opened." }
+      }
+    },
+    "document_inquiry_sent": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1563 (epic MUT-1561, ADR-747, contract 2.258.0): an accountant asked, or added a reason to the open question. Never the text.",
+      "properties": {
+        "reason": { "type": "enum", "values": ["missing_receipt", "unclear_amount", "wrong_category", "unknown_counterparty", "several", "none"], "description": "The reason chip; none = a line only." },
+        "has_line": { "type": "boolean", "description": "A line was written beside the reason." },
+        "place": { "type": "enum", "values": ["record", "gallery", "books_check", "list", "push", "bell", "home", "mail"], "description": "Where: record = the record's own pane or sheet; gallery = the documents gallery; books_check = a finding; list = Conversations or «From your accountant»; push, bell, home, mail = the notice that was opened." }
+      }
+    },
+    "document_inquiry_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1563 (epic MUT-1561, ADR-747, contract 2.258.0): a question was opened. Never the text or the record.",
+      "properties": {
+        "side": { "type": "enum", "values": ["client", "accountant"], "description": "Which side of the question the person is on." },
+        "place": { "type": "enum", "values": ["record", "gallery", "books_check", "list", "push", "bell", "home", "mail"], "description": "Where: record = the record's own pane or sheet; gallery = the documents gallery; books_check = a finding; list = Conversations or «From your accountant»; push, bell, home, mail = the notice that was opened." }
+      }
+    },
+    "document_inquiry_replied": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1563 (epic MUT-1561, ADR-747, contract 2.258.0): someone replied in a question. Never the text or the file.",
+      "properties": {
+        "side": { "type": "enum", "values": ["client", "accountant"], "description": "Which side of the question the person is on." },
+        "has_file": { "type": "boolean", "description": "It carried a file." },
+        "filed_as_receipt": { "type": "boolean", "description": "The file was also added to the expense as a receipt." },
+        "quick": { "type": "enum", "values": ["none", "no_receipt"], "description": "The one-tap answer used; none = a written reply." }
+      }
+    },
+    "document_inquiry_closed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1563 (epic MUT-1561, ADR-747, contract 2.258.0): an accountant closed a question.",
+      "properties": {
+        "answered": { "type": "boolean", "description": "The client had answered." }
+      }
+    },
     "accountant_thread_started": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1732 (epic MUT-1403, contract 2.108.0): a client opened a conversation with one of their accountants before either side had written. Never the text, a name or the accountant.",
@@ -3925,6 +4054,20 @@
       "properties": {
         "from": { "type": "enum", "values": ["client", "accountant", "broadcast"], "description": "Who wrote it: client = an owner of the profile; accountant = the accountant in the conversation; broadcast = an accountant's send to many client books, landing in this conversation." },
         "deferred": { "type": "boolean", "description": "true when its push and email wait for the morning (quiet hours)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "document_inquiry_created": {
+      "description": "MUT-1563 (epic MUT-1561, ADR-747, contract 2.258.0): a new question about a record was stored. Sent only from a production API (ADR-236; anywhere else it is a log line). Never the text, a name or an id.",
+      "properties": {
+        "reason": { "type": "enum", "values": ["missing_receipt", "unclear_amount", "wrong_category", "unknown_counterparty", "several", "none"], "description": "The reason chip; none = a line only." },
+        "subject_type": { "type": "enum", "values": ["expense", "issued_document", "external_invoice", "income_entry"], "description": "What the question is about." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "document_inquiry_capped": {
+      "description": "MUT-1563 (epic MUT-1561, ADR-747, contract 2.258.0): a new question was refused at the monthly message cap. Sent only from a production API (ADR-236; anywhere else it is a log line).",
+      "properties": {
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },
