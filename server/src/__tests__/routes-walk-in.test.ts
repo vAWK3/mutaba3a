@@ -107,4 +107,12 @@ describe('walk-in sales (MUT-1177)', () => {
       expect(await read(res)).toMatchObject({ customerId: null, customer: { walkIn: true } });
     }
   });
+
+  it('credits a walk-in sale, refund included: the credit note carries the buyer and names no client', async () => {
+    const s = await shop();
+    const sold = await read(await s.issue(s.sale({ walkIn: { name: 'Sami' } })));
+    const res = await s.issue({ docType: 'CREDIT_NOTE', documentDate: s.today, currency: 'ILS', language: 'he', originalId: sold.id, lines: s.sale().lines, paidPart: { mode: 'REFUND', refundedOn: s.today, method: 'CASH' } });
+    expect(res.status, await res.clone().text()).toBe(201);
+    expect(await read(res)).toMatchObject({ customerId: null, customer: { walkIn: true, name: 'Sami' }, refundId: expect.any(String) });
+  });
 });

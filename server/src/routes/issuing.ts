@@ -297,10 +297,14 @@ export { ISSUER_LOGO_MAX_BYTES, logoTypeOf };
 /** MUT-1853 (Q5): the number the Tax Authority hears for this customer: only one at home (a client abroad's number is never sent, whatever it looks like). */
 const allocationTaxIdOf = (customer: Pick<CustomerRecord, 'taxId' | 'country'> | null, homeCountry: string): string | null => (customer && !isForeignCustomer(customer, homeCountry) ? customer.taxId : null);
 
-/** MUT-1177: the walk-in buyer as said on the request (empty fields left out), its number checked by the pack; null without one. */
-function walkInBuyerOf(body: Pick<IssueBody, 'walkIn'>, pack: JurisdictionPack) {
-  if (!body.walkIn) return null;
-  const { name, phone, taxId, address } = body.walkIn;
+/**
+ * MUT-1177: the walk-in buyer as said on the request (empty fields left out), its number checked by the pack; null without
+ * one. A credit note of a walk-in sale carries its original's buyer.
+ */
+function walkInBuyerOf(body: Pick<IssueBody, 'walkIn'>, pack: JurisdictionPack, original: IssuedDocumentRecord | null) {
+  const said = original?.customer.walkIn === true ? (original.customer as NonNullable<IssueBody['walkIn']>) : body.walkIn;
+  if (!said) return null;
+  const { name, phone, taxId, address } = said;
   const number = taxId ? pack.taxId.normalize(taxId) : null;
   if (taxId && number === null) throw validationError('VAT_ID_INVALID', 'This is not a valid Israeli VAT or company number', { field: 'walkIn.taxId' });
   return { name: name ?? '', phone: phone || null, taxId: number, address: address || null, country: null, kind: 'PERSON' as const };
@@ -766,13 +770,14 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       assertConvertTarget(c, body, issuer);
       // MUT-2008 (ADR-657): a repeat date is the schedule's own, checked before anything is numbered.
       await assertRepeatIssue(c, store, organization, body);
-      const { documentDate, composed, vatTreatment, validUntil, exitTime, customerOrderRef: askedOrderRef } = await composeIssue(organization, body, issuer, todayFor(organization, now), await creditedInvoice(organization.id, body));
+      const credited = await creditedInvoice(organization.id, body);
+      const { documentDate, composed, vatTreatment, validUntil, exitTime, customerOrderRef: askedOrderRef } = await composeIssue(organization, body, issuer, todayFor(organization, now), credited);
       // MUT-1956 (S3b): a Skip on a Received is remembered, so a refused or held issue leaves it in To issue as a private sale.
       if (body.skipCustomer && body.fromEntry?.kind === 'received') await store.payments.markPrivateSale(organization.id, body.fromEntry.id, now);
       const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
       if (body.customerId && !customer) throw new ApiError('NOT_FOUND', 'No such customer', { field: 'customerId' });
       // MUT-1177: a walk-in buyer is nobody's client record: the document prints what was said, and the Tax Authority hears it.
-      const walkIn = walkInBuyerOf(body, packFor(issuer.country));
+      const walkIn = walkInBuyerOf(body, packFor(issuer.country), credited);
       const buyer = walkIn ?? customer;
       // MUT-1975 (ADR-627): a conversion's share and outcome, checked before anything is numbered.
       const conversion = await conversionOf(c, organization, body, issuer, composed.grossMinor, false);
@@ -1306,7 +1311,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     // MUT-1957 (ADR-558): Skip (a private sale) names a document with no customer, and only where the type allows one.
     // MUT-1956 (S4): issueOne refuses the bare request (no customer, no Skip) before this, with CUSTOMER_OR_SKIP_REQUIRED.
     // MUT-1177: a walk-in buyer is for a sale paid on the spot, with no record behind it (no entry, quote, request or matter).
-    if (body.walkIn) {
+    const walkInOriginal = original?.customer.walkIn === true;
+    if (body.walkIn && !walkInOriginal) {
       needs(
         (body.docType === 'TAX_INVOICE_RECEIPT' || body.docType === 'RECEIPT') && !body.customerId && !body.skipCustomer && !body.fromEntry && !body.fromQuote && !body.fromRepeat && !body.appliesToDocumentId && !body.projectId,
         'walkIn', 'only a new invoice-receipt or receipt, with no customer or record behind it, is a walk-in sale',
@@ -1314,7 +1320,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     }
     if (body.skipCustomer) needs(!body.customerId && customerSkipAllowed(body.docType, body.fromEntry?.kind === 'received'), 'skipCustomer', 'this document cannot be issued without a customer');
     // MUT-660 (N1, superseded by ADR-558 for what the app offers): money received with no client takes an invoice-receipt linked to it (it posts no Owed).
-    needs(body.docType === 'RECEIPT' || !!body.customerId || !!body.walkIn || (body.docType === 'TAX_INVOICE_RECEIPT' && body.fromEntry?.kind === 'received'), 'customerId', 'this document needs a customer');
+    needs(body.docType === 'RECEIPT' || !!body.customerId || !!body.walkIn || walkInOriginal || (body.docType === 'TAX_INVOICE_RECEIPT' && body.fromEntry?.kind === 'received'), 'customerId', 'this document needs a customer');
     needs((body.docType === 'CREDIT_NOTE') === !!body.originalId, 'originalId', 'a credit note, and only a credit note, names the tax invoice it credits');
     // MUT-662: an invoice-receipt may settle a payment request (the store refuses any other original for it).
     // MUT-2167 (ADR-642): a tax invoice may document a receipt (the money came first); `invoicesEarlierOn` checks the flag.
@@ -2047,7 +2053,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       assertConvertTarget(c, body, issuer);
       const { documentDate, composed, vatTreatment, validUntil } = await composeIssue(organization, body, issuer, todayFor(organization, now), original);
       const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
-      const buyer = walkInBuyerOf(body, packFor(issuer.country)) ?? customer;
+      const buyer = walkInBuyerOf(body, packFor(issuer.country), original) ?? customer;
       const allocation = await allocationPreview(packFor(issuer.country), organization, body, documentDate, composed, buyer, now);
       // MUT-1966 (ADR-555): a number would be needed, but the customer has none (or there is no customer): none is requested.
       const pack = packFor(issuer.country);
@@ -2483,7 +2489,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         const original = await creditedInvoice(organization.id, body);
         const { documentDate, composed, vatTreatment } = await composeIssue(organization, body, issuer, todayFor(organization, c.get('now')()), original);
         const customer = body.customerId ? await store.customers.getById(organization.id, body.customerId) : null;
-        const walkIn = walkInBuyerOf(body, packFor(issuer.country));
+        const walkIn = walkInBuyerOf(body, packFor(issuer.country), original);
         const next = (await store.issuing.counters(organization.id)).find((k) => k.docType === body.docType)?.next ?? 1;
         // MUT-1481: the draft prints the same payment lines the issue would (a captured Received is not previewed here).
         const withholding = withholdingOfIssue(c, body, composed.grossMinor, null);

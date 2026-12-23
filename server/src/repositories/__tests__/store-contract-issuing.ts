@@ -316,6 +316,9 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       expect(await store.customers.getById(w.a.id, id)).toBeNull();
       expect((await store.customers.list(w.a.id, {}, { limit: 50, cursor: null })).items.map((c) => c.name).sort()).toEqual(['Acme Digital Ltd.', 'Galil Services']);
       expect((await store.customers.listRecent(w.a.id, 10)).map((c) => c.id)).not.toContain(id);
+      // Crediting it, money back included, works with no client on either document.
+      const note = await w.issued(store, w.issue({ docType: 'CREDIT_NOTE', customerId: null, customer: { walkIn: true }, walkIn: true, originalId: one.id, dueDate: null, payment: null, paidPart: { mode: 'REFUND', refundedOn: one.documentDate, method: 'CARD', reference: null } }), 3);
+      expect(note).toMatchObject({ customerId: null, refundId: expect.any(String) });
     });
 
     it('a refused issue takes no number', async () => {
