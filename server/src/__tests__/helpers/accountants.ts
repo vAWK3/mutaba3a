@@ -88,7 +88,8 @@ export interface Person {
  * `accountant_access` feature (an owner needs it to invite or make a link) unless `sharing: false`.
  */
 export async function person(h: AccountantHarness, options: { email?: string; displayName?: string; locale?: 'en' | 'ar'; sharing?: boolean } = {}): Promise<Person> {
-  const email = options.email ?? `person${++seq}@studio${seq}.ps`;
+  // The run id keeps the default address unique on a Postgres database that earlier runs already used.
+  const email = options.email ?? `person${++seq}-${randomUUID().slice(0, 8)}@studio${seq}.ps`;
   const created = await provisionUser(h.app, { email, displayName: options.displayName ?? `Person ${seq}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', locale: options.locale ?? 'en' });
   if (options.sharing !== false) await h.store.features.grant({ userId: created.user.id as string, feature: 'accountant_access', grantedBy: 'test', at: h.now(), audit: [] });
   return signedIn(h, email, created.password as string, created.user.id as string, created.personalProfile.id as string);
