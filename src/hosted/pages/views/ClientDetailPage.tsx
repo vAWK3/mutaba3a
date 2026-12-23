@@ -21,6 +21,10 @@ import { useMe, useProfile, useWriteGate } from '../../session/me';
 import { OfficeWriterLine } from '../../components/OfficeWriterLine';
 import { DocumentsList } from './DocumentsList';
 import { ClientMatters, MatterDrawer } from './ClientMatters';
+import { ClientProjects } from './ClientProjects';
+import { ProjectDrawer } from '../../components/ProjectDrawer';
+import { customerProjectRows } from '../../data/projects';
+import { useProjectsV2 } from '../../session/features';
 import { hasMatterMoney, matterMoneyRows } from '../../data/entityHomes';
 import { LedgerCard } from '../../components/ledger/LedgerCard';
 import { StatementDrawer } from '../../components/ledger/StatementDrawer';
@@ -55,8 +59,11 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
   const layoutC = useIncomeViewFacts().documents === true;
   const summary = useCustomerSummary(profile.id, customerId);
   // MUT-2253: Matters is a tab only where the client has a matter with money on it.
-  const showMatters = hasMatterMoney(summary.data);
-  const matterDirectory = useProjectDirectory(profile.id, customerId);
+  // MUT-1457 (projects_v2): the section is Projects, always there, and lists every project of the customer
+  const projectsOn = useProjectsV2();
+  const showMatters = projectsOn || hasMatterMoney(summary.data);
+  const matterDirectory = useProjectDirectory(profile.id, projectsOn ? undefined : customerId, projectsOn ? 'all' : undefined);
+  const projectRows = useMemo(() => (matterDirectory.data ? customerProjectRows([...matterDirectory.data.values()], customerId, summary.data) : []), [matterDirectory.data, customerId, summary.data]);
   const matterRows = useMemo(() => (summary.data && matterDirectory.data ? matterMoneyRows(summary.data, matterDirectory.data) : []), [summary.data, matterDirectory.data]);
   const tab: ClientTab = search.tab === 'matters' && !showMatters ? 'ledger' : (search.tab ?? 'ledger');
   const currencies = (summary.data?.currencies ?? []).map((b) => b.currency as Currency);
@@ -65,7 +72,7 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
   // MUT-133: drawer state lives beside the tab's filters, never in them (eng review R1).
   const { filters: withStatement, drawer } = splitIncomeDrawer(search);
   // MUT-9: the statement drawer's key sits beside the filters too.
-  const { statement: statementOpen, matter: openMatter, ...rest } = withStatement;
+  const { statement: statementOpen, matter: openMatter, newProject: newProjectOpen, ...rest } = withStatement;
   // MUT-361: nothing to add, settle or re-date on a read-only profile.
   const { writable } = useWriteGate();
   const features = useMe().user.features;
@@ -194,8 +201,12 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
               <DocumentsList fixedCustomerId={customerId} filters={{ kind: search.kind }} setFilters={(f) => setSearch({ tab, kind: f.kind })} />
             </>
           )}
-          {tab === 'matters' && <ClientMatters rows={matterRows} onOpen={(projectId) => setSearch({ ...rest, tab, matter: projectId })} />}
-          {tab === 'matters' && openMatter && (
+          {tab === 'matters' && projectsOn && <ClientProjects rows={projectRows} profileId={profile.id} onNew={writable && canAddClient(profile, writable) ? () => setSearch({ ...rest, tab, newProject: true }) : undefined} />}
+          {tab === 'matters' && projectsOn && newProjectOpen && writable && (
+            <ProjectDrawer profileId={profile.id} customerId={customerId} onClose={() => setSearch({ ...rest, tab })} onSaved={() => setSearch({ ...rest, tab })} />
+          )}
+          {tab === 'matters' && !projectsOn && <ClientMatters rows={matterRows} onOpen={(projectId) => setSearch({ ...rest, tab, matter: projectId })} />}
+          {tab === 'matters' && !projectsOn && openMatter && (
             <MatterDrawer profileId={profile.id} customerId={customerId} rows={matterRows.filter((r) => r.projectId === openMatter)} onClose={() => setSearch({ ...rest, tab })} />
           )}
           {tab === 'details' && (

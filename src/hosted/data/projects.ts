@@ -106,3 +106,27 @@ export function undoPlan(entries: PickedEntries, moved: readonly ProjectEntryCha
   }
   return { remove, restore: [...byProject].map(([projectId, e]) => ({ projectId, entries: e })) };
 }
+
+export interface CustomerProjectRow {
+  project: Project;
+  /** Per currency: what is still owed on it and what was collected; empty for a project with no income yet. */
+  money: Array<{ currency: Currency; outstanding: string; paid: string }>;
+}
+
+/** The customer page's Projects section (AC6): every project of the customer, active first, with its money per currency. */
+export function customerProjectRows(
+  projects: readonly Project[],
+  customerId: string,
+  summary: { currencies: ReadonlyArray<{ currency: string; projects?: ReadonlyArray<{ projectId: string; outstanding: string; paid: string }> | undefined }> } | undefined,
+): CustomerProjectRow[] {
+  const own = projects.filter((p) => p.customerId === customerId);
+  const rank = (p: Project) => (p.status === 'ACTIVE' ? 0 : 1);
+  return own
+    .map((project) => ({
+      project,
+      money: (summary?.currencies ?? []).flatMap((block) =>
+        (block.projects ?? []).filter((x) => x.projectId === project.id).map((x) => ({ currency: block.currency as Currency, outstanding: x.outstanding, paid: x.paid })),
+      ),
+    }))
+    .sort((a, b) => rank(a.project) - rank(b.project) || a.project.name.localeCompare(b.project.name));
+}

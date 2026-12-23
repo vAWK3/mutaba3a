@@ -119,6 +119,7 @@ export function usePayments(profileId: string, filters: PaymentFilters) {
       limit: PAGE_LIMIT,
       cursor,
       customerId: filters.customerId,
+      projectId: filters.projectId,
       status: filters.status === 'ALL' ? undefined : filters.status,
       receivedAfter: filters.receivedFrom,
       receivedBefore: filters.receivedTo,

@@ -65,7 +65,7 @@ export function ProjectPage({ projectId, search, setSearch }: { projectId: strin
   const primary = p ? primaryAction(p) : 'expense';
   const logPrimary = () =>
     void navigate({
-      to: `/p/${profile.id}/${primary === 'income' ? 'income' : 'expenses'}`,
+      to: `/p/${profile.id}/${primary === 'income' ? 'owed' : 'expenses'}`,
       search: primary === 'income' ? { newIncome: 'received', forProject: projectId } : { newExpense: true, forProject: projectId },
     } as never);
 
@@ -172,6 +172,15 @@ export function ProjectPage({ projectId, search, setSearch }: { projectId: strin
                     )}
                   </section>
                 ))}
+                {proj.customerId && summary.kind !== 'NONE' && (summary.agreed ?? summary.monthly) && (
+                  <section className="hp-project-block" aria-label={t('hosted.projects.fees')}>
+                    <div className="hp-project-block-head">{t('hosted.projects.fees')}</div>
+                    <div className="hp-project-figure">
+                      <span>{t('hosted.client.matterColumns.agreed')}</span>
+                      <DecimalAmount value={(summary.kind === 'RETAINER' ? summary.monthly : summary.agreed) ?? '0'} currency={summary.currency} />
+                    </div>
+                  </section>
+                )}
               </div>
             )}
           </QueryView>
@@ -213,7 +222,7 @@ export function ProjectPage({ projectId, search, setSearch }: { projectId: strin
           </QueryView>
           {entries.data?.more && (
             <p className="hp-muted">
-              <Link className="hp-link" to={`/p/${profile.id}/expenses`} search={{ projectId: proj.id } as never}>
+              <Link className="hp-link" to={`/p/${profile.id}/${show === 'income' ? 'owed' : 'expenses'}`} search={{ projectId: proj.id } as never}>
                 {t('hosted.projects.seeAll')}
               </Link>
             </p>

@@ -13,7 +13,7 @@ import { useWaysToLog } from '../../components/waysRules';
 import { useExpenseViewFacts } from '../expenses/useExpenseViewFacts';
 import type { Currency, Customer, Expense, ExpenseFirstReceipt, ExpenseListItem } from '../../api/client';
 import { BillChip, ExpenseThumb } from '../../components/documentFirst/ExpenseDocumentMark';
-import { CategoryFilter, ClientFilter, DateFilter, FilterBar } from '../../components/FilterControls';
+import { CategoryFilter, ClientFilter, DateFilter, FilterBar, MatterFilter } from '../../components/FilterControls';
 import { HostedTable, type Column } from '../../components/HostedTable';
 import { Empty, QueryView } from '../../components/QueryView';
 import { AllocationCheckDrawer } from '../../components/AllocationCheckDrawer';
@@ -26,7 +26,8 @@ import { useSavedFlashRows } from '../../../lib/useSavedFlash';
 import { OfficeWroteMark } from '../../components/OfficeWroteMark';
 import { writerOf, type OfficeWriterOf } from '../client-books/clientBookWriteRules';
 import { isNarrowed, type ExpensesPageSearch, type SearchWriteOptions } from '../../data/filters';
-import { useCustomerDirectory } from '../../data/queries';
+import { useCustomerDirectory, useProjectDirectory } from '../../data/queries';
+import { useProjectsV2 } from '../../session/features';
 import { useAnchoredList } from '../../data/anchoredList';
 import { useExpenseCategories, useExpenses } from '../../data/expenseQueries';
 import { DecimalAmount } from '../../format/DecimalAmount';
@@ -117,6 +118,8 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
   const list = useExpenses(profile.id, filters, documentFirst);
   const categoriesQuery = useExpenseCategories(profile.id);
   const customers = useCustomerDirectory(profile.id);
+  const projectsOn = useProjectsV2();
+  const projectDirectory = useProjectDirectory(profile.id, undefined, 'all');
   const me = useMe();
   const local = useIsLocalMode();
   const movedToast = useExpenseMovedToast();
@@ -144,7 +147,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
   const ids = useMemo(() => (listInError ? [] : rows?.map((r) => r.id) ?? []), [rows, listInError]);
   const anchored = useAnchoredList(filters, setFilters, list.error, () => void list.refetch());
   // The list's own filters only: opening the drawer is not a filter change.
-  const filtersKey = JSON.stringify({ ...filters, expense: undefined, newExpense: undefined, paidBy: undefined, withoutReceipt: undefined, allocationCheck: undefined });
+  const filtersKey = JSON.stringify({ ...filters, expense: undefined, newExpense: undefined, paidBy: undefined, withoutReceipt: undefined, allocationCheck: undefined, forProject: undefined });
   const flashed = useSavedFlashRows('hosted-expenses', ids, {
     isLoading: !rows && !queries.some((q) => q.isError),
     isFetching: queries.some((q) => q.isFetching),
@@ -235,7 +238,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
     setFilters({ ...filters, newExpense: true, expense: undefined });
   };
   const openEdit = (row: ExpenseRow) => setFilters({ ...filters, expense: row.id, newExpense: undefined, paidBy: undefined });
-  const closeDrawer = () => setFilters({ ...filters, expense: undefined, newExpense: undefined, paidBy: undefined });
+  const closeDrawer = () => setFilters({ ...filters, expense: undefined, newExpense: undefined, paidBy: undefined, forProject: undefined });
   // An anchored list can't start at a record that no longer exists (the server would 404): drop the anchor with it.
   const openMove = (id: string) => setFilters({ ...filters, expense: undefined, newExpense: undefined, paidBy: undefined, moveExpense: id });
   const closeMove = () => setFilters({ ...filters, moveExpense: undefined });
@@ -278,10 +281,11 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
       <ExpensesNav active="receipts" layout="list" />
       <FilterBar>
         <ClientFilter value={filters.customerId} options={customers.data} onChange={(customerId) => patch({ customerId })} />
+        {projectsOn && <MatterFilter value={filters.projectId} options={projectDirectory.data} onChange={(projectId) => patch({ projectId })} />}
         <CategoryFilter value={filters.categoryId} options={categoriesById} onChange={(categoryId) => patch({ categoryId })} />
         <DateFilter label={t('hosted.filters.from')} value={filters.from} onChange={(from) => patch({ from })} />
         <DateFilter label={t('hosted.filters.to')} value={filters.to} onChange={(to) => patch({ to })} />
-        <ExportListButton profile={profile} list="expenses" filters={{ currency: filters.currency, categoryId: filters.categoryId, customerId: filters.customerId, from: filters.from, to: filters.to, ...(documentFirst ? { receipt: 'with' } : {}) }} />
+        <ExportListButton profile={profile} list="expenses" filters={{ currency: filters.currency, categoryId: filters.categoryId, customerId: filters.customerId, ...(filters.projectId ? { projectId: filters.projectId } : {}), from: filters.from, to: filters.to, ...(documentFirst ? { receipt: 'with' } : {}) }} />
       </FilterBar>
       {filters.anchor && !anchored.staleAnchor && <AnchoredNote onShowLatest={anchored.showLatest} focusRequest={anchored.focusRequest} />}
       <QueryView
@@ -326,6 +330,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
           timezone={profile.timezone}
           mode={filters.expense ? 'edit' : 'create'}
           expenseId={filters.expense}
+          initialProjectId={filters.forProject}
           onClose={closeDrawer}
           onDeleted={afterDelete}
           canAddClient={canAddClient(profile, writable)}

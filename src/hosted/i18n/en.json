@@ -1206,6 +1206,78 @@
         }
       }
     },
+    "projects": {
+      "title": "Projects",
+      "new": "New project",
+      "newInline": "New project",
+      "editTitle": "Edit project",
+      "name": "Name",
+      "customer": "Customer (optional)",
+      "customerRequired": "Customer",
+      "from": "From",
+      "to": "To",
+      "empty": "No projects on this profile yet",
+      "listLabel": "Projects",
+      "archivedList": "Archived ({n})",
+      "archivedState": "Archived",
+      "bringBack": "Bring back",
+      "archive": "Archive",
+      "archivedToast": "{name} archived",
+      "broughtBack": "{name} is back",
+      "deletedToast": "{name} deleted",
+      "archivedBanner": "Archived",
+      "undo": "Undo",
+      "moreActions": "More actions",
+      "noCustomer": "No customer",
+      "income": "Income",
+      "owed": "Owed",
+      "seeOwed": "See owed",
+      "expenses": "Expenses",
+      "left": "Left",
+      "fees": "Fees",
+      "all": "All",
+      "entries": "Entries",
+      "noEntries": "No entries yet",
+      "recordIncome": "Record income",
+      "logExpense": "Log expense",
+      "addEntries": "Add entries",
+      "addTo": "Add to",
+      "edit": "Edit",
+      "delete": "Delete",
+      "remove": "Remove from project",
+      "removedToast": "Removed from project",
+      "seeAll": "See all",
+      "notFound": "This project is no longer available",
+      "forCustomer": "This project is for {customer}",
+      "useCustomer": "Use {customer}",
+      "noEntriesToAdd": "Nothing to add in these dates",
+      "added": "{n} added · {m} moved from {project}",
+      "addedPlain": {
+        "one": "{count} added",
+        "other": "{count} added"
+      },
+      "inOther": {
+        "one": "{count} is in {project}",
+        "other": "{count} are in {project}"
+      },
+      "kind": {
+        "expense": "Expense",
+        "receivable": "Owed",
+        "payment": "Received"
+      },
+      "err": {
+        "nameRequired": "Give the project a name",
+        "nameTaken": "A project with this name exists",
+        "endBeforeStart": "The end can't be before the start",
+        "cap": "200 projects is the limit. Archive one to add another.",
+        "generic": "Couldn't save. Try again.",
+        "customerRequired": "Choose a customer",
+        "hasOutstanding": "Something is still owed on this project",
+        "notEmpty": "This project has entries. Archive it instead.",
+        "archived": "This project is archived",
+        "customerMismatch": "Some entries belong to another customer"
+      }
+    },
     "matters": {
       "add": "Add matter",
       "addFailed": "Couldn't add the matter. Try again.",
@@ -9376,7 +9448,8 @@
       "statement": { "name": "Statement" },
       "allocation": { "name": "Allocation number" },
       "exchange": { "name": "Currency exchange" },
-      "groups": { "name": "Groups" }
+      "groups": { "name": "Groups" },
+      "projects": { "name": "Projects" }
     },
     "support": {
       "team": "MTB3A support",

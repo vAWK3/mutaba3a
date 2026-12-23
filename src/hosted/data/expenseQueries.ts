@@ -39,6 +39,7 @@ export function useExpenses(profileId: string, filters: ExpenseFilters, document
     currency: filters.currency,
     categoryId: filters.categoryId,
     customerId: filters.customerId,
+    projectId: filters.projectId,
     from: filters.from,
     to: filters.to,
     anchor: filters.anchor,

@@ -113,6 +113,8 @@ export type PaymentStatusFilter = (typeof PAYMENT_STATUSES)[number];
 
 export interface PaymentFilters {
   customerId?: string;
+  /** MUT-1457 (projects_v2): the Project ▾ filter. */
+  projectId?: string;
   status?: PaymentStatusFilter;
   receivedFrom?: string;
   receivedTo?: string;
@@ -122,6 +124,7 @@ export interface PaymentFilters {
 export const parsePayments = (raw: Raw): PaymentFilters =>
   compact({
     customerId: id(raw.customerId),
+    projectId: id(raw.projectId),
     status: oneOf(raw.status, PAYMENT_STATUSES),
     receivedFrom: day(raw.receivedFrom),
     receivedTo: day(raw.receivedTo),
@@ -130,6 +133,8 @@ export const parsePayments = (raw: Raw): PaymentFilters =>
 
 export interface ExpenseFilters {
   customerId?: string;
+  /** MUT-1457 (projects_v2): the Project ▾ filter. */
+  projectId?: string;
   categoryId?: string;
   currency?: Currency;
   from?: string;
@@ -140,6 +145,7 @@ export interface ExpenseFilters {
 export const parseExpenses = (raw: Raw): ExpenseFilters =>
   compact({
     customerId: id(raw.customerId),
+    projectId: id(raw.projectId),
     categoryId: id(raw.categoryId),
     currency: oneOf(raw.currency, CURRENCIES),
     from: day(raw.from),
@@ -162,6 +168,8 @@ export interface ExpenseDrawerSearch {
   allocationCheck?: true;
   /** MUT-1942: `?newExpense=1&paidBy=cheque` opens the new-expense drawer on Cheque (the ✦ corner's Cheque out). */
   paidBy?: typeof ADD_BY_CHEQUE;
+  /** MUT-1457: `?newExpense=1&forProject=<id>` (a project page's Log expense) opens with that project set. */
+  forProject?: string;
 }
 export const parseExpenseDrawer = (raw: Raw): ExpenseDrawerSearch =>
   compact({
@@ -171,6 +179,7 @@ export const parseExpenseDrawer = (raw: Raw): ExpenseDrawerSearch =>
     withoutReceipt: raw.withoutReceipt === '1' || raw.withoutReceipt === true ? true : undefined,
     allocationCheck: raw.allocationCheck === '1' || raw.allocationCheck === true ? true : undefined,
     paidBy: raw.newExpense !== undefined && raw.paidBy === ADD_BY_CHEQUE ? ADD_BY_CHEQUE : undefined,
+    forProject: raw.newExpense !== undefined ? id(raw.forProject) : undefined,
   });
 
 /** The /expenses route's full search: the list's own filters plus the drawer's open/edit state. */
@@ -419,6 +428,8 @@ export interface IncomeDrawerSearch {
   writeOff?: string;
   /** MUT-1942: `?newIncome=received&by=cheque` opens Add income on the Cheque method (the ✦ corner's Cheque in). */
   by?: typeof ADD_BY_CHEQUE;
+  /** MUT-1457: `?newIncome=received&forProject=<id>` (a project page's Record income) opens with that project set. */
+  forProject?: string;
 }
 export const parseIncomeDrawer = (raw: Raw): IncomeDrawerSearch =>
   compact({
@@ -430,6 +441,7 @@ export const parseIncomeDrawer = (raw: Raw): IncomeDrawerSearch =>
     payment: id(raw.payment),
     writeOff: id(raw.writeOff),
     by: raw.by === ADD_BY_CHEQUE ? ADD_BY_CHEQUE : undefined,
+    forProject: raw.newIncome !== undefined ? id(raw.forProject) : undefined,
   });
 
 export type ReceivablesPageSearch = ReceivableFilters & IncomeDrawerSearch;
@@ -550,7 +562,7 @@ export type LedgerPeriod = (typeof LEDGER_PERIODS)[number];
 
 /** Client detail: the tab, plus the filters of whichever list it shows (the client itself is fixed). */
 /** MUT-9: `statement` is the statement drawer's key (`?statement=true`), beside the filters, never in them. */
-export type ClientDetailSearch = { tab?: ClientTab; period?: LedgerPeriod; statement?: true; matter?: string } & Omit<ReceivableFilters, 'customerId'> & Omit<PaymentFilters, 'customerId' | 'status'> & {
+export type ClientDetailSearch = { tab?: ClientTab; period?: LedgerPeriod; statement?: true; matter?: string; newProject?: true } & Omit<ReceivableFilters, 'customerId'> & Omit<PaymentFilters, 'customerId' | 'status'> & {
     paymentStatus?: PaymentStatusFilter;
     kind?: DocumentFilters['kind'];
   } & DocumentsListSearch & IncomeDrawerSearch;
@@ -560,6 +572,7 @@ export const parseClientDetail = (raw: Raw): ClientDetailSearch =>
     period: oneOf(raw.period, LEDGER_PERIODS),
     statement: flag(raw.statement),
     matter: id(raw.matter),
+    newProject: one(raw.newProject),
     projectId: id(raw.projectId),
     currency: oneOf(raw.currency, CURRENCIES),
     status: oneOf(raw.status, RECEIVABLE_STATUSES),
