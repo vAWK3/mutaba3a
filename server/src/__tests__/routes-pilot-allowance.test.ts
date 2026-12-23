@@ -40,7 +40,7 @@ describe('MUT-1275 pilot document allowance', () => {
     expect(await s.documents()).toMatchObject({ used: 500, limit: 20_000, level: 'ok' });
   }, 60_000);
 
-  it('an allowance ends with the grant: revoked, the person is back on Starter's cap of 3', async () => {
+  it("an allowance ends with the grant: revoked, the person is back on Starter's cap of 3", async () => {
     const s = await shop('SOLO', { documentsPerMonth: 100 });
     for (let i = 0; i < 4; i++) expect((await s.issue()).status).toBe(201);
     expect(await s.documents()).toMatchObject({ used: 4, limit: 100 });
