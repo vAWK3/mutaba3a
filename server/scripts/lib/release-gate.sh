@@ -65,10 +65,17 @@ gate_phase() {
   [[ "${rc}" == "0" ]] && return 0
   case "${phase}" in
     post_deploy) die "the release gate's post-deploy checks failed (above): ${SERVICE_NAME} serves ${SHORT_SHA}. Roll back with make rollback-server (release-gate rollback ${GATE_APP} api), or fix forward" ;;
-    rc) die "the release gate blocked phase rc (above): the new revision takes no traffic; what served before still does. Fix it and re-run ./scripts/deploy.sh" ;;
-    switch) die "the release gate blocked phase switch (above): the new revision takes no traffic; what served before still does" ;;
+    rc | switch) die "the release gate blocked phase ${phase} (above): the new revision takes no traffic; what served before still does. $(gate_half_rolled)" ;;
     *) die "the release gate blocked phase ${phase} (above); nothing was changed by this step" ;;
   esac
+}
+
+# gate_half_rolled: what to do when a release stops between its two applies (MUT-542 review S2). Terraform's template
+# then holds the new, unsmoked image at 0% under the tag rc while SERVING_REVISION keeps 100%. A plain apply (no
+# serving_revision) would send 100% to that image, so none may run until a re-run or the reconcile.
+gate_half_rolled() {
+  printf '%s is half-rolled: %s still serves 100%%, and the new revision%s sits at 0%% under the tag rc (the template holds %s). Next: fix it and re-run ./scripts/deploy.sh (it starts again from what serves), or put Terraform back on what serves with make rollback-server SHA=%s. Until then run no plain terraform apply in server/infrastructure/terraform: without serving_revision it sends 100%% to the unsmoked revision.' \
+    "${SERVICE_NAME}" "${SERVING_REVISION}" "${RC_REVISION:+ ${RC_REVISION}}" "${SHORT_SHA}" "${SERVING_VERSION:-<its version>}"
 }
 
 # gate_json_string <s>: s as a JSON string.
@@ -115,9 +122,14 @@ gate_rc_revision() {
 
 # apply_stack [<extra terraform args>…]: one full apply at TF_ARGS. Sets SERVICE_URL, PUBLIC_PORTAL_ORIGIN and RC_URL.
 # shellcheck disable=SC2034 # SERVICE_URL, PUBLIC_PORTAL_ORIGIN and RC_URL are read by deploy.sh's smoke and apply_release
+# APPLY_FAILED, when set, is the message for a failed apply (apply_release's two-step: what serves, what to do).
 apply_stack() {
   pushd "${TF_DIR}" >/dev/null || die "cannot enter ${TF_DIR}"
-  terraform apply "${TF_ARGS[@]}" "$@" "${APPROVE[@]+"${APPROVE[@]}"}"
+  if [[ -n "${APPLY_FAILED:-}" ]]; then
+    terraform apply "${TF_ARGS[@]}" "$@" "${APPROVE[@]+"${APPROVE[@]}"}" || die "${APPLY_FAILED}"
+  else
+    terraform apply "${TF_ARGS[@]}" "$@" "${APPROVE[@]+"${APPROVE[@]}"}"
+  fi
   SERVICE_URL="$(terraform output -raw service_url 2>/dev/null || true)"
   # MUT-326: where users reach the portal (the custom domain from config/hosts.json's stage "live" on).
   PUBLIC_PORTAL_ORIGIN="$(terraform output -raw public_portal_origin 2>/dev/null || true)"
@@ -133,6 +145,7 @@ apply_stack() {
 apply_release() {
   guard_release
   local gate=()
+  APPLY_FAILED=""
   SERVING_REVISION=""
   SERVING_VERSION=""
   if gate_owns_target; then
@@ -145,16 +158,24 @@ apply_release() {
     return 0
   fi
   info "applying the full stack at ${SHORT_SHA}; the new revision takes no traffic yet (tag rc), ${SERVING_REVISION} keeps 100%"
+  RC_REVISION=""
+  APPLY_FAILED="the rc apply failed (above). ${SERVING_REVISION} should still serve 100% (check: gcloud run services describe ${SERVICE_NAME}); if the apply got as far as the new revision, $(gate_half_rolled) Otherwise fix it and re-run ./scripts/deploy.sh, and run no plain terraform apply meanwhile either"
   apply_stack "${gate[@]}" -var "serving_revision=${SERVING_REVISION}"
-  [[ -n "${RC_URL}" ]] || die "terraform made no rc revision (no rc_url output); ${SERVING_REVISION} still serves. Fix the error above and re-run this script"
-  RC_REVISION="$(gate_rc_revision)" || die "could not read the rc revision of ${SERVICE_NAME} (above); ${SERVING_REVISION} still serves"
-  smoke_url "${RC_URL}"
+  [[ -n "${RC_URL}" ]] || die "terraform made no rc revision (no rc_url output). $(gate_half_rolled)"
+  RC_REVISION="$(gate_rc_revision)" || die "could not read the rc revision of ${SERVICE_NAME} (above). $(gate_half_rolled)"
+  smoke_url "${RC_URL}" || die "the smoke on the rc revision failed (above). $(gate_half_rolled)"
   if [[ -z "${ROLLBACK_TO}" ]]; then
-    gate_phase rc "{\"rc\":{\"id\":$(gate_json_string "${RC_REVISION}"),\"url\":$(gate_json_string "${RC_URL}"),\"sha\":$(gate_json_string "${HEAD_SHA:-}")}}"
+    # WS-1 (review note): the commit the image was built from. IMAGE_TAG only renames the tag: release-image's deploy-plan
+    # builds HEAD, or reuses a tag only when it holds this clean HEAD. A dirty tree's image is not HEAD, so it can't match.
+    local image_sha="${HEAD_SHA:-}"
+    [[ "${TREE_DIRTY:-false}" == "true" ]] && image_sha="${HEAD_SHA:-}+dirty"
+    gate_phase rc "{\"rc\":{\"id\":$(gate_json_string "${RC_REVISION}"),\"url\":$(gate_json_string "${RC_URL}"),\"sha\":$(gate_json_string "${image_sha}"),\"image\":$(gate_json_string "${SHORT_SHA}")}}"
   fi
   gate_phase switch "{\"previous\":{\"id\":$(gate_json_string "${SERVING_REVISION}"),\"version\":$(gate_json_string "${SERVING_VERSION}")},\"current\":{\"id\":$(gate_json_string "${RC_REVISION}"),\"version\":$(gate_json_string "${SHORT_SHA}")}}"
   info "the rc smoke passed: sending 100% to ${RC_REVISION} (was ${SERVING_REVISION}; make rollback-server goes back to it)"
+  APPLY_FAILED="the switch apply failed (above). If ${SERVING_REVISION} still serves (gcloud run services describe ${SERVICE_NAME}), $(gate_half_rolled)"
   apply_stack "${gate[@]}"
+  APPLY_FAILED=""
 }
 # smoke_url <url>: server/src/smoke.ts on one URL. An empty EXPECT_ERROR_REPORTING skips that check.
 smoke_url() {

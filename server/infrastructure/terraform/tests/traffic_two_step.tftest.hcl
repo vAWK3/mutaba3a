@@ -46,7 +46,7 @@ run "unset_is_one_step_latest_100" {
   }
   assert {
     condition     = google_cloud_run_v2_service.api.template[0].labels == null
-    error_message = "Without release_gate_run the revision carries no label, so a plain apply makes no new revision."
+    error_message = "Without release_gate_run the revision carries no label. Once a gated release has labelled the live template, a plain apply removes the label and so makes a new, unlabelled revision at 100%: only deploy.sh applies (MUT-542 review)."
   }
 }
 

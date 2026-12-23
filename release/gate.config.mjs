@@ -28,6 +28,10 @@ const gcp = JSON.parse(fs.readFileSync(new URL('../config/gcp.json', import.meta
 const apiService = `projects/${gcp.project}/locations/${gcp.region}/services/mutaba3a-api`;
 // deploy.sh's ROLLBACK_TO path (lib/rollback.sh), with the version the switch saved or --to.
 const rollback = ['make', '_rollback-server', 'SHA={version}'];
+// The incident fast path (MUT-542 review S4): `make rollback-server-fast` → `release-gate rollback mini-crm api --fast`
+// moves traffic to the revision the switch saved, by name, and checks it serves. Terraform still names the bad image:
+// `make rollback-server SHA=<version>` reconciles it after, and no plain terraform apply may run until then.
+const fastRollback = ['gcloud', 'run', 'services', 'update-traffic', 'mutaba3a-api', '--to-revisions={revision}=100', `--project=${gcp.project}`, `--region=${gcp.region}`];
 
 // What a Netlify page answers with: the app's root, prerendered with the page's text (MUT-691).
 const SHELL = '<div id="root"';
@@ -82,6 +86,7 @@ export default {
         host: 'cloudrun',
         site: apiService,
         rollback,
+        fastRollback,
         domain: appHost,
         version: 'server/package.json',
         wrappers: ['server/scripts/deploy.sh'],
@@ -96,6 +101,7 @@ export default {
         host: 'cloudrun',
         site: apiService,
         rollback,
+        fastRollback,
         domain: appHost,
         version: 'server/package.json',
         openapi: 'server/openapi/openapi.yaml',

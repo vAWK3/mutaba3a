@@ -48,6 +48,7 @@ if [[ "$1 $2 $3" == "run services describe" ]]; then
     old) echo '{"spec":{"template":{"metadata":{"labels":{}}}},"status":{"traffic":[{"revisionName":"mutaba3a-api-00041-old","percent":100,"latestRevision":true}]}}' ;;
     rc) echo '{"spec":{"template":{"metadata":{"labels":{"release-gate":"a1b2c3d4e5"}}}},"status":{"traffic":[{"revisionName":"mutaba3a-api-00041-old","percent":100},{"revisionName":"mutaba3a-api-00042-new","percent":0,"tag":"rc","url":"https://rc---api.run.app"}]}}' ;;
     new) echo '{"spec":{"template":{"metadata":{"labels":{"release-gate":"a1b2c3d4e5"}}}},"status":{"traffic":[{"revisionName":"mutaba3a-api-00042-new","percent":100,"latestRevision":true}]}}' ;;
+    pinned) echo '{"spec":{"template":{"metadata":{"labels":{"release-gate":"a1b2c3d4e5"}}}},"status":{"traffic":[{"revisionName":"mutaba3a-api-00041-old","percent":100}]}}' ;;
   esac
   exit 0
 fi
@@ -60,7 +61,7 @@ exit 1`,
   fake(
     'terraform',
     `if [[ "$1" == "apply" ]]; then
-  if [[ " $* " == *" serving_revision="* ]]; then echo rc > "${state}"; else echo new > "${state}"; fi
+  if [[ " $* " == *" serving_revision="* ]]; then [[ -n "\${TF_RC_FAILS:-}" ]] && exit 1; echo rc > "${state}"; else [[ -n "\${TF_SWITCH_FAILS:-}" ]] && exit 1; echo new > "${state}"; fi
   exit 0
 fi
 if [[ "$1 $2" == "output -raw" ]]; then
@@ -128,7 +129,7 @@ describe('scripts/lib/release-gate.sh', { timeout: 30_000 }, () => {
       expect(i(/^FACTS rc /)).toBeLessThan(i(/^FACTS switch /));
       expect(i(/^FACTS switch /)).toBeLessThan(r.calls.lastIndexOf(a[1]));
       expect(phases(r.calls)).toEqual(['rc', 'switch']);
-      expect(facts(r.calls, 'rc')).toEqual({ rc: { id: 'mutaba3a-api-00042-new', url: 'https://rc---api.run.app', sha: HEAD } });
+      expect(facts(r.calls, 'rc')).toEqual({ rc: { id: 'mutaba3a-api-00042-new', url: 'https://rc---api.run.app', sha: HEAD, image: 'c0ffee0' } });
       expect(facts(r.calls, 'switch')).toEqual({ previous: { id: 'mutaba3a-api-00041-old', version: '0ld0ld0' }, current: { id: 'mutaba3a-api-00042-new', version: 'c0ffee0' } });
       expect(r.calls.find((c) => c.startsWith('release-gate web'))).toMatch(/^release-gate web phase mini-crm api,portal rc --run a1b2c3d4e5 --dir /);
       expect(r.out).toBe('url=https://mutaba3a-api.run.app rc=');
@@ -151,6 +152,41 @@ describe('scripts/lib/release-gate.sh', { timeout: 30_000 }, () => {
       expect(r.state).toBe('rc');
       expect(applies(r.calls)).toHaveLength(1);
       expect(phases(r.calls)).toEqual(['rc']);
+    });
+
+    // Review S2: every stop between the two applies leaves Terraform's template on the unsmoked image. The message says
+    // so, names the re-run and the reconcile, and forbids a plain apply (which would send 100% to that image).
+    it.each([
+      ['the rc smoke fails', { SMOKE_FAILS: 'https://rc---api.run.app' }, 'rc', 1],
+      ['the gate blocks rc', { GATE_BLOCKS: 'rc' }, 'rc', 1],
+      ['the gate blocks switch', { GATE_BLOCKS: 'switch' }, 'rc', 1],
+      ['the switch apply fails', { TF_SWITCH_FAILS: '1' }, 'rc', 2],
+    ])('%s: the message says half-rolled, re-run deploy.sh, the reconcile, and no plain terraform apply', (_, env, state, nApplies) => {
+      fakeCloud();
+      const r = run('gate_init; apply_release', { env });
+      expect(r.status).not.toBe(0);
+      expect(r.state).toBe(state);
+      expect(applies(r.calls)).toHaveLength(nApplies);
+      expect(r.err).toMatch(/half-rolled/);
+      expect(r.err).toMatch(/re-run \.\/scripts\/deploy\.sh/);
+      expect(r.err).toMatch(/make rollback-server SHA=0ld0ld0/);
+      expect(r.err).toMatch(/no plain terraform apply/);
+    });
+
+    it('the rc apply fails: what served still serves; re-run, and no plain apply', () => {
+      fakeCloud();
+      const r = run('gate_init; apply_release', { env: { TF_RC_FAILS: '1' } });
+      expect(r.status).not.toBe(0);
+      expect(applies(r.calls)).toHaveLength(1);
+      expect(r.err).toMatch(/the rc apply failed.*mutaba3a-api-00041-old.*re-run \.\/scripts\/deploy\.sh.*no plain terraform apply/s);
+      expect(phases(r.calls)).toEqual([]);
+    });
+
+    it('WS-1 (review note): the rc facts name the image tag, and a dirty tree’s image never passes as HEAD', () => {
+      fakeCloud();
+      const r = run('gate_init; apply_release', { env: { TREE_DIRTY: 'true' } });
+      expect(r.status, r.err).toBe(0);
+      expect(facts(r.calls, 'rc').rc).toEqual({ id: 'mutaba3a-api-00042-new', url: 'https://rc---api.run.app', sha: `${HEAD}+dirty`, image: 'c0ffee0' });
     });
 
     it('resume: a re-run after a failed rc reads the old revision (still at 100%) and goes again', () => {
@@ -258,6 +294,66 @@ describe('lib/rollback.sh with the release-gate label (MUT-542)', { timeout: 30_
     expect(r.status, r.err).toBe(0);
     expect(r.out).toMatch(/^label=a1b2c3d4e5/);
     expect(r.calls).toContain('terraform plan -detailed-exitcode -input=false -no-color -var-file=production.tfvars -var image_tag=5119667b -var release_gate_run=a1b2c3d4e5');
+  });
+
+  it('rollback_pinned_revision: the revision traffic is pinned to by name (half-rolled, or the fast path), with its version; empty when LATEST serves', () => {
+    fakeCloud();
+    const read = (state: string) => {
+      writeFileSync(join(dir, 'state'), state);
+      return run(`source "${ROLLBACK}"; rollback_pinned_revision`);
+    };
+    expect(read('rc').out).toBe('mutaba3a-api-00041-old 0ld0ld0');
+    expect(read('pinned').out).toBe('mutaba3a-api-00041-old 0ld0ld0');
+    expect(read('new').out).toBe('');
+    expect(read('old').out).toBe('');
+  });
+
+  describe('rollback_infra_gate on a pinned service (review S2, S4)', () => {
+    const plan = (changes: unknown[]) => writeFileSync(join(dir, 'plan.json'), JSON.stringify({ format_version: '1.2', resource_changes: changes }));
+    const api = (before: object, after: object, afterUnknown: object = {}) => ({ address: 'google_cloud_run_v2_service.api', change: { actions: ['update'], before, after, after_unknown: afterUnknown } });
+    const TEMPLATE = { template: [{ containers: [{ image: 'x:c0ffee0' }], labels: { 'release-gate': 'a1b2c3d4e5' } }] };
+    const tf = (exit: number) =>
+      fake('terraform', `[[ "$1" == plan ]] && { for a in "$@"; do [[ "$a" == -out=* ]] && : > "\${a#-out=}"; done; exit ${exit}; }\n[[ "$1" == show ]] && { cat "${join(dir, 'plan.json')}"; exit 0; }\nexit 0`);
+
+    it('plans with serving_revision, so the half-rolled split is not drift', () => {
+      fakeCloud();
+      tf(0);
+      const r = run(`source "${ROLLBACK}"; (cd "$TF_DIR" && rollback_infra_gate c0ffee0 "" a1b2c3d4e5 mutaba3a-api-00041-old)`);
+      expect(r.status, r.err).toBe(0);
+      expect(r.calls.find((c) => c.startsWith('terraform plan'))).toMatch(/-var image_tag=c0ffee0 -var release_gate_run=a1b2c3d4e5 -var serving_revision=mutaba3a-api-00041-old -out=/);
+    });
+
+    it('passes when the only change is the api service’s traffic (the fast path moved it by name), and says so', () => {
+      fakeCloud();
+      tf(2);
+      plan([
+        api({ ...TEMPLATE, traffic: [{ revision: 'mutaba3a-api-00041-old', percent: 100 }], etag: 'a' }, { ...TEMPLATE, traffic: [{ revision: 'mutaba3a-api-00041-old', percent: 100 }, { type: 'TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST', percent: 0, tag: 'rc' }] }, { etag: true, traffic_statuses: true }),
+        { address: 'google_storage_bucket.x', change: { actions: ['no-op'], before: {}, after: {} } },
+      ]);
+      const r = run(`source "${ROLLBACK}"; (cd "$TF_DIR" && rollback_infra_gate c0ffee0 "" a1b2c3d4e5 mutaba3a-api-00041-old)`);
+      expect(r.status, r.err).toBe(0);
+      expect(r.err).toMatch(/only the api service's traffic differs/);
+    });
+
+    it('refuses any other change, in the api service or elsewhere', () => {
+      fakeCloud();
+      tf(2);
+      plan([api({ ...TEMPLATE, traffic: [] }, { template: [{ containers: [{ image: 'x:c0ffee0', env: [{ name: 'NEW', value: '1' }] }], labels: { 'release-gate': 'a1b2c3d4e5' } }], traffic: [] })]);
+      const r = run(`source "${ROLLBACK}"; (cd "$TF_DIR" && rollback_infra_gate c0ffee0 "" a1b2c3d4e5 mutaba3a-api-00041-old)`);
+      expect(r.status).not.toBe(0);
+      expect(r.err).toMatch(/infrastructure differs from what is deployed/);
+      plan([api({ traffic: [] }, { traffic: [{ percent: 100 }] }), { address: 'google_cloud_run_v2_service.scanner', change: { actions: ['update'], before: { a: 1 }, after: { a: 2 } } }]);
+      expect(run(`source "${ROLLBACK}"; (cd "$TF_DIR" && rollback_infra_gate c0ffee0 "" a1b2c3d4e5 mutaba3a-api-00041-old)`).status).not.toBe(0);
+    });
+
+    it('without a pinned revision the plan, and its refusal of a traffic change, are as before', () => {
+      fakeCloud();
+      tf(2);
+      plan([api({ traffic: [] }, { traffic: [{ percent: 100 }] })]);
+      const r = run(`source "${ROLLBACK}"; (cd "$TF_DIR" && rollback_infra_gate c0ffee0 "" a1b2c3d4e5)`);
+      expect(r.status).not.toBe(0);
+      expect(r.calls.find((c) => c.startsWith('terraform plan'))).toBe('terraform plan -detailed-exitcode -input=false -no-color -var-file=production.tfvars -var image_tag=c0ffee0 -var release_gate_run=a1b2c3d4e5');
+    });
   });
 
   it('a revision from before MUT-542 (no label) plans as before', () => {
