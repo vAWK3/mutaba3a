@@ -58,4 +58,13 @@ describe('forged Tax Authority callbacks (MUT-710 gap 3)', () => {
     expect(authEvents().filter((l) => l.kind === 'security.attack_suspected')).toHaveLength(0);
     expect(authEvents().filter((l) => l.kind === 'tax_authority.connect_failed')).toHaveLength(3);
   });
+
+  it('MUT-2413: a state edited to claim the phone app answers the plain page and is counted as forged', async () => {
+    const { h, authEvents } = harness();
+    const body = Buffer.from(JSON.stringify({ profileId: 'p1', userId: 'u1', expiresAt: h.now().getTime() + 60_000, app: true })).toString('base64url');
+    const res = await h.app.request(`/v1/issuing/tax-authority/callback?code=good-code&state=${body}.bm90LXRoZS1tYWM`, { headers: FROM });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('location')).toBeNull();
+    expect(authEvents().filter((l) => l.kind === 'tax_authority.connect_failed')).toHaveLength(1);
+  });
 });

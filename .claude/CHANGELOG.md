@@ -127,6 +127,11 @@
 - What: the phone counts a logo added, replaced, removed or restored on a business (`action`, `place`, `shrunk`). No route changed: the phone uses the existing `/v1/issuer/logo`.
 - Files: docs/analytics/events.json, scripts/__tests__/analytics-taxonomy.test.ts.
 
+## 2026-12-23 - MUT-2413: a Tax Authority connect started in the phone app returns to the app (epic MUT-2343)
+- What: `POST /v1/issuing/tax-authority/connect` takes `client: "app"`; its signed state sends the callback to `mutaba3a://auth/tax-authority?taxAuthority=<outcome>` (a server constant, only the outcome). With `returnTo`: 422 `RETURN_TO_NOT_ALLOWED`. Without `client`, unchanged. API 1.551.0-mut2413. No migration, flag or env var.
+- QA: `qa/stubs/tax-authority.mjs` stands in for the Tax Authority's sign-in and token exchange (127.0.0.1:3941; `POST /__qa/outcome`), for the phone's flow (MUT-2346).
+- Files: server/src/{routes/tax-authority,jurisdictions/il/tax-authority/service,schemas}.ts, qa/stubs/.
+
 ## 2026-12-23 - MUT-1287: general ledger, the four reports (epic MUT-1277), dark behind `GENERAL_LEDGER`
 - What: `…/ledger/reports/{trial-balance,account-card,profit-and-loss,balance-sheet}`, accrual or cash, by period and dimension, as JSON, CSV or PDF (ar, en, he). Server event `gl_report_exported` (contract 2.239.0). API 1.531.0-mut1287. No migration.
 - Files: server/src/general-ledger/{reports,report-files,reader}.ts, routes/general-ledger-reports.ts, repositories.

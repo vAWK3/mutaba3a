@@ -94,6 +94,20 @@ describe('the Tax Authority connection on Starter (MUT-736)', () => {
     expect(await h.store.issuing.getTaxConnection(w.profileId)).toBeNull();
   });
 
+  it('MUT-2413: the phone app hears PLAN_LIMIT on connect, and `plan` when the plan dropped before the callback', async () => {
+    const { h } = harness();
+    const w = await profile(h);
+    await planLimit(await h.app.request('/v1/issuing/tax-authority/connect', json({ client: 'app' }, w.on)));
+    payerPlan = 'solo';
+    const started = await read(await h.app.request('/v1/issuing/tax-authority/connect', json({ client: 'app' }, w.on)));
+    const state = new URL(started.authorizeUrl).searchParams.get('state')!;
+    payerPlan = 'starter';
+    const back = await h.app.request(`/v1/issuing/tax-authority/callback?code=good-code&state=${encodeURIComponent(state)}`);
+    expect(back.status).toBe(302);
+    expect(back.headers.get('location')).toBe('mutaba3a://auth/tax-authority?taxAuthority=plan');
+    expect(await h.store.issuing.getTaxConnection(w.profileId)).toBeNull();
+  });
+
   it('the callback’s own page (no portal to return to) says nothing was connected', async () => {
     const { h } = harness();
     const w = await profile(h);

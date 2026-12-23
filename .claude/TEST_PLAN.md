@@ -7231,3 +7231,6 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - `__tests__/routes-documents-zip-job.test.ts`: preparing, ready, link, one job per ask, file gone, another person, retry, flag off, the size estimate.
 - `store-contract-background-jobs.ts`: `find`.
 - Owed: a real bucket (`writeStream`), a large period end to end.
+
+## MUT-2413 Tax Authority connect from the phone (2026-12-23)
+- `routes-tax-authority.test.ts` (each outcome's address, `returnTo` and unknown client refused, late state, unchanged without `client`), `-attack` (forged app state), `-plan` (`PLAN_LIMIT`, `plan`), `service.test.ts` (the flag is signed). The stub is recorded by MUT-2346's phone flow.

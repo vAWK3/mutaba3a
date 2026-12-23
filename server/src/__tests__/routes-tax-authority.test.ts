@@ -142,6 +142,69 @@ describe('Tax Authority connection (MUT-571)', () => {
     });
   });
 
+  describe('a connect started in the phone app (MUT-2413)', () => {
+    const APP = 'mutaba3a://auth/tax-authority';
+    const start = (h: AccountantHarness, on: Record<string, string>, body: Record<string, unknown> = { client: 'app' }) => h.app.request('/v1/issuing/tax-authority/connect', json(body, on));
+    const stateOf = async (res: Response) => new URL((await read(res)).authorizeUrl).searchParams.get('state')!;
+    const comeBack = (h: AccountantHarness, state: string, back = 'code=good-code') => h.app.request(`/v1/issuing/tax-authority/callback?${back}&state=${encodeURIComponent(state)}`);
+
+    it.each([
+      ['connected', 'code=good-code'],
+      ['refused', 'error=access_denied'],
+      ['failed', 'code=bad-code'],
+    ])('AC1, AC2: %s goes back to the app with only the outcome', async (outcome, back) => {
+      const { h } = harness();
+      const w = await profile(h);
+      const res = await comeBack(h, await stateOf(await start(h, w.on)), back);
+      expect(res.status).toBe(302);
+      expect(res.headers.get('location')).toBe(`${APP}?taxAuthority=${outcome}`);
+      expect(await read(await h.app.request('/v1/issuing/tax-authority', { headers: w.on }))).toMatchObject({ state: outcome === 'connected' ? 'connected' : 'none' });
+    });
+
+    it('the app wins over a portal Origin on the request and over a portal this server serves', async () => {
+      const { h } = harness(new FakeTaxAuthority(), { portal: { distDir: '/nonexistent-portal-dist' } });
+      const w = await profile(h);
+      const res = await comeBack(h, await stateOf(await start(h, { ...w.on, origin: ORIGIN })));
+      expect(res.headers.get('location')).toBe(`${APP}?taxAuthority=connected`);
+    });
+
+    it('AC2, AC3: a returnTo beside it is 422, and so is a client the server does not know', async () => {
+      const { h } = harness();
+      const w = await profile(h);
+      const both = await start(h, w.on, { client: 'app', returnTo: 'https://evil.example/x' });
+      expect(both.status).toBe(422);
+      expect((await read(both)).error.details).toMatchObject({ field: 'returnTo', reason: 'RETURN_TO_NOT_ALLOWED' });
+      expect((await start(h, w.on, { client: 'mutaba3a://evil' })).status).toBe(422);
+    });
+
+    it('AC4: a JSON body without client answers as before', async () => {
+      const { h } = harness();
+      const w = await profile(h);
+      const portal = await comeBack(h, await stateOf(await start(h, { ...w.on, origin: ORIGIN }, {})));
+      expect(portal.headers.get('location')).toBe(`${ORIGIN}/p/${w.profileId}/you/invoicing?taxAuthority=connected`);
+      expect((await comeBack(h, await stateOf(await start(h, w.on, {})))).status).toBe(200);
+    });
+
+    it('AC5: a late state answers the plain page, never the app address', async () => {
+      const { h } = harness();
+      const w = await profile(h);
+      const state = await stateOf(await start(h, w.on));
+      h.setNow(new Date(h.now().getTime() + 11 * 60_000));
+      const late = await comeBack(h, state);
+      expect(late.status).toBe(200);
+      expect(late.headers.get('location')).toBeNull();
+      expect(await late.text()).toContain('did not complete');
+      expect(await h.store.issuing.getTaxConnection(w.profileId)).toBeNull();
+    });
+
+    it('AC6: an accountant is refused', async () => {
+      const { h } = harness();
+      const w = await profile(h);
+      const accountant = await shared(h, w.owner, w.profileId);
+      expect((await start(h, accountant.on(w.profileId))).status).toBe(403);
+    });
+  });
+
   it('only the owner connects or disconnects; an accountant reads the status', async () => {
     const { h } = harness();
     const w = await profile(h);
