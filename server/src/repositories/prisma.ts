@@ -8181,6 +8181,8 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     hasLivePilot: async (userId, at) =>
       (await this.prisma.entitlementGrant.count({ where: { userId, cohort: { not: null }, tier: { not: 'ACCOUNTANT' }, revokedAt: null, expiresAt: { gt: at } }, take: 1 })) > 0,
+    pilotDocumentsAllowanceOf: async (userId, at) =>
+      (await this.prisma.entitlementGrant.aggregate({ _max: { documentsPerMonth: true }, where: { userId, cohort: { not: null }, revokedAt: null, expiresAt: { gt: at } } }))._max.documentsPerMonth,
     pilotWelcomeSeenOf: async (userId) => (await this.prisma.user.findUnique({ where: { id: userId }, select: { pilotWelcomeSeenAt: true } }))?.pilotWelcomeSeenAt ?? null,
     pilotDroppedSeenOf: async (userId) => (await this.prisma.user.findUnique({ where: { id: userId }, select: { pilotDroppedSeenAt: true } }))?.pilotDroppedSeenAt ?? null,
     markPilotDroppedSeen: async (userId, at, notBefore) => {
@@ -8356,6 +8358,13 @@ export class PrismaLedgerStore implements LedgerStore {
         return { grant, revoked: count > 0 };
       }),
     getGrant: (id) => this.prisma.entitlementGrant.findUnique({ where: { id } }),
+    setGrantAllowance: (id, documentsPerMonth, at, audit) =>
+      this.prisma.$transaction(async (tx) => {
+        const { count } = await tx.entitlementGrant.updateMany({ where: { id, revokedAt: null, cohort: { not: null } }, data: { documentsPerMonth } });
+        if (count === 0) return null;
+        if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(audit, at) });
+        return tx.entitlementGrant.findUnique({ where: { id } });
+      }),
     listGrants: ({ userId, organizationId, activeAt }) =>
       this.prisma.entitlementGrant.findMany({
         where: {
@@ -9570,13 +9579,15 @@ async function createGrantTx(tx: Prisma.TransactionClient, input: CreateGrantInp
   const cohort = input.cohort ?? null;
   const referredByUserId = input.referredByUserId ?? null;
   const givenByUserId = input.givenByUserId ?? null;
+  const documentsPerMonth = input.documentsPerMonth ?? null;
+  if (documentsPerMonth !== null && cohort === null) throw new StateConflict('entitlement_grant', 'ALLOWANCE_NEEDS_PILOT');
   // MUT-565: the Accountant plan is a person's.
   if (tier === 'ACCOUNTANT' && userId === null) throw new StateConflict('entitlement_grant', 'ACCOUNTANT_PERSON_ONLY');
   // MUT-752: the two pilot CHECKs; MUT-1352: the trial CHECK.
   if (cohort !== null && expiresAt === null) throw new StateConflict('entitlement_grant', 'PILOT_NEEDS_EXPIRY');
   if (referredByUserId !== null && cohort === null) throw new StateConflict('entitlement_grant', 'REFERRAL_NEEDS_PILOT');
   if (givenByUserId !== null && expiresAt === null) throw new StateConflict('entitlement_grant', 'TRIAL_NEEDS_EXPIRY');
-  const grant = await tx.entitlementGrant.create({ data: { id, userId, organizationId, tier, reason, expiresAt, grantedBy, createdAt: at, cohort, referredByUserId, givenByUserId } });
+  const grant = await tx.entitlementGrant.create({ data: { id, userId, organizationId, tier, reason, expiresAt, grantedBy, createdAt: at, cohort, referredByUserId, givenByUserId, documentsPerMonth } });
   if (input.audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(input.audit, at) });
   return grant;
 }

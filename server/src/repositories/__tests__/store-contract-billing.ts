@@ -292,6 +292,24 @@ export function describeLedgerStoreBillingContract(name: string, makeStore: () =
       expect(await store.billing.hasLivePilot(user.id, at(4))).toBe(false);
     });
 
+    it('MUT-1275: a pilot allowance is read from live pilot grants only, the highest one, and only a pilot holds it', async () => {
+      const store = await makeStore();
+      const { user } = await store.users.create(userInput());
+      const base = { organizationId: null, userId: user.id, tier: 'FIRM' as const, reason: 'pilot', grantedBy: 'admin', at: at(1), audit: [] };
+      const plain = await store.billing.createGrant({ id: randomUUID(), ...base, expiresAt: null });
+      expect(await store.billing.setGrantAllowance(plain.id, 10, at(2), [])).toBeNull();
+      await expect(store.billing.createGrant({ id: randomUUID(), ...base, expiresAt: null, documentsPerMonth: 10 })).rejects.toThrow();
+      const pilot = await store.billing.createGrant({ id: randomUUID(), ...base, expiresAt: at(20), cohort: 'sondok-pilot', documentsPerMonth: 500 });
+      await store.billing.createGrant({ id: randomUUID(), ...base, expiresAt: at(10), cohort: 'sondok-pilot', documentsPerMonth: 900 });
+      expect(await store.billing.pilotDocumentsAllowanceOf(user.id, at(2))).toBe(900);
+      expect(await store.billing.pilotDocumentsAllowanceOf(user.id, at(10))).toBe(500);
+      expect(await store.billing.pilotDocumentsAllowanceOf(user.id, at(20))).toBeNull();
+      expect((await store.billing.setGrantAllowance(pilot.id, 1_000, at(3), []))?.documentsPerMonth).toBe(1_000);
+      await store.billing.revokeGrant(pilot.id, at(4), []);
+      expect(await store.billing.setGrantAllowance(pilot.id, 5, at(5), [])).toBeNull();
+      expect(await store.billing.pilotDocumentsAllowanceOf(user.id, at(11))).toBeNull();
+    });
+
     it('MUT-1102: a pilot-end notice is kept once per person, grant, stage and channel; `sent` is final', async () => {
       const store = await makeStore();
       const { user } = await store.users.create(userInput());

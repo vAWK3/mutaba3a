@@ -62,7 +62,7 @@ export interface UsersCliDeps {
   err: (line: string) => void;
 }
 
-const COMMANDS = ['create', 'grant', 'transfer-owner', 'revoke', 'rotate', 'disable', 'enable', 'revoke-sessions', 'two-factor-reset', 'two-factor-coverage', 'security-incidents', 'security-incident-close', 'terms', 'firm-enable', 'firm-disable', 'billing-grant', 'billing-revoke', 'billing-grants', 'billing-link', 'billing-unlinked', 'billing-reconcile', 'billing-status', 'billing-uncovered', 'billing-trial-mail', 'billing-pilot-end-mail', 'billing-renewal-mail', 'billing-card-failed-mail', 'billing-comeback-mail', 'billing-monthly-summary-mail', 'signup-reviews', 'release-pending-signups', 'accounts-purge', 'feature-grant', 'feature-revoke', 'feature-list', 'operator-grant', 'operator-revoke', 'accountant-create', 'attachments-scan-report', 'attachments-rescan', 'push-test', 'site-leads'] as const;
+const COMMANDS = ['create', 'grant', 'transfer-owner', 'revoke', 'rotate', 'disable', 'enable', 'revoke-sessions', 'two-factor-reset', 'two-factor-coverage', 'security-incidents', 'security-incident-close', 'terms', 'firm-enable', 'firm-disable', 'billing-grant', 'billing-allowance', 'billing-revoke', 'billing-grants', 'billing-link', 'billing-unlinked', 'billing-reconcile', 'billing-status', 'billing-uncovered', 'billing-trial-mail', 'billing-pilot-end-mail', 'billing-renewal-mail', 'billing-card-failed-mail', 'billing-comeback-mail', 'billing-monthly-summary-mail', 'signup-reviews', 'release-pending-signups', 'accounts-purge', 'feature-grant', 'feature-revoke', 'feature-list', 'operator-grant', 'operator-revoke', 'accountant-create', 'attachments-scan-report', 'attachments-rescan', 'push-test', 'site-leads'] as const;
 type Command = (typeof COMMANDS)[number];
 
 const USAGE = [
@@ -94,6 +94,7 @@ const USAGE = [
   '                 [--cohort <slug> [--accountant <email>] [--watch-consent]]   a pilot (MUT-752): a person only, ends in 60 days unless --expires;',
   '                 --watch-consent records the tester\'s yes to watched sessions (MUT-777)',
   '          covers the person\'s own profiles, or one profile (MUT-358); a pilot user gets one until their Stripe subscription is linked',
+  '  billing-allowance --grant-id <uuid> --documents-per-month <n|none>   (also --documents-per-month on billing-grant with --cohort)',
   '  billing-revoke --grant-id <uuid>',
   '  billing-grants [--email <email> | --organization-id <uuid>] [--active]',
   '  billing-link   --customer cus_… --email <email> [--currency ILS|USD]   (currency only for a customer the server has not seen yet)',
@@ -174,6 +175,7 @@ export async function runUsersCommand(argv: string[], deps: UsersCliDeps): Promi
         reason: { type: 'string' },
         expires: { type: 'string' },
         'grant-id': { type: 'string' },
+        'documents-per-month': { type: 'string' },
         customer: { type: 'string' },
         active: { type: 'boolean' },
         approve: { type: 'string' },
@@ -336,6 +338,14 @@ interface GrantRow {
   expiresAt: string | null;
   revokedAt: string | null;
   cohort?: string | null;
+  documentsPerMonth?: number | null;
+}
+
+/** MUT-1275: `--documents-per-month`: a whole number, or `none` to go back to the plan's cap. */
+function allowanceOf(value: string): number | null {
+  if (value === 'none') return null;
+  if (!/^[0-9]+$/.test(value)) throw new CliError('--documents-per-month is a whole number, or none');
+  return Number(value);
 }
 
 interface BillingAccountRow {
@@ -349,7 +359,7 @@ interface BillingAccountRow {
 function describeGrant(g: GrantRow): string {
   const target = g.userId ? `person ${g.userId}` : `profile ${g.organizationId}`;
   const state = g.revokedAt ? `revoked ${g.revokedAt}` : g.expiresAt ? `until ${g.expiresAt}` : 'no expiry';
-  const pilot = g.cohort ? ` pilot ${g.cohort}` : '';
+  const pilot = g.cohort ? ` pilot ${g.cohort}${g.documentsPerMonth ? ` (${g.documentsPerMonth} documents a month)` : ''}` : '';
   return `${g.id} ${g.tier}${pilot} for ${target} (${state}): ${g.reason}`;
 }
 
@@ -425,14 +435,21 @@ const BILLING_HANDLERS: Record<Extract<Command, `billing-${string}`>, (ctx: Hand
     if (accountant !== undefined && cohort === undefined) throw new CliError('--accountant names a pilot\'s referring accountant: give --cohort too');
     const watchConsent = flag('watch-consent');
     if (watchConsent && cohort === undefined) throw new CliError('--watch-consent is a pilot tester\'s yes: give --cohort too');
+    const allowance = optional('documents-per-month');
+    if (allowance !== undefined && cohort === undefined) throw new CliError('--documents-per-month is a pilot\'s allowance: give --cohort too');
     const target = email ? { userId: (await client.userByEmail(email)).id } : { organizationId };
     const pilot = {
+      ...(allowance !== undefined ? { documentsPerMonth: allowanceOf(allowance) ?? undefined } : {}),
       ...(cohort !== undefined ? { cohort } : {}),
       ...(accountant !== undefined ? { referredByUserId: (await client.userByEmail(accountant)).id } : {}),
       ...(watchConsent ? { watchConsent: true } : {}),
     };
     const grant = await client.call<GrantRow>('POST', '/admin/v1/billing/grants', { ...target, tier: need('tier'), reason: need('reason'), ...(expires ? { expiresAt: expires } : {}), ...pilot });
     out(`granted: ${describeGrant(grant)}`);
+  },
+  'billing-allowance': async ({ client, need, out }) => {
+    const grant = await client.call<GrantRow>('PATCH', `/admin/v1/billing/grants/${need('grant-id')}`, { documentsPerMonth: allowanceOf(need('documents-per-month')) });
+    out(`updated: ${describeGrant(grant)}`);
   },
   'billing-revoke': async ({ client, need, out }) => {
     const { grant, revoked } = await client.call<{ grant: GrantRow; revoked: boolean }>('DELETE', `/admin/v1/billing/grants/${need('grant-id')}`);

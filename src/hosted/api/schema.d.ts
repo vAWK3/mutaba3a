@@ -61711,7 +61711,63 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Set or clear a pilot grant's monthly document allowance
+         * @description MUT-1275: while the grant is live the payer’s document cap is the greater of the plan’s and this. Never shown as a plan limit.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    grantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateEntitlementGrantRequest"];
+                };
+            };
+            responses: {
+                /** @description The grant */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EntitlementGrant"];
+                    };
+                };
+                /** @description Missing or invalid admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such grant */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not a pilot grant, or revoked */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/admin/v1/billing/accounts/link": {
@@ -95903,6 +95959,7 @@ export interface components {
             referredByUserId: string | null;
             /** Format: uuid */
             givenByUserId: string | null;
+            documentsPerMonth: number | null;
         };
         /** @enum {string} */
         BillingTier: "FREELANCER" | "SOLO" | "BUSINESS" | "FIRM" | "ACCOUNTANT";
@@ -96924,6 +96981,10 @@ export interface components {
             /** Format: uuid */
             referredByUserId?: string;
             watchConsent?: boolean;
+            documentsPerMonth?: number;
+        };
+        UpdateEntitlementGrantRequest: {
+            documentsPerMonth: number | null;
         };
         EntitlementGrantList: {
             grants: components["schemas"]["EntitlementGrant"][];

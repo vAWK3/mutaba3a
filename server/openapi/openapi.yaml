@@ -156,7 +156,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.540.0-mut1783
+  version: 1.541.0-mut1275
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -38455,6 +38455,9 @@ components:
           type: string
           nullable: true
           format: uuid
+        documentsPerMonth:
+          type: integer
+          nullable: true
       required:
         - id
         - userId
@@ -38468,6 +38471,7 @@ components:
         - cohort
         - referredByUserId
         - givenByUserId
+        - documentsPerMonth
     BillingTier:
       type: string
       enum:
@@ -41190,9 +41194,24 @@ components:
           format: uuid
         watchConsent:
           type: boolean
+        documentsPerMonth:
+          type: integer
+          minimum: 1
+          maximum: 1000000
       required:
         - tier
         - reason
+      additionalProperties: false
+    UpdateEntitlementGrantRequest:
+      type: object
+      properties:
+        documentsPerMonth:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 1000000
+      required:
+        - documentsPerMonth
       additionalProperties: false
     EntitlementGrantList:
       type: object
@@ -92183,6 +92202,51 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
   /admin/v1/billing/grants/{grantId}:
+    patch:
+      tags:
+        - Admin
+      summary: Set or clear a pilot grant's monthly document allowance
+      description: "MUT-1275: while the grant is live the payer’s document cap is the greater of the plan’s and this. Never shown as a plan limit."
+      security:
+        - adminToken: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: grantId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateEntitlementGrantRequest"
+      responses:
+        "200":
+          description: The grant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EntitlementGrant"
+        "401":
+          description: Missing or invalid admin token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such grant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Not a pilot grant, or revoked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
     delete:
       tags:
         - Admin

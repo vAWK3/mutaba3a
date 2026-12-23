@@ -527,6 +527,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-738 | The walk-in buyer is a hidden client of the profile with a derived id; the document names no client (MUT-1177) | Accepted (technical, RULES §3; ADR-A of the MUT-1175 plan, adapted to today's main). |  |
 | ADR-739 | A card sale keeps its slip details on the document; card money has its own account in the uniform file (MUT-1273) | Accepted (technical, RULES §3; ADR-B of the MUT-1175 plan, adapted to today's main). |  |
 | ADR-740 | A day close covers documents by number since the last close, under the issue counters’ locks, and is never changed (MUT-1274) | Accepted (technical, RULES §3; ADR-C of the MUT-1175 plan). |  |
+| ADR-741 | A pilot document allowance is a higher plan limit for one payer, applied where the limits are read (MUT-1275) | Accepted | 2026-12-23 |
 <!-- index:end -->
 
 ---
@@ -12746,4 +12747,14 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 3. One per profile per business day; the Z is business-wide, also when a paired device closes it (`closedByDeviceId` records which). Per-device closes wait for the accountant's answer (MUT-1180).
 4. The row is immutable by trigger and kept with the issued documents. Money is by method, all five (the plan had three). Expected cash is base currency only.
 5. No posting to the general ledger: a close moves no money.
+
+## ADR-741: A pilot document allowance is a higher plan limit for one payer, applied where the limits are read (MUT-1275)
+
+**Status:** Accepted (Basel, 2026-12-05: an allowance on the pilot grant).
+
+**Decision.**
+1. `entitlement_grants.documentsPerMonth`, only on a pilot grant (CHECK). It ends with the grant.
+2. One helper (`billing/pilot-allowance.ts`) lifts the payer's limits table, so the usage stamp, the billing view, the gift and the operator's report read it without new cap signatures (the plan had a separate override argument).
+3. A scoped exception to "no per-account overrides" (2026-11-29). Public plans never show it.
+4. Not lifted: the recap's "what Starter would drop" (it compares with Starter, not with the payer) and the operator list's near/capped SQL filter (tech debt).
 

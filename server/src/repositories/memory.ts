@@ -2416,7 +2416,7 @@ export class MemoryLedgerStore implements LedgerStore {
       // MUT-1352 (ADR-469): the trial the accountant gives, with the account.
       if (input.trialGrant) {
         const t = input.trialGrant;
-        this.grants.set(t.id, { id: t.id, userId: user.id, organizationId: null, tier: t.tier, reason: t.reason, expiresAt: t.expiresAt, grantedBy: 'accountant', createdAt: input.at, revokedAt: null, cohort: t.cohort, referredByUserId: t.referredByUserId, givenByUserId: input.accountantUserId });
+        this.grants.set(t.id, { id: t.id, userId: user.id, organizationId: null, tier: t.tier, reason: t.reason, expiresAt: t.expiresAt, grantedBy: 'accountant', createdAt: input.at, revokedAt: null, cohort: t.cohort, referredByUserId: t.referredByUserId, givenByUserId: input.accountantUserId, documentsPerMonth: null });
       }
       // MUT-580 (D-1): the customer's referral to this accountant, with the account.
       if (input.referral) this.partners.recordNow(user.id, input.referral, input.at);
@@ -10479,6 +10479,12 @@ export class MemoryLedgerStore implements LedgerStore {
           [...this.shareLinkMap.values()].filter((l) => orgs.has(l.organizationId) && inWindow(l.createdAt)).length,
       };
     },
+    pilotDocumentsAllowanceOf: async (userId, at) =>
+      [...this.grants.values()].reduce<number | null>(
+        (best, g) =>
+          g.userId === userId && g.cohort !== null && !g.revokedAt && g.expiresAt !== null && g.expiresAt > at && g.documentsPerMonth !== null ? Math.max(best ?? 0, g.documentsPerMonth) : best,
+        null,
+      ),
     hasLivePilot: async (userId, at) =>
       [...this.grants.values()].some((g) => g.userId === userId && g.cohort !== null && g.tier !== 'ACCOUNTANT' && !g.revokedAt && g.expiresAt !== null && g.expiresAt > at),
     pilotWelcomeSeenOf: async (userId) => this.pilotWelcomes.get(userId) ?? null,
@@ -10626,8 +10632,10 @@ export class MemoryLedgerStore implements LedgerStore {
       // MUT-1352: the trial CHECK (a trial always ends) and its foreign key.
       if (givenByUserId !== null && expiresAt === null) throw new StateConflict('entitlement_grant', 'TRIAL_NEEDS_EXPIRY');
       if (givenByUserId !== null && !this.people.has(givenByUserId)) throw new ForeignKeyViolation('entitlement_grants.givenByUserId');
+      const documentsPerMonth = input.documentsPerMonth ?? null;
+      if (documentsPerMonth !== null && cohort === null) throw new StateConflict('entitlement_grant', 'ALLOWANCE_NEEDS_PILOT');
       if (this.grants.has(id)) throw new UniqueViolation('entitlement_grants.id');
-      const grant: EntitlementGrantRecord = { id, userId, organizationId, tier, reason, expiresAt, grantedBy, createdAt: at, revokedAt: null, cohort, referredByUserId, givenByUserId };
+      const grant: EntitlementGrantRecord = { id, userId, organizationId, tier, reason, expiresAt, grantedBy, createdAt: at, revokedAt: null, cohort, referredByUserId, givenByUserId, documentsPerMonth };
       this.grants.set(grant.id, grant);
       for (const event of input.audit) this.events.push({ id: randomUUID(), createdAt: at, ...event });
       return { ...grant };
@@ -10656,6 +10664,13 @@ export class MemoryLedgerStore implements LedgerStore {
       return { grant: { ...grant }, revoked: true };
     },
     getGrant: async (id) => clone(this.grants.get(id)),
+    setGrantAllowance: async (id, documentsPerMonth, at, audit) => {
+      const grant = this.grants.get(id);
+      if (!grant || grant.revokedAt || grant.cohort === null) return null;
+      grant.documentsPerMonth = documentsPerMonth;
+      for (const event of audit) this.events.push({ id: randomUUID(), createdAt: at, ...event });
+      return { ...grant };
+    },
     listGrants: async ({ userId, organizationId, activeAt }) =>
       [...this.grants.values()]
         .filter((g) => (userId === undefined || g.userId === userId) && (organizationId === undefined || g.organizationId === organizationId))

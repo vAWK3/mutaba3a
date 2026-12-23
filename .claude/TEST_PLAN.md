@@ -7190,3 +7190,7 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - `issuing/__tests__/day-close.test.ts`, `__tests__/routes-day-closes.test.ts`, the device case in `routes-partner-devices.test.ts`; concurrency in `store-contract-issuing.ts` and the trigger in `store-prisma-issuing.test.ts`.
 - No release-QA flow: MTB3A has no screen (SONDOK-8 owns it).
 
+## MUT-1275: pilot document allowance (2026-12-23)
+- `__tests__/routes-pilot-allowance.test.ts` (500 issues, revoke, PATCH and audit, refusals, /v1/plans unchanged), `store-contract-billing.ts` (the store read and write, memory and Postgres).
+- No release-QA flow: no MTB3A screen changes. The CLI flag has no test (users.ts has no harness).
+

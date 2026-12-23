@@ -2838,6 +2838,8 @@ model EntitlementGrant {
   /// deleted. A trial always ends (CHECK).
   givenByUserId    String?          @db.Uuid
   givenBy          User?            @relation("TrialsGiven", fields: [givenByUserId], references: [id], onDelete: SetNull)
+  /// MUT-1275: a pilot's monthly document cap when higher than the plan's; only with `cohort` (CHECK).
+  documentsPerMonth Int?
   /// `admin` for the admin API and CLI; `migration:mut358` for the pre-billing backfill.
   grantedBy        String           @db.VarChar(64)
   createdAt        DateTime         @default(now())
