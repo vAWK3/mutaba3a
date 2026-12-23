@@ -9,10 +9,10 @@ import { accountantDoor, bookkeeperDoor, type LedgerActor } from '../general-led
 import { MAPPING_KINDS, type GlAccount, type GlBooks, type MappingKind } from '../general-ledger/records.js';
 import {
   LedgerAccountCreateSchema, LedgerAccountListSchema, LedgerAccountParamSchema, LedgerAccountPatchSchema, LedgerAccountSchema, LedgerBooksSchema, LedgerBooksStateSchema,
-  LedgerYearParamSchema, LedgerYearReopenSchema, LedgerYearsSchema, LedgerEntriesQuerySchema, LedgerEntryListSchema, LedgerEntryParamSchema, LedgerEntrySchema, LedgerManualEntrySchema, LedgerReversalSchema, LedgerMappingListSchema, LedgerMappingParamSchema, LedgerMappingPutSchema, LedgerMappingSchema,
+  LedgerBooksPreviewSchema, LedgerYearParamSchema, LedgerYearReopenSchema, LedgerYearsSchema, LedgerEntriesQuerySchema, LedgerEntryListSchema, LedgerEntryParamSchema, LedgerEntrySchema, LedgerManualEntrySchema, LedgerReversalSchema, LedgerMappingListSchema, LedgerMappingParamSchema, LedgerMappingPutSchema, LedgerMappingSchema,
 } from '../general-ledger/schemas.js';
 import type { BackgroundJob } from '../background/records.js';
-import { startReplay } from '../general-ledger/replay/job.js';
+import { previewReplay, startReplay } from '../general-ledger/replay/job.js';
 import type { ReplayProgress } from '../general-ledger/replay/records.js';
 import { closeYear, nextYear, reopenYear } from '../general-ledger/year-close.js';
 import { booksNotOpen } from '../general-ledger/chart.js';
@@ -42,7 +42,7 @@ import { expectedVersionOf } from './tax-identity.js';
 const CLIENT_BASE = '/v1/clients/{profileId}/ledger';
 const PROFILE_BASE = '/v1/ledger';
 const PATHS = [
-  ['get', '/books'], ['post', '/books'], ['get', '/accounts'], ['post', '/accounts'], ['patch', '/accounts/{accountId}'],
+  ['get', '/books'], ['get', '/books/preview'], ['post', '/books'], ['get', '/accounts'], ['post', '/accounts'], ['patch', '/accounts/{accountId}'],
   ['delete', '/accounts/{accountId}'], ['post', '/accounts/{accountId}/archive'], ['get', '/mappings'], ['put', '/mappings/{kind}/{key}'], ['get', '/held-events'],
   ['get', '/years'], ['post', '/years/{year}/close'], ['post', '/years/{year}/reopen'],
   ['get', '/entries'], ['get', '/entries/{entryId}'], ['post', '/entries'], ['post', '/entries/{entryId}/reversal'], ...LEDGER_REPORT_PATHS,
@@ -143,6 +143,16 @@ export function generalLedgerRoutes(options: GeneralLedgerRouteOptions): OpenAPI
         const { books } = await readChart(store, who.organization.id);
         const waiting = books?.status === 'REPLAYING';
         return c.json({ books: books ? booksView(books) : null, canOpen: !books && mayOpen, replay: waiting ? replayView(await baseStore.backgroundJobs.latest(who.organization.id, 'gl_replay')) : null }, 200);
+      },
+    );
+
+    router.openapi(
+      createRoute({ method: 'get', path: `${base}/books/preview`, tags, summary: 'What opening the books would bring in', description: 'Counts only; nothing is written. 409 CONFLICT reason BOOKS_OPEN once they are open, OPERATOR_OPENS while only the operator opens them. MUT-1288 (epic MUT-1277). Additive since 1.548.0-mut1288.', security: SECURITY, request: request({}), responses: { 200: jsonResponse('The counts', LedgerBooksPreviewSchema), ...WRITE_ERRORS } }),
+      async (c) => {
+        const who = await actor(c, 'write');
+        if (!mayOpen) throw new ApiError('CONFLICT', 'The operator opens the books', { reason: 'OPERATOR_OPENS' });
+        if ((await readChart(store, who.organization.id)).books) throw new ApiError('CONFLICT', 'The books are already open', { reason: 'BOOKS_OPEN' });
+        return c.json(await previewReplay(baseStore, who.organization, c.get('now')()), 200);
       },
     );
 

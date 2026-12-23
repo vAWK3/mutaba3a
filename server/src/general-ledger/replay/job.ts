@@ -3,9 +3,10 @@ import type { BackgroundJob } from '../../background/records.js';
 import type { JobHandler } from '../../background/runner.js';
 import { storeMissingDays, type FxHistoryDeps } from '../../fx-history.js';
 import type { Logger } from '../../logger.js';
-import type { LedgerStore } from '../../repositories/ports.js';
+import { todayIn } from '../../dates.js';
+import type { LedgerStore, Organization } from '../../repositories/ports.js';
 import { after, foreignDays, inReplayOrder, openingEntryOf, replayKey, type ReplayKey } from './plan.js';
-import type { ReplayProgress } from './records.js';
+import type { ReplayPreview, ReplayProgress } from './records.js';
 import { walk } from './walk.js';
 
 /**
@@ -30,6 +31,15 @@ export interface ReplayDeps {
 
 /** The profile's replay: the one running, or a new one. The books must be there. */
 export const startReplay = (store: LedgerStore, organizationId: string, at: Date) => store.backgroundJobs.enqueue({ id: randomUUID(), kind: 'gl_replay', organizationId, key: 'books', input: {}, at });
+
+export function previewReplay(store: LedgerStore, organization: Pick<Organization, 'id' | 'timezone'>, at: Date): Promise<ReplayPreview> {
+  return store.generalLedger.replay(organization.id, async (tx) => {
+    const refs = (await tx.posting.reader.refs?.(organization.id)) ?? [];
+    // A write-off is part of its Owed: the person has one record.
+    const records = refs.filter((r) => r.type !== 'receivable_write_off' && r.type !== 'receipt_invoice');
+    return { records: records.length, since: records.reduce<string | null>((first, r) => (first === null || r.date < first ? r.date : first), null), openingDate: `${todayIn(organization.timezone, at).slice(0, 4)}-01-01` };
+  });
+}
 
 export function replayHandler(deps: ReplayDeps): JobHandler {
   const { store, logger } = deps;

@@ -24,6 +24,13 @@ export const LedgerReplaySchema = z
     refused: z.number().int().openapi({ description: 'Records left out: the books could not take them.' }),
   })
   .openapi('LedgerReplay');
+export const LedgerBooksPreviewSchema = z
+  .object({
+    records: z.number().int().openapi({ description: 'Records that would be brought in.' }),
+    since: z.string().nullable().openapi({ description: 'The oldest one’s date; null with no records.' }),
+    openingDate: z.string().openapi({ description: 'The first day the books would cover.' }),
+  })
+  .openapi('LedgerBooksPreview');
 export const LedgerBooksStateSchema = z
   .object({
     books: LedgerBooksSchema.nullable().openapi({ description: 'Null: the books were never opened.' }),

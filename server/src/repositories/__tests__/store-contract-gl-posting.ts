@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SourceType } from '../../general-ledger/journal.js';
 import { postManualEntry } from '../../general-ledger/manual.js';
 import { dryRunReplay } from '../../general-ledger/replay/dry-run.js';
-import { replayHandler } from '../../general-ledger/replay/job.js';
+import { previewReplay, replayHandler } from '../../general-ledger/replay/job.js';
 import type { ReplayProgress } from '../../general-ledger/replay/records.js';
 import { trialBalance, type ReportAccount } from '../../general-ledger/reports.js';
 import { openBooks, putMapping } from '../../general-ledger/service.js';
@@ -497,7 +497,11 @@ export function describePostingStoreContract(name: string, makeStore: () => Prom
     it('a dry run writes nothing and says what the run then does', async () => {
       const w = await history();
       const plan = await dryRunReplay(w.store, w.organization, at());
+      const preview = await previewReplay(w.store, w.organization, at());
       expect((await w.store.generalLedger.read(w.organizationId)).books).toBeNull();
+      // MUT-1288: the count shown before Open books is the run’s records as a person counts them: a write-off and a receipt’s invoice are part of their own.
+      expect(preview).toMatchObject({ openingDate: '2026-01-01', records: Object.entries(plan.records).reduce((sum, [type, n]) => (type === 'receivable_write_off' || type === 'receipt_invoice' ? sum : sum + n), 0) });
+      expect(preview.since).toMatch(/^2025-/);
       expect(plan).toMatchObject({ openingDate: '2026-01-01', entries: 5, withoutRate: [], refused: [], records: { receivable: 4, payment: 3, expense: 3, bill: 1, bill_payment: 1 } });
       await open(w);
       await replay(w);

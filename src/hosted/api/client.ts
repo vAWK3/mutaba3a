@@ -134,6 +134,35 @@ export interface PayrollDoor {
   kind: 'profile' | 'client';
   profileId: string;
 }
+/**
+ * MUT-1288 (epic MUT-1277, ADR-564 d7): which door a ledger call goes through: an accountant's client route, or the firm's
+ * Bookkeeper on the open profile. Owners have neither.
+ */
+export interface LedgerDoor {
+  kind: 'client' | 'profile';
+  profileId: string;
+}
+const ledgerPath = (door: LedgerDoor, path: string) => (door.kind === 'client' ? `/v1/clients/${encodeURIComponent(door.profileId)}/ledger${path}` : `/v1/ledger${path}`);
+/** The Bookkeeper's door reads the selected profile; the accountant's names the client in the path. */
+const ledgerOn = (door: LedgerDoor) => (door.kind === 'profile' ? { profileId: door.profileId } : {});
+export interface LedgerReportQuery extends Record<string, string | undefined> {
+  from: string;
+  to: string;
+  basis?: 'cash';
+}
+export type LedgerReportName = 'trial-balance' | 'account-card' | 'profit-and-loss' | 'balance-sheet';
+export type LedgerBooksState = Schemas['LedgerBooksState'];
+export type LedgerAccount = Schemas['LedgerAccount'];
+export type LedgerMapping = Schemas['LedgerMapping'];
+export type LedgerTrialBalance = Schemas['LedgerTrialBalance'];
+export type LedgerProfitAndLoss = Schemas['LedgerProfitAndLoss'];
+export type LedgerBalanceSheet = Schemas['LedgerBalanceSheet'];
+export type LedgerAccountCard = Schemas['LedgerAccountCard'];
+export type LedgerEntry = Schemas['LedgerEntry'];
+export type LedgerEntrySummary = Schemas['LedgerEntrySummary'];
+export type LedgerManualEntry = Schemas['LedgerManualEntry'];
+export type LedgerHeldEvent = Schemas['LedgerHeldEvent'];
+export type LedgerYears = Schemas['LedgerYears'];
 const payrollBase = (door: PayrollDoor) => `/v1/${door.kind === 'profile' ? 'profiles' : 'clients'}/${encodeURIComponent(door.profileId)}/payroll`;
 const employeePath = (door: PayrollDoor, employeeId: string) => `${payrollBase(door)}/employees/${encodeURIComponent(employeeId)}`;
 export interface PayrollFileBody {
@@ -2396,6 +2425,31 @@ export const api = {
   uploadLinkCheck: (token: string, signal?: AbortSignal) => request<Schemas['UploadLinkCheck']>('POST', '/v1/upload-links/check', { body: { token }, signal }),
   uploadLinkStart: (body: Schemas['UploadLinkStartRequest']) => request<Schemas['StartPayrollUploadResponse']>('POST', '/v1/upload-links/uploads', { body }),
   uploadLinkComplete: (body: Schemas['UploadLinkCompleteRequest']) => request<Schemas['UploadLinkComplete']>('POST', '/v1/upload-links/uploads/complete', { body }),
+
+  // MUT-1288 (epic MUT-1277): the books, both doors. Nothing here is signed out (a signed-out profile keeps no books).
+  ledgerBooks: (door: LedgerDoor, signal?: AbortSignal) => request<LedgerBooksState>('GET', ledgerPath(door, '/books'), { ...ledgerOn(door), signal }),
+  ledgerBooksPreview: (door: LedgerDoor, signal?: AbortSignal) => request<Schemas['LedgerBooksPreview']>('GET', ledgerPath(door, '/books/preview'), { ...ledgerOn(door), signal }),
+  openLedgerBooks: (door: LedgerDoor) => request<Schemas['LedgerBooks']>('POST', ledgerPath(door, '/books'), { ...ledgerOn(door), body: {} }),
+  ledgerAccounts: (door: LedgerDoor, signal?: AbortSignal) => request<Schemas['LedgerAccountList']>('GET', ledgerPath(door, '/accounts'), { ...ledgerOn(door), signal }),
+  ledgerMappings: (door: LedgerDoor, signal?: AbortSignal) => request<Schemas['LedgerMappingList']>('GET', ledgerPath(door, '/mappings'), { ...ledgerOn(door), signal }),
+  /** `accountId` null: back to the default account. `version`: the mapping's as read, 0 when there was none. */
+  putLedgerMapping: (door: LedgerDoor, mapping: { kind: LedgerMapping['kind']; key: string; accountId: string | null; version: number }) =>
+    request<LedgerMapping>('PUT', ledgerPath(door, `/mappings/${mapping.kind}/${encodeURIComponent(mapping.key)}`), { ...ledgerOn(door), body: { accountId: mapping.accountId }, ifMatchVersion: String(mapping.version) }),
+  ledgerHeldEvents: (door: LedgerDoor, signal?: AbortSignal) => request<Schemas['LedgerHeldEventList']>('GET', ledgerPath(door, '/held-events'), { ...ledgerOn(door), signal }),
+  ledgerEntries: (door: LedgerDoor, query: { from: string; to: string; cursor?: string; limit?: number }, signal?: AbortSignal) => request<Schemas['LedgerEntryList']>('GET', ledgerPath(door, '/entries'), { ...ledgerOn(door), query, signal }),
+  ledgerEntry: (door: LedgerDoor, entryId: string, signal?: AbortSignal) => request<LedgerEntry>('GET', ledgerPath(door, `/entries/${encodeURIComponent(entryId)}`), { ...ledgerOn(door), signal }),
+  postLedgerEntry: (door: LedgerDoor, body: LedgerManualEntry, idempotencyKey: string) => request<LedgerEntry>('POST', ledgerPath(door, '/entries'), { ...ledgerOn(door), body, idempotencyKey }),
+  reverseLedgerEntry: (door: LedgerDoor, entryId: string, idempotencyKey: string) => request<LedgerEntry>('POST', ledgerPath(door, `/entries/${encodeURIComponent(entryId)}/reversal`), { ...ledgerOn(door), body: {}, idempotencyKey }),
+  ledgerReport: <T>(door: LedgerDoor, name: LedgerReportName, query: LedgerReportQuery, signal?: AbortSignal) => request<T>('GET', ledgerPath(door, `/reports/${name}`), { ...ledgerOn(door), query, signal }),
+  /** The same report as a file: its bytes and its name. */
+  ledgerReportFile: async (door: LedgerDoor, name: LedgerReportName, query: LedgerReportQuery & { format: 'csv' | 'pdf'; lang: string }) => {
+    const response = await send('GET', ledgerPath(door, `/reports/${name}`), { ...ledgerOn(door), query, accept: query.format === 'csv' ? 'text/csv' : 'application/pdf' });
+    const filename = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1] ?? `${name}.${query.format}`;
+    return { blob: await response.blob(), filename };
+  },
+  ledgerYears: (door: LedgerDoor, signal?: AbortSignal) => request<LedgerYears>('GET', ledgerPath(door, '/years'), { ...ledgerOn(door), signal }),
+  closeLedgerYear: (door: LedgerDoor, year: number) => request<LedgerYears>('POST', ledgerPath(door, `/years/${year}/close`), ledgerOn(door)),
+  reopenLedgerYear: (door: LedgerDoor, year: number, reason: string) => request<LedgerYears>('POST', ledgerPath(door, `/years/${year}/reopen`), { ...ledgerOn(door), body: { reason } }),
 
   /** Display-only reference rates (MUT-228, ADR-087); no profile header. */
   fxRates: (base: Currency) => request<FxRatesResponse>('GET', '/v1/fx-rates', { query: { base } }),

@@ -1,5 +1,5 @@
 {
-  "version": "2.243.0",
+  "version": "2.244.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1950,6 +1950,51 @@
         "has_thumb": { "type": "boolean", "description": "Its card showed a server-made thumbnail." }
       }
     },
+    "ledger_view_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-1288 (epic MUT-1277, contract 2.244.0): one of the ledger's reports opened, by an accountant in a client's book or by a firm's Bookkeeper. Never the client, an account or an amount.",
+      "properties": {
+        "view": { "type": "enum", "values": ["trial_balance", "profit_and_loss", "balance_sheet", "journal"], "description": "Which report." }
+      }
+    },
+    "ledger_drilled": {
+      "emitters": ["portal"],
+      "description": "MUT-1288 (contract 2.244.0): one step down in the ledger: a report's row to its account card, a line to its journal entry, an entry to the record behind it. Never which one.",
+      "properties": {
+        "from": { "type": "enum", "values": ["trial_balance", "profit_and_loss", "balance_sheet", "journal", "account_card", "entry"], "description": "Where the step started." },
+        "to": { "type": "enum", "values": ["account_card", "entry", "source"], "description": "What it opened." }
+      }
+    },
+    "ledger_manual_entry_posted": {
+      "emitters": ["portal"],
+      "description": "MUT-1288 (contract 2.244.0): a hand-written journal entry was posted. Never an account, a memo or an amount.",
+      "properties": {
+        "lines": { "type": "integer", "description": "How many lines it has." }
+      }
+    },
+    "ledger_mapping_changed": {
+      "emitters": ["portal"],
+      "description": "MUT-1288 (contract 2.244.0): where a kind of record posts was changed. An Undo is not counted. Never the account or the record.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["expense_category", "payment_account", "income_rate", "payment_method", "partner_event"], "description": "What was mapped." }
+      }
+    },
+    "ledger_exported": {
+      "emitters": ["portal"],
+      "description": "MUT-1288 (contract 2.244.0): a ledger report was downloaded.",
+      "properties": {
+        "report": { "type": "enum", "values": ["trial_balance", "profit_and_loss", "balance_sheet"], "description": "Which report." },
+        "format": { "type": "enum", "values": ["csv", "pdf"], "description": "The file." }
+      }
+    },
+    "ledger_books_open_started": {
+      "emitters": ["portal"],
+      "description": "MUT-1288 (contract 2.244.0): Open books was confirmed after its counts, or Retry after a failed opening. Never the counts."
+    },
+    "ledger_year_closed": {
+      "emitters": ["portal"],
+      "description": "MUT-1288 (contract 2.244.0): a year of the books was closed. Never the year or its result."
+    },
     "client_documents_opened": {
       "emitters": ["portal"],
       "description": "MUT-1451 (epic MUT-1400, contract 2.83.0): the accountant switched the client book's Entries between Table and Gallery. Never the client or a document.",
@@ -2244,7 +2289,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1657 (epic MUT-1404, contract 2.90.0; used by MUT-1660/MUT-1661): a row of the ✦ More menu or sheet was opened. Once per tap. Never a name or an id.",
       "properties": {
-        "item": { "type": "enum", "values": ["client_books", "reports", "exchange", "groups", "customers", "income", "issue_document", "invoice", "cheque_in", "cheque_out", "expense", "statement", "shortcuts", "choose_photo", "allocation_check", "messages"], "description": "`messages` (MUT-2043, contract 2.172.0) is the Messages row a business or firm More gains when Home takes the bar slot. Which row. `customers` and `income` (MUT-1819, contract 2.128.0) are the rows the bar gave up: Customers on a business or firm bar, Income on an accountant's. `issue_document`, `invoice`, `cheque_in`, `cheque_out`, `expense`, `statement` and `shortcuts` (MUT-1929, contract 2.149.0) are the quick-entry tiles of the Add block (the phone's ✦ More sheet; the portal's ✦ corner too since MUT-1944, contract 2.168.0). `choose_photo` (MUT-1988, contract 2.156.0) is the Expenses section's Choose photo tile. `allocation_check` (MUT-1939, contract 2.161.0) is the allocation number tile (phone; the portal's ✦ corner since MUT-1935, contract 2.171.0)." },
+        "item": { "type": "enum", "values": ["client_books", "reports", "ledger", "exchange", "groups", "customers", "income", "issue_document", "invoice", "cheque_in", "cheque_out", "expense", "statement", "shortcuts", "choose_photo", "allocation_check", "messages"], "description": "`ledger` (MUT-1288, contract 2.244.0, portal only) is the Bookkeeper's Ledger row. `messages` (MUT-2043, contract 2.172.0) is the Messages row a business or firm More gains when Home takes the bar slot. Which row. `customers` and `income` (MUT-1819, contract 2.128.0) are the rows the bar gave up: Customers on a business or firm bar, Income on an accountant's. `issue_document`, `invoice`, `cheque_in`, `cheque_out`, `expense`, `statement` and `shortcuts` (MUT-1929, contract 2.149.0) are the quick-entry tiles of the Add block (the phone's ✦ More sheet; the portal's ✦ corner too since MUT-1944, contract 2.168.0). `choose_photo` (MUT-1988, contract 2.156.0) is the Expenses section's Choose photo tile. `allocation_check` (MUT-1939, contract 2.161.0) is the allocation number tile (phone; the portal's ✦ corner since MUT-1935, contract 2.171.0)." },
         "entry_point": { "type": "enum", "values": ["more", "section_sheet", "section_row"], "description": "MUT-1988 (epic MUT-1986, contract 2.156.0), phone only: where the tile was tapped: the ✦ More sheet, an Expenses or Income page's + sheet, or that page's own row of tiles. Absent on the portal and on older apps (read as `more`). Not `surface`, which is the shared platform property." }
       }
     },

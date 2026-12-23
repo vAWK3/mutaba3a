@@ -255,6 +255,8 @@ export type AppEnv = {
     collections: boolean;
     /** MUT-2314 (app-shell.ts, from ONE_PROFILE, ADR-726): /v1/me names `one_profile`. */
     oneProfile: boolean;
+    /** MUT-1288 (app-shell.ts, from GENERAL_LEDGER): /v1/me names `general_ledger` for an accountant or a Bookkeeper. */
+    generalLedger: boolean;
     /** MUT-1750 (app-shell.ts, from PARTNER_APPS): apps behind the switch (Sondok) may be connected. */
     partnerApps: boolean;
     /** MUT-1662 (app-shell.ts, from WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. */

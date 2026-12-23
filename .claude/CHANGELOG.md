@@ -1,3 +1,12 @@
+## 2026-12-23 - MUT-1288: the accountant's ledger views (ADR-564, epic MUT-1277), dark behind `GENERAL_LEDGER`
+- What: a client's book has Ledger: trial balance, profit and loss, balance sheet and journal, for a period and basis, as CSV or PDF. A figure drills to its account card, its journal entry and the record behind it. With a writing grant: journal entries by hand and their reversal, where each record posts, what the apps sent that waits, closing and reopening a year, and opening the books after a count of what comes in. A firm's Bookkeeper has the same at `/p/{id}/ledger`, from the ✦ menu.
+- Why: the books were on the API only.
+- `/v1/me` names `general_ledger` to an accountant with an active client and to a Bookkeeper, never to an owner. New read: `GET …/ledger/books/preview`. API 1.548.0-mut1288, analytics 2.244.0 (seven `ledger_*` events, `more_item_opened.item` gains `ledger`).
+- Also fixed: the client's name in the dark band at the top of a client's book was dark on dark and could not be read.
+- Left out: a file on a hand-written entry (there is no upload path a signed-in person can use for it).
+- No migration.
+- Files: src/hosted/pages/ledger/, src/hosted/data/ledgerQueries.ts, src/hosted/pages/client-books/ClientBookPage.tsx, server/src/routes/{general-ledger,me}.ts, server/src/general-ledger/replay/job.ts.
+
 ## 2026-12-23 - MUT-1289: the uniform file carries the stored books (ADR-564, epic MUT-1277), dark behind `GENERAL_LEDGER`
 - What: on a business with open books, `GET /v1/issuing/uniform-file` and the upload to the Tax Authority write B100 from the journal and B110 from the chart of accounts with form 6111 lines; the report's trial balance is the books' own. Every other business gets the same file as before. The journal reader for the accounting exports (MUT-1162, MUT-1629) switches the same way. API 1.547.0-mut1289.
 - Why: the file and the books must say the same.

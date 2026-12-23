@@ -2256,6 +2256,9 @@ await importProfileFile(file, existing ? { mode: 'merge', profileId: existing.id
 **Purpose**: MUT-424's "one level in": a `<nav aria-label="More in <destination>">` box of `RowNavLink` rows (label, one-line description, ›) at the bottom of a destination page, outside its `QueryView`. Props: `destination`, `links: { key: 'receivables' | 'conversions' | 'documents', to }[]` (copy from `hosted.deeper.<key>`). No counts or figures. Used by Owed, Paid and Clients.
 Tests: `src/hosted/pages/__tests__/destinations.test.tsx`; QA `portal.shell.one-level-in`.
 
+### Ledger views — `src/hosted/pages/ledger/` (MUT-1288)
+`AccountPicker` (an account by code or name in any language; `manual` marks control accounts, `jump` empties itself after a pick), `Balance` / `Side` (a figure in its debit or credit sense, never a minus), `useSaveMapping` (save with Undo). `PeriodFilter` moved out of `ClientBookPage` to `client-books/PeriodFilter.tsx`. `SectionTab.replace`: a tab that replaces the address.
+
 ### SectionTabs — `src/hosted/components/SectionTabs.tsx`
 **Purpose**: sub-pages of one section as underlined router links in a labelled `<nav>`, `aria-current="page"` on the lit one (17A). Props: `label`, `tabs: { to, label, exact?, search? }[]` (`exact` for the parent route's own tab; `search` carried by the link, MUT-425's `from`), `variant?: 'underline' | 'segmented'` (MUT-425: the You page's Account · Notifications · App · Help pill). Not a tablist: each tab is a route. `useExpensesTabs()` (ExpenseGroupsList.tsx) builds Expenses · Groups.
 Tests: `src/hosted/pages/__tests__/ExpenseGroups.test.tsx` (aria-current on both routes).
