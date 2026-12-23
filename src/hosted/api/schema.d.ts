@@ -98886,6 +98886,7 @@ export interface components {
             booksCheckReceiptFiles?: number;
             momentEvents?: number;
             threadFiles?: number;
+            unfinishedReceiptUploads?: number;
         };
         BackgroundRunSummary: {
             steps: number;

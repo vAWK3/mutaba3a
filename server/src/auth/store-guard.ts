@@ -675,6 +675,9 @@ export const STORE_ACCESS: StoreAccess = {
     list: { read: 'expenses' },
     countByFilingStatus: { read: 'expenses' },
     countPendingSince: { read: 'expenses' },
+    // MUT-818: the daily prune of uploads that never finished (a job, no session).
+    unfinishedUploadsBefore: 'operator',
+    dropUnfinishedUpload: 'operator',
     setSuggested: { write: 'expenses' },
     // MUT-1421: a person's correction of the document kind.
     setDocumentKind: { write: 'expenses' },

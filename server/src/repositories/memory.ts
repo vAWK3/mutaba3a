@@ -8750,6 +8750,18 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     countPendingSince: async (organizationId, since) =>
       [...this.expReceipts.values()].filter((r) => r.organizationId === organizationId && r.status === 'PENDING_UPLOAD' && !r.deletedAt && r.createdAt >= since).length,
+    unfinishedUploadsBefore: async (before, limit) =>
+      [...this.expReceipts.values()]
+        .filter((r) => r.status === 'PENDING_UPLOAD' && !r.deletedAt && r.createdAt < before)
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id))
+        .slice(0, limit)
+        .map((r) => ({ id: r.id, organizationId: r.organizationId, storageKey: r.storageKey })),
+    dropUnfinishedUpload: async (organizationId, id, at) => {
+      const r = this.expReceipts.get(id);
+      if (!r || r.organizationId !== organizationId || r.status !== 'PENDING_UPLOAD' || r.deletedAt) return false;
+      r.deletedAt = at;
+      return true;
+    },
     setSuggested: async (organizationId, id, expectedVersion, suggested) => {
       const r = this.expReceipts.get(id);
       if (!r || r.organizationId !== organizationId || r.deletedAt) return { kind: 'not_found' };

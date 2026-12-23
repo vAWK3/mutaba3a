@@ -177,7 +177,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.556.0-mut1337
+  version: 1.557.0-mut818
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -41177,6 +41177,8 @@ components:
         momentEvents:
           type: integer
         threadFiles:
+          type: integer
+        unfinishedReceiptUploads:
           type: integer
       required:
         - deleted

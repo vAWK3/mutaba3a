@@ -9873,6 +9873,8 @@ export const UsagePruneSummarySchema = z
     momentEvents: z.number().int().optional(),
     /** MUT-1714: files uploaded to a conversation and never sent, removed after 24 hours. Additive since 1.436.0-mut1714. */
     threadFiles: z.number().int().optional(),
+    /** MUT-818: receipts whose upload never finished within 24 hours, removed now (count only). Additive since 1.557.0-mut818. */
+    unfinishedReceiptUploads: z.number().int().optional(),
   })
   .openapi('UsagePruneSummary');
 

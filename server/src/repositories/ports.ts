@@ -8302,6 +8302,13 @@ export interface ExpenseReceiptRepository {
   countByFilingStatus(organizationId: string, scope?: UploadedRows): Promise<{ toReview: number; filed: number }>;
   /** MUT-255: live PENDING_UPLOAD receipts created at or after `since` (the per-profile upload cap). */
   countPendingSince(organizationId: string, since: Date): Promise<number>;
+  /** MUT-818: live receipts still PENDING_UPLOAD created before `before`, oldest first (the daily prune). */
+  unfinishedUploadsBefore(before: Date, limit: number): Promise<Array<{ id: string; organizationId: string; storageKey: string }>>;
+  /**
+   * MUT-818: soft-deletes one such receipt only if it is still PENDING_UPLOAD and live (a completion that landed since
+   * the list leaves it alone). True when it changed a row; only then may its bytes go.
+   */
+  dropUnfinishedUpload(organizationId: string, id: string, at: Date): Promise<boolean>;
   /**
    * MUT-255: set a To-review receipt's suggestion, optimistically. Since MUT-441 (R7) it fills only the fields the
    * stored one lacks (`fillAbsent`). `not_found` also covers a filed receipt's id being absent; a FILED receipt
