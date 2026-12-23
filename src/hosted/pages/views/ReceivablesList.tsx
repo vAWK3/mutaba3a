@@ -88,11 +88,11 @@ interface ReceivableRow {
 const takesExternal = (r: ReceivableRow) => !r.issuedHere;
 const grossOf = (r: ReceivableRow) => r.gross;
 
-function shape(items: Receivable[], customers: Map<string, Customer>, projects: Map<string, Project>, language: Language, profile: HostedProfile, userId: string, writable: boolean): ReceivableRow[] {
+function shape(items: Receivable[], customers: Map<string, Customer>, projects: Map<string, Project>, language: Language, profile: HostedProfile, userId: string, writable: boolean, walkInLabel: string): ReceivableRow[] {
   return items.map((r) => ({
     id: r.id,
     writer: writerOf({ createdBy: r.createdBy, createdByUserId: r.capturedByUserId }, userId),
-    client: customers.get(r.customerId)?.name ?? '—',
+    client: r.walkIn ? walkInLabel : (customers.get(r.customerId)?.name ?? '—'),
     matter: (r.projectId ? projects.get(r.projectId)?.name : undefined) ?? '—',
     date: formatDay(r.postingDate, language),
     closed: isInClosedMonth(profile.closedThroughMonth, r.postingDate),
@@ -174,9 +174,10 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
   const customers = useCustomerDirectory(profile.id);
   const projects = useProjectDirectory(profile.id);
 
+  const walkInLabel = t('hosted.common.walkInCustomer');
   const rows = useMemo(
-    () => (list.data && customers.data && projects.data ? shape(list.data, customers.data, projects.data, language, profile, userId, writable) : undefined),
-    [list.data, customers.data, projects.data, language, profile, userId, writable],
+    () => (list.data && customers.data && projects.data ? shape(list.data, customers.data, projects.data, language, profile, userId, writable, walkInLabel) : undefined),
+    [list.data, customers.data, projects.data, language, profile, userId, writable, walkInLabel],
   );
 
   // MUT-648 (E4): where issuing is open, an Owed with no document yet offers its tax invoice.

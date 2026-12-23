@@ -82659,6 +82659,8 @@ export interface components {
             lastRemindedAt?: string | null;
             /** Format: uuid */
             customerId: string;
+            /** @description MUT-1177: true when its client is the profile’s hidden walk-in buyer (show the walk-in label; the client is in no list and its page is 404). Absent otherwise. */
+            walkIn?: boolean;
             /** Format: uuid */
             projectId: string | null;
             /** Format: uuid */
@@ -84961,6 +84963,8 @@ export interface components {
             number: string;
             /** Format: uuid */
             customerId: string | null;
+            /** @description MUT-1177: true when its client is the profile’s hidden walk-in buyer (show the walk-in label; the client is in no list and its page is 404). Absent otherwise. */
+            walkIn?: boolean;
             /**
              * Format: uuid
              * @description The matter picked when a person captured this payment — a hint until it is allocated; after that its allocations say where the money went. Null for payments recorded through the API key.
@@ -87874,6 +87878,14 @@ export interface components {
              * @description Required except for a receipt
              */
             customerId?: string | null;
+            /** @description MUT-1177: a sale to a walk-in buyer, on an invoice-receipt or a receipt (all fields optional; `{}` is anonymous). No client record is made or listed: the document has `customerId: null` and `customer.walkIn: true`. Not with customerId, skipCustomer, fromEntry, fromQuote, fromRepeat, appliesToDocumentId or projectId (422 FIELD_NOT_ALLOWED_FOR_TYPE, field walkIn), and not on another type. Since 1.535.0-mut1177. */
+            walkIn?: {
+                name?: string;
+                phone?: string;
+                /** @description The buyer’s VAT file, company or ID number (422 VAT_ID_INVALID, field walkIn.taxId). With one, a tax invoice/receipt at or over the allocation threshold needs its allocation number like a named client’s. */
+                taxId?: string;
+                address?: string;
+            };
             /**
              * Format: uuid
              * @description MUT-725 (ADR-513 d4): the matter (a project of this profile whose client is `customerId`) the document is for; printed on it. Required on a free-standing document on a Malafat firm (422 MATTER_REQUIRED); a project of another client is 422 PROJECT_CUSTOMER_MISMATCH. Ignored when issued from an entry or as a credit note (they take the entry's or the original's). Since 1.389.0-mut725.
@@ -88125,6 +88137,14 @@ export interface components {
              * @description Required except for a receipt
              */
             customerId?: string | null;
+            /** @description MUT-1177: a sale to a walk-in buyer, on an invoice-receipt or a receipt (all fields optional; `{}` is anonymous). No client record is made or listed: the document has `customerId: null` and `customer.walkIn: true`. Not with customerId, skipCustomer, fromEntry, fromQuote, fromRepeat, appliesToDocumentId or projectId (422 FIELD_NOT_ALLOWED_FOR_TYPE, field walkIn), and not on another type. Since 1.535.0-mut1177. */
+            walkIn?: {
+                name?: string;
+                phone?: string;
+                /** @description The buyer’s VAT file, company or ID number (422 VAT_ID_INVALID, field walkIn.taxId). With one, a tax invoice/receipt at or over the allocation threshold needs its allocation number like a named client’s. */
+                taxId?: string;
+                address?: string;
+            };
             /**
              * Format: uuid
              * @description MUT-725 (ADR-513 d4): the matter (a project of this profile whose client is `customerId`) the document is for; printed on it. Required on a free-standing document on a Malafat firm (422 MATTER_REQUIRED); a project of another client is 422 PROJECT_CUSTOMER_MISMATCH. Ignored when issued from an entry or as a credit note (they take the entry's or the original's). Since 1.389.0-mut725.

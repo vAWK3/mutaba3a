@@ -1,5 +1,6 @@
 {
   "common": {
+    "walkInCustomer": "زبون عابر",
     "back": "رجوع",
     "dateField": {
       "between": "بين {min} و{max}",
