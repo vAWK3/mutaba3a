@@ -1260,6 +1260,8 @@ button.hp-profile-row:hover, button.hp-profile-row:focus-visible { background: v
 .hp-group-form { display: flex; flex-direction: column; gap: var(--space-1); }
 .hp-group-dates { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
 .hp-check-row { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-label); margin: 0 0 var(--space-1); }
+.hp-signup-consents { display: grid; gap: var(--space-2); }
+.hp-signup-consents > * { margin: 0; }
 .hp-check-row input { accent-color: var(--btn-primary-bg, var(--accent)); }
 /* The setup page's consent row sits in a field: it reads at body size, like the field labels beside it (MUT-324) */
 .hp-field .hp-check-row { font-size: var(--text-body); }
@@ -1657,24 +1659,24 @@ a.hp-glance-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-connect-heading { margin: var(--space-4) 0 var(--space-2); font-size: var(--text-body); font-weight: var(--weight-semibold); }
 .hp-connect-steps { margin: 0; padding-inline-start: var(--space-5); display: grid; gap: var(--space-2); }
 .hp-connect-steps code { overflow-wrap: anywhere; font-size: var(--text-label); }
-.hp-consent { display: grid; gap: var(--space-3); }
-.hp-consent > * { margin: 0; }
-.hp-consent-name { font-weight: var(--weight-semibold); }
-.hp-consent-scopes { margin: 0; padding-inline-start: var(--space-5); display: grid; gap: var(--space-1); }
-.hp-consent-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+.hp-grant { display: grid; gap: var(--space-3); }
+.hp-grant > * { margin: 0; }
+.hp-grant-name { font-weight: var(--weight-semibold); }
+.hp-grant-scopes { margin: 0; padding-inline-start: var(--space-5); display: grid; gap: var(--space-1); }
+.hp-grant-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
 /* MUT-2237 (wireframe B): the unverified app's own first step, the step count, the app mark placeholder and the access choice. */
-.hp-consent-step { justify-self: end; font-size: var(--text-label); color: var(--muted); }
-.hp-consent-warn { display: grid; justify-items: center; text-align: center; gap: var(--space-2); }
-.hp-consent-warn > * { margin: 0; }
-.hp-consent-warn-icon { inline-size: 40px; block-size: 40px; color: var(--warning); }
-.hp-consent-who { display: flex; gap: var(--space-2); align-items: center; margin: 0; }
-.hp-consent-who > p { margin: 0; }
-.hp-consent-app-mark { flex: none; inline-size: 40px; block-size: 40px; border-radius: var(--radius-md); border: 1.5px dashed var(--border-strong); }
-.hp-consent-ask { font-weight: var(--weight-semibold); text-align: center; }
-.hp-consent-badge { justify-self: start; }
-.hp-consent-legend { margin: 0 0 var(--space-2); font-size: var(--text-label); font-weight: var(--weight-semibold); color: var(--muted); }
-.hp-consent-actions-even .btn { flex: 1; }
-.hp-consent h1:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+.hp-grant-step { justify-self: end; font-size: var(--text-label); color: var(--muted); }
+.hp-grant-warn { display: grid; justify-items: center; text-align: center; gap: var(--space-2); }
+.hp-grant-warn > * { margin: 0; }
+.hp-grant-warn-icon { inline-size: 40px; block-size: 40px; color: var(--warning); }
+.hp-grant-who { display: flex; gap: var(--space-2); align-items: center; margin: 0; }
+.hp-grant-who > p { margin: 0; }
+.hp-grant-app-mark { flex: none; inline-size: 40px; block-size: 40px; border-radius: var(--radius-md); border: 1.5px dashed var(--border-strong); }
+.hp-grant-ask { font-weight: var(--weight-semibold); text-align: center; }
+.hp-grant-badge { justify-self: start; }
+.hp-grant-legend { margin: 0 0 var(--space-2); font-size: var(--text-label); font-weight: var(--weight-semibold); color: var(--muted); }
+.hp-grant-actions-even .btn { flex: 1; }
+.hp-grant h1:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-sm); }
 .hp-owner-action { flex: none; min-height: 44px; padding-inline: var(--space-2); justify-self: start; }
 .hp-owner-confirm { margin-block: var(--space-2); }
 .hp-owner-add { margin: 0; }

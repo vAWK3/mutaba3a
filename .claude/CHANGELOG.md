@@ -1,3 +1,7 @@
+## 2026-12-23: sign-up boxes and connect-approval pages were drawn as the consent drawer
+
+- `.hp-consent` is the consent ask's fixed side drawer; the sign-up boxes (live since 2026-12-22) and the connect-approval and Malafat sign-in pages shared the class. They now use `hp-signup-consents` and `hp-grant`. Guard: `src/hosted/__tests__/consentClass.test.ts`.
+
 ## 2026-12-23 - MUT-2054: the portal's Weekly guide switch and its mail-off page (epic MUT-2048)
 - What: You › Notifications nests Weekly guide under Marketing email where the server answers `weeklyGuide` (else the Product news row stays); `/mail-off?mail=weekly-guide` also offers "Stop all marketing mail". Analytics 2.250.0: `mail_prefs_changed` gains `weekly_guide`, `phone_settings` and the phone apps.
 - Why: the weekly guide must be stoppable without losing product news, and all marketing mail stoppable from the mail.

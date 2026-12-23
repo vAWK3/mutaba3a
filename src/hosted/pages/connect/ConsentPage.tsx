@@ -54,7 +54,7 @@ function ConsentError({ code }: { code: string }) {
   const key = KNOWN_ERRORS.has(code) ? code : 'unknown';
   return (
     <AuthLayout>
-      <section className="card hp-signin-card hp-consent" aria-labelledby="consent-error-title">
+      <section className="card hp-signin-card hp-grant" aria-labelledby="consent-error-title">
         <h1 id="consent-error-title">{t('hosted.consent.error.title')}</h1>
         <p>{t(`hosted.consent.error.${key}`)}</p>
         <p className="hp-muted">{t('hosted.consent.startAgain')}</p>
@@ -113,18 +113,18 @@ function UnverifiedStep({ data, busy, failed, decide, onYes }: StepProps & { onY
   const t = useT();
   return (
     <AuthLayout>
-      <section className="card hp-signin-card hp-consent" aria-labelledby="consent-unverified-title">
+      <section className="card hp-signin-card hp-grant" aria-labelledby="consent-unverified-title">
         <StepCount step={1} />
-        <div className="hp-consent-warn">
-          <ErrorIcon className="hp-consent-warn-icon" aria-hidden="true" />
+        <div className="hp-grant-warn">
+          <ErrorIcon className="hp-grant-warn-icon" aria-hidden="true" />
           <h1 id="consent-unverified-title">{t('hosted.consent.unverified.title')}</h1>
           <AppName name={data.client.name} />
           <p className="hp-muted">{t('hosted.consent.unverified.line')}</p>
           <p className="hp-muted">{t('hosted.consent.unverified.returnsTo', { host: isolate(data.client.redirectHost) })}</p>
         </div>
-        <p className="hp-consent-ask">{t('hosted.consent.unverified.ask')}</p>
+        <p className="hp-grant-ask">{t('hosted.consent.unverified.ask')}</p>
         {failed && <Unreachable />}
-        <div className="hp-consent-actions hp-consent-actions-even">
+        <div className="hp-grant-actions hp-grant-actions-even">
           <Button type="button" variant="secondary" disabled={busy !== null} aria-busy={busy === 'deny'} onClick={() => decide({ decision: 'deny' })}>
             {t('hosted.consent.unverified.no')}
           </Button>
@@ -148,22 +148,22 @@ function ConsentCard({ data, busy, failed, decide, unverified }: StepProps & { u
   const answer = (decision: 'approve' | 'deny') => decide(decisionBody({ decision, client: data.client, scopes: data.scopes, access }));
   return (
     <AuthLayout>
-      <section className="card hp-signin-card hp-consent" aria-labelledby="consent-title">
+      <section className="card hp-signin-card hp-grant" aria-labelledby="consent-title">
         {unverified && <StepCount step={2} />}
         <h1 id="consent-title" ref={title} tabIndex={-1}>
           {t('hosted.consent.title')}
         </h1>
-        <div className="hp-consent-who">
+        <div className="hp-grant-who">
           <AppMark />
-          <p className="hp-consent-client">
-            <bdi className="hp-consent-name" dir="auto">
+          <p className="hp-grant-client">
+            <bdi className="hp-grant-name" dir="auto">
               {data.client.name}
             </bdi>{' '}
             {t('hosted.consent.wants')}
           </p>
         </div>
         {unverified ? (
-          <Badge variant="warning" className="hp-consent-badge">
+          <Badge variant="warning" className="hp-grant-badge">
             {t('hosted.consent.unverified.title')}
           </Badge>
         ) : (
@@ -171,7 +171,7 @@ function ConsentCard({ data, busy, failed, decide, unverified }: StepProps & { u
         )}
         <AccessChoice scopes={data.scopes} value={access} onChange={setAccess} />
         {failed && <Unreachable />}
-        <div className="hp-consent-actions">
+        <div className="hp-grant-actions">
           <Button type="button" variant="secondary" disabled={busy !== null} aria-busy={busy === 'deny'} onClick={() => answer('deny')}>
             {t('hosted.consent.deny')}
           </Button>
@@ -189,7 +189,7 @@ function AccessChoice({ scopes, value, onChange }: { scopes: Schemas['OAuthAutho
   const t = useT();
   if (!offersAccessChoice(scopes)) {
     return (
-      <ul className="hp-consent-scopes">
+      <ul className="hp-grant-scopes">
         {scopes.map((scope) => (
           <li key={scope}>{t(scope === 'read' ? 'hosted.consent.choice.readLine' : 'hosted.consent.choice.writeLine')}</li>
         ))}
@@ -202,7 +202,7 @@ function AccessChoice({ scopes, value, onChange }: { scopes: Schemas['OAuthAutho
   ];
   return (
     <div className="hp-type-cards-stack">
-      <p id="consent-access" className="hp-consent-legend">
+      <p id="consent-access" className="hp-grant-legend">
         {t('hosted.consent.access')}
       </p>
       <RadioCards name="consent-access" options={options} value={value} onChange={onChange} labelledBy="consent-access" />
@@ -212,7 +212,7 @@ function AccessChoice({ scopes, value, onChange }: { scopes: Schemas['OAuthAutho
 
 function StepCount({ step }: { step: 1 | 2 }) {
   return (
-    <p className="hp-consent-step" dir="ltr">
+    <p className="hp-grant-step" dir="ltr">
       {step} / {UNVERIFIED_STEPS}
     </p>
   );
@@ -220,14 +220,14 @@ function StepCount({ step }: { step: 1 | 2 }) {
 
 /** The set has no app or Claude mark yet: a dashed placeholder, as in the wireframe (brief for Claude Design). */
 function AppMark() {
-  return <span className="hp-consent-app-mark" aria-hidden="true" />;
+  return <span className="hp-grant-app-mark" aria-hidden="true" />;
 }
 
 function AppName({ name }: { name: string }) {
   return (
-    <p className="hp-consent-who">
+    <p className="hp-grant-who">
       <AppMark />
-      <bdi className="hp-consent-name" dir="auto">
+      <bdi className="hp-grant-name" dir="auto">
         {name}
       </bdi>
     </p>
@@ -249,9 +249,9 @@ function Refused({ data, busy, onBack }: { data: Schemas['OAuthAuthorizationRequ
   const navigate = useNavigate();
   return (
     <AuthLayout>
-      <section className="card hp-signin-card hp-consent" aria-labelledby="consent-refused-title">
+      <section className="card hp-signin-card hp-grant" aria-labelledby="consent-refused-title">
         <h1 id="consent-refused-title">{t('hosted.connect.consentOff')}</h1>
-        <div className="hp-consent-actions">
+        <div className="hp-grant-actions">
           <Button type="button" variant="secondary" disabled={busy} aria-busy={busy} onClick={onBack}>
             {t('hosted.consent.refused.back', { name: data.client.name })}
           </Button>
