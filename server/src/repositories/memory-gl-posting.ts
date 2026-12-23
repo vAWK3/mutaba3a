@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { STORE_ACCESS } from '../auth/store-guard.js';
 import type { SyncResult } from '../general-ledger/engine.js';
-import { refKey, type SourceRef, type SourceType } from '../general-ledger/journal.js';
+import { refKey, type DatedRef, type SourceRef, type SourceType } from '../general-ledger/journal.js';
 import { POSTING_RULES } from '../general-ledger/rules/index.js';
 import { sourceReader, type RecordFinder } from '../general-ledger/sources.js';
 import { MemoryJournal } from './memory-gl-journal.js';
@@ -22,7 +22,23 @@ function memoryRecordFinder(rows: MemoryMoneyRows): RecordFinder {
   };
   const matches = (by: object) => (row: object) => Object.entries(by).every(([key, value]) => (row as Record<string, unknown>)[key] === value);
   return {
-    refs: async (o) => TYPES_OF.flatMap(([table, types]) => [...(rows[table] as ReadonlyMap<string, { id: string; organizationId: string }>).values()].filter((r) => r.organizationId === o).flatMap((row) => types.map((type) => ({ type, id: row.id })))),
+    refs: async (o) => {
+      const dated = <T extends Row>(map: ReadonlyMap<string, T>, to: (row: T) => DatedRef[]) => of(map, o).flatMap(to);
+      const ref = (type: SourceType, row: { id: string }, date: string, ...currencies: string[]): DatedRef => ({ type, id: row.id, date, currencies });
+      return [
+        ...dated(rows.receivables, (r) => [ref('receivable', r, r.postingDate, r.currency), ref('receivable_write_off', r, r.writtenOffOn ?? r.postingDate)]),
+        ...dated(rows.credits, (r) => [ref('receivable_credit', r, r.effectiveDate)]),
+        ...dated(rows.payments, (r) => [ref('payment', r, r.receivedOn, r.currency)]),
+        ...dated(rows.refunds, (r) => [ref('refund', r, r.refundedOn, r.currency)]),
+        ...dated(rows.expenses, (r) => [ref('expense', r, r.occurredOn, r.currency)]),
+        ...dated(rows.bills, (r) => [ref('bill', r, r.issueDate, r.currency)]),
+        ...dated(rows.billPayments, (r) => [ref('bill_payment', r, r.paidOn, r.currency)]),
+        ...dated(rows.supplierCredits, (r) => [ref('supplier_credit', r, r.issueDate, r.currency)]),
+        ...dated(rows.conversions, (r) => [ref('conversion', r, r.occurredOn, r.currency, r.toCurrency)]),
+        ...dated(rows.cheques, (r) => [ref('cheque', r, r.stateOn, r.currency)]),
+        ...[...rows.documents.values()].filter((d) => d.organizationId === o).map((d) => ref('receipt_invoice', d, d.documentDate, d.currency)),
+      ];
+    },
     receivable: async (o, id) => live(rows.receivables, o, id),
     payment: async (o, id) => one(rows.payments, o, id),
     allocations: async (o, by) => of(rows.allocations, o, matches(by)),

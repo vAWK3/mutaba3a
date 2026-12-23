@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { SourceType } from '../../general-ledger/journal.js';
+import { postManualEntry } from '../../general-ledger/manual.js';
+import { dryRunReplay } from '../../general-ledger/replay/dry-run.js';
+import { replayHandler } from '../../general-ledger/replay/job.js';
+import type { ReplayProgress } from '../../general-ledger/replay/records.js';
 import { openBooks, putMapping } from '../../general-ledger/service.js';
 import { withIssuingCurrencies } from '../../issuing/foreign-currency.js';
 import { composeDocument } from '../../issuing/compose.js';
@@ -88,7 +92,7 @@ export function describePostingStoreContract(name: string, makeStore: () => Prom
       if (result.kind !== 'issued') throw new Error(`expected issued, got ${result.kind}`);
       return result.document;
     };
-    return { store, organizationId, userId: user.id, customer, vendor, profile, all, posted, kindsOf, balances, owed, plain, pay, spend, bill, payBill, cheque, issue };
+    return { store, organization, organizationId, userId: user.id, customer, vendor, profile, all, posted, kindsOf, balances, owed, plain, pay, spend, bill, payBill, cheque, issue };
   }
 
   describe(`${name} posting (MUT-1282)`, () => {
@@ -400,6 +404,156 @@ export function describePostingStoreContract(name: string, makeStore: () => Prom
       // MUT-1284: books check reads the same journal and finds nothing wrong with it.
       // The rates in this world are weeks old, so R26 alone has something to say.
       expect(await w.store.generalLedger.audit(w.organizationId)).toMatchObject({ outOfSync: [], orphans: [], controls: [], partnerEventsHeld: 0 });
+    });
+  });
+
+  describe(`${name} replay (MUT-1283)`, () => {
+    type World = Awaited<ReturnType<typeof world>>;
+    /** The job's own steps, over the ledger alone: in memory any other repository would post the records by itself. `again`: each step twice, as after a crash before its save. */
+    async function replay(w: World, options: { again?: boolean; between?: () => Promise<unknown> } = {}): Promise<ReplayProgress> {
+      const audits: unknown[] = [];
+      const store = { generalLedger: w.store.generalLedger, audit: { append: async (row: unknown) => void audits.push(row) } } as unknown as LedgerStore;
+      const handler = replayHandler({ store, logger: { info: () => {}, warn: () => {} }, fx: null, batchSize: 2 });
+      let job = { id: unique(), organizationId: w.organizationId, cursor: null as unknown, progress: null as unknown };
+      for (;;) {
+        if (options.again) await handler.step(job as never, at());
+        const step = await handler.step(job as never, at());
+        if (step.done) {
+          expect(audits.length).toBeLessThanOrEqual(1);
+          return step.progress as ReplayProgress;
+        }
+        job = { ...job, cursor: step.cursor, progress: step.progress };
+        await options.between?.();
+      }
+    }
+    const open = (w: World) => openBooks(w.store, w.organization, { at: at(), status: 'REPLAYING' });
+    const rates = async (w: World) => {
+      for (const [day, ils] of [['2025-06-02', '4.00000000'], ['2026-03-02', '3.80000000']] as const) for (const [quote, rate] of [['USD', '1.00000000'], ['ILS', ils]] as const) await w.store.fxDaily.put({ date: day, base: 'EUR', quote, rate, publishedOn: day, source: 'ECB', fetchedAt: at() });
+    };
+    /** Two years of a small business, before it had books. */
+    async function history() {
+      const w = await world({ books: false });
+      await rates(w);
+      const open25 = await w.owed({ postingDate: '2025-05-10' });
+      const paid25 = await w.owed({ postingDate: '2025-05-11' });
+      await w.pay({ receivedOn: '2025-06-01', allocations: [{ receivableId: paid25.id, amountMinor: 1180n }] });
+      const dollars25 = await w.plain(10000n, { currency: 'USD', postingDate: '2025-06-02' });
+      await w.pay({ receivedOn: '2025-07-01', amountMinor: 700n });
+      await w.spend({ occurredOn: '2025-08-01' });
+      const bill25 = await w.bill({ issueDate: '2025-12-20' });
+      // Settled this year, at the value it had last year.
+      await w.pay({ currency: 'USD', amountMinor: 4000n, receivedOn: '2026-03-02', allocations: [{ receivableId: dollars25.id, amountMinor: 4000n }] });
+      await w.payBill(bill25.id, 1000n, { paidOn: '2026-01-15' });
+      const open26 = await w.owed({ postingDate: '2026-02-01' });
+      await w.spend({ occurredOn: '2026-02-02' });
+      return { ...w, open25, dollars25, bill25, open26 };
+    }
+    const codesOf = async (w: World) => new Map((await w.store.generalLedger.read(w.organizationId)).accounts.map((a) => [a.id, a.code]));
+    /** Home currency, debits less credits. */
+    const home = async (w: World) => {
+      const codes = await codesOf(w);
+      const sums = new Map<string, bigint>();
+      for (const l of (await w.all()).flatMap((e) => e.lines)) sums.set(codes.get(l.accountId)!, (sums.get(codes.get(l.accountId)!) ?? 0n) + l.debitMinor - l.creditMinor);
+      return Object.fromEntries([...sums].filter(([, v]) => v !== 0n).sort());
+    };
+    /** Books check's own reading: every record is what the books hold, and the control accounts are the open balances per currency. */
+    const sound = async (w: World) => expect(await w.store.generalLedger.audit(w.organizationId)).toEqual({ outOfSync: [], orphans: [], rates: [], controls: [], partnerEventsHeld: 0 });
+
+    it('puts earlier years in one opening entry and this year line by line, and the books agree with the records', async () => {
+      const w = await history();
+      await open(w);
+      const progress = await replay(w);
+      expect(progress).toMatchObject({ withoutRate: 0, refused: 0 });
+      expect(progress.done).toBe(progress.total);
+      expect((await w.store.generalLedger.read(w.organizationId)).books).toMatchObject({ status: 'ACTIVE', openingDate: '2026-01-01' });
+      const entries = (await w.all()).sort((a, b) => a.number - b.number);
+      expect(entries.map((e) => [e.number, e.kind, e.entryDate, e.sourceType])).toEqual([
+        [1, 'OPENING', '2026-01-01', null], [2, 'SOURCE', '2026-01-15', 'bill_payment'], [3, 'SOURCE', '2026-02-01', 'receivable'], [4, 'SOURCE', '2026-02-02', 'expense'], [5, 'SOURCE', '2026-03-02', 'payment'],
+      ]);
+      const codes = await codesOf(w);
+      expect(entries[0]!.lines.map((l) => `${l.debitMinor > 0n ? 'Dr' : 'Cr'} ${codes.get(l.accountId)} ${l.debitMinor + l.creditMinor} (${l.originalMinor} ${l.originalCurrency})`)).toEqual([
+        'Cr 1100 1180 (1180 ILS)', 'Dr 1200 1880 (1880 ILS)', 'Dr 1300 1180 (1180 ILS)', 'Dr 1300 40000 (10000 USD)', 'Dr 1400 540 (540 ILS)', 'Cr 2100 2360 (2360 ILS)', 'Cr 2200 360 (360 ILS)', 'Dr 3800 300 (300 ILS)', 'Cr 3800 40000 (10000 USD)',
+      ]);
+      // Only this year's income and expense stand in the result: 1000 earned, 1000 spent, and the dollars' lost value.
+      expect(await home(w)).toMatchObject({ 1300: 1180n + 24000n + 1180n, 2100: -1360n, 4000: -1000n, 5000: 1000n, 5800: 800n });
+      await sound(w);
+    });
+
+    it('changes nothing when run again, or when a step runs twice', async () => {
+      const [once, twice] = [await history(), await history()];
+      for (const w of [once, twice]) await open(w);
+      await replay(once);
+      await replay(twice, { again: true });
+      const [a, b] = [await home(once), await home(twice)];
+      expect(b).toEqual(a);
+      expect(await twice.all()).toHaveLength(5);
+      await replay(once);
+      expect(await once.all()).toHaveLength(5);
+      await sound(once);
+    });
+
+    it('a dry run writes nothing and says what the run then does', async () => {
+      const w = await history();
+      const plan = await dryRunReplay(w.store, w.organization, at());
+      expect((await w.store.generalLedger.read(w.organizationId)).books).toBeNull();
+      expect(plan).toMatchObject({ openingDate: '2026-01-01', entries: 5, withoutRate: [], refused: [], records: { receivable: 4, payment: 3, expense: 3, bill: 1, bill_payment: 1 } });
+      await open(w);
+      await replay(w);
+      expect(Object.fromEntries(plan.accounts.filter((x) => x.debitMinor !== x.creditMinor).map((x) => [x.code, x.debitMinor - x.creditMinor]))).toEqual(await home(w));
+      await expect(dryRunReplay(w.store, w.organization, at())).rejects.toMatchObject({ details: { reason: 'BOOKS_OPEN' } });
+    });
+
+    it('a record from before the books, changed later, gives back its share; last year’s money never enters this year’s result', async () => {
+      const w = await history();
+      await open(w);
+      await replay(w);
+      const before = await home(w);
+      await w.store.receivables.softDeleteAdjustment(w.organizationId, w.open25.id, at());
+      const deleted = await home(w);
+      expect(deleted['1300']! - before['1300']!).toBe(-1180n);
+      expect(deleted['3800']! - before['3800']!).toBe(1000n);
+      expect([deleted['4000'], deleted['5000']]).toEqual([before['4000'], before['5000']]);
+      expect((await w.all()).filter((e) => e.sourceId === w.open25.id).map((e) => [e.kind, e.entryDate, e.reversalOfId])).toEqual([['REVERSAL', '2026-01-01', null]]);
+      await sound(w);
+
+      await w.store.receivables.redateAdjustment(w.organizationId, w.dollars25.id, w.userId, (await w.store.receivables.getById(w.organizationId, w.dollars25.id))!.version, '2025-06-03', undefined);
+      expect((await w.all()).filter((e) => e.sourceId === w.dollars25.id).map((e) => [e.kind, e.entryDate])).toEqual([['REVERSAL', '2026-01-01'], ['SOURCE', '2026-01-01']]);
+      expect((await home(w))['4000']).toBe(before['4000']);
+      await sound(w);
+    });
+
+    it('posts into months closed before the books opened; nothing else may', async () => {
+      const w = await history();
+      await w.store.organizations.closeMonth(w.organizationId, '2026-03', null, at(), { actorId: w.userId, requestId: null });
+      await open(w);
+      expect(await replay(w)).toMatchObject({ refused: 0 });
+      expect(await w.all()).toHaveLength(5);
+      await expect(w.owed({ postingDate: '2026-02-10' })).rejects.toThrow(/closed/);
+      const by = { actorType: 'ACCOUNTANT', actorId: w.userId } as const;
+      await expect(w.store.generalLedger.manual(w.organizationId, (tx) => postManualEntry(tx, w.organizationId, { entryDate: '2025-12-31', lines: [] }, by, at()))).rejects.toMatchObject({ details: { reason: 'BEFORE_BOOKS' } });
+      await sound(w);
+    });
+
+    it('takes what is written meanwhile, once', async () => {
+      const w = await history();
+      await open(w);
+      const made: string[] = [];
+      await replay(w, { between: async () => void made.push((await w.owed({ postingDate: made.length % 2 ? '2026-04-01' : '2025-04-01' })).id) });
+      for (const id of made) expect(await w.kindsOf(id)).toEqual(['SOURCE']);
+      await sound(w);
+    });
+
+    it('races a person’s writes without losing or doubling one', async () => {
+      const w = await history();
+      await open(w);
+      const writes = Array.from({ length: 8 }, async (_, i) => {
+        const made = await w.owed({ postingDate: i % 2 ? '2026-05-01' : '2025-05-01' });
+        if (i % 4 === 0) await w.store.receivables.softDeleteAdjustment(w.organizationId, made.id, at());
+        return made.id;
+      });
+      await Promise.all([replay(w), ...writes, w.store.receivables.softDeleteAdjustment(w.organizationId, w.open26.id, at()), w.store.receivables.softDeleteAdjustment(w.organizationId, w.open25.id, at())]);
+      await sound(w);
+      expect((await home(w))['1300']).toBe(24000n + 6n * 1180n);
     });
   });
 }

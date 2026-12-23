@@ -9,7 +9,7 @@ const AT = new Date('2026-12-22T10:00:00Z');
 const accounts = (): GlAccount[] => templateFor('LICENSED').map((t) => ({ ...t, id: t.code, organizationId: ORG, parentId: null, archivedAt: null, version: 1 }));
 const snapshot = (over: Partial<ChartSnapshot> = {}): ChartSnapshot => ({
   defaultCurrency: 'ILS',
-  books: { organizationId: ORG, status: 'ACTIVE', homeCurrency: 'ILS', template: 'LICENSED', activatedAt: AT, createdAt: AT },
+  books: { organizationId: ORG, status: 'ACTIVE', homeCurrency: 'ILS', template: 'LICENSED', openingDate: null, activatedAt: AT, createdAt: AT },
   accounts: accounts(),
   mappings: [],
   usedAccountIds: new Set(),

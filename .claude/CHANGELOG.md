@@ -1,3 +1,11 @@
+## 2026-12-23 - MUT-1283: books open on a business that has a history (ADR-564, epic MUT-1277), dark behind `GENERAL_LEDGER`
+- What: a job brings the records in: exchange rates first, earlier years as one opening entry on 1 January, this year line by line, then ACTIVE. Operator: `npm run gl:replay -- --org <id> [--dry-run]`. Accountant: `POST …/ledger/books` once `GENERAL_LEDGER_ACCOUNTANT_OPEN` is on (off); `GET …/ledger/books` says how far it is. API 1.545.0-mut1283.
+- Why: the books must agree with the records from the first day.
+- A record inside the opening entry keeps its share (`gl_opening_records`), so changing it later undoes exactly that.
+- Runbook: `docs/operations/general-ledger-replay.md`. Rehearse on a copy of production before the flag goes on.
+- Migration mut1283_gl_opening: one column, one table, and a looser check on reversals.
+- Files: server/src/general-ledger/replay/, server/src/general-ledger/engine.ts, server/src/scripts/gl-replay.ts.
+
 ## 2026-12-23 - MUT-1640 (part), MUT-2407: a runner for long work, and the daily exchange rate (ADR-742)
 - What: `background_jobs` and `POST /jobs/v1/background/run` (every minute): work in steps, each saving its cursor under a lease, retried with backoff, one live job per kind, profile and key. `POST /jobs/v1/fx-rates/store` (every morning) keeps the ECB's rate of each of the last 14 days. API 1.544.0-mut1640.
 - Why: the ledger's replay (MUT-1283) outlasts a request, and a foreign record should post at its own day's rate, not a stale one.

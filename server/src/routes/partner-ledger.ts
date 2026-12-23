@@ -87,7 +87,7 @@ export function partnerLedgerRoutes(options: PartnerLedgerOptions): OpenAPIHono<
         202: jsonResponse('Held until the accountant maps it', LedgerEventReceivedSchema),
         ...DOOR_ERRORS,
         409: errorResponse('PERIOD_CLOSED: the month is closed (details.month); CONFLICT reason ALREADY_SUPERSEDED (details.eventId is the later event)'),
-        422: errorResponse('EVENT_TYPE_NOT_ENABLED; IDEMPOTENCY_KEY_REUSED; VALIDATION_FAILED, details.reason TENDERS_DIFFER, VAT_ON_ZERO_RATE, ACQUIRER_NOT_CARD, SETTLEMENT_DIFFERS, GROSS_DIFFERS, KIND_REPEATED, LABEL_NOT_TAKEN, NO_RATE, UNKNOWN_EVENT or OTHER_TYPE'),
+        422: errorResponse('EVENT_TYPE_NOT_ENABLED; IDEMPOTENCY_KEY_REUSED; VALIDATION_FAILED, details.reason TENDERS_DIFFER, VAT_ON_ZERO_RATE, ACQUIRER_NOT_CARD, SETTLEMENT_DIFFERS, GROSS_DIFFERS, KIND_REPEATED, LABEL_NOT_TAKEN, NO_RATE, BEFORE_BOOKS (details.openingDate), UNKNOWN_EVENT or OTHER_TYPE'),
       },
     }),
     async (c) => {

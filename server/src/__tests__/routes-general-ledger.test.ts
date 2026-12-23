@@ -4,8 +4,10 @@ import { TestSources } from '../general-ledger/__tests__/test-posting.js';
 import { MemoryJournal } from '../repositories/memory-gl-journal.js';
 import { profileIdVault } from '../pii/sealed-id.js';
 import { memoryServerEvents } from '../analytics/server-events.js';
+import { runReplay } from '../scripts/gl-replay.js';
+import { memoryJournalOf } from '../repositories/memory-gl-posting.js';
 import { runOpenBooks } from '../scripts/gl-open-books.js';
-import { accountantHarness, businessOf, idem, json, person, read, shared, type AccountantHarness, type Loose, type Person } from './helpers/accountants.js';
+import { accountantHarness, businessOf, idem, json, person, read, shared, type AccountantHarness, type Loose, type Person, JOB } from './helpers/accountants.js';
 import { apiKeyOn, coOwnerOf, memberAs, PEPPER } from './helpers/payroll.js';
 
 /**
@@ -64,9 +66,57 @@ describe('who may', () => {
     expect(events.events.at(-1)).toMatchObject({ name: 'gl_books_opened', properties: { template: 'licensed', as: 'accountant' } });
   });
 
-  it('books wait in REPLAYING unless the test flag is on', async () => {
-    const { h, profileId, accountant } = await writingAccountant({ generalLedger: {} });
-    expect(await read(await open(h, accountant, profileId))).toMatchObject({ status: 'REPLAYING', activatedAt: null });
+  it('only the operator opens books until accountants may; then the history comes in behind them (MUT-1283)', async () => {
+    const closed = await writingAccountant({ generalLedger: {} });
+    expect((await read(await call(closed.h, closed.accountant.auth, 'GET', `${client(closed.profileId)}/books`)))).toEqual({ books: null, canOpen: false, replay: null });
+    expect(await reasonOf(await open(closed.h, closed.accountant, closed.profileId))).toBe('OPERATOR_OPENS');
+
+    const { h, owner, profileId, accountant } = await writingAccountant({ generalLedger: { accountantOpens: true } });
+    h.store.generalLedger.journal = memoryJournalOf(h.store);
+    const customerId = ((await h.store.customers.create({ organizationId: profileId, name: 'Acme', email: null, phone: null, notes: null }, h.now())) as { id: string }).id;
+    for (const [occurredOn, amount] of [['2025-06-01', '40.00'], ['2026-10-01', '60.00']]) expect((await h.app.request('/v1/income', json({ kind: 'received', amount, currency: 'ILS', occurredOn, customerId }, { ...owner.on(profileId), ...idem() }))).status).toBe(201);
+    const books = async () => read(await call(h, accountant.auth, 'GET', `${client(profileId)}/books`));
+    expect(await books()).toMatchObject({ canOpen: true });
+    expect(await read(await open(h, accountant, profileId))).toMatchObject({ status: 'REPLAYING', activatedAt: null, openingDate: '2026-01-01' });
+    // Asked again while it waits: the same books, one job.
+    expect((await open(h, accountant, profileId)).status).toBe(201);
+    expect(await books()).toMatchObject({ canOpen: false, books: { status: 'REPLAYING' }, replay: { status: 'QUEUED', done: 0 } });
+    expect(await read(await h.app.request('/jobs/v1/background/run', { method: 'POST', headers: JOB }))).toMatchObject({ finished: 1, failed: 0 });
+    expect(await books()).toMatchObject({ books: { status: 'ACTIVE' }, replay: null });
+    expect(await reasonOf(await open(h, accountant, profileId))).toBe('BOOKS_OPEN');
+
+    const trial = await read(await call(h, accountant.auth, 'GET', `${client(profileId)}/reports/trial-balance?period=2026`));
+    const row = (code: string) => trial.rows.find((r: { code: string }) => r.code === code);
+    expect(trial.totals).toMatchObject({ opening: '0.00', closing: '0.00' });
+    expect(row('3800')).toMatchObject({ opening: '-40.00', debit: '0.00', closing: '-40.00' });
+    expect(row('4000')).toMatchObject({ opening: '0.00', credit: '60.00' });
+    const audit = await h.store.audit.listByOrganization(profileId, 50);
+    expect(audit.filter((a) => a.action === 'general_ledger.replayed')).toMatchObject([{ actorType: 'SYSTEM', metadata: { entries: 2, withoutRate: 0, refused: 0 } }]);
+  });
+
+  it('the operator’s replay: a dry run, the run, and again with nothing to do; the days it lacks a rate for are fetched first', async () => {
+    const { h, owner, profileId } = await writingAccountant({ generalLedger: {} });
+    h.store.generalLedger.journal = memoryJournalOf(h.store);
+    const customerId = ((await h.store.customers.create({ organizationId: profileId, name: 'Acme', email: null, phone: null, notes: null }, h.now())) as { id: string }).id;
+    expect((await h.app.request('/v1/income', json({ kind: 'received', amount: '10.00', currency: 'USD', occurredOn: '2026-10-01', customerId }, { ...owner.on(profileId), ...idem() }))).status).toBe(201);
+    const lines: string[] = [];
+    const fetched: string[] = [];
+    const fetch = (async (url: URL) => {
+      const date = url.pathname.split('/').at(-1)!;
+      fetched.push(date);
+      return Response.json({ base: 'EUR', date, rates: { USD: 1, ILS: 4 } });
+    }) as never;
+    const deps = { store: h.store, fx: { url: 'https://rates.example/latest', timeoutMs: 1000, fetch }, now: h.now, out: (l: string) => void lines.push(l), err: (l: string) => void lines.push(l) };
+    expect(await runReplay(deps, { orgId: owner.personalId, dryRun: true })).toBe(2);
+    expect(await runReplay(deps, { orgId: profileId, dryRun: true })).toBe(0);
+    expect(lines.join('\n')).toMatch(/fetches first: 2026-10-01[\s\S]*left out, no exchange rate stored: payment [\s\S]*nothing was written/);
+    expect([(await h.store.generalLedger.read(profileId)).books, fetched]).toEqual([null, []]);
+    expect(await runReplay(deps, { orgId: profileId, dryRun: false })).toBe(0);
+    expect(fetched).toEqual(['2026-10-01']);
+    const journal = async () => (await h.store.generalLedger.listEntries(profileId, {}, { limit: 9, cursor: null })).items;
+    expect((await journal()).map((e) => [e.kind, e.lines[0]!.debitMinor, e.lines[0]!.rateSource])).toEqual([['SOURCE', 4000n, 'ECB']]);
+    expect(await runReplay(deps, { orgId: profileId, dryRun: false })).toBe(0);
+    expect(await journal()).toHaveLength(1);
   });
 
   it('a read-only grant, or ACCOUNTANT_WRITE off, reads and does not write', async () => {
