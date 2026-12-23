@@ -79,7 +79,7 @@ features:
       - POST /v1/receipts/{id}/approve gets the expense with an Idempotency-Key and no suggested field
       - The toast says "Filed" and the next To-review receipt opens; the last one returns to the gallery
   - id: review-delete
-    title: Delete a To-review file from its review page: no confirm, it leaves toward the next file, the count drops, the DELETE goes after the Undo window (MUT-430)
+    title: "Delete a To-review file from its review page: no confirm, it leaves toward the next file, the count drops, the DELETE goes after the Undo window (MUT-430)"
     tier: secondary
     tickets: [MUT-430]
     paths:
