@@ -33,7 +33,7 @@ const question = {
 };
 const content = {
   ...summary(C, { kind: 'content', contentKind: 'help_page', title: { en: 'Allocation number' }, versionN: 2 }),
-  contextUrl: 'https://mtb3a.com/en/help/allocation-number',
+  contextUrl: 'https://site.example/en/help/allocation-number',
   options: [],
   versions: [version(1, 'Old text'), version(2, 'New text', { id: V(2), whatChanged: { en: 'The threshold' } })],
   decisions: [{ id: D, versionId: V(1), versionN: 1, outcome: 'changes_asked', source: 'reviewer', optionKey: null, text: 'Say the threshold', saidOn: null, reviewer: null, at: '2026-12-19T08:00:00.000Z', withdrawn: false }],
@@ -141,7 +141,7 @@ describe('Reviews (MUT-2270)', () => {
   it('shows what changed in version 2 and his note on version 1, and approves version 2', async () => {
     const { api, user } = portal(`/client-books/reviews?item=${C}`);
     expect(await screen.findByText('The threshold')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Open the page/ })).toHaveAttribute('href', 'https://mtb3a.com/en/help/allocation-number');
+    expect(screen.getByRole('link', { name: /Open the page/ })).toHaveAttribute('href', 'https://site.example/en/help/allocation-number');
     await user.click(screen.getByRole('button', { name: 'Show version 1' }));
     expect(screen.getByText('Say the threshold')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Approve version 2' }));

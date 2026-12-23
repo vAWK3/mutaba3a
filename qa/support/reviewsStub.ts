@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { HOSTS } from '../../config/hosts';
 
 /**
  * MUT-2270 / MUT-2271 (epic MUT-2250, ADR-661): an in-memory stand-in for the review desk's routes, mounted on
@@ -72,7 +73,7 @@ export function reviewFixtures(): { deposit: StubItem; allocation: StubItem; che
       { key: 'when_applied', label: { he: 'כשהוא מקוזז', ar: 'عند خصمه', en: 'Income when applied' } },
       { key: 'when_received', label: { he: 'ביום שהתקבל', ar: 'يوم استلامه', en: 'Income when received' } },
     ]),
-    allocation: stubPage({ he: 'מספר הקצאה', ar: 'رقم التخصيص', en: 'Allocation number' }, { he: 'גרסה 1', ar: 'النسخة 1', en: 'Version one of the page.' }, 'https://mtb3a.com/en/help/allocation-number'),
+    allocation: stubPage({ he: 'מספר הקצאה', ar: 'رقم التخصيص', en: 'Allocation number' }, { he: 'גרסה 1', ar: 'النسخة 1', en: 'Version one of the page.' }, `${HOSTS.landingOrigin}/en/help/allocation-number`),
     cheque: stubQuestion({ he: 'שיק שחזר', ar: 'شيك مرتجع', en: 'Returned cheque' }, { he: 'האם ההכנסה מתבטלת?', ar: 'هل يُلغى الدخل؟', en: 'Does the income reverse?' }),
   };
 }
