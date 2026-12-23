@@ -1,3 +1,8 @@
+## 2026-12-23 - MUT-1337: a receipt sent from the phone is stored again (never released)
+- Why: MUT-1337 stores source PHONE, but the check on `expense_receipts` (MUT-1073) allowed UPLOAD and EMAIL only, so on Postgres every receipt started from the phone answered 500. The memory store has no check, so only the Postgres tests saw it.
+- Changed: migration `20261223220000_mut1337_receipt_source_phone` widens the check. The store contract covers the source on both stores.
+- Tests: "lists pending uploads" counts its own uploads only, so it passes on a database that earlier runs used.
+
 ## 2026-12-23 - Portal (MUT-1564, MUT-2439, MUT-2440, epic MUT-1561, ADR-747, layout A): questions on the record, dark
 - Why: the accountant asks and the client answers on the record itself, not in a message that describes it.
 - Changed: with `document_inquiries` in /v1/me, one section on the record (`RecordQuestionSection`). Accountant: Ask the client on the client book's expense pane, a Received (a small pane of its own for a read-only grant), the gallery preview, a writing office's own drawers and a Books check finding about one expense (chip from the rule); add a reason, reply, close. Owner: on the expense, Received and issued-document pages: a line, one file (Add as receipt on by default for a missing receipt), «I don't have it». Answered or closed folds to one line. A row shows one icon only on the side that has to act. Conversations and From your accountant list questions with their record; `?inquiry=<thread>` opens the record, or the question alone when the record is gone.
