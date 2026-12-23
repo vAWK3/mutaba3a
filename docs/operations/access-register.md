@@ -18,8 +18,8 @@ personal information, and responsibility for third parties.
 No other person holds a role on the project or on any of its secrets. The project has no parent organization or folder,
 so nothing is inherited.
 
-**To confirm by Basel:** who else, if anyone, has the operator console, the store accounts, Stripe, Cloudflare, Resend,
-Sentry, PostHog, Supabase, GitHub or the Tax Authority portal. These are not readable from the project.
+Basel confirmed on 2026-12-23 that nobody else has access to the operator console, the app stores, Stripe, Cloudflare,
+GitHub or the Tax Authority portal.
 
 ## Services
 
@@ -29,14 +29,13 @@ Sentry, PostHog, Supabase, GitHub or the Tax Authority portal. These are not rea
 | `mutaba3a-scanner`, `receipt-ocr` | Malware scan, receipt reading | No project-level role, no secret |
 | `scheduler-invoker`, `receipt-read-invoker`, `receipt-sweep-invoker`, `mthool-scheduler` | Scheduled calls | No project-level role, no secret |
 | `mthool-api` | MTHOOL's API, in the same project | Cloud SQL client; the `mthool-*` secrets, no MTB3A secret |
-| `393610834023-compute` (Google's default) | Nothing found: no VM, no Cloud Run service or job | **Editor on the whole project** |
+| `393610834023-compute` (Google's default) | Nothing | None. Editor removed on 2026-12-23 |
 
 No service account checked (`mutaba3a-api`, `mthool-api`, the default one) has a downloadable key.
 
 ## To tighten
 
-1. Remove `roles/editor` from the unused default compute account. It breaks need-to-know and a tester will report it.
-2. MTHOOL shares the project and the Cloud SQL role. Confirm it uses its own database and user, or move it out.
+1. MTHOOL shares the project and the Cloud SQL role. Confirm it uses its own database and user, or move it out.
 
 ## Third parties (appendix §3)
 
