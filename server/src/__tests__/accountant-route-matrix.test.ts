@@ -129,6 +129,10 @@ const ALLOWED_GETS = [
   'GET /v1/issuing/type-suggestion',
   'GET /v1/issuing/order-ref-suggestion',
   'GET /v1/issuing/document-consents',
+  // MUT-1274 (AC6): the day closes and the X, which an accountant reads and downloads; closing stays an owner write.
+  'GET /v1/issuing/day-closes',
+  'GET /v1/issuing/day-closes/current',
+  'GET /v1/issuing/day-closes/{id}',
   'GET /v1/expenses/vat-period',
   // MUT-1795: the VAT at risk on the client's Needs receipt (read, as Needs receipt).
   'GET /v1/expenses/vat-at-risk',
@@ -290,6 +294,8 @@ beforeAll(async () => {
   // MUT-1633: a signature and a stamp, so their GETs answer 200.
   for (const kind of ['signature', 'stamp'] as const) await h.store.issuing.addSignImage(profileId, kind, { contentType: 'image/png', bytes: new Uint8Array(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')), sha256: '0'.repeat(64) }, h.now());
   ids.documentId = (await seed('/v1/issued-documents', { docType: 'TAX_INVOICE', documentDate: '2026-11-01', currency: 'ILS', language: 'en', customerId: customer.id, lines: [{ description: 'Logo', kind: 'SERVICE', quantity: '1', unitPrice: '100.00' }] })).id;
+  // MUT-1274: the owner closes the day, so the close reads a real Z.
+  ids.dayCloseId = (await seed('/v1/issuing/day-closes', {})).id;
   // MUT-647: an invoice issued elsewhere on the Owed, so its list and its file read a real one.
   const externalKey = `attachments/${profileId}/00000000-0000-4000-8000-0000000000e7`;
   storage.put(externalKey, { sizeBytes: 64, contentType: 'application/pdf' });
@@ -373,7 +379,7 @@ describe('the accountant route matrix (MUT-559)', () => {
     for (const key of ALLOWED_GETS) {
       const op = operations.find((o) => o.key === key)!;
       // The expense's receipt and the library's receipt are both {receiptId}.
-      const path = op.path.replace(/\{([^}]+)\}/g, (_m, name: string) => (name === 'receiptId' && op.path.startsWith('/v1/expenses/') ? ids.expenseReceiptId : name === 'batchId' || name === 'scheduleId' || name === 'evidenceId' ? PLACEHOLDER : name === 'currency' ? 'ILS' : name === 'kind' ? 'books_approval' : ids[name]) ?? `missing-${name}`);
+      const path = op.path.replace(/\{([^}]+)\}/g, (_m, name: string) => (name === 'receiptId' && op.path.startsWith('/v1/expenses/') ? ids.expenseReceiptId : name === 'id' && op.path.startsWith('/v1/issuing/day-closes/') ? ids.dayCloseId : name === 'batchId' || name === 'scheduleId' || name === 'evidenceId' ? PLACEHOLDER : name === 'currency' ? 'ILS' : name === 'kind' ? 'books_approval' : ids[name]) ?? `missing-${name}`);
       const res = await h.app.request(`${path}${QUERIES[key] ?? ''}`, { headers: accountant.on(profileId) });
       // The streak is a person's own personal profile's (409 NOT_PERSONAL on a shared business profile).
       // A schedule nobody made (MUT-2008) and a kind with no paper (MUT-2012) are 404 from the handler too. A batch nobody uploaded is 404 from the handler itself (MUT-1061), after the guard let the accountant in; so is the original email of a receipt that was uploaded (MUT-1143).
