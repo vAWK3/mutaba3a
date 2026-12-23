@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-1561 Questions on a record (wireframes A/B/C)</title>
+<meta name="claude:search" content="Three wireframe alternatives for an accountant asking a client about one expense or income record, and the client answering on it. Desktop portal for both sides and a phone, Arabic or English, light or dark.">
+<style>
+:root{
+  --canvas:#FCF6ED;--surface:#FFFCF7;--line:#E6E2ED;--field:#F4F2FB;--ink:#392F4B;--ink2:#564E68;--ink3:#746C86;
+  --primary:#795DBA;--primaryHover:#5E439E;--onPrimary:#FDF8F0;--lav:#E0D7FF;--lavInk:#4D387E;
+  --mint:#BAEBD4;--mintInk:#00513E;--rose:#FFCED5;--roseInk:#742B35;--peach:#FED4B9;--peachInk:#723300;
+  --butter:#F6E8B3;--butterInk:#67450A;--ph:#E9E6EE;--phInk:#6B6478;--scrim:rgba(57,47,75,.28);
+}
+html[data-theme=dark]{
+  --canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--ink3:#9A92A8;
+  --primary:#BCA9F7;--primaryHover:#C8B7FF;--onPrimary:#2B1F3F;--lav:#453A64;--lavInk:#DBCEFF;
+  --mint:#134E39;--mintInk:#A5E9CA;--rose:#62313A;--roseInk:#FFC2CB;--peach:#5F371B;--peachInk:#FFCAA5;
+  --butter:#57451E;--butterInk:#F0DE99;--ph:#3B334C;--phInk:#BAB3C8;--scrim:rgba(0,0,0,.45);
+}
+*{box-sizing:border-box}
+body{margin:0;background:#d9d4e0;color:#222;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+html[data-theme=dark] body{background:#15111c;color:#ddd}
+.bar{position:sticky;top:0;z-index:50;background:#fff;border-bottom:1px solid #ccc;padding:8px 14px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;direction:ltr}
+html[data-theme=dark] .bar{background:#1d1826;border-color:#333;color:#ddd}
+.bar .grp{display:flex;gap:4px;align-items:center}
+.bar .lbl{font-size:12px;color:#777;margin-right:4px}
+.bar button{border:1px solid #bbb;background:#f6f6f6;border-radius:999px;padding:4px 11px;cursor:pointer;font:inherit;font-size:13px;color:#222}
+.bar button.on{background:#392F4B;color:#fff;border-color:#392F4B}
+.bar .rec{font-size:12px;background:#E0D7FF;color:#4D387E;border-radius:999px;padding:3px 10px}
+.meta{direction:ltr;max-width:1400px;margin:12px auto;padding:0 14px}
+.meta .card{background:#fff;border-radius:12px;padding:12px 16px;border:1px solid #ddd}
+html[data-theme=dark] .meta .card{background:#1d1826;border-color:#333}
+.meta h1{font-size:17px;margin:0 0 6px}
+.meta p{margin:4px 0}
+.meta .tag{display:inline-block;background:#E0D7FF;color:#4D387E;border-radius:8px;padding:2px 8px;font-size:12px;font-weight:600}
+.meta .muted{font-size:12px;color:#777}
+.stage{max-width:1400px;margin:0 auto 40px;padding:0 14px;display:flex;flex-direction:column;gap:14px}
+.caption{direction:ltr;font-size:12px;color:#555;margin:10px 0 0;text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+html[data-theme=dark] .caption{color:#aaa}
+.steps{direction:ltr;display:flex;flex-wrap:wrap;gap:4px}
+.steps button{border:1px solid #bbb;background:#fff;border-radius:8px;padding:3px 9px;cursor:pointer;font:inherit;font-size:12px;color:#333}
+.steps button.edge{border-style:dashed;color:#742B35}
+.steps button.on{background:#795DBA;color:#fff;border-color:#795DBA}
+html[data-theme=dark] .steps button{background:#2a2333;color:#ddd;border-color:#555}
+html[data-theme=dark] .steps button.on{background:#BCA9F7;color:#2B1F3F}
+.stepnote{direction:ltr;font-size:12px;color:#555;margin:2px 0 4px;max-width:1280px}
+html[data-theme=dark] .stepnote{color:#aaa}
+.deskwrap{width:100%;overflow:hidden;position:relative}
+.phonerow{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap}
+.phonecol{display:flex;flex-direction:column;gap:6px}
+
+/* ======= product frames ======= */
+.frame{background:var(--canvas);color:var(--ink);position:relative;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;font-size:14px}
+.desk{width:1280px;height:800px;border-radius:14px;box-shadow:0 4px 24px rgba(0,0,0,.15);transform-origin:top left}
+html[dir=rtl] .desk{transform-origin:top right}
+.phone{width:390px;height:844px;border-radius:46px;border:10px solid #111;box-shadow:0 4px 24px rgba(0,0,0,.25)}
+.num{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+.ph{display:inline-flex;align-items:center;justify-content:center;background:var(--ph);color:var(--phInk);border-radius:6px;font-size:9.5px;line-height:1.1;text-align:center;padding:2px 5px;flex:none;font-family:ui-monospace,Menlo,monospace;direction:ltr}
+button{font:inherit;color:inherit}
+.btn{border:0;border-radius:12px;padding:9px 16px;font-weight:600;cursor:pointer;background:var(--primaryHover);color:var(--onPrimary);min-height:40px}
+.btn:active{transform:scale(.97)}
+.btn.sec{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+.btn.ghost{background:transparent;color:var(--primaryHover);padding:6px 8px;min-height:32px}
+html[data-theme=dark] .btn.ghost{color:var(--primary)}
+.btn.sm{padding:6px 12px;min-height:32px;font-size:13px}
+.btn[disabled]{opacity:.45;cursor:default}
+.btn.block{width:100%;min-height:48px}
+.row{display:flex;gap:8px;align-items:center}
+.col{display:flex;flex-direction:column;gap:8px}
+.sp{flex:1}
+.muted{color:var(--ink2)}
+.small{font-size:12px}
+.strong{font-weight:600}
+/* desk chrome */
+.dtop{height:56px;display:flex;align-items:center;gap:16px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--surface)}
+.brand{font-weight:700;font-size:16px}
+.pill{display:flex;background:var(--field);border-radius:999px;padding:3px}
+.pill span{padding:6px 14px;border-radius:999px;font-size:13px;color:var(--ink2)}
+.pill span.on{background:var(--surface);color:var(--ink);font-weight:600}
+.avatar{width:32px;height:32px;border-radius:50%;background:var(--lav);color:var(--lavInk);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:none}
+.dmain{height:calc(100% - 56px);display:flex;flex-direction:column;padding:16px 20px;gap:12px;position:relative}
+.bookhead{display:flex;align-items:center;gap:12px}
+.bookhead h2{margin:0;font-size:20px}
+.tabs{display:flex;gap:22px;border-bottom:1px solid var(--line)}
+.tabs span{padding:8px 0;font-size:14px;color:var(--ink2);cursor:pointer}
+.tabs span.on{color:var(--ink);border-bottom:2px solid var(--primary);font-weight:600}
+.count{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--lav);color:var(--lavInk);font-size:11px;text-align:center;margin-inline-start:4px;font-weight:700}
+.split{flex:1;display:flex;gap:16px;min-height:0}
+.table{flex:1;background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden;align-self:flex-start}
+.tr{display:grid;grid-template-columns:110px 1fr 150px 130px 30px;align-items:center;padding:0 16px;height:50px;border-bottom:1px solid var(--line);cursor:pointer;gap:8px}
+.tr:last-child{border-bottom:0}
+.tr.h{height:36px;font-size:12px;color:var(--ink2);cursor:default}
+.tr.sel{background:var(--lav)}
+.tr .amt{text-align:end}
+.pane{width:460px;background:var(--surface);border:1px solid var(--line);border-radius:18px;display:flex;flex-direction:column;overflow:hidden;flex:none}
+.phd{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.phd h3{margin:0;font-size:16px}
+.pbd{flex:1;overflow:auto;padding:16px 18px;display:flex;flex-direction:column;gap:14px}
+.pft{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0}
+.facts dt{color:var(--ink2)} .facts dd{margin:0}
+.img{background:var(--field);border:1px dashed var(--line);border-radius:14px;height:140px;display:flex;align-items:center;justify-content:center;color:var(--ink2);font-size:12px;flex:none;text-align:center;padding:8px}
+.img.sm{height:64px;width:56px;border-radius:10px;font-size:9px}
+.sec{border-top:1px solid var(--line);padding-top:14px;display:flex;flex-direction:column;gap:10px}
+.sec h4{margin:0;font-size:13px;color:var(--ink2);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;white-space:nowrap}
+.chip.on{background:var(--lav);color:var(--lavInk);border-color:transparent;font-weight:600}
+.ta{border:1px solid var(--line);background:var(--field);border-radius:12px;padding:10px 12px;min-height:44px;color:var(--ink3);font-size:14px}
+.ta.filled{color:var(--ink)}
+.thread{display:flex;flex-direction:column;gap:8px}
+.msg{max-width:88%;padding:9px 12px;border-radius:16px;background:var(--field);align-self:flex-start}
+.msg.me{align-self:flex-end;background:var(--lav);color:var(--lavInk)}
+.msg .who{font-size:11.5px;color:var(--ink2);margin-bottom:2px}
+.msg.me .who{color:var(--lavInk);opacity:.8}
+.msg .rsn{font-weight:700}
+.msg .file{display:flex;gap:8px;align-items:center;margin-top:6px}
+.when{font-size:11.5px;color:var(--ink3);align-self:center}
+.note{background:var(--butter);color:var(--butterInk);border-radius:12px;padding:8px 12px;font-size:13px}
+.err{background:var(--rose);color:var(--roseInk);border-radius:12px;padding:8px 12px;font-size:13px;display:flex;gap:8px;align-items:center}
+.ok{background:var(--mint);color:var(--mintInk);border-radius:12px;padding:8px 12px;font-size:13px}
+.toggle{display:flex;align-items:center;gap:10px;font-size:13px}
+.sw{width:40px;height:24px;border-radius:12px;background:var(--line);position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:18px;height:18px;border-radius:50%;background:#fff}
+.sw.on{background:var(--mintInk)} .sw.on::after{inset-inline-start:19px}
+html[data-theme=dark] .sw.on{background:#62C49D}
+.collapsed{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;color:var(--ink2);cursor:pointer}
+.recordcard{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--canvas)}
+.drawer{position:absolute;top:0;bottom:0;inset-inline-end:0;width:470px;background:var(--surface);border-inline-start:1px solid var(--line);display:flex;flex-direction:column;box-shadow:0 0 40px rgba(0,0,0,.18);z-index:5}
+.scrim{position:absolute;inset:0;background:var(--scrim);z-index:4}
+.listrow{display:flex;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);cursor:pointer}
+.listrow.sel{background:var(--lav)}
+.grouph{padding:10px 16px 6px;font-size:12px;color:var(--ink2);font-weight:600}
+.popover{position:absolute;width:380px;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 40px rgba(0,0,0,.2);padding:14px;display:flex;flex-direction:column;gap:10px;z-index:6}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:14px}
+.stack{position:relative}
+.stack .behind{position:absolute;inset-inline:14px;top:-8px;height:40px;background:var(--surface);border:1px solid var(--line);border-radius:20px;opacity:.6}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--primary);display:inline-block}
+/* phone */
+.sbar{height:46px;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font-size:14px;font-weight:600;direction:ltr}
+.scr{position:absolute;top:46px;bottom:0;left:0;right:0;display:flex;flex-direction:column}
+.navh{display:flex;align-items:center;gap:10px;padding:6px 16px 10px}
+.navh h3{margin:0;font-size:18px}
+.pbody{flex:1;overflow:auto;padding:0 16px 12px;display:flex;flex-direction:column;gap:12px}
+.tabbar{height:84px;border-top:1px solid var(--line);background:var(--surface);display:flex;justify-content:space-around;align-items:flex-start;padding-top:10px;font-size:10.5px;color:var(--ink2)}
+.tabbar div{display:flex;flex-direction:column;align-items:center;gap:3px}
+.tabbar .plus{width:46px;height:46px;border-radius:50%;background:var(--primaryHover);color:var(--onPrimary);display:flex;align-items:center;justify-content:center;font-size:9px;margin-top:-6px}
+.composer{border-top:1px solid var(--line);background:var(--surface);padding:10px 12px 28px;display:flex;flex-direction:column;gap:8px}
+.lock{position:absolute;inset:0;background:linear-gradient(160deg,#5E439E,#D16B7A 70%,#E89960);color:#fff;display:flex;flex-direction:column;align-items:center;padding-top:70px}
+.lock .clock{font-size:76px;font-weight:300;line-height:1;font-family:ui-monospace,Menlo,monospace}
+.lock .date{font-size:16px;margin-bottom:24px}
+.notif{width:358px;background:rgba(255,255,255,.88);color:#222;border-radius:22px;padding:12px 14px;display:flex;gap:10px;cursor:pointer;text-align:start}
+.notif .t{font-weight:700;font-size:14px}
+.notif .b{font-size:14px}
+.notif .a{font-size:11px;color:#555}
+.sheet{position:absolute;inset-inline:0;bottom:0;background:var(--surface);border-radius:24px 24px 0 0;padding:10px 16px 32px;display:flex;flex-direction:column;gap:10px;box-shadow:0 -10px 40px rgba(0,0,0,.25);z-index:6}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);align-self:center}
+.big{font-size:22px;font-weight:700;margin:0}
+.homecard{display:flex;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px 14px;cursor:pointer}
+.clickable{cursor:pointer;outline:2px dashed transparent;outline-offset:2px}
+.clickable:hover{outline-color:var(--primary)}
+</style>
+</head>
+<body>
+<div class="bar" id="bar"></div>
+<div class="meta"><div class="card" id="meta"></div></div>
+<div class="stage" id="stage"></div>
+
+<script>
+(function(){
+'use strict';
+var S = {alt:'A', lang:'ar', theme:'light', acc:'1', cli:'1', ph:'1'};
+try { var saved = JSON.parse(window.sessionStorage.getItem('mut1561wf') || 'null'); if (saved && saved.alt) S = Object.assign(S, saved); } catch (e) {}
+function save(){ try { window.sessionStorage.setItem('mut1561wf', JSON.stringify(S)); } catch (e) {} }
+
+function L(a, e){ return S.lang === 'ar' ? a : e; }
+function ph(label, style){ return '<span class="ph"' + (style ? ' style="' + style + '"' : '') + '>[D? still: ' + label + ']</span>'; }
+function n(x){ return '<span class="num">' + x + '</span>'; }
+function money(v){ return n(S.lang === 'ar' ? v + ' ₪' : '₪' + v); }
+function dec(d){ return S.lang === 'ar' ? n(d) + ' كانون الأول' : n(d) + ' Dec'; }
+function decY(d){ return S.lang === 'ar' ? n(d) + ' كانون الأول ' + n('2026') : n(d) + ' December ' + n('2026'); }
+function t(x){ return n(x); }
+function go(key, step, inner, cls, tag){ tag = tag || 'button'; return '<' + tag + ' class="' + (cls || '') + ' clickable" data-go="' + key + ':' + step + '">' + inner + '</' + tag + '>'; }
+
+/* ---------- seeded content ---------- */
+var OFFICE = function(){ return L('مكتب حنا خوري للمحاسبة', 'Hanna Khoury Accounting'); };
+var ACC = function(){ return L('رنا حداد', 'Rana Haddad'); };
+var BIZ = function(){ return L('منجرة أبو سالم', 'Abu Salem Carpentry'); };
+var OWNER = function(){ return L('سالم مصاروة', 'Salem Masarwa'); };
+var COOWNER = function(){ return L('سلمى مصاروة', 'Salma Masarwa'); };
+var EXP = [
+  {id:'delek', d:'12', sup:['محطة دلك','Delek station'], cat:['وقود','Fuel'], amt:'340.00', rec:false},
+  {id:'amal',  d:'11', sup:['مخبز الأمل','Al-Amal Bakery'], cat:['ضيافة','Hospitality'], amt:'86.50', rec:true},
+  {id:'galil', d:'10', sup:['خشب الجليل','Galil Timber'], cat:['مواد خام','Raw materials'], amt:'4,680.00', rec:true},
+  {id:'hc',    d:'08', sup:['هوم سنتر','Home Center'], cat:['عدّة','Tools'], amt:'1,240.00', rec:true},
+  {id:'bezeq', d:'05', sup:['بيزك','Bezeq'], cat:['اتصالات','Phone and internet'], amt:'189.90', rec:true},
+  {id:'paz',   d:'03', sup:['باز','Paz'], cat:['وقود','Fuel'], amt:'295.00', rec:true}
+];
+function sup(e){ return L(e.sup[0], e.sup[1]); }
+function cat(e){ return L(e.cat[0], e.cat[1]); }
+var CH = {
+  miss: ['الإيصال ناقص','Receipt missing'],
+  unclear: ['المبلغ غير واضح','Amount unclear'],
+  cat: ['التصنيف صحيح؟','Is the category right?'],
+  who: ['مَن هذا المورّد؟','Who is this supplier?'],
+  docmiss: ['المستند ناقص','Document missing']
+};
+function ch(k){ return L(CH[k][0], CH[k][1]); }
+function chips(on){ return '<div class="chips">' + ['miss','unclear','cat','who'].map(function(k){ return '<span class="chip' + (k === on ? ' on' : '') + '">' + ch(k) + '</span>'; }).join('') + '</div>'; }
+
+/* ---------- shared pieces ---------- */
+function deskTop(side, pillOn){
+  var pill = side === 'acc'
+    ? '<div class="pill"><span class="' + (pillOn === 'books' ? 'on' : '') + '">' + L('دفاتر العملاء','Client books') + '</span><span class="' + (pillOn === 'msg' ? 'on' : '') + '">' + L('الرسائل','Messages') + ' <span class="count">' + n('3') + '</span></span><span>' + L('دفاتري','My books') + '</span></div>'
+    : '<div class="pill"><span>' + L('الرئيسية','Home') + '</span><span>' + L('الدخل','Income') + '</span><span class="on">' + L('المصاريف','Expenses') + '</span><span>' + L('المستندات','Documents') + '</span></div>';
+  var who = side === 'acc' ? '<div class="avatar">' + L('ر ح','RH') + '</div>' : '<div class="row"><div class="avatar">' + L('م','A') + '</div><span class="strong">' + BIZ() + '</span>' + (pillOn === 'dot' ? '<span class="dot" title="' + L('من محاسبك','From your accountant') + '"></span>' : '') + '</div>';
+  return '<div class="dtop"><span class="brand">' + L('متابعة','Mutaba3a') + '</span>' + pill + '<span class="sp"></span>' + ph('bell icon') + who + '</div>';
+}
+function bookHead(tabOn, extraTab){
+  var tabs = [['exp', L('المصاريف','Expenses')], ['inc', L('الدخل','Income')], ['docs', L('المستندات','Documents')], ['check', L('فحص الدفاتر','Books check')]];
+  if (extraTab) tabs.push(extraTab);
+  return '<div class="bookhead"><div class="avatar">' + L('م','A') + '</div><h2>' + BIZ() + '</h2><span class="muted small">' + L('تشرين الثاني – كانون الأول','Nov – Dec') + ' ' + n('2026') + '</span><span class="sp"></span><button class="btn sec sm">' + L('رسالة','Message') + '</button></div>'
+    + '<div class="tabs">' + tabs.map(function(x){ return '<span class="' + (x[0] === tabOn ? 'on' : '') + '">' + x[1] + '</span>'; }).join('') + '</div>';
+}
+/* marks: {id: 'replied'|'waiting'} — a mark shows only when the viewer must act */
+function expTable(sel, marks, clickKey){
+  marks = marks || {};
+  var h = '<div class="tr h"><span>' + L('التاريخ','Date') + '</span><span>' + L('المورّد','Supplier') + '</span><span>' + L('التصنيف','Category') + '</span><span class="amt">' + L('المبلغ','Amount') + '</span><span></span></div>';
+  return '<div class="table">' + h + EXP.map(function(e){
+    var m = marks[e.id];
+    var mark = m === 'replied' ? ph('replied', 'font-size:8px') : m === 'waiting' ? ph('asks you', 'font-size:8px') : m === 'gone' ? '' : '';
+    var attrs = (clickKey && e.id === 'delek') ? ' data-go="' + clickKey + '"' : '';
+    return '<div class="tr' + (e.id === sel ? ' sel' : '') + (attrs ? ' clickable' : '') + '"' + attrs + '><span>' + dec(e.d) + '</span><span>' + sup(e) + (e.rec ? '' : ' <span class="muted small">· ' + L('بلا إيصال','Without receipt') + '</span>') + '</span><span class="muted">' + cat(e) + '</span><span class="amt">' + money(e.amt) + '</span><span>' + mark + '</span></div>';
+  }).join('') + '</div>';
+}
+function facts(e){
+  return '<dl class="facts"><dt>' + L('التاريخ','Date') + '</dt><dd>' + decY(e.d) + '</dd><dt>' + L('المورّد','Supplier') + '</dt><dd>' + sup(e) + '</dd><dt>' + L('المبلغ','Amount') + '</dt><dd>' + money(e.amt) + '</dd><dt>' + L('التصنيف','Category') + '</dt><dd>' + cat(e) + '</dd><dt>' + L('طريقة الدفع','Paid with') + '</dt><dd>' + L('بطاقة','Card') + ' ' + n('•• 4471') + '</dd></dl>';
+}
+function receiptBox(e, filed){
+  if (filed) return '<div class="img">' + L('صورة الإيصال (أضافها العميل)','Receipt photo (added by the client)') + '<br>' + ph('filed-from-answer source icon') + '</div>';
+  return e.rec ? '<div class="img">' + L('صورة الإيصال','Receipt photo') + '</div>' : '<div class="img" style="height:56px">' + L('بلا إيصال','Without receipt') + '</div>';
+}
+function msg(o){
+  var who = o.who ? '<div class="who">' + o.who + ' · ' + t(o.time) + '</div>' : '';
+  var rsn = o.rsn ? '<div class="rsn">' + o.rsn + '</div>' : '';
+  var txt = o.text ? '<div>' + o.text + '</div>' : '';
+  var file = o.file ? '<div class="file"><div class="img sm">' + L('صورة','Photo') + '</div><span class="small">' + o.file + '</span></div>' : '';
+  var extra = o.extra ? '<div class="small" style="margin-top:4px;opacity:.85">' + o.extra + '</div>' : '';
+  return '<div class="msg' + (o.me ? ' me' : '') + '">' + who + rsn + txt + file + extra + '</div>';
+}
+function qAccountant(time){ return msg({who: ACC(), time: time || '21:40', rsn: ch('miss'), text: L('الفاتورة الضريبية لو سمحت','The tax invoice, please'), me: false}); }
+function qAccountantMine(time){ return msg({who: L('أنت','You'), time: time || '21:40', rsn: ch('miss'), text: L('الفاتورة الضريبية لو سمحت','The tax invoice, please'), me: true}); }
+function aClientPhoto(who, me, time){ return msg({who: who || OWNER(), time: time || '08:47', text: L('هذه هي','Here it is'), file: L('أُرفقت كإيصال','Added as receipt') + ' ' + ph('receipt-filed icon'), me: !!me}); }
+function aNoHave(who, me){ return msg({who: who || OWNER(), time: '08:52', rsn: L('ليس عندي إيصال','I don\'t have it'), text: L('دفعت نقدًا بالمحطة','Paid cash at the station'), me: !!me}); }
+
+function phoneTabbar(on){
+  var items = [['home', L('الرئيسية','Home')], ['inc', L('الدخل','Income')], ['plus',''], ['exp', L('المصاريف','Expenses')], ['more', L('المزيد','More')]];
+  return '<div class="tabbar">' + items.map(function(x){
+    if (x[0] === 'plus') return '<div><div class="plus">' + L('تسجيل','Record') + '</div></div>';
+    return '<div style="' + (x[0] === on ? 'color:var(--primaryHover);font-weight:700' : '') + '">' + ph('tab icon', 'font-size:7px') + '<span>' + x[1] + '</span></div>';
+  }).join('') + '</div>';
+}
+function phone(inner, time){ return '<div class="frame phone"><div class="sbar"><span>' + (time || '08:31') + '</span><span>' + ph('status icons', 'font-size:7px') + '</span></div><div class="scr">' + inner + '</div></div>'; }
+function lock(title, body, key, time, dateStr){
+  return '<div class="frame phone"><div class="lock"><div class="clock">' + (time || '08:30') + '</div><div class="date">' + (dateStr || L('الخميس 24 كانون الأول','Thursday 24 December')) + '</div>'
+    + '<div class="notif clickable" data-go="' + key + '">' + ph('app icon', 'width:34px;height:34px') + '<div class="col" style="gap:1px;flex:1"><div class="row"><span class="t">' + title + '</span><span class="sp"></span><span class="a">' + L('الآن','now') + '</span></div><span class="b">' + body + '</span></div></div></div></div>';
+}
+var PUSH_C = function(){ return [OFFICE(), L('سؤال عن مصروف ' + n('12') + ' كانون الأول', 'A question about an expense, ' + n('12') + ' Dec')]; };
+
+/* ======================= ALTERNATIVE A: on the record ======================= */
+var A = {};
+A.meta = function(){ return {
+  title: 'A · On the record (recommended)',
+  thesis: 'The question is a section of the record\'s own pane or drawer. You ask where you are reading, the client answers where the books are. Rows stay bare: one small icon only on the side that has to act (client: while it waits for them; accountant: once the client replied).',
+  best: 'Answer lands on the record (a photo becomes its receipt in one step). No new place to learn. Entity-home rule: the record is the home, the question is part of it.',
+  costs: 'The section has to live in every record host: portal ClientReceiptPane, ClientDocumentPreview, owner ExpenseDrawer and income drawer; phone expense and income panes. Tracking across clients relies on the existing desk Conversations subtab.',
+  learns: 'Dext item messaging (message on the receipt, push opens the receipt), Ramp (push opens the transaction, reply with a photo, "I don\'t have a receipt"), QBO\'s "client replied" mark.'
+}; };
+A.steps = {
+  acc: [['1','Expense pane'],['2','Ask'],['3','Sent at 21:40'],['4','Client replied'],['5','Closed'],['6','Messages › Conversations'],['7','From Books check'],['e1','Cap reached (402)',1],['e2','Client blocked',1],['e3','Second question reopens',1],['e4','Record deleted',1],['e5','Flag off / grant read-only',1]],
+  cli: [['1','Expenses + drawer'],['2','Reply with a file'],['3','Answered'],['4','«From your accountant»'],['5','"I don\'t have it"'],['e1','Co-owner answered',1],['e2','Access ended',1],['e3','Send failed',1],['e4','File too large',1],['e5','Closed without answer',1]],
+  ph: [['1','Push'],['2','Record opens with question'],['3','Photo taken'],['4','Offline'],['5','Answered'],['6','Home card / bell (muted)'],['7','Accountant: ask from entry sheet']]
+};
+A.notes = {
+  acc: {'1':'The accountant reads an expense in the client book (read pane ?entry=). The ask is one button at the foot of the pane. Click it.',
+        '2':'Composer opens in place inside the pane: one reason chip (single choice) and an optional line. The first chip reads «الإيصال غير واضح» when the record already has a file.',
+        '3':'Sent after 21:00: the app message arrives at once, push and email wait. The line under the bubble is the only status. The expense row stays bare (nothing for the accountant to do).',
+        '4':'The client answered with a photo filed as the receipt. The row gets one small icon (the accountant has to act). Close is the one primary action.',
+        '5':'Closed collapses into one line; the row is bare again.',
+        '6':'Cross-client tracking lives in the existing Messages › Conversations subtab: a question row is tagged with its record and opens the record pane, not the conversation drawer.',
+        '7':'Books check side pane (MUT-2086 pick B): «سؤال للعميل» under the finding, reason prefilled from the rule (R-no-receipt → Receipt missing).',
+        'e1':'Monthly cap reached (402 PLAN_LIMIT): Send is disabled with the plan data line. No upsell sentence.',
+        'e2':'The client blocked this accountant: the button is replaced by a one-line state.',
+        'e3':'A second question on the same record goes into the same thread and reopens it (one open question per record per accountant).',
+        'e4':'The record was deleted while the question was open: the thread keeps the snapshot label (kind, date, supplier) and stays readable from Conversations; the record link is gone.',
+        'e5':'Flag off, or a read-only grant on an expense it can\'t read: no button, no section. Nothing else changes.'},
+  cli: {'1':'Client on the portal: the expense row has one small icon while the question waits for them. The drawer opens with the question first, above the record facts.',
+        '2':'Reply: a line and one file. With a «Receipt missing» question and a file attached, «إرفاق كإيصال» is on by default.',
+        '3':'Answered: the photo is now the record\'s receipt, the row icon goes, the section shows the exchange.',
+        '4':'The existing «من محاسبك» drawer lists the question with its record label; it opens the record drawer.',
+        '5':'One tap «ليس عندي إيصال» answers a missing-receipt question; an optional line can follow.',
+        'e1':'Salma (co-owner) already answered on her phone: Salem sees the answer with her name, no mark.',
+        'e2':'The accountant\'s access ended: the thread stays readable, no reply box.',
+        'e3':'Send failed: the draft and file stay; Try again.',
+        'e4':'File over the limit: the file is refused before upload, the line stays.',
+        'e5':'The accountant closed it without an answer: no push; the row mark goes; the drawer keeps one collapsed line.'},
+  ph: {'1':'Lock screen: the office name and the record kind and date. Never an amount or the supplier. Tap opens the record.',
+       '2':'The expense pane (expense_documents_pane) opens with the question pinned on top and the reply bar at the bottom.',
+       '3':'Camera photo attached; «إرفاق كإيصال» on by default for a missing-receipt question.',
+       '4':'Offline: the reply waits on the bubble and sends by itself when the phone is back online.',
+       '5':'Answered: receipt on the record; the question collapses.',
+       '6':'Muted push: the question still reaches Home (Needs you) and the bell. Both open the record.',
+       '7':'Accountant on the phone (lower priority): «سؤال للعميل» on the read-only client entry sheet opens a small sheet with the chips.'}
+};
+A.acc = function(s){
+  var e = EXP[0], body = '', foot = '', marks = {galil:'replied'};
+  var paneTitle = '<div class="phd"><h3>' + L('مصروف','Expense') + '</h3><span class="muted">' + sup(e) + ' · ' + dec(e.d) + '</span><span class="sp"></span><button class="btn ghost sm">' + L('إغلاق','Close') + '</button></div>';
+  var head = receiptBox(e) + facts(e);
+  if (s === '6') return deskTop('acc','msg') + '<div class="dmain">' + convList() + '</div>';
+  if (s === '7') return deskTop('acc','books') + '<div class="dmain">' + bookHead('check') + '<div class="split">' + checkList() + checkPane() + '</div></div>';
+  if (s === '1') { foot = go('acc','2', L('سؤال للعميل','Ask the client'), 'btn'); }
+  if (s === '2') { body = '<div class="sec"><h4>' + L('سؤال للعميل','Ask the client') + '</h4>' + chips('miss') + '<div class="ta filled">' + L('الفاتورة الضريبية لو سمحت','The tax invoice, please') + '</div></div>'; foot = go('acc','3', L('إرسال','Send'), 'btn') + '<button class="btn sec">' + L('إلغاء','Cancel') + '</button>'; }
+  if (s === '3' || s === 'e3') {
+    body = '<div class="sec"><h4>' + L('سؤال للعميل','Question to the client') + '</h4><div class="thread">' + qAccountantMine() + '<span class="when">' + L('يصل الإشعار والبريد الساعة ','Push and email go at ') + t('08:30') + '</span>' + (s === 'e3' ? '<span class="when">' + L('مغلق · ','Closed · ') + dec('20') + '</span>' + msg({who:L('أنت','You'), time:'10:05', rsn: ch('unclear'), text: L('المبلغ بالإيصال 340 أم 304؟','Is it 340 or 304 on the receipt?'), me:true}) : '') + '</div></div>';
+    foot = '<div class="ta" style="flex:1">' + L('ردّ','Reply') + '</div>' + go('acc','4', L('إرسال','Send'), 'btn sm');
+  }
+  if (s === '4') {
+    marks.delek = 'replied';
+    head = receiptBox(e, true) + facts(e);
+    body = '<div class="sec"><h4>' + L('سؤال للعميل','Question to the client') + '</h4><div class="thread">' + qAccountantMine() + aClientPhoto() + '</div></div>';
+    foot = go('acc','5', L('إغلاق السؤال','Close question'), 'btn') + '<div class="ta" style="flex:1">' + L('ردّ','Reply') + '</div>';
+  }
+  if (s === '5') {
+    head = receiptBox(e, true) + facts(e);
+    body = '<div class="collapsed">' + L('سؤال · مغلق · ','Question · closed · ') + dec('24') + '<span class="sp"></span>' + L('عرض','Show') + '</div>';
+    foot = '<button class="btn sec">' + L('سؤال للعميل','Ask the client') + '</button>';
+  }
+  if (s === 'e1') { body = '<div class="sec"><h4>' + L('سؤال للعميل','Ask the client') + '</h4>' + chips('miss') + '<div class="ta">' + L('سطر إضافي','Add a line') + '</div><div class="err">' + L('بلغت حد الرسائل لهذا الشهر: ','This month\'s message limit reached: ') + n('300') + L(' من ',' of ') + n('300') + '</div></div>'; foot = '<button class="btn" disabled>' + L('إرسال','Send') + '</button><button class="btn sec">' + L('إلغاء','Cancel') + '</button>'; }
+  if (s === 'e2') { foot = '<span class="muted">' + L('العميل أوقف رسائلك','This client blocked your messages') + '</span>'; }
+  if (s === 'e4') return deskTop('acc','msg') + '<div class="dmain">' + convList('deleted') + '</div>';
+  if (s === 'e5') { foot = ''; }
+  return deskTop('acc','books') + '<div class="dmain">' + bookHead('exp') + '<div class="split">' + expTable('delek', marks) + '<div class="pane">' + paneTitle + '<div class="pbd">' + head + body + '</div>' + (foot ? '<div class="pft">' + foot + '</div>' : '') + '</div></div></div>';
+};
+function convList(variant){
+  var rows = [
+    {who: BIZ(), sub: L('مصروف · خشب الجليل · ','Expense · Galil Timber · ') + dec('10'), last: L('ردّ: «مورّد أخشاب بالناصرة»','Reply: "Timber supplier in Nazareth"'), time:'09:14', mark:'replied'},
+    {who: BIZ(), sub: (variant === 'deleted' ? L('مصروف · محطة دلك · ','Expense · Delek station · ') + dec('12') + ' · ' + L('حُذف','Deleted') : L('مصروف · محطة دلك · ','Expense · Delek station · ') + dec('12')), last: L('أنت: الإيصال ناقص','You: Receipt missing'), time:'21:40', wait:true},
+    {who: L('مطعم الزيتونة','Al-Zaytouna Restaurant'), sub: L('دخل · فاتورة ضريبية ','Income · Tax invoice ') + n('1043') + ' · ' + dec('09'), last: L('أنت: المستند ناقص','You: Document missing'), time: L('أمس','Yesterday'), wait:true},
+    {who: L('صالون نور','Nour Salon'), sub: '', last: L('شكرًا، وصلت الإيصالات','Thanks, receipts received'), time: L('الثلاثاء','Tue')}
+  ];
+  var list = '<div class="table" style="max-width:none;width:100%"><div class="tabs" style="padding:0 16px"><span class="on">' + L('المحادثات','Conversations') + '</span><span>' + L('مجدولة','Scheduled') + '</span><span>' + L('مُرسلة','Sent') + '</span><span>' + L('القوالب','Templates') + '</span></div>' + rows.map(function(r, i){
+    return '<div class="listrow' + (i === 1 && variant === 'deleted' ? ' sel' : '') + '"><div class="avatar">' + r.who.charAt(0) + '</div><div class="col" style="gap:1px;flex:1"><div class="row"><span class="strong">' + r.who + '</span>' + (r.sub ? '<span class="muted small">' + r.sub + '</span>' : '') + '</div><span class="muted small">' + r.last + '</span></div>' + (r.wait ? '<span class="muted small">' + L('بانتظار العميل','Waiting on client') + '</span>' : '') + (r.mark ? ph('replied', 'font-size:8px') : '') + '<span class="when">' + (/^\d/.test(r.time) ? t(r.time) : r.time) + '</span></div>';
+  }).join('') + '</div>';
+  if (variant === 'deleted') {
+    return '<div class="split">' + list + '<div class="pane"><div class="phd"><h3>' + L('مصروف · محطة دلك · ','Expense · Delek station · ') + dec('12') + '</h3></div><div class="pbd"><div class="img" style="height:56px">' + L('حُذف المصروف','Expense deleted') + '</div><div class="thread">' + qAccountantMine() + '</div></div><div class="pft"><button class="btn sec">' + L('إغلاق السؤال','Close question') + '</button></div></div></div>';
+  }
+  return list;
+}
+function checkList(){
+  var rows = [[L('بلا إيصال','No receipt'), L('محطة دلك · ','Delek station · ') + dec('12'), true],[L('مبلغان متطابقان','Same amount twice'), L('بيزك · ','Bezeq · ') + dec('05'), false],[L('التصنيف غير معتاد','Unusual category'), L('هوم سنتر · ','Home Center · ') + dec('08'), false]];
+  return '<div class="table">' + rows.map(function(r){ return '<div class="listrow' + (r[2] ? ' sel' : '') + '"><div class="col" style="gap:1px"><span class="strong">' + r[0] + '</span><span class="muted small">' + r[1] + '</span></div></div>'; }).join('') + '</div>';
+}
+function checkPane(){
+  return '<div class="pane"><div class="phd"><h3>' + L('بلا إيصال','No receipt') + '</h3></div><div class="pbd"><div class="recordcard">' + L('مصروف · محطة دلك · ','Expense · Delek station · ') + dec('12') + '<span class="sp"></span>' + money('340.00') + '</div><div class="sec"><h4>' + L('سؤال للعميل','Ask the client') + '</h4>' + chips('miss') + '<div class="ta">' + L('سطر إضافي','Add a line') + '</div></div></div><div class="pft"><button class="btn">' + L('إرسال','Send') + '</button><button class="btn sec">' + L('تجاهل','Ignore') + '</button></div></div>';
+}
+A.cli = function(s){
+  var e = EXP[0], marks = {delek:'waiting'}, body = '', foot = '', head = receiptBox(e) + facts(e);
+  var title = '<div class="phd"><h3>' + L('مصروف','Expense') + '</h3><span class="muted">' + sup(e) + ' · ' + dec(e.d) + '</span><span class="sp"></span><button class="btn ghost sm">' + L('تعديل','Edit') + '</button></div>';
+  var qhead = '<div class="row"><div class="avatar">' + L('ر','R') + '</div><div class="col" style="gap:0"><span class="strong">' + ACC() + '</span><span class="muted small">' + OFFICE() + '</span></div></div>';
+  var quick = '<span class="chip clickable" data-go="cli:5">' + L('ليس عندي إيصال','I don\'t have it') + '</span>';
+  if (s === '4') return deskTop('cli','dot') + '<div class="dmain">' + clientExpList(marks) + clientTalks() + '</div>';
+  if (s === '1') {
+    body = '<div class="sec" style="border-top:0;padding-top:0">' + qhead + '<div class="thread">' + qAccountant() + '</div><div class="chips">' + quick + '</div></div>';
+    foot = '<div class="ta" style="flex:1">' + L('ردّ','Reply') + '</div>' + go('cli','2', L('إرفاق','Attach'), 'btn sec sm');
+    return clientFrame(marks, title, body + head, foot);
+  }
+  if (s === '2' || s === 'e3' || s === 'e4') {
+    body = '<div class="sec" style="border-top:0;padding-top:0">' + qhead + '<div class="thread">' + qAccountant() + '</div></div>'
+      + '<div class="col"><div class="ta filled">' + L('هذه هي','Here it is') + '</div>'
+      + (s === 'e4' ? '<div class="err">' + L('الملف أكبر من ','File is over ') + n('10') + L(' م.ب',' MB') + '</div>' : '<div class="row"><div class="img sm">' + L('صورة','Photo') + '</div><span class="small">IMG_2231.jpg</span><span class="sp"></span><button class="btn ghost sm">' + L('إزالة','Remove') + '</button></div><div class="toggle"><span class="sw on"></span>' + L('إرفاق كإيصال','Add as receipt') + '</div>')
+      + (s === 'e3' ? '<div class="err">' + L('لم يُرسل','Not sent') + '<span class="sp"></span><button class="btn sec sm">' + L('حاول مجددًا','Try again') + '</button></div>' : '') + '</div>';
+    foot = go('cli','3', L('إرسال','Send'), 'btn') + '<button class="btn sec">' + L('إرفاق','Attach') + '</button>';
+    return clientFrame(marks, title, body + head, foot);
+  }
+  if (s === '3' || s === 'e1') {
+    marks = {};
+    body = receiptBox(e, true) + facts(e) + '<div class="sec"><h4>' + L('سؤال من محاسبك','From your accountant') + '</h4><div class="thread">' + qAccountant() + aClientPhoto(s === 'e1' ? COOWNER() : L('أنت','You'), true) + '</div></div>';
+    return clientFrame(marks, title, body, '<div class="ta" style="flex:1">' + L('ردّ','Reply') + '</div>');
+  }
+  if (s === '5') {
+    marks = {};
+    body = '<div class="sec" style="border-top:0;padding-top:0">' + qhead + '<div class="thread">' + qAccountant() + aNoHave(L('أنت','You'), true) + '</div></div>' + head;
+    return clientFrame(marks, title, body, '<div class="ta" style="flex:1">' + L('ردّ','Reply') + '</div>');
+  }
+  if (s === 'e2') {
+    body = head + '<div class="sec"><h4>' + L('سؤال من محاسبك','From your accountant') + '</h4><div class="thread">' + qAccountant() + '</div><span class="when">' + L('انتهى الوصول','Access ended') + '</span></div>';
+    return clientFrame({}, title, body, '');
+  }
+  if (s === 'e5') {
+    body = head + '<div class="collapsed">' + L('سؤال · مغلق · ','Question · closed · ') + dec('24') + '<span class="sp"></span>' + L('عرض','Show') + '</div>';
+    return clientFrame({}, title, body, '');
+  }
+};
+function clientExpList(marks, clickKey){
+  return '<div class="table">' + '<div class="tr h"><span>' + L('التاريخ','Date') + '</span><span>' + L('المورّد','Supplier') + '</span><span>' + L('التصنيف','Category') + '</span><span class="amt">' + L('المبلغ','Amount') + '</span><span></span></div>' + EXP.map(function(e){
+    var m = marks[e.id] === 'waiting' ? ph('asks you', 'font-size:8px') : '';
+    return '<div class="tr' + (e.id === 'delek' ? ' sel' : '') + '"><span>' + dec(e.d) + '</span><span>' + sup(e) + '</span><span class="muted">' + cat(e) + '</span><span class="amt">' + money(e.amt) + '</span><span>' + m + '</span></div>';
+  }).join('') + '</div>';
+}
+function clientFrame(marks, title, body, foot){
+  return deskTop('cli', Object.keys(marks).length ? 'dot' : '') + '<div class="dmain"><div class="split">' + clientExpList(marks) + '<div class="pane">' + title + '<div class="pbd">' + body + '</div>' + (foot ? '<div class="pft">' + foot + '</div>' : '') + '</div></div></div>';
+}
+function clientTalks(){
+  return '<div class="scrim"></div><div class="drawer"><div class="phd"><h3>' + L('من محاسبك','From your accountant') + '</h3><span class="sp"></span><button class="btn ghost sm">' + L('إغلاق','Close') + '</button></div>'
+    + '<div class="listrow clickable" data-go="cli:1"><div class="avatar">' + L('ر','R') + '</div><div class="col" style="gap:1px;flex:1"><span class="strong">' + ACC() + '</span><span class="small muted">' + L('مصروف · محطة دلك · ','Expense · Delek station · ') + dec('12') + '</span><span class="small">' + ch('miss') + '</span></div><span class="dot"></span><span class="when">' + t('21:40') + '</span></div>'
+    + '<div class="listrow"><div class="avatar">' + L('ر','R') + '</div><div class="col" style="gap:1px;flex:1"><span class="strong">' + ACC() + '</span><span class="small muted">' + L('محادثة','Conversation') + '</span><span class="small">' + L('موعد تقرير الضريبة 15 كانون الثاني','VAT report due 15 January') + '</span></div><span class="when">' + L('الاثنين','Mon') + '</span></div></div>';
+}
+A.ph = function(s){
+  var e = EXP[0];
+  if (s === '1') return lock(PUSH_C()[0], PUSH_C()[1], 'ph:2');
+  if (s === '7') return accPhone();
+  if (s === '6') return phoneHome();
+  var q = '<div class="card col" style="gap:8px"><div class="row"><div class="avatar">' + L('ر','R') + '</div><div class="col" style="gap:0"><span class="strong">' + ACC() + '</span><span class="muted small">' + OFFICE() + '</span></div></div>' + '<div class="thread">' + qAccountant() + (s === '4' ? msg({who:L('أنت','You'), time:'08:47', text:L('هذه هي','Here it is'), file: ph('waiting-to-send icon') + ' ' + L('بانتظار الاتصال','Waiting for connection'), me:true}) : '') + (s === '5' ? aClientPhoto(L('أنت','You'), true) : '') + '</div></div>';
+  if (s === '5') q = '<div class="collapsed">' + L('سؤال · تمّ الرد','Question · answered') + '<span class="sp"></span>' + t('08:47') + '</div>';
+  var rec = '<div class="card col">' + (s === '5' ? '<div class="img">' + L('صورة الإيصال','Receipt photo') + '</div>' : '<div class="img" style="height:56px">' + L('بلا إيصال','Without receipt') + '</div>') + '<p class="big">' + money(e.amt) + '</p>' + facts(e) + '</div>';
+  var comp = '';
+  if (s === '2') comp = '<div class="composer"><div class="chips"><span class="chip">' + L('ليس عندي إيصال','I don\'t have it') + '</span></div><div class="row">' + go('ph','3', ph('camera icon') + ' ' + L('صورة','Photo'), 'btn sec sm') + '<button class="btn sec sm">' + ph('file icon') + ' ' + L('ملف','File') + '</button><div class="ta" style="flex:1">' + L('ردّ','Reply') + '</div></div></div>';
+  if (s === '3') comp = '<div class="composer"><div class="row"><div class="img sm">' + L('صورة','Photo') + '</div><div class="ta filled" style="flex:1">' + L('هذه هي','Here it is') + '</div></div><div class="toggle"><span class="sw on"></span>' + L('إرفاق كإيصال','Add as receipt') + '</div>' + go('ph','4', L('إرسال','Send'), 'btn block') + '</div>';
+  if (s === '4') comp = '<div class="composer"><div class="ta">' + L('ردّ','Reply') + '</div></div>';
+  return phone('<div class="navh"><button class="btn ghost sm">' + L('رجوع','Back') + '</button><h3>' + L('مصروف','Expense') + '</h3><span class="sp"></span><span class="muted small">' + sup(e) + '</span></div><div class="pbody">' + q + rec + '</div>' + (comp || phoneTabbar('exp')), s === '4' ? '08:47' : '08:31');
+};
+function phoneHome(){
+  return phone('<div class="navh"><h3>' + BIZ() + '</h3><span class="sp"></span>' + ph('bell icon') + '<span class="dot"></span></div><div class="pbody"><span class="muted small strong">' + L('يحتاجك','Needs you') + '</span>'
+    + '<div class="homecard clickable" data-go="ph:2">' + ph('question icon') + '<div class="col" style="gap:0;flex:1"><span class="strong">' + L('سؤال من ','Question from ') + ACC() + '</span><span class="small muted">' + L('مصروف · ','Expense · ') + dec('12') + '</span></div></div>'
+    + '<div class="homecard">' + ph('cheque icon') + '<div class="col" style="gap:0;flex:1"><span class="strong">' + L('شيك يُستحق غدًا','Cheque due tomorrow') + '</span><span class="small muted">' + L('خشب الجليل','Galil Timber') + '</span></div></div>'
+    + '<span class="muted small strong">' + L('الإشعارات','Notifications') + '</span><div class="homecard clickable" data-go="ph:2">' + ph('bell row icon') + '<span style="flex:1">' + L('سؤال من ' + ACC() + ' عن مصروف', ACC() + ' asked about an expense') + '</span><span class="when">' + t('21:40') + '</span></div>'
+    + '</div>' + phoneTabbar('home'));
+}
+function accPhone(){
+  var e = EXP[0];
+  return phone('<div class="navh"><button class="btn ghost sm">' + L('رجوع','Back') + '</button><h3>' + BIZ() + '</h3></div><div class="pbody"><div class="card">' + facts(e) + '</div></div>'
+    + '<div class="scrim"></div><div class="sheet"><div class="grab"></div><div class="row"><span class="strong">' + L('سؤال للعميل','Ask the client') + '</span><span class="sp"></span><span class="muted small">' + sup(e) + ' · ' + dec('12') + '</span></div>' + chips('miss') + '<div class="ta">' + L('سطر إضافي','Add a line') + '</div><button class="btn block">' + L('إرسال','Send') + '</button></div>', '16:05');
+}
+
+/* ======================= ALTERNATIVE B: thread first ======================= */
+var B = {};
+B.meta = function(){ return {
+  title: 'B · In the conversation (thread-first)',
+  thesis: 'Asking opens the existing conversation drawer (?talk= / ?thread=) with a record card pinned on top. Each question is its own thread row in Conversations and «من محاسبك»; the record card opens the record.',
+  best: 'Cheapest: one host (the conversation drawer and phone thread screen) already has files, push, mute, block, read state. Conversations stay the single inbox on both sides.',
+  costs: 'The answer lives in messaging, one step away from the books; the client still jumps record ↔ thread. Rows need a mark to show which record has a question (the per-row chip Basel dislikes). Thread list grows a row per question.',
+  learns: 'Expensify (chat on the expense, email only if unread), QBO Requests inbox, Double\'s separate list for transaction questions.'
+}; };
+B.steps = {
+  acc: [['1','Expense pane'],['2','Drawer opens with record card'],['3','Sent'],['4','Client replied'],['5','Messages › Conversations'],['e1','Cap reached',1],['e2','Record deleted',1]],
+  cli: [['1','«From your accountant»'],['2','Thread with record card'],['3','Reply with a file'],['4','Answered'],['e1','Access ended',1]],
+  ph: [['1','Push'],['2','Thread with record card'],['3','Attach + Add as receipt'],['4','Offline'],['5','Messages list']]
+};
+B.notes = {
+  acc: {'1':'Ask from the pane: «سؤال للعميل». Click it.', '2':'The conversation drawer slides over the page with the record card pinned; chips sit above the composer.', '3':'Sent; quiet-hours line under the bubble. The entry row gets a mark while the thread is open (B needs it: the drawer is not on the record).', '4':'The thread shows the reply; Close question in the drawer header.', '5':'Each question is its own row in Conversations, labelled with the record.', 'e1':'Cap reached: Send disabled with the plan data line.', 'e2':'Record deleted: the pinned card reads Deleted, the thread stays.'},
+  cli: {'1':'«من محاسبك»: one row per question, labelled with the record.', '2':'Thread opens with the record card pinned; «فتح المصروف» goes to the record.', '3':'Existing attach flow plus «إرفاق كإيصال».', '4':'Answered; row loses its dot.', 'e1':'Access ended: read-only thread.'},
+  ph: {'1':'Push opens the thread screen.', '2':'conversation_thread_screen with a record card on top.', '3':'Attach sheet, Add as receipt.', '4':'Offline: waits on the bubble.', '5':'Messages: questions are rows of their own.'}
+};
+B.acc = function(s){
+  var e = EXP[0], marks = {galil:'replied'};
+  if (s === '5') return deskTop('acc','msg') + '<div class="dmain">' + convList() + '</div>';
+  var pane = '<div class="pane"><div class="phd"><h3>' + L('مصروف','Expense') + '</h3><span class="muted">' + sup(e) + '</span></div><div class="pbd">' + receiptBox(e, s === '4') + facts(e) + '</div><div class="pft">' + go('acc','2', L('سؤال للعميل','Ask the client'), 'btn') + '</div></div>';
+  if (s !== '1') marks.delek = s === '4' ? 'replied' : 'waiting';
+  var page = deskTop('acc','books') + '<div class="dmain">' + bookHead('exp') + '<div class="split">' + expTable('delek', marks) + pane + '</div>';
+  if (s === '1') return page + '</div>';
+  var card = '<div class="recordcard">' + '<div class="img sm">' + L('بلا','None') + '</div><div class="col" style="gap:0;flex:1"><span class="strong">' + L('مصروف · محطة دلك','Expense · Delek station') + (s === 'e2' ? ' · ' + L('حُذف','Deleted') : '') + '</span><span class="small muted">' + dec('12') + ' · ' + money('340.00') + '</span></div>' + (s === 'e2' ? '' : '<button class="btn ghost sm">' + L('فتح المصروف','Open expense') + '</button>') + '</div>';
+  var thread = '', comp = '';
+  if (s === '2' || s === 'e1') comp = chips('miss') + '<div class="ta filled">' + L('الفاتورة الضريبية لو سمحت','The tax invoice, please') + '</div>' + (s === 'e1' ? '<div class="err">' + L('بلغت حد الرسائل لهذا الشهر: ','This month\'s message limit reached: ') + n('300') + L(' من ',' of ') + n('300') + '</div><button class="btn" disabled>' + L('إرسال','Send') + '</button>' : go('acc','3', L('إرسال','Send'), 'btn'));
+  if (s === '3' || s === 'e2') { thread = qAccountantMine() + '<span class="when">' + L('يصل الإشعار والبريد الساعة ','Push and email go at ') + t('08:30') + '</span>'; comp = '<div class="row"><div class="ta" style="flex:1">' + L('ردّ','Reply') + '</div>' + go('acc','4', L('إرسال','Send'), 'btn sm') + '</div>'; }
+  if (s === '4') { thread = qAccountantMine() + aClientPhoto(); comp = '<div class="row"><div class="ta" style="flex:1">' + L('ردّ','Reply') + '</div><button class="btn sm">' + L('إرسال','Send') + '</button></div>'; }
+  var hdr = '<div class="phd"><div class="avatar">' + L('م','A') + '</div><h3>' + BIZ() + '</h3><span class="sp"></span>' + (s === '4' ? '<button class="btn sm">' + L('إغلاق السؤال','Close question') + '</button>' : '') + '<button class="btn ghost sm">' + L('إغلاق','Close') + '</button></div>';
+  return page + '<div class="scrim"></div><div class="drawer">' + hdr + '<div class="pbd">' + card + '<div class="thread">' + thread + '</div></div><div class="pft col" style="align-items:stretch">' + comp + '</div></div></div>';
+};
+B.cli = function(s){
+  if (s === '1') return deskTop('cli','dot') + '<div class="dmain">' + clientExpList({delek:'waiting'}) + clientTalks() + '</div>';
+  var card = '<div class="recordcard"><div class="img sm">' + (s === '4' ? L('إيصال','Receipt') : L('بلا','None')) + '</div><div class="col" style="gap:0;flex:1"><span class="strong">' + L('مصروف · محطة دلك','Expense · Delek station') + '</span><span class="small muted">' + dec('12') + ' · ' + money('340.00') + '</span></div><button class="btn ghost sm">' + L('فتح المصروف','Open expense') + '</button></div>';
+  var thread = qAccountant(), comp = '<div class="row"><div class="ta" style="flex:1">' + L('ردّ','Reply') + '</div>' + go('cli','3', L('إرفاق','Attach'), 'btn sec sm') + '</div><div class="chips"><span class="chip">' + L('ليس عندي إيصال','I don\'t have it') + '</span></div>';
+  if (s === '3') comp = '<div class="row"><div class="img sm">' + L('صورة','Photo') + '</div><div class="ta filled" style="flex:1">' + L('هذه هي','Here it is') + '</div></div><div class="toggle"><span class="sw on"></span>' + L('إرفاق كإيصال','Add as receipt') + '</div>' + go('cli','4', L('إرسال','Send'), 'btn');
+  if (s === '4') { thread += aClientPhoto(L('أنت','You'), true); comp = '<div class="ta">' + L('ردّ','Reply') + '</div>'; }
+  if (s === 'e1') { comp = '<span class="when">' + L('انتهى الوصول','Access ended') + '</span>'; }
+  return deskTop('cli', s === '4' ? '' : 'dot') + '<div class="dmain">' + clientExpList(s === '4' ? {} : {delek:'waiting'}) + '<div class="scrim"></div><div class="drawer"><div class="phd"><button class="btn ghost sm">' + L('الرسائل','Messages') + '</button><h3>' + ACC() + '</h3></div><div class="pbd">' + card + '<div class="thread">' + thread + '</div></div><div class="pft col" style="align-items:stretch">' + comp + '</div></div></div>';
+};
+B.ph = function(s){
+  if (s === '1') return lock(PUSH_C()[0], PUSH_C()[1], 'ph:2');
+  if (s === '5') return phone('<div class="navh"><h3>' + L('الرسائل','Messages') + '</h3></div><div class="pbody">'
+    + '<div class="homecard clickable" data-go="ph:2"><div class="avatar">' + L('ر','R') + '</div><div class="col" style="gap:0;flex:1"><span class="strong">' + ACC() + '</span><span class="small muted">' + L('مصروف · محطة دلك · ','Expense · Delek station · ') + dec('12') + '</span></div><span class="dot"></span></div>'
+    + '<div class="homecard"><div class="avatar">' + L('ر','R') + '</div><div class="col" style="gap:0;flex:1"><span class="strong">' + ACC() + '</span><span class="small muted">' + L('محادثة','Conversation') + '</span></div><span class="when">' + L('الاثنين','Mon') + '</span></div></div>' + phoneTabbar('more'));
+  var card = '<div class="recordcard"><div class="img sm">' + L('بلا','None') + '</div><div class="col" style="gap:0;flex:1"><span class="strong">' + L('مصروف · محطة دلك','Expense · Delek station') + '</span><span class="small muted">' + dec('12') + ' · ' + money('340.00') + '</span></div></div>';
+  var thread = qAccountant() + (s === '4' ? msg({who:L('أنت','You'), time:'08:47', text:L('هذه هي','Here it is'), file: ph('waiting icon') + ' ' + L('بانتظار الاتصال','Waiting for connection'), me:true}) : '');
+  var comp = '<div class="composer"><div class="chips"><span class="chip">' + L('ليس عندي إيصال','I don\'t have it') + '</span></div><div class="row">' + go('ph','3', ph('attach icon'), 'btn sec sm') + '<div class="ta" style="flex:1">' + L('ردّ','Reply') + '</div></div></div>';
+  var sheet = '';
+  if (s === '3') sheet = '<div class="scrim"></div><div class="sheet"><div class="grab"></div><div class="row"><div class="img sm">' + L('صورة','Photo') + '</div><span class="sp"></span></div><div class="toggle"><span class="sw on"></span>' + L('إرفاق كإيصال','Add as receipt') + '</div>' + go('ph','4', L('إرسال','Send'), 'btn block') + '</div>';
+  if (s === '4') comp = '<div class="composer"><div class="ta">' + L('ردّ','Reply') + '</div></div>';
+  return phone('<div class="navh"><button class="btn ghost sm">' + L('رجوع','Back') + '</button><div class="avatar">' + L('ر','R') + '</div><h3>' + ACC() + '</h3></div><div class="pbody">' + card + '<div class="thread">' + thread + '</div></div>' + comp + sheet, s === '4' ? '08:47' : '08:31');
+};
+
+/* ======================= ALTERNATIVE C: a Questions place ======================= */
+var C = {};
+C.meta = function(){ return {
+  title: 'C · A Questions place (queue + stack)',
+  thesis: 'Questions get their own place: a «الأسئلة» tab per client book on the accountant side (grouped Answered / Waiting / Closed, record and thread side by side), and an «محاسبك يسأل» stack on the client side that walks through open questions one card at a time.',
+  best: 'Rows fully bare on both sides (the grouping carries the state). Best at volume: month-end with many questions, a client clearing several in one sitting. Ready for batch asking later.',
+  costs: 'A new place on three surfaces (tab, client stack on portal and phone). The answer is given on a card, not on the record; the record changes only through Add as receipt. More to build and to learn.',
+  learns: 'QBO Requests list (New / In progress / Complete), Double\'s portal with an open-questions count, Uncat\'s one-list client flow.'
+}; };
+C.steps = {
+  acc: [['1','Questions tab'],['2','Ask from the pane'],['3','Answered question selected'],['4','Empty tab',1],['e1','Cap reached',1]],
+  cli: [['1','Home: «Your accountant asks»'],['2','Card'],['3','Answered → next'],['4','All done']],
+  ph: [['1','Push'],['2','Card 1 of 2'],['3','Photo'],['4','Card 2 of 2'],['5','All done'],['6','Home card']]
+};
+C.notes = {
+  acc: {'1':'A «الأسئلة» tab in the client book: Answered first (the accountant acts), then Waiting on client, Closed folded. Selecting one shows the record and the thread side by side.', '2':'Asking still starts on the record: a small popover with the chips; the question joins the tab.', '3':'Selected answered question: record preview (receipt added), thread, Close question.', '4':'No questions: the tab shows one line.', 'e1':'Cap reached in the popover.'},
+  cli: {'1':'Client portal Home: one «محاسبك يسأل» card with a count.', '2':'A focused stack: record summary, the question, quick answers. Click "Photo".', '3':'After an answer the next card slides in.', '4':'Done: the stack closes quietly.'},
+  ph: {'1':'Push opens the stack at this question.', '2':'Card: record, question, three large actions.', '3':'Photo attached, Add as receipt on.', '4':'Next card (income, document missing).', '5':'Done.', '6':'Home Needs you card opens the stack.'}
+};
+C.acc = function(s){
+  if (s === '2' || s === 'e1') {
+    var e = EXP[0];
+    var pop = '<div class="popover" style="bottom:90px;inset-inline-end:40px"><span class="strong">' + L('سؤال للعميل','Ask the client') + '</span>' + chips('miss') + '<div class="ta">' + L('سطر إضافي','Add a line') + '</div>' + (s === 'e1' ? '<div class="err">' + L('بلغت حد الرسائل لهذا الشهر: ','This month\'s message limit reached: ') + n('300') + L(' من ',' of ') + n('300') + '</div><button class="btn" disabled>' + L('إرسال','Send') + '</button>' : go('acc','1', L('إرسال','Send'), 'btn')) + '</div>';
+    return deskTop('acc','books') + '<div class="dmain">' + bookHead('exp', ['q', L('الأسئلة','Questions') + '<span class="count">' + n('3') + '</span>']) + '<div class="split">' + expTable('delek', {}) + '<div class="pane"><div class="phd"><h3>' + L('مصروف','Expense') + '</h3></div><div class="pbd">' + receiptBox(e) + facts(e) + '</div><div class="pft"><button class="btn">' + L('سؤال للعميل','Ask the client') + '</button></div></div></div>' + pop + '</div>';
+  }
+  var tab = ['q', L('الأسئلة','Questions') + (s === '4' ? '' : '<span class="count">' + n('3') + '</span>')];
+  if (s === '4') return deskTop('acc','books') + '<div class="dmain">' + bookHead('q', tab) + '<div class="table" style="padding:40px;text-align:center;width:100%" ><span class="muted">' + L('لا أسئلة','No questions') + '</span></div></div>';
+  var sel = s === '3' ? 'galil' : 'delek';
+  function qrow(id, title, sub, extra){ return '<div class="listrow' + (id === sel ? ' sel' : '') + (id === 'galil' ? ' clickable" data-go="acc:3' : '') + '"><div class="col" style="gap:1px;flex:1"><span class="strong">' + title + '</span><span class="small muted">' + sub + '</span></div>' + (extra || '') + '</div>'; }
+  var list = '<div class="table" style="flex:none;width:420px;align-self:stretch"><div class="grouph">' + L('وصل ردّها','Answered') + ' ' + n('1') + '</div>' + qrow('galil', L('خشب الجليل · ','Galil Timber · ') + dec('10'), ch('who'), '<span class="when">' + t('09:14') + '</span>')
+    + '<div class="grouph">' + L('بانتظار العميل','Waiting on client') + ' ' + n('2') + '</div>' + qrow('delek', L('محطة دلك · ','Delek station · ') + dec('12'), ch('miss'), '<span class="when">' + L('منذ يوم','1 day') + '</span>') + qrow('zayt', L('مطعم الزيتونة · فاتورة ','Al-Zaytouna · Invoice ') + n('1043'), ch('docmiss'), '<span class="when">' + L('منذ 4 أيام','4 days') + '</span>')
+    + '<div class="grouph">' + L('مغلقة','Closed') + ' ' + n('6') + '</div></div>';
+  var detail;
+  if (sel === 'galil') {
+    var g = EXP[2];
+    detail = '<div class="pane" style="flex:1;width:auto"><div class="phd"><h3>' + L('مصروف · خشب الجليل','Expense · Galil Timber') + '</h3><span class="sp"></span><button class="btn sm">' + L('إغلاق السؤال','Close question') + '</button></div><div class="pbd" style="flex-direction:row;gap:18px"><div class="col" style="flex:1">' + receiptBox(g) + facts(g) + '</div><div class="col" style="flex:1"><div class="thread">' + msg({who:L('أنت','You'), time:'15:10', rsn: ch('who'), me:true}) + msg({who: OWNER(), time:'09:14', text: L('مورّد أخشاب بالناصرة، نشتري منه كل شهر','Timber supplier in Nazareth, we buy from them monthly')}) + '</div><div class="ta">' + L('ردّ','Reply') + '</div></div></div></div>';
+  } else {
+    var e2 = EXP[0];
+    detail = '<div class="pane" style="flex:1;width:auto"><div class="phd"><h3>' + L('مصروف · محطة دلك','Expense · Delek station') + '</h3><span class="sp"></span><button class="btn sec sm">' + L('إغلاق السؤال','Close question') + '</button></div><div class="pbd" style="flex-direction:row;gap:18px"><div class="col" style="flex:1">' + receiptBox(e2) + facts(e2) + '</div><div class="col" style="flex:1"><div class="thread">' + qAccountantMine() + '<span class="when">' + L('شوهد ','Seen ') + t('08:31') + '</span></div><div class="ta">' + L('ردّ','Reply') + '</div></div></div></div>';
+  }
+  return deskTop('acc','books') + '<div class="dmain">' + bookHead('q', tab) + '<div class="split">' + list + detail + '</div></div>';
+};
+function stackCard(i, total, kind){
+  var isInc = kind === 'inc';
+  var rec = isInc
+    ? '<div class="recordcard"><div class="col" style="gap:0;flex:1"><span class="strong">' + L('دخل · مطعم الزيتونة','Income · Al-Zaytouna Restaurant') + '</span><span class="small muted">' + L('فاتورة ضريبية ','Tax invoice ') + n('1043') + ' · ' + dec('09') + '</span></div><span>' + money('3,200.00') + '</span></div>'
+    : '<div class="recordcard"><div class="img sm">' + L('بلا','None') + '</div><div class="col" style="gap:0;flex:1"><span class="strong">' + L('مصروف · محطة دلك','Expense · Delek station') + '</span><span class="small muted">' + dec('12') + ' · ' + L('بطاقة','Card') + ' ' + n('•• 4471') + '</span></div><span>' + money('340.00') + '</span></div>';
+  var q = isInc ? msg({who: ACC(), time:'11:20', rsn: ch('docmiss'), text: L('الإيصال اللي أعطيته للمطعم','The receipt you gave the restaurant')}) : qAccountant();
+  return '<div class="stack"><div class="behind"></div><div class="card col" style="position:relative;gap:12px"><div class="row"><span class="muted small">' + n(i) + L(' من ',' of ') + n(total) + '</span><span class="sp"></span><button class="btn ghost sm">' + L('لاحقًا','Later') + '</button></div>' + rec + '<div class="thread">' + q + '</div></div></div>';
+}
+C.cli = function(s){
+  var home = '<div class="dmain" style="max-width:860px;margin:0 auto;width:100%"><h2 style="margin:0">' + L('الرئيسية','Home') + '</h2><span class="muted small strong">' + L('يحتاجك','Needs you') + '</span>'
+    + '<div class="homecard clickable" data-go="cli:2">' + ph('question icon') + '<div class="col" style="gap:0;flex:1"><span class="strong">' + L('محاسبك يسأل','Your accountant asks') + ' <span class="count">' + n('2') + '</span></span><span class="small muted">' + ACC() + '</span></div></div>'
+    + '<div class="homecard">' + ph('cheque icon') + '<div class="col" style="gap:0;flex:1"><span class="strong">' + L('شيك يُستحق غدًا','Cheque due tomorrow') + '</span><span class="small muted">' + L('خشب الجليل','Galil Timber') + '</span></div></div></div>';
+  if (s === '1') return deskTop('cli','dot') + home;
+  var panel;
+  if (s === '4') panel = '<div class="card col" style="align-items:center;padding:40px">' + ph('done moment (still or motion)', 'width:120px;height:80px') + '<span class="strong">' + L('تمّ','Done') + '</span></div>';
+  else if (s === '3') panel = stackCard('2','2','inc') + '<div class="row"><button class="btn sec">' + L('صورة','Photo') + '</button><button class="btn sec">' + L('ليس عندي مستند','I don\'t have it') + '</button><div class="ta" style="flex:1">' + L('ردّ','Reply') + '</div>' + go('cli','4', L('إرسال','Send'), 'btn') + '</div>';
+  else panel = stackCard('1','2','exp') + '<div class="row">' + go('cli','3', L('صورة','Photo'), 'btn sec') + '<button class="btn sec">' + L('ليس عندي إيصال','I don\'t have it') + '</button><div class="ta" style="flex:1">' + L('ردّ','Reply') + '</div></div><div class="toggle"><span class="sw on"></span>' + L('إرفاق كإيصال','Add as receipt') + '</div>';
+  return deskTop('cli','dot') + home + '<div class="scrim"></div><div class="drawer" style="width:560px"><div class="phd"><h3>' + L('محاسبك يسأل','Your accountant asks') + '</h3><span class="sp"></span><button class="btn ghost sm">' + L('إغلاق','Close') + '</button></div><div class="pbd">' + panel + '</div></div>';
+};
+C.ph = function(s){
+  if (s === '1') return lock(PUSH_C()[0], PUSH_C()[1], 'ph:2');
+  if (s === '6') return phone('<div class="navh"><h3>' + BIZ() + '</h3></div><div class="pbody"><span class="muted small strong">' + L('يحتاجك','Needs you') + '</span><div class="homecard clickable" data-go="ph:2">' + ph('question icon') + '<div class="col" style="gap:0;flex:1"><span class="strong">' + L('محاسبك يسأل','Your accountant asks') + ' <span class="count">' + n('2') + '</span></span><span class="small muted">' + ACC() + '</span></div></div></div>' + phoneTabbar('home'));
+  if (s === '5') return phone('<div class="pbody" style="align-items:center;justify-content:center">' + ph('done moment (still or motion)', 'width:140px;height:100px') + '<p class="big">' + L('تمّ','Done') + '</p></div>', '08:49');
+  var inner, acts;
+  if (s === '4') { inner = stackCard('2','2','inc'); acts = '<button class="btn sec block">' + ph('camera icon') + ' ' + L('صورة المستند','Photo of the document') + '</button><button class="btn sec block">' + L('ليس عندي مستند','I don\'t have it') + '</button>' + go('ph','5', L('اكتب ردًّا','Write a reply'), 'btn ghost'); }
+  else if (s === '3') { inner = stackCard('1','2','exp'); acts = '<div class="row"><div class="img sm">' + L('صورة','Photo') + '</div><div class="ta" style="flex:1">' + L('سطر إضافي','Add a line') + '</div></div><div class="toggle"><span class="sw on"></span>' + L('إرفاق كإيصال','Add as receipt') + '</div>' + go('ph','4', L('إرسال','Send'), 'btn block'); }
+  else { inner = stackCard('1','2','exp'); acts = go('ph','3', ph('camera icon') + ' ' + L('صورة الإيصال','Photo of the receipt'), 'btn block') + '<button class="btn sec block">' + L('ليس عندي إيصال','I don\'t have it') + '</button><button class="btn ghost">' + L('اكتب ردًّا','Write a reply') + '</button>'; }
+  return phone('<div class="navh"><button class="btn ghost sm">' + L('إغلاق','Close') + '</button><h3>' + L('محاسبك يسأل','Your accountant asks') + '</h3></div><div class="pbody" style="padding-top:14px">' + inner + '</div><div class="composer">' + acts + '</div>');
+};
+
+var ALTS = {A: A, B: B, C: C};
+
+/* ---------- page render ---------- */
+function bar(){
+  function grp(label, key, opts){ return '<div class="grp"><span class="lbl">' + label + '</span>' + opts.map(function(o){ return '<button data-set="' + key + ':' + o[0] + '" class="' + (S[key] === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>'; }
+  return '<strong style="margin-right:6px">MUT-1561</strong>' + grp('Alternative', 'alt', [['A','A · On the record'],['B','B · In the conversation'],['C','C · Questions place']]) + grp('Language', 'lang', [['ar','عربي'],['en','English']]) + grp('Theme', 'theme', [['light','Light'],['dark','Dark']]) + '<span class="rec">Recommended: A</span>';
+}
+function metaCard(){
+  var m = ALTS[S.alt].meta();
+  return '<h1>' + m.title + '</h1><p><span class="tag">Thesis</span> ' + m.thesis + '</p><p><span class="tag">Best at</span> ' + m.best + '</p><p><span class="tag">Costs</span> ' + m.costs + '</p><p><span class="tag">Learns from</span> ' + m.learns + '</p>'
+    + '<p class="muted">Seed: client book «منجرة أبو سالم» (owners Salem and Salma Masarwa), accountant Rana Haddad at «مكتب حنا خوري للمحاسبة», a writing office (ADR-512), so expenses without a receipt are visible. Today is Thu 24 Dec 2026; the question went at 21:40 on the 23rd. Dashed step buttons are edge states. Outlined elements inside a frame are clickable through the main flow. <code>[D? still: …]</code> marks where an icon, illustration or motion goes (brief written after the pick).</p>';
+}
+function steps(key, label){
+  var alt = ALTS[S.alt];
+  var list = alt.steps[key];
+  if (!list.some(function(x){ return x[0] === S[key]; })) S[key] = list[0][0];
+  var btns = list.map(function(x){ return '<button data-step="' + key + ':' + x[0] + '" class="' + (x[2] ? 'edge ' : '') + (S[key] === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('');
+  return '<div class="caption">' + label + '</div><div class="steps">' + btns + '</div><div class="stepnote">' + (alt.notes[key][S[key]] || '') + '</div>';
+}
+function render(){
+  document.documentElement.lang = S.lang;
+  document.documentElement.dir = S.lang === 'ar' ? 'rtl' : 'ltr';
+  document.documentElement.setAttribute('data-theme', S.theme);
+  document.getElementById('bar').innerHTML = bar();
+  document.getElementById('meta').innerHTML = metaCard();
+  var alt = ALTS[S.alt];
+  var html = '';
+  html += steps('acc', 'Portal · accountant (desktop, 1280 wide)');
+  html += '<div class="deskwrap"><div class="frame desk">' + alt.acc(S.acc) + '</div></div>';
+  html += steps('cli', 'Portal · client (desktop)');
+  html += '<div class="deskwrap"><div class="frame desk">' + alt.cli(S.cli) + '</div></div>';
+  html += steps('ph', 'Phone · client (Flutter, 390 × 844, real size)' + (S.alt === 'A' ? ' · step 7 = accountant on the phone' : ''));
+  html += '<div class="phonerow"><div class="phonecol">' + alt.ph(S.ph) + '</div></div>';
+  document.getElementById('stage').innerHTML = html;
+  fit();
+  save();
+}
+function fit(){
+  var wraps = document.querySelectorAll('.deskwrap');
+  for (var i = 0; i < wraps.length; i++) {
+    var w = wraps[i].clientWidth || 1280;
+    var sc = Math.min(1, w / 1280);
+    var d = wraps[i].firstChild;
+    d.style.transform = 'scale(' + sc + ')';
+    wraps[i].style.height = Math.ceil(800 * sc) + 'px';
+  }
+}
+document.addEventListener('click', function(ev){
+  var el = ev.target.closest ? ev.target.closest('[data-set],[data-step],[data-go]') : null;
+  if (!el) return;
+  var v = el.getAttribute('data-set') || el.getAttribute('data-step') || el.getAttribute('data-go');
+  var parts = v.split(':');
+  S[parts[0]] = parts[1];
+  render();
+});
+window.addEventListener('resize', fit);
+render();
+})();
+</script>
+</body>
+</html>
