@@ -4,7 +4,7 @@ import { useLanguage } from '../../../lib/i18n/core';
 import type { ExpenseReceipt, LinkTarget } from '../../api/client';
 import { useBill } from '../../data/billQueries';
 import { useExpense } from '../../data/expenseQueries';
-import { expenseNeedsReceipt, waitingPayments } from '../../data/linkedPapers';
+import { expenseNeedsReceipt, linkRefusalOf, waitingPayments } from '../../data/linkedPapers';
 import { performLink, refreshTarget, useLinkTargets, type LinkRequest } from '../../data/linkedPapersQueries';
 import { useSupplierCreditsOn } from '../../data/supplierCreditQueries';
 import { useOnline } from '../../data/useOnline';
@@ -111,7 +111,17 @@ function ChosenTarget({ profileId, receipt, chosen, onBack, onClose, onLinked }:
     expenseNeedsReceipt: expense.data ? expenseNeedsReceipt(expense.data) : false,
   };
   const submit = async (request: LinkRequest) => {
-    await performLink(request);
+    try {
+      await performLink(request);
+    } catch (error) {
+      // MUT-429: the file was filed meanwhile: say so, and move on as a link would.
+      if (linkRefusalOf(error, request.target.type) !== 'alreadyFiled') throw error;
+      void queryClient.invalidateQueries({ queryKey: ['p', profileId, 'receipts'] });
+      showToast(t('hosted.linkedDocs.refused.alreadyFiled'));
+      onLinked?.();
+      onClose();
+      return;
+    }
     refreshTarget(queryClient, profileId, request.target);
     void queryClient.invalidateQueries({ queryKey: ['p', profileId, 'receipts'] });
     const where = target.type === 'bill' ? 'hosted.linkedDocs.billWord' : target.type === 'expense' ? 'hosted.linkedDocs.expenseWord' : `hosted.issue.types.${target.docType}`;

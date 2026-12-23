@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, office } from '../../support/portal';
-import { FakeApi, libraryReceipt, todayInJerusalem, uid } from '../../support/portalApi';
+import { FakeApi, expense, libraryReceipt, todayInJerusalem, uid } from '../../support/portalApi';
 import { stubBill } from '../../support/billsApi';
 
 /**
@@ -183,5 +183,53 @@ test('A read-only person sees the papers and no Link row or Unlink', { tag: '@po
     await expect(drawer.getByRole('button', { name: 'Link a document' })).toHaveCount(0);
     await drawer.getByRole('button', { name: /Delivery note/ }).click();
     await expect(page.getByRole('button', { name: 'Unlink' })).toHaveCount(0);
+  });
+});
+
+/** MUT-429: Link to… onto an expense, and what the person reads when the expense refuses. Written, not run. */
+const expenseWorld = () => {
+  const spent = expense(1, { amount: '212.00', vendor: 'Spinneys', occurredOn: '2026-12-10' });
+  const note = libraryReceipt(1, { filename: 'spinneys-copy.pdf', receivedOn: TODAY });
+  const api = new FakeApi({ profiles: [FIRM], expenses: [spent], receipts: [note], extraFeatures: ['linked_papers'] });
+  const targets = async (page: Page) => {
+    await page.route(/\/v1\/receipts\/[^/]+\/link-targets/, (route) =>
+      route.fulfill({ json: { matches: [], bills: [], expenses: [{ type: 'expense', id: spent.id, title: 'Spinneys', number: null, docType: null, date: '2026-12-10', amount: '212.00', currency: 'ILS' }], issued: [] } }),
+    );
+  };
+  return { api, spent, note, targets };
+};
+test('Link to… an existing expense files the receipt on it and says where it went', { tag: '@portal.linked-papers.link-to-expense' }, async ({ page, step }) => {
+  const { api, spent, note, targets } = expenseWorld();
+  await step('Open a To-review file, press Link to…, search an expense and choose it', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses/receipts/${note.id}`, 'en', { beforeGoto: () => targets(page) });
+    await page.getByRole('button', { name: 'Link to…' }).click();
+    await page.getByRole('searchbox').fill('Spin');
+    await page.getByRole('button', { name: /Spinneys/ }).first().click();
+  });
+  await step('Press Link: the notice reads Linked to the expense, with Show', async () => {
+    await page.getByRole('button', { name: 'Link', exact: true }).click();
+    await expect(page.getByText(/Linked to/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Show' })).toBeVisible();
+    await expect.poll(() => api.last('POST', new RegExp(`^/v1/receipts/${note.id}/file$`))?.body).toEqual({ expenseId: spent.id });
+  });
+});
+
+test('Link to… an expense that holds the most files says so, and nothing moves', { tag: '@portal.linked-papers.link-to-expense-full' }, async ({ page, step }) => {
+  const { api, note, targets } = expenseWorld();
+  await step('Choose the expense', async () => {
+    await api.open(page, `/p/${OFFICE_A}/expenses/receipts/${note.id}`, 'en', {
+      beforeGoto: async () => {
+        await targets(page);
+        await page.route(new RegExp(`/v1/receipts/${note.id}/file$`), (route) => route.fulfill({ status: 422, json: { error: { code: 'VALIDATION_FAILED', message: 'too many', details: { reason: 'TOO_MANY_RECEIPTS' } } } }));
+      },
+    });
+    await page.getByRole('button', { name: 'Link to…' }).click();
+    await page.getByRole('searchbox').fill('Spin');
+    await page.getByRole('button', { name: /Spinneys/ }).first().click();
+  });
+  await step('Press Link: the banner names the reason; the file stays in To review', async () => {
+    await page.getByRole('button', { name: 'Link', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText('This expense has the most files it can hold.');
+    await expect(page.getByTestId('link-pane')).toBeVisible();
   });
 });

@@ -49,7 +49,7 @@ export interface MailSendInput {
 export async function recordMailSend(deps: { store: Pick<LedgerStore, 'mailMeasurement'>; events: ServerEvents | null; logger: Pick<Logger, 'warn'> }, input: MailSendInput): Promise<void> {
   const send = { id: input.id, userId: input.userId, mail: input.mail, campaign: input.campaign, feature: input.feature ?? null, locale: input.locale, sentAt: input.at };
   try {
-    if (await deps.store.mailMeasurement.recordSend(send)) deps.events?.emit('mail_sent', eventOf(send));
+    if (await deps.store.mailMeasurement.recordMailSend(send)) deps.events?.emit('mail_sent', eventOf(send));
   } catch (err) {
     deps.logger.warn({ err, mail: input.mail, campaign: input.campaign }, 'mail send not recorded');
   }

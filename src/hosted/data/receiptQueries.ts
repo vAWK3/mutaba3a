@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type Query, type QueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type Query, type QueryClient } from '@tanstack/react-query';
 import { ApiError, api, apiErrorReason, type ApproveReceiptRequest, type ExpenseDetail, type ExpenseReceipt, type ReceiptDisposition, type ReceiptListItem } from '../api/client';
 import { profileKey } from '../session/me';
 import { useCursorList } from './queries';
@@ -10,6 +10,7 @@ import { useSignedFile } from './signedFile';
 import type { ReceiptStatusFilter } from './filters';
 import type { ReceiptListFilters } from './receiptFilters';
 import { batchIdFor } from './booksCheckBatch';
+import { useHeldReceiptIds } from './heldReceiptDelete';
 
 /**
  * The receipts library in the portal (MUT-260 over MUT-255's /v1/receipts): the gallery's pages, the counts that
@@ -37,9 +38,15 @@ export function filingStatusOf(status: ReceiptStatusFilter): 'TO_REVIEW' | 'FILE
  */
 export function useReceipts(profileId: string, status: ReceiptStatusFilter, limit: number = RECEIPT_PAGE_LIMIT) {
   const filingStatus = filingStatusOf(status);
-  return useCursorList<ReceiptListItem>(receiptsKey(profileId, 'list', status, limit), (cursor) =>
-    api.listReceipts(profileId, { limit, ...(filingStatus ? { filingStatus } : {}), ...(cursor ? { cursor } : {}) }),
+  const list = useCursorList<ReceiptListItem>(
+    receiptsKey(profileId, 'list', status, limit),
+    (cursor) => api.listReceipts(profileId, { limit, ...(filingStatus ? { filingStatus } : {}), ...(cursor ? { cursor } : {}) }),
+    undefined,
+    true,
+    listReading.interval,
   );
+  useReadSettled(profileId, list.data);
+  return list;
 }
 
 /**
@@ -48,14 +55,17 @@ export function useReceipts(profileId: string, status: ReceiptStatusFilter, limi
  */
 export function useReceiptsPage(profileId: string, status: ReceiptStatusFilter, filters: ReceiptListFilters) {
   const filingStatus = filingStatusOf(status);
-  return useInfiniteQuery({
+  const query = useInfiniteQuery({
     queryKey: receiptsKey(profileId, 'list', status, RECEIPT_PAGE_LIMIT, filters),
     queryFn: ({ pageParam }) => api.listReceipts(profileId, { limit: RECEIPT_PAGE_LIMIT, ...(filingStatus ? { filingStatus } : {}), ...filters, ...(pageParam ? { cursor: pageParam } : {}) }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     select: (data) => ({ items: data.pages.flatMap((page) => page.items), matchingCount: data.pages[0]?.matchingCount ?? null }),
     staleTime: 30_000,
+    refetchInterval: listReading.interval,
   });
+  useReadSettled(profileId, query.data?.items);
+  return query;
 }
 
 /** A11: 404 (the library off, or signed out) and 503 (no bucket) both mean "not here", and are never retried. */
@@ -66,12 +76,16 @@ export function isLibraryOff(error: unknown): boolean {
 export type ReceiptsAvailability = 'checking' | 'on' | 'off';
 
 export function useReceiptCounts(profileId: string) {
-  return useQuery({
+  const query = useQuery({
     queryKey: receiptsKey(profileId, 'counts'),
     queryFn: () => api.receiptCounts(profileId),
     staleTime: COUNTS_STALE_MS,
     retry: (failures, error) => !isLibraryOff(error) && failures < 2,
   });
+  // MUT-430: files being deleted behind an Undo toast are already off the To review count.
+  const held = useHeldReceiptIds(profileId).size;
+  const data = query.data;
+  return held > 0 && data ? { ...query, data: { ...data, toReview: Math.max(0, data.toReview - held) } } : query;
 }
 
 /**
@@ -93,27 +107,61 @@ export const READING_POLL_MAX_MS = 120_000;
 
 type ReceiptQuery = Query<ExpenseReceipt, Error, ExpenseReceipt, readonly unknown[]>;
 
-/** When each receipt query was first seen `pending`, on the wall clock, so the two minutes survive a remount. */
-const pendingSince = new WeakMap<ReceiptQuery, number>();
-
 /**
- * Whether the two minutes since the query was first seen pending are up. Wall time, not `dataUpdatedAt`: a refetch
- * that fails leaves `dataUpdatedAt` where it was, which would never reach the limit (MUT-441 review).
+ * MUT-441 / MUT-934: poll a query while something in it is still being read, for two minutes from when it was first seen
+ * pending (wall clock, not `dataUpdatedAt`: a refetch that fails leaves that where it was, which would never reach the
+ * limit; MUT-441 review). The window is kept per query object, so it survives a remount. A pending id not seen before
+ * (a new upload) starts a fresh window; a failed refetch or nothing pending stops it.
  */
-function readingTimedOut(query: ReceiptQuery): boolean {
-  const since = pendingSince.get(query);
-  return since !== undefined && Date.now() - since >= READING_POLL_MAX_MS;
+function boundedPoll<D>(pendingIds: (data: D | undefined) => readonly string[]) {
+  type Pollable = { state: { data?: D | undefined; status: string } };
+  const since = new WeakMap<object, number>();
+  const seen = new WeakMap<object, Set<string>>();
+  const timedOut = (query: object): boolean => {
+    const at = since.get(query);
+    return at !== undefined && Date.now() - at >= READING_POLL_MAX_MS;
+  };
+  const interval = (query: Pollable): number | false => {
+    const ids = pendingIds(query.state.data);
+    if (ids.length === 0) {
+      since.delete(query);
+      seen.delete(query);
+      return false;
+    }
+    const known = seen.get(query) ?? new Set<string>();
+    const fresh = ids.some((id) => !known.has(id));
+    for (const id of ids) known.add(id);
+    seen.set(query, known);
+    if (!since.has(query) || fresh) since.set(query, Date.now());
+    // A refetch that failed (a 404, or retries used up) stops the polling; the form stays usable as it is.
+    if (query.state.status === 'error') return false;
+    return timedOut(query) ? false : READING_POLL_MS;
+  };
+  return { interval, timedOut };
 }
 
-function readingPoll(query: ReceiptQuery): number | false {
-  if (query.state.data?.reading !== 'pending') {
-    pendingSince.delete(query);
-    return false;
-  }
-  if (!pendingSince.has(query)) pendingSince.set(query, Date.now());
-  // A refetch that failed (a 404, or retries used up) stops the polling; the form stays usable as it is.
-  if (query.state.status === 'error') return false;
-  return readingTimedOut(query) ? false : READING_POLL_MS;
+const receiptReading = boundedPoll<ExpenseReceipt>((data) => (data?.reading === 'pending' ? [data.id] : []));
+const readingTimedOut = (query: ReceiptQuery): boolean => receiptReading.timedOut(query);
+const readingPoll = receiptReading.interval;
+
+/** MUT-934: the gallery's lists poll while any loaded card is still reading. */
+const listReading = boundedPoll<InfiniteData<{ items: ReceiptListItem[] }>>((data) => data?.pages.flatMap((page) => page.items.filter((item) => item.reading === 'pending').map((item) => item.id)) ?? []);
+
+/**
+ * MUT-934: a card that turns from reading to read refreshes that receipt's own query, so an open review page shows the
+ * read (the mirror of the review page refreshing the lists).
+ */
+function useReadSettled(profileId: string, items: readonly ReceiptListItem[] | undefined) {
+  const queryClient = useQueryClient();
+  const pendingBefore = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!items) return;
+    const now = new Set(items.filter((item) => item.reading === 'pending').map((item) => item.id));
+    for (const id of pendingBefore.current) {
+      if (!now.has(id) && items.some((item) => item.id === id)) void queryClient.invalidateQueries({ queryKey: receiptKey(profileId, id) });
+    }
+    pendingBefore.current = now;
+  }, [items, profileId, queryClient]);
 }
 
 /**
@@ -276,6 +324,8 @@ export function useUploadReceipts(profileId: string) {
         const receipt = await uploadLibraryReceipt(profileId, file, key, batchId);
         outcomes.push({ file, error: null, receipt });
         invalidateReceipts(queryClient, profileId);
+        // MUT-2150: with To review on, a new upload waits there, so its count moves too.
+        void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'review') });
         // MUT-731: a finished scan moves Starter's meter (Home's notice and Billing read it).
         void queryClient.invalidateQueries({ queryKey: BILLING_KEY });
       } catch (error) {

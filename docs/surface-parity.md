@@ -183,7 +183,7 @@ How to read this file:
 | Receipts | Upload a receipt (files, camera, drop) | ReceiptUploader | Receipts tab, scanner | both |  | |
 | Receipts | Review a receipt and file it | ReceiptReview | Receipt review sheet | both |  | |
 | Receipts | Approve a receipt | ReceiptReview | /receipts/approve called | both |  | |
-| Receipts | Delete a receipt | ReceiptCard | Receipt delete (undo) | both |  | |
+| Receipts | Delete a receipt | ReceiptReview Delete (To review, with Undo) and the To review selection bar (MUT-430) | Receipt delete (undo) | both |  | |
 | Receipts | Move a receipt to another profile | MoveReceiptDrawer | Move receipt sheet | both |  | |
 | Receipts | Refile a receipt (income, expense, not a document) | ReceiptRefileMenu (to another expense) | Attach expense sheet, viewer menu refile | both | phone refile target is an expense or back to To review. portal ReceiptRefileMenu.tsx refiles to another expense; phone receipt_viewer_screen.dart _refile via attach_expense_sheet showRefileExpenseSheet, receipts_library_repository.refile (expenseId null allowed); income/not-a-document are review-time decisions on both, not refile |  |
 | Receipts | Mark the document kind of a receipt | DocumentKindChip (review row + drawer) | linked_papers_rows.dart (To review kind picker) | both | Portal pages/review/DocumentKindChip.tsx (changeKind in ReviewPage.tsx); phone screens/linked/linked_papers_rows.dart:723 calls linked_papers_repository.setKind (PATCH /v1/receipts/{id} documentKind) on a To-review file |  |

@@ -36,6 +36,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertPortFree } from './port-check.mjs';
+import { ensureServerDeps } from './server-deps.mjs';
 
 /** QA_LIVE_API_PORT moves it when another session's dev API holds 8790 (release QA, 2026-11-13). */
 export const API_PORT = Number(process.env.QA_LIVE_API_PORT ?? 8790);
@@ -45,7 +46,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const API_ORIGIN = `http://127.0.0.1:${API_PORT}`;
 const PORTAL_ORIGIN = `http://127.0.0.1:${PORTAL_PORT}`;
 const DB_NAME = process.env.QA_LIVE_DB ?? 'mutaba3a_qa_billing';
-const DATABASE_URL = `postgresql://mutaba3a:mutaba3a@localhost:54329/${DB_NAME}`;
+// A Postgres installed on the machine can hold localhost:54329 ahead of the test container: the override reaches the
+// container by another address, so the API and the specs' `docker exec psql` see the same database.
+const DATABASE_URL = `${process.env.QA_BILLING_DB_URL_BASE ?? 'postgresql://mutaba3a:mutaba3a@localhost:54329'}/${DB_NAME}`;
 /**
  * MUT-1299: the API's Prisma pool, capped so two QA kits (this one and the phone's floor servers) share
  * mutaba3a-test-pg's connections. Prisma's default is about 23 here. Migrations keep the bare URL.
@@ -257,6 +260,7 @@ function ensureDatabase() {
   } catch {
     // Already there: migrate deploy below brings it up to date.
   }
+  ensureServerDeps(ROOT); // MUT-498: a fresh worktree has no server/ install and a stale Prisma client
   execFileSync('npx', ['prisma', 'migrate', 'deploy'], { cwd: path.join(ROOT, 'server'), env: { ...process.env, DATABASE_URL }, stdio: 'inherit' });
 }
 
@@ -351,6 +355,8 @@ async function main() {
       // MUT-581: the partner program, so a referral's first paid invoice can be followed to PAYING.
       PARTNER_PROGRAM: 'true',
       SELF_SIGNUP_ENABLED: 'true',
+      // MUT-2234: production.tfvars has DEVICE_SIGNUP_CAPTCHA on, which needs a secret; Cloudflare's always-pass test secret.
+      TURNSTILE_SECRET: '1x0000000000000000000000000000000AA',
       // As production (production.tfvars): Starter on and Subscribe sells Solo, Business and Firm (MUT-702 Part B). The
       // Freelancer flows that still assume a trial are rewritten under MUT-1734.
       STARTER_PLAN: 'true',

@@ -958,6 +958,8 @@ export interface AppDependencies {
    * queue. Absent or false = its two routes answer 404. Needs periodDownloads and attachments.
    */
   documentsZipJob?: boolean;
+  /** MUT-2434 (DOCUMENTS_ZIP_DIRECT_MAX_SECONDS, local QA only): the stream-time estimate above which that zip goes to the queue. Absent = 600. */
+  documentsZipDirectMaxSeconds?: number;
   /**
    * MUT-314 (PERIOD_DOWNLOADS, ADR-248): period downloads (the Excel report and the receipts zip). Absent or false =
    * every download route answers 404 before authentication (the server deploys dark). A link's also needs `shareLinks`.
@@ -1066,7 +1068,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.557.0-mut2259';
+export const API_VERSION = '1.558.0-mut2259';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1662,6 +1664,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     '/',
     periodDownloadRoutes({
       documentsJob: documentsZipJob,
+      documentsDirectMaxSeconds: deps.documentsZipDirectMaxSeconds,
       store,
       baseStore: deps.store,
       settings: sessions,

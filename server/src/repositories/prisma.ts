@@ -7218,6 +7218,7 @@ export class PrismaLedgerStore implements LedgerStore {
               suggested: input.suggested ? (input.suggested as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
               ...(input.captureHint ? { captureHint: input.captureHint } : {}),
               ...(input.uploadBatchId ? { uploadBatchId: input.uploadBatchId } : {}),
+              ...(input.source ? { source: input.source } : {}),
               storageKey: '',
               status: 'PENDING_UPLOAD',
               createdAt: at,
@@ -7550,6 +7551,17 @@ export class PrismaLedgerStore implements LedgerStore {
       return { toReview: of('TO_REVIEW'), filed: of('FILED') };
     },
     countPendingSince: (organizationId, since) => this.prisma.expenseReceipt.count({ where: { organizationId, status: 'PENDING_UPLOAD', deletedAt: null, createdAt: { gte: since } } }),
+    unfinishedUploadsBefore: (before, limit) =>
+      this.prisma.expenseReceipt.findMany({
+        where: { status: 'PENDING_UPLOAD', deletedAt: null, createdAt: { lt: before } },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        take: limit,
+        select: { id: true, organizationId: true, storageKey: true },
+      }),
+    dropUnfinishedUpload: async (organizationId, id, at) => {
+      const { count } = await this.prisma.expenseReceipt.updateMany({ where: { id, organizationId, status: 'PENDING_UPLOAD', deletedAt: null }, data: { deletedAt: at } });
+      return count === 1;
+    },
     setSuggested: async (organizationId, id, expectedVersion, suggested) => {
       const existing = await this.prisma.expenseReceipt.findFirst({ where: { id, organizationId, deletedAt: null } });
       if (!existing) return { kind: 'not_found' };

@@ -317,7 +317,7 @@ export const STORE_ACCESS: StoreAccess = {
   },
   productNews: { list: 'operator', get: 'operator', saveDraft: 'operator', approve: 'operator', markSent: 'operator', sentSince: 'sessionOnly', recipientsPage: 'operator', guidePeople: 'operator', guidePersonOf: 'operator' },
   // MUT-2052 (ADR-745): campaign mail senders, the public /go link and the daily job run on the store beneath the guard.
-  mailMeasurement: { recordSend: 'operator', sendOf: 'operator', recordClick: 'operator', openConversions: 'operator', markConverted: 'operator', closeConversion: 'operator', markOptedOut: 'operator', measurement: 'operator', sentFeatures: 'operator', prune: 'operator' },
+  mailMeasurement: { recordMailSend: 'operator', sendOf: 'operator', recordClick: 'operator', openConversions: 'operator', markConverted: 'operator', closeConversion: 'operator', markOptedOut: 'operator', measurement: 'operator', sentFeatures: 'operator', prune: 'operator' },
   // MUT-1151 (ADR-420): the attack detector writes beneath the guard (like sign-in); the person reads and dismisses their
   // own alerts; incidents are the operator's.
   security: {
@@ -697,6 +697,9 @@ export const STORE_ACCESS: StoreAccess = {
     list: { read: 'expenses' },
     countByFilingStatus: { read: 'expenses' },
     countPendingSince: { read: 'expenses' },
+    // MUT-818: the daily prune of uploads that never finished (a job, no session).
+    unfinishedUploadsBefore: 'operator',
+    dropUnfinishedUpload: 'operator',
     setSuggested: { write: 'expenses' },
     // MUT-1421: a person's correction of the document kind.
     setDocumentKind: { write: 'expenses' },

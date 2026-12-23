@@ -14,6 +14,8 @@
 .site-answer h3 { margin: 0; font-size: var(--text-headline); scroll-margin-block-start: var(--space-6); }
 .site-answer p { margin: 0; }
 .site-answer-meta { color: var(--muted); font-size: var(--text-label); }
+/* A link inside running text needs more than its colour (WCAG 1.4.1). */
+.site-answer-meta a { text-decoration: underline; }
 .site-note { color: var(--muted); }
 .site-byline { color: var(--muted); }
 .site-calc { display: grid; gap: var(--space-4); margin-block: var(--space-4); }

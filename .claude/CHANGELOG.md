@@ -34,10 +34,59 @@
 - Not built here: routes and OpenAPI (MUT-2258), mail (MUT-2259), scripts and bylines (MUT-2272), file uploads on a version (facts and hash only).
 - Files: `server/prisma/schema.prisma`, the two migrations, `server/src/reviews/**`, `server/src/support/{records.ts,kinds/review.ts,kinds/policy.ts}`, `server/src/repositories/{ports,memory,prisma,memory-reviews,prisma-reviews,prisma-support,prisma-purge-tables}.ts`, `server/src/{features,feature-grants,config,app-shell,app,index}.ts`, `server/src/auth/{middleware,store-guard}.ts`, terraform.
 - Tests: `reviews/__tests__/{personal-data,hash-status,service}.test.ts`, `repositories/__tests__/store-{memory,prisma}-reviews.test.ts` (contract, CHECK, triggers, desk isolation). QA: none (no UI).
+
+## 2026-12-23: sign-up boxes and connect-approval pages were drawn as the consent drawer
+
+- `.hp-consent` is the consent ask's fixed side drawer; the sign-up boxes (live since 2026-12-22) and the connect-approval and Malafat sign-in pages shared the class. They now use `hp-signup-consents` and `hp-grant`. Guard: `src/hosted/__tests__/consentClass.test.ts`.
+## 2026-12-23 - MUT-934: the Receipts gallery polls while a card is still being read (epic MUT-1371, TD-276)
+- What: the gallery's lists (`useReceiptsPage`, `useReceipts`) re-read every 3 s while any loaded card is `reading: 'pending'`, for two minutes from when one was first seen (wall clock, kept across remounts), stopping on a failed refetch or when nothing is pending; a new pending card starts a fresh window. A card that turns read refreshes that receipt's own query for an open review page. The review page's poll shares the same bounded helper (`boundedPoll`), behaviour unchanged.
+- Why: Reading… stayed on a card until a focus refetch or a new upload.
+- Files: src/hosted/data/{receiptQueries,queries}.ts, qa/{features,specs}/portal/receipts.*
+
+## 2026-12-23 - MUT-1343: a refused zip download keeps the Receipts selection (epic MUT-1371)
+- What: pressing Download zip saves the selection (ids or all matching) in sessionStorage; when the stream refuses and the page reloads with `#download-error=`, the same receipts are picked again with the bar and its failure line; receipts that left the list drop out of the count. Cancel, Esc, Clear, a tab or filter change, a fresh visit, ten minutes, or a minute without a reload let it go.
+- Why: a refused zip lost the selection, so nothing could be unpicked before trying again.
+- Files: src/hosted/data/{receiptSelection,receiptZip}.ts, src/hosted/pages/views/ReceiptsGallery.tsx, qa/{features,specs}/portal/receipts.*
+
+## 2026-12-23 - MUT-430: delete To-review files on the portal, with Undo (epic MUT-1371)
+- What: Delete (last header tool) on a To-review file's page, and in the gallery's selection bar on To review. The file leaves at once, a 6 s toast offers Undo, and the DELETE goes when the toast goes (keepalive on tab close). A second delete sends the first at once. Select all matching turns Delete off. Sends `receipt_deleted` when the DELETE answers.
+- Why: junk in To review should not count as work; the phone already deletes (MUT-1327).
+- Files: src/hosted/data/{heldReceiptDelete,useDeleteReceipts,receiptQueries}.ts, src/hosted/pages/views/{ReceiptReview,ReceiptsGallery}.tsx, src/hosted/components/ReceiptSelectionBar.tsx, src/hosted/i18n/*, qa/{features,specs}/portal/receipts.*
+
+## 2026-12-23 - MUT-1173: the portal's Documents zip, prepared in the background when it is large (epic MUT-1371)
+- What: the owner's Download a period and the client book offer Excel report, Documents (zip) and, where offered, VAT; the Documents zip replaces the receipts-only zip (the share-link page streams it too, no job). A period the ticket marks `background` starts a job: the row shows Preparing, then `{done} of {total}`, resumes after a reload, and offers Download when Ready (a fresh link each time); failed or past 30 minutes shows Try again. No documents in the period: "No documents in this period" and Download off. `period_downloaded` counts `file: documents`; `documents_zip_prepared` is sent once per job outcome.
+- Why: a large period's zip could not be made while the page waited; the job lets the person leave and come back.
+- Files: src/hosted/data/documentsZipJob.ts, src/hosted/components/{DocumentsJobStatus,PeriodDownloads}.tsx, src/hosted/pages/sharing/DownloadPeriodRow.tsx, src/hosted/pages/client-books/ClientBookPage.tsx, src/hosted/api/client.ts, src/hosted/analytics/portalAnalytics.ts, src/hosted/i18n/*, src/hosted/hosted.css, qa/{features,specs,support}. Arabic and Hebrew strings are drafts for review. Turning the server job on in production (`documents_zip_job = true`) waits for the phone ticket MUT-1194.
+## 2026-12-23 - MUT-2434: analytics contract 2.251.0 and a QA knob for the Documents zip (epic MUT-1371)
+- What: `receipt_deleted` (portal) and `documents_zip_prepared` (portal, ios, android) join the contract; `period_downloaded.file` gains `documents`. `DOCUMENTS_ZIP_DIRECT_MAX_SECONDS` (default 600) sets the estimate above which a Documents zip goes to the job; QA sets 1 to force `background: true`. Production and staging refuse any other value.
+- Why: events ship in the contract before their emitters; the portal and phone QA flows need the large-zip path with a small period.
+- Files: docs/analytics/events.json, src/hosted/analytics/portalAnalytics.ts, server/src/{config,app,index}.ts, server/src/routes/{documents-zip-job,period-downloads}.ts, server tests.
+## 2026-12-23 - MUT-429: a refused Link to… onto an expense says why (epic MUT-1371)
+- What: the Link pane's banner names the reason for an expense target: the expense holds the most files (422 TOO_MANY_RECEIPTS), was deleted (404 EXPENSE_NOT_FOUND, the target list refreshes), or the file was filed meanwhile (409: the drawer closes with the line and the review page moves on). Anything else keeps the generic line.
+- Why: "Couldn't link" left the person guessing. The original ask (file a To-review file on an expense) was built by MUT-2178.
+- Files: src/hosted/data/linkedPapers.ts (`linkRefusalOf`), src/hosted/components/linked/{LinkPane,LinkToDrawer}.tsx, src/hosted/i18n/*, qa/{features,specs}/portal/linked-papers.*
+## 2026-12-23 - MUT-1337: receipts started by the phone are `phone` (epic MUT-1371), API 1.556.0-mut1337
+- What: a receipt started by a device session (library start and expense-receipt start) is stored `PHONE` and serialised `source: "phone"` on the list item, the detail and the expense's receipts; portal, Malafat, MCP and agents stay `upload`, email stays `email`. Additive enum value, nothing backfilled, no migration (`VarChar(8)`); clients treat an unknown value as `upload`. The portal and the zip index treat `phone` as `upload` (no mark, no filter).
+- Why: MUT-2181 learns portal-or-phone habits from the source. No filter now (Basel, 2026-12-06).
+- Files: server/src/routes/receipt-source.ts, routes/{receipts,expenses}.ts, expenses/receipts-compose.ts, repositories/{ports,memory,prisma}.ts, serializers.ts, schemas.ts, app.ts, openapi/openapi.yaml, src/hosted/api/schema.d.ts, __tests__/routes-receipts-source.test.ts
+## 2026-12-23 - MUT-818 (sweep half): unfinished receipt uploads are removed after 24 h (epic MUT-1371, TD-261), API 1.557.0-mut818
+- What: the daily `POST /jobs/v1/usage/prune` also removes receipts still `PENDING_UPLOAD` created over 24 h ago, 500 a run. The row is soft-deleted first by a conditional update (`status = PENDING_UPLOAD AND deletedAt IS NULL`); only when it changed a row are the object and its thumbnail key removed, so an upload that completed in between is never touched. A failed removal is reported to Sentry with the receipt id only and not retried. The summary gains `unfinishedReceiptUploads` (count). New store methods `expenseReceipts.unfinishedUploadsBefore` / `dropUnfinishedUpload` (operator-only in the store guard), memory and Prisma. No migration: the query filters on status and createdAt without a dedicated partial index; not checked with EXPLAIN (no database here), add one if the table grows.
+- Why: the bucket lifecycle only aborts multipart uploads; an unfinished row and its bytes stayed forever.
+- Files: server/src/routes/usage-prune.ts, repositories/{ports,memory,prisma}.ts, auth/store-guard.ts, schemas.ts, app.ts, openapi/openapi.yaml, src/hosted/api/schema.d.ts, __tests__/routes-usage-prune-receipts.test.ts, repositories/__tests__/store-contract-receipts.ts
+## 2026-12-23: sign-up boxes and connect-approval pages were drawn as the consent drawer
+
+- `.hp-consent` is the consent ask's fixed side drawer; the sign-up boxes (live since 2026-12-22) and the connect-approval and Malafat sign-in pages shared the class. They now use `hp-signup-consents` and `hp-grant`. Guard: `src/hosted/__tests__/consentClass.test.ts`.
+
 ## 2026-12-23 - MUT-2054: the portal's Weekly guide switch and its mail-off page (epic MUT-2048)
 - What: You › Notifications nests Weekly guide under Marketing email where the server answers `weeklyGuide` (else the Product news row stays); `/mail-off?mail=weekly-guide` also offers "Stop all marketing mail". Analytics 2.250.0: `mail_prefs_changed` gains `weekly_guide`, `phone_settings` and the phone apps.
 - Why: the weekly guide must be stoppable without losing product news, and all marketing mail stoppable from the mail.
 - Files: src/hosted/{components/MailPrefsGroup,pages/mail-off/MailOffPage}.tsx, src/hosted/analytics/mailAnalytics.ts, src/hosted/api/client.ts, src/hosted/i18n/*, docs/analytics/events.json, qa/{features,specs}/portal/mailprefs.*.
+
+## 2026-12-23: fixes found by release QA (portal and website)
+
+- Why: release QA before the portal/API release.
+- What: the portal keeps its own `from`/`tool` parameters; the missing-tax-ID line opens Details; the delivery-note month line shows on the client's Documents tab; the To review count refreshes after an upload; a trial user can subscribe to Business (it was hidden as the current plan); on the website, answer source links are underlined, the header fits narrow phones, the FAQ heading no longer repeats the answers heading, store badges are 44px with press feedback. Outdated QA specs updated.
+- Files: `src/lib/analytics/siteAcquisition.ts`, `src/hosted/{pages,data}/**`, `src/pages/landing/**`, `src/lib/i18n/translations/{en,he}/landing.json`, `qa/**`.
 
 ## 2026-12-23 - MUT-2053: the weekly guide mail: one feature the person does not use yet, Sundays (ADR-745, epic MUT-2048), dark behind `WEEKLY_GUIDE_MAIL`
 - What: `POST /jobs/v1/weekly-guide/send` (Sundays 10:00 and 14:00 Jerusalem) mails each owner with a yes to marketing email the next guide about a feature that is on for them and they do not use, once a week and never the same twice. `POST /admin/v1/weekly-guide/send {dryRun}` answers a row per person with the guide or the reason. New mail category `weeklyGuide` with its own one-click, and `POST /v1/mail-preferences/marketing-off` ("Stop all marketing mail"). API 1.555.0-mut2053, analytics 2.249.0 (five more `feature` values, `weekly_guide` on the one-click event).

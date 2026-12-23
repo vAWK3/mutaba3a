@@ -10,7 +10,10 @@ import { ReceiptCard } from '../../components/ReceiptCard';
 import { ReceiptCountLine, ReceiptFilterBar } from '../../components/ReceiptFilterBar';
 import { ReceiptsTable } from '../../components/ReceiptsTable';
 import { ReceiptSelectionBar } from '../../components/ReceiptSelectionBar';
-import { useReceiptSelection } from '../../data/receiptSelection';
+import { Scene } from '../../components/Scene';
+import { useHeldReceiptIds } from '../../data/heldReceiptDelete';
+import { useDeleteReceipts } from '../../data/useDeleteReceipts';
+import { clearSelectionForRetry, saveSelectionForRetry, takeSelectionForRetry, useReceiptSelection } from '../../data/receiptSelection';
 import { overCount, useReceiptsZip, zipFilterOf } from '../../data/receiptZip';
 import { trackReceipts } from '../../analytics/portalAnalytics';
 import { anyFilterProps, filterProps, hasAnyFilter, hasDateFilter, receiptListFilters, WIDE_QUERY, withoutFilters, type ReceiptsFilteredProps } from '../../data/receiptFilters';
@@ -95,7 +98,11 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
   const vat: VatRhythm = vatKind ?? null;
   const filters = useMemo(() => receiptListFilters(search, today, vat), [search, today, vat]);
   const list = useReceiptsPage(profile.id, status, filters);
-  const rows = list.data?.items;
+  // MUT-430: files being deleted (their Undo is up) stay out of the grid, whatever the list re-polls (MUT-934).
+  const held = useHeldReceiptIds(profile.id);
+  const allRows = list.data?.items;
+  const rows = useMemo(() => (allRows && held.size > 0 ? allRows.filter((item) => !held.has(item.id)) : allRows), [allRows, held]);
+  const heldHere = allRows && rows ? allRows.length - rows.length : 0;
   const wide = useMediaQuery(WIDE_QUERY);
   const filteredProps = filterProps(search);
   const filteredKey = JSON.stringify(filteredProps);
@@ -112,25 +119,62 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
   const loadedIds = useMemo(() => rows?.map((item) => item.id) ?? [], [rows]);
   const selection = useReceiptSelection(`${status}|${JSON.stringify(filters)}`, loadedIds);
   const pickedIds = useMemo(() => selection.state.ids.filter((id) => loadedIds.includes(id)), [selection.state.ids, loadedIds]);
-  const matching = list.data?.matchingCount ?? null;
+  const matching = list.data?.matchingCount != null ? Math.max(0, list.data.matchingCount - heldHere) : null;
   const selectedCount = selection.state.allMatching ? (matching ?? 0) : pickedIds.length;
   const zip = useReceiptsZip(profile.id, `${selection.state.key}|${selection.state.allMatching ? 'all' : pickedIds.join(',')}`);
   const zipFilter = zipFilterOf(filters, filingStatusOf(status));
-  const downloadSelected = () => void zip.download(selection.state.allMatching ? { filter: zipFilter } : { ids: pickedIds }, selectedCount);
+  const downloadSelected = () => {
+    // MUT-1343: a refused stream sends the page back; the selection comes back with it.
+    saveSelectionForRetry(profile.id, { ...selection.state, ids: pickedIds });
+    void zip.download(selection.state.allMatching ? { filter: zipFilter } : { ids: pickedIds }, selectedCount);
+  };
   const downloadMatching = () => void zip.download({ filter: zipFilter }, matching ?? 0);
   const pickOne = (id: string, shift: boolean) => (shift ? selection.range(id, loadedIds) : selection.toggle(id));
   const allLoadedPicked = selection.state.allMatching || (loadedIds.length > 0 && pickedIds.length === loadedIds.length);
-  const pickLoaded = () => (allLoadedPicked ? selection.clear() : selection.selectLoaded(loadedIds));
+  // MUT-1343: Cancel, Esc and Clear also let go of the selection kept for a refused download.
+  const clearSelection = () => {
+    clearSelectionForRetry(profile.id);
+    selection.clear();
+  };
+  const pickLoaded = () => (allLoadedPicked ? clearSelection() : selection.selectLoaded(loadedIds));
   // Esc clears the selection (the bar's own words say how to leave it).
   useEffect(() => {
     if (!selection.active) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') selection.clear();
+      if (event.key === 'Escape') clearSelection();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selection]);
+  // MUT-1343: arriving from a refused download, the same receipts are picked again once the list is here (the ones that
+  // left it drop out of `pickedIds`); any other arrival lets go of a selection kept earlier. A tab or filter change lets go too.
+  const arrivedRefused = useRef(zip.phase === 'failed');
+  const selectionKey = selection.state.key;
+  const keyAtArrival = useRef(selectionKey);
+  useEffect(() => {
+    if (selectionKey !== keyAtArrival.current) clearSelectionForRetry(profile.id);
+  }, [selectionKey, profile.id]);
+  useEffect(() => {
+    if (!list.isSuccess) return;
+    if (!arrivedRefused.current) {
+      clearSelectionForRetry(profile.id);
+      return;
+    }
+    arrivedRefused.current = false;
+    const saved = takeSelectionForRetry(profile.id, selectionKey);
+    if (saved) selection.restore(saved.ids, saved.allMatching);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list.isSuccess]);
   const barOpen = selection.active || zip.phase === 'failed';
+  // MUT-430 (F2): To review only, explicit picks only; the files collapse at once and Undo brings them back picked.
+  const deleteReceipts = useDeleteReceipts(profile.id);
+  const canDelete = writable && !local && status === 'to_review';
+  const deleteSelected = () => {
+    const ids = [...pickedIds];
+    selection.clear();
+    deleteReceipts(ids, 'selection', () => selection.selectLoaded(ids));
+  };
   const counts = useReceiptCounts(profile.id);
   const me = useMe();
   const navigate = useNavigate();
@@ -244,7 +288,7 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
         />
         <span className="hp-receipts-bar-actions">
           {!wide && (rows?.length ?? 0) > 0 && (
-            <Button variant="secondary" size="sm" onClick={() => (selection.active ? selection.clear() : selection.enter())}>
+            <Button variant="secondary" size="sm" onClick={() => (selection.active ? clearSelection() : selection.enter())}>
               {t(selection.active ? 'hosted.receipts.library.cancel' : 'hosted.receipts.library.select')}
             </Button>
           )}
@@ -278,7 +322,7 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
           hasAnyFilter(search) ? (
             <Empty title={t('hosted.receipts.library.empty.noMatch')} action={<Button variant="secondary" size="sm" onClick={() => setSearch(withoutFilters(search))}>{t('hosted.receipts.library.clearFilters')}</Button>} />
           ) : (
-            <Empty title={t(`hosted.receipts.empty.${status}.title`)} body={status === 'all' ? t('hosted.receipts.empty.all.body') : undefined} action={<>{uploadButton}{!local && status === 'to_review' && <ReceiptEmailEmptyAddress />}</>} />
+            <Empty title={t(`hosted.receipts.empty.${status}.title`)} art={status === 'to_review' ? <Scene name="empty-state" /> : undefined} body={status === 'all' ? t('hosted.receipts.empty.all.body') : undefined} action={<>{uploadButton}{!local && status === 'to_review' && <ReceiptEmailEmptyAddress />}</>} />
           )
         }
       >
@@ -327,9 +371,10 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
         overCount={overCount(selectedCount)}
         phase={zip.phase}
         canRetry={zip.canRetry}
-        onClear={selection.clear}
+        onClear={clearSelection}
         onSelectAll={selection.selectAllMatching}
         onDownload={downloadSelected}
+        {...(canDelete ? { onDelete: deleteSelected } : {})}
         onRetry={() => void zip.retry()}
       />
       {linkItem && <LinkToDrawer profileId={profile.id} receipt={linkItem} onClose={() => setLinkItem(null)} />}

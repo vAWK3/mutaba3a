@@ -6176,7 +6176,7 @@ export interface MailCampaignRecord {
 
 export interface MailMeasurementRepository {
   /** False when this id is already recorded, or the person no longer exists. */
-  recordSend(send: Omit<MailSendRecord, 'convertedAt' | 'conversionClosedAt' | 'optedOutAt'>): Promise<boolean>;
+  recordMailSend(send: Omit<MailSendRecord, 'convertedAt' | 'conversionClosedAt' | 'optedOutAt'>): Promise<boolean>;
   sendOf(id: string): Promise<MailSendRecord | null>;
   /**
    * Once per send and link: `new` when this click was written. A counted click takes the place of a `prefetch` one (a
@@ -7879,7 +7879,8 @@ export interface ReceiptReadState {
 }
 
 /** MUT-1073 (epic MUT-1067): how a receipt arrived. */
-export type ReceiptSource = 'UPLOAD' | 'EMAIL';
+/** MUT-1337: `PHONE` = started by a device session (the phone app). Not backfilled. */
+export type ReceiptSource = 'UPLOAD' | 'EMAIL' | 'PHONE';
 
 /**
  * MUT-1009: an OCR total under the re-check threshold, read again by the AI. `replaced`: the AI's total differed and its
@@ -8005,6 +8006,8 @@ export interface CreateExpenseReceiptInput {
   captureHint?: ReceiptCaptureHint;
   /** MUT-1092: the upload batch the client says this belongs to. */
   uploadBatchId?: string | null;
+  /** MUT-1337: who started it; absent = UPLOAD. */
+  source?: 'UPLOAD' | 'PHONE';
 }
 
 export interface ReceiptLibraryFilter {
@@ -8302,6 +8305,13 @@ export interface ExpenseReceiptRepository {
   countByFilingStatus(organizationId: string, scope?: UploadedRows): Promise<{ toReview: number; filed: number }>;
   /** MUT-255: live PENDING_UPLOAD receipts created at or after `since` (the per-profile upload cap). */
   countPendingSince(organizationId: string, since: Date): Promise<number>;
+  /** MUT-818: live receipts still PENDING_UPLOAD created before `before`, oldest first (the daily prune). */
+  unfinishedUploadsBefore(before: Date, limit: number): Promise<Array<{ id: string; organizationId: string; storageKey: string }>>;
+  /**
+   * MUT-818: soft-deletes one such receipt only if it is still PENDING_UPLOAD and live (a completion that landed since
+   * the list leaves it alone). True when it changed a row; only then may its bytes go.
+   */
+  dropUnfinishedUpload(organizationId: string, id: string, at: Date): Promise<boolean>;
   /**
    * MUT-255: set a To-review receipt's suggestion, optimistically. Since MUT-441 (R7) it fills only the fields the
    * stored one lacks (`fillAbsent`). `not_found` also covers a filed receipt's id being absent; a FILED receipt

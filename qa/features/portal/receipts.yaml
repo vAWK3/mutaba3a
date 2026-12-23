@@ -78,6 +78,47 @@ features:
       - The vendor field suggests the profile's saved vendor Yellow Cab, and picking it prefills its last category
       - POST /v1/receipts/{id}/approve gets the expense with an Idempotency-Key and no suggested field
       - The toast says "Filed" and the next To-review receipt opens; the last one returns to the gallery
+  - id: review-delete
+    title: Delete a To-review file from its review page: no confirm, it leaves toward the next file, the count drops, the DELETE goes after the Undo window (MUT-430)
+    tier: secondary
+    tickets: [MUT-430]
+    paths:
+      - src/hosted/pages/views/ReceiptReview.tsx
+      - src/hosted/data/heldReceiptDelete.ts
+    steps:
+      - Open a To-review file and press Delete (last of the header tools)
+      - Wait out the 6 s window
+    expect:
+      - No confirm; the next To-review file opens, the To review count drops by one and "Document deleted" with Undo is announced
+      - Focus is on the new file's heading
+      - No DELETE is sent while Undo is up; DELETE /v1/receipts/{id} is sent when the toast goes
+      - The last file deleted lands on the To review empty state; Filed files and read-only profiles show no Delete
+  - id: review-delete-undo
+    title: Undo after Delete brings the file back and sends nothing (MUT-430)
+    tier: secondary
+    tickets: [MUT-430]
+    paths:
+      - src/hosted/data/useDeleteReceipts.ts
+    steps:
+      - Open a To-review file, press Delete, then Undo inside the window
+    expect:
+      - The page returns to the file, the count is back, focus is on its Delete
+      - No DELETE is ever sent for it
+  - id: selection-delete
+    title: Delete several To-review files from the gallery's selection bar, one toast with the count and Undo (MUT-430)
+    tier: secondary
+    tickets: [MUT-430]
+    paths:
+      - src/hosted/pages/views/ReceiptsGallery.tsx
+      - src/hosted/components/ReceiptSelectionBar.tsx
+    steps:
+      - On To review, select three files and press Delete
+      - Wait out the window
+      - Select all matching
+    expect:
+      - The three cards leave, the count drops by three, one toast says "3 deleted" with Undo
+      - After the window one DELETE per file is sent
+      - With Select all matching on, Delete is off and the bar says "Pick documents to delete"; Filed has no Delete
   - id: review-new-category
     title: Add a category from the receipt review and file the expense with it (MUT-2138)
     tier: secondary
@@ -467,6 +508,35 @@ features:
       - Select the loaded receipts, then Select all 201
     expect:
       - The count line says "Up to 200 per zip" instead of Download these; the bar says "All 201 selected" with Download zip off and the limit shown; no ticket is requested; unpicking under the cap turns Download on
+  - id: zip-refused-keeps-selection
+    title: A zip the stream refuses sends the page back with the same receipts still selected (MUT-1343)
+    tier: secondary
+    tickets: [MUT-1343]
+    paths:
+      - src/hosted/data/receiptSelection.ts
+      - src/hosted/data/receiptZip.ts
+      - src/hosted/pages/views/ReceiptsGallery.tsx
+    steps:
+      - Pick three receipts and press Download zip; the stream refuses and the page reloads
+      - Unpick one and press Download zip again
+    expect:
+      - After the reload the same three receipts are picked, the bar says "3 selected" and shows the failure line
+      - One that left the list in between is not counted
+      - Unpicking one leaves two; the second press posts a ticket for those two
+      - Cancel, Esc or a tab change lets the saved selection go
+  - id: gallery-reading
+    title: A card that is still being read turns from Reading… to its vendor and amount on the gallery, with no reload (MUT-934)
+    tier: secondary
+    tickets: [MUT-934]
+    paths:
+      - src/hosted/data/receiptQueries.ts
+      - src/hosted/data/queries.ts
+    steps:
+      - Open the gallery with a To-review card that is still being read
+      - Stay on the page while the read finishes
+    expect:
+      - The card says Reading…, the list is asked again about every 3 s, and the card shows its vendor and amount without a reload
+      - Once nothing is reading the list is no longer polled (two minutes at most)
   - id: select-read-only
     title: "A read-only viewer selects and downloads, with no write action (MUT-1333 AC7)"
     tier: secondary

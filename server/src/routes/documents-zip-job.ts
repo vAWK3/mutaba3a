@@ -35,13 +35,13 @@ const LINK_TTL_SECONDS = 900;
 const REUSE_MS = 15 * 60_000;
 /** Under the bucket's one day. */
 const FILE_LIFE_MS = 23 * 3_600_000;
-/** Above this estimate the direct stream may not finish inside Cloud Run's 900 s (MUT-1194). */
-const DIRECT_MAX_SECONDS = 600;
+/** Above this estimate the direct stream may not finish inside Cloud Run's 900 s (MUT-1194). MUT-2434: QA lowers it. */
+export const DIRECT_MAX_SECONDS = 600;
 const SECONDS_PER_COPY = 1.5;
 const RECEIPT_BYTES_PER_SECOND = 600_000;
 
-export const needsBackgroundZip = (estimate: { issued: number; receiptBytes: number }): boolean =>
-  estimate.issued * SECONDS_PER_COPY + estimate.receiptBytes / RECEIPT_BYTES_PER_SECOND > DIRECT_MAX_SECONDS;
+export const needsBackgroundZip = (estimate: { issued: number; receiptBytes: number }, maxSeconds: number = DIRECT_MAX_SECONDS): boolean =>
+  estimate.issued * SECONDS_PER_COPY + estimate.receiptBytes / RECEIPT_BYTES_PER_SECOND > maxSeconds;
 
 /** Ids, days, a language and switches: never a name or an amount (ADR-742). */
 interface DocumentsZipInput {

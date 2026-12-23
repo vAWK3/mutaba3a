@@ -15,7 +15,7 @@ test('An owner invites a submitter, and the pending row shows its expiry, Resend
 
   await step('Open Firm and press Invite', async () => {
     await api.open(page, `/p/${FIRM}/firm`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Members' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Team' })).toBeVisible();
     await page.getByRole('button', { name: 'Invite' }).click();
   });
 
@@ -39,7 +39,7 @@ test('An owner invites a submitter, and the pending row shows its expiry, Resend
   await step('Open it in Arabic at 375 px', async () => {
     await page.setViewportSize(PHONE);
     await api.open(page, `/p/${FIRM}/firm`, 'ar');
-    await expect(page.getByRole('heading', { level: 1, name: 'الأعضاء' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'الفريق' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.getByText(/^مدعوّ · تنتهي/)).toBeVisible();
     await expectNoHorizontalOverflow(page, 'Firm members, Arabic, 375');

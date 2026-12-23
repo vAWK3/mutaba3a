@@ -47,10 +47,10 @@ features:
     tickets: [MUT-562, MUT-314]
     steps:
       - Open the link and Download
-      - Download the receipts
+      - Download the Documents zip (streamed, no background job)
     expect:
-      - Both tickets are minted with the viewer token; the receipts' size shows
-      - The receipts' ticket and the viewer token are posted to the stream
+      - Both tickets (report, documents) are minted with the viewer token; the receipts and issued documents counts and the size show
+      - The documents ticket and the viewer token are posted to the stream; no job is started
   - id: download-refused
     title: A download the stream refuses brings the person back to the unlocked link with the existing message, no PIN asked again (MUT-578)
     tier: secondary
@@ -60,8 +60,8 @@ features:
       - src/hosted/data/periodDownload.ts
       - src/hosted/components/PeriodDownloads.tsx
     steps:
-      - Open the link, enter the PIN, press Download and then Receipts (zip) while the stream refuses the post
+      - Open the link, enter the PIN, press Download and then Documents (zip) while the stream refuses the post
     expect:
       - The page comes back as the unlocked link, not the PIN step and not "link no longer available"
-      - The Download panel is open and the receipts' line says "Downloads aren't available right now."
+      - The Download panel is open and the Documents line says "Downloads aren't available right now."
       - The fragment is gone from the address bar

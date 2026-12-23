@@ -14,7 +14,7 @@ export function NoTaxIdGroup({ profileId, count, firstClientId }: { profileId: s
       title={t('hosted.home.noTaxId.title')}
       count={count}
       countLabel={tp('hosted.home.noTaxId.count', count)}
-      seeAll={{ to: `/p/${profileId}/clients/${firstClientId}`, label: t('hosted.home.seeAll'), name: t('hosted.home.noTaxId.seeAll') }}
+      seeAll={{ to: `/p/${profileId}/clients/${firstClientId}`, search: { tab: 'details' }, label: t('hosted.home.seeAll'), name: t('hosted.home.noTaxId.seeAll') }}
     >
       {null}
     </HomeGroup>

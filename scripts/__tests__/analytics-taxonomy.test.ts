@@ -513,6 +513,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.253.0': '5fce79febcea4837b14d6c96cabf0e9fa2bec9f60ec9b10d54e08a506fd1ac0a',
   // MUT-2271 (epic MUT-2250): operator_review_created {kind} (portal).
   '2.254.0': '73dbec338c20d61cf12176554aae9dbe157d5d79d190aef8d2a479d191e6d318',
+  // Merge of MUT-2271 (2.251.0 to 2.254.0 above) with MUT-2434 (receipt_deleted, documents_zip_prepared, period_downloaded.file documents; its seconds_bucket values renamed to snake_case), one bump.
+  '2.255.0': '4f0d78f3e29f23101260dd031a54571a433baf483cd200eaf5d43978fe3f6f32',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -801,6 +803,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-2143 (2.188.0): the Document types switch.
       document_types_setting_changed: ['portal', 'ios', 'android'],
       documents_zip_downloaded: ['portal', 'ios', 'android'],
+      documents_zip_prepared: ['portal', 'ios', 'android'],
+      receipt_deleted: ['portal'],
       letterhead_style_changed: ['portal'],
       letterhead_accent_changed: ['portal'],
       letterhead_signature_set: ['portal'],
@@ -1238,7 +1242,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(shape('share_link_created')).toEqual({ period: periods, expires_in_days: 'integer' });
     expect(shape('share_link_revoked')).toEqual({});
     expect(shape('share_link_opened')).toEqual({ period: periods });
-    expect(shape('period_downloaded')).toEqual({ place: ['owner', 'client_books', 'link_page'], file: ['report', 'receipts', 'vat_detailed'], months: 'integer' });
+    expect(shape('period_downloaded')).toEqual({ place: ['owner', 'client_books', 'link_page'], file: ['report', 'receipts', 'vat_detailed', 'documents'], months: 'integer' });
   });
 
   it('MUT-565: the Accountant plan offer, and the plan on billing_checkout_started; never an amount', () => {

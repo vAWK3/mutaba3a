@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { CURRENT_TERMS } from '../../../server/src/legal';
 import { test, expect } from '../../support/qa';
-import { address, chooseLanguage, grantFeature, grantOperator, liveSession, liveState, mailTo, makePartnerTermsFinal, operatorAccount, requestSignupLink, setupLinkIn, signInThroughForm, signUpReferred } from '../../support/selfService';
+import { address, chooseLanguage, grantFeature, grantOperator, liveSession, liveState, mailTo, makePartnerTermsFinal, operatorAccount, requestSignupLink, setupLinkIn, signInThroughForm, signUpReferred, submitSignup } from '../../support/selfService';
 import { expectNoHorizontalOverflow } from '../../support/brand';
 import { expectOnlyKnownAxeViolations } from '../../support/axe';
 import { stubTurnstile } from '../../support/turnstile';
@@ -95,7 +95,7 @@ async function partnerWithLink(label: string): Promise<{ id: string; email: stri
   return { id, email, code: view.link.code };
 }
 
-/** The new person asks for the link on /join/<code> (the chip, the email, Continue) and finishes the setup link by the API. */
+/** The new person asks for the link on /join/<code> (the chip, the email, the terms box, Next) and finishes the setup link by the API. */
 async function signUpOnJoinPage(page: Page, code: string, chip: boolean): Promise<string> {
   const { origin } = liveState();
   const email = address('referred');
@@ -103,9 +103,9 @@ async function signUpOnJoinPage(page: Page, code: string, chip: boolean): Promis
   await expect(page.getByRole('heading', { level: 1, name: 'Create your account' })).toBeVisible();
   if (chip) await expect(page.getByText('Invited by your accountant', { exact: true })).toBeVisible();
   else await expect(page.getByText('Invited by your accountant', { exact: true })).toHaveCount(0);
-  await expect(page.getByLabel('Email')).toBeFocused();
-  await page.getByLabel('Email').fill(email);
-  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByLabel('Email', { exact: true })).toBeFocused();
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await submitSignup(page, 'en');
   await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
   const token = new URL(setupLinkIn(await mailTo(email, 'finish-signup'))).hash.slice(1);
   const res = await fetch(`${origin}/v1/account-setup`, {

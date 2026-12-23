@@ -91441,10 +91441,10 @@ export interface components {
              */
             uploadBatchId: string | null;
             /**
-             * @description MUT-1075: how it arrived: `email` when it was filed from a forwarded email (MUT-1073), `upload` otherwise. Since 1.266.0-mut1075.
+             * @description MUT-1075: how it arrived: `email` when it was filed from a forwarded email (MUT-1073), `phone` when the phone app started it (MUT-1337, since 1.556.0-mut1337; receipts before that stay `upload`), `upload` otherwise. Clients treat a value they do not know as `upload`. Since 1.266.0-mut1075.
              * @enum {string}
              */
-            source: "upload" | "email";
+            source: "upload" | "email" | "phone";
             documentKind: components["schemas"]["ReceiptDocumentKind"] & unknown;
             /**
              * @description MUT-1421: who set `documentKind`. A PERSON value is never overwritten by a read.
@@ -100819,6 +100819,7 @@ export interface components {
             booksCheckReceiptFiles?: number;
             momentEvents?: number;
             threadFiles?: number;
+            unfinishedReceiptUploads?: number;
         };
         BackgroundRunSummary: {
             steps: number;

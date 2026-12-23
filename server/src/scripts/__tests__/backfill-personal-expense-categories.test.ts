@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { categoryNameKey } from '../../expenses/names.js';
 import { PrismaLedgerStore } from '../../repositories/prisma.js';
+import { lockDbSweep } from '../../test/db-sweep-lock.js';
 import { backfillPersonalExpenseCategories } from '../backfill-personal-expense-categories.js';
 
 /**
@@ -45,7 +46,13 @@ if (!url) {
 } else {
   const db = new PrismaClient({ datasources: { db: { url } } });
   const store = PrismaLedgerStore.connect(url);
+  // MUT-372: the backfill walks every personal profile, so it must not overlap the files that read one back.
+  let releaseSweep: () => Promise<void>;
+  beforeAll(async () => {
+    releaseSweep = await lockDbSweep(url);
+  }, 150_000);
   afterAll(async () => {
+    await releaseSweep?.();
     await db.$disconnect();
     await store.disconnect();
   });

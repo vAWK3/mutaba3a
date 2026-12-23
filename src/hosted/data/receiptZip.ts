@@ -3,6 +3,7 @@ import { ApiError, api, apiErrorReason, type Schemas } from '../api/client';
 import { trackReceipts } from '../analytics/portalAnalytics';
 import { notePressed, submitDownload, takeRefusedDownload } from './periodDownload';
 import type { ReceiptListFilters } from './receiptFilters';
+import { clearSelectionForRetry } from './receiptSelection';
 
 /**
  * MUT-1333 (epic MUT-1331, over MUT-1336): the zip of chosen receipts, or of every receipt the date filters match. A
@@ -13,6 +14,7 @@ import type { ReceiptListFilters } from './receiptFilters';
 export const ZIP_MAX_FILES = 200;
 const SLOT = 'receipts-zip';
 const LAST_KEY = 'mtb3a.receipts.zip.last';
+const SAVED_SELECTION_GRACE_MS = 60_000;
 
 export type ZipRequest = Schemas['ReceiptZipTicketRequest'];
 export type ZipFilter = Omit<ReceiptListFilters, 'sort'> & { filingStatus?: 'TO_REVIEW' | 'FILED' };
@@ -85,6 +87,9 @@ export function useReceiptsZip(profileId: string, signature: string): ReceiptZip
         notePressed(SLOT);
         trackReceipts('receipts_selected_downloaded', { count: minted.count ?? count, mode: 'ids' in request ? 'ids' : 'filter' });
         submitDownload(minted.ticket);
+        // A refused stream reloads the page within moments and takes the saved selection (MUT-1343); a page still here
+        // after a minute was not refused, so the download went through and the selection is let go.
+        window.setTimeout(() => clearSelectionForRetry(profileId), SAVED_SELECTION_GRACE_MS);
         setPhase('idle');
       } catch (error) {
         const problem = zipProblemOf(error);

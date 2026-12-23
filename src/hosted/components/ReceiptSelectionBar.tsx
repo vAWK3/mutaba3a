@@ -26,10 +26,12 @@ export interface ReceiptSelectionBarProps {
   onClear: () => void;
   onSelectAll: () => void;
   onDownload: () => void;
+  /** MUT-430: Delete on the To review tab (explicit picks only: off while every match is selected). Absent = not offered. */
+  onDelete?: () => void;
   onRetry: () => void;
 }
 
-export function ReceiptSelectionBar({ open, noteOnly = false, count, allMatching, selectAllCount, overCount, phase, canRetry, onClear, onSelectAll, onDownload, onRetry }: ReceiptSelectionBarProps) {
+export function ReceiptSelectionBar({ open, noteOnly = false, count, allMatching, selectAllCount, overCount, phase, canRetry, onClear, onSelectAll, onDownload, onDelete, onRetry }: ReceiptSelectionBarProps) {
   const { t } = useLanguage();
   const tp = useTp();
   const busy = phase === 'busy';
@@ -52,6 +54,18 @@ export function ReceiptSelectionBar({ open, noteOnly = false, count, allMatching
             <button type="button" className="hp-link-button press" onClick={onClear}>
               {t('hosted.receipts.library.clearSelection')}
             </button>
+            {onDelete && (
+              <>
+                {allMatching && (
+                  <span id="hp-selbar-pick-to-delete" className="hp-selbar-note-notice">
+                    {t('hosted.receipts.library.pickToDelete')}
+                  </span>
+                )}
+                <Button variant="danger" size="sm" onClick={onDelete} disabled={allMatching || count === 0} {...(allMatching ? { 'aria-describedby': 'hp-selbar-pick-to-delete' } : {})}>
+                  {t('common.delete')}
+                </Button>
+              </>
+            )}
             <Button variant="primary" size="sm" onClick={onDownload} disabled={busy || refused !== null || count === 0}>
               {t(busy ? 'hosted.receipts.library.zip.preparing' : 'hosted.receipts.library.zip.download')}
             </Button>
