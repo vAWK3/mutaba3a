@@ -6173,7 +6173,7 @@ export interface MailCampaignRecord {
 
 export interface MailMeasurementRepository {
   /** False when this id is already recorded, or the person no longer exists. */
-  recordSend(send: Omit<MailSendRecord, 'convertedAt' | 'conversionClosedAt' | 'optedOutAt'>): Promise<boolean>;
+  recordMailSend(send: Omit<MailSendRecord, 'convertedAt' | 'conversionClosedAt' | 'optedOutAt'>): Promise<boolean>;
   sendOf(id: string): Promise<MailSendRecord | null>;
   /**
    * Once per send and link: `new` when this click was written. A counted click takes the place of a `prefetch` one (a
