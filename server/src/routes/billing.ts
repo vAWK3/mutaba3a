@@ -1,3 +1,4 @@
+import { payerLimitsOf } from '../billing/pilot-allowance.js';
 import { usageView, type UsageView } from '../usage/caps.js';
 import { resetsOn, usageMonthOf } from '../usage/month.js';
 import { userSubjectKey } from '../usage/subject.js';
@@ -587,7 +588,7 @@ async function billingUsage(store: LedgerStore, userId: string, owned: Awaited<R
     plan,
     counts: { DOCUMENTS: count('DOCUMENTS'), SCANS: count('SCANS') },
     businessesOwned: owned.profiles.filter((p) => profileTypeOf(p) === 'BUSINESS').length,
-    limits: await limitsOf(store, now),
+    limits: await payerLimitsOf(store, userId, plan, now),
   });
   // MUT-733 (ADR-293): the gifted meter's `graceUntil`, and whether the gift can still be taken (PAID_HARD_CAPS only).
   if (!store.billing.paidHardCaps) return view;

@@ -162,6 +162,7 @@ describe('STORE_ACCESS', () => {
       'billing.pruneStripeEvents',
       'billing.recordPilotEndNotice',
       'billing.revokeGrant',
+      'billing.setGrantAllowance',
       'billing.saveAccount',
       'billing.saveSubscription',
       'billing.setTrialStart',
