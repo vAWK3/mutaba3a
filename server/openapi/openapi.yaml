@@ -28415,6 +28415,10 @@ components:
         nextCursor:
           type: string
           nullable: true
+        stepUpUntil:
+          type: string
+          nullable: true
+          format: date-time
       required:
         - items
         - nextCursor
@@ -28552,8 +28556,13 @@ components:
               - reviewerAt
               - profile
               - open
+        stepUpUntil:
+          type: string
+          nullable: true
+          format: date-time
       required:
         - reviewers
+        - stepUpUntil
     CustomerReminderDraft:
       type: object
       properties:
@@ -79521,6 +79530,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: "Not found: no such item, not yours, or the desk is off for you"
           content:
@@ -79607,6 +79622,12 @@ paths:
                 $ref: "#/components/schemas/OperatorReview"
         "401":
           description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST"
           content:
             application/json:
               schema:
@@ -79852,6 +79873,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: "Not found: no such item, not yours, or the desk is off for you"
           content:
@@ -79903,6 +79930,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: "Not found: no such item, not yours, or the desk is off for you"
           content:
@@ -79944,6 +79977,12 @@ paths:
                 $ref: "#/components/schemas/OperatorReview"
         "401":
           description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST"
           content:
             application/json:
               schema:
@@ -79995,6 +80034,12 @@ paths:
                 $ref: "#/components/schemas/OperatorReview"
         "401":
           description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST"
           content:
             application/json:
               schema:
@@ -80072,6 +80117,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: "Not found: no such item, not yours, or the desk is off for you"
           content:
@@ -80102,6 +80153,12 @@ paths:
           description: Done
         "401":
           description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST"
           content:
             application/json:
               schema:
