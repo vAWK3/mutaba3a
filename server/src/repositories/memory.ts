@@ -9422,7 +9422,13 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-1230 (ADR-445): the learned profile per person and when it was computed, with the job's batch pick. */
   private readonly momentProfileMap = new Map<string, { profile: Record<string, unknown>; computedAt: Date }>();
   /** MUT-1240: the support desk. */
-  readonly support = new MemorySupport((id) => this.people.get(id), () => this.people.values(), (id) => this.orgs.get(id)?.name);
+  readonly support = new MemorySupport((id) => this.people.get(id), () => this.people.values(), (id) => this.orgs.get(id)?.name, (input, entityKey) => {
+    // MUT-1563: the month's scheduled sends hold their part of the budget, as in Postgres.
+    const { stamp, cap, monthFrom, monthTo } = input.usage;
+    const scheduled = cap === null ? 0 : this.accountantMessages.scheduledNow(input.accountantUserId, monthFrom, monthTo);
+    const counted = this.usage.recordNow(usageEvent(stamp, { kind: 'ACCOUNTANT_MESSAGE', detail: null, entityKey, organizationId: input.organizationId }, input.at), cap === null ? null : cap - scheduled);
+    return counted.kind === 'cap_reached' ? { used: counted.used + scheduled, cap: cap ?? 0 } : null;
+  });
   /** MUT-2257: the review desk (server only; not in snapshot()/restore()). */
   readonly reviewDesk: MemoryReviews = new MemoryReviews((id) => this.people.has(id));
   /** MUT-1233: the monthly product-news issues. */

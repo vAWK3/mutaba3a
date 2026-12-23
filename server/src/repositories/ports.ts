@@ -1,4 +1,5 @@
 import type { CollectionPushLogRepository } from '../collections/push.js';
+import type { InquiryLabel, InquiryReason } from '../support/records.js';
 import type { EntitlementRepository } from '../platform/entitlements/records.js';
 import type { DueWebhook } from '../platform/webhooks/records.js';
 import type { IssuedDayCloseRepository } from '../issuing/day-close-records.js';
@@ -11951,6 +11952,19 @@ export interface ClaimedAccountantMessageDelivery {
   fromClient: boolean;
   /** MUT-1732: the conversation the message is in, once it is a thread message (null for a row not moved onto a thread). */
   threadId: string | null;
+  /** MUT-1563: set for a message in a document inquiry. */
+  inquiry?: ClaimedInquiry | null;
+}
+
+/** MUT-1563 (ADR-747 d6): what a question's push and mail say: the record, never an amount or the text. */
+export interface ClaimedInquiry {
+  subjectType: string;
+  subjectId: string;
+  label: InquiryLabel;
+  reasons: InquiryReason[];
+  /** The message asks (the first one, or another reason); otherwise it is a reply. */
+  asks: boolean;
+  closed: boolean;
 }
 
 export interface AccountantMessageDeliveryRecord {

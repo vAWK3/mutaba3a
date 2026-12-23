@@ -33,6 +33,8 @@ export function useConversationDrawers() {
       lastPlace.set(profileId, place);
       go({ talk: profileId }, false, place === 'client_books' ? ['client'] : []);
     },
+    /** MUT-1564: a question about a record, by its thread: it goes on to the record (inquiries/InquiryDrawer). */
+    openInquiry: (profileId: string, threadId: string, side: 'client' | 'accountant') => void navigate({ to: side === 'client' ? `/p/${profileId}` : `/client-books/${profileId}`, search: { inquiry: threadId } } as never),
     close: () => go({}, true),
   };
 }

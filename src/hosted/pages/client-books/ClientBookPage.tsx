@@ -1,3 +1,5 @@
+import { IncomeQuestionPane } from './IncomeQuestionPane';
+import { useInquiriesOn } from '../../inquiries/useInquiries';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
@@ -165,7 +167,10 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
   const documentsJob = useDocumentsZipJob(profileId, { from: period.from, to: period.to }, language, 'client_books');
   const canWriteEntries = useCanWriteEntries(ledgerDoor, writes, showLedger);
   const [drawer, setDrawer] = useState<{ mode: 'create' } | { mode: 'edit'; id: string } | null>(null);
+  // MUT-1564: an address that names an expense (`?entry=`, a question's link) opens it in the office's own drawer too.
+  const shownDrawer = drawer ?? (writes && search.entry ? { mode: 'edit' as const, id: search.entry } : null);
   const closeDrawer = () => {
+    if (search.entry) setSearch({ ...search, entry: undefined });
     setDrawer(null);
     refresh();
     if (showLedger) void refetchLedger();
@@ -228,7 +233,10 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
     void trackPortal('client_documents_opened', { layout });
     update({ layout: layout === 'gallery' ? 'gallery' : undefined, entry: undefined, doc: undefined });
   };
-  const openRow = (row: EntryRow) => row.receiptRef && update({ entry: row.receiptRef });
+  // MUT-1564: a read-only Received opens its own small pane, only for the question on it.
+  const inquiriesOn = useInquiriesOn();
+  const [incomePane, setIncomePane] = useState<EntryRow | null>(null);
+  const openRow = (row: EntryRow) => (row.receiptRef ? update({ entry: row.receiptRef }) : row.incomeId && setIncomePane(row));
   // MUT-1728: with writing on, a row opens the normal expense drawer (edit, Delete at its start); income rows open nothing here.
   const openExpense = (row: EntryRow) => row.kind === 'expense' && row.receiptRef && setDrawer({ mode: 'edit', id: row.receiptRef });
   // MUT-1777: a received row opens its payment in the income drawers.
@@ -408,7 +416,7 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
                 rows={tableRows}
                 label={t('hosted.clientBooks.table.label')}
                 onOpenReceipt={writes ? openWritable : openRow}
-                canOpenRow={writes ? (row) => row.kind === 'expense' || row.incomeId != null : undefined}
+                canOpenRow={writes ? (row) => row.kind === 'expense' || row.incomeId != null : inquiriesOn ? (row) => (row.receiptCount ?? 0) > 0 || row.incomeId != null : undefined}
                 flashed={(row) => (row.kind === 'expense' ? row.receiptRef !== null && flashed(row.receiptRef) : row.incomeId != null && flashed(row.incomeId))}
                 openKey={search.entry ? `e:${search.entry}` : null}
               />
@@ -428,11 +436,11 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
           )}
         </section>
       </div>
-      {drawer && (
+      {shownDrawer && (
         <ExpenseDrawer
           profileId={profileId}
-          mode={drawer.mode}
-          {...(drawer.mode === 'edit' ? { expenseId: drawer.id } : {})}
+          mode={shownDrawer.mode}
+          {...(shownDrawer.mode === 'edit' ? { expenseId: shownDrawer.id } : {})}
           onClose={closeDrawer}
           onDeleted={closeDrawer}
           onCreated={(id) => setDrawer({ mode: 'edit', id })}
@@ -459,6 +467,7 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
         />
       )}
       {customerDrawer?.mode === 'edit' && writes && <EditCustomerDrawer profileId={profileId} customer={customerDrawer.customer} onClose={() => setCustomerDrawer(null)} onSaved={flashCustomer} />}
+      {incomePane && !writes && <IncomeQuestionPane profileId={profileId} entry={incomePane} onClose={() => setIncomePane(null)} />}
       {search.entry && !writes && <ClientReceiptPane profileId={profileId} expenseId={search.entry} onClose={() => update({ entry: undefined })} onGone={onGone} />}
     </div>
   );

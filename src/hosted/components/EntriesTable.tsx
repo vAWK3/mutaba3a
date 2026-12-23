@@ -1,4 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
+import { QuestionMark } from '../inquiries/QuestionMark';
+import type { OpenInquiry } from '../inquiries/inquiryRules';
 import { useMemo } from 'react';
 import { useLanguage } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
@@ -34,6 +36,8 @@ export interface EntryRow {
   incomeId?: string | null;
   /** MUT-1728: the accountant's office wrote or amended this row (its mark); absent on a share link's rows. */
   writer?: OfficeWriterOf | null;
+  /** MUT-1564: the open question about it; its icon shows once the client answered. Absent on a share link's rows. */
+  question?: OpenInquiry | undefined;
 }
 
 const negate = (amount: string) => (amount.startsWith('-') ? amount.slice(1) : `-${amount}`);
@@ -53,10 +57,11 @@ export function deskRow(entry: DeskEntry, categories: ReadonlyMap<string, string
       currency: expense.currency,
       receiptRef: expense.id,
       writer: writerOf(entry, null),
+      question: entry.openInquiry,
     };
   }
   const { income } = entry;
-  return { key: `r:${income.id}`, kind: 'income', date: income.occurredOn, what: income.title ?? null, category: null, receiptCount: null, amount: income.amount, currency: income.currency, receiptRef: null, incomeId: entry.kind === 'received' ? income.id : null, writer: writerOf(entry, null) };
+  return { key: `r:${income.id}`, kind: 'income', date: income.occurredOn, what: income.title ?? null, category: null, receiptCount: null, amount: income.amount, currency: income.currency, receiptRef: null, incomeId: entry.kind === 'received' ? income.id : null, writer: writerOf(entry, null), question: entry.openInquiry };
 }
 
 /** A share link's row: names already, an opaque key instead of an id. */
@@ -104,6 +109,7 @@ export function EntriesTable({ rows, label, onOpenReceipt, openKey = null, canOp
         cell: (row) => (
           <>
             <bdi dir="auto">{row.what ?? t(row.kind === 'expense' ? 'hosted.clientBooks.table.untitled' : 'hosted.clientBooks.table.receivedFrom')}</bdi>
+            <QuestionMark inquiry={row.question} side="accountant" />
             {row.writer && (
               <>
                 {' '}

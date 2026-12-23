@@ -6,8 +6,9 @@
  *   support     the requester (person-scoped), as the desk has always done (kinds/support.ts)
  *   accountant  every owner of the profile, and the accountant while their grant is ACTIVE and the book readable
  *               (kinds/accountant.ts)
+ *   document_inquiry  a question about one record: every owner, and whoever is on the accountant side (kinds/document-inquiry.ts)
  *   review      the assigned reviewer while their reviewer role is set (kinds/review.ts, MUT-2257)
- * document_inquiry and access_request get their policies with MUT-1561 and MUT-1426.
+ * access_request gets its policy with MUT-1426.
  */
 
 /** Which side of a conversation a participant is on. */

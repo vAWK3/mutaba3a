@@ -73,6 +73,7 @@ export const MAIL_KINDS = {
   'upgrade-confirmed': essential('own-action'),
   'accountant-message': optional('accountant-notices'),
   'client-message': optional('accountant-notices'),
+  'document-inquiry': optional('accountant-notices'),
   'pilot-end-d30': optional('pilot-end'),
   'pilot-end-d14': optional('pilot-end'),
   'pilot-end-d7': optional('pilot-end'),

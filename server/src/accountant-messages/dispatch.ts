@@ -1,11 +1,14 @@
 import type { AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { limitsOf } from '../billing/plan-limits-store.js';
 import type { Mailer } from '../email/ports.js';
+import { accountantInquiryLink, clientInquiryLink } from '../support/inquiry-links.js';
+import { CLIENT_NOTICE_WINDOW_MS } from '../support/kinds/accountant-notices.js';
+import type { PushRequest } from '../push/ports.js';
 import { mailOffToken } from '../email/mail-off-token.js';
 import { mailWanted, unsubscribeHeaders } from '../email/unsubscribe.js';
 import type { Logger } from '../logger.js';
 import type { PushService } from '../push/service.js';
-import type { AccountantMessageDeliveryReason, AccountantMessageSendRecord, ClaimedAccountantMessageDelivery, LedgerStore, NewAccountantThreadMessage, UsageStamp } from '../repositories/ports.js';
+import type { AccountantMessageDeliveryReason, AccountantMessageSendRecord, ClaimedAccountantMessageDelivery, ClaimedInquiry, LedgerStore, NewAccountantThreadMessage, UsageStamp } from '../repositories/ports.js';
 import { hardCapOf } from '../usage/caps.js';
 import { personPlanOf } from '../usage/plan-of.js';
 import { userSubjectKey } from '../usage/subject.js';
@@ -146,6 +149,8 @@ export async function deliverTest(deps: Omit<DispatchDeps, 'threadEvents' | 'acc
 }
 
 async function deliver(deps: Omit<DispatchDeps, 'threadEvents'>, d: ClaimedAccountantMessageDelivery): Promise<Outcome> {
+  // MUT-1563: a question closed while its push or mail waited for the morning asks nobody any more.
+  if (d.inquiry?.closed && !d.fromClient) return { status: 'SKIPPED', reason: 'INACTIVE', providerRef: null };
   if (d.channel === 'PUSH') return deliverPush(deps, d);
   if (d.channel === 'EMAIL') return deliverEmail(deps, d);
   // WhatsApp arrives with MUT-988; until then a row never reaches here as PENDING.
@@ -154,7 +159,7 @@ async function deliver(deps: Omit<DispatchDeps, 'threadEvents'>, d: ClaimedAccou
 
 /** MUT-1732: the push's ids for the app (strings only): the profile always, the conversation once there is one. */
 function threadData(d: ClaimedAccountantMessageDelivery): Record<string, string> {
-  return { profileId: d.organizationId, ...(d.threadId ? { threadId: d.threadId } : {}) };
+  return { profileId: d.organizationId, ...(d.threadId ? { threadId: d.threadId } : {}), ...(d.inquiry ? { subjectType: d.inquiry.subjectType, subjectId: d.inquiry.subjectId } : {}) };
 }
 
 /** MUT-1984: one notification per conversation (the thread, else the client's profile): at most 64 bytes, an id and nothing else. */
@@ -180,8 +185,30 @@ async function deliverPush(deps: DispatchDeps, d: ClaimedAccountantMessageDelive
   // `contentId`: the thread message (MUT-1715; a delivery from before S5a still names the reader's own row). MUT-1732: the data also names the profile and, once moved
   // onto a thread, the conversation. MUT-1815: the office or accountant by name.
   const sender = d.accountantUserId ? await accountantSenderName(deps.store, d.accountantUserId, d.organizationId) : '';
+  if (d.inquiry) return pushOutcome(await deps.push.notifyUser(d.recipientUserId, await inquiryPush(deps, d, d.inquiry, sender), deps.now));
   const result = await deps.push.notifyUser(d.recipientUserId, { kind: 'accountant_message', vars: {}, names: { sender }, data: { messageId: d.contentId, ...threadData(d) }, momentId: 'push.accountant_message', eventKey: d.contentId }, deps.now);
   return pushOutcome(result);
+}
+
+const recordNames = (q: ClaimedInquiry) => ({ kind: q.label.kind, date: q.label.date, number: q.label.number ?? '' });
+
+/**
+ * MUT-1563 (ADR-747 d6): a question about a record, to its owner. Questions asked on one book within 15 minutes are one
+ * notification that counts them (its key) and opens Home; one alone, or a reply, opens the record.
+ */
+async function inquiryPush(deps: DispatchDeps, d: ClaimedAccountantMessageDelivery, q: ClaimedInquiry, sender: string): Promise<PushRequest> {
+  const since = deps.now.getTime() - CLIENT_NOTICE_WINDOW_MS;
+  const recent = q.asks ? (await deps.store.support.listForProfile({ organizationId: d.organizationId, kinds: ['document_inquiry'], limit: 100, after: null })).filter((t) => t.closedAt === null && t.counterpartyUserId === d.accountantUserId && t.createdAt.getTime() >= since).length : 0;
+  const count = Math.max(1, recent);
+  return {
+    kind: 'document_inquiry',
+    vars: { count, reply: q.asks ? 0 : 1 },
+    names: { sender, ...recordNames(q) },
+    data: { messageId: d.contentId, count: String(count), ...threadData(d) },
+    collapseKey: q.asks ? `inquiries:${d.organizationId}` : collapseKeyOf(d),
+    momentId: 'push.accountant_message',
+    eventKey: d.contentId,
+  };
 }
 
 function pushOutcome(result: { sent: number; failed: number }): Outcome {
@@ -195,7 +222,7 @@ async function deliverClientPush(deps: DispatchDeps, d: ClaimedAccountantMessage
   if (!(await stillTheAccountant(deps, d))) return { status: 'SKIPPED', reason: 'GRANT_ENDED', providerRef: null };
   const sender = await clientSenderName(deps.store, d.organizationId, d.accountantUserId);
   // MUT-1984 (ADR-559): every message pushes at once; a conversation's quick follow-ups collapse into one notification (its key).
-  const result = await deps.push.notifyUser(d.recipientUserId, { kind: 'accountant_thread_reply', vars: {}, names: { sender }, data: { messageId: d.contentId, ...threadData(d) }, collapseKey: collapseKeyOf(d) }, deps.now);
+  const result = await deps.push.notifyUser(d.recipientUserId, { kind: 'accountant_thread_reply', vars: {}, names: { sender, ...(d.inquiry ? recordNames(d.inquiry) : {}) }, data: { messageId: d.contentId, ...threadData(d) }, collapseKey: collapseKeyOf(d) }, deps.now);
   return pushOutcome(result);
 }
 
@@ -211,7 +238,7 @@ async function deliverClientEmail(deps: DispatchDeps, d: ClaimedAccountantMessag
     to: accountant.email,
     template: 'client-message',
     locale: accountant.locale,
-    vars: { profileName: await clientSenderName(store, d.organizationId, d.accountantUserId), link: `${origin}/client-books?talk=${d.organizationId}`, offLink: `${origin}/mail-off?mail=accountant-notices#${mailOffToken(deps.pepper, accountant.id)}` },
+    vars: { profileName: await clientSenderName(store, d.organizationId, d.accountantUserId), link: d.inquiry && d.threadId ? accountantInquiryLink(origin, d.organizationId, d.threadId) : `${origin}/client-books?talk=${d.organizationId}`, offLink: `${origin}/mail-off?mail=accountant-notices#${mailOffToken(deps.pepper, accountant.id)}` },
     headers: unsubscribeHeaders(origin, 'accountant-notices', deps.pepper, accountant.id),
     idempotencyKey: `client-msg:${d.contentId}:${d.recipientUserId}:EMAIL`,
   });
@@ -233,6 +260,19 @@ async function deliverEmail(deps: DispatchDeps, d: ClaimedAccountantMessageDeliv
   if (!mailWanted(person.mailPrefs, 'accountantNotices')) return { status: 'SKIPPED', reason: 'MAIL_OFF', providerRef: null };
   const origin = deps.origin.replace(/\/+$/, '');
   const { offLink, headers } = muteLinks(origin, deps.pepper, person.id, d.accountantUserId);
+  if (d.inquiry && d.threadId) {
+    const { label, reasons } = d.inquiry;
+    return mailOutcome(
+      await deps.mailer.send({
+        to: person.email,
+        template: 'document-inquiry',
+        locale: d.locale,
+        vars: { senderName: await accountantSenderName(store, d.accountantUserId, d.organizationId), record: label, reasons, link: clientInquiryLink(origin, d.organizationId, d.threadId), offLink },
+        idempotencyKey: emailKeyOf(d),
+        headers,
+      }),
+    );
+  }
   const result = await deps.mailer.send({
     to: person.email,
     template: 'accountant-message',

@@ -16,9 +16,14 @@ import { clientSideOf } from '../support/kinds/accountant.js';
 import type { ThreadLimiters } from '../support/kinds/accountant-rules.js';
 import type { ThreadEvents } from '../support/kinds/events.js';
 import type { ThreadAccess } from '../support/kinds/policy.js';
-import type { ConversationThreadRecord, SupportChannel, SupportMessageRecord } from '../support/records.js';
+import type { ConversationKind, ConversationThreadRecord, InquirySubjectType, SupportChannel, SupportMessageRecord } from '../support/records.js';
 import { attachFromSource, completeThreadFile, downloadThreadFile, FILE_SOURCE_PAGE_DEFAULT, listThreadFileSources, startThreadFile, threadFileView, type ThreadFileDeps, type ThreadFileView } from '../support/thread-files.js';
 import { clientOpensThread, conversationAccess, findPairThread, markThreadSeen, openPairThread, ownedOrganizationsOf, setAccountantBlock, startableOf, writeInThread } from '../support/threads.js';
+import { registerInquiryRoutes, INQUIRY_ENDPOINTS } from './inquiries.js';
+import { fileAnswerAsReceipt, type AnswerReceiptOptions } from '../support/inquiry-receipt.js';
+import { subjectExists, type InquirySubjectDeps } from '../support/inquiry-subjects.js';
+import type { InquiryDeps } from '../support/inquiries.js';
+import { inquiryStateOf } from '../support/kinds/document-inquiry.js';
 import { PERSON } from './security.js';
 import {
   AccountantBlockParamSchema,
@@ -95,6 +100,7 @@ export const THREAD_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new S
   'GET /v1/clients/:profileId/threads/:id/files/:fileId/download',
   'GET /v1/clients/:profileId/threads/:id/file-sources',
   'POST /v1/clients/:profileId/threads/:id/files/from-source',
+  ...INQUIRY_ENDPOINTS,
 ]);
 
 /** Every endpoint here (the dark-launch switch answers 404 for each while ACCOUNTANT_THREADS is off). */
@@ -120,6 +126,8 @@ export interface ThreadRouteOptions {
   /** MUT-1999: the documents a message can carry besides an upload (the providers of `file-sources`). */
   sources: FileSourceRegistry;
   sourceLimiter: RateLimiter;
+  /** MUT-1563 (DOCUMENT_INQUIRIES, ADR-747): questions about a record. `on: false` = 404, and no list names one. */
+  inquiries: { on: boolean; limiter: RateLimiter; subjects: Omit<InquirySubjectDeps, 'store'>; receipts: AnswerReceiptOptions };
 }
 
 const LIST_DEFAULT = 20;
@@ -159,7 +167,7 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
   const { store, baseStore } = options;
   const app = new OpenAPIHono<AppEnv>();
   const resolver: ResolverDeps = { store: baseStore, ...(options.accountantPlan ? { accountantPlan: options.accountantPlan } : {}), pushEnabled: options.push.enabled };
-  const deps: ThreadFileDeps = { store, resolver, limiters: options.limiters, events: options.events, logger: options.logger, storage: options.storage, urlTtlSeconds: options.urlTtlSeconds, scanning: options.scanning, sources: options.sources, sourceLimiter: options.sourceLimiter };
+  const deps: ThreadFileDeps & InquiryDeps = { inquiries: options.inquiries.on, inquiryLimiter: options.inquiries.limiter, subjects: { store: baseStore, ...options.inquiries.subjects }, store, resolver, limiters: options.limiters, events: options.events, logger: options.logger, storage: options.storage, urlTtlSeconds: options.urlTtlSeconds, scanning: options.scanning, sources: options.sources, sourceLimiter: options.sourceLimiter };
 
   const messageView = (m: SupportMessageRecord, userId: string, file: ThreadFileView | null) => ({
     id: m.id,
@@ -169,8 +177,20 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
     body: m.body,
     createdAt: m.createdAt.toISOString(),
     file,
+    ...(m.reasons?.length ? { reasons: m.reasons } : {}),
+    ...(m.answerCode ? { answerCode: m.answerCode } : {}),
+    ...(m.filedReceiptId ? { filedAsReceipt: true } : {}),
     ...(m.authorKind === 'accountant' && m.authorUserId === userId && m.sendId !== null ? { broadcast: true } : {}),
   });
+
+  /** MUT-1563: the question itself: its state, its reasons and the record as it was when asked. */
+  async function inquiryOf(thread: ConversationThreadRecord, messages: readonly SupportMessageRecord[]) {
+    if (thread.kind !== 'document_inquiry' || !thread.subjectLabel) return {};
+    const subject = { type: thread.subjectType as InquirySubjectType, id: thread.subjectId! };
+    const { hasFile: _hasFile, ...label } = thread.subjectLabel;
+    void _hasFile;
+    return { inquiry: { state: inquiryStateOf(thread, messages), reasons: thread.reasons, subject: { ...subject, exists: await subjectExists(baseStore, thread.organizationId, subject), ...label }, createdAt: thread.createdAt.toISOString(), closedAt: thread.closedAt?.toISOString() ?? null } };
+  }
 
   /** The thread as the caller sees it: the other side's messages after their read make it unread. */
   async function summaryOf(thread: ConversationThreadRecord, access: ThreadAccess, userId: string, messages?: SupportMessageRecord[]) {
@@ -183,7 +203,8 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
     const other = access.side === 'client' ? 'accountant' : 'person';
     return {
       id: thread.id,
-      kind: 'accountant' as const,
+      kind: thread.kind === 'document_inquiry' ? ('document_inquiry' as const) : ('accountant' as const),
+      ...(await inquiryOf(thread, list)),
       profileId: thread.organizationId,
       accountantUserId: thread.counterpartyUserId,
       accountantName: accountant?.displayName ?? (list.findLast((m) => m.authorKind === 'accountant')?.authorName ?? null),
@@ -212,6 +233,9 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
     return file ? threadFileView(file, options.scanning) : null;
   }
 
+  /** MUT-1563: questions are listed only when asked for, and never while the feature is off. */
+  const listedKinds = (asked: readonly ConversationKind[] = ['accountant']): ConversationKind[] => asked.filter((k) => k !== 'document_inquiry' || options.inquiries.on);
+
   const retryAfterOf = (c: Context<AppEnv>) => (seconds: number) => c.header('Retry-After', String(seconds));
 
   // ---- the client ----
@@ -229,12 +253,12 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
     }),
     async (c) => {
       const { user } = c.get('identity');
-      const { profileId, cursor, limit = LIST_DEFAULT } = c.req.valid('query');
+      const { profileId, cursor, limit = LIST_DEFAULT, kinds } = c.req.valid('query');
       if (!(await ownedOrganizationsOf(baseStore, user.id)).includes(profileId)) throw NOT_FOUND();
       const parts = decodeCursor(cursor, 2);
       const after = parts ? { lastMessageAt: dateOf(parts[0]), id: idOf(parts[1]) } : null;
       const now = c.get('now')();
-      const rows = (await store.support.listForProfile({ organizationId: profileId, limit: limit + 1, after })).filter((t) => t.kind === 'accountant');
+      const rows = await store.support.listForProfile({ organizationId: profileId, kinds: listedKinds(kinds), limit: limit + 1, after });
       const page = rows.slice(0, limit);
       const threads = await Promise.all(page.map(async (t) => summaryOf(t, (await conversationAccess(deps, t.id, user.id, now)).access, user.id)));
       const last = page.at(-1);
@@ -320,8 +344,14 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
       const { thread, access } = await clientThread(c, c.req.valid('param').id);
       const { user } = c.get('identity');
       const now = c.get('now')();
-      const { body, help, fileId } = c.req.valid('json');
-      const written = await writeInThread(deps, thread, access, { userId: user.id, body, fileId, now, requestId: c.get('requestId'), retryAfter: retryAfterOf(c), ...(help ? { help: { code: help.code, requestId: help.requestId ?? null } } : {}) });
+      const { body, help, fileId, answerCode, fileAsReceipt } = c.req.valid('json');
+      if (answerCode && !(thread.kind === 'document_inquiry' && thread.reasons.includes('missing_receipt'))) throw new ApiError('VALIDATION_FAILED', 'This answer is for a missing receipt', { field: 'answerCode', reason: 'ANSWER_NOT_OFFERED' });
+      const filed = fileAsReceipt && fileId ? await fileAnswerAsReceipt({ ...options.inquiries.receipts, store, storage: options.storage, urlTtlSeconds: options.urlTtlSeconds }, c, thread, access, fileId) : null;
+      const written = await writeInThread(deps, thread, access, { userId: user.id, body, fileId, answerCode, ...(filed ? { filedReceiptId: filed.receiptId } : {}), now, requestId: c.get('requestId'), retryAfter: retryAfterOf(c), ...(help ? { help: { code: help.code, requestId: help.requestId ?? null } } : {}) }).catch(async (err: unknown) => {
+        // Nothing was sent (closed meanwhile, past the rate): the receipt goes with it, so a retry never files it twice.
+        await filed?.undo();
+        throw err;
+      });
       // MUT-1732: the accountant's push and mail go at once (outside quiet hours). MUT-1984: the push always does, with no 15-minute cadence; an Ask for help ignores quiet hours too.
       options.dispatchSoon(now);
       return c.json({ message: messageView(written.message, user.id, await sentFileOf(fileId)), deferredUntil: written.deferredUntil?.toISOString() ?? null }, 201);
@@ -520,14 +550,15 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
     }),
     async (c) => {
       const userId = await accountantId(c);
-      const { cursor, limit = LIST_DEFAULT } = c.req.valid('query');
+      const { cursor, limit = LIST_DEFAULT, kinds } = c.req.valid('query');
       const parts = decodeCursor(cursor, 3);
       const after = parts ? { unread: parts[0] === true, lastMessageAt: dateOf(parts[1]), id: idOf(parts[2]) } : null;
       const books = await readableBooksOf(resolver, userId, c.get('now')());
-      const rows = await store.support.listForAccountant({ accountantUserId: userId, organizationIds: books, limit: limit + 1, after });
+      const rows = await store.support.listForAccountant({ accountantUserId: userId, organizationIds: books, kinds: listedKinds(kinds), limit: limit + 1, after });
       const page = rows.slice(0, limit);
       // MUT-1732: the name and the last author come with the rows: no read per row, whatever the page size.
-      const threads = page.map((r) => ({ id: r.thread.id, profileId: r.thread.organizationId, profileName: r.profileName, lastMessageAt: r.thread.lastMessageAt.toISOString(), unread: r.unread, lastFrom: r.lastFrom }));
+      // MUT-1563: a question's state is the inbox row's own last author; only its record's «deleted» is read per question.
+      const threads = await Promise.all(page.map(async (r) => ({ kind: r.thread.kind === 'document_inquiry' ? ('document_inquiry' as const) : ('accountant' as const), ...(await inquiryOf(r.thread, [{ authorKind: r.lastFrom === 'accountant' ? 'accountant' : 'person' } as SupportMessageRecord])), id: r.thread.id, profileId: r.thread.organizationId, profileName: r.profileName, lastMessageAt: r.thread.lastMessageAt.toISOString(), unread: r.unread, lastFrom: r.lastFrom })));
       const last = page.at(-1);
       return c.json({ threads, nextCursor: rows.length > page.length && last ? encodeCursor([last.unread, last.thread.lastMessageAt.toISOString(), last.thread.id]) : null }, 200);
     },
@@ -769,6 +800,8 @@ export function threadRoutes(options: ThreadRouteOptions): OpenAPIHono<AppEnv> {
       return c.json(threadFileView(file, options.scanning), 201);
     },
   );
+
+  registerInquiryRoutes(app, { store, baseStore, deps, dispatchSoon: options.dispatchSoon, accountantId, channelOf, detailOf });
 
   return app;
 }

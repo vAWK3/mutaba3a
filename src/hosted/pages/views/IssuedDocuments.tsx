@@ -1,3 +1,4 @@
+import { RecordQuestionSection } from '../../inquiries/RecordQuestionSection';
 import { buyerName } from '../../data/buyerName';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -717,6 +718,8 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
       <h1 id="hp-issued-doc-title" className="hp-sharing-title" data-testid="issued-doc-title">
         <DocTypeIcon type={d.docType} /> {docTitle(t, d)}
       </h1>
+      {/* MUT-2439: the accountant's question about this document, above its facts. */}
+      <RecordQuestionSection side="client" profileId={profile.id} subject={{ type: 'issued_document', id: d.id }} facts={{ expense: false, hasFile: true }} place="record" />
       <dl className="hp-issued-facts">
         <div>
           <dt>{t('hosted.issue.colClient')}</dt>

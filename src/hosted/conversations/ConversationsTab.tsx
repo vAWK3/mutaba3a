@@ -1,3 +1,4 @@
+import { QuestionLabel } from '../inquiries/QuestionLabel';
 import { useMemo, useState } from 'react';
 import { useT } from '../../lib/i18n/core';
 import { Button } from '../../components/ui/Button';
@@ -36,10 +37,11 @@ export function ConversationsTab() {
             <ul className="hp-msg-list">
               {shown.map((item) => (
                 <li key={item.id} className="hp-msg-row" data-testid="conversation-row">
-                  <button type="button" className="hp-msg-row-main" onClick={() => drawers.openTalk(item.profileId, 'inbox')}>
+                  <button type="button" className="hp-msg-row-main" onClick={() => (item.inquiry ? drawers.openInquiry(item.profileId, item.id, 'accountant') : drawers.openTalk(item.profileId, 'inbox'))}>
                     <span className="hp-msg-row-name" dir="auto">
                       {item.unread && <span className="hp-msg-dot" role="img" aria-label={t('hosted.msg.client.unread')} data-testid="conversation-unread-dot" />}
                       {item.profileName}
+                      {item.inquiry && <QuestionLabel inquiry={item.inquiry} side="accountant" threadId={item.id} />}
                     </span>
                     <span className="hp-muted">{when.listed(item.lastMessageAt)}</span>
                   </button>

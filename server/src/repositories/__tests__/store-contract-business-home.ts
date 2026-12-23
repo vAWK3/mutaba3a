@@ -22,7 +22,7 @@ export function describeBusinessHomeStoreContract(name: string, makeStore: () =>
       const client = await person(store);
       const accountant = await person(store, 'Hadi Khatib');
       const pair = (await store.support.pairThread({ organizationId: client.org.id, counterpartyUserId: accountant.user.id, locale: 'ar', channel: 'web', at: at(1) })).thread;
-      const inquiry = await store.support.createConversation({ kind: 'document_inquiry', organizationId: client.org.id, counterpartyUserId: accountant.user.id, locale: 'ar', channel: 'web', at: at(1) });
+      const inquiry = await store.support.createConversation({ kind: 'document_inquiry', organizationId: client.org.id, counterpartyUserId: accountant.user.id, subjectType: 'expense', subjectId: '00000000-0000-4000-8000-000000000001', locale: 'ar', channel: 'web', at: at(1) });
       const access = await store.support.createConversation({ kind: 'access_request', organizationId: client.org.id, counterpartyUserId: accountant.user.id, locale: 'ar', channel: 'web', at: at(1) });
       const say = (threadId: string, minute: number, authorKind: 'accountant' | 'person' = 'accountant') =>
         store.support.appendConversationMessage({ threadId, message: { authorKind, authorUserId: authorKind === 'accountant' ? accountant.user.id : client.user.id, kind: 'message', body: 'Hi', draftUsed: false, authorName: authorKind === 'accountant' ? 'Hadi Khatib' : null, createdAt: at(minute) }, writerUserId: authorKind === 'accountant' ? accountant.user.id : client.user.id });

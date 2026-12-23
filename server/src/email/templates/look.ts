@@ -161,6 +161,7 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   // MUT-981: a message from the person's accountant; the existing email art only.
   'accountant-message': { mood: 'hello', header: 'spot-email', chip: 'email' },
   'client-message': { mood: 'hello', header: 'spot-email', chip: 'email' },
+  'document-inquiry': { mood: 'hello', header: 'spot-email', chip: 'email' },
   // MUT-1435: a document sent to a customer; the existing email art only.
   'issued-document': { mood: 'hello', header: 'spot-email', chip: 'email' },
   // MUT-1104: the pilot's end, on a day; the existing calendar art only (Starter's start the schedule).

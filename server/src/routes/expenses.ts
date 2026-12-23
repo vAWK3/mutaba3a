@@ -1,3 +1,4 @@
+import { withOpenInquiries } from './inquiries.js';
 import { officeWriterField, officeWritersOf } from '../office-writes/writers.js';
 
 import { expenseBackingFor } from '../expenses/backing-load.js';
@@ -213,7 +214,8 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       // MUT-1725: "Added by ‹office›" on the rows an accountant's office wrote (one read for the page).
       // MUT-2029: each row's supplier documents, proof and deductible VAT (business profiles only).
       const [firstReceipts, writers, backing] = await Promise.all([store.expenseReceipts.firstReadyByExpenseIds(organization.id, ids), officeWritersOf(store, organization.id, 'expense', ids), expenseBackingFor(store, organization, { expenses: page.items })]);
-      return c.json({ items: page.items.map((e) => ({ ...serializeExpense(e, context), ...backing.expense(e), ...officeWriterField(writers, e.id), firstReceipt: firstReceipts.get(e.id) ?? null })), nextCursor: page.nextCursor ? encodeExpenseCursor(page.nextCursor) : null }, 200);
+      const items = page.items.map((e) => ({ ...serializeExpense(e, context), ...backing.expense(e), ...officeWriterField(writers, e.id), firstReceipt: firstReceipts.get(e.id) ?? null }));
+      return c.json({ items: await withOpenInquiries(c, store, organization.id, items, (e) => ({ type: 'expense', id: e.id })), nextCursor: page.nextCursor ? encodeExpenseCursor(page.nextCursor) : null }, 200);
     },
   );
 

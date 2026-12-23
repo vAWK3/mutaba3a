@@ -180,6 +180,8 @@ export type AppEnv = {
      * phone switch to projects together, and /v1/expense-groups* answers 410 GONE_USE_PROJECTS.
      */
     projectsV2: boolean;
+    /** MUT-1563 (app-shell.ts, from DOCUMENT_INQUIRIES, ADR-747): /v1/me names `document_inquiries` and list rows carry `openInquiry`. */
+    documentInquiries: boolean;
     /** MUT-1589 (app-shell.ts, from DOCUMENT_ACTIONS): /v1/me names `document_actions` in features. */
     documentActions: boolean;
     /** MUT-1435 (DOCUMENT_SEND): /v1/me names `document_send` in features. */

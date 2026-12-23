@@ -7,8 +7,9 @@ import { undocumentedAmountsOf } from '../income/undocumented-load.js';
 import { parseSearch } from '../issuing/list-filter.js';
 import { formatMoney, type Currency } from '../money.js';
 import type { IssuedDocumentFilter, IssuedDocumentRecord, LedgerStore, PageCursor } from '../repositories/ports.js';
-import { AmountSchema, CurrencySchema, IsoDateSchema, IssuedDocumentListItemSchema, ListIssuedDocumentsQuerySchema } from '../schemas.js';
+import { AmountSchema, CurrencySchema, IsoDateSchema, IssuedDocumentListItemSchema, ListIssuedDocumentsQuerySchema, OpenInquirySchema } from '../schemas.js';
 import { amountRangeOf, cappedCount } from '../search/list-search.js';
+import { withOpenInquiries } from './inquiries.js';
 import { issuedListItems } from './issued-list-items.js';
 import { issuingProfileOf } from './issuing.js';
 import { errorResponses, notFoundResponse, validationResponse } from './shared.js';
@@ -55,6 +56,7 @@ const EntrySchema = z
     currency: CurrencySchema,
     state: z.enum(UNDOCUMENTED_STATES),
     mark: z.enum(UNDOCUMENTED_MARKS).openapi({ description: 'TO_ISSUE (TO_ATTACH while the profile issues its invoices elsewhere) when the entry, or a payment on it, has a document due; else WITHOUT_DOCUMENT.' }),
+    openInquiry: OpenInquirySchema.optional(),
   })
   .openapi('UndocumentedAmount');
 
@@ -107,7 +109,18 @@ export function incomeAmountRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const { kept, more } = merge(documents.items, after.slice(0, q.limit + 1), q.limit);
 
       const keptDocuments = kept.flatMap((k) => (k.document ? [k.document] : []));
-      const items = await issuedListItems(store, c, organization, keptDocuments, { customerId: q.customerId, flow: q.include === 'flow', billing: true });
+      const items = await withOpenInquiries(
+        c, store, organization.id,
+        await issuedListItems(store, c, organization, keptDocuments, { customerId: q.customerId, flow: q.include === 'flow', billing: true }),
+        (d) => ({ type: 'issued_document', id: d.id }),
+      );
+      // A question about income is about the money received (ADR-747): an Owed has none.
+      const entryRows = await withOpenInquiries(
+        c, store, organization.id,
+        kept.flatMap((k) => (k.entry ? [serialize(k.entry)] : [])),
+        (e) => (e.source === 'received' ? { type: 'income_entry', id: e.id } : null),
+      );
+      const entryOf = new Map(entryRows.map((e) => [`${e.source}:${e.id}`, e]));
       const itemOf = new Map(items.map((item) => [item.id, item]));
       const lastDocument = keptDocuments[keptDocuments.length - 1];
       const lastEntry = [...kept].reverse().find((k) => k.entry)?.entry;
@@ -117,7 +130,7 @@ export function incomeAmountRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       };
       return c.json(
         {
-          items: kept.map((k) => (k.document ? { source: 'document' as const, document: itemOf.get(k.document.id)! } : serialize(k.entry!))),
+          items: kept.map((k) => (k.document ? { source: 'document' as const, document: itemOf.get(k.document.id)! } : entryOf.get(`${k.entry!.source}:${k.entry!.id}`)!)),
           nextCursor: more ? encodeCursor(next) : null,
         },
         200,

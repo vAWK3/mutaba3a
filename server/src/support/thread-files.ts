@@ -10,7 +10,7 @@ import { clientSideOf } from './kinds/accountant.js';
 import { checkNotBlocked } from './kinds/accountant-rules.js';
 import type { ThreadAccess } from './kinds/policy.js';
 import type { ConversationThreadRecord, SupportMessageFileRecord } from './records.js';
-import type { ThreadDeps } from './threads.js';
+import { inquiryClosed, type ThreadDeps } from './threads.js';
 
 /**
  * MUT-1714 (MUT-1427 S4a, ADR-508 amendment): the file on a conversation message. Free of HTTP; the thread routes call it
@@ -73,6 +73,7 @@ function requireStorage(deps: ThreadFileDeps): AttachmentStorage {
 /** Who may add a file: the same people, with the same refusals, as may write a message (rate and cadence apply to the message). */
 async function assertMayWrite(deps: ThreadDeps, thread: ConversationThreadRecord, access: ThreadAccess, userId: string): Promise<void> {
   if (access.write === 'ended') throw new ApiError('THREAD_ENDED', 'This conversation has ended');
+  if (thread.closedAt) throw inquiryClosed();
   if (access.side === 'accountant') await checkNotBlocked(deps.resolver.store, userId, await clientSideOf(deps.resolver, thread.organizationId));
 }
 

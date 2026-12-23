@@ -4,6 +4,8 @@ import { UsageCapReached } from '../usage/cap-reached.js';
 import { usageEvent } from '../usage/event.js';
 import { usageMonthOf } from '../usage/month.js';
 import { recordUsageManyTx } from './prisma-usage.js';
+import { toConversation } from './prisma-conversation.js';
+import { claimedInquiryOf, type InquiryReason } from '../support/records.js';
 import type {
   AccountantMessageBodies,
   AccountantMessageChannel,
@@ -94,7 +96,7 @@ const SEND_SELECT = {
   cancelledAt: true,
 } as const;
 
-async function lockAccountant(tx: Tx, accountantUserId: string): Promise<void> {
+export async function lockAccountant(tx: Tx, accountantUserId: string): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`accountant_messages:${accountantUserId}`}))`;
 }
 
@@ -111,7 +113,7 @@ async function cadenceTx(tx: Tx, accountantUserId: string, organizationIds: read
   return new Map(rows.filter((r) => Number(r.day) > 0 || Number(r.week) > 0).map((r) => [r.id, { day: Number(r.day), week: Number(r.week) }]));
 }
 
-async function pendingTx(tx: Tx, accountantUserId: string, w: { monthFrom: Date; monthTo: Date; dayFrom: Date; dayTo: Date }): Promise<{ scheduledThisMonth: number; sendsToday: number }> {
+export async function pendingTx(tx: Tx, accountantUserId: string, w: { monthFrom: Date; monthTo: Date; dayFrom: Date; dayTo: Date }): Promise<{ scheduledThisMonth: number; sendsToday: number }> {
   const [row] = await tx.$queryRaw<Array<{ scheduled: bigint | null; today: bigint }>>`
     SELECT
       sum("recipientCount") FILTER (WHERE "status" = 'SCHEDULED' AND "scheduledFor" >= ${w.monthFrom} AND "scheduledFor" < ${w.monthTo}) AS scheduled,
@@ -343,7 +345,7 @@ export function prismaAccountantMessages(client: () => PrismaClient): Accountant
         }
         const t = r.legacyMessageId ? undefined : threadById.get(r.messageId);
         if (t && t.thread.organizationId) {
-          claimed.push({ ...base, contentId: t.id, sendId: t.sendId, organizationId: t.thread.organizationId, accountantUserId: t.authorUserId, accountantName: t.authorName ?? '', locale: localeOf.get(r.recipientUserId) ?? 'ar', body: t.body, fromClient: t.authorKind === 'person', threadId: t.threadId });
+          claimed.push({ ...base, contentId: t.id, sendId: t.sendId, organizationId: t.thread.organizationId, accountantUserId: t.authorUserId, accountantName: t.authorName ?? '', locale: localeOf.get(r.recipientUserId) ?? 'ar', body: t.body, fromClient: t.authorKind === 'person', threadId: t.threadId, inquiry: claimedInquiryOf(toConversation(t.thread), { reasons: t.reasons as InquiryReason[], createdAt: t.createdAt }) });
           continue;
         }
         // Its message went (the profile or the reader's row was deleted): nothing to send, never held again.

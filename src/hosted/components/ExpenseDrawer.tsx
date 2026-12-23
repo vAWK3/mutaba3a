@@ -1,3 +1,4 @@
+import { RecordQuestionSection } from '../inquiries/RecordQuestionSection';
 import { useEffect, useRef, useState } from 'react';
 import { markQuickEntrySaved } from '../analytics/quickEntryAnalytics';
 import { useQueryClient } from '@tanstack/react-query';
@@ -564,6 +565,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
         )
       }
     >
+      {mode === 'edit' && existingExpense && !officeReopen && <RecordQuestionSection side="client" profileId={profileId} subject={{ type: 'expense', id: existingExpense.id }} facts={{ expense: true, hasFile: existingExpense.receipts.length > 0 }} place="record" />}
       {/* noValidate: the zod schema and the server's refusals say what is wrong at the field; the browser's own check on the
           date's ten-year max (MUT-392) would otherwise block Save with no message the drawer can show. */}
       {/* MUT-436, MUT-596: added by the person's own Claude, or by Malafat acting for them */}
@@ -607,6 +609,8 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           <HostedExpenseFields expenseForm={expenseForm} profileId={profileId} timezone={timezone} canAddClient={canAddClient} readOnly={locked} firm={firm} prefillDefaults={mode === 'create'} vendorSuggestions={mode === 'create'} keptCheck={mode === 'edit' ? (existingExpense?.allocationCheck ?? null) : null} paidHow={asked && postedBy === null ? { unpaidOffered: canUnpaid, ...(mode === 'create' && chequesOn ? { cheque: true } : {}) } : undefined} />
         </ReadOnlyFields>
       </form>
+      {/* MUT-1564: a writing office asks from the expense it is editing; the owner's side of it is at the top. */}
+      {mode === 'edit' && existingExpense && officeReopen && <RecordQuestionSection side="accountant" profileId={profileId} subject={{ type: 'expense', id: existingExpense.id }} facts={{ expense: true, hasFile: existingExpense.receipts.length > 0 }} place="record" />}
       {mode === 'create' && onCreated && !readOnly && <QueuedReceipts files={queued} onChange={setQueued} />}
       {mode === 'edit' && existingExpense && (
         <ReceiptUploader
