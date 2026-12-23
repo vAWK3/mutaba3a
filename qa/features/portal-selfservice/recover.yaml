@@ -21,7 +21,7 @@ features:
       - src/hosted/pages/auth/SetupPage.tsx
     steps:
       - Sign in on another browser first
-      - On sign-in press Forgot your password?, type your email, pass the check and press Send link
+      - On sign-in type your email, press Password then Forgot your password?, type your email, pass the check and press Send link
       - Open the mail's link, type a new password, tick the terms and save
       - On the passkey step (MUT-619) press Not now
     expect:

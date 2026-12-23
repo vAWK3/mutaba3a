@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
-import { reachHome, address, chooseLanguage, chooseSignupPath, ageMomentLedger, lapsePasskeyPromptHide, mailTo, operatorAccount, passReceiptTour, setupLinkIn, signInThroughForm, skipSetupPasskey } from '../../support/selfService';
+import { reachHome, address, chooseLanguage, chooseSignupPath, ageMomentLedger, lapsePasskeyPromptHide, mailTo, operatorAccount, passReceiptTour, setupLinkIn, signInThroughForm, skipSetupPasskey, submitSignup, declineMarketingAsk } from '../../support/selfService';
 import { stubTurnstile } from '../../support/turnstile';
 import { addVirtualAuthenticator, type VirtualAuthenticator } from '../../support/passkeys';
 import { openYou, openYouEnd, youRow } from '../../support/you';
@@ -45,10 +45,12 @@ async function signOut(page: Page, authenticator: VirtualAuthenticator) {
   await expect(page).toHaveURL(/\/sign-in/);
 }
 
-async function signInWithPasskey(page: Page, authenticator: VirtualAuthenticator) {
+/** MUT-2319 (ADR-724): the sign-in card asks for the email, then offers Email code, Passkey and Password. */
+async function signInWithPasskey(page: Page, authenticator: VirtualAuthenticator, email: string) {
   await page.goto('/sign-in');
+  await page.getByLabel('Email', { exact: true }).fill(email);
   await authenticator.setPresence(true);
-  await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
+  await page.getByRole('button', { name: 'Passkey', exact: true }).click();
 }
 
 test.beforeEach(async ({ page }) => {
@@ -68,16 +70,15 @@ test('Add a passkey from You › Account, right after signing in, with no passwo
 });
 
 test('Sign in with a passkey, after signing out', { tag: '@portal-selfservice.passkeys.sign-in' }, async ({ page, step }) => {
-  const { authenticator } = await signedIn(page);
+  const { email, authenticator } = await signedIn(page);
   await step('Add a passkey', async () => {
     await addPasskey(page);
   });
   await step('Sign out', async () => {
     await signOut(page, authenticator);
   });
-  await step('On sign-in press Sign in with a passkey', async () => {
-    await expect(page.getByRole('separator')).toHaveText('or');
-    await signInWithPasskey(page, authenticator);
+  await step('On sign-in type your email and press Passkey', async () => {
+    await signInWithPasskey(page, authenticator, email);
   });
   await step('Signed in, on Home, with no password typed', async () => {
     await reachHome(page);
@@ -91,7 +92,7 @@ test('Sign in with a passkey, after signing out', { tag: '@portal-selfservice.pa
 });
 
 test('Removing a passkey stops it signing in', { tag: '@portal-selfservice.passkeys.remove' }, async ({ page, step }) => {
-  const { authenticator } = await signedIn(page);
+  const { email, authenticator } = await signedIn(page);
   await step('Add a passkey', async () => {
     await addPasskey(page);
   });
@@ -103,9 +104,9 @@ test('Removing a passkey stops it signing in', { tag: '@portal-selfservice.passk
     await expect(page.getByText('Passkey removed', { exact: true })).toBeVisible();
     await expect(dialog.getByText('No passkeys yet')).toBeVisible();
   });
-  await step('Sign out, then try Sign in with a passkey', async () => {
+  await step('Sign out, then try Passkey on sign-in', async () => {
     await signOut(page, authenticator);
-    await signInWithPasskey(page, authenticator);
+    await signInWithPasskey(page, authenticator, email);
   });
   await step('Refused: "That passkey didn’t work", still on sign-in', async () => {
     await expect(page.getByRole('alert')).toHaveText('That passkey didn’t work. Try again, or sign in with your password.');
@@ -114,7 +115,7 @@ test('Removing a passkey stops it signing in', { tag: '@portal-selfservice.passk
 });
 
 test('Changing the password keeps the passkey', { tag: '@portal-selfservice.passkeys.password-change-keeps' }, async ({ page, step }) => {
-  const { authenticator } = await signedIn(page);
+  const { email, authenticator } = await signedIn(page);
   await step('Add a passkey', async () => {
     await addPasskey(page);
     await page.getByRole('dialog', { name: 'Passkeys' }).getByRole('button', { name: 'Close' }).click();
@@ -129,9 +130,9 @@ test('Changing the password keeps the passkey', { tag: '@portal-selfservice.pass
     // MUT-415: the passkey review follows; keeping the passkey is pressing Done.
     await page.getByRole('dialog', { name: 'Passkeys' }).getByRole('button', { name: 'Done' }).click();
   });
-  await step('Sign out and Sign in with a passkey', async () => {
+  await step('Sign out and sign in with Passkey', async () => {
     await signOut(page, authenticator);
-    await signInWithPasskey(page, authenticator);
+    await signInWithPasskey(page, authenticator, email);
   });
   await step('Signed in with the passkey', async () => {
     await reachHome(page);
@@ -193,8 +194,10 @@ test('After a recovery, your passkeys are listed', { tag: '@portal-selfservice.p
     await signOut(page, authenticator);
   });
   await step('Forgot your password?: open the mail’s link and choose a new password', async () => {
+    await page.getByLabel('Email', { exact: true }).fill(email);
+    await page.getByRole('button', { name: 'Password', exact: true }).click();
     await page.getByRole('link', { name: 'Forgot your password?' }).click();
-    await page.getByLabel('Email').fill(email);
+    await page.getByLabel('Email', { exact: true }).fill(email);
     await page.getByRole('button', { name: 'Send link' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
     await page.goto(setupLinkIn(await mailTo(email, 'reset-password')));
@@ -252,13 +255,14 @@ test('Passkeys in Arabic on a phone: مفاتيح المرور, right to left, t
     const box = await row.boundingBox();
     expect(box && box.x >= 0 && box.x + box.width <= 375).toBe(true);
   });
-  await step('Sign out: the sign-in page offers تسجيل الدخول بمفتاح المرور', async () => {
+  await step('Sign out and type your email: the sign-in page offers مفتاح المرور', async () => {
     await authenticator.setPresence(false);
     await page.goto('/');
     // On a phone a Settings group is its own page; openYouEnd goes from the list to Sign out or close account
     await openYouEnd(page);
     await youRow(page, 'تسجيل الخروج').click();
-    await expect(page.getByRole('button', { name: 'تسجيل الدخول بمفتاح المرور' })).toBeVisible();
+    await page.getByLabel('البريد الإلكتروني', { exact: true }).fill(email);
+    await expect(page.getByRole('button', { name: 'مفتاح المرور', exact: true })).toBeVisible();
   });
 });
 
@@ -272,18 +276,18 @@ test('After signup, a Not now on the setup step means Home does not ask again ri
   const email = address('suggest-signup');
   await step('Sign up: ask for a link, open the mail, choose a password and create the account', async () => {
     await page.goto('/signup');
-    await page.getByLabel('Email').fill(email);
-    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByLabel('Email', { exact: true }).fill(email);
+    await submitSignup(page, 'en');
     await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible();
     await page.goto(setupLinkIn(await mailTo(email, 'finish-signup')));
     // MUT-788: the signup link opens on "What will you track?"; the private path is the shorter road to Home
     await chooseSignupPath(page, 'en', 'private');
     await page.getByLabel('New password').fill(PASSWORD);
-    await page.getByRole('checkbox', { name: /terms of service/ }).check();
     await page.getByRole('button', { name: 'Create account' }).click();
   });
-  await step('MUT-619: the setup page offers a passkey first; press Not now', async () => {
+  await step('MUT-619: the setup page offers a passkey first; press Not now, then No thanks on the marketing ask', async () => {
     await skipSetupPasskey(page);
+    await declineMarketingAsk(page);
   });
   await step('MUT-788: the receipt tour opens capture; Home is one press away', async () => {
     await passReceiptTour(page, 'en');

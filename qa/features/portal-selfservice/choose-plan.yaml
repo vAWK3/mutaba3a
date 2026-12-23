@@ -23,8 +23,8 @@ features:
       - server/src/routes/account-setup.ts
     steps:
       - Open /choose-plan?plan=business&period=year signed out
-      - Type a new business address and press "Continue with Business"
-      - Open the link in the mail, choose For a business, set a password, accept the terms, press Not now on the passkey step, fill the business screen
+      - Type a new business address, accept the terms and press "Continue with Business"
+      - Open the link in the mail, choose For a business, set a password, press Not now on the passkey step and No thanks on the marketing ask, fill the business screen
     expect:
       - /signup opens with Business and Yearly picked, and the button says "Continue with Business"
       - After the business screen, the Subscribe drawer is open on Business with Yearly picked

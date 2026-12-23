@@ -39,6 +39,15 @@ describe('the portal keeps it for this tab only', () => {
     expect(keptSiteAcquisition(storage)).toBeNull();
   });
 
+  it('leaves a portal address’s own from and tool alone when the link isn’t from the site', () => {
+    const history = { state: null, replaceState: vi.fn() };
+    const storage = { getItem: () => null, setItem: vi.fn(), removeItem: vi.fn() };
+    for (const search of ['?from=portal', '?preset=custom&from=2026-07&to=2026-09', '?tool=vat']) {
+      expect(takeSiteAcquisition({ pathname: '/client-books', search, hash: '' }, history, storage)).toBeNull();
+    }
+    expect(history.replaceState).not.toHaveBeenCalled();
+  });
+
   it('a bad link stores nothing but still leaves the address clean; no parameters touch nothing', () => {
     const storage = memoryStorage();
     const history = { state: null, replaceState: vi.fn() };

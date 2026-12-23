@@ -23,7 +23,7 @@ features:
     steps:
       - Open an operator-created account's setup link, type a password, tick the terms and press Save and sign in
       - On "Create a passkey" press Create a passkey; the device confirms
-      - Sign out, then Sign in with a passkey
+      - Sign out, type your email and press Passkey
     expect:
       - The step says the passkey saves typing the password, with Create a passkey and Not now
       - '"Passkey added", Home, and no "Add a passkey" card'

@@ -250,7 +250,7 @@ export async function sessionWorks(cookie: string): Promise<boolean> {
 export function expireSignupLinks(email: string): void {
   const { container, database } = liveState();
   const sql = `UPDATE account_setup_tokens SET "expiresAt" = now() - interval '1 minute' WHERE email = '${email.replace(/'/g, "''")}' AND purpose = 'SIGNUP'`;
-  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
 /**
@@ -261,14 +261,14 @@ export function lapsePasskeyPromptHide(email: string): void {
   const { container, database } = liveState();
   const past = `to_jsonb(to_char((now() - interval '1 minute') AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))`;
   const sql = `UPDATE users SET "passkeyPrompt" = jsonb_set("passkeyPrompt", '{hiddenUntil}', ${past}) WHERE email = '${email.replace(/'/g, "''")}' AND "passkeyPrompt" IS NOT NULL`;
-  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
 /** The moments ledger 30 days on: the person's shown and answered moments are a month old, so today's attention budget is free again. */
 export function ageMomentLedger(email: string): void {
   const { container, database } = liveState();
   const sql = `UPDATE moment_events SET "at" = "at" - interval '30 days' WHERE "userId" = (SELECT id FROM users WHERE email = '${email.replace(/'/g, "''")}')`;
-  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
 /** MUT-788: asks for the signup link the way /signup does (Turnstile's always-pass test secret on this dev API); the mail lands in the outbox. */
@@ -504,7 +504,7 @@ export function seedUsage(userId: string, plan: 'solo' | 'business' | 'firm', co
       : `INSERT INTO usage_counters ("subjectKey", month, meter, count, plan, "updatedAt") VALUES ('user:${userId}', ${month}, '${meter}', ${n}, '${plan}', now() AT TIME ZONE 'UTC')
          ON CONFLICT ("subjectKey", month, meter) DO UPDATE SET count = usage_counters.count + EXCLUDED.count, plan = EXCLUDED.plan;`;
   const sql = [events('DOCUMENT_ISSUED', 'TAX_INVOICE', counts.documents), counter('DOCUMENTS', counts.documents), events('SCAN', 'LIBRARY', counts.scans), counter('SCANS', counts.scans)].join('\n');
-  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
 export interface SeededPlanChange {
@@ -532,7 +532,7 @@ export function seedPlanChanges(userId: string, changes: SeededPlanChange[]): vo
          VALUES (gen_random_uuid(), '${userId}', 'sub_qa_${userId.slice(0, 8)}', '${c.fromTier}', '${c.toTier}', '${c.kind}', '${c.state}', ${at(c.effectiveAt)}, ${c.amountMinor ?? 'NULL'}, ${c.currency ? `'${c.currency}'` : 'NULL'}, ${at(c.createdAt)}, ${at(c.createdAt)});`,
     )
     .join('\n');
-  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
 /**
@@ -544,14 +544,14 @@ export function seedReferralPayment(userId: string, amountNet = 3900): void {
   const sql = `INSERT INTO billing_invoices (id, "providerInvoiceId", "userId", "amountNet", tax, currency, "paidAt", "updatedAt")
     VALUES (gen_random_uuid(), 'in_qa_${userId}', '${userId}', ${amountNet}, 0, 'ILS', now() AT TIME ZONE 'UTC', now() AT TIME ZONE 'UTC');
     UPDATE referrals SET status = 'PAYING', "paidAt" = now() AT TIME ZONE 'UTC' WHERE "referredUserId" = '${userId}';`;
-  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
 /** MUT-1020: a referral the operator voided (the step-up needs a passkey ceremony; the report only reads the row). */
 export function voidReferral(userId: string): void {
   const { container, database } = liveState();
   const sql = `UPDATE referrals SET status = 'VOID', "voidReason" = 'OPERATOR' WHERE "referredUserId" = '${userId}'`;
-  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
 /** MUT-1020: a new person signs up through `code` and finishes the setup link, by the API; returns their user id. */
@@ -592,7 +592,7 @@ export function seedMomentRows(rows: SeededMomentRow[]): void {
          VALUES (gen_random_uuid(), '${r.userId}', '${r.momentId}', '${r.class}', '${r.kind}', 'portal', ${r.answer ? `'${r.answer}'` : 'NULL'}, true, now() AT TIME ZONE 'UTC', 'qa-${Date.now().toString(36)}-${i}-${r.kind}', ${r.meta ? `'${JSON.stringify(r.meta)}'::jsonb` : 'NULL'});`,
     )
     .join('\n');
-  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
 /**
@@ -604,7 +604,7 @@ export function seedMomentProfile(userId: string, profile: { rhythm: 'daily' | '
   const computedAt = new Date().toISOString();
   const json = JSON.stringify({ ...profile, computedAt });
   const sql = `UPDATE users SET "momentProfile" = '${json}'::jsonb, "momentProfileAt" = '${computedAt}' WHERE id = '${userId}';`;
-  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
 /** MUT-1232: what GET /v1/me/moments/next answers a signed-in person (the switches the operator set reach it). */
@@ -637,7 +637,7 @@ export function seedApprovedNews(month: string, subject: { ar: string; en: strin
   const q = (text: string) => `'${text.replace(/'/g, "''")}'`;
   const sql = `INSERT INTO product_news_issues (id, month, status, "subjectAr", "subjectEn", "bodyAr", "bodyEn", features, "approvedBy", "approvedAt", "createdAt", "updatedAt")
     VALUES (gen_random_uuid(), '${month}', 'APPROVED', ${q(subject.ar)}, ${q(subject.en)}, ${q(body.ar)}, ${q(body.en)}, ARRAY[]::text[], 'QA', now() AT TIME ZONE 'UTC', now() AT TIME ZONE 'UTC', now() AT TIME ZONE 'UTC');`;
-  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
 /** MUT-1233: POST /jobs/v1/product-news/send for a month, as a script or a later scheduler would. */
@@ -651,7 +651,7 @@ export async function runNewsJob(month: string): Promise<{ status: string; reaso
 /** MUT-2052: sets a campaign's sends back five minutes, past the first minute in which an open is a link scanner's. */
 export function ageMailSends(campaign: string): void {
   const { container, database } = liveState();
-  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', `UPDATE mail_sends SET "sentAt" = "sentAt" - interval '5 minutes' WHERE campaign = '${campaign}';`], { stdio: 'ignore' });
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', `UPDATE mail_sends SET "sentAt" = "sentAt" - interval '5 minutes' WHERE campaign = '${campaign}';`], { stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
 /** MUT-2052: a weekly guide on record for the person, whose feature they then used (MUT-2053 sends the real ones). */
@@ -659,14 +659,14 @@ export function seedConvertedGuide(userId: string, campaign: string): void {
   const { container, database } = liveState();
   const sql = `INSERT INTO mail_sends (id, "userId", mail, campaign, feature, locale, "sentAt", "convertedAt")
     VALUES (gen_random_uuid(), '${userId}', 'weekly-guide', '${campaign}', 'portal', 'ar', now() AT TIME ZONE 'UTC' - interval '3 days', now() AT TIME ZONE 'UTC');`;
-  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
 // ---- MUT-2053 (epic MUT-2048, ADR-745): the weekly guide mail ---------------------------------------------------------
 
 function sqlOnLive(sql: string): void {
   const { container, database } = liveState();
-  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
 /** Sets when the account was made, `days` ago (the guide waits out an account's first 7 days). */
@@ -723,7 +723,7 @@ export async function mailOffPage(userId: string, door: 'marketing-off' | 'categ
 export function markOperator(userId: string): void {
   const { container, database } = liveState();
   const sql = `UPDATE users SET "operatorAt" = now() WHERE id = '${userId.replace(/[^0-9a-f-]/g, '')}'`;
-  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
 /** A person asks for help from inside the app (SUPPORT_DESK_ENABLED is on in the QA API): the thread's id and its reply-by. */
@@ -742,7 +742,7 @@ export async function askSupport(cookie: string, category: string, body: string)
 export function seedSupportReplyBy(threadId: string, minutes: number): void {
   const { container, database } = liveState();
   const sql = `UPDATE support_threads SET "replyBy" = now() + interval '${Number(minutes)} minutes', "nudgedAt" = NULL, "lateNudgedAt" = NULL WHERE id = '${threadId.replace(/[^0-9a-f-]/g, '')}'`;
-  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
 /** Runs the support desk's sweep now, as Cloud Scheduler does every ten minutes (the job token). */
@@ -771,7 +771,7 @@ export function seedSupportReplyAddress(threadId: string): string {
   const { container, database } = liveState();
   const token = randomBytes(16).toString('hex');
   const sql = `UPDATE support_threads SET "replyTokenHash" = '${createHash('sha256').update(token).digest('hex')}' WHERE id = '${threadId.replace(/[^0-9a-f-]/g, '')}'`;
-  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: ['ignore', 'ignore', 'inherit'] });
   return `reply+${token}@mtb3a.cloud`;
 }
 

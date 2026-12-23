@@ -35,6 +35,8 @@ test('A finished receipt upload counts one scan this month, against Solo’s 100
   });
   await step('Upload a receipt photo in Expenses › Receipts', async () => {
     await page.goto(`/p/${me.profileId}/expenses/receipts`);
+    // MUT-2150: the grid opens on Filed (an upload waits in To review); All shows it.
+    await page.getByRole('tab', { name: 'All', exact: true }).click();
     await page.getByTestId('receipts-upload-input').setInputFiles({ name: FILE_NAME, mimeType: 'image/jpeg', buffer: fs.readFileSync(FIXTURE) });
     await expect(page.getByRole('list', { name: 'Documents' }).getByRole('link', { name: `Open ${FILE_NAME}` })).toBeVisible();
   });

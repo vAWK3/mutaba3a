@@ -47,8 +47,9 @@ async function signOut(page: Page, authenticator: VirtualAuthenticator) {
 test('After setting a password, Create a passkey registers one, lands on Home, and signs in next time', { tag: '@portal-selfservice.setup.passkey-create' }, async ({ page, step }) => {
   await chooseLanguage(page, 'en');
   const authenticator = await addVirtualAuthenticator(page);
+  let email = '';
   await step('Open the setup link, type a password, tick the terms and press Save and sign in', async () => {
-    await setPassword(page);
+    email = await setPassword(page);
   });
   await step('Signed in, the page offers a passkey before Home, with Create a passkey and Not now', async () => {
     await expect(stepHeading(page)).toBeVisible();
@@ -64,10 +65,11 @@ test('After setting a password, Create a passkey registers one, lands on Home, a
     await expect(page.getByText(SUGGESTION)).toHaveCount(0);
     expect(await authenticator.count()).toBe(1);
   });
-  await step('Sign out, then Sign in with a passkey: Home', async () => {
+  await step('Sign out, type your email and press Passkey: Home', async () => {
     await signOut(page, authenticator);
+    await page.getByLabel('Email', { exact: true }).fill(email);
     await authenticator.setPresence(true);
-    await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
+    await page.getByRole('button', { name: 'Passkey', exact: true }).click();
     await expectHome(page);
     await expect(page.getByText(SUGGESTION)).toHaveCount(0);
   });
