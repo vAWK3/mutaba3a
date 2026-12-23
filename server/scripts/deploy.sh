@@ -278,8 +278,8 @@ else
   # MUT-1578: VITE_BUSINESS_DETAILS=true turns the business's details on in the signed-out portal; set it when business_details is on in Terraform.
   # MUT-1415: VITE_CHEQUES=true turns cheques on in the signed-out portal; set it when cheques is on in Terraform.
   # MUT-1456: VITE_PROJECTS_V2=true shows projects instead of groups in the signed-out portal; set it when projects_v2 is on in Terraform.
-  # MUT-1518: VITE_BUDGET=true turns budgets on in the signed-out portal; set it when budget is on in Terraform.
-  VITE_HEBREW_UI="${VITE_HEBREW_UI:-true}" VITE_BUSINESS_DETAILS="${VITE_BUSINESS_DETAILS:-false}" VITE_CHEQUES="${VITE_CHEQUES:-false}" VITE_TAX_DETAILS_REQUIRED="${VITE_TAX_DETAILS_REQUIRED:-false}" VITE_PROJECTS_V2="${VITE_PROJECTS_V2:-false}" VITE_BUDGET="${VITE_BUDGET:-false}" npm run --silent build:hosted
+  # MUT-1518: budgets in the signed-out portal follow `budget` in the tfvars this release applies; VITE_BUDGET overrides it.
+  VITE_HEBREW_UI="${VITE_HEBREW_UI:-true}" VITE_BUSINESS_DETAILS="${VITE_BUSINESS_DETAILS:-false}" VITE_CHEQUES="${VITE_CHEQUES:-false}" VITE_TAX_DETAILS_REQUIRED="${VITE_TAX_DETAILS_REQUIRED:-false}" VITE_PROJECTS_V2="${VITE_PROJECTS_V2:-false}" VITE_BUDGET="${VITE_BUDGET:-$(tfvars_true "${TF_DIR}/${TFVARS_FILE}" budget)}" npm run --silent build:hosted
   # TD-084: prove the bundle this release ships (no Sentry in the entry, no maps, no fixtures or tokens, no new origin)
   info "checking the hosted-portal bundle (check-bundles --dist dist-hosted)"
   npx --no-install tsx scripts/check-bundles.ts --dist dist-hosted

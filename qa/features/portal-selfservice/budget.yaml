@@ -1,0 +1,23 @@
+app: portal-selfservice
+area: budget
+title: The budget on the release's own switches
+tier: secondary
+# MUT-1513 (ADR-748): a live API on Postgres with production's flags and the next release's. The rules are in portal.budget.
+paths:
+  - server/.env.next-release-flags
+  - server/src/routes/budgets.ts
+  - server/src/repositories/prisma-budgets.ts
+features:
+  - id: owner-follows
+    title: An owner builds, approves and follows a budget on the live API
+    tier: secondary
+    tickets: [MUT-1513]
+    steps:
+      - Sign in to a studio that has a few months of rent and income
+      - Open Budget from the special features corner and add the suggested lines
+      - Approve, then log this month's rent above plan
+      - Open Expenses by category
+    expect:
+      - The builder suggests the rent from the records
+      - The rent line shows what was spent and that it is over by the difference
+      - Expenses by category shows the same difference
