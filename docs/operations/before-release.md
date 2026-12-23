@@ -1283,6 +1283,6 @@ Payroll ships dark. Nothing here is done by the build; the release is Basel's co
   3. The signed-out portal follows that line by itself (`deploy.sh` reads `budget` from the tfvars into `VITE_BUDGET`). Nothing to export.
   4. After the deploy: signed in, ✦ More shows Budget; build one line on a test profile, approve it, press Undo, then delete the line. Then the same row signed out.
   5. To turn it off again: `budget = false` and apply. Budgets already made stay stored and come back with the switch.
-  6. Words: Arabic and English approved by Basel 2026-12-23. The Hebrew ships as drafted (Basel) and is corrected after a native read (MUT-2443); it does not hold the release.
-  7. The website release carries the privacy policy that names budgets (dated 24 December 2026). Release it before or with this API release.
-  8. What's new line for this release. en: "Budget: set an amount for each category, and see every month what you spent and what is left." ar: «الموازنة: حدّد مبلغًا لكل فئة، وتابع كل شهر كم صرفت منه وكم بقي.»
+  6. Words: Arabic and English approved by Basel 2026-12-23. The Hebrew ships as drafted and needs no review (Basel, 2026-12-24; MUT-2443 closed).
+  7. The website release carries the privacy policy that names budgets (dated 24 December 2026, approved by Basel that day). Release it before or with this API release.
+  8. What's new line for this release, approved by Basel 2026-12-24. en: "Budget: set an amount for each category, and see every month what you spent and what is left." ar: «الموازنة: حدّد مبلغًا لكل فئة، وتابع كل شهر كم صرفت منه وكم بقي.»
