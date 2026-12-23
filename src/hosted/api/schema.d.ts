@@ -10815,7 +10815,7 @@ export interface paths {
         };
         /**
          * The business Home: what needs the person, the newest documents and the accountant (MUT-2043)
-         * @description BUSINESS_HOME only (404 off). Needs you: ranked overdue vat_period_due → other deadlines (overdue, then due within 7 days) → late clients (overdue_owed and collection_steps_due, most days late first) → open → nudge; ties by a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, collection_steps_due (one card with a row per due reminder; it replaced collection_step_due, which is no longer sent; absent while the caller dismissed it, POST …/home/dismissals), collection_case_ready, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type and 8 in all, the rest counted in `overflow`, except overdue_owed (every late client is listed, and none for a customer already on a collection card); nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. `statements` is null where statements are off. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`.
+         * @description BUSINESS_HOME only (404 off). Needs you: ranked overdue vat_period_due → other deadlines (overdue, then due within 7 days) → late clients (overdue_owed and collection_steps_due, most days late first) → open → nudge; ties by a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, collection_steps_due (one card with a row per due reminder; it replaced collection_step_due, which is no longer sent; absent while the caller dismissed it, POST …/home/dismissals), collection_case_ready, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check, then, since 1.550.0-mut2414, expenses_to_approve (`count`, up to 100; target approvals), month_not_closed (subject period YYYY-MM; target month_close `month`) and clients_no_tax_id (`count`; target customer `customerId`, `section: details`), the first two for owners and bookkeepers), at most 3 of a type and 8 in all, the rest counted in `overflow`, except overdue_owed (every late client is listed, and none for a customer already on a collection card); nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. `statements` is null where statements are off. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`.
          */
         get: {
             parameters: {
@@ -84498,7 +84498,7 @@ export interface components {
             /** @description Stable for the same thing across reads (type and subject): count `home_card_shown` once a day by it. */
             id: string;
             /** @enum {string} */
-            type: "vat_period_due" | "accountant_request" | "business_details_missing" | "to_issue" | "overdue_owed" | "collection_step_due" | "collection_steps_due" | "collection_case_ready" | "needs_receipt" | "cheque_to_clear" | "cheque_received_to_clear" | "bill_due" | "books_check" | "nudge_business_details" | "nudge_first_document" | "nudge_first_receipt";
+            type: "vat_period_due" | "accountant_request" | "business_details_missing" | "to_issue" | "overdue_owed" | "collection_step_due" | "collection_steps_due" | "collection_case_ready" | "needs_receipt" | "cheque_to_clear" | "cheque_received_to_clear" | "bill_due" | "books_check" | "expenses_to_approve" | "month_not_closed" | "clients_no_tax_id" | "nudge_business_details" | "nudge_first_document" | "nudge_first_receipt";
             rank: number;
             /** @enum {string} */
             urgency: "overdue" | "due" | "open" | "nudge";
@@ -84527,7 +84527,7 @@ export interface components {
             items?: components["schemas"]["HomeCollectionStep"][];
             target: {
                 /** @enum {string} */
-                route: "vat_period" | "profile_invoicing" | "issue" | "remind" | "needs_receipt" | "cheque" | "bill" | "books_check" | "period_request" | "scan" | "customer";
+                route: "vat_period" | "profile_invoicing" | "issue" | "remind" | "needs_receipt" | "cheque" | "bill" | "books_check" | "period_request" | "scan" | "customer" | "approvals" | "month_close";
                 params: {
                     [key: string]: string;
                 };

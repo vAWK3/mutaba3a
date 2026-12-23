@@ -5843,6 +5843,12 @@ export class MemoryLedgerStore implements LedgerStore {
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1))
         .slice(0, limit)
         .map((c) => ({ ...c })),
+    withoutTaxId: async (organizationId) => {
+      const found = [...this.custs.values()]
+        .filter((c) => c.organizationId === organizationId && c.status === 'ACTIVE' && !isWalkInSalesCustomer(organizationId, c.id) && !c.taxId)
+        .sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1));
+      return { count: found.length, first: found[0] ? { id: found[0].id } : null };
+    },
     findByName: async (organizationId, name) => {
       const found = [...this.custs.values()]
         .filter((c) => c.organizationId === organizationId && c.status === 'ACTIVE' && c.name === name && !isWalkInSalesCustomer(organizationId, c.id))

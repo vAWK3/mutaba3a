@@ -98,6 +98,15 @@ describe('rankHome (MUT-2043)', () => {
     expect(out.overflow).toEqual({ books_check: 1 });
   });
 
+  it('the three groups of MUT-2414 sort last among the open cards, so they never push out one that showed before', () => {
+    const eight = ['accountant_request', 'business_details_missing', 'to_issue', 'needs_receipt', 'cheque_to_clear', 'cheque_received_to_clear', 'bill_due', 'books_check'] as const;
+    const added = ['clients_no_tax_id', 'month_not_closed', 'expenses_to_approve'] as const;
+    const out = rankHome([...added, ...eight].map((type) => card({ type, urgency: 'open' })), TODAY);
+    expect(out.cards.map((c) => c.type)).toEqual([...eight]);
+    expect(out.overflow).toEqual({ expenses_to_approve: 1, month_not_closed: 1, clients_no_tax_id: 1 });
+    expect(rankHome(added.map((type) => card({ type, urgency: 'open' })), TODAY).cards.map((c) => c.type)).toEqual(['expenses_to_approve', 'month_not_closed', 'clients_no_tax_id']);
+  });
+
   it('shows nudges, in their fixed order, only when nothing else is waiting', () => {
     const out = rankHome([card({ type: 'nudge_first_receipt', urgency: 'nudge' }), card({ type: 'nudge_business_details', urgency: 'nudge' }), card({ type: 'nudge_first_document', urgency: 'nudge' })], TODAY);
     expect(out.cards.map((c) => c.type)).toEqual(['nudge_business_details', 'nudge_first_document', 'nudge_first_receipt']);

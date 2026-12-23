@@ -266,3 +266,75 @@ describe('GET /v1/profiles/{id}/home: Received and Customers (MUT-2163)', () => 
     expect(body.needsYou.status).toBe('ok');
   });
 });
+
+describe('GET /v1/profiles/{id}/home: to approve, not closed, no tax ID (MUT-2414)', () => {
+  const NEW = ['expenses_to_approve', 'month_not_closed', 'clients_no_tax_id'];
+  type Card = { type: string; count?: number; subject?: unknown; target: unknown; urgency: string; dueOn?: string };
+  const cardsOf = async (h: AccountantHarness, profileId: string, who: Person): Promise<Card[]> => (await read(await get(h, profileId, who))).needsYou.cards.filter((c: Card) => NEW.includes(c.type));
+  const closedThrough = (h: AccountantHarness, profileId: string, month: string) => {
+    (h.store as unknown as { orgs: Map<string, { closedThroughMonth?: string | null }> }).orgs.get(profileId)!.closedThroughMonth = month;
+  };
+
+  /** A profile that requires approval, with two expenses a submitter recorded. */
+  async function waiting() {
+    const { h, owner, profileId } = await setup();
+    const submitter = await member(h, profileId, 'SUBMITTER');
+    (h.store as unknown as { orgs: Map<string, { requireApproval?: boolean }> }).orgs.get(profileId)!.requireApproval = true;
+    for (const vendor of ['Paper', 'Coffee']) {
+      const res = await h.app.request('/v1/expenses', json({ amount: '20.00', currency: 'ILS', occurredOn: '2026-11-02', vendor }, { ...submitter.on(profileId), ...idem() }));
+      expect(res.status).toBe(201);
+    }
+    return { h, owner, profileId, submitter };
+  }
+
+  it('the owner and a bookkeeper get the approval and month cards; a submitter is refused as before', async () => {
+    const { h, owner, profileId, submitter } = await waiting();
+    closedThrough(h, profileId, '2026-09');
+    const bookkeeper = await member(h, profileId, 'BOOKKEEPER');
+    const coOwner = await member(h, profileId, 'OWNER');
+    for (const who of [owner, bookkeeper, coOwner]) {
+      expect(await cardsOf(h, profileId, who)).toEqual([
+        expect.objectContaining({ type: 'expenses_to_approve', urgency: 'open', count: 2, target: { route: 'approvals', params: {} } }),
+        expect.objectContaining({ type: 'month_not_closed', urgency: 'open', subject: { kind: 'period', id: '2026-10' }, target: { route: 'month_close', params: { month: '2026-10' } } }),
+      ]);
+    }
+    expect((await get(h, profileId, submitter)).status).toBe(403);
+    expect(keysOf(await read(await get(h, profileId, owner))).filter((k) => MONEY_KEYS.test(k))).toEqual([]);
+  });
+
+  it('nothing waiting, never closed, or before the 5th: no card', async () => {
+    const { h, owner, profileId } = await setup();
+    expect(await cardsOf(h, profileId, owner)).toEqual([]);
+    closedThrough(h, profileId, '2026-09');
+    h.setNow(new Date('2026-11-04T09:00:00Z'));
+    expect(await cardsOf(h, profileId, owner)).toEqual([]);
+    h.setNow(new Date('2026-11-05T09:00:00Z'));
+    expect((await cardsOf(h, profileId, owner)).map((c) => c.type)).toEqual(['month_not_closed']);
+  });
+
+  it('counts the active clients without a tax ID and opens the first by name on Details', async () => {
+    const { h, owner, profileId } = await setup();
+    const zeina = await customerOn(h, owner, profileId, 'Zeina');
+    const amal = await customerOn(h, owner, profileId, 'Amal');
+    const archived = await customerOn(h, owner, profileId, 'Aaron');
+    await h.store.customers.archive(profileId, archived, h.now());
+    expect((await h.app.request('/v1/customers', json({ name: 'Basma', taxId: '516123452' }, { ...owner.on(profileId), ...idem() }))).status).toBe(201);
+    const bookkeeper = await member(h, profileId, 'BOOKKEEPER');
+    for (const who of [owner, bookkeeper]) {
+      expect(await cardsOf(h, profileId, who)).toEqual([expect.objectContaining({ type: 'clients_no_tax_id', count: 2, target: { route: 'customer', params: { customerId: amal, section: 'details' } } })]);
+    }
+    expect(zeina).not.toBe(amal);
+  });
+
+  it('a failing source drops only its own card', async () => {
+    const { h, owner, profileId } = await waiting();
+    await customerOn(h, owner, profileId, 'Amal');
+    h.store.customers.withoutTaxId = async () => {
+      throw new Error('customers store down');
+    };
+    const body = await read(await get(h, profileId, owner));
+    expect(body.needsYou.status).toBe('partial');
+    expect(body.needsYou.cards.map((c: Card) => c.type)).toContain('expenses_to_approve');
+    expect(body.needsYou.cards.map((c: Card) => c.type)).not.toContain('clients_no_tax_id');
+  });
+});
