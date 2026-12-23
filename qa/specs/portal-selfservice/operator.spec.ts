@@ -34,6 +34,10 @@ import {
   newsMonthNameAr,
   seedMomentProfile,
   seedMomentRows,
+  ageMailSends,
+  runNewsJob,
+  seedApprovedNews,
+  seedConvertedGuide,
   type SeededMomentRow,
 } from '../../support/selfService';
 import { addVirtualAuthenticator, type VirtualAuthenticator } from '../../support/passkeys';
@@ -1277,5 +1281,61 @@ test('Operator › Product news: write a draft, preview it per language, approve
     await page.goto('/operator/product-news');
     await expect(issue).toContainText('Sent');
     await expect(issue.getByRole('button', { name: 'Send' })).toHaveCount(0);
+  });
+});
+
+/**
+ * MUT-2052 (epic MUT-2048): campaign mail, measured. The QA API runs with MAIL_LINK_TRACKING on; the month is this run's own, so
+ * its row counts only this send. The guide's campaign is a week of the same far-future year.
+ */
+test('Operator › Mail: a campaign mail’s link leads to its page and is counted once, and each campaign shows its counts', { tag: '@portal-selfservice.operator.mail-measurement' }, async ({ page, step }) => {
+  await chooseLanguage(page, 'en');
+  await operator(page);
+  const { origin } = liveState();
+  const reader = address('mail-measured');
+  const { id: readerId } = await operatorAccount(reader, 'ar', PASSWORD, 'Nour Haddad', { marketingEmail: true });
+  const month = newsMonth();
+  const week = `${month.slice(0, 4)}-W${month.slice(5, 7)}`;
+  seedConvertedGuide(readerId, week);
+  seedApprovedNews(month, { ar: 'التقارير', en: 'Reports' }, { ar: `شاهد [التقارير](${origin}/reports)`, en: `See [Reports](${origin}/reports)` });
+  expect((await runNewsJob(month)).status).toBe('sent');
+  ageMailSends(month);
+  const mail = await mailTo(reader, 'product-news');
+  const link = mail.html.match(/href="([^"]+\/go\/[^"]+)"/)?.[1];
+  expect(link, 'the tagged link').toBeTruthy();
+  const token = link!.split('/go/')[1]!.split('.');
+  const row = (campaign: string) => page.locator(`[data-mail-row$=" ${campaign}"]`);
+
+  await step('Open the mail: the link reads as the plain address of Reports', async () => {
+    await page.setContent(mail.html, { waitUntil: 'load' });
+    await expect(page.getByRole('link', { name: `${origin}/reports` })).toHaveAttribute('href', link!);
+  });
+
+  await step('Press the link: it lands on Reports; a second time too', async () => {
+    for (let i = 0; i < 2; i += 1) {
+      await page.goto(link!);
+      await expect(page).toHaveURL(/\/reports/);
+    }
+  });
+
+  await step('Open the link with its signature changed: it still lands on Reports', async () => {
+    await page.goto(`${origin}/go/${[...token.slice(0, 3), 'AAAA'].join('.')}`);
+    await expect(page).toHaveURL(/\/reports/);
+  });
+
+  await step('Open a link whose page is another website: it stays on the portal', async () => {
+    await page.goto(`${origin}/go/${[token[0], token[1], Buffer.from('//example.com').toString('base64url'), token[3]].join('.')}`);
+    await expect(page).not.toHaveURL(/\/go\//);
+    expect(new URL(page.url()).origin).toBe(new URL(origin).origin);
+  });
+
+  await step('Operator › Mail: the product news has one person clicked, the weekly guide one who used the feature', async () => {
+    await page.goto('/operator/mail');
+    await expect(page.getByRole('link', { name: 'Mail', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(row(month)).toContainText('Product news');
+    await expect(row(month).locator('[data-count="clicked"]')).toHaveText('1');
+    await expect(row(week)).toContainText('Weekly guide');
+    await expect(row(week).locator('[data-count="sent"]')).toHaveText('1');
+    await expect(row(week).locator('[data-count="converted"]')).toHaveText('1');
   });
 });

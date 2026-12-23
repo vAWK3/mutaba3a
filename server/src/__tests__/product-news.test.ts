@@ -241,7 +241,7 @@ describe('the per-recipient cap is respected (MUT-1233)', () => {
     await h.store.productNews.saveDraft({ month: MONTH, subject: DRAFT.subject, body: DRAFT.body, features: [], at: now });
     await h.store.productNews.approve(MONTH, 'Basel', now);
     await mailer.send({ to: user!.email, template: 'account-under-review', locale: 'en', vars: {}, idempotencyKey: 'earlier' });
-    const summary = await runProductNewsSend({ store: h.store, mailer, logger, now, month: MONTH, enabled: true, hebrew: false, origin: 'https://app.example.test', pepper: 'session-pepper-with-at-least-32-chars!!' });
+    const summary = await runProductNewsSend({ tracking: null, store: h.store, mailer, logger, now, month: MONTH, enabled: true, hebrew: false, origin: 'https://app.example.test', pepper: 'session-pepper-with-at-least-32-chars!!' });
     expect(summary.capped).toBeGreaterThanOrEqual(1);
     expect(summary.status).toBe('incomplete');
   });

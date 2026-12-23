@@ -67,6 +67,8 @@ locals {
   # MUT-1232 (ADR-444): the nightly moment goals: a goal row for everyone who reached a moment's goal inside its window.
   moments_goals_job = "mutaba3a-moments-goals${local.suffix}"
   moments_learn_job = "mutaba3a-moments-learn${local.suffix}"
+  # MUT-2052 (ADR-745): the daily check of whether a campaign mail led to its feature being used.
+  mail_conversions_job = "mutaba3a-mail-conversions${local.suffix}"
   # MUT-1002 (ADR-385): the opt-in daily check-in, every 15 minutes.
   daily_checkin_sweep_job   = "mutaba3a-daily-checkin-sweep${local.suffix}"
   business_papers_sweep_job = "mutaba3a-business-papers-sweep${local.suffix}"
@@ -2535,6 +2537,36 @@ resource "google_cloud_scheduler_job" "moments_learn" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/moments/learn"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-2052 (ADR-745): campaign mail's conversions, daily at 06:00 Jerusalem: who used, within 7 days of a mail, the feature it
+# teaches. Only with mail_link_tracking (off, nothing is recorded to check). A retry or a second run counts nothing twice.
+resource "google_cloud_scheduler_job" "mail_conversions" {
+  count = var.mail_link_tracking ? 1 : 0
+
+  project          = var.project_id
+  name             = local.mail_conversions_job
+  region           = var.region
+  description      = "Campaign mail conversions, daily (MUT-2052)."
+  schedule         = "0 6 * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "280s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 3
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/mail/conversions"
     headers = {
       "X-Job-Token"  = random_password.job_token.result
       "Content-Type" = "application/json"

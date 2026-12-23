@@ -3884,6 +3884,7 @@
         "partners": "שותפים",
         "pilotEnding": "פיילוטים שמסתיימים",
         "moments": "רגעים",
+        "mail": "דואר",
         "productNews": "חדשות המוצר",
         "support": "הודעות",
         "supportCount": "הודעות · {count}"
@@ -4448,6 +4449,23 @@
         "approved": "אושר",
         "declined": "נדחה",
         "waiting": "לבדיקה"
+      },
+      "mail": {
+        "off": "המעקב כבוי",
+        "empty": "לא נשלח דואר",
+        "mail": {
+          "product-news": "חדשות המוצר",
+          "weekly-guide": "המדריך השבועי"
+        },
+        "cols": {
+          "mail": "הודעה",
+          "campaign": "גיליון",
+          "sent": "נשלחו",
+          "bounced": "חזרו",
+          "clicked": "הקליקו",
+          "converted": "השתמשו בתכונה",
+          "optedOut": "ביטלו רישום"
+        }
       },
       "productNews": {
         "listLabel": "גיליונות",

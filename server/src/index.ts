@@ -68,6 +68,7 @@ import { EMAIL_WEBHOOK_POLICY } from './routes/email-webhook.js';
 import { defaultOAuthLimiters } from './routes/oauth.js';
 import { createMailHealth } from './email/mail-health.js';
 import { createMailer } from './email/mailer.js';
+import { MAIL_MEASUREMENT_RETENTION_MS } from './email/mail-measurement.js';
 import type { MailTransport } from './email/ports.js';
 import { createResendTransport } from './email/transports/resend.js';
 import { createLogTransport } from './email/transports/log.js';
@@ -453,6 +454,7 @@ const app = createApp({
   // MUT-1224 (epic MUT-1222): the moments engine (dark unless MOMENTS_ENGINE) and Basel's budget (MOMENTS_*).
   moments: momentsSettingsFrom(config, (message) => logger.warn(message)),
   productNews: { enabled: config.PRODUCT_NEWS_MAIL, hebrew: config.PRODUCT_NEWS_HEBREW },
+  mailLinkTracking: config.MAIL_LINK_TRACKING,
   // MUT-1240 (ADR-470): the support desk's person-facing routes, dark unless SUPPORT_DESK_ENABLED.
   supportDesk: config.SUPPORT_DESK_ENABLED,
   // MUT-469: the welcome mail, and the store listings its badges link to.
@@ -776,6 +778,8 @@ const pruneTimer = setInterval(() => {
 pruneTimer.unref();
 const mailPruneTimer = setInterval(() => {
   void store.email.pruneDeliveries(new Date(Date.now() - MAIL_LOG_RETENTION_MS)).catch((err: unknown) => logger.error({ err }, 'mail send log prune failed'));
+  // MUT-2052 (ADR-745): campaign sends and clicks, 13 months.
+  void store.mailMeasurement.prune(new Date(Date.now() - MAIL_MEASUREMENT_RETENTION_MS)).catch((err: unknown) => logger.error({ err }, 'mail measurement prune failed'));
   void store.accountSetup.pruneSignupLinks(new Date(Date.now() - SIGNUP_LINK_RETENTION_MS)).catch((err: unknown) => logger.error({ err }, 'signup link prune failed'));
   // MUT-618 (D3): sign-in codes live 10 minutes; rows go a day after they expire.
   void store.signInCodes.prune(new Date(Date.now() - SIGN_IN_CODE_POLICY.pruneAfterExpiryHours * 3_600_000)).catch((err: unknown) => logger.error({ err }, 'sign-in code prune failed'));

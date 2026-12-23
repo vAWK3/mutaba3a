@@ -7239,3 +7239,8 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - Store contract (`store-contract-agent-reviews.ts`), memory and Postgres: invisible to every profile-scoped method, one per sender and set of lines, Confirm and Undo, the push's claim.
 - Portal (`ClaudeReview.test.tsx`): the row, the link, To decide and Confirm, the summary, Home's line, events.
 - Release-QA, written, not run: `portal.review.from-claude-rows`, `from-claude-closed-month`, `from-claude-gone`; `portal-selfservice.mcp.send-for-review` (needs `QA_AGENT_REVIEWS=true`).
+
+## MUT-2052: campaign mail measured (2026-12-23)
+- Server: `email/__tests__/mail-links.test.ts` (round trip, tampering, every off-site spelling), `__tests__/mail-measurement.test.ts` (the link door, scanner's first minute, limits, flag off, day 3 / day 9 conversions, Operator › Mail, product news tagged and plain), `store-contract-mail-measurement.ts` (memory and Postgres: once per id and link, prefetch replaced, window counts, prune, erasure).
+- Portal: `MailLinkPage.test.tsx`, `OperatorMail.test.tsx`, `client-mode.test.ts` (the link always asks the server). Terraform: `mail_link_tracking.tftest.hcl`.
+- Release QA: `portal-selfservice.operator.mail-measurement` (written, not run by the builder).

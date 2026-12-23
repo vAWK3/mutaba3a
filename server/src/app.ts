@@ -22,6 +22,7 @@ import { createSupportNotifier, SUPPORT_ACK_PER_ADDRESS_PER_HOUR, SUPPORT_ACK_WI
 import { supportSweepRoutes } from './routes/support-sweep.js';
 import { OPERATOR_SUPPORT_METRICS_ROUTES, operatorSupportMetricsRoutes } from './routes/operator-support-metrics.js';
 import { adminAcquisitionRoutes, OPERATOR_ACQUISITION_ROUTES, operatorAcquisitionRoutes } from './routes/acquisition-summary.js';
+import { MAIL_LINKS_PER_MINUTE, mailMeasurementRoutes, OPERATOR_MAIL_ROUTES } from './routes/mail-measurement.js';
 import { productNewsSendRoutes } from './routes/product-news-send.js';
 import { accountantSweepRoutes } from './routes/accountant-sweep.js';
 import { PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, pushDeviceRoutes } from './routes/push-devices.js';
@@ -705,6 +706,10 @@ export interface AppDependencies {
   moments?: MomentsServerSettings;
   /** MUT-1233 (PRODUCT_NEWS_MAIL, PRODUCT_NEWS_HEBREW): the monthly product-news email. Absent = off: Send sends nothing. */
   productNews?: { enabled: boolean; hebrew: boolean };
+  /** MUT-2052 (MAIL_LINK_TRACKING, ADR-745): campaign mail carries tagged links and is measured. Absent = off: plain links, nothing recorded. */
+  mailLinkTracking?: boolean;
+  /** MUT-2052: recorded link opens per client address per minute. Defaults to MAIL_LINKS_PER_MINUTE. */
+  mailLinkLimiter?: RateLimiter;
   /** MUT-1240 (SUPPORT_DESK_ENABLED, ADR-470): the support desk's person-facing routes. Absent = off (404); the operator's desk is always on. */
   supportDesk?: boolean;
   /**
@@ -964,7 +969,7 @@ export interface AppDependencies {
  * Session routes that act on the person, not on an organization (no X-Mutaba3a-Profile). authenticate() selects a
  * profile for every other session route; exported so a test can walk the profile-scoped ones (MUT-559's matrix).
  */
-export const SESSION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([...ORGANIZATION_INDEPENDENT_ROUTES, ...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES, ...INBOX_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES, ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_GIFT_ROUTES, ...BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, ...PLANS_ORGANIZATION_INDEPENDENT_ROUTES, ...CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES, ...PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES, ...OAUTH_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_USAGE_ROUTES, ...OPERATOR_PILOT_ENDING_ROUTES, ...OPERATOR_ALLOCATION_ORPHANS_ROUTES, ...OPERATOR_SUPPORT_METRICS_ROUTES, ...OPERATOR_ACQUISITION_ROUTES, ...OPERATOR_PROVISIONING_ROUTES, ...OPERATOR_PARTNER_ROUTES, ...PARTNER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_REQUEST_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, ...VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_ALLOCATION_HOLD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_ORGANIZATION_INDEPENDENT_ROUTES, ...PAYROLL_ORGANIZATION_INDEPENDENT_ROUTES, ...FORM_101_EMPLOYER_ENDPOINTS, ...TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_RECORD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_OFFICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_FEE_ROUTES, ...CLIENT_TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTING_EXPORT_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_OWNER_ROUTES, ...GENERAL_LEDGER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_SEND_ORGANIZATION_INDEPENDENT_ROUTES, ...REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, ...PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_HOME_ORGANIZATION_INDEPENDENT_ROUTES, ...NOTIFICATION_ORGANIZATION_INDEPENDENT_ROUTES, ...PROMPT_ORGANIZATION_INDEPENDENT_ROUTES, ...MARKETING_ASK_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_REMINDERS_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_DAILY_CHECKIN_ORGANIZATION_INDEPENDENT_ROUTES, ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, ...MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_AI_ORGANIZATION_INDEPENDENT_ROUTES, ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES, ...PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CONSENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_CONSENT_ROUTES, ...MOMENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_MOMENT_ROUTES, ...OPERATOR_PRODUCT_NEWS_ROUTES, ...SUPPORT_ORGANIZATION_INDEPENDENT_ROUTES, ...THREAD_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_SUPPORT_ROUTES, ...OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES, ...FIRM_INVITATION_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATION_ORGANIZATION_INDEPENDENT_ROUTES, ...TEAM_CONFIRM_ORGANIZATION_INDEPENDENT_ROUTES]);
+export const SESSION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([...ORGANIZATION_INDEPENDENT_ROUTES, ...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES, ...INBOX_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES, ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_GIFT_ROUTES, ...BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, ...PLANS_ORGANIZATION_INDEPENDENT_ROUTES, ...CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES, ...PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES, ...OAUTH_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_USAGE_ROUTES, ...OPERATOR_PILOT_ENDING_ROUTES, ...OPERATOR_ALLOCATION_ORPHANS_ROUTES, ...OPERATOR_SUPPORT_METRICS_ROUTES, ...OPERATOR_ACQUISITION_ROUTES, ...OPERATOR_PROVISIONING_ROUTES, ...OPERATOR_PARTNER_ROUTES, ...PARTNER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_REQUEST_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, ...VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_ALLOCATION_HOLD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_ORGANIZATION_INDEPENDENT_ROUTES, ...PAYROLL_ORGANIZATION_INDEPENDENT_ROUTES, ...FORM_101_EMPLOYER_ENDPOINTS, ...TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_RECORD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_OFFICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_FEE_ROUTES, ...CLIENT_TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTING_EXPORT_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_OWNER_ROUTES, ...GENERAL_LEDGER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_SEND_ORGANIZATION_INDEPENDENT_ROUTES, ...REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, ...PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_HOME_ORGANIZATION_INDEPENDENT_ROUTES, ...NOTIFICATION_ORGANIZATION_INDEPENDENT_ROUTES, ...PROMPT_ORGANIZATION_INDEPENDENT_ROUTES, ...MARKETING_ASK_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_REMINDERS_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_DAILY_CHECKIN_ORGANIZATION_INDEPENDENT_ROUTES, ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, ...MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_AI_ORGANIZATION_INDEPENDENT_ROUTES, ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES, ...PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CONSENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_CONSENT_ROUTES, ...MOMENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_MOMENT_ROUTES, ...OPERATOR_PRODUCT_NEWS_ROUTES, ...OPERATOR_MAIL_ROUTES, ...SUPPORT_ORGANIZATION_INDEPENDENT_ROUTES, ...THREAD_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_SUPPORT_ROUTES, ...OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES, ...FIRM_INVITATION_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATION_ORGANIZATION_INDEPENDENT_ROUTES, ...TEAM_CONFIRM_ORGANIZATION_INDEPENDENT_ROUTES]);
 
 /** MUT-434: requests per minute one agent grant may make on /mcp. */
 export const AGENT_REQUESTS_PER_MINUTE = 120;
@@ -1055,7 +1060,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.553.0-mut1391';
+export const API_VERSION = '1.554.0-mut2052';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -2021,8 +2026,12 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', operatorConsentRoutes(deps.store));
   // MUT-1224 (ADR-442): Operator › Moments, the per-moment switch, on the same unguarded store behind the same gate.
   app.route('/', operatorMomentRoutes({ store: deps.store, logger: deps.logger, settings: momentSettings, switches: momentSwitches }));
+  // MUT-2052 (ADR-745): what campaign mail did: the public link door, the daily conversions job, Operator › Mail. Dark while MAIL_LINK_TRACKING is off.
+  const mailEvents = deps.serverEvents ?? loggedServerEvents(deps.logger);
+  const mailTracking = deps.mailLinkTracking ? mailEvents : null;
+  app.route('/', mailMeasurementRoutes({ store: deps.store, settings: sessions, limiter: deps.mailLinkLimiter ?? limiterFor('mailLink', MAIL_LINKS_PER_MINUTE), events: mailEvents, logger: deps.logger, tracking: mailTracking !== null }));
   // MUT-1233: Operator › Product news (draft, preview, Approve, Send), on the same unguarded store behind the same gate.
-  app.route('/', operatorProductNewsRoutes({ store: deps.store, mailer, logger: deps.logger, enabled: deps.productNews?.enabled ?? false, hebrew: deps.productNews?.hebrew ?? false, portalOrigin: sessions.portalOrigin, pepper: sessions.pepper }));
+  app.route('/', operatorProductNewsRoutes({ store: deps.store, mailer, logger: deps.logger, enabled: deps.productNews?.enabled ?? false, hebrew: deps.productNews?.hebrew ?? false, portalOrigin: sessions.portalOrigin, pepper: sessions.pepper, tracking: mailTracking }));
   app.route('/', operatorProvisioningRoutes(deps.store));
   app.route('/', operatorPartnerRoutes({ store: deps.store, settings: sessions, config: partnerProgram, logger: deps.logger }));
   // MUT-735 (ADR-281 §12): the daily usage retention job (/jobs/*, the job token), on the unguarded store.
@@ -2038,7 +2047,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-1230 (ADR-445): the nightly learning job; does nothing while MOMENTS_LEARNING is off.
   app.route('/', momentsLearnJobRoutes({ store: deps.store, logger: deps.logger, settings: momentSettings }));
   // MUT-1233: the monthly product-news send as a job route (the job token); the operator's Send runs the same code. Dark while PRODUCT_NEWS_MAIL is off.
-  app.route('/', productNewsSendRoutes({ store: deps.store, mailer, logger: deps.logger, enabled: deps.productNews?.enabled ?? false, hebrew: deps.productNews?.hebrew ?? false, portalOrigin: sessions.portalOrigin, pepper: sessions.pepper }));
+  app.route('/', productNewsSendRoutes({ store: deps.store, mailer, logger: deps.logger, enabled: deps.productNews?.enabled ?? false, hebrew: deps.productNews?.hebrew ?? false, portalOrigin: sessions.portalOrigin, pepper: sessions.pepper, tracking: mailTracking }));
   // MUT-767 (ADR-300): the daily sweep of unclaimed provisioned accounts, on the unguarded store.
   app.route('/', accountantSweepRoutes({ store: deps.store, mailer, logger: deps.logger, settings: sessions, enabled: deps.accountantProvisioning ?? false, push: deps.push ?? DISABLED_PUSH }));
   // MUT-780 (ADR-351): a signed-in phone's push token.

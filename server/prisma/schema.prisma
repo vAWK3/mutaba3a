@@ -806,6 +806,8 @@ model User {
   momentEvents                 MomentEvent[]
   notificationEvents           NotificationEvent[]
   homeDismissals               HomeDismissal[]
+  /// MUT-2052: the campaign mails sent to the person.
+  mailSends                    MailSend[]
   collectionPushLog            CollectionPushLog?
   /// MUT-1060 (ADR-432): who asked for a books-check run, dismissed or applied a finding (SET NULL when they go).
   booksCheckRunsRequested      BooksCheckRun[]           @relation("BooksCheckRunRequestedBy")
@@ -7291,4 +7293,42 @@ model CollectionPushLog {
   updatedAt DateTime
 
   @@map("collection_push_log")
+}
+
+/// MUT-2052 (epic MUT-2048, ADR-745): one campaign mail that reached one person. No address. Pruned after 13 months.
+model MailSend {
+  /// Derived from the mail, campaign and person, so a retried send carries the same links.
+  id                 String      @id @db.Uuid
+  userId             String      @db.Uuid
+  user               User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The mail's name (`product-news`, `weekly-guide`).
+  mail               String      @db.VarChar(40)
+  /// Which issue of it: a month (`2026-12`) or an ISO week (`2026-W52`).
+  campaign           String      @db.VarChar(60)
+  /// The feature it teaches (a `USED_FEATURES` id); null when a conversion means nothing for it.
+  feature            String?     @db.VarChar(40)
+  locale             String      @db.VarChar(5)
+  sentAt             DateTime
+  convertedAt        DateTime?
+  /// When the 7 days ended without a conversion.
+  conversionClosedAt DateTime?
+  clicks             MailClick[]
+
+  @@index([mail, campaign])
+  @@index([userId, mail])
+  @@index([conversionClosedAt, sentAt])
+  @@map("mail_sends")
+}
+
+/// MUT-2052: a link of a campaign mail its reader opened, once per link.
+model MailClick {
+  sendId   String   @db.Uuid
+  send     MailSend @relation(fields: [sendId], references: [id], onDelete: Cascade)
+  linkId   String   @db.VarChar(20)
+  firstAt  DateTime
+  /// Opened within a minute of the send: a scanner, not counted. A later real click clears it.
+  prefetch Boolean  @default(false)
+
+  @@id([sendId, linkId])
+  @@map("mail_clicks")
 }

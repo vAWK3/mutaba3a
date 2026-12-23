@@ -67,6 +67,7 @@ import { businessIdentityChanged, prismaPartnerEvents } from './prisma-partner-e
 import { prismaMoments } from './prisma-moments.js';
 import { prismaGoalFacts } from './prisma-goal-facts.js';
 import { prismaMomentProfiles } from './prisma-moment-profiles.js';
+import { prismaMailMeasurement } from './prisma-mail-measurement.js';
 import { prismaProductNews } from './prisma-product-news.js';
 import { prismaSupport } from './prisma-support.js';
 import { prismaSecurity } from './prisma-security.js';
@@ -7813,6 +7814,8 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly momentProfiles = prismaMomentProfiles(() => this.prisma);
   /** MUT-1233: the monthly product-news issues. */
   readonly productNews = prismaProductNews(() => this.prisma);
+  /** MUT-2052 (ADR-745): the campaign mails' sends and clicks. */
+  readonly mailMeasurement = prismaMailMeasurement(() => this.prisma);
   readonly support = prismaSupport(() => this.prisma);
   /** MUT-1151 (ADR-420): attack alerts, sign-in devices, failure windows, incidents. */
   readonly security = prismaSecurity(() => this.prisma);
@@ -8678,6 +8681,8 @@ export class PrismaLedgerStore implements LedgerStore {
         // MUT-1112: the person's consent answers (also ON DELETE CASCADE); the anonymous counters stay.
         await tx.consentAnswer.deleteMany({ where: { userId } });
         await tx.consentEvent.deleteMany({ where: { userId } });
+        // MUT-2052: the campaign mails sent to the person; their clicks cascade (also ON DELETE CASCADE).
+        await tx.mailSend.deleteMany({ where: { userId } });
         // MUT-1002 (ADR-188): the daily check-in send log (also ON DELETE CASCADE).
         await tx.dailyCheckinSend.deleteMany({ where: { userId } });
         // MUT-1238 (security review M3): the person's support threads go, and so do the ones opened from their address

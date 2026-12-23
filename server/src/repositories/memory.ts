@@ -69,6 +69,7 @@ import { MemoryClientRecords } from './memory-client-records.js';
 import { FINAL_REJECTION_PREFIX, keyDigestOf } from '../email/key-digest.js';
 import { dealerTypeOf } from '../tax-identity/business-type.js';
 import { MemoryMoments } from './memory-moments.js';
+import { MemoryMailMeasurement } from './memory-mail-measurement.js';
 import { MemoryProductNews } from './memory-product-news.js';
 import { MemorySupport } from './memory-support.js';
 import type { SupportMessageFileRecord } from '../support/records.js';
@@ -9399,6 +9400,12 @@ export class MemoryLedgerStore implements LedgerStore {
     // MUT-2318 (ADR-724): Product news goes only to a yes to marketing_email.
     (person) => marketingMailAllowed(this.consents.answerNow(person.id, MARKETING_EMAIL_ID), person.passwordHash !== null),
   );
+  /** MUT-2052 (ADR-745): the campaign mails' sends and clicks. */
+  readonly mailMeasurement = new MemoryMailMeasurement({
+    has: (userId) => this.people.has(userId),
+    suppressedAt: (userId) => this.emailSuppressions.get(this.people.get(userId)?.email ?? '')?.createdAt ?? null,
+    marketingHistory: (userId) => this.consents.historyOf(userId, MARKETING_EMAIL_ID),
+  });
   readonly momentProfiles: MomentProfileRepository = {
     of: async (userId) => {
       const stored = this.momentProfileMap.get(userId);
@@ -10011,6 +10018,7 @@ export class MemoryLedgerStore implements LedgerStore {
       this.billingInvoices.forgetPerson(userId);
       // MUT-1112: their consent answers go; the anonymous counters stay.
       this.consents.forgetPerson(userId);
+      this.mailMeasurement.forgetPerson(userId);
       // MUT-1238 (M3): their support threads, and the ones asked from their address.
       this.support.forgetPerson(userId, u.email);
       // MUT-1711: a deleted profile's conversations go with it.

@@ -644,6 +644,20 @@ export async function runNewsJob(month: string): Promise<{ status: string; reaso
   return (await res.json()) as { status: string; reason: string | null; sent: number };
 }
 
+/** MUT-2052: sets a campaign's sends back five minutes, past the first minute in which an open is a link scanner's. */
+export function ageMailSends(campaign: string): void {
+  const { container, database } = liveState();
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', `UPDATE mail_sends SET "sentAt" = "sentAt" - interval '5 minutes' WHERE campaign = '${campaign}';`], { stdio: 'ignore' });
+}
+
+/** MUT-2052: a weekly guide on record for the person, whose feature they then used (MUT-2053 sends the real ones). */
+export function seedConvertedGuide(userId: string, campaign: string): void {
+  const { container, database } = liveState();
+  const sql = `INSERT INTO mail_sends (id, "userId", mail, campaign, feature, locale, "sentAt", "convertedAt")
+    VALUES (gen_random_uuid(), '${userId}', 'weekly-guide', '${campaign}', 'portal', 'ar', now() AT TIME ZONE 'UTC' - interval '3 days', now() AT TIME ZONE 'UTC');`;
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+}
+
 // ---- MUT-1374 (epic MUT-1238, ADR-476): the support desk's mail and reply-clock sweep ---------------------------------
 
 /** An account the support desk's alerts reach: the operator mark set in the QA database (a real mark needs a passkey, which these flows don't test). */

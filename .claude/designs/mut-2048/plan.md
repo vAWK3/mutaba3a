@@ -27,7 +27,7 @@ MUT-2052 (now) ─────────────────────�
 | MUT-2385 phone switch | mutaba3a-flutter | sonnet | S | after Basel's pick + 2053 |
 | MUT-2055 template, subjects, order | mini-crm | sonnet | M | after Basel's mail-layout pick; copy to Review Desk |
 
-## Technical decisions (RULES §3; ADR-728 in DECISIONS.md, number re-checked at merge)
+## Technical decisions (RULES §3; ADR-745 in DECISIONS.md, number re-checked at merge)
 
 - **T1 Consent.** Weekly guide sends only when `marketingEmailOn(answers)` (ADR-724) AND `mailWanted(mailPrefs, 'weeklyGuide')`. `weeklyGuide` is a new `MailCategory` (opt-out, absent = on). One-click (RFC 8058) on the guide turns off `weeklyGuide` only; "Stop all marketing mail" on the mail-off page writes `marketing_email` OUT via `setMarketingEmail(… source 'unsubscribe', surface 'email')`. No second catalog consent. Provisioned accounts with no answer get nothing (MUT-2337 consistent).
 - **T2 Order lives in code**, not in an operator editor: `server/src/weekly-guide/catalog.ts` `WEEKLY_GUIDE_ORDER` (ordered entries `{ guideId, usedWhen }`) plus `WEEKLY_GUIDE_APPROVED = false` flipped by MUT-2055 after Basel approves on the Review Desk (same pattern as `EARLIER_MAIL_APPROVED`). Replaces the intake's "operator view: order + approve" (YAGNI: Basel approves once; a change is a code change through review).

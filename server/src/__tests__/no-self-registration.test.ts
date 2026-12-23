@@ -227,6 +227,8 @@ describe('no self-registration route exists (MUT-37)', () => {
       'POST /v1/issuing-device/pair',
       // MUT-615: the opt-out page of a reminder mail category. It switches one category for the person its token names; no account.
       'POST /v1/list-exports/stream', // MUT-2211: the same ticket-gated stream, for the phone
+      // MUT-2052: where a campaign mail's link leads. It records the open; no account.
+      'POST /v1/mail-links/{token}',
       'POST /v1/mail-preferences/accountant-messages',
       'POST /v1/mail-preferences/accountant-messages/unsubscribe',
       'POST /v1/mail-preferences/category',

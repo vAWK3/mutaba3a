@@ -4281,6 +4281,8 @@ export interface LedgerStore {
   momentProfiles: MomentProfileRepository;
   /** MUT-1233: the monthly product-news issues (operator and the send job; never a person's request). */
   productNews: ProductNewsRepository;
+  /** MUT-2052 (ADR-745): what each campaign mail did: sends, clicks, conversions (senders, the /go link, the daily job, the operator). */
+  mailMeasurement: MailMeasurementRepository;
   /** MUT-1240 (epic MUT-1238, ADR-470): the support desk's threads, messages, saved replies and settings. */
   support: SupportRepository;
   /** MUT-434: the OAuth authorization server's clients, requests, grants, codes and tokens. */
@@ -6114,6 +6116,57 @@ export interface ProductNewsRepository {
   sentSince(since: Date): Promise<ProductNewsIssueRecord[]>;
   /** ACTIVE accounts not closing, keyset by user id (after `after`), at most `limit`: every registered person, never-opened ones too. */
   recipientsPage(input: { after: string | null; limit: number }): Promise<ProductNewsRecipient[]>;
+}
+
+/** MUT-2052 (epic MUT-2048, ADR-745): one campaign mail that reached one person. */
+export interface MailSendRecord {
+  id: string;
+  userId: string;
+  /** `product-news`, `weekly-guide`. */
+  mail: string;
+  /** `YYYY-MM` or `YYYY-Www`. */
+  campaign: string;
+  /** A `USED_FEATURES` id; null = no conversion for this mail. */
+  feature: string | null;
+  locale: string;
+  sentAt: Date;
+  convertedAt: Date | null;
+  /** When its days ended without a conversion. */
+  conversionClosedAt: Date | null;
+}
+
+/** One mail and campaign, counted in people. */
+export interface MailCampaignRecord {
+  mail: string;
+  campaign: string;
+  sent: number;
+  bounced: number;
+  clicked: number;
+  converted: number;
+  optedOut: number;
+  lastSentAt: Date;
+}
+
+export interface MailMeasurementRepository {
+  /** False when this id is already recorded, or the person no longer exists. */
+  recordSend(send: Omit<MailSendRecord, 'convertedAt' | 'conversionClosedAt'>): Promise<boolean>;
+  sendOf(id: string): Promise<MailSendRecord | null>;
+  /**
+   * Once per send and link: `new` when this click was written. A counted click takes the place of a `prefetch` one (a
+   * scanner opened the link first, then the person); anything else on the same link is a `repeat`, as is an unknown send.
+   */
+  recordClick(click: { sendId: string; linkId: string; at: Date; prefetch: boolean }): Promise<'new' | 'repeat'>;
+  /** Sends with a feature, neither converted nor closed, by id after `after`, at most `limit`. */
+  openConversions(input: { after: string | null; limit: number }): Promise<MailSendRecord[]>;
+  /** True when this call converted it (an open one only). */
+  markConverted(id: string, at: Date): Promise<boolean>;
+  closeConversion(id: string, at: Date): Promise<void>;
+  /** Every mail and campaign on record, last sent first. Bounces and mail opt-outs count within `windowDays` of each person's own send. */
+  measurement(windowDays: number): Promise<MailCampaignRecord[]>;
+  /** The features `mail` already taught this person (MUT-2053: nobody gets a guide twice). */
+  sentFeatures(userId: string, mail: string): Promise<string[]>;
+  /** Deletes sends before `before`, with their clicks; returns how many sends. */
+  prune(before: Date): Promise<number>;
 }
 
 export interface MomentAggregateRecord {

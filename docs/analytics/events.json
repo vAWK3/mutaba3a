@@ -1,5 +1,5 @@
 {
-  "version": "2.247.0",
+  "version": "2.248.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -3558,6 +3558,35 @@
       "properties": {
         "step": { "type": "enum", "values": ["shown", "accepted", "declined"], "description": "shown = the screen appeared; accepted = the yes was tapped; declined = the no was tapped." },
         "surface": { "type": "enum", "values": ["portal", "ios", "android"], "description": "Where: the portal or the phone (X-App-Platform)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "mail_sent": {
+      "description": "MUT-2052 (epic MUT-2048, ADR-745, contract 2.248.0): a campaign mail was accepted for one person. Only while MAIL_LINK_TRACKING is on, from a production API only (ADR-236); anywhere else it is a log line. No person, address or token.",
+      "properties": {
+        "mail": { "type": "enum", "values": ["product_news", "weekly_guide"], "description": "Which campaign mail." },
+        "campaign": { "type": "integer", "description": "Which issue of it: the month as yyyymm (product_news) or the ISO week as yyyyww (weekly_guide)." },
+        "feature": { "type": "enum", "values": ["scan", "bank_texts", "portal", "accountant_access", "widgets", "malafat", "co_owners", "tax_authority", "claude", "invoicing"], "description": "The feature the mail teaches; absent when it teaches none (product news)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "mail_link_clicked": {
+      "description": "MUT-2052 (epic MUT-2048, ADR-745, contract 2.248.0): a person opened a link of a campaign mail for the first time, a minute or more after it was sent (sooner is a link scanner and is not sent). Only while MAIL_LINK_TRACKING is on, from a production API only (ADR-236); anywhere else it is a log line. No person, address or token.",
+      "properties": {
+        "mail": { "type": "enum", "values": ["product_news", "weekly_guide"], "description": "Which campaign mail." },
+        "campaign": { "type": "integer", "description": "Which issue of it: the month as yyyymm (product_news) or the ISO week as yyyyww (weekly_guide)." },
+        "link": { "type": "integer", "description": "The link's place in the mail, from 1." },
+        "feature": { "type": "enum", "values": ["scan", "bank_texts", "portal", "accountant_access", "widgets", "malafat", "co_owners", "tax_authority", "claude", "invoicing"], "description": "The feature the mail teaches; absent when it teaches none (product news)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "mail_converted": {
+      "description": "MUT-2052 (epic MUT-2048, ADR-745, contract 2.248.0): a person used the feature a campaign mail teaches for the first time within 7 days of it, found by the daily check. Only while MAIL_LINK_TRACKING is on, from a production API only (ADR-236); anywhere else it is a log line. No person, address or token.",
+      "properties": {
+        "mail": { "type": "enum", "values": ["product_news", "weekly_guide"], "description": "Which campaign mail." },
+        "campaign": { "type": "integer", "description": "Which issue of it: the month as yyyymm (product_news) or the ISO week as yyyyww (weekly_guide)." },
+        "feature": { "type": "enum", "values": ["scan", "bank_texts", "portal", "accountant_access", "widgets", "malafat", "co_owners", "tax_authority", "claude", "invoicing"], "description": "The feature the mail teaches." },
+        "days": { "type": "integer", "description": "Whole days from the mail to the check that found it, 0 to 7." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },

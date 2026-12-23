@@ -186,6 +186,8 @@ async function main() {
       ...storeLinkEnv(),
       // MUT-1233: the monthly product-news mail and the job token its job route needs (qa/support/selfService.ts QA_JOB_TOKEN).
       PRODUCT_NEWS_MAIL: 'true',
+      // MUT-2052: tagged links in campaign mail, and what they did (operator.spec.ts mail-measurement).
+      MAIL_LINK_TRACKING: 'true',
       // MUT-1374 (ADR-476): the support desk's person routes, mail and sweep (the job token above).
       SUPPORT_DESK_ENABLED: 'true',
       MUTABA3A_JOB_TOKEN: 'qa-selfservice-job-token-0123456789abcdef',

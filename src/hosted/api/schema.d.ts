@@ -59525,6 +59525,162 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/mail-links/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Where a mail’s link leads (MUT-2052)
+         * @description Public. Answers the portal path to open, always 200: the link’s own path (also when its signature does not hold), or `/` when it is not a path of the portal. A valid link’s first open is recorded once, unless MAIL_LINK_TRACKING is off or the address asks too often. The phone calls it when `/go/<token>` opens the app.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The last part of the mail’s `/go/<token>` link. */
+                    token: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The path to open */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MailLinkTarget"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/v1/mail/conversions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Daily: which campaign mails led to their feature being used (Cloud Scheduler, MUT-2052)
+         * @description For each mail that teaches a feature and is at most 7 days old: converted once the person uses it; older ones are closed. Does nothing while MAIL_LINK_TRACKING is off. Idempotent. Counts only.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The run’s counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MailConversionRun"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description JOBS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What each campaign mail did (MUT-2052)
+         * @description Newest first, one row per mail and campaign of the last 13 months. `clicked` is people, not clicks. `bounced` and `optedOut` are the people whose address bounced or complained, or who stopped marketing mail from a mail, within 7 days of it. Counts only.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The campaigns */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorMailList"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not an operator */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/product-news": {
         parameters: {
             query?: never;
@@ -98183,6 +98339,44 @@ export interface components {
         };
         OperatorMomentSwitchRequest: {
             enabled: boolean;
+        };
+        MailLinkTarget: {
+            /**
+             * @description A path of the portal, with its query and fragment. Always starts with one `/`.
+             * @example /capture
+             */
+            path: string;
+        };
+        MailConversionRun: {
+            /** @description MAIL_LINK_TRACKING: false = nothing was checked. */
+            enabled: boolean;
+            checked: number;
+            converted: number;
+            /** @description Their days ended without a use. */
+            closed: number;
+            /** @description Could not be read; tried again tomorrow. */
+            failed: number;
+        };
+        OperatorMailList: {
+            /** @description MAIL_LINK_TRACKING: false = new mails are not measured. */
+            enabled: boolean;
+            campaigns: {
+                /** @example product-news */
+                mail: string;
+                /**
+                 * @description A month, or an ISO week (`2026-W52`).
+                 * @example 2026-12
+                 */
+                campaign: string;
+                sent: number;
+                bounced: number;
+                /** @description People who opened at least one link. */
+                clicked: number;
+                /** @description People who then used the feature the mail teaches. */
+                converted: number;
+                optedOut: number;
+                lastSentAt: string;
+            }[];
         };
         ProductNewsList: {
             /** @description PRODUCT_NEWS_MAIL: false = Send sends nothing. */

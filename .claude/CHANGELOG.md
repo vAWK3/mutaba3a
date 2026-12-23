@@ -44,6 +44,14 @@
 - Migration mut1640_background_jobs (one table).
 - Files: server/src/background/, server/src/repositories/{prisma,memory}-background-jobs.ts, server/src/fx-history.ts.
 
+## 2026-12-23 - MUT-2052: campaign mail measured: tagged links, sends, clicks, conversions (ADR-745, epic MUT-2048), dark behind `MAIL_LINK_TRACKING`
+- What: product news' links to the portal become `<portal>/go/<token>`; the page asks `POST /v1/mail-links/{token}`, which records a person's first open of each link and answers the page to go to. `mail_sends` and `mail_clicks` keep 13 months, no address. `POST /jobs/v1/mail/conversions` (daily, 06:00) converts a send whose feature was used within 7 days. Operator › Mail (`/operator/mail`, `GET /v1/operator/mail`) shows sent, bounced, clicked, used, unsubscribed per campaign. `/go/*` joins the app's universal links (the phone's half is MUT-2385). API 1.554.0-mut2052, analytics 2.248.0 (`mail_sent`, `mail_link_clicked`, `mail_converted`).
+- Why: nobody could tell whether any mail changed anything. Overrides ADR-446 d2's "no click tracking" for campaign mail only.
+- The operator read is `/v1/operator/mail`, not the plan's `/admin/v1`: the console signs in with a session and `/admin` is closed at the edge (ADR-727).
+- The send id is derived from mail, campaign and person, so a retried mail has the same body under the same provider idempotency key.
+- Migration: mut2052_mail_measurement (two new tables).
+- Files: server/src/{email/mail-links.ts,email/mail-measurement.ts,routes/mail-measurement.ts,product-news/run.ts,repositories/{prisma,memory}-mail-measurement.ts}, src/hosted/pages/{mail-link/MailLinkPage,operator/OperatorMail}.tsx, server/infrastructure/terraform/{main,moments,variables}.tf.
+
 ## 2026-12-23 - MUT-1689: the payroll posting contract for an HR app (ADR-565 d12)
 - What: `docs/contracts/payroll-posting.md`: who posts what, the fields and errors of `payroll.run_summary`, what the accountant and owner see, and how the run and the Salaries expense (MUT-1575) count wages once. A test posts the page's own example, pays the Salaries expense and checks the books.
 - Why: Mthool (MTHOOL-38) builds against it.

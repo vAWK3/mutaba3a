@@ -870,6 +870,12 @@ const envSchema = z.object({
    * work either way. Nothing schedules it: an operator presses Send for a month Basel approved.
    */
   PRODUCT_NEWS_MAIL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-2052 (epic MUT-2048, ADR-745): campaign mail (product news, the weekly guide) carries tagged links, and its sends,
+   * clicks and conversions are recorded for 13 months. Off (the default, until Basel approves the privacy policy's line):
+   * links are plain and nothing is recorded.
+   */
+  MAIL_LINK_TRACKING: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-1233: Hebrew readers get the Hebrew issue text only while this is on (the server's copy of the portal's Hebrew flag); off, they get English. */
   PRODUCT_NEWS_HEBREW: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**

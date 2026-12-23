@@ -272,8 +272,8 @@ export interface PilotEndMailVars {
   offLink: string;
 }
 
-/** MUT-1233: a piece of a product-news paragraph: plain text, or a link's address (read left to right). */
-export type NewsInline = string | { ltr: string };
+/** MUT-1233: a piece of a product-news paragraph: plain text, or a link's address (read left to right). MUT-2052: `href` is the tagged link the address opens, while MAIL_LINK_TRACKING is on. */
+export type NewsInline = string | { ltr: string; href?: string };
 
 /**
  * MUT-1374 (ADR-476, ADR-159 §5 override log): the support mails name a reply-by day and time (Asia/Jerusalem, 24-hour; a

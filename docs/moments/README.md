@@ -158,6 +158,7 @@ that waits for Home never blocks the passkey card behind it.
 
 ## Flags
 
+`MAIL_LINK_TRACKING` (MUT-2052, ADR-745, default off): on, the issue's links to the portal are tagged and measured (Operator › Mail).
 `PRODUCT_NEWS_MAIL` (default off): off = Send mails nothing. `PRODUCT_NEWS_HEBREW` (default off): Hebrew readers get English until on. Neither is in Terraform yet.
 
 `MOMENTS_LADDER_OVERRIDE` (optional JSON, see the ladder). `MOMENTS_ENGINE` (default off): `next` answers what the old rules would (the one feature prompt), `features` on

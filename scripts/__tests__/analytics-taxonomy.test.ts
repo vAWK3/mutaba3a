@@ -499,6 +499,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   // MUT-1391 (epic MUT-432, ADR-746): claude_review_opened (portal, ios, android); home_review_group_opened.group gains claude; moment_shown and moment_answered list push_claude_review (catalog 1.16.0);
   // `serverEvents` documents claude_review_confirmed (rows, profiles, changed_from_suggestion), claude_review_undone and claude_review_expired. The phone's fixture must carry the same bytes (MUT-1393). 2.242.0 is MUT-1456's.
   '2.247.0': '08625e1496605e0bffe75a0e972bc2346899960f756675b11305e069703a3e47',
+  // MUT-2052 (epic MUT-2048): serverEvents mail_sent, mail_link_clicked (link) and mail_converted (days), each with mail, campaign and feature. The phone's fixture must carry the same bytes.
+  '2.248.0': 'd541cd2a797b2d1241ccc8ade7fd1d89f0c4cbc957c4cdd20512e7b8bfa5e706',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

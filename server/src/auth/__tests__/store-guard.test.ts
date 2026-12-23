@@ -349,6 +349,16 @@ describe('STORE_ACCESS', () => {
       'issuingRetention.listClosed',
       'issuingRetention.record',
       'issuingRetention.sweep',
+      // MUT-2052: campaign mail senders, the public /go link, the daily job and Operator › Mail run on the unguarded store.
+      'mailMeasurement.closeConversion',
+      'mailMeasurement.markConverted',
+      'mailMeasurement.measurement',
+      'mailMeasurement.openConversions',
+      'mailMeasurement.prune',
+      'mailMeasurement.recordClick',
+      'mailMeasurement.recordSend',
+      'mailMeasurement.sendOf',
+      'mailMeasurement.sentFeatures',
       // MUT-595: Sign in with Malafat runs on public routes, unguarded.
       'malafatSignIns.claimCallback',
       'malafatSignIns.claimCompletion',
