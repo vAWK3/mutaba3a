@@ -36,6 +36,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertPortFree } from './port-check.mjs';
+import { ensureServerDeps } from './server-deps.mjs';
 
 /** QA_LIVE_API_PORT moves it when another session's dev API holds 8790 (release QA, 2026-11-13). */
 export const API_PORT = Number(process.env.QA_LIVE_API_PORT ?? 8790);
@@ -257,6 +258,7 @@ function ensureDatabase() {
   } catch {
     // Already there: migrate deploy below brings it up to date.
   }
+  ensureServerDeps(ROOT); // MUT-498: a fresh worktree has no server/ install and a stale Prisma client
   execFileSync('npx', ['prisma', 'migrate', 'deploy'], { cwd: path.join(ROOT, 'server'), env: { ...process.env, DATABASE_URL }, stdio: 'inherit' });
 }
 
