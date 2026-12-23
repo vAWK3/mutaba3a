@@ -262,8 +262,8 @@
     },
     "privacyPolicy": {
       "title": "Privacy Policy",
-      "updated": "Last updated December 17, 2026",
-      "updatedIsrael": "Last updated December 17, 2026",
+      "updated": "Last updated December 23, 2026",
+      "updatedIsrael": "Last updated December 23, 2026",
       "intro": "This policy explains what personal information MTB3A collects, why we use it, who receives it, how long we keep it and what rights you have. It covers MTB3A's website, its web portal, whether you sign in or try it on your own device, and its iPhone and Android apps. It is part of our terms of service, and it does not cover any other product.",
       "backLink": "Back to the homepage",
       "scope": {
@@ -288,7 +288,7 @@
       },
       "createAccount": {
         "title": "When you create an account",
-        "body": "While sign-up is open, you can create an account yourself on the hosted portal. You type your email address and we email you a link that works for 24 hours; your account is created only when you open that link and set a password. Until then we keep only your address and the page's language with the link, and we delete them about a week after the link expires. The sign-up and password-recovery forms first run a check with Cloudflare Turnstile to tell people from bots. Turnstile receives your IP address and details about your browser and device, and never what you type into the form. To check that your address can receive email, our servers look up its domain (the part after the @) in public DNS records, and ask the domain's registry, through its public registration records (RDAP), when the domain was registered. Only the domain name is sent in these lookups, never the rest of your address. We don't accept addresses from disposable email services or at domains that can't receive email. We keep the result of these checks (for example, that the address is at a personal email provider) with your account."
+        "body": "While sign-up is open, you can create an account yourself on the hosted portal. You type your email address and we email you a link that works for 24 hours; your account is created only when you open that link and set a password. Until then we keep with the link only your address, the page's language, your answers on the form and, if you came from our website, the visit details described below. We delete them about a week after the link expires. The sign-up and password-recovery forms first run a check with Cloudflare Turnstile to tell people from bots. Turnstile receives your IP address and details about your browser and device, and never what you type into the form. To check that your address can receive email, our servers look up its domain (the part after the @) in public DNS records, and ask the domain's registry, through its public registration records (RDAP), when the domain was registered. Only the domain name is sent in these lookups, never the rest of your address. We don't accept addresses from disposable email services or at domains that can't receive email. We keep the result of these checks (for example, that the address is at a personal email provider) with your account. If you reach sign-up from a link on our website, we keep with your account the kind of page the link was on (for example, a calculator or a help page) and its language, how you reached the website (for example, a search engine, an AI assistant or directly), and the name of our campaign if the link had one. Until you send the form, these details stay only in that browser tab, without cookies. We don't keep the address of the page or of the site you came from."
       },
       "email": {
         "title": "Emails we send",
