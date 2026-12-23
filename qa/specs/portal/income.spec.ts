@@ -1398,7 +1398,7 @@ test('Money received on a profile that issues elsewhere waits in To attach', { t
     await expect(page.getByTestId('due-empty')).toContainText('Nothing attached yet');
     const ways = page.getByTestId('ways-to-attach');
     for (const way of ['Scan', 'Photo', 'File or PDF', 'Forward by email']) await expect(ways).toContainText(way);
-    await expect(ways).toContainText(COPIES_ADDRESS);
+    await expect(ways.getByRole('textbox')).toHaveValue(COPIES_ADDRESS);
   });
 });
 
