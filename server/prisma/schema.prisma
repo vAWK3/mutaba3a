@@ -1395,7 +1395,8 @@ model Project {
   /// MUT-1456 (ADR-475): optional; a project with no customer holds expenses and Received only. Required on a
   /// profile Malafat writes (the route checks).
   customerId     String?       @db.Uuid
-  customer       Customer?     @relation(fields: [customerId], references: [id])
+  /// Restrict (Prisma's default for an optional relation is SetNull): a deleted customer never leaves a matter without one.
+  customer       Customer?     @relation(fields: [customerId], references: [id], onDelete: Restrict)
   name           String
   /// MUT-1456 (ADR-475): the fee currency, set only when the project has a customer and fees; its figures are per currency.
   currency       String?       @db.VarChar(3)

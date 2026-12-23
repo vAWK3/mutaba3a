@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { MemoryLedgerStore } from '../../../../server/src/repositories/memory.js';
 import type { ProjectRecord } from '../../../../server/src/repositories/ports.js';
+import { createLocalApp } from '../createLocalApp.js';
+import { LOCAL_PERSON_EMAIL, mintLocalSession } from '../mintLocalSession.js';
 import { addProjectFields, groupsBecomeProjects, LOCAL_FORMAT_VERSION, migrate, type StoredSnapshot } from '../migrations/index.js';
 
 /**
@@ -11,9 +13,9 @@ import { addProjectFields, groupsBecomeProjects, LOCAL_FORMAT_VERSION, migrate, 
 
 const AT = new Date('2026-12-08T08:00:00.000Z');
 
-async function formatTwentyNine() {
+async function formatTwentyNine(email = 'rana@studio.ps') {
   const store = new MemoryLedgerStore();
-  const { user, personalOrganization: p } = await store.users.create({ email: 'rana@studio.ps', displayName: 'Rana', passwordHash: null, locale: 'ar', personal: { name: 'Personal', slug: 'p-rana', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: AT });
+  const { user, personalOrganization: p } = await store.users.create({ email, displayName: 'Rana', passwordHash: null, locale: 'ar', personal: { name: 'Personal', slug: 'p-rana', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: AT });
   const customer = await store.customers.create({ organizationId: p.id, name: 'Orbit', email: null, phone: null, notes: null }, AT);
   const matter = await store.projects.create({ organizationId: p.id, customerId: customer.id, name: 'Website', currency: 'ILS' }, AT);
   const expense = (occurredOn: string, projectId: string | null = null) =>
@@ -82,5 +84,21 @@ describe('groups become projects (MUT-1456)', () => {
     const page = await store.projects.list(t.orgId, { kind: 'no-customer' }, { limit: 10, cursor: null });
     expect(page.items.map((p) => p.name).sort()).toEqual(['Trip', 'trip (2)']);
     expect(Object.keys(await store.expenseGroups.projectMap(t.orgId)).sort()).toEqual([t.short, t.open].sort());
+  });
+
+  it('answers signed out as the server does: 410 with the map on the group routes, and the project\'s expenses by projectId', async () => {
+    const t = await formatTwentyNine(LOCAL_PERSON_EMAIL);
+    const store = new MemoryLedgerStore();
+    store.restore(migrate(t.snapshot, true));
+    const now = () => AT;
+    const { token } = await mintLocalSession(store, now, 'ar');
+    const app = createLocalApp({ store, now, projectsV2: true });
+    const get = (path: string) => app.fetch(new Request(`http://local${path}`, { headers: { Authorization: `Bearer ${token}`, 'X-Mutaba3a-Profile': t.orgId } }));
+    const gone = await get('/v1/expense-groups');
+    expect(gone.status).toBe(410);
+    const { error } = (await gone.json()) as { error: { code: string; details: { projects: Record<string, string> } } };
+    expect(error.code).toBe('GONE_USE_PROJECTS');
+    const entries = (await (await get(`/v1/expenses?projectId=${error.details.projects[t.short]}`)).json()) as { items: Array<{ id: string }> };
+    expect(entries.items.map((e) => e.id)).toEqual([t.both]);
   });
 });

@@ -149,7 +149,7 @@ if (!url) {
       await exec(`INSERT INTO expense_groups (id, "organizationId", name, "startOn", "endOn", "createdByUserId", "createdAt", "updatedAt") VALUES ('${D}', '${org}', 'TRIP', '2026-11-01', '2026-11-02', '${user}', '${at}', '${at}')`);
       expect(await migrateGroupsToProjects(db)).toEqual({ groups: 1, renamed: 1, joined: 1 });
       expect(await db.$queryRawUnsafe(`SELECT name FROM projects p JOIN mut1456_group_project_map m ON m."projectId" = p.id WHERE m."groupId" = '${D}'`)).toEqual([{ name: 'TRIP (3)' }]);
-      await expect(exec(`INSERT INTO projects (id, "organizationId", name, "updatedAt") VALUES ('${randomUUID()}', '${org}', 'TRIP', '${at}')`)).rejects.toThrow(/projects_no_customer_name_key/);
+      await expect(exec(`INSERT INTO projects (id, "organizationId", name, "updatedAt") VALUES ('${randomUUID()}', '${org}', 'TRIP', '${at}')`)).rejects.toThrow(/23505.*lower\(name\)/s);
       await exec(`INSERT INTO projects (id, "organizationId", "customerId", name, currency, "updatedAt") VALUES ('${randomUUID()}', '${org}', '${cust}', 'Website', 'ILS', '${at}')`);
     });
   });
