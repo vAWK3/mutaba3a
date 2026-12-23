@@ -3857,7 +3857,7 @@
         "fieldReviewer": "Reviewer",
         "fieldTicket": "Ticket",
         "errTitle": "Add a title",
-        "errLink": "Only mtb3a.com links",
+        "errLink": "Only {host} links",
         "errOptions": "2 to 6 options",
         "errPersonal": "Remove client details",
         "send": "Send",

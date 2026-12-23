@@ -12,6 +12,7 @@ import { STATUS_LABEL, latestVersion, liveDecisions, textIn } from '../../review
 import type { OperatorReview, ReviewDecision, ReviewFile, ReviewLocale, ReviewText } from '../../reviews/reviewsApi';
 import { useAddVersion, useCloseReview, useCreateReview, useMeetingAnswer, useOperatorNote, useOperatorReview, useReviewerRoster } from '../../reviews/useOperatorReviews';
 import { StepUpFailureBanner, type useOperatorRun } from '../../operator/OperatorStepUp';
+import { onSite, siteDomain } from '../../reviews/site';
 import { useReviewWrite } from '../../reviews/useReviewWrite';
 import { ReplyComposer } from '../../support/ReplyComposer';
 import '../../support/support.css';
@@ -24,7 +25,6 @@ const OUTCOME: Record<ReviewDecision['outcome'], string> = {
   confirmed: 'hosted.operator.reviews.outcomeConfirmed',
   corrected: 'hosted.operator.reviews.outcomeCorrected',
 };
-const CONTEXT = /^https:\/\/(www\.)?mtb3a\.com(\/|$)/;
 const FILE_TYPES = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'];
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const today = () => new Date().toISOString().slice(0, 10);
@@ -305,7 +305,7 @@ async function factsOf(file: File): Promise<ReviewFile> {
   return { name: file.name.slice(0, 200), mimeType: file.type, sizeBytes: file.size, sha256 };
 }
 
-/** MUT-2271 (ux.md O1): New review. Links only to mtb3a.com; 2 to 6 options on a question; files PDF or image up to 10 MB. */
+/** MUT-2271 (ux.md O1): New review. Links only to our website (siteDomain); 2 to 6 options on a question; files PDF or image up to 10 MB. */
 export function OperatorNewReviewDrawer({ onClose }: { onClose: (id: string | null) => void }) {
   const t = useT();
   const { language } = useLanguage();
@@ -325,11 +325,12 @@ export function OperatorNewReviewDrawer({ onClose }: { onClose: (id: string | nu
   const [tried, setTried] = useState(false);
   const key = useRef(crypto.randomUUID());
   const reviewers = roster.data?.reviewers ?? [];
+  const site = siteDomain();
   const chosen = reviewer || (reviewers.length === 1 ? reviewers[0]!.userId : '');
   const filled = options.map((o) => o.trim()).filter(Boolean);
   const errors = {
     title: !title.trim() ? t('hosted.operator.reviews.errTitle') : null,
-    link: link.trim() && !CONTEXT.test(link.trim()) ? t('hosted.operator.reviews.errLink') : null,
+    link: link.trim() && site && !onSite(link.trim(), site) ? t('hosted.operator.reviews.errLink', { host: site }) : null,
     options: kind === 'question' && filled.length > 0 && (filled.length < 2 || filled.length > 6) ? t('hosted.operator.reviews.errOptions') : null,
     files: files.some((f) => !FILE_TYPES.includes(f.type) || f.size > MAX_FILE_BYTES) || files.length > 10 ? t('hosted.operator.reviews.errFiles') : null,
   };
@@ -413,7 +414,7 @@ export function OperatorNewReviewDrawer({ onClose }: { onClose: (id: string | nu
             )}
           </fieldset>
         )}
-        <Input id="hp-new-review-link" type="url" dir="ltr" label={t('hosted.operator.reviews.fieldLink')} value={link} onChange={(e) => setLink(e.target.value)} error={errors.link ?? (refused === 'contextUrl' ? t('hosted.operator.reviews.errLink') : undefined)} />
+        <Input id="hp-new-review-link" type="url" dir="ltr" label={t('hosted.operator.reviews.fieldLink')} value={link} onChange={(e) => setLink(e.target.value)} error={errors.link ?? (refused === 'contextUrl' ? t('hosted.operator.reviews.errLink', { host: site ?? '' }) : undefined)} />
         <Input id="hp-new-review-ticket" dir="ltr" label={t('hosted.operator.reviews.fieldTicket')} value={ticket} onChange={(e) => setTicket(e.target.value)} />
         <label className="input-label" htmlFor="hp-new-review-files">
           {t('hosted.operator.reviews.fieldFiles')}

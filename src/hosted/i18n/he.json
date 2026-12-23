@@ -3956,7 +3956,7 @@
         "fieldReviewer": "בודק",
         "fieldTicket": "כרטיס",
         "errTitle": "חסרה כותרת",
-        "errLink": "רק קישורים ל-mtb3a.com",
+        "errLink": "רק קישורים ל-{host}",
         "errOptions": "2 עד 6 אפשרויות",
         "errPersonal": "יש להסיר פרטי לקוחות",
         "send": "שליחה",

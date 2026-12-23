@@ -53,6 +53,7 @@ function portal(path: string, routes: Record<string, Handler> = {}) {
 }
 
 beforeEach(() => {
+  vi.stubGlobal('__TERMS_URL__', 'https://site.example/terms');
   localStorage.clear();
   trackPortal.mockClear();
   localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
@@ -102,14 +103,14 @@ describe('Operator › Reviews (MUT-2271)', () => {
     expect(api.calls.find((c) => c.url.pathname.endsWith('/versions'))!.body).toEqual({ body: { en: 'Text one' }, whatChanged: { en: 'Named the form' } });
   });
 
-  it('files a question: a title is required, links only to mtb3a.com, and the event carries the kind', async () => {
+  it('files a question: a title is required, links only to our website, and the event carries the kind', async () => {
     const { api, user } = portal('/operator/reviews?newReview=1');
     const send = await screen.findByRole('button', { name: 'Send' });
     await user.click(send);
     expect(await screen.findByText('Add a title')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Title'), 'Returned cheque');
     await user.type(screen.getByLabelText('Page link'), 'https://example.com/x');
-    expect(screen.getByText('Only mtb3a.com links')).toBeInTheDocument();
+    expect(screen.getByText('Only site.example links')).toBeInTheDocument();
     await user.clear(screen.getByLabelText('Page link'));
     await user.click(screen.getByRole('button', { name: 'Add option' }));
     await user.type(screen.getByLabelText('1'), 'Yes');

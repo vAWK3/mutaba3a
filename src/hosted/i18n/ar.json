@@ -4153,7 +4153,7 @@
         "fieldReviewer": "المراجِع",
         "fieldTicket": "التذكرة",
         "errTitle": "أضف عنوانًا",
-        "errLink": "روابط mtb3a.com فقط",
+        "errLink": "روابط {host} فقط",
         "errOptions": "من 2 إلى 6 خيارات",
         "errPersonal": "احذف بيانات الزبائن",
         "send": "أرسل",
