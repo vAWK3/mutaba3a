@@ -1,3 +1,8 @@
+## 2026-12-23 - MUT-2434: analytics contract 2.251.0 and a QA knob for the Documents zip (epic MUT-1371)
+- What: `receipt_deleted` (portal) and `documents_zip_prepared` (portal, ios, android) join the contract; `period_downloaded.file` gains `documents`. `DOCUMENTS_ZIP_DIRECT_MAX_SECONDS` (default 600) sets the estimate above which a Documents zip goes to the job; QA sets 1 to force `background: true`. Production and staging refuse any other value.
+- Why: events ship in the contract before their emitters; the portal and phone QA flows need the large-zip path with a small period.
+- Files: docs/analytics/events.json, src/hosted/analytics/portalAnalytics.ts, server/src/{config,app,index}.ts, server/src/routes/{documents-zip-job,period-downloads}.ts, server tests.
+
 ## 2026-12-23 - MUT-2054: the portal's Weekly guide switch and its mail-off page (epic MUT-2048)
 - What: You › Notifications nests Weekly guide under Marketing email where the server answers `weeklyGuide` (else the Product news row stays); `/mail-off?mail=weekly-guide` also offers "Stop all marketing mail". Analytics 2.250.0: `mail_prefs_changed` gains `weekly_guide`, `phone_settings` and the phone apps.
 - Why: the weekly guide must be stoppable without losing product news, and all marketing mail stoppable from the mail.
