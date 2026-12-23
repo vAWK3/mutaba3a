@@ -1,3 +1,7 @@
+## 2026-12-23 - MUT-2423: analytics contract 2.240.0, `brand_logo_changed` (phone)
+- What: the phone counts a logo added, replaced, removed or restored on a business (`action`, `place`, `shrunk`). No route changed: the phone uses the existing `/v1/issuer/logo`.
+- Files: docs/analytics/events.json, scripts/__tests__/analytics-taxonomy.test.ts.
+
 ## 2026-12-23 - MUT-1287: general ledger, the four reports (epic MUT-1277), dark behind `GENERAL_LEDGER`
 - What: `…/ledger/reports/{trial-balance,account-card,profit-and-loss,balance-sheet}`, accrual or cash, by period and dimension, as JSON, CSV or PDF (ar, en, he). Server event `gl_report_exported` (contract 2.239.0). API 1.531.0-mut1287. No migration.
 - Files: server/src/general-ledger/{reports,report-files,reader}.ts, routes/general-ledger-reports.ts, repositories.
