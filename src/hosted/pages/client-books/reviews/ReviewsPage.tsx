@@ -48,8 +48,10 @@ function Reviews({ search, setSearch }: { search: ReviewsSearch; setSearch: (nex
   return (
     <div className="hp-settings hp-reviews" data-view={narrow && search.item ? 'group' : 'list'} data-testid="reviews">
       {showList && (
-        <nav className="hp-settings-list" aria-label={t('hosted.reviews.title')}>
-          <h1 className="hp-reviews-title">{t('hosted.reviews.title')}</h1>
+        <aside className="hp-settings-list" aria-labelledby="hp-reviews-title">
+          <h1 id="hp-reviews-title" className="hp-reviews-title">
+            {t('hosted.reviews.title')}
+          </h1>
           <SectionTabs
             label={t('hosted.reviews.title')}
             variant="segmented"
@@ -67,7 +69,7 @@ function Reviews({ search, setSearch }: { search: ReviewsSearch; setSearch: (nex
           >
             {(d) => (history ? <ItemList items={d.items} selected={selected} search={search} /> : <OpenList items={d.items} selected={selected} search={search} />)}
           </QueryView>
-        </nav>
+        </aside>
       )}
       {showPane && (
         <section className="hp-settings-pane hp-reviews-pane" aria-label={t('hosted.reviews.title')}>

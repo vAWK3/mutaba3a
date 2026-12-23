@@ -8,7 +8,7 @@ import { ReviewsStub, reviewFixtures } from '../../support/reviewsStub';
  * review routes are qa/support/reviewsStub.ts, and the operator's actions are its methods (the console is MUT-2271's spec).
  */
 const pane = (page: Page) => page.locator('.hp-reviews-pane');
-const list = (page: Page) => page.getByRole('navigation', { name: 'Reviews' });
+const list = (page: Page) => page.getByRole('complementary', { name: 'Reviews' });
 
 test('The reviewer answers a question with one of its options', { tag: '@portal.review-desk.reviewer-answers-question' }, async ({ page, step }) => {
   const { deposit, cheque } = reviewFixtures();
@@ -66,7 +66,7 @@ test('The reviewer asks for changes, the operator sends version 2, and he approv
     await api.open(page, `/client-books/reviews?item=${allocation.id}`);
     await pane(page).getByRole('button', { name: 'Ask for changes' }).click();
     await pane(page).getByLabel('What should change?').fill('Name the form');
-    await pane(page).getByRole('button', { name: 'Send', exact: true }).click();
+    await pane(page).locator('form', { has: page.getByLabel('What should change?') }).getByRole('button', { name: 'Send', exact: true }).click();
     await expect(page.getByText('Sent', { exact: true })).toBeVisible();
   });
 

@@ -94,7 +94,7 @@ afterEach(() => {
 describe('Reviews (MUT-2270)', () => {
   it('groups Open as To confirm, To answer, To approve and opens the first one; the pill has Reviews', async () => {
     portal('/client-books/reviews?via=email');
-    const list = await screen.findByRole('navigation', { name: 'Reviews' });
+    const list = await screen.findByRole('complementary', { name: 'Reviews' });
     await within(list).findByText('Returned cheque');
     expect(within(list).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['To confirm 1', 'To answer 1', 'To approve 1']);
     expect(await screen.findByText('Yes, on the return date')).toBeInTheDocument();
@@ -113,7 +113,7 @@ describe('Reviews (MUT-2270)', () => {
     expect(sent.body).toEqual({ versionId: V(1), outcome: 'answered', optionKey: 'applied', text: null });
     expect(sent.headers.get('Idempotency-Key')).toBeTruthy();
     expect(events()).toContainEqual(['review_answered', { via: 'options' }]);
-    await waitFor(() => expect(locationOf(router).search).toMatchObject({ item: C }));
+    await waitFor(() => expect(locationOf(router)).toContain(`item=${C}`));
   });
 
   it('keeps Send answer off until there is a pick or text, and Other asks for the answer', async () => {
@@ -166,7 +166,8 @@ describe('Reviews (MUT-2270)', () => {
   it('asks for changes with a required note', async () => {
     const { api, user } = portal(`/client-books/reviews?item=${C}`);
     await user.click(await screen.findByRole('button', { name: 'Ask for changes' }));
-    const send = screen.getByRole('button', { name: 'Send' });
+    const form = screen.getByLabelText('What should change?').closest('form')!;
+    const send = within(form).getByRole('button', { name: 'Send' });
     expect(send).toBeDisabled();
     await user.type(screen.getByLabelText('What should change?'), 'Name the form');
     await user.click(send);
@@ -202,7 +203,7 @@ describe('Reviews (MUT-2270)', () => {
 
   it('sends anyone who is not a reviewer away, with no pill entry', async () => {
     const { router } = portal('/client-books/reviews', { reviewer: false });
-    await waitFor(() => expect(locationOf(router).pathname).not.toBe('/client-books/reviews'));
+    await waitFor(() => expect(locationOf(router)).not.toContain('/client-books/reviews'));
     expect(screen.queryByTestId('desk-pill-reviews')).toBeNull();
   });
 });
