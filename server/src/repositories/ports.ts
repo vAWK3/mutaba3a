@@ -12009,7 +12009,8 @@ export interface PayrollFileRecord extends ScanState {
 /** MUT-1970 (ADR-557): what the partner outbox carries. Ids and a version, never a value. */
 /** MUT-1899 (ADR-662 d5): `customer.changed` and `matter.created` go to Malafat only, for a profile whose money MTB3A owns. */
 /** MUT-1783: `entitlements.changed` carries the version of the profile's entitlements (GET /v1/entitlements). */
-export type PartnerEventType = 'business_identity.changed' | 'customer.changed' | 'matter.created' | 'entitlements.changed';
+/** MUT-1290 (ADR-565 d9): `ledger_event.*` names an event the app itself posted (`entityId`) and carries its version. */
+export type PartnerEventType = 'business_identity.changed' | 'customer.changed' | 'matter.created' | 'entitlements.changed' | 'ledger_event.posted' | 'ledger_event.held' | 'ledger_event.reversed';
 
 export interface PartnerEventRecord {
   /** Orders the feed, per server; an app keeps the last one it handled. */

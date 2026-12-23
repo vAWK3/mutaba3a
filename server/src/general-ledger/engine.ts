@@ -39,6 +39,8 @@ export interface JournalTx {
   /** MUT-1284: debits and credits of these accounts in their lines' original currencies, over all dates. */
   originalTotals(organizationId: string, accountIds: readonly string[]): Promise<OriginalTotal[]>;
   rate(from: Currency, home: Currency, date: string): Promise<PostingRate | null>;
+  /** MUT-1290: how many partner events wait for a mapping. */
+  heldEvents(organizationId: string): Promise<number>;
 }
 
 export interface OriginalTotal {
@@ -63,7 +65,7 @@ export interface SyncResult {
 const RANK = new Map(SOURCE_TYPES.map((type, i) => [type, i]));
 
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 32);
-const choiceKey = (to: AccountChoice) => ('role' in to ? to.role : `${to.map}:${to.key}:${to.paymentAccountKind ?? ''}`);
+const choiceKey = (to: AccountChoice) => ('accountId' in to ? to.accountId : 'role' in to ? to.role : `${to.map}:${to.key}:${to.paymentAccountKind ?? ''}`);
 const dimensionsOf = (line: { dimensions?: LineDimensions | undefined }) => DIMENSION_KEYS.map((key) => line.dimensions?.[key] ?? null);
 
 /**
@@ -87,6 +89,7 @@ const FULL_DIMENSIONS = (dimensions: LineDimensions | undefined): Required<LineD
 type Chart = Pick<ChartSnapshot, 'accounts' | 'mappings'>;
 
 function accountIdOf(chart: Chart, to: AccountChoice): string {
+  if ('accountId' in to) return to.accountId;
   const account = 'role' in to ? chart.accounts.find((a) => a.systemRole === to.role) : resolveAccount(chart, to.map, to.key, to.paymentAccountKind);
   if (!account) throw new Error(`general ledger: no account for ${choiceKey(to)}`);
   return account.id;

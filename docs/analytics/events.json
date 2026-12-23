@@ -1,5 +1,5 @@
 {
-  "version": "2.241.0",
+  "version": "2.242.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -3383,6 +3383,14 @@
         "format": { "type": "enum", "values": ["csv", "pdf"], "description": "The file." },
         "basis": { "type": "enum", "values": ["accrual", "cash"], "description": "The view." },
         "as": { "type": "enum", "values": ["accountant", "bookkeeper"], "description": "Who took it." }
+      }
+    },
+    "gl_partner_event_received": {
+      "description": "MUT-1290 (epic MUT-1277, contract 2.242.0): a connected app posted a business event into a profile's books, or one the books held was posted after the accountant mapped it; sent by the API after the write (GENERAL_LEDGER). A repeat of an event already received sends nothing. Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never an amount, a currency, a name or an id.",
+      "properties": {
+        "provider": { "type": "enum", "values": ["malafat", "mthool", "sondok"], "description": "The app." },
+        "type": { "type": "enum", "values": ["pos_daily_close", "pos_cash_over_short", "card_settlement", "payroll_run_summary"], "description": "The kind of event." },
+        "status": { "type": "enum", "values": ["posted", "held", "released"], "description": "Posted at once, held for a mapping, or held earlier and posted now." }
       }
     },
     "gl_manual_entry_posted": {

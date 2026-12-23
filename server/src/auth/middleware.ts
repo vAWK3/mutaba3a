@@ -450,6 +450,17 @@ export function authenticate(options: AuthenticateOptions): MiddlewareHandler<Ap
 async function authenticateDevice(c: Context<AppEnv>, bearer: string, endpoint: string | null, access: RouteAccess | undefined, options: AuthenticateOptions): Promise<void> {
   if (access && !access.principals.has('device')) throw ledgerPrincipalRefusal(endpoint) ?? principalNotAccepted();
   const { store } = options;
+  const auth = await verifiedDevice(c, bearer, options);
+  c.set('identity', { user: auth.user, session: null });
+  c.set('auth', auth);
+  if (endpoint && c.get('billingGate') === true) await gateSelectedProfile(c, auth, endpoint, store);
+  await store.partnerDevices.touch(auth.device.id, c.get('now')());
+  c.set('storeGuard', deviceStoreGuard(auth.device.scopes));
+}
+
+/** The device token itself: what it stands on, its request rate and the owner's two-step rule. The same on /v1 and the partner door. */
+async function verifiedDevice(c: Context<AppEnv>, bearer: string, options: Pick<AuthenticateOptions, 'store' | 'environment' | 'rateLimiter' | 'devices'> & { sessions: Pick<SessionSettings, 'pepper'> }): Promise<SessionAuth & { device: DeviceIdentity }> {
+  const { store } = options;
   let auth: SessionAuth & { device: DeviceIdentity };
   try {
     auth = await authenticatePartnerDevice(c, bearer, { store, environment: options.environment, pepper: options.sessions.pepper, on: options.devices?.on === true });
@@ -457,16 +468,11 @@ async function authenticateDevice(c: Context<AppEnv>, bearer: string, endpoint: 
     if (err instanceof ApiError) options.devices?.refused(c, String((err.details as { reason?: string } | undefined)?.reason ?? err.code));
     throw err;
   }
-  const now = c.get('now')();
-  await enforceRateLimit(c, options.rateLimiter, `partner-device:${auth.device.id}`, now, 'Too many requests from this device');
+  await enforceRateLimit(c, options.rateLimiter, `partner-device:${auth.device.id}`, c.get('now')(), 'Too many requests from this device');
   if (c.get('twoFactorIssuingGate') === true && !(await store.twoFactor.get(auth.user.id))) {
     throw new ApiError('TWO_FACTOR_SETUP_REQUIRED', 'The owner must turn on two-step sign-in before this device works', { enrolled: false, reason: 'OWNER_TWO_STEP_REQUIRED' });
   }
-  c.set('identity', { user: auth.user, session: null });
-  c.set('auth', auth);
-  if (endpoint && c.get('billingGate') === true) await gateSelectedProfile(c, auth, endpoint, store);
-  await store.partnerDevices.touch(auth.device.id, now);
-  c.set('storeGuard', deviceStoreGuard(auth.device.scopes));
+  return auth;
 }
 
 /**
@@ -1090,18 +1096,24 @@ function sessionExpired(): ApiError {
 }
 
 /** MUT-1970 (ADR-557): what the partner door's business identity routes need to check a bearer credential themselves. */
-export type PartnerBearerOptions = Pick<AuthenticateOptions, 'store' | 'environment' | 'rateLimiter' | 'delegation'>;
+export type PartnerBearerOptions = Pick<AuthenticateOptions, 'store' | 'environment' | 'rateLimiter' | 'delegation' | 'devices'> & { sessions: Pick<SessionSettings, 'pepper'> };
 
 /**
  * MUT-1970 (ADR-557): a bearer on `/partner/v1/{provider}/profiles/{id}/business-identity`, checked by the same rules as
  * on /v1: an org API key, or a delegated token (the person through the partner app). A device session (a person's
- * phone) is not a partner's credential there. Null when the request carries no bearer.
+ * phone) is not a partner's credential there. MUT-1290: a paired partner device is, for the routes that take one; each route
+ * says so by handling `device`. Null when the request carries no bearer.
  */
-export async function partnerBearer(c: Context<AppEnv>, options: PartnerBearerOptions): Promise<{ kind: 'apiKey'; auth: ApiKeyAuth } | { kind: 'delegated'; identity: SessionIdentity } | null> {
+export async function partnerBearer(c: Context<AppEnv>, options: PartnerBearerOptions): Promise<{ kind: 'apiKey'; auth: ApiKeyAuth } | { kind: 'delegated'; identity: SessionIdentity } | { kind: 'device'; auth: SessionAuth & { device: DeviceIdentity } } | null> {
   const bearer = bearerToken(c);
   if (!bearer) return null;
   const full = options as AuthenticateOptions;
   if (isOAuthToken(bearer)) return { kind: 'delegated', identity: await authenticateDelegated(c, bearer, full) };
   if (isDeviceSessionToken(bearer)) throw principalNotAccepted();
+  if (isPartnerDeviceToken(bearer)) {
+    const auth = await verifiedDevice(c, bearer, options);
+    await options.store.partnerDevices.touch(auth.device.id, c.get('now')());
+    return { kind: 'device', auth };
+  }
   return { kind: 'apiKey', auth: await authenticateApiKey(c, bearer, full) };
 }

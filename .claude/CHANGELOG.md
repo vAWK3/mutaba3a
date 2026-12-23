@@ -1,3 +1,10 @@
+## 2026-12-23 - MUT-1290: partner apps post business events into the books (ADR-565, epic MUT-1277), dark behind `GENERAL_LEDGER`
+- What: `POST /partner/v1/{provider}/profiles/{profileId}/ledger/events` (scope `ledger:post`; the app's service token, the profile's API key or a paired device) takes `pos.daily_close`, `pos.cash_over_short`, `card.settlement` and `payroll.run_summary`; `GET …/events/{eventId}` reads the status. One event is one balanced entry, by its own id for ever; an event with an unmapped part is held (202) and posts when the accountant maps it; `supersedes` corrects. Accountants see what waits at `GET …/ledger/held-events`. The change feed carries `ledger_event.posted|held|reversed`. API 1.542.0-mut1290, analytics 2.242.0 (`gl_partner_event_received`).
+- Why: Sondok's day and Mthool's payroll reach the books without anyone typing them, and no app writes a debit or a credit.
+- `partnerBearer()` now takes a paired device's token (the business identity routes refuse it).
+- Migration mut1290_gl_partner_events (one table).
+- Files: server/src/general-ledger/partner-events/, server/src/platform/partner-door.ts, server/src/routes/partner-ledger.ts, server/src/repositories/{prisma,memory}-gl-journal.ts.
+
 ## 2026-12-23 - MUT-1275: a pilot grant can carry a monthly document allowance (ADR-741), API 1.541.0
 - What: `documentsPerMonth` on a pilot grant (create, `PATCH /admin/v1/billing/grants/{grantId}`, `billing:grant --documents-per-month`, `billing:allowance`). While the grant is live the payer's document cap is the greater of the plan's and the allowance.
 - Why: a Sondok pilot restaurant issues hundreds of documents a day and read "at cap" from day 2.

@@ -11282,7 +11282,7 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 
 ## ADR-565: Partner apps post business events, never journal lines, through `/partner/v1/{provider}/profiles/{profileId}/ledger/events` with `ledger:post` and a required Idempotency-Key; status changes go out on the `partner_events` pull feed (MUT-1290, epic MUT-1277; fits ADR-557 and ADR-518; extends MUT-1689), 2026-12-14
 
-**Status:** Proposed (epic-ops planner; not built). Decided (Basel, 2026-12-15): a partner app's service token may post for any profile connected to it (d1); an unmapped role is held until mapped (d5). Still open: no double count with issuing (d6), waiting for the pilot accountant. Built after MUT-1750, MUT-1752 and MUT-1176. (Cleanup 2026-12-15.)
+**Status:** Accepted, built (MUT-1290, 2026-12-23). Decided (Basel, 2026-12-15): a partner app's service token may post for any profile connected to it (d1); an unmapped role is held until mapped (d5). Still open: no double count with issuing (d6), waiting for the pilot accountant. Built after MUT-1750, MUT-1752 and MUT-1176. (Cleanup 2026-12-15.)
 
 **Decision.**
 1. **Door.** `POST /partner/v1/{provider}/profiles/{profileId}/ledger/events`, scope `ledger:post` (declared by ADR-518, enforced here). Credentials: the app's service token *(pending Basel: may post for any profile connected to it)*, the profile's device credential (MUT-1176) or org API key, each through ADR-518's `allowedScopes`. The profile must be a business profile with books open and CONNECTED to that app; otherwise 404 (as ADR-557 d2). Flag `GENERAL_LEDGER` off: 404.
@@ -11297,6 +11297,15 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 7. **Answers.** 201 `{eventId, status: "posted", entryNumber, entryDate}`; 202 held; 409 `PERIOD_CLOSED`; 422 validation (tenders ≠ sales ± over/short); `GET …/ledger/events/{eventId}` reads the status.
 8. **Correction.** A new event with `supersedes: <eventId>` reverses the earlier entry and posts the new one in one transaction; an event is never edited.
 9. **Outbox.** Every status change writes a `partner_events` row (`ledger_event.posted`, `ledger_event.held`, `ledger_event.reversed`; ids and status only, never amounts) served by ADR-557's `GET /partner/v1/{provider}/events?after=`.
+
+10. **As built (MUT-1290, 2026-12-23).**
+    - *Idempotency* is the event's own row (`gl_partner_events`, unique per profile, app and event id), read under the books' lock, not `idempotency_records`: a refusal stores nothing, so an event refused for a closed month may be sent again under its own id once the month reopens. A replay answers what the first call answered, also after a held event posted; `GET` says what is true now.
+    - *Correction.* An event is corrected at most once, by one of the same type; the next correction names the correction. If the correction is held, what it corrects stays in the books until it posts. The reversal is dated the original's day, or today when that month is closed.
+    - *Held* events post when the accountant saves the missing mapping (`PUT …/ledger/mappings/PARTNER_EVENT/{key}`), oldest first; `GET …/ledger/held-events` lists them with the keys they wait for. One whose month closed meanwhile keeps waiting.
+    - *Defaults.* Cash follows the CASH mapping and sales their INCOME_RATE mapping; a card tender goes to card clearing, and a settlement clears the account its Z close used; the card fee goes to 5500; a cash difference goes to uncategorised expenses; gross pay to 5400 and employer costs to 5410. Tips, other tenders and everything payroll leaves owed have none: held.
+    - *Tips* are part of their tender (`tipsMinor`), so a day issued through MTB3A can tell them from document money. Its card money moves from where a card payment is recorded to clearing; when both are one account nothing posts.
+    - *Payroll* takes no free-text label and no employee count.
+    - *Refused, not guessed:* a device needs `ledger:post` by name; a person's delegated token never posts; a profile whose replay still runs is 404.
 
 **Why.** The norm for POS-to-books is a daily summary into clearing accounts with posting rules owned by the books (research: Square, Lightspeed and Toast with Xero); apps that post journal lines drift from the accountant's chart. One door, one idempotency rule and one feed, the same as the business identity door. **Consequences.** Sondok (SONDOK-15 and its POS events) and the HR app (MUT-1689, MTHOOL-38) fix their event shapes against this. Additive: one route family, one table (`gl_partner_events`). **Reversible:** flag off.
 ## ADR-563: Form 101 sent: the owners hear it, with the employee's first name in the line (MUT-1995, epic MUT-1884; extends ADR-548 and ADR-531), 2026-12-14
