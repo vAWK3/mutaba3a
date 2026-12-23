@@ -839,3 +839,24 @@ describe('deploy.sh wires the min-build guard (MUT-471)', () => {
     expect(wrapper).toMatch(/guard_min_build_release/);
   });
 });
+
+describe('tfvars_true: a portal build switch read from the tfvars the release applies (MUT-1513)', () => {
+  const read = (text: string | null, name = 'budget') => {
+    const file = join(dir, 'production.tfvars');
+    if (text !== null) writeFileSync(file, text);
+    return spawnSync('bash', ['-c', `set -euo pipefail; source "${LIB}"; tfvars_true "${file}" ${name}`], { encoding: 'utf8' }).stdout;
+  };
+
+  it('is true only for the switch itself set to true', () => {
+    expect(read('cheques = true\nbudget           = true # MUT-1513\n')).toBe('true');
+    expect(read('budget = false\n')).toBe('false');
+    expect(read('# budget = true\n')).toBe('false');
+    // The Google Cloud spending budget's settings share the prefix.
+    expect(read('budget_amount = 25\nbudget_currency = "GBP"\n')).toBe('false');
+    expect(read(null)).toBe('false');
+  });
+
+  it('is what deploy.sh builds the signed-out portal with', () => {
+    expect(readFileSync(DEPLOY, 'utf8')).toContain('VITE_BUDGET="${VITE_BUDGET:-$(tfvars_true "${TF_DIR}/${TFVARS_FILE}" budget)}"');
+  });
+});

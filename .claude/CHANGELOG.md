@@ -1,3 +1,8 @@
+## 2026-12-23 - MUT-1513: the budget goes on in the next release
+- What: `BUDGET=true` in `server/.env.next-release-flags`. `deploy.sh` builds the signed-out portal with the budget when the tfvars it applies have `budget = true`, so the two cannot differ. One live flow, `portal-selfservice.budget.owner-follows`, on Postgres with the release's own switches.
+- Why: Basel wants it on in the next release (2026-12-23).
+- Files: server/.env.next-release-flags, server/scripts/{deploy.sh,lib/release-guard.sh}, server/src/scripts/__tests__/release-guard.test.ts, qa/{features,specs}/portal-selfservice/budget.*, docs/operations/before-release.md.
+
 ## 2026-12-23 - MUT-1337: a receipt sent from the phone is stored again (never released)
 - Why: MUT-1337 stores source PHONE, but the check on `expense_receipts` (MUT-1073) allowed UPLOAD and EMAIL only, so on Postgres every receipt started from the phone answered 500. The memory store has no check, so only the Postgres tests saw it.
 - Changed: migration `20261223220000_mut1337_receipt_source_phone` widens the check. The store contract covers the source on both stores.
