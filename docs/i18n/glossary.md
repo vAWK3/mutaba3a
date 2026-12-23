@@ -423,6 +423,8 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | tip (P) | Tip | نصيحة | טיפ | common | - | none: product word | ar: تلميح | - | Plural نصائح / טיפים / Tips. |
 | monthly-summary (P) | Monthly summary email | الملخّص الشهري بالبريد | סיכום חודשי בדוא״ל | common | - | none: product word | - | ar: النشرة البريدية · en: Newsletter |  |
 | product-news (P) | Product news | أخبار المنتج | חדשות המוצר | common | - | none: product word | - | - |  |
+| marketing-email (P) | Marketing email | الرسائل التسويقية | דוא״ל שיווקי | common | - | none: product word | - | - | The consent behind product news, offers and the weekly guide (MUT-2054). |
+| weekly-guide (P) | Weekly guide | الدليل الأسبوعي | המדריך השבועי | common | - | none: product word | - | ar: النشرة · en: Newsletter |  |
 | daily-check-in (P) | Daily check-in | سؤال آخر اليوم | שאלה יומית | common | - | none: product word | - | - |  |
 | reply-by (P) | Reply by | الرد حتى | מענה עד | common | - | none: product word | - | en: SLA, Ticket, Case |  |
 | your-questions (P) | Your questions | أسئلتك | השאלות שלכם | common | - | none: product word | he: השאלות שלך | - | D15: plural address. |

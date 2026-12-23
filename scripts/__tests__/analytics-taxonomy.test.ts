@@ -494,6 +494,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.244.0': '31091fa22c0ab78fa2e71edff6a175bb979e7c8310cdd4d6a7304257e4ea2f5e',
   // MUT-2053 (epic MUT-2048): five more features on mail_sent, mail_link_clicked and mail_converted, `weekly_guide` on mail_one_click_unsubscribed. The phone's fixture must carry the same bytes.
   '2.245.0': '4d67666614f91853ccb553e56692d83d23a59b983fe1b04eda526360e43fa136',
+  // MUT-2054 (epic MUT-2048): mail_prefs_changed gains `weekly_guide`, `phone_settings` and the phone; setting_info_opened gains marketing_email and weekly_guide.
+  '2.246.0': '79d552a9cbdf27de3da0ced86ccd0b7e9c7f52ec1ce2f10fb659e9ff4fcef733',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -1002,7 +1004,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       push_permission_result: ['ios', 'android'],
       daily_checkin_opened: ['portal', 'ios', 'android'],
       daily_checkin_setting_changed: ['portal', 'ios', 'android'],
-      mail_prefs_changed: ['portal'],
+      mail_prefs_changed: ['portal', 'ios', 'android'],
       receipt_preview_opened: ['portal'],
       client_documents_opened: ['portal'],
       client_document_previewed: ['portal'],

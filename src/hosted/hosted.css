@@ -3914,6 +3914,9 @@ div.hp-msg-row-main { cursor: default; }
 .hp-info-button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-info-line { margin: 0; padding: 0 var(--space-3) var(--space-3); color: var(--muted); font-size: var(--text-label); }
 .hp-info-toggle .hp-you-row + .hp-you-row { border-top: 0; }
+/* MUT-2054: a switch that depends on the one above it (Weekly guide under Marketing email). */
+.hp-you-child { border-top: 1px solid var(--divider); background: var(--surface-2); }
+.hp-you-child .hp-you-row, .hp-you-child .hp-info-line { padding-inline-start: calc(var(--space-10) + var(--space-1)); }
 .hp-you-row + .hp-info-toggle, .hp-info-toggle + .hp-info-toggle, .hp-info-toggle + .hp-you-row { border-top: 1px solid var(--divider); }
 
 /* MUT-1578: transfer fields and Business details' Bank transfer group. */

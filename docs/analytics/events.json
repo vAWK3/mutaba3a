@@ -1,5 +1,5 @@
 {
-  "version": "2.245.0",
+  "version": "2.246.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1636,12 +1636,12 @@
       }
     },
     "mail_prefs_changed": {
-      "emitters": ["portal"],
-      "description": "MUT-1005 / MUT-615 (MUT-601): a mail category was turned on or off: from You › Notifications, or by the one-click unsubscribe page of a mail. Part of the check-in's opt-out rate. The unsubscribe page counts only on the cookieless instance, like `portal_welcome_choice`.",
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1005 / MUT-615 (MUT-601): a mail category was turned on or off: from You › Notifications (the phone: Settings › Email), or by the one-click unsubscribe page of a mail. MUT-2054 (contract 2.246.0): category `weekly_guide`, and the phone. Part of the check-in's opt-out rate. The unsubscribe page counts only on the cookieless instance, like `portal_welcome_choice`.",
       "properties": {
-        "category": { "type": "enum", "values": ["accountant_notices", "period_notices", "daily_checkin", "monthly_summary"], "description": "Which mail category." },
+        "category": { "type": "enum", "values": ["accountant_notices", "period_notices", "daily_checkin", "monthly_summary", "weekly_guide"], "description": "Which mail category." },
         "state": { "type": "enum", "values": ["on", "off"], "description": "The new state." },
-        "place": { "type": "enum", "values": ["portal_settings", "mail_link"], "description": "Where it was changed." }
+        "place": { "type": "enum", "values": ["portal_settings", "phone_settings", "mail_link"], "description": "Where it was changed." }
       }
     },
     "reminder_opened": {
@@ -2293,7 +2293,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1577 (MUT-1578 pattern): the (i) beside a setting was opened. Once per opening.",
       "properties": {
-        "setting": { "type": "enum", "values": ["usage", "receipt_ai", "tips", "quiet_days", "unclaimed_alerts", "hide_personal"], "description": "Which setting's one-line explanation." }
+        "setting": { "type": "enum", "values": ["usage", "receipt_ai", "tips", "quiet_days", "unclaimed_alerts", "hide_personal", "marketing_email", "weekly_guide"], "description": "Which setting's one-line explanation." }
       }
     },
     "home_view_changed": {
