@@ -33,6 +33,14 @@ type Kind = 'ltr' | 'rtl' | 'auto';
  */
 const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   // MUT-2334: sites added since the last re-baseline. ltr: numbers, codes, phones, emails and currency codes (B); auto: names and file names the person typed (D)
+  'src/hosted/conversations/ThreadBubble.tsx': { auto: 1 }, // MUT-1564: a message's body (D)
+  'src/hosted/inquiries/InquiryDrawer.tsx': { auto: 1 }, // MUT-2439: the record's party (D)
+  'src/hosted/inquiries/RecordQuestionSection.tsx': { auto: 3 }, // MUT-1564 / MUT-2439: typed lines and a file name (D)
+  'src/hosted/pages/client-books/IncomeQuestionPane.tsx': { auto: 1 }, // MUT-1564: the entry's title (D)
+  'src/hosted/components/AddEntriesDrawer.tsx': { auto: 1 }, // MUT-1457: an entry's title (D)
+  'src/hosted/pages/views/ClientProjects.tsx': { auto: 1 }, // MUT-1457: a project's name (D)
+  'src/hosted/pages/views/ProjectPage.tsx': { auto: 1 }, // MUT-1457: a project's name (D)
+  'src/hosted/pages/views/ProjectsList.tsx': { auto: 1 }, // MUT-1457: a project's name (D)
   'src/hosted/components/collections/ChaseCard.tsx': { auto: 2 }, // MUT-2324: an attached paper's file name
   'src/hosted/components/collections/ChasePanes.tsx': { auto: 1, ltr: 1 }, // MUT-2324 / MUT-2389: the chosen file's name; a document's number
   'src/hosted/components/collections/CollectionsNeeds.tsx': { auto: 1 }, // MUT-2324: the customer's name
@@ -101,7 +109,6 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/support/AskDrawer.tsx': { auto: 1, ltr: 3 }, // MUT-1384: the typed message (D); the attached values and the reply email (B)
   'src/hosted/support/ThreadDrawer.tsx': { auto: 1 }, // MUT-1384: a message's body (D); the reply box moved to ReplyComposer (MUT-1712)
   'src/hosted/support/ReplyComposer.tsx': { auto: 1 }, // MUT-1712: the reply box a thread and a conversation share (D)
-  'src/hosted/conversations/ConversationDrawer.tsx': { auto: 1 }, // MUT-1712: a conversation message's body (D)
   'src/hosted/conversations/ConversationListDrawer.tsx': { auto: 2 }, // MUT-1712: the other side's name and the last message (D)
   'src/hosted/conversations/ConversationsTab.tsx': { auto: 1 }, // MUT-1712: a client's name in the accountant's list (D)
   'src/hosted/pages/operator/OperatorSupportThread.tsx': { auto: 2 }, // MUT-1385: a message's body and the reply box, in the person's script (D)

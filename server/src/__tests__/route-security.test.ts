@@ -1100,6 +1100,8 @@ const scopedKeys: string[] = [];
 
 beforeAll(async () => {
   app = createApp({
+    // MUT-1563: the question routes mounted, so they are walked too (dark they answer 404 before authentication).
+    documentInquiries: true,
     // MUT-1443: cheques mounted, so their routes are walked too.
     cheques: true,
     // MUT-1800: supplier credits mounted, so their routes are walked too (dark they answer 404 before authentication).
