@@ -40154,6 +40154,15 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
+                /** @description RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
                 /** @description Not found: no such item, not yours, or the desk is off for you */
                 404: {
                     headers: {
@@ -40290,6 +40299,15 @@ export interface paths {
                 };
                 /** @description Not signed in */
                 401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -40646,6 +40664,15 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
+                /** @description RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
                 /** @description Not found: no such item, not yours, or the desk is off for you */
                 404: {
                     headers: {
@@ -40717,6 +40744,15 @@ export interface paths {
                 };
                 /** @description Not signed in */
                 401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -40798,6 +40834,15 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
+                /** @description RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
                 /** @description Not found: no such item, not yours, or the desk is off for you */
                 404: {
                     headers: {
@@ -40869,6 +40914,15 @@ export interface paths {
                 };
                 /** @description Not signed in */
                 401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -41010,6 +41064,15 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
+                /** @description RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
                 /** @description Not found: no such item, not yours, or the desk is off for you */
                 404: {
                     headers: {
@@ -41052,6 +41115,15 @@ export interface paths {
                 };
                 /** @description Not signed in */
                 401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -95494,6 +95566,8 @@ export interface components {
                 reviewerUserId: string | null;
             })[];
             nextCursor: string | null;
+            /** Format: date-time */
+            stepUpUntil?: string | null;
         };
         OperatorReview: components["schemas"]["ReviewDetail"] & {
             ticketKey: string | null;
@@ -95545,6 +95619,8 @@ export interface components {
                 profile: components["schemas"]["ReviewerProfile"];
                 open: number;
             }[];
+            /** Format: date-time */
+            stepUpUntil: string | null;
         };
         CustomerReminderDraft: {
             customerName: string;
