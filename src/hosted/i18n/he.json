@@ -8358,9 +8358,18 @@
         "monthlySummary": "סיכום חודשי",
         "dailyCheckin": "שאלה יומית",
         "pilotEnd": "סיום הפיילוט",
-        "productNews": "חדשות המוצר"
+        "productNews": "חדשות המוצר",
+        "marketingEmail": "דוא״ל שיווקי",
+        "weeklyGuide": "המדריך השבועי"
       },
       "productNewsSub": "פעם בחודש",
+      "weeklyGuideSub": "בימי ראשון",
+      "info": {
+        "marketingEmail": "חדשות המוצר, מבצעים והמדריך השבועי. כיבוי עוצר את שלושתם.",
+        "weeklyGuide": "אפשרות שעדיין חדשה לכם, בדוא״ל."
+      },
+      "stopAll": "עצירת כל הדוא״ל השיווקי",
+      "allOff": "כל הדוא״ל השיווקי כבוי.",
       "unsubscribed": "הוסר מהרשימה",
       "turnBackOn": "הפעלה מחדש",
       "footer": "הפסקת הודעות הדוא״ל האלה",

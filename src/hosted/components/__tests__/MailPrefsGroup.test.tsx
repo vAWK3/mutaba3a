@@ -5,7 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HostedLanguageProvider, PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { MailPrefsGroup } from '../MailPrefsGroup';
 
-const api = vi.hoisted(() => ({ prefs: vi.fn(), set: vi.fn(), summary: vi.fn(), setSummary: vi.fn() }));
+const api = vi.hoisted(() => ({ prefs: vi.fn(), set: vi.fn(), summary: vi.fn(), setSummary: vi.fn(), track: vi.fn(), info: vi.fn() }));
+vi.mock('../../analytics/portalAnalytics', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../analytics/portalAnalytics')>()), trackPortal: api.track }));
 vi.mock('../../api/client', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../api/client')>();
   return { ...real, api: { ...real.api, mailPrefs: api.prefs, setMailPref: api.set, monthlySummaryMail: api.summary, setMonthlySummaryMail: api.setSummary } };
@@ -89,5 +90,68 @@ describe('MailPrefsGroup', () => {
     wrap('ar');
     expect(await screen.findByRole('switch', { name: 'إشعارات المحاسب' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'البريد' })).toBeInTheDocument();
+  });
+});
+
+/** MUT-2054 (wireframe A): Weekly guide nested under Marketing email. */
+describe('MailPrefsGroup: the weekly guide', () => {
+  const WITH_GUIDE = { ...ALL_ON, weeklyGuide: { on: true } };
+  const marketing = () => screen.findByRole('switch', { name: /^Marketing email/ });
+  const guide = () => screen.queryByRole('switch', { name: /^Weekly guide/ });
+
+  it('nests Weekly guide under Marketing email, and turns it off with its own change and event', async () => {
+    api.prefs.mockResolvedValue(WITH_GUIDE);
+    api.set.mockResolvedValue({ category: 'weeklyGuide', on: false });
+    wrap();
+    await marketing();
+    expect(screen.queryByRole('switch', { name: /^Product news/ })).not.toBeInTheDocument();
+    expect(guide()).toHaveAccessibleName(/Sundays/);
+    await userEvent.click(guide()!);
+    expect(api.set).toHaveBeenCalledWith('weeklyGuide', false);
+    await waitFor(() => expect(guide()).toHaveAttribute('aria-checked', 'false'));
+    expect(guide()).toHaveAccessibleName(/Unsubscribed/);
+    expect(api.track).toHaveBeenCalledWith('mail_prefs_changed', { category: 'weekly_guide', state: 'off', place: 'portal_settings' });
+  });
+
+  it('folds Weekly guide away while Marketing email is off, and brings its value back with it', async () => {
+    api.prefs.mockResolvedValue(WITH_GUIDE);
+    api.set.mockImplementation((category: string, on: boolean) => Promise.resolve({ category, on }));
+    wrap();
+    await userEvent.click(await marketing());
+    expect(api.set).toHaveBeenCalledWith('productNews', false);
+    await waitFor(() => expect(guide()).not.toBeInTheDocument());
+    await userEvent.click(await marketing());
+    await waitFor(() => expect(guide()).toHaveAttribute('aria-checked', 'true'));
+    expect(api.track).not.toHaveBeenCalledWith('mail_prefs_changed', expect.anything());
+  });
+
+  it('a failed save says so and keeps what the server has', async () => {
+    api.prefs.mockResolvedValue(WITH_GUIDE);
+    api.set.mockRejectedValue(new Error('down'));
+    wrap();
+    await marketing();
+    await userEvent.click(guide()!);
+    expect(await screen.findByText('Couldn’t save. Try again.')).toBeInTheDocument();
+    expect(guide()).toHaveAttribute('aria-checked', 'true');
+    expect(api.track).not.toHaveBeenCalledWith('mail_prefs_changed', expect.anything());
+  });
+
+  it('has an (i) on both rows', async () => {
+    api.prefs.mockResolvedValue(WITH_GUIDE);
+    wrap();
+    await marketing();
+    const [first, second] = screen.getAllByRole('button', { name: 'What does this mean?' });
+    await userEvent.click(first!);
+    expect(screen.getByText('Product news, offers and the weekly guide. Off stops all three.')).toBeInTheDocument();
+    await userEvent.click(second!);
+    expect(screen.getByText('A feature that’s new to you, by mail.')).toBeInTheDocument();
+  });
+
+  it('keeps the Product news row when the server answers no weekly guide', async () => {
+    api.prefs.mockResolvedValue({ ...ALL_ON, weeklyGuide: null });
+    wrap();
+    expect(await screen.findByRole('switch', { name: /^Product news/ })).toBeInTheDocument();
+    expect(guide()).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: /^Marketing email/ })).not.toBeInTheDocument();
   });
 });

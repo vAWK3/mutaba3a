@@ -1465,7 +1465,7 @@ export class FakeApi {
   private receiptAi: { on: boolean; offer: boolean; agreed: boolean; cap: { used: number; limit: number; level: string; resetsOn: string; window: 'week' | 'month' } | null; aiRead: Record<string, unknown>; ask: 'start' | 'review' | 'home' | null; missedCount: number } | null;
   private reminders: { rhythm: { kind: string; recordsDueDay: number; setBy: string } | null; previous: Record<string, unknown> | null; accountant: string; askAnswered: boolean; prefs: { kinds: Record<string, boolean>; bestTime: string; daysOff: string[]; tips: boolean; tipsLevel: 'more' | 'normal' | 'fewer' | 'off' } } | null;
   private readonly checkin: { email: boolean; time: string; days: string[]; phones: number; offerDue: boolean; enabled: boolean; timesShown: number } | null;
-  private readonly mailPrefs: { accountantNotices: boolean; periodNotices: boolean; dailyCheckin: boolean; productNews: boolean; monthlySummary: boolean } | null;
+  private readonly mailPrefs: { accountantNotices: boolean; periodNotices: boolean; dailyCheckin: boolean; productNews: boolean; monthlySummary: boolean; weeklyGuide?: boolean } | null;
   private readonly getStarted: { steps: string[]; done: Set<string>; dismissed: boolean } | null;
   /** MUT-611: the feature prompt's guide and the answer the person gave (null = still due). */
   private readonly featurePrompt: { guideId: string | null; answer: string | null; momentId: string; key: string } | null;
@@ -2624,10 +2624,15 @@ export class FakeApi {
     }
     // MUT-615: a reminder mail's mail-off page (restored).
     if (resource === 'mail-preferences' && id === 'category' && method === 'POST' && this.mailPrefs) {
-      const change = (e.body ?? {}) as { token?: string; category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'productNews'; on: boolean };
+      const change = (e.body ?? {}) as { token?: string; category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'productNews' | 'weeklyGuide'; on: boolean };
       if (change.token === 'dead.token') return notFound();
       this.mailPrefs[change.category] = change.on;
-      return json({ category: change.category, on: change.on });
+      return json({ category: change.category, on: change.on, ...(change.category === 'weeklyGuide' ? { marketingEmail: { on: this.mailPrefs.productNews } } : {}) });
+    }
+    // MUT-2054: "Stop all marketing mail" on the weekly guide's mail-off page.
+    if (resource === 'mail-preferences' && id === 'marketing-off' && method === 'POST' && this.mailPrefs) {
+      this.mailPrefs.productNews = false;
+      return json({ on: false });
     }
     // MUT-615: the reminder mail categories and the monthly summary switch (restored).
     if (resource === 'me' && (id === 'mail-prefs' || id === 'monthly-summary-mail')) return this.mailPrefsAnswer(id, method, e.body);
@@ -3249,11 +3254,11 @@ export class FakeApi {
       return json({ on: state.monthlySummary });
     }
     if (method === 'PUT') {
-      const change = body as { category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'productNews'; on: boolean };
+      const change = body as { category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'productNews' | 'weeklyGuide'; on: boolean };
       state[change.category] = change.on;
       return json({ category: change.category, on: change.on });
     }
-    return json({ accountantNotices: { on: state.accountantNotices }, periodNotices: { on: state.periodNotices }, dailyCheckin: { on: state.dailyCheckin }, productNews: { on: state.productNews } });
+    return json({ accountantNotices: { on: state.accountantNotices }, periodNotices: { on: state.periodNotices }, dailyCheckin: { on: state.dailyCheckin }, productNews: { on: state.productNews }, weeklyGuide: state.weeklyGuide === undefined ? null : { on: state.weeklyGuide } });
   }
 
   /** MUT-676: GET /v1/me/get-started and POST …/dismiss. The invoicing step follows the setup the person finishes (details and numbering), never a flag. */

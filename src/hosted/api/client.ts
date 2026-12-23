@@ -1091,7 +1091,7 @@ export async function request<T>(method: Method, path: string, options: RequestO
 type Get<P extends keyof paths> = OkJson<P, 'get'>;
 
 /** One function per operation the portal uses (hosted-portal.md §6, §7.3). */
-export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd' | 'productNews';
+export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd' | 'productNews' | 'weeklyGuide';
 
 export const api = {
   me: (options: { signal?: AbortSignal } = {}) => request<Get<'/v1/me'>>('GET', '/v1/me', { signal: options.signal }),
@@ -1393,6 +1393,8 @@ export const api = {
   setMailPref: (category: MailCategory, on: boolean) => request<Schemas['MailCategoryState']>('PUT', '/v1/me/mail-prefs', { body: { category, on } }),
   /** MUT-615: the mail-off page of a reminder mail category; 404: the link no longer works. */
   categoryMailPreference: (token: string, category: MailCategory, on: boolean) => request<Schemas['MailCategoryState']>('POST', '/v1/mail-preferences/category', { body: { token, category, on } }),
+  /** MUT-2053: "Stop all marketing mail" on the weekly guide's mail-off page; 404: the link no longer works. */
+  marketingOff: (token: string) => request<Schemas['OfferMail']>('POST', '/v1/mail-preferences/marketing-off', { body: { token } }),
   /** MUT-2052: the portal path a campaign mail's `/go/<token>` link leads to; always one, whatever the token. */
   openMailLink: (token: string) => request<Schemas['MailLinkTarget']>('POST', `/v1/mail-links/${encodeURIComponent(token)}`),
   /** ADR-279: the come-back offer's unsubscribe page (promotional mail only). */

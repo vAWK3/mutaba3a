@@ -5641,6 +5641,50 @@
     "personal": "shared"
   },
   {
+    "id": "marketing-email",
+    "en": "Marketing email",
+    "ar": "الرسائل التسويقية",
+    "he": "דוא״ל שיווקי",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Notifications and help",
+    "personal": "shared"
+  },
+  {
+    "id": "weekly-guide",
+    "en": "Weekly guide",
+    "ar": "الدليل الأسبوعي",
+    "he": "המדריך השבועי",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [
+        "Newsletter"
+      ],
+      "ar": [
+        "النشرة"
+      ],
+      "he": []
+    },
+    "section": "Notifications and help",
+    "personal": "shared"
+  },
+  {
     "id": "daily-check-in",
     "en": "Daily check-in",
     "ar": "سؤال آخر اليوم",

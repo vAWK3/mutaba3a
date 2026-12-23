@@ -8678,9 +8678,18 @@
         "monthlySummary": "الملخّص الشهري",
         "dailyCheckin": "سؤال آخر اليوم",
         "pilotEnd": "نهاية التجربة",
-        "productNews": "أخبار المنتج"
+        "productNews": "أخبار المنتج",
+        "marketingEmail": "الرسائل التسويقية",
+        "weeklyGuide": "الدليل الأسبوعي"
       },
       "productNewsSub": "مرة في الشهر",
+      "weeklyGuideSub": "كل أحد",
+      "info": {
+        "marketingEmail": "أخبار المنتج والعروض والدليل الأسبوعي. إيقافها يوقف الثلاثة.",
+        "weeklyGuide": "تصلك بالبريد ميزة جديدة عليك."
+      },
+      "stopAll": "أوقف كل الرسائل التسويقية",
+      "allOff": "أُوقفت كل الرسائل التسويقية.",
       "unsubscribed": "أُلغي من البريد",
       "turnBackOn": "أعِد تشغيله",
       "footer": "لا أريد هذه الرسائل",

@@ -8058,9 +8058,18 @@
         "monthlySummary": "Monthly summary",
         "dailyCheckin": "Daily check-in",
         "pilotEnd": "Pilot ending",
-        "productNews": "Product news"
+        "productNews": "Product news",
+        "marketingEmail": "Marketing email",
+        "weeklyGuide": "Weekly guide"
       },
       "productNewsSub": "Once a month",
+      "weeklyGuideSub": "Sundays",
+      "info": {
+        "marketingEmail": "Product news, offers and the weekly guide. Off stops all three.",
+        "weeklyGuide": "A feature that’s new to you, by mail."
+      },
+      "stopAll": "Stop all marketing mail",
+      "allOff": "All marketing mail is off.",
       "unsubscribed": "Unsubscribed",
       "turnBackOn": "Turn back on",
       "footer": "Stop these emails",

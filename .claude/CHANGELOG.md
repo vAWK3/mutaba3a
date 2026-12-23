@@ -1,3 +1,8 @@
+## 2026-12-23 - MUT-2054: the portal's Weekly guide switch and its mail-off page (epic MUT-2048)
+- What: You › Notifications nests Weekly guide under Marketing email where the server answers `weeklyGuide` (else the Product news row stays); `/mail-off?mail=weekly-guide` also offers "Stop all marketing mail". Analytics 2.250.0: `mail_prefs_changed` gains `weekly_guide`, `phone_settings` and the phone apps.
+- Why: the weekly guide must be stoppable without losing product news, and all marketing mail stoppable from the mail.
+- Files: src/hosted/{components/MailPrefsGroup,pages/mail-off/MailOffPage}.tsx, src/hosted/analytics/mailAnalytics.ts, src/hosted/api/client.ts, src/hosted/i18n/*, docs/analytics/events.json, qa/{features,specs}/portal/mailprefs.*.
+
 ## 2026-12-23 - MUT-2053: the weekly guide mail: one feature the person does not use yet, Sundays (ADR-745, epic MUT-2048), dark behind `WEEKLY_GUIDE_MAIL`
 - What: `POST /jobs/v1/weekly-guide/send` (Sundays 10:00 and 14:00 Jerusalem) mails each owner with a yes to marketing email the next guide about a feature that is on for them and they do not use, once a week and never the same twice. `POST /admin/v1/weekly-guide/send {dryRun}` answers a row per person with the guide or the reason. New mail category `weeklyGuide` with its own one-click, and `POST /v1/mail-preferences/marketing-off` ("Stop all marketing mail"). API 1.555.0-mut2053, analytics 2.249.0 (five more `feature` values, `weekly_guide` on the one-click event).
 - Why: people sign up and never find the features that save them time.
