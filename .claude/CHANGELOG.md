@@ -5,6 +5,12 @@
 - Migration mut1290_gl_partner_events (one table).
 - Files: server/src/general-ledger/partner-events/, server/src/platform/partner-door.ts, server/src/routes/partner-ledger.ts, server/src/repositories/{prisma,memory}-gl-journal.ts.
 
+## 2026-12-23 - MUT-1275: a pilot grant can carry a monthly document allowance (ADR-741), API 1.541.0
+- What: `documentsPerMonth` on a pilot grant (create, `PATCH /admin/v1/billing/grants/{grantId}`, `billing:grant --documents-per-month`, `billing:allowance`). While the grant is live the payer's document cap is the greater of the plan's and the allowance.
+- Why: a Sondok pilot restaurant issues hundreds of documents a day and read "at cap" from day 2.
+- Migration: mut1275_pilot_allowance.
+- Files: server/src/{billing/pilot-allowance.ts,usage/{plan-of,reports}.ts,operator/actions/billingGrants.ts,routes/{admin-billing,billing,billing-gift}.ts,repositories,scripts/users.ts}.
+
 ## 2026-12-23 - MUT-1783: connected apps are told what changed, by signed webhook (ADR-519, epic MUT-1747), dark behind `PARTNER_WEBHOOKS`
 - What: the operator registers an https address for a connection (`POST /admin/v1/integrations/{id}/webhook`; the secret is shown once, the replaced one signs for 24 hours). Every event of the partner outbox goes there, `entitlements.changed` (new) included: `{ id, type, profileId, version, entityId?, at }`, never a value. `MTB3A-Signature: t=…,v1=…` (HMAC-SHA256). Retries after 1, 5, 15 and 60 minutes, then hourly, given up after 72 hours; the operator lists waiting and given-up events and sends one again. API 1.540.0-mut1783.
 - The job `POST /jobs/v1/partner-events/deliver` runs every minute. It reads every connected profile's entitlements first, so a trial that ends is told within a minute though nobody wrote anything. A grant is also sent at once, best effort.

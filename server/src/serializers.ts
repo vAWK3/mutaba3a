@@ -1050,6 +1050,7 @@ export function serializeGrant(g: EntitlementGrantRecord) {
     cohort: g.cohort,
     referredByUserId: g.referredByUserId,
     givenByUserId: g.givenByUserId,
+    documentsPerMonth: g.documentsPerMonth,
   };
 }
 

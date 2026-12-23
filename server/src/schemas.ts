@@ -1,3 +1,4 @@
+import { LIMIT_MAX } from './billing/plan-limits.js';
 import { BUSINESS_TYPES, INCOME_TAX_TRACKS, PROFILE_ACTIVITIES, REGISTRATION_FIELDS } from './tax-identity/business-type.js';
 import { CARD_ACQUIRERS, CARD_DEAL_TYPES } from './repositories/ports.js';
 import { MARKETING_ASK_STEPS } from './prompts/marketing-email-ask.js';
@@ -344,6 +345,8 @@ export const EntitlementGrantSchema = z
     referredByUserId: z.string().uuid().nullable(),
     /** MUT-1352 (ADR-469): the accountant who gave this trial at set-up; null otherwise. Additive since the MUT-1352 API version. */
     givenByUserId: z.string().uuid().nullable(),
+    /** MUT-1275: a pilot's monthly document cap when higher than the plan's; null = the plan's. Additive. */
+    documentsPerMonth: z.number().int().nullable(),
   })
   .openapi('EntitlementGrant');
 
@@ -373,10 +376,18 @@ export const CreateEntitlementGrantRequestSchema = z
     reason: z.string().trim().min(1).max(200),
     expiresAt: z.string().datetime().optional(),
     ...PilotGrantFields,
+    /** MUT-1275: only with `cohort`. */
+    documentsPerMonth: z.number().int().min(1).max(LIMIT_MAX).optional(),
   })
   .strict()
   .refine((b) => [b.userId, b.userEmail, b.organizationId].filter((v) => v !== undefined).length === 1, 'exactly one of userId, userEmail, organizationId')
   .openapi('CreateEntitlementGrantRequest');
+
+/** PATCH /admin/v1/billing/grants/{grantId} (MUT-1275): null returns the pilot to the plan's cap. */
+export const UpdateEntitlementGrantRequestSchema = z
+  .object({ documentsPerMonth: z.number().int().min(1).max(LIMIT_MAX).nullable() })
+  .strict()
+  .openapi('UpdateEntitlementGrantRequest');
 
 export const EntitlementGrantListSchema = z.object({ grants: z.array(EntitlementGrantSchema) }).openapi('EntitlementGrantList');
 export const RevokeEntitlementGrantResponseSchema = z

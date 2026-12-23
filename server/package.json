@@ -77,6 +77,7 @@
     "leads:week": "./scripts/live-admin.sh site-leads",
     "signups:release": "./scripts/live-admin.sh release-pending-signups",
     "billing:grant": "tsx src/scripts/users.ts billing-grant",
+    "billing:allowance": "tsx src/scripts/users.ts billing-allowance",
     "billing:revoke": "tsx src/scripts/users.ts billing-revoke",
     "billing:grants": "tsx src/scripts/users.ts billing-grants",
     "feature:grant": "tsx src/scripts/users.ts feature-grant",

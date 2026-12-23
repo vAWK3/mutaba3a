@@ -910,6 +910,8 @@ export const STORE_ACCESS: StoreAccess = {
     pilotWelcomeSeenOf: 'sessionOnly',
     // MUT-752: the paid-cap rule asks it beside overCapGiftOf, for the payer of the write.
     hasLivePilot: 'sessionOnly',
+    // MUT-1275: read beside it for the payer of the write and of GET /v1/billing.
+    pilotDocumentsAllowanceOf: 'sessionOnly',
     markPilotWelcomeSeen: 'sessionOnly',
     // MUT-777: the tester's own yes (the route passes the session's user); the operator's grant records it on their behalf.
     // MUT-1215: the person's own first sight of the grace's end (the route passes the session's user).
@@ -951,6 +953,7 @@ export const STORE_ACCESS: StoreAccess = {
     createGrant: 'operator',
     revokeGrant: 'operator',
     getGrant: 'operator',
+    setGrantAllowance: 'operator',
     listGrants: 'operator',
     // MUT-1352: an accountant's Change length and desk read; replaceGrant replaces only a trial the same accountant gave.
     replaceGrant: 'provision',
@@ -1836,6 +1839,7 @@ export const DEVICE_STORE_METHODS: Readonly<Partial<Record<PartnerScope, Readonl
     'billing.paidHardCaps',
     'billing.overCapGiftOf',
     'billing.hasLivePilot',
+    'billing.pilotDocumentsAllowanceOf',
     'planLimits.rows',
     // The document read back, with its state (issuing/derive-states.ts).
     'issuing.getById',
@@ -1892,7 +1896,7 @@ export const PROFILE_FEED_READS: ReadonlySet<string> = new Set(['entries.list', 
  * but GET /v1/expenses/vat-period reads it for the one shared profile only, so an accountant with a grant sees the VAT
  * period preset on the client's Bills and Needs receipt. A read; every vatPeriods write stays refused.
  */
-export const ACCOUNTANT_EXTRA_READS: ReadonlySet<string> = new Set([...PROFILE_FEED_READS, 'features.activeFor', 'billing.factsFor', 'billing.ownedBusinessesOf', 'vatPeriods.viewsOf']);
+export const ACCOUNTANT_EXTRA_READS: ReadonlySet<string> = new Set([...PROFILE_FEED_READS, 'features.activeFor', 'billing.factsFor', 'billing.pilotDocumentsAllowanceOf', 'billing.ownedBusinessesOf', 'vatPeriods.viewsOf']);
 
 /**
  * MUT-1651 (ADR-258, D10): reads that return expense ROWS with no receipt behind them. An accountant never gets them:

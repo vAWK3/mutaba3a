@@ -3435,6 +3435,8 @@ export interface EntitlementGrantRecord {
   referredByUserId: string | null;
   /** MUT-1352 (ADR-469): the accountant who gave this trial at set-up (pilot or after); null otherwise or once deleted. */
   givenByUserId: string | null;
+  /** MUT-1275: a pilot's monthly document cap when higher than the plan's; null = the plan's. */
+  documentsPerMonth: number | null;
 }
 
 /** A subscription as coverage sees it: with the paying person (null while the customer is unlinked). */
@@ -3529,6 +3531,8 @@ export interface CreateGrantInput {
   referredByUserId?: string | null | undefined;
   /** MUT-1352: the accountant who gave this trial (needs `expiresAt`: StateConflict TRIAL_NEEDS_EXPIRY; ForeignKeyViolation if unknown). */
   givenByUserId?: string | null | undefined;
+  /** MUT-1275: needs `cohort` (StateConflict ALLOWANCE_NEEDS_PILOT). */
+  documentsPerMonth?: number | null | undefined;
   at: Date;
   /** Written in the same transaction (MUT-358 §2.6: one row per profile the grant reaches). */
   audit: AuditEventInput[];
@@ -3812,6 +3816,8 @@ export interface BillingRepository {
   paidTrialOf(userId: string): Promise<PaidTrialRecord | null>;
   /** MUT-752 (ADR-296 P6): the person holds an unrevoked, unexpired pilot grant (a cohort, not ACCOUNTANT) at `at`. */
   hasLivePilot(userId: string, at: Date): Promise<boolean>;
+  /** MUT-1275: the highest document allowance among the person's live pilot grants at `at`, or null. */
+  pilotDocumentsAllowanceOf(userId: string, at: Date): Promise<number | null>;
   /** MUT-752 (ADR-296): when the person closed the pilot Welcome; null = not yet (or an unknown user). */
   pilotWelcomeSeenOf(userId: string): Promise<Date | null>;
   /** MUT-752: records the Welcome closed (first time only; later calls keep the first date). Null for an unknown user. */
@@ -3878,6 +3884,8 @@ export interface BillingRepository {
   /** Sets revokedAt (never deletes); an already-revoked grant comes back unchanged and `audit` is not written. Null if unknown. */
   revokeGrant(id: string, at: Date, audit: AuditEventInput[]): Promise<{ grant: EntitlementGrantRecord; revoked: boolean } | null>;
   getGrant(id: string): Promise<EntitlementGrantRecord | null>;
+  /** MUT-1275: sets or clears a live pilot grant's allowance; null when there is no unrevoked pilot grant `id`. */
+  setGrantAllowance(id: string, documentsPerMonth: number | null, at: Date, audit: AuditEventInput[]): Promise<EntitlementGrantRecord | null>;
   /**
    * MUT-1352 (ADR-469, plan T7): an accountant's Change length, one transaction. Revokes `revokeId` and creates `input`
    * (with `input.audit`) in its place, only while that grant is unrevoked, unexpired at `input.at` and was given by
