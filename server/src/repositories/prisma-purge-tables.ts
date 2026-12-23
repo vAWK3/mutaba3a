@@ -212,6 +212,8 @@ export const PURGE_PROFILE_TABLES_EXEMPT: Readonly<Record<string, string>> = {
   // its own date, the profile's own rows with the last (ADR-277 as amended 2026-11-25).
   issuer_details: 'kept 7 years, until its last document goes: the business details printed on its issued documents (MUT-644)',
   issued_document_counters: 'kept 7 years, until its last document goes: numbering of the retained documents (MUT-644)',
+  issued_day_closes: 'kept 7 years, until its last document goes: the day closes over its issued documents, INSERT-only (MUT-1274, MUT-644)',
+  issued_day_close_counters: 'kept 7 years, until its last document goes: numbering of the day closes (MUT-1274)',
   issued_documents: 'kept 7 years from each document\'s date: legal records, INSERT-only (MUT-644)',
   issued_document_lines: 'kept 7 years from each document\'s date: legal records, INSERT-only (MUT-644)',
   issued_document_payment_lines: 'kept 7 years from each document\'s date: how a receipt was paid, INSERT-only (MUT-1481, MUT-644)',
@@ -251,7 +253,7 @@ export const RETAINED_ISSUING_DOCUMENT_TABLES = [
 ] as const;
 
 /** The profile's own retained rows, deleted with its last document (or by an erasure, D7). */
-export const RETAINED_ISSUING_PROFILE_TABLES = ['issuer_details', 'issued_document_counters', 'issued_cancellation_counters', 'issuer_logos', 'issuer_sign_images', 'digital_document_consents'] as const;
+export const RETAINED_ISSUING_PROFILE_TABLES = ['issuer_details', 'issued_document_counters', 'issued_cancellation_counters', 'issuer_logos', 'issuer_sign_images', 'digital_document_consents', 'issued_day_closes', 'issued_day_close_counters'] as const;
 
 /** Every retained issuing table: exactly the "kept 7 years" exemptions above (a unit test pins it). */
 export const RETAINED_ISSUING_TABLES = [...RETAINED_ISSUING_DOCUMENT_TABLES.map(([table]) => table), ...RETAINED_ISSUING_PROFILE_TABLES] as const;

@@ -1,3 +1,9 @@
+## 2026-12-23 - MUT-1274: day close, Z and X (ADR-740, epic MUT-1175), API 1.539.0
+- What: `GET/POST /v1/issuing/day-closes[/current|/{id}]` (CSV with Hebrew headers on the list) and the same for a paired device. Numbered per profile, once a business day, never changed. Portal error-code list synced (the GL and device codes were missing).
+- Why: a counter closes its day.
+- Migration: mut1274_day_closes (two new tables, immutability triggers).
+- Files: server/src/{issuing/day-close*.ts,repositories/{prisma-day-closes,memory}.ts,routes/day-closes.ts}.
+
 ## 2026-12-23 - MUT-1782: a connected app switches on what it sells; the operator grants any sold item (ADR-519, epic MUT-1747), dark behind `ENTITLEMENTS_API`
 - What: `PUT|DELETE /v1/entitlements/{key}` with the profile's API key (`entitlements:grant`), the same at `/partner/v1/{provider}/profiles/{profileId}/entitlements/{key}` with the app's service token (the only way to a profile a person owns), and `GET|POST|DELETE /admin/v1/organizations/{id}/entitlements` with `npm run entitlements -- list|grant|end`. An app touches only items it sells (403 `NOT_A_SELLER`) and only its own row; items that come with the plan can't be sold or granted. Audited `entitlement.granted|ended`. API 1.538.0-mut1782.
 - Mthool and Sondok may now hold `entitlements:grant` (MUT-1752's table gave it to Malafat alone): the catalog names them as sellers of their own items.

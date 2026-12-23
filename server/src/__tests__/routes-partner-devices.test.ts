@@ -103,6 +103,25 @@ describe('pair, issue, revoke (AC 1, AC 2)', () => {
     expect((await read(await h.app.request('/v1/receivables', { headers: w.on }))).items).toEqual([expect.objectContaining({ walkIn: true })]);
   });
 
+  it('closes the day and reads the X; a second close is refused, and an ended device closes nothing (MUT-1274)', async () => {
+    const h = make();
+    const w = await shop(h);
+    const d = await device(h, w);
+    expect((await issue(h, d.auth, sale(h))).status).toBe(201);
+    const x = await read(await h.app.request('/v1/issuing-device/day-closes/current', { headers: d.auth }));
+    expect(x).toMatchObject({ number: null, ranges: { RECEIPT: { from: 1, to: 1, count: 1 } } });
+    const close = () => h.app.request('/v1/issuing-device/day-closes', json({ countedCash: '100.00' }, { ...d.auth, ...idem() }));
+    const res = await close();
+    expect(res.status, await res.clone().text()).toBe(201);
+    const z = await read(res);
+    expect(z).toMatchObject({ number: 1, closedByDeviceId: d.id, cash: { expected: '100.00', difference: '0.00' } });
+    expect((await read(await h.app.request(`/v1/issuing-device/day-closes/${z.id}`, { headers: d.auth }))).number).toBe(1);
+    expect((await codeOf(await close())).code).toBe('DAY_ALREADY_CLOSED');
+    expect((await h.store.audit.listByOrganization(w.profileId, 50)).find((e) => e.action === 'issued_day_close.closed')).toMatchObject({ actorType: 'DEVICE', actorId: d.id });
+    await h.app.request(`/v1/profiles/${w.profileId}/devices/${d.id}`, { method: 'DELETE', headers: w.owner.auth });
+    expect((await close()).status).toBe(401);
+  });
+
   it('takes only a sale: another type, an entry, or a number typed by hand is refused, not ignored', async () => {
     const h = make();
     const w = await shop(h);
@@ -228,7 +247,10 @@ describe('what a device reaches (AC 3)', () => {
         if (res.status === 403) expect(['PRINCIPAL_NOT_ACCEPTED', 'LEDGER_ACCOUNTANT_ONLY'], `${method} ${path}`).toContain((await codeOf(res)).code);
       }
     }
-    expect(opened.sort()).toEqual(['GET /v1/entitlements', 'GET /v1/issuing-device/issued-documents/{documentId}', 'GET /v1/issuing-device/me', 'POST /v1/issuing-device/issued-documents']);
+    expect(opened.sort()).toEqual([
+      'GET /v1/entitlements', 'GET /v1/issuing-device/day-closes/current', 'GET /v1/issuing-device/day-closes/{id}', 'GET /v1/issuing-device/issued-documents/{documentId}',
+      'GET /v1/issuing-device/me', 'POST /v1/issuing-device/day-closes', 'POST /v1/issuing-device/issued-documents',
+    ]);
     expect(walked).toBeGreaterThan(300);
     for (const path of ['/admin/v1/organizations', '/partner/v1/SONDOK/events', '/mcp']) expect((await h.app.request(path, { headers: d.auth })).status, path).not.toBe(200);
   });

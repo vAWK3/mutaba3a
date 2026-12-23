@@ -131,6 +131,7 @@ import {
 import { actorNamesOf } from '../issuing/actor-names.js';
 import { withAcceptedEvent } from '../issuing/quote-accept.js';
 import { afterRepeatIssue, assertRepeatIssue, registerRepeatRoutes } from './repeat-schedules.js';
+import { registerDayCloseRoutes, type DayCloseRouteDeps } from './day-closes.js';
 import { percentOfBasisPoints, serializeComposedTotals, serializeDocumentEvent, serializeFx, serializeIssuer } from '../serializers.js';
 import { z } from '@hono/zod-openapi';
 import { amountRangeOf, cappedCount } from '../search/list-search.js';
@@ -2098,6 +2099,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   );
 
   // MUT-1176: a partner app's paired device issues through the same issueOne: one numbering, one allocation, one audit.
+  let dayCloseDevice: DayCloseRouteDeps['device'] = null;
   if (devices) registerDeviceIssuing();
   function registerDeviceIssuing(): void {
     /** The device's profile, if it issues here: the owner's own rule (issuingProfileOf), and never a firm Malafat feeds. */
@@ -2109,6 +2111,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       return organization;
     };
     const deviceErrors = { 401: json('DEVICE_REVOKED or DEVICE_EXPIRED: pair again', ErrorEnvelopeSchema), 403: json('PRINCIPAL_NOT_ACCEPTED; INSUFFICIENT_SCOPE; TWO_FACTOR_SETUP_REQUIRED (the owner turned two-step off)', ErrorEnvelopeSchema) } as const;
+    // MUT-1274: the close and its X, registered with the person's routes below.
+    dayCloseDevice = { profile: deviceIssuingProfile, errors: deviceErrors };
 
     app.openapi(
       createRoute({
@@ -2956,6 +2960,14 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
   // MUT-2008 (ADR-657): repeat schedules, under the same gate.
   registerRepeatRoutes(app, { store, issuingProfile, audit });
   registerDocumentConsentRoutes(app, { store, issuingProfile: (c, access) => issuingProfile(c, access) });
+  // MUT-1274: the day close, set up as issuing itself asks.
+  const assertSetUp = async (c: Context<AppEnv>, organization: Organization) => {
+    if (managedByOf(organization, c.get('malafatFirmIssuing'))) return;
+    const [issuer, setup] = await Promise.all([store.issuing.getIssuer(organization.id), store.issuing.getSetup(organization.id)]);
+    const missing = setupMissing(issuer, setup);
+    if (missing.length > 0) throw new ApiError('CONFLICT', 'Finish the invoicing setup before closing a day', { reason: 'ISSUING_SETUP_INCOMPLETE', missing });
+  };
+  registerDayCloseRoutes(app, { store, issuingProfile, assertSetUp, audit, device: dayCloseDevice });
 
   return app;
 }
