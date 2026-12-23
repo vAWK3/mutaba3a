@@ -950,3 +950,9 @@ A campaign sender (product news today, the weekly guide with MUT-2053) takes `ma
 
 ## MUT-2053 — The weekly guide mail (2026-12-23, ADR-745, dark behind `WEEKLY_GUIDE_MAIL`)
 `server/src/weekly-guide/`: `catalog.ts` (the order, `WEEKLY_GUIDE_APPROVED`, the guides' words), `audience.ts` (who, and which features are on for them), `pick.ts` (the choice, pure), `week.ts` (the ISO week in Israel), `run.ts` (the run). The Sunday job and the operator's run share it; a dry run says per person which guide or why none. "Already uses it" is `ladderOf().used`. To add a guide: an entry in the order with its `usedWhen`, a count in both stores' `ladderUsage` if the signal is new, then `npx vitest run src/weekly-guide -u`. `GET /v1/me/mail-prefs` answers `weeklyGuide: null` while the mail is off or never goes to the person, and the apps hide the switch.
+
+## MUT-2259 — The reviewer's daily mail (2026-12-23, epic MUT-2250, dark)
+The support sweep mails each reviewer once a morning (08:00–09:00 Jerusalem, not Saturday) when something opened since the last mail, or one reminder after 3 days; accountant-notices category.
+
+## MUT-2272 — Review desk scripts and bylines (2026-12-23, epic MUT-2250)
+Agents file and read review items with `scripts/reviews/*.mjs` over the admin API. A help page names its reviewer only from a review-desk approval pulled into `src/content/help/reviews.json`; from `REVIEW_DECISION_CUTOFF` every new entry must carry one.

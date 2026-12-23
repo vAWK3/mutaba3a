@@ -3226,3 +3226,9 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 ## Collections follow-up (MUT-2389)
 - `idempotentWhenKeyed(store, operation)` (`server/src/idempotency.ts`): `idempotent` for a route whose clients may send no key.
 - `captureRowExit` (`src/lib/motion/rowExit.ts`) takes a list row as well as a table row. Read the container ref inside the effect's cleanup, not on mount.
+
+## Review notices (server, MUT-2259)
+`server/src/reviews/notify.ts`: `planNotice` (pure: window, Saturday, once a day, fresh vs reminder) and `runReviewNotices` (per reviewer, template `review-open`, idempotent per day). Reuse the plan shape for any once-a-morning digest.
+
+## Review desk scripts (MUT-2272)
+`scripts/reviews/lib.mjs`: `parseBatch` (markdown batch → items), `mergeApproved` (append-only help review entries from approvals), `slugOf`, `formatAnswers`, `api` (admin token client). `src/content/help/reviewRules.ts` `bylineOf` and `REVIEW_DECISION_CUTOFF`.
