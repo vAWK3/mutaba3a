@@ -68419,7 +68419,7 @@ paths:
       tags:
         - Expenses
       summary: "Start a receipt upload: a PENDING_UPLOAD receipt and a short-lived signed PUT URL"
-      description: PDF, JPEG or PNG up to 10 MB; at most 10 per expense. PUT the bytes to upload.url with upload.headers, then POST …/receipts/{receiptId}/complete. The object key never contains the filename.
+      description: PDF, JPEG or PNG up to 10 MB; at most 10 per expense. PUT the bytes to upload.url with upload.headers, then POST …/receipts/{receiptId}/complete. The object key never contains the filename. 429 (Retry-After) when this person starts too many uploads in a minute, or reason TOO_MANY_PENDING_UPLOADS when the profile already holds too many unfinished ones (MUT-818); either leaves the Idempotency-Key free, so the same request can be sent again with it.
       security:
         - session: []
         - deviceSession: []

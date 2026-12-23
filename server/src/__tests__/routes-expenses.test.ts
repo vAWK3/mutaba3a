@@ -6,6 +6,7 @@ import { SCOPES } from '../auth/scopes.js';
 import { GENERAL_PRESET, LAW_FIRM_PRESET, PERSONAL_PRESET } from '../expenses/presets.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
+import { MAX_PENDING_LIBRARY_UPLOADS } from '../routes/receipts.js';
 import { provisionUser } from './helpers/provision.js';
 import { scanAll } from '../attachments/__tests__/scan-support.js';
 
@@ -21,7 +22,7 @@ const COOKIE = '__Host-mut_session';
 const SAME_ORIGIN = { origin: 'http://localhost' };
 const TTL = 600;
 
-function harness(opts: { bucket?: boolean; receiptsLibrary?: boolean } = {}) {
+function harness(opts: { bucket?: boolean; receiptsLibrary?: boolean; uploadsPerMinute?: number } = {}) {
   const store = new MemoryLedgerStore();
   const storage = new MemoryAttachmentStorage();
   const clock = { now: new Date('2026-10-20T09:00:00Z') };
@@ -36,6 +37,7 @@ function harness(opts: { bucket?: boolean; receiptsLibrary?: boolean } = {}) {
     attachments: opts.bucket === false ? null : storage,
     attachmentUrlTtlSeconds: TTL,
     receiptsLibrary: opts.receiptsLibrary ?? true,
+    ...(opts.uploadsPerMinute === undefined ? {} : { receiptUploadLimiter: new SlidingWindowRateLimiter(opts.uploadsPerMinute) }),
     sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 120, absoluteHours: 12, secureCookie: true, trustedProxyHops: 1 },
   });
   return { app, store, storage, clock };
@@ -76,7 +78,7 @@ async function partner(h: Harness, organizationIds: string[], locale: 'en' | 'ar
   return { as, asDevice, userId: created.user.id as string, personalProfileId: created.personalProfile.id as string };
 }
 
-async function setup(opts: { bucket?: boolean; locale?: 'en' | 'ar'; receiptsLibrary?: boolean } = {}) {
+async function setup(opts: { bucket?: boolean; locale?: 'en' | 'ar'; receiptsLibrary?: boolean; uploadsPerMinute?: number } = {}) {
   const h = harness(opts);
   const a = await firm(h, { malafat: true });
   const b = await firm(h, { malafat: false });
@@ -793,6 +795,36 @@ describe('expense receipts', () => {
     expect(download).toMatchObject({ filename: 'receipt.pdf', mimeType: 'application/pdf' });
     expect((await h.app.request(`/v1/expenses/${e.id}/receipts/${receipt.id}`, { method: 'DELETE', headers: p.as(a.org.id) })).status).toBe(204);
     expect(h.storage.removed).toContain(receipt.storageKey);
+    expect((await read(await h.app.request(`/v1/expenses/${e.id}`, { headers: p.as(a.org.id) }))).receipts).toEqual([]);
+  });
+
+  it('MUT-818: starting an upload on an expense has the library\'s per-person budget: 429 with Retry-After, the Idempotency-Key left free', async () => {
+    const { h, a, p, create } = await setup({ uploadsPerMinute: 2 });
+    const e = await read(await create({}));
+    const file = { filename: 'r.pdf', mimeType: 'application/pdf', sizeBytes: 10 };
+    for (let i = 0; i < 2; i++) expect((await h.app.request(`/v1/expenses/${e.id}/receipts`, json(file, { ...p.as(a.org.id), ...idem() }))).status).toBe(201);
+    const key = idem();
+    const limited = await h.app.request(`/v1/expenses/${e.id}/receipts`, json(file, { ...p.as(a.org.id), ...key }));
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get('retry-after')).toBeTruthy();
+    expect((await read(limited)).error.code).toBe('RATE_LIMITED');
+    // Nothing was written, so after the window the same key goes through (not a replay of the 429).
+    h.clock.now = new Date(h.clock.now.getTime() + 61_000);
+    const retried = await h.app.request(`/v1/expenses/${e.id}/receipts`, json(file, { ...p.as(a.org.id), ...key }));
+    expect(retried.status).toBe(201);
+    expect(retried.headers.get('idempotent-replayed')).toBeNull();
+  });
+
+  it('MUT-818: a profile already holding the pending cap gets 429 TOO_MANY_PENDING_UPLOADS on an expense too, and nothing is written', async () => {
+    const { h, a, p, create } = await setup();
+    const e = await read(await create({}));
+    const file = { filename: 'r.pdf', mimeType: 'application/pdf', sizeBytes: 10 };
+    for (let i = 0; i < MAX_PENDING_LIBRARY_UPLOADS; i++) {
+      await h.store.expenseReceipts.create({ organizationId: a.org.id, expenseId: null, filename: 'p.pdf', mimeType: 'application/pdf', sizeBytes: 10, receivedOn: '2026-10-20', uploadedByUserId: p.userId, requestId: null }, h.clock.now);
+    }
+    const refused = await h.app.request(`/v1/expenses/${e.id}/receipts`, json(file, { ...p.as(a.org.id), ...idem() }));
+    expect(refused.status).toBe(429);
+    expect((await read(refused)).error.details.reason).toBe('TOO_MANY_PENDING_UPLOADS');
     expect((await read(await h.app.request(`/v1/expenses/${e.id}`, { headers: p.as(a.org.id) }))).receipts).toEqual([]);
   });
 
