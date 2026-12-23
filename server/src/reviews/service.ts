@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { LedgerStore } from '../repositories/ports.js';
-import type { LocalizedText, NewReviewEvent, ReviewerProfileRecord, ReviewerPublic, ReviewItemState, ReviewLocale, ReviewRefusal, ReviewTransactResult, ReviewVersionFile } from './records.js';
+import type { LocalizedText, NewReviewEvent, ReviewerProfileRecord, ReviewerPublic, ReviewItemState, ReviewLocale, ReviewRefusal, ReviewTransactResult } from './records.js';
 import {
   addVersionRule,
   buildVersion,
@@ -15,6 +15,7 @@ import {
   type DecideInput,
   type NewItemInput,
   type ReviewActor,
+  type ReviewFileInput,
 } from './rules.js';
 
 /**
@@ -85,7 +86,7 @@ export async function createReview(deps: ReviewDeps, input: CreateReviewInput, a
   return { ok: true, value: null, state };
 }
 
-export async function addVersion(deps: ReviewDeps, itemId: string, input: { body: unknown; whatChanged: unknown; files?: ReviewVersionFile[] | undefined; send?: boolean | undefined }, actor: ReviewActor) {
+export async function addVersion(deps: ReviewDeps, itemId: string, input: { body: unknown; whatChanged: unknown; files?: ReviewFileInput[] | undefined; send?: boolean | undefined }, actor: ReviewActor) {
   const newId = idOf(deps);
   return resultOf(await deps.store.reviewDesk.transact(itemId, addVersionRule({ ...input, send: input.send ?? true, versionId: newId(), eventIds: [newId(), newId()], actor, at: deps.now() })));
 }
