@@ -3655,6 +3655,14 @@ export class MemoryLedgerStore implements LedgerStore {
     }
     const capped = this.documentCapRefusal(input, at);
     if (capped) return capped;
+    // MUT-1452: nothing dated in a closed month, checked before the number is taken.
+    const dated = ledgerPlan(input, 0);
+    this.assertOpenMonths(organizationId, [
+      dated.receivable && !fromReceivable ? dated.receivable.postingDate : null,
+      ...(fromPayment || input.fromBundle ? [] : dated.payments.map((p) => p.receivedOn)),
+      dated.credit?.effectiveDate,
+      input.paidPart?.mode === 'REFUND' ? input.paidPart.refundedOn : null,
+    ]);
     // Every check passed: from here on nothing refuses, so the number is never wasted.
     const number = this.takeIssuedNumber(input);
     const plan = ledgerPlan(input, number);
@@ -6253,6 +6261,7 @@ export class MemoryLedgerStore implements LedgerStore {
       // Nothing is written before every check passes, so `stale` leaves the ledger exactly as it was.
       const moved = a.version !== input.expectedVersion || a.status !== 'ACTIVE' || this.receivablesMoved(organizationId, input.receivables) || ![...input.installmentUpdates, ...input.voids].every((u) => unbilledAt(u.id, u.expectedVersion));
       if (moved || input.credits.some((c) => { const r = this.recs.get(c.receivableId); return !r || r.status !== 'OPEN' || c.amountMinor > outstanding(r); })) return { kind: 'stale' };
+      if (input.credits.length > 0) this.assertOpenMonths(organizationId, [input.credit.effectiveDate]);
       for (const u of input.installmentUpdates) Object.assign(this.insts.get(u.id)!, { amountMinor: u.amountMinor, netMinor: u.netMinor, vatMinor: u.vatMinor, grossMinor: u.grossMinor, version: u.expectedVersion + 1 });
       for (const v of input.voids) Object.assign(this.insts.get(v.id)!, { voidedAt: at, version: v.expectedVersion + 1 });
       const credits = input.credits.map((c) => {
@@ -6274,6 +6283,8 @@ export class MemoryLedgerStore implements LedgerStore {
       const a = this.agrs.get(agreementId);
       if (!a || a.organizationId !== organizationId) return { kind: 'not_found' };
       if (!this.correctable(a, input)) return { kind: 'stale' };
+      // MUT-1452: each credit keeps its Owed's own date, and each repost is a new Owed: none in a closed month.
+      this.assertOpenMonths(organizationId, [...input.credits.map((c) => c.effectiveDate), ...input.newInstallments.map((i) => i.post?.postingDate)]);
       const before = new Map(input.receivables.map((r) => [r.id, this.recs.get(r.id)!.status]));
       // New lines, then their posts in posting-date order (the counter before any old line is touched), a millisecond
       // after the credits so the statement reads old charge, credit, repost on the shared date (D5 B).
@@ -6404,6 +6415,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const receivable = replaced?.receivableId ? this.recs.get(replaced.receivableId) : undefined;
       // Nothing is written before this check, so a refusal leaves the ledger exactly as it was.
       if (receivable && (receivable.paidMinor > 0n || receivable.creditedMinor > 0n)) return { kind: 'has_payments', receivableId: receivable.id };
+      if (receivable) this.assertOpenMonths(organizationId, [input.credit.effectiveDate]);
       let credit: CreditRecord | null = null;
       if (receivable) {
         credit = { id: randomUUID(), organizationId, receivableId: receivable.id, amountMinor: receivable.grossMinor, netMinor: receivable.netMinor, vatMinor: receivable.vatMinor, reasonCode: null, ...input.credit, createdAt: at };
@@ -6527,6 +6539,7 @@ export class MemoryLedgerStore implements LedgerStore {
       // MUT-568 (review fix 2): a document's Owed is corrected only by a credit note.
       if (!r || r.organizationId !== organizationId || r.deletedAt || r.origin === 'ISSUED_DOCUMENT') return null;
       if (r.status !== 'OPEN' || input.amountMinor > outstanding(r)) throw new InsufficientCapacity(receivableId);
+      this.assertOpenMonths(organizationId, [input.effectiveDate]);
       const credit: CreditRecord = { id: randomUUID(), organizationId, receivableId, ...input, reasonCode: input.reasonCode ?? null, createdAt: at };
       // MUT-456: the audit rows are built before anything is written, so a throw leaves nothing behind (as Postgres's rollback).
       const after: ReceivableRecord = { ...r, creditedMinor: r.creditedMinor + input.amountMinor };
@@ -6544,6 +6557,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (!r || r.organizationId !== organizationId || r.deletedAt) return { kind: 'not_found' as const };
       const rest = outstanding(r);
       if (r.status !== 'OPEN' || rest <= 0n) return { kind: 'nothing_outstanding' as const };
+      this.assertOpenMonths(organizationId, [input.date]);
       const after: ReceivableRecord = { ...r, writtenOffMinor: (r.writtenOffMinor ?? 0n) + rest, writtenOffOn: input.date, writtenOffAt: at, writeOffReason: input.reason };
       settle(after);
       const audit = options?.auditFor?.({ receivable: { ...after }, writtenOffMinor: rest }) ?? [];
@@ -6556,6 +6570,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (!r || r.organizationId !== organizationId || r.deletedAt) return { kind: 'not_found' as const };
       const held = r.writtenOffMinor ?? 0n;
       if (held <= 0n) return { kind: 'not_written_off' as const };
+      this.assertOpenMonths(organizationId, [r.writtenOffOn]);
       const reopened = input.amountMinor === null || input.amountMinor > held ? held : input.amountMinor;
       const left = held - reopened;
       const after: ReceivableRecord = { ...r, writtenOffMinor: left, ...(left === 0n ? { writtenOffOn: null, writtenOffAt: null, writeOffReason: null } : {}) };
@@ -6654,6 +6669,7 @@ export class MemoryLedgerStore implements LedgerStore {
     softDeleteAdjustment: async (organizationId, id, at) => {
       const r = this.recs.get(id);
       if (!r || r.organizationId !== organizationId) return null;
+      if (!r.deletedAt) this.assertOpenMonths(organizationId, [r.postingDate]);
       // Mirrors the Prisma WHERE clause: money on the row refuses the void, and the undeleted record says so.
       if (!r.deletedAt && r.paidMinor === 0n && r.creditedMinor === 0n && r.origin !== 'ISSUED_DOCUMENT') r.deletedAt = at;
       return { ...r };
@@ -6662,6 +6678,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const r = this.recs.get(id);
       if (!r || r.organizationId !== organizationId || r.origin !== 'ADJUSTMENT' || (!anyMaker && r.createdByUserId !== userId) || r.deletedAt) return { kind: 'not_found' };
       if (r.version !== expectedVersion) return { kind: 'stale', record: { ...r } };
+      this.assertOpenMonths(organizationId, [r.postingDate, postingDate]);
       Object.assign(r, { postingDate, ...(dueDate ? { dueDate } : {}), version: r.version + 1 });
       return { kind: 'updated', record: { ...r } };
     },
@@ -6681,6 +6698,7 @@ export class MemoryLedgerStore implements LedgerStore {
         this.assertPaymentRefs(input);
         for (const a of input.allocations) total.set(a.receivableId, (total.get(a.receivableId) ?? 0n) + a.amountMinor);
       }
+      for (const input of inputs) this.assertOpenMonths(input.organizationId, [input.receivedOn]);
       const organizationId = inputs[0]?.organizationId;
       if (organizationId) this.assertCapacity(organizationId, [...total].map(([receivableId, amountMinor]) => ({ receivableId, amountMinor })));
       return inputs.map((input, i) => this.insertPayment(input, new Date(at.getTime() + i)));
@@ -6749,6 +6767,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const payment = this.pays.get(paymentId);
       if (!payment || payment.organizationId !== organizationId) return null;
       if (payment.status === 'REVERSED') return { payment: { ...payment }, changed: false, allocationsUndone: 0 };
+      this.assertOpenMonths(organizationId, [payment.receivedOn]);
       if (this.hasRefundSource(paymentId)) throw new StateConflict('payment', 'PAYMENT_HAS_REFUND');
       // MUT-456: counted and audited in the same synchronous step as the reversal; the rows are built before any write.
       const allocationsUndone = [...this.allocs.values()].filter((a) => a.paymentId === paymentId && !a.releasedAt).length;
@@ -6768,6 +6787,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const input: CreatePaymentInput = { ...replacement, replacesPaymentId: paymentId };
       this.assertPaymentRefs(input);
       this.assertCapacity(organizationId, input.allocations, this.releasedBy(paymentId));
+      this.assertOpenMonths(organizationId, [payment.receivedOn, input.receivedOn]);
       this.reverseNow(payment, reason, reasonCode, at);
       const created = this.insertPayment(input, new Date(at.getTime() + 1));
       return { reversed: { ...payment }, ...created };
@@ -6808,6 +6828,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (!p || p.organizationId !== organizationId || p.origin !== 'CAPTURE' || p.createdByUserId !== userId) return { result: 'not-found', payment: null };
       if (p.status === 'REVERSED') return { result: p.reversalReason === CAPTURE_UNDO_REASON ? 'already-reversed' : 'reversed-elsewhere', payment: { ...p } };
       if (p.allocatedMinor > 0n) return { result: 'allocated', payment: { ...p } };
+      this.assertOpenMonths(organizationId, [p.receivedOn]);
       Object.assign(p, { status: 'REVERSED', reversedAt: at, reversalReason: CAPTURE_UNDO_REASON, version: p.version + 1, updatedAt: at });
       return { result: 'reversed', payment: { ...p } };
     },
@@ -6815,6 +6836,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const p = this.pays.get(paymentId);
       if (!p || p.organizationId !== organizationId || (!anyMaker && (p.origin !== 'CAPTURE' || p.createdByUserId !== userId)) || p.status !== 'POSTED') return { kind: 'not_found' };
       if (p.version !== expectedVersion) return { kind: 'stale', record: { ...p } };
+      this.assertOpenMonths(organizationId, [p.receivedOn, receivedOn]);
       Object.assign(p, { receivedOn, version: p.version + 1, updatedAt: at });
       return { kind: 'updated', record: { ...p } };
     },
@@ -6823,6 +6845,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (!p || p.organizationId !== organizationId || (!anyMaker && (p.origin !== 'CAPTURE' || p.createdByUserId !== userId)) || p.status !== 'POSTED') return { kind: 'not_found' };
       if (p.version !== expectedVersion) return { kind: 'stale', record: { ...p } };
       if (paymentAccountId && !this.paymentAccountMap.has(paymentAccountId)) throw new ForeignKeyViolation('payments_paymentAccountId_fkey');
+      this.assertOpenMonths(organizationId, [p.receivedOn]);
       Object.assign(p, { paymentAccountId, version: p.version + 1, updatedAt: at });
       return { kind: 'updated', record: { ...p } };
     },
@@ -6830,6 +6853,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const p = this.pays.get(paymentId);
       if (!p || p.organizationId !== organizationId) return { kind: 'not_found' };
       if (p.status !== 'POSTED' || p.customerId !== null || p.allocatedMinor > 0n || p.version !== expectedVersion) return { kind: 'stale', record: { ...p } };
+      this.assertOpenMonths(organizationId, [p.receivedOn]);
       // MUT-1956: a client chosen later ends a private sale.
       Object.assign(p, { customerId, privateSale: false, version: p.version + 1, updatedAt: at });
       return { kind: 'updated', record: { ...p } };
@@ -6843,6 +6867,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const p = this.pays.get(paymentId);
       if (!p || p.organizationId !== organizationId) return { kind: 'not_found' };
       if (p.status !== 'POSTED' || p.version !== expectedVersion) return { kind: 'stale', record: { ...p } };
+      this.assertOpenMonths(organizationId, [p.receivedOn]);
       Object.assign(p, { receiptNumber, version: p.version + 1, updatedAt: at });
       return { kind: 'updated', record: { ...p } };
     },
@@ -6878,6 +6903,8 @@ export class MemoryLedgerStore implements LedgerStore {
 
   /** Numbers, stores and allocates a payment whose checks have passed. */
   private insertPayment(input: CreatePaymentInput, at: Date, allowDocumentOwned = false): { payment: PaymentRecord; allocations: AllocationRecord[] } {
+    // MUT-1452: every new Received passes here.
+    this.assertOpenMonths(input.organizationId, [input.receivedOn]);
     const year = Number(input.receivedOn.slice(0, 4));
     const counterKey = `${input.organizationId}:${year}`;
     const seq = (this.counters.get(counterKey) ?? 0) + 1;
@@ -6939,6 +6966,8 @@ export class MemoryLedgerStore implements LedgerStore {
       createdByUserId?: string | null;
     },
   ): ReceivableRecord {
+    // MUT-1452: every new Owed passes here, so one dated in a closed month is refused.
+    this.assertOpenMonths(input.organizationId, [input.postingDate]);
     // MUT-478: every receivable is numbered as it posts, from its organization's counter for the posting year.
     const year = ledgerYear(input.postingDate);
     const counterKey = receivableCounterKey(input.organizationId, year);
@@ -8113,6 +8142,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const reopenedIds = [...new Set([...this.allocs.values()].filter((a) => a.paymentId === p.id && !a.releasedAt).map((a) => a.receivableId))];
       const unpaid = p.amountMinor - p.allocatedMinor;
       if (owed && unpaid > 0n && !this.custs.has(owed.customerId)) throw new ForeignKeyViolation('receivables.customerId');
+      this.assertOpenMonths(organizationId, [stateOn]);
       this.reverseNow(p, CHEQUE_BOUNCED_REASON, CHEQUE_BOUNCED, at);
       let raised: ReceivableRecord | null = null;
       if (owed && unpaid > 0n) {
@@ -8147,6 +8177,7 @@ export class MemoryLedgerStore implements LedgerStore {
         const r = this.recs.get(receivableId);
         if (!r || r.deletedAt || outstanding(r) < amount) throw new InsufficientCapacity(receivableId);
       }
+      this.assertOpenMonths(organizationId, [stateOn]);
       if (raised) Object.assign(raised, { deletedAt: at, version: raised.version + 1 });
       for (const a of back) {
         const r = this.recs.get(a.receivableId)!;
@@ -9444,12 +9475,12 @@ export class MemoryLedgerStore implements LedgerStore {
       if ((r.status !== 'DONE' && r.status !== 'REVIEW') || !r.result) return { kind: 'not_ready', record: this.statementReadCopy(r) };
       if (r.version !== input.expectedVersion) return { kind: 'stale', record: this.statementReadCopy(r) };
       if (!this.orgs.has(organizationId)) throw new ForeignKeyViolation('bank_statement_confirms.organizationId');
-      // MUT-1200: an expense row dated in a closed month refuses the whole Confirm, before any write (income, links and skips are never locked, D11).
+      // MUT-1200, MUT-1452: an expense or income row dated in a closed month refuses the whole Confirm, before any write (links and skips are never locked).
       // MUT-1358: in each row's own profile.
       const targetOf = (e: { targetProfileId?: string }) => e.targetProfileId ?? organizationId;
       for (const profileId of new Set(input.entries.map(targetOf))) {
         if (!this.orgs.has(profileId)) throw new ForeignKeyViolation('expenses_organizationId_fkey');
-        this.assertOpenMonths(profileId, input.entries.flatMap((e) => (e.kind === 'expense' && targetOf(e) === profileId ? [e.expense.occurredOn] : [])));
+        this.assertOpenMonths(profileId, input.entries.flatMap((e) => (targetOf(e) !== profileId ? [] : e.kind === 'expense' ? [e.expense.occurredOn] : e.kind === 'income' ? [e.income.receivedOn] : [])));
       }
       for (const entry of input.entries) {
         if (entry.kind === 'expense') {

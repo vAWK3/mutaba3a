@@ -1,17 +1,18 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { firmRoleOf, roleAllows, roleNotPermitted } from '../auth/firm-roles.js';
-import { sessionAuth, type AppEnv } from '../auth/middleware.js';
+import { lazyPostingOf, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { todayFor } from '../agreements/compose.js';
-import { closableMonth, closeRefusal, CLOSE_PENDING_IDS } from '../close/period.js';
+import { postDueItems } from '../agreements/posting.js';
+import { closableMonth, closeAvailable, closeRefusal, CLOSE_PENDING_IDS } from '../close/period.js';
 import { addMonths } from '../dates.js';
 import { ApiError } from '../errors.js';
-import { teamFeaturesOn } from '../firm.js';
 import type { LedgerStore, Organization } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema } from '../schemas.js';
 import { PERSON } from './security.js';
 
 /**
- * MUT-312 (firm-books §9, DR4, DR10; ADR-099 amendment "close"): a firm's month close.
+ * MUT-312 (firm-books §9, DR4, DR10; ADR-099 amendment "close"): a profile's month close: a team, or (MUT-1452) a
+ * business an accountant serves.
  *
  *   GET  /v1/close          the watermark, the month a close may take next, and the waiting expenses that block it
  *   POST /v1/close          close the next month (OWNER, BOOKKEEPER)
@@ -42,19 +43,23 @@ const CloseRequestSchema = z.object({ month: MonthSchema }).openapi('CloseMonthR
 const ReopenRequestSchema = z.object({ month: MonthSchema, reason: z.string().trim().min(1).max(500) }).openapi('ReopenMonthRequest');
 const ClosedSchema = z.object({ closedThrough: MonthSchema.nullable() }).openapi('MonthClosed');
 
-function teamOrRefuse(organization: Organization): void {
-  if (!teamFeaturesOn(organization)) throw new ApiError('CONFLICT', 'This profile has no team features', { reason: 'NOT_FIRM' });
+/** A team, a business an accountant serves (MUT-1452), or a profile closed before (so it can still reopen). */
+async function closeOrRefuse(store: LedgerStore, organization: Organization, byAccountant: boolean): Promise<void> {
+  if (closeAvailable(organization, byAccountant)) return;
+  const served = (await store.accountantGrants.listByOrganization(organization.id)).some((grant) => grant.status === 'ACTIVE');
+  if (!closeAvailable(organization, served)) throw new ApiError('CONFLICT', 'This profile has no month close', { reason: 'NOT_FIRM' });
 }
 
 export function monthCloseRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
 
-  function closer(c: Parameters<typeof sessionAuth>[0]) {
+  async function closer(c: Parameters<typeof sessionAuth>[0]) {
     const auth = sessionAuth(c);
-    teamOrRefuse(auth.organization);
+    await closeOrRefuse(store, auth.organization, auth.access === 'accountant');
     // MUT-1725 (ADR-512 decision #8): a writing office closes and reopens its client's month, like the client's owner.
     if (auth.access === 'accountant' && auth.writingFor) return { ...auth, role: 'OWNER' as const };
-    const role = firmRoleOf(auth.organization, auth.membershipRole);
+    // MUT-1452: a business with no team has no firm roles; its owner is its OWNER.
+    const role = firmRoleOf(auth.organization, auth.membershipRole) ?? (auth.membershipRole === 'OWNER' ? 'OWNER' : null);
     if (!role || !roleAllows(role, 'close', 'write')) throw roleNotPermitted(role ?? 'SUBMITTER', { domain: 'close' });
     return { ...auth, role };
   }
@@ -65,12 +70,12 @@ export function monthCloseRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/close',
       tags: ['Month close'],
       summary: 'The firm’s month close: closed through, the next month to close, and what blocks it (MUT-312)',
-      description: 'OWNER and BOOKKEEPER (403 ROLE_NOT_PERMITTED, details.domain close, otherwise; 409 CONFLICT NOT_FIRM on a profile without team features).',
+      description: 'OWNER and BOOKKEEPER (403 ROLE_NOT_PERMITTED, details.domain close, otherwise; 409 CONFLICT NOT_FIRM on a profile with no team features and no accountant).',
       security: PERSON,
       responses: { 200: { description: 'The close', content: { 'application/json': { schema: MonthCloseSchema } } }, 403: errors('Role'), 409: errors('Not a firm') },
     }),
     async (c) => {
-      const { organization } = closer(c);
+      const { organization } = await closer(c);
       const closedThrough = organization.closedThroughMonth ?? null;
       const { next, lastEnded } = closableMonth(closedThrough, todayFor(organization, c.get('now')()));
       let pending = { count: 0, more: false, ids: [] as string[] };
@@ -95,18 +100,23 @@ export function monthCloseRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Month close'],
       summary: 'Close a month (MUT-312, OWNER or BOOKKEEPER)',
       description:
-        'Only the month after the last closed one, once it has ended (before the first close: any month that has ended, which closes every month before it too). 409 CONFLICT with details.reason NOT_ENDED or NOT_NEXT otherwise; PENDING_EXPENSES (details.count, details.ids ≤ 50) while an expense in those months waits for approval (DR10); CLOSE_MOVED when another close or a reopen landed meanwhile. Closing the month already closed last answers 200 again. From then on every expense write dated in a closed month answers 409 PERIOD_CLOSED. Audited period.closed.',
+        'Only the month after the last closed one, once it has ended (before the first close: any month that has ended, which closes every month before it too). 409 CONFLICT with details.reason NOT_ENDED or NOT_NEXT otherwise; PENDING_EXPENSES (details.count, details.ids ≤ 50) while an expense in those months waits for approval (DR10); CLOSE_MOVED when another close or a reopen landed meanwhile. Closing the month already closed last answers 200 again. From then on every expense, bill and income write dated in a closed month answers 409 PERIOD_CLOSED (income, credits, write-offs and reversals since MUT-1452). Audited period.closed.',
       security: PERSON,
       request: { body: jsonBody(CloseRequestSchema) },
       responses: { 200: { description: 'Closed', content: { 'application/json': { schema: ClosedSchema } } }, 403: errors('Role'), 409: errors('Refused'), 422: errors('Invalid') },
     }),
     async (c) => {
-      const { organization, user } = closer(c);
+      const { organization, user } = await closer(c);
       const { month } = c.req.valid('json');
       const closedThrough = organization.closedThroughMonth ?? null;
       if (closedThrough === month) return c.json({ closedThrough }, 200);
-      const refusal = closeRefusal(closedThrough, month, todayFor(organization, c.get('now')()));
+      const now = c.get('now')();
+      const today = todayFor(organization, now);
+      const refusal = closeRefusal(closedThrough, month, today);
       if (refusal) throw new ApiError('CONFLICT', refusal === 'NOT_ENDED' ? 'That month has not ended yet' : 'Close the month after the last closed one', { reason: refusal, closedThrough });
+      // MUT-1452: installments and charges already due are posted now; once the month is closed they no longer can be.
+      const posting = lazyPostingOf(c, store);
+      await postDueItems(posting.store, organization, today, now, posting.actor);
       const result = await store.organizations.closeMonth(organization.id, month, closedThrough, c.get('now')(), { actorId: user.id, requestId: c.get('requestId') });
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'Profile not found');
       if (result.kind === 'pending') throw new ApiError('CONFLICT', 'Expenses in that month wait for approval', { reason: 'PENDING_EXPENSES', count: result.count, ids: result.ids });
@@ -127,7 +137,7 @@ export function monthCloseRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       responses: { 200: { description: 'Reopened', content: { 'application/json': { schema: ClosedSchema } } }, 403: errors('Role'), 409: errors('Refused'), 422: errors('Invalid') },
     }),
     async (c) => {
-      const { organization, user, role } = closer(c);
+      const { organization, user, role } = await closer(c);
       if (role !== 'OWNER') throw roleNotPermitted(role, { action: 'close:reopen' });
       const { month, reason } = c.req.valid('json');
       const result = await store.organizations.reopenMonth(organization.id, month, reason, c.get('now')(), { actorId: user.id, requestId: c.get('requestId') });
