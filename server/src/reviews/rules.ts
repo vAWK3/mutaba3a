@@ -92,7 +92,10 @@ export function checkContextUrl(url: string | null | undefined): string | null |
   return parsed.toString();
 }
 
-function checkFiles(files: readonly ReviewVersionFile[] | undefined): ReviewVersionFile[] | ReviewRefusal {
+/** A file as a caller sends it: its facts; `storageKey` only once its bytes are stored. */
+export type ReviewFileInput = Omit<ReviewVersionFile, 'storageKey'> & { storageKey?: string | null | undefined };
+
+function checkFiles(files: readonly ReviewFileInput[] | undefined): ReviewVersionFile[] | ReviewRefusal {
   const list = files ?? [];
   if (list.length > MAX_FILES) return invalid('files', 'too_many');
   for (const f of list) {
@@ -120,7 +123,7 @@ export interface NewItemInput {
   options?: Array<{ key: string; label: unknown }> | null | undefined;
   contextUrl?: string | null | undefined;
   ticketKey?: string | null | undefined;
-  files?: ReviewVersionFile[] | undefined;
+  files?: ReviewFileInput[] | undefined;
 }
 
 export interface CleanItem {
@@ -196,7 +199,7 @@ function planWith(state: ReviewItemState, change: Partial<Pick<ReviewItemState, 
 export interface NewVersionInput {
   body: unknown;
   whatChanged: unknown;
-  files?: ReviewVersionFile[];
+  files?: ReviewFileInput[] | undefined;
   send: boolean;
 }
 
