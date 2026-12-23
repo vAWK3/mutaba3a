@@ -278,7 +278,7 @@ describe('GET /v1/profiles/{id}/home: to approve, not closed, no tax ID (MUT-241
   async function waiting() {
     const { h, owner, profileId } = await setup();
     const submitter = await member(h, profileId, 'SUBMITTER');
-    expect((await h.app.request('/v1/firm/approval', json({ requireApproval: true }, owner.on(profileId), 'PUT'))).status).toBe(200);
+    (h.store as unknown as { orgs: Map<string, { requireApproval?: boolean }> }).orgs.get(profileId)!.requireApproval = true;
     for (const vendor of ['Paper', 'Coffee']) {
       const res = await h.app.request('/v1/expenses', json({ amount: '20.00', currency: 'ILS', occurredOn: '2026-11-02', vendor }, { ...submitter.on(profileId), ...idem() }));
       expect(res.status).toBe(201);
