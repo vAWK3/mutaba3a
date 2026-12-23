@@ -4,6 +4,7 @@ import { trackAccountantMessage } from '../../analytics/accountantMessageAnalyti
 import { useConversationsOn } from '../../conversations/useConversations';
 import { useAccountantMessagesOn } from '../../data/accountantMessageQueries';
 import { useMe } from '../../session/me';
+import { useIsReviewer } from '../../reviews/useReviews';
 import { isAccountantRole } from './clientBooksRules';
 import { unreadBadge } from './messages/messageRules';
 import { useUnreadConversations } from './messages/useUnreadConversations';
@@ -24,11 +25,15 @@ export function DeskPill() {
   const badge = unreadBadge(unread);
   const location = useRouterState({ select: (state) => state.location });
   const onMessages = messagesOn && location.pathname === '/client-books' && (location.search as { view?: string }).view === 'messages';
+  // MUT-2270 (layout B): Reviews between Messages and My books, for a reviewer only (the desk on for him).
+  const reviewer = useIsReviewer();
+  const onReviews = reviewer && location.pathname === '/client-books/reviews';
+  const onBooks = !onMessages && !onReviews;
   const title = t('hosted.msg.title');
   return (
     <nav className="hp-pill hp-glass" aria-label={t('hosted.clientBooks.deskNav')}>
       {/* The router marks an address active only on its own bare form here (exact, with search), so the lit entry's aria-current is set by the page's view, not the router's: it cannot be overridden once the router says active */}
-      <Link to="/client-books" className={onMessages ? undefined : 'hp-tab-on'} aria-current={onMessages ? undefined : 'page'} activeOptions={{ exact: true, includeSearch: true }}>
+      <Link to="/client-books" className={onBooks ? 'hp-tab-on' : undefined} aria-current={onBooks ? 'page' : undefined} activeOptions={{ exact: true, includeSearch: true }}>
         {t('hosted.clientBooks.title')}
       </Link>
       {messagesOn && (
@@ -44,6 +49,18 @@ export function DeskPill() {
         >
           {title}
           {badge && <span className="hp-count-badge">{badge}</span>}
+        </Link>
+      )}
+      {reviewer && (
+        <Link
+          to="/client-books/reviews"
+          search={{ via: 'pill' }}
+          className={onReviews ? 'hp-tab-on' : undefined}
+          aria-current={onReviews ? 'page' : undefined}
+          activeOptions={{ exact: true, includeSearch: true }}
+          data-testid="desk-pill-reviews"
+        >
+          {t('hosted.reviews.title')}
         </Link>
       )}
       {own && (

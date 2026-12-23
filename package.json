@@ -21,6 +21,7 @@
     "test": "vitest",
     "help-review": "node scripts/help-review/check-help-review.mjs",
     "help-review:test": "node --test scripts/help-review/__tests__/help-review.test.mjs",
+    "reviews:test": "node --test scripts/reviews/__tests__/reviews.test.mjs",
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:tz": "TZ=America/New_York vitest run",

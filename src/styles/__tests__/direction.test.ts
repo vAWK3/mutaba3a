@@ -301,6 +301,8 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/client-books/ClientDocumentPreview.tsx': { auto: 1 }, // release guard: classified as a typed name or number (D)
   'src/hosted/pages/client-books/ClientDocumentsGallery.tsx': { ltr: 1, auto: 1 }, // release guard: classified as a typed name or number (D)
   'src/hosted/pages/operator/OperatorSupportCalls.tsx': { ltr: 4, auto: 2 }, // release guard: classified as a typed name or number (D)
+  'src/hosted/pages/operator/OperatorReviewDrawers.tsx': { ltr: 2 }, // MUT-2271: the page link and the ticket key, typed in Latin (B)
+  'src/hosted/pages/operator/OperatorReviewsPage.tsx': { ltr: 1 }, // MUT-2271: the person ID a reviewer is granted by (B)
   'src/hosted/pages/views/ClientDetailPage.tsx': { auto: 1 }, // release guard: classified as a typed name or number (D)
   'src/hosted/pages/views/IssuedDocumentsTable.tsx': { auto: 2 }, // release guard: classified as a typed name or number (D)
   'src/hosted/support/CallOffer.tsx': { ltr: 1 }, // release guard: classified as a typed name or number (D)

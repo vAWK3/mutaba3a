@@ -30,4 +30,12 @@ describe('specialItems', () => {
   it('points each row at its existing page', () => {
     expect(specialItems(profile()).map((item) => specialPath(P, item.id))).toEqual(['/reports', `/p/${P}/conversions`, `/p/${P}/expenses/groups`]);
   });
+
+  it('MUT-1457: with projects_v2 on the Groups row is Projects (the matter folder), for everyone but a firm submitter', () => {
+    const ids = (p: ReturnType<typeof profile>) => specialItems(p, ['projects_v2']).map((item) => item.id);
+    expect(ids(profile())).toEqual(['reports', 'exchange', 'projects']);
+    expect(specialItems(profile(), ['projects_v2']).at(-1)?.icon).toBe('matter');
+    expect(ids(profile({ firm: true, role: 'SUBMITTER' }))).toEqual(['reports']);
+    expect(specialPath(P, 'projects')).toBe(`/p/${P}/projects`);
+  });
 });

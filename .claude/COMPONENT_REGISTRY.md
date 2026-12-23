@@ -3193,6 +3193,9 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 - `src/hosted/components/repeat/`: the document page's Repeat block and its schedule rail, the set/edit drawer, the one-line summary, and a repeat date's To issue row. Rules in `data/repeatRules.ts`, queries in `data/repeatQueries.ts`.
 ## VendorPage, PaymentAccountsSection, ClientMatters, MatterDrawer (MUT-2251, MUT-2252, MUT-2253)
 - Entity homes. `pages/expenses/VendorPage.tsx`: a supplier's page (Ledger, Documents, Details). `components/paymentAccounts/PaymentAccountsSection.tsx`: the Payment accounts settings section and one account's page (reuses `AccountPane` from `PaymentAccountLine.tsx`). `pages/views/ClientMatters.tsx`: the client's Matters tab and its read-only matter drawer. Pure parts in `data/entityHomes.ts`; `useEntityExpenses` in `data/expenseQueries.ts`.
+
+## Review desk service (server, MUT-2257)
+`server/src/reviews/`: `rules.ts` (pure rules returning a plan or a refusal), `service.ts` (createReview, addVersion, sendDraft, decideAsReviewer, recordMeetingAnswer, withdrawDecision, closeReview, addNote, markSeen, setReviewerRole, putReviewerProfile), `personal-data.ts` (`personalDataIn`, `findPersonalData`: e-mail, phone, Israeli ID, IBAN, card; reusable for any text that must carry no customer data), `hash.ts` (`contentHash`), `status.ts` (`statusOf`). Store: `reviewDesk.transact(itemId, rule)` runs a pure rule under the item's row lock.
 ## Customer step (MUT-1956, ADR-705)
 - No new component: the step is `IssueDocumentDrawer`'s client field (Skip, folded «Private sale», Add the client to the income row). Rules and analytics values in `src/hosted/data/customerStep.ts` (`customerSkipAllowed`, `customerStepDocType`, `buyerStepOf`). `ClientPicker` gains `onTyped(hasText)` (analytics only, never the text). `api.linkPaymentClient` writes the chosen client to a no-client Received.
 ## WithholdingField, WithholdingCard (MUT-1322)
@@ -3223,3 +3226,19 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 ## Collections follow-up (MUT-2389)
 - `idempotentWhenKeyed(store, operation)` (`server/src/idempotency.ts`): `idempotent` for a route whose clients may send no key.
 - `captureRowExit` (`src/lib/motion/rowExit.ts`) takes a list row as well as a table row. Read the container ref inside the effect's cleanup, not on mount.
+
+## Portal Projects (MUT-1457, ADR-475)
+- `data/projects.ts` (`pickerRows`, `figureRows`, `checkProject`, `undoPlan`, `customerProjectRows`): the pure rules; `data/projectQueries.ts` (`useProjectList`, `useProject`, `useProjectFigures`, `useSaveProject`, `useProjectLifecycle`, `useAddProjectEntries`, `useRemoveProjectEntries`, `useDrawerEntrySaved`): the hooks.
+- `ProjectDrawer` (new or edit), `AddEntriesDrawer` (several entries onto a project, Undo), `useProjectActions` (archive, bring back, delete with Undo), `ProjectPicker` (v2 mode: the Project field), `ClientProjects` (a customer's Projects tab), `GroupsGone` (old Groups addresses).
+- `i18n/ProjectsTerms.tsx`: an I18nOverlay like BusinessTerms; `projects/{en,ar,he}.json` hold the matter→project words, active only with `projects_v2`. Add a matter string there, never rename it in the base dictionary (the switch-off state reads it).
+## Review notices (server, MUT-2259)
+`server/src/reviews/notify.ts`: `planNotice` (pure: window, Saturday, once a day, fresh vs reminder) and `runReviewNotices` (per reviewer, template `review-open`, idempotent per day). Reuse the plan shape for any once-a-morning digest.
+
+## Review desk scripts (MUT-2272)
+`scripts/reviews/lib.mjs`: `parseBatch` (markdown batch → items), `mergeApproved` (append-only help review entries from approvals), `slugOf`, `formatAnswers`, `api` (admin token client). `src/content/help/reviewRules.ts` `bylineOf` and `REVIEW_DECISION_CUTOFF`.
+
+## Reviews, reviewer (portal, MUT-2270)
+`src/hosted/reviews/`: `reviewsApi.ts` (typed client for `/v1/reviews` and the operator routes), `useReviews.ts` (queries, `useIsReviewer`, `reviewerOf`), `reviewRules.ts` (grouping, next item, drafts on the device, byline preview, status labels). `src/hosted/pages/client-books/reviews/`: `ReviewsPage` (layout B on the `.hp-settings` grid), `ReviewItemPane` (`NameStep` reusable for the name and title).
+
+## Reviews, operator (portal, MUT-2271)
+`src/hosted/pages/operator/OperatorReviewsPage.tsx` and `OperatorReviewDrawers.tsx` (item drawer with panes, New review); `src/hosted/reviews/useOperatorReviews.ts`.

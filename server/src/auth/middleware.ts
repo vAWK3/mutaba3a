@@ -253,6 +253,8 @@ export type AppEnv = {
     issuedIqr: boolean;
     /** MUT-2274 (app-shell.ts, from HOW_TO_PAY): ways to pay for everyone; off, only where the profile's owner holds the `how_to_pay` grant. */
     howToPay: boolean;
+    /** MUT-2257 (app-shell.ts, from REVIEW_DESK): the accountant review desk for every reviewer; off, only with the person's `review_desk` grant. */
+    reviewDesk: boolean;
     /** MUT-2322 (app-shell.ts, from COLLECTIONS): Collections, with customer reminders on for the person (collections/flag.ts). */
     collections: boolean;
     /** MUT-2314 (app-shell.ts, from ONE_PROFILE, ADR-726): /v1/me names `one_profile`. */

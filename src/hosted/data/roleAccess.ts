@@ -54,6 +54,11 @@ export function maySeeExpenseGroups(profile: RoleProfile): boolean {
   return !isSubmitter(profile);
 }
 
+/** MUT-1457: a firm submitter has no Projects row (figures total everyone's entries); their Project field lists every project (AC11, Basel 2026-12-08). */
+export function maySeeProjects(profile: RoleProfile): boolean {
+  return !isSubmitter(profile);
+}
+
 /** Moving a receipt takes it out of the firm; the server refuses a submitter. */
 export function mayMoveReceiptsFrom(profile: RoleProfile): boolean {
   return !isSubmitter(profile);

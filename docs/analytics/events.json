@@ -1,5 +1,5 @@
 {
-  "version": "2.251.0",
+  "version": "2.255.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1348,7 +1348,7 @@
       "properties": {
         "place": { "type": "enum", "values": ["owner", "client_books", "link_page"], "description": "As period_downloaded.place." },
         "outcome": { "type": "enum", "values": ["ready", "failed", "expired"], "description": "ready = the link came; failed = the job failed; expired = the finished zip's link lapsed before it was taken." },
-        "seconds_bucket": { "type": "enum", "values": ["under_30", "30_to_120", "120_to_600", "over_600"], "description": "From asking to learning the outcome, bucketed." }
+        "seconds_bucket": { "type": "enum", "values": ["under_30", "between_30_120", "between_120_600", "over_600"], "description": "From asking to learning the outcome, bucketed." }
       }
     },
     "sign_in_code_requested": {
@@ -3487,6 +3487,64 @@
       ],
       "description": "MUT-2324 (contract 2.228.0, emitted by the phone, MUT-2325): the daily reminders push was opened.",
       "properties": {}
+    },
+    "review_list_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-2270 (epic MUT-2250, contract 2.253.0): the reviewer opened Reviews. Never a title, a name or an item.",
+      "properties": {
+        "via": { "type": "enum", "values": ["email", "pill", "account"], "description": "The daily mail's link, the desk's pill, or You › Account." }
+      }
+    },
+    "review_desk_item_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-2270 (contract 2.253.0): the reviewer opened one item on Reviews (To review's own item is `review_item_opened`). Never its text.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["question", "content"], "description": "A question or content to approve." },
+        "state": { "type": "enum", "values": ["open", "to_confirm", "answered", "approved", "changes_asked", "closed"], "description": "Its status when opened." }
+      }
+    },
+    "review_answered": {
+      "emitters": ["portal"],
+      "description": "MUT-2270 (contract 2.253.0): the reviewer answered a question. Never the option or the text.",
+      "properties": {
+        "via": { "type": "enum", "values": ["options", "text"], "description": "An option (with or without a note), or Other / text only." }
+      }
+    },
+    "review_approved": {
+      "emitters": ["portal"],
+      "description": "MUT-2270 (contract 2.253.0): the reviewer approved a version of content. Never the name or the title he consented to.",
+      "properties": {
+        "version": { "type": "integer", "description": "The version number approved." },
+        "first": { "type": "boolean", "description": "true on his first approval, when he set the name shown." }
+      }
+    },
+    "review_changes_asked": {
+      "emitters": ["portal"],
+      "description": "MUT-2270 (contract 2.253.0): the reviewer asked for changes on a version. Never the note.",
+      "properties": {
+        "version": { "type": "integer", "description": "The version number." }
+      }
+    },
+    "review_confirmed": {
+      "emitters": ["portal"],
+      "description": "MUT-2270 (contract 2.253.0): the reviewer confirmed, or corrected, the answer recorded from a meeting. Never the text.",
+      "properties": {
+        "corrected": { "type": "boolean", "description": "true when he wrote his own answer in its place." }
+      }
+    },
+    "review_decision_undone": {
+      "emitters": ["portal"],
+      "description": "MUT-2270 (contract 2.253.0): the reviewer tapped Undo within the toast's seconds, withdrawing his decision.",
+      "properties": {
+        "outcome": { "type": "enum", "values": ["answered", "approved", "changes_asked", "confirmed", "corrected"], "description": "What was withdrawn." }
+      }
+    },
+    "operator_review_created": {
+      "emitters": ["portal"],
+      "description": "MUT-2271 (epic MUT-2250, contract 2.254.0): the operator filed a review item from the console (agents file through the API: the server's review_item_created). Never the title or the text.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["question", "content"], "description": "A question or content to approve." }
+      }
     }
   },
   "serverEvents": {
@@ -4112,6 +4170,28 @@
         "ai_source": { "type": "enum", "values": ["chatgpt", "perplexity", "gemini", "copilot", "claude", "other"], "description": "Which assistant; only with ref_kind=ai." },
         "utm_campaign": { "type": "enum", "values": ["mutaba3a_landing", "mutaba3a_portal", "mutaba3a_site_tool", "mutaba3a_site_feature", "mutaba3a_site_blog"], "description": "Our own campaign (the link's utm_campaign slug with - as _) when the visit's link carried one; any other value is dropped." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "review_item_created": {
+      "description": "MUT-2258 (epic MUT-2250, ADR-661, contract 2.251.0): MTB3A filed a question or a page on the accountant review desk (operator console or an agent's admin token). Sent only from a production API (ADR-236; anywhere else it is a log line). Never a title, text, ticket key or name.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["question", "content"], "description": "A question to answer or a page to approve." },
+        "via": { "type": "enum", "values": ["operator", "agent"], "description": "Who filed it." }
+      }
+    },
+    "review_decided": {
+      "description": "MUT-2258 (contract 2.251.0): a decision on a review item: the reviewer's answer, approval, request for changes, confirmation or correction, or the operator's record of a meeting answer. Never the text, the option or a name.",
+      "properties": {
+        "outcome": { "type": "enum", "values": ["answered", "approved", "changes_asked", "confirmed", "corrected"], "description": "What was decided." },
+        "source": { "type": "enum", "values": ["reviewer", "meeting"], "description": "The reviewer himself, or the operator's record of what he said in a meeting." },
+        "days_open": { "type": "integer", "description": "Whole days since the item was filed." }
+      }
+    },
+    "review_notice_sent": {
+      "description": "MUT-2259 (epic MUT-2250, contract 2.252.0): the reviewer's daily review-desk mail went out (08:00 Jerusalem, at most one a day, none on Saturday). Never a title or a name.",
+      "properties": {
+        "reason": { "type": "enum", "values": ["new_item", "new_version", "meeting_answer", "reminder"], "description": "What made it due: the newest item that opened since the last mail, or the one reminder after three days." },
+        "open": { "type": "integer", "description": "Items open for him when it was sent." }
       }
     }
   }

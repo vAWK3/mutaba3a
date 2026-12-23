@@ -9,6 +9,15 @@ export const REVIEW_INTERVAL_MONTHS = 6;
 export const GRACE_DAYS = 30;
 export const REVIEWERS: readonly string[] = ['accountant'];
 export const OVERRIDE_ENV = 'HELP_REVIEW_OVERRIDE';
+/**
+ * MUT-2272 (epic MUT-2250): from this day a review entry must come from a recorded approval on the review desk
+ * (`decisionId`, `versionHash`, `reviewerName`), and its byline shows that name; `REVIEWERS` no longer gates it. Set to
+ * the day the review desk's API is released (docs/operations/before-release.md). Older entries keep rendering as today.
+ */
+export const REVIEW_DECISION_CUTOFF = '2027-01-01';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const SHA256 = /^[0-9a-f]{64}$/;
+const LANGS = ['ar', 'en', 'he'];
 const DAY = 86400000;
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -55,7 +64,7 @@ export function daysBetween(a: Date, b: Date): number {
 /** Shape rules: append-only history, no duplicates, no future dates, known pages and reviewers. */
 export function validateReviews(
   reviews: unknown,
-  { knownPages, today, reviewers = REVIEWERS }: { knownPages: readonly string[]; today: Date; reviewers?: readonly string[] },
+  { knownPages, today, reviewers = REVIEWERS, cutoff = REVIEW_DECISION_CUTOFF }: { knownPages: readonly string[]; today: Date; reviewers?: readonly string[]; cutoff?: string },
 ): string[] {
   const errors: string[] = [];
   if (!Array.isArray(reviews)) return ['reviews.json must be an array'];
@@ -72,7 +81,9 @@ export function validateReviews(
     if (prev && d < prev) errors.push(`${at}: dates must not go backwards (append-only)`);
     prev = d;
     if (!knownPages.includes(r.page)) errors.push(`${at}: unknown page "${r.page}"`);
-    if (!reviewers.includes(r.reviewer)) errors.push(`${at}: unknown reviewer "${r.reviewer}"`);
+    const fromDesk = r.date >= cutoff || r.decisionId !== undefined;
+    if (fromDesk) errors.push(...deskErrors(r, at, r.date >= cutoff));
+    else if (!reviewers.includes(r.reviewer)) errors.push(`${at}: unknown reviewer "${r.reviewer}"`);
     if (!/^[A-Z]+-\d+$/.test(r.ticket ?? '')) errors.push(`${at}: ticket must look like MUT-123`);
     if (!Array.isArray(r.languages) || !r.languages.length) errors.push(`${at}: languages must be a non-empty array`);
     if (typeof r.note !== 'string') errors.push(`${at}: note must be a string`);
@@ -83,6 +94,34 @@ export function validateReviews(
     }
   });
   return errors;
+}
+
+/** MUT-2272: an entry from the review desk names its approval, the version's hash and a consented name. */
+function deskErrors(r: HelpReview, at: string, afterCutoff: boolean): string[] {
+  const errors: string[] = [];
+  const why = afterCutoff ? ` (entries from ${REVIEW_DECISION_CUTOFF} come from a review desk approval)` : '';
+  if (typeof r.decisionId !== 'string' || !UUID.test(r.decisionId)) errors.push(`${at}: decisionId is missing${why}`);
+  if (typeof r.versionHash !== 'string' || !SHA256.test(r.versionHash)) errors.push(`${at}: versionHash must be the approved version's SHA-256${why}`);
+  const names = r.reviewerName && typeof r.reviewerName === 'object' ? Object.entries(r.reviewerName) : [];
+  if (!names.length || names.some(([l, n]) => !LANGS.includes(l) || typeof n !== 'string' || !n.trim())) errors.push(`${at}: reviewerName must hold the consented name${why}`);
+  if (r.reviewerTitle !== undefined && (typeof r.reviewerTitle !== 'object' || r.reviewerTitle === null || Object.entries(r.reviewerTitle).some(([l, n]) => !LANGS.includes(l) || typeof n !== 'string' || !n.trim()))) errors.push(`${at}: reviewerTitle must be text per language`);
+  return errors;
+}
+
+export interface ReviewByline {
+  date: string;
+  name: Partial<Record<HelpLanguage, string>>;
+  title: Partial<Record<HelpLanguage, string>> | null;
+}
+
+/** MUT-2272: the page's latest review that came from the desk with a consented name, or null (then no name is shown). */
+export function bylineOf(slug: string, reviews: readonly HelpReview[]): ReviewByline | null {
+  let best: HelpReview | null = null;
+  for (const r of reviews) {
+    if (r.page !== slug || !r.decisionId || !r.reviewerName || !parseDate(r.date)) continue;
+    if (!best || r.date >= best.date) best = r;
+  }
+  return best ? { date: best.date, name: best.reviewerName!, title: best.reviewerTitle ?? null } : null;
 }
 
 /** Last recorded review of a page: the oldest of its languages' latest reviews. null when any is missing. */

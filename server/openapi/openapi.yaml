@@ -177,13 +177,13 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.557.0-mut818
+  version: 1.558.0-mut2259
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
     Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read, people:read, people:write, business:read, business:write, entitlements:read, entitlements:grant, ledger:read, ledger:post.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, SCOPE_NOT_ALLOWED_FOR_APP, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, SERVICE_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, DEVICE_REVOKED, DEVICE_EXPIRED, PAIRING_CODE_INVALID, INSUFFICIENT_SCOPE, NOT_A_SELLER, UNKNOWN_CATALOG_ITEM, PRINCIPAL_NOT_ACCEPTED, CAPABILITY_NOT_ALLOWED, READ_ONLY_PROFILE, THREAD_BLOCKED, NOT_NOTE_AUTHOR, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, DAY_ALREADY_CLOSED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, LEDGER_ACCOUNTANT_ONLY, LEDGER_BUSINESS_ONLY, LEDGER_CURRENCY_LOCKED, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, ACCOUNT_NOT_POSTABLE, ENTRY_UNBALANCED, CONTROL_ACCOUNT, ACCOUNT_ARCHIVED, ALREADY_REVERSED, LEDGER_FINDINGS_OPEN, YEAR_OPEN_MONTHS, YEAR_CLOSED, EVENT_TYPE_NOT_ENABLED, NO_OTHER_PROFILE, PRECONDITION_FAILED, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, ASK_NOT_DUE, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, GONE, VALIDATION_FAILED, NOT_AVAILABLE, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, SERVICE_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, SCAN_UNAVAILABLE, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, PARTNER_SERVICE_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, SCOPE_NOT_ALLOWED_FOR_APP, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, SERVICE_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, DEVICE_REVOKED, DEVICE_EXPIRED, PAIRING_CODE_INVALID, INSUFFICIENT_SCOPE, NOT_A_SELLER, UNKNOWN_CATALOG_ITEM, PRINCIPAL_NOT_ACCEPTED, CAPABILITY_NOT_ALLOWED, READ_ONLY_PROFILE, THREAD_BLOCKED, NOT_NOTE_AUTHOR, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, DAY_ALREADY_CLOSED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, LEDGER_ACCOUNTANT_ONLY, LEDGER_BUSINESS_ONLY, LEDGER_CURRENCY_LOCKED, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, ACCOUNT_NOT_POSTABLE, ENTRY_UNBALANCED, CONTROL_ACCOUNT, ACCOUNT_ARCHIVED, ALREADY_REVERSED, LEDGER_FINDINGS_OPEN, YEAR_OPEN_MONTHS, YEAR_CLOSED, EVENT_TYPE_NOT_ENABLED, NO_OTHER_PROFILE, PRECONDITION_FAILED, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, ASK_NOT_DUE, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, REVIEW_CLOSED, REVIEW_VERSION_STALE, REVIEW_NOT_MEETING, REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED, REVIEW_PERSONAL_DATA, REVIEW_WITHDRAW_EXPIRED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, GONE, VALIDATION_FAILED, NOT_AVAILABLE, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, SERVICE_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, SCAN_UNAVAILABLE, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, PARTNER_SERVICE_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -912,6 +912,13 @@ components:
               type: boolean
           required:
             - on
+        reviewer:
+          type: object
+          properties:
+            open:
+              type: integer
+          required:
+            - open
       required:
         - user
         - profiles
@@ -1803,6 +1810,13 @@ components:
                 - PRODUCT_NEWS_SENT
                 - SUPPORT_OUTCOME_REQUIRED
                 - THREAD_ENDED
+                - REVIEW_CLOSED
+                - REVIEW_VERSION_STALE
+                - REVIEW_NOT_MEETING
+                - REVIEW_ALREADY_DECIDED
+                - REVIEWER_NAME_REQUIRED
+                - REVIEW_PERSONAL_DATA
+                - REVIEW_WITHDRAW_EXPIRED
                 - CALL_NOT_IN_PLAN
                 - NO_ADDRESS
                 - SETUP_LINK_UNUSABLE
@@ -28007,6 +28021,549 @@ components:
           maxItems: 6
       required:
         - payMethodIds
+    ReviewerProfile:
+      type: object
+      nullable: true
+      properties:
+        names:
+          $ref: "#/components/schemas/ReviewText"
+        titles:
+          $ref: "#/components/schemas/ReviewText"
+        consentedAt:
+          type: string
+          nullable: true
+          format: date-time
+      required:
+        - names
+        - titles
+        - consentedAt
+      description: The reviewer’s name and professional title on reviewed pages. Saving it is the consent to show it.
+    ReviewText:
+      type: object
+      properties:
+        he:
+          type: string
+          maxLength: 20000
+        ar:
+          type: string
+          maxLength: 20000
+        en:
+          type: string
+          maxLength: 20000
+      additionalProperties: false
+      description: Text in one or more of he, ar, en (at least one).
+    ReviewerProfileRequest:
+      type: object
+      properties:
+        names:
+          $ref: "#/components/schemas/ReviewText"
+        titles:
+          allOf:
+            - $ref: "#/components/schemas/ReviewText"
+            - nullable: true
+      required:
+        - names
+    ReviewList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewSummary"
+        nextCursor:
+          type: string
+          nullable: true
+      required:
+        - items
+        - nextCursor
+    ReviewSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/ReviewKind"
+        contentKind:
+          $ref: "#/components/schemas/ReviewContentKind"
+        title:
+          $ref: "#/components/schemas/ReviewText"
+        status:
+          $ref: "#/components/schemas/ReviewStatus"
+        versionN:
+          type: integer
+          nullable: true
+          description: The latest sent version; null while only a draft exists.
+        waitingSince:
+          type: string
+          format: date-time
+      required:
+        - id
+        - kind
+        - contentKind
+        - title
+        - status
+        - versionN
+        - waitingSince
+    ReviewContentKind:
+      type: string
+      nullable: true
+      enum:
+        - help_page
+        - post
+        - calculator
+        - null
+    ReviewStatus:
+      type: string
+      enum:
+        - open
+        - to_confirm
+        - answered
+        - approved
+        - changes_asked
+        - closed
+    ReviewDetail:
+      allOf:
+        - $ref: "#/components/schemas/ReviewSummary"
+        - type: object
+          properties:
+            contextUrl:
+              type: string
+              nullable: true
+            options:
+              type: array
+              items:
+                $ref: "#/components/schemas/ReviewOption"
+            versions:
+              type: array
+              items:
+                $ref: "#/components/schemas/ReviewVersion"
+            decisions:
+              type: array
+              items:
+                $ref: "#/components/schemas/ReviewDecision"
+            notes:
+              type: array
+              items:
+                $ref: "#/components/schemas/ReviewNote"
+          required:
+            - contextUrl
+            - options
+            - versions
+            - decisions
+            - notes
+    ReviewOption:
+      type: object
+      properties:
+        key:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9_-]{0,39}$
+        label:
+          $ref: "#/components/schemas/ReviewText"
+      required:
+        - key
+        - label
+    ReviewVersion:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        n:
+          type: integer
+        body:
+          $ref: "#/components/schemas/ReviewText"
+        whatChanged:
+          allOf:
+            - $ref: "#/components/schemas/ReviewText"
+            - nullable: true
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewFile"
+        contentHash:
+          type: string
+        sentAt:
+          type: string
+          nullable: true
+          format: date-time
+      required:
+        - id
+        - n
+        - body
+        - whatChanged
+        - files
+        - contentHash
+        - sentAt
+    ReviewFile:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        mimeType:
+          type: string
+        sizeBytes:
+          type: integer
+          minimum: 0
+          exclusiveMinimum: true
+        sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+      required:
+        - name
+        - mimeType
+        - sizeBytes
+        - sha256
+      description: "A file on a version: its facts. Its SHA-256 is part of the version hash."
+    ReviewDecision:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        versionId:
+          type: string
+          format: uuid
+        versionN:
+          type: integer
+        outcome:
+          $ref: "#/components/schemas/ReviewOutcome"
+        source:
+          type: string
+          enum:
+            - reviewer
+            - meeting
+        optionKey:
+          type: string
+          nullable: true
+        text:
+          type: string
+          nullable: true
+        saidOn:
+          type: string
+          nullable: true
+          description: "Meeting answers: the day it was said (YYYY-MM-DD)."
+        reviewer:
+          $ref: "#/components/schemas/ReviewerPublic"
+        at:
+          type: string
+          format: date-time
+        withdrawn:
+          type: boolean
+      required:
+        - id
+        - versionId
+        - versionN
+        - outcome
+        - source
+        - optionKey
+        - text
+        - saidOn
+        - reviewer
+        - at
+        - withdrawn
+    ReviewOutcome:
+      type: string
+      enum:
+        - answered
+        - approved
+        - changes_asked
+        - confirmed
+        - corrected
+    ReviewerPublic:
+      type: object
+      nullable: true
+      properties:
+        names:
+          $ref: "#/components/schemas/ReviewText"
+        titles:
+          $ref: "#/components/schemas/ReviewText"
+      required:
+        - names
+        - titles
+      description: The public name and professional title the reviewer had consented to show when he decided.
+    ReviewNote:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        from:
+          type: string
+          enum:
+            - reviewer
+            - operator
+        authorName:
+          type: string
+          nullable: true
+        mine:
+          type: boolean
+        body:
+          type: string
+        at:
+          type: string
+          format: date-time
+      required:
+        - id
+        - from
+        - authorName
+        - mine
+        - body
+        - at
+    ReviewDecisionRequest:
+      type: object
+      properties:
+        versionId:
+          type: string
+          format: uuid
+        outcome:
+          $ref: "#/components/schemas/ReviewOutcome"
+        optionKey:
+          type: string
+          nullable: true
+          maxLength: 40
+        text:
+          type: string
+          nullable: true
+          maxLength: 20000
+      required:
+        - versionId
+        - outcome
+    ReviewNoteRequest:
+      type: object
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 4000
+      required:
+        - body
+    ApprovedReviewList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApprovedReview"
+      required:
+        - items
+    ApprovedReview:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/ReviewKind"
+        contentKind:
+          $ref: "#/components/schemas/ReviewContentKind"
+        title:
+          $ref: "#/components/schemas/ReviewText"
+        contextUrl:
+          type: string
+          nullable: true
+        ticketKey:
+          type: string
+          nullable: true
+        versionN:
+          type: integer
+        versionHash:
+          type: string
+        decisionId:
+          type: string
+          format: uuid
+        approvedAt:
+          type: string
+          format: date-time
+        reviewer:
+          allOf:
+            - $ref: "#/components/schemas/ReviewerPublic"
+            - description: Only a name the reviewer consented to show; null otherwise.
+      required:
+        - itemId
+        - kind
+        - contentKind
+        - title
+        - contextUrl
+        - ticketKey
+        - versionN
+        - versionHash
+        - decisionId
+        - approvedAt
+        - reviewer
+    OperatorReviewList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            allOf:
+              - $ref: "#/components/schemas/ReviewSummary"
+              - type: object
+                properties:
+                  ticketKey:
+                    type: string
+                    nullable: true
+                  reviewerUserId:
+                    type: string
+                    nullable: true
+                    format: uuid
+                required:
+                  - ticketKey
+                  - reviewerUserId
+        nextCursor:
+          type: string
+          nullable: true
+        stepUpUntil:
+          type: string
+          nullable: true
+          format: date-time
+      required:
+        - items
+        - nextCursor
+    OperatorReview:
+      allOf:
+        - $ref: "#/components/schemas/ReviewDetail"
+        - type: object
+          properties:
+            ticketKey:
+              type: string
+              nullable: true
+            reviewerUserId:
+              type: string
+              nullable: true
+              format: uuid
+            createdVia:
+              type: string
+              enum:
+                - operator
+                - agent
+            closedAt:
+              type: string
+              nullable: true
+              format: date-time
+          required:
+            - ticketKey
+            - reviewerUserId
+            - createdVia
+            - closedAt
+    NewReview:
+      type: object
+      properties:
+        kind:
+          $ref: "#/components/schemas/ReviewKind"
+        contentKind:
+          $ref: "#/components/schemas/ReviewContentKind"
+        title:
+          $ref: "#/components/schemas/ReviewText"
+        body:
+          $ref: "#/components/schemas/ReviewText"
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewOption"
+          maxItems: 6
+        contextUrl:
+          type: string
+          nullable: true
+          maxLength: 300
+        ticketKey:
+          type: string
+          nullable: true
+          maxLength: 20
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewFile"
+          maxItems: 10
+        reviewerUserId:
+          type: string
+          format: uuid
+          description: "Absent: the only reviewer on the roster (409 REVIEWER_REQUIRED when there are none or several)."
+        send:
+          type: boolean
+          description: False keeps version 1 as a draft. Default true.
+      required:
+        - kind
+        - title
+        - body
+    NewReviewVersion:
+      type: object
+      properties:
+        body:
+          $ref: "#/components/schemas/ReviewText"
+        whatChanged:
+          $ref: "#/components/schemas/ReviewText"
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewFile"
+          maxItems: 10
+        send:
+          type: boolean
+      required:
+        - body
+        - whatChanged
+    ReviewMeetingAnswer:
+      type: object
+      properties:
+        versionId:
+          type: string
+          format: uuid
+        optionKey:
+          type: string
+          nullable: true
+          maxLength: 40
+        text:
+          type: string
+          nullable: true
+          maxLength: 20000
+        saidOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+      required:
+        - versionId
+        - saidOn
+    ReviewerRoster:
+      type: object
+      properties:
+        reviewers:
+          type: array
+          items:
+            type: object
+            properties:
+              userId:
+                type: string
+                format: uuid
+              name:
+                type: string
+                nullable: true
+              email:
+                type: string
+                nullable: true
+              reviewerAt:
+                type: string
+                format: date-time
+              profile:
+                $ref: "#/components/schemas/ReviewerProfile"
+              open:
+                type: integer
+            required:
+              - userId
+              - name
+              - email
+              - reviewerAt
+              - profile
+              - open
+        stepUpUntil:
+          type: string
+          nullable: true
+          format: date-time
+      required:
+        - reviewers
+        - stepUpUntil
     CustomerReminderDraft:
       type: object
       properties:
@@ -78456,6 +79013,1171 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/reviews/me/profile:
+    get:
+      tags:
+        - Review desk
+      summary: The reviewer’s name and professional title on reviewed pages (MUT-2258)
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  profile:
+                    $ref: "#/components/schemas/ReviewerProfile"
+                required:
+                  - profile
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "Not found: no such item, not yours, or the desk is off for you"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `details.field`, `details.reason`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    put:
+      tags:
+        - Review desk
+      summary: Set the name and professional title shown on pages he approves; saving is the consent (MUT-2258)
+      description: "The first save stamps `consentedAt`, kept after. A change applies to later approvals only: each approval keeps the name it was made under."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewerProfileRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  profile:
+                    $ref: "#/components/schemas/ReviewerProfile"
+                required:
+                  - profile
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "Not found: no such item, not yours, or the desk is off for you"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "REVIEW_CLOSED, REVIEW_VERSION_STALE (not the latest sent version), REVIEW_NOT_MEETING (confirm or correct without a meeting answer), REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED (approve before the name is set), REVIEW_PERSONAL_DATA (`details.field`, `details.kind`: email, phone, israeli_id, iban, card), REVIEW_WITHDRAW_EXPIRED, or CONFLICT with `details.reason` REVIEW_DRAFT_PENDING, REVIEW_NOTHING_TO_SEND, REVIEWER_REQUIRED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `details.field`, `details.reason`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/reviews:
+    get:
+      tags:
+        - Review desk
+      summary: The reviewer’s items, latest change first (MUT-2258)
+      description: "`open` (default): open and to_confirm. `done`: answered, approved, changes asked, closed."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          required: false
+          name: limit
+          in: query
+        - schema:
+            type: string
+          required: false
+          name: cursor
+          in: query
+        - schema:
+            type: string
+            enum:
+              - open
+              - done
+          required: false
+          name: status
+          in: query
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewList"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "Not found: no such item, not yours, or the desk is off for you"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `details.field`, `details.reason`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/reviews/{id}:
+    get:
+      tags:
+        - Review desk
+      summary: One item as the reviewer sees it (MUT-2258)
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewDetail"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "Not found: no such item, not yours, or the desk is off for you"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `details.field`, `details.reason`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/reviews/{id}/decisions:
+    post:
+      tags:
+        - Review desk
+      summary: Answer, approve, ask for changes, or confirm or correct a meeting answer (MUT-2258)
+      description: Binds to `versionId`, which must be the latest sent version. A question takes answered (an offered `optionKey` and/or `text`), confirmed or corrected; a page takes approved (needs the name set first) or changes_asked (`text`).
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewDecisionRequest"
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  decision:
+                    $ref: "#/components/schemas/ReviewDecision"
+                  item:
+                    $ref: "#/components/schemas/ReviewDetail"
+                required:
+                  - decision
+                  - item
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "Not found: no such item, not yours, or the desk is off for you"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "REVIEW_CLOSED, REVIEW_VERSION_STALE (not the latest sent version), REVIEW_NOT_MEETING (confirm or correct without a meeting answer), REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED (approve before the name is set), REVIEW_PERSONAL_DATA (`details.field`, `details.kind`: email, phone, israeli_id, iban, card), REVIEW_WITHDRAW_EXPIRED, or CONFLICT with `details.reason` REVIEW_DRAFT_PENDING, REVIEW_NOTHING_TO_SEND, REVIEWER_REQUIRED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `details.field`, `details.reason`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/reviews/{id}/decisions/{decisionId}:
+    delete:
+      tags:
+        - Review desk
+      summary: Undo the reviewer’s own decision within 10 seconds (MUT-2258)
+      description: The decision stays on record, marked withdrawn; the status goes back. 409 REVIEW_WITHDRAW_EXPIRED after the window.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: decisionId
+          in: path
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewDetail"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "Not found: no such item, not yours, or the desk is off for you"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "REVIEW_CLOSED, REVIEW_VERSION_STALE (not the latest sent version), REVIEW_NOT_MEETING (confirm or correct without a meeting answer), REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED (approve before the name is set), REVIEW_PERSONAL_DATA (`details.field`, `details.kind`: email, phone, israeli_id, iban, card), REVIEW_WITHDRAW_EXPIRED, or CONFLICT with `details.reason` REVIEW_DRAFT_PENDING, REVIEW_NOTHING_TO_SEND, REVIEWER_REQUIRED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `details.field`, `details.reason`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/reviews/{id}/notes:
+    post:
+      tags:
+        - Review desk
+      summary: A note under the item (MUT-2258)
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewNoteRequest"
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewNote"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "Not found: no such item, not yours, or the desk is off for you"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "REVIEW_CLOSED, REVIEW_VERSION_STALE (not the latest sent version), REVIEW_NOT_MEETING (confirm or correct without a meeting answer), REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED (approve before the name is set), REVIEW_PERSONAL_DATA (`details.field`, `details.kind`: email, phone, israeli_id, iban, card), REVIEW_WITHDRAW_EXPIRED, or CONFLICT with `details.reason` REVIEW_DRAFT_PENDING, REVIEW_NOTHING_TO_SEND, REVIEWER_REQUIRED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `details.field`, `details.reason`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/reviews/{id}/seen:
+    post:
+      tags:
+        - Review desk
+      summary: The reviewer opened the item (MUT-2258)
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "204":
+          description: Recorded
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "Not found: no such item, not yours, or the desk is off for you"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `details.field`, `details.reason`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/v1/reviews/approved:
+    get:
+      tags:
+        - Admin
+      summary: "Approved content reviews since a time, oldest first: the website’s bylines read these (MUT-2258)"
+      description: Withdrawn approvals are left out. `reviewer` only when the reviewer consented to show his name. Each export is an `exported` event.
+      security:
+        - adminToken: []
+      parameters:
+        - schema:
+            type: string
+            format: date-time
+          required: true
+          name: since
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+          required: false
+          name: limit
+          in: query
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApprovedReviewList"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "Not found: no such item, not yours, or the desk is off for you"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `details.field`, `details.reason`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/reviews:
+    get:
+      tags:
+        - Operator
+      summary: Review items, latest change first (MUT-2258)
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          required: false
+          name: limit
+          in: query
+        - schema:
+            type: string
+          required: false
+          name: cursor
+          in: query
+        - schema:
+            $ref: "#/components/schemas/ReviewStatus"
+          required: false
+          name: status
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: reviewerUserId
+          in: query
+        - schema:
+            type: string
+            maxLength: 20
+          required: false
+          name: ticketKey
+          in: query
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorReviewList"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "Not found: no such item, not yours, or the desk is off for you"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `details.field`, `details.reason`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Operator
+      summary: File a question or a page for review (MUT-2258)
+      description: Refused with 409 REVIEW_PERSONAL_DATA when any text or file name carries an e-mail, phone, Israeli ID, IBAN or card number. `contextUrl` only on the website (WEBSITE_ORIGIN). The reviewer is mailed by the daily notice (MUT-2259).
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewReview"
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorReview"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "Not found: no such item, not yours, or the desk is off for you"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "REVIEW_CLOSED, REVIEW_VERSION_STALE (not the latest sent version), REVIEW_NOT_MEETING (confirm or correct without a meeting answer), REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED (approve before the name is set), REVIEW_PERSONAL_DATA (`details.field`, `details.kind`: email, phone, israeli_id, iban, card), REVIEW_WITHDRAW_EXPIRED, or CONFLICT with `details.reason` REVIEW_DRAFT_PENDING, REVIEW_NOTHING_TO_SEND, REVIEWER_REQUIRED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `details.field`, `details.reason`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/reviews/{id}:
+    get:
+      tags:
+        - Operator
+      summary: One review item with its record (MUT-2258)
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorReview"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "Not found: no such item, not yours, or the desk is off for you"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `details.field`, `details.reason`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/reviews/{id}/versions:
+    post:
+      tags:
+        - Operator
+      summary: A new version (reopens the item; an approval of an earlier one never carries over) (MUT-2258)
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewReviewVersion"
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorReview"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "Not found: no such item, not yours, or the desk is off for you"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "REVIEW_CLOSED, REVIEW_VERSION_STALE (not the latest sent version), REVIEW_NOT_MEETING (confirm or correct without a meeting answer), REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED (approve before the name is set), REVIEW_PERSONAL_DATA (`details.field`, `details.kind`: email, phone, israeli_id, iban, card), REVIEW_WITHDRAW_EXPIRED, or CONFLICT with `details.reason` REVIEW_DRAFT_PENDING, REVIEW_NOTHING_TO_SEND, REVIEWER_REQUIRED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `details.field`, `details.reason`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/v1/reviews:
+    get:
+      tags:
+        - Admin
+      summary: Review items, latest change first (MUT-2258)
+      security:
+        - adminToken: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+          required: false
+          name: limit
+          in: query
+        - schema:
+            type: string
+          required: false
+          name: cursor
+          in: query
+        - schema:
+            $ref: "#/components/schemas/ReviewStatus"
+          required: false
+          name: status
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: reviewerUserId
+          in: query
+        - schema:
+            type: string
+            maxLength: 20
+          required: false
+          name: ticketKey
+          in: query
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorReviewList"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "Not found: no such item, not yours, or the desk is off for you"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `details.field`, `details.reason`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Admin
+      summary: File a question or a page for review (MUT-2258)
+      description: Refused with 409 REVIEW_PERSONAL_DATA when any text or file name carries an e-mail, phone, Israeli ID, IBAN or card number. `contextUrl` only on the website (WEBSITE_ORIGIN). The reviewer is mailed by the daily notice (MUT-2259).
+      security:
+        - adminToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewReview"
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorReview"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "Not found: no such item, not yours, or the desk is off for you"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "REVIEW_CLOSED, REVIEW_VERSION_STALE (not the latest sent version), REVIEW_NOT_MEETING (confirm or correct without a meeting answer), REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED (approve before the name is set), REVIEW_PERSONAL_DATA (`details.field`, `details.kind`: email, phone, israeli_id, iban, card), REVIEW_WITHDRAW_EXPIRED, or CONFLICT with `details.reason` REVIEW_DRAFT_PENDING, REVIEW_NOTHING_TO_SEND, REVIEWER_REQUIRED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `details.field`, `details.reason`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/v1/reviews/{id}:
+    get:
+      tags:
+        - Admin
+      summary: One review item with its record (MUT-2258)
+      security:
+        - adminToken: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorReview"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "Not found: no such item, not yours, or the desk is off for you"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `details.field`, `details.reason`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/v1/reviews/{id}/versions:
+    post:
+      tags:
+        - Admin
+      summary: A new version (reopens the item; an approval of an earlier one never carries over) (MUT-2258)
+      security:
+        - adminToken: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewReviewVersion"
+      responses:
+        "201":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorReview"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "Not found: no such item, not yours, or the desk is off for you"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "REVIEW_CLOSED, REVIEW_VERSION_STALE (not the latest sent version), REVIEW_NOT_MEETING (confirm or correct without a meeting answer), REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED (approve before the name is set), REVIEW_PERSONAL_DATA (`details.field`, `details.kind`: email, phone, israeli_id, iban, card), REVIEW_WITHDRAW_EXPIRED, or CONFLICT with `details.reason` REVIEW_DRAFT_PENDING, REVIEW_NOTHING_TO_SEND, REVIEWER_REQUIRED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `details.field`, `details.reason`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/reviews/{id}/send:
+    post:
+      tags:
+        - Operator
+      summary: Send the item’s draft version (MUT-2258)
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorReview"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "Not found: no such item, not yours, or the desk is off for you"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "REVIEW_CLOSED, REVIEW_VERSION_STALE (not the latest sent version), REVIEW_NOT_MEETING (confirm or correct without a meeting answer), REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED (approve before the name is set), REVIEW_PERSONAL_DATA (`details.field`, `details.kind`: email, phone, israeli_id, iban, card), REVIEW_WITHDRAW_EXPIRED, or CONFLICT with `details.reason` REVIEW_DRAFT_PENDING, REVIEW_NOTHING_TO_SEND, REVIEWER_REQUIRED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `details.field`, `details.reason`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/reviews/{id}/meeting-answer:
+    post:
+      tags:
+        - Operator
+      summary: Record what the reviewer said in a meeting; it waits for his Confirm or Correct (MUT-2258)
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewMeetingAnswer"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorReview"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "Not found: no such item, not yours, or the desk is off for you"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "REVIEW_CLOSED, REVIEW_VERSION_STALE (not the latest sent version), REVIEW_NOT_MEETING (confirm or correct without a meeting answer), REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED (approve before the name is set), REVIEW_PERSONAL_DATA (`details.field`, `details.kind`: email, phone, israeli_id, iban, card), REVIEW_WITHDRAW_EXPIRED, or CONFLICT with `details.reason` REVIEW_DRAFT_PENDING, REVIEW_NOTHING_TO_SEND, REVIEWER_REQUIRED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `details.field`, `details.reason`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/reviews/{id}/close:
+    post:
+      tags:
+        - Operator
+      summary: Close the item; its record stays readable (MUT-2258)
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorReview"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "Not found: no such item, not yours, or the desk is off for you"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "REVIEW_CLOSED, REVIEW_VERSION_STALE (not the latest sent version), REVIEW_NOT_MEETING (confirm or correct without a meeting answer), REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED (approve before the name is set), REVIEW_PERSONAL_DATA (`details.field`, `details.kind`: email, phone, israeli_id, iban, card), REVIEW_WITHDRAW_EXPIRED, or CONFLICT with `details.reason` REVIEW_DRAFT_PENDING, REVIEW_NOTHING_TO_SEND, REVIEWER_REQUIRED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `details.field`, `details.reason`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/reviews/{id}/notes:
+    post:
+      tags:
+        - Operator
+      summary: A note under the item, as MTB3A (MUT-2258)
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewNoteRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorReview"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "Not found: no such item, not yours, or the desk is off for you"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "REVIEW_CLOSED, REVIEW_VERSION_STALE (not the latest sent version), REVIEW_NOT_MEETING (confirm or correct without a meeting answer), REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED (approve before the name is set), REVIEW_PERSONAL_DATA (`details.field`, `details.kind`: email, phone, israeli_id, iban, card), REVIEW_WITHDRAW_EXPIRED, or CONFLICT with `details.reason` REVIEW_DRAFT_PENDING, REVIEW_NOTHING_TO_SEND, REVIEWER_REQUIRED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `details.field`, `details.reason`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/reviewers:
+    get:
+      tags:
+        - Operator
+      summary: The reviewers, with their public name and open items (MUT-2258)
+      security:
+        - session: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewerRoster"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "Not found: no such item, not yours, or the desk is off for you"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `details.field`, `details.reason`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/reviewers/{userId}:
+    put:
+      tags:
+        - Operator
+      summary: "Make a person a reviewer: the role and the review_desk feature (MUT-2258)"
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: userId
+          in: path
+      responses:
+        "204":
+          description: Done
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "Not found: no such item, not yours, or the desk is off for you"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `details.field`, `details.reason`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Operator
+      summary: Remove the reviewer role and the review_desk feature; his items stay, unseen by him (MUT-2258)
+      security:
+        - session: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: userId
+          in: path
+      responses:
+        "204":
+          description: Done
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "Not found: no such item, not yours, or the desk is off for you"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: `details.field`, `details.reason`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/customers/{customerId}/reminders/draft:
     post:
       tags:
@@ -96084,7 +97806,7 @@ paths:
       tags:
         - Support
       summary: "Every 10 minutes: nudge operators about threads close to or past their reply-by time, and purge old threads (Cloud Scheduler)"
-      description: "An open thread is nudged once when under a quarter of its promise is left and once when it goes late: to its owner, or every operator when nobody owns it (a mail and a push each; the category, the priority and a console link, never a message). In the first hour of a working day it also mails every operator one digest (threads waiting, late, P1 and a console link), once a day, only when something waits. Threads whose last message is older than the retention setting (24 months by default) are deleted with their messages. A second run changes nothing. Additive since 1.327.0-mut1374."
+      description: "An open thread is nudged once when under a quarter of its promise is left and once when it goes late: to its owner, or every operator when nobody owns it (a mail and a push each; the category, the priority and a console link, never a message). In the first hour of a working day it also mails every operator one digest (threads waiting, late, P1 and a console link), once a day, only when something waits. Between 08:00 and 09:00 Jerusalem, not on Saturday, it mails each reviewer whose review desk is on once a day when an item opened for them, or one reminder after three days (titles only; additive since 1.557.0-mut2259). Threads whose last message is older than the retention setting (24 months by default) are deleted with their messages. A second run changes nothing. Additive since 1.327.0-mut1374."
       security:
         - jobToken: []
       responses:

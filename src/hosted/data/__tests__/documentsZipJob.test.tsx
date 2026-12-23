@@ -38,7 +38,7 @@ describe('poll cadence and the cap', () => {
     expect(jobPollMs(JOB_CAP_MS)).toBe(false);
   });
   it('buckets the wait', () => {
-    expect([10, 30, 119, 120, 599, 600].map(secondsBucket)).toEqual(['under_30', '30_to_120', '30_to_120', '120_to_600', '120_to_600', 'over_600']);
+    expect([10, 30, 119, 120, 599, 600].map(secondsBucket)).toEqual(['under_30', 'between_30_120', 'between_30_120', 'between_120_600', 'between_120_600', 'over_600']);
   });
 });
 
@@ -65,7 +65,7 @@ describe('useDocumentsZipJob', () => {
     stubApi({ [`GET ${JOB}`]: () => ok({ status: 'ready', file: { url: 'https://x/z', expiresAt: '2099-01-01T00:00:00Z', filename: 'z.zip' } }) });
     const { result } = setup();
     await waitFor(() => expect(result.current.view.phase).toBe('ready'));
-    await waitFor(() => expect(track).toHaveBeenCalledWith('documents_zip_prepared', { place: 'owner', outcome: 'ready', seconds_bucket: '30_to_120' }));
+    await waitFor(() => expect(track).toHaveBeenCalledWith('documents_zip_prepared', { place: 'owner', outcome: 'ready', seconds_bucket: 'between_30_120' }));
     expect(track).toHaveBeenCalledTimes(1);
   });
 

@@ -19,6 +19,7 @@ export const SETTINGS_ROWS: readonly SettingsRow[] = [
   { id: 'connectClaude', group: 'security' },
   { id: 'connectedApps', group: 'security' },
   { id: 'clientNumbers', group: 'security' },
+  { id: 'reviewerName', group: 'security' },
   { id: 'billing', group: 'plan' },
   { id: 'phoneReminders', group: 'notifications' },
   { id: 'tips', group: 'notifications' },

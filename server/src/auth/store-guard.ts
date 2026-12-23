@@ -232,6 +232,28 @@ export const STORE_ACCESS: StoreAccess = {
   // for the discovery hold on a person's own request, so `sentSince` is open to a session (it names no one).
   // MUT-1240 (ADR-470): a person's own threads are `sessionOnly` (the routes check the thread is theirs: 404 otherwise);
   // the queue, audited reads, settings writes, saved replies and support names are the operator's (unguarded base store).
+  // MUT-2257 (ADR-661): the accountant review desk. The reviewer's reads and decisions come from his own session (the
+  // review routes check REVIEW_POLICY: 404 otherwise); filing, the roster and the export are the operator's and the
+  // agents' (operator console and admin token, on the unguarded base store). Never an API key's, an accountant view's or a share link's.
+  reviewDesk: {
+    createItem: 'operator',
+    getItem: 'sessionOnly',
+    listItems: 'sessionOnly',
+    countByStatus: 'sessionOnly',
+    transact: 'sessionOnly',
+    appendEvents: 'sessionOnly',
+    eventsOf: 'sessionOnly',
+    approvedSince: 'operator',
+    reviewerAt: 'sessionOnly',
+    listReviewers: 'operator',
+    setReviewer: 'operator',
+    getProfile: 'sessionOnly',
+    putProfile: 'sessionOnly',
+    markSeen: 'sessionOnly',
+    // MUT-2259: the daily notice (support sweep, unguarded store) reads these.
+    seenAt: 'sessionOnly',
+    lastNotice: 'operator',
+  },
   support: {
     createThread: 'sessionOnly',
     getThread: 'sessionOnly',

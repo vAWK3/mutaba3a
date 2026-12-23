@@ -70,7 +70,7 @@ function takeToSend(profileId: string, startedAt: number): boolean {
   return true;
 }
 
-export const secondsBucket = (seconds: number): 'under_30' | '30_to_120' | '120_to_600' | 'over_600' => (seconds < 30 ? 'under_30' : seconds < 120 ? '30_to_120' : seconds < 600 ? '120_to_600' : 'over_600');
+export const secondsBucket = (seconds: number): 'under_30' | 'between_30_120' | 'between_120_600' | 'over_600' => (seconds < 30 ? 'under_30' : seconds < 120 ? 'between_30_120' : seconds < 600 ? 'between_120_600' : 'over_600');
 
 export type JobView =
   | { phase: 'idle' }

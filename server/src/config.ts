@@ -675,6 +675,8 @@ const envSchema = z.object({
   IQR_READER: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-2274 (epic MUT-2005): ways to pay on the customer's statement link. Off (the default): `how_to_pay` is in /v1/me only for a person with the operator's `how_to_pay` grant, the routes answer 404 for everyone else, and the public statement page carries no `pay`. */
   HOW_TO_PAY: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  // MUT-2257 (epic MUT-2250, ADR-661): the accountant review desk for every reviewer. Off, only for a person holding the `review_desk` grant (given with the reviewer role).
+  REVIEW_DESK: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-2322 (epic MUT-2321): Collections (sequences, steps through Remind, the contact log, the daily run). Off (the
    * default): `collections` is absent from /v1/me, its routes and the job answer 404, Home shows no step. An environment

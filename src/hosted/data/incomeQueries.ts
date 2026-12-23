@@ -3,6 +3,7 @@ import { api, type CreateIncomeRequest, type CreditRequest, type Currency, type 
 import { isZeroDecimal } from '../format/DecimalAmount';
 import { profileKey } from '../session/me';
 import { everyPage } from './queries';
+import { useDrawerEntrySaved } from './projectQueries';
 
 /**
  * The portal's income hooks (MUT-133), beside expenseQueries.ts. Writes take
@@ -115,9 +116,13 @@ export function useRedatePayment(profileId: string) {
 
 export function useCreateIncome(profileId: string) {
   const queryClient = useQueryClient();
+  const entrySaved = useDrawerEntrySaved(profileId);
   return useMutation({
     mutationFn: ({ body, idempotencyKey, keepalive }: { body: CreateIncomeRequest; idempotencyKey: string; keepalive?: boolean }) => api.createIncome(profileId, body, idempotencyKey, keepalive),
-    onSuccess: () => invalidateIncome(queryClient, profileId),
+    onSuccess: (_result, { body }) => {
+      entrySaved(body.projectId);
+      return invalidateIncome(queryClient, profileId);
+    },
   });
 }
 

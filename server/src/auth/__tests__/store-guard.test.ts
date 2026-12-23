@@ -490,6 +490,13 @@ describe('STORE_ACCESS', () => {
       'receiptEmailSenders.findByTokenDigest',
       'receiptEmailSenders.findVerifiedByKey',
       'receiptEmailSenders.verify',
+      // MUT-2257 (ADR-661): filing a review, the reviewer roster and the approved-reviews export (operator console and admin token).
+      'reviewDesk.approvedSince',
+      'reviewDesk.createItem',
+      // MUT-2259: the daily reviewer mail (support sweep) reads the last notice.
+      'reviewDesk.lastNotice',
+      'reviewDesk.listReviewers',
+      'reviewDesk.setReviewer',
       // MUT-56: the malware scan sweep and the operator's rescan run on the unguarded store.
       'scans.applyVerdict',
       'scans.claimNext',

@@ -70,6 +70,7 @@ import { prismaMomentProfiles } from './prisma-moment-profiles.js';
 import { prismaMailMeasurement } from './prisma-mail-measurement.js';
 import { prismaProductNews } from './prisma-product-news.js';
 import { prismaSupport } from './prisma-support.js';
+import { prismaReviews } from './prisma-reviews.js';
 import { prismaSecurity } from './prisma-security.js';
 import { memberSyncRoleChangeAudit, membershipRoleOf, SYSTEM_ACTOR } from '../malafat-members.js';
 import { randomUUID } from 'node:crypto';
@@ -7840,6 +7841,7 @@ export class PrismaLedgerStore implements LedgerStore {
   /** MUT-2052 (ADR-745): the campaign mails' sends and clicks. */
   readonly mailMeasurement = prismaMailMeasurement(() => this.prisma);
   readonly support = prismaSupport(() => this.prisma);
+  readonly reviewDesk = prismaReviews(() => this.prisma);
   /** MUT-1151 (ADR-420): attack alerts, sign-in devices, failure windows, incidents. */
   readonly security = prismaSecurity(() => this.prisma);
 
@@ -8683,6 +8685,8 @@ export class PrismaLedgerStore implements LedgerStore {
         await tx.$executeRaw`UPDATE "billing_invoices" SET "cardFingerprint" = NULL, "payerCustomerId" = NULL WHERE "userId" = ${userId}::uuid`;
         // MUT-2001 (ADR-626): requests sent to the person lose their address and note (bound to them, or still by address).
         await tx.$executeRaw`UPDATE "accountant_client_requests" SET "targetEmail" = NULL, "note" = NULL WHERE "targetUserId" = ${userId}::uuid OR "targetEmail" = (SELECT email FROM users WHERE id = ${userId}::uuid)`;
+        // MUT-2257: the review desk's append-only rows let the purge (and only it) null a person's id.
+        await tx.$executeRawUnsafe(`SET LOCAL mutaba3a.review_bypass = 'on'`);
         for (const column of [...Object.entries(PURGE_USER_COLUMNS).filter(([, rule]) => rule === 'anonymize').map(([c]) => c), ...PURGE_UNKEYED_USER_COLUMNS]) {
           const [table, field] = column.split('.') as [string, string];
           await tx.$executeRawUnsafe(`UPDATE "${table}" SET "${field}" = NULL WHERE "${field}" = $1::uuid`, userId);

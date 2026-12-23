@@ -1,4 +1,3 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-  <path id="tab" d="M3 7V5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1"/>
-  <path id="body" d="M3 7h18v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>
+  <path id="tab" d="M3 7V6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2"/><path id="body" d="M3 9h18v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle id="nuqta" cx="12" cy="14.5" r="1.6" fill="currentColor" stroke="none"/>
 </svg>
