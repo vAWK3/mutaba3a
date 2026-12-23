@@ -38,8 +38,8 @@ export const WEEKLY_GUIDE_ORDER: readonly GuideEntry[] = [
   { guideId: 'connect-claude', usedWhen: 'claude' },
 ];
 
-/** True only once Basel has approved the order and every subject and button on the Review Desk (MUT-2055). Until then nothing is sent. */
-export const WEEKLY_GUIDE_APPROVED: boolean = false;
+/** Basel approved the order and every subject and button on the Epic Inbox, 2026-12-23 (MUT-2055; the Hebrew stays a draft, MUT-689). */
+export const WEEKLY_GUIDE_APPROVED: boolean = true;
 
 interface GuideCopyRow {
   guideId: string;
