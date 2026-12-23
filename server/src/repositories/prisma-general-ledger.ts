@@ -3,11 +3,14 @@ import type { ChartChange, ChartSnapshot, GeneralLedgerRepository } from '../gen
 import { auditLedger } from '../general-ledger/audit.js';
 import { syncSources } from '../general-ledger/engine.js';
 import type { Posting } from '../general-ledger/journal.js';
-import { getGlEntry, glReportLines, heldGlPartnerEvents, listGlEntries, prismaJournalTx, prismaManualTx, prismaPartnerTx } from './prisma-gl-journal.js';
+import { getGlEntry, glReportLines, heldGlPartnerEvents, listGlEntries, prismaJournalTx, prismaManualTx, prismaPartnerTx, prismaReplayTx } from './prisma-gl-journal.js';
 import { lockOrganization } from './prisma.js';
 
 /** MUT-1281: the posting rules and their record reader on one transaction. Null: this server posts nothing (GENERAL_LEDGER off). */
 export type PrismaPosting = (tx: Prisma.TransactionClient) => Posting;
+
+/** A batch is seconds; a dry run of a large profile is one long read. */
+const REPLAY_TIMEOUT_MS = 10 * 60_000;
 
 /** MUT-1280: the chart on Postgres. `change` holds the organization's row, so it never interleaves with another one or with a profile edit. */
 export function prismaGeneralLedger(client: () => PrismaClient, postingOf: () => PrismaPosting | null = () => null): GeneralLedgerRepository {
@@ -49,6 +52,11 @@ export function prismaGeneralLedger(client: () => PrismaClient, postingOf: () =>
     reportLines: (organizationId, filter) => glReportLines(client(), organizationId, filter),
     manual: (_organizationId, work) => client().$transaction((tx) => work(prismaManualTx(tx))),
     partner: (_organizationId, work) => client().$transaction((tx) => work(prismaPartnerTx(tx))),
+    replay(_organizationId, work) {
+      const posting = postingOf();
+      if (!posting) return Promise.reject(new Error('general ledger: this server posts nothing'));
+      return client().$transaction((tx) => work(prismaReplayTx(tx, posting(tx))), { timeout: REPLAY_TIMEOUT_MS });
+    },
     heldPartnerEvents: (organizationId) => heldGlPartnerEvents(client(), organizationId),
     async audit(organizationId) {
       const posting = postingOf();

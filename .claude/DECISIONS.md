@@ -12715,6 +12715,14 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - No `sourceKey`: the Idempotency-Key replays a retry.
 - Files are linked in `gl_entry_attachments` (no foreign key to attachments). No ledger upload path exists yet: a line links a file the profile already holds.
 
+### ADR-564 amendment (MUT-1283, 2026-12-23): history
+1. **The opening day** is 1 January of the year the books open (`gl_books.openingDate`). Earlier records are one `OPENING` entry on that day, their income and expense in retained earnings; the opening year posts line by line, in date order, also into months closed before the books existed.
+2. **An earlier record is still live.** `gl_opening_records` keeps what each one added to the opening entry, and the engine reads it as the record's own entry. When the record changes, its share is reversed (a `REVERSAL` that names no entry) and the record posts for itself, on the opening day or today if that month is closed. So an old debt settled, edited or deleted this year counts once, and books check compares old records like any other.
+3. **Any posting dated before the opening day** lands on that day, income and expense in retained earnings: this year's result never carries last year's money. A hand-written entry or a partner event dated before it is refused (`BEFORE_BOOKS`).
+4. **The replay is live posting** in batches of 100 under the books' lock (ADR-742). A record its rule can't post is named in the log and passed over; books check lists it.
+5. **Who opens** (Basel, 2026-12-15): the operator first (`gl:replay`), then the accountant (`GENERAL_LEDGER_ACCOUNTANT_OPEN`, off).
+6. On a trial balance or an account card the opening entry reads as the opening balance, not as movement.
+
 ### ADR-564 amendment (MUT-1287, 2026-12-23): reports
 - One adding-up (`general-ledger/reports.ts`) over two inputs: the journal (accrual) and the derived cash journal (`reader.ts`, which calls ADR-422's `buildJournal`). The rules were not moved to `cash-view.ts`: the reader already is the one port, and it is the file allowed to import Israel's pack.
 - The cash view is shekel books only and takes no dimension (its lines carry none). Accounts are named by the derived key.

@@ -50,7 +50,8 @@ export async function auditLedger(tx: JournalTx, posting: Posting, organizationI
   const home = books.homeCurrency as Currency;
   const chart = await tx.chart(organizationId);
   const live = new Map<string, GlEntry>((await tx.liveEntries(organizationId)).map((e) => [refKey({ type: e.sourceType as SourceType, id: e.sourceId! }), e]));
-  const refs = new Map((await posting.reader.refs(organizationId)).map((ref) => [refKey(ref), ref]));
+  if (books.openingDate) for (const e of await tx.openingRecords(organizationId)) live.set(refKey({ type: e.sourceType as SourceType, id: e.sourceId! }), e);
+  const refs = new Map<string, SourceRef>((await posting.reader.refs(organizationId)).map((ref) => [refKey(ref), ref]));
   for (const [key, e] of live) refs.set(key, { type: e.sourceType as SourceType, id: e.sourceId! });
 
   const facts: LedgerFacts = { outOfSync: [], orphans: [], rates: [], controls: [], partnerEventsHeld: await tx.heldEvents(organizationId) };

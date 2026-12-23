@@ -862,6 +862,12 @@ variable "general_ledger" {
   default     = false
 }
 
+variable "general_ledger_accountant_open" {
+  description = "MUT-1283: sets GENERAL_LEDGER_ACCOUNTANT_OPEN=true: a client's accountant opens the books from the desk. false (default) = only the operator does, with gl:replay (docs/operations/general-ledger-replay.md). Turn on after the first profiles were opened by hand."
+  type        = bool
+  default     = false
+}
+
 variable "accounting_export" {
   description = "MUT-1164 (epic MUT-1162): sets ACCOUNTING_EXPORT=true: the accounting-software export (the card map at /v1/profiles/{profileId}/accounting-export/*; the export itself follows with MUT-1165). Needs the mut1164 migration. false (default) = the routes answer 404. Turn on after QA with the portal ticket (MUT-1166)."
   type        = bool

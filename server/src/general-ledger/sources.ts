@@ -2,7 +2,7 @@ import type {
   AllocationRecord, BillAllocationRecord, BillPaymentRecord, BillRecord, ChequeRecord, ConversionRecord, CreditRecord, ExpenseRecord, IssuedDocumentRecord, PaymentMethod, PaymentRecord, ReceivableRecord,
   RefundRecord, SupplierCreditApplicationRecord, SupplierCreditRecord,
 } from '../repositories/ports.js';
-import type { SourceReader, SourceRef, SourceType } from './journal.js';
+import type { DatedRef, SourceReader, SourceRef, SourceType } from './journal.js';
 import type { CreditSnapshot, PaymentSnapshot, ReceiptInvoiceSnapshot, ReceivableSnapshot, RefundSnapshot } from './rules/income.js';
 import type { ChequeSnapshot } from './rules/money.js';
 import type { BillPaymentSnapshot, ExpenseSnapshot, SupplierCreditSnapshot } from './rules/purchases.js';
@@ -21,8 +21,8 @@ type Owner = { paymentId: string } | { billPaymentId: string } | { expenseId: st
 
 /** Every row of one profile. Lists come oldest first. */
 export interface RecordFinder {
-  /** MUT-1284: the ids of the profile's records, by source type. */
-  refs(organizationId: string): Promise<SourceRef[]>;
+  /** MUT-1284: the profile's records, by source type. */
+  refs(organizationId: string): Promise<DatedRef[]>;
   /** Not deleted. */
   receivable(organizationId: string, id: string): Promise<ReceivableRecord | null>;
   payment(organizationId: string, id: string): Promise<PaymentRecord | null>;

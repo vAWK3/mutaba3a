@@ -5,6 +5,8 @@ import { isLinkableFileKind, type ManualJournalTx } from '../general-ledger/manu
 import type { ReportFilter, ReportLine } from '../general-ledger/reports.js';
 import type { EventAnswer, PartnerCredential, PartnerJournalTx, PartnerLedgerEvent } from '../general-ledger/partner-events/records.js';
 import type { PartnerEventKind } from '../general-ledger/partner-events/types.js';
+import type { Posting } from '../general-ledger/journal.js';
+import { OPENING_KEY, type ReplayTx } from '../general-ledger/replay/records.js';
 import { recordPartnerEvents } from './prisma-partner-events.js';
 import { rateFor } from '../general-ledger/fx.js';
 import { DIMENSION_KEYS, type EntryCursor, type EntryFilter, type EntryPage, type GlEntry, type GlEntryView, type GlLine } from '../general-ledger/journal.js';
@@ -20,6 +22,14 @@ const LINE_KEYS = ['lineNo', 'accountId', 'debitMinor', 'creditMinor', 'original
 const toLine = (row: EntryRow['lines'][number]): GlLine => ({ ...(Object.fromEntries(LINE_KEYS.map((key) => [key, row[key]])) as Omit<GlLine, 'rate'>), rate: row.rate.toFixed(8) });
 const toEntry = ({ lines, ...row }: EntryRow): GlEntry => ({ ...row, lines: lines.map(toLine) });
 const toView = ({ reversedBy, attachments, ...row }: Prisma.GlEntryGetPayload<{ include: typeof VIEW }>): GlEntryView => ({ ...toEntry(row), reversedById: reversedBy?.id ?? null, attachmentIds: attachments.map((a) => a.attachmentId) });
+
+/** An opening record as the entry it stands for (engine.ts). */
+type MinorKey = 'debitMinor' | 'creditMinor' | 'originalMinor';
+const linesToJson = (lines: readonly GlLine[]): Prisma.InputJsonArray => lines.map(({ debitMinor, creditMinor, originalMinor, ...rest }) => ({ ...rest, debitMinor: String(debitMinor), creditMinor: String(creditMinor), originalMinor: String(originalMinor) }));
+const toOpening = ({ id, organizationId, sourceType, sourceId, entryDate, fingerprint, sourceVersion, documentRef, postedAt, lines }: Prisma.GlOpeningRecordGetPayload<object>): GlEntry => ({
+  id, organizationId, sourceType, sourceId, entryDate, fingerprint, sourceVersion, documentRef, postedAt, fiscalYear: Number(entryDate.slice(0, 4)), number: 0, kind: 'OPENING', sourceKey: null, reversalOfId: null, memo: null, actorType: 'SYSTEM', actorId: null, partnerEventId: null,
+  lines: (lines as unknown as Array<Omit<GlLine, MinorKey> & Record<MinorKey, string>>).map((l) => ({ ...l, debitMinor: BigInt(l.debitMinor), creditMinor: BigInt(l.creditMinor), originalMinor: BigInt(l.originalMinor) })),
+});
 
 /** The books row: a posting's lock, and a month close's (after the organization's). Nothing to lock on a profile with no books. */
 export async function lockBooks(tx: Tx, organizationId: string): Promise<void> {
@@ -80,6 +90,21 @@ export function prismaJournalTx(tx: Tx): JournalTx {
       await tx.glEntry.create({ data: entry });
       await tx.glLine.createMany({ data: lines.map((line) => ({ ...line, id: randomUUID(), entryId: entry.id, organizationId, entryDate })) });
       return { ...entry, lines };
+    },
+    async openingRecord(organizationId, { type, id }) {
+      const row = await tx.glOpeningRecord.findUnique({ where: { organizationId_sourceType_sourceId: { organizationId, sourceType: type, sourceId: id } } });
+      return row && !row.retiredAt ? toOpening(row) : null;
+    },
+    openingRecords: async (organizationId) => (await tx.glOpeningRecord.findMany({ where: { organizationId, retiredAt: null } })).map(toOpening),
+    async putOpeningRecord(organizationId, { type, id }, entry) {
+      const where = { organizationId_sourceType_sourceId: { organizationId, sourceType: type, sourceId: id } };
+      if (!entry) return void (await tx.glOpeningRecord.delete({ where }));
+      const { entryDate, fingerprint, sourceVersion, documentRef, postedAt } = entry;
+      const data = { entryDate, fingerprint: fingerprint!, sourceVersion, documentRef, postedAt, lines: linesToJson(entry.lines) };
+      await tx.glOpeningRecord.upsert({ where, create: { ...data, id: entry.id, organizationId, sourceType: type, sourceId: id }, update: data });
+    },
+    async retireOpeningRecord(organizationId, { type, id }, at) {
+      await tx.glOpeningRecord.update({ where: { organizationId_sourceType_sourceId: { organizationId, sourceType: type, sourceId: id } }, data: { retiredAt: at } });
     },
     heldEvents: (organizationId) => tx.glPartnerEvent.count({ where: { organizationId, status: 'HELD' } }),
     async rate(from, home, date) {
@@ -166,6 +191,17 @@ export function prismaPartnerTx(tx: Tx): PartnerJournalTx {
       await tx.glPartnerEvent.upsert({ where: { id: event.id }, create: data, update: data });
     },
     announce: (event) => recordPartnerEvents(tx, event),
+  };
+}
+
+/** MUT-1283: what the replay reads and writes on the same transaction. */
+export function prismaReplayTx(tx: Tx, posting: Posting): ReplayTx {
+  return {
+    ...prismaJournalTx(tx),
+    posting,
+    everyOpeningRecord: async (organizationId) => (await tx.glOpeningRecord.findMany({ where: { organizationId }, orderBy: [{ entryDate: 'asc' }, { id: 'asc' }] })).map(toOpening),
+    hasOpeningEntry: async (organizationId) => (await tx.glEntry.count({ where: { organizationId, sourceKey: OPENING_KEY } })) > 0,
+    activate: async (organizationId, at) => (await tx.glBooks.updateMany({ where: { organizationId, status: 'REPLAYING' }, data: { status: 'ACTIVE', activatedAt: at } })).count === 1,
   };
 }
 

@@ -39,6 +39,14 @@ export interface JournalTx {
   /** MUT-1284: debits and credits of these accounts in their lines' original currencies, over all dates. */
   originalTotals(organizationId: string, accountIds: readonly string[]): Promise<OriginalTotal[]>;
   rate(from: Currency, home: Currency, date: string): Promise<PostingRate | null>;
+  /** MUT-1283: what a record from before the opening day added to the opening entry, as an entry of kind OPENING dated the record's own day. Null: nothing, or it posts for itself since. */
+  openingRecord(organizationId: string, ref: SourceRef): Promise<GlEntry | null>;
+  /** Every one that still stands (books check). */
+  openingRecords(organizationId: string): Promise<GlEntry[]>;
+  /** The replay's: sets it, or (null) takes it back before the opening entry is posted. */
+  putOpeningRecord(organizationId: string, ref: SourceRef, entry: GlEntryDraft | null): Promise<void>;
+  /** Its share was reversed: from now on the record posts for itself. */
+  retireOpeningRecord(organizationId: string, ref: SourceRef, at: Date): Promise<void>;
   /** MUT-1290: how many partner events wait for a mapping. */
   heldEvents(organizationId: string): Promise<number>;
 }
@@ -54,6 +62,13 @@ export interface SyncOptions {
   at: Date;
   /** MUT-1283's replay: it alone posts into closed months (those records were locked before the books existed). */
   replay?: boolean;
+  /** MUT-1283: only what comes before the opening day, into the opening records instead of the journal. */
+  opening?: boolean;
+}
+
+/** A rule's proposal the books can't take: a bug, or a record no rule expects. The write is refused; the replay reports the record and goes on. */
+export class PostingRefused extends Error {
+  override name = 'PostingRefused';
 }
 
 export interface SyncResult {
@@ -91,7 +106,7 @@ type Chart = Pick<ChartSnapshot, 'accounts' | 'mappings'>;
 function accountIdOf(chart: Chart, to: AccountChoice): string {
   if ('accountId' in to) return to.accountId;
   const account = 'role' in to ? chart.accounts.find((a) => a.systemRole === to.role) : resolveAccount(chart, to.map, to.key, to.paymentAccountKind);
-  if (!account) throw new Error(`general ledger: no account for ${choiceKey(to)}`);
+  if (!account) throw new PostingRefused(`general ledger: no account for ${choiceKey(to)}`);
   return account.id;
 }
 
@@ -112,7 +127,7 @@ export async function linesOf(tx: JournalTx, chart: Chart, home: Currency, propo
   };
   for (const line of proposal.lines) {
     if (line.amountMinor === 0n) continue;
-    if (line.amountMinor < 0n) throw new Error('general ledger: a proposed line below zero');
+    if (line.amountMinor < 0n) throw new PostingRefused('general ledger: a proposed line below zero');
     const base = { accountId: accountIdOf(chart, line.to), originalMinor: line.amountMinor, originalCurrency: line.currency, ...FULL_DIMENSIONS(line.dimensions) };
     if (line.currency === home) {
       push({ ...base, rate: '1.00000000', rateSource: null, rateDate: null }, line.side, line.amountMinor);
@@ -131,7 +146,7 @@ export async function linesOf(tx: JournalTx, chart: Chart, home: Currency, propo
   }
   if (gap !== 0n) {
     // In one currency a rule that does not balance is a bug: refuse the write rather than hide it.
-    if (!foreign || (proposal.gap === 'ROUNDING' && (gap < 0n ? -gap : gap) > BigInt(lines.length))) throw new Error('general ledger: a rule proposed lines that do not balance');
+    if (!foreign || (proposal.gap === 'ROUNDING' && (gap < 0n ? -gap : gap) > BigInt(lines.length))) throw new PostingRefused('general ledger: a rule proposed lines that do not balance');
     const minor = gap < 0n ? -gap : gap;
     push({ accountId: accountIdOf(chart, { role: proposal.gap }), originalMinor: minor, originalCurrency: home, rate: '1.00000000', rateSource: null, rateDate: null, ...FULL_DIMENSIONS(undefined) }, gap > 0n ? 'CREDIT' : 'DEBIT', minor);
   }
@@ -158,8 +173,12 @@ export async function syncSources(tx: JournalTx, posting: Posting, organizationI
   const { closedThroughMonth, timezone } = await tx.lock(organizationId);
   const chart = await tx.chart(organizationId);
   const today = todayIn(timezone, options.at);
-  const { template } = books;
+  const { template, openingDate } = books;
   const home = books.homeCurrency as Currency;
+  // A record from before the opening day has its share of the opening entry in place of an entry of its own.
+  const liveOf = async (ref: SourceRef) => (await tx.liveEntry(organizationId, ref)) ?? (openingDate ? await tx.openingRecord(organizationId, ref) : null);
+  /** Where money of before the opening day lands in the journal: the opening day, or today once that is closed. */
+  const openingDay = () => (isClosed(openingDate!) ? today : openingDate!);
   const isClosed = (date: string) => !options.replay && closedMonthAmong(closedThroughMonth, [date]) !== null;
 
   const waiting = new Map<string, { ref: SourceRef; dependent: boolean }>(refs.map((ref) => [refKey(ref), { ref, dependent: false }]));
@@ -180,11 +199,16 @@ export async function syncSources(tx: JournalTx, posting: Posting, organizationI
     const rule = posting.rules[ref.type] as SourceRule<unknown> | undefined;
     if (!rule) return false;
     const snapshot = await posting.reader.load(organizationId, ref);
-    const live = await tx.liveEntry(organizationId, ref);
+    const live = await liveOf(ref);
+    // Not posted yet: the replay comes to it in its own turn.
+    if (options.replay && dependent && !live) return false;
     const needed = new Map<string, GlEntry | null>();
-    if (snapshot !== null) for (const need of rule.needs?.(snapshot) ?? []) needed.set(refKey(need), await tx.liveEntry(organizationId, need));
+    if (snapshot !== null) for (const need of rule.needs?.(snapshot) ?? []) needed.set(refKey(need), await liveOf(need));
     const proposal = snapshot === null ? null : rule.propose(snapshot, { homeCurrency: home, template, live, entryOf: (r) => needed.get(refKey(r)) ?? null });
     const fingerprint = proposal ? fingerprintOf(proposal) : null;
+    const early = openingDate !== null && proposal !== null && proposal.entryDate < openingDate;
+    // The opening takes only what comes before it, and nothing a person's own write already posted.
+    if (options.opening && ((proposal && !early) || (live && live.kind !== 'OPENING'))) return false;
     if ((live?.fingerprint ?? null) === fingerprint) return false;
 
     let entry: GlEntryDraft | null = null;
@@ -198,7 +222,9 @@ export async function syncSources(tx: JournalTx, posting: Posting, organizationI
         else throw new PeriodClosed(closedMonthAmong(closedThroughMonth, [entryDate])!, closedThroughMonth!);
       }
       // The rate stays the day the money moved, also when the entry is dated later.
-      const lines = await linesOf(tx, chart, home, proposal);
+      if (early && entryDate === proposal.entryDate) entryDate = openingDay();
+      const converted = await linesOf(tx, chart, home, proposal);
+      const lines = converted && early ? intoRetainedEarnings(converted) : converted;
       if (!lines) {
         result.withoutRate.push(ref);
         return false;
@@ -212,9 +238,25 @@ export async function syncSources(tx: JournalTx, posting: Posting, organizationI
       }
     }
     if (!live && !entry) return false;
-    if (live) await write(reversalOf(live, isClosed(live.entryDate) ? today : live.entryDate, options.at, BY_THE_BOOKS), ref);
+    if (options.opening) {
+      await tx.putOpeningRecord(organizationId, ref, entry && { ...entry, kind: 'OPENING', entryDate: proposal!.entryDate });
+      if (entry) result.posted.push({ id: entry.id, kind: 'OPENING', sourceType: ref.type });
+      return true;
+    }
+    if (live?.kind === 'OPENING') {
+      // It has no entry of its own to name: this undoes its share of the opening entry.
+      await write({ ...reversalOf(live, openingDay(), options.at, BY_THE_BOOKS), reversalOfId: null }, ref);
+      await tx.retireOpeningRecord(organizationId, ref, options.at);
+    } else if (live) await write(reversalOf(live, isClosed(live.entryDate) ? today : live.entryDate, options.at, BY_THE_BOOKS), ref);
     if (entry) await write(entry, ref);
     return true;
+  }
+
+  /** Income and expense of before the opening day were earned already: they are part of what the business is worth. */
+  function intoRetainedEarnings(lines: readonly GlLine[]): GlLine[] {
+    const accounts = new Map(chart.accounts.map((a) => [a.id, a]));
+    const retained = accountIdOf(chart, { role: 'RETAINED_EARNINGS' });
+    return lines.map((l) => (['INCOME', 'EXPENSE'].includes(accounts.get(l.accountId)!.type) ? { ...l, accountId: retained } : l));
   }
 
   async function write(draft: GlEntryDraft, ref: SourceRef): Promise<void> {

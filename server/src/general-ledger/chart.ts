@@ -1,5 +1,5 @@
 import { ApiError } from '../errors.js';
-import { CONTROL_ROLES, type AccountType, type ChartSnapshot, type GlAccount, type MappingKind } from './records.js';
+import { CONTROL_ROLES, type AccountType, type ChartSnapshot, type GlAccount, type GlBooks, type MappingKind } from './records.js';
 
 /** MUT-1280: the chart's rules, pure over a snapshot. */
 export interface NewAccount {
@@ -15,6 +15,10 @@ export interface NewAccount {
 export type AccountPatch = { [K in 'nameAr' | 'nameEn' | 'nameHe' | 'form6111Code']?: GlAccount[K] | undefined };
 
 export const booksNotOpen = () => new ApiError('CONFLICT', 'This profile has no books yet', { reason: 'BOOKS_NOT_OPEN' });
+/** MUT-1283: the books hold nothing dated before the day they open on. */
+export function assertInBooks(books: Pick<GlBooks, 'openingDate'>, date: string, field: string): void {
+  if (books.openingDate && date < books.openingDate) throw new ApiError('VALIDATION_FAILED', 'The books open later than this date', { field, reason: 'BEFORE_BOOKS', openingDate: books.openingDate });
+}
 const versionMismatch = (currentVersion: number) => new ApiError('CONFLICT', 'The account changed since you read it; re-read and retry with the current version', { reason: 'VERSION_MISMATCH', currentVersion });
 export const hasChildren = (accounts: readonly GlAccount[], id: string) => accounts.some((a) => a.parentId === id);
 

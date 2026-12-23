@@ -44,6 +44,8 @@ export interface TrialRow {
   closing: bigint;
 }
 
+/** Before the period, or brought into it by the opening entry (MUT-1283). */
+const isOpening = (l: ReportLine, from: string) => l.entryDate < from || (l.kind === 'OPENING' && l.entryDate === from);
 const balanceOf = (l: ReportLine) => l.debitMinor - l.creditMinor;
 const byCode = (a: ReportAccount, b: ReportAccount) => (a.code ?? a.id).localeCompare(b.code ?? b.id);
 
@@ -52,7 +54,7 @@ export function trialBalance(accounts: readonly ReportAccount[], lines: readonly
   for (const line of lines) {
     const sum = sums.get(line.accountId) ?? { opening: 0n, debit: 0n, credit: 0n };
     sums.set(line.accountId, sum);
-    if (line.entryDate < from) sum.opening += balanceOf(line);
+    if (isOpening(line, from)) sum.opening += balanceOf(line);
     else {
       sum.debit += line.debitMinor;
       sum.credit += line.creditMinor;
@@ -111,9 +113,9 @@ const cardOrder = (a: CardCursor, b: CardCursor) => a.entryDate.localeCompare(b.
 /** One account's lines from `from`, oldest first, each with the balance after it. `after`: the last line already given. */
 export function accountCard(lines: readonly ReportLine[], accountId: string, from: string, page: { limit: number; after: CardCursor | null }) {
   const own = lines.filter((l) => l.accountId === accountId).sort(cardOrder);
-  const opening = own.reduce((s, l) => (l.entryDate < from ? s + balanceOf(l) : s), 0n);
+  const opening = own.reduce((s, l) => (isOpening(l, from) ? s + balanceOf(l) : s), 0n);
   let balance = opening;
-  const rows = own.filter((l) => l.entryDate >= from).map((line) => ({ line, balance: (balance += balanceOf(line)) }));
+  const rows = own.filter((l) => !isOpening(l, from)).map((line) => ({ line, balance: (balance += balanceOf(line)) }));
   const left = page.after ? rows.filter((r) => cardOrder(page.after!, r.line) < 0) : rows;
   const items = left.slice(0, page.limit);
   const last = items.at(-1)?.line;
