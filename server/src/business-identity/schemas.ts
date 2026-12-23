@@ -44,9 +44,9 @@ export const PartnerBusinessIdentityWrittenSchema = PartnerBusinessIdentitySchem
 export const PartnerEventSchema = z
   .object({
     seq: z.number().int().openapi({ description: 'Orders the feed. Pass the last one you handled as `after`.' }),
-    type: z.enum(['business_identity.changed', 'customer.changed', 'matter.created', 'entitlements.changed']).openapi({ description: 'MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. MUT-1783: `entitlements.changed` (re-read GET /partner/v1/{provider}/entitlements; `version` is that answer’s). Ignore a type you do not know.' }),
+    type: z.enum(['business_identity.changed', 'customer.changed', 'matter.created', 'entitlements.changed', 'ledger_event.posted', 'ledger_event.held', 'ledger_event.reversed']).openapi({ description: 'MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. MUT-1783: `entitlements.changed` (re-read GET /partner/v1/{provider}/entitlements; `version` is that answer’s). MUT-1290: `ledger_event.*` is an event this app posted to the books; `entityId` is the `id` its answer gave. Ignore a type you do not know.' }),
     profileId: z.string().uuid(),
-    entityId: z.string().uuid().nullable().openapi({ description: 'The customer or project of an entity event; null for business_identity.changed. Since 1.480.0-mut1899.' }),
+    entityId: z.string().uuid().nullable().openapi({ description: 'The customer, project or ledger event of an entity event; null for business_identity.changed. Since 1.480.0-mut1899.' }),
     version: z.number().int().openapi({ description: 'The version the change produced; re-read when yours is older.' }),
     occurredAt: z.string().datetime(),
   })

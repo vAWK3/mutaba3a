@@ -106,8 +106,8 @@ export interface EntryPage {
   nextCursor: EntryCursor | null;
 }
 
-/** Where a line posts, in the books' own terms: a system account, or whatever the mapping says today. */
-export type AccountChoice = { role: SystemRole } | { map: MappingKind; key: string; paymentAccountKind?: 'CARD' | 'BANK' };
+/** Where a line posts, in the books' own terms: a system account, whatever the mapping says today, or an account already chosen (a partner event, MUT-1290). */
+export type AccountChoice = { accountId: string } | { role: SystemRole } | { map: MappingKind; key: string; paymentAccountKind?: 'CARD' | 'BANK' };
 
 export interface ProposedLine {
   to: AccountChoice;

@@ -3,6 +3,7 @@ import type { ReportFilter, ReportLine } from './reports.js';
 import type { ManualJournalTx } from './manual.js';
 import type { EntryCursor, EntryFilter, EntryPage, GlEntryView, SourceRef } from './journal.js';
 import type { SyncOptions, SyncResult } from './engine.js';
+import type { PartnerJournalTx, PartnerLedgerEvent } from './partner-events/records.js';
 
 /** MUT-1280 (epic MUT-1277, ADR-564; `.claude/designs/general-ledger.md` §6 T2-T4): the books row, the chart and the mappings. */
 export const ACCOUNT_TYPES = ['ASSET', 'LIABILITY', 'EQUITY', 'INCOME', 'EXPENSE'] as const;
@@ -105,4 +106,8 @@ export interface GeneralLedgerRepository {
   reportLines(organizationId: string, filter: ReportFilter): Promise<ReportLine[]>;
   /** MUT-1286: one transaction on the journal for a hand-written entry or its reversal (manual.ts). All or nothing. */
   manual<T>(organizationId: string, work: (tx: ManualJournalTx) => Promise<T>): Promise<T>;
+  /** MUT-1290: one transaction on the journal for a partner app's event (partner-events/post.ts). All or nothing. */
+  partner<T>(organizationId: string, work: (tx: PartnerJournalTx) => Promise<T>): Promise<T>;
+  /** MUT-1290: the events waiting for a mapping, oldest first. */
+  heldPartnerEvents(organizationId: string): Promise<PartnerLedgerEvent[]>;
 }

@@ -12,6 +12,8 @@ import {
   LedgerEntriesQuerySchema, LedgerEntryListSchema, LedgerEntryParamSchema, LedgerEntrySchema, LedgerManualEntrySchema, LedgerReversalSchema, LedgerMappingListSchema, LedgerMappingParamSchema, LedgerMappingPutSchema, LedgerMappingSchema,
 } from '../general-ledger/schemas.js';
 import { booksNotOpen } from '../general-ledger/chart.js';
+import { releaseHeldEvents } from '../general-ledger/partner-events/post.js';
+import { LedgerHeldEventListSchema } from '../general-ledger/partner-events/schemas.js';
 import { addAccount, archiveAccount, deleteAccount, openBooks, putMapping, readChart, updateAccount } from '../general-ledger/service.js';
 import type { GlEntryView } from '../general-ledger/journal.js';
 import { formatMoney, type Currency } from '../money.js';
@@ -37,7 +39,7 @@ const CLIENT_BASE = '/v1/clients/{profileId}/ledger';
 const PROFILE_BASE = '/v1/ledger';
 const PATHS = [
   ['get', '/books'], ['post', '/books'], ['get', '/accounts'], ['post', '/accounts'], ['patch', '/accounts/{accountId}'],
-  ['delete', '/accounts/{accountId}'], ['post', '/accounts/{accountId}/archive'], ['get', '/mappings'], ['put', '/mappings/{kind}/{key}'],
+  ['delete', '/accounts/{accountId}'], ['post', '/accounts/{accountId}/archive'], ['get', '/mappings'], ['put', '/mappings/{kind}/{key}'], ['get', '/held-events'],
   ['get', '/entries'], ['get', '/entries/{entryId}'], ['post', '/entries'], ['post', '/entries/{entryId}/reversal'], ...LEDGER_REPORT_PATHS,
 ] as const;
 
@@ -114,6 +116,11 @@ export function generalLedgerRoutes(options: GeneralLedgerRouteOptions): OpenAPI
     const request = <P extends z.ZodRawShape>(shape: P) => ({ params: z.object({ ...((byClient ? ProfileIdParamSchema.shape : {}) as typeof ProfileIdParamSchema.shape), ...shape }) });
     const audit = (c: Context<AppEnv>, who: LedgerActor, action: string, entityType: string, entityId: string, metadata: Record<string, string>) =>
       store.audit.append({ organizationId: who.organization.id, actorType: 'USER', actorId: who.userId, action, entityType, entityId, metadata: { ...metadata, as: who.as }, requestId: c.get('requestId') });
+    /** Beneath the guard: the held events are the apps', posted now that their accounts are known. */
+    const release = async (c: Context<AppEnv>, organizationId: string) => {
+      const posted = await releaseHeldEvents(baseStore, organizationId, c.get('now')());
+      for (const { provider, type } of posted) c.get('serverEventSink').emit('gl_partner_event_received', { provider: provider.toLowerCase(), type: type.replace('.', '_'), status: 'released' });
+    };
     const accountId = (c: Context<AppEnv>) => LedgerAccountParamSchema.parse({ accountId: c.req.param('accountId') }).accountId;
 
     router.openapi(
@@ -258,7 +265,7 @@ export function generalLedgerRoutes(options: GeneralLedgerRouteOptions): OpenAPI
         path: `${base}/mappings/{kind}/{key}`,
         tags,
         summary: 'Set or clear a mapping',
-        description: `Applies to postings from now on; history is never re-posted. If-Match: the version read (absent or 0 when unmapped). Audited general_ledger.mapping_changed.${SINCE}`,
+        description: `Applies to postings from now on; history is never re-posted. A PARTNER_EVENT mapping also posts the partner apps’ events that waited only for it (MUT-1290). If-Match: the version read (absent or 0 when unmapped). Audited general_ledger.mapping_changed.${SINCE}`,
         security: SECURITY,
         request: { ...request(LedgerMappingParamSchema.shape), body: jsonBody(LedgerMappingPutSchema) },
         responses: { 200: jsonResponse('Saved', LedgerMappingSchema), ...WRITE_ERRORS },
@@ -271,7 +278,26 @@ export function generalLedgerRoutes(options: GeneralLedgerRouteOptions): OpenAPI
         const { accountId: target } = c.req.valid('json' as never) as { accountId: string | null };
         const { mapping, changed } = await putMapping(store, who.organization.id, { kind, key, accountId: target, expectedVersion: expectedVersionOf(c) });
         if (changed) await audit(c, who, 'general_ledger.mapping_changed', 'gl_mapping', who.organization.id, { kind, key, ...(mapping ? { accountId: mapping.accountId } : {}) });
+        if (kind === 'PARTNER_EVENT' && mapping) await release(c, who.organization.id);
         return c.json({ kind, key, accountId: mapping?.accountId ?? null, version: mapping?.version ?? 0 }, 200);
+      },
+    );
+
+    router.openapi(
+      createRoute({
+        method: 'get',
+        path: `${base}/held-events`,
+        tags,
+        summary: `${whose} partner events waiting for an account`,
+        description: 'What a connected app posted and the books hold back, oldest first, with the PARTNER_EVENT mapping keys each waits for: set them (PUT …/mappings/PARTNER_EVENT/{key}) and it posts. MUT-1290 (ADR-565). Additive since 1.542.0-mut1290.',
+        security: SECURITY,
+        request: request({}),
+        responses: { 200: jsonResponse('The held events', LedgerHeldEventListSchema), ...WRITE_ERRORS },
+      }),
+      async (c) => {
+        const who = await actor(c, 'read');
+        const held = await store.generalLedger.heldPartnerEvents(who.organization.id);
+        return c.json({ items: held.map(({ id, provider, type, occurredOn, externalId, label, heldRoles, receivedAt }) => ({ id, provider, type, occurredOn, reference: { externalId, label }, roles: heldRoles, receivedAt: receivedAt.toISOString() })) }, 200);
       },
     );
 

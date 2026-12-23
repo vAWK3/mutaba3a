@@ -1,4 +1,3 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { bodyLimit } from 'hono/body-limit';
 import type { DelegatedVia } from '../auth/delegation.js';
@@ -7,6 +6,7 @@ import { assertPartnerStepUp } from '../auth/malafat-step-up-gate.js';
 import { partnerBearer, type AppEnv, type PartnerBearerOptions } from '../auth/middleware.js';
 import type { KeyScope } from '../auth/scopes.js';
 import { partnerMayHold } from '../platform/partner-apps.js';
+import { appServiceToken } from '../platform/partner-door.js';
 import { partnerBusinessIdentityOf } from '../business-identity/read.js';
 import { BRAND_IMAGE_SLOTS, brandImageOf, partnerBrandOf } from '../business-brand/partner.js';
 import { BusinessIdentityInputSchema, PartnerBusinessIdentitySchema, PartnerBusinessIdentityWrittenSchema, PartnerEventListQuerySchema, PartnerEventPageSchema } from '../business-identity/schemas.js';
@@ -52,7 +52,6 @@ const ImageParams = Params.extend({ slot: z.enum(BRAND_IMAGE_SLOTS).openapi({ pa
 const ProviderParam = z.object({ provider: IntegrationProviderSchema.openapi({ param: { name: 'provider', in: 'path' } }) });
 const IfMatch = z.object({ 'if-match': z.string().openapi({ description: 'The business identity `version` you read.' }) });
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
-const digest = (value: string) => createHash('sha256').update(value, 'utf8').digest();
 const notFound = () => new ApiError('NOT_FOUND', 'Not found');
 
 /** Who is calling, once checked: the app itself, a profile's org key, or a person through the app. */
@@ -77,19 +76,9 @@ export function partnerBusinessIdentityRoutes(options: PartnerBusinessIdentityOp
     return options.vault;
   }
 
-  /** The app's own X-Service-Token, when sent: a wrong one is 401, an app without one configured 503 (as the plain door). */
-  function serviceToken(c: Context<AppEnv>, provider: IntegrationProvider): boolean {
-    const given = c.req.header('x-service-token');
-    if (given === undefined) return false;
-    const expected = tokens[provider];
-    if (!expected) throw new ApiError('PARTNER_SERVICE_NOT_CONFIGURED', 'No service token is configured for this partner app on this server');
-    if (!timingSafeEqual(digest(given), digest(expected))) throw new ApiError('SERVICE_UNAUTHORIZED', 'Missing or invalid X-Service-Token');
-    return true;
-  }
-
   /** A person's delegated token wins over the app's token (a write needs the person); else the key; else the app. */
   async function callerOf(c: Context<AppEnv>, provider: IntegrationProvider): Promise<Caller> {
-    const service = serviceToken(c, provider);
+    const service = appServiceToken(c, tokens, provider);
     const bearer = await partnerBearer(c, options.bearer);
     if (bearer?.kind === 'delegated') {
       const via = bearer.identity.via;
@@ -99,6 +88,8 @@ export function partnerBusinessIdentityRoutes(options: PartnerBusinessIdentityOp
       if (integration?.status !== 'CONNECTED' || integration.externalTenantId !== via.tenantId) throw notFound();
       return { kind: 'delegated', userId: bearer.identity.user.id, via };
     }
+    // MUT-1290: a paired device reads and writes no business details.
+    if (bearer?.kind === 'device') throw new ApiError('PRINCIPAL_NOT_ACCEPTED', 'This operation does not accept this kind of credential');
     // MUT-1750: a key opens its own app's door only.
     if (bearer?.kind === 'apiKey' && bearer.auth.apiKey.provider !== provider) throw notFound();
     if (bearer?.kind === 'apiKey') return { kind: 'apiKey', organizationId: bearer.auth.organization.id, scopes: bearer.auth.apiKey.scopes };
