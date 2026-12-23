@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MemoryAttachmentStorage } from '../attachments/storage.js';
+import { inquiryKey } from '../support/records.js';
 import { ADMIN, businessOf, idem, issuingHarness, json, person, read, setIssuesElsewhere, shared, type Loose } from './helpers/accountants.js';
 
 /**
@@ -9,8 +10,8 @@ import { ADMIN, businessOf, idem, issuingHarness, json, person, read, setIssuesE
 const PDF = new TextEncoder().encode('%PDF-1.4\n% an invoice issued elsewhere\n%%EOF');
 const line = (amount: string) => [{ description: 'Development', kind: 'SERVICE', quantity: '1', unitPrice: amount }];
 
-async function setup() {
-  const h = issuingHarness({ attachments: new MemoryAttachmentStorage(), attachmentUrlTtlSeconds: 600, listExport: true });
+async function setup(over: Loose = {}) {
+  const h = issuingHarness({ ...over, attachments: new MemoryAttachmentStorage(), attachmentUrlTtlSeconds: 600, listExport: true });
   const owner = await person(h);
   expect((await h.app.request(`/admin/v1/users/${owner.userId}/features/invoicing`, { method: 'PUT', headers: ADMIN })).status).toBe(200);
   const profileId = await businessOf(h, owner, 'Barmajiyat');
@@ -65,6 +66,15 @@ describe('GET /v1/income/amounts (MUT-2386)', () => {
     expect(body.items[2]).toMatchObject({ source: 'owed', amount: '70.00', left: '70.00', state: 'TO_COLLECT', mark: 'WITHOUT_DOCUMENT' });
     expect(body.items.slice(0, 2).map((i: Loose) => i.document)).toEqual(list.items);
     expect(list.items[0]).toHaveProperty('paidBy');
+  });
+
+  it('rows carry the accountant’s open question (MUT-1563): a document and a Received, never an Owed', async () => {
+    const w = await setup({ documentInquiries: true });
+    const b = await book(w);
+    w.h.store.support.openInquiriesFor = async (_org, subjects) => new Map(subjects.map((x) => [inquiryKey(x), { threadId: b.owed, state: 'open' as const }]));
+    const items = (await w.get()).items as Loose[];
+    const asked = items.filter((i) => (i.document ?? i).openInquiry).map((i) => (i.document ?? i).id);
+    expect(asked.sort()).toEqual([b.invoice.id, b.receipt.id, b.received].sort());
   });
 
   it('pages one row at a time across the tie day into the same list as one page', async () => {
