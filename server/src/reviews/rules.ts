@@ -307,7 +307,7 @@ export function decideRule(input: DecideInput) {
     const checked = checkDecision(state, input, last);
     if (isRefusal(checked)) return checked;
     const reviewerSide = input.source === 'reviewer';
-    const decision: ReviewDecisionRecord = {
+    const stored: Omit<ReviewDecisionRecord, 'withdrawnAt'> = {
       id: input.decisionId,
       itemId: state.item.id,
       versionId: version.id,
@@ -320,9 +320,8 @@ export function decideRule(input: DecideInput) {
       recordedByUserId: reviewerSide ? null : input.actor.userId,
       saidOn: input.source === 'meeting' ? (input.saidOn ?? null) : null,
       createdAt: input.at,
-      withdrawnAt: null,
     };
-    const { withdrawnAt: _w, ...stored } = decision;
+    const decision: ReviewDecisionRecord = { ...stored, withdrawnAt: null };
     const status = planWith(state, { decisions: [...state.decisions, decision] });
     const metadata = { decisionId: decision.id, outcome: decision.outcome, source: decision.source, n: version.n };
     return { plan: { decision: stored, status, updatedAt: input.at, events: [event(state.item.id, input.actor, 'decided', input.eventId, input.at, metadata)] }, value: decision };
