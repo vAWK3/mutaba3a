@@ -193,7 +193,7 @@ export async function stripeFormFrame(page: Page) {
   while (Date.now() < deadline) {
     for (const frame of page.frames()) {
       if (frame === page.mainFrame()) continue;
-      if (await frame.getByRole('textbox', { name: 'Full name' }).count().catch(() => 0)) return frame;
+      if (await frame.getByRole('textbox', { name: /^(Full name|Name on card)$/ }).count().catch(() => 0)) return frame;
     }
     if (await page.locator('#cardNumber').count()) return null;
     await page.waitForTimeout(250);
@@ -215,8 +215,8 @@ export async function fillStripeCheckout(page: Page, opts: { name: string; count
   await field('cardNumber', 'Card number').fill('4242 4242 4242 4242');
   await field('cardExpiry', /^Expiration/).fill('12 / 34');
   await field('cardCvc', 'Security code').fill('123');
-  await field('billingName', 'Full name').fill(opts.name);
-  await (inFrame ? form.getByRole('combobox', { name: 'Country or region' }) : page.locator('#billingCountry')).selectOption(opts.country);
+  await field('billingName', /^(Full name|Name on card)$/).fill(opts.name);
+  await (inFrame ? form.getByRole('combobox', { name: /^Country( or region)?$/ }) : page.locator('#billingCountry')).selectOption(opts.country);
   const address = field('billingAddressLine1', 'Address line 1');
   if (await address.isVisible().catch(() => false)) await address.fill('1 Test Street');
   const city = field('billingLocality', 'City');
