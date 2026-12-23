@@ -62,13 +62,19 @@ export interface EntitlementGrantOptions {
   /** Beneath the guard: the rows are written once the route has decided who may. */
   baseStore: LedgerStore;
   service: EntitlementService;
+  /** MUT-1783: sends the change to the connected apps at once, best effort. Null while PARTNER_WEBHOOKS is off. */
+  announce?: ((organizationId: string) => void) | null;
 }
 
 export function entitlementGrantRoutes(options: EntitlementGrantOptions): OpenAPIHono<AppEnv> {
   const { store, baseStore, service } = options;
   const app = new OpenAPIHono<AppEnv>();
   const actorOf = (c: Context<AppEnv>, actorType: GrantActor['actorType'], actorId: string | null): GrantActor => ({ actorType, actorId, requestId: c.get('requestId') ?? null });
-  const answer = async (c: Context<AppEnv>, organization: Organization) => serializeEntitlements(await service.of(organization, c.get('now')()));
+  const answer = async (c: Context<AppEnv>, organization: Organization) => {
+    const read = await service.of(organization, c.get('now')());
+    if (read.changed) options.announce?.(organization.id);
+    return serializeEntitlements(read);
+  };
 
   async function grant(c: Context<AppEnv>, organization: Organization, key: string, by: Granter, body: z.infer<typeof OperatorBody>, grantedBy: string, actor: GrantActor) {
     await grantItem(baseStore, { organizationId: organization.id, key, by, limits: body.limits, endsAt: body.endsAt ? new Date(body.endsAt) : null, sourceRef: body.sourceRef, grantedBy, actor, at: c.get('now')() });

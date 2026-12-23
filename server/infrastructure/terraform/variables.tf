@@ -832,6 +832,12 @@ variable "partner_apps" {
   default     = false
 }
 
+variable "partner_webhooks" {
+  description = "MUT-1783 (ADR-519 d7): sets PARTNER_WEBHOOKS=true and makes the per-minute partner-events-deliver job: change notices to the addresses connected apps registered. Needs the mut1783 migration, and entitlements_api for entitlements.changed. false (default) = nothing is registered or sent; the feed keeps every event."
+  type        = bool
+  default     = false
+}
+
 variable "entitlements_api" {
   description = "MUT-1751 (ADR-519): sets ENTITLEMENTS_API=true: GET /v1/entitlements, and the version and items of GET /partner/v1/{provider}/entitlements. Needs the mut1751 migration. false (default) = 404, and the partner read answers as before it."
   type        = bool

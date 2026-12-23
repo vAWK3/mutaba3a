@@ -105,9 +105,58 @@ x-partner-scopes:
       - issuing:device
       - entitlements:read
       - ledger:post
+webhooks:
+  partnerEvent:
+    post:
+      tags:
+        - Partner apps
+      summary: Something changed on a connected profile (MUT-1783)
+      description: |-
+        Sent to the address the operator registered for the connection, soon after the change and at the latest within a minute. It says what changed, never the value: read again. Every notice is also in GET /partner/v1/{provider}/events, where `seq` is this `id`.
+
+        Check it before anything else: `MTB3A-Signature: t=<unix seconds>,v1=<hex>` (two `v1` while a secret is being replaced).
+        1. Take the raw body, byte for byte, before parsing it.
+        2. Compute the hex HMAC-SHA256 of `t + "." + body` under your secret.
+        3. Accept when it equals any `v1`, compared in constant time, and `t` is within 5 minutes of now.
+
+        Answer 2xx within 5 seconds and do the work after. Anything else, a redirect included, is tried again after 1, 5, 15 and 60 minutes, then every hour for 72 hours. The same `id` may arrive twice, and notices may arrive out of order: act on `version`, not on the order. Ignore a `type` you do not know.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - id
+                - type
+                - profileId
+                - version
+                - at
+              properties:
+                id:
+                  type: string
+                  example: "4211"
+                type:
+                  type: string
+                  example: entitlements.changed
+                profileId:
+                  type: string
+                  format: uuid
+                version:
+                  type: integer
+                entityId:
+                  type: string
+                  format: uuid
+                  description: The customer or matter of an entity event
+                at:
+                  type: string
+                  format: date-time
+      responses:
+        2XX:
+          description: Received
 info:
   title: MTB3A Financial API
-  version: 1.539.0-mut1274
+  version: 1.540.0-mut1783
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -37381,6 +37430,111 @@ components:
         - on
         - limits
         - sources
+    PartnerWebhook:
+      type: object
+      properties:
+        integrationId:
+          type: string
+          format: uuid
+        url:
+          type: string
+        secret:
+          type: string
+          description: "whs_…: signs every notice. Shown only here."
+        previousSecretValidUntil:
+          type: string
+          nullable: true
+          format: date-time
+          description: Until when the secret this one replaces signs too; null for the first
+      required:
+        - integrationId
+        - url
+        - secret
+        - previousSecretValidUntil
+    RegisterPartnerWebhookRequest:
+      type: object
+      properties:
+        url:
+          type: string
+          maxLength: 2048
+          format: uri
+      required:
+        - url
+      additionalProperties: false
+    PartnerWebhookEventList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartnerWebhookEvent"
+      required:
+        - items
+    PartnerWebhookEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          description: The event’s `seq` in the app’s feed
+        provider:
+          $ref: "#/components/schemas/IntegrationProvider"
+        type:
+          type: string
+        profileId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        attempts:
+          type: integer
+        nextAttemptAt:
+          type: string
+          nullable: true
+          format: date-time
+        deadAt:
+          type: string
+          nullable: true
+          format: date-time
+        lastStatus:
+          type: integer
+          nullable: true
+        lastError:
+          type: string
+          nullable: true
+      required:
+        - id
+        - provider
+        - type
+        - profileId
+        - version
+        - createdAt
+        - attempts
+        - nextAttemptAt
+        - deadAt
+        - lastStatus
+        - lastError
+    PartnerEventsDelivery:
+      type: object
+      properties:
+        profilesRead:
+          type: integer
+        profilesChanged:
+          type: integer
+        delivered:
+          type: integer
+        failed:
+          type: integer
+        dead:
+          type: integer
+      required:
+        - profilesRead
+        - profilesChanged
+        - delivered
+        - failed
+        - dead
     GrantEntitlementRequest:
       type: object
       properties:
@@ -37808,7 +37962,8 @@ components:
             - business_identity.changed
             - customer.changed
             - matter.created
-          description: "MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. Ignore a type you do not know."
+            - entitlements.changed
+          description: "MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. MUT-1783: `entitlements.changed` (re-read GET /partner/v1/{provider}/entitlements; `version` is that answer’s). Ignore a type you do not know."
         profileId:
           type: string
           format: uuid
@@ -87681,6 +87836,210 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
           description: "CONFLICT reason NOT_CONNECTED: the key’s app is not connected to the profile"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/v1/integrations/{integrationId}/webhook:
+    post:
+      tags:
+        - Admin
+      summary: Register where a connected app hears of changes, with a new secret (MUT-1783)
+      description: https, a public domain name, the default port. Registering again, with the same address or another, makes a new secret; the one before it signs beside it for 24 hours. Events from now on are sent; earlier ones are in the feed.
+      security:
+        - adminToken: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: integrationId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterPartnerWebhookRequest"
+      responses:
+        "200":
+          description: Registered; hand the secret to the app over a secure channel
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerWebhook"
+        "401":
+          description: Missing or wrong admin token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such connection, or PARTNER_WEBHOOKS is off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT reason NOT_CONNECTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "Validation failed: details.reason URL_NOT_ALLOWED"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Admin
+      summary: Stop sending changes to a connected app (MUT-1783)
+      description: Its secrets are deleted and what was waiting is not sent; the feed keeps everything. Idempotent.
+      security:
+        - adminToken: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: integrationId
+          in: path
+      responses:
+        "204":
+          description: Stopped
+        "401":
+          description: Missing or wrong admin token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such connection, or PARTNER_WEBHOOKS is off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/v1/integrations/{integrationId}/events:
+    get:
+      tags:
+        - Admin
+      summary: What is waiting to be sent to a connected app, or was given up (MUT-1783)
+      description: "The newest 100. `dead`: refused for 72 hours, or the connection ended."
+      security:
+        - adminToken: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: integrationId
+          in: path
+        - schema:
+            type: string
+            enum:
+              - pending
+              - dead
+          required: true
+          name: state
+          in: query
+      responses:
+        "200":
+          description: The events
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerWebhookEventList"
+        "401":
+          description: Missing or wrong admin token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such connection, or PARTNER_WEBHOOKS is off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /admin/v1/integrations/{integrationId}/events/{eventId}/retry:
+    post:
+      tags:
+        - Admin
+      summary: Send one event again, a given-up one included (MUT-1783)
+      description: Queued for the next run, with a fresh 72 hours.
+      security:
+        - adminToken: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: integrationId
+          in: path
+        - schema:
+            type: string
+            pattern: ^\d{1,15}$
+          required: true
+          name: eventId
+          in: path
+      responses:
+        "202":
+          description: Queued
+        "401":
+          description: Missing or wrong admin token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such connection, or PARTNER_WEBHOOKS is off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT reason ALREADY_DELIVERED or NO_WEBHOOK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/partner-events/deliver:
+    post:
+      tags:
+        - Jobs
+      summary: Tell connected apps what changed (MUT-1783, every minute)
+      description: "Reads every connected profile’s entitlements, so a change nobody wrote is recorded, then sends what is due. Two runs at once send each event once. PARTNER_WEBHOOKS off: does nothing and answers zeros."
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: What the run did
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerEventsDelivery"
+        "401":
+          description: JOB_UNAUTHORIZED
           content:
             application/json:
               schema:

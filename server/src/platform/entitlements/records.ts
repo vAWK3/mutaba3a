@@ -6,8 +6,9 @@ export interface EntitlementRepository {
   /** Every row of the profile that is not revoked, those that have not started or have run out included. */
   liveRows(organizationId: string): Promise<ProfileEntitlementRecord[]>;
   /**
-   * The answer as just read. The same digest as last time keeps the version; another one moves it by one. `changed` is
-   * false the first time a profile is read: there was nothing to change.
+   * The answer as just read. The same digest as last time keeps the version; another one moves it by one and,
+   * MUT-1783, tells every CONNECTED app of the profile (`entitlements.changed`) in the same transaction. The first reading
+   * counts as a change: no app has heard of it.
    */
   observe(input: { organizationId: string; digest: string; at: Date }): Promise<{ version: number; changed: boolean }>;
   /**

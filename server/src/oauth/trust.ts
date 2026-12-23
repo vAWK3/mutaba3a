@@ -174,14 +174,14 @@ export interface CimdFetchOptions {
   timeoutMs?: number;
 }
 
-const BLOCKED_ADDRESS_CODE = 'CIMD_BLOCKED_ADDRESS';
+export const BLOCKED_ADDRESS_CODE = 'CIMD_BLOCKED_ADDRESS';
 type LookupCallback = (err: NodeJS.ErrnoException | null, address?: string | Array<{ address: string; family: number }>, family?: number) => void;
 
 /**
  * Wraps DNS so the addresses the socket actually connects to are the ones checked: resolving first and fetching after
  * would leave a rebinding window between the two.
  */
-function guardedLookup(lookupFn: typeof dnsLookup) {
+export function guardedLookup(lookupFn: typeof dnsLookup) {
   return (hostname: string, options: unknown, callback?: LookupCallback): void => {
     const cb = (typeof options === 'function' ? options : callback) as LookupCallback;
     const opts = (typeof options === 'function' ? {} : (options ?? {})) as Record<string, unknown>;

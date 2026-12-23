@@ -9236,15 +9236,23 @@ export class MemoryLedgerStore implements LedgerStore {
     changed: (organizationId, at) => this.partnerEventRows.changed(organizationId, at),
   });
   /** MUT-1970 (ADR-557): the business identity's version and the partner outbox. */
-  private readonly partnerEventRows = new MemoryPartnerEvents(() => this.ints.values());
+  private readonly partnerEventRows = new MemoryPartnerEvents(() => this.ints.values(), (events, at) => this.pushEvents(events, at));
   readonly partnerEvents: PartnerEventRepository = {
     businessIdentityVersion: (organizationId) => this.partnerEventRows.businessIdentityVersion(organizationId),
     feed: (provider, page) => this.partnerEventRows.feed(provider, page),
     laggingConnections: (before) => this.partnerEventRows.laggingConnections(before),
     entityChanged: (organizationId, type, entityId, version, at) => this.partnerEventRows.entityChanged(organizationId, type, entityId, version, at),
+    connectedProfiles: () => this.partnerEventRows.connectedProfiles(),
+    registerWebhook: (input) => this.partnerEventRows.registerWebhook(input),
+    removeWebhook: (input) => this.partnerEventRows.removeWebhook(input),
+    claimDue: (input) => this.partnerEventRows.claimDue(input),
+    pushed: (input) => this.partnerEventRows.pushed(input),
+    pushFailed: (input) => this.partnerEventRows.pushFailed(input),
+    pushList: (integrationId, state, limit) => this.partnerEventRows.pushList(integrationId, state, limit),
+    pushAgain: (input) => this.partnerEventRows.pushAgain(input),
   };
   /** MUT-1751: the stored entitlements and each profile's version. */
-  private readonly entitlementRows = new MemoryEntitlements((events, at) => this.pushEvents(events, at));
+  private readonly entitlementRows = new MemoryEntitlements((events, at) => this.pushEvents(events, at), (event) => this.partnerEventRows.record(event));
   /** The repository's own members only, as every guarded repository lists them (store-guard STORE_ACCESS). */
   readonly entitlements: EntitlementRepository = {
     liveRows: (organizationId) => this.entitlementRows.liveRows(organizationId),
