@@ -710,6 +710,8 @@ const OPERATOR_OPERATIONS = [
   // MUT-1230: one person's learned moments profile, read-only.
   'GET /v1/operator/moments/person',
   // MUT-1233: the monthly product news (draft, approve, send).
+  // MUT-2052: what campaign mail did.
+  'GET /v1/operator/mail',
   'GET /v1/operator/product-news',
   'PUT /v1/operator/product-news/{month}',
   'POST /v1/operator/product-news/{month}/approve',
@@ -1025,6 +1027,8 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
   'POST /v1/mail-preferences/monthly-summary',
   // ADR-279: promotional mail's opt-out page, and a mail client's one-click unsubscribe (its own one-mail token).
   'POST /v1/mail-preferences/offers', 'POST /v1/mail-preferences/unsubscribe', 'POST /v1/mail-preferences/category',
+  // MUT-2052: where a campaign mail's link leads; the signed token in the path, the answer is a portal path.
+  'POST /v1/mail-links/{token}',
   // MUT-580: whether a /join code opens; answers {valid} only.
   'GET /v1/join/{code}',
   // MUT-1065: whether the partner terms are in force (the website's /partner-terms reads it).

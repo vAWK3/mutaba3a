@@ -637,6 +637,8 @@ export type OperatorMomentPerson = Schemas['OperatorMomentPerson'];
 export type OperatorMoment = Schemas['OperatorMoment'];
 export type OperatorMomentStats = Schemas['OperatorMomentStats'];
 export type ProductNewsList = Schemas['ProductNewsList'];
+/** MUT-2052: Operator › Mail. */
+export type OperatorMailList = Schemas['OperatorMailList'];
 export type ProductNewsIssue = Schemas['ProductNewsIssue'];
 export type ProductNewsRun = Schemas['ProductNewsRun'];
 export type ProductNewsDraft = Schemas['ProductNewsDraftRequest'];
@@ -836,10 +838,11 @@ const CHANGE_PASSWORD_PATH = '/v1/me/password';
 // MUT-596: Sign in with Malafat (office, exchange, link, consent) is the server's: the page is signed out while it runs.
 // MUT-618: asking for an emailed sign-in code is the server's: the in-page backend has no mailer.
 // MUT-535: the monthly summary's opt-out page is the server's: it changes an account's mail, signed in here or not.
+// MUT-2052: where a campaign mail's link leads is the server's: it records the open, signed in here or not.
 // MUT-710: mailing a new second-step code is the server's: the page is signed out while it runs.
 // MUT-1384 (ADR-470 §8): a signed-out question goes to the server, never the in-page backend.
 // MUT-2214: a customer opens a quote link signed out; its view, accept and PDF are the server's, never the in-page backend's (release QA found the page "couldn't be opened").
-const ALWAYS_REMOTE = /^\/v1\/(upload-links|sessions|account-setup|self-service|signups|account-recovery|sign-in-codes|passkey-challenges|oauth|accountant-invites|invitations|share-links|business-paper-links|quote-links|form-101|join|auth\/malafat|mail-preferences|two-factor|receipt-email\/verify|support\/public)(\/|\?|$)/;
+const ALWAYS_REMOTE = /^\/v1\/(upload-links|sessions|account-setup|self-service|signups|account-recovery|sign-in-codes|passkey-challenges|oauth|accountant-invites|invitations|share-links|business-paper-links|quote-links|form-101|join|auth\/malafat|mail-preferences|mail-links|two-factor|receipt-email\/verify|support\/public)(\/|\?|$)/;
 /**
  * MUT-562: a share link's visitor routes answer 401 SHARE_VIEW_EXPIRED when the visitor's 8 hours end. That is the
  * link page's own PIN-again state, never the end of whoever is signed in on this browser.
@@ -1161,6 +1164,8 @@ export const api = {
   saveOperatorProductNews: (month: string, draft: ProductNewsDraft) => request<ProductNewsIssue>('PUT', `/v1/operator/product-news/${month}`, { body: draft }),
   approveOperatorProductNews: (month: string) => request<ProductNewsIssue>('POST', `/v1/operator/product-news/${month}/approve`),
   sendOperatorProductNews: (month: string) => request<ProductNewsRun>('POST', `/v1/operator/product-news/${month}/send`),
+  /** MUT-2052: what each campaign mail did (sent, bounced, clicked, converted, opted out). */
+  operatorMail: (signal?: AbortSignal) => request<OperatorMailList>('GET', '/v1/operator/mail', { signal }),
   operatorPilotEnding: (signal?: AbortSignal) => request<OperatorPilotEnding>('GET', '/v1/operator/pilot-ending', { signal }),
   operatorUsageRoutes: (signal?: AbortSignal) => request<OperatorUsageRoutes>('GET', '/v1/operator/usage/routes', { signal }),
   /** The CSV export (needs a fresh step-up): the file and its name. */
@@ -1359,6 +1364,8 @@ export const api = {
   setMailPref: (category: MailCategory, on: boolean) => request<Schemas['MailCategoryState']>('PUT', '/v1/me/mail-prefs', { body: { category, on } }),
   /** MUT-615: the mail-off page of a reminder mail category; 404: the link no longer works. */
   categoryMailPreference: (token: string, category: MailCategory, on: boolean) => request<Schemas['MailCategoryState']>('POST', '/v1/mail-preferences/category', { body: { token, category, on } }),
+  /** MUT-2052: the portal path a campaign mail's `/go/<token>` link leads to; always one, whatever the token. */
+  openMailLink: (token: string) => request<Schemas['MailLinkTarget']>('POST', `/v1/mail-links/${encodeURIComponent(token)}`),
   /** ADR-279: the come-back offer's unsubscribe page (promotional mail only). */
   offerMailPreference: (token: string, on: boolean) => request<Schemas['OfferMail']>('POST', '/v1/mail-preferences/offers', { body: { token, on } }),
   /** MUT-418: answer the first-run trial step, or hide the Home trial banner for 3 days. */

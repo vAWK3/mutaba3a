@@ -156,7 +156,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.541.0-mut1275
+  version: 1.544.0-mut2052
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -39349,6 +39349,81 @@ components:
       required:
         - enabled
       additionalProperties: false
+    MailLinkTarget:
+      type: object
+      properties:
+        path:
+          type: string
+          example: /capture
+          description: A path of the portal, with its query and fragment. Always starts with one `/`.
+      required:
+        - path
+    MailConversionRun:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+          description: "MAIL_LINK_TRACKING: false = nothing was checked."
+        checked:
+          type: integer
+        converted:
+          type: integer
+        closed:
+          type: integer
+          description: Their days ended without a use.
+        failed:
+          type: integer
+          description: Could not be read; tried again tomorrow.
+      required:
+        - enabled
+        - checked
+        - converted
+        - closed
+        - failed
+    OperatorMailList:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+          description: "MAIL_LINK_TRACKING: false = new mails are not measured."
+        campaigns:
+          type: array
+          items:
+            type: object
+            properties:
+              mail:
+                type: string
+                example: product-news
+              campaign:
+                type: string
+                example: 2026-12
+                description: A month, or an ISO week (`2026-W52`).
+              sent:
+                type: integer
+              bounced:
+                type: integer
+              clicked:
+                type: integer
+                description: People who opened at least one link.
+              converted:
+                type: integer
+                description: People who then used the feature the mail teaches.
+              optedOut:
+                type: integer
+              lastSentAt:
+                type: string
+            required:
+              - mail
+              - campaign
+              - sent
+              - bounced
+              - clicked
+              - converted
+              - optedOut
+              - lastSentAt
+      required:
+        - enabled
+        - campaigns
     ProductNewsList:
       type: object
       properties:
@@ -90593,6 +90668,83 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/mail-links/{token}:
+    post:
+      tags:
+        - Mail
+      summary: Where a mail’s link leads (MUT-2052)
+      description: "Public. Answers the portal path to open, always 200: the link’s own path (also when its signature does not hold), or `/` when it is not a path of the portal. A valid link’s first open is recorded once, unless MAIL_LINK_TRACKING is off or the address asks too often. The phone calls it when `/go/<token>` opens the app."
+      security: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 1
+            description: The last part of the mail’s `/go/<token>` link.
+          required: true
+          description: The last part of the mail’s `/go/<token>` link.
+          name: token
+          in: path
+      responses:
+        "200":
+          description: The path to open
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MailLinkTarget"
+  /jobs/v1/mail/conversions:
+    post:
+      tags:
+        - Operator
+      summary: "Daily: which campaign mails led to their feature being used (Cloud Scheduler, MUT-2052)"
+      description: "For each mail that teaches a feature and is at most 7 days old: converted once the person uses it; older ones are closed. Does nothing while MAIL_LINK_TRACKING is off. Idempotent. Counts only."
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: The run’s counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MailConversionRun"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: JOBS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/operator/mail:
+    get:
+      tags:
+        - Operator
+      summary: What each campaign mail did (MUT-2052)
+      description: Newest first, one row per mail and campaign of the last 13 months. `clicked` is people, not clicks. `bounced` and `optedOut` are the people whose address bounced or complained, or who stopped marketing mail from a mail, within 7 days of it. Counts only.
+      security:
+        - session: []
+      responses:
+        "200":
+          description: The campaigns
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorMailList"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not an operator
           content:
             application/json:
               schema:

@@ -12,6 +12,8 @@ locals {
     var.moments_engine ? { MOMENTS_ENGINE = "true" } : {},
     var.moments_learning ? { MOMENTS_LEARNING = "true" } : {},
     var.product_news_mail ? { PRODUCT_NEWS_MAIL = "true" } : {},
+    # MUT-2052 (ADR-745): campaign mail's tagged links; not a moment, but product news is its first sender.
+    var.mail_link_tracking ? { MAIL_LINK_TRACKING = "true" } : {},
   )
 }
 

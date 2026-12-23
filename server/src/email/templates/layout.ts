@@ -53,8 +53,8 @@ export const TEXT_PAIRS: ReadonlyArray<{ fg: string; bg: string; where: string }
 /** MUT-400: the product's name in each language. */
 export const BRAND_NAME: Record<UserLocale, string> = { en: 'MTB3A', ar: 'متابعة', he: 'MTB3A' };
 
-/** A piece of a paragraph: plain text, or a value that reads left-to-right inside any language (an address, a command). */
-export type Inline = string | { ltr: string } | { mailto: string };
+/** A piece of a paragraph: plain text, or a value that reads left-to-right inside any language (an address, a command); with `href`, a link. */
+export type Inline = string | { ltr: string; href?: string } | { mailto: string };
 
 export interface MailBody {
   subject: string;
@@ -165,7 +165,10 @@ const originOf = (value: string): string => new URL(checkedHref(value)).origin;
 
 function inlineHtml(part: Inline): string {
   if (typeof part === 'string') return escapeHtml(part);
-  if ('ltr' in part) return `<bdi dir="ltr">${escapeHtml(part.ltr)}</bdi>`;
+  if ('ltr' in part) {
+    const value = `<bdi dir="ltr">${escapeHtml(part.ltr)}</bdi>`;
+    return part.href ? `<a href="${escapeHtml(checkedHref(part.href))}" style="color:${LINK};">${value}</a>` : value;
+  }
   return `<a href="mailto:${escapeHtml(part.mailto)}" style="color:${LINK};"><bdi dir="ltr">${escapeHtml(part.mailto)}</bdi></a>`;
 }
 

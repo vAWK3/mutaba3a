@@ -9762,6 +9762,36 @@ export const ProductNewsRunSchema = z
     failed: z.number().int(),
   })
   .openapi('ProductNewsRun');
+// ---- MUT-2052 (ADR-745): campaign mail, measured --------------------------------
+
+export const MailLinkTargetSchema = z.object({ path: z.string().openapi({ example: '/capture', description: 'A path of the portal, with its query and fragment. Always starts with one `/`.' }) }).openapi('MailLinkTarget');
+export const MailConversionRunSchema = z
+  .object({
+    enabled: z.boolean().openapi({ description: 'MAIL_LINK_TRACKING: false = nothing was checked.' }),
+    checked: z.number().int(),
+    converted: z.number().int(),
+    closed: z.number().int().openapi({ description: 'Their days ended without a use.' }),
+    failed: z.number().int().openapi({ description: 'Could not be read; tried again tomorrow.' }),
+  })
+  .openapi('MailConversionRun');
+export const OperatorMailListSchema = z
+  .object({
+    enabled: z.boolean().openapi({ description: 'MAIL_LINK_TRACKING: false = new mails are not measured.' }),
+    campaigns: z.array(
+      z.object({
+        mail: z.string().openapi({ example: 'product-news' }),
+        campaign: z.string().openapi({ example: '2026-12', description: 'A month, or an ISO week (`2026-W52`).' }),
+        sent: z.number().int(),
+        bounced: z.number().int(),
+        clicked: z.number().int().openapi({ description: 'People who opened at least one link.' }),
+        converted: z.number().int().openapi({ description: 'People who then used the feature the mail teaches.' }),
+        optedOut: z.number().int(),
+        lastSentAt: z.string(),
+      }),
+    ),
+  })
+  .openapi('OperatorMailList');
+
 export const ProductNewsJobRequestSchema = z.object({ month: NewsMonthSchema.optional() }).strict().openapi('ProductNewsJobRequest');
 
 export const MomentsLearnRunSchema = z

@@ -1166,6 +1166,12 @@ variable "product_news_mail" {
   default     = false
 }
 
+variable "mail_link_tracking" {
+  description = "MUT-2052 (epic MUT-2048, ADR-745): sets MAIL_LINK_TRACKING=true and creates the daily mail conversions job (06:00 Jerusalem): product news and the weekly guide carry tagged /go links, and their sends, clicks and conversions are recorded for 13 months. Needs the MUT-2052 migration applied and the privacy policy's line on promotional mail links live. false (default) = plain links and nothing recorded. Only Basel turns it on, after approving that line."
+  type        = bool
+  default     = false
+}
+
 variable "email_receipts" {
   description = "MUT-1080 (epic MUT-1067, ADR-390): sets EMAIL_RECEIPTS=true and mounts INBOUND_HMAC_SECRET (generated in email_receipts.tf): receipts@ files forwarded receipts for people the operator granted email_receipts (stage 1), and the daily upkeep job (POST /jobs/v1/receipt-email/maintenance, 00:10 Jerusalem) runs. Needs server_ocr_enabled (the inbound task rides its READ_QUEUE). false (default) = every /v1/receipt-email route answers 404 and POST /v1/email/inbound answers 503. Turn on only once Cloudflare's Worker, the Email Routing rule and the MX/SPF of the receipts domain (receipts@mtb3a.cloud, MUT-1257; never the apex domain's, which are Microsoft 365's) are live (docs/operations/before-release.md, MUT-1080)."
   type        = bool

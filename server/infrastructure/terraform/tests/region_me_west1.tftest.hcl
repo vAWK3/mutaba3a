@@ -90,6 +90,7 @@ run "every_location_is_me_west1" {
     pilot_end                       = true
     comeback_mail_enabled           = true
     monthly_summary_mail_enabled    = true
+    mail_link_tracking              = true
     tax_authority_reminders_enabled = true
     server_ocr_enabled              = true
     receipt_ai_enabled              = true
@@ -179,6 +180,7 @@ run "every_location_is_me_west1" {
         google_cloud_scheduler_job.card_failed_mail,
         google_cloud_scheduler_job.comeback_mail,
         google_cloud_scheduler_job.monthly_summary_mail,
+        google_cloud_scheduler_job.mail_conversions,
         google_cloud_scheduler_job.tax_authority_reminders,
         google_cloud_scheduler_job.accountant_unclaimed_sweep,
         google_cloud_scheduler_job.partner_referral_sweep,

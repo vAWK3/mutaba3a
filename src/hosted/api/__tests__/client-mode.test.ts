@@ -101,6 +101,8 @@ describe('request() by mode', () => {
     ['local', 'doors', (api: Api) => api.selfService(), 'GET', '/v1/self-service'],
     ['local', 'signup', (api: Api) => api.signup({ email: 'a@b.ps', locale: 'ar', turnstileToken: 't' }), 'POST', '/v1/signups'],
     ['local', 'join code', (api: Api) => api.joinCode('abc123'), 'GET', '/v1/join/abc123'],
+    // MUT-2052: a campaign mail's link: the server records the open and says where it leads.
+    ['local', 'mail link', (api: Api) => api.openMailLink('a.1.b.c'), 'POST', '/v1/mail-links/a.1.b.c'],
     ['local', 'recovery', (api: Api) => api.recoverAccount({ email: 'a@b.ps', locale: 'ar', turnstileToken: 't' }), 'POST', '/v1/account-recovery'],
     ['probe', 'signup', (api: Api) => api.signup({ email: 'a@b.ps', locale: 'en', turnstileToken: 't' }), 'POST', '/v1/signups'],
     // MUT-596: Sign in with Malafat runs signed out; every step is the server's.

@@ -4081,6 +4081,7 @@
         "partners": "الشركاء",
         "pilotEnding": "تجارب تنتهي",
         "moments": "اللحظات",
+        "mail": "البريد",
         "productNews": "أخبار المنتج",
         "support": "الرسائل",
         "supportCount": "الرسائل · {count}"
@@ -4660,6 +4661,23 @@
         "approved": "قُبل",
         "declined": "رُفض",
         "waiting": "بانتظار المراجعة"
+      },
+      "mail": {
+        "off": "التتبع متوقف",
+        "empty": "لم تُرسل رسائل",
+        "mail": {
+          "product-news": "أخبار المنتج",
+          "weekly-guide": "الدليل الأسبوعي"
+        },
+        "cols": {
+          "mail": "الرسالة",
+          "campaign": "الإصدار",
+          "sent": "أُرسلت",
+          "bounced": "ارتدّت",
+          "clicked": "نقروا",
+          "converted": "استخدموا الميزة",
+          "optedOut": "ألغوا الاشتراك"
+        }
       },
       "productNews": {
         "listLabel": "الإصدارات",

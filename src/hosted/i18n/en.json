@@ -3785,6 +3785,7 @@
         "partners": "Partners",
         "pilotEnding": "Pilot ending",
         "moments": "Moments",
+        "mail": "Mail",
         "productNews": "Product news",
         "support": "Messages",
         "supportCount": "Messages · {count}"
@@ -4344,6 +4345,23 @@
         "approved": "Approved",
         "declined": "Declined",
         "waiting": "Waiting"
+      },
+      "mail": {
+        "off": "Tracking is off",
+        "empty": "No mail sent",
+        "mail": {
+          "product-news": "Product news",
+          "weekly-guide": "Weekly guide"
+        },
+        "cols": {
+          "mail": "Mail",
+          "campaign": "Issue",
+          "sent": "Sent",
+          "bounced": "Bounced",
+          "clicked": "Clicked",
+          "converted": "Used the feature",
+          "optedOut": "Unsubscribed"
+        }
       },
       "productNews": {
         "listLabel": "Issues",

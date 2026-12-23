@@ -60,6 +60,7 @@ import { JoinFirmPage } from './pages/firm-invite/JoinFirmPage';
 import { MembersPage } from './pages/members/MembersPage';
 import { MonthClosePage } from './pages/members/MonthClosePage';
 import { VatSummaryPage } from './pages/members/VatSummaryPage';
+import { MailLinkPage } from './pages/mail-link/MailLinkPage';
 import { MailOffPage } from './pages/mail-off/MailOffPage';
 import { UploadLinkPage } from './pages/upload-link/UploadLinkPage';
 import { Form101Page } from './pages/form-101/Form101Page';
@@ -95,6 +96,7 @@ import { OperatorUsagePage } from './pages/operator/OperatorUsagePage';
 import { OperatorPartnersPage } from './pages/operator/OperatorPartnersPage';
 import { OperatorPilotEndingPage } from './pages/operator/OperatorPilotEndingPage';
 import { OperatorMomentsPage } from './pages/operator/OperatorMomentsPage';
+import { OperatorMail } from './pages/operator/OperatorMail';
 import { OperatorProductNews } from './pages/operator/OperatorProductNews';
 import { OperatorSupportPage } from './pages/operator/OperatorSupportPage';
 import type { SupportQueueFilter } from './data/operatorSupportQueries';
@@ -241,6 +243,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
   const businessPaperLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/bp', component: BusinessPaperLinkPage });
   /** MUT-535 (D8): the monthly summary mail's turn-it-off page; its signed token names the person. */
   const mailOffRoute = createRoute({ getParentRoute: () => rootRoute, path: '/mail-off', component: MailOffPage });
+  /** MUT-2052 (epic MUT-2048): a campaign mail's tagged link: on to the page it names. Public; with the app on the phone, the app opens instead. */
+  const mailLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/go/$token', component: MailLinkPage });
   /** MUT-998 (epic MUT-989): an employee's upload link; public, the token in the fragment, opens in Arabic. */
   const uploadLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/u', component: UploadLinkPage });
   /** MUT-1904 (story MUT-1887): an employee's Form 101 invitation; public, the token in the fragment, opens in Arabic. */
@@ -1045,6 +1049,14 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     component: () => <OperatorPage>{() => <OperatorProductNews />}</OperatorPage>,
   });
 
+  /** MUT-2052 (epic MUT-2048): what each campaign mail did. */
+  const operatorMailRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/operator/mail',
+    component: () => <OperatorPage>{() => <OperatorMail />}</OperatorPage>,
+  });
+
   const routeTree = rootRoute.addChildren([
     signInRoute,
     setupRoute,
@@ -1066,6 +1078,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     quoteLinkRoute,
     businessPaperLinkRoute,
     mailOffRoute,
+    mailLinkRoute,
     uploadLinkRoute,
     form101Route,
     verifySenderRoute,
@@ -1089,6 +1102,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       operatorPilotEndingRoute,
       operatorMomentsRoute,
       operatorProductNewsRoute,
+      operatorMailRoute,
       operatorSupportRoute,
       operatorSupportThreadRoute,
       operatorSignupsRoute,

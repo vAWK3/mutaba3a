@@ -281,6 +281,8 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'inbox_entries.userId': 'delete',
   // MUT-2341: the person's dismissed Home items (also ON DELETE CASCADE).
   'home_dismissals.userId': 'delete',
+  // MUT-2052 (ADR-745): the campaign mails sent to the person, with their clicks (also ON DELETE CASCADE).
+  'mail_sends.userId': 'delete',
   // MUT-2339: the day of the person's last collections push (also ON DELETE CASCADE).
   'collection_push_log.userId': 'delete',
   // BAR-38 (ADR-711): the person's link to their Barmajiyat Identity account (ON DELETE CASCADE).

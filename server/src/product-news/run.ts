@@ -1,4 +1,7 @@
+import type { ServerEvents } from '../analytics/server-events.js';
 import { recordProductNewsSent } from '../moments/ledger.js';
+import { mailSendId, portalPathOf, taggedLink } from '../email/mail-links.js';
+import { recordMailSend } from '../email/mail-measurement.js';
 import { newsLocaleOf, newsVarsFor, parseNewsMonth } from '../email/product-news.js';
 import { mailOffToken } from '../email/mail-off-token.js';
 import type { Mailer, SendResult } from '../email/ports.js';
@@ -53,6 +56,11 @@ export interface ProductNewsRunOptions {
   origin: string;
   /** Signs the unsubscribe tokens (the session pepper). */
   pepper: string;
+  /**
+   * MUT-2052 (MAIL_LINK_TRACKING): the body's links to the portal are tagged and each mail sent is recorded, with its event
+   * told here. Null = off: plain links, nothing recorded. Product news teaches no single feature, so it has no conversion.
+   */
+  tracking: ServerEvents | null;
   pageSize?: number;
   /** Stop starting new mails after this long, so a request never outlives its platform limit. */
   budgetMs?: number;
@@ -76,7 +84,8 @@ export async function runProductNewsSend(options: ProductNewsRunOptions): Promis
   if (options.mailer.kind === 'noop') return skipped(month, enabled, 'mailer-off');
 
   const summary: ProductNewsRunSummary = { ...empty(month, enabled), status: 'incomplete' };
-  const deadline = Date.now() + (options.budgetMs ?? BUDGET_MS);
+  const startedAt = Date.now();
+  const deadline = startedAt + (options.budgetMs ?? BUDGET_MS);
   let after: string | null = null;
   let stopped = false;
   for (;;) {
@@ -93,7 +102,7 @@ export async function runProductNewsSend(options: ProductNewsRunOptions): Promis
         stopped = true;
         break;
       }
-      const result = await sendOne(options, issue, person);
+      const result = await sendOne(options, issue, person, startedAt);
       tally(summary, result);
       if (result.status === 'sent' || result.status === 'duplicate') delivered.push(person.userId);
       if (result.status === 'capped' && result.scope === 'global') {
@@ -118,18 +127,30 @@ export async function runProductNewsSend(options: ProductNewsRunOptions): Promis
   return summary;
 }
 
-async function sendOne(options: ProductNewsRunOptions, issue: ProductNewsIssueRecord, person: { userId: string; email: string; locale: string }): Promise<SendResult> {
+async function sendOne(options: ProductNewsRunOptions, issue: ProductNewsIssueRecord, person: { userId: string; email: string; locale: string }, startedAt: number): Promise<SendResult> {
   const locale = newsLocaleOf(person.locale, issue, options.hebrew);
   const origin = options.origin.replace(/\/+$/, '');
   const offLink = `${origin}/mail-off?mail=product-news#${mailOffToken(options.pepper, person.userId)}`;
-  return options.mailer.send({
+  const { tracking } = options;
+  const id = mailSendId('product-news', issue.month, person.userId);
+  const tag = (href: string, link: number) => {
+    const path = portalPathOf(origin, href);
+    return path ? taggedLink(origin, options.pepper, id, link, path) : null;
+  };
+  const result = await options.mailer.send({
     to: person.email,
     template: 'product-news',
     locale,
-    vars: newsVarsFor(issue, locale, offLink),
+    vars: newsVarsFor(issue, locale, offLink, tracking ? tag : undefined),
     idempotencyKey: `product-news:${issue.month}:${person.userId}`,
     headers: unsubscribeHeaders(origin, 'product-news', options.pepper, person.userId),
   });
+  if (tracking && result.status === 'sent') {
+    // When this mail left, not when the run began (it can take minutes): a scanner's click is told by the first minute.
+    const at = new Date(options.now.getTime() + (Date.now() - startedAt));
+    await recordMailSend({ store: options.store, events: tracking, logger: options.logger }, { id, userId: person.userId, mail: 'product-news', campaign: issue.month, locale, at });
+  }
+  return result;
 }
 
 function tally(summary: ProductNewsRunSummary, result: SendResult): void {

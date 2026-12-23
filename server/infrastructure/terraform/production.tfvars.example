@@ -67,6 +67,7 @@ live_label          = false
 # moments_engine    = false         # MUT-1224: the arbiter decides what the portal and phone show (after the clients ship)
 # moments_learning  = false         # MUT-1230: nightly learned rhythm and budget multiplier (needs moments_engine and the migration)
 # product_news_mail = false         # MUT-1233: the monthly product-news email (needs the migration and the privacy policy live)
+# mail_link_tracking = false        # MUT-2052: tagged links and what campaign mail did (needs the migration and the approved privacy line live)
 # accountant_provisioning = false   # stage 5: the portal desk and claim page live, TD-361 settled; adds the daily sweep job
 # document_send = false             # MUT-1435: send an issued document to a customer by email; on after QA of the epic MUT-1400 portal and phone
 # document_sms = false              # MUT-1436: the SMS channel of that send; needs document_send, the two SMS secrets (sms.tf) and sms_provider_url

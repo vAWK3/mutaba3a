@@ -2,6 +2,7 @@ import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import { setupLinkOrigin } from '../auth/account-setup.js';
 import type { AppEnv } from '../auth/middleware.js';
 import { monthOf, todayIn } from '../dates.js';
+import type { ServerEvents } from '../analytics/server-events.js';
 import type { Mailer } from '../email/ports.js';
 import { ApiError } from '../errors.js';
 import type { Logger } from '../logger.js';
@@ -17,7 +18,7 @@ const NEWS_TIMEZONE = 'Asia/Jerusalem';
  * store. Nothing schedules it: Operator › Product news's Send runs the same code, and this door exists so a script or a later
  * scheduler can. It sends nothing while PRODUCT_NEWS_MAIL is off, for a month with no approved draft, or for a month already sent.
  */
-export function productNewsSendRoutes(options: { store: LedgerStore; mailer: Mailer; logger: Pick<Logger, 'info' | 'warn'>; enabled: boolean; hebrew: boolean; portalOrigin: string | undefined; pepper: string }): OpenAPIHono<AppEnv> {
+export function productNewsSendRoutes(options: { store: LedgerStore; mailer: Mailer; logger: Pick<Logger, 'info' | 'warn'>; enabled: boolean; hebrew: boolean; portalOrigin: string | undefined; pepper: string; tracking: ServerEvents | null }): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
   app.openapi(
     createRoute({
@@ -53,6 +54,7 @@ export function productNewsSendRoutes(options: { store: LedgerStore; mailer: Mai
         hebrew: options.hebrew,
         origin: setupLinkOrigin(options.portalOrigin, c.req.url),
         pepper: options.pepper,
+        tracking: options.tracking,
       });
       return c.json(summary, 200);
     },
