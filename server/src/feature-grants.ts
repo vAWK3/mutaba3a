@@ -36,8 +36,11 @@ export type GrantableFeature = keyof typeof GRANTABLE_FLAGS;
 
 export const GRANTABLE_FEATURES = Object.keys(GRANTABLE_FLAGS) as GrantableFeature[];
 
-/** The grants that change only what the server does (no client reads them), kept out of /v1/me's features. */
-export const SERVER_ONLY_GRANTS = ['issued_iqr', 'iqr_reader'] as const;
+/**
+ * The grants that change only what the server does (no client reads them), kept out of /v1/me's features. `review_desk`:
+ * the clients read `/v1/me.reviewer` instead (MUT-2258).
+ */
+export const SERVER_ONLY_GRANTS = ['issued_iqr', 'iqr_reader', 'review_desk'] as const;
 
 /** The grants a reader without a request resolves on the profile owner: MUT-2018's iQR reading runs in the read job. */
 export type ProfileGrant = GrantableFeature | 'iqr_reader';
