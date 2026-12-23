@@ -82,6 +82,8 @@ export const ERROR_CODES = {
   CROSS_SITE_REQUEST: 403,
   /** MUT-366: the Turnstile check on signup or recovery was missing, failed, or Cloudflare couldn't be asked (fails closed). */
   CHECK_FAILED: 403,
+  /** MUT-1274: this business day has its close already (`details.number`, `details.closedAt`). */
+  DAY_ALREADY_CLOSED: 409,
   /** MUT-367: the right password for a self-service account the operator hasn't approved yet; no session is issued. */
   ACCOUNT_UNDER_REVIEW: 403,
   /** MUT-237: the typed current password is wrong, or the account is locked. Not 401 — the session is still valid; a

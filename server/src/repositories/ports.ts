@@ -1,6 +1,10 @@
 import type { CollectionPushLogRepository } from '../collections/push.js';
 import type { EntitlementRepository } from '../platform/entitlements/records.js';
+<<<<<<< HEAD
 import type { DueWebhook } from '../platform/webhooks/records.js';
+=======
+import type { IssuedDayCloseRepository } from '../issuing/day-close-records.js';
+>>>>>>> origin/mac-main
 import type { PartnerDeviceRepository } from '../platform/devices/records.js';
 import type { HomeDismissalRepository } from '../home/dismissals.js';
 import type { SiteAcquisition } from '../analytics/site-acquisition.js';
@@ -4340,6 +4344,8 @@ export interface LedgerStore {
   entitlements: EntitlementRepository;
   /** MUT-1176: partner apps' paired devices. */
   partnerDevices: PartnerDeviceRepository;
+  /** MUT-1274: day closes (Z). */
+  dayCloses: IssuedDayCloseRepository;
   /** MUT-644 (ADR-277): closed profiles' issued documents: the retention sweep and the operator's archive. Operator only. */
   issuingRetention: IssuingRetentionRepository;
   /** MUT-643: refunds written by credit notes. */

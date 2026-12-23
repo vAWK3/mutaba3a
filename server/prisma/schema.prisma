@@ -4339,6 +4339,36 @@ model IssuedDocumentCounter {
   @@map("issued_document_counters")
 }
 
+/// MUT-1274: a day close (Z). Written once; a trigger refuses a change (like issued documents, kept 7 years with them).
+model IssuedDayClose {
+  id                String   @id @default(uuid()) @db.Uuid
+  organizationId    String   @db.Uuid
+  number            Int
+  businessDate      String   @db.VarChar(10)
+  closedAt          DateTime
+  closedByUserId    String   @db.Uuid
+  closedByDeviceId  String?  @db.Uuid
+  ranges            Json
+  totals            Json
+  cashCurrency      String   @db.VarChar(3)
+  openingFloatMinor BigInt?
+  countedCashMinor  BigInt?
+  expectedCashMinor BigInt
+  requestKey        String
+
+  @@unique([organizationId, number])
+  @@unique([organizationId, businessDate])
+  @@unique([organizationId, requestKey])
+  @@map("issued_day_closes")
+}
+
+model IssuedDayCloseCounter {
+  organizationId String @id @db.Uuid
+  next           Int
+
+  @@map("issued_day_close_counters")
+}
+
 model IssuedDocument {
   id                      String        @id @default(uuid()) @db.Uuid
   organizationId          String        @db.Uuid

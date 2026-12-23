@@ -1,10 +1,15 @@
 ## 2026-12-23 - MUT-1783: connected apps are told what changed, by signed webhook (ADR-519, epic MUT-1747), dark behind `PARTNER_WEBHOOKS`
-- What: the operator registers an https address for a connection (`POST /admin/v1/integrations/{id}/webhook`; the secret is shown once, the replaced one signs for 24 hours). Every event of the partner outbox goes there, `entitlements.changed` (new) included: `{ id, type, profileId, version, entityId?, at }`, never a value. `MTB3A-Signature: t=…,v1=…` (HMAC-SHA256). Retries after 1, 5, 15 and 60 minutes, then hourly, given up after 72 hours; the operator lists waiting and given-up events and sends one again. API 1.539.0-mut1783.
+- What: the operator registers an https address for a connection (`POST /admin/v1/integrations/{id}/webhook`; the secret is shown once, the replaced one signs for 24 hours). Every event of the partner outbox goes there, `entitlements.changed` (new) included: `{ id, type, profileId, version, entityId?, at }`, never a value. `MTB3A-Signature: t=…,v1=…` (HMAC-SHA256). Retries after 1, 5, 15 and 60 minutes, then hourly, given up after 72 hours; the operator lists waiting and given-up events and sends one again. API 1.540.0-mut1783.
 - The job `POST /jobs/v1/partner-events/deliver` runs every minute. It reads every connected profile's entitlements first, so a trial that ends is told within a minute though nobody wrote anything. A grant is also sent at once, best effort.
 - The outbox is `partner_events` (ADR-557), the same rows the feed serves: an event read in the feed is not sent, one that was sent counts as delivered.
 - Addresses: a public domain name over https only, checked again at every send against the address the socket connects to; redirects are not followed.
 - Migration mut1783_partner_webhooks (columns and a partial index).
 - Files: server/src/platform/webhooks/, server/src/security/outbound.ts, server/src/repositories/{prisma,memory}-partner-events.ts, server/infrastructure/terraform/main.tf.
+## 2026-12-23 - MUT-1274: day close, Z and X (ADR-740, epic MUT-1175), API 1.539.0
+- What: `GET/POST /v1/issuing/day-closes[/current|/{id}]` (CSV with Hebrew headers on the list) and the same for a paired device. Numbered per profile, once a business day, never changed. Portal error-code list synced (the GL and device codes were missing).
+- Why: a counter closes its day.
+- Migration: mut1274_day_closes (two new tables, immutability triggers).
+- Files: server/src/{issuing/day-close*.ts,repositories/{prisma-day-closes,memory}.ts,routes/day-closes.ts}.
 
 ## 2026-12-23 - MUT-1782: a connected app switches on what it sells; the operator grants any sold item (ADR-519, epic MUT-1747), dark behind `ENTITLEMENTS_API`
 - What: `PUT|DELETE /v1/entitlements/{key}` with the profile's API key (`entitlements:grant`), the same at `/partner/v1/{provider}/profiles/{profileId}/entitlements/{key}` with the app's service token (the only way to a profile a person owns), and `GET|POST|DELETE /admin/v1/organizations/{id}/entitlements` with `npm run entitlements -- list|grant|end`. An app touches only items it sells (403 `NOT_A_SELLER`) and only its own row; items that come with the plan can't be sold or granted. Audited `entitlement.granted|ended`. API 1.538.0-mut1782.

@@ -399,6 +399,8 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-1751, MUT-1782: read and written beneath the guard, once the route has decided who may.
   entitlements: { liveRows: 'operator', observe: 'operator', grant: 'operator', end: 'operator' },
   // MUT-1176: the owner lists, pairs and ends; the code and the token are looked up beneath the guard.
+  // MUT-1274: day closes; the close itself is kept to the owners (or a paired device) by its route.
+  dayCloses: { draft: { read: 'issuing' }, close: { write: 'issuing' }, list: { read: 'issuing' }, getById: { read: 'issuing' } },
   partnerDevices: { create: 'sessionOnly', list: 'sessionOnly', getById: 'sessionOnly', revoke: 'sessionOnly', findByCodeDigest: 'operator', findByPrefix: 'operator', activate: 'operator', touch: 'operator' },
   partnerEvents: { businessIdentityVersion: 'operator', feed: 'operator', laggingConnections: 'operator', entityChanged: 'control', connectedProfiles: 'operator', registerWebhook: 'operator', removeWebhook: 'operator', claimDue: 'operator', pushed: 'operator', pushFailed: 'operator', pushList: 'operator', pushAgain: 'operator' },
   audit: { append: 'control', listByOrganization: 'read', list: 'read', countSince: 'read' },
@@ -1841,6 +1843,10 @@ export const DEVICE_STORE_METHODS: Readonly<Partial<Record<PartnerScope, Readonl
     'issuing.fromQuoteOf',
     'issuing.cancellationsOf',
     'receivables.getByIds',
+    // MUT-1274: the day close and its X, from the counter.
+    'dayCloses.draft',
+    'dayCloses.close',
+    'dayCloses.getById',
   ]),
 };
 /** GET /v1/issuing-device/me, whatever the scopes. */

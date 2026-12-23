@@ -60,6 +60,7 @@ import { lockBooks } from './prisma-gl-journal.js';
 import { prismaGeneralLedger, type PrismaPosting } from './prisma-general-ledger.js';
 import { applyIssuerCopy, prismaTaxIdentities, syncTaxIdentityFromIssuer, toTaxIdentity } from './prisma-tax-identities.js';
 import { prismaEntitlements } from './prisma-entitlements.js';
+import { prismaDayCloses } from './prisma-day-closes.js';
 import { prismaPartnerDevices } from './prisma-partner-devices.js';
 import { businessIdentityChanged, prismaPartnerEvents } from './prisma-partner-events.js';
 import { prismaMoments } from './prisma-moments.js';
@@ -7801,6 +7802,7 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly partnerEvents = prismaPartnerEvents(() => this.prisma);
   readonly entitlements = prismaEntitlements(() => this.prisma);
   readonly partnerDevices = prismaPartnerDevices(() => this.prisma);
+  readonly dayCloses = prismaDayCloses(() => this.prisma);
   /** MUT-1407 (ADR-474): accountants' client numbers, notes and numbering ranges. */
   readonly clientRecords = prismaClientRecords(() => this.prisma);
   readonly officeEntries = prismaOfficeEntries(() => this.prisma);
@@ -10898,7 +10900,7 @@ function paymentLineData(documentId: string, organizationId: string, line: Issue
 }
 
 /** The rows as records, in the order given: their lines (chunked: a whole history can pass Postgres's bind-parameter limit in one IN list) and payment lines. */
-async function issuedRecordsOf(db: Pick<PrismaClient, 'issuedDocumentLine' | 'issuedDocumentPaymentLine'>, organizationId: string, rows: IssuedRow[]): Promise<IssuedDocumentRecord[]> {
+export async function issuedRecordsOf(db: Pick<PrismaClient, 'issuedDocumentLine' | 'issuedDocumentPaymentLine'>, organizationId: string, rows: IssuedRow[]): Promise<IssuedDocumentRecord[]> {
   const byDocument = new Map<string, IssuedLineRow[]>();
   for (let i = 0; i < rows.length; i += ISSUED_LINES_CHUNK) {
     const ids = rows.slice(i, i + ISSUED_LINES_CHUNK).map((r) => r.id);

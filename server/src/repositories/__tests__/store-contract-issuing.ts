@@ -321,6 +321,28 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       expect(note).toMatchObject({ customerId: null, refundId: expect.any(String) });
     });
 
+    it('MUT-1274: issues running during closes land in exactly one close, with no gap; a day closes once', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const close = (businessDate: string, key: string) =>
+        store.dayCloses.close({ organizationId: w.a.id, businessDate, closedByUserId: w.user.id, closedByDeviceId: null, cash: { currency: 'ILS', openingFloatMinor: null }, countedCashMinor: null, requestKey: key }, at(9));
+      const sale = () => w.issued(store, w.issue({ docType: 'TAX_INVOICE_RECEIPT', dueDate: null }), 1);
+      await sale();
+      const [first] = await Promise.all([close('2026-11-22', 'z1'), ...Array.from({ length: 6 }, sale)]);
+      const second = await close('2026-11-23', 'z2');
+      if (first.kind !== 'closed' || second.kind !== 'closed') throw new Error('both close');
+      const ranges = [first.close.ranges.TAX_INVOICE_RECEIPT, second.close.ranges.TAX_INVOICE_RECEIPT];
+      expect([first.close.number, second.close.number]).toEqual([1, 2]);
+      expect(ranges[0]!.count + ranges[1]!.count).toBe(7);
+      expect(ranges[0]!.from).toBe(1);
+      if (ranges[1]!.count > 0) expect(ranges[1]!.from).toBe(ranges[0]!.to! + 1);
+      expect(ranges[1]!.to).toBe(7);
+      const two = await Promise.all([close('2026-11-24', 'z3'), close('2026-11-24', 'z4')]);
+      expect(two.map((r) => r.kind).sort()).toEqual(['already_closed', 'closed']);
+      expect((await store.dayCloses.list(w.a.id, { limit: 10 })).map((c) => c.number)).toEqual([3, 2, 1]);
+      expect(await store.dayCloses.list(w.b.id, { limit: 10 })).toEqual([]);
+    });
+
     it('a refused issue takes no number', async () => {
       const store = await makeStore();
       const w = await world(store);
