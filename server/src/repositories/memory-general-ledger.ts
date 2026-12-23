@@ -1,3 +1,4 @@
+import type { LedgerFacts } from '../general-ledger/audit.js';
 import type { ChartChange, ChartSnapshot, GeneralLedgerRepository, GlAccount, GlBooks, GlMapping } from '../general-ledger/records.js';
 import type { SyncOptions, SyncResult } from '../general-ledger/engine.js';
 import type { ManualDimension, ManualJournalTx } from '../general-ledger/manual.js';
@@ -26,6 +27,7 @@ export interface MemoryJournalPort {
   reportLines(organizationId: string, filter: ReportFilter): ReportLine[];
   usedAccountIds(organizationId: string): string[];
   drop(organizationId: string): void;
+  audit(organizationId: string): Promise<LedgerFacts | null>;
 }
 
 /** MUT-1280: the chart in memory, one definition with the Postgres one (the contract tests). */
@@ -82,6 +84,8 @@ export class MemoryGeneralLedger implements GeneralLedgerRepository {
     const { journal } = this;
     return journal ? this.#queue.run(organizationId, () => journal.sync(organizationId, refs, options)) : Promise.resolve({ posted: [], withoutRate: [] });
   };
+
+  audit: GeneralLedgerRepository['audit'] = async (organizationId) => this.journal?.audit(organizationId) ?? null;
 
   reportLines: GeneralLedgerRepository['reportLines'] = async (organizationId, filter) => this.journal?.reportLines(organizationId, filter) ?? [];
 

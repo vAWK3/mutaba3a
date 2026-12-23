@@ -2341,7 +2341,8 @@
         "unfiled": "Receipt with no expense",
         "noreceipt": "Expense with no receipt",
         "detail": "Details to fix",
-        "recon": "Statements"
+        "recon": "Statements",
+        "books": "Books"
       },
       "cause": {
         "R10": "No answer",
@@ -2369,7 +2370,12 @@
         "R18": "On the {month} statement · no expense",
         "R19": "Not on its statement",
         "R20": "The statement says {account}",
-        "R21": "Not on the bank statement"
+        "R21": "Not on the bank statement",
+        "R22": "Balance differs · {currency}",
+        "R23": "Books out of date",
+        "R24": "Entry without its record",
+        "R25": "Partner events waiting",
+        "R26": "Check the exchange rate"
       },
       "act": {
         "R17": "Open",
@@ -2393,7 +2399,8 @@
         "R18": "Open statement",
         "R19": "Open statement",
         "R20": "Set to {account}",
-        "R21": "Open"
+        "R21": "Open",
+        "R23": "Update the books"
       },
       "r8": {
         "here": "This profile",
@@ -2423,7 +2430,8 @@
         "saved": "Saved",
         "expenseDeleted": "Expense deleted",
         "receiptDeleted": "Receipt deleted",
-        "removed": "Removed from the group"
+        "removed": "Removed from the group",
+        "R23": "Books updated"
       },
       "changed": "Changed since the check",
       "running": "Checking…",

@@ -1,2 +1,2 @@
 -- MUT-970: additive, nullable.
-ALTER TABLE "ExpenseReceipt" ADD COLUMN "draft" JSONB;
+ALTER TABLE "expense_receipts" ADD COLUMN "draft" JSONB;

@@ -10,6 +10,11 @@
 - Owner routes `/v1/profiles/{profileId}/devices`; no screen yet (MUT-1291), so the operator pairs with `npm run partner:device`.
 - Migrations: mut1176_device_actor (enum value, can't be rolled back), mut1176_partner_devices.
 - Files: server/src/platform/devices/, server/src/routes/issuing.ts, server/src/auth/{middleware,store-guard}.ts, server/src/repositories/{prisma,memory}-partner-devices.ts, server/src/scripts/partner-device.ts, server/infrastructure/terraform/.
+
+## 2026-12-23 - MUT-1284: books check against the books (epic MUT-1277), dark behind `GENERAL_LEDGER`
+- What: Books check R22–R26 (`books-check/rules/ledger-rules.ts`, reading `general-ledger/audit.ts`), engine version 10. R23 "Books out of date" has a fix that posts the record again (`RESYNC_SOURCE`, not undoable). Actions `RESYNC_SOURCE`, `OPEN_LEDGER`. Portal rows under "Books". Contract 2.241.0, API 1.533.0-mut1284. No migration.
+- Why: find gaps in the books before a month is closed.
+- The ticket named these R16–R20; those ids were taken.
 ## 2026-12-23 - MUT-2423: analytics contract 2.240.0, `brand_logo_changed` (phone)
 - What: the phone counts a logo added, replaced, removed or restored on a business (`action`, `place`, `shrunk`). No route changed: the phone uses the existing `/v1/issuer/logo`.
 - Files: docs/analytics/events.json, scripts/__tests__/analytics-taxonomy.test.ts.
