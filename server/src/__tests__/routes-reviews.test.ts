@@ -101,10 +101,23 @@ describe('review desk routes (MUT-2258)', () => {
     expect((await read(await get(h, '/v1/reviews', revToken))).items[0].status).toBe('to_confirm');
     const confirmed = await read(await post(h, `/v1/reviews/${item.id}/decisions`, revToken, { versionId, outcome: 'confirmed' }));
     expect(confirmed.decision).toMatchObject({ outcome: 'confirmed', optionKey: 'yes', text: 'As said' });
-    // A fresh operator session without the step-up: writes are refused, reads are not.
-    const fresh = await operator(h);
+    // An operator signed in with the password only (no passkey step-up): every write is refused (operatorGate), reads are not.
+    const other = await operator(h);
+    const fresh = { token: await passwordSignIn(h, other.email, other.password) };
     expect((await get(h, '/v1/operator/reviews', fresh.token)).status).toBe(200);
-    expect((await post(h, '/v1/operator/reviews', fresh.token, QUESTION)).status).not.toBe(201);
+    expect(await read(await get(h, '/v1/operator/reviews', fresh.token))).toMatchObject({ stepUpUntil: null });
+    for (const res of [
+      await post(h, '/v1/operator/reviews', fresh.token, QUESTION),
+      await post(h, `/v1/operator/reviews/${item.id}/versions`, fresh.token, { body: { he: 'v2' }, whatChanged: { he: 'x' } }),
+      await post(h, `/v1/operator/reviews/${item.id}/meeting-answer`, fresh.token, { versionId, optionKey: 'yes', saidOn: '2026-12-21' }),
+      await post(h, `/v1/operator/reviews/${item.id}/close`, fresh.token),
+      await post(h, `/v1/operator/reviews/${item.id}/notes`, fresh.token, { body: 'A note' }),
+      await put(h, `/v1/operator/reviewers/${rev.id}`, fresh.token),
+    ]) {
+      expect(res.status).toBe(403);
+      expect(await read(res)).toMatchObject({ error: { code: 'RECENT_SIGN_IN_REQUIRED' } });
+    }
+    expect(await read(await get(h, '/v1/operator/reviewers', op.token))).toMatchObject({ stepUpUntil: expect.any(String) });
     expect((await post(h, `/v1/operator/reviews/${item.id}/close`, op.token)).status).toBe(200);
     expect((await read(await post(h, `/v1/reviews/${item.id}/notes`, revToken, { body: 'x' }))).error.code).toBe('REVIEW_CLOSED');
     expect((await del(h, `/v1/operator/reviewers/${rev.id}`, op.token)).status).toBe(204);

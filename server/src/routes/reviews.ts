@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
-import type { AppEnv } from '../auth/middleware.js';
+import { personSession, type AppEnv } from '../auth/middleware.js';
+import { operatorStepUpUntil } from '../auth/step-up.js';
 import { ApiError } from '../errors.js';
 import { featureOn } from '../feature-grants.js';
 import { decodeCursor, encodeCursor } from '../pagination.js';
@@ -97,6 +98,10 @@ const DecisionParam = IdParam.extend({ decisionId: z.string().uuid().openapi({ p
 const UserParam = z.object({ userId: z.string().uuid().openapi({ param: { name: 'userId', in: 'path' } }) });
 const ListQuery = z.object({ limit: z.coerce.number().int().min(1).max(100).optional(), cursor: z.string().optional() });
 const COMMON = { 401: err('Not signed in'), 404: err('Not found: no such item, not yours, or the desk is off for you'), 422: err('VALIDATION_FAILED: `details.field`, `details.reason`') };
+/** Every operator write needs the passkey step-up (ADR-661 §6); operatorGate enforces it, the spec says so. */
+const STEP_UP = { 403: err('RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST') };
+const stepUpUntil = (c: Context<AppEnv>) => operatorStepUpUntil(personSession(c).session, c.get('now')())?.toISOString() ?? null;
+
 const CONFLICTS = {
   409: err(
     'REVIEW_CLOSED, REVIEW_VERSION_STALE (not the latest sent version), REVIEW_NOT_MEETING (confirm or correct without a meeting answer), REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED (approve before the name is set), REVIEW_PERSONAL_DATA (`details.field`, `details.kind`: email, phone, israeli_id, iban, card), REVIEW_WITHDRAW_EXPIRED, or CONFLICT with `details.reason` REVIEW_DRAFT_PENDING, REVIEW_NOTHING_TO_SEND, REVIEWER_REQUIRED',
@@ -418,7 +423,7 @@ export function reviewRoutes(options: ReviewRouteOptions): OpenAPIHono<AppEnv> {
         const limit = q.limit ?? LIST_DEFAULT;
         const items = await options.baseStore.reviewDesk.listItems({ ...(q.reviewerUserId ? { reviewerUserId: q.reviewerUserId } : {}), ...(q.status ? { statuses: [q.status] } : {}), ...(q.ticketKey ? { ticketKey: q.ticketKey } : {}), limit: limit + 1, after: afterOf(q.cursor) });
         const { page, nextCursor } = pageOf(items, limit);
-        return c.json({ items: page.map((i) => ({ ...summaryOf(i), ticketKey: i.ticketKey, reviewerUserId: i.reviewerUserId })), nextCursor }, 200);
+        return c.json({ items: page.map((i) => ({ ...summaryOf(i), ticketKey: i.ticketKey, reviewerUserId: i.reviewerUserId })), nextCursor, ...(admin ? {} : { stepUpUntil: stepUpUntil(c) }) }, 200);
       },
     );
 
@@ -431,7 +436,7 @@ export function reviewRoutes(options: ReviewRouteOptions): OpenAPIHono<AppEnv> {
         description: 'Refused with 409 REVIEW_PERSONAL_DATA when any text or file name carries an e-mail, phone, Israeli ID, IBAN or card number. `contextUrl` only on https://mtb3a.com. The reviewer is mailed by the daily notice (MUT-2259).',
         security,
         request: { body: body(NewReviewSchema) },
-        responses: { 201: json(OperatorReviewSchema), ...COMMON, ...CONFLICTS },
+        responses: { 201: json(OperatorReviewSchema), ...COMMON, ...CONFLICTS, ...(admin ? {} : STEP_UP) },
       }),
       async (c) => {
         const input = c.req.valid('json');
@@ -461,7 +466,7 @@ export function reviewRoutes(options: ReviewRouteOptions): OpenAPIHono<AppEnv> {
         summary: 'A new version (reopens the item; an approval of an earlier one never carries over) (MUT-2258)',
         security,
         request: { params: IdParam, body: body(NewReviewVersionSchema) },
-        responses: { 201: json(OperatorReviewSchema), ...COMMON, ...CONFLICTS },
+        responses: { 201: json(OperatorReviewSchema), ...COMMON, ...CONFLICTS, ...(admin ? {} : STEP_UP) },
       }),
       async (c) => {
         const { state } = unwrap(await addVersion(baseDeps(c), c.req.valid('param').id, c.req.valid('json'), actorOf(c, admin)));
@@ -473,9 +478,10 @@ export function reviewRoutes(options: ReviewRouteOptions): OpenAPIHono<AppEnv> {
   const op = (c: Context<AppEnv>) => c.get('identity').user.id;
   const opDetail = (c: Context<AppEnv>, state: ReviewItemState) => c.json(operatorDetail(state, op(c)), 200);
   const opResponses = { 200: json(OperatorReviewSchema), ...COMMON, ...CONFLICTS };
+  const opWriteResponses = { ...opResponses, ...STEP_UP };
 
   app.openapi(
-    createRoute({ method: 'post', path: '/v1/operator/reviews/{id}/send', tags: ['Operator'], summary: 'Send the item’s draft version (MUT-2258)', security: OPERATOR, request: { params: IdParam }, responses: opResponses }),
+    createRoute({ method: 'post', path: '/v1/operator/reviews/{id}/send', tags: ['Operator'], summary: 'Send the item’s draft version (MUT-2258)', security: OPERATOR, request: { params: IdParam }, responses: opWriteResponses }),
     async (c) => opDetail(c, unwrap(await sendDraft(baseDeps(c), c.req.valid('param').id, actorOf(c, false))).state),
   );
 
@@ -487,7 +493,7 @@ export function reviewRoutes(options: ReviewRouteOptions): OpenAPIHono<AppEnv> {
       summary: 'Record what the reviewer said in a meeting; it waits for his Confirm or Correct (MUT-2258)',
       security: OPERATOR,
       request: { params: IdParam, body: body(MeetingAnswerSchema) },
-      responses: opResponses,
+      responses: opWriteResponses,
     }),
     async (c) => {
       const { value, state } = unwrap(await recordMeetingAnswer(baseDeps(c), c.req.valid('param').id, c.req.valid('json'), op(c)));
@@ -497,12 +503,12 @@ export function reviewRoutes(options: ReviewRouteOptions): OpenAPIHono<AppEnv> {
   );
 
   app.openapi(
-    createRoute({ method: 'post', path: '/v1/operator/reviews/{id}/close', tags: ['Operator'], summary: 'Close the item; its record stays readable (MUT-2258)', security: OPERATOR, request: { params: IdParam }, responses: opResponses }),
+    createRoute({ method: 'post', path: '/v1/operator/reviews/{id}/close', tags: ['Operator'], summary: 'Close the item; its record stays readable (MUT-2258)', security: OPERATOR, request: { params: IdParam }, responses: opWriteResponses }),
     async (c) => opDetail(c, unwrap(await closeReview(baseDeps(c), c.req.valid('param').id, actorOf(c, false))).state),
   );
 
   app.openapi(
-    createRoute({ method: 'post', path: '/v1/operator/reviews/{id}/notes', tags: ['Operator'], summary: 'A note under the item, as MTB3A (MUT-2258)', security: OPERATOR, request: { params: IdParam, body: body(ReviewNoteRequestSchema) }, responses: opResponses }),
+    createRoute({ method: 'post', path: '/v1/operator/reviews/{id}/notes', tags: ['Operator'], summary: 'A note under the item, as MTB3A (MUT-2258)', security: OPERATOR, request: { params: IdParam, body: body(ReviewNoteRequestSchema) }, responses: opWriteResponses }),
     async (c) => opDetail(c, unwrap(await addNote(baseDeps(c), c.req.valid('param').id, { body: c.req.valid('json').body, authorKind: 'operator', authorName: null }, actorOf(c, false))).state),
   );
 
@@ -516,7 +522,7 @@ export function reviewRoutes(options: ReviewRouteOptions): OpenAPIHono<AppEnv> {
           return { userId: r.userId, name: user?.displayName ?? null, email: user?.email ?? null, reviewerAt: r.reviewerAt.toISOString(), profile: profileView(profile), open: (counts.open ?? 0) + (counts.to_confirm ?? 0) };
         }),
       );
-      return c.json({ reviewers }, 200);
+      return c.json({ reviewers, stepUpUntil: stepUpUntil(c) }, 200);
     },
   );
 
@@ -529,10 +535,10 @@ export function reviewRoutes(options: ReviewRouteOptions): OpenAPIHono<AppEnv> {
         summary: on ? 'Make a person a reviewer: the role and the review_desk feature (MUT-2258)' : 'Remove the reviewer role and the review_desk feature; his items stay, unseen by him (MUT-2258)',
         security: OPERATOR,
         request: { params: UserParam },
-        responses: { 204: { description: 'Done' }, ...COMMON },
+        responses: { 204: { description: 'Done' }, ...COMMON, ...STEP_UP },
       }),
       async (c) => {
-        if (!(await setReviewerRole(baseDeps(c), { userId: c.req.valid('param').userId, on, operatorUserId: op(c) }))) throw new ApiError('NOT_FOUND', 'Not found');
+          if (!(await setReviewerRole(baseDeps(c), { userId: c.req.valid('param').userId, on, operatorUserId: op(c) }))) throw new ApiError('NOT_FOUND', 'Not found');
         return c.body(null, 204);
       },
     );
