@@ -1004,6 +1004,8 @@ export class MemoryLedgerStore implements LedgerStore {
       if (!org) return { kind: 'not_found' };
       const current = org.closedThroughMonth ?? null;
       if (current !== month) return { kind: 'not_latest', closedThrough: current };
+      const year = Number(month.slice(0, 4));
+      if (this.generalLedger.journal?.closedYears(id).some((y) => y.year === year)) return { kind: 'year_closed', year };
       org.closedThroughMonth = watermarkAfterReopen(month);
       await this.audit.append(closeAuditRow(id, 'period.reopened', audit, { month, reason }));
       return { kind: 'reopened', organization: { ...org } };

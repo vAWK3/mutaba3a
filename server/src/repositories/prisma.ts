@@ -762,6 +762,8 @@ export class PrismaLedgerStore implements LedgerStore {
           const current = await tx.organization.findUnique({ where: { id }, select: { closedThroughMonth: true } });
           if (!current) return { kind: 'not_found' as const };
           if (current.closedThroughMonth !== month) return { kind: 'not_latest' as const, closedThrough: current.closedThroughMonth };
+          const year = Number(month.slice(0, 4));
+          if ((await tx.glFiscalYear.count({ where: { organizationId: id, year } })) > 0) return { kind: 'year_closed' as const, year };
           const organization = await tx.organization.update({ where: { id }, data: { closedThroughMonth: watermarkAfterReopen(month) } });
           await tx.auditEvent.createMany({ data: auditRows([closeAuditRow(id, 'period.reopened', audit, { month, reason })], at) });
           return { kind: 'reopened' as const, organization };

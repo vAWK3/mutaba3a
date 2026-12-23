@@ -1,5 +1,5 @@
 import type { LedgerFacts } from '../general-ledger/audit.js';
-import type { ChartChange, ChartSnapshot, GeneralLedgerRepository, GlAccount, GlBooks, GlMapping } from '../general-ledger/records.js';
+import type { ChartChange, ChartSnapshot, GeneralLedgerRepository, GlAccount, GlBooks, GlFiscalYear, GlMapping } from '../general-ledger/records.js';
 import type { SyncOptions, SyncResult } from '../general-ledger/engine.js';
 import type { ManualDimension, ManualJournalTx } from '../general-ledger/manual.js';
 import type { ReplayTx } from '../general-ledger/replay/records.js';
@@ -32,6 +32,7 @@ export interface MemoryJournalPort {
   partner<T>(organizationId: string, work: (tx: PartnerJournalTx) => Promise<T>): Promise<T>;
   heldPartnerEvents(organizationId: string): PartnerLedgerEvent[];
   reportLines(organizationId: string, filter: ReportFilter): ReportLine[];
+  closedYears(organizationId: string): GlFiscalYear[];
   usedAccountIds(organizationId: string): string[];
   drop(organizationId: string): void;
   audit(organizationId: string): Promise<LedgerFacts | null>;

@@ -460,7 +460,7 @@ export type CloseMonthResult =
   | { kind: 'not_found' };
 
 /** MUT-312: what a reopen answers. */
-export type ReopenMonthResult = { kind: 'reopened'; organization: Organization } | { kind: 'not_latest'; closedThrough: string | null } | { kind: 'not_found' };
+export type ReopenMonthResult = { kind: 'reopened'; organization: Organization } | { kind: 'not_latest'; closedThrough: string | null } | /** MUT-1285: the books' year is closed; it reopens first. */ { kind: 'year_closed'; year: number } | { kind: 'not_found' };
 
 export interface ApiKeyRepository {
   create(input: CreateApiKeyInput): Promise<ApiKeyRecord>;

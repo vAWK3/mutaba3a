@@ -158,6 +158,8 @@ export const PURGE_PROFILE_TABLES = [
   'background_jobs',
   // MUT-1290: the partner apps' ledger events (also ON DELETE CASCADE).
   'gl_partner_events',
+  // MUT-1285: the closed years (also ON DELETE CASCADE).
+  'gl_fiscal_years',
   // MUT-1283: what earlier records added to the opening entry (also ON DELETE CASCADE).
   'gl_opening_records',
   // MUT-1281: the journal, lines before entries (the purge sets app.gl_purge, or the triggers refuse), before the accounts they name.

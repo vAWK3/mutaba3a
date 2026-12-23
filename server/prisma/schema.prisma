@@ -344,6 +344,7 @@ model Organization {
   glEntryCounters GlEntryCounter[]
   glPartnerEvents GlPartnerEvent[]
   glOpeningRecords GlOpeningRecord[]
+  glFiscalYears GlFiscalYear[]
   backgroundJobs BackgroundJob[]
   accountingCards            AccountingCard[]
   /// MUT-1407: each accountant's number, notes and identity-seen stamp for this profile.
@@ -3922,6 +3923,18 @@ model GlEntryAttachment {
   @@id([entryId, attachmentId])
   @@index([organizationId])
   @@map("gl_entry_attachments")
+}
+
+/// MUT-1285: a closed year of the books; reopening deletes the row. `closingEntryId` null: the year had no result.
+model GlFiscalYear {
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  year           Int
+  closedAt       DateTime
+  closingEntryId String?      @db.Uuid
+
+  @@id([organizationId, year])
+  @@map("gl_fiscal_years")
 }
 
 /// MUT-1283: what a record from before the books' opening day added to the opening entry: it stands for the record's own
