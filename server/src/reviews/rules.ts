@@ -114,13 +114,13 @@ function guardPersonalData(fields: ReadonlyArray<readonly [string, string | null
 
 export interface NewItemInput {
   kind: ReviewItemKind;
-  contentKind?: ReviewContentKind | null;
+  contentKind?: ReviewContentKind | null | undefined;
   title: unknown;
   body: unknown;
-  options?: Array<{ key: string; label: unknown }> | null;
-  contextUrl?: string | null;
-  ticketKey?: string | null;
-  files?: ReviewVersionFile[];
+  options?: Array<{ key: string; label: unknown }> | null | undefined;
+  contextUrl?: string | null | undefined;
+  ticketKey?: string | null | undefined;
+  files?: ReviewVersionFile[] | undefined;
 }
 
 export interface CleanItem {
@@ -240,8 +240,8 @@ export interface DecideInput {
   versionId: string;
   outcome: ReviewOutcome;
   source: 'reviewer' | 'meeting';
-  optionKey?: string | null;
-  text?: string | null;
+  optionKey?: string | null | undefined;
+  text?: string | null | undefined;
   /** Meeting answers: the day it was said (YYYY-MM-DD). */
   saidOn?: string | null;
   /** The reviewer's consented public name and title, read before the transaction; null without consent. */
@@ -355,7 +355,7 @@ export function noteRule(input: { noteId: string; eventId: string; actor: Review
 }
 
 /** The reviewer's public name and title: at least one name; titles optional. Checked for personal data too. */
-export function checkPublicProfile(input: { names: unknown; titles: unknown }): ReviewerPublic | ReviewRefusal {
+export function checkPublicProfile(input: { names: unknown; titles?: unknown }): ReviewerPublic | ReviewRefusal {
   const names = cleanText(input.names, 'names', 120);
   if (isRefusal(names)) return names;
   const titles = input.titles === undefined || input.titles === null ? {} : cleanText(input.titles, 'titles', 120);
