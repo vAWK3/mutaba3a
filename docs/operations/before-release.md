@@ -266,7 +266,7 @@ Wording draft in `landing.privacyPolicy.support` (en, ar; the website policy has
 
 ## server
 
-- [x] **2026-12-23 ~18:11 Jerusalem, released: web 0.23.0 (`web-v0.23.0`) and API 0.40.0 (`api-v0.40.0`, image 768d58150).** 20 additive migrations; Terraform 0 added / 4 changed / 0 destroyed. deploy.sh stopped at the front-door smoke again (MUT-2404), so post-roll was run by hand (all 0 rows).
+- [x] **2026-12-23 ~17:11 Jerusalem, released: web 0.23.0 (`web-v0.23.0`) and API 0.40.0 (`api-v0.40.0`, image 768d58150).** 20 additive migrations; Terraform 0 added / 4 changed / 0 destroyed. deploy.sh stopped at the front-door smoke again (MUT-2404), so post-roll was run by hand (all 0 rows).
 
 - **MUT-1795 + MUT-1796 (ADR-635): the VAT line goes live on the portal.** `vat_at_risk_enabled = true` is set in `production.tfvars` (Basel, 2026-12-17); the server release's `terraform apply` sets `VAT_AT_RISK_ENABLED=true`. No migration. Release the API before or with the web (the portal reads 404 FEATURE_OFF until then). Phone line MUT-1797 not built yet.
 - **MUT-1804 + MUT-2117 (ADR-636): statement reconciliation goes live.** `books_reconcile_enabled = true` is set in `production.tfvars` (Basel, 2026-12-17); the server release's `terraform apply` sets `BOOKS_RECONCILE_ENABLED=true`. No migration. After release, watch R18-R21 counts in Books check for a month.
