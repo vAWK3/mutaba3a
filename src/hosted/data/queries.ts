@@ -70,10 +70,11 @@ export function useCustomerDirectory(profileId: string) {
 }
 
 /** Every matter of the profile (or of one client), by id. */
-export function useProjectDirectory(profileId: string, customerId?: string) {
+export function useProjectDirectory(profileId: string, customerId?: string, kind?: 'all') {
   return useQuery({
-    queryKey: profileKey(profileId, 'directory', 'projects', customerId ?? 'all'),
-    queryFn: () => everyPage((cursor) => api.projects(profileId, { limit: DIRECTORY_LIMIT, cursor, customerId })),
+    queryKey: profileKey(profileId, 'directory', 'projects', customerId ?? 'all', kind ?? 'matters'),
+    // MUT-1457: with projects_v2 on, `kind: 'all'` brings projects with no customer too (the default is the old matters)
+    queryFn: () => everyPage((cursor) => api.projects(profileId, { limit: DIRECTORY_LIMIT, cursor, customerId, ...(kind ? { kind } : {}) })),
     select: byId<Project>,
     staleTime: STALE_MS,
   });
@@ -125,6 +126,7 @@ export function usePayments(profileId: string, filters: PaymentFilters) {
       limit: PAGE_LIMIT,
       cursor,
       customerId: filters.customerId,
+      projectId: filters.projectId,
       status: filters.status === 'ALL' ? undefined : filters.status,
       receivedAfter: filters.receivedFrom,
       receivedBefore: filters.receivedTo,

@@ -91,6 +91,8 @@ export interface IncomeCaptureDrawerProps {
   initialKind: IncomeKind;
   /** Prefilled from Client detail. */
   defaultCustomerId?: string;
+  /** MUT-1457: a project page's Record income opens with its project set. */
+  defaultProjectId?: string;
   /** MUT-1942 (`?by=cheque`): opens a Received on the Cheque method, when the person's switches offer it. */
   initialMethod?: 'cheque';
   onClose: () => void;
@@ -111,7 +113,7 @@ function defaultCurrency(profile: HostedProfile): Currency {
   return (INCOME_CURRENCIES as readonly string[]).includes(profile.defaultCurrency) ? profile.defaultCurrency : 'USD';
 }
 
-export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, initialMethod, onClose, onSaved, onOfferIssue, onSetUpInvoicing, writable = true }: IncomeCaptureDrawerProps) {
+export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, defaultProjectId, initialMethod, onClose, onSaved, onOfferIssue, onSetUpInvoicing, writable = true }: IncomeCaptureDrawerProps) {
   const { t, language } = useLanguage();
   const tp = useTp();
   const showToast = useToast();
@@ -155,7 +157,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, i
       currency: defaultCurrency(profile),
       occurredOn: today,
       customerId: defaultCustomerId ?? '',
-      projectId: '',
+      projectId: defaultProjectId ?? '',
       title: '',
       dueDate: '',
       method: startsOnCheque ? 'CHEQUE' : 'CASH',
@@ -448,6 +450,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, i
             canCreate={canAddClient(profile, writable) && (!profile.managedInMalafat || profile.moneyInMtb3a === true)}
             currency={currency}
             onCreatingChange={picks.track}
+            onUseCustomer={(id) => form.setValue('customerId', id, { shouldDirty: true })}
           />
         )}
       />

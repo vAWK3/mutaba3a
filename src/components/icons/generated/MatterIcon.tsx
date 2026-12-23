@@ -13,8 +13,9 @@ export function MatterIcon({ size = 16, className }: IconProps) {
     strokeLinejoin={"round"}
     className={className}
     >
-    <path d={"M3 7V5a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1"} data-part="tab" />
-    <path d={"M3 7h18v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"} data-part="body" />
+    <path d={"M3 7V6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2"} data-part="tab" />
+    <path d={"M3 9h18v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"} data-part="body" />
+    <circle cx={"12"} cy={"14.5"} r={"1.6"} fill={"currentColor"} stroke={"none"} data-part="nuqta" />
     </svg>
   );
 }

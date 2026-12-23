@@ -1,0 +1,68 @@
+{
+  "hosted": {
+    "filters": {
+      "matter": "المشروع"
+    },
+    "client": {
+      "matters": "المشاريع",
+      "matterColumns": {
+        "matter": "المشروع"
+      },
+      "noMatters": "لا مشاريع لهذا الزبون بعد.",
+      "tabs": {
+        "matters": "المشاريع"
+      }
+    },
+    "matters": {
+      "add": "إضافة مشروع",
+      "addFailed": "تعذّرت إضافة المشروع. حاول مجدداً.",
+      "needsClient": "اختر زبوناً أولاً لإضافة مشروع."
+    },
+    "receivables": {
+      "columns": {
+        "matter": "المشروع"
+      }
+    },
+    "payments": {
+      "allocations": {
+        "matter": "المشروع"
+      }
+    },
+    "expenses": {
+      "drawer": {
+        "matter": "المشروع",
+        "matterPlaceholder": "ابحث عن مشروع"
+      },
+      "errors": {
+        "projectNotFound": "هذا المشروع لم يعد متاحاً",
+        "projectCustomerMismatch": "هذا المشروع تابع لزبون آخر"
+      },
+      "move": {
+        "field": {
+          "matter": "المشروع"
+        }
+      }
+    },
+    "income": {
+      "matter": "المشروع (اختياري)",
+      "matterPlaceholder": "اختر مشروعاً",
+      "errors": {
+        "matterNotFound": "هذا المشروع غير موجود في هذا الحساب",
+        "matterMismatch": "هذا المشروع تابع لزبون آخر",
+        "matterRequiredOwed": "اختر المشروع"
+      }
+    },
+    "ledger": {
+      "statement": {
+        "csv": {
+          "cols": {
+            "matter": "المشروع"
+          }
+        }
+      }
+    },
+    "vatSummary": {
+      "matter": "المشروع"
+    }
+  }
+}

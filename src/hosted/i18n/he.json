@@ -1289,6 +1289,80 @@
         }
       }
     },
+    "projects": {
+      "title": "פרויקטים",
+      "new": "פרויקט חדש",
+      "newInline": "פרויקט חדש",
+      "editTitle": "עריכת פרויקט",
+      "name": "שם",
+      "customer": "לקוח (אופציונלי)",
+      "customerRequired": "לקוח",
+      "from": "מ־",
+      "to": "עד",
+      "empty": "אין פרויקטים בפרופיל הזה עדיין",
+      "listLabel": "פרויקטים",
+      "archivedList": "בארכיון ({n})",
+      "archivedState": "בארכיון",
+      "bringBack": "החזרה",
+      "archive": "העברה לארכיון",
+      "archivedToast": "{name} הועבר לארכיון",
+      "broughtBack": "{name} חזר",
+      "deletedToast": "{name} נמחק",
+      "archivedBanner": "בארכיון",
+      "undo": "ביטול",
+      "moreActions": "פעולות נוספות",
+      "noCustomer": "ללא לקוח",
+      "income": "הכנסות",
+      "owed": "לגבייה",
+      "seeOwed": "הצגת הסכומים לגבייה",
+      "expenses": "הוצאות",
+      "left": "נשאר",
+      "fees": "שכר טרחה",
+      "all": "הכול",
+      "entries": "רשומות",
+      "noEntries": "אין רשומות עדיין",
+      "recordIncome": "רישום הכנסה",
+      "logExpense": "רישום הוצאה",
+      "addEntries": "הוספת רשומות",
+      "addTo": "הוספה אל",
+      "edit": "עריכה",
+      "delete": "מחיקה",
+      "remove": "הסרה מהפרויקט",
+      "removedToast": "הוסר מהפרויקט",
+      "seeAll": "הצגת הכול",
+      "notFound": "הפרויקט הזה אינו זמין עוד",
+      "forCustomer": "הפרויקט הזה של {customer}",
+      "useCustomer": "להשתמש ב־{customer}",
+      "noEntriesToAdd": "אין מה להוסיף בתאריכים האלה",
+      "added": "נוספו {n} · הועברו {m} מ־{project}",
+      "addedPlain": {
+        "one": "נוספה רשומה אחת",
+        "two": "נוספו שתי רשומות",
+        "other": "נוספו {count} רשומות"
+      },
+      "inOther": {
+        "one": "רשומה אחת ב־{project}",
+        "two": "שתי רשומות ב־{project}",
+        "other": "{count} רשומות ב־{project}"
+      },
+      "kind": {
+        "expense": "הוצאה",
+        "receivable": "לגבייה",
+        "payment": "התקבל"
+      },
+      "err": {
+        "nameRequired": "יש לתת לפרויקט שם",
+        "nameTaken": "כבר יש פרויקט בשם הזה",
+        "endBeforeStart": "הסיום לא יכול להקדים את הפתיחה",
+        "cap": "המגבלה היא 200 פרויקטים. העבירו אחד לארכיון כדי להוסיף.",
+        "generic": "השמירה נכשלה. נסו שוב.",
+        "customerRequired": "בחירת לקוח",
+        "hasOutstanding": "עדיין נשאר סכום לגבייה בפרויקט הזה",
+        "notEmpty": "בפרויקט הזה יש רשומות. העבירו אותו לארכיון.",
+        "archived": "הפרויקט הזה בארכיון",
+        "customerMismatch": "חלק מהרשומות שייכות ללקוח אחר"
+      }
+    },
     "matters": {
       "add": "הוספת עניין",
       "addFailed": "לא ניתן להוסיף את העניין. נסו שוב.",
@@ -9690,7 +9764,8 @@
       "statement": { "name": "דף חשבון" },
       "allocation": { "name": "מספר הקצאה" },
       "exchange": { "name": "החלפת מטבע" },
-      "groups": { "name": "קבוצות" }
+      "groups": { "name": "קבוצות" },
+      "projects": { "name": "פרויקטים" }
     },
     "support": {
       "team": "התמיכה של MTB3A",
