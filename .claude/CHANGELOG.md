@@ -1,6 +1,11 @@
 ## 2026-12-23: sign-up boxes and connect-approval pages were drawn as the consent drawer
 
 - `.hp-consent` is the consent ask's fixed side drawer; the sign-up boxes (live since 2026-12-22) and the connect-approval and Malafat sign-in pages shared the class. They now use `hp-signup-consents` and `hp-grant`. Guard: `src/hosted/__tests__/consentClass.test.ts`.
+## 2026-12-23 - MUT-430: delete To-review files on the portal, with Undo (epic MUT-1371)
+- What: Delete (last header tool) on a To-review file's page, and in the gallery's selection bar on To review. The file leaves at once, a 6 s toast offers Undo, and the DELETE goes when the toast goes (keepalive on tab close). A second delete sends the first at once. Select all matching turns Delete off. Sends `receipt_deleted` when the DELETE answers.
+- Why: junk in To review should not count as work; the phone already deletes (MUT-1327).
+- Files: src/hosted/data/{heldReceiptDelete,useDeleteReceipts,receiptQueries}.ts, src/hosted/pages/views/{ReceiptReview,ReceiptsGallery}.tsx, src/hosted/components/ReceiptSelectionBar.tsx, src/hosted/i18n/*, qa/{features,specs}/portal/receipts.*
+
 ## 2026-12-23 - MUT-2434: analytics contract 2.251.0 and a QA knob for the Documents zip (epic MUT-1371)
 - What: `receipt_deleted` (portal) and `documents_zip_prepared` (portal, ios, android) join the contract; `period_downloaded.file` gains `documents`. `DOCUMENTS_ZIP_DIRECT_MAX_SECONDS` (default 600) sets the estimate above which a Documents zip goes to the job; QA sets 1 to force `background: true`. Production and staging refuse any other value.
 - Why: events ship in the contract before their emitters; the portal and phone QA flows need the large-zip path with a small period.

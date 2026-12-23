@@ -10,6 +10,9 @@ import { ReceiptCard } from '../../components/ReceiptCard';
 import { ReceiptCountLine, ReceiptFilterBar } from '../../components/ReceiptFilterBar';
 import { ReceiptsTable } from '../../components/ReceiptsTable';
 import { ReceiptSelectionBar } from '../../components/ReceiptSelectionBar';
+import { Scene } from '../../components/Scene';
+import { useHeldReceiptIds } from '../../data/heldReceiptDelete';
+import { useDeleteReceipts } from '../../data/useDeleteReceipts';
 import { useReceiptSelection } from '../../data/receiptSelection';
 import { overCount, useReceiptsZip, zipFilterOf } from '../../data/receiptZip';
 import { trackReceipts } from '../../analytics/portalAnalytics';
@@ -95,7 +98,11 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
   const vat: VatRhythm = vatKind ?? null;
   const filters = useMemo(() => receiptListFilters(search, today, vat), [search, today, vat]);
   const list = useReceiptsPage(profile.id, status, filters);
-  const rows = list.data?.items;
+  // MUT-430: files being deleted (their Undo is up) stay out of the grid, whatever the list re-polls (MUT-934).
+  const held = useHeldReceiptIds(profile.id);
+  const allRows = list.data?.items;
+  const rows = useMemo(() => (allRows && held.size > 0 ? allRows.filter((item) => !held.has(item.id)) : allRows), [allRows, held]);
+  const heldHere = allRows && rows ? allRows.length - rows.length : 0;
   const wide = useMediaQuery(WIDE_QUERY);
   const filteredProps = filterProps(search);
   const filteredKey = JSON.stringify(filteredProps);
@@ -112,7 +119,7 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
   const loadedIds = useMemo(() => rows?.map((item) => item.id) ?? [], [rows]);
   const selection = useReceiptSelection(`${status}|${JSON.stringify(filters)}`, loadedIds);
   const pickedIds = useMemo(() => selection.state.ids.filter((id) => loadedIds.includes(id)), [selection.state.ids, loadedIds]);
-  const matching = list.data?.matchingCount ?? null;
+  const matching = list.data?.matchingCount != null ? Math.max(0, list.data.matchingCount - heldHere) : null;
   const selectedCount = selection.state.allMatching ? (matching ?? 0) : pickedIds.length;
   const zip = useReceiptsZip(profile.id, `${selection.state.key}|${selection.state.allMatching ? 'all' : pickedIds.join(',')}`);
   const zipFilter = zipFilterOf(filters, filingStatusOf(status));
@@ -131,6 +138,14 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
     return () => document.removeEventListener('keydown', onKey);
   }, [selection]);
   const barOpen = selection.active || zip.phase === 'failed';
+  // MUT-430 (F2): To review only, explicit picks only; the files collapse at once and Undo brings them back picked.
+  const deleteReceipts = useDeleteReceipts(profile.id);
+  const canDelete = writable && !local && status === 'to_review';
+  const deleteSelected = () => {
+    const ids = [...pickedIds];
+    selection.clear();
+    deleteReceipts(ids, 'selection', () => selection.selectLoaded(ids));
+  };
   const counts = useReceiptCounts(profile.id);
   const me = useMe();
   const navigate = useNavigate();
@@ -278,7 +293,7 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
           hasAnyFilter(search) ? (
             <Empty title={t('hosted.receipts.library.empty.noMatch')} action={<Button variant="secondary" size="sm" onClick={() => setSearch(withoutFilters(search))}>{t('hosted.receipts.library.clearFilters')}</Button>} />
           ) : (
-            <Empty title={t(`hosted.receipts.empty.${status}.title`)} body={status === 'all' ? t('hosted.receipts.empty.all.body') : undefined} action={<>{uploadButton}{!local && status === 'to_review' && <ReceiptEmailEmptyAddress />}</>} />
+            <Empty title={t(`hosted.receipts.empty.${status}.title`)} art={status === 'to_review' ? <Scene name="empty-state" /> : undefined} body={status === 'all' ? t('hosted.receipts.empty.all.body') : undefined} action={<>{uploadButton}{!local && status === 'to_review' && <ReceiptEmailEmptyAddress />}</>} />
           )
         }
       >
@@ -330,6 +345,7 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
         onClear={selection.clear}
         onSelectAll={selection.selectAllMatching}
         onDownload={downloadSelected}
+        {...(canDelete ? { onDelete: deleteSelected } : {})}
         onRetry={() => void zip.retry()}
       />
       {linkItem && <LinkToDrawer profileId={profile.id} receipt={linkItem} onClose={() => setLinkItem(null)} />}
