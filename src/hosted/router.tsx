@@ -25,7 +25,7 @@ import { CrashCard, Skeleton } from './components/QueryView';
 import { useIncomeViewFacts } from './pages/views/incomeViews';
 import { useBusinessTerms } from './i18n/BusinessTerms';
 import { reportBoundaryError } from './observability/errorReporting';
-import { type SearchWriteOptions, legacyOwedSearch, omitShellOverlay, type IncomeView, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseReviewPage, parseDeskSearch, parseDocuments, parseExpensesViewPage, parseGroupDetail, parseGroupsPage, parseHome, parseIncomePage, parseInvoicesPage, parseReceiptReview, type ExpenseView, parseReports, pickShellOverlay } from './data/filters';
+import { type SearchWriteOptions, legacyOwedSearch, omitShellOverlay, type IncomeView, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseReviewPage, parseDeskSearch, parseDocuments, parseExpensesViewPage, parseGroupDetail, parseGroupsPage, parseProjectPage, parseProjectsPage, parseHome, parseIncomePage, parseInvoicesPage, parseReceiptReview, type ExpenseView, parseReports, pickShellOverlay } from './data/filters';
 import { IncomePage } from './pages/income/IncomePage';
 import { InvoicesPage } from './pages/views/InvoicesPage';
 import { InvoiceCopiesRow } from './components/invoices/InvoiceCopiesRow';
@@ -42,6 +42,10 @@ import { parseLedgerPageSearch } from './pages/ledger/ledgerRules';
 import { ConversionsPage } from './pages/views/ConversionsList';
 import { ExpenseGroupsPage } from './pages/views/ExpenseGroupsList';
 import { ExpenseGroupDetail } from './pages/views/ExpenseGroupDetail';
+import { ProjectsList } from './pages/views/ProjectsList';
+import { ProjectPage } from './pages/views/ProjectPage';
+import { GroupsGone } from './pages/views/GroupsGone';
+import { useProjectsV2 } from './session/features';
 import { BooksCheckPage, ClientBooksCheckPage } from './pages/check/BooksCheckPage';
 import { parseBooksCheckSearch } from './pages/check/recordSearch';
 import { ReviewPage } from './pages/review/ReviewPage';
@@ -496,6 +500,9 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     path: '/expenses/groups',
     validateSearch: parseGroupsPage,
     component: function Groups() {
+      // MUT-1457 (ADR-475): with projects_v2 on, the groups became projects; off, the pages work as before (MUT-1460 removes them)
+      const projectsOn = useProjectsV2();
+      if (projectsOn) return <GroupsGone />;
       return <ExpenseGroupsPage search={omitShellOverlay(groupsRoute.useSearch())} setSearch={useReplaceSearch()} />;
     },
   });
@@ -507,8 +514,32 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     validateSearch: parseGroupDetail,
     component: function Group() {
       const { groupId } = groupRoute.useParams();
+      const projectsOn = useProjectsV2();
+      if (projectsOn) return <GroupsGone groupId={groupId} />;
       // Keyed: a different group starts with fresh marks, currency and filter (eng R9)
       return <ExpenseGroupDetail key={groupId} groupId={groupId} search={omitShellOverlay(groupRoute.useSearch())} setSearch={useReplaceSearch()} />;
+    },
+  });
+
+  /** ✦ More › Projects (MUT-1457, ADR-475). Reached only with projects_v2 on; off, the page tells the person it isn't there (404 shape: back to Expenses). */
+  const projectsRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/projects',
+    validateSearch: parseProjectsPage,
+    component: function Projects() {
+      return <ProjectsList search={omitShellOverlay(projectsRoute.useSearch())} setSearch={useReplaceSearch()} />;
+    },
+  });
+
+  const projectRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/projects/$projectId',
+    validateSearch: parseProjectPage,
+    component: function ProjectDetail() {
+      const { projectId } = projectRoute.useParams();
+      return <ProjectPage key={projectId} projectId={projectId} search={omitShellOverlay(projectRoute.useSearch())} setSearch={useReplaceSearch()} />;
     },
   });
 
@@ -1145,6 +1176,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         expensesRoute,
         groupsRoute,
         groupRoute,
+        projectsRoute,
+        projectRoute,
         receiptsRoute,
         booksCheckRoute,
         reviewRoute,

@@ -259,6 +259,11 @@ export interface GroupsPageSearch {
 const one = (value: unknown): true | undefined => (value === '1' || value === 1 || value === true ? true : undefined);
 export const parseGroupsPage = (raw: Raw): GroupsPageSearch => compact({ newGroup: one(raw.newGroup) });
 
+/** MUT-1457 (ADR-475): Projects. `?newProject=1` opens New project; on a project's page `?edit=1` and `?add=1` open its drawers, `from=customer` says the crumb. */
+export const parseProjectsPage = (raw: Raw): { newProject?: true } => compact({ newProject: one(raw.newProject) });
+export const parseProjectPage = (raw: Raw): { from?: 'customer'; edit?: true; add?: true; show?: 'income' | 'expenses' } =>
+  compact({ from: oneOf(raw.from, ['customer'] as const), edit: one(raw.edit), add: one(raw.add), show: oneOf(raw.show, ['income', 'expenses'] as const) });
+
 /**
  * One group's page: the currency tab (5A), the category filter (13A; `none` is
  * Uncategorized, 23A) and its drawers, `?editGroup=1` and `?addToGroup=1`.

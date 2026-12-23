@@ -375,6 +375,12 @@ export type ActivitySummary = Schemas['ActivitySummary'];
 /** MUT-1322 (ADR-705): withholding tax per client over a range. */
 export type WithholdingSummary = Schemas['WithholdingSummary'];
 export type ProjectSummary = Schemas['ProjectSummary'];
+export type ProjectSummaryResponse = Schemas['ProjectSummaryResponse'];
+export type ProjectCurrencyFigures = Schemas['ProjectCurrencyFigures'];
+export type UpdateProjectRequest = Schemas['UpdateProjectRequest'];
+export type ProjectEntriesRequest = Schemas['ProjectEntriesRequest'];
+export type ProjectEntriesAdded = Schemas['ProjectEntriesAdded'];
+export type ProjectEntryChange = Schemas['ProjectEntryChange'];
 export type ItemStatus = Schemas['ItemStatus'];
 export type CustomerSummaryStatus = Schemas['CustomerSummaryStatus'];
 /** MUT-309 (ADR-360): a firm's vendor bills, their payments and what it owes. */
@@ -1663,6 +1669,20 @@ export const api = {
   /** MUT-318: the matter picker's Add «name», on a profile the person owns (session `projects:write`, MUT-65). */
   createProject: (profileId: string, body: CreateProjectRequest, idempotencyKey: string) =>
     request<Project>('POST', '/v1/projects', { profileId, body, idempotencyKey }),
+  /** MUT-1457 (ADR-475): the projects page and the project page. */
+  project: (profileId: string, projectId: string) => request<Project>('GET', `/v1/projects/${encodeURIComponent(projectId)}`, { profileId }),
+  updateProject: (profileId: string, projectId: string, body: UpdateProjectRequest, version: number) =>
+    request<Project>('PATCH', `/v1/projects/${encodeURIComponent(projectId)}`, { profileId, body, ifMatchVersion: String(version) }),
+  archiveProject: (profileId: string, projectId: string) => request<Project>('POST', `/v1/projects/${encodeURIComponent(projectId)}/archive`, { profileId }),
+  unarchiveProject: (profileId: string, projectId: string) => request<Project>('POST', `/v1/projects/${encodeURIComponent(projectId)}/unarchive`, { profileId }),
+  deleteProject: (profileId: string, projectId: string) => request<void>('DELETE', `/v1/projects/${encodeURIComponent(projectId)}`, { profileId }),
+  projectSummary: (profileId: string, projectId: string) =>
+    request<ProjectSummaryResponse>('GET', `/v1/summaries/projects/${encodeURIComponent(projectId)}`, { profileId }),
+  /** Put entries on a project (moves them from another); `moved` is what Undo needs. */
+  addProjectEntries: (profileId: string, projectId: string, body: ProjectEntriesRequest) =>
+    request<ProjectEntriesAdded>('POST', `/v1/projects/${encodeURIComponent(projectId)}/entries`, { profileId, body }),
+  removeProjectEntries: (profileId: string, projectId: string, body: ProjectEntriesRequest) =>
+    request<unknown>('DELETE', `/v1/projects/${encodeURIComponent(projectId)}/entries`, { profileId, body }),
   receivables: (profileId: string, query: Query<'/v1/receivables'> = {}) =>
     request<Get<'/v1/receivables'>>('GET', '/v1/receivables', { profileId, query }),
   receivable: (profileId: string, receivableId: string) =>

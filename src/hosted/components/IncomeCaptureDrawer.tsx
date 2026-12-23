@@ -448,6 +448,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, i
             canCreate={canAddClient(profile, writable) && (!profile.managedInMalafat || profile.moneyInMtb3a === true)}
             currency={currency}
             onCreatingChange={picks.track}
+            onUseCustomer={(id) => form.setValue('customerId', id, { shouldDirty: true })}
           />
         )}
       />

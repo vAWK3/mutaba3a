@@ -3,6 +3,10 @@ import { EntityTypeahead, type TypeaheadOption } from '../../components/ui/Entit
 import { useT } from '../../lib/i18n/core';
 import { useCustomerDirectory, useProjectDirectory } from '../data/queries';
 import { useCreateProject } from '../data/projectQueries';
+import { pickerRows } from '../data/projects';
+import { isSubmitter } from '../data/roleAccess';
+import { useProjectsV2 } from '../session/features';
+import { useProfile } from '../session/me';
 import { useToast } from './Toast';
 import { addFailureKey, NAME_MAX_LENGTH } from './addPickerErrors';
 import type { Currency, Project } from '../api/client';
@@ -32,15 +36,23 @@ export interface ProjectPickerProps {
   currency?: Currency;
   /** Told when an Add «name» starts and ends, so the drawer holds Save meanwhile (MUT-318, usePendingPicks). */
   onCreatingChange?: (creating: boolean) => void;
+  /**
+   * MUT-1457 (projects_v2): told with the customer of a picked project when the drawer has none yet (the Customer field
+   * fills), and from the hint's "Use {customer}" when the project is another customer's.
+   */
+  onUseCustomer?: (customerId: string) => void;
 }
 
 const NEW_OPTION_ID = 'new';
 
-export function ProjectPicker({ profileId, customerId, value, onChange, placeholder, disabled, id, canCreate = false, currency, onCreatingChange }: ProjectPickerProps) {
+export function ProjectPicker({ profileId, customerId, value, onChange, placeholder, disabled, id, canCreate = false, currency, onCreatingChange, onUseCustomer }: ProjectPickerProps) {
   const t = useT();
+  const v2 = useProjectsV2();
+  const submitter = isSubmitter(useProfile());
   const toast = useToast();
   const hintId = useId();
-  const { data: projects } = useProjectDirectory(profileId, customerId);
+  // projects_v2: every project (those with no customer too), narrowed here by pickerRows; before it, the customer's matters
+  const { data: projects } = useProjectDirectory(profileId, v2 ? undefined : customerId, v2 ? 'all' : undefined);
   const { data: customers } = useCustomerDirectory(profileId);
   const createProject = useCreateProject(profileId);
   const [inputValue, setInputValue] = useState('');
@@ -62,13 +74,27 @@ export function ProjectPicker({ profileId, customerId, value, onChange, placehol
   const isUnknownName = trimmed !== '' && !list.some((p) => p.name.toLowerCase() === trimmed.toLowerCase());
   // MUT-851: the server refuses a matter under an archived client, so no Add row is offered under one.
   const clientArchived = Boolean(customerId) && customers?.get(customerId!)?.status === 'ARCHIVED';
-  const offersAdd = canCreate && Boolean(customerId) && Boolean(currency) && isUnknownName && !clientArchived;
-  const needsClient = canCreate && !customerId && isUnknownName;
+  // projects_v2: a project needs no customer or currency; a firm submitter adds none
+  const offersAdd = v2 ? canCreate && !submitter && isUnknownName && !clientArchived : canCreate && Boolean(customerId) && Boolean(currency) && isUnknownName && !clientArchived;
+  const needsClient = !v2 && canCreate && !customerId && isUnknownName;
   const archivedHint = canCreate && clientArchived && isUnknownName;
-  const hint = needsClient ? t('hosted.matters.needsClient') : archivedHint ? t('hosted.matters.archivedClient') : '';
+  const picked = value ? projects?.get(value) : undefined;
+  const otherCustomer = v2 && picked?.customerId && customerId && picked.customerId !== customerId ? customers?.get(picked.customerId) : undefined;
+  const hint = otherCustomer ? t('hosted.projects.forCustomer', { customer: otherCustomer.name }) : needsClient ? t('hosted.matters.needsClient') : archivedHint ? t('hosted.matters.archivedClient') : '';
 
   const options: TypeaheadOption<Project>[] = useMemo(() => {
     if (!projects) return [];
+    if (v2) {
+      const rows = pickerRows(list, { customerId, query: trimmed, submitter }).map<TypeaheadOption<Project>>(({ project }) => ({
+        id: project.id,
+        label: project.name,
+        isNew: false,
+        item: project,
+        secondary: project.customerId ? customers?.get(project.customerId)?.name : t('hosted.projects.noCustomer'),
+      }));
+      if (offersAdd) rows.push({ id: NEW_OPTION_ID, label: trimmed, isNew: true });
+      return rows;
+    }
     const lower = trimmed.toLowerCase();
     const matched = lower ? list.filter((p) => p.name.toLowerCase().includes(lower)) : list;
     const results: TypeaheadOption<Project>[] = matched.map((p) => ({
@@ -81,17 +107,19 @@ export function ProjectPicker({ profileId, customerId, value, onChange, placehol
     }));
     if (offersAdd) results.push({ id: NEW_OPTION_ID, label: trimmed, isNew: true });
     return results;
-  }, [projects, list, trimmed, offersAdd, customerId, customers]);
+  }, [projects, list, trimmed, offersAdd, customerId, customers, v2, submitter, t]);
 
   async function select(option: TypeaheadOption<Project>): Promise<boolean> {
     if (!option.isNew) {
       setInputValue(option.label);
       onChange(option.id);
+      // projects_v2: a customer's project fills an empty Customer field; another customer's shows the hint below
+      if (v2 && option.item?.customerId && !customerId) onUseCustomer?.(option.item.customerId);
       return true;
     }
     onCreatingChange?.(true);
     try {
-      const created = await createProject.mutateAsync({ customerId: customerId!, name: option.label, currency: currency! });
+      const created = await createProject.mutateAsync(v2 ? { name: option.label, ...(customerId ? { customerId } : {}) } : { customerId: customerId!, name: option.label, currency: currency! });
       onCreatingChange?.(false);
       setInputValue(created.name);
       // The directory hasn't refetched yet; the sync effect mustn't clear the name it can't find.
@@ -105,7 +133,7 @@ export function ProjectPicker({ profileId, customerId, value, onChange, placehol
       setInputValue(option.label);
       prevValue.current = '';
       onChange('');
-      toast(t(addFailureKey(error, 'matters')));
+      toast(t(v2 ? 'hosted.projects.err.generic' : addFailureKey(error, 'matters')));
       return false;
     }
   }
@@ -127,15 +155,23 @@ export function ProjectPicker({ profileId, customerId, value, onChange, placehol
         onSelect={select}
         placeholder={placeholder}
         disabled={disabled}
-        createLabel={t('hosted.matters.add')}
+        createLabel={t(v2 ? 'hosted.projects.newInline' : 'hosted.matters.add')}
         id={id}
-        describedBy={canCreate ? hintId : undefined}
+        describedBy={canCreate || v2 ? hintId : undefined}
         maxLength={NAME_MAX_LENGTH}
       />
-      {canCreate && (
+      {(canCreate || v2) && (
         // Always mounted, empty when it doesn't apply: a live region must exist before its text changes to be announced
         <p id={hintId} className="form-hint" aria-live="polite" style={hint ? undefined : { margin: 0 }}>
           {hint}
+          {otherCustomer && onUseCustomer && (
+            <>
+              {' '}
+              <button type="button" className="hp-link-button" onClick={() => onUseCustomer(otherCustomer.id)}>
+                {t('hosted.projects.useCustomer', { customer: otherCustomer.name })}
+              </button>
+            </>
+          )}
         </p>
       )}
     </>

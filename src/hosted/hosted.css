@@ -4366,3 +4366,24 @@ button.hp-conv-file-open { cursor: pointer; }
 
 /* MUT-2319: the email-first sign-in's three equal method buttons, stacked under the email */
 .hp-signin-methods { display: flex; flex-direction: column; gap: var(--space-2); margin: 0 0 var(--space-3); }
+
+/* MUT-1457: Projects (ADR-475). The row collapses in place when archived or brought back: height and opacity, 200 ms. */
+.hp-project-row { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 200ms ease-out, opacity 200ms ease-out; }
+.hp-project-row-inner { display: flex; align-items: center; gap: var(--space-2); min-height: 0; overflow: hidden; padding-inline-end: var(--space-3); }
+.hp-project-row-inner .hp-group-link { flex: 1 1 auto; min-width: 0; }
+.hp-project-row--leaving { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }
+.hp-projects-archived { margin-block-start: var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); }
+@media (prefers-reduced-motion: reduce) { .hp-project-row { transition: none; } }
+.hp-project-figures { display: grid; gap: var(--space-4); margin: 0 0 var(--space-5); }
+.hp-project-block { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); padding: var(--space-3) var(--space-4); display: grid; gap: var(--space-1); }
+.hp-project-block-head { font-size: var(--text-label); color: var(--muted); font-weight: var(--weight-medium); }
+.hp-project-figure { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
+.hp-project-figure--owed { padding-inline-start: var(--space-4); font-size: var(--text-label); color: var(--muted); }
+.hp-project-crumb { font-size: var(--text-label); color: var(--muted); margin: 0 0 var(--space-2); }
+.hp-project-sub { font-size: var(--text-label); color: var(--muted); margin: 0 0 var(--space-4); }
+.hp-project-actions { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
+.hp-project-entries { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); overflow: hidden; }
+.hp-project-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--space-3); align-items: center; padding: var(--space-3) var(--space-4); }
+.hp-project-entry + .hp-project-entry { border-top: 1px solid var(--border); }
+.hp-project-entry-meta { font-size: var(--text-label); color: var(--muted); }
+.hp-project-pick { display: flex; gap: var(--space-3); align-items: center; padding: var(--space-2) 0; }
