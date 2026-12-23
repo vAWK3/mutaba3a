@@ -77,6 +77,8 @@ export type UniformFileDocument = Pick<
 > &
   // MUT-1322 (ADR-705): a 320/400's withholding tax (absent on documents built by hand and before it).
   Partial<Pick<IssuedDocumentRecord, 'withheldMinor'>> &
+  // MUT-1176: the paired device that issued it (absent on documents built by hand and before it).
+  Partial<Pick<IssuedDocumentRecord, 'device'>> &
   // MUT-1867 (MUT-667): a foreign-currency document's frozen shekel figures (absent on documents built by hand).
   Partial<Pick<IssuedDocumentRecord, 'currency' | 'baseCurrency' | 'fxRate' | 'netBaseMinor' | 'vatBaseMinor' | 'grossBaseMinor'>> & {
   /** MUT-1156: a credit note's refund, whose money went back. */
@@ -478,6 +480,8 @@ export function writeDocument(out: RecordSink, doc: UniformFileDocument, input: 
       // MUT-1322 (ADR-705): 1224 is the withholding tax (סכום הניכוי במקור); 1223 stays the document's gross. D120 lists the
       // money and then the withholding as its own line (MUT-2306, ADR-713), so the receipt lines add up to 1223.
       1219: doc.subtotalMinor, 1220: -doc.discountMinor, 1221: doc.netMinor, 1222: doc.vatMinor, 1223: doc.grossMinor, 1224: doc.withheldMinor ?? 0n,
+      // MUT-1176: the user who produced it is the paired device, when one did; a person's document leaves it empty, as before.
+      1233: doc.device ? `POS-${doc.device.number}` : '',
       // MUT-1925: no allocation number here; 1.31 has no field for it (see the C100 note in layout.ts).
       1225: customerKey(doc), 1230: date,
     },

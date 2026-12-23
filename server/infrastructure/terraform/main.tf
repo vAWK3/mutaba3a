@@ -1472,6 +1472,21 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1176 (ADR-518): partner apps' paired devices; off = their routes answer 404 and no device token works.
+        dynamic "env" {
+          for_each = var.issuing_devices ? { ISSUING_DEVICES = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        dynamic "env" {
+          for_each = length(var.issuing_device_origins) > 0 ? { ISSUING_DEVICE_ORIGINS = join(",", var.issuing_device_origins) } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1280 (epic MUT-1277): the general ledger; off = its routes answer 404 and no books open.
         dynamic "env" {
           for_each = var.general_ledger ? { GENERAL_LEDGER = "true" } : {}

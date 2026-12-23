@@ -285,8 +285,9 @@ export const OrganizationDetailSchema = z
 export const AuditEventSchema = z
   .object({
     id: z.string().uuid(),
+    // MUT-1176: DEVICE, a partner app's paired device (actorId = the device id). Additive since 1.534.0-mut1176.
     // MUT-992/993: GUEST_LINK, an employee uploading through an upload link (actorId = the link id). Additive since 1.271.0-mut992.
-    actorType: z.enum(['API_KEY', 'ADMIN', 'SYSTEM', 'USER', 'GUEST_LINK']),
+    actorType: z.enum(['API_KEY', 'ADMIN', 'SYSTEM', 'USER', 'GUEST_LINK', 'DEVICE']),
     actorId: z.string().nullable(),
     action: z.string(),
     entityType: z.string(),
@@ -8775,6 +8776,16 @@ export const IssueDocumentRequestSchema = z
   })
   .openapi('IssueDocumentRequest');
 
+/**
+ * MUT-1176: what a paired device may ask for: a sale's document (320 or 400), and nothing that names an entry, another
+ * document, a quote or a schedule, or that carries an allocation number typed by hand. Derived, so a field added for a
+ * sale reaches the device route by itself; one this leaves out is refused, not ignored.
+ */
+export const DeviceIssueDocumentRequestSchema = IssueDocumentRequestSchema.omit({ fromEntry: true, manualAllocation: true, withoutAllocation: true, appliesToDocumentId: true, originalId: true, paidPart: true, fromQuote: true, fromRepeat: true, validUntil: true, exitTime: true })
+  .extend({ docType: z.enum(['TAX_INVOICE_RECEIPT', 'RECEIPT']) })
+  .strict()
+  .openapi('DeviceIssueDocumentRequest');
+
 const IssuedLineSchema = z.object({ index: z.number().int(), description: z.string(), kind: z.string(), quantity: z.string(), unitPrice: AmountSchema, discount: AmountSchema, net: AmountSchema, pricesIncludeVat: z.boolean(), vatRateBasisPoints: z.number().int(), vat: AmountSchema, unit: z.string().nullable().optional().openapi({ description: `MUT-2143: a delivery-note line's unit of measure; null on every other line. ${DELIVERY_NOTE_SINCE}` }) });
 
 /** MUT-1481 (ADR-534): one line of how a document was paid, as issued. */
@@ -8973,6 +8984,7 @@ export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
   customerOrderRef: z.string().nullable().openapi({ description: `MUT-2056: the customer's own order number; null when none (and on every receipt). Since ${ORDER_REF_SINCE}.` }),
   exitTime: z.string().nullable().openapi({ description: `MUT-2143: when a delivery note's goods left (HH:mm); null when not given and on every other type. ${DELIVERY_NOTE_SINCE}` }),
   hasIqr: z.boolean().openapi({ description: 'MUT-2017 (ADR-673): the PDF carries an iQR (a QR with the document\'s own data for the buyer\'s expense app). Decided at issue; false on every document issued before it. Since 1.477.0-mut2005, contract 2.204.0.' }),
+  device: z.object({ id: uuid, number: z.number().int(), name: z.string() }).nullable().openapi({ description: 'MUT-1176: the partner device (a point of sale) that issued it, as it was named then; null for a document a person issued. Since 1.534.0-mut1176.' }),
   deliveryNote: DeliveryNoteFactsSchema.nullable().openapi({ description: `MUT-2143 (ADR-639): a delivery note's facts; null for other types. ${DELIVERY_NOTE_SINCE}` }),
   fromQuote: z
     .object({ id: uuid, number: z.number().int(), displayNumber: z.string(), mode: z.enum(['FULL', 'PERCENT', 'AMOUNT']), percent: z.string().nullable(), covers: AmountSchema, outcome: z.enum(['AS_QUOTED', 'NEGOTIATED', 'COUNTER_OFFER']), note: z.string().nullable() })

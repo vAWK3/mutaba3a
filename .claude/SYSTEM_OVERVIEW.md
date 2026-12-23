@@ -930,3 +930,6 @@ Every money record has a rule in `general-ledger/rules/`, over one record reader
 
 ## MUT-1750 — Partner apps: one registry (2026-12-23, ADR-518)
 `server/src/platform/partner-apps.ts` lists every connected app (MALAFAT, MTHOOL, SONDOK) with its capabilities, scopes and add-on namespace; adding an app is an entry there, an enum value and its scopes. An API key belongs to one app (`api_keys.provider`). Sondok can't be connected while `PARTNER_APPS` is off. MUT-1752: the same table (`grants`) holds the scopes each kind of the app's credentials may have; `allowedScopes()` is the only gate, and `x-partner-scopes` in the contract publishes it.
+
+## MUT-1176 — Partner apps' paired devices (2026-12-23, ADR-737, dark behind `ISSUING_DEVICES`)
+`server/src/platform/devices/`: token and code (`token.ts`), pairing (`service.ts`), the check on every request (`auth.ts`), routes (`routes.ts`). A device's request is a `SessionAuth` with `device` set: it acts as the owner who paired it, on one profile. `authenticate()` opens only routes that declare `issuingDevice`, and `deviceStoreGuard` lists the store methods each scope needs: a new device feature adds its methods there. Issuing stays `issueOne` in `routes/issuing.ts`.

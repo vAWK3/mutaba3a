@@ -5,6 +5,7 @@ import type { OfficeEntryType } from '../office-writes/entries.js';
 import { DELEGATED_AUDIT_VIA } from './delegation.js';
 import { ownRowsView, roleCell, roleStoreRefusal, type FirmRole } from './firm-roles.js';
 import type { AppEnv } from './middleware.js';
+import type { PartnerScope } from './scopes.js';
 import type { MembershipRole } from '../repositories/ports.js';
 import { accountantReadOnly, officeMayWrite, shareLinkReadOnly, mayRead, mayWriteFor, sessionAccessFor, writeRefusal, type Domain, type Principal, type ProfileWriter } from './writability.js';
 
@@ -395,6 +396,8 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-1970 (ADR-557): the partner outbox. Written only inside the identity writers' own transactions; read by the
   // partner door and the drift job, both on the store beneath the guard (no person).
   // MUT-1899: an entity event is bookkeeping of a write the route already allowed.
+  // MUT-1176: the owner lists, pairs and ends; the code and the token are looked up beneath the guard.
+  partnerDevices: { create: 'sessionOnly', list: 'sessionOnly', getById: 'sessionOnly', revoke: 'sessionOnly', findByCodeDigest: 'operator', findByPrefix: 'operator', activate: 'operator', touch: 'operator' },
   partnerEvents: { businessIdentityVersion: 'operator', feed: 'operator', laggingConnections: 'operator', entityChanged: 'control' },
   audit: { append: 'control', listByOrganization: 'read', list: 'read', countSince: 'read' },
   idempotency: { claim: 'control', get: 'read', complete: 'control', fail: 'control' },
@@ -1786,6 +1789,68 @@ export function agentStoreGuard(): StoreGuard {
       const access = (STORE_ACCESS as Record<string, Record<string, MethodAccess> | undefined>)[repo]?.[method];
       if (!access) throw new Error(`Unclassified store method ${repo}.${method}`);
       if (!AGENT_STORE_METHODS.has(`${repo}.${method}`)) throw principalNotAccepted();
+    },
+  };
+}
+
+/**
+ * MUT-1176: what a paired device's request may touch, by the scope it holds. Listed, never derived: a device runs as its
+ * owner, so everything the owner could reach below the routes is closed here unless issuing a document needs it.
+ */
+export const DEVICE_STORE_METHODS: Readonly<Partial<Record<PartnerScope, ReadonlySet<string>>>> = {
+  'issuing:device': new Set<string>([
+    'idempotency.claim',
+    'idempotency.complete',
+    'idempotency.fail',
+    'audit.append',
+    // The issue itself: the setup it needs, the customer and matter it names, a foreign currency's rate, the letterhead's layout.
+    'issuing.issue',
+    'taxIdentities.issuingFactsOf',
+    'customers.getById',
+    'projects.getById',
+    'cheques.forPayments',
+    'savedItems.touch',
+    'businessBrand.get',
+    'representativeRates.latestOnOrBefore',
+    'representativeRates.putMany',
+    // An allocation number, asked for with the owner's connection (a stale token is refreshed under the lock).
+    'issuing.counters',
+    'issuing.getTaxConnection',
+    'issuing.withTaxConnectionLock',
+    'issuing.allocationGrant',
+    'issuing.saveAllocationGrant',
+    'issuing.saveAllocationHold',
+    // Who pays and what the plan allows (the documents cap, MUT-735).
+    'features.activeFor',
+    'memberships.listByUser',
+    'organizations.getById',
+    'integrations.findByOrganizationAndProvider',
+    'billing.factsFor',
+    'billing.paidHardCaps',
+    'billing.overCapGiftOf',
+    'billing.hasLivePilot',
+    'planLimits.rows',
+    // The document read back, with its state (issuing/derive-states.ts).
+    'issuing.getById',
+    'issuing.list',
+    'issuing.paymentRequestFacts',
+    'issuing.copiesOf',
+    'issuing.quoteRows',
+    'issuing.fromQuoteOf',
+    'issuing.cancellationsOf',
+    'receivables.getByIds',
+  ]),
+};
+/** GET /v1/issuing-device/me, whatever the scopes. */
+const DEVICE_SELF_READS: ReadonlySet<string> = new Set(['issuing.getIssuer', 'issuing.getSetup']);
+
+export function deviceStoreGuard(scopes: readonly PartnerScope[]): StoreGuard {
+  return {
+    assertCanCall(repo, method) {
+      const access = (STORE_ACCESS as Record<string, Record<string, MethodAccess> | undefined>)[repo]?.[method];
+      if (!access) throw new Error(`Unclassified store method ${repo}.${method}`);
+      const name = `${repo}.${method}`;
+      if (!DEVICE_SELF_READS.has(name) && !scopes.some((s) => DEVICE_STORE_METHODS[s]?.has(name))) throw principalNotAccepted();
     },
   };
 }

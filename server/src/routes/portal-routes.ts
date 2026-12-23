@@ -87,6 +87,8 @@ export interface PortalRouteDependencies {
    * business that issues elsewhere sees what its approvals linked. Hosted only, set where the inbox is mounted.
    */
   issuedElsewhereLinks?: boolean;
+  /** MUT-1176: the routes a partner app's paired device issues through; never in the signed-out portal. */
+  issuingDevices?: boolean;
   /** MUT-1435: sending an issued document by email (hosted only; the signed-out portal has no mailer). */
   documentSend?: DocumentSendDeps | null;
   /** MUT-1489: which intake sources To review can reach. Absent = none (the signed-out portal: an empty list, zero counts). */
@@ -124,7 +126,7 @@ export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => Ope
   (deps) => conversionRoutes(deps.store),
   // MUT-568 (ADR-260): issued documents.
   (deps) =>
-    issuingRoutes(deps.store, deps.issuedPdf ?? null, { deps: deps.taxAuthority ?? null, portalOrigin: deps.portalOrigin ?? null, servesPortal: deps.servesPortal ?? false, manualAllocationUrl: deps.manualAllocationUrl ?? null, canUpgrade: deps.planCheckout ?? false }, { storage: deps.attachments.storage, ocr: deps.ocr ?? null, urlTtlSeconds: deps.attachments.urlTtlSeconds, scanning: deps.attachments.scanning !== false, issuedElsewhereLinks: deps.issuedElsewhereLinks ?? false }, deps.uniformFileSoftware ?? undefined, deps.metering ?? false, deps.documentSend ?? null, deps.logger ? loggedIssuingEvents(deps.logger) : undefined, deps.representativeRates ? { ...deps.representativeRates, ...(deps.logger ? { logger: deps.logger } : {}) } : null, deps.identityVault ?? null),
+    issuingRoutes(deps.store, deps.issuedPdf ?? null, { deps: deps.taxAuthority ?? null, portalOrigin: deps.portalOrigin ?? null, servesPortal: deps.servesPortal ?? false, manualAllocationUrl: deps.manualAllocationUrl ?? null, canUpgrade: deps.planCheckout ?? false }, { storage: deps.attachments.storage, ocr: deps.ocr ?? null, urlTtlSeconds: deps.attachments.urlTtlSeconds, scanning: deps.attachments.scanning !== false, issuedElsewhereLinks: deps.issuedElsewhereLinks ?? false }, deps.uniformFileSoftware ?? undefined, deps.metering ?? false, deps.documentSend ?? null, deps.logger ? loggedIssuingEvents(deps.logger) : undefined, deps.representativeRates ? { ...deps.representativeRates, ...(deps.logger ? { logger: deps.logger } : {}) } : null, deps.identityVault ?? null, deps.issuingDevices ?? false),
   // MUT-1599 (epic MUT-1586): internal notes on issued documents, beside them.
   (deps) => issuedDocumentNoteRoutes(deps.store),
   // MUT-2176 (epic MUT-2175, ADR-643): outside papers on issued documents, behind LINKED_PAPERS.

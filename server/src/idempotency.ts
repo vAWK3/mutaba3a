@@ -213,12 +213,19 @@ export function identityIdempotent(store: LedgerStore, operation: string): Middl
  * API keys keep the bare key, as before.
  */
 export function claimKeyFor(auth: AuthContext, key: string): string {
+  // MUT-1176: a device's keys are its own: never another device's, nor its owner's.
+  if (auth.kind === 'session' && auth.device) return deviceClaimKey(auth.device.id, key);
   return auth.kind === 'session' ? sessionClaimKey(auth.user.id, key) : key;
 }
 
 /** `s:` + SHA-256 of user and key: 66 characters, so it fits the existing 128-character column. Reaching it from another principal would take the session's own key and user id. */
 export function sessionClaimKey(userId: string, key: string): string {
   return `s:${createHash('sha256').update(`${userId}\n${key}`).digest('hex')}`;
+}
+
+/** MUT-1176: `d:` + SHA-256 of device and key. Also the document's `requestKey`, so no other caller's retry finds a device's sale. */
+export function deviceClaimKey(deviceId: string, key: string): string {
+  return `d:${createHash('sha256').update(`${deviceId}\n${key}`).digest('hex')}`;
 }
 
 /**

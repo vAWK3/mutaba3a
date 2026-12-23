@@ -71,6 +71,8 @@ enum AuditActorType {
   USER
   /// MUT-992/993 (ADR-396): an employee uploading through an upload link; actorId = the link id.
   GUEST_LINK
+  /// MUT-1176: a partner app's paired device (a point of sale); actorId = the device id.
+  DEVICE
 }
 
 enum EntityStatus {
@@ -254,6 +256,7 @@ model Organization {
   createdAt               DateTime     @default(now())
   updatedAt               DateTime     @updatedAt
 
+  partnerDevices PartnerDevice[]
   apiKeys            ApiKey[]
   integrations       Integration[]
   externalIdentities ExternalIdentity[]
@@ -386,6 +389,48 @@ model Organization {
 
   @@index([ownerUserId])
   @@map("organizations")
+}
+
+enum PartnerDeviceStatus {
+  /// The pairing code is out and unused.
+  PENDING
+  ACTIVE
+  REVOKED
+}
+
+/// MUT-1176 (ADR-514 d3, ADR-518): a partner app's device (a Sondok point of sale), paired to one profile by its owner. A
+/// machine credential: it reaches only the routes that accept a device, on this profile, and stops when the owner does.
+model PartnerDevice {
+  id              String              @id @default(uuid()) @db.Uuid
+  organizationId  String              @db.Uuid
+  organization    Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// Per profile, never reused: what documents and reports name the device by.
+  number          Int
+  app             IntegrationProvider
+  name            String              @db.VarChar(60)
+  scopes          String[]
+  status          PartnerDeviceStatus
+  environment     ApiKeyEnvironment
+  /// HMAC of the pairing code under the session pepper; null once used or revoked.
+  codeDigest      String?             @unique @db.VarChar(64)
+  codeExpiresAt   DateTime
+  /// The token's public 8 characters, and the HMAC of the whole token.
+  prefix          String?             @unique @db.VarChar(8)
+  tokenHash       String?             @db.VarChar(64)
+  platform        String?             @db.VarChar(40)
+  appVersion      String?             @db.VarChar(40)
+  /// The owner who paired it; no foreign key (it outlives the person).
+  pairedByUserId  String              @db.Uuid
+  createdAt       DateTime
+  activatedAt     DateTime?
+  lastUsedAt      DateTime?
+  expiresAt       DateTime?
+  revokedAt       DateTime?
+  revokedReason   String?             @db.VarChar(40)
+  revokedByUserId String?             @db.Uuid
+
+  @@unique([organizationId, number])
+  @@map("partner_devices")
 }
 
 model ApiKey {
@@ -4320,6 +4365,10 @@ model IssuedDocument {
   customerOrderRef        String?       @db.VarChar(40)
   /// MUT-2017 (ADR-673): the PDF carries an iQR (a QR with the document's own data). Decided at issue, never changed; false on every document before it, so a re-download prints as issued.
   hasIqr                  Boolean       @default(false)
+  /// MUT-1176: the partner device that issued it, as it was named then (no FK: the document outlives the device's row). All three or none.
+  deviceId                String?       @db.Uuid
+  deviceNumber            Int?
+  deviceName              String?       @db.VarChar(60)
   /// MUT-725 (ADR-513 d4): the matter (project) the document is for. No FK, like creditId (issued documents outlive nothing they name).
   projectId               String?       @db.Uuid
   /// MUT-667 (ADR-544): a document in a foreign currency carries its shekel equivalent, frozen at issue. All null on a
@@ -4346,6 +4395,8 @@ model IssuedDocument {
   papers                  Attachment[]
 
   @@index([organizationId, customerId, documentDate])
+  /// MUT-1176: a device's documents by time (MUT-1180's daily close).
+  @@index([organizationId, deviceId, issuedAt])
   @@index([organizationId, documentDate])
   @@index([originalId])
   /// MUT-660: what is due joins documents to their entries.

@@ -38,6 +38,12 @@ export const ERROR_CODES = {
   /** MUT-618: that was the code's last allowed wrong try; it no longer works. */
   SIGN_IN_CODE_TOO_MANY_TRIES: 401,
   SESSION_EXPIRED: 401,
+  /** MUT-1176: a paired device whose token ended: revoked, its owner gone, its app disconnected, or unknown (`details.reason`). Pair again. */
+  DEVICE_REVOKED: 401,
+  /** MUT-1176: a paired device past its year, or unused for 90 days (`details.reason` EXPIRED or IDLE). Pair again. */
+  DEVICE_EXPIRED: 401,
+  /** MUT-1176: a pairing code that is wrong, used, revoked or past its 10 minutes; the same answer for each. */
+  PAIRING_CODE_INVALID: 401,
   INSUFFICIENT_SCOPE: 403,
   PRINCIPAL_NOT_ACCEPTED: 403,
   /** MUT-1750 (ADR-518): the key's partner app has no such capability (member sync, step-up key, brand pack are Malafat's). `details`: { capability, provider }. */

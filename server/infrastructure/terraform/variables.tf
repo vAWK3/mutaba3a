@@ -832,6 +832,18 @@ variable "partner_apps" {
   default     = false
 }
 
+variable "issuing_devices" {
+  description = "MUT-1176 (ADR-518): sets ISSUING_DEVICES=true: a partner app's paired devices (Sondok's points of sale) issue documents for the profile they are paired to. Needs partner_apps and the mut1176 migrations. false (default) = their routes answer 404 and no device token works."
+  type        = bool
+  default     = false
+}
+
+variable "issuing_device_origins" {
+  description = "MUT-1176: the web origins whose pages may call /v1/issuing-device/* (Sondok's web app), e.g. [\"https://pos.example.com\"]. Empty (default) = none; a native app needs none."
+  type        = list(string)
+  default     = []
+}
+
 variable "general_ledger" {
   description = "MUT-1280 (epic MUT-1277, ADR-564): sets GENERAL_LEDGER=true: the general ledger (chart and mappings at /v1/ledger/* and /v1/clients/{profileId}/ledger/*). Needs the mut1280 migration. false (default) = the routes answer 404 and no books open. Stays off until posting (MUT-1281/1282) and the replay (MUT-1283) are in."
   type        = bool

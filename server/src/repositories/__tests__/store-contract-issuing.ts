@@ -78,6 +78,16 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
   }
 
   describe(`${name} LedgerStore issuing contract (MUT-568)`, () => {
+    it('MUT-1176: keeps the partner device that asked, and none on a person’s document', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const device = { id: '0b8f1d8e-3a53-4a6c-9a5e-6a1f0c2d7e11', number: 3, name: 'קופה 3' };
+      const byDevice = await w.issued(store, w.issue({ device }));
+      expect(byDevice.device).toEqual(device);
+      expect((await store.issuing.getById(byDevice.organizationId, byDevice.id))?.device).toEqual(device);
+      expect((await w.issued(store, w.issue(), 2)).device ?? null).toBeNull();
+    });
+
     it('MUT-711: a manual allocation number is kept with source MANUAL; one requested for a taken number rolls back, no gap', async () => {
       const store = await makeStore();
       const w = await world(store);

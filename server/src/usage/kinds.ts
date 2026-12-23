@@ -56,7 +56,7 @@ export type UsageMeter = (typeof USAGE_METERS)[number];
 export type PlanUsageMeter = Exclude<UsageMeter, 'AI_READS' | 'EMAIL_RECEIPTS' | 'ACCT_MESSAGES' | 'DOC_SMS'>;
 
 /** How the action reached the server. */
-export const USAGE_DOORS = ['PORTAL', 'PHONE', 'MCP', 'MALAFAT', 'OPERATOR', 'JOB'] as const;
+export const USAGE_DOORS = ['PORTAL', 'PHONE', 'MCP', 'MALAFAT', 'OPERATOR', 'JOB', 'DEVICE'] as const;
 export type UsageDoor = (typeof USAGE_DOORS)[number];
 
 /** The payer's plan when the action happened. `starter` is MUT-731's; `none` = nothing covers the payer. */
@@ -131,6 +131,8 @@ export function meterOf(kind: UsageKind, detail: string | null = null): UsageMet
 export type DoorPrincipal =
   | { kind: 'session'; sessionKind: 'cookie' | 'device' | null; delegated: boolean }
   | { kind: 'apiKey' }
+  /** MUT-1176: a partner app's paired device. */
+  | { kind: 'device' }
   | { kind: 'agent' }
   | { kind: 'operator' }
   | { kind: 'job' };
@@ -143,6 +145,8 @@ export function doorOf(principal: DoorPrincipal): UsageDoor {
       return principal.sessionKind === 'device' ? 'PHONE' : 'PORTAL';
     case 'apiKey':
       return 'MALAFAT';
+    case 'device':
+      return 'DEVICE';
     case 'agent':
       return 'MCP';
     case 'operator':

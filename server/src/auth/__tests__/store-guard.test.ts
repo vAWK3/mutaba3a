@@ -386,6 +386,11 @@ describe('STORE_ACCESS', () => {
       'ownerInvites.decline',
       'ownerInvites.signupAndAccept',
       // MUT-1970: the partner outbox, read by the partner door and the drift job on the store beneath the guard.
+      // MUT-1176: the pairing code and the device's token are looked up before anyone is authenticated.
+      'partnerDevices.activate',
+      'partnerDevices.findByCodeDigest',
+      'partnerDevices.findByPrefix',
+      'partnerDevices.touch',
       'partnerEvents.businessIdentityVersion',
       'partnerEvents.feed',
       'partnerEvents.laggingConnections',

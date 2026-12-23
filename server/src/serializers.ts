@@ -1308,6 +1308,7 @@ export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentR
     customerOrderRef: d.customerOrderRef ?? null,
     exitTime: d.exitTime ?? null,
     hasIqr: d.hasIqr === true,
+    device: d.device ? { id: d.device.id, number: d.device.number, name: d.device.name } : null,
     deliveryNote: d.docType === 'DELIVERY_NOTE' ? serializeDeliveryNote(d, cancellation) : null,
     fromQuote: fromQuote ? serializeFromQuote(fromQuote) : null,
   };
