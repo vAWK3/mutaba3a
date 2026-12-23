@@ -215,7 +215,7 @@ describe('Collections: sequences (MUT-2322)', () => {
     expect((await read(await w.get('/v1/collections'))).items).toEqual([]);
     await w.post(`${w.seq}/start`, {});
     const due = await read(await w.get('/v1/collections?state=due'));
-    expect(due).toEqual({ items: [expect.objectContaining({ customerId: w.customerId, customerName: 'Acme Digital Ltd.', currency: 'ILS', state: 'ACTIVE', stage: 'friendly', dueOn: '2026-10-18' })], nextCursor: null });
+    expect(due).toEqual({ items: [expect.objectContaining({ customerId: w.customerId, customerName: 'Acme Digital Ltd.', currency: 'ILS', state: 'ACTIVE', stage: 'friendly', dueOn: '2026-10-18', file: null })], nextCursor: null, closedFiles: [] });
     expect(JSON.stringify(due)).not.toMatch(/1180|1000/);
     await w.post(`/v1/customers/${w.customerId}/reminders`, { currency: 'ILS', channel: 'copy' });
     expect((await read(await w.get('/v1/collections?state=due'))).items).toEqual([]);
@@ -239,6 +239,56 @@ describe('Collections: sequences (MUT-2322)', () => {
     // Sent: no step due today; the overdue card stays away while the customer is chased.
     await w.post(`/v1/customers/${w.customerId}/reminders`, { currency: 'ILS', channel: 'copy' });
     expect((await home()).map((c) => c.type)).not.toContain('collection_steps_due');
+  });
+
+  it('Home: the step card holds at most the daily cap (MUT-2389)', async () => {
+    const h = harness();
+    const w = await world(h);
+    await w.invoice();
+    await w.post(`${w.seq}/start`, {});
+    for (let i = 0; i < 6; i++) {
+      const other = await read(await h.app.request('/v1/customers', json({ name: `Late ${i}` }, { ...w.on, ...idem() })));
+      expect((await w.invoice({ customerId: other.id })).status).toBe(201);
+      expect((await w.post(`/v1/customers/${other.id}/collections/ILS/start`, {})).status).toBe(201);
+    }
+    const cards = (await read(await h.app.request(`/v1/profiles/${w.profileId}/home`, { headers: w.owner.auth }))).needsYou.cards as Array<{ type: string; items?: unknown[] }>;
+    expect(cards.find((c) => c.type === 'collection_steps_due')!.items).toHaveLength(5);
+  });
+
+  it('MUT-2389: a replayed write under one Idempotency-Key writes once; without a key nothing changes', async () => {
+    const h = harness();
+    const w = await world(h);
+    await w.invoice();
+    await w.post(`${w.seq}/start`, {});
+    const contacts = async () => (await read(await w.get(`/v1/customers/${w.customerId}/collections`))).currencies[0].attempts as number;
+    const attempts = `/v1/customers/${w.customerId}/contact-attempts`;
+    const reminders = `/v1/customers/${w.customerId}/reminders`;
+    for (const [path, body, other] of [
+      [attempts, { currency: 'ILS', channel: 'phone_call' }, { currency: 'ILS', channel: 'in_person' }],
+      [reminders, { currency: 'ILS', channel: 'whatsapp' }, { currency: 'ILS', channel: 'email' }],
+    ] as const) {
+      const before = await contacts();
+      const key = { 'idempotency-key': `outbox-${before}-0001` };
+      const first = await w.post(path, body, key);
+      expect(first.status).toBe(201);
+      const again = await w.post(path, body, key);
+      expect(again.status).toBe(201);
+      expect(await read(again)).toEqual(await read(first));
+      expect(await contacts()).toBe(before + 1);
+      expect(await reasonOf(await w.post(path, other, key))).toMatchObject({ status: 422 });
+    }
+    // No header: each request writes, as before.
+    const before = await contacts();
+    const bare = () => h.app.request(attempts, json({ currency: 'ILS', channel: 'phone_call' }, w.on));
+    expect((await bare()).status).toBe(201);
+    expect((await bare()).status).toBe(201);
+    expect(await contacts()).toBe(before + 2);
+    // A replayed stop does not end a run started again in between.
+    const stopKey = { 'idempotency-key': 'outbox-stop-0001' };
+    expect((await w.post(`${w.seq}/stop`, {}, stopKey)).status).toBe(200);
+    expect((await w.post(`${w.seq}/start`, {})).status).toBe(201);
+    expect((await w.post(`${w.seq}/stop`, {}, stopKey)).status).toBe(200);
+    expect((await read(await w.get('/v1/collections?state=active'))).items).toHaveLength(1);
   });
 
   it('is dark while off (404, no feature, no job), needs customer reminders, and is for business profiles only', async () => {

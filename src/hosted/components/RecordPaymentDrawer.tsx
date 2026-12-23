@@ -38,6 +38,9 @@ import { useMeOrNull } from '../session/me';
 import { WithholdingField } from './WithholdingField';
 import { withholdingPercent, type WithholdingOption } from './withholding';
 import { isBusinessProfile } from '../data/profileKind';
+import { useRefusalText } from './pausedRefusal';
+import { ClosedMonthNotice } from './ClosedMonthNotice';
+import { closedMonthOf } from '../data/closeRules';
 
 /**
  * Record payment against an open Owed entry (MUT-133; POST
@@ -164,6 +167,7 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
   const { t, language } = useLanguage();
   const tp = useTp();
   const showToast = useToast();
+  const refusalText = useRefusalText();
   const attempt = useAttemptKey();
   const settleOnly = useSettleReceivable(profile.id);
   const settleAndIssue = useSettleAndIssue(profile.id);
@@ -178,6 +182,7 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
   const [method, setMethod] = useState<PaymentMethod>('CASH');
   // MUT-1473: the bank account the money went into.
   const [accountId, setAccountId] = useState<string | null>(null);
+  const [closedMonth, setClosedMonth] = useState<string | null>(null);
   // MUT-1415: Cheque takes its cheques (photos read first, typing last); several are one bundle paying this entry.
   const local = useIsLocalMode();
   const methods = useIncomeMethods();
@@ -262,6 +267,7 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
       ...(offersDocument && (documentRequired || !issueNow) ? { issue: issueNow } : {}),
       offerAfterSaving: issueAfterSave.offer,
     };
+    setClosedMonth(null);
     try {
       if (bundleMode) {
         // Several cheques: one payment each, filling this entry oldest first; the documents wait in To issue.
@@ -323,13 +329,15 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
       showToast(issueNote(result, saved), { tone: 'info', ...(issuedDocument && onShowIssued ? { action: { label: t('hosted.settle.issue.show'), onAction: () => onShowIssued(issuedDocument.id) } } : {}) });
       onSettled(result);
     } catch (error) {
+      const closed = closedMonthOf(error);
+      if (closed) return setClosedMonth(closed);
       const chequeKey = error instanceof ApiError ? chequeReasonKey(apiErrorReason(error)) : null;
       if (chequeKey) return setChequeBlockError(chequeKey);
       const mapped = mapSettleError(error);
       setServerErrors(
         Object.fromEntries(mapped.fields.map(({ field, key, params }) => [field, t(key, params?.outstanding ? { amount: money(params.outstanding) } : params)])),
       );
-      if (mapped.toast) showToast(t(mapped.toast));
+      if (mapped.toast) showToast(refusalText(mapped.toast));
       if (mapped.reread) reread();
     }
   };
@@ -337,6 +345,7 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
   return (
     <>
     <form id={FORM_ID} onSubmit={onSubmit} noValidate>
+      {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile} />}
       <p className="hp-settle-context">
         {[client ?? '—', matter ?? '—', t('hosted.settle.due', { date: formatDay(receivable.dueDate, language) })].join(' · ')}
       </p>

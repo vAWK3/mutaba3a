@@ -1,3 +1,32 @@
+## MUT-2387 (2026-12-22): "Show without document" on the portal (epic MUT-2025)
+- Component (`IncomeDocuments.test.tsx`, `ExpenseDocuments.test.tsx`): off reads today's queries; on reads the merged list, marks, hides the closing row, sends the event; remembered; State filter kept; Overdue wins the state cell; the entry's drawer offers Issue document; no switch for a submitter or without `business_terms`.
+- Release-QA `portal.income-documents.show-without-document`, `portal.expenses-documents.show-without-document`: written, not run (sprint mode).
+
+## MUT-2386 (2026-12-22): the read behind "Show without document" (epic MUT-2025)
+- Pure (`server/src/income/__tests__/undocumented-amounts.test.ts`): each case of the rule, filters, order, and a seeded property test (500 books): documents plus entries sum per currency to what is owed plus what was received, once.
+- Routes (`server/src/__tests__/routes-income-amounts.test.ts`): merge and paging across a tie day, filters and counts, partial / settle / write-off, outside invoice, 404s, read grants, export on and off, the expense rows' `backing.awaiting`.
+- Store contract (`store-contract-issuing.ts`): `dueInputs` fields, memory and Postgres. Recorded flows come with MUT-2387 / MUT-2388.
+
+## MUT-2378 (one more marketing-email ask after sign-up, portal)
+- `auth/__tests__/SignupMarketingAsk.test.tsx`: due and not due, order with a passkey, business and private, one tap each way, a failed or hanging save, recovery, Arabic. QA `portal.signup.marketing-ask`: written, never run (sprint mode).
+
+## MUT-2337 (the marketing-email choice on a client's account, portal)
+- `client-books/__tests__/DeskCustomers.test.tsx` ("marketing consent for a client": sent only when on; drawer change by keyboard; failed save; gone when claimed or answered). `auth/__tests__/SetupClaim.test.tsx` (the box starts as recorded, the client's change is sent, no box and no field without a record). QA `portal.accountant-desk.marketing-consent`, `portal.setup.claim-marketing`: written, never run (sprint mode).
+
+## MUT-2381 (one more marketing-email ask after sign-up, server)
+- Server: `marketing-email-ask-mut2381.test.ts` (AC1-AC9). Both stores: `store-contract-consents.ts` (two devices at once, accept twice, after a decline, after Settings changed the answer).
+- Root: `analytics-taxonomy.test.ts` (2.231.0), `moments-catalog.test.ts` (1.15.0). Release-QA: with MUT-2378.
+
+## MUT-2377 (the client's own marketing answer at the claim, server)
+- Server: `provisioned-marketing-mut2375.test.ts` (block MUT-2377: the choice after the right code; never on the check, a wrong or locked code, a used link; own answer over yes and no, same choice included; absent; operator and reset links), `signup-consent-mut2318.test.ts` (sign-up link ignores it). Both stores: `store-contract-account-setup.ts` (redeem transaction).
+- Root: `scripts/__tests__/analytics-taxonomy.test.ts` (2.230.0 pinned). Release-QA: with MUT-2337.
+
+## MUT-2375 (a provisioner records a person's marketing choice, server)
+- Server: `server/src/__tests__/provisioned-marketing-mut2375.test.ts` (one block per path: accountant create, exists/requested untouched, change until the claim, another accountant 404, own answers never replaced, new link/code/email keep it, Settings and mail link win; operator; pilot; Product news held until claimed; Malafat held value, created vs linked, removed, future time, malformed), `server/src/scripts/__tests__/users-cli.test.ts` (`--marketing-email`).
+- Both stores: `store-contract-consents.ts` (who replaces whom, the recorder's purge, Product news, Malafat's held value), `store-contract-accountant-provision.ts` (create transaction, change, claim). Postgres: `migration-mut2375.test.ts`.
+- Root: `scripts/__tests__/analytics-taxonomy.test.ts` (2.228.0 pinned).
+- Release-QA: none here (no screen); the portal flow comes with MUT-2337.
+
 ## MUT-2330 (phone self sign-up by email code, server)
 - Server: `server/src/__tests__/routes-device-self-signup-mut2330.test.ts` (code mailed and account made with terms phone/build and marketing IN android, Me terms accepted; unticked OUT; no consent = nothing mailed; DEVICE_SIGNUP closed = plain ask; captcha 403 then 202; network budget 429 CREATE_LIMIT; domain screen 400; per-domain and server-wide caps mail nothing with 202; stale version 409; a known address signs in and records nothing). The partner ask's suites (`routes-device-signup*.test.ts`) unchanged and green.
 - Release-QA: covered by the phone flow `ios.signup.consent` (MUT-2320).
@@ -22,7 +51,7 @@
 - Release-QA (not run, sprint): `qa/features/portal/issuing.yaml` `currency-*` with specs in `qa/specs/portal/issuing.spec.ts`; `currency-usd-allocation` and `currency-credit-note-locked` manual.
 
 ## MUT-2264 (technical SEO pass, website)
-- Node: `scripts/prerender/__tests__/seo.test.mjs` (registry-wide hreflang and canonical, lastmod from content dates, font preload, calculators lazy, no visitor-based redirects in `netlify/**`, IndexNow key and docs, speed budget) and the earlier IndexNow, budget and netlify.toml tests; `npm run seo:test`.
+- Node: `scripts/prerender/__tests__/seo.test.mjs` (registry-wide hreflang and canonical, lastmod from content dates, no font preload on prerendered pages (ADR-058), calculators lazy, no visitor-based redirects in `netlify/**`, IndexNow key and docs, speed budget) and the earlier IndexNow, budget and netlify.toml tests; `npm run seo:test`.
 - Vitest: `src/pages/landing/__tests__/linkGraph.test.tsx` (ar, en, he: every sitemap page within 3 clicks, back-links, no link to a missing legal page), `src/pages/landing/site/__tests__/SitePages.test.tsx` (RTL isolation), `refKind.test.ts`, landing analytics, `scripts/__tests__/analytics-taxonomy.test.ts`.
 - Manual/tool: Lighthouse mobile through the heavy queue, then `node scripts/speed-budget.mjs <reports>`; currently failing on LCP (MUT-2309).
 - Release-QA (not run, no recording this sprint): `qa/features/web-built/seo.yaml` `hreflang-he`, `links`; `qa/features/web/landing-analytics.yaml` `ref-kind`. Read against the build: consistent.
@@ -7098,3 +7127,70 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 
 ## Daily collections push (MUT-2339)
 - `__tests__/routes-collections.test.ts` (one a day, count and profile, quiet day and hour, dismissed, Owed reminder off, job token, flag off, copy per locale), `store-contract-collections.ts` (`collectionPushLog`, memory + Postgres). No recorded flow: the tap is MUT-2325.
+
+## Collections on the portal (MUT-2324)
+- `src/hosted/data/__tests__/collectionRules.test.ts` (gating, track, row action, next box, `?chase=`, Home cards, step messages in ar/en/he), `src/hosted/pages/__tests__/Collections.test.tsx` (due row Send records stage and sequence, level rollback, flag off, Home item dismiss and Undo).
+- Not covered by a test: pause, log, attach, download, settings panes; held Stop and Close; reduced motion. QA: `qa/features/portal/collections.yaml`, spec written, never run.
+
+## Collections before switch-on (MUT-2389)
+- `routes-collection-file.test.ts` (list `file` and `closedFiles`, card `documents`), `routes-collections.test.ts` (daily cap; keyed writes replay once, unkeyed as before), `Collections.test.tsx` (To collect row actions, Pause / Log / Attach / Download / Settings panes, offline Home item), `hosted/local/__tests__/collections.test.ts` (signed out has none; reduced-motion CSS).
+- Looked at in a browser against stubbed answers (ar/en/he, 390 and 1280, light and dark); no recorded flow yet.
+
+## Mail effect read (MUT-2049)
+- `server/src/scripts/__tests__/mail-effect.test.ts`: digest match per audience, baseline, bounce after the send, 7-day cut, first vs any entry, `<3`, no id or address in output, grouped reads, refusal without `--read-only-ack`. Production run is an operator step; QA feature `effect-read` is manual.
+
+## No advertisement label (MUT-2050)
+- `server/src/email/__tests__/no-advert-label.test.ts` renders every template id and variant in ar/en/he and asserts no label in subject or text. Recorded flows `operator` (product news) and `mail` specs assert the same; not re-run (sprint mode).
+
+## Mail kinds and one-click (MUT-2051)
+- `server/src/email/__tests__/mail-kinds.test.ts`: every template has a kind; optional ones render their footer link in ar/en/he and are only sent by code that signs `unsubscribeHeaders`; essential and internal ones render no mail-off link. `vat-periods/__tests__/run.test.ts` (headers, footer, opted-out owner, opted-out accountant), `__tests__/routes-accountant-sweep.test.ts` (digest headers, opted-out accountant, setup reminder carries none), `__tests__/mail-prefs.test.ts` (one-click event). QA feature `one-click-optional` is manual.
+
+- `server/src/email/inbound/__tests__/attribute-exchange.test.ts` (ADR-733): a forward whose signature omits To files marked `to_unsigned`; one whose signature covers To files unmarked; a mail with no aligned signature, a changed body, or a To added above the signed one does not file; one not naming receipts@ is `NOT_ADDRESSED` with `reason: not_named` and the signed header names.
+
+## General ledger: chart and mappings (MUT-1280)
+- `general-ledger/__tests__/templates.test.ts` (golden chart per business type), `chart.test.ts` (account and mapping rules, default accounts), `__tests__/routes-general-ledger.test.ts` (who may, open books, accounts, mappings, audit, currency lock, flag off, CLI), `repositories/__tests__/store-contract-general-ledger.ts` (memory and Postgres). API only; no release-qa flow until the portal screen (MUT-1285).
+
+## General ledger: journal and posting engine (MUT-1281)
+- `general-ledger/__tests__/fx.test.ts` (cross rates, BOI, stale), `repositories/__tests__/store-contract-gl-journal.ts` (memory and Postgres: post, reverse, re-post, closed month, currency and dependents, listing), `store-prisma-gl-journal.test.ts` (triggers, 20 parallel numbers with a rollback, one entry under a race, rollback on a closed month, purge), `routes-general-ledger.test.ts` (the journal routes).
+
+## General ledger: posting rules (MUT-1282)
+- `repositories/__tests__/store-contract-gl-posting.ts` (memory and Postgres): each record's lines, edit, delete, approve, reject, reverse; exchange gain and loss; cheques; documents 320, 305 + 400, 330 kept and refunded, a receipt's 305; closed month; a month of every record in two currencies balances and the control accounts equal what is open. `general-ledger/__tests__/wiring.test.ts`: no money table without a rule or a reason, no raw SQL behind the client. `__tests__/routes-gl-posting.test.ts`: the phone's write paths, and the same answers with and without books.
+
+## MUT-1452 closed month on income (2026-12-23)
+- `routes-month-close-income.test.ts`: who can close; create, re-date (both dates), delete, reverse, write-off refused; today's money settles an old Owed; reopen.
+- `store-contract-statement-confirm.ts` (both stores): an income row in a closed month refuses the Confirm.
+
+## Partner apps: registry and a key's own app (MUT-1750)
+`routes-partner-apps.test.ts` (registry, golden Malafat status, key of another app refused, three apps on one profile, capabilities, PARTNER_APPS off), `migration-mut1750.test.ts` (backfill, NOT NULL; Postgres), `routes-partner-business-identity.test.ts` (a key opens its own app's door only).
+MUT-1752: `partner-scopes.test.ts` (the exact table; a scope of another app refused per kind; Malafat's OAuth requests unchanged; an agent never gets a partner scope).
+
+## Partner apps' paired devices (MUT-1176)
+`routes-partner-devices.test.ts` (pair, issue, revoke; every other `/v1` route refused, walked from the contract; keys per device; owner gone, app disconnected, idle, expired, two-step off; allocation; CORS; flag off), `store-contract-partner-devices.ts` (memory and Postgres: numbers, one use of a code, tenancy), `partner-device.test.ts` (CLI), `route-security.test.ts` (inventories).
+
+## The suite's entitlements (MUT-1751)
+`resolve.test.ts` (golden: every tier, state and cover against today's gates; stored rows; next change), `routes-entitlements.test.ts` (who may ask, ETag, versions that move with time, the partner read), `store-contract-entitlements.ts` (memory and Postgres).
+## MUT-1286 hand-written journal entries (2026-12-23)
+- `routes-gl-manual.test.ts`: post, replay, reverse once, every refusal, foreign rate, closed month, read-only and owner refused.
+
+## MUT-1287 ledger reports (2026-12-23)
+- `routes-gl-reports.test.ts`: periods, the four reports agree, card paging, CSV and PDF in ar/en/he, refusals, cash view.
+
+## MUT-1284: books check against the books
+- `server/src/__tests__/routes-gl-books-check.test.ts`: no books, clean books, R22/R23/R24/R26 on seeded gaps, apply and undo of R23. The posting store contract (memory and Postgres) audits a month of everything and finds no control, sync or orphan gap. R25 has no source until MUT-1290.
+- QA `books-check.ledger-gap` is manual: no seed for the books in qa/ yet.
+
+## MUT-1177: walk-in buyer (2026-12-23)
+- `server/src/__tests__/routes-walk-in.test.ts`; the walk-in case in `store-contract-issuing.ts` (memory and Postgres); `src/hosted/data/buyerName.test.ts`.
+- Owed: release-QA `portal.invoicing.walk-in-labels`.
+MUT-1782: `routes-entitlement-grants.test.ts` (sellers, scopes, tenancy at both doors, replays, two sellers of one item, the CLI over the admin routes).
+MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, retries to 72 hours, rotation, disconnect, flag off), `outbound.test.ts` (private addresses at send time, redirects, timeout), `store-contract-partner-webhooks.ts` (memory and Postgres: leases, two runs at once).
+
+
+## MUT-1274: day close (2026-12-23)
+- `issuing/__tests__/day-close.test.ts`, `__tests__/routes-day-closes.test.ts`, the device case in `routes-partner-devices.test.ts`; concurrency in `store-contract-issuing.ts` and the trigger in `store-prisma-issuing.test.ts`.
+- No release-QA flow: MTB3A has no screen (SONDOK-8 owns it).
+
+## MUT-1275: pilot document allowance (2026-12-23)
+- `__tests__/routes-pilot-allowance.test.ts` (500 issues, revoke, PATCH and audit, refusals, /v1/plans unchanged), `store-contract-billing.ts` (the store read and write, memory and Postgres).
+- No release-QA flow: no MTB3A screen changes. The CLI flag has no test (users.ts has no harness).
+

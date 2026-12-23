@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { Navigate, useNavigate, useSearch } from '@tanstack/react-router';
+import { Navigate, useNavigate, useRouterState, useSearch } from '@tanstack/react-router';
 import type { HostedProfile } from '../api/client';
 import { CATEGORIES_LIST, CATEGORIES_NEW, omitShellOverlay, parseProfileDrawer, type ProfileDrawerSearch } from '../data/filters';
 import { ProfileCreateDrawer } from '../components/ProfileCreateDrawer';
@@ -7,7 +7,9 @@ import { CategoriesDrawer } from '../components/CategoriesDrawer';
 import { AddInvoicesDrawer } from '../components/invoices/AddInvoicesDrawer';
 import { BusinessDetailsDrawer } from '../components/BusinessDetailsDrawer';
 import { ScheduleDrawer } from '../components/ScheduleDrawer';
-import { usePersonWritable, useWritableFor } from '../session/me';
+import { useMe, usePersonWritable, useWritableFor } from '../session/me';
+import { ChaseDrawer } from '../components/collections/ChaseDrawer';
+import { collectionsFor, parseChase } from '../data/collectionRules';
 import { profilePagePath, type ProfileSection } from './youRoutes';
 
 /**
@@ -32,6 +34,8 @@ export function useProfileDrawers() {
     /** MUT-1430: the ✦ Special corner's menu (`?special=1`). */
     openSpecial: () => go({ special: 1 }, false),
     openNew: () => go({ newProfile: true }, false),
+    /** MUT-2324: one customer's chase card in one currency (`?chase=`). */
+    openChase: (customerId: string, currency: string) => go({ chase: `${customerId}:${currency}` }, false),
     /** MUT-604: the accountant's schedule of one profile (`?schedule=<id>`). */
     openSchedule: (profileId: string) => go({ schedule: profileId }, false),
     /** MUT-1409: the business profile's Business details (`?businessDetails=<id>`). */
@@ -48,6 +52,8 @@ export function ProfileDrawers({ active }: { active: HostedProfile | null }) {
   const { state } = drawers;
   // MUT-361 (review R4): a `?newProfile` link opens nothing while the lapse gate holds every profile the person has.
   const mayCreate = usePersonWritable();
+  const { user } = useMe();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
   if (state.newProfile && mayCreate) return <ProfileCreateDrawer active={active} onClose={drawers.close} />;
   // MUT-1657 (ux R5): a profile's own things are sections of its settings page; their old drawer keys land there.
   const moved = active ? movedToProfilePage(state) : null;
@@ -59,6 +65,8 @@ export function ProfileDrawers({ active }: { active: HostedProfile | null }) {
   if (state.categories && active) {
     return <CategoriesHost profile={active} pane={state.categories} drawers={drawers} />;
   }
+  const chase = active && collectionsFor(active, user.features) ? parseChase(state.chase) : null;
+  if (chase && active) return <ChaseDrawer key={state.chase} profile={active} customerId={chase.customerId} currency={chase.currency} place={pathname.includes('/owed') ? 'owed_row' : 'home_card'} customerLink onClose={drawers.close} />;
   // MUT-1658: Manage profiles is gone; its old address opens the chip's sheet.
   if (state.manageProfiles) return <Navigate to="." search={((prev: Raw) => ({ ...omitShellOverlay(prev), profiles: 1 })) as never} replace />;
   return null;

@@ -85,7 +85,7 @@ test('A tab with an essential missing carries a dot until it is filled', { tag: 
  */
 const documentsPath = `${brandPath}?tab=documents`;
 const layoutWorld = (seed: { customised?: boolean; conflictOnSave?: boolean } = {}, owned = true) =>
-  new FakeApi({ profiles: [{ ...office(OFFICE_A, 'Nour Studio'), ...(owned ? {} : { owned: false }) }], invoicing: 'ready', documentLook: true, extraFeatures: ['page_layout'], pageLayout: seed });
+  new FakeApi({ profiles: [{ ...office(OFFICE_A, 'Nour Studio'), ...(owned ? {} : { owned: false, firm: true, role: 'BOOKKEEPER', managedInMalafat: true, writerOfRecord: null }) }], invoicing: 'ready', documentLook: true, extraFeatures: ['page_layout'], pageLayout: seed });
 const drawerOf = (page: import('@playwright/test').Page) => page.getByRole('dialog', { name: 'Page and font' });
 
 test('An owner sets the page and font in the drawer and saves it', { tag: '@portal.brand.page-layout-edit' }, async ({ page, step }) => {

@@ -78,6 +78,29 @@ export function describeLedgerStoreAccountantProvisionContract(name: string, mak
       expect(rows.some((row) => row.action === 'accountant.customer_created' && row.entityId === r.user.id)).toBe(true);
     });
 
+    it('MUT-2375: the accountant’s marketing yes commits with the account; he changes it until the claim; the person’s own answer stays', async () => {
+      const store = await makeStore();
+      const acct = await accountant(store);
+      const other = await accountant(store);
+      const by = (choice: 'yes' | 'no', minute: number) => ({ consentId: 'marketing_email', version: 1, choice, source: 'by_accountant', surface: 'portal', at: at(minute), recordedByUserId: acct.userId }) as const;
+      const { user } = created(await store.provision.create(provisionInput(acct.userId, { consentChange: by('yes', 2) })));
+      expect(await store.consents.historyOf(user.id, 'marketing_email')).toEqual([{ userId: user.id, ...by('yes', 2) }]);
+      const desk = async () => (await store.provision.customersOf(acct.userId, { limit: 10 })).find((r) => r.userId === user.id)?.marketingEmail;
+      expect(await desk()).toBe(true);
+      const record = (accountantUserId: string, choice: 'yes' | 'no', minute: number) => store.provision.recordConsent({ accountantUserId, customerUserId: user.id, change: by(choice, minute) });
+      expect(await record(other.userId, 'no', 3)).toEqual({ kind: 'not_found' });
+      expect(await record(acct.userId, 'no', 3)).toEqual({ kind: 'recorded', marketingEmail: false, changed: true });
+      expect(await record(acct.userId, 'no', 4)).toEqual({ kind: 'recorded', marketingEmail: false, changed: false });
+      expect(await desk()).toBe(false);
+      await store.consents.recordWithHistory({ userId: user.id, consentId: 'marketing_email', version: 1, choice: 'no', source: 'unsubscribe', surface: 'email', at: at(5) });
+      expect(await record(acct.userId, 'yes', 6)).toEqual({ kind: 'recorded', marketingEmail: null, changed: false });
+      expect(await desk()).toBeNull();
+      await store.users.setPassword(user.id, 'hash', at(7));
+      expect(await record(acct.userId, 'yes', 8)).toEqual({ kind: 'claimed' });
+      expect((await store.consents.historyOf(user.id, 'marketing_email')).map((e) => e.source)).toEqual(['by_accountant', 'by_accountant', 'unsubscribe']);
+      expect((await store.provision.customersOf(other.userId, { limit: 10 })).map((r) => r.userId)).not.toContain(user.id);
+    });
+
     it('refuses an accountant who is not approved, and writes nothing', async () => {
       const store = await makeStore();
       const acct = await accountant(store, false);

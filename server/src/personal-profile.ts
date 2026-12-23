@@ -171,6 +171,12 @@ export function ownedProfileCreatedAudit(organization: Organization, audit: Owne
   ];
 }
 
+/** MUT-1280, MUT-1282 (ADR-564): the field of an owned-profile write that open books refuse, or null. The caller checks the profile keeps books. */
+export function ledgerLock(currentCurrency: string, patch: { defaultCurrency?: string | undefined; profileType?: string | undefined }, retype: boolean): 'defaultCurrency' | 'profileType' | null {
+  if (patch.defaultCurrency !== undefined && patch.defaultCurrency !== currentCurrency) return 'defaultCurrency';
+  return retype && patch.profileType === 'PERSONAL' ? 'profileType' : null;
+}
+
 /**
  * MUT-1296 (ADR-457): what an owned-profile write does to "We issue invoices in another system". `refuse` when it asks
  * for true on a profile that is not, or would not stay, BUSINESS (the CHECK would refuse it); otherwise the value to

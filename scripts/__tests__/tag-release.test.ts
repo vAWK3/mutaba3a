@@ -196,6 +196,16 @@ describe('release tags are wired end to end', () => {
     expect(body.indexOf('release:notes')).toBeLessThan(body.indexOf('test:bundles'));
   });
 
+  it('make release web runs netlify.toml\'s own build command (prerender + bundle guard) before the push (2026-12-22 web 0.22.0)', () => {
+    const body = recipe('release-web');
+    expect(body).toContain(`sed -n 's/^ *command *= *"\\(.*\\)"$$/\\1/p' netlify.toml`);
+    expect(body).toContain('sh -c "$$netlify_cmd"');
+    expect(body.indexOf('$$netlify_cmd"')).toBeGreaterThan(body.indexOf('test:bundles'));
+    expect(body.indexOf('$$netlify_cmd"')).toBeLessThan(body.indexOf('git push origin'));
+    const toml = readFileSync(resolve(ROOT, 'netlify.toml'), 'utf-8');
+    expect(toml).toMatch(/^ *command *= *"npm run build:web && npx tsx scripts\/check-bundles\.ts --dist dist-web"$/m);
+  });
+
   it('make release web commits release-notes.json with the version bump, so the pushed commit and the tag carry the notes (2026-10-20 release)', () => {
     const body = recipe('release-web');
     const add = body.match(/git add ([^;]+);/);

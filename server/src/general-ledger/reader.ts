@@ -1,11 +1,12 @@
 import type { LedgerStore } from '../repositories/ports.js';
+import type { ReportAccount, ReportLine } from './reports.js';
 import { dealerTypeOf } from '../tax-identity/business-type.js';
 import type { DealerType } from '../issuing/types.js';
 import { uniformFileBooksOf } from '../issuing/uniform-file-books.js';
 import { EARLIEST_ISSUING_DATE, storeUniformFileSource } from '../issuing/uniform-file-source.js';
 import { ISRAEL_STANDARD_VAT_RATES } from '../jurisdictions/il/vat.js';
 import {
-  BANK, CASH, EXPENSE_PAYMENTS, UNCATEGORIZED_EXPENSE, VAT_IN, VAT_OUT, WALK_IN_KEY, WALK_IN_NAME, customerKeyOf, expenseAccount, incomeAccount,
+  BANK, CARDS, CASH, EXPENSE_PAYMENTS, UNCATEGORIZED_EXPENSE, VAT_IN, VAT_OUT, WALK_IN_KEY, WITHHOLDING_RECEIVABLE, WALK_IN_NAME, customerKeyOf, expenseAccount, incomeAccount,
 } from '../jurisdictions/il/uniform-file/accounts.js';
 import { inShekels } from '../jurisdictions/il/uniform-file/export.js';
 import { buildJournal, type JournalEntry } from '../jurisdictions/il/uniform-file/journal.js';
@@ -44,6 +45,7 @@ const LIST_PAGE = 500;
 const FIXED: readonly LedgerAccount[] = [
   { key: CASH.key, names: named(CASH.name, 'الصندوق', 'Cash'), group: 'money' },
   { key: BANK.key, names: named(BANK.name, 'البنك', 'Bank'), group: 'money' },
+  { key: CARDS.key, names: named(CARDS.name, 'بطاقات الائتمان', 'Credit cards'), group: 'money' },
   { key: VAT_OUT.key, names: named(VAT_OUT.name, 'ضريبة المخرجات', 'Output VAT'), group: 'vat' },
   { key: VAT_IN.key, names: named(VAT_IN.name, 'ضريبة المدخلات', 'Input VAT'), group: 'vat' },
   { key: EXPENSE_PAYMENTS.key, names: named(EXPENSE_PAYMENTS.name, 'الموردون', 'Suppliers'), group: 'suppliers' },
@@ -57,7 +59,7 @@ const incomeAccounts = (): LedgerAccount[] =>
     return { key: account.key, names: rate === 0 ? named(account.name, 'إيرادات معفاة', 'Exempt income') : named(account.name, `إيرادات ${rate / 100}%`, `Income ${rate / 100}%`), group: 'income' as const };
   });
 
-async function dealerTypeOfProfile(store: LedgerStore, organizationId: string): Promise<DealerType> {
+export async function dealerTypeOfProfile(store: LedgerStore, organizationId: string): Promise<DealerType> {
   const issuer = await store.issuing.getIssuer(organizationId);
   if (issuer) return issuer.dealerType;
   const identity = await store.taxIdentities.get(organizationId);
@@ -102,4 +104,24 @@ export function derivedJournalReader(store: LedgerStore): JournalReader {
 /** The reader for a profile: the derived one until MUT-1289 adds the stored reader and the books-open switch. */
 export function readerFor(store: LedgerStore): JournalReader {
   return derivedJournalReader(store);
+}
+
+/**
+ * MUT-1287: the cash view of a profile (ADR-422's rules, through the derived reader above) as report lines, in shekels.
+ * An account is named by its derived key.
+ */
+export async function cashReportSource(store: LedgerStore, organizationId: string, to: string): Promise<{ accounts: ReportAccount[]; lines: ReportLine[] }> {
+  const reader = derivedJournalReader(store);
+  const [listed, page] = await Promise.all([reader.accounts(organizationId), reader.entries(organizationId, EARLIEST_ISSUING_DATE, to)]);
+  const typeOf = (a: LedgerAccount) =>
+    a.group === 'income' ? 'INCOME' : a.group === 'expenses' ? 'EXPENSE' : a.group === 'suppliers' || a.key === VAT_OUT.key ? 'LIABILITY' : 'ASSET';
+  const withholding: LedgerAccount = { key: WITHHOLDING_RECEIVABLE.key, names: named(WITHHOLDING_RECEIVABLE.name, 'ضريبة مقتطعة من المصدر', 'Withholding tax receivable'), group: 'money' };
+  const accounts = [...listed, withholding].map((a) => ({ id: a.key, code: null, names: a.names, type: typeOf(a), systemRole: null }) satisfies ReportAccount);
+  const lines = page.entries.flatMap((entry, i) =>
+    entry.lines.map((l, lineNo): ReportLine => ({
+      entryId: `${entry.ref.type}:${entry.ref.number}`, entryDate: entry.date, number: i + 1, lineNo: lineNo + 1, accountId: l.account,
+      debitMinor: l.side === 'D' ? l.minor : 0n, creditMinor: l.side === 'C' ? l.minor : 0n, kind: 'SOURCE', memo: entry.details || entry.label, source: null,
+    })),
+  );
+  return { accounts, lines };
 }

@@ -1212,7 +1212,7 @@ test('Operator › Product news: write a draft, preview it per language, approve
   await chooseLanguage(page, 'en');
   await operator(page);
   const reader = address('news-reader');
-  await operatorAccount(reader, 'ar', PASSWORD);
+  await operatorAccount(reader, 'ar', PASSWORD, 'Nour Haddad', { marketingEmail: true });
   const month = newsMonth();
   const issue = page.locator(`[data-issue="${month}"]`);
 
@@ -1240,10 +1240,10 @@ test('Operator › Product news: write a draft, preview it per language, approve
 
   await step('Read the preview in Arabic, then English', async () => {
     await issue.getByRole('radio', { name: 'Arabic' }).click();
-    await expect(issue.locator('[data-preview="ar"]')).toContainText('פרסומת: قراءة الإيصالات تلقائيًا');
+    await expect(issue.locator('[data-preview="ar"]')).toContainText('قراءة الإيصالات تلقائيًا');
     await expect(issue.locator('[data-preview="ar"]')).toContainText(newsMonthNameAr(month));
     await issue.getByRole('radio', { name: 'English' }).click();
-    await expect(issue.locator('[data-preview="en"]')).toContainText('פרסומת: Receipts read themselves');
+    await expect(issue.locator('[data-preview="en"]')).toContainText('Receipts read themselves');
     await expect(issue.locator('[data-preview="en"]')).toContainText('Photograph a receipt');
   });
 
@@ -1260,9 +1260,9 @@ test('Operator › Product news: write a draft, preview it per language, approve
     await expect(issue).toContainText('Sent');
   });
 
-  await step('Open the mail the other account received: the advertisement label, the sender, an unsubscribe link; the link asks first and turns the category off', async () => {
+  await step('Open the mail the other account received: no advertisement label, the sender, an unsubscribe link; the link asks first and turns the category off', async () => {
     const mail = await mailTo(reader, 'product-news');
-    expect(mail.subject.startsWith('פרסומת')).toBe(true);
+    expect(mail.subject).not.toContain('פרסומת');
     expect(mail.subject).toContain('قراءة الإيصالات');
     expect(mail.html).toContain('Narabnd Studio Ltd');
     const link = mail.text.match(/https?:\/\/[^\s]+\/mail-off\?mail=product-news#[^\s]+/)?.[0];

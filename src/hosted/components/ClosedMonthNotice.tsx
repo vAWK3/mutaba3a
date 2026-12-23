@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { Badge } from '../../components/ui/Badge';
 import { useLanguage } from '../../lib/i18n/core';
 import type { HostedProfile } from '../api/client';
 import { formatMonth } from '../format/ledger';
@@ -27,5 +28,18 @@ export function ClosedMonthNotice({ month, profile, className }: { month: string
         )}
       </span>
     </div>
+  );
+}
+
+/** MUT-1452: an Owed's or a Received's date in a closed month, with the Closed pill beside it. */
+export function ClosedDate({ date, testId }: { date: string; testId: string }) {
+  const { t } = useLanguage();
+  return (
+    <>
+      {date}{' '}
+      <Badge variant="neutral" size="sm" className="hp-pill-closed" data-testid={testId}>
+        {t('hosted.close.closed')}
+      </Badge>
+    </>
   );
 }

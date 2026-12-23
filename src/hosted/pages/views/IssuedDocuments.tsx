@@ -1,3 +1,4 @@
+import { buyerName } from '../../data/buyerName';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -90,7 +91,6 @@ function DocStatus({ doc }: { doc: IssuedDocument }) {
     </Badge>
   );
 }
-const customerName = (doc: IssuedDocument) => (typeof doc.customer.name === 'string' ? doc.customer.name : '');
 
 /**
  * The issued documents. On a client's Documents tab (`customerId`) it is the client's own list; otherwise it is Income's
@@ -535,7 +535,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
               <dl className="hp-issued-facts">
                 <div>
                   <dt>{t('hosted.issue.colClient')}</dt>
-                  <dd dir="auto">{customerName(d) || '—'}</dd>
+                  <dd dir="auto">{buyerName(d, t('hosted.common.walkInCustomer')) || '—'}</dd>
                 </div>
                 <div>
                   <dt>{t('hosted.issue.colDate')}</dt>
@@ -720,7 +720,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
       <dl className="hp-issued-facts">
         <div>
           <dt>{t('hosted.issue.colClient')}</dt>
-          <dd dir="auto">{customerName(d) || '—'}</dd>
+          <dd dir="auto">{buyerName(d, t('hosted.common.walkInCustomer')) || '—'}</dd>
         </div>
         <div>
           <dt>{t('hosted.issue.colDate')}</dt>

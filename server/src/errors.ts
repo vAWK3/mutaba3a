@@ -16,6 +16,8 @@ export const ERROR_CODES = {
   INVALID_SIGNATURE: 400,
   /** MUT-367: a signup address this service won't mail: `details.reason` is disposable or no-mail. Depends only on the input. */
   EMAIL_NOT_ACCEPTED: 400,
+  /** MUT-1752 (ADR-518): a scope this partner app can't hold in this kind of credential. `details`: { provider, kind, scopes }. Nothing is issued. */
+  SCOPE_NOT_ALLOWED_FOR_APP: 400,
   UNAUTHENTICATED: 401,
   INVALID_API_KEY: 401,
   API_KEY_REVOKED: 401,
@@ -36,8 +38,20 @@ export const ERROR_CODES = {
   /** MUT-618: that was the code's last allowed wrong try; it no longer works. */
   SIGN_IN_CODE_TOO_MANY_TRIES: 401,
   SESSION_EXPIRED: 401,
+  /** MUT-1176: a paired device whose token ended: revoked, its owner gone, its app disconnected, or unknown (`details.reason`). Pair again. */
+  DEVICE_REVOKED: 401,
+  /** MUT-1176: a paired device past its year, or unused for 90 days (`details.reason` EXPIRED or IDLE). Pair again. */
+  DEVICE_EXPIRED: 401,
+  /** MUT-1176: a pairing code that is wrong, used, revoked or past its 10 minutes; the same answer for each. */
+  PAIRING_CODE_INVALID: 401,
   INSUFFICIENT_SCOPE: 403,
+  /** MUT-1782 (ADR-519): the item is not this app's to switch on or off, or comes with the plan and is not sold. `details`: { key, provider? }. */
+  NOT_A_SELLER: 403,
+  /** MUT-1782: a key that is not in the entitlements catalog. */
+  UNKNOWN_CATALOG_ITEM: 404,
   PRINCIPAL_NOT_ACCEPTED: 403,
+  /** MUT-1750 (ADR-518): the key's partner app has no such capability (member sync, step-up key, brand pack are Malafat's). `details`: { capability, provider }. */
+  CAPABILITY_NOT_ALLOWED: 403,
   READ_ONLY_PROFILE: 403,
   /** MUT-1711 (ADR-508): the client blocked this accountant's messages; no detail (the grant is unchanged). */
   THREAD_BLOCKED: 403,
@@ -68,6 +82,8 @@ export const ERROR_CODES = {
   CROSS_SITE_REQUEST: 403,
   /** MUT-366: the Turnstile check on signup or recovery was missing, failed, or Cloudflare couldn't be asked (fails closed). */
   CHECK_FAILED: 403,
+  /** MUT-1274: this business day has its close already (`details.number`, `details.closedAt`). */
+  DAY_ALREADY_CLOSED: 409,
   /** MUT-367: the right password for a self-service account the operator hasn't approved yet; no session is issued. */
   ACCOUNT_UNDER_REVIEW: 403,
   /** MUT-237: the typed current password is wrong, or the account is locked. Not 401 — the session is still valid; a
@@ -170,6 +186,20 @@ export const ERROR_CODES = {
   STATEMENT_TOO_LONG: 422,
   ORGANIZATION_MISMATCH: 409,
   CONFLICT: 409,
+  /** MUT-1280 (ADR-564 d7): the books are the accountant's and the Bookkeeper's; owners, Submitters, keys and apps never. */
+  LEDGER_ACCOUNTANT_ONLY: 403,
+  LEDGER_BUSINESS_ONLY: 409,
+  /** MUT-1280: the default currency is the books' home currency. */
+  LEDGER_CURRENCY_LOCKED: 409,
+  SYSTEM_ACCOUNT: 409,
+  ACCOUNT_HAS_LINES: 409,
+  ACCOUNT_CODE_TAKEN: 409,
+  ACCOUNT_NOT_POSTABLE: 422,
+  /** MUT-1286: a hand-written entry. `details.line` is the line's index; `details.difference` what is left over, in the home currency. */
+  ENTRY_UNBALANCED: 422,
+  CONTROL_ACCOUNT: 422,
+  ACCOUNT_ARCHIVED: 422,
+  ALREADY_REVERSED: 409,
   /** MUT-2121 (ADR-638): hiding Personal needs another profile the person owns; show one first. */
   NO_OTHER_PROFILE: 409,
   /** MUT-1164: an If-Match that names a stale version of the accounting-export card map; `details.currentVersion`. */

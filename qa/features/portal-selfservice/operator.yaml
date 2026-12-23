@@ -571,7 +571,7 @@ features:
       - server/src/email/product-news.ts
       - server/src/repositories/prisma-product-news.ts
     steps:
-      - As the operator, open Operator › Product news and press New issue
+      - As the operator, with another account that said yes to marketing emails (Product news goes only to a yes), open Operator › Product news and press New issue
       - Write an Arabic and an English subject and text, mark Receipt scan and Save
       - Read the preview in Arabic, then English
       - Press Approve and confirm
@@ -579,7 +579,7 @@ features:
       - Open the mail the other account received, and press its Unsubscribe link
       - Press Send again
     expect:
-      - The issue reads Draft, and its Arabic subject starts with פרסומת and ends with the Levantine month and year
+      - The issue reads Draft, and its Arabic subject carries no advertisement label and ends with the Levantine month and year
       - The English preview shows the subject, the headline and the text as the mail will
       - Approve is available only once Arabic and English are written; the row then reads Approved with the operator's name
       - The row reads Sent with the count, and a Sent to line says how many

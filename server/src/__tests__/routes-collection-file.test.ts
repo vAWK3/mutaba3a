@@ -164,4 +164,30 @@ describe('the collection file (MUT-2323)', () => {
     expect(await reasonOf(await w.post(`${w.base}/case/dismiss`, { days: 0 }))).toMatchObject({ status: 422 });
     expect(await reasonOf(await h.app.request(`/v1/collections/policy`, { headers: w.owner.on(w.owner.personalId) }))).toEqual({ status: 404, reason: 'NOT_A_BUSINESS_PROFILE' });
   });
+
+  it('MUT-2389: the list carries the file of a row with every step sent, then the closed file; the card lists the overdue documents', async () => {
+    const h = harness();
+    const w = await world(h);
+    const list = async (query = '?state=active') => read(await w.get(`/v1/collections${query}`));
+    await w.post(`${w.base}/start`, {});
+    expect(await list()).toMatchObject({ items: [{ customerId: w.customerId, file: null }], closedFiles: [] });
+    expect((await read(await w.get(`/v1/customers/${w.customerId}/collections`))).currencies[0].documents).toEqual([expect.objectContaining({ docType: 'TAX_INVOICE', number: expect.stringContaining('1') })]);
+    for (const [day, stage] of [['2026-11-06', 'friendly'], ['2026-11-20', 'firm'], ['2026-12-10', 'final'], ['2027-01-10', 'prelegal']] as const) {
+      h.setNow(new Date(`${day}T10:00:00.000Z`));
+      expect((await w.post(`/v1/customers/${w.customerId}/contact-attempts`, { currency: 'ILS', channel: 'phone_call', on: day, stage })).status).toBe(201);
+    }
+    const card = await w.file();
+    expect((await list()).items[0].file).toEqual({ ready: true, missing: card.checklist.filter((i: { state: string }) => i.state === 'missing').length });
+    // Reminders only: no file to show.
+    await h.store.customers.setCollectionLevel(w.profileId, w.customerId, 'REMINDERS');
+    expect((await list()).items[0].file).toBeNull();
+    await h.store.customers.setCollectionLevel(w.profileId, w.customerId, 'ESCALATE');
+    expect((await w.post(`${w.base}/case/act`, {})).status).toBe(200);
+    const closed = [{ customerId: w.customerId, currency: 'ILS', closedAt: h.now().toISOString() }];
+    expect(await list()).toMatchObject({ items: [], closedFiles: closed });
+    expect((await list('?state=paused')).closedFiles).toEqual(closed);
+    // Reopened: no longer closed.
+    await w.post(`${w.base}/start`, {});
+    expect((await list()).closedFiles).toEqual([]);
+  });
 });

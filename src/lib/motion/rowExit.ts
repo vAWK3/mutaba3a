@@ -52,19 +52,22 @@ function hideFromEveryone(element: HTMLElement) {
   element.style.pointerEvents = 'none';
 }
 
+/** A table row, or a list row (MUT-2389): anything without cells has none to pin. */
+type Row = HTMLElement & Partial<Pick<HTMLTableRowElement, 'cells'>>;
+
 /**
  * The row and the elements between it and the container, each copied without
  * their other children, so the cells keep the styles their ancestors give
  * them (`.data-table td`). Cells are pinned to their measured widths, because
  * a table of one row would otherwise size its columns differently.
  */
-function copyRow(row: HTMLTableRowElement, container: HTMLElement): { outer: HTMLElement; table: HTMLTableElement | null } {
-  const rowCopy = row.cloneNode(true) as HTMLTableRowElement;
-  Array.from(row.cells).forEach((cell, index) => {
+function copyRow(row: Row, container: HTMLElement): { outer: HTMLElement; table: HTMLTableElement | null } {
+  const rowCopy = row.cloneNode(true) as Row;
+  Array.from(row.cells ?? []).forEach((cell, index) => {
     const width = `${cell.getBoundingClientRect().width}px`;
     // Pinned on every side: a cell styled to fill the rest (`max-width: 0`)
     // would otherwise collapse in a table of one row
-    Object.assign(rowCopy.cells[index].style, { boxSizing: 'border-box', width, minWidth: width, maxWidth: width });
+    Object.assign(rowCopy.cells![index]!.style, { boxSizing: 'border-box', width, minWidth: width, maxWidth: width });
   });
 
   let outer: HTMLElement = rowCopy;
@@ -171,7 +174,7 @@ function fadeOut(copy: HTMLElement) {
   });
 }
 
-export function captureRowExit(row: HTMLTableRowElement, container: HTMLElement): RowExit | null {
+export function captureRowExit(row: Row, container: HTMLElement): RowExit | null {
   const rowRect = row.getBoundingClientRect();
   if (rowRect.width === 0 || rowRect.height === 0) return null;
 

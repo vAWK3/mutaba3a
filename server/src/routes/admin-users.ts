@@ -22,6 +22,8 @@ import type { Mailer } from '../email/ports.js';
 import { authLog } from '../observability/auth-log.js';
 import type { SecurityAlerts } from '../security/attack-alerts.js';
 import { setupLinkOrigin } from '../auth/account-setup.js';
+import type { ServerEvents } from '../analytics/server-events.js';
+import { emitMarketingEmailChanged, marketingEmailRow } from '../consent/marketing-email.js';
 import type { ErrorReporter } from '../observability/reporter.js';
 import { TOKEN_ACTOR, type ActionContext } from '../operator/actor.js';
 import { accountActions, accountAudit, mintSetupLink, setupLinkAuditMetadata, type AccountAuditAction } from '../operator/actions/accounts.js';
@@ -84,6 +86,8 @@ export interface AdminUserOptions {
   alerts?: SecurityAlerts;
   /** MUT-1251: the test push goes through the real service. Absent = push off (the route answers PUSH_DISABLED). */
   push?: PushService;
+  /** MUT-2375: where `marketing_email_consent_changed` goes. Absent = nowhere. */
+  serverEvents?: ServerEvents;
 }
 
 const adminErrors = {
@@ -202,6 +206,8 @@ export function adminUserRoutes(options: AdminUserOptions): OpenAPIHono<AppEnv> 
       // MUT-235: no password until the person sets one through their link, and that first link commits with the user
       // (review fix), so a create never leaves an account with neither.
       const link = mintSetupLink(sessions, { purpose: 'SETUP', validHours: body.setupLinkValidHours, at: c.get('now')(), requestUrl: c.req.url });
+      // MUT-2375 (ADR-728): what the person told the operator, with the account; only a yes is recorded (off otherwise).
+      const marketing = body.marketingEmail === true ? { on: true, source: 'by_operator' as const, surface: 'operator' as const, at: link.at } : null;
       let created: Awaited<ReturnType<typeof store.users.create>>;
       try {
         created = await store.users.create({
@@ -212,6 +218,7 @@ export function adminUserRoutes(options: AdminUserOptions): OpenAPIHono<AppEnv> 
           ...(firm ? { organizationId: firm.id } : {}),
           personal: personalProfileFor(body.locale, settings),
           setupLink: { tokenDigest: link.tokenDigest, purpose: link.purpose, expiresAt: link.expiresAt },
+          consentChange: marketing ? marketingEmailRow(marketing) : null,
           at: link.at,
         });
       } catch (err) {
@@ -222,6 +229,7 @@ export function adminUserRoutes(options: AdminUserOptions): OpenAPIHono<AppEnv> 
         if (err instanceof ForeignKeyViolation) throw new ApiError('NOT_FOUND', 'Organization not found');
         throw err;
       }
+      if (marketing) emitMarketingEmailChanged(options.serverEvents, marketing);
       const { user, memberships, personalOrganization } = created;
       await store.audit.append({
         organizationId: personalOrganization.id,

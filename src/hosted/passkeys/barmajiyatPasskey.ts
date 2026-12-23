@@ -49,8 +49,11 @@ export async function inPlaceUsable(support?: () => Promise<RelatedOrigins>): Pr
 
 /** A refusal with a code the page can map to one line; never the raw message. */
 export class BarmajiyatPasskeyError extends Error {
-  constructor(readonly code: string) {
+  readonly code: string;
+
+  constructor(code: string) {
     super(`Barmajiyat passkey: ${code}`);
+    this.code = code;
     this.name = 'BarmajiyatPasskeyError';
   }
 }

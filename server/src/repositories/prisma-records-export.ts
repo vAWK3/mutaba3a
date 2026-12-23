@@ -124,8 +124,9 @@ const EXPENSE_CATEGORY = cols<ExpenseCategoryRecord>()({ id: true, organizationI
 // MUT-441: the server's reading state and capture hint stay on the server too; the local records format is unchanged.
 // MUT-1332: the thumbnail is derived from the file, kept on the server only (the file itself exports).
 // MUT-1421: the document kind is the server's reading (and a person's correction of it); it stays on the server like the reading state.
+// MUT-970: the draft filled in before review is review bookkeeping; it stays on the server.
 // MUT-1831: the statement Confirm that approved a receipt is the server's Undo bookkeeping; it stays on the server too.
-const EXPENSE_RECEIPT = cols<Omit<ExpenseReceiptRecord, keyof ReceiptReadState | keyof ScanState | 'billId' | 'supplierCreditId' | 'thumbnailKey' | 'thumbnailStatus' | 'thumbnailAt' | 'documentKind' | 'documentKindSource' | 'statementConfirmId'>>()({
+const EXPENSE_RECEIPT = cols<Omit<ExpenseReceiptRecord, keyof ReceiptReadState | keyof ScanState | 'billId' | 'supplierCreditId' | 'thumbnailKey' | 'thumbnailStatus' | 'thumbnailAt' | 'documentKind' | 'documentKindSource' | 'statementConfirmId' | 'draft'>>()({
   id: true, organizationId: true, expenseId: true, filename: true, mimeType: true, sizeBytes: true, status: true, storageKey: true, uploadedByUserId: true,
   requestId: true, createdAt: true, completedAt: true, deletedAt: true,
   // MUT-255: the receipts library — To-review receipts (no expense) export too, with what was read and approved.
@@ -244,7 +245,10 @@ export function prismaRecordsExport(client: () => PrismaClient): RecordsExportRe
       if (field === 'counters') return (await counterPage(organizationId, afterKey, limit)) as ExportPage<ProfileExportRecords[F]>;
       if (field === 'groupMarks') return (await groupMarkPage(organizationId, afterKey, limit)) as ExportPage<ProfileExportRecords[F]>;
       const { delegate, select } = idKeyed(client())[field as Exclude<ProfileExportField, 'counters' | 'groupMarks'>];
-      return idPage(delegate, select, field === 'allocs' ? { organizationId, releasedAt: null } : { organizationId }, afterKey, limit);
+      const page = await idPage<ProfileExportRecords[F]>(delegate, select, field === 'allocs' ? { organizationId, releasedAt: null } : { organizationId }, afterKey, limit);
+      // MUT-1956: `privateSale` is in the file only when true (absent reads false), the same on both stores.
+      if (field === 'pays') for (const [, row] of page.entries) if (!(row as { privateSale?: boolean }).privateSale) delete (row as { privateSale?: boolean }).privateSale;
+      return page;
     },
     inboxPage: (userId, afterKey, limit) => idPage(client().inboxEntry as unknown as IdKeyedDelegate, INBOX_ENTRY, { userId }, afterKey, limit),
     findExportableReceipt: async (organizationId, id) => {

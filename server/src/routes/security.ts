@@ -7,6 +7,9 @@ export const PERSON = [{ session: [] }, { deviceSession: [] }];
 
 export const PERSON_OR_MALAFAT = [{ session: [] }, { deviceSession: [] }, { delegated: [] }];
 
+/** MUT-1176: a partner app's paired device, and nothing else. */
+export const DEVICE_ONLY = [{ issuingDevice: [] }];
+
 /**
  * MUT-717 (ADR-367): a read Malafat's key may also make, on the firm its integration is connected to (the route checks
  * that; a key on any other profile is refused). Writes never take this.

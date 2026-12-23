@@ -32,6 +32,18 @@ type Kind = 'ltr' | 'rtl' | 'auto';
  * classified here; see the brief's §3.2 for each site's reason.
  */
 const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
+  // MUT-2334: sites added since the last re-baseline. ltr: numbers, codes, phones, emails and currency codes (B); auto: names and file names the person typed (D)
+  'src/hosted/components/collections/ChaseCard.tsx': { auto: 2 }, // MUT-2324: an attached paper's file name
+  'src/hosted/components/collections/ChasePanes.tsx': { auto: 1, ltr: 1 }, // MUT-2324 / MUT-2389: the chosen file's name; a document's number
+  'src/hosted/components/collections/CollectionsNeeds.tsx': { auto: 1 }, // MUT-2324: the customer's name
+  'src/hosted/components/issuing/CurrencyPill.tsx': { ltr: 2 }, // the currency's code and symbol
+  'src/hosted/components/payMethods/PayMethodsPane.tsx': { ltr: 4 }, // phone, account tail, link
+  'src/hosted/pages/brand/PageLayoutDrawer.tsx': { ltr: 1 }, // MUT-2107: a margin or size typed as a number
+  'src/hosted/pages/auth/EmailFirstSignIn.tsx': { ltr: 2 }, // email and password inputs
+  'src/hosted/pages/auth/SignupMarketingStep.tsx': { ltr: 1 }, // the account's email
+  'src/hosted/pages/review/AgentExpenses.tsx': { auto: 1 }, // an expense's title
+  'src/hosted/pages/statement-link/PayMethods.tsx': { ltr: 1 }, // the phone to pay to
+  'src/hosted/session/AuthGate.tsx': { auto: 1 }, // the business's name in "removed from team"
   // B: text that reads left to right in any language
   // MUT-1443 / MUT-1800 / MUT-1827 / MUT-1478: cheques and supplier credits: numbers, bank codes and account tails read left to right (B); a counterparty's or vendor's name is text the person typed (D)
   'src/components/ui/EntityTypeahead.tsx': { ltr: 1 },
@@ -97,7 +109,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/operator/OperatorYouPage.tsx': { auto: 1 }, // MUT-1385: the name on support replies, in any script (D)
   'src/hosted/support/YourQuestions.tsx': { auto: 1 }, // MUT-1384: a question's preview (D)
   'src/hosted/pages/profile/ProfilePage.tsx': { auto: 4, ltr: 1 }, // MUT-1657: the profile's name (D) in the heading, eyebrow, back link and facts; its currency code
-  'src/hosted/shell/ProfileSheet.tsx': { auto: 2 }, // MUT-425: each profile's name (D); MUT-1130: an invited firm's name (moved from You › Profiles by MUT-1389)
+  'src/hosted/shell/ProfileSheet.tsx': { auto: 3 }, // MUT-425: each profile's name (D); MUT-1130: an invited firm's name (moved from You › Profiles by MUT-1389)
   'src/hosted/shell/ProfileChip.tsx': { auto: 1 }, // MUT-1389: the open profile's name (D)
   'src/hosted/pages/settings/YouHelp.tsx': { auto: 1 }, // MUT-1389: a guide's title, in the page's or the guide's own script (D)
   'src/hosted/components/ReceiptEmailDrawer.tsx': { ltr: 2 }, // MUT-1075: the receipts address and the added email (always left to right)
@@ -119,7 +131,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   // MUT-570: the issue drawer. Numbers, dates and the reference (B); line descriptions and notes in any script (D)
   // MUT-643: + the refund reference. MUT-1967: + the picked client's number under the field.
   // MUT-1975: + a quote's difference amount and its share input (B); the outcome note (D)
-  'src/hosted/components/IssueDocumentDrawer.tsx': { ltr: 10, auto: 3 }, // MUT-2171: the delivery note's footer number (auto) and its First number field (ltr); MUT-2217: the customer's order number (B), and a line's description moved to LineDescription (D)
+  'src/hosted/components/IssueDocumentDrawer.tsx': { ltr: 12, auto: 3 }, // MUT-2171: the delivery note's footer number (auto) and its First number field (ltr); MUT-2217: the customer's order number (B), and a line's description moved to LineDescription (D)
   'src/hosted/components/issuing/DeliveryNoteFields.tsx': { auto: 3, ltr: 3 }, // MUT-2171: address, description and unit are typed in any script (D); quantity, price and the exit time are digits (B)
   'src/hosted/pages/views/issued/DeliveryNoteBlock.tsx': { auto: 3, ltr: 1 }, // MUT-2171: the address, the quantities with their typed units and the cancel reason (D); the exit time is digits (B)
   'src/hosted/pages/views/issued/DeliveryNoteMonthLine.tsx': { auto: 1 }, // MUT-2171: the month line mixes a count, digits and typed units (D)
@@ -168,7 +180,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/views/DocumentsList.tsx': { ltr: 1 }, // invoice number
   'src/hosted/pages/views/DocumentsDuePage.tsx': { auto: 1, ltr: 1 }, // MUT-660: the client's name heading a group (D); the client's tax number input (B)
   // MUT-1650: document-first rows: the client's and supplier's names and what was bought, in any script (D)
-  'src/hosted/pages/views/IncomeDocumentRow.tsx': { auto: 1 },
+  'src/hosted/pages/views/IncomeDocumentRow.tsx': { auto: 2 },
   'src/hosted/pages/views/ExpenseDocumentRow.tsx': { auto: 2 },
   // MUT-864 / MUT-2004: a held item's client name (D)
   'src/hosted/components/HeldItemsPanel.tsx': { auto: 1 },
@@ -222,7 +234,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/auth/malafat/MalafatReturnPage.tsx': { ltr: 1, auto: 1 },
   'src/hosted/components/ConnectedAppsDrawer.tsx': { auto: 1 },
   'src/hosted/components/MalafatMembersSection.tsx': { auto: 1 },
-  'src/hosted/pages/connect/ConsentPage.tsx': { ltr: 1, auto: 2 }, // MUT-2237: the step count (the host is FSI-isolated in its sentence); the client's name on each step
+  'src/hosted/pages/connect/ConsentPage.tsx': { ltr: 1, auto: 3 }, // MUT-2237: the step count (the host is FSI-isolated in its sentence); the client's name on each step
   'src/hosted/pages/firm-invite/JoinFirmPage.tsx': { auto: 1, ltr: 2 }, // MUT-1130: the invitee's name; the invited email and the password fields
   'src/hosted/pages/members/InviteDrawer.tsx': { ltr: 1 }, // MUT-1130: the invited email
   'src/hosted/pages/members/MemberRow.tsx': { auto: 1 }, // MUT-1130: a member's name
@@ -234,7 +246,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/operator/OperatorUsageSection.tsx': { auto: 1 }, // MUT-735: the profile's name
   'src/hosted/components/BusinessChecklist.tsx': { auto: 2 }, // MUT-705: a business's name in the checklist and in the read-only list
   'src/hosted/components/PhoneForm.tsx': { ltr: 1 }, // MUT-762: the phone input (B)
-  'src/hosted/components/PasskeysDrawer.tsx': { ltr: 1, auto: 3 }, // the step-up password; passkey names in the list and the rename field (MUT-115 DR11)
+  'src/hosted/components/PasskeysDrawer.tsx': { ltr: 2, auto: 3 }, // the step-up password; passkey names in the list and the rename field (MUT-115 DR11)
   'src/hosted/twoFactor/TwoFactorDrawer.tsx': { ltr: 4 }, // MUT-710: the password, the app's key, the code fields, the recovery codes
   'src/hosted/twoFactor/TwoFactorFields.tsx': { ltr: 2 }, // MUT-710: the code and the recovery code
   'src/hosted/components/CloseAccountDrawer.tsx': { ltr: 2 }, // the password, and the address being closed inside the sentence (MUT-333)

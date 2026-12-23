@@ -58,7 +58,7 @@ export function useExternalInvoiceColumn<Row extends ExternalRow>(
     () =>
       shown
         ? {
-            key: 'document',
+            key: 'document', phone: 'action',
             header: t('hosted.external.column'),
             cell: (row: Row) => {
               if (!eligible(row)) return null;

@@ -81,7 +81,7 @@ live_label          = false
 # how_to_pay = false                 # MUT-2274 (epic MUT-2005): ways to pay on the statement link for everyone; off = only owners with the `how_to_pay` grant; on with the portal (MUT-2276/2277) and phone (MUT-2278) builds
 # page_layout = false            # MUT-2298 (epic MUT-2105, ADR-700): the page layout is editable (needs document_look_v2); on with the portal (MUT-2107) and phone (MUT-2300) editors
 # one_profile = false            # MUT-2314 (epic MUT-2310, ADR-726): the phone's one current profile; on only with the phone build that has MUT-2313
-# collections = false            # MUT-2322 (epic MUT-2321): Collections; stays false until MUT-2326 (copy and lawyer review) is signed: production refuses to start with it on before
+# collections = false            # MUT-2322 (epic MUT-2321): Collections; goes on in the release that carries MUT-2324 and MUT-2325 (docs/operations/before-release.md)
 # customer_reminders = false          # MUT-2006 (epic MUT-2005): `customer_reminders` in /v1/me and its routes; off until the UI tickets ship
 # saved_items = false          # MUT-2007 (epic MUT-2005): `saved_items` in /v1/me and its routes; off until the UI tickets ship
 # quote_accept = false            # MUT-2010 (ADR-655): a customer accepts a quote on its public link; needs quotes
@@ -97,6 +97,11 @@ live_label          = false
 # business_details = false        # MUT-1606 (ADR-488): the business's transfer details and answer; on with MUT-1578/1580 and the phone twins
 # cheques = false                 # MUT-1443 (ADR-493): cheques received and paid with; on after QA with MUT-1415/MUT-1480
 # accounting_export = false       # MUT-1164 (epic MUT-1162): accounting-software export card map; on after QA with MUT-1166
+# partner_apps = false            # MUT-1750 (ADR-518): Sondok may be connected; with sondok_service_token_secret = "sondok-service-token"
+# partner_webhooks = false        # MUT-1783 (ADR-519 d7): change notices to connected apps, with their per-minute job
+# entitlements_api = false        # MUT-1751 (ADR-519): the suite's entitlements read
+# issuing_devices = false         # MUT-1176 (ADR-518): paired points of sale; with issuing_device_origins = ["https://..."] for Sondok's web app
+# general_ledger = false          # MUT-1280 (ADR-564): the general ledger; off until posting and replay (MUT-1281..1283) ship
 # supplier_credits = false        # MUT-1800 (ADR-529): supplier credits; on after QA with MUT-1809
 vat_at_risk_enabled = true     # MUT-1795 (ADR-635): VAT at risk on Needs receipt and Books check R17; on from the 2026-12-18 release, portal first (Basel, 2026-12-17)
 books_reconcile_enabled = true # MUT-1804 (ADR-636): Books check R18-R21 and To review findings; on from the 2026-12-18 release (Basel, 2026-12-17)

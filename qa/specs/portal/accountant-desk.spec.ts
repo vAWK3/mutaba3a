@@ -175,6 +175,44 @@ test('After Add, the accountant takes the card in the same drawer', { tag: '@por
   });
 });
 
+test('The accountant records that a client agreed to marketing emails, and can change it until the claim', { tag: '@portal.accountant-desk.marketing-consent' }, async ({ page, step }) => {
+  const api = new ClientBooksApi({ clients: [], customers: [] });
+  await api.open(page, '/client-books');
+  const add = page.getByRole('dialog', { name: 'Add client' });
+  const client = page.getByRole('dialog', { name: 'Client' });
+  const consent = { name: 'Client agreed to marketing emails' };
+  const open = () => api.open(page, `/client-books?customer=${api.customers![0]!.userId}`);
+
+  await step('Add a client with the switch on', async () => {
+    await page.getByRole('button', { name: 'Add client' }).first().click();
+    await expect(add.getByRole('switch', consent)).not.toBeChecked();
+    await add.getByLabel('Client name').fill('Samer Haddad');
+    await add.getByLabel('Business name').fill('Café Nour');
+    await add.getByLabel('Email', { exact: true }).fill('samer@cafenour.ps');
+    await add.getByRole('switch', consent).press('Space');
+    await add.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(add.getByTestId('claim-code')).toBeVisible();
+    expect(api.calls('POST', '/v1/accountant/customers')[0]?.body).toMatchObject({ marketingEmail: true });
+    await add.getByRole('button', { name: 'Done' }).click();
+  });
+
+  await step('Reopen the client: still on. Turn it off, reopen: off', async () => {
+    await open();
+    await expect(client.getByRole('switch', consent)).toBeChecked();
+    await client.getByRole('switch', consent).click();
+    await expect(client.getByRole('switch', consent)).not.toBeChecked();
+    await client.getByRole('button', { name: 'Close' }).click();
+    await open();
+    await expect(client.getByRole('switch', consent)).not.toBeChecked();
+  });
+
+  await step('The client claims the account: the switch is gone', async () => {
+    api.customers![0]!.state = 'claimed';
+    await client.getByRole('button', { name: 'New code' }).click();
+    await expect(client.getByRole('switch', consent)).toHaveCount(0);
+  });
+});
+
 test("A client who claims while the drawer is open loses the setup actions", { tag: '@portal.accountant-desk.claimed' }, async ({ page, step }) => {
   const api = new ClientBooksApi({ customers: [CAFE_CUSTOMER] });
   await api.open(page, `/client-books?customer=${CAFE_USER}`);
@@ -559,7 +597,7 @@ test('An accountant sets up their office from the desk and opens its Team', { ta
   await step('Open the office Team from the desk', async () => {
     await page.getByTestId('office-team-open').click();
     await expect(page).toHaveURL(/\/firm$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Members' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Team' })).toBeVisible();
     await expect(page.getByTestId('member-row')).toContainText('Nour Haddad');
     await expect(page.getByTestId('member-client-count')).toHaveText('0 clients');
   });

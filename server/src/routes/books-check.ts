@@ -1,5 +1,5 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
-import type { Form101Source } from '../books-check/snapshot.js';
+import type { Form101Source, LedgerSource } from '../books-check/snapshot.js';
 import type { Context } from 'hono';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { roleNotPermitted } from '../auth/firm-roles.js';
@@ -72,6 +72,8 @@ export interface BooksCheckRouteOptions {
   vatAtRisk?: { rates: VatAtRiskRates } | null;
   /** MUT-1804 (BOOKS_RECONCILE_ENABLED): R18–R21 run; R13 reads the cheques either way. */
   reconcile?: boolean;
+  /** MUT-1284 (GENERAL_LEDGER on): R22–R26 and R23's fix, beneath the guard. */
+  ledger?: LedgerSource | null;
 }
 
 const CountsByRuleSchema = z.object(Object.fromEntries(RULES.map((r) => [r, z.number().int()])) as Record<Rule, z.ZodNumber>).openapi('BooksCheckCountsByRule');
@@ -277,7 +279,7 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
 
   function runDeps(c: Context<AppEnv>): BooksCheckRunDeps {
     const now = c.get('now');
-    return { store, paidWithSince: options.paidWithSince ?? null, writeOff: options.writeOff ?? false, form101: options.form101 ?? null, vatAtRisk: options.vatAtRisk ? { store, rates: options.vatAtRisk.rates } : null, reconcile: { store, on: options.reconcile ?? false }, taxIdentities: options.clientIdentity ? store.taxIdentities : null, fx: options.fx ? { store: options.fx.store, url: options.fx.url, timeoutMs: options.fx.timeoutMs, logger: options.logger, now } : null, logger: options.logger, now };
+    return { store, ledger: options.ledger ?? null, paidWithSince: options.paidWithSince ?? null, writeOff: options.writeOff ?? false, form101: options.form101 ?? null, vatAtRisk: options.vatAtRisk ? { store, rates: options.vatAtRisk.rates } : null, reconcile: { store, on: options.reconcile ?? false }, taxIdentities: options.clientIdentity ? store.taxIdentities : null, fx: options.fx ? { store: options.fx.store, url: options.fx.url, timeoutMs: options.fx.timeoutMs, logger: options.logger, now } : null, logger: options.logger, now };
   }
 
   app.openapi(
@@ -399,7 +401,7 @@ export function booksCheckRoutes(store: LedgerStore, options: BooksCheckRouteOpt
   async function writerOf(c: Context<AppEnv>): Promise<ApplyContext> {
     const { organization, access, userId } = await accessOf(c);
     if (access !== 'full') throw new ApiError('PLAN_REQUIRED', 'Fixing the books check comes with Solo, Business or Firm', { feature: 'booksCheck', nextPlan: BOOKS_CHECK_NEXT_PLAN });
-    return { store, organizationId: organization.id, userId, now: c.get('now')(), requestId: c.get('requestId') };
+    return { store, ledger: options.ledger ?? null, organizationId: organization.id, userId, now: c.get('now')(), requestId: c.get('requestId') };
   }
 
   const fixRoute = <P extends z.ZodObject, S extends z.ZodType>(path: string, summary: string, description: string, params: P, schema: S, operation: string) =>

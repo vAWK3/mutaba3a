@@ -164,6 +164,7 @@ describe('STORE_ACCESS', () => {
       'billing.revokeGrant',
       'billing.saveAccount',
       'billing.saveSubscription',
+      'billing.setGrantAllowance',
       'billing.setTrialStart',
       'billing.trialMailCandidates',
       // MUT-581: the paid-invoice mirror, written by the Stripe webhook and read by the operator report.
@@ -210,6 +211,11 @@ describe('STORE_ACCESS', () => {
       'email.recentOutcomes',
       'email.sentKeys',
       'email.suppress',
+      // MUT-1751: the entitlements service reads beneath the guard, once the route has decided who may ask.
+      'entitlements.end',
+      'entitlements.grant',
+      'entitlements.liveRows',
+      'entitlements.observe',
       // MUT-441: the read job, its sweep and the grant backlog, across every profile.
       'expenseReceipts.claimAiRead',
       'expenseReceipts.claimRead',
@@ -265,6 +271,10 @@ describe('STORE_ACCESS', () => {
       'fxDaily.get',
       'fxDaily.put',
       // MUT-1232: the goals job's lookups of when people did things.
+      // MUT-1281: the ledger's replay and books check, beneath the guard.
+      // MUT-1284: books check's reading of the books, beneath the guard.
+      'generalLedger.audit',
+      'generalLedger.sync',
       'goalFacts.times',
       // MUT-593: the operator's per-firm Malafat switch.
       'inboundEmails.deleteExpiredGmailConfirmations',
@@ -382,9 +392,22 @@ describe('STORE_ACCESS', () => {
       'ownerInvites.decline',
       'ownerInvites.signupAndAccept',
       // MUT-1970: the partner outbox, read by the partner door and the drift job on the store beneath the guard.
+      // MUT-1176: the pairing code and the device's token are looked up before anyone is authenticated.
+      'partnerDevices.activate',
+      'partnerDevices.findByCodeDigest',
+      'partnerDevices.findByPrefix',
+      'partnerDevices.touch',
       'partnerEvents.businessIdentityVersion',
+      'partnerEvents.claimDue',
+      'partnerEvents.connectedProfiles',
       'partnerEvents.feed',
       'partnerEvents.laggingConnections',
+      'partnerEvents.pushAgain',
+      'partnerEvents.pushFailed',
+      'partnerEvents.pushList',
+      'partnerEvents.pushed',
+      'partnerEvents.registerWebhook',
+      'partnerEvents.removeWebhook',
       // MUT-580: the partner program (referrals, links, report facts); reached from sessions-checked routes and jobs.
       'partners.activeLinkOf',
       'partners.expireDue',
@@ -715,8 +738,8 @@ describe('the inbox (MUT-66)', () => {
 
   it('mints no new matrix domain for the inbox', () => {
     expect(WRITABILITY_MATRIX.map((r) => r.domain)).not.toContain('inbox');
-    // MUT-61 minted `capture` and MUT-568 (ADR-260) `issuing` and MUT-308 (ADR-360) `bills` and MUT-1882 (ADR-543) `people` on purpose; anything else appearing here is a new row nobody decided on.
-    expect(WRITABILITY_MATRIX.map((r) => r.domain)).toEqual(['integration', 'customers', 'projects', 'agreements', 'payments', 'attachments', 'summaries', 'audit', 'expenses', 'capture', 'identity', 'conversions', 'issuing', 'bills', 'people']);
+    // MUT-61 minted `capture` and MUT-568 (ADR-260) `issuing` and MUT-308 (ADR-360) `bills` and MUT-1882 (ADR-543) `people` and MUT-1280 (ADR-564) `ledger` and MUT-1751 (ADR-519) `entitlements` on purpose; anything else appearing here is a new row nobody decided on.
+    expect(WRITABILITY_MATRIX.map((r) => r.domain)).toEqual(['integration', 'customers', 'projects', 'agreements', 'payments', 'attachments', 'summaries', 'audit', 'expenses', 'capture', 'identity', 'conversions', 'issuing', 'bills', 'people', 'ledger', 'entitlements']);
   });
 });
 

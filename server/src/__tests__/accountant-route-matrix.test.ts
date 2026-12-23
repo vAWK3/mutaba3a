@@ -75,6 +75,8 @@ const ALLOWED_GETS = [
   'GET /v1/repeat-schedules/{scheduleId}',
   // MUT-1651 (D9): income marked not for invoice; money, never an expense row without a receipt.
   'GET /v1/income/without-document',
+  // MUT-2386: the documents and the Owed and Received money beside them; money only, never an expense row.
+  'GET /v1/income/amounts',
   // MUT-568: issued documents, read under the grant when the owner holds `invoicing`.
   'GET /v1/issued-documents',
   'GET /v1/issued-documents/{documentId}',
@@ -222,7 +224,7 @@ const call = (op: Operation, query = '') =>
 beforeAll(async () => {
   storage = new MemoryAttachmentStorage();
   // MUT-507: the invoice inbox is mounted (INVOICE_INBOX, on the OCR reader), so its routes are walked too: never an accountant's.
-  h = issuingHarness({ customerReminders: true, collections: true, howToPay: true, businessPapers: true, repeatDocuments: true, savedItems: true, cheques: true, supplierCredits: true, linkedPapers: true, vatAtRisk: true, reviewInbox: true, booksCheck: { fx: null }, receiptsLibrary: true, attachments: storage, periodDownloads: true, receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } }, invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true }, invoiceCopies: true, taxAuthority: { client: new FakeTaxAuthority(), box: new TokenBox('matrix-secret-with-at-least-32-characters'), stateSecret: 'matrix-state', accountingSoftwareNumber: 987654321 } });
+  h = issuingHarness({ entitlementsApi: true, partnerApps: true, issuingDevices: { on: true }, customerReminders: true, collections: true, howToPay: true, businessPapers: true, repeatDocuments: true, savedItems: true, cheques: true, supplierCredits: true, linkedPapers: true, vatAtRisk: true, reviewInbox: true, booksCheck: { fx: null }, receiptsLibrary: true, attachments: storage, periodDownloads: true, receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } }, invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true }, invoiceCopies: true, taxAuthority: { client: new FakeTaxAuthority(), box: new TokenBox('matrix-secret-with-at-least-32-characters'), stateSecret: 'matrix-state', accountingSoftwareNumber: 987654321 } });
   owner = await person(h, { displayName: 'Basel Sader' });
   profileId = await businessOf(h, owner, 'Sader Studio');
   const other = await businessOf(h, owner, 'Other Studio');
@@ -313,7 +315,8 @@ beforeAll(async () => {
     )
     // Profile-scoped: everything that acts on one profile (a session names it in X-Mutaba3a-Profile, a key implies it).
     // MUT-1882: /v1/people/* is dark (404) without the payroll vault this harness leaves out; see routes-people-directory.test.ts.
-    .filter((op) => !SESSION_ORGANIZATION_INDEPENDENT_ROUTES.has(`${op.method} ${hono(op.path)}`) && !op.path.startsWith('/v1/operator/') && !op.path.startsWith('/v1/people/'));
+    // MUT-1280: /v1/ledger/* (the Bookkeeper's door) is dark without GENERAL_LEDGER; see routes-general-ledger.test.ts.
+    .filter((op) => !SESSION_ORGANIZATION_INDEPENDENT_ROUTES.has(`${op.method} ${hono(op.path)}`) && !op.path.startsWith('/v1/operator/') && !op.path.startsWith('/v1/people/') && !op.path.startsWith('/v1/ledger/'));
   operations = all.filter((op) => op.session);
   keyOnly = all.filter((op) => !op.session);
 });

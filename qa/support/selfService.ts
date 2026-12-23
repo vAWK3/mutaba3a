@@ -80,12 +80,12 @@ export function setupLinkIn(mail: Mail): string {
  * An operator-created account (the pilot path): its setup link is NOT redeemed unless `password` is given.
  * MUT-527: `displayName` names the person (the account list's search matches it).
  */
-export async function operatorAccount(email: string, locale: 'en' | 'ar', password?: string, displayName = 'Nour Haddad'): Promise<{ id: string; setupUrl: string }> {
+export async function operatorAccount(email: string, locale: 'en' | 'ar', password?: string, displayName = 'Nour Haddad', options: { marketingEmail?: boolean } = {}): Promise<{ id: string; setupUrl: string }> {
   const { origin } = liveState();
   const res = await fetch(`${origin}/admin/v1/users`, {
     method: 'POST',
     headers: admin(),
-    body: JSON.stringify({ email, displayName, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', locale }),
+    body: JSON.stringify({ email, displayName, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', locale, ...(options.marketingEmail ? { marketingEmail: true } : {}) }),
   });
   expect(res.status, `create user ${await res.clone().text()}`).toBe(201);
   const created = (await res.json()) as { user: { id: string }; setupLink: { url: string } };
@@ -281,10 +281,30 @@ export async function requestSignupLink(email: string, locale: 'en' | 'ar' = 'en
 
 /** Sign a page's browser in through the portal's own form. */
 export async function signInThroughForm(page: Page, email: string, password: string, language: 'en' | 'ar' = 'en'): Promise<void> {
+  const label = language === 'ar' ? { email: 'البريد الإلكتروني', password: 'كلمة المرور', submit: 'تسجيل الدخول' } : { email: 'Email', password: 'Password', submit: 'Sign in' };
   await page.goto('/sign-in');
-  await page.getByLabel(language === 'ar' ? 'البريد الإلكتروني' : 'Email').fill(email);
-  await page.getByLabel(language === 'ar' ? 'كلمة المرور' : 'Password').fill(password);
-  await page.getByRole('button', { name: language === 'ar' ? 'تسجيل الدخول' : 'Sign in', exact: true }).click();
+  // MUT-2318 (EMAIL_FIRST_SIGN_IN): the first screen asks for the email only; the password is one of the ways in, chosen after it.
+  await page.getByLabel(label.email, { exact: true }).fill(email);
+  await page.getByRole('button', { name: label.password, exact: true }).click();
+  await page.getByLabel(label.password, { exact: true }).fill(password);
+  await page.getByRole('button', { name: label.submit, exact: true }).click();
+}
+
+/**
+ * MUT-2319 (EMAIL_FIRST_SIGN_IN): the /signup screen asks for the email and the Terms box; Next stays dimmed until the box is ticked.
+ * Ticks it and presses Next. The marketing box stays unticked unless `marketing` (a yes: Product news then reaches the account, and no second ask follows).
+ */
+export async function submitSignup(page: Page, language: 'en' | 'ar' = 'en', options: { marketing?: boolean } = {}): Promise<void> {
+  if (options.marketing) await page.getByRole('checkbox', { name: language === 'ar' ? /رسائل تسويقية/ : /marketing emails/ }).check();
+  await page.getByRole('checkbox', { name: language === 'ar' ? /شروط الخدمة/ : /Terms of service/ }).check();
+  await page.getByRole('button', { name: language === 'ar' ? 'التالي' : 'Next', exact: true }).click();
+}
+
+/** MUT-2378: the one more ask about marketing emails, after the passkey offer on a self-service sign-up that left the box unticked. Answers No thanks. */
+export async function declineMarketingAsk(page: Page, language: 'en' | 'ar' = 'en'): Promise<void> {
+  const copy = language === 'ar' ? { title: 'لا تفوّت جديد متابعة وعروضه', no: 'لا، شكرًا' } : { title: 'Don’t miss our news and offers', no: 'No thanks' };
+  await expect(page.getByRole('heading', { level: 1, name: copy.title })).toBeVisible();
+  await page.getByRole('button', { name: copy.no }).click();
 }
 
 /** Choose the page language before the app reads it (the portal's own key; Arabic is the default, ADR-077). */

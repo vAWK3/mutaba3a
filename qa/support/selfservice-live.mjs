@@ -57,7 +57,7 @@ function storeLinkEnv() {
 const ORIGIN = `http://localhost:${API_PORT}`;
 const PG_CONTAINER = 'mutaba3a-test-pg';
 const DB_NAME = `mutaba3a_qa_selfservice_${process.pid}`;
-const DATABASE_URL = `postgresql://mutaba3a:mutaba3a@localhost:54329/${DB_NAME}`;
+const DATABASE_URL = process.env.QA_SELFSERVICE_DB_URL_BASE ? `${process.env.QA_SELFSERVICE_DB_URL_BASE}/${DB_NAME}` : `postgresql://mutaba3a:mutaba3a@localhost:54329/${DB_NAME}`;
 /**
  * MUT-1299: the API's Prisma pool, capped so two QA kits (this one and the phone's floor servers) share
  * mutaba3a-test-pg's connections. Prisma's default is about 23 here. Migrations keep the bare URL.
@@ -190,6 +190,8 @@ async function main() {
       SUPPORT_DESK_ENABLED: 'true',
       MUTABA3A_JOB_TOKEN: 'qa-selfservice-job-token-0123456789abcdef',
       SELF_SIGNUP_ENABLED: 'true',
+      // MUT-2234: production.tfvars has DEVICE_SIGNUP_CAPTCHA on, which needs a secret; Cloudflare's always-pass test secret.
+      TURNSTILE_SECRET: '1x0000000000000000000000000000000AA',
       // MUT-1578 (ADR-488): the business's details on, so the business step is followed by the transfer question (flows press Later).
       BUSINESS_DETAILS: 'true',
       // MUT-1481: several payment lines on a receipt (issuing-api.spec.ts split-cash-card).

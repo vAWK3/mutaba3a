@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
-import { useT } from '../../lib/i18n/core';
+import { useLanguage, useT } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
 import { trackPlanEvent } from '../analytics/portalAnalytics';
 import { RowButton } from '../components/YouRows';
 import { atProfileCap, businessLimitOf, canCreateProfile } from '../data/profileRules';
 import { nextPlanOf } from '../data/planUsage';
+import { formatInstant } from '../format/dates';
 import { useMe } from '../session/me';
 import { useAccountDrawers } from './AccountDrawers';
 import { useProfileDrawers } from './ProfileDrawers';
@@ -16,6 +17,7 @@ import { useProfileDrawers } from './ProfileDrawers';
  */
 export function NewProfileRow() {
   const t = useT();
+  const { language } = useLanguage();
   const tp = useTp();
   const me = useMe();
   const drawers = useProfileDrawers();
@@ -27,12 +29,17 @@ export function NewProfileRow() {
     if (limit?.atCap) trackPlanEvent('plan_cap_reached', { limit: 'businesses', plan: limit.plan, place: 'new_profile_row' });
   }, [limit?.atCap, limit?.plan]);
 
+  // MUT-896: the person's own plan is on their personal profile.
+  const own = me.profiles.find((p) => p.isPersonalDefault)?.billing;
+  const pausedUntil = own?.paused === true ? own.until : null;
   const sub = limit
     ? t('hosted.billing.usage.businesses', { used: String(limit.owned), cap: String(limit.cap) })
     : atProfileCap(me)
       ? tp('hosted.profiles.used', me.limits.maxOwnedProfiles, { owned: String(me.limits.ownedProfiles) })
       : !canCreate
-        ? t('hosted.billing.gate.newProfileBlocked')
+        ? pausedUntil
+          ? t('hosted.billing.gate.newProfileBlockedPaused', { date: formatInstant(pausedUntil, language) })
+          : t('hosted.billing.gate.newProfileBlocked')
         : undefined;
   const row = <RowButton tone="action" inert={!canCreate} label={t('hosted.shell.switcher.newProfile')} sub={sub} onClick={drawers.openNew} />;
   if (!limit || !next) return row;

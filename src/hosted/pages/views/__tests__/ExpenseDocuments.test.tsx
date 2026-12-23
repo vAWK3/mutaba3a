@@ -165,3 +165,39 @@ describe('To pay on Needs receipt (MUT-2070, MUT-2029)', () => {
     expect(screen.queryByTestId('needs-receipt-to-pay')).toBeNull();
   });
 });
+
+describe('Show without document on Expenses (MUT-2387)', () => {
+  const bare = (id: string, awaiting: string | null, over: Record<string, unknown> = {}) =>
+    paidExpense(id, { title: 'Fuel', vendor: 'North Station', backing: { state: 'PAID', documents: [], proof: false, vatDeductible: false, awaiting }, ...over });
+  const X3 = 'a3333333-3333-4333-8333-333333333333';
+  const lists = {
+    'GET /v1/expenses': (req: { url: URL }) => ok(page(req.url.searchParams.get('receipt') === 'with' ? [paidExpense(X1)] : [paidExpense(X1), bare(X2, 'NEEDS_RECEIPT'), bare(X3, null, { approval: 'REJECTED', title: 'Lunch' })])),
+    'GET /v1/expenses/without-receipt': () => ok({ currencies: [{ currency: 'ILS', totalMinor: '18000', total: '180.00', count: 1, categories: [] }], items: [], nextCursor: null }),
+  } as never;
+
+  it('lists every expense with its mark once, keeps the bills, hides Without receipt, and switches back', async () => {
+    const { user } = setup(['business_terms'], lists);
+    await screen.findAllByTestId('expense-document-row');
+    expect(await screen.findByTestId('bucket-row-expense')).toBeInTheDocument();
+    await user.click(screen.getByRole('switch', { name: 'Show without document' }));
+    await waitFor(() => expect(screen.getAllByTestId('expense-document-row')).toHaveLength(4));
+    const rows = screen.getAllByTestId('expense-document-row');
+    expect(rows[0]).toHaveAttribute('data-source', 'bill');
+    expect(within(rows[1]!).queryByTestId('expense-document-mark')).toBeNull();
+    expect(within(rows[2]!).getByTestId('expense-document-mark')).toHaveTextContent('Needs receipt');
+    expect(rows[2]).toHaveTextContent(/^Fuel/);
+    expect(within(rows[3]!).getByTestId('expense-document-mark')).toHaveTextContent('Rejected');
+    expect(screen.queryByTestId('bucket-row-expense')).toBeNull();
+    expect(trackPortal).toHaveBeenCalledWith('undocumented_shown_changed', { page: 'expenses', on: true });
+    await user.click(screen.getByRole('switch'));
+    await waitFor(() => expect(screen.getAllByTestId('expense-document-row')).toHaveLength(2));
+    expect(trackPortal).toHaveBeenCalledWith('undocumented_shown_changed', { page: 'expenses', on: false });
+  });
+
+  it('gives a submitter no switch', async () => {
+    const submitter = { ...firmProfile(), role: 'SUBMITTER' } as ReturnType<typeof firmProfile>;
+    setup(['business_terms'], {}, `/p/${ORG_A}/expenses`, submitter);
+    await screen.findAllByTestId('expense-document-row');
+    expect(screen.queryByRole('switch')).toBeNull();
+  });
+});

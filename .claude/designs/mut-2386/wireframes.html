@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-2025 Show without document</title>
+<meta name="claude:search" content="Interactive wireframes for a Show without document switch on the MTB3A Income and Expenses lists. Three layouts, A, B and C, each on desktop and phone, in Arabic and English, with a working switch. Soft lavender and cream product colours.">
+<style>
+:root{color-scheme:light dark;--page:light-dark(#E9E4EE,#16111E);--bg:light-dark(#FCF6ED,#221B2D);--sf:light-dark(#FFFCF7,#2E273C);--ln:light-dark(#E6E2ED,#4B435A);--ink:light-dark(#392F4B,#F4EEE4);--ink2:light-dark(#564E68,#BAB3C8);--pr:light-dark(#795DBA,#BCA9F7);--onp:light-dark(#FDF8F0,#2B1F3F);--lav:light-dark(#E0D7FF,#453A64);--lavi:light-dark(#4D387E,#DBCEFF);--but:light-dark(#F6E8B3,#57451E);--buti:light-dark(#67450A,#F0DE99);--ros:light-dark(#FFCED5,#62313A);--rosi:light-dark(#742B35,#FFC2CB)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 "Noto Sans","Noto Sans Arabic",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--pr);outline-offset:2px}
+header{padding:24px 16px 16px;max-width:1240px;margin:auto}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.1;margin:0 0 16px}
+.tools{display:flex;flex-wrap:wrap;gap:12px 24px}
+.grp{display:flex;flex-wrap:wrap;gap:6px}
+.grp button{border:1px solid var(--ln);background:var(--sf);border-radius:999px;padding:8px 16px;min-height:44px}
+.grp button[aria-pressed=true]{background:var(--pr);color:var(--onp);border-color:transparent}
+#why{margin:16px 0 0;max-width:70ch}
+main{max-width:1240px;margin:auto;padding:8px 16px 48px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.phone{order:-1}.desk{overflow-x:auto}.desk>*{min-width:640px}.phone{max-width:360px;width:100%;margin:auto}}
+.frame{background:var(--bg);border:1px solid var(--ln);border-radius:16px;padding:20px;position:relative}
+.phone{border-radius:32px;padding:24px 14px}
+.frame h2{margin:0 0 14px;font-size:24px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px;position:relative}
+.ctl{border:1px solid var(--ln);background:var(--sf);border-radius:10px;padding:8px 14px;min-height:44px;display:inline-flex;gap:8px;align-items:center}
+.seg{display:flex;background:var(--sf);border:1px solid var(--ln);border-radius:10px;padding:3px}.seg span{padding:7px 14px;border-radius:8px}.seg .on{background:var(--lav);color:var(--lavi);font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--pr)}
+.sw{border:0;background:none;display:inline-flex;gap:10px;align-items:center;min-height:44px;padding:0 4px;text-align:start}
+.bar>.sw{margin-inline-start:auto}
+.phone .bar>.sw{margin-inline-start:0;width:100%;justify-content:space-between}
+.tr{flex:none;width:44px;height:26px;border-radius:99px;background:var(--ln);border:1px solid var(--ink2);position:relative}
+.tr::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:18px;height:18px;border-radius:50%;background:var(--ink2)}
+[aria-checked=true] .tr{background:var(--pr);border-color:var(--pr)}[aria-checked=true] .tr::after{inset-inline-start:21px;background:var(--onp)}
+.menu{position:absolute;top:50px;inset-inline-start:0;z-index:5;background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:6px;width:270px;max-width:100%;box-shadow:0 12px 32px #0003}
+.menu>button:not(.sw){display:block;width:100%;border:0;background:none;text-align:start;padding:10px 12px;border-radius:8px}
+.menu .on{background:var(--lav)!important;color:var(--lavi)}
+.menu .sw{width:100%;justify-content:space-between;border-top:1px solid var(--ln);padding:8px 12px;margin-top:4px}
+ul{list-style:none;margin:0;padding:0;background:var(--sf);border:1px solid var(--ln);border-radius:12px;overflow:hidden}
+li{display:grid;grid-template-columns:1.5fr 1.2fr .7fr 1fr auto;gap:12px;padding:13px 16px;align-items:center;border-bottom:1px solid var(--ln)}
+li:last-child{border:0}
+.phone li{grid-template-columns:1fr auto;gap:2px 12px}.phone .dt{display:none}.phone .cl{order:3;color:var(--ink2);font-size:14px}.phone .am{order:2}.phone .st{order:4;text-align:end}
+.dt,.st{color:var(--ink2);font-size:14px}.am{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.mk{background:var(--but);color:var(--buti);border-radius:99px;padding:3px 10px;font-size:13px;font-weight:600;white-space:nowrap;display:inline-block}
+.mk.q{background:var(--lav);color:var(--lavi)}
+.foot{margin-top:12px;border:1px solid var(--ln);background:var(--sf);border-radius:12px;padding:8px 16px;display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:space-between;align-items:center;min-height:52px}
+.note{max-width:1240px;margin:auto;padding:0 16px 40px;color:var(--ink2);font-size:14px}
+</style>
+</head>
+<body>
+<header>
+<h1>Show without document</h1>
+<div class="tools" id="tools"></div>
+<p id="why"></p>
+</header>
+<main><section class="frame desk" id="desk" aria-label="Desktop"></section><section class="frame phone" id="phone" aria-label="Phone"></section></main>
+<p class="note">Sample data. Off is exactly today's list. The choice is remembered for each profile on the device.</p>
+<script>
+{
+const S={alt:'A',page:'income',lang:'ar',on:true,open:null};
+const T={
+ar:{income:'الدخل',expenses:'المصاريف',sw:'إظهار ما بلا مستند',state:'الحالة',filter:'تصفية',all:'الكل',collect:'للتحصيل',collected:'محصَّل',issue:'للإصدار',pay:'للدفع',paid:'مدفوع',nodoc:'بلا مستند',norec:'بلا إيصال',needs:'ينقصها إيصال',inlist:'في القائمة'},
+en:{income:'Income',expenses:'Expenses',sw:'Show without document',state:'State',filter:'Filter',all:'All',collect:'To collect',collected:'Collected',issue:'To issue',pay:'To pay',paid:'Paid',nodoc:'Without document',norec:'Without receipt',needs:'Needs receipt',inlist:'In the list'}};
+// [title ar,en, party ar,en, date, state key, amount, mark key or '']
+const D={
+income:[
+['فاتورة ضريبية 0143','Tax invoice 0143','مكتب الزيتون','Zaytoun Office','20.12','collect','₪4,680',''],
+['تصميم شعار','Logo design','ليلى حداد','Layla Haddad','18.12','collect','₪1,200','issue'],
+['فاتورة ضريبية/إيصال 0088','Tax invoice/receipt 0088','مخبز السنابل','Sanabel Bakery','15.12','collected','₪2,340',''],
+['دفعة نقدية','Cash payment','بلا زبون','No client','14.12','collected','₪350','nodoc'],
+['فاتورة ضريبية 0142','Tax invoice 0142','ليلى حداد','Layla Haddad','09.12','collected','₪3,510','']],
+expenses:[
+['فاتورة ضريبية 5521','Tax invoice 5521','مطبعة الكرمل','Carmel Print','28.12','pay','₪1,755',''],
+['وقود','Fuel','محطة الشمال','North Station','19.12','paid','₪240','needs'],
+['إيصال','Receipt','قرطاسية النور','Nour Stationery','17.12','paid','₪186',''],
+['موقف سيارات','Parking','موقف البلدية','City Parking','16.12','paid','₪18','norec'],
+['فاتورة ضريبية/إيصال 902','Tax invoice/receipt 902','حواسيب الجليل','Galil Computers','11.12','paid','₪3,290','']]};
+const W={
+A:'A (recommended): the switch sits in the open beside the control that is already there (State on Income, the tabs on Expenses). One tap, and you always see whether it is on.',
+B:'B: the switch lives inside the State menu. The page stays as bare as today; a dot on the button says it is on. Two taps, and Expenses gains a menu it does not have now.',
+C:'C: the closing row under the list carries the switch. Nothing new at the top, but you scroll to the end of the list to find it.'};
+const el=id=>document.getElementById(id);
+const sw=t=>`<button class="sw" role="switch" aria-checked="${S.on}" data-sw>${t.sw}<span class="tr"></span></button>`;
+function frame(where){
+ const t=T[S.lang],i=S.lang==='ar'?0:1,inc=S.page==='income',rows=D[S.page].filter(r=>S.on||!r[7]);
+ const states=inc?['all','collect','collected','issue']:['all','pay','paid'];
+ const label=inc||S.alt!=='B'?t.state:t.filter;
+ const tabs=!inc&&S.alt!=='B';
+ let bar=tabs?`<div class="seg">${states.map((s,n)=>`<span class="${n?'':'on'}">${t[s]}</span>`).join('')}</div>`:`<button class="ctl" data-menu="${where}" aria-expanded="${S.open===where}">${label} ▾${S.alt==='B'&&S.on?'<span class="dot"></span>':''}</button>`;
+ if(S.open===where)bar+=`<div class="menu">${states.map((s,n)=>`<button class="${n?'':'on'}" data-close>${t[s]}</button>`).join('')}${S.alt==='B'?sw(t):''}</div>`;
+ if(S.alt==='A')bar+=sw(t);
+ const list=rows.map(r=>`<li><span>${r[i]}</span><span class="cl">${r[2+i]}</span><span class="dt">${r[4]}</span><span class="st">${r[7]?`<span class="mk ${/^no/.test(r[7])?'q':''}">${t[r[7]]}</span>`:t[r[5]]}</span><bdi class="am">${r[6]}</bdi></li>`).join('');
+ const word=inc?t.nodoc:t.norec,amt=inc?'₪350':'₪18';
+ const foot=S.alt==='C'?`<div class="foot"><span>${word} · 1 · <bdi>${amt}</bdi></span>${sw(t)}</div>`:S.on?'':`<div class="foot"><span>${word} · 1</span><bdi class="am">${amt}</bdi></div>`;
+ const f=el(where);f.dir=i?'ltr':'rtl';f.lang=S.lang;
+ f.innerHTML=`<h2>${t[S.page]}</h2><div class="bar">${bar}</div><ul>${list}</ul>${foot}`;
+}
+function draw(){
+ const g=(k,o)=>`<div class="grp" role="group">${o.map(([v,l])=>`<button data-k="${k}" data-v="${v}" aria-pressed="${S[k]===v}">${l}</button>`).join('')}</div>`;
+ el('tools').innerHTML=g('alt',[['A','A'],['B','B'],['C','C']])+g('page',[['income','Income'],['expenses','Expenses']])+g('lang',[['ar','العربية'],['en','English']]);
+ el('why').textContent=W[S.alt];frame('desk');frame('phone');
+}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.k){S[b.dataset.k]=b.dataset.v;S.open=null}
+ else if('sw' in b.dataset)S.on=!S.on;
+ else if(b.dataset.menu)S.open=S.open===b.dataset.menu?null:b.dataset.menu;
+ else S.open=null;
+ draw()});
+draw();
+}
+</script>
+</body>
+</html>

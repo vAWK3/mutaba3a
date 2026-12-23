@@ -316,6 +316,8 @@ export function EntityTypeahead<T = unknown>({
         onChange={handleInputChange}
         onKeyDown={handleKeyDown}
         onFocus={handleFocus}
+        // A picked value leaves the input focused, so a click on it opens the list again
+        onClick={() => setIsOpen(true)}
         onBlur={handleBlur}
         placeholder={placeholder}
         maxLength={maxLength}
@@ -357,6 +359,8 @@ export function EntityTypeahead<T = unknown>({
                       highlightedIndex === index && 'highlighted',
                       option.isNew && 'is-new'
                     )}
+                    // MUT-874: focus stays on the input through a mouse or touch pick
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={() => handleSelectOption(option)}
                     onMouseEnter={() => setHighlight(index)}
                     role="option"

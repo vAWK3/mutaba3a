@@ -374,6 +374,14 @@ describe('MUT-1481 (L6): one D120 per payment line', () => {
     expect(signed(field(out.find((l) => code(l) === 'C100')!, 348, 15))).toBe(gross);
   });
 
+  it.each([['INSTALLMENTS', '2'], ['CREDIT', '3'], ['DEFERRED', '4'], ['OTHER', '5']] as const)('MUT-1273: a %s card deal writes 1315 = %s', (dealType, code1315) => {
+    const issued = doc('TAX_INVOICE_RECEIPT', 10, { lines: [line('Work', 1_000n, 1000)] });
+    const card = { ...issued, paymentDetails: { method: 'CARD' as const, reference: null, receivedOn: issued.documentDate, card: { dealType, acquirer: 'MAX' as const } }, paymentLines: [pl(0, { method: 'CARD', amountMinor: issued.grossMinor, cardIssuer: 'Max' })] };
+    const file = buildUniformFile(input([card])).bkmv;
+    const d120 = docRecords(file).find((l) => code(l) === 'D120')!;
+    expect([field(d120, 119, 1), field(d120, 140, 1)]).toEqual(['6', code1315]);
+  });
+
   it('OTHER is code 9', () => {
     const issued = doc('RECEIPT', 11, { lines: [line('Payment', 1_000n, 50)] });
     const other = { ...issued, paymentLines: [pl(0, { method: 'OTHER', amountMinor: issued.grossMinor, reference: 'Bit' })] };

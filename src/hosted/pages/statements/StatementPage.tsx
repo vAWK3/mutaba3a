@@ -295,7 +295,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
       onError: (error) => !closedMonthOf(error) && showToast(t('hosted.statements.confirmFailed')),
     });
   const closedThrough = profile.closedThroughMonth ?? null;
-  const isClosedRow = (row: ReviewRow) => closedThrough !== null && effectiveChoice(row) === 'EXPENSE' && (row.choice?.occurredOn ?? row.date).slice(0, 7) <= closedThrough;
+  const isClosedRow = (row: ReviewRow) => closedThrough !== null && (effectiveChoice(row) === 'EXPENSE' || effectiveChoice(row) === 'INCOME') && (row.choice?.occurredOn ?? row.date).slice(0, 7) <= closedThrough;
   const refusedMonth = closedMonthOf(confirm.error);
 
   const toggle = (key: string) =>
@@ -356,7 +356,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
 
   const columns = (): Column<ReviewRow>[] => [
     {
-      key: 'select',
+      key: 'select', phone: 'lead',
       header: '',
       cell: (row) => (
         <input
@@ -370,7 +370,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
       ),
     },
     {
-      key: 'date',
+      key: 'date', phone: 'detail',
       header: t('hosted.statements.dateLabel'),
       cell: (row) => {
         const choice = effectiveChoice(row);
@@ -398,7 +398,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
       },
     },
     {
-      key: 'description',
+      key: 'description', phone: 'title',
       header: t('hosted.statements.descriptionLabel'),
       cell: (row) => {
         const choice = effectiveChoice(row);
@@ -424,7 +424,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
       },
     },
     {
-      key: 'amount',
+      key: 'amount', phone: 'amount',
       header: '',
       numeric: true,
       cell: (row) => {
@@ -442,7 +442,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
       },
     },
     {
-      key: 'choice',
+      key: 'choice', phone: 'detail',
       header: t('hosted.statements.choice.label'),
       cell: (row) => {
         const allowed = optionsOf(row, hasIncome);
@@ -464,7 +464,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
     ...(showPicker
       ? [
           {
-            key: 'profile',
+            key: 'profile', phone: 'detail',
             header: t('hosted.statements.profileLabel'),
             cell: (row: ReviewRow) => {
               const here = targetOf(row, profile.id);
@@ -490,7 +490,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
         ]
       : []),
     {
-      key: 'detail',
+      key: 'detail', phone: 'detail',
       header: '',
       cell: (row) => <RowDetail row={row} targetId={targetOf(row, profile.id)} editable={editable} send={send} />,
     },

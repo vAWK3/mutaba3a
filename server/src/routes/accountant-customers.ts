@@ -28,6 +28,8 @@ import {
   ProvisionedCustomersQuerySchema,
   ProvisionedCustomersSchema,
   ProvisionedLinkSchema,
+  ProvisionedMarketingEmailRequestSchema,
+  ProvisionedMarketingEmailSchema,
   ProvisionExistingAddressSchema,
   ProvisionRequestedSchema,
 } from '../schemas.js';
@@ -47,6 +49,8 @@ import {
   type AccountantTrialConfig,
 } from '../accountants/trials.js';
 import { hasFeature } from '../features.js';
+import type { ServerEvents } from '../analytics/server-events.js';
+import { clientSurfaceOf, emitMarketingEmailChanged, marketingEmailRow, type MarketingEmailChange } from '../consent/marketing-email.js';
 
 export type { AccountantTrialConfig };
 
@@ -60,6 +64,7 @@ export type { AccountantTrialConfig };
  *   POST /v1/accountant/customers/{userId}/link      MUT-765: a fresh link and code (resend, new code), Idempotency-Key
  *   PUT  /v1/accountant/customers/{userId}/email     MUT-765: change the address (old link dead, old address told), Idempotency-Key
  *   PUT  /v1/accountant/customers/{userId}/trial     MUT-1352: change the length of the trial you gave, Idempotency-Key
+ *   PUT  /v1/accountant/customers/{userId}/marketing-email  MUT-2375: what the customer said about marketing email
  *
  * MUT-765 (ACCT-10): the setup actions work only while the customer has not claimed (403 CUSTOMER_CLAIMED after);
  * another accountant's customer, or an account nobody provisioned, is 404. At most five fresh links a day per customer.
@@ -77,6 +82,7 @@ export const ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<st
   'POST /v1/accountant/customers/:userId/link',
   'PUT /v1/accountant/customers/:userId/email',
   'PUT /v1/accountant/customers/:userId/trial',
+  'PUT /v1/accountant/customers/:userId/marketing-email',
   // MUT-766: the activation Checkout (its handler lives with billing, routes/billing.ts).
   'POST /v1/accountant/customers/:userId/checkout-session',
 ]);
@@ -110,6 +116,8 @@ export interface AccountantCustomerRouteOptions {
   partnerProgram?: PartnerProgramConfig;
   /** MUT-1352 (ACCOUNTANT_TRIALS, ADR-469): the accountant's trial at set-up. Null or absent = off. */
   trials?: AccountantTrialConfig | null;
+  /** MUT-2375: where `marketing_email_consent_changed` goes. Absent = nowhere. */
+  serverEvents?: ServerEvents;
 }
 
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
@@ -120,6 +128,15 @@ export function accountantCustomerRoutes(options: AccountantCustomerRouteOptions
   const { store, settings, mailer, logger } = options;
   const trials = options.trials ?? null;
   const app = new OpenAPIHono<AppEnv>();
+
+  /** MUT-2375 (ADR-728): what the customer told the accountant, recorded under his name; never the customer's own answer. */
+  const marketingChange = (c: Context<AppEnv>, on: boolean, at: Date): MarketingEmailChange => ({
+    on,
+    source: 'by_accountant',
+    surface: clientSurfaceOf(c.req.header('x-app-platform')),
+    at,
+    recordedByUserId: c.get('identity').user.id,
+  });
 
   /** The operator's approval, needed by every call here (withdrawn means no setup action either). */
   async function approvedAccountant(c: Context<AppEnv>): Promise<UserRecord> {
@@ -164,7 +181,7 @@ export function accountantCustomerRoutes(options: AccountantCustomerRouteOptions
       path: '/v1/accountant/customers',
       tags: ['Accountants'],
       summary: 'Create a customer’s account and business profile (an approved accountant)',
-      description: `MUT-764 (accountant channel). MUT-1352 (ADR-469): with \`trial\` the account starts with a free trial from today (in the pilot window Business for 1..60 days, a pilot grant; after it the \`plan\` you choose for 1..30 days), refused with 422 VALIDATION_FAILED details.reason TRIALS_OFF, TRIAL_DAYS_RANGE (details.max), TRIAL_PLAN_REQUIRED or TRIAL_PLAN_PILOT. One call makes the customer's passwordless account, their business profile and your read-only grant (ADR-245: you view issued invoices and scanned receipts and act on nothing). The customer is mailed a setup link, valid 14 days; no response ever carries the link or its token. The 201 carries the 6-digit claim code once: tell it to the customer, who types it on the setup page; a repeat of the same ${IDEMPOTENCY_HEADER} returns the same account without the code. An address that already has an account makes none: you get \`{ status: "exists" }\` (ask the customer to share their books with you); with ACCOUNTANT_REQUESTS on (MUT-2001) it gets a connection request instead and you get \`{ status: "requested" }\` (the request's limits apply: 429 RATE_LIMITED with details.retryAfterSeconds). Per UTC day an approved accountant makes at most 50 accounts and at most 100 attempts on addresses that already have one (the operator can change both): beyond that 429 RATE_LIMITED, details.limit CREATE_PER_DAY or LOOKUP_PER_DAY. 403 ACCOUNTANT_NOT_APPROVED until the operator approves you. 404 while the feature is off.`,
+      description: `MUT-764 (accountant channel). MUT-1352 (ADR-469): with \`trial\` the account starts with a free trial from today (in the pilot window Business for 1..60 days, a pilot grant; after it the \`plan\` you choose for 1..30 days), refused with 422 VALIDATION_FAILED details.reason TRIALS_OFF, TRIAL_DAYS_RANGE (details.max), TRIAL_PLAN_REQUIRED or TRIAL_PLAN_PILOT. One call makes the customer's passwordless account, their business profile and your read-only grant (ADR-245: you view issued invoices and scanned receipts and act on nothing). The customer is mailed a setup link, valid 14 days; no response ever carries the link or its token. The 201 carries the 6-digit claim code once: tell it to the customer, who types it on the setup page; a repeat of the same ${IDEMPOTENCY_HEADER} returns the same account without the code. An address that already has an account makes none: you get \`{ status: "exists" }\` (ask the customer to share their books with you); with ACCOUNTANT_REQUESTS on (MUT-2001) it gets a connection request instead and you get \`{ status: "requested" }\` (the request's limits apply: 429 RATE_LIMITED with details.retryAfterSeconds). Per UTC day an approved accountant makes at most 50 accounts and at most 100 attempts on addresses that already have one (the operator can change both): beyond that 429 RATE_LIMITED, details.limit CREATE_PER_DAY or LOOKUP_PER_DAY. 403 ACCOUNTANT_NOT_APPROVED until the operator approves you. 404 while the feature is off. MUT-2375 (ADR-728): \`marketingEmail\` true records, with the account, that the customer told you they agree to marketing email; false or absent records nothing. No marketing mail goes out before they claim the account, and their own answer always replaces yours.`,
       security: PERSON,
       request: { body: jsonBody(ProvisionCustomerRequestSchema) },
       responses: {
@@ -236,6 +253,7 @@ export function accountantCustomerRoutes(options: AccountantCustomerRouteOptions
         const referral = partnerProgram.attributeProvisioned
           ? await draftFor(store, partnerProgram, settings.pepper, { partnerUserId: user.id, partnerLinkId: null, source: 'PROVISIONED', newEmail: email, at: now })
           : null;
+        const marketing = body.marketingEmail === true ? marketingChange(c, true, now) : null;
         const result = await store.provision.create({
           accountantUserId: user.id,
           email,
@@ -248,6 +266,7 @@ export function accountantCustomerRoutes(options: AccountantCustomerRouteOptions
           at: now,
           referral,
           trialGrant: trial?.grant ?? null,
+          consentChange: marketing ? marketingEmailRow(marketing) : null,
           auditFor: ({ grant, organizationId }) => [
             grantAudit(grant, 'accountant.customer_created', user.id, requestId),
             ...(trial ? [trialGivenAudit({ organizationId, accountantUserId: user.id, grantId: trial.grant.id, view: trial.view, requestId })] : []),
@@ -255,6 +274,7 @@ export function accountantCustomerRoutes(options: AccountantCustomerRouteOptions
         });
         if (result.kind === 'not_approved') throw new ApiError('ACCOUNTANT_NOT_APPROVED', 'The operator has not approved you to create customers');
         if (result.kind === 'account_exists') return existing();
+        if (marketing) emitMarketingEmailChanged(options.serverEvents, marketing);
 
         const mailSent = await mailSetupLink(c, { customerId: result.user.id, to: email, locale, businessName: result.organization.name, tokenDigest: sessionDigest(settings.pepper, token), token });
         claimCode = code;
@@ -428,6 +448,34 @@ export function accountantCustomerRoutes(options: AccountantCustomerRouteOptions
     },
   );
 
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: '/v1/accountant/customers/{userId}/marketing-email',
+      tags: ['Accountants'],
+      summary: 'Record what the customer told you about marketing email (MUT-2375)',
+      description:
+        'ADR-728. Only while the customer has not claimed the account. Recorded as said through you. Once the person has answered themselves nothing changes and the answer is null. Repeating a choice changes nothing, so no Idempotency-Key. Additive since 1.518.0-mut2375.',
+      security: PERSON,
+      request: { params: ProvisionCustomerParamSchema, body: jsonBody(ProvisionedMarketingEmailRequestSchema) },
+      responses: {
+        200: { description: 'The choice on record now', content: { 'application/json': { schema: ProvisionedMarketingEmailSchema } } },
+        403: errorResponse('ACCOUNTANT_NOT_APPROVED, or CUSTOMER_CLAIMED: the customer has claimed the account'),
+        404: errorResponse('No customer you created by this id, or the feature is off'),
+        422: errorResponse('VALIDATION_FAILED'),
+      },
+    }),
+    async (c) => {
+      const user = await approvedAccountant(c);
+      const change = marketingChange(c, c.req.valid('json').on, c.get('now')());
+      const result = await store.provision.recordConsent({ accountantUserId: user.id, customerUserId: c.req.valid('param').userId, change: marketingEmailRow(change) });
+      if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'Customer not found');
+      if (result.kind === 'claimed') throw new ApiError('CUSTOMER_CLAIMED', 'The customer has claimed the account');
+      if (result.changed) emitMarketingEmailChanged(options.serverEvents, change);
+      return c.json({ marketingEmail: result.marketingEmail }, 200);
+    },
+  );
+
   /** The audit's profile: the customer's own business profile (the one the set-up made), else their personal one. */
   async function customerBusinessProfileIdOf(customerUserId: string): Promise<string> {
     for (const membership of await store.memberships.listByUser(customerUserId)) {
@@ -515,5 +563,6 @@ export function customerView(row: ProvisionedCustomerRow, now: Date, paid: boole
     state,
     link: link ? { expiresAt: link.expiresAt.toISOString(), mailStatus: link.mailStatus } : null,
     paid,
+    marketingEmail: row.marketingEmail,
   } as const;
 }

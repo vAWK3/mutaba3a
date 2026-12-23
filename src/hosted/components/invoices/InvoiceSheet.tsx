@@ -153,7 +153,7 @@ export function InvoiceSheet({ profileId, view, items, dailyGroups, filter, onFi
     };
     const asLabel = (as: InboxAs | null) => (as ? t(`hosted.invoices.as.${as}`) : MISSING);
     const selectColumn: Column<InboxRow> = {
-      key: 'select',
+      key: 'select', phone: 'lead',
       header: t('hosted.invoices.columns.select'),
       cell: (row) =>
         checkable(row) ? (
@@ -179,7 +179,7 @@ export function InvoiceSheet({ profileId, view, items, dailyGroups, filter, onFi
     return [
       ...(editable ? [selectColumn] : []),
       {
-        key: 'document',
+        key: 'document', phone: 'title',
         header: t('hosted.invoices.columns.document'),
         cell: (row) => {
           if (row.kind === 'group') {
@@ -210,18 +210,18 @@ export function InvoiceSheet({ profileId, view, items, dailyGroups, filter, onFi
         },
       },
       {
-        key: 'client',
+        key: 'client', phone: (row) => (row.kind === 'group' ? 'hide' : 'detail'),
         header: t('hosted.invoices.columns.client'),
         cell: (row) => (row.kind === 'group' ? MISSING : <bdi>{row.item.matchedCustomer?.name ?? row.item.fields.billedToName ?? MISSING}</bdi>),
       },
       {
-        key: 'date',
+        key: 'date', phone: 'detail',
         header: t('hosted.invoices.columns.date'),
         className: 'hp-invoice-col-date',
         cell: (row) => (row.kind === 'group' ? formatDay(row.day, language) : edit(row, 'documentDate', t('hosted.invoices.review.date'), formatDay(row.item.fields.documentDate, language))),
       },
       {
-        key: 'total',
+        key: 'total', phone: 'amount',
         header: t('hosted.invoices.columns.total'),
         numeric: true,
         cell: (row) =>
@@ -246,7 +246,7 @@ export function InvoiceSheet({ profileId, view, items, dailyGroups, filter, onFi
         cell: (row) => (row.kind === 'group' ? MISSING : edit(row, 'vatMinor', t('hosted.invoices.review.vat'), money(row.item.fields.vatMinor, row.item.fields.currency))),
       },
       {
-        key: 'as',
+        key: 'as', phone: 'detail',
         header: t('hosted.invoices.columns.as'),
         className: 'hp-invoice-col-as',
         cell: (row) => {
@@ -256,7 +256,7 @@ export function InvoiceSheet({ profileId, view, items, dailyGroups, filter, onFi
         },
       },
       {
-        key: 'action',
+        key: 'action', phone: 'detail',
         header: t('hosted.invoices.columns.action'),
         cell: (row) => {
           if (row.kind === 'item' && row.item.status !== 'TO_REVIEW') {

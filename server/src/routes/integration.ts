@@ -1,13 +1,14 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
-import { keyAuth, requireScope, type AppEnv } from '../auth/middleware.js';
+import { keyAuth, requireCapability, requireScope, type AppEnv } from '../auth/middleware.js';
 import { canConnectToMalafat } from '../personal-profile.js';
 import { moneyInMtb3a } from '../malafat/two-way.js';
-import { missingScopes, partnerScopeSet } from '../auth/scopes.js';
+import { missingScopes } from '../auth/scopes.js';
+import { PARTNER_APPS, partnerAppOpen, partnerScopeSet } from '../platform/partner-apps.js';
 import { ApiError } from '../errors.js';
 import { publicStepUpJwk, STEP_UP_KEY_OVERLAP_MS } from '../auth/malafat-step-up.js';
 import { idempotent } from '../idempotency.js';
 import { UniqueViolation } from '../repositories/memory.js';
-import type { LedgerStore } from '../repositories/ports.js';
+import type { ApiKeyRecord, IntegrationProvider, LedgerStore } from '../repositories/ports.js';
 import {
   SyncMembersRequestSchema,
   SyncMembersResponseSchema,
@@ -23,12 +24,18 @@ import {
 } from '../schemas.js';
 import { serializeApiKey, serializeIntegration, serializeOrganization } from '../serializers.js';
 
-/** MUT-1881: which partner app's binding a key-held call reads or ends; absent = Malafat, as before. */
-const ProviderQuerySchema = z.object({ provider: IntegrationProviderSchema.default('MALAFAT').openapi({ description: 'Which partner app: MALAFAT (default) or MTHOOL. Since MUT-1881.' }) });
+/** MUT-1881, MUT-1750: which partner app's binding a key-held call reads or ends: the key's own. Naming another is refused. */
+const ProviderQuerySchema = z.object({ provider: IntegrationProviderSchema.optional().openapi({ description: 'The partner app; left out, the key’s own (a Malafat key: MALAFAT, as before). Another app than the key’s is 403 PRINCIPAL_NOT_ACCEPTED, details.reason KEY_OF_ANOTHER_APP (since 1.527.0-mut1750).' }) });
+
+/** The app a call acts for: the key's. A key never reads, binds or ends another app's connection (ADR-518 d3). */
+function appOfKey(apiKey: ApiKeyRecord, named: IntegrationProvider | undefined): IntegrationProvider {
+  if (named !== undefined && named !== apiKey.provider) throw new ApiError('PRINCIPAL_NOT_ACCEPTED', 'This key belongs to another partner app', { reason: 'KEY_OF_ANOTHER_APP' });
+  return apiKey.provider;
+}
 
 const errorResponses = {
   401: { description: 'Missing, malformed, unknown, revoked, expired or wrong-environment key', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
-  403: { description: 'Key lacks the required scope', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+  403: { description: 'Key lacks the required scope; CAPABILITY_NOT_ALLOWED (the operation is not part of the key’s app); PRINCIPAL_NOT_ACCEPTED reason KEY_OF_ANOTHER_APP', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
   429: { description: 'Rate limited', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
 } as const;
 
@@ -56,7 +63,7 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
     }),
     async (c) => {
       const { organization, apiKey } = keyAuth(c);
-      const { provider } = c.req.valid('query');
+      const provider = appOfKey(apiKey, c.req.valid('query').provider);
       const scopes = partnerScopeSet(provider);
       const integration = await store.integrations.findByOrganizationAndProvider(organization.id, provider);
       return c.json(
@@ -87,7 +94,7 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
         'A person with no MTB3A account waits as a pending seat until their first Sign in with Malafat; nobody is matched by email. A removal ends that person’s membership and Malafat connections for this firm at once. ' +
         'Members made in MTB3A before the first sync are left alone until they sign in with Malafat. After the first sync the firm’s members are read-only in MTB3A.',
       security: [{ apiKey: [] }],
-      middleware: [requireScope('integration:write'), idempotent(store, 'integration.members')] as const,
+      middleware: [requireScope('integration:write'), requireCapability('member_sync'), idempotent(store, 'integration.members')] as const,
       request: {
         headers: z.object({ 'idempotency-key': z.string().min(8).max(128).openapi({ description: 'Client-generated key, unique per operation attempt (plan §14.2).' }) }),
         body: { required: true, content: { 'application/json': { schema: SyncMembersRequestSchema } } },
@@ -102,13 +109,15 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
     async (c) => {
       const { organization, apiKey } = keyAuth(c);
       const { members } = c.req.valid('json');
-      const integration = await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT');
+      const now = c.get('now')();
+      const integration = await store.integrations.findByOrganizationAndProvider(organization.id, apiKey.provider);
       if (!integration || integration.status !== 'CONNECTED') throw new ApiError('CONFLICT', 'Bind this organization to its Malafat tenant first', { reason: 'NOT_CONNECTED' });
       const result = await store.externalIdentities.syncMembers({
         organizationId: organization.id,
         tenantId: integration.externalTenantId,
-        members,
-        at: c.get('now')(),
+        // MUT-2375: the time Malafat asked, never later than now.
+        members: members.map(({ marketingEmail: said, ...m }) => (said ? { ...m, marketingEmail: { on: said.on, askedAt: new Date(Math.min(new Date(said.askedAt).getTime(), now.getTime())), bySubject: said.bySubject } } : m)),
+        at: now,
         roleAudit: { actorType: 'API_KEY', actorId: apiKey.id, requestId: c.get('requestId') },
         audit: [
           {
@@ -150,6 +159,7 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
       responses: {
         200: { description: 'Already bound to this tenant', content: { 'application/json': { schema: BindIntegrationResponseSchema } } },
         201: { description: 'Bound', content: { 'application/json': { schema: BindIntegrationResponseSchema } } },
+        404: { description: 'An app that is not open on this server (PARTNER_APPS)', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
         409: {
           description: 'Bound to a different tenant, the tenant is bound to another organization, or this is a profile a person owns (CONFLICT, details.reason PERSONAL_PROFILE or OWNED_PROFILE) or a Personal profile (CONFLICT, details.reason PERSONAL_PROFILE; MUT-963: any Business profile may bind, no firm flag)',
           content: { 'application/json': { schema: ErrorEnvelopeSchema } },
@@ -162,6 +172,10 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
       const { organization, apiKey } = keyAuth(c);
       const body = c.req.valid('json');
       const now = c.get('now')();
+
+      // MUT-1750: the key's app, and only while it is open on this server.
+      if (!partnerAppOpen(body.provider, c.get('partnerApps'))) throw new ApiError('NOT_FOUND', 'Not found');
+      appOfKey(apiKey, body.provider);
 
       const existing = await store.integrations.findByOrganizationAndProvider(organization.id, body.provider);
       if (existing && existing.status === 'CONNECTED') {
@@ -176,7 +190,7 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
       // MUT-721 (ADR-367 d6), MUT-963 (ADR-512): Malafat binds to a Business profile, never to a Personal one. A binding
       // that already existed (a reconnect) is left alone.
       if (!existing && !canConnectToMalafat(organization)) {
-        throw new ApiError('CONFLICT', `A Personal profile cannot be connected to ${body.provider === 'MTHOOL' ? 'Mthool' : 'Malafat'}`, { reason: 'PERSONAL_PROFILE' });
+        throw new ApiError('CONFLICT', `A Personal profile cannot be connected to ${PARTNER_APPS[body.provider].label}`, { reason: 'PERSONAL_PROFILE' });
       }
 
       const takenBy = await store.integrations.findByProviderAndTenant(body.provider, body.externalTenantId);
@@ -226,7 +240,7 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
         'ADR-513 d3. Every delegated call that changes issuing carries `X-Malafat-Step-Up`: a compact JWS (ES256) signed with this key, header `{alg: ES256, kid}`, claims `{iss: <OAuth client id>, aud: "mtb3a-issuing", sub: <the token\'s MTB3A user id>, tid: <Malafat tenant id>, amr: ["otp"|"webauthn"], auth_time, iat, exp, jti}`; `exp - iat` at most 300 s, `auth_time` within 12 hours, each `jti` used once (a retry needs a new assertion). A miss is 403 TWO_FACTOR_SETUP_REQUIRED `details.reason: TWO_STEP_REQUIRED`. ' +
         'Registering a new `kid` keeps the previous key valid for 24 hours (rotation). The same kid with the same key again changes nothing; with another key it is 409. Audited. Since 1.390.0-mut1738.',
       security: [{ apiKey: [] }],
-      middleware: [requireScope('integration:write')] as const,
+      middleware: [requireScope('integration:write'), requireCapability('step_up')] as const,
       request: { body: { required: true, content: { 'application/json': { schema: StepUpKeyRequestSchema } } } },
       responses: {
         200: { description: 'Registered', content: { 'application/json': { schema: StepUpKeyResponseSchema } } },
@@ -241,7 +255,7 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
       const now = c.get('now')();
       const parsed = publicStepUpJwk(c.req.valid('json').jwk);
       if (!parsed) throw new ApiError('VALIDATION_FAILED', 'Send a public EC P-256 key with a kid', { field: 'jwk', reason: 'STEP_UP_KEY_INVALID' });
-      const integration = await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT');
+      const integration = await store.integrations.findByOrganizationAndProvider(organization.id, apiKey.provider);
       if (!integration || integration.status !== 'CONNECTED') throw new ApiError('NOT_FOUND', 'This organization is not connected to Malafat');
       const retiresAt = new Date(now.getTime() + STEP_UP_KEY_OVERLAP_MS);
       const audit = [{ organizationId: organization.id, actorType: 'API_KEY' as const, actorId: apiKey.id, action: 'integration.step_up_key_registered', entityType: 'integration', entityId: integration.id, metadata: { kid: parsed.kid }, requestId: c.get('requestId') }];
@@ -263,7 +277,7 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
         'MUT-1883 (ADR-542): the business profile, branding included, is edited in MTB3A only and read through `GET /partner/v1/{provider}/profiles/{profileId}/business-identity` (its `brand` block; re-read on `business_identity.changed`). Every call with the firm’s key (`integration:read`, which every Malafat key holds) is 410 GONE with `details.reason` BRAND_PACK_RETIRED, and nothing is read or kept, so an outbox can stop retrying. The `firm:write` scope is gone. Kept until MAL-1704 ships; was the push of 1.392.0-mut1740.',
       security: [{ apiKey: [] }],
       // Any Malafat key holds integration:read (a required scope), so every caller of the old push reaches the 410.
-      middleware: [requireScope('integration:read')] as const,
+      middleware: [requireScope('integration:read'), requireCapability('brand_pack')] as const,
       responses: {
         410: { description: 'GONE, details.reason BRAND_PACK_RETIRED', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
         ...errorResponses,
@@ -295,7 +309,7 @@ export function integrationRoutes(store: LedgerStore, version: string): OpenAPIH
     async (c) => {
       const { organization, apiKey } = keyAuth(c);
       const now = c.get('now')();
-      const existing = await store.integrations.findByOrganizationAndProvider(organization.id, c.req.valid('query').provider);
+      const existing = await store.integrations.findByOrganizationAndProvider(organization.id, appOfKey(apiKey, c.req.valid('query').provider));
       if (!existing) throw new ApiError('NOT_FOUND', 'This organization has no integration to disconnect');
 
       const integration = existing.status === 'CONNECTED' ? await store.integrations.disconnect(existing.id, now) : existing;

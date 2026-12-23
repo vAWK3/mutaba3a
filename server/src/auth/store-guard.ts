@@ -5,6 +5,7 @@ import type { OfficeEntryType } from '../office-writes/entries.js';
 import { DELEGATED_AUDIT_VIA } from './delegation.js';
 import { ownRowsView, roleCell, roleStoreRefusal, type FirmRole } from './firm-roles.js';
 import type { AppEnv } from './middleware.js';
+import type { PartnerScope } from './scopes.js';
 import type { MembershipRole } from '../repositories/ports.js';
 import { accountantReadOnly, officeMayWrite, shareLinkReadOnly, mayRead, mayWriteFor, sessionAccessFor, writeRefusal, type Domain, type Principal, type ProfileWriter } from './writability.js';
 
@@ -395,7 +396,13 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-1970 (ADR-557): the partner outbox. Written only inside the identity writers' own transactions; read by the
   // partner door and the drift job, both on the store beneath the guard (no person).
   // MUT-1899: an entity event is bookkeeping of a write the route already allowed.
-  partnerEvents: { businessIdentityVersion: 'operator', feed: 'operator', laggingConnections: 'operator', entityChanged: 'control' },
+  // MUT-1751, MUT-1782: read and written beneath the guard, once the route has decided who may.
+  entitlements: { liveRows: 'operator', observe: 'operator', grant: 'operator', end: 'operator' },
+  // MUT-1176: the owner lists, pairs and ends; the code and the token are looked up beneath the guard.
+  // MUT-1274: day closes; the close itself is kept to the owners (or a paired device) by its route.
+  dayCloses: { draft: { read: 'issuing' }, close: { write: 'issuing' }, list: { read: 'issuing' }, getById: { read: 'issuing' } },
+  partnerDevices: { create: 'sessionOnly', list: 'sessionOnly', getById: 'sessionOnly', revoke: 'sessionOnly', findByCodeDigest: 'operator', findByPrefix: 'operator', activate: 'operator', touch: 'operator' },
+  partnerEvents: { businessIdentityVersion: 'operator', feed: 'operator', laggingConnections: 'operator', entityChanged: 'control', connectedProfiles: 'operator', registerWebhook: 'operator', removeWebhook: 'operator', claimDue: 'operator', pushed: 'operator', pushFailed: 'operator', pushList: 'operator', pushAgain: 'operator' },
   audit: { append: 'control', listByOrganization: 'read', list: 'read', countSince: 'read' },
   idempotency: { claim: 'control', get: 'read', complete: 'control', fail: 'control' },
   // MUT-131: partitioned by user, not organization — an API key has no person behind it (MUT-66's rationale for inboxEntries, below).
@@ -667,6 +674,8 @@ export const STORE_ACCESS: StoreAccess = {
     setSuggested: { write: 'expenses' },
     // MUT-1421: a person's correction of the document kind.
     setDocumentKind: { write: 'expenses' },
+    // MUT-970: the category and customer filled in before review.
+    setDraft: { write: 'expenses' },
     fileAsExpense: { write: 'expenses' },
     // MUT-1219: approve with the other documents of its payment (an open R2 finding) filed onto the new expense.
     fileAsExpenseWithPair: { write: 'expenses' },
@@ -901,6 +910,8 @@ export const STORE_ACCESS: StoreAccess = {
     pilotWelcomeSeenOf: 'sessionOnly',
     // MUT-752: the paid-cap rule asks it beside overCapGiftOf, for the payer of the write.
     hasLivePilot: 'sessionOnly',
+    // MUT-1275: read beside it for the payer of the write and of GET /v1/billing.
+    pilotDocumentsAllowanceOf: 'sessionOnly',
     markPilotWelcomeSeen: 'sessionOnly',
     // MUT-777: the tester's own yes (the route passes the session's user); the operator's grant records it on their behalf.
     // MUT-1215: the person's own first sight of the grace's end (the route passes the session's user).
@@ -942,6 +953,7 @@ export const STORE_ACCESS: StoreAccess = {
     createGrant: 'operator',
     revokeGrant: 'operator',
     getGrant: 'operator',
+    setGrantAllowance: 'operator',
     listGrants: 'operator',
     // MUT-1352: an accountant's Change length and desk read; replaceGrant replaces only a trial the same accountant gave.
     replaceGrant: 'provision',
@@ -971,7 +983,7 @@ export const STORE_ACCESS: StoreAccess = {
    */
   // MUT-763: `create` and `approvalOf` are the approved accountant's own session (create re-checks the approval inside
   // its transaction); the operator stamps the approval, and the claim step reads the origin and the setup link, all below the guards.
-  provision: { create: 'provision', approvalOf: 'provision', countCreatedSince: 'provision', countLookupsSince: 'provision', setApproval: 'operator', originOf: 'operator', setupLinkOf: 'operator', listUnclaimed: 'operator', reissue: 'provision', failClaimCode: 'operator', claimOf: 'operator', setMailStatus: 'provision', countReissuesSince: 'provision', customersOf: 'provision', unclaimedCustomerOf: 'provision', sweepRows: 'operator', remindedStages: 'operator', expireUnclaimed: 'operator' },
+  provision: { create: 'provision', recordConsent: 'provision', approvalOf: 'provision', countCreatedSince: 'provision', countLookupsSince: 'provision', setApproval: 'operator', originOf: 'operator', setupLinkOf: 'operator', listUnclaimed: 'operator', reissue: 'provision', failClaimCode: 'operator', claimOf: 'operator', setMailStatus: 'provision', countReissuesSince: 'provision', customersOf: 'provision', unclaimedCustomerOf: 'provision', sweepRows: 'operator', remindedStages: 'operator', expireUnclaimed: 'operator' },
   /**
    * MUT-306: an owner invites, resends, revokes and lists from their session (the route checks they are the firm's
    * OWNER); the invitee lists theirs, accepts and declines from theirs. The public check and signup run on the store
@@ -1266,6 +1278,20 @@ export const STORE_ACCESS: StoreAccess = {
     getCardMap: 'sessionOnly',
     putCardMap: 'sessionOnly',
   },
+  // MUT-1280 (epic MUT-1277): the books, chart and mappings. A person's session only: the routes (general-ledger/access.ts)
+  // admit an accountant with an ACTIVE grant or a firm's Bookkeeper before any call.
+  generalLedger: {
+    read: 'sessionOnly',
+    change: 'sessionOnly',
+    listEntries: 'sessionOnly',
+    getEntry: 'sessionOnly',
+    // MUT-1281: the replay and books check only, on the store beneath the guard.
+    sync: 'operator',
+    // MUT-1284: books check only, on the store beneath the guard.
+    audit: 'operator',
+    manual: 'sessionOnly',
+    reportLines: 'sessionOnly',
+  },
   // MUT-1407 (epic MUT-1400, ADR-474): an accountant's client numbers, notes and ranges. Session only; the routes check the
   // ACTIVE grant (clientReadable) before any call. markIdentitySeen is MUT-1410's.
   // MUT-1725 (ADR-512 d5): the office writer of record. `note` runs only beneath the guard (the accountant guard's
@@ -1514,6 +1540,7 @@ export const STORE_ACCESS: StoreAccess = {
     userPromptsOf: 'sessionOnly',
     profilePromptsOf: 'sessionOnly',
     answerUserPrompt: 'sessionOnly',
+    takeMarketingAsk: 'sessionOnly',
     answerProfilePrompt: 'sessionOnly',
     prefsOf: 'sessionOnly',
     updatePrefs: 'sessionOnly',
@@ -1774,6 +1801,73 @@ export function agentStoreGuard(): StoreGuard {
 }
 
 /**
+ * MUT-1176: what a paired device's request may touch, by the scope it holds. Listed, never derived: a device runs as its
+ * owner, so everything the owner could reach below the routes is closed here unless issuing a document needs it.
+ */
+export const DEVICE_STORE_METHODS: Readonly<Partial<Record<PartnerScope, ReadonlySet<string>>>> = {
+  'issuing:device': new Set<string>([
+    'idempotency.claim',
+    'idempotency.complete',
+    'idempotency.fail',
+    'audit.append',
+    // The issue itself: the setup it needs, the customer and matter it names, a foreign currency's rate, the letterhead's layout.
+    'issuing.issue',
+    'taxIdentities.issuingFactsOf',
+    'customers.getById',
+    'projects.getById',
+    'cheques.forPayments',
+    'savedItems.touch',
+    'businessBrand.get',
+    'representativeRates.latestOnOrBefore',
+    'representativeRates.putMany',
+    // An allocation number, asked for with the owner's connection (a stale token is refreshed under the lock).
+    'issuing.counters',
+    'issuing.getTaxConnection',
+    'issuing.withTaxConnectionLock',
+    'issuing.allocationGrant',
+    'issuing.saveAllocationGrant',
+    'issuing.saveAllocationHold',
+    // Who pays and what the plan allows (the documents cap, MUT-735).
+    'features.activeFor',
+    'memberships.listByUser',
+    'organizations.getById',
+    'integrations.findByOrganizationAndProvider',
+    'billing.factsFor',
+    'billing.paidHardCaps',
+    'billing.overCapGiftOf',
+    'billing.hasLivePilot',
+    'billing.pilotDocumentsAllowanceOf',
+    'planLimits.rows',
+    // The document read back, with its state (issuing/derive-states.ts).
+    'issuing.getById',
+    'issuing.list',
+    'issuing.paymentRequestFacts',
+    'issuing.copiesOf',
+    'issuing.quoteRows',
+    'issuing.fromQuoteOf',
+    'issuing.cancellationsOf',
+    'receivables.getByIds',
+    // MUT-1274: the day close and its X, from the counter.
+    'dayCloses.draft',
+    'dayCloses.close',
+    'dayCloses.getById',
+  ]),
+};
+/** GET /v1/issuing-device/me, whatever the scopes. */
+const DEVICE_SELF_READS: ReadonlySet<string> = new Set(['issuing.getIssuer', 'issuing.getSetup']);
+
+export function deviceStoreGuard(scopes: readonly PartnerScope[]): StoreGuard {
+  return {
+    assertCanCall(repo, method) {
+      const access = (STORE_ACCESS as Record<string, Record<string, MethodAccess> | undefined>)[repo]?.[method];
+      if (!access) throw new Error(`Unclassified store method ${repo}.${method}`);
+      const name = `${repo}.${method}`;
+      if (!DEVICE_SELF_READS.has(name) && !scopes.some((s) => DEVICE_STORE_METHODS[s]?.has(name))) throw principalNotAccepted();
+    },
+  };
+}
+
+/**
  * MUT-560 (ADR-247), renamed by MUT-575 (ADR-249): the `sessionOnly` methods a read-only viewer of one profile may
  * call, for that profile's entries feed. The feed is classed `sessionOnly` (it reads across a person's memberships); a
  * share link's view routes and an accountant's `/v1/profile-entries` read it for their one profile, and it never
@@ -1799,7 +1893,7 @@ export const PROFILE_FEED_READS: ReadonlySet<string> = new Set(['entries.list', 
  * but GET /v1/expenses/vat-period reads it for the one shared profile only, so an accountant with a grant sees the VAT
  * period preset on the client's Bills and Needs receipt. A read; every vatPeriods write stays refused.
  */
-export const ACCOUNTANT_EXTRA_READS: ReadonlySet<string> = new Set([...PROFILE_FEED_READS, 'features.activeFor', 'billing.factsFor', 'billing.ownedBusinessesOf', 'vatPeriods.viewsOf']);
+export const ACCOUNTANT_EXTRA_READS: ReadonlySet<string> = new Set([...PROFILE_FEED_READS, 'features.activeFor', 'billing.factsFor', 'billing.pilotDocumentsAllowanceOf', 'billing.ownedBusinessesOf', 'vatPeriods.viewsOf']);
 
 /**
  * MUT-1651 (ADR-258, D10): reads that return expense ROWS with no receipt behind them. An accountant never gets them:

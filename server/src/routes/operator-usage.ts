@@ -92,7 +92,7 @@ export function operatorUsageRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     async (c) => {
       const q = c.req.valid('query');
       const month = monthOf(c, q.month);
-      const page = await usagePeople(store, { month, ...(q.plan ? { plan: q.plan } : {}), ...(q.filter ? { filter: q.filter } : {}), limit: q.limit, after: q.cursor ?? null });
+      const page = await usagePeople(store, { month, ...(q.plan ? { plan: q.plan } : {}), ...(q.filter ? { filter: q.filter } : {}), limit: q.limit, after: q.cursor ?? null }, c.get('now')());
       return c.json({ month, ...page, stepUpUntil: stepUpUntilOf(c) }, 200);
     },
   );
@@ -110,7 +110,7 @@ export function operatorUsageRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     async (c) => {
       const { userId } = c.req.valid('param');
       if (!(await store.users.getById(userId))) throw new ApiError('NOT_FOUND', 'No such account');
-      return c.json({ ...(await accountUsage(store, userId, usageMonthOf(c.get('now')()))), stepUpUntil: stepUpUntilOf(c) }, 200);
+      return c.json({ ...(await accountUsage(store, userId, usageMonthOf(c.get('now')()), c.get('now')())), stepUpUntil: stepUpUntilOf(c) }, 200);
     },
   );
 
@@ -160,7 +160,7 @@ export function operatorUsageRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         const people: UsagePerson[] = [];
         let after: string | null = null;
         do {
-          const page = await usagePeople(store, { month, ...(q.plan ? { plan: q.plan } : {}), ...(q.filter ? { filter: q.filter } : {}), limit: 100, after });
+          const page = await usagePeople(store, { month, ...(q.plan ? { plan: q.plan } : {}), ...(q.filter ? { filter: q.filter } : {}), limit: 100, after }, c.get('now')());
           people.push(...page.items);
           after = page.nextCursor;
         } while (after && people.length < CSV_PEOPLE_MAX);

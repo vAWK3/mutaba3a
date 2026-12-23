@@ -589,6 +589,18 @@ const envSchema = z.object({
    * Off (the default): every one of its routes answers 404 before authentication.
    */
   ACCOUNTING_EXPORT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1750 (ADR-518): apps that joined after Malafat and Mthool (Sondok) may be connected. Off: 404 wherever one is named. */
+  PARTNER_APPS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1783 (ADR-519 d7): the partner outbox is sent to the apps' registered addresses, every minute. Off: nothing is registered or sent; the feed keeps every event. */
+  PARTNER_WEBHOOKS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1751 (ADR-519): GET /v1/entitlements, and the partner read's version and items. Off: 404, and the partner read answers as before it. */
+  ENTITLEMENTS_API: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1176: a partner app's devices (Sondok's points of sale) pair to a profile and issue. Off: their routes answer 404 and no device token works. Needs PARTNER_APPS. */
+  ISSUING_DEVICES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1176: the origins whose pages may call /v1/issuing-device/* (Sondok's web app), comma-separated. Empty: none (a native app needs none). */
+  ISSUING_DEVICE_ORIGINS: z.string().default('').transform((v) => v.split(',').map((o) => o.trim()).filter(Boolean)).pipe(z.array(z.string().regex(/^https?:\/\/[^/\s]+$/, 'an origin, with no path'))),
+  /** MUT-1280 (epic MUT-1277): the general ledger. Off: no books open and every ledger route answers 404. */
+  GENERAL_LEDGER: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-1795 (epic MUT-1402, ADR-635): the VAT at risk on expenses still needing a receipt (GET /v1/expenses/vat-at-risk)
    * and Books check R17. Off (the default): the route answers 404 FEATURE_OFF and R17 never runs. On with the portal and
@@ -656,7 +668,7 @@ const envSchema = z.object({
   /**
    * MUT-2322 (epic MUT-2321): Collections (sequences, steps through Remind, the contact log, the daily run). Off (the
    * default): `collections` is absent from /v1/me, its routes and the job answer 404, Home shows no step. An environment
-   * flag only (never a per-person grant). Production refuses it while a country's collection rules are unreviewed
+   * flag only (never a per-person grant). Production refuses it while a country's collection rules are not reviewed and approved
    * (MUT-2326, `reviewed.on` in the pack); dev, test, staging and QA may turn it on.
    */
   COLLECTIONS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
@@ -1007,6 +1019,8 @@ const envSchema = z.object({
   MTHOOL_SERVICE_TOKEN: secret('MTHOOL_SERVICE_TOKEN').optional(),
   /** MUT-1970 (ADR-557): Malafat's backend reads the business identity feed (/partner/v1/MALAFAT/events) with this as X-Service-Token. Secret Manager. Unset = those calls answer 503. */
   MALAFAT_SERVICE_TOKEN: secret('MALAFAT_SERVICE_TOKEN').optional(),
+  /** MUT-1750 (ADR-518): Sondok's backend calls /partner/v1/SONDOK/* with this as X-Service-Token. Secret Manager. Unset = those calls answer 503 (404 while PARTNER_APPS is off). */
+  SONDOK_SERVICE_TOKEN: secret('SONDOK_SERVICE_TOKEN').optional(),
   /**
    * MUT-434 (D19): the secret an agent's renewed tokens are derived under, so a retried refresh gets the same pair.
    * Secret Manager. Needs PORTAL_ORIGIN (the issuer). Unset = the OAuth endpoints and /mcp answer 503. Rotating it
@@ -1269,12 +1283,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return { ...config, ...attachments, SENTRY_ENVIRONMENT: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, ...mailConfig(config), TURNSTILE_SECRET: turnstileSecret(config), EMAIL_DOMAIN_CHECKER: domainChecker(config) };
 }
 
-/** MUT-2322 (the MUT-2326 gate): production runs Collections only once a lawyer has reviewed each country's rules and wording. */
+/** MUT-2322 (the MUT-2326 gate): production runs Collections only once each country's rules and wording are reviewed and approved. */
 export function collectionsConfig(config: Pick<z.infer<typeof envSchema>, 'COLLECTIONS' | 'NODE_ENV'>, unreviewed: () => string[] = unreviewedCollectionCountries): void {
   if (!config.COLLECTIONS || config.NODE_ENV !== 'production') return;
   const pending = unreviewed();
   if (pending.length > 0) {
-    throw new ConfigError(`Invalid configuration:\n  COLLECTIONS: the collection rules and wording for ${pending.join(', ')} wait for the lawyer's review (MUT-2326; set reviewed.on in the jurisdiction pack); keep COLLECTIONS=false in production until then`);
+    throw new ConfigError(`Invalid configuration:\n  COLLECTIONS: the collection rules and wording for ${pending.join(', ')} are not yet reviewed and approved (MUT-2326; set reviewed.on in the jurisdiction pack); keep COLLECTIONS=false in production until then`);
   }
 }
 

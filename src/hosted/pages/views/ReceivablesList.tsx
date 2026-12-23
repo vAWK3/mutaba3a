@@ -24,6 +24,7 @@ import { useSetupHint } from '../../components/setupHint';
 import { issueFirstOn } from '../../data/issueFirst';
 import { issuesElsewhere, issuingEligible, useIssuer, useIssuingSetup } from '../../data/issuingQueries';
 import { useCustomerDirectory, useProjectDirectory, useReceivables } from '../../data/queries';
+import { CollectionRowActions } from '../../components/collections/CollectionRowActions';
 import { RemindButton } from '../../components/reminders/RemindButton';
 import { RemindedMark } from '../../components/reminders/RemindedMark';
 import { canRemind, remindersOn } from '../../data/reminderRules';
@@ -34,6 +35,8 @@ import { OfficeWroteMark } from '../../components/OfficeWroteMark';
 import { writerOf, type OfficeWriterOf } from '../client-books/clientBookWriteRules';
 import { useMe, useProfile, useWriteGate } from '../../session/me';
 import { nextStepForOwed } from './incomeViews';
+import { ClosedDate } from '../../components/ClosedMonthNotice';
+import { isInClosedMonth } from '../../data/closeRules';
 import { NoMatch, ShowMore, StatusBadge } from './shared';
 import type { Language } from '../../../lib/i18n/types';
 
@@ -47,6 +50,8 @@ import type { Language } from '../../../lib/i18n/types';
 
 interface ReceivableRow {
   id: string;
+  /** MUT-1452: dated in a closed month. */
+  closed: boolean;
   /** MUT-1777: the accountant's office wrote or amended it. */
   writer: OfficeWriterOf | null;
   client: string;
@@ -83,13 +88,14 @@ interface ReceivableRow {
 const takesExternal = (r: ReceivableRow) => !r.issuedHere;
 const grossOf = (r: ReceivableRow) => r.gross;
 
-function shape(items: Receivable[], customers: Map<string, Customer>, projects: Map<string, Project>, language: Language, profile: HostedProfile, userId: string, writable: boolean): ReceivableRow[] {
+function shape(items: Receivable[], customers: Map<string, Customer>, projects: Map<string, Project>, language: Language, profile: HostedProfile, userId: string, writable: boolean, walkInLabel: string): ReceivableRow[] {
   return items.map((r) => ({
     id: r.id,
     writer: writerOf({ createdBy: r.createdBy, createdByUserId: r.capturedByUserId }, userId),
-    client: customers.get(r.customerId)?.name ?? '—',
+    client: r.walkIn ? walkInLabel : (customers.get(r.customerId)?.name ?? '—'),
     matter: (r.projectId ? projects.get(r.projectId)?.name : undefined) ?? '—',
     date: formatDay(r.postingDate, language),
+    closed: isInClosedMonth(profile.closedThroughMonth, r.postingDate),
     due: formatDay(r.dueDate, language),
     currency: r.currency,
     gross: r.gross,
@@ -145,6 +151,11 @@ interface ReceivablesListProps {
   onRedate?: (receivableId: string) => void;
 }
 
+/** MUT-823: the phone row's one figure: what is still owed, or the whole amount once nothing is. */
+function amountIsGross(row: ReceivableRow): boolean {
+  return !/[1-9]/.test(row.outstanding);
+}
+
 export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecordPayment, addAction, onRedate }: ReceivablesListProps) {
   const profile = useProfile();
   const userId = useMe().user.id;
@@ -163,9 +174,10 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
   const customers = useCustomerDirectory(profile.id);
   const projects = useProjectDirectory(profile.id);
 
+  const walkInLabel = t('hosted.common.walkInCustomer');
   const rows = useMemo(
-    () => (list.data && customers.data && projects.data ? shape(list.data, customers.data, projects.data, language, profile, userId, writable) : undefined),
-    [list.data, customers.data, projects.data, language, profile, userId, writable],
+    () => (list.data && customers.data && projects.data ? shape(list.data, customers.data, projects.data, language, profile, userId, writable, walkInLabel) : undefined),
+    [list.data, customers.data, projects.data, language, profile, userId, writable, walkInLabel],
   );
 
   // MUT-648 (E4): where issuing is open, an Owed with no document yet offers its tax invoice.
@@ -256,9 +268,9 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
   const external = useExternalInvoiceColumn('OWED', rows, grossOf, takesExternal, issueOffer);
   const columns = useMemo<Column<ReceivableRow>[]>(
     () => [
-      ...(fixedCustomerId ? [] : [{ key: 'client', header: t('hosted.receivables.columns.client'), cell: (r: ReceivableRow) => r.client }]),
+      ...(fixedCustomerId ? [] : [{ key: 'client', phone: 'title' as const, header: t('hosted.receivables.columns.client'), cell: (r: ReceivableRow) => r.client }]),
       {
-        key: 'matter',
+        key: 'matter', phone: fixedCustomerId ? 'title' : 'detail',
         header: t('hosted.receivables.columns.matter'),
         cell: (r) => (
           <>
@@ -282,12 +294,17 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
           </>
         ),
       },
-      { key: 'date', header: t('hosted.receivables.columns.date'), cell: (r) => r.date },
+      {
+        key: 'date',
+        phone: 'detail',
+        header: t('hosted.receivables.columns.date'),
+        cell: (r) => (r.closed ? <ClosedDate date={r.date} testId="owed-month-closed" /> : r.date),
+      },
       { key: 'due', header: t('hosted.receivables.columns.due'), cell: (r) => r.due },
-      { key: 'gross', header: t('hosted.receivables.columns.gross'), numeric: true, cell: (r) => <DecimalAmount value={r.gross} currency={r.currency} /> },
+      { key: 'gross', phone: (r) => (amountIsGross(r) ? 'amount' : 'hide'), header: t('hosted.receivables.columns.gross'), numeric: true, cell: (r) => <DecimalAmount value={r.gross} currency={r.currency} /> },
       { key: 'paid', header: t('hosted.receivables.columns.paid'), numeric: true, cell: (r) => <DecimalAmount value={r.paid} currency={r.currency} /> },
-      { key: 'outstanding', header: t('hosted.receivables.columns.outstanding'), numeric: true, cell: (r) => <DecimalAmount value={r.outstanding} currency={r.currency} /> },
-      { key: 'status', header: t('hosted.receivables.columns.status'), cell: (r) => <StatusBadge family="item" status={r.status} /> },
+      { key: 'outstanding', phone: (r) => (amountIsGross(r) ? 'hide' : 'amount'), header: t('hosted.receivables.columns.outstanding'), numeric: true, cell: (r) => <DecimalAmount value={r.outstanding} currency={r.currency} /> },
+      { key: 'status', phone: (r) => (['DUE', 'OVERDUE', 'VOID', 'CANCELLED', 'WRITTEN_OFF'].includes(r.status) ? 'detail' : 'hide'), header: t('hosted.receivables.columns.status'), cell: (r) => <StatusBadge family="item" status={r.status} /> },
       ...(external.column ? [external.column] : []),
       ...(onRecordPayment || remindable
         ? [
@@ -298,7 +315,9 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
               cell: (r: ReceivableRow) => (
                 <>
                   {r.late && remindable && <RemindedMark at={r.lastRemindedAt} />}
-                  {r.late && remindable && <RemindButton profile={profile} customerId={r.customerId} customerName={r.client} currency={r.currency} place="owed_row" />}
+                  <CollectionRowActions profile={profile} customerId={r.customerId} customerName={r.client} currency={r.currency} late={r.late}>
+                    {r.late && remindable && <RemindButton profile={profile} customerId={r.customerId} customerName={r.client} currency={r.currency} place="owed_row" />}
+                  </CollectionRowActions>
                   {onRecordPayment && r.settleable ? (
                   <Button
                     variant={nextOf(r) === 'record-payment' ? 'primary' : 'secondary'}

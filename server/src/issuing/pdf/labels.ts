@@ -1,4 +1,5 @@
 import type { PaymentMethod } from '../../repositories/ports.js';
+import type { CARD_DEAL_TYPES } from '../../repositories/ports.js';
 import type { DocumentLanguage } from '../labels.js';
 import { DOC_TYPE_TITLES } from '../labels.js';
 
@@ -12,6 +13,8 @@ export interface PdfLabels {
   copy: string;
   draft: string;
   billTo: string;
+  /** MUT-1177: the buyer of a sale to nobody by name (Basel, 2026-12-05). */
+  walkIn: string;
   attn: string;
   from: string;
   issuerId: Record<'LICENSED' | 'EXEMPT' | 'COMPANY' | 'NONPROFIT', string>;
@@ -78,6 +81,8 @@ export interface PdfLabels {
   /** MUT-1443 (§5(ב); drafts until the Arabic copy pass): a cheque's number and the date on it (bank, branch and account as `transfer`). */
   cheque: { number: string; maturityOn: string };
   method: Record<PaymentMethod, string>;
+  /** MUT-1273 (drafts until the Arabic copy pass; Hebrew from the uniform-file spec): a card deal and its instalments. */
+  cardDeal: { heading: string; types: Record<(typeof CARD_DEAL_TYPES)[number], string>; installments: (n: number) => string };
   /** MUT-1481 (drafts until the Arabic copy pass): what was handed over in cash, and the change given back. */
   tendered: string;
   change: string;
@@ -103,6 +108,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     copy: 'העתק',
     draft: 'טיוטה',
     billTo: 'לכבוד',
+    walkIn: 'לקוח מזדמן',
     attn: 'לידי',
     from: 'מאת',
     issuerId: { LICENSED: 'עוסק מורשה', EXEMPT: 'עוסק פטור', COMPANY: 'ח.פ.', NONPROFIT: 'ע״ר' },
@@ -153,6 +159,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     transfer: { heading: 'פרטי העברה בנקאית', bank: 'בנק', branch: 'סניף', account: 'חשבון', holder: 'שם בעל החשבון', iban: 'IBAN' },
     cheque: { number: 'מספר שיק', maturityOn: 'תאריך פירעון' },
     method: { CASH: 'מזומן', BANK: 'העברה בנקאית', CARD: 'כרטיס אשראי', CHEQUE: 'שיק', OTHER: 'אחר' },
+    cardDeal: { heading: 'סוג עסקה', types: { REGULAR: 'רגיל', INSTALLMENTS: 'תשלומים', CREDIT: 'קרדיט', DEFERRED: 'חיוב נדחה', OTHER: 'אחר' }, installments: (n) => `${n} תשלומים` },
     tendered: 'התקבל במזומן',
     change: 'עודף',
     reference: 'אסמכתא',
@@ -172,6 +179,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     copy: 'نسخة',
     draft: 'مسودة',
     billTo: 'إلى',
+    walkIn: 'زبون عابر',
     attn: 'لعناية',
     from: 'من',
     issuerId: { LICENSED: 'مشتغل مرخّص', EXEMPT: 'مشتغل معفى', COMPANY: 'رقم الشركة', NONPROFIT: 'رقم الجمعية' },
@@ -222,6 +230,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     transfer: { heading: 'بيانات التحويل البنكي', bank: 'البنك', branch: 'الفرع', account: 'رقم الحساب', holder: 'اسم صاحب الحساب', iban: 'IBAN' },
     cheque: { number: 'رقم الشيك', maturityOn: 'تاريخ الاستحقاق' },
     method: { CASH: 'نقدًا', BANK: 'تحويل بنكي', CARD: 'بطاقة ائتمان', CHEQUE: 'شيك', OTHER: 'أخرى' },
+    cardDeal: { heading: 'نوع العملية', types: { REGULAR: 'عادية', INSTALLMENTS: 'دفعات', CREDIT: 'كريديت', DEFERRED: 'خصم مؤجل', OTHER: 'أخرى' }, installments: (n) => `${n} دفعات` },
     tendered: 'المبلغ المدفوع نقدًا',
     change: 'الباقي',
     reference: 'المرجع',
@@ -241,6 +250,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     copy: 'Copy',
     draft: 'Draft',
     billTo: 'Bill to',
+    walkIn: 'Walk-in customer',
     attn: 'Attn',
     from: 'From',
     issuerId: { LICENSED: 'Licensed dealer no.', EXEMPT: 'Exempt dealer no.', COMPANY: 'Company no.', NONPROFIT: 'Nonprofit no.' },
@@ -291,6 +301,7 @@ export const PDF_LABELS: Readonly<Record<DocumentLanguage, PdfLabels>> = {
     transfer: { heading: 'Transfer details', bank: 'Bank', branch: 'Branch', account: 'Account', holder: 'Account holder', iban: 'IBAN' },
     cheque: { number: 'Cheque no.', maturityOn: 'Cheque date' },
     method: { CASH: 'Cash', BANK: 'Bank transfer', CARD: 'Credit card', CHEQUE: 'Cheque', OTHER: 'Other' },
+    cardDeal: { heading: 'Transaction type', types: { REGULAR: 'Regular', INSTALLMENTS: 'Installments', CREDIT: 'Credit', DEFERRED: 'Deferred charge', OTHER: 'Other' }, installments: (n) => `${n} installments` },
     tendered: 'Cash tendered',
     change: 'Change',
     reference: 'Reference',

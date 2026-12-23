@@ -3751,11 +3751,6 @@ a.project-tag:hover {
     color: #666 !important;
     margin-top: 4px !important;
   }
-
-  /* Hide print header by default (shown only in print) */
-  body:not(:has(@media print)) .print-header {
-    display: none;
-  }
 }
 
 /* Print header (hidden on screen, shown in print) */

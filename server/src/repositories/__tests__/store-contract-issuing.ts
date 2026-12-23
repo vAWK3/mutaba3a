@@ -1,3 +1,4 @@
+import { walkInSalesCustomerIdOf } from '../../customers/walk-in.js';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { composeDocument, type ComposeInput } from '../../issuing/compose.js';
@@ -78,6 +79,16 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
   }
 
   describe(`${name} LedgerStore issuing contract (MUT-568)`, () => {
+    it('MUT-1176: keeps the partner device that asked, and none on a person’s document', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const device = { id: '0b8f1d8e-3a53-4a6c-9a5e-6a1f0c2d7e11', number: 3, name: 'קופה 3' };
+      const byDevice = await w.issued(store, w.issue({ device }));
+      expect(byDevice.device).toEqual(device);
+      expect((await store.issuing.getById(byDevice.organizationId, byDevice.id))?.device).toEqual(device);
+      expect((await w.issued(store, w.issue(), 2)).device ?? null).toBeNull();
+    });
+
     it('MUT-711: a manual allocation number is kept with source MANUAL; one requested for a taken number rolls back, no gap', async () => {
       const store = await makeStore();
       const w = await world(store);
@@ -291,6 +302,45 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       const docs = await Promise.all(Array.from({ length: 25 }, (_, i) => w.issued(store, w.issue(), i)));
       expect(docs.map((d) => d.number).sort((x, y) => x - y)).toEqual(Array.from({ length: 25 }, (_, i) => i + 1));
       expect(await store.issuing.gaps(w.a.id)).toEqual([{ docType: 'TAX_INVOICE', start: 1, last: 25, missing: [] }]);
+    });
+
+    it('MUT-1177: walk-in sales at once share one hidden client; the documents name none', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const walkIn = () => w.issue({ docType: 'TAX_INVOICE_RECEIPT', customerId: null, customer: { walkIn: true }, walkIn: true, dueDate: null });
+      const [one, two] = await Promise.all([w.issued(store, walkIn(), 1), w.issued(store, walkIn(), 2)]);
+      const id = walkInSalesCustomerIdOf(w.a.id);
+      expect([one.customerId, two.customerId]).toEqual([null, null]);
+      expect(await store.receivables.getById(w.a.id, one.receivableId!)).toMatchObject({ customerId: id, status: 'SETTLED' });
+      expect(await store.payments.getById(w.a.id, two.paymentId!)).toMatchObject({ customerId: id });
+      expect(await store.customers.getById(w.a.id, id)).toBeNull();
+      expect((await store.customers.list(w.a.id, {}, { limit: 50, cursor: null })).items.map((c) => c.name).sort()).toEqual(['Acme Digital Ltd.', 'Galil Services']);
+      expect((await store.customers.listRecent(w.a.id, 10)).map((c) => c.id)).not.toContain(id);
+      // Crediting it, money back included, works with no client on either document.
+      const note = await w.issued(store, w.issue({ docType: 'CREDIT_NOTE', customerId: null, customer: { walkIn: true }, walkIn: true, originalId: one.id, dueDate: null, payment: null, paidPart: { mode: 'REFUND', refundedOn: one.documentDate, method: 'CARD', reference: null } }), 3);
+      expect(note).toMatchObject({ customerId: null, refundId: expect.any(String) });
+    });
+
+    it('MUT-1274: issues running during closes land in exactly one close, with no gap; a day closes once', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const close = (businessDate: string, key: string) =>
+        store.dayCloses.close({ organizationId: w.a.id, businessDate, closedByUserId: w.user.id, closedByDeviceId: null, cash: { currency: 'ILS', openingFloatMinor: null }, countedCashMinor: null, requestKey: key }, at(9));
+      const sale = () => w.issued(store, w.issue({ docType: 'TAX_INVOICE_RECEIPT', dueDate: null }), 1);
+      await sale();
+      const [first] = await Promise.all([close('2026-11-22', 'z1'), ...Array.from({ length: 6 }, sale)]);
+      const second = await close('2026-11-23', 'z2');
+      if (first.kind !== 'closed' || second.kind !== 'closed') throw new Error('both close');
+      const ranges = [first.close.ranges.TAX_INVOICE_RECEIPT, second.close.ranges.TAX_INVOICE_RECEIPT];
+      expect([first.close.number, second.close.number]).toEqual([1, 2]);
+      expect(ranges[0]!.count + ranges[1]!.count).toBe(7);
+      expect(ranges[0]!.from).toBe(1);
+      if (ranges[1]!.count > 0) expect(ranges[1]!.from).toBe(ranges[0]!.to! + 1);
+      expect(ranges[1]!.to).toBe(7);
+      const two = await Promise.all([close('2026-11-24', 'z3'), close('2026-11-24', 'z4')]);
+      expect(two.map((r) => r.kind).sort()).toEqual(['already_closed', 'closed']);
+      expect((await store.dayCloses.list(w.a.id, { limit: 10 })).map((c) => c.number)).toEqual([3, 2, 1]);
+      expect(await store.dayCloses.list(w.b.id, { limit: 10 })).toEqual([]);
     });
 
     it('a refused issue takes no number', async () => {
@@ -885,6 +935,18 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       expect(inputs.receivables.find((r) => r.id === owed.id)).toMatchObject({ origin: 'ISSUED_DOCUMENT', documented: true, taxInvoiceId: invoice.id });
       expect(await due()).toEqual(['payment:RECEIPT']);
       expect(await store.issuing.dueInputs(w.b.id)).toMatchObject({ receivables: [], payments: [] });
+    });
+
+    it('MUT-2386: dueInputs carries what the income amounts read of each entry', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const owed = await recorded(store, w, 1_180);
+      const payment = await captured(store, w, 300);
+      const inputs = await store.issuing.dueInputs(w.a.id);
+      expect(inputs.receivables.find((r) => r.id === owed.id)).toMatchObject({ writtenOffMinor: 0n, dueDate: owed.dueDate, title: owed.title, customerName: w.customer.name });
+      expect(inputs.payments.find((p) => p.id === payment.id)).toMatchObject({ allocatedMinor: 0n, customerName: w.customer.name });
+      const loose = await captured(store, w, 100, null);
+      expect((await store.issuing.dueInputs(w.a.id)).payments.find((p) => p.id === loose.id)).toMatchObject({ customerName: null });
     });
 
     it('MUT-660: setNotForInvoice marks and unmarks all or nothing, is idempotent, checks versions and refuses a tax document', async () => {

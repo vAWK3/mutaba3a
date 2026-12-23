@@ -187,7 +187,7 @@ features:
       - Open the bill
       - Press Undo in the toast
     expect:
-      - The toast reads "Cheque returned · Bill open again" with the amount, with Undo and Open
+      - The toast reads "Cheque returned · Bill to pay again" with the amount, with Undo and Open
       - The bill is open again and its payment reads Reversed with "Cheque returned" and the day
       - Undo posts undo-return and the bill is Paid again
   - id: not-a-cheque

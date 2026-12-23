@@ -466,6 +466,28 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.226.0': '87cc92e9b9f3566608db4c744f79e97afb5f4a9cb8dd2fef3ae600613028a283',
   // MUT-2339: serverEvents collection_push_sent (count_bucket).
   '2.227.0': '0046d18dcc77aa6ab2ae40f1ab5f8ebef99cec7016e135a7416b1b17b374b2ac',
+  // MUT-2375 (epic MUT-2316, ADR-728): marketing_email_consent_changed gains source by_accountant|by_operator|by_malafat and surface malafat. The phone's fixture must carry the same bytes.
+  '2.228.0': 'a1bfa284bd1c2d2d38d4deba3052085ddf02b84a389a17e5e2290f50ca90a286',
+
+  // MUT-2324: the portal's and phone's Collections events (todo row, chase card, start, level, push opened).
+  '2.229.0': 'a75112560512e978ff0ccbb69137fcc1fad4133a12ae0145e127c89b863a300e',
+  // MUT-2377 (epic MUT-2316, ADR-728): marketing_email_consent_changed gains source setup_page. The phone's fixture must carry the same bytes.
+  '2.230.0': '588940422689b6e3885157fdbd11eb6d5ad6b9e7ec17227e4c690714c2faaa0b',
+  // MUT-2381 (epic MUT-2316, ADR-724): serverEvents marketing_ask (step, surface); marketing_email_consent_changed gains source signup_ask; moment_shown and moment_answered list ask_marketing_email. The phone's fixture must carry the same bytes.
+  '2.231.0': 'd794a9d2f6a3194a411f329cabf34d30b2e0aac287eb4bcf08839046d8c2dc17',
+  // MUT-2051 (epic MUT-2048): serverEvents mail_one_click_unsubscribed (mail).
+  '2.232.0': 'cece83f05b4fe4c51f976f38f0d3d992aecbbc61d1d12a4e00044581e2c6e9b6',
+  // MUT-2386 (epic MUT-2025, ADR-730): undocumented_shown_changed (page, on). The phone's fixture must carry the same bytes.
+  '2.233.0': 'ddd785fb9268990486d35b0e940eca6991d7e675225c07b11d680485039d7b53',
+  // MUT-1918 (ADR-732): serverEvents signed_in and passkey_sign_in_success gain os (ios, android) with platform app.
+  '2.234.0': '36f16895167c5e26236ff68fa0431b2cfb3136836c99bcc630fdff1505dd5b6b',
+  // BAR-69 release fix: team_access_lost's trigger wording names no API path (the bundle check refuses one). Wording only; the phone's fixture must carry the same bytes.
+  '2.235.0': '828ae24ae7983cb30a361bac5c7e54115fb0d74fcebaffa03385aaccfc48b329',
+  '2.238.0': '418a5465f35d79f687d8cb3b857668ad290ae3be32f86ad7f2977dad39730f61',
+  '2.239.0': '8b32d3c42afba03cfa7523640549e60e2d350c4201fb77c4b16937705f03d784',
+  // MUT-2423 (epic MUT-2343): brand_logo_changed (action, place, shrunk) on the phone. The phone's fixture must carry the same bytes.
+  '2.240.0': 'e6cfe81cfbd524aa143dd4bd665b9f06da4599c2242b2469d01a9d3a975fd065',
+  '2.241.0': 'ee27670f87d219481c2490c777651e143cf637133eb849f9d9b6374219047806',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -651,6 +673,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
   it('lists the events the MUT-152 funnels are built on, with their emitters', () => {
     const emitters = Object.fromEntries(Object.entries(contract.events ?? {}).map(([event, d]) => [event, d.emitters]));
     expect(emitters).toEqual({
+      // MUT-2386: the "Show without document" switch.
+      undocumented_shown_changed: ['portal', 'ios', 'android'],
       $pageview: ['landing'],
       landing_cta_clicked: ['landing'],
       landing_page_viewed: ['landing'],
@@ -847,6 +871,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       brand_page_layout_opened: ['portal', 'ios', 'android'],
       brand_page_layout_saved: ['portal', 'ios', 'android'],
       brand_page_layout_reset: ['portal', 'ios', 'android'],
+      brand_logo_changed: ['ios', 'android'],
       member_invited: ['portal'],
       invite_accepted: ['portal', 'ios', 'android'],
       // MUT-1099 / MUT-1100: co-owners and the handover (portal and phone).
@@ -1097,6 +1122,12 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       saved_item_picked: ['portal', 'ios', 'android'],
       cheque_bounce_sheet_opened: ['ios', 'android'],
       customer_reminder_sent: ['portal', 'ios', 'android'],
+      // MUT-2324: Collections.
+      collection_todo_row_opened: ['portal', 'ios', 'android'],
+      collection_chase_card_opened: ['portal', 'ios', 'android'],
+      collection_start_tapped: ['portal', 'ios', 'android'],
+      collection_level_tapped: ['portal', 'ios', 'android'],
+      collection_push_opened: ['ios', 'android'],
       saved_item_created: ['portal', 'ios', 'android'],
       saved_item_archived: ['portal', 'ios', 'android'],
       quote_link_created: ['portal', 'ios', 'android'],

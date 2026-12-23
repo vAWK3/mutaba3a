@@ -826,6 +826,42 @@ variable "cheques" {
   default     = false
 }
 
+variable "partner_apps" {
+  description = "MUT-1750 (epic MUT-1747, ADR-518): sets PARTNER_APPS=true: apps that joined after Malafat and Mthool (Sondok) may be connected. Needs the mut1750 migrations. false (default) = 404 wherever such an app is named. Malafat and Mthool do not depend on it."
+  type        = bool
+  default     = false
+}
+
+variable "partner_webhooks" {
+  description = "MUT-1783 (ADR-519 d7): sets PARTNER_WEBHOOKS=true and makes the per-minute partner-events-deliver job: change notices to the addresses connected apps registered. Needs the mut1783 migration, and entitlements_api for entitlements.changed. false (default) = nothing is registered or sent; the feed keeps every event."
+  type        = bool
+  default     = false
+}
+
+variable "entitlements_api" {
+  description = "MUT-1751 (ADR-519): sets ENTITLEMENTS_API=true: GET /v1/entitlements, and the version and items of GET /partner/v1/{provider}/entitlements. Needs the mut1751 migration. false (default) = 404, and the partner read answers as before it."
+  type        = bool
+  default     = false
+}
+
+variable "issuing_devices" {
+  description = "MUT-1176 (ADR-518): sets ISSUING_DEVICES=true: a partner app's paired devices (Sondok's points of sale) issue documents for the profile they are paired to. Needs partner_apps and the mut1176 migrations. false (default) = their routes answer 404 and no device token works."
+  type        = bool
+  default     = false
+}
+
+variable "issuing_device_origins" {
+  description = "MUT-1176: the web origins whose pages may call /v1/issuing-device/* (Sondok's web app), e.g. [\"https://pos.example.com\"]. Empty (default) = none; a native app needs none."
+  type        = list(string)
+  default     = []
+}
+
+variable "general_ledger" {
+  description = "MUT-1280 (epic MUT-1277, ADR-564): sets GENERAL_LEDGER=true: the general ledger (chart and mappings at /v1/ledger/* and /v1/clients/{profileId}/ledger/*). Needs the mut1280 migration. false (default) = the routes answer 404 and no books open. Stays off until posting (MUT-1281/1282) and the replay (MUT-1283) are in."
+  type        = bool
+  default     = false
+}
+
 variable "accounting_export" {
   description = "MUT-1164 (epic MUT-1162): sets ACCOUNTING_EXPORT=true: the accounting-software export (the card map at /v1/profiles/{profileId}/accounting-export/*; the export itself follows with MUT-1165). Needs the mut1164 migration. false (default) = the routes answer 404. Turn on after QA with the portal ticket (MUT-1166)."
   type        = bool
@@ -875,7 +911,7 @@ variable "linked_papers" {
 }
 
 variable "collections" {
-  description = "MUT-2322 (epic MUT-2321): sets COLLECTIONS=true: collection sequences, steps through Remind, the contact log, Home's step card and the daily collections run (its Cloud Scheduler job). false (default). Production refuses to start with it on until MUT-2326's lawyer review is recorded in the jurisdiction pack."
+  description = "MUT-2322 (epic MUT-2321): sets COLLECTIONS=true: collection sequences, steps through Remind, the contact log, Home's step card and the daily collections run (its Cloud Scheduler job). false (default). Production refuses to start with it on while a country's rules have no approval recorded in the jurisdiction pack (MUT-2326)."
   type        = bool
   default     = false
 }
@@ -1297,6 +1333,12 @@ variable "malafat_service_token_secret" {
   default     = ""
 }
 
+variable "sondok_service_token_secret" {
+  description = "MUT-1750 (ADR-518): the id of the EXISTING Secret Manager secret holding Sondok's service token (production: sondok-service-token, created by hand, not by Terraform). Set, it reaches Cloud Run as SONDOK_SERVICE_TOKEN, opening /partner/v1/SONDOK/* once partner_apps is on. Empty (default) = no token mounted, that door answers 503 PARTNER_SERVICE_NOT_CONFIGURED."
+  type        = string
+  default     = ""
+}
+
 variable "passkey_service_url" {
   description = "BAR-77 (ADR-720, ADR-721): the passkey service's base URL (barmajiyat-platform/services/passkey on Cloud Run). With passkey_service_secret it sets PASSKEY_SERVICE_URL: /v1/me says `identity.passkeys` so the passkey offer never shows to an account that has one, and the sign-in doors read the service's kill switch. Empty (default) = neither: the offer is hidden for linked accounts and the door stays on. Needs identity_project_id to matter."
   type        = string
@@ -1323,6 +1365,18 @@ variable "passkey_service_secret" {
 
 variable "team_service_secret" {
   description = "BAR-78: the id of the EXISTING Secret Manager secret holding this server's key for the Team service (the raw secret; the service holds its SHA-256 under the app name mtb3a). Created by hand, only referenced here. Used only with team_reconciler_enabled."
+  type        = string
+  default     = ""
+}
+
+variable "email_code_service_url" {
+  description = "BAR-38: the email-code service's base URL (barmajiyat-platform/services/email-code on Cloud Run). With email_code_service_secret it sets EMAIL_CODE_URL. Empty (default) = the code door answers 404."
+  type        = string
+  default     = ""
+}
+
+variable "email_code_service_secret" {
+  description = "BAR-38: the id of the EXISTING Secret Manager secret holding this server's key for the email-code service (the raw secret; the service holds its SHA-256 under the app name mtb3a). Created by hand, only referenced here. Empty (default) = no email-code service."
   type        = string
   default     = ""
 }

@@ -28,6 +28,8 @@ import { incomeChipTarget, nextStepForReceived } from './incomeViews';
 import { ToClearList } from '../../components/cheques/ToClearList';
 import { useChequesOn, useToClear, useToConfirm } from '../../data/chequeQueries';
 import { NoMatch, ShowMore, StatusBadge } from './shared';
+import { ClosedDate } from '../../components/ClosedMonthNotice';
+import { isInClosedMonth } from '../../data/closeRules';
 import { CaptureSourceBadge } from '../../components/CaptureSourceBadge';
 import type { Language } from '../../../lib/i18n/types';
 
@@ -39,6 +41,8 @@ import type { Language } from '../../../lib/i18n/types';
 
 interface PaymentRow {
   id: string;
+  /** MUT-1452: received in a closed month. */
+  closed: boolean;
   /** MUT-1777: the accountant's office wrote or amended it. */
   writer: OfficeWriterOf | null;
   number: string;
@@ -66,13 +70,14 @@ interface PaymentRow {
 const takesExternal = (r: PaymentRow) => r.status === 'POSTED';
 const amountOf = (r: PaymentRow) => r.amount;
 
-function shape(items: Payment[], customers: Map<string, Customer>, language: Language, methodLabel: (method: string) => string, redatable: (p: Payment) => boolean, userId: string): PaymentRow[] {
+function shape(items: Payment[], customers: Map<string, Customer>, language: Language, methodLabel: (method: string) => string, redatable: (p: Payment) => boolean, userId: string, closedThrough: string | null, walkInLabel: string): PaymentRow[] {
   return items.map((p) => ({
     id: p.id,
     writer: writerOf({ createdBy: p.createdBy, createdByUserId: p.capturedBy?.userId ?? null }, userId),
     number: p.number,
-    client: (p.customerId ? customers.get(p.customerId)?.name : undefined) ?? '—',
+    client: p.walkIn ? walkInLabel : ((p.customerId ? customers.get(p.customerId)?.name : undefined) ?? '—'),
     received: formatDay(p.receivedOn, language),
+    closed: isInClosedMonth(closedThrough, p.receivedOn),
     method: methodLabel(p.method),
     currency: p.currency,
     amount: p.amount,
@@ -112,7 +117,7 @@ export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, 
   const rows = useMemo(
     () =>
       list.data && customers.data
-        ? shape(list.data, customers.data, language, (m) => t(`hosted.payments.method.${m}`), (p) => canOpenPayment(profile, p, userId, writable), userId)
+        ? shape(list.data, customers.data, language, (m) => t(`hosted.payments.method.${m}`), (p) => canOpenPayment(profile, p, userId, writable), userId, profile.closedThroughMonth ?? null, t('hosted.common.walkInCustomer'))
         : undefined,
     [list.data, customers.data, language, t, profile, userId, writable],
   );
@@ -170,7 +175,7 @@ export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, 
   const columns = useMemo<Column<PaymentRow>[]>(
     () => [
       {
-        key: 'number',
+        key: 'number', phone: fixedCustomerId ? 'title' : 'detail',
         header: t('hosted.payments.columns.number'),
         cell: (r) => (
           <span className="hp-expander">
@@ -200,12 +205,12 @@ export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, 
           </span>
         ),
       },
-      ...(fixedCustomerId ? [] : [{ key: 'client', header: t('hosted.payments.columns.client'), cell: (r: PaymentRow) => r.client }]),
-      { key: 'received', header: t('hosted.payments.columns.received'), cell: (r) => r.received },
+      ...(fixedCustomerId ? [] : [{ key: 'client', phone: 'title' as const, header: t('hosted.payments.columns.client'), cell: (r: PaymentRow) => r.client }]),
+      { key: 'received', phone: 'detail', header: t('hosted.payments.columns.received'), cell: (r) => (r.closed ? <ClosedDate date={r.received} testId="payment-month-closed" /> : r.received) },
       { key: 'method', header: t('hosted.payments.columns.method'), cell: (r) => r.method },
-      { key: 'amount', header: t('hosted.payments.columns.amount'), numeric: true, cell: (r) => <DecimalAmount value={r.amount} currency={r.currency} /> },
+      { key: 'amount', phone: 'amount', header: t('hosted.payments.columns.amount'), numeric: true, cell: (r) => <DecimalAmount value={r.amount} currency={r.currency} /> },
       { key: 'unallocated', header: t('hosted.payments.columns.unallocated'), numeric: true, cell: (r) => <DecimalAmount value={r.unallocated} currency={r.currency} /> },
-      { key: 'status', header: t('hosted.payments.columns.status'), cell: (r) => (
+      { key: 'status', phone: (r) => (r.status === 'REVERSED' ? 'detail' : 'hide'), header: t('hosted.payments.columns.status'), cell: (r) => (
           <span className="hp-badges">
             <StatusBadge family="payment" status={r.status} />
             <CaptureSourceBadge source={r.captureSource} />

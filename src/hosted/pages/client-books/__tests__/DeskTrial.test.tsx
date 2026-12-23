@@ -148,7 +148,7 @@ describe('Add client with a trial (pilot)', () => {
   it('shows no trial section while trials are off', async () => {
     const { user } = desk('/client-books', { policy: null as never });
     const dialog = await fill(user);
-    expect(within(dialog).queryByRole('switch')).toBeNull();
+    expect(within(dialog).queryByRole('switch', { name: /Free trial/ })).toBeNull();
   });
 });
 

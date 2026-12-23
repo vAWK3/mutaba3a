@@ -243,7 +243,7 @@ function StatementsTable({ profileId, items, writable, asking, setAsking, onPrev
   const columns = useMemo<Column<StatementListItem>[]>(
     () => [
       {
-        key: 'issued',
+        key: 'issued', phone: 'detail',
         header: t('hosted.statements.issued'),
         cell: (item) => (
           <span className="hp-stmt-issued">
@@ -256,9 +256,9 @@ function StatementsTable({ profileId, items, writable, asking, setAsking, onPrev
           </span>
         ),
       },
-      { key: 'period', header: t('hosted.statements.period'), cell: (item) => <Period item={item} /> },
+      { key: 'period', phone: 'detail', header: t('hosted.statements.period'), cell: (item) => <Period item={item} /> },
       {
-        key: 'account',
+        key: 'account', phone: 'title',
         header: t('hosted.statements.account'),
         cell: (item) => (
           <span className="hp-stmt-account">
@@ -267,7 +267,7 @@ function StatementsTable({ profileId, items, writable, asking, setAsking, onPrev
           </span>
         ),
       },
-      { key: 'total', header: t('hosted.statements.total'), numeric: true, cell: (item) => <Total item={item} /> },
+      { key: 'total', phone: 'amount', header: t('hosted.statements.total'), numeric: true, cell: (item) => <Total item={item} /> },
       {
         key: 'actions',
         header: <span className="sr-only">{t('hosted.statements.listLabel')}</span>,

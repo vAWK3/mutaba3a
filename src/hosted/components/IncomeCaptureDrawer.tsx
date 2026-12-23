@@ -69,6 +69,9 @@ import {
   type IncomeFormValues,
 } from './incomeForm';
 import { DateInput } from '../../components/ui/DateInput';
+import { useRefusalText } from './pausedRefusal';
+import { ClosedMonthNotice } from './ClosedMonthNotice';
+import { closedMonthOf } from '../data/closeRules';
 
 /**
  * Add income on the signed-in user's personal profile (MUT-133). Create-only,
@@ -112,6 +115,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, i
   const { t, language } = useLanguage();
   const tp = useTp();
   const showToast = useToast();
+  const refusalText = useRefusalText();
   // MUT-1883: the save toast's Complete opens a page of this portal (no router in a bare drawer test).
   const router = useRouter({ warn: false });
   const attempt = useAttemptKey();
@@ -161,6 +165,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, i
   const { control, handleSubmit, setError, formState } = form;
   // MUT-1473: the bank account received money goes into (card income settles into one too, rule 4).
   const [accountId, setAccountId] = useState<string | null>(null);
+  const [closedMonth, setClosedMonth] = useState<string | null>(null);
   // MUT-1415: a Received paid by cheque takes its cheques (photos read first, typing last); several become one bundle.
   const local = useIsLocalMode();
   const [drafts, setDrafts] = useState<ChequeDraft[]>([]);
@@ -249,6 +254,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, i
     }
     saving.current = true;
     saveFailure.clear();
+    setClosedMonth(null);
     const single = chequeMode && drafts.length === 1 && !paysId;
     const body = {
       ...toCreateIncomeRequest(values, values.kind === 'owed' && vatAsked !== null ? vatIncluded : undefined),
@@ -386,6 +392,8 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, i
       onSaved?.(saved);
       onClose();
     } catch (error) {
+      const closed = closedMonthOf(error);
+      if (closed) return void setClosedMonth(closed);
       // MUT-1384: a failure the person can't fix shows in the drawer with Ask for help (desk on), not as a toast.
       if (saveFailure.capture(error)) return;
       const chequeKey = error instanceof ApiError ? chequeReasonKey(apiErrorReason(error)) : null;
@@ -393,7 +401,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, i
       const mapped = mapIncomeError(error, values.kind);
       setErrorParams(Object.fromEntries(mapped.fields.map(({ field, params }) => [field, params])));
       for (const { field, key } of mapped.fields) setError(field as keyof IncomeFormValues, { type: 'server', message: key });
-      if (mapped.toast) showToast(t(mapped.toast));
+      if (mapped.toast) showToast(refusalText(mapped.toast));
     } finally {
       saving.current = false;
     }
@@ -471,6 +479,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, i
     >
       {outcome ? <NextStepResult profileId={profile.id} outcome={outcome} /> : (
       <form id={FORM_ID} onSubmit={picks.guard(handleSubmit(onSubmit))} noValidate>
+        {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile} />}
           {kinds.length > 1 && (
             <div className="form-group">
               <span className="form-label" id="hosted-income-kind-label">

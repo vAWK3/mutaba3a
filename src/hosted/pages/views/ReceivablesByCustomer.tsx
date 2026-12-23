@@ -4,6 +4,7 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import type { HostedProfile, Receivable } from '../../api/client';
 import { HostedTable, type Column } from '../../components/HostedTable';
+import { CollectionRowActions } from '../../components/collections/CollectionRowActions';
 import { RemindButton } from '../../components/reminders/RemindButton';
 import { RemindedMark } from '../../components/reminders/RemindedMark';
 import { groupOwed, type OwedGroup } from '../../data/owedGroups';
@@ -16,20 +17,22 @@ import { DecimalAmount } from '../../format/DecimalAmount';
 export function ReceivablesByCustomer({ profile, items, names, canRemind }: { profile: HostedProfile; items: readonly Receivable[]; names: ReadonlyMap<string, string>; canRemind: boolean }) {
   const { t } = useLanguage();
   const tp = useTp();
-  const rows = useMemo(() => groupOwed(items, names), [items, names]);
+  const rows = useMemo(() => groupOwed(items, names, t('hosted.common.walkInCustomer')), [items, names, t]);
   const columns = useMemo<Column<OwedGroup>[]>(
     () => [
-      { key: 'client', header: t('hosted.receivables.columns.client'), cell: (g) => <Link to={`/p/${profile.id}/clients/${g.customerId}` as never}>{g.client}</Link> },
-      { key: 'late', header: t('hosted.receivables.columns.due'), cell: (g) => (g.late > 0 ? tp('hosted.remind.lateDocs', g.late) : '—') },
-      { key: 'outstanding', header: t('hosted.receivables.columns.outstanding'), numeric: true, cell: (g) => <DecimalAmount value={g.outstanding} currency={g.currency} /> },
+      { key: 'client', phone: 'title', header: t('hosted.receivables.columns.client'), cell: (g) => <Link to={`/p/${profile.id}/clients/${g.customerId}` as never}>{g.client}</Link> },
+      { key: 'late', phone: (g) => (g.late > 0 ? 'detail' : 'hide'), header: t('hosted.receivables.columns.due'), cell: (g) => (g.late > 0 ? tp('hosted.remind.lateDocs', g.late) : '—') },
+      { key: 'outstanding', phone: 'amount', header: t('hosted.receivables.columns.outstanding'), numeric: true, cell: (g) => <DecimalAmount value={g.outstanding} currency={g.currency} /> },
       {
-        key: 'actions',
+        key: 'actions', phone: 'action',
         header: t('hosted.settle.actions'),
         stickyEnd: true,
         cell: (g) => (
           <>
             <RemindedMark at={g.lastRemindedAt} />
-            {canRemind && g.late > 0 && <RemindButton profile={profile} customerId={g.customerId} customerName={g.client} currency={g.currency} place="owed_row" />}
+            <CollectionRowActions profile={profile} customerId={g.customerId} customerName={g.client} currency={g.currency} late={g.late > 0}>
+              {canRemind && g.late > 0 && <RemindButton profile={profile} customerId={g.customerId} customerName={g.client} currency={g.currency} place="owed_row" />}
+            </CollectionRowActions>
           </>
         ),
       },

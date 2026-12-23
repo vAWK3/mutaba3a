@@ -250,7 +250,8 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
   const issuer = doc.issuer;
   const dealer = str(issuer['dealerType']) as keyof PdfLabels['issuerId'] | null;
   const customer = doc.customer;
-  const customerName = str(customer['name']);
+  // MUT-1177: a walk-in buyer with no name is printed as the walk-in.
+  const customerName = str(customer['name']) ?? (customer['walkIn'] === true ? l.walkIn : null);
   // MUT-1853 (Q5): a business abroad's number is printed after its country code ("DE 123456789").
   const customerTaxId = str(customer['taxId']);
   const customerCountry = str(customer['country']);
@@ -384,10 +385,18 @@ function paymentRows(doc: IssuedDocumentRecord, l: PdfLabels, money: (minor: big
         ]
       : []),
     ...(line.cardLast4 ? [{ label: l.method.CARD, value: cardText(line) }] : []),
+    ...cardDealRows(doc, l),
     ...(line.reference ? [{ label: l.reference, value: line.reference }] : []),
     { label: l.receivedOn, value: formatDate(line.receivedOn) },
     ...cashRows,
   ];
+}
+
+/** MUT-1273: the deal type the slip said, with the number of instalments when there are any. */
+function cardDealRows(doc: IssuedDocumentRecord, l: PdfLabels): LabelValue[] {
+  const card = doc.paymentDetails?.card;
+  if (!card?.dealType) return [];
+  return [{ label: l.cardDeal.heading, value: card.installments ? l.cardDeal.installments(card.installments) : l.cardDeal.types[card.dealType] }];
 }
 
 /** One line's details on a multi-line document: the cheque (number, bank/branch/account, its date), the card, the reference. */

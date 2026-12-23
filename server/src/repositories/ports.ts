@@ -1,4 +1,8 @@
 import type { CollectionPushLogRepository } from '../collections/push.js';
+import type { EntitlementRepository } from '../platform/entitlements/records.js';
+import type { DueWebhook } from '../platform/webhooks/records.js';
+import type { IssuedDayCloseRepository } from '../issuing/day-close-records.js';
+import type { PartnerDeviceRepository } from '../platform/devices/records.js';
 import type { HomeDismissalRepository } from '../home/dismissals.js';
 import type { SiteAcquisition } from '../analytics/site-acquisition.js';
 import type { ContactImportRecord, ImportMapping, ImportResult } from '../contact-import/types.js';
@@ -11,6 +15,7 @@ import type { OfficeEntryRepository } from '../office-writes/entries.js';
 import type { SupportRepository } from '../support/records.js';
 import type { BooksCheckWindow } from '../books-check/window.js';
 import type { AccountingExportRepository } from '../accounting-export/records.js';
+import type { GeneralLedgerRepository } from '../general-ledger/records.js';
 import type { TaxIdentityRepository } from '../tax-identity/records.js';
 import type { CaseEvidenceRepository, CollectionCaseRepository, CollectionPolicyRepository, CollectionSequenceRepository, CollectionStage } from '../collections/records.js';
 import type { ClientRecordRepository } from '../client-records/records.js';
@@ -38,12 +43,13 @@ import type { DocumentTypeSwitches, LearnedSignals, SwitchableDocType } from '..
 import type { ConsentContactKind, ConsentState } from '../issuing/consent.js';
 import type { DeliveryCopy } from '../issuing/delivery.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
+import type { MarketingAskStep } from '../prompts/marketing-email-ask.js';
 import type { PromptAnswer, PromptPolicy, PromptState } from '../prompts/policy.js';
 import type { ReminderPrefs, ReminderPrefsPatch } from '../reminders/prefs.js';
 import type { RecapCounts } from '../billing/recap.js';
 import type { LimitedPlan, LimitField, LimitsTable, NewPlanLimitChange, PlanLimitRow } from '../billing/plan-limits.js';
 import type { PlanName } from '../billing/plans.js';
-import type { DocumentsDueInput, DocumentsPreference } from '../issuing/documents-due.js';
+import type { DocumentsDueInput, DocumentsPreference, DuePaymentInput, DueReceivableInput } from '../issuing/documents-due.js';
 import type { CancellationFacts, PaymentRequestFacts } from '../issuing/payment-request.js';
 import type { IssuedDocumentCounts, IssuedMonthCount, StatusFilter } from '../issuing/document-states.js';
 import type { IssuedSort } from '../issuing/list-filter.js';
@@ -151,6 +157,8 @@ export interface CreateOrganizationInput {
 export interface ApiKeyRecord {
   id: string;
   organizationId: string;
+  /** MUT-1750 (ADR-518): the partner app this key belongs to; it binds, reads and ends only that app's connection. */
+  provider: IntegrationProvider;
   name: string;
   environment: ApiKeyEnvironment;
   prefix: string;
@@ -165,6 +173,8 @@ export interface ApiKeyRecord {
 
 export interface CreateApiKeyInput {
   organizationId: string;
+  /** MUT-1750: the partner app the key is issued to. */
+  provider: IntegrationProvider;
   name: string;
   environment: ApiKeyEnvironment;
   prefix: string;
@@ -174,7 +184,7 @@ export interface CreateApiKeyInput {
 }
 
 /** MUT-1881: the partner apps this core hosts (ADR-514, ADR-543). */
-export type IntegrationProvider = 'MALAFAT' | 'MTHOOL';
+export type IntegrationProvider = 'MALAFAT' | 'MTHOOL' | 'SONDOK';
 export type IntegrationStatus = 'CONNECTED' | 'DISCONNECTED';
 
 export interface IntegrationRecord {
@@ -205,7 +215,7 @@ export interface ConnectIntegrationInput {
 }
 
 /** USER (MUT-38): a signed-in person acting through a session; actorId is the user id. */
-export type AuditActorType = 'API_KEY' | 'ADMIN' | 'SYSTEM' | 'USER' | 'GUEST_LINK';
+export type AuditActorType = 'API_KEY' | 'ADMIN' | 'SYSTEM' | 'USER' | 'GUEST_LINK' | 'DEVICE';
 
 /**
  * A value Postgres' `jsonb` stores as given (MUT-100, eng re-review R9). Audit
@@ -356,6 +366,8 @@ export type UpdateOwnedOrganizationResult =
   | { kind: 'stale'; record: Organization }
   /** MUT-373: a profile with more than one owner stays BUSINESS (checked under the row lock, outside voice OV3). */
   | { kind: 'co_owned' }
+  /** MUT-1280: open books keep the default currency they opened in and (MUT-1282) the profile a business (checked under the row lock). */
+  | { kind: 'ledger_locked'; field: 'defaultCurrency' | 'profileType' }
   /** MUT-1296: `issuesInvoicesElsewhere: true` on a profile that is not, or would not stay, BUSINESS; nothing was written. */
   | { kind: 'not_business' }
   /** No such profile, or not owned by this user (an operator firm included). */
@@ -532,14 +544,25 @@ export interface ExternalIdentityRecord {
   linkedAt: Date | null;
   /** Set when Malafat's sync stops listing the person; cleared if it lists them again. */
   removedAt: Date | null;
+  /** MUT-2375: held while the seat is pending; dropped when the seat is linked (to any account) or removed. */
+  marketingEmail: HeldMarketingEmail | null;
   createdAt: Date;
   updatedAt: Date;
+}
+
+/** MUT-2375 (ADR-728): what Malafat's screen recorded about a pending person's marketing_email, until their account is made. */
+export interface HeldMarketingEmail {
+  on: boolean;
+  askedAt: Date;
+  /** The Malafat user who asked. */
+  bySubject: string;
 }
 
 export interface MemberSyncInput {
   organizationId: string;
   tenantId: string;
-  members: ReadonlyArray<{ subject: string; email: string; role: MalafatRole }>;
+  /** MUT-2375: `marketingEmail` is held on a pending seat only; absent leaves what is held. */
+  members: ReadonlyArray<{ subject: string; email: string; role: MalafatRole; marketingEmail?: HeldMarketingEmail | undefined }>;
   at: Date;
   /** One summary row, written with the sync. */
   audit: AuditEventInput[];
@@ -2519,6 +2542,8 @@ export interface CreateUserInput {
    * create never leaves an account with neither a password nor a link. UniqueViolation on a duplicate digest.
    */
   setupLink?: { tokenDigest: string; purpose: PersonSetupLinkPurpose; expiresAt: Date };
+  /** MUT-2375 (ADR-728): what whoever opens the account recorded about marketing_email, in the same transaction. Absent = none. */
+  consentChange?: Omit<ConsentEventRecord, 'userId'> | null;
   at: Date;
 }
 
@@ -3183,6 +3208,8 @@ export interface RedeemSetupLinkInput {
    */
   terms: TermsAcceptanceInput;
   termsAudit: AuditEventInput[];
+  /** MUT-2377 (ADR-728): the person's own marketing_email answer from the setup page, in the same transaction. Absent = none. */
+  consentChange?: Omit<ConsentEventRecord, 'userId'> | null;
 }
 
 /** MUT-366: a SIGNUP link for an address. */
@@ -3260,9 +3287,10 @@ export interface AccountSetupRepository {
    * user is ACTIVE; then sets the password (clearing any lockout), cancels the person's other open links (MUT-366),
    * revokes every session ('password_set') and appends `audit`; a mailed link also stamps `emailVerifiedAt`. Null when the claim loses
    * (a SIGNUP link never matches here) — nothing is written; the caller reads the link again to say why.
-   * Of two concurrent redeems of one link, exactly one wins.
+   * Of two concurrent redeems of one link, exactly one wins. MUT-2377: `consentChanged` is set when `consentChange`
+   * was a change (recordWithHistory's rule).
    */
-  redeem(input: RedeemSetupLinkInput): Promise<UserRecord | null>;
+  redeem(input: RedeemSetupLinkInput): Promise<(UserRecord & { consentChanged?: true }) | null>;
   /**
    * MUT-366 (D12): one transaction, serialised per address: cancels the address's open SIGNUP links, then creates
    * this one. UniqueViolation on a duplicate digest.
@@ -3407,6 +3435,8 @@ export interface EntitlementGrantRecord {
   referredByUserId: string | null;
   /** MUT-1352 (ADR-469): the accountant who gave this trial at set-up (pilot or after); null otherwise or once deleted. */
   givenByUserId: string | null;
+  /** MUT-1275: a pilot's monthly document cap when higher than the plan's; null = the plan's. */
+  documentsPerMonth: number | null;
 }
 
 /** A subscription as coverage sees it: with the paying person (null while the customer is unlinked). */
@@ -3501,6 +3531,8 @@ export interface CreateGrantInput {
   referredByUserId?: string | null | undefined;
   /** MUT-1352: the accountant who gave this trial (needs `expiresAt`: StateConflict TRIAL_NEEDS_EXPIRY; ForeignKeyViolation if unknown). */
   givenByUserId?: string | null | undefined;
+  /** MUT-1275: needs `cohort` (StateConflict ALLOWANCE_NEEDS_PILOT). */
+  documentsPerMonth?: number | null | undefined;
   at: Date;
   /** Written in the same transaction (MUT-358 §2.6: one row per profile the grant reaches). */
   audit: AuditEventInput[];
@@ -3784,6 +3816,8 @@ export interface BillingRepository {
   paidTrialOf(userId: string): Promise<PaidTrialRecord | null>;
   /** MUT-752 (ADR-296 P6): the person holds an unrevoked, unexpired pilot grant (a cohort, not ACCOUNTANT) at `at`. */
   hasLivePilot(userId: string, at: Date): Promise<boolean>;
+  /** MUT-1275: the highest document allowance among the person's live pilot grants at `at`, or null. */
+  pilotDocumentsAllowanceOf(userId: string, at: Date): Promise<number | null>;
   /** MUT-752 (ADR-296): when the person closed the pilot Welcome; null = not yet (or an unknown user). */
   pilotWelcomeSeenOf(userId: string): Promise<Date | null>;
   /** MUT-752: records the Welcome closed (first time only; later calls keep the first date). Null for an unknown user. */
@@ -3850,6 +3884,8 @@ export interface BillingRepository {
   /** Sets revokedAt (never deletes); an already-revoked grant comes back unchanged and `audit` is not written. Null if unknown. */
   revokeGrant(id: string, at: Date, audit: AuditEventInput[]): Promise<{ grant: EntitlementGrantRecord; revoked: boolean } | null>;
   getGrant(id: string): Promise<EntitlementGrantRecord | null>;
+  /** MUT-1275: sets or clears a live pilot grant's allowance; null when there is no unrevoked pilot grant `id`. */
+  setGrantAllowance(id: string, documentsPerMonth: number | null, at: Date, audit: AuditEventInput[]): Promise<EntitlementGrantRecord | null>;
   /**
    * MUT-1352 (ADR-469, plan T7): an accountant's Change length, one transaction. Revokes `revokeId` and creates `input`
    * (with `input.audit`) in its place, only while that grant is unrevoked, unexpired at `input.at` and was given by
@@ -4219,6 +4255,8 @@ export interface LedgerStore {
   taxIdentities: TaxIdentityRepository;
   /** MUT-1164 (epic MUT-1162): a business profile's accounting-export card map (session only; the routes check who may act first). */
   accountingExport: AccountingExportRepository;
+  /** MUT-1280: the general ledger's books, chart and mappings. */
+  generalLedger: GeneralLedgerRepository;
   /** MUT-1407 (ADR-474): an accountant's client numbers, private notes and numbering ranges (session only; the routes check the grant first). */
   clientRecords: ClientRecordRepository;
   /** MUT-1725 (ADR-512 d5): the writer of record for what an office wrote in a client's books. */
@@ -4307,6 +4345,12 @@ export interface LedgerStore {
    * Read on the store beneath the guard (the partner door has no person).
    */
   partnerEvents: PartnerEventRepository;
+  /** MUT-1751 (ADR-519): what was switched on for a profile, and its answer's version. */
+  entitlements: EntitlementRepository;
+  /** MUT-1176: partner apps' paired devices. */
+  partnerDevices: PartnerDeviceRepository;
+  /** MUT-1274: day closes (Z). */
+  dayCloses: IssuedDayCloseRepository;
   /** MUT-644 (ADR-277): closed profiles' issued documents: the retention sweep and the operator's archive. Operator only. */
   issuingRetention: IssuingRetentionRepository;
   /** MUT-643: refunds written by credit notes. */
@@ -5097,6 +5141,8 @@ export interface ProvisionCustomerInput {
    * transaction (no account without its trial, no trial without its account). `givenByUserId` is the accountant.
    */
   trialGrant?: { id: string; tier: BillingTierRecord; reason: string; expiresAt: Date; cohort: string | null; referredByUserId: string | null } | null;
+  /** MUT-2375 (ADR-728): the marketing_email yes the accountant recorded, in the same transaction. Absent = none. */
+  consentChange?: Omit<ConsentEventRecord, 'userId'> | null;
   /** Written in the same transaction, on the new BUSINESS profile. */
   auditFor(created: { userId: string; personalOrganizationId: string; organizationId: string; grant: AccountantGrantRecord }): AuditEventInput[];
 }
@@ -5154,6 +5200,12 @@ export interface ProvisionRepository {
    * code's digest (attempts 0, mail PENDING) and `auditFor(...)`.
    */
   reissue(input: ReissueProvisionedLinkInput): Promise<ReissueProvisionedLinkResult>;
+  /**
+   * MUT-2375 (ADR-728): the accountant records or changes the customer's marketing_email. One transaction under the
+   * customer's row lock, with `reissue`'s refusals (`not_found`, `claimed`). The person's own answer is never replaced:
+   * then nothing is written and `marketingEmail` is null.
+   */
+  recordConsent(input: { accountantUserId: string; customerUserId: string; change: Omit<ConsentEventRecord, 'userId'> }): Promise<{ kind: 'recorded'; marketingEmail: boolean | null; changed: boolean } | { kind: 'not_found' } | { kind: 'claimed' }>;
   /**
    * MUT-765: one wrong claim code on this link, counted atomically. Returns the wrong tries so far (the fifth locks
    * the code); null when the link carries no claim code or its code is already locked (nothing counted).
@@ -5226,6 +5278,8 @@ export interface ProvisionedCustomerRow {
   provisionedAt: Date;
   /** True once the customer has set a password. */
   claimed: boolean;
+  /** MUT-2375: the marketing choice on record (none = false); null once claimed or once the person answered themselves. */
+  marketingEmail: boolean | null;
   /** The business profile the accountant reads; null if it is gone. */
   profile: { id: string; name: string } | null;
   /** The newest setup link; null if there is none. */
@@ -5871,9 +5925,9 @@ export interface ConsentAnswerRecord {
 
 /**
  * MUT-2318 (ADR-724): where a consent with a history was changed: a client surface, a mail's link (`email`) or the
- * operator's pilot grant (`operator`). The engine's own asks only ever use the client surfaces.
+ * operator's pilot grant (`operator`); MUT-2375: Malafat's own screen (`malafat`). The engine's own asks only ever use the client surfaces.
  */
-export type ConsentEventSurface = ConsentSurface | 'email' | 'operator';
+export type ConsentEventSurface = ConsentSurface | 'email' | 'operator' | 'malafat';
 
 /** MUT-2318 (ADR-724): one change of a consent that keeps a history (`consent_events`); never updated. */
 export interface ConsentEventRecord {
@@ -5884,6 +5938,10 @@ export interface ConsentEventRecord {
   source: ConsentSource;
   surface: ConsentEventSurface;
   at: Date;
+  /** MUT-2375 (ADR-728): the person who recorded it for them; left out when they answered themselves. */
+  recordedByUserId?: string;
+  /** MUT-2375: who recorded it in another system (a Malafat subject); left out otherwise. */
+  recordedByRef?: string;
 }
 
 /** MUT-1112: one anonymous counter: how many prompt answers of one choice a consent version had on one surface. */
@@ -5913,6 +5971,8 @@ export interface ConsentRepository {
    * MUT-2318 (ADR-724): one change of a consent that keeps a history (marketing_email). One transaction: when the
    * person has no answer, or it differs in version or choice, the answer row becomes this one and one history row is
    * appended (`changed`); otherwise nothing is written (a second "off" from another link is not a change). Never counted.
+   * MUT-2375 (rules.ts `replacesAnswer`): a provisioner's record never replaces the person's own answer, and the
+   * person's own always replaces a provisioner's, the same choice included.
    */
   recordWithHistory(change: ConsentEventRecord): Promise<{ answer: ConsentAnswerRecord; changed: boolean }>;
   /** MUT-2318: the person's history of one consent, oldest first. */
@@ -7778,6 +7838,8 @@ export interface ExpenseReceiptRecord extends ReceiptReadState, ScanState {
   documentKind?: ReceiptDocumentKind | null;
   /** MUT-1421: who set `documentKind`. A PERSON value is never overwritten by a read. */
   documentKindSource?: ReceiptDocumentKindSource | null;
+  /** MUT-970. */
+  draft?: ReceiptDraft | null;
   /** MUT-1831: the statement Confirm that approved it as a row's expense (its Undo puts it back To review). Never on the wire. */
   statementConfirmId?: string | null;
 }
@@ -7790,6 +7852,12 @@ export interface ExpenseReceiptRecord extends ReceiptReadState, ScanState {
  */
 export const RECEIPT_DOCUMENT_KINDS = ['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'CREDIT_NOTE', 'DELIVERY_NOTE', 'ORDER', 'OTHER'] as const;
 export type ReceiptDocumentKind = (typeof RECEIPT_DOCUMENT_KINDS)[number];
+
+/** MUT-970: what a person filled in on a To-review receipt before reviewing it. */
+export interface ReceiptDraft {
+  categoryId?: string | undefined;
+  customerId?: string | undefined;
+}
 
 /** MUT-2029: one READY live receipt's owner and kind (`kindsOf`). */
 export interface ReceiptKindRow {
@@ -8138,6 +8206,8 @@ export interface ExpenseReceiptRepository {
    * answers `filed`.
    */
   setSuggested(organizationId: string, id: string, expectedVersion: number, suggested: ReceiptSuggestion): Promise<UpdateResult<ExpenseReceiptRecord> | { kind: 'filed' }>;
+  /** MUT-970: merge into the person's draft of a To-review receipt, at `expectedVersion`. */
+  setDraft(organizationId: string, id: string, expectedVersion: number, draft: ReceiptDraft): Promise<UpdateResult<ExpenseReceiptRecord> | { kind: 'filed' }>;
   /**
    * MUT-1421: the person says what kind of document it is: `documentKindSource` becomes PERSON, the version moves. Only while
    * it is To review and live, at `expectedVersion`; a read never overwrites it afterwards.
@@ -8798,6 +8868,20 @@ export interface IssuedPaymentDetails {
    * (1307–1311). Present only on a CHEQUE payment line; absent on every document issued before.
    */
   cheque?: IssuedCheque;
+  /** MUT-1273: what the terminal's slip says about a card payment. Never a card number. Present only with CARD. */
+  card?: IssuedCardDetails;
+}
+
+export const CARD_ACQUIRERS = ['ISRACARD', 'CAL', 'DINERS', 'AMEX', 'MAX', 'OTHER'] as const;
+/** In the order of the uniform file's D120 1315 codes: 1 regular, 2 instalments, 3 credit, 4 deferred, 5 other. */
+export const CARD_DEAL_TYPES = ['REGULAR', 'INSTALLMENTS', 'CREDIT', 'DEFERRED', 'OTHER'] as const;
+
+export interface IssuedCardDetails {
+  last4?: string | undefined;
+  acquirer?: (typeof CARD_ACQUIRERS)[number] | undefined;
+  dealType?: (typeof CARD_DEAL_TYPES)[number] | undefined;
+  installments?: number | undefined;
+  approvalCode?: string | undefined;
 }
 
 /** MUT-1443: what a receipt prints of a cheque. */
@@ -8936,6 +9020,8 @@ export interface IssuedDocumentRecord {
   customerOrderRef?: string | null;
   /** MUT-2017 (ADR-673): issued with an iQR on its PDF; decided at issue and never changed (false before it and when ISSUED_IQR is off). */
   hasIqr?: boolean;
+  /** MUT-1176: the partner device that issued it; null (or absent) for a person's. */
+  device?: IssuingDeviceSnapshot | null;
   lines: IssuedDocumentLineRecord[];
   /**
    * MUT-667 (ADR-544): a foreign-currency document's shekel (base) equivalent, frozen at issue; null (or absent) on a
@@ -8997,7 +9083,16 @@ export interface RefundRepository {
 }
 
 /** What the route hands the store: composed and validated (issuing/compose.ts), snapshots taken. */
+/** MUT-1176: a partner device as a document names it, as it was at issue. */
+export interface IssuingDeviceSnapshot {
+  id: string;
+  number: number;
+  name: string;
+}
+
 export interface IssueDocumentInput {
+  /** MUT-1177: a walk-in sale: `customerId` stays null on the document; a 320's Owed and Received go to the hidden walk-in client. */
+  walkIn?: boolean;
   organizationId: string;
   docType: IssuedDocType;
   documentDate: IsoDate;
@@ -9023,6 +9118,8 @@ export interface IssueDocumentInput {
   customerOrderRef?: string | null;
   /** MUT-2017 (ADR-673): print an iQR on this document's PDF; absent = no. */
   hasIqr?: boolean;
+  /** MUT-1176: the partner device that asks for it; its number and name are kept on the document. */
+  device?: IssuingDeviceSnapshot | null;
   /**
    * MUT-1975 (ADR-627): the quote this document converts, and the share it covers. The store locks the quote, re-derives
    * what remains from its live conversions and refuses as the route would (`quote_refused`), then writes the conversion
@@ -9317,6 +9414,15 @@ export type CancelPaymentRequestResult =
   /** D18: a live invoice-receipt or receipt refers to it. */
   | { kind: 'has_documents' };
 
+/**
+ * MUT-660's due inputs with what MUT-2386's income amounts also reads of each entry, from the same rows: the written-off
+ * rest, the due date, the title, what a payment no longer holds (allocations and refunds) and the client's name.
+ */
+export interface DueInputsRecord extends DocumentsDueInput {
+  receivables: ReadonlyArray<DueReceivableInput & { writtenOffMinor: bigint; dueDate: IsoDate; title: string | null; customerName: string | null }>;
+  payments: ReadonlyArray<DuePaymentInput & { allocatedMinor: bigint; customerName: string | null }>;
+}
+
 export interface IssuedDocumentFilter {
   docType?: IssuedDocType;
   customerId?: string;
@@ -9584,7 +9690,7 @@ export interface IssuingRepository {
    * POSTED Received with no linked document, their live allocations and the Owed those reach, every client's
    * preference, and the issuer's default and dealer type (ON_PAYMENT and null with no issuer details).
    */
-  dueInputs(organizationId: string): Promise<DocumentsDueInput>;
+  dueInputs(organizationId: string): Promise<DueInputsRecord>;
   /** MUT-660: what the books split needs for these payments (`splitIncome`): their links, allocations and preferences. */
   incomeContext(organizationId: string, paymentIds: readonly string[]): Promise<IncomeContextRecord>;
   /**
@@ -9948,6 +10054,8 @@ export interface VatSweepPerson {
   email: string;
   displayName: string;
   locale: UserLocale;
+  /** MUT-2051: the category switches, so a sweep skips a person who turned its mail off. */
+  mailPrefs: MailPrefs;
 }
 
 /**
@@ -10112,6 +10220,12 @@ export interface ReminderRepository {
   /** The profile's stored prompts JSON (`organizations.prompts`); null for an unknown profile. */
   profilePromptsOf(organizationId: string): Promise<unknown>;
   /** Applies `answer` to the person's `key` under a row lock (two devices answering at once spend one show). Null for an unknown person. */
+  /**
+   * MUT-2381 (ADR-724 addendum): one step of the marketing-email ask, one transaction under the person's row lock (two
+   * devices are applied one after the other): spends the ask (`takeMarketingAskStep`) and, for an accept over the
+   * sign-up's own no, writes `change` with its history row. Null for an unknown person.
+   */
+  takeMarketingAsk(input: { userId: string; step: MarketingAskStep; at: Date; change: Omit<ConsentEventRecord, 'userId'> }): Promise<{ marketingEmail: boolean; counted: boolean; recorded: boolean; spent: boolean } | null>;
   answerUserPrompt(input: { userId: string; key: string; policy: PromptPolicy; answer: PromptAnswer; at: Date; /** MUT-1647: a windowed key's approach (spent once a window). */ approach?: string }): Promise<PromptState | null>;
   /** The same on a profile's prompts; writes `audit` in the same transaction. Null for an unknown profile. */
   answerProfilePrompt(input: { organizationId: string; key: string; policy: PromptPolicy; answer: PromptAnswer; at: Date; audit?: AuditEventInput[] }): Promise<PromptState | null>;
@@ -11894,7 +12008,8 @@ export interface PayrollFileRecord extends ScanState {
 
 /** MUT-1970 (ADR-557): what the partner outbox carries. Ids and a version, never a value. */
 /** MUT-1899 (ADR-662 d5): `customer.changed` and `matter.created` go to Malafat only, for a profile whose money MTB3A owns. */
-export type PartnerEventType = 'business_identity.changed' | 'customer.changed' | 'matter.created';
+/** MUT-1783: `entitlements.changed` carries the version of the profile's entitlements (GET /v1/entitlements). */
+export type PartnerEventType = 'business_identity.changed' | 'customer.changed' | 'matter.created' | 'entitlements.changed';
 
 export interface PartnerEventRecord {
   /** Orders the feed, per server; an app keeps the last one it handled. */
@@ -11912,6 +12027,19 @@ export interface PartnerEventRecord {
   deliveredAt: Date | null;
 }
 
+/** MUT-1783: an event with how its sending goes. */
+export interface PushedEventRecord extends PartnerEventRecord {
+  attempts: number;
+  /** When it was (last) queued; null = never: the connection had no address. */
+  queuedAt: Date | null;
+  /** When it is due, or its lease ends; null = nothing waits. */
+  nextAttemptAt: Date | null;
+  /** Given up: refused for 72 hours, or the connection ended. */
+  deadAt: Date | null;
+  lastStatus: number | null;
+  lastError: string | null;
+}
+
 export interface PartnerEventRepository {
   /** The profile's business identity version: 0 until its first change. */
   businessIdentityVersion(organizationId: string): Promise<number>;
@@ -11927,7 +12055,26 @@ export interface PartnerEventRepository {
    * caller decides the profile qualifies (`moneyInMtb3a`). Not in the writer's transaction: a lost event is repaired by
    * the app's periodic re-read of GET /v1/customers.
    */
-  entityChanged(organizationId: string, type: Exclude<PartnerEventType, 'business_identity.changed'>, entityId: string, version: number, at: Date): Promise<void>;
+  entityChanged(organizationId: string, type: 'customer.changed' | 'matter.created', entityId: string, version: number, at: Date): Promise<void>;
+  /** MUT-1783: every profile with a CONNECTED app, once each. */
+  connectedProfiles(): Promise<string[]>;
+  /** Registers where a CONNECTED app hears of changes; the secret it replaces is kept until `previousUntil`. Secrets come sealed. */
+  registerWebhook(input: { integrationId: string; url: string; secret: string; previousUntil: Date; at: Date; audit: Array<Omit<AuditEventInput, 'organizationId'>> }): Promise<{ kind: 'registered'; replaced: boolean } | { kind: 'not_found' } | { kind: 'not_connected' }>;
+  /** Forgets the address and its secrets, and stops what was waiting. False: no such connection. */
+  removeWebhook(input: { integrationId: string; at: Date; audit: Array<Omit<AuditEventInput, 'organizationId'>> }): Promise<boolean>;
+  /**
+   * Leases up to `limit` due events until `leaseUntil`, counting the attempt: two runs at once never take the same one, and
+   * one a run did not finish comes back when its lease ends. Events of an ended connection are given up on the way.
+   */
+  claimDue(input: { at: Date; leaseUntil: Date; limit: number; organizationId?: string }): Promise<DueWebhook[]>;
+  /** The app answered 2xx: delivered, as if it had read past it in the feed. */
+  pushed(input: { seq: number; at: Date; status: number }): Promise<void>;
+  /** Not delivered: tried again at `nextAttemptAt`, or given up (null). */
+  pushFailed(input: { seq: number; at: Date; status: number | null; error: string; nextAttemptAt: Date | null }): Promise<void>;
+  /** A connection's undelivered events, newest first: waiting to be sent, or given up. */
+  pushList(integrationId: string, state: 'pending' | 'dead', limit: number): Promise<PushedEventRecord[]>;
+  /** Queues one undelivered event again, from the first attempt. */
+  pushAgain(input: { integrationId: string; seq: number; at: Date }): Promise<'queued' | 'delivered' | 'no_webhook' | 'not_found'>;
 }
 
 export type PeopleEventType = 'EMPLOYEE_CREATED' | 'EMPLOYEE_UPDATED' | 'EMPLOYEE_ENDED';

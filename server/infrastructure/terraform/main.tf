@@ -1431,8 +1431,8 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
-        # MUT-2322 (epic MUT-2321): collections; stays false in production until MUT-2326's lawyer review (the API refuses
-        # to start with it on in production while the pack's reviewed.on is empty).
+        # MUT-2322 (epic MUT-2321): collections. The API refuses to start with it on in production while a
+        # country's pack has no approval recorded (reviewed.on, MUT-2326).
         dynamic "env" {
           for_each = var.collections ? { COLLECTIONS = "true" } : {}
           content {
@@ -1459,6 +1459,53 @@ resource "google_cloud_run_v2_service" "api" {
         # MUT-1164 (epic MUT-1162): the accounting-software export; off = its routes answer 404.
         dynamic "env" {
           for_each = var.accounting_export ? { ACCOUNTING_EXPORT = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1750 (ADR-518): apps behind the switch (Sondok) may be connected; off = 404 wherever one is named.
+        dynamic "env" {
+          for_each = var.partner_apps ? { PARTNER_APPS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1783 (ADR-519 d7): change notices to connected apps; off = nothing is registered or sent.
+        dynamic "env" {
+          for_each = var.partner_webhooks ? { PARTNER_WEBHOOKS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1751 (ADR-519): the suite's entitlements read; off = 404.
+        dynamic "env" {
+          for_each = var.entitlements_api ? { ENTITLEMENTS_API = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1176 (ADR-518): partner apps' paired devices; off = their routes answer 404 and no device token works.
+        dynamic "env" {
+          for_each = var.issuing_devices ? { ISSUING_DEVICES = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        dynamic "env" {
+          for_each = length(var.issuing_device_origins) > 0 ? { ISSUING_DEVICE_ORIGINS = join(",", var.issuing_device_origins) } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1280 (epic MUT-1277): the general ledger; off = its routes answer 404 and no books open.
+        dynamic "env" {
+          for_each = var.general_ledger ? { GENERAL_LEDGER = "true" } : {}
           content {
             name  = env.key
             value = env.value
@@ -1584,6 +1631,26 @@ resource "google_cloud_run_v2_service" "api" {
           content {
             name  = env.key
             value = env.value
+          }
+        }
+        # BAR-38: the email-code service (the code door, the second factor); unset = the code door answers 404.
+        dynamic "env" {
+          for_each = local.email_code_service_enabled ? { EMAIL_CODE_URL = var.email_code_service_url } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        dynamic "env" {
+          for_each = local.email_code_service_enabled ? [var.email_code_service_secret] : []
+          content {
+            name = "EMAIL_CODE_SECRET"
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
           }
         }
         # BAR-78 (BAR-46): the MIRROR reconciler job; off (default) = POST /jobs/v1/team-reconcile answers 404. The Team service URL
@@ -1749,6 +1816,19 @@ resource "google_cloud_run_v2_service" "api" {
           for_each = local.malafat_service_token_enabled ? [var.malafat_service_token_secret] : []
           content {
             name = "MALAFAT_SERVICE_TOKEN"
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
+          }
+        }
+        # MUT-1750 (ADR-518): Sondok's service token for /partner/v1/SONDOK/*; only when sondok_service_token_secret names the secret (partner_apps.tf).
+        dynamic "env" {
+          for_each = local.sondok_service_token_enabled ? [var.sondok_service_token_secret] : []
+          content {
+            name = "SONDOK_SERVICE_TOKEN"
             value_source {
               secret_key_ref {
                 secret  = env.value
@@ -1967,7 +2047,9 @@ resource "google_cloud_run_v2_service" "api" {
     google_secret_manager_secret_iam_member.api_reads_front_door_token,
     google_secret_manager_secret_iam_member.api_reads_mthool_service_token,
     google_secret_manager_secret_iam_member.api_reads_malafat_service_token,
+    google_secret_manager_secret_iam_member.api_reads_sondok_service_token,
     google_secret_manager_secret_iam_member.api_reads_passkey_service_secret,
+    google_secret_manager_secret_iam_member.api_reads_email_code_service_secret,
     google_secret_manager_secret_iam_member.api_reads_team_service_secret,
     google_secret_manager_secret_iam_member.api_reads_job_token,
     google_secret_manager_secret_iam_member.api_reads_stripe_secret_key,
@@ -2539,6 +2621,37 @@ resource "google_cloud_scheduler_job" "accountant_message_dispatch" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/accountant-messages/dispatch"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-1783 (ADR-519 d7): every minute, connected apps are told what changed: each connected profile's entitlements are read
+# (so a trial that simply ended is noticed) and due notices are sent. Events are leased, so overlapping runs send one once.
+# Only with partner_webhooks.
+resource "google_cloud_scheduler_job" "partner_events_deliver" {
+  count = var.partner_webhooks ? 1 : 0
+
+  project          = var.project_id
+  name             = "mutaba3a-partner-events-deliver${local.suffix}"
+  region           = var.region
+  description      = "Change notices to connected apps (MUT-1783)."
+  schedule         = "* * * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "55s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 0
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/partner-events/deliver"
     headers = {
       "X-Job-Token"  = random_password.job_token.result
       "Content-Type" = "application/json"

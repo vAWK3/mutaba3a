@@ -49,7 +49,7 @@ export function ReceiptsTable({ profileId, items, sort, onSort, onOpen, pathOf, 
       ...(select
         ? [
             {
-              key: 'select',
+              key: 'select', phone: 'lead' as const,
               header: (
                 <button type="button" role="checkbox" aria-checked={select.loaded === 'all' ? true : select.loaded === 'some' ? 'mixed' : false} aria-label={t('hosted.receipts.library.selectLoaded')} className="hp-receipt-select-row press" onClick={select.onPickLoaded}>
                   <span className="hp-receipt-select-box" aria-hidden="true">
@@ -69,7 +69,7 @@ export function ReceiptsTable({ profileId, items, sort, onSort, onOpen, pathOf, 
           ]
         : []),
       {
-        key: 'thumb',
+        key: 'thumb', phone: 'lead',
         header: <span className="sr-only">{t('hosted.receipts.library.col.thumb')}</span>,
         className: 'hp-receipts-col-thumb',
         cell: (item) =>
@@ -97,12 +97,12 @@ export function ReceiptsTable({ profileId, items, sort, onSort, onOpen, pathOf, 
         cell: (item) => (item.invoiceOn ? <bdi>{formatDay(item.invoiceOn, language)}</bdi> : '—'),
       },
       {
-        key: 'added',
+        key: 'added', phone: 'detail',
         header: t('hosted.receipts.library.col.added'),
         cell: (item) => <bdi>{formatInstantTime(item.createdAt, language)}</bdi>,
       },
       {
-        key: 'vendor',
+        key: 'vendor', phone: 'title',
         header: t('hosted.receipts.library.col.vendor'),
         cell: (item) => {
           const flag = item.filingStatus === 'FILED' ? null : libraryFlagOf(item.id, item.checks);
@@ -126,13 +126,13 @@ export function ReceiptsTable({ profileId, items, sort, onSort, onOpen, pathOf, 
         },
       },
       {
-        key: 'amount',
+        key: 'amount', phone: 'amount',
         header: t('hosted.receipts.library.col.amount'),
         numeric: true,
         cell: (item) => (item.expense ? <DecimalAmount value={item.expense.amount} currency={item.expense.currency} /> : '—'),
       },
       {
-        key: 'status',
+        key: 'status', phone: (item) => (item.filingStatus !== 'FILED' || item.reading === 'pending' ? 'detail' : 'hide'),
         header: t('hosted.receipts.library.col.status'),
         cell: (item) => {
           const status = item.filingStatus === 'FILED' ? 'filed' : 'to_review';

@@ -17,7 +17,7 @@ features:
     paths:
       - server/src/app.ts
     steps:
-      - Sign up in Arabic with a new business address
+      - Sign up in Arabic with a new business address, tick the terms and the marketing emails box (Product news goes only to a yes)
       - Open the signup mail
       - Turn images off and open it again
       - Press the mail's button
@@ -28,7 +28,7 @@ features:
       - Its pictures come from the portal's /mail/v2/ as PNGs cached for a year, and the footer names the recipient
       - With images off the headline, the button and the copyable link are all still there
       - The button opens /setup, "Finish creating your account"
-      - 'The product-news mail (MUT-1233) wears the same frame: the advertisement label, the sender line, an unsubscribe link and no action button'
+      - 'The product-news mail (MUT-1233) wears the same frame: the sender line, an unsubscribe link and no action button'
   - id: mail-directional-art
     title: An Arabic account's closing mail faces its directional art right to left
     tier: secondary
@@ -129,6 +129,43 @@ features:
       - The dry run lists the count per audience and language and sends nothing
       - The never-signed-in account gets the setup mail with a fresh link that opens /setup; the signed-in one gets the welcome and one feature
       - The opted-out and closing accounts get nothing, and the second run sends and issues nothing
+
+  - id: effect-read
+    title: The read-only script prints what the earlier-accounts mail did, as counts only
+    tier: secondary
+    tickets: [MUT-2049]
+    manual: true
+    paths:
+      - server/src/scripts/mail-effect.ts
+      - server/src/scripts/mail-effect-core.ts
+    steps:
+      - Run the script without --read-only-ack, then with it against a database holding the earlier-accounts send log
+      - Read the table
+    expect:
+      - Without the flag it refuses and prints no table
+      - The table lists per audience (setup, welcome, baseline) mailed, sent, bounced, signed in, finished setup, first entry and any entry, for 7 days and to now
+      - Cells under 3 read "<3" and no address, name or id appears
+
+  - id: one-click-optional
+    title: Every optional mail carries a one-click unsubscribe and a footer link; essential mail carries none
+    tier: secondary
+    tickets: [MUT-2051]
+    # Server only. Proven by server/src/email/__tests__/mail-kinds.test.ts (the registry, the footer per template, the senders),
+    # vat-periods/__tests__/run.test.ts and __tests__/routes-accountant-sweep.test.ts (the newly covered mails) and
+    # __tests__/mail-prefs.test.ts (the one-click route).
+    manual: true
+    paths:
+      - server/src/email/mail-kinds.ts
+      - server/src/vat-periods/run.ts
+      - server/src/accountants/unclaimed-sweep.ts
+    steps:
+      - Run the VAT period sweep and the unclaimed-accounts sweep on a database with an owner, an accountant and an owner who turned period notices off
+      - Read each mail's headers and footer
+      - POST the owner reminder's List-Unsubscribe URL
+    expect:
+      - The owner reminder carries List-Unsubscribe and List-Unsubscribe-Post and a footer link to the period-notices mail-off page; the accountant digests carry them for accountant notices
+      - The owner who turned period notices off gets no reminder, and the setup reminder to a customer carries no unsubscribe
+      - The POST turns period notices off and nothing else
 
   - id: office-write-notice
     title: The one-time script tells each client owner their accountant can now add and edit, once

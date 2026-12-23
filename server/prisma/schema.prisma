@@ -48,6 +48,8 @@ enum IntegrationProvider {
   MALAFAT
   /// MUT-1881 (ADR-543, Mthool ADR 0001): Mthool, the HR product with its own server, is a partner app of this core.
   MTHOOL
+  /// MUT-1750 (ADR-518): Sondok, the points-of-sale product; connected only while PARTNER_APPS is on.
+  SONDOK
 }
 
 enum IntegrationStatus {
@@ -69,6 +71,8 @@ enum AuditActorType {
   USER
   /// MUT-992/993 (ADR-396): an employee uploading through an upload link; actorId = the link id.
   GUEST_LINK
+  /// MUT-1176: a partner app's paired device (a point of sale); actorId = the device id.
+  DEVICE
 }
 
 enum EntityStatus {
@@ -252,6 +256,8 @@ model Organization {
   createdAt               DateTime     @default(now())
   updatedAt               DateTime     @updatedAt
 
+  partnerDevices PartnerDevice[]
+  entitlements ProfileEntitlement[]
   apiKeys            ApiKey[]
   integrations       Integration[]
   externalIdentities ExternalIdentity[]
@@ -329,6 +335,13 @@ model Organization {
   /// MUT-1406 (ADR-474): a business profile's tax identity (ON DELETE CASCADE); personal profiles have none.
   taxIdentity                ProfileTaxIdentity?
   accountingCardMap          AccountingCardMap?
+  glBooks GlBooks?
+  glAccounts GlAccount[]
+  glMappings GlMapping[]
+  glEntries GlEntry[]
+  glEntryAttachments GlEntryAttachment[]
+  glLines GlLine[]
+  glEntryCounters GlEntryCounter[]
   accountingCards            AccountingCard[]
   /// MUT-1407: each accountant's number, notes and identity-seen stamp for this profile.
   accountantClientRecords    AccountantClientRecord[]    @relation("ClientRecordProfile")
@@ -379,10 +392,90 @@ model Organization {
   @@map("organizations")
 }
 
+/// MUT-1751 (ADR-519): something switched on for a profile beside its plan, by an item of the code catalog
+/// (platform/entitlements/catalog.ts). One unrevoked row per item, source and app (partial unique indexes in the migration).
+model ProfileEntitlement {
+  id             String               @id @default(uuid()) @db.Uuid
+  organizationId String               @db.Uuid
+  organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  key            String               @db.VarChar(96)
+  /// By the item's limit names; null or absent = no limit.
+  limits         Json?
+  /// OPERATOR | PARTNER | STRIPE | TRIAL
+  source         String               @db.VarChar(16)
+  /// The app that switched it on: set on PARTNER and only there (CHECK).
+  sourceProvider IntegrationProvider?
+  /// That app's own order or add-on id.
+  sourceRef      String?              @db.VarChar(255)
+  startsAt       DateTime
+  endsAt         DateTime?
+  revokedAt      DateTime?
+  grantedBy      String               @db.VarChar(64)
+  createdAt      DateTime
+
+  @@index([organizationId])
+  @@map("profile_entitlements")
+}
+
+/// MUT-1751: the version of a profile's whole entitlements answer, and the digest it was last read with. No foreign key;
+/// purged with the profile.
+model EntitlementVersion {
+  organizationId String   @id @db.Uuid
+  version        Int
+  digest         String   @db.VarChar(64)
+  changedAt      DateTime
+
+  @@map("entitlement_versions")
+}
+
+enum PartnerDeviceStatus {
+  /// The pairing code is out and unused.
+  PENDING
+  ACTIVE
+  REVOKED
+}
+
+/// MUT-1176 (ADR-514 d3, ADR-518): a partner app's device (a Sondok point of sale), paired to one profile by its owner. A
+/// machine credential: it reaches only the routes that accept a device, on this profile, and stops when the owner does.
+model PartnerDevice {
+  id              String              @id @default(uuid()) @db.Uuid
+  organizationId  String              @db.Uuid
+  organization    Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// Per profile, never reused: what documents and reports name the device by.
+  number          Int
+  app             IntegrationProvider
+  name            String              @db.VarChar(60)
+  scopes          String[]
+  status          PartnerDeviceStatus
+  environment     ApiKeyEnvironment
+  /// HMAC of the pairing code under the session pepper; null once used or revoked.
+  codeDigest      String?             @unique @db.VarChar(64)
+  codeExpiresAt   DateTime
+  /// The token's public 8 characters, and the HMAC of the whole token.
+  prefix          String?             @unique @db.VarChar(8)
+  tokenHash       String?             @db.VarChar(64)
+  platform        String?             @db.VarChar(40)
+  appVersion      String?             @db.VarChar(40)
+  /// The owner who paired it; no foreign key (it outlives the person).
+  pairedByUserId  String              @db.Uuid
+  createdAt       DateTime
+  activatedAt     DateTime?
+  lastUsedAt      DateTime?
+  expiresAt       DateTime?
+  revokedAt       DateTime?
+  revokedReason   String?             @db.VarChar(40)
+  revokedByUserId String?             @db.Uuid
+
+  @@unique([organizationId, number])
+  @@map("partner_devices")
+}
+
 model ApiKey {
   id             String            @id @default(uuid()) @db.Uuid
   organizationId String            @db.Uuid
   organization   Organization      @relation(fields: [organizationId], references: [id])
+  /// MUT-1750 (ADR-518): the partner app this key belongs to.
+  provider       IntegrationProvider
   name           String
   environment    ApiKeyEnvironment
   /// The public 8-character segment of the key, used for lookup and masking.
@@ -702,7 +795,9 @@ model User {
   /// MUT-1112 (ADR-386): the person's latest answer to each person-scope consent.
   consentAnswers               ConsentAnswer[]
   /// MUT-2318 (ADR-724): every change of a consent that keeps a history (marketing_email), oldest first.
-  consentEvents                ConsentEvent[]
+  consentEvents                ConsentEvent[] @relation("ConsentOf")
+  /// MUT-2375: consents this person recorded for someone else.
+  recordedConsents ConsentEvent[] @relation("ConsentRecordedBy")
   /// MUT-1224 (ADR-441): the person's moments ledger (shown, answered, sent, opened, goal, suppressed).
   momentEvents                 MomentEvent[]
   notificationEvents           NotificationEvent[]
@@ -1192,6 +1287,11 @@ model Integration {
   externalTenantId    String
   displayName         String
   status              IntegrationStatus
+  /// MUT-1783: where the app hears of changes, and what signs the notices, sealed (platform/webhooks). Both or neither (CHECK).
+  webhookUrl            String?   @db.VarChar(2048)
+  webhookSecret         String?   @db.VarChar(255)
+  webhookPreviousSecret String?   @db.VarChar(255)
+  webhookPreviousUntil  DateTime?
   connectedByApiKeyId String?                @db.Uuid
   connectedAt         DateTime
   disconnectedAt      DateTime?
@@ -2257,6 +2357,8 @@ model ExpenseReceipt {
   uploadedBy         User?               @relation("ReceiptUploadedBy", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
   /// What the device's reader suggested (firm-books brief §6.1 `ReceiptSuggestion`); null when nothing was read.
   suggested          Json?
+  /// MUT-970: the category and customer a person set on a To-review receipt before reviewing it ({categoryId?, customerId?}).
+  draft              Json?
   /// What approval wrote into the expense; kept after an unlink, for the edit-rate figure.
   approved           Json?
   approvedAt         DateTime?
@@ -2736,6 +2838,8 @@ model EntitlementGrant {
   /// deleted. A trial always ends (CHECK).
   givenByUserId    String?          @db.Uuid
   givenBy          User?            @relation("TrialsGiven", fields: [givenByUserId], references: [id], onDelete: SetNull)
+  /// MUT-1275: a pilot's monthly document cap when higher than the plan's; only with `cohort` (CHECK).
+  documentsPerMonth Int?
   /// `admin` for the admin API and CLI; `migration:mut358` for the pre-billing backfill.
   grantedBy        String           @db.VarChar(64)
   createdAt        DateTime         @default(now())
@@ -3528,6 +3632,10 @@ model ExternalIdentity {
   user           User?               @relation(fields: [userId], references: [id], onDelete: Cascade)
   linkedAt       DateTime?
   removedAt      DateTime?
+  /// MUT-2375 (ADR-728): the marketing_email choice Malafat's screen recorded, held while the seat is pending; cleared once it is linked or removed.
+  marketingEmailOn        Boolean?
+  marketingEmailAskedAt   DateTime?
+  marketingEmailBySubject String?   @db.VarChar(255)
   createdAt      DateTime
   updatedAt      DateTime
 
@@ -3669,6 +3777,218 @@ enum AccountingTemplate {
 /// MUT-1164: a business profile's accounting-export settings, one row per profile (created on the first write). `version`
 /// is the If-Match of PUT /v1/profiles/{profileId}/accounting-export/card-map. `movementTypes` is { expense, document,
 /// creditNote } as the accountant's own codes.
+/// MUT-1280 (epic MUT-1277, ADR-564): the books row. No row: the profile posts nothing.
+model GlBooks {
+  organizationId String        @id @db.Uuid
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  status         GlBooksStatus
+  homeCurrency   String        @db.VarChar(3)
+  /// The dealer type whose template seeded the chart.
+  template       String        @db.VarChar(16)
+  activatedAt    DateTime?
+  createdAt      DateTime
+
+  @@map("gl_books")
+}
+
+/// MUT-1280: one account of the profile's chart. `systemRole` is unique per profile (partial index, migration SQL).
+model GlAccount {
+  id             String        @id @db.Uuid
+  organizationId String        @db.Uuid
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  code           String        @db.VarChar(12)
+  nameAr         String        @db.VarChar(120)
+  nameEn         String        @db.VarChar(120)
+  nameHe         String        @db.VarChar(120)
+  type           GlAccountType
+  parentId       String?       @db.Uuid
+  parent         GlAccount?    @relation("GlAccountParent", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  children       GlAccount[]   @relation("GlAccountParent")
+  form6111Code   String?       @db.VarChar(5)
+  systemRole     GlSystemRole?
+  allowManual    Boolean
+  archivedAt     DateTime?
+  version        Int           @default(1)
+  mappings       GlMapping[]
+  lines          GlLine[]
+
+  @@unique([organizationId, code])
+  @@map("gl_accounts")
+}
+
+/// MUT-1280: which account a record posts to (general-ledger.md T4). No foreign key to the source record.
+model GlMapping {
+  organizationId String        @db.Uuid
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  kind           GlMappingKind
+  key            String        @db.VarChar(128)
+  accountId      String        @db.Uuid
+  account        GlAccount     @relation(fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  version        Int           @default(1)
+
+  @@id([organizationId, kind, key])
+  @@map("gl_mappings")
+}
+
+/// MUT-1281 (epic MUT-1277, ADR-564): one journal entry. INSERT-only: triggers refuse UPDATE and DELETE unless the profile
+/// purge sets `app.gl_purge`; a deferred trigger refuses an entry whose debits and credits differ (migration SQL).
+model GlEntry {
+  id             String       @id @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// The calendar year of entryDate; `number` is gap-free within it (gl_entry_counters).
+  fiscalYear     Int
+  number         Int
+  entryDate      String       @db.VarChar(10)
+  kind           GlEntryKind
+  /// The record behind it (general-ledger/journal.ts SOURCE_TYPES); no foreign key: the entry outlives the record.
+  sourceType     String?      @db.VarChar(32)
+  sourceId       String?      @db.Uuid
+  sourceVersion  Int?
+  /// `<type>:<id>:<n>`, the record's nth posting.
+  sourceKey      String?      @db.VarChar(96)
+  /// Digest of what the posting rule proposed: the same proposal posts nothing.
+  fingerprint    String?      @db.VarChar(64)
+  reversalOfId   String?      @unique @db.Uuid
+  reversalOf     GlEntry?     @relation("GlEntryReversal", fields: [reversalOfId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reversedBy     GlEntry?     @relation("GlEntryReversal")
+  /// The issued document behind it, when there is one (no FK).
+  documentRef    String?      @db.Uuid
+  memo           String?      @db.VarChar(500)
+  actorType      GlActorType
+  /// The person who posted a manual entry; a plain id (PURGE_UNKEYED_USER_COLUMNS).
+  actorId        String?      @db.Uuid
+  partnerEventId String?      @db.Uuid
+  postedAt       DateTime
+  lines          GlLine[]
+  attachments    GlEntryAttachment[]
+
+  @@unique([organizationId, fiscalYear, number])
+  @@unique([organizationId, sourceKey])
+  @@index([organizationId, entryDate, number])
+  /// A record's entries (its live one: SOURCE with no reversal).
+  @@index([organizationId, sourceType, sourceId])
+  @@map("gl_entries")
+}
+
+/// MUT-1281: one line. Exactly one of debit and credit is above zero (CHECK), in the books' home currency; the original
+/// amount, currency and rate stay beside it. `entryDate` repeats the entry's for the reports' index.
+model GlLine {
+  id               String       @id @db.Uuid
+  entryId          String       @db.Uuid
+  entry            GlEntry      @relation(fields: [entryId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  organizationId   String       @db.Uuid
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  entryDate        String       @db.VarChar(10)
+  lineNo           Int
+  accountId        String       @db.Uuid
+  account          GlAccount    @relation(fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  debitMinor       BigInt
+  creditMinor      BigInt
+  originalMinor    BigInt
+  originalCurrency String       @db.VarChar(3)
+  rate             Decimal      @db.Decimal(18, 8)
+  /// ECB | BOI | document | record | stale; null in the home currency.
+  rateSource       String?      @db.VarChar(16)
+  rateDate         String?      @db.VarChar(10)
+  customerId       String?      @db.Uuid
+  vendorId         String?      @db.Uuid
+  projectId        String?      @db.Uuid
+  employeeId       String?      @db.Uuid
+  paymentAccountId String?      @db.Uuid
+  branchKey        String?      @db.VarChar(64)
+  deviceKey        String?      @db.VarChar(64)
+  memo             String?      @db.VarChar(500)
+
+  @@unique([entryId, lineNo])
+  @@index([organizationId, accountId, entryDate])
+  @@index([accountId])
+  @@map("gl_lines")
+}
+
+/// MUT-1286: a file linked to a hand-written entry. No FK to attachments: the entry outlives the file.
+model GlEntryAttachment {
+  entryId        String       @db.Uuid
+  entry          GlEntry      @relation(fields: [entryId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  attachmentId   String       @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@id([entryId, attachmentId])
+  @@index([organizationId])
+  @@map("gl_entry_attachments")
+}
+
+/// MUT-1281: the last entry number per profile and fiscal year; its row's lock keeps the numbers gap-free.
+model GlEntryCounter {
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  fiscalYear     Int
+  next           Int
+
+  @@id([organizationId, fiscalYear])
+  @@map("gl_entry_counters")
+}
+
+enum GlEntryKind {
+  SOURCE
+  REVERSAL
+  MANUAL
+  OPENING
+  YEAR_CLOSE
+  PARTNER
+}
+
+enum GlActorType {
+  USER
+  ACCOUNTANT
+  SYSTEM
+  PARTNER
+}
+
+enum GlBooksStatus {
+  REPLAYING
+  ACTIVE
+}
+
+enum GlAccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  INCOME
+  EXPENSE
+}
+
+enum GlSystemRole {
+  CUSTOMERS_CONTROL
+  SUPPLIERS_CONTROL
+  VAT_OUTPUT
+  VAT_INPUT
+  CASH
+  BANK_DEFAULT
+  CARD_CLEARING_DEFAULT
+  CHEQUES_IN_HAND
+  CHEQUES_ISSUED
+  WITHHOLDING_RECEIVABLE
+  INCOME_DEFAULT
+  INCOME_EXEMPT
+  EXPENSE_UNCATEGORISED
+  BAD_DEBTS
+  FX_DIFFERENCE
+  ROUNDING
+  RETAINED_EARNINGS
+  OPENING_BALANCES
+  SUSPENSE
+}
+
+enum GlMappingKind {
+  EXPENSE_CATEGORY
+  PAYMENT_ACCOUNT
+  INCOME_RATE
+  PAYMENT_METHOD
+  PARTNER_EVENT
+}
+
 model AccountingCardMap {
   organizationId   String              @id @db.Uuid
   organization     Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -4021,6 +4341,36 @@ model IssuedDocumentCounter {
   @@map("issued_document_counters")
 }
 
+/// MUT-1274: a day close (Z). Written once; a trigger refuses a change (like issued documents, kept 7 years with them).
+model IssuedDayClose {
+  id                String   @id @default(uuid()) @db.Uuid
+  organizationId    String   @db.Uuid
+  number            Int
+  businessDate      String   @db.VarChar(10)
+  closedAt          DateTime
+  closedByUserId    String   @db.Uuid
+  closedByDeviceId  String?  @db.Uuid
+  ranges            Json
+  totals            Json
+  cashCurrency      String   @db.VarChar(3)
+  openingFloatMinor BigInt?
+  countedCashMinor  BigInt?
+  expectedCashMinor BigInt
+  requestKey        String
+
+  @@unique([organizationId, number])
+  @@unique([organizationId, businessDate])
+  @@unique([organizationId, requestKey])
+  @@map("issued_day_closes")
+}
+
+model IssuedDayCloseCounter {
+  organizationId String @id @db.Uuid
+  next           Int
+
+  @@map("issued_day_close_counters")
+}
+
 model IssuedDocument {
   id                      String        @id @default(uuid()) @db.Uuid
   organizationId          String        @db.Uuid
@@ -4089,6 +4439,10 @@ model IssuedDocument {
   customerOrderRef        String?       @db.VarChar(40)
   /// MUT-2017 (ADR-673): the PDF carries an iQR (a QR with the document's own data). Decided at issue, never changed; false on every document before it, so a re-download prints as issued.
   hasIqr                  Boolean       @default(false)
+  /// MUT-1176: the partner device that issued it, as it was named then (no FK: the document outlives the device's row). All three or none.
+  deviceId                String?       @db.Uuid
+  deviceNumber            Int?
+  deviceName              String?       @db.VarChar(60)
   /// MUT-725 (ADR-513 d4): the matter (project) the document is for. No FK, like creditId (issued documents outlive nothing they name).
   projectId               String?       @db.Uuid
   /// MUT-667 (ADR-544): a document in a foreign currency carries its shekel equivalent, frozen at issue. All null on a
@@ -4115,6 +4469,8 @@ model IssuedDocument {
   papers                  Attachment[]
 
   @@index([organizationId, customerId, documentDate])
+  /// MUT-1176: a device's documents by time (MUT-1180's daily close).
+  @@index([organizationId, deviceId, issuedAt])
   @@index([organizationId, documentDate])
   @@index([originalId])
   /// MUT-660: what is due joins documents to their entries.
@@ -4653,6 +5009,14 @@ model PartnerEvent {
   entityId       String?             @db.Uuid
   createdAt      DateTime
   deliveredAt    DateTime?
+  /// MUT-1783: the sending to the app's registered address. `nextAttemptAt` null = nothing waits (never queued, sent, or given
+  /// up); a partial index on it is in the migration. `queuedAt` starts the 72 hours.
+  attempts       Int                 @default(0)
+  queuedAt       DateTime?
+  nextAttemptAt  DateTime?
+  deadAt         DateTime?
+  lastStatus     Int?
+  lastError      String?             @db.VarChar(200)
 
   @@index([provider, seq])
   @@index([organizationId])
@@ -5263,15 +5627,20 @@ model ConsentAnswer {
 /// Israel's Communications Law §30A): one row per change, written in the same transaction as the `consent_answers` row
 /// it produced. Never updated. Deleted with the person (cascade, and the purge).
 model ConsentEvent {
-  id        String        @id @default(uuid()) @db.Uuid
-  userId    String        @db.Uuid
-  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  consentId String        @db.VarChar(48)
-  version   Int
-  choice    ConsentChoice
-  source    String        @db.VarChar(16)
-  surface   String        @db.VarChar(16)
-  at        DateTime
+  id               String        @id @default(uuid()) @db.Uuid
+  userId           String        @db.Uuid
+  user             User          @relation("ConsentOf", fields: [userId], references: [id], onDelete: Cascade)
+  consentId        String        @db.VarChar(48)
+  version          Int
+  choice           ConsentChoice
+  source           String        @db.VarChar(16)
+  surface          String        @db.VarChar(16)
+  at               DateTime
+  /// MUT-2375 (ADR-728): who recorded it for the person; null when they answered themselves (or the recorder's account is gone).
+  recordedByUserId String?       @db.Uuid
+  recordedBy       User?         @relation("ConsentRecordedBy", fields: [recordedByUserId], references: [id], onDelete: SetNull)
+  /// MUT-2375: who recorded it in another system (the Malafat subject).
+  recordedByRef    String?       @db.VarChar(255)
 
   @@index([userId, consentId, at])
   @@map("consent_events")

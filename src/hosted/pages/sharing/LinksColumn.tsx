@@ -78,7 +78,7 @@ export function LinksColumn({ profile, query, onCreate }: { profile: HostedProfi
 
   const columns: Column<Shaped>[] = [
     {
-      key: 'period',
+      key: 'period', phone: 'title',
       header: t('hosted.sharing.links.cols.period'),
       cell: ({ row }) => (
         <span className="hp-sharing-link-period">
@@ -91,7 +91,7 @@ export function LinksColumn({ profile, query, onCreate }: { profile: HostedProfi
         </span>
       ),
     },
-    { key: 'ends', header: t('hosted.sharing.links.cols.ends'), cell: ({ row }) => (row.ended ? t(row.ended.key, row.ended.vars) : row.ends) },
+    { key: 'ends', phone: 'detail', header: t('hosted.sharing.links.cols.ends'), cell: ({ row }) => (row.ended ? t(row.ended.key, row.ended.vars) : row.ends) },
     { key: 'opened', header: t('hosted.sharing.links.cols.lastOpened'), cell: ({ row }) => row.lastOpened ?? MISSING },
     { key: 'viewers', header: t('hosted.sharing.links.cols.viewers'), numeric: true, cell: ({ row }) => <bdi>{row.viewers}</bdi> },
     {

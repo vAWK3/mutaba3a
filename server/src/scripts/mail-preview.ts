@@ -39,7 +39,7 @@ const PILOT_END_SAMPLE = (overrides: Partial<PilotEndMailVars> = {}): PilotEndMa
   offLink: 'https://app.example.com/mail-off?mail=pilot-end#sample',
   ...overrides,
 });
-const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
+export const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'finish-signup': { link: SAMPLE_LINK, validHours: 24 },
   'account-exists': { signInLink: SAMPLE_SIGN_IN, recoverLink: 'https://app.example.com/recover' },
   'reset-password': { link: SAMPLE_LINK, validHours: 1 },
@@ -78,9 +78,9 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'accountant-request': { officeName: 'Haddad & Co', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/p/sample?request=sample`, expiresOn: { year: 2026, month: 11, day: 20 }, newAccount: false },
   'quote-accepted': { quoteNumber: 'QT-0012', acceptedName: 'Rana Khoury', profileName: 'Sader Studio', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/p/sample/documents`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off?mail=document-notices#sample` },
   'accountant-accepted': { accountantName: 'Sami Haddad', profileName: 'Sader Studio', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/p/sample/profiles/sample/accountant`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off?mail=accountant-notices#sample` },
-  'accountant-unclaimed-digest': { waiting: 7, removingSoon: 2, deskLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/client-books` },
-  'vat-period-client': { businessName: 'Café Nour', period: { kind: 'BIMONTHLY', year: 2026, firstMonth: 9, lastMonth: 10 }, dueOn: { year: 2026, month: 11, day: 15 }, link: SAMPLE_SIGN_IN, reminder: false },
-  'vat-period-accountant-digest': { ended: 4, deskLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/client-books` },
+  'accountant-unclaimed-digest': { waiting: 7, removingSoon: 2, deskLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/client-books`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off?mail=accountant-notices#sample` },
+  'vat-period-client': { businessName: 'Café Nour', period: { kind: 'BIMONTHLY', year: 2026, firstMonth: 9, lastMonth: 10 }, dueOn: { year: 2026, month: 11, day: 15 }, link: SAMPLE_SIGN_IN, reminder: false, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off?mail=period-notices#sample` },
+  'vat-period-accountant-digest': { ended: 4, deskLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/client-books`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off?mail=accountant-notices#sample` },
   'receipt-sender-verify': { ownerName: 'Basel Sader', email: 'basel@studio.example', profileName: 'Sader Studio', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/verify-sender#t=sample`, hours: 72 },
   'pilot-end-d30': PILOT_END_SAMPLE({ offer: null }),
   'pilot-end-d14': PILOT_END_SAMPLE({ offer: null }),
@@ -136,7 +136,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'card-failed-reminder': { daysLeft: 6, readOnlyAfter: true, updateLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/?billing=true` },
 };
 /** MUT-469: templates with a second variant get a second preview, named `<id>-<variant>`. */
-const VARIANTS: ReadonlyArray<{ name: string; id: MailTemplateId; vars: TemplateVars[MailTemplateId] }> = [
+export const VARIANTS: ReadonlyArray<{ name: string; id: MailTemplateId; vars: TemplateVars[MailTemplateId] }> = [
   { name: 'welcome-approved', id: 'welcome', vars: { ...SAMPLE.welcome, variant: 'approved', signInLink: SAMPLE_SIGN_IN } },
   { name: 'welcome-card-trial', id: 'welcome', vars: { ...SAMPLE.welcome, trial: { plan: 'solo', endDate: { year: 2026, month: 12, day: 22 } } } },
 ];

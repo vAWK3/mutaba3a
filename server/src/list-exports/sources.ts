@@ -125,3 +125,41 @@ export const LIST_SOURCES: Record<ListName, ListSource> = {
     row: (i) => ({ name: text(i['name']), expenseCount: text(i['expenseCount']), lastOccurredOn: text(i['lastOccurredOn']) }),
   },
 };
+
+/** MUT-2386: the mark an undocumented row carries, in the glossary's words; only while "Show without document" is on. */
+const MARK_WORDS: Record<string, Record<Lang, string>> = {
+  TO_ISSUE: { en: 'To issue', ar: 'للإصدار', he: 'להפקה' },
+  TO_ATTACH: { en: 'To attach', ar: 'للإرفاق', he: 'לצירוף' },
+  WITHOUT_DOCUMENT: { en: 'Without document', ar: 'بلا مستند', he: 'ללא מסמך' },
+  NEEDS_RECEIPT: { en: 'Needs receipt', ar: 'ينقصها إيصال', he: 'חסרה קבלה' },
+  WITHOUT_RECEIPT: { en: 'Without receipt', ar: 'بلا إيصال', he: 'ללא קבלה' },
+};
+const mark = col('mark', 'Document', 'المستند', 'מסמך', 18);
+const markWord = (code: unknown, lang: Lang): string => MARK_WORDS[text(code)]?.[lang] ?? '';
+
+/**
+ * The two lists with the switch on (`filters.undocumented = with`). Income: the documents list's columns over
+ * `/v1/income/amounts`, an entry's amount under Total. Expenses: the same list without `receipt=with`, its undocumented
+ * rows marked (`backing.awaiting`, on a row no document backs).
+ */
+export const UNDOCUMENTED_SOURCES: Partial<Record<ListName, ListSource>> = {
+  documents: {
+    ...LIST_SOURCES.documents,
+    path: '/v1/income/amounts',
+    money: new Set([...LIST_SOURCES.documents.money]),
+    columns: [...LIST_SOURCES.documents.columns, mark],
+    row: (i, lookups, lang) =>
+      i['source'] === 'document'
+        ? { ...LIST_SOURCES.documents.row(i['document'] as Item, lookups, lang), mark: '' }
+        : { number: text(i['number']), docType: '', documentDate: text(i['date']), dueDate: text(i['dueDate']), customer: text(i['client']), currency: text(i['currency']), net: '', vat: '', gross: text(i['amount']), outstanding: text(i['left']), mark: markWord(i['mark'], lang) },
+  },
+  expenses: {
+    ...LIST_SOURCES.expenses,
+    columns: [...LIST_SOURCES.expenses.columns, mark],
+    row: (i, lookups, lang) => {
+      const backing = i['backing'] as { documents?: unknown[]; awaiting?: unknown } | undefined;
+      const undocumented = !!backing && (backing.documents ?? []).length === 0;
+      return { ...LIST_SOURCES.expenses.row(i, lookups, lang), mark: undocumented ? markWord(backing.awaiting, lang) : '' };
+    },
+  },
+};

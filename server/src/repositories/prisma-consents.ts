@@ -1,5 +1,5 @@
 import type { ConsentAnswer, ConsentCount, ConsentEvent, Prisma, PrismaClient } from '@prisma/client';
-import type { ConsentChoice, ConsentSource } from '../consent/rules.js';
+import { replacesAnswer, type ConsentChoice, type ConsentSource } from '../consent/rules.js';
 import type { ConsentSurface } from '../consent/catalog.js';
 import { byCountKey } from './memory-consents.js';
 import type { ConsentAnswerRecord, ConsentCountRecord, ConsentEventRecord, ConsentEventSurface, ConsentRepository } from './ports.js';
@@ -32,6 +32,8 @@ const toConsentEvent = (row: ConsentEvent): ConsentEventRecord => ({
   source: row.source as ConsentSource,
   surface: row.surface as ConsentEventSurface,
   at: row.at,
+  ...(row.recordedByUserId ? { recordedByUserId: row.recordedByUserId } : {}),
+  ...(row.recordedByRef ? { recordedByRef: row.recordedByRef } : {}),
 });
 
 /**
@@ -43,10 +45,10 @@ export async function recordConsentChangeTx(tx: Prisma.TransactionClient, change
   const [locked] = await tx.$queryRaw<ConsentAnswer[]>`
     SELECT * FROM "consent_answers" WHERE "userId" = ${change.userId}::uuid AND "consentId" = ${change.consentId} FOR UPDATE`;
   const existing = locked ? toConsentAnswer(locked) : null;
-  if (existing && existing.version === change.version && existing.choice === change.choice) return { answer: existing, changed: false };
+  if (existing && !replacesAnswer(existing, change)) return { answer: existing, changed: false };
   const row = { version: change.version, choice: fromChoice(change.choice), source: change.source, surface: change.surface, answeredAt: change.at };
   await tx.consentAnswer.upsert({ where: { userId_consentId: { userId: change.userId, consentId: change.consentId } }, create: { userId: change.userId, consentId: change.consentId, ...row }, update: row });
-  await tx.consentEvent.create({ data: { userId: change.userId, consentId: change.consentId, version: change.version, choice: fromChoice(change.choice), source: change.source, surface: change.surface, at: change.at } });
+  await tx.consentEvent.create({ data: { userId: change.userId, consentId: change.consentId, version: change.version, choice: fromChoice(change.choice), source: change.source, surface: change.surface, at: change.at, recordedByUserId: change.recordedByUserId ?? null, recordedByRef: change.recordedByRef ?? null } });
   return { answer: { userId: change.userId, consentId: change.consentId, version: change.version, choice: change.choice, source: change.source, surface: change.surface, answeredAt: change.at }, changed: true };
 }
 

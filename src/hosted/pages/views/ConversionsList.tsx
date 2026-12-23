@@ -74,9 +74,9 @@ export function ConversionsList({ filters, setFilters }: ConversionsListProps) {
 
   const columns = useMemo<Column<ConversionRow>[]>(
     () => [
-      { key: 'date', header: t('hosted.conversions.columns.date'), cell: (r) => r.date },
-      { key: 'from', header: t('hosted.conversions.columns.from'), numeric: true, cell: (r) => <DecimalAmount value={r.fromAmount} currency={r.fromCurrency} /> },
-      { key: 'to', header: t('hosted.conversions.columns.to'), numeric: true, cell: (r) => <DecimalAmount value={r.toAmount} currency={r.toCurrency} /> },
+      { key: 'date', phone: 'detail', header: t('hosted.conversions.columns.date'), cell: (r) => r.date },
+      { key: 'from', phone: 'title', header: t('hosted.conversions.columns.from'), numeric: true, cell: (r) => <DecimalAmount value={r.fromAmount} currency={r.fromCurrency} /> },
+      { key: 'to', phone: 'amount', header: t('hosted.conversions.columns.to'), numeric: true, cell: (r) => <DecimalAmount value={r.toAmount} currency={r.toCurrency} /> },
       { key: 'notes', header: t('hosted.conversions.columns.notes'), cell: (r) => r.notes },
     ],
     [t],

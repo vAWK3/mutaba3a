@@ -94,4 +94,12 @@ describe('New profile row by plan', () => {
     expect(dialog).toHaveTextContent('3 من 3 ملفات تجارية');
     expect(within(dialog).getByTestId('new-profile-change-plan')).toHaveTextContent('تغيير برنامج الاشتراك');
   });
+
+  it('MUT-896: a paused plan says until when, not that the plan ended', async () => {
+    const paused = { state: 'READ_ONLY' as const, source: 'STRIPE' as const, paused: true, until: '2027-01-10T00:00:00.000Z' };
+    const base = me([studio, { ...home, billing: paused }], 'en');
+    const { user } = open({ ...base, billingStanding: 'read-only' });
+    const row = within(await sheetOf(user)).getByRole('button', { name: /New profile/ });
+    expect(row).toHaveTextContent(/Paused until .+\. No new profiles before then\./);
+  });
 });

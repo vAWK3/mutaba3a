@@ -1,0 +1,150 @@
+import { randomUUID } from 'node:crypto';
+import type { Prisma, PrismaClient } from '@prisma/client';
+import type { JournalTx } from '../general-ledger/engine.js';
+import { isLinkableFileKind, type ManualJournalTx } from '../general-ledger/manual.js';
+import type { ReportFilter, ReportLine } from '../general-ledger/reports.js';
+import { rateFor } from '../general-ledger/fx.js';
+import { DIMENSION_KEYS, type EntryCursor, type EntryFilter, type EntryPage, type GlEntry, type GlEntryView, type GlLine } from '../general-ledger/journal.js';
+
+type Tx = Prisma.TransactionClient;
+
+const WITH_LINES = { lines: { orderBy: { lineNo: 'asc' } } } as const satisfies Prisma.GlEntryInclude;
+const VIEW = { ...WITH_LINES, reversedBy: { select: { id: true } }, attachments: { select: { attachmentId: true }, orderBy: { attachmentId: 'asc' } } } as const satisfies Prisma.GlEntryInclude;
+
+type EntryRow = Prisma.GlEntryGetPayload<{ include: typeof WITH_LINES }>;
+
+const LINE_KEYS = ['lineNo', 'accountId', 'debitMinor', 'creditMinor', 'originalMinor', 'originalCurrency', 'rateSource', 'rateDate', ...DIMENSION_KEYS, 'memo'] as const satisfies readonly (keyof GlLine)[];
+const toLine = (row: EntryRow['lines'][number]): GlLine => ({ ...(Object.fromEntries(LINE_KEYS.map((key) => [key, row[key]])) as Omit<GlLine, 'rate'>), rate: row.rate.toFixed(8) });
+const toEntry = ({ lines, ...row }: EntryRow): GlEntry => ({ ...row, lines: lines.map(toLine) });
+const toView = ({ reversedBy, attachments, ...row }: Prisma.GlEntryGetPayload<{ include: typeof VIEW }>): GlEntryView => ({ ...toEntry(row), reversedById: reversedBy?.id ?? null, attachmentIds: attachments.map((a) => a.attachmentId) });
+
+/** The books row: a posting's lock, and a month close's (after the organization's). Nothing to lock on a profile with no books. */
+export async function lockBooks(tx: Tx, organizationId: string): Promise<void> {
+  await tx.$queryRaw`SELECT "organizationId" FROM gl_books WHERE "organizationId" = ${organizationId}::uuid FOR UPDATE`;
+}
+
+/** MUT-1281: the journal on one Postgres transaction (engine.ts `JournalTx`). The books row is read once per transaction. */
+export function prismaJournalTx(tx: Tx): JournalTx {
+  const books = new Map<string, ReturnType<JournalTx['books']>>();
+  const charts = new Map<string, ReturnType<JournalTx['chart']>>();
+  const once = <T>(cache: Map<string, Promise<T>>, key: string, read: () => Promise<T>) => {
+    const hit = cache.get(key) ?? read();
+    cache.set(key, hit);
+    return hit;
+  };
+  return {
+    books: (organizationId) => once(books, organizationId, () => tx.glBooks.findUnique({ where: { organizationId } })),
+    async lock(organizationId) {
+      // One posting at a time per profile, so the live entry read next is the last one. A month close takes this row too, so
+      // the watermark is a plain read: a write holding its records must not wait for the organization's row, which others
+      // take before those records.
+      await lockBooks(tx, organizationId);
+      const [row] = await tx.$queryRaw<Array<{ closedThroughMonth: string | null; timezone: string }>>`SELECT "closedThroughMonth", "timezone" FROM organizations WHERE id = ${organizationId}::uuid`;
+      if (!row) throw new Error('general ledger: no such profile');
+      return row;
+    },
+    chart: (organizationId) =>
+      once(charts, organizationId, async () => ({
+        accounts: await tx.glAccount.findMany({ where: { organizationId } }),
+        mappings: await tx.glMapping.findMany({ where: { organizationId } }),
+      })),
+    async liveEntry(organizationId, { type, id }) {
+      const row = await tx.glEntry.findFirst({ where: { organizationId, sourceType: type, sourceId: id, kind: 'SOURCE', reversedBy: { is: null } }, include: WITH_LINES });
+      return row ? toEntry(row) : null;
+    },
+    async liveEntries(organizationId) {
+      const rows = await tx.glEntry.findMany({ where: { organizationId, sourceType: { not: null }, kind: 'SOURCE', reversedBy: { is: null } }, include: WITH_LINES });
+      return rows.map(toEntry);
+    },
+    async originalTotals(organizationId, accountIds) {
+      const side = (where: Prisma.GlLineWhereInput) => tx.glLine.groupBy({ by: ['accountId', 'originalCurrency'], where: { organizationId, accountId: { in: [...accountIds] }, ...where }, _sum: { originalMinor: true } });
+      const [debits, credits] = [await side({ debitMinor: { gt: 0 } }), await side({ creditMinor: { gt: 0 } })];
+      return [
+        ...debits.map((r) => ({ accountId: r.accountId, currency: r.originalCurrency, debitMinorOriginal: r._sum.originalMinor ?? 0n, creditMinorOriginal: 0n })),
+        ...credits.map((r) => ({ accountId: r.accountId, currency: r.originalCurrency, debitMinorOriginal: 0n, creditMinorOriginal: r._sum.originalMinor ?? 0n })),
+      ];
+    },
+    postings: (organizationId, { type, id }) => tx.glEntry.count({ where: { organizationId, sourceType: type, sourceId: id, kind: 'SOURCE' } }),
+    async insert({ lines, ...draft }) {
+      const { organizationId, entryDate } = draft;
+      const fiscalYear = Number(entryDate.slice(0, 4));
+      const { next: number } = await tx.glEntryCounter.upsert({
+        where: { organizationId_fiscalYear: { organizationId, fiscalYear } },
+        create: { organizationId, fiscalYear, next: 1 },
+        update: { next: { increment: 1 } },
+      });
+      const entry = { ...draft, fiscalYear, number };
+      await tx.glEntry.create({ data: entry });
+      await tx.glLine.createMany({ data: lines.map((line) => ({ ...line, id: randomUUID(), entryId: entry.id, organizationId, entryDate })) });
+      return { ...entry, lines };
+    },
+    async rate(from, home, date) {
+      const nearest = async <T>(find: (where: { lte: string } | { gt: string }, order: 'asc' | 'desc') => Promise<T | null>) => (await find({ lte: date }, 'desc')) ?? find({ gt: date }, 'asc');
+      const usd = await nearest((day, order) => tx.fxDailyRate.findFirst({ where: { base: 'EUR', quote: 'USD', date: day }, orderBy: { date: order } }));
+      const ils = usd && (await tx.fxDailyRate.findUnique({ where: { date_base_quote: { date: usd.date, base: 'EUR', quote: 'ILS' } } }));
+      const boi = home === 'ILS' ? await nearest((day, order) => tx.representativeRate.findFirst({ where: { currency: from, publishedOn: day }, orderBy: { publishedOn: order } })) : null;
+      return rateFor(
+        { ecb: usd && ils ? { publishedOn: usd.publishedOn, usd: usd.rate.toFixed(8), ils: ils.rate.toFixed(8) } : null, boi: boi ? { publishedOn: boi.publishedOn, rate: boi.rate.toFixed(8) } : null },
+        from, home, date,
+      );
+    },
+  };
+}
+
+const beforeCursor = (cursor: EntryCursor): Prisma.GlEntryWhereInput => ({ OR: [{ entryDate: { lt: cursor.entryDate } }, { entryDate: cursor.entryDate, number: { lt: cursor.number } }] });
+
+export async function listGlEntries(db: PrismaClient, organizationId: string, filter: EntryFilter, page: { limit: number; cursor: EntryCursor | null }): Promise<EntryPage> {
+  const rows = await db.glEntry.findMany({
+    where: {
+      organizationId,
+      ...(filter.from || filter.to ? { entryDate: { ...(filter.from ? { gte: filter.from } : {}), ...(filter.to ? { lte: filter.to } : {}) } } : {}),
+      ...(filter.kind ? { kind: filter.kind } : {}),
+      ...(filter.sourceType ? { sourceType: filter.sourceType } : {}),
+      ...(filter.accountId ? { lines: { some: { accountId: filter.accountId } } } : {}),
+      ...(page.cursor ? { AND: [beforeCursor(page.cursor)] } : {}),
+    },
+    orderBy: [{ entryDate: 'desc' }, { number: 'desc' }],
+    take: page.limit + 1,
+    include: VIEW,
+  });
+  const items = rows.slice(0, page.limit).map(toView);
+  const last = items.at(-1);
+  return { items, nextCursor: rows.length > page.limit && last ? { entryDate: last.entryDate, number: last.number } : null };
+}
+
+export async function getGlEntry(db: PrismaClient, organizationId: string, id: string): Promise<GlEntryView | null> {
+  const row = await db.glEntry.findFirst({ where: { id, organizationId }, include: VIEW });
+  return row ? toView(row) : null;
+}
+
+/** MUT-1286: what a hand-written entry reads and writes on the same transaction. */
+export function prismaManualTx(tx: Tx): ManualJournalTx {
+  return {
+    ...prismaJournalTx(tx),
+    async entry(organizationId, id) {
+      const row = await tx.glEntry.findFirst({ where: { id, organizationId }, include: VIEW });
+      return row ? toView(row) : null;
+    },
+    async ownIds(organizationId, dimension, ids) {
+      const args = { where: { organizationId, id: { in: [...ids] } }, select: { id: true } };
+      const rows = await { customerId: () => tx.customer.findMany(args), vendorId: () => tx.vendor.findMany(args), projectId: () => tx.project.findMany(args), paymentAccountId: () => tx.paymentAccount.findMany(args) }[dimension]();
+      return new Set(rows.map((r) => r.id));
+    },
+    async linkableAttachments(organizationId, ids) {
+      const rows = await tx.attachment.findMany({ where: { organizationId, id: { in: [...ids] }, status: 'READY', deletedAt: null }, select: { id: true, kind: true } });
+      return new Set(rows.filter((r) => isLinkableFileKind(r.kind)).map((r) => r.id));
+    },
+    async linkAttachments(organizationId, entryId, ids) {
+      await tx.glEntryAttachment.createMany({ data: ids.map((attachmentId) => ({ entryId, attachmentId, organizationId })) });
+    },
+  };
+}
+
+/** MUT-1287: read through (organizationId, accountId, entryDate); the reports add the lines up. */
+export async function glReportLines(db: PrismaClient, organizationId: string, { to, dimension }: ReportFilter): Promise<ReportLine[]> {
+  const rows = await db.glLine.findMany({
+    where: { organizationId, entryDate: { lte: to }, ...(dimension ? { [dimension.key]: dimension.value } : {}) },
+    select: { entryId: true, entryDate: true, lineNo: true, accountId: true, debitMinor: true, creditMinor: true, memo: true, entry: { select: { number: true, kind: true, memo: true, sourceType: true, sourceId: true } } },
+  });
+  return rows.map(({ entry, memo, ...line }) => ({ ...line, number: entry.number, kind: entry.kind, memo: memo ?? entry.memo, source: entry.sourceType && entry.sourceId ? { type: entry.sourceType, id: entry.sourceId } : null }));
+}

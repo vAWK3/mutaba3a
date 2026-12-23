@@ -20,8 +20,8 @@ export function ClientMatters({ rows, onOpen }: { rows: MatterMoneyRow[]; onOpen
   const { t } = useLanguage();
   const columns = useMemo<Column<MatterMoneyRow>[]>(
     () => [
-      { key: 'matter', header: t('hosted.client.matterColumns.matter'), cell: (r) => <span dir="auto">{r.name}</span> },
-      { key: 'outstanding', header: t('hosted.client.matterColumns.outstanding'), numeric: true, cell: (r) => <DecimalAmount value={r.outstanding} currency={r.currency} /> },
+      { key: 'matter', phone: 'title', header: t('hosted.client.matterColumns.matter'), cell: (r) => <span dir="auto">{r.name}</span> },
+      { key: 'outstanding', phone: 'amount', header: t('hosted.client.matterColumns.outstanding'), numeric: true, cell: (r) => <DecimalAmount value={r.outstanding} currency={r.currency} /> },
       { key: 'paid', header: t('hosted.client.matterColumns.paid'), numeric: true, cell: (r) => <DecimalAmount value={r.paid} currency={r.currency} /> },
     ],
     [t],

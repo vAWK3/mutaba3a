@@ -1,4 +1,36 @@
 {
+  "0.22.1": {
+    "en": [
+      "Sign in starts with your email, then an email code, a passkey or a password.",
+      "Signing up asks you to agree to the Terms of service and lets you choose marketing emails.",
+      "Collections: a Reminders to send card on Home, a chase card for each customer who owes, and a collection file you can download.",
+      "Show without document on Income and Expenses lists entries that have no document.",
+      "Improvements and fixes."
+    ],
+    "ar": [
+      "يبدأ تسجيل الدخول ببريدك الإلكتروني، ثم رمز عبر البريد الإلكتروني أو مفتاح المرور أو كلمة المرور.",
+      "عند إنشاء حساب توافق على شروط الخدمة، وتختار إن شئت الرسائل التسويقية بالبريد الإلكتروني.",
+      "التحصيل: بطاقة «تذكيرات للإرسال» في الرئيسية، وبطاقة مطالبة لكل زبون عليه مستحقات، وملف تحصيل تنزّله.",
+      "«إظهار ما بلا مستند» في الدخل والمصروفات يعرض القيود التي لا مستند لها.",
+      "تحسينات وإصلاحات."
+    ]
+  },
+  "0.22.0": {
+    "en": [
+      "Sign in starts with your email, then an email code, a passkey or a password.",
+      "Signing up asks you to agree to the Terms of service and lets you choose marketing emails.",
+      "Collections: a Reminders to send card on Home, a chase card for each customer who owes, and a collection file you can download.",
+      "Show without document on Income and Expenses lists entries that have no document.",
+      "Improvements and fixes."
+    ],
+    "ar": [
+      "يبدأ تسجيل الدخول ببريدك الإلكتروني، ثم رمز عبر البريد الإلكتروني أو مفتاح المرور أو كلمة المرور.",
+      "عند إنشاء حساب توافق على شروط الخدمة، وتختار إن شئت الرسائل التسويقية بالبريد الإلكتروني.",
+      "التحصيل: بطاقة «تذكيرات للإرسال» في الرئيسية، وبطاقة مطالبة لكل زبون عليه مستحقات، وملف تحصيل تنزّله.",
+      "«إظهار ما بلا مستند» في الدخل والمصروفات يعرض القيود التي لا مستند لها.",
+      "تحسينات وإصلاحات."
+    ]
+  },
   "0.21.1": {
     "en": [
       "A new home page with free calculators and answers to common questions, and a Hebrew version of the home page."

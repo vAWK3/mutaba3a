@@ -1,10 +1,12 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { bodyLimit } from 'hono/body-limit';
+import type { DelegatedVia } from '../auth/delegation.js';
 import type { Context } from 'hono';
 import { assertPartnerStepUp } from '../auth/malafat-step-up-gate.js';
 import { partnerBearer, type AppEnv, type PartnerBearerOptions } from '../auth/middleware.js';
-import { partnerHoldsScope, type KeyScope } from '../auth/scopes.js';
+import type { KeyScope } from '../auth/scopes.js';
+import { partnerMayHold } from '../platform/partner-apps.js';
 import { partnerBusinessIdentityOf } from '../business-identity/read.js';
 import { BRAND_IMAGE_SLOTS, brandImageOf, partnerBrandOf } from '../business-brand/partner.js';
 import { BusinessIdentityInputSchema, PartnerBusinessIdentitySchema, PartnerBusinessIdentityWrittenSchema, PartnerEventListQuerySchema, PartnerEventPageSchema } from '../business-identity/schemas.js';
@@ -54,7 +56,7 @@ const digest = (value: string) => createHash('sha256').update(value, 'utf8').dig
 const notFound = () => new ApiError('NOT_FOUND', 'Not found');
 
 /** Who is calling, once checked: the app itself, a profile's org key, or a person through the app. */
-type Caller = { kind: 'service' } | { kind: 'apiKey'; organizationId: string; scopes: readonly string[] } | { kind: 'delegated'; userId: string; via: { clientId: string; grantId: string; tenantId: string; organizationId: string } };
+type Caller = { kind: 'service' } | { kind: 'apiKey'; organizationId: string; scopes: readonly string[] } | { kind: 'delegated'; userId: string; via: DelegatedVia };
 
 export interface PartnerBusinessIdentityOptions {
   store: LedgerStore;
@@ -97,6 +99,8 @@ export function partnerBusinessIdentityRoutes(options: PartnerBusinessIdentityOp
       if (integration?.status !== 'CONNECTED' || integration.externalTenantId !== via.tenantId) throw notFound();
       return { kind: 'delegated', userId: bearer.identity.user.id, via };
     }
+    // MUT-1750: a key opens its own app's door only.
+    if (bearer?.kind === 'apiKey' && bearer.auth.apiKey.provider !== provider) throw notFound();
     if (bearer?.kind === 'apiKey') return { kind: 'apiKey', organizationId: bearer.auth.organization.id, scopes: bearer.auth.apiKey.scopes };
     if (service) return { kind: 'service' };
     throw new ApiError('UNAUTHENTICATED', 'Send the app’s X-Service-Token, an API key or the person’s delegated token');
@@ -109,7 +113,7 @@ export function partnerBusinessIdentityRoutes(options: PartnerBusinessIdentityOp
     if (!(await connectedProfile(store, provider, profileId))) throw notFound();
     const organization = await store.organizations.getById(profileId);
     if (!organization || !isBusinessProfile(organization)) throw notFound();
-    const granted = caller.kind === 'apiKey' ? caller.scopes.includes(scope) : partnerHoldsScope(provider, scope);
+    const granted = caller.kind === 'apiKey' ? caller.scopes.includes(scope) : partnerMayHold(provider, caller.kind, scope);
     if (!granted) throw new ApiError('INSUFFICIENT_SCOPE', `This operation requires the "${scope}" scope`, { required: scope });
     return organization;
   }
@@ -337,7 +341,7 @@ export function partnerBusinessIdentityRoutes(options: PartnerBusinessIdentityOp
     async (c) => {
       assertOn(c);
       const { provider } = c.req.valid('param');
-      if (!partnerHoldsScope(provider, 'business:read')) throw new ApiError('INSUFFICIENT_SCOPE', 'This operation requires the "business:read" scope', { required: 'business:read' });
+      if (!partnerMayHold(provider, 'service', 'business:read')) throw new ApiError('INSUFFICIENT_SCOPE', 'This operation requires the "business:read" scope', { required: 'business:read' });
       const { after, limit } = c.req.valid('query');
       const rows = await store.partnerEvents.feed(provider, { afterSeq: after, limit, at: c.get('now')() });
       const items = rows.map((r) => ({ seq: r.seq, type: r.type, profileId: r.organizationId, entityId: r.entityId, version: r.version, occurredAt: r.createdAt.toISOString() }));

@@ -14,6 +14,7 @@ import { ProfileBanner } from '../../components/ProfileBanner';
 import { ACCOUNTANT_CUSTOMERS_KEY, useAccountantCustomers, useCreateCustomer, useReissueLink } from '../../data/accountantCustomersQueries';
 import { trackPortal } from '../../analytics/portalAnalytics';
 import { formatDay } from '../../format/dates';
+import { ClientMarketingRow } from './ClientMarketingRow';
 import { TrialFields } from './DeskTrial';
 import { checkTrial, initialTrial, trialRequestOf, type TrialFieldError, type TrialValue } from './trialForm';
 import { useAttemptKey } from '../../data/attemptKey';
@@ -60,6 +61,8 @@ export function AddCustomerDrawer({ onClose }: { onClose: () => void }) {
   const [trial, setTrial] = useState<TrialValue | null>(null);
   const [trialError, setTrialError] = useState<TrialFieldError>(null);
   const trialValue = policy ? (trial ?? initialTrial(policy)) : null;
+  // MUT-2337 (ADR-728): off until the accountant records that the customer agreed.
+  const [marketing, setMarketing] = useState(false);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const codeLabelId = useId();
   // Synchronous: two quick clicks both pass validation before the mutation reports pending.
@@ -98,6 +101,7 @@ export function AddCustomerDrawer({ onClose }: { onClose: () => void }) {
       timezone: place.timezone,
       locale: values.locale,
       ...(policy && withTrial && withTrial.on ? { trial: trialRequestOf(policy, withTrial) } : {}),
+      ...(marketing ? { marketingEmail: true } : {}),
     };
     try {
       const answer = await create.mutateAsync({ body, idempotencyKey: attempt.keyFor(body) });
@@ -295,6 +299,7 @@ export function AddCustomerDrawer({ onClose }: { onClose: () => void }) {
           />
         )}
         {desk.isPending && <div className="hp-skeleton hp-desk-trial-skeleton" aria-hidden="true" />}
+        <ClientMarketingRow checked={marketing} onChange={setMarketing} />
       </form>
     </Drawer>
   );

@@ -39,12 +39,14 @@ import { posthogReceiptAiEvents } from './receipts/ai/posthog-events.js';
 import { posthogAiLimitEvents } from './receipts/ai/limit-reached.js';
 import { posthogCardTrialMailEvents, posthogTrialEvents } from './billing/trial-events.js';
 import { posthogForm101Events } from './payroll/form101/events.js';
-import { posthogServerEvents } from './analytics/server-events.js';
+import { loggedServerEvents, posthogServerEvents } from './analytics/server-events.js';
 import { Form101Sealer } from './payroll/form101/seal.js';
 import { trustAnchorsFrom } from './payroll/form101/signer.js';
 import { limiterFor, useSharedRateLimits } from './rate-limit.js';
 import { createSharedRateLimits } from './rate-limit-shared.js';
 import { createUpstashWindowStore } from './rate-limit-upstash.js';
+import { reportPosted } from './general-ledger/events.js';
+import { prismaPosting } from './repositories/prisma-gl-posting.js';
 import { PrismaLedgerStore } from './repositories/prisma.js';
 import { GcsAttachmentStorage } from './attachments/storage.js';
 import { runSweep } from './attachments/scan/scan-sweep.js';
@@ -105,9 +107,13 @@ const reporter = createSentryReporter({
   environment: config.SENTRY_ENVIRONMENT,
   release: apiRelease(serverPackageVersion(), config.SERVICE_VERSION),
 });
+const posthogKey = config.POSTHOG_PROJECT_KEY;
+const posthogEnabled = serverPostHogEnabled({ runtimeEnv: config.NODE_ENV, flag: parseTelemetryFlag(POSTHOG_ENABLED_FLAG, config.POSTHOG_ENABLED), key: posthogKey });
+const serverEvents = posthogEnabled && posthogKey ? posthogServerEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) : loggedServerEvents(logger);
 // MUT-731 (ADR-284): STARTER_PLAN is the store's, so every entitlement reader (routes and jobs) resolves the same way.
 // MUT-1102 (ADR-388): PILOT_END likewise, so the pilot grace resolves the same in every reader.
-const store = PrismaLedgerStore.connect(config.DATABASE_URL, { starterPlan: config.STARTER_PLAN, pilotEnd: config.PILOT_END, paidBusinessCaps: config.PAID_BUSINESS_CAPS, paidHardCaps: config.PAID_HARD_CAPS, onPlanLimitsError: (error) => logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'plan limits could not be read; serving the last good rows or the code values') });
+// MUT-1282 (epic MUT-1277): with GENERAL_LEDGER on, every money write posts to the profile's books; off, the store is as before.
+const store = PrismaLedgerStore.connect(config.DATABASE_URL, { starterPlan: config.STARTER_PLAN, pilotEnd: config.PILOT_END, paidBusinessCaps: config.PAID_BUSINESS_CAPS, paidHardCaps: config.PAID_HARD_CAPS, onPlanLimitsError: (error) => logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'plan limits could not be read; serving the last good rows or the code values'), ...(config.GENERAL_LEDGER ? { posting: prismaPosting, postWrites: { onPosted: (_organizationId, result) => reportPosted(result, serverEvents, logger) } } : {}) });
 // MUT-872 (ADR-550): every budget below is counted in Upstash when it is configured (always, on production and staging),
 // so the limits hold across Cloud Run instances; it is installed before the first limiter is built.
 /** BAR-66/BAR-69: the membership cache in Upstash when configured (shared by every instance), this process as the fallback. */
@@ -353,8 +359,6 @@ const pushService = config.FCM_PROJECT_ID
   ? createPushService({ store, sender: new FcmPushSender({ projectId: config.FCM_PROJECT_ID, account: config.FCM_SERVICE_ACCOUNT_JSON ? parseServiceAccount(config.FCM_SERVICE_ACCOUNT_JSON) : undefined }), logger })
   : DISABLED_PUSH;
 // MUT-1018 (ADR-236): `receipt_ai_read` reaches PostHog only from a production API (POSTHOG_ENABLED overrides); otherwise a log line.
-const posthogKey = config.POSTHOG_PROJECT_KEY;
-const posthogEnabled = serverPostHogEnabled({ runtimeEnv: config.NODE_ENV, flag: parseTelemetryFlag(POSTHOG_ENABLED_FLAG, config.POSTHOG_ENABLED), key: posthogKey });
 const app = createApp({
   store,
   logger,
@@ -366,7 +370,7 @@ const app = createApp({
   ...(posthogEnabled && posthogKey ? { trialEvents: posthogTrialEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   // MUT-1356: card_trial_mail_sent, behind the same telemetry gate.
   // MUT-1902: the employee's Form 101 events, behind the same gate.
-  ...(posthogEnabled && posthogKey ? { serverEvents: posthogServerEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
+  serverEvents,
   ...(posthogEnabled && posthogKey ? { form101Events: posthogForm101Events({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   ...(posthogEnabled && posthogKey ? { cardTrialMailEvents: posthogCardTrialMailEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   rateLimiter,
@@ -498,6 +502,8 @@ const app = createApp({
   supplierCredits: config.SUPPLIER_CREDITS,
   // MUT-1164 (epic MUT-1162): the accounting-software export, dark unless ACCOUNTING_EXPORT.
   accountingExport: config.ACCOUNTING_EXPORT,
+  // MUT-1280 (epic MUT-1277): the general ledger, dark unless GENERAL_LEDGER.
+  generalLedger: config.GENERAL_LEDGER ? {} : undefined,
   // MUT-1795 (ADR-635): the VAT at risk and Books check R17, dark unless VAT_AT_RISK_ENABLED.
   vatAtRisk: config.VAT_AT_RISK_ENABLED,
   // MUT-1804 (ADR-636): Books check R18–R21 and the scoped run on filing, dark unless BOOKS_RECONCILE_ENABLED.
@@ -532,7 +538,7 @@ const app = createApp({
   iqrReader: config.IQR_READER,
   // MUT-2274 (epic MUT-2005): dark unless HOW_TO_PAY, or the owner's `how_to_pay` grant.
   howToPay: config.HOW_TO_PAY,
-  // MUT-2322 (epic MUT-2321): dark unless COLLECTIONS (production refuses it until MUT-2326's review, config.ts).
+  // MUT-2322 (epic MUT-2321): dark unless COLLECTIONS (production refuses an unapproved country, config.ts, MUT-2326).
   collections: config.COLLECTIONS,
   // MUT-2314 (epic MUT-2310, ADR-726): the phone's one current profile, dark unless ONE_PROFILE.
   oneProfile: config.ONE_PROFILE,
@@ -645,7 +651,15 @@ const app = createApp({
   // MUT-525 (D12, R6): offers.json, or the QA run's own coupon on a test server.
   offers: offersFor({ launch: config.BILLING_OFFER_COUPON_ID, stay: config.BILLING_STAY_COUPON_ID, pilot: config.BILLING_PILOT_COUPON_ID, comeback: config.BILLING_COMEBACK_COUPON_ID_ILS && config.BILLING_COMEBACK_COUPON_ID_USD ? { ILS: config.BILLING_COMEBACK_COUPON_ID_ILS, USD: config.BILLING_COMEBACK_COUPON_ID_USD } : undefined }),
   jobToken: config.MUTABA3A_JOB_TOKEN ?? null,
-  partnerServiceTokens: { ...(config.MTHOOL_SERVICE_TOKEN ? { MTHOOL: config.MTHOOL_SERVICE_TOKEN } : {}), ...(config.MALAFAT_SERVICE_TOKEN ? { MALAFAT: config.MALAFAT_SERVICE_TOKEN } : {}) },
+  partnerServiceTokens: { ...(config.MTHOOL_SERVICE_TOKEN ? { MTHOOL: config.MTHOOL_SERVICE_TOKEN } : {}), ...(config.MALAFAT_SERVICE_TOKEN ? { MALAFAT: config.MALAFAT_SERVICE_TOKEN } : {}), ...(config.SONDOK_SERVICE_TOKEN ? { SONDOK: config.SONDOK_SERVICE_TOKEN } : {}) },
+  // MUT-1750 (epic MUT-1747): Sondok may be connected; dark unless PARTNER_APPS.
+  partnerApps: config.PARTNER_APPS,
+  // MUT-1783: change notices to connected apps; dark unless PARTNER_WEBHOOKS.
+  partnerWebhooks: { on: config.PARTNER_WEBHOOKS },
+  // MUT-1751: the suite's entitlements read; dark unless ENTITLEMENTS_API.
+  entitlementsApi: config.ENTITLEMENTS_API,
+  // MUT-1176: paired devices; dark unless ISSUING_DEVICES.
+  issuingDevices: { on: config.ISSUING_DEVICES, origins: config.ISSUING_DEVICE_ORIGINS },
   oauth: config.OAUTH_DERIVE_KEY ? { deriveKey: config.OAUTH_DERIVE_KEY, limiters: oauthLimiters, agentLimiter, agentPersonLimiter } : null,
   stripeWebhookIpLimiter,
   billingSessionLimiter,

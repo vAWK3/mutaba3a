@@ -67,6 +67,8 @@ function harness() {
   const { store, calls } = recording(base);
   const clock = { now: new Date('2026-10-20T09:00:00Z') };
   const app = createApp({
+    // MUT-1751: the entitlements read mounted, so it is walked too.
+    entitlementsApi: true,
     // MUT-1443: cheques mounted, so their routes are walked too.
     cheques: true,
     // Supplier credits mounted, so their routes are walked too.
@@ -212,7 +214,9 @@ describe('every route sits inside the matrix', () => {
     // MUT-1322: withholding tax per client (GET /v1/summaries/withholding) makes 129.
     // MUT-2322: the collections reads (policy, the list; dark here, 404) and a customer's collections make 132.
     // MUT-2323: an evidence file (GET /v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}/file) makes 133.
-    expect(SESSION_READS.length).toBe(133);
+    // MUT-2386: the income amounts read.
+    // MUT-1751: the profile's entitlements (GET /v1/entitlements) make 135.
+    expect(SESSION_READS.length).toBe(135);
   });
 
   it.each(SCOPED.map((op) => [op.key, op] as const))('%s: each scope is a matrix row, granted by every principal it declares', (_key, op) => {
@@ -271,7 +275,7 @@ describe('a session on a key-only operation (hosted-portal.md §5 layer 2)', () 
   // MUT-568: issuing is switched off (404) on a profile whose owner lacks `invoicing`, as on this operator firm (its 200: routes-issuing.test.ts); MUT-1651's Without document is gated the same way.
   // MUT-642: the business lookup needs ?number=, so sent bare it is a 422 before anything else; so does the supplier-credits suggestion (a receiptId or creditId, MUT-1800).
   // MUT-507: the invoice inbox and (MUT-1297) its copies address are a Business profile's (403 PROFILE_KIND_NOT_ALLOWED on a firm; their 200: routes-income-invoices and routes-invoice-copies tests).
-  const okOn = (op: { path: string }) => (op.path === '/v1/expenses/streak' ? 409 : /^\/v1\/(issuer|issuing|issued-documents|documents-due|income\/without-document|business-papers|repeat-schedules|saved-items|pay-methods|collections)/.test(op.path) ? 404 : op.path === '/v1/business-lookup' || op.path === '/v1/supplier-credits/suggest' ? 422 : op.path.startsWith('/v1/income-invoices') || op.path.startsWith('/v1/invoice-copies') ? 403 : 200);
+  const okOn = (op: { path: string }) => (op.path === '/v1/expenses/streak' ? 409 : /^\/v1\/(issuer|issuing|issued-documents|documents-due|income\/without-document|income\/amounts|business-papers|repeat-schedules|saved-items|pay-methods|collections)/.test(op.path) ? 404 : op.path === '/v1/business-lookup' || op.path === '/v1/supplier-credits/suggest' ? 422 : op.path.startsWith('/v1/income-invoices') || op.path.startsWith('/v1/invoice-copies') ? 403 : 200);
 
   it.each(SESSION_READS.filter((op) => !op.path.includes(':')).map((op) => [op.key, op] as const))('%s answers 200 to a session (a read row)', async (_key, op) => {
     expect((await send(h, op, as(a.org.id))).status).toBe(okOn(op));
@@ -367,6 +371,8 @@ describe('the escape hatch', () => {
       'routes/customers.ts',
       // MUT-664: GET /v1/customer-balances.
       'routes/customers.ts',
+      // MUT-1452: POST /v1/close bills what is due before it closes the month.
+      'routes/month-close.ts',
       // MUT-718: a person's allocation-engine write (create, allocate, correct) bills due items first, as SYSTEM, as a session read does.
       'routes/payments.ts',
       'routes/receivables.ts',
