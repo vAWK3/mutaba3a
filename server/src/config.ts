@@ -992,6 +992,12 @@ const envSchema = z.object({
    * and downloaded by a signed link. Needs PERIOD_DOWNLOADS, attachments and the Scheduler's background run.
    */
   DOCUMENTS_ZIP_JOB: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-2434: local QA only. The stream-time estimate (seconds) above which a documents zip is built by the job; 600
+   * keeps it inside Cloud Run's 900 s. QA sets 1 to force `background: true` with a small period. Production and
+   * staging refuse any other value.
+   */
+  DOCUMENTS_ZIP_DIRECT_MAX_SECONDS: z.coerce.number().int().positive().default(600),
   /** MUT-314: expense and income rows one Excel report may hold. */
   PERIOD_PACK_MAX_ROWS: z.coerce.number().int().min(1).max(200_000).default(20_000),
   /** MUT-314: bytes of receipts one receipts zip may hold (500 MiB; no ZIP64, so well below 4 GiB). */
@@ -1294,6 +1300,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   collectionsConfig(config);
   if (config.QA_MAX_OWNED_PROFILES !== undefined && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging')) {
     throw new ConfigError(`Invalid configuration:\n  QA_MAX_OWNED_PROFILES: the profile cap override is for the dev server and local QA only, never ${config.NODE_ENV}`);
+  }
+  if (config.DOCUMENTS_ZIP_DIRECT_MAX_SECONDS !== 600 && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging')) {
+    throw new ConfigError(`Invalid configuration:\n  DOCUMENTS_ZIP_DIRECT_MAX_SECONDS: the stream-time override is for the dev server and local QA only, never ${config.NODE_ENV}`);
   }
   for (const name of ['QA_INVITE_RATE_PER_HOUR', 'QA_DOWNLOAD_MINT_PER_HOUR'] as const) {
     if (config[name] !== undefined && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging')) {

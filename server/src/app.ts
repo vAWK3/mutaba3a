@@ -955,6 +955,8 @@ export interface AppDependencies {
    * queue. Absent or false = its two routes answer 404. Needs periodDownloads and attachments.
    */
   documentsZipJob?: boolean;
+  /** MUT-2434 (DOCUMENTS_ZIP_DIRECT_MAX_SECONDS, local QA only): the stream-time estimate above which that zip goes to the queue. Absent = 600. */
+  documentsZipDirectMaxSeconds?: number;
   /**
    * MUT-314 (PERIOD_DOWNLOADS, ADR-248): period downloads (the Excel report and the receipts zip). Absent or false =
    * every download route answers 404 before authentication (the server deploys dark). A link's also needs `shareLinks`.
@@ -1659,6 +1661,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     '/',
     periodDownloadRoutes({
       documentsJob: documentsZipJob,
+      documentsDirectMaxSeconds: deps.documentsZipDirectMaxSeconds,
       store,
       baseStore: deps.store,
       settings: sessions,
