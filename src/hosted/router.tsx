@@ -100,6 +100,7 @@ import { OperatorPartnersPage } from './pages/operator/OperatorPartnersPage';
 import { OperatorPilotEndingPage } from './pages/operator/OperatorPilotEndingPage';
 import { OperatorMomentsPage } from './pages/operator/OperatorMomentsPage';
 import { OperatorMail } from './pages/operator/OperatorMail';
+import { OperatorReviewsPage, type OperatorReviewsSearch } from './pages/operator/OperatorReviewsPage';
 import { OperatorProductNews } from './pages/operator/OperatorProductNews';
 import { OperatorSupportPage } from './pages/operator/OperatorSupportPage';
 import type { SupportQueueFilter } from './data/operatorSupportQueries';
@@ -1087,6 +1088,26 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
   });
 
   /** MUT-2052 (epic MUT-2048): what each campaign mail did. */
+  /** MUT-2271 (epic MUT-2250): Operator › Reviews; `?status=`, `?item=` (the drawer) and `?newReview=1`. */
+  const REVIEW_STATUSES = ['open', 'to_confirm', 'answered', 'approved', 'changes_asked', 'closed'] as const;
+  const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const operatorReviewsSearch = (raw: Raw): OperatorReviewsSearch => ({
+    ...(REVIEW_STATUSES.includes(raw.status as (typeof REVIEW_STATUSES)[number]) ? { status: raw.status as (typeof REVIEW_STATUSES)[number] } : {}),
+    ...(typeof raw.item === 'string' && UUID_SHAPE.test(raw.item) ? { item: raw.item } : {}),
+    ...(raw.newReview === true || raw.newReview === '1' || raw.newReview === 1 || raw.newReview === 'true' ? { newReview: true as const } : {}),
+  });
+  const operatorReviewsRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/operator/reviews',
+    validateSearch: operatorReviewsSearch,
+    component: function OperatorReviews() {
+      const navigate = useNavigate();
+      const search = operatorReviewsSearch(operatorReviewsRoute.useSearch());
+      return <OperatorPage>{() => <OperatorReviewsPage search={search} setSearch={(next) => void navigate({ to: '.', search: operatorReviewsSearch(next as Raw), replace: true })} />}</OperatorPage>;
+    },
+  });
+
   const operatorMailRoute = createRoute({
     getParentRoute: () => authedRoute,
     ...PAGE_CRASH,
@@ -1141,6 +1162,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       operatorMomentsRoute,
       operatorProductNewsRoute,
       operatorMailRoute,
+      operatorReviewsRoute,
       operatorSupportRoute,
       operatorSupportThreadRoute,
       operatorSignupsRoute,

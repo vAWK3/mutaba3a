@@ -1,5 +1,5 @@
 {
-  "version": "2.253.0",
+  "version": "2.254.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -3520,6 +3520,13 @@
       "description": "MUT-2270 (contract 2.253.0): the reviewer tapped Undo within the toast's seconds, withdrawing his decision.",
       "properties": {
         "outcome": { "type": "enum", "values": ["answered", "approved", "changes_asked", "confirmed", "corrected"], "description": "What was withdrawn." }
+      }
+    },
+    "operator_review_created": {
+      "emitters": ["portal"],
+      "description": "MUT-2271 (epic MUT-2250, contract 2.254.0): the operator filed a review item from the console (agents file through the API: the server's review_item_created). Never the title or the text.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["question", "content"], "description": "A question or content to approve." }
       }
     }
   },

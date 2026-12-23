@@ -126,3 +126,53 @@ test('Someone who is not a reviewer has no Reviews', { tag: '@portal.review-desk
     await expect(page.getByTestId('desk-pill-reviews')).toHaveCount(0);
   });
 });
+
+/** MUT-2271: the operator's side. The operator and the reviewer share the stub; each opens the portal as himself. */
+const asOperator = (reviews: ReviewsStub) => new ClientBooksApi({ operator: true, reviews });
+
+test('The operator files a question and the reviewer sees it', { tag: '@portal.review-desk.operator-files-item' }, async ({ page, step }) => {
+  const reviews = new ReviewsStub([], { consented: true });
+
+  await step('New review: a question with two options, sent to the reviewer', async () => {
+    await asOperator(reviews).open(page, '/operator/reviews?newReview=1');
+    const drawer = page.getByRole('dialog', { name: 'New review' });
+    await drawer.getByLabel('Title').fill('Returned cheque');
+    await drawer.getByLabel('Text').fill('Does the income reverse?');
+    await drawer.getByRole('button', { name: 'Add option' }).click();
+    await drawer.getByLabel('1').fill('Yes');
+    await drawer.getByRole('button', { name: 'Add option' }).click();
+    await drawer.getByLabel('2').fill('No');
+    await drawer.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByText('Sent to the reviewer')).toBeVisible();
+  });
+
+  await step('The reviewer has it first in Open with both options', async () => {
+    await page.goto('about:blank');
+    await new ClientBooksApi({ features: ['review_desk'], reviews }).open(page, '/client-books/reviews');
+    await expect(pane(page).getByRole('heading', { name: 'Returned cheque' })).toBeVisible();
+    await expect(pane(page).getByRole('radio', { name: 'Yes' })).toBeVisible();
+    await expect(pane(page).getByRole('radio', { name: 'No' })).toBeVisible();
+  });
+});
+
+test('The operator records a meeting answer and the reviewer sees it to confirm', { tag: '@portal.review-desk.operator-records-meeting-answer' }, async ({ page, step }) => {
+  const { deposit } = reviewFixtures();
+  const reviews = new ReviewsStub([deposit], { consented: true });
+
+  await step('Record meeting answer on the open question: it moves to To confirm', async () => {
+    await asOperator(reviews).open(page, `/operator/reviews?item=${deposit.id}`);
+    await page.getByRole('button', { name: 'Record meeting answer' }).click();
+    await page.getByRole('radio', { name: 'Income when applied' }).check();
+    await page.getByLabel('Answer').fill('When it is applied to an invoice');
+    await page.getByRole('button', { name: 'Send to confirm' }).click();
+    await expect(page.getByText('Sent to the reviewer')).toBeVisible();
+    expect(reviews.statusOf(deposit)).toBe('to_confirm');
+  });
+
+  await step('The reviewer has it under To confirm with the answer quoted', async () => {
+    await page.goto('about:blank');
+    await new ClientBooksApi({ features: ['review_desk'], reviews }).open(page, '/client-books/reviews');
+    await expect(list(page).getByRole('heading', { name: 'To confirm 1' })).toBeVisible();
+    await expect(pane(page).getByText('When it is applied to an invoice')).toBeVisible();
+  });
+});

@@ -69,3 +69,13 @@ features:
       - The reviewer opens the open list
     expect:
       - The question is first in the reviewer's open list with both options
+  - id: operator-records-meeting-answer
+    title: The operator records a meeting answer and the reviewer sees it to confirm
+    tier: secondary
+    tickets: [MUT-2271]
+    steps:
+      - The operator opens an open question in Reviews and presses Record meeting answer
+      - The operator picks the option said, adds the text and the date, and presses Send to confirm
+      - The reviewer opens Reviews
+    expect:
+      - The item shows To confirm in the console, and the reviewer has it under To confirm with the answer quoted

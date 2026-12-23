@@ -12,6 +12,19 @@ export const KIND_KEY: Record<'question' | 'help_page' | 'post' | 'calculator', 
   calculator: 'hosted.reviews.kindCalculator',
 };
 
+/** MUT-2271: the operator's status filters and their labels. */
+export const REVIEW_FILTERS = ['all', 'open', 'to_confirm', 'answered', 'approved', 'changes_asked', 'closed'] as const;
+export type ReviewFilter = (typeof REVIEW_FILTERS)[number];
+export const STATUS_LABEL: Record<ReviewFilter, string> = {
+  all: 'hosted.operator.reviews.all',
+  open: 'hosted.operator.reviews.statusOpen',
+  to_confirm: 'hosted.operator.reviews.statusToConfirm',
+  answered: 'hosted.operator.reviews.statusAnswered',
+  approved: 'hosted.operator.reviews.statusApproved',
+  changes_asked: 'hosted.operator.reviews.statusChangesAsked',
+  closed: 'hosted.operator.reviews.statusClosed',
+};
+
 export type OpenGroup = 'confirm' | 'answer' | 'approve';
 export const GROUP_ORDER: readonly OpenGroup[] = ['confirm', 'answer', 'approve'];
 
