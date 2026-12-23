@@ -49,7 +49,9 @@ export function addressOf(draft: AddressDraft): BillingAddress | null {
 export function plansOnOffer(billing: BillingOverview | undefined): BillingPlan[] {
   // MUT-1106: a pilot's (or its grace's) current plan is the grant's, not one the person pays for, so it stays on offer.
   const granted = billing !== undefined && (billingPilotOf(billing) !== null || billingPilotEndedOf(billing) !== null);
-  return (billing?.plans ?? []).filter((p) => (granted || p.plan !== billing?.currentPlan) && (p.catalog.ILS !== null || p.catalog.USD !== null));
+  // A running trial reads as Business (`currentPlan`) with nothing paid for, so Business stays on offer too.
+  const trialling = billing !== undefined && !billing.subscription && !!billing.trial && Date.parse(billing.trial.endsAt) > Date.now();
+  return (billing?.plans ?? []).filter((p) => (granted || trialling || p.plan !== billing?.currentPlan) && (p.catalog.ILS !== null || p.catalog.USD !== null));
 }
 
 /** A plan's monthly price: both currencies before a country is known; after, its currency, with "+ VAT" in Israel. */

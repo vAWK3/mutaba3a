@@ -90,4 +90,13 @@ export interface HelpReview {
   reviewer: string;
   ticket: string;
   note: string;
+  /**
+   * MUT-2272 (epic MUT-2250, ADR-661): an entry pulled from the review desk (scripts/reviews/pull.mjs) carries the
+   * approval it comes from, the approved version's hash and the name and professional title the reviewer consented to
+   * show. From REVIEW_DECISION_CUTOFF on, every entry must.
+   */
+  decisionId?: string;
+  versionHash?: string;
+  reviewerName?: Partial<Record<HelpLanguage, string>>;
+  reviewerTitle?: Partial<Record<HelpLanguage, string>>;
 }

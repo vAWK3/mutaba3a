@@ -5,7 +5,7 @@ import { writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { addMonths, checkAll, loadCitingPages, parseDate, pageStatus, lastReviewed } from '../lib.mjs';
+import { addMonths, bylineOf, checkAll, loadCitingPages, parseDate, pageStatus, lastReviewed, validateReviews } from '../lib.mjs';
 
 const fx = fileURLToPath(new URL('./fixtures/pages', import.meta.url));
 const d = (s) => parseDate(s);
@@ -128,4 +128,45 @@ test('one source: the template date and the check agree on the last review', () 
   const r = [rev('x', '2026-02-03'), rev('x', '2026-05-06', ['ar'])];
   assert.equal(lastReviewedOf(p, r), '2026-02-03');
   assert.equal(lastReviewed(p, r).toISOString().slice(0, 10), lastReviewedOf(p, r));
+});
+
+// MUT-2272: from REVIEW_DECISION_CUTOFF a review entry must come from a review desk approval.
+const desk = (page, date, extra = {}) => ({
+  ...rev(page, date, ['ar', 'en'], { reviewer: 'review-desk', ticket: 'MUT-2247' }),
+  decisionId: '0b9f6d4e-1c2a-4f3b-9d8e-7a6b5c4d3e2f',
+  versionHash: 'a'.repeat(64),
+  reviewerName: { he: 'סמיר ח׳ורי', ar: 'سمير خوري', en: 'Samer Khoury' },
+  reviewerTitle: { en: 'CPA' },
+  ...extra,
+});
+
+test('an entry on or after the cutoff without a decisionId fails the build', () => {
+  const today = d('2027-03-01');
+  const known = { knownPages: ['credit-note'], today, cutoff: '2027-01-01' };
+  assert.deepEqual(validateReviews([rev('credit-note', '2026-12-20')], known), []);
+  const errs = validateReviews([rev('credit-note', '2027-01-01')], known);
+  assert.ok(errs.some((e) => e.includes('decisionId is missing')), errs.join('\n'));
+  assert.ok(errs.some((e) => e.includes('reviewerName')), errs.join('\n'));
+  assert.deepEqual(validateReviews([desk('credit-note', '2027-01-02')], known), []);
+  assert.ok(validateReviews([desk('credit-note', '2027-01-02', { reviewerName: {} })], known).some((e) => e.includes('reviewerName')));
+  assert.ok(validateReviews([desk('credit-note', '2027-01-02', { versionHash: 'short' })], known).some((e) => e.includes('versionHash')));
+});
+
+test('the byline is the latest desk entry, never the word accountant', () => {
+  const reviews = [rev('credit-note', '2026-11-01'), desk('credit-note', '2027-01-02'), rev('credit-note', '2027-01-03')];
+  const b = bylineOf('credit-note', reviews);
+  assert.equal(b.date, '2027-01-02');
+  assert.equal(b.name.en, 'Samer Khoury');
+  assert.equal(b.title.en, 'CPA');
+  assert.equal(bylineOf('credit-note', [rev('credit-note', '2026-11-01')]), null);
+});
+
+test('check-help-review fails on a fixture entry after the cutoff without a decisionId', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'help-review-'));
+  const file = join(dir, 'reviews.json');
+  writeFileSync(file, JSON.stringify([rev('allocation-number', '2027-02-01', ['ar', 'en']), rev('credit-note', '2027-02-01', ['ar', 'en'])]));
+  const script = fileURLToPath(new URL('../check-help-review.mjs', import.meta.url));
+  const r = spawnSync(process.execPath, [script, '--pages', fx, '--reviews', file, '--today', '2027-02-02'], { encoding: 'utf8' });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stderr, /decisionId is missing/);
 });

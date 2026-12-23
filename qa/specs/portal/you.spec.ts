@@ -4,6 +4,7 @@ import { OFFICE_A, OFFICE_B, office, signedOutServer } from '../../support/porta
 import { FakeApi } from '../../support/portalApi';
 import { openYou, openYouEnd, youRow, openProfileSheet } from '../../support/you';
 import { ClientBooksApi } from '../../support/clientBooksApi';
+import { actAsPerson } from '../../support/posthog';
 
 /**
  * The You page (MUT-425, epic MUT-423): Account · Notifications · App · Help, the person's own page (MUT-1389: the profiles
@@ -472,5 +473,61 @@ test('You › Help lists the guides and opens one in its drawer, with no Ask unt
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.goBack();
     await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+});
+
+/** MUT-1173: the owner's Download a period on the profile's Accountant section (the Documents zip). */
+const OWNER_PATH = `/p/${OFFICE_B}/profiles/${OFFICE_B}/accountant`;
+const periodSection = (page: import('@playwright/test').Page) => page.locator('section', { has: page.getByRole('heading', { name: 'Download a period' }) }).last();
+
+test("the owner's Documents zip of a period that streams is counted and saved at once", { tag: '@portal.you.download-documents' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Personal'), office(OFFICE_B, 'Studio')], accountants: { [OFFICE_B]: [] }, periodDownloads: true });
+  const section = periodSection(page);
+
+  await step('Open Download a period: Excel report and Documents (zip), no receipts zip', async () => {
+    await actAsPerson(page);
+    await api.open(page, OWNER_PATH);
+    await expect(section).toBeVisible();
+    await expect(section.getByRole('button', { name: 'Documents (zip)' })).toBeVisible();
+    await expect(section.getByRole('button', { name: 'Receipts (zip)' })).toHaveCount(0);
+  });
+
+  await step('Press Documents (zip), then Download', async () => {
+    await section.getByRole('button', { name: 'Documents (zip)' }).click();
+    await expect(section.getByRole('status')).toContainText('29 receipts · 0 issued documents · about 12.3 MB');
+    expect(api.last('GET', /\/v1\/period-downloads\/ticket$/)?.query.get('type')).toBe('documents');
+    const download = page.waitForEvent('download');
+    await section.getByRole('button', { name: 'Download', exact: true }).click();
+    expect((await download).suggestedFilename()).toBe('mtb3a-documents.zip');
+    expect(api.last('POST', /\/v1\/period-downloads\/stream$/)?.body).toMatchObject({ ticket: expect.stringMatching(/^qa-ticket-documents/) });
+    expect(api.calls('POST', '/v1/period-downloads/documents-job')).toHaveLength(0);
+  });
+});
+
+test('a Documents zip too large to stream is prepared in the background, resumes after a reload and downloads from a fresh link', { tag: '@portal.you.download-documents-background' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Personal'), office(OFFICE_B, 'Studio')], accountants: { [OFFICE_B]: [] }, periodDownloads: true, documentsBackground: { polls: 4 } });
+  await page.context().route('**/documents/**', (route) => route.fulfill({ status: 200, headers: { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="documents.zip"', 'Access-Control-Allow-Origin': '*' }, body: 'PK qa' }));
+  const section = periodSection(page);
+
+  await step('Press Documents (zip), then Download: the job starts and the row shows Preparing with the count', async () => {
+    await api.open(page, OWNER_PATH);
+    await section.getByRole('button', { name: 'Documents (zip)' }).click();
+    await expect(section.getByText(/about 12\.3 MB/)).toBeVisible();
+    await section.getByRole('button', { name: 'Download', exact: true }).click();
+    await expect(section.getByText(/\d+ of 480/)).toBeVisible({ timeout: 15_000 });
+    expect(api.calls('POST', '/v1/period-downloads/documents-job')).toHaveLength(1);
+    expect(api.calls('POST', '/v1/period-downloads/stream')).toHaveLength(0);
+  });
+
+  await step('Reload while it prepares: the job is found again', async () => {
+    await page.reload();
+    await expect(section.getByText(/\d+ of 480/)).toBeVisible({ timeout: 15_000 });
+    expect(api.calls('POST', '/v1/period-downloads/documents-job')).toHaveLength(1);
+  });
+
+  await step('When it says Ready, Download saves the zip', async () => {
+    const download = page.waitForEvent('download');
+    await section.getByTestId('documents-job-ready').getByRole('button', { name: 'Download' }).click({ timeout: 60_000 });
+    expect((await download).suggestedFilename()).toBe('documents.zip');
   });
 });

@@ -854,6 +854,22 @@ describe('loadConfig — local QA rate-limit overrides (MUT-1187)', () => {
   });
 });
 
+describe('loadConfig — DOCUMENTS_ZIP_DIRECT_MAX_SECONDS (MUT-2434)', () => {
+  it('defaults to 600 and takes a lower value outside production', () => {
+    expect(loadConfig(base).DOCUMENTS_ZIP_DIRECT_MAX_SECONDS).toBe(600);
+    expect(loadConfig({ ...base, DOCUMENTS_ZIP_DIRECT_MAX_SECONDS: '1' }).DOCUMENTS_ZIP_DIRECT_MAX_SECONDS).toBe(1);
+    expect(loadConfig({ ...base, NODE_ENV: 'production' }).DOCUMENTS_ZIP_DIRECT_MAX_SECONDS).toBe(600);
+  });
+
+  it.each(['production', 'staging'])('refuses another value in %s', (env) => {
+    expect(() => loadConfig({ ...base, NODE_ENV: env, DOCUMENTS_ZIP_DIRECT_MAX_SECONDS: '1' })).toThrow(/DOCUMENTS_ZIP_DIRECT_MAX_SECONDS: the stream-time override is for the dev server and local QA only/);
+  });
+
+  it('refuses zero', () => {
+    expect(() => loadConfig({ ...base, DOCUMENTS_ZIP_DIRECT_MAX_SECONDS: '0' })).toThrow(ConfigError);
+  });
+});
+
 describe('loadConfig — the issued-document signer (MUT-641, ADR-265)', () => {
   const CERT = '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n';
   const KEY = 'projects/p/locations/europe-west1/keyRings/issuing/cryptoKeys/documents/cryptoKeyVersions/1';

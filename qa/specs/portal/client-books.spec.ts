@@ -152,11 +152,11 @@ test('A client book downloads its period: the Excel report and the receipts, and
     await api.open(page, `/client-books/${STUDIO}?preset=custom&from=2026-07&to=2026-09`);
     await page.getByRole('button', { name: 'Download' }).click();
     await expect(page.getByText('12 entries')).toBeVisible();
-    await expect(page.getByText('11 receipts · about 4 MB')).toBeVisible();
+    await expect(page.getByText('11 receipts · 0 issued documents · about 4 MB')).toBeVisible();
     const mints = api.calls('GET', '/v1/period-downloads/ticket');
     expect(mints.map((m) => [m.query.get('type'), m.query.get('from'), m.query.get('to')])).toEqual([
       ['report', '2026-07', '2026-09'],
-      ['receipts', '2026-07', '2026-09'],
+      ['documents', '2026-07', '2026-09'],
     ]);
     expect(new Set(mints.map((m) => m.query.get('asOf'))).size).toBe(1);
   });
@@ -168,12 +168,12 @@ test('A client book downloads its period: the Excel report and the receipts, and
     await expect(page.getByRole('heading', { level: 1, name: 'Rana Haddad · Studio' })).toBeVisible();
   });
 
-  await step('Over the zip cap, Receipts is off with a hint', async () => {
+  await step('Over the zip cap, Documents is off with a hint', async () => {
     const capped = new ClientBooksApi({ zipTooLarge: true });
     await capped.open(page, `/client-books/${STUDIO}`);
     await page.getByRole('button', { name: 'Download' }).click();
     await expect(page.getByText('Too large for one download. Pick a shorter period.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Receipts (zip)' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Documents (zip)' })).toBeDisabled();
   });
 
   await step("Download a row's last month from the list", async () => {
@@ -871,5 +871,39 @@ test('The Invites tab shows both directions, filters them, and answers or cancel
   await step('Press Send again on the expired one: it reads Pending', async () => {
     await rowOf('sami@example.ps').getByRole('button', { name: /Send again/ }).click();
     await expect(rowOf('sami@example.ps')).toContainText('Pending');
+  });
+});
+
+test('A client’s book shows Without receipt totals and categories, never the rows', { tag: '@portal.client-books.without-receipt' }, async ({ page, step }) => {
+  // The id the stub's category read answers as «Rent».
+  const rentCategory = 'c0000001-0000-4000-8000-000000000000';
+  const client: StubClient = {
+    ...RANA,
+    needsReceiptCount: 2,
+    withoutReceipt: [
+      { currency: 'ILS', total: '400.00', count: 3, categories: [{ categoryId: rentCategory, totalMinor: '30000', count: 2, share: 75 }, { categoryId: null, totalMinor: '10000', count: 1, share: 25 }] },
+      { currency: 'USD', total: '50.00', count: 1, categories: [{ categoryId: null, totalMinor: '5000', count: 1, share: 100 }] },
+    ],
+  };
+  const api = new ClientBooksApi({ clients: [client] });
+  const section = page.getByTestId('client-without-receipt');
+
+  await step('As an accountant, open a client’s book whose owner marked expenses No receipt', async () => {
+    await api.open(page, `/client-books/${STUDIO}`);
+  });
+  await step('The side shows Needs receipt with its count', async () => {
+    await expect(section.getByText('Needs receipt · 2')).toBeVisible();
+  });
+  await step('Without receipt shows each currency’s total and its category bars with %, and no expense row', async () => {
+    await expect(section.getByRole('heading', { name: 'Without receipt' })).toBeVisible();
+    await expect(section).toContainText('400.00');
+    await expect(section).toContainText('50.00');
+    await expect(section).toContainText('Rent');
+    await expect(section).toContainText('75%');
+    await expect(section).toContainText('25%');
+    await expect(section).toContainText('100%');
+    await expect(section.getByRole('table')).toHaveCount(0);
+    await expect(section.getByRole('button')).toHaveCount(0);
+    expect(api.calls('GET', '/v1/expenses/without-receipt')).toHaveLength(0);
   });
 });

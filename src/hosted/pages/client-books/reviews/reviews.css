@@ -1,0 +1,30 @@
+/* MUT-2270 (epic MUT-2250, layout B): Reviews. The two columns come from .hp-settings; logical properties only (RTL). */
+.hp-reviews-title { font-size: var(--text-title); margin-block-end: var(--space-3); }
+.hp-reviews-group { margin-block-start: var(--space-4); }
+.hp-reviews-count { color: var(--muted); font-weight: normal; }
+.hp-reviews-list { list-style: none; margin: 0; padding: 0; }
+.hp-reviews-row { display: grid; gap: var(--space-1); min-block-size: 48px; }
+.hp-reviews-row[aria-current='page'] { background: var(--surface-3); }
+.hp-reviews-row-title { font-weight: 600; overflow-wrap: anywhere; }
+.hp-review-item { display: grid; gap: var(--space-4); }
+.hp-review-head h2 { margin: 0; overflow-wrap: anywhere; }
+.hp-review-meta { color: var(--muted); font-size: var(--text-label); margin: 0; }
+.hp-review-body { display: grid; gap: var(--space-3); }
+.hp-review-question, .hp-review-page { white-space: pre-wrap; overflow-wrap: anywhere; }
+.hp-review-page { padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.hp-review-prev { display: grid; gap: var(--space-2); opacity: 0.85; }
+.hp-review-link { display: inline-flex; align-items: center; gap: var(--space-1); justify-self: start; }
+.hp-review-files { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.hp-review-files li { display: flex; align-items: center; gap: var(--space-2); }
+.hp-review-form { display: grid; gap: var(--space-3); }
+.hp-review-options { border: 0; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.hp-review-option { min-block-size: 48px; display: flex; align-items: center; gap: var(--space-2); }
+.hp-review-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.hp-review-quote { margin: 0; padding-inline-start: var(--space-3); border-inline-start: 3px solid var(--border); white-space: pre-wrap; }
+.hp-review-quote figcaption { color: var(--muted); font-size: var(--text-label); }
+.hp-review-quote blockquote { margin: var(--space-1) 0 0; }
+.hp-review-byline { color: var(--muted); font-style: italic; margin: 0; }
+.hp-review-locked { display: inline-flex; align-items: center; gap: var(--space-1); }
+.hp-review-history { display: grid; gap: var(--space-2); }
+.hp-review-notes { display: grid; gap: var(--space-2); border-block-start: 1px solid var(--border); padding-block-start: var(--space-4); }
+.hp-review-notes h3 { margin: 0; font-size: var(--text-body); }

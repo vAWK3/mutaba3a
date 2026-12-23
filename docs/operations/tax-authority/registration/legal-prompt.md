@@ -12,10 +12,12 @@ and bookkeeping software **MTB3A** with the Israel Tax Authority under הורא�
 Hebrew, ready to sign. Mark anything you can't settle from the facts given with **[לבירור]** and say what is missing.
 
 **Facts.**
-- **Ownership:** Barmajiyat Ltd (UK, company 17082456, 65 London Wall, London) owns the software and its IP. Basel is the
-  registered software house and the signer of issued documents (his own name; whether he needs a licence or written
-  permission from Barmajiyat is a question below, internal MUT-748). Basel also signs the Tax Authority's SHAAM Open API
-  documents (commitment letter and security appendix) himself.
+- **Ownership:** Basel Sader personally owns the software and its IP (his decision of 2026-12-23, internal MUT-700). He
+  wrote the code himself, and a drafted assignment to Barmajiyat Ltd was never signed. Confirm that he holds the rights.
+  Basel is also the registered software house and the signer of issued documents (his own name), and signs the Tax
+  Authority's SHAAM Open API documents (commitment letter and security appendix) himself.
+- **Seller:** Barmajiyat Ltd (UK, company 17082456, 65 London Wall, London), whose sole director is Basel, sells
+  subscriptions under a licence from Basel that is still to be written (internal MUT-748).
 - **What MTB3A is:** a web service with iOS and Android apps.
   - It issues חשבונית עסקה (code 300), חשבונית מס (305), חשבונית מס/קבלה (320), חשבונית מס/זיכוי (330) and קבלה (400).
   - It requests allocation numbers, signs issued PDFs electronically and sends them by email or link.
@@ -34,12 +36,13 @@ Hebrew, ready to sign. Mark anything you can't settle from the facts given with 
 1. **תוספת 1:** the registration request and the affidavit (תצהיר) for Basel as signatory, an individual, in the form Appendix E requires.
 2. **התחייבות יצרן תוכנה בעת בקשה לרישום תוכנה:** Basel's undertaking as the software house.
 3. **הצהרה בדבר החלת מודול קבצים במבנה אחיד, גירסה 1.31:** the declaration that the uniform-file module is implemented.
-4. **A licence or written permission from Barmajiyat Ltd to Basel Sader, only if you advise one is needed** (internal tickets MUT-700, MUT-748).
-   - Basel must be able to register, support and answer for the software as its software house, while Barmajiyat keeps
-     the IP. Say whether a document is needed at all, and what it should cover (who holds the registration, keys and
-     certificate if the arrangement ends; any fee between them and its tax treatment).
-   - The SHAAM commitment letter 5(2) forbids sub-licensing the Tax Authority services, so any text must exclude SHAAM
-     access from anything passed on.
+4. **A non-exclusive licence from Basel Sader to Barmajiyat Ltd to sell MTB3A** (internal tickets MUT-700, MUT-748).
+   - Barmajiyat may sell subscriptions, collect payment and give commercial service. Basel keeps all rights, the
+     registration, the keys and the certificate. Cover the price between them and its tax treatment, and what happens to
+     customers, accounts and data if the arrangement ends.
+   - The SHAAM commitment letter 5(2) forbids sub-licensing the Tax Authority services, so the licence must exclude SHAAM
+     access.
+   - Basel signs for both sides: draft the director's resolution that records his interest.
 5. **Confidentiality letters** for anyone acting for Basel as the software house with access to the system (SHAAM security appendix 1–3),
    including contractors and Basel himself (Barmajiyat's sole director; it has none in France or Israel).
 
@@ -51,7 +54,7 @@ Hebrew, ready to sign. Mark anything you can't settle from the facts given with 
    Draft the email to the software-registration unit that asks this.
 3. **Versions.** MTB3A deploys continuously. What counts as a new version that needs re-registration or notice under
    Appendix E (c)(2)? Can we register a stable "issuing core" version (1.0.0) and change the rest freely?
-4. **"תוכנה מגויירת."** The software was written by a UK company (Barmajiyat) for the Israeli rules and is registered by Basel personally. Is that "an overseas manufacturer's software converted to Israeli law" (Form 511 section ז), or "no"?
+4. **"תוכנה מגויירת."** The software was written by Basel himself for the Israeli rules, is registered by him personally, and is sold by a UK company (Barmajiyat). Is that "an overseas manufacturer's software converted to Israeli law" (Form 511 section ז), or "no"?
 5. **Backups in Israel.** Instruction 25(a) says records are kept at the business's address or at another place in Israel
    or the Area that it notified its assessing officer of in writing. Do the two Israeli places above (Google Cloud
    me-west1, and a weekly copy at AWS il-central-1) meet it? Is a second cloud provider in Tel Aviv a "different place"?

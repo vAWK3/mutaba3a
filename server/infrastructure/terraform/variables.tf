@@ -928,6 +928,12 @@ variable "linked_papers" {
   default     = false
 }
 
+variable "review_desk" {
+  description = "MUT-2257 (epic MUT-2250): sets REVIEW_DESK=true: the accountant review desk (/v1/reviews, `review_desk` in /v1/me) for every reviewer. false (default) = only people holding the `review_desk` grant (given with the reviewer role)."
+  type        = bool
+  default     = false
+}
+
 variable "collections" {
   description = "MUT-2322 (epic MUT-2321): sets COLLECTIONS=true: collection sequences, steps through Remind, the contact log, Home's step card and the daily collections run (its Cloud Scheduler job). false (default). Production refuses to start with it on while a country's rules have no approval recorded in the jurisdiction pack (MUT-2326)."
   type        = bool

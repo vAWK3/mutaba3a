@@ -89,6 +89,28 @@ features:
     expect:
       - Matches come first, then Supplier bills, Expenses and Issued documents
       - The notice reads Linked to the bill with Show
+  - id: link-to-expense
+    title: Link to… an existing expense files a To-review receipt on it and says where it went (MUT-429)
+    tier: secondary
+    tickets: [MUT-429, MUT-2178]
+    steps:
+      - Open a To-review file and press Link to…
+      - Search an expense and choose it
+      - Press Link
+    expect:
+      - POST /v1/receipts/{id}/file is sent with the expense
+      - The notice reads Linked to the expense with Show
+  - id: link-to-expense-full
+    title: Link to… an expense that holds the most files says why, and nothing moves (MUT-429)
+    tier: secondary
+    tickets: [MUT-429, MUT-2178]
+    steps:
+      - Open a To-review file and press Link to…
+      - Choose an expense that already holds the maximum number of files
+      - Press Link
+    expect:
+      - The banner reads "This expense has the most files it can hold." instead of the generic failure
+      - The pane stays open and the file stays in To review
   - id: unlink-undo
     title: Unlink removes the paper with no confirm and Undo puts it back
     tier: secondary

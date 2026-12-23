@@ -23,12 +23,16 @@ export function HelpArticlePage({ slug }: { slug: string }) {
 }
 
 const t = (text: HelpText, language: HelpLanguage) => text[language] ?? text.ar;
+const inLanguage = (text: Partial<Record<HelpLanguage, string>>, language: HelpLanguage) => text[language] ?? text.he ?? text.ar ?? text.en ?? '';
 
 function Article({ page, language }: { page: HelpPage; language: HelpLanguage }) {
   const copy = HELP_COPY[language];
   useDocumentTitle(`${t(page.title, language)} · ${SITE_NAME[language]}`);
   useLandingAnalytics();
   const reviewed = page.citesRule ? HELP.lastReviewed(page) : null;
+  // MUT-2272: a name only from a review desk approval (its consented name and title), never the word "accountant".
+  const byline = page.citesRule ? HELP.byline(page) : null;
+  const who = byline ? [inLanguage(byline.name, language), byline.title ? inLanguage(byline.title, language) : ''].filter(Boolean).join(copy.nameTitleSep) : '';
   const topic = HELP.topics(language).find((each) => each.cluster === page.cluster)?.pages ?? [];
   const rail = [...topic, ...HELP.related(page, language).filter((other) => !topic.includes(other))];
 
@@ -76,7 +80,11 @@ function Article({ page, language }: { page: HelpPage; language: HelpLanguage })
             <footer className="help-meta" data-part="help-meta">
               {reviewed && (
                 <p data-part="help-reviewed">
-                  <time dateTime={reviewed}>{fill(copy.reviewed, { date: formatHelpDate(reviewed, language) })}</time>
+                  {byline && who ? (
+                    <time dateTime={byline.date}>{fill(copy.reviewedBy, { who, date: formatHelpDate(byline.date, language) })}</time>
+                  ) : (
+                    <time dateTime={reviewed}>{fill(copy.reviewed, { date: formatHelpDate(reviewed, language) })}</time>
+                  )}
                 </p>
               )}
               {page.sources.length > 0 && (

@@ -505,6 +505,16 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.249.0': '73851a7f1bbc0c8a45fb9948f53cc47fbc1ab125f60ca2ff7838c36f0f540ab4',
   // MUT-2054 (epic MUT-2048): mail_prefs_changed gains `weekly_guide`, `phone_settings` and the phone; setting_info_opened gains marketing_email and weekly_guide.
   '2.250.0': '0d387a2a23713160623445ac0858fc72d8864950f82a4498ca5f07e278817eab',
+  // MUT-2258 (epic MUT-2250, ADR-661): serverEvents review_item_created {kind, via} and review_decided {outcome, source, days_open}.
+  '2.251.0': '05fdc97079146befedf65127abf8c259a0e1e77497439f5d91bea72136da449d',
+  // MUT-2259 (epic MUT-2250): serverEvents review_notice_sent {reason, open}.
+  '2.252.0': '64aaaa3ed781dc302865bfb57f9fc23c8568a02d753a59da20c7442e6630900f',
+  // MUT-2270 (epic MUT-2250): the reviewer's page: review_list_opened, review_desk_item_opened, review_answered, review_approved, review_changes_asked, review_confirmed, review_decision_undone.
+  '2.253.0': '5fce79febcea4837b14d6c96cabf0e9fa2bec9f60ec9b10d54e08a506fd1ac0a',
+  // MUT-2271 (epic MUT-2250): operator_review_created {kind} (portal).
+  '2.254.0': '73dbec338c20d61cf12176554aae9dbe157d5d79d190aef8d2a479d191e6d318',
+  // Merge of MUT-2271 (2.251.0 to 2.254.0 above) with MUT-2434 (receipt_deleted, documents_zip_prepared, period_downloaded.file documents; its seconds_bucket values renamed to snake_case), one bump.
+  '2.255.0': '4f0d78f3e29f23101260dd031a54571a433baf483cd200eaf5d43978fe3f6f32',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -793,6 +803,8 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-2143 (2.188.0): the Document types switch.
       document_types_setting_changed: ['portal', 'ios', 'android'],
       documents_zip_downloaded: ['portal', 'ios', 'android'],
+      documents_zip_prepared: ['portal', 'ios', 'android'],
+      receipt_deleted: ['portal'],
       letterhead_style_changed: ['portal'],
       letterhead_accent_changed: ['portal'],
       letterhead_signature_set: ['portal'],
@@ -973,6 +985,14 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       receipt_filed: ['portal', 'ios', 'android'],
       uniform_file_downloaded: ['portal'],
       accountant_messages_pill_tapped: ['portal'],
+      review_list_opened: ['portal'],
+      review_desk_item_opened: ['portal'],
+      review_answered: ['portal'],
+      review_approved: ['portal'],
+      review_changes_asked: ['portal'],
+      review_confirmed: ['portal'],
+      review_decision_undone: ['portal'],
+      operator_review_created: ['portal'],
       accountant_plan_offer_shown: ['portal', 'ios', 'android'],
       // MUT-1368 merge: events whose branches did not list their emitters.
       accountant_plan_subscribed: ['portal'],
@@ -1222,7 +1242,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(shape('share_link_created')).toEqual({ period: periods, expires_in_days: 'integer' });
     expect(shape('share_link_revoked')).toEqual({});
     expect(shape('share_link_opened')).toEqual({ period: periods });
-    expect(shape('period_downloaded')).toEqual({ place: ['owner', 'client_books', 'link_page'], file: ['report', 'receipts', 'vat_detailed'], months: 'integer' });
+    expect(shape('period_downloaded')).toEqual({ place: ['owner', 'client_books', 'link_page'], file: ['report', 'receipts', 'vat_detailed', 'documents'], months: 'integer' });
   });
 
   it('MUT-565: the Accountant plan offer, and the plan on billing_checkout_started; never an amount', () => {

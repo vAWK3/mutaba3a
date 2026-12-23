@@ -220,7 +220,7 @@ describe('a client book (AC2, AC3)', () => {
   });
 });
 
-const ticket = (type: 'report' | 'receipts', receiptBytes = 4 * 1024 * 1024) => ({ type, ticket: `${type}-ticket`, expiresAt: '2099-01-01T00:00:00.000Z', filename: `f.${type === 'report' ? 'xlsx' : 'zip'}`, estimate: { expenses: 9, income: 3, receipts: 11, receiptBytes, issued: 0 } });
+const ticket = (type: 'report' | 'documents', receiptBytes = 4 * 1024 * 1024) => ({ type, ticket: `${type}-ticket`, expiresAt: '2099-01-01T00:00:00.000Z', filename: `f.${type === 'report' ? 'xlsx' : 'zip'}`, estimate: { expenses: 9, income: 3, receipts: 11, receiptBytes, issued: 0 } });
 
 function captureForms() {
   const sent: Record<string, string>[] = [];
@@ -234,16 +234,16 @@ describe('downloads (MUT-314)', () => {
   it('the client book’s Download mints both files for the period with one asOf, shows their size and posts the ticket', async () => {
     const sent = captureForms();
     const { user, api } = portal(`/client-books/${STUDIO}?preset=custom&from=2026-07&to=2026-09`, {
-      'GET /v1/period-downloads/ticket': (request) => ok(ticket(request.url.searchParams.get('type') as 'report' | 'receipts')),
+      'GET /v1/period-downloads/ticket': (request) => ok(ticket(request.url.searchParams.get('type') as 'report' | 'documents')),
     });
     await screen.findByRole('table', { name: 'Entries' });
     await user.click(screen.getByRole('button', { name: 'Download' }));
     expect(await screen.findByText('12 entries')).toBeInTheDocument();
-    expect(screen.getByText('11 receipts · about 4 MB')).toBeInTheDocument();
+    expect(screen.getByText('11 receipts · 0 issued documents · about 4 MB')).toBeInTheDocument();
     const mints = api.calls.filter((c) => c.url.pathname === '/v1/period-downloads/ticket');
     expect(mints.map((m) => [m.url.searchParams.get('type'), m.url.searchParams.get('from'), m.url.searchParams.get('to')])).toEqual([
       ['report', '2026-07', '2026-09'],
-      ['receipts', '2026-07', '2026-09'],
+      ['documents', '2026-07', '2026-09'],
     ]);
     expect(new Set(mints.map((m) => m.url.searchParams.get('asOf'))).size).toBe(1);
     expect(mints[0]!.headers.get('X-Mutaba3a-Profile')).toBe(STUDIO);
@@ -257,27 +257,27 @@ describe('downloads (MUT-314)', () => {
     ['BUSY&retry=3', 'Too many downloads started. Try again in 3 minutes.'],
   ])('a download the stream refused (#download-error=%s) comes back to the book with the message, once', async (code, text) => {
     window.history.replaceState(null, '', `/#download-error=${code}`);
-    notePressed('receipts');
+    notePressed('documents');
     portal(`/client-books/${STUDIO}`, {
-      'GET /v1/period-downloads/ticket': (request) => ok(ticket(request.url.searchParams.get('type') as 'report' | 'receipts')),
+      'GET /v1/period-downloads/ticket': (request) => ok(ticket(request.url.searchParams.get('type') as 'report' | 'documents')),
     });
     await screen.findByRole('table', { name: 'Entries' });
     const row = await screen.findByRole('alert');
     expect(row).toHaveTextContent(text);
-    expect(row.closest('.hp-download-row')?.querySelector('button')).toHaveTextContent('Receipts (zip)');
+    expect(row.closest('.hp-download-row')?.querySelector('button')).toHaveTextContent('Documents (zip)');
     expect(window.location.hash).toBe('');
     expect(await screen.findByText('12 entries')).toBeInTheDocument();
   });
 
-  it('over the zip cap, Receipts is off with a hint', async () => {
+  it('over the zip cap, Documents is off with a hint', async () => {
     const { user } = portal(`/client-books/${STUDIO}`, {
       'GET /v1/period-downloads/ticket': (request) =>
-        request.url.searchParams.get('type') === 'receipts' ? fail(422, 'VALIDATION_FAILED', { reason: 'PERIOD_TOO_LARGE' }) : ok(ticket('report')),
+        request.url.searchParams.get('type') === 'documents' ? fail(422, 'VALIDATION_FAILED', { reason: 'PERIOD_TOO_LARGE' }) : ok(ticket('report')),
     });
     await screen.findByRole('table', { name: 'Entries' });
     await user.click(screen.getByRole('button', { name: 'Download' }));
     expect(await screen.findByText('Too large for one download. Pick a shorter period.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Receipts (zip)' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Documents (zip)' })).toBeDisabled();
   });
 
   it('a row’s Download {last month} is last month’s Excel report only', async () => {
@@ -407,17 +407,17 @@ describe('downloads keep their asOf honest (review fix 5)', () => {
     let asOfRefused = true;
     const { user, api } = portal(`/client-books/${STUDIO}`, {
       'GET /v1/period-downloads/ticket': (request) => {
-        if (asOfRefused && request.url.searchParams.get('type') === 'receipts') {
+        if (asOfRefused && request.url.searchParams.get('type') === 'documents') {
           asOfRefused = false;
           return fail(422, 'VALIDATION_FAILED', { reason: 'AS_OF' });
         }
-        return ok(ticket(request.url.searchParams.get('type') as 'report' | 'receipts'));
+        return ok(ticket(request.url.searchParams.get('type') as 'report' | 'documents'));
       },
     });
     captureForms();
     await screen.findByRole('table', { name: 'Entries' });
     await user.click(screen.getByRole('button', { name: 'Download' }));
-    expect(await screen.findByText('11 receipts · about 4 MB')).toBeInTheDocument();
+    expect(await screen.findByText('11 receipts · 0 issued documents · about 4 MB')).toBeInTheDocument();
     const asOfs = () => api.calls.filter((c) => c.url.pathname === '/v1/period-downloads/ticket').map((c) => c.url.searchParams.get('asOf'));
     expect(asOfs()).toHaveLength(3);
     expect(asOfs()[2]).not.toBeNull();

@@ -124,7 +124,7 @@ test('Received › To clear lists by due date, past due first, and asks Cleared?
 
   await step('Open Received and choose To clear', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
-    await page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: /To clear/ }).click();
+    await page.getByRole('tablist', { name: 'To clear' }).getByRole('tab', { name: /To clear/ }).click();
     await expect(page.getByTestId('to-clear')).toBeVisible();
     await expect(page.getByRole('table', { name: 'Due · past due' })).toBeVisible();
     await expect(page.getByRole('table', { name: 'Later' })).toBeVisible();
@@ -151,7 +151,7 @@ test('Bounced says the amount is owed again, and Undo takes it back', { tag: '@p
 
   await step('Open Received › To clear and press Bounced', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
-    await page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: /To clear/ }).click();
+    await page.getByRole('tablist', { name: 'To clear' }).getByRole('tab', { name: /To clear/ }).click();
     await page.getByTestId(`cheque-bounce-${id}`).click();
     await page.getByTestId('bounce-reason-2').click();
     await page.getByTestId('bounce-save').click();
@@ -172,7 +172,7 @@ test('Bounced asks for the bank’s reason first: a reason is required, then the
 
   await step('Open Received › To clear and press Bounced', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
-    await page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: /To clear/ }).click();
+    await page.getByRole('tablist', { name: 'To clear' }).getByRole('tab', { name: /To clear/ }).click();
     await page.getByTestId(`cheque-bounce-${id}`).click();
     await expect(page.getByRole('dialog', { name: 'Bounced cheque' })).toBeVisible();
   });
@@ -204,7 +204,7 @@ test('an emailed cheque waits To confirm at the top; Confirm opens it prefilled 
 
   await step('Open Received › To clear', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
-    await page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: /To clear/ }).click();
+    await page.getByRole('tablist', { name: 'To clear' }).getByRole('tab', { name: /To clear/ }).click();
     const group = page.getByTestId('to-confirm');
     await expect(group).toBeVisible();
     await expect(group.getByText('Client 1')).toBeVisible();
@@ -238,7 +238,7 @@ test('Deposited and Cleared each have an Undo that sends undo-deposit and undo-c
 
   await step('Open Received › To clear and press Deposited, then Undo', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
-    await page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: /To clear/ }).click();
+    await page.getByRole('tablist', { name: 'To clear' }).getByRole('tab', { name: /To clear/ }).click();
     await page.getByTestId(`cheque-deposit-${id}`).click();
     await expect(page.getByTestId('toast-live')).toContainText('deposited');
     await page.getByTestId('toast-live').getByRole('button', { name: 'Undo' }).click();
@@ -324,7 +324,7 @@ test('an emailed cheque shows its picture beside its fields in the review', { ta
 
   await step('Open Received › To clear and press Confirm on the emailed cheque', async () => {
     await api.open(page, `/p/${OFFICE_A}/payments`);
-    await page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: /To clear/ }).click();
+    await page.getByRole('tablist', { name: 'To clear' }).getByRole('tab', { name: /To clear/ }).click();
     await page.getByTestId('cheque-confirm-d0000000-0000-4000-8000-000000000001').click();
   });
 

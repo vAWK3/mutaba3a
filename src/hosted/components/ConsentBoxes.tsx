@@ -49,7 +49,7 @@ export function ConsentBoxes({ termsVersion, terms, marketing, onTerms, onMarket
   const ids = useId();
   const errorId = `${ids}-terms-error`;
   return (
-    <div className="hp-consent">
+    <div className="hp-signup-consents">
       <div className="hp-field">
         <label className="hp-check-row">
           <input

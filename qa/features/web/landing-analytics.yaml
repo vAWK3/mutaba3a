@@ -28,7 +28,7 @@ features:
       - src/content/download-config.ts
     steps:
       # The redesigned Get MTB3A (2026-10-25) has no /hosted link; its store tiles are the counted calls to action
-      - On the landing page, press "iPhone, on the App Store" in Get MTB3A
+      - On the landing page, press the App Store badge in Get MTB3A
     expect:
       - The App Store listing opens in a new tab
       - A landing_cta_clicked with cta app_store goes to PostHog
@@ -43,4 +43,4 @@ features:
     expect:
       - landing_page_viewed carries ref_kind ai and ai_source chatgpt
       - Without a referrer it carries ref_kind direct and no ai_source
-      - No event carries the address, the query or a referrer
+      - No property the page adds carries the address, the query or a referrer (PostHog's own URL and UTM fields stay, ADR-090)

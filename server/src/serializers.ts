@@ -841,7 +841,7 @@ export function serializeExpenseReceipt(r: ExpenseReceiptRecord) {
     createdAt: r.createdAt.toISOString(),
     completedAt: iso(r.completedAt),
     uploadBatchId: r.uploadBatchId ?? null,
-    source: r.source === 'EMAIL' ? ('email' as const) : ('upload' as const),
+    source: r.source === 'EMAIL' ? ('email' as const) : r.source === 'PHONE' ? ('phone' as const) : ('upload' as const),
     aiSkipped: r.aiReadStatus === 'SKIPPED' && r.aiReadFailReason === 'cap' ? ('limit' as const) : null,
     reading: readingOf(r.readStatus, r.aiReadStatus),
     documentKind: r.documentKind ?? null,

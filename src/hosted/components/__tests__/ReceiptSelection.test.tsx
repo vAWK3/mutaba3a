@@ -34,6 +34,25 @@ const barProps = (over: Partial<ReceiptSelectionBarProps> = {}): ReceiptSelectio
 });
 
 describe('ReceiptSelectionBar', () => {
+  it('MUT-430: Delete is offered only when the page gives it; off, with its reason, while every match is selected', async () => {
+    const plain = barProps();
+    const { unmount } = inLanguage('en', <ReceiptSelectionBar {...plain} />);
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    unmount();
+    const onDelete = vi.fn();
+    const { rerender } = inLanguage('en', <ReceiptSelectionBar {...barProps({ onDelete })} />);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Delete' }));
+    expect(onDelete).toHaveBeenCalled();
+    rerender(
+      <HostedLanguageProvider>
+        <ReceiptSelectionBar {...barProps({ onDelete, allMatching: true })} />
+      </HostedLanguageProvider>,
+    );
+    const off = screen.getByRole('button', { name: 'Delete' });
+    expect(off).toBeDisabled();
+    expect(off).toHaveAccessibleDescription('Pick documents to delete');
+  });
+
   it('says how many are selected and downloads; Clear clears; no toast, no other text', async () => {
     const props = barProps();
     inLanguage('en', <ReceiptSelectionBar {...props} />);

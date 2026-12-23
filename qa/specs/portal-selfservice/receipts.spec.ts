@@ -23,6 +23,15 @@ const FILE_NAME = 'bookshop-receipt.jpg';
 /** The read itself (delay, sidecar, extraction) plus the review page's 3 s poll; well under its 2-minute give-up. */
 const READ_TIMEOUT_MS = 60_000;
 
+/**
+ * MUT-2150: with To review an inbox of its own, the receipts grid opens on Filed and a fresh upload is not filed yet; All
+ * shows it.
+ */
+async function openReceiptsGrid(page: Page, profileId: string): Promise<void> {
+  await page.goto(`/p/${profileId}/expenses/receipts`);
+  await page.getByRole('tab', { name: 'All', exact: true }).click();
+}
+
 test.beforeEach(async ({ page }) => {
   await chooseLanguage(page, 'en');
 });
@@ -37,7 +46,7 @@ test('I upload a receipt photo and the server reads it; the review page fills in
   const card = grid.getByRole('link', { name: `Open ${FILE_NAME}` });
 
   await step('Open Expenses › Receipts', async () => {
-    await page.goto(`/p/${me.profileId}/expenses/receipts`);
+    await openReceiptsGrid(page, me.profileId);
     await expect(page.getByTestId('receipts-upload-input')).toBeAttached();
   });
   await step('Upload a photo of a bookshop receipt', async () => {
@@ -75,7 +84,7 @@ test('A receipt photographed on its side is turned and read; the review page fil
   const card = page.getByRole('list', { name: 'Documents' }).getByRole('link', { name: `Open ${SIDEWAYS_NAME}` });
 
   await step('Open Expenses › Receipts', async () => {
-    await page.goto(`/p/${me.profileId}/expenses/receipts`);
+    await openReceiptsGrid(page, me.profileId);
     await expect(page.getByTestId('receipts-upload-input')).toBeAttached();
   });
   await step('Upload the bookshop receipt photo lying on its side', async () => {
@@ -108,7 +117,7 @@ test("I upload an invoice PDF a vendor's software made and the server reads it; 
   const card = page.getByRole('list', { name: 'Documents' }).getByRole('link', { name: `Open ${VENDOR_PDF_NAME}` });
 
   await step('Open Expenses › Receipts', async () => {
-    await page.goto(`/p/${me.profileId}/expenses/receipts`);
+    await openReceiptsGrid(page, me.profileId);
     await expect(page.getByTestId('receipts-upload-input')).toBeAttached();
   });
   await step("Upload a design studio's invoice PDF", async () => {
@@ -150,7 +159,7 @@ test('An e-invoice with a JoFotara QR is read from the QR: its seller, date and 
   const card = page.getByRole('list', { name: 'Documents' }).getByRole('link', { name: `Open ${QR_RECEIPT_NAME}` });
 
   await step('Open Expenses › Receipts', async () => {
-    await page.goto(`/p/${me.profileId}/expenses/receipts`);
+    await openReceiptsGrid(page, me.profileId);
     await expect(page.getByTestId('receipts-upload-input')).toBeAttached();
   });
   await step('Upload the pharmacy e-invoice photo (printed total 22.40, a QR saying 115.000 JOD)', async () => {
@@ -240,7 +249,7 @@ async function soloWithAiReading(page: Page, step: Step): Promise<{ id: string; 
 
 /** Uploads `file` in Expenses › Receipts and opens it; returns its id, from the review's address. */
 async function uploadAndOpen(page: Page, profileId: string, file: { name: string; mimeType: string; buffer: Buffer }): Promise<string> {
-  await page.goto(`/p/${profileId}/expenses/receipts`);
+  await openReceiptsGrid(page, profileId);
   await page.getByTestId('receipts-upload-input').setInputFiles(file);
   const card = page.getByRole('list', { name: 'Documents' }).getByRole('link', { name: `Open ${file.name}` });
   await expect(card).toBeVisible();

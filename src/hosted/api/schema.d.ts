@@ -39420,6 +39420,1742 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reviews/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The reviewer’s name and professional title on reviewed pages (MUT-2258) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            profile: components["schemas"]["ReviewerProfile"];
+                        };
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found: no such item, not yours, or the desk is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `details.field`, `details.reason` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Set the name and professional title shown on pages he approves; saving is the consent (MUT-2258)
+         * @description The first save stamps `consentedAt`, kept after. A change applies to later approvals only: each approval keeps the name it was made under.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReviewerProfileRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            profile: components["schemas"]["ReviewerProfile"];
+                        };
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found: no such item, not yours, or the desk is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description REVIEW_CLOSED, REVIEW_VERSION_STALE (not the latest sent version), REVIEW_NOT_MEETING (confirm or correct without a meeting answer), REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED (approve before the name is set), REVIEW_PERSONAL_DATA (`details.field`, `details.kind`: email, phone, israeli_id, iban, card), REVIEW_WITHDRAW_EXPIRED, or CONFLICT with `details.reason` REVIEW_DRAFT_PENDING, REVIEW_NOTHING_TO_SEND, REVIEWER_REQUIRED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `details.field`, `details.reason` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The reviewer’s items, latest change first (MUT-2258)
+         * @description `open` (default): open and to_confirm. `done`: answered, approved, changes asked, closed.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                    cursor?: string;
+                    status?: "open" | "done";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReviewList"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found: no such item, not yours, or the desk is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `details.field`, `details.reason` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reviews/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One item as the reviewer sees it (MUT-2258) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReviewDetail"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found: no such item, not yours, or the desk is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `details.field`, `details.reason` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reviews/{id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer, approve, ask for changes, or confirm or correct a meeting answer (MUT-2258)
+         * @description Binds to `versionId`, which must be the latest sent version. A question takes answered (an offered `optionKey` and/or `text`), confirmed or corrected; a page takes approved (needs the name set first) or changes_asked (`text`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReviewDecisionRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            decision: components["schemas"]["ReviewDecision"];
+                            item: components["schemas"]["ReviewDetail"];
+                        };
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found: no such item, not yours, or the desk is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description REVIEW_CLOSED, REVIEW_VERSION_STALE (not the latest sent version), REVIEW_NOT_MEETING (confirm or correct without a meeting answer), REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED (approve before the name is set), REVIEW_PERSONAL_DATA (`details.field`, `details.kind`: email, phone, israeli_id, iban, card), REVIEW_WITHDRAW_EXPIRED, or CONFLICT with `details.reason` REVIEW_DRAFT_PENDING, REVIEW_NOTHING_TO_SEND, REVIEWER_REQUIRED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `details.field`, `details.reason` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reviews/{id}/decisions/{decisionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Undo the reviewer’s own decision within 10 seconds (MUT-2258)
+         * @description The decision stays on record, marked withdrawn; the status goes back. 409 REVIEW_WITHDRAW_EXPIRED after the window.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    decisionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReviewDetail"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found: no such item, not yours, or the desk is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description REVIEW_CLOSED, REVIEW_VERSION_STALE (not the latest sent version), REVIEW_NOT_MEETING (confirm or correct without a meeting answer), REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED (approve before the name is set), REVIEW_PERSONAL_DATA (`details.field`, `details.kind`: email, phone, israeli_id, iban, card), REVIEW_WITHDRAW_EXPIRED, or CONFLICT with `details.reason` REVIEW_DRAFT_PENDING, REVIEW_NOTHING_TO_SEND, REVIEWER_REQUIRED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `details.field`, `details.reason` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reviews/{id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A note under the item (MUT-2258) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReviewNoteRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReviewNote"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found: no such item, not yours, or the desk is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description REVIEW_CLOSED, REVIEW_VERSION_STALE (not the latest sent version), REVIEW_NOT_MEETING (confirm or correct without a meeting answer), REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED (approve before the name is set), REVIEW_PERSONAL_DATA (`details.field`, `details.kind`: email, phone, israeli_id, iban, card), REVIEW_WITHDRAW_EXPIRED, or CONFLICT with `details.reason` REVIEW_DRAFT_PENDING, REVIEW_NOTHING_TO_SEND, REVIEWER_REQUIRED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `details.field`, `details.reason` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reviews/{id}/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The reviewer opened the item (MUT-2258) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Recorded */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found: no such item, not yours, or the desk is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `details.field`, `details.reason` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/reviews/approved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Approved content reviews since a time, oldest first: the website’s bylines read these (MUT-2258)
+         * @description Withdrawn approvals are left out. `reviewer` only when the reviewer consented to show his name. Each export is an `exported` event.
+         */
+        get: {
+            parameters: {
+                query: {
+                    since: string;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApprovedReviewList"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found: no such item, not yours, or the desk is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `details.field`, `details.reason` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Review items, latest change first (MUT-2258) */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                    cursor?: string;
+                    status?: components["schemas"]["ReviewStatus"];
+                    reviewerUserId?: string;
+                    ticketKey?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorReviewList"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found: no such item, not yours, or the desk is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `details.field`, `details.reason` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * File a question or a page for review (MUT-2258)
+         * @description Refused with 409 REVIEW_PERSONAL_DATA when any text or file name carries an e-mail, phone, Israeli ID, IBAN or card number. `contextUrl` only on the website (WEBSITE_ORIGIN). The reviewer is mailed by the daily notice (MUT-2259).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NewReview"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorReview"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found: no such item, not yours, or the desk is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description REVIEW_CLOSED, REVIEW_VERSION_STALE (not the latest sent version), REVIEW_NOT_MEETING (confirm or correct without a meeting answer), REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED (approve before the name is set), REVIEW_PERSONAL_DATA (`details.field`, `details.kind`: email, phone, israeli_id, iban, card), REVIEW_WITHDRAW_EXPIRED, or CONFLICT with `details.reason` REVIEW_DRAFT_PENDING, REVIEW_NOTHING_TO_SEND, REVIEWER_REQUIRED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `details.field`, `details.reason` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/reviews/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One review item with its record (MUT-2258) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorReview"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found: no such item, not yours, or the desk is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `details.field`, `details.reason` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/reviews/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A new version (reopens the item; an approval of an earlier one never carries over) (MUT-2258) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NewReviewVersion"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorReview"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found: no such item, not yours, or the desk is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description REVIEW_CLOSED, REVIEW_VERSION_STALE (not the latest sent version), REVIEW_NOT_MEETING (confirm or correct without a meeting answer), REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED (approve before the name is set), REVIEW_PERSONAL_DATA (`details.field`, `details.kind`: email, phone, israeli_id, iban, card), REVIEW_WITHDRAW_EXPIRED, or CONFLICT with `details.reason` REVIEW_DRAFT_PENDING, REVIEW_NOTHING_TO_SEND, REVIEWER_REQUIRED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `details.field`, `details.reason` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Review items, latest change first (MUT-2258) */
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                    cursor?: string;
+                    status?: components["schemas"]["ReviewStatus"];
+                    reviewerUserId?: string;
+                    ticketKey?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorReviewList"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found: no such item, not yours, or the desk is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `details.field`, `details.reason` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * File a question or a page for review (MUT-2258)
+         * @description Refused with 409 REVIEW_PERSONAL_DATA when any text or file name carries an e-mail, phone, Israeli ID, IBAN or card number. `contextUrl` only on the website (WEBSITE_ORIGIN). The reviewer is mailed by the daily notice (MUT-2259).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NewReview"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorReview"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found: no such item, not yours, or the desk is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description REVIEW_CLOSED, REVIEW_VERSION_STALE (not the latest sent version), REVIEW_NOT_MEETING (confirm or correct without a meeting answer), REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED (approve before the name is set), REVIEW_PERSONAL_DATA (`details.field`, `details.kind`: email, phone, israeli_id, iban, card), REVIEW_WITHDRAW_EXPIRED, or CONFLICT with `details.reason` REVIEW_DRAFT_PENDING, REVIEW_NOTHING_TO_SEND, REVIEWER_REQUIRED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `details.field`, `details.reason` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/reviews/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One review item with its record (MUT-2258) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorReview"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found: no such item, not yours, or the desk is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `details.field`, `details.reason` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/reviews/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A new version (reopens the item; an approval of an earlier one never carries over) (MUT-2258) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NewReviewVersion"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorReview"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found: no such item, not yours, or the desk is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description REVIEW_CLOSED, REVIEW_VERSION_STALE (not the latest sent version), REVIEW_NOT_MEETING (confirm or correct without a meeting answer), REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED (approve before the name is set), REVIEW_PERSONAL_DATA (`details.field`, `details.kind`: email, phone, israeli_id, iban, card), REVIEW_WITHDRAW_EXPIRED, or CONFLICT with `details.reason` REVIEW_DRAFT_PENDING, REVIEW_NOTHING_TO_SEND, REVIEWER_REQUIRED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `details.field`, `details.reason` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/reviews/{id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send the item’s draft version (MUT-2258) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorReview"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found: no such item, not yours, or the desk is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description REVIEW_CLOSED, REVIEW_VERSION_STALE (not the latest sent version), REVIEW_NOT_MEETING (confirm or correct without a meeting answer), REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED (approve before the name is set), REVIEW_PERSONAL_DATA (`details.field`, `details.kind`: email, phone, israeli_id, iban, card), REVIEW_WITHDRAW_EXPIRED, or CONFLICT with `details.reason` REVIEW_DRAFT_PENDING, REVIEW_NOTHING_TO_SEND, REVIEWER_REQUIRED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `details.field`, `details.reason` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/reviews/{id}/meeting-answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record what the reviewer said in a meeting; it waits for his Confirm or Correct (MUT-2258) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReviewMeetingAnswer"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorReview"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found: no such item, not yours, or the desk is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description REVIEW_CLOSED, REVIEW_VERSION_STALE (not the latest sent version), REVIEW_NOT_MEETING (confirm or correct without a meeting answer), REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED (approve before the name is set), REVIEW_PERSONAL_DATA (`details.field`, `details.kind`: email, phone, israeli_id, iban, card), REVIEW_WITHDRAW_EXPIRED, or CONFLICT with `details.reason` REVIEW_DRAFT_PENDING, REVIEW_NOTHING_TO_SEND, REVIEWER_REQUIRED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `details.field`, `details.reason` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/reviews/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close the item; its record stays readable (MUT-2258) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorReview"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found: no such item, not yours, or the desk is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description REVIEW_CLOSED, REVIEW_VERSION_STALE (not the latest sent version), REVIEW_NOT_MEETING (confirm or correct without a meeting answer), REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED (approve before the name is set), REVIEW_PERSONAL_DATA (`details.field`, `details.kind`: email, phone, israeli_id, iban, card), REVIEW_WITHDRAW_EXPIRED, or CONFLICT with `details.reason` REVIEW_DRAFT_PENDING, REVIEW_NOTHING_TO_SEND, REVIEWER_REQUIRED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `details.field`, `details.reason` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/reviews/{id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A note under the item, as MTB3A (MUT-2258) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReviewNoteRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OperatorReview"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found: no such item, not yours, or the desk is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description REVIEW_CLOSED, REVIEW_VERSION_STALE (not the latest sent version), REVIEW_NOT_MEETING (confirm or correct without a meeting answer), REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED (approve before the name is set), REVIEW_PERSONAL_DATA (`details.field`, `details.kind`: email, phone, israeli_id, iban, card), REVIEW_WITHDRAW_EXPIRED, or CONFLICT with `details.reason` REVIEW_DRAFT_PENDING, REVIEW_NOTHING_TO_SEND, REVIEWER_REQUIRED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `details.field`, `details.reason` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/reviewers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The reviewers, with their public name and open items (MUT-2258) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReviewerRoster"];
+                    };
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found: no such item, not yours, or the desk is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `details.field`, `details.reason` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/reviewers/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Make a person a reviewer: the role and the review_desk feature (MUT-2258) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Done */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found: no such item, not yours, or the desk is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `details.field`, `details.reason` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Remove the reviewer role and the review_desk feature; his items stay, unseen by him (MUT-2258) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Done */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not signed in */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RECENT_SIGN_IN_REQUIRED: confirm with the passkey (POST /v1/operator/step-up), or CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found: no such item, not yours, or the desk is off for you */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED: `details.field`, `details.reason` */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/customers/{customerId}/reminders/draft": {
         parameters: {
             query?: never;
@@ -66210,7 +67946,7 @@ export interface paths {
         put?: never;
         /**
          * Every 10 minutes: nudge operators about threads close to or past their reply-by time, and purge old threads (Cloud Scheduler)
-         * @description An open thread is nudged once when under a quarter of its promise is left and once when it goes late: to its owner, or every operator when nobody owns it (a mail and a push each; the category, the priority and a console link, never a message). In the first hour of a working day it also mails every operator one digest (threads waiting, late, P1 and a console link), once a day, only when something waits. Threads whose last message is older than the retention setting (24 months by default) are deleted with their messages. A second run changes nothing. Additive since 1.327.0-mut1374.
+         * @description An open thread is nudged once when under a quarter of its promise is left and once when it goes late: to its owner, or every operator when nobody owns it (a mail and a push each; the category, the priority and a console link, never a message). In the first hour of a working day it also mails every operator one digest (threads waiting, late, P1 and a console link), once a day, only when something waits. Between 08:00 and 09:00 Jerusalem, not on Saturday, it mails each reviewer whose review desk is on once a day when an item opened for them, or one reminder after three days (titles only; additive since 1.557.0-mut2259). Threads whose last message is older than the retention setting (24 months by default) are deleted with their messages. A second run changes nothing. Additive since 1.327.0-mut1374.
          */
         post: {
             parameters: {
@@ -82765,6 +84501,9 @@ export interface components {
             agentAccess?: {
                 on: boolean;
             };
+            reviewer?: {
+                open: number;
+            };
         };
         /** @enum {string} */
         UserLocale: "en" | "ar" | "he";
@@ -89702,10 +91441,10 @@ export interface components {
              */
             uploadBatchId: string | null;
             /**
-             * @description MUT-1075: how it arrived: `email` when it was filed from a forwarded email (MUT-1073), `upload` otherwise. Since 1.266.0-mut1075.
+             * @description MUT-1075: how it arrived: `email` when it was filed from a forwarded email (MUT-1073), `phone` when the phone app started it (MUT-1337, since 1.556.0-mut1337; receipts before that stay `upload`), `upload` otherwise. Clients treat a value they do not know as `upload`. Since 1.266.0-mut1075.
              * @enum {string}
              */
-            source: "upload" | "email";
+            source: "upload" | "email" | "phone";
             documentKind: components["schemas"]["ReceiptDocumentKind"] & unknown;
             /**
              * @description MUT-1421: who set `documentKind`. A PERSON value is never overwritten by a read.
@@ -93688,6 +95427,200 @@ export interface components {
         };
         PutCustomerPayMethodsRequest: {
             payMethodIds: string[];
+        };
+        /** @description The reviewer’s name and professional title on reviewed pages. Saving it is the consent to show it. */
+        ReviewerProfile: {
+            names: components["schemas"]["ReviewText"];
+            titles: components["schemas"]["ReviewText"];
+            /** Format: date-time */
+            consentedAt: string | null;
+        } | null;
+        /** @description Text in one or more of he, ar, en (at least one). */
+        ReviewText: {
+            he?: string;
+            ar?: string;
+            en?: string;
+        };
+        ReviewerProfileRequest: {
+            names: components["schemas"]["ReviewText"];
+            titles?: components["schemas"]["ReviewText"] & unknown;
+        };
+        ReviewList: {
+            items: components["schemas"]["ReviewSummary"][];
+            nextCursor: string | null;
+        };
+        ReviewSummary: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["ReviewKind"];
+            contentKind: components["schemas"]["ReviewContentKind"];
+            title: components["schemas"]["ReviewText"];
+            status: components["schemas"]["ReviewStatus"];
+            /** @description The latest sent version; null while only a draft exists. */
+            versionN: number | null;
+            /** Format: date-time */
+            waitingSince: string;
+        };
+        /** @enum {string|null} */
+        ReviewContentKind: "help_page" | "post" | "calculator" | null;
+        /** @enum {string} */
+        ReviewStatus: "open" | "to_confirm" | "answered" | "approved" | "changes_asked" | "closed";
+        ReviewDetail: components["schemas"]["ReviewSummary"] & {
+            contextUrl: string | null;
+            options: components["schemas"]["ReviewOption"][];
+            versions: components["schemas"]["ReviewVersion"][];
+            decisions: components["schemas"]["ReviewDecision"][];
+            notes: components["schemas"]["ReviewNote"][];
+        };
+        ReviewOption: {
+            key: string;
+            label: components["schemas"]["ReviewText"];
+        };
+        ReviewVersion: {
+            /** Format: uuid */
+            id: string;
+            n: number;
+            body: components["schemas"]["ReviewText"];
+            whatChanged: components["schemas"]["ReviewText"] & unknown;
+            files: components["schemas"]["ReviewFile"][];
+            contentHash: string;
+            /** Format: date-time */
+            sentAt: string | null;
+        };
+        /** @description A file on a version: its facts. Its SHA-256 is part of the version hash. */
+        ReviewFile: {
+            name: string;
+            mimeType: string;
+            sizeBytes: number;
+            sha256: string;
+        };
+        ReviewDecision: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            versionId: string;
+            versionN: number;
+            outcome: components["schemas"]["ReviewOutcome"];
+            /** @enum {string} */
+            source: "reviewer" | "meeting";
+            optionKey: string | null;
+            text: string | null;
+            /** @description Meeting answers: the day it was said (YYYY-MM-DD). */
+            saidOn: string | null;
+            reviewer: components["schemas"]["ReviewerPublic"];
+            /** Format: date-time */
+            at: string;
+            withdrawn: boolean;
+        };
+        /** @enum {string} */
+        ReviewOutcome: "answered" | "approved" | "changes_asked" | "confirmed" | "corrected";
+        /** @description The public name and professional title the reviewer had consented to show when he decided. */
+        ReviewerPublic: {
+            names: components["schemas"]["ReviewText"];
+            titles: components["schemas"]["ReviewText"];
+        } | null;
+        ReviewNote: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            from: "reviewer" | "operator";
+            authorName: string | null;
+            mine: boolean;
+            body: string;
+            /** Format: date-time */
+            at: string;
+        };
+        ReviewDecisionRequest: {
+            /** Format: uuid */
+            versionId: string;
+            outcome: components["schemas"]["ReviewOutcome"];
+            optionKey?: string | null;
+            text?: string | null;
+        };
+        ReviewNoteRequest: {
+            body: string;
+        };
+        ApprovedReviewList: {
+            items: components["schemas"]["ApprovedReview"][];
+        };
+        ApprovedReview: {
+            /** Format: uuid */
+            itemId: string;
+            kind: components["schemas"]["ReviewKind"];
+            contentKind: components["schemas"]["ReviewContentKind"];
+            title: components["schemas"]["ReviewText"];
+            contextUrl: string | null;
+            ticketKey: string | null;
+            versionN: number;
+            versionHash: string;
+            /** Format: uuid */
+            decisionId: string;
+            /** Format: date-time */
+            approvedAt: string;
+            reviewer: components["schemas"]["ReviewerPublic"] & unknown;
+        };
+        OperatorReviewList: {
+            items: (components["schemas"]["ReviewSummary"] & {
+                ticketKey: string | null;
+                /** Format: uuid */
+                reviewerUserId: string | null;
+            })[];
+            nextCursor: string | null;
+            /** Format: date-time */
+            stepUpUntil?: string | null;
+        };
+        OperatorReview: components["schemas"]["ReviewDetail"] & {
+            ticketKey: string | null;
+            /** Format: uuid */
+            reviewerUserId: string | null;
+            /** @enum {string} */
+            createdVia: "operator" | "agent";
+            /** Format: date-time */
+            closedAt: string | null;
+        };
+        NewReview: {
+            kind: components["schemas"]["ReviewKind"];
+            contentKind?: components["schemas"]["ReviewContentKind"];
+            title: components["schemas"]["ReviewText"];
+            body: components["schemas"]["ReviewText"];
+            options?: components["schemas"]["ReviewOption"][];
+            contextUrl?: string | null;
+            ticketKey?: string | null;
+            files?: components["schemas"]["ReviewFile"][];
+            /**
+             * Format: uuid
+             * @description Absent: the only reviewer on the roster (409 REVIEWER_REQUIRED when there are none or several).
+             */
+            reviewerUserId?: string;
+            /** @description False keeps version 1 as a draft. Default true. */
+            send?: boolean;
+        };
+        NewReviewVersion: {
+            body: components["schemas"]["ReviewText"];
+            whatChanged: components["schemas"]["ReviewText"];
+            files?: components["schemas"]["ReviewFile"][];
+            send?: boolean;
+        };
+        ReviewMeetingAnswer: {
+            /** Format: uuid */
+            versionId: string;
+            optionKey?: string | null;
+            text?: string | null;
+            saidOn: string;
+        };
+        ReviewerRoster: {
+            reviewers: {
+                /** Format: uuid */
+                userId: string;
+                name: string | null;
+                email: string | null;
+                /** Format: date-time */
+                reviewerAt: string;
+                profile: components["schemas"]["ReviewerProfile"];
+                open: number;
+            }[];
+            /** Format: date-time */
+            stepUpUntil: string | null;
         };
         CustomerReminderDraft: {
             customerName: string;
@@ -98886,6 +100819,7 @@ export interface components {
             booksCheckReceiptFiles?: number;
             momentEvents?: number;
             threadFiles?: number;
+            unfinishedReceiptUploads?: number;
         };
         BackgroundRunSummary: {
             steps: number;

@@ -241,3 +241,36 @@ features:
       - The island opens You › Account, current; the tabs read Account, Notifications, App, Help, and no Profiles
       - Help lists the portal's guides and no Ask for help or Your questions while the server has no support
       - A guide opens in its drawer (?guide=) and Back closes it
+  - id: download-documents
+    title: The owner's Documents zip of a period small enough to stream is counted and saved at once; an empty period says so and Download is off (MUT-1173)
+    tier: secondary
+    tickets: [MUT-1173]
+    paths:
+      - src/hosted/pages/sharing/DownloadPeriodRow.tsx
+      - src/hosted/components/PeriodDownloads.tsx
+      - src/hosted/data/periodDownload.ts
+    steps:
+      - Open Download a period on the profile's Accountant section
+      - Press Documents (zip), then Download
+    expect:
+      - The row offers Excel report and Documents (zip), no separate receipts zip
+      - The ticket asks for documents; the row shows the receipts and issued documents counts and the size
+      - The stream is posted and period_downloaded counts place owner and file documents
+  - id: download-documents-background
+    title: 'A period too large to stream is prepared in the background (Preparing with progress, a reload resumes it, Ready downloads with a fresh link, MUT-1173)'
+    tier: secondary
+    tickets: [MUT-1173]
+    paths:
+      - src/hosted/data/documentsZipJob.ts
+      - src/hosted/components/DocumentsJobStatus.tsx
+      - src/hosted/pages/sharing/DownloadPeriodRow.tsx
+      - src/hosted/components/PeriodDownloads.tsx
+    steps:
+      - Press Documents (zip) for a period the ticket marks background, then Download
+      - Reload the page while it prepares
+      - When it says Ready, press Download
+    expect:
+      - The job is posted, no stream; the row shows Preparing and then "120 of 480", never a lower number
+      - After the reload the row still shows Preparing (the job is found again)
+      - Ready shows with the counts; Download saves the zip from a fresh link and period_downloaded counts file documents
+      - documents_zip_prepared is sent once with outcome ready

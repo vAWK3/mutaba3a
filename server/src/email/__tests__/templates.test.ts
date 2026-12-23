@@ -103,6 +103,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'earlier-setup': { link: LINK, validDays: 7 },
   'earlier-welcome': { featureLink: 'https://portal.example.test/help/scan-a-receipt', receipts: { address: 'receipts@example.test', guideLink: 'https://portal.example.test/help/receipts-by-email' }, stores: { ios: 'https://apps.apple.com/app/id1', android: 'https://play.google.com/store/apps/details?id=com.example' }, offLink: 'https://portal.example.test/mail-off?mail=product-news#tok_ABC123def' },
   'card-trial-charged': { plan: 'solo', amount: 3393, currency: 'ILS', chargeDate: { year: 2026, month: 12, day: 22 }, card4: '4242', nextDate: { year: 2027, month: 1, day: 22 }, manageLink: 'https://portal.example.test/?billing=true', invoiceLink: 'https://invoice.stripe.com/i/acct_1/test_inv' },
+  'review-open': { count: 3, titles: ['פיקדון שמוחזר', 'שיק שחזר', 'מספר הקצאה'], more: 0, link: 'https://portal.example.test/client-books/reviews?item=0b9f6d4e-1c2a-4f3b-9d8e-7a6b5c4d3e21&via=email', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#tok_ABC123def' },
   'issued-document': { businessName: 'Café Nour', docType: 'TAX_INVOICE', documentNumber: '1042', link: 'https://portal.example.test/v1/document-links/abc', validDays: 30 },
   'accountant-message': { accountantName: 'Hadi Khatib', lines: ['Hello Samer,', 'Please send this period’s receipts.'], link: 'https://portal.example.test/messages/abc', offLink: 'https://portal.example.test/mail-off?mail=accountant-messages#tok_ABC123def' },
   'client-message': { profileName: 'Sader Studio', link: 'https://portal.example.test/client-books?talk=abc', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#tok_ABC123def' },
@@ -140,6 +141,8 @@ const NUMERIC_VARS: Partial<Record<MailTemplateId, string[]>> = {
   welcome: ['1', '2', '3'],
   // MUT-2055: the weekly guide's sender line (registered office number and the product's own address).
   'weekly-guide': ['65', 'info@mtb3a.com'],
+  // MUT-2259: the number of review items waiting (a count, not an amount).
+  'review-open': ['3'],
   // MUT-2010: the quote's printed number (a document number, not an amount).
   'quote-accepted': ['QT-0012'],
   // MUT-1144: the receipts address is the one product address with a digit (the product's own name, not an amount).
@@ -525,6 +528,7 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   // MUT-1852: the welcome carries a feature, so it is an advertisement (s.30A): the label opens its subject, like the product news.
   'earlier-welcome': { en: 'Welcome to MTB3A', ar: 'أهلًا بك في متابعة' },
   'card-trial-charged': { en: 'Your MTB3A Solo plan has started', ar: 'بدأ اشتراكك في برنامج «مستقل» في متابعة' },
+  'review-open': { en: '3 to review from MTB3A', ar: '3 للمراجعة من متابعة' },
   'accountant-message': { en: 'A message from Hadi Khatib', ar: 'رسالة من \u2068Hadi Khatib\u2069' },
   'client-message': { en: 'New message from Sader Studio', ar: 'رسالة جديدة من \u2068Sader Studio\u2069' },
   'office-write-notice': { en: 'Your accountant can now add and edit in your books', ar: 'أصبح بإمكان محاسبك الإضافة والتعديل في دفاترك' },

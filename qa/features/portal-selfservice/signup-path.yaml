@@ -256,9 +256,9 @@ features:
       - src/hosted/components/categoryPicker/CategoryReview.tsx
     steps:
       - Sign up as a business, fill Your business
-      - Start from Farm & livestock, remove Office Rent, add Stationery under Workplace, press Next
+      - Start from Farm & livestock, remove Utilities, add Stationery under Workplace, press Next
     expect:
-      - The Animals group shows with the farm entries; Office Rent is struck with Undo
+      - The Animals group shows with the farm entries; Office Rent starts struck, and Utilities is struck with Undo once removed
       - Home opens and the Get started categories step is done
   - id: categories-skip
     title: Your categories is skipped in one tap and leaves the standard list (MUT-2139; needs QA_CATEGORY_SETUP=true)

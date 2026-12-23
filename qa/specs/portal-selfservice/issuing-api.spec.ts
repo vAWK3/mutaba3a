@@ -40,7 +40,9 @@ test('An tax invoice/receipt paid 700 in cash (750 handed over) and 480 by card:
     on = { cookie: o.cookie, origin: o.origin, 'x-mutaba3a-profile': o.profileId };
     expect((await request.put(`${o.origin}/v1/issuer`, { headers: on, data: { legalName: 'Nour Studio Ltd.', vatId: '123456782', dealerType: 'COMPANY', city: 'Nazareth', address: 'Main St 1', phone: '0501234567' } })).ok()).toBe(true);
     expect((await request.put(`${o.origin}/v1/issuing/numbering`, { headers: on, data: { alreadyIssuing: false } })).ok()).toBe(true);
-    const client = await request.post(`${o.origin}/v1/customers`, { headers: { ...on, 'idempotency-key': randomUUID() }, data: { name: 'Haddad Trading', kind: 'BUSINESS' } });
+    const client = await request.post(`${o.origin}/v1/customers`, { headers: { ...on, 'idempotency-key': randomUUID() }, data: { name: 'Haddad Trading', kind: 'BUSINESS', taxId: '516667276' } });
+    // MUT-1853 (ADR-541, tax_details_required in production): a business client needs its VAT file or company number.
+    expect(client.status(), await client.text()).toBe(201);
     customerId = ((await client.json()) as { id: string }).id;
   });
 

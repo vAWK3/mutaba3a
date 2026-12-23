@@ -82,7 +82,7 @@ describe('the weekly guide: which guide (AC1, AC4)', () => {
   it('a send whose record was lost is still never repeated: the ledger remembers it', async () => {
     const s = setup();
     const p = await owner(s);
-    s.h.store.mailMeasurement.recordSend = async () => Promise.reject(new Error('database is away'));
+    s.h.store.mailMeasurement.recordMailSend = async () => Promise.reject(new Error('database is away'));
     s.h.clock.now = SUNDAY;
     expect((await s.run()).summary.sent).toBe(1);
     expect(rowOf(await s.run(), p.id)).toMatchObject({ skip: 'already-sent' });
@@ -94,12 +94,12 @@ describe('the weekly guide: which guide (AC1, AC4)', () => {
     const s = setup();
     const p = await owner(s);
     s.h.clock.now = SUNDAY;
-    const { recordSend } = s.h.store.mailMeasurement;
+    const { recordMailSend } = s.h.store.mailMeasurement;
     const { record } = s.h.store.moments;
-    s.h.store.mailMeasurement.recordSend = async () => Promise.reject(new Error('away'));
+    s.h.store.mailMeasurement.recordMailSend = async () => Promise.reject(new Error('away'));
     s.h.store.moments.record = async () => Promise.reject(new Error('away'));
     await s.run();
-    Object.assign(s.h.store.mailMeasurement, { recordSend });
+    Object.assign(s.h.store.mailMeasurement, { recordMailSend });
     Object.assign(s.h.store.moments, { record });
     expect((await s.run()).summary).toMatchObject({ sent: 0, duplicate: 1 });
     expect(rowOf(await s.run(), p.id)).toMatchObject({ skip: 'already-sent' });
