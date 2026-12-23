@@ -27,6 +27,8 @@ export interface ReviewDeps {
   store: Pick<LedgerStore, 'reviewDesk' | 'features'>;
   now: () => Date;
   newId?: () => string;
+  /** The hosts a context link may name (contextHostsOf the website origin); none by default. */
+  contextHosts?: readonly string[];
 }
 
 export type ReviewResult<T> = { ok: true; value: T; state: ReviewItemState } | { ok: false; refusal: ReviewRefusal };
@@ -55,7 +57,7 @@ export interface CreateReviewInput extends NewItemInput {
 
 /** Files an item: the thread, the item and version 1. The reviewer must hold the role (REVIEWER_NOT_FOUND otherwise). */
 export async function createReview(deps: ReviewDeps, input: CreateReviewInput, actor: ReviewActor): Promise<ReviewResult<null>> {
-  const clean = checkNewItem(input);
+  const clean = checkNewItem(input, deps.contextHosts ?? []);
   if (isRefusal(clean)) return { ok: false, refusal: clean };
   if ((await deps.store.reviewDesk.reviewerAt(input.reviewerUserId)) === null) return { ok: false, refusal: { refused: 'REVIEWER_NOT_FOUND' } };
   const at = deps.now();
