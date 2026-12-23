@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-1371 wireframes: delete, Documents zip, refused zip</title>
+<meta name="claude:search" content="Three clickable wireframe alternatives for a bookkeeping app's receipts library: deleting files waiting for review with Undo, downloading a period's documents as one zip that is prepared in the background when large, and keeping a selection after a refused zip. Desktop portal beside a phone frame, with Arabic, English and Hebrew and light and dark toggles.">
+<style>
+:root{
+  --canvas:#FCF6ED;--surface:#FFFCF7;--line:#E6E2ED;--field:#F4F2FB;--ink:#392F4B;--ink2:#564E68;
+  --primary:#795DBA;--solid:#5E439E;--onsolid:#FDF8F0;--lav:#E0D7FF;--lavink:#4D387E;
+  --mint:#BAEBD4;--mintink:#00513E;--rose:#FFCED5;--roseink:#742B35;--rosestrong:#D16B7A;
+  --butter:#F6E8B3;--butterink:#67450A;--shadow:0 8px 28px rgba(57,47,75,.16);
+  --page:#EDE8E0;
+}
+body[data-theme="dark"]{
+  --canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;
+  --primary:#BCA9F7;--solid:#BCA9F7;--onsolid:#2B1F3F;--lav:#453A64;--lavink:#DBCEFF;
+  --mint:#134E39;--mintink:#A5E9CA;--rose:#62313A;--roseink:#FFC2CB;--rosestrong:#E58491;
+  --butter:#5A4A1C;--butterink:#F6E8B3;--shadow:0 8px 28px rgba(0,0,0,.45);
+  --page:#16111E;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.45 -apple-system,"Segoe UI","Noto Sans Arabic","Noto Sans Hebrew",Tahoma,sans-serif}
+.num{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+/* page chrome (English, for the reviewer) */
+.ctl{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;gap:14px;align-items:center;padding:10px 18px;background:var(--surface);border-bottom:1px solid var(--line)}
+.ctl h1{font-size:15px;margin:0 12px 0 0}
+.grp{display:flex;gap:4px;align-items:center}
+.grp>span{font-size:12px;color:var(--ink2);margin-inline-end:4px}
+.seg{border:1px solid var(--line);background:var(--canvas);color:var(--ink);border-radius:999px;padding:5px 12px;cursor:pointer;font:inherit}
+.seg[aria-pressed="true"]{background:var(--lav);color:var(--lavink);border-color:var(--primary);font-weight:600}
+.thesis{margin:14px 18px;padding:14px 16px;background:var(--surface);border:1px solid var(--line);border-radius:14px;display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.thesis h2{grid-column:1/-1;margin:0;font-size:16px}
+.thesis b{display:block;font-size:12px;color:var(--ink2);margin-bottom:2px}
+.thesis .rec{background:var(--mint);color:var(--mintink);border-radius:999px;padding:2px 10px;font-size:12px;margin-inline-start:8px}
+.stage{display:flex;flex-wrap:wrap;gap:22px;padding:0 18px 40px;align-items:flex-start}
+.col{display:flex;flex-direction:column;gap:8px}
+.col.wide{flex:1 1 900px;min-width:900px}
+.col.narrow{width:393px;flex:none}
+.lbl{font-size:12px;color:var(--ink2);font-weight:600;letter-spacing:.02em}
+.states{display:flex;flex-wrap:wrap;gap:4px}
+.st{border:1px dashed var(--ink2);background:transparent;color:var(--ink2);border-radius:8px;padding:3px 9px;font:12px/1.3 inherit;cursor:pointer}
+.st[aria-pressed="true"]{border-style:solid;background:var(--ink);color:var(--canvas)}
+.note{font-size:12px;color:var(--ink2);max-width:880px}
+/* frames */
+.pframe{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--canvas);box-shadow:var(--shadow)}
+.pbar{height:28px;background:var(--field);display:flex;align-items:center;gap:6px;padding:0 10px;font-size:11px;color:var(--ink2)}
+.pbar i{width:9px;height:9px;border-radius:50%;background:var(--line);display:inline-block}
+.scr{position:relative;min-height:640px;padding:16px 28px 90px;background:var(--canvas)}
+.phone{width:393px;height:852px;border-radius:52px;border:10px solid #1d1726;background:var(--canvas);position:relative;overflow:hidden;box-shadow:var(--shadow);flex:none}
+.phone .sb{height:50px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 30px 6px;font-size:13px;font-weight:600}
+.phone .isl{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:120px;height:34px;border-radius:20px;background:#000}
+.phone .pscr{position:absolute;top:50px;bottom:0;left:0;right:0;overflow:hidden;padding:8px 16px 0}
+.phone .home{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:var(--ink);opacity:.5}
+/* app parts */
+.shell{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 14px;font-weight:500}
+.chip .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#51B48D;margin-inline-end:6px;vertical-align:middle}
+.pill{display:flex;gap:2px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px}
+.pill span{padding:6px 14px;border-radius:999px;color:var(--ink2)}
+.pill span.on{background:var(--lav);color:var(--lavink);font-weight:600}
+.you{margin-inline-start:auto;width:40px;height:40px;border-radius:50%;background:var(--field);display:grid;place-items:center;font-weight:700}
+h3.t{font-size:20px;margin:0;font-weight:700}
+.muted{color:var(--ink2)}
+.small{font-size:13px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sp{flex:1}
+.b{font:inherit;border-radius:12px;padding:8px 14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;min-height:36px}
+.b.pri{background:var(--solid);color:var(--onsolid);border-color:var(--solid)}
+.b.txt{border:none;background:none;color:var(--lavink);padding:8px 6px}
+.b.dng{border:none;background:none;color:var(--roseink);padding:8px 6px;font-weight:600}
+.b.dngf{background:var(--rosestrong);border-color:var(--rosestrong);color:#fff}
+.b[disabled]{opacity:.45;cursor:not-allowed}
+.b.sm{padding:5px 10px;min-height:30px;font-size:13px}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
+.grid2{display:grid;grid-template-columns:1.1fr 1fr;gap:20px}
+.prev{background:var(--field);border:1px solid var(--line);border-radius:14px;height:430px;display:grid;place-items:center;color:var(--ink2);font-size:13px;text-align:center;padding:20px}
+.fld{margin-bottom:12px}
+.fld label{display:block;font-size:13px;color:var(--ink2);margin-bottom:4px}
+.fld div{background:var(--field);border:1px solid var(--line);border-radius:12px;padding:9px 12px;min-height:40px}
+.tabs{display:flex;gap:18px;border-bottom:1px solid var(--line);margin:10px 0 14px}
+.tabs span{padding:8px 2px;color:var(--ink2)}
+.tabs span.on{color:var(--lavink);border-bottom:2px solid var(--primary);font-weight:600}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:8px;position:relative;cursor:pointer}
+.card.sel{outline:2px solid var(--primary);background:var(--lav)}
+.card .th{height:100px;border-radius:10px;background:var(--field);display:grid;place-items:center;font-size:11px;color:var(--ink2);text-align:center;padding:6px}
+.card .cb{position:absolute;top:12px;inset-inline-start:12px;width:20px;height:20px;border-radius:6px;border:2px solid var(--ink2);background:var(--surface)}
+.card.sel .cb{background:var(--solid);border-color:var(--solid)}
+.card .v{font-weight:600;margin-top:6px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .m{font-size:12px;color:var(--ink2);display:flex;justify-content:space-between}
+.selbar{position:absolute;left:50%;transform:translateX(-50%);bottom:22px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:92%;background:color-mix(in srgb,var(--surface) 86%,transparent);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:20px;padding:10px 14px;box-shadow:var(--shadow)}
+.dock{display:flex;gap:8px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:8px 12px;margin-bottom:12px;position:sticky;top:0}
+.err{color:var(--roseink)}
+.errline{color:var(--roseink);font-size:13px}
+.banner{border-radius:12px;padding:10px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.banner.e{background:var(--rose);color:var(--roseink)}
+.banner.i{background:var(--lav);color:var(--lavink)}
+.toast{position:absolute;bottom:22px;inset-inline-end:22px;background:var(--ink);color:var(--canvas);border-radius:14px;padding:10px 14px;display:flex;gap:14px;align-items:center;box-shadow:var(--shadow);z-index:5;min-width:260px}
+.toast.err{background:var(--rose);color:var(--roseink)}
+.toast .b.txt{color:var(--primary)}
+body[data-theme="light"] .toast .b.txt{color:#E0D7FF}
+.toast .drain{position:absolute;bottom:6px;inset-inline-start:14px;width:60px;height:3px;background:rgba(255,255,255,.25);border-radius:2px;overflow:hidden}
+.toast .drain i{display:block;height:100%;background:var(--primary);animation:drain 6s linear forwards}
+@keyframes drain{from{width:100%}to{width:0}}
+@media (prefers-reduced-motion:reduce){.toast .drain{display:none}.prog.ind i{animation:none}}
+.sect{margin-top:16px}
+.dl{display:grid;grid-template-columns:repeat(2,minmax(200px,260px));gap:12px;margin:10px 0}
+.prog{height:6px;border-radius:3px;background:var(--field);overflow:hidden;margin:8px 0;max-width:420px}
+.prog i{display:block;height:100%;background:var(--primary);border-radius:3px}
+.prog.ind i{width:30%;animation:ind 1.4s ease-in-out infinite}
+@keyframes ind{0%{margin-inline-start:-30%}100%{margin-inline-start:100%}}
+.status{background:var(--field);border-radius:14px;padding:12px 14px;margin-top:10px;max-width:640px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.tray{border:1px solid var(--line);background:var(--surface);border-radius:18px;padding:12px 14px;margin-bottom:16px}
+.tray .it{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.tray .it:first-of-type{border-top:none}
+.ph{display:inline-block;border:1px dashed var(--primary);color:var(--lavink);background:color-mix(in srgb,var(--lav) 45%,transparent);border-radius:8px;padding:2px 7px;font-size:11px;font-family:ui-monospace,Menlo,monospace;direction:ltr;unicode-bidi:isolate}
+.wf{border:1px dashed var(--butterink);background:var(--butter);color:var(--butterink);border-radius:8px;padding:3px 9px;font-size:11px;cursor:pointer;direction:ltr;unicode-bidi:isolate;font-family:-apple-system,"Segoe UI",sans-serif}
+.meter{display:inline-flex;align-items:center;gap:6px;font-size:12px}
+.meter .prog{width:110px;margin:0}
+.meter.over .prog i{background:var(--rosestrong)}
+.group{border:1px solid var(--line);background:var(--surface);border-radius:18px;padding:12px;margin-bottom:14px}
+/* phone parts */
+.ptitle{font-size:22px;font-weight:700;margin:6px 0 12px}
+.prow{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
+.prow .row{flex-wrap:nowrap}
+.pbtn{font:inherit;border:none;border-radius:999px;padding:9px 16px;background:var(--solid);color:var(--onsolid);font-weight:600;cursor:pointer;min-height:44px}
+.pbtn.sec{background:var(--field);color:var(--ink)}
+.plist .li{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.plist .th{width:48px;height:48px;border-radius:10px;background:var(--field);flex:none}
+.snack{position:absolute;left:12px;right:12px;bottom:34px;background:var(--ink);color:var(--canvas);border-radius:14px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
+.snack button{background:none;border:none;color:#BCA9F7;font:inherit;font-weight:700;cursor:pointer}
+.scrim{position:absolute;inset:0;background:rgba(20,14,30,.45);display:grid;place-items:center;padding:30px}
+.dialog{background:var(--surface);border-radius:22px;padding:20px;width:100%}
+.lock{position:absolute;inset:0;background:linear-gradient(160deg,#3a2f55,#120d1c);color:#fff;padding:60px 14px 0}
+.lock .clock{font-size:72px;font-weight:300;text-align:center;line-height:1}
+.lock .date{text-align:center;opacity:.8;margin-bottom:40px}
+.notif{background:rgba(255,255,255,.18);backdrop-filter:blur(14px);border-radius:20px;padding:12px 14px;display:flex;gap:10px;cursor:pointer}
+.notif .ic{width:38px;height:38px;border-radius:10px;background:#795DBA;flex:none;display:grid;place-items:center;overflow:hidden}
+.notif .ic .ph{font-size:8px;padding:1px;border:none;background:none;color:#fff;white-space:normal;text-align:center;line-height:1.1}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:22px 22px 0 0;padding:18px 16px 40px;box-shadow:var(--shadow)}
+.apps{display:flex;gap:14px;margin-top:14px}
+.apps div{width:58px;text-align:center;font-size:11px}
+.apps div i{display:block;width:54px;height:54px;border-radius:14px;background:var(--field);margin-bottom:4px}
+</style>
+</head>
+<body data-theme="light">
+<div class="ctl" id="ctl"></div>
+<div class="thesis" id="thesis"></div>
+<div class="stage" id="stage"></div>
+<script>
+(function () {
+  'use strict';
+  var S = { alt: 'A', m: 1, lang: 'ar', theme: 'light', p: null, ph: null };
+
+  var ALTS = {
+    A: { name: 'A · In place', rec: true,
+      thesis: 'Every moment happens where the person already is: Delete beside Move and Link to…, the Download row turns into Preparing and then Download, the refusal sits in the bar that holds the count.',
+      best: 'Nothing new to find; only existing parts (header tools, Undo toast with drain, the download row, the selection bar). Cheapest to build and QA.',
+      cost: 'Leaving the Sharing page means learning it is ready only on coming back there (no portal-wide notice). The phone notification carries "ready" on the phone.',
+      learns: 'Google Photos (delete + Undo), Expensify (in-place status that survives a refresh), QuickBooks (Delete beside the batch verbs).' },
+    B: { name: 'B · A dedicated place',
+      thesis: 'Actions and files get their own place: Delete in the review page\'s action row, a bar docked under the To review tabs, and big zips in a Downloads tray (Sharing, client book, phone) with a portal-wide toast when ready.',
+      best: 'Several big zips visible together; ready is announced anywhere in the portal; a trim shortcut on a count refusal.',
+      cost: 'A new section and noun for something most months never need; the docked bar takes grid room; a portal-level poller; "Keep newest 200" picks for the person.',
+      learns: 'Google Takeout (a page listing archives), Dext (one Actions place), Drive (corner panel, minus tab-bound zipping).' },
+    C: { name: 'C · Proactive',
+      thesis: 'The app does the next step first: To review gathers files the reader found nothing on with Delete n; a big period starts preparing as soon as its months are chosen; the phone opens the share sheet from the notification; the bar shows how close a selection is to the caps.',
+      best: 'Fewest presses; the big zip is often ready when reached for; refusals rarely happen.',
+      cost: 'Server work on periods nobody downloads; the "nothing read" group can catch a real receipt (Undo saves it); the size meter needs each row\'s bytes (API change); notices appear unasked.',
+      learns: 'Dext (Processing kept apart), Google Takeout (notify when ready), Expensify ("send me the file when it\'s ready").' }
+  };
+
+  var MOMENTS = { 1: 'Delete junk from To review (MUT-430)', 2: 'Documents zip + large zip (MUT-1173, MUT-1194)', 3: 'Refused zip keeps the selection (MUT-1343)' };
+
+  var STATES = {
+    1: {
+      A: { p: [['review', 'Review page'], ['deleted', 'Deleted → next + Undo'], ['last', 'Last one deleted'], ['failed', 'DELETE failed after window'], ['gsel', 'To review: 3 selected'], ['gdel', 'Bulk deleted + Undo'], ['gall', 'All tab: no Delete']] },
+      B: { p: [['review', 'Review page'], ['deleted', 'Deleted → next + Undo'], ['last', 'Last one deleted'], ['failed', 'DELETE failed after window'], ['gsel', 'To review: docked bar'], ['gdel', 'Bulk deleted + Undo'], ['gall', 'All tab: no Delete']] },
+      C: { p: [['review', 'Review page'], ['deleted', 'Deleted → next + Undo'], ['last', 'Last one deleted'], ['ggroup', 'To review: "Nothing read" group'], ['grpdel', 'Group deleted + Undo'], ['gsel', 'To review: 2 selected'], ['gdel', 'Bulk deleted + Undo'], ['gall', 'All tab: no Delete']] },
+      phone: [['viewer', 'Viewer (as today)'], ['confirm', 'Confirm (as today)'], ['snack', 'Deleted + Undo (as today)']]
+    },
+    2: {
+      A: { p: [['form', 'Owner row'], ['esmall', 'Small: estimate'], ['started', 'Download started'], ['ebig', 'Big: estimate'], ['prep0', 'Preparing (no number yet)'], ['prep', 'Preparing 120 of 480'], ['offline', 'Preparing, offline'], ['ready', 'Ready'], ['failed', 'Failed / timed out'], ['acct', 'Accountant client book'], ['acctprep', 'Accountant: preparing'], ['share', 'Share-link page (stream only)']],
+           ph: [['idle', 'Period screen'], ['prep', 'Preparing'], ['lock', 'Locked: notification'], ['ready', 'Ready → Share'], ['sheet', 'Share sheet'], ['failed', 'Failed']] },
+      B: { p: [['form', 'Owner row'], ['esmall', 'Small: estimate'], ['started', 'Download started'], ['ebig', 'Big: estimate'], ['tprep', 'Tray: preparing'], ['away', 'Elsewhere: ready toast'], ['tready', 'Tray: ready'], ['failed', 'Tray: failed'], ['acct', 'Accountant client book'], ['share', 'Share-link page (stream only)']],
+           ph: [['idle', 'Period screen'], ['tprep', 'Downloads: preparing'], ['lock', 'Locked: notification'], ['tready', 'Downloads: ready'], ['sheet', 'Share sheet'], ['failed', 'Failed']] },
+      C: { p: [['form', 'Owner row (small period)'], ['started', 'Download started'], ['auto', 'Big months chosen → preparing at once'], ['prep', 'Preparing 120 of 480'], ['away', 'Elsewhere: toast + tab title'], ['ready', 'Ready'], ['failed', 'Failed / timed out'], ['acct', 'Accountant client book'], ['share', 'Share-link page (stream only)']],
+           ph: [['auto', 'Screen opens → preparing'], ['lock', 'Locked: notification'], ['sheet', 'Tap → share sheet directly'], ['failed', 'Failed']] }
+    },
+    3: {
+      A: { p: [['size', 'Reload after size refusal'], ['count', 'Reload after count refusal'], ['trim', 'Trimmed: Download on'], ['mismatch', 'Filters changed: note only']] },
+      B: { p: [['size', 'Reload after size refusal'], ['count', 'Count refusal + trim'], ['trim', 'Trimmed: Download on']] },
+      C: { p: [['selecting', 'Selecting: meter'], ['size', 'Reload after size refusal'], ['trim', 'Trimmed: Download on']] },
+      phone: [['note', 'Phone: no change']]
+    }
+  };
+
+  // ---------- copy ----------
+  var T = {
+    biz: { ar: 'استوديو رنا', en: 'Rana Studio', he: 'סטודיו ראנה' },
+    home: { ar: 'الرئيسية', en: 'Home', he: 'בית' }, income: { ar: 'الدخل', en: 'Income', he: 'הכנסות' },
+    expenses: { ar: 'المصاريف', en: 'Expenses', he: 'הוצאות' }, customers: { ar: 'الزبائن', en: 'Customers', he: 'לקוחות' },
+    docs: { ar: 'المستندات', en: 'Documents', he: 'מסמכים' },
+    reviewTitle: { ar: 'مراجعة المستند', en: 'Review document', he: 'בדיקת מסמך' },
+    ofReview: { ar: '{i} من {n} للمراجعة', en: '{i} of {n} to review', he: '{i} מתוך {n} לבדיקה' },
+    move: { ar: 'نقل إلى ملف آخر…', en: 'Move to profile…', he: 'העברה לפרופיל…' },
+    linkTo: { ar: 'ربط بـ…', en: 'Link to…', he: 'קישור ל…' },
+    del: { ar: 'حذف', en: 'Delete', he: 'מחיקה' },
+    supplier: { ar: 'المورّد', en: 'Supplier', he: 'ספק' }, invDate: { ar: 'تاريخ الفاتورة', en: 'Invoice date', he: 'תאריך חשבונית' },
+    amount: { ar: 'المبلغ', en: 'Amount', he: 'סכום' }, category: { ar: 'الفئة', en: 'Category', he: 'קטגוריה' },
+    save: { ar: 'حفظ', en: 'Save', he: 'שמירה' }, next: { ar: 'التالي', en: 'Next', he: 'הבא' },
+    officeCat: { ar: 'لوازم مكتبية', en: 'Office supplies', he: 'ציוד משרדי' },
+    deleted1: { ar: 'حُذف المستند', en: 'Document deleted', he: 'המסמך נמחק' },
+    undo: { ar: 'تراجع', en: 'Undo', he: 'ביטול פעולה' },
+    delFailed: { ar: 'تعذّر الحذف. عاد إلى للمراجعة.', en: 'Couldn\'t delete. It\'s back in To review.', he: 'המחיקה נכשלה. המסמך חזר לבדיקה.' },
+    emptyTitle: { ar: 'لا شيء للمراجعة', en: 'Nothing to review', he: 'אין מה לבדוק' },
+    back: { ar: 'العودة إلى المستندات', en: 'Back to documents', he: 'חזרה למסמכים' },
+    toReview: { ar: 'للمراجعة', en: 'To review', he: 'לבדיקה' }, filed: { ar: 'مُدرجة', en: 'Filed', he: 'נרשם' }, all: { ar: 'الكل', en: 'All', he: 'הכול' },
+    zip: { ar: 'تحميل (zip)', en: 'Download zip', he: 'הורדה (zip)' },
+    clear: { ar: 'إلغاء التحديد', en: 'Clear', he: 'ביטול הבחירה' },
+    nothingRead: { ar: 'لم يُقرأ شيء · {n}', en: 'Nothing read · {n}', he: 'לא נקרא דבר · {n}' },
+    delN: { ar: 'حذف {n}', en: 'Delete {n}', he: 'מחיקת {n}' },
+    sharing: { ar: 'المشاركة', en: 'Sharing', he: 'שיתוף' },
+    accountants: { ar: 'المحاسبون', en: 'Accountants', he: 'רואי חשבון' },
+    acctName: { ar: 'مكتب حدّاد للمحاسبة', en: 'Haddad Accounting', he: 'משרד חדאד ראיית חשבון' },
+    links: { ar: 'الروابط', en: 'Links', he: 'קישורים' },
+    oneLink: { ar: 'رابط واحد', en: '1 link', he: 'קישור אחד' },
+    dlTitle: { ar: 'تحميل فترة', en: 'Download a period', he: 'הורדת תקופה' },
+    from: { ar: 'من شهر', en: 'From', he: 'מ-' }, to: { ar: 'إلى شهر', en: 'To', he: 'עד' },
+    report: { ar: 'تقرير Excel', en: 'Excel report', he: 'דוח Excel' },
+    documents: { ar: 'المستندات (zip)', en: 'Documents (zip)', he: 'מסמכים (zip)' },
+    estimate: { ar: 'المستندات لـ{months}: {r} · {i} · نحو {s}', en: 'Documents for {months}: {r} · {i} · about {s}', he: 'מסמכים לתקופה {months}: {r} · {i} · בערך {s}' },
+    cancel: { ar: 'إلغاء', en: 'Cancel', he: 'ביטול' },
+    download: { ar: 'تحميل', en: 'Download', he: 'הורדה' },
+    started: { ar: 'بدأ التحميل.', en: 'Your download has started.', he: 'ההורדה החלה.' },
+    preparing: { ar: 'جارٍ التحضير…', en: 'Preparing…', he: 'בהכנה…' },
+    progress: { ar: '{d} من {t}', en: '{d} of {t}', he: '{d} מתוך {t}' },
+    ready: { ar: 'جاهز', en: 'Ready', he: 'מוכן' },
+    failed: { ar: 'تعذّر تحضير الملف.', en: 'Couldn\'t prepare the zip.', he: 'הכנת הקובץ נכשלה.' },
+    retry: { ar: 'حاول مجددًا', en: 'Try again', he: 'נסו שוב' },
+    offline: { ar: 'يحتاج إلى اتصال.', en: 'Needs a connection.', he: 'נדרש חיבור.' },
+    clientBooks: { ar: 'دفاتر العملاء', en: 'Client books', he: 'ספרי לקוחות' },
+    tooLarge: { ar: 'أكبر من أن يُنزَّل دفعة واحدة. اختر فترة أقصر.', en: 'Too large for one download. Pick a shorter period.', he: 'גדול מכדי להורדה אחת. בחרו תקופה קצרה יותר.' },
+    downloads: { ar: 'التحميلات', en: 'Downloads', he: 'הורדות' },
+    readyToast: { ar: 'مستندات {p} جاهزة', en: '{p} documents ready', he: 'המסמכים של {p} מוכנים' },
+    notif: { ar: 'ملف {p} جاهز', en: '{p} documents ready', he: 'המסמכים של {p} מוכנים' },
+    app: { ar: 'متابعة', en: 'MTB3A', he: 'MTB3A' },
+    share: { ar: 'مشاركة', en: 'Share', he: 'שיתוף' },
+    receipts: { ar: 'الإيصالات', en: 'Receipts', he: 'קבלות' },
+    confirmTitle: { ar: 'حذف هذا الإيصال؟', en: 'Delete this receipt?', he: 'למחוק את הקבלה?' },
+    receiptDeleted: { ar: 'حُذف الإيصال', en: 'Receipt deleted', he: 'הקבלה נמחקה' },
+    overSize: { ar: 'أكبر من 500 ميغابايت. حدّد أقل.', en: 'Over 500 MB. Select fewer.', he: 'מעל 500MB. בחרו פחות.' },
+    overCount: { ar: '200 مستند على الأكثر في الملف', en: 'Up to 200 per zip', he: 'עד 200 מסמכים בקובץ' },
+    ofCap: { ar: '{n} من 200', en: '{n} of 200', he: '{n} מתוך 200' },
+    keep200: { ar: 'أبقِ أحدث 200', en: 'Keep newest 200', he: 'להשאיר את 200 החדשים' },
+    filterYear: { ar: 'تاريخ الفاتورة: هذه السنة', en: 'Invoice date: This year', he: 'תאריך חשבונית: השנה' },
+    selectAll: { ar: 'تحديد الكل · {n}', en: 'Select all {n}', he: 'בחירת כל ה־{n}' },
+    sizeMeter: { ar: 'نحو {a} من 500 ميغابايت', en: 'about {a} of 500 MB', he: 'בערך {a} מתוך 500MB' },
+    small: { ar: 'تشرين الثاني 2026', en: 'November 2026', he: 'נובמבר 2026' },
+    big: { ar: 'كانون الثاني–حزيران 2026', en: 'January–June 2026', he: 'ינואר–יוני 2026' },
+    smallSize: { ar: '84 ميغابايت', en: '84 MB', he: '84MB' }, bigSize: { ar: '1.9 غيغابايت', en: '1.9 GB', he: '1.9GB' },
+    mNov: { ar: 'تشرين الثاني 2026', en: 'November 2026', he: 'נובמבר 2026' }, mJan: { ar: 'كانون الثاني 2026', en: 'January 2026', he: 'ינואר 2026' }, mJun: { ar: 'حزيران 2026', en: 'June 2026', he: 'יוני 2026' },
+    entries: { ar: '128 قيدًا', en: '128 entries', he: '128 רשומות' },
+    month: { ar: 'الشهر', en: 'Month', he: 'חודש' },
+    phoneMonths: { ar: 'أشهر كاملة، حتى 24 شهراً.', en: 'Whole months, up to 24.', he: 'חודשים שלמים, עד 24.' },
+    dateLock: { ar: 'الأربعاء 23 كانون الأول', en: 'Wednesday 23 December', he: 'יום רביעי, 23 בדצמבר' },
+    now: { ar: 'الآن', en: 'now', he: 'עכשיו' }
+  };
+  var P = {
+    selected: { ar: ['{n} مستند محدّد', 'مستند واحد محدّد', 'مستندان محدّدان', '{n} مستندات محدّدة', '{n} مستندًا محدّدًا', '{n} مستند محدّد'], en: ['{n} selected', '{n} selected'], he: ['נבחר מסמך אחד', 'נבחרו {n}'] },
+    deletedN: { ar: ['حُذف {n} مستند', 'حُذف مستند واحد', 'حُذف مستندان', 'حُذفت {n} مستندات', 'حُذف {n} مستندًا', 'حُذف {n} مستند'], en: ['{n} deleted', '{n} deleted'], he: ['נמחק מסמך אחד', 'נמחקו {n} מסמכים'] },
+    receipts: { ar: ['{n} إيصال', 'إيصال واحد', 'إيصالان', '{n} إيصالات', '{n} إيصالًا', '{n} إيصال'], en: ['{n} receipt', '{n} receipts'], he: ['קבלה אחת', '{n} קבלות'] },
+    issued: { ar: ['لا توجد مستندات صادرة', 'مستند واحد صادر', 'مستندان صادران', '{n} مستندات صادرة', '{n} مستندًا صادرًا', '{n} مستند صادر'], en: ['{n} issued document', '{n} issued documents'], he: ['מסמך מונפק אחד', '{n} מסמכים מונפקים'] }
+  };
+  function t(k, v) {
+    var e = T[k]; var s = e ? (e[S.lang] || e.en) : k;
+    if (v) for (var x in v) if (Object.prototype.hasOwnProperty.call(v, x)) s = s.split('{' + x + '}').join(v[x]);
+    return s;
+  }
+  function pl(k, n) {
+    var f = P[k][S.lang], s;
+    if (S.lang === 'ar') { var h = n % 100; s = n === 0 ? f[0] : n === 1 ? f[1] : n === 2 ? f[2] : (h >= 3 && h <= 10) ? f[3] : (h >= 11 && h <= 99) ? f[4] : f[5]; }
+    else s = n === 1 ? f[0] : f[1];
+    return s.split('{n}').join(String(n));
+  }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function ph(text, id) { return '<span class="ph">[D? ' + esc(text) + '] ' + id + '</span>'; }
+  function wf(text, go, scope) { return '<button class="wf" data-' + (scope || 'go') + '="' + go + '">wireframe: ' + esc(text) + '</button>'; }
+  function go(label, cls, target, extra) { return '<button class="b ' + (cls || '') + '"' + (target ? ' data-go="' + target + '"' : '') + (extra || '') + '>' + esc(label) + '</button>'; }
+  function pgo(label, cls, target) { return '<button class="' + (cls || 'pbtn') + '"' + (target ? ' data-pgo="' + target + '"' : '') + '>' + esc(label) + '</button>'; }
+  function cur(n) { return '<span class="num">₪ ' + n + '</span>'; }
+
+  // ---------- seeded files ----------
+  var FILES = [
+    { id: 1, v: { ar: 'سونول', en: 'Sonol', he: 'סונול' }, a: '312.40', d: '18/11/2026', th: { ar: 'إيصال وقود', en: 'fuel receipt', he: 'קבלת דלק' } },
+    { id: 2, v: { ar: 'بيزك', en: 'Bezeq', he: 'בזק' }, a: '129.00', d: '17/11/2026', th: { ar: 'فاتورة PDF', en: 'PDF invoice', he: 'חשבונית PDF' } },
+    { id: 3, nm: 'IMG_4471.jpg', junk: 1, th: { ar: 'لقطة شاشة واتساب', en: 'WhatsApp screenshot', he: 'צילום מסך וואטסאפ' } },
+    { id: 4, v: { ar: 'أوفيس ديبو', en: 'Office Depot', he: 'אופיס דיפו' }, a: '189.90', d: '15/11/2026', th: { ar: 'إيصال ورقي', en: 'paper receipt', he: 'קבלה מודפסת' } },
+    { id: 5, nm: 'IMG_4502.jpg', junk: 1, th: { ar: 'منيو مطعم', en: 'restaurant menu', he: 'תפריט מסעדה' } },
+    { id: 6, v: { ar: 'إيكيا', en: 'IKEA', he: 'איקאה' }, a: '1,245.00', d: '12/11/2026', th: { ar: 'فاتورة ضريبية', en: 'tax invoice', he: 'חשבונית מס' } },
+    { id: 7, nm: 'IMG_4510.jpg', junk: 1, th: { ar: 'صورة غير واضحة', en: 'blurred photo', he: 'תמונה מטושטשת' } }
+  ];
+  function fname(f) { return f.v ? f.v[S.lang] : f.nm; }
+  function card(f, sel, cb) {
+    return '<div class="card' + (sel ? ' sel' : '') + '">' + (cb ? '<span class="cb"></span>' : '') +
+      '<div class="th">[' + esc(f.th[S.lang]) + ']</div><div class="v">' + esc(fname(f)) + '</div>' +
+      '<div class="m"><span class="num">' + (f.d || '—') + '</span>' + (f.a ? cur(f.a) : '<span>—</span>') + '</div></div>';
+  }
+
+  // ---------- portal pieces ----------
+  function shell(on) {
+    return '<div class="shell"><span class="chip"><span class="dot"></span>' + esc(t('biz')) + ' ▾</span><div class="pill">' +
+      ['home', 'income', 'expenses', 'customers'].map(function (k) { return '<span class="' + (k === on ? 'on' : '') + '">' + esc(t(k)) + '</span>'; }).join('') +
+      '</div><span class="you">ر</span></div>';
+  }
+  function backLink() { var rtl = S.lang !== 'en'; return '<div class="small" style="margin-bottom:8px;color:var(--lavink)">' + (rtl ? '→ ' : '← ') + esc(t('docs')) + '</div>'; }
+  function toast(msg, action, target, drain, err) {
+    return '<div class="toast' + (err ? ' err' : '') + '" role="' + (err ? 'alert' : 'status') + '"><span>' + esc(msg) + '</span>' +
+      (action ? '<button class="b txt" data-go="' + target + '">' + esc(action) + '</button>' : '') +
+      (drain ? '<span class="drain"><i></i></span>' : '') + '</div>';
+  }
+
+  function reviewPage(alt, f, idx, total) {
+    var tools = go(t('move'), 'sm') + go(t('linkTo'), 'sm') + (alt !== 'B' ? go(t('del'), 'dng', 'deleted') : '');
+    var filled = !!f.v;
+    var form =
+      '<div class="fld"><label>' + esc(t('supplier')) + '</label><div>' + (filled ? esc(fname(f)) : '') + '</div></div>' +
+      '<div class="fld"><label>' + esc(t('invDate')) + '</label><div class="num">' + (filled ? f.d : '') + '</div></div>' +
+      '<div class="fld"><label>' + esc(t('amount')) + '</label><div>' + (filled ? cur(f.a) : '') + '</div></div>' +
+      '<div class="fld"><label>' + esc(t('category')) + '</label><div>' + (filled ? esc(t('officeCat')) : '') + '</div></div>';
+    var actions = '<div class="row" style="margin-top:14px">' + go(t('save'), 'pri') + (alt === 'B' ? go(t('del'), 'dng', 'deleted') : '') +
+      '<span class="sp"></span><span style="color:var(--lavink)">' + esc(t('next')) + (S.lang === 'en' ? ' →' : ' ←') + '</span></div>';
+    return backLink() + '<div class="row" style="margin-bottom:14px"><h3 class="t">' + esc(t('reviewTitle')) + '</h3><span class="muted small">' +
+      esc(t('ofReview', { i: idx, n: total })) + '</span><span class="sp"></span>' + tools + '</div>' +
+      '<div class="grid2"><div class="prev">[' + esc(f.th[S.lang]) + ']<br>' + esc(f.nm || '') + '</div><div class="box">' + form + actions + '</div></div>';
+  }
+
+  function gallery(opts) {
+    var tab = opts.tab || 'review';
+    var files = opts.files;
+    var tabs = '<div class="tabs"><span class="' + (tab === 'review' ? 'on' : '') + '">' + esc(t('toReview')) + ' <span class="num">' + (opts.count != null ? opts.count : files.length) + '</span></span><span class="' + (tab === 'filed' ? 'on' : '') + '">' + esc(t('filed')) + '</span><span class="' + (tab === 'all' ? 'on' : '') + '">' + esc(t('all')) + '</span></div>';
+    var head = '<div class="row"><h3 class="t">' + esc(t('docs')) + '</h3></div>';
+    return head + tabs + (opts.top || '') + '<div class="cards">' + files.map(function (f) { return card(f, opts.sel && opts.sel.indexOf(f.id) >= 0, !!opts.sel); }).join('') + '</div>';
+  }
+
+  // ---------- Moment 1 portal ----------
+  function portalM1(alt, st) {
+    var h = shell('expenses');
+    var rest = FILES.filter(function (f) { return f.id !== 3; });
+    var junkIds = [3, 5, 7];
+    if (st === 'review') return h + reviewPage(alt, FILES[2], 3, 7);
+    if (st === 'deleted') return h + reviewPage(alt, FILES[3], 3, 6) + toast(t('deleted1'), t('undo'), 'review', true) + '<div style="margin-top:12px">' + ph('motion: file leaves, next file arrives', 'P1') + '</div>';
+    if (st === 'last') return h + backLink() + '<div class="box" style="text-align:center;padding:60px 20px;margin-top:20px">' + ph('still: To review empty (reuse a Scene if one fits)', 'P3') + '<h3 class="t" style="margin-top:14px">' + esc(t('emptyTitle')) + '</h3><div style="margin-top:14px">' + go(t('back'), '') + '</div></div>' + toast(t('deleted1'), t('undo'), 'review', true);
+    if (st === 'failed') return h + gallery({ files: FILES, count: 7 }) + toast(t('delFailed'), null, null, false, true);
+    if (st === 'gsel' || st === 'gall') {
+      var all = st === 'gall';
+      var sel = alt === 'C' ? [1, 4] : junkIds;
+      var n = sel.length;
+      var barInner = '<b>' + esc(pl('selected', n)) + '</b>' + (all ? '' : go(t('del'), 'dng', 'gdel')) + go(t('zip'), all || alt !== 'B' ? 'pri' : '') + go(t('clear'), 'txt');
+      if (alt === 'C' && !all) barInner = '<b>' + esc(pl('selected', n)) + '</b>' + go(t('del'), 'dng', 'gdel') + go(t('zip'), 'pri') + go(t('clear'), 'txt');
+      if (alt === 'B' && !all) {
+        return h + '<div class="row"><h3 class="t">' + esc(t('docs')) + '</h3></div><div class="tabs"><span class="on">' + esc(t('toReview')) + ' <span class="num">7</span></span><span>' + esc(t('filed')) + '</span><span>' + esc(t('all')) + '</span></div>' +
+          '<div class="dock">' + barInner + '</div><div class="cards">' + FILES.map(function (f) { return card(f, sel.indexOf(f.id) >= 0, true); }).join('') + '</div>';
+      }
+      var files = all ? FILES.concat([{ id: 8, v: { ar: 'سوبر فارم', en: 'Super-Pharm', he: 'סופר-פארם' }, a: '64.90', d: '09/11/2026', th: { ar: 'مُدرج', en: 'filed', he: 'נרשם' } }]) : FILES;
+      var g = gallery({ files: files, sel: all ? [1, 8] : sel, tab: all ? 'all' : 'review', count: 7 });
+      return h + g + '<div class="selbar">' + (all ? '<b>' + esc(pl('selected', 2)) + '</b>' + go(t('zip'), 'pri') + go(t('clear'), 'txt') : barInner) + '</div>';
+    }
+    if (st === 'gdel') {
+      var gone = alt === 'C' ? [1, 4] : junkIds;
+      var left = FILES.filter(function (f) { return gone.indexOf(f.id) < 0; });
+      return h + (alt === 'B' ? '<div class="row"><h3 class="t">' + esc(t('docs')) + '</h3></div><div class="tabs"><span class="on">' + esc(t('toReview')) + ' <span class="num">' + left.length + '</span></span><span>' + esc(t('filed')) + '</span><span>' + esc(t('all')) + '</span></div><div class="cards">' + left.map(function (f) { return card(f, false, true); }).join('') + '</div>' : gallery({ files: left })) +
+        toast(pl('deletedN', gone.length), t('undo'), 'gsel', true) + '<div style="margin-top:12px">' + ph('motion: cards leave the grid; return on Undo', 'P2') + '</div>';
+    }
+    if (st === 'ggroup' || st === 'grpdel') {
+      var junk = FILES.filter(function (f) { return f.junk; });
+      var real = FILES.filter(function (f) { return !f.junk; });
+      var grp = st === 'ggroup' ? '<div class="group"><div class="row" style="margin-bottom:10px">' + ph('icon: nothing read marker', 'P11') + '<b>' + esc(t('nothingRead', { n: 3 })) + '</b><span class="sp"></span>' + go(t('delN', { n: 3 }), 'dng', 'grpdel') + '</div><div class="cards">' + junk.map(function (f) { return card(f); }).join('') + '</div></div>' : '';
+      return h + gallery({ files: real, top: grp, count: st === 'ggroup' ? 7 : 4 }) + (st === 'grpdel' ? toast(pl('deletedN', 3), t('undo'), 'ggroup', true) : '');
+    }
+    return h;
+  }
+
+  // ---------- Moment 2 portal ----------
+  function est(big) {
+    return big ? t('estimate', { months: t('big'), r: pl('receipts', 412), i: pl('issued', 480), s: t('bigSize') })
+      : t('estimate', { months: t('small'), r: pl('receipts', 46), i: pl('issued', 12), s: t('smallSize') });
+  }
+  function sel(label, val) { return '<div class="fld" style="min-width:200px"><label>' + esc(label) + '</label><div>' + esc(val) + ' ▾</div></div>'; }
+  function prepBlock(kind, ctx) {
+    // kind: prep0 | prep | offline | ready | failed
+    var s = '<div class="status" role="status">';
+    if (kind === 'prep0') s += '<b>' + esc(t('preparing')) + '</b> <span class="muted small">' + esc(t('big')) + '</span><div class="prog ind"><i></i></div>' + ph('motion: preparing line', 'P4');
+    else if (kind === 'prep' || kind === 'offline') s += '<b>' + esc(t('preparing')) + '</b> <span class="num">' + esc(t('progress', { d: 120, t: 480 })) + '</span> <span class="muted small">· ' + esc(t('big')) + '</span><div class="prog"><i style="width:25%"></i></div>' + (kind === 'offline' ? '<div class="errline">' + esc(t('offline')) + '</div>' : '') + (ctx === 'A' ? '<div>' + wf('job ready', 'ready') + ' ' + wf('stalls past cap', 'failed') + '</div>' : '');
+    else if (kind === 'ready') s += '<div class="row"><b>' + esc(t('ready')) + '</b><span class="muted small">' + esc(est(true)) + '</span><span class="sp"></span>' + go(t('download'), 'pri', 'started') + '</div>' + ph('motion: ready moment', 'P5');
+    else if (kind === 'failed') s += '<div class="row"><span class="errline">' + esc(t('failed')) + '</span><span class="sp"></span>' + go(t('retry'), '', ctx === 'C' ? 'auto' : 'prep0') + '</div>';
+    return s + '</div>';
+  }
+  function sharingPage(alt, st, body) {
+    var big = ['ebig', 'prep0', 'prep', 'offline', 'ready', 'failed', 'tprep', 'tready', 'auto'].indexOf(st) >= 0;
+    var fromV = big ? t('mJan') : t('mNov'), toV = big ? t('mJun') : t('mNov');
+    var top = '<h3 class="t" style="margin-bottom:12px">' + esc(t('sharing')) + '</h3><div class="cols"><div class="box"><b>' + esc(t('accountants')) + '</b><div class="muted small" style="margin-top:6px">' + esc(t('acctName')) + '</div></div><div class="box"><b>' + esc(t('links')) + '</b><div class="muted small" style="margin-top:6px">' + esc(t('oneLink')) + '</div></div></div>';
+    var sect = '<div class="box sect"><h3 class="t" style="font-size:16px">' + esc(t('dlTitle')) + '</h3><div class="row" style="margin-top:10px">' + sel(t('from'), fromV) + sel(t('to'), toV) +
+      (alt === 'C' && st === 'form' ? wf('choose January–June', 'auto') : '') + (alt !== 'C' && st === 'form' ? wf('choose January–June', 'ebig') : '') + '</div>' + body + '</div>';
+    return top + sect;
+  }
+  function ownerButtons(target, docDetail) {
+    return '<div class="row">' + go(t('report'), '') + go(t('documents'), '', target) + (docDetail ? '<span class="muted small">' + docDetail + '</span>' : '') + '</div>';
+  }
+  function estimateBox(big, next) {
+    return '<div class="status"><p style="margin:0 0 8px">' + esc(est(big)) + '</p><div class="row">' + go(t('cancel'), '', 'form') + go(t('download'), 'pri', next) + '</div></div>';
+  }
+  function trayBox(kind) {
+    var item = '<div class="it">' + ph('icon: zip file', 'P8') + '<div><b>' + esc(t('documents')) + '</b><div class="muted small">' + esc(t('big')) + '</div></div><span class="sp"></span>';
+    if (kind === 'tprep') item += '<div style="min-width:220px"><span class="small">' + esc(t('preparing')) + ' <span class="num">' + esc(t('progress', { d: 120, t: 480 })) + '</span></span><div class="prog"><i style="width:25%"></i></div></div>';
+    if (kind === 'tready') item += '<b class="small">' + esc(t('ready')) + '</b>' + go(t('download'), 'pri', 'started');
+    if (kind === 'failed') item += '<span class="errline">' + esc(t('failed')) + '</span>' + go(t('retry'), '', 'tprep');
+    item += '</div>';
+    return '<div class="tray"><b>' + esc(t('downloads')) + '</b>' + item + '</div>';
+  }
+  function awayPage(alt) {
+    var tt = alt === 'C' ? '<div class="small muted" style="margin-bottom:8px">tab title: <b>' + esc(t('ready')) + ' · MTB3A</b></div>' : '';
+    return shell('home') + tt + '<h3 class="t">' + esc(t('home')) + '</h3><div class="cols" style="margin-top:14px"><div class="box" style="height:220px"></div><div class="box" style="height:220px"></div></div>' +
+      '<div class="toast" role="status">' + ph('icon: ready toast', 'P9') + '<span>' + esc(t('readyToast', { p: t('big') })) + '</span><button class="b txt" data-go="started">' + esc(t('download')) + '</button></div>';
+  }
+  function acctPage(alt, st) {
+    var prep = st === 'acctprep';
+    var docRow = prep ? '<span class="small">' + esc(t('preparing')) + ' <span class="num">' + esc(t('progress', { d: 40, t: 480 })) + '</span></span><div class="prog" style="width:200px"><i style="width:8%"></i></div>' : '<span class="muted small">' + esc(pl('receipts', 412) + ' · ' + pl('issued', 480) + ' · ' + t('bigSize')) + '</span>';
+    var rows = '<div class="row" style="margin:8px 0">' + go(t('report'), 'pri sm') + '<span class="muted small">' + esc(t('entries')) + '</span></div>' +
+      '<div class="row" style="margin:8px 0">' + go(t('documents'), 'pri sm', alt === 'A' ? 'acctprep' : null) + docRow + '</div>';
+    var body = (alt === 'B' ? trayBox('tprep') : '') + '<div class="box"><b>' + esc(t('download')) + '</b> <span class="muted small">' + esc(t('big')) + '</span>' + rows + '</div>';
+    return '<div class="shell"><span class="chip">' + esc(t('acctName')) + '</span></div><div class="small muted">' + esc(t('clientBooks')) + ' › ' + esc(t('biz')) + '</div><h3 class="t" style="margin:6px 0 14px">' + esc(t('biz')) + '</h3>' + body;
+  }
+  function sharePage(st) {
+    return '<div class="row" style="margin-bottom:16px"><b>' + esc(t('biz')) + '</b><span class="muted small">· ' + esc(t('acctName')) + '</span></div><div class="box"><b>' + esc(t('download')) + '</b> <span class="muted small">' + esc(t('small')) + '</span>' +
+      '<div class="row" style="margin:8px 0">' + go(t('report'), 'pri sm') + '<span class="muted small">' + esc(t('entries')) + '</span></div>' +
+      '<div class="row" style="margin:8px 0">' + go(t('documents'), 'pri sm') + '<span class="muted small">' + esc(pl('receipts', 46) + ' · ' + pl('issued', 12) + ' · ' + t('smallSize')) + '</span></div>' +
+      '<div class="row" style="margin:8px 0;opacity:.85"><span class="muted small">' + esc(t('big')) + ':</span><span class="errline">' + esc(t('tooLarge')) + '</span></div></div>' +
+      '<p class="note" style="direction:ltr">Share-link visitor: direct stream only (the job is person-or-Malafat). No Preparing here.</p>';
+  }
+  function portalM2(alt, st) {
+    if (st === 'acct' || st === 'acctprep') return acctPage(alt, st);
+    if (st === 'share') return sharePage(st);
+    if (st === 'away') return awayPage(alt);
+    var h = shell('home');
+    var body;
+    if (alt === 'C') {
+      if (st === 'form') body = ownerButtons('started', esc(est(false)));
+      else if (st === 'started') body = ownerButtons(null) + '<p class="muted small">' + esc(t('started')) + '</p>';
+      else if (st === 'auto') body = ownerButtons(null, '<b>' + esc(t('preparing')) + '</b>') + '<div class="prog ind"><i></i></div>' + ph('motion: preparing line', 'P4') + ' ' + wf('first batch done', 'prep');
+      else if (st === 'prep') body = ownerButtons(null, '<b>' + esc(t('preparing')) + '</b> <span class="num">' + esc(t('progress', { d: 120, t: 480 })) + '</span>') + '<div class="prog"><i style="width:25%"></i></div>' + wf('person goes Home', 'away') + ' ' + wf('job ready', 'ready') + ' ' + wf('stalls past cap', 'failed');
+      else if (st === 'ready') body = '<div class="row">' + go(t('report'), '') + go(t('documents'), 'pri', 'started') + '<b class="small">' + esc(t('ready')) + '</b><span class="muted small">' + esc(est(true)) + '</span></div>' + ph('motion: ready moment', 'P5');
+      else if (st === 'failed') body = ownerButtons(null) + prepBlock('failed', 'C');
+      return h + sharingPage(alt, st, body);
+    }
+    if (st === 'form') body = ownerButtons('esmall');
+    else if (st === 'esmall') body = ownerButtons(null) + estimateBox(false, 'started');
+    else if (st === 'started') body = ownerButtons(null) + '<p class="muted small">' + esc(t('started')) + '</p>';
+    else if (st === 'ebig') body = ownerButtons(null) + estimateBox(true, alt === 'B' ? 'tprep' : 'prep0');
+    else if (alt === 'A') {
+      body = ownerButtons(null) + prepBlock(st, 'A') + (st === 'prep0' ? wf('first batch done', 'prep') + ' ' + wf('connection drops', 'offline') : '');
+    } else {
+      // B
+      var kind = st === 'failed' ? 'failed' : st;
+      return h + trayBox(kind) + sharingPage(alt, st, ownerButtons(null) + (st === 'tprep' ? '<div>' + wf('person goes Home', 'away') + ' ' + wf('job ready', 'tready') + ' ' + wf('stalls past cap', 'failed') + '</div>' : ''));
+    }
+    return h + sharingPage(alt, st, body);
+  }
+
+  // ---------- Moment 3 portal ----------
+  function portalM3(alt, st) {
+    var h = shell('expenses');
+    var many = [];
+    for (var i = 0; i < 12; i++) many.push({ id: 100 + i, v: { ar: ['سونول', 'بيزك', 'إيكيا', 'أوفيس ديبو', 'سوبر فارم', 'باز'][i % 6], en: ['Sonol', 'Bezeq', 'IKEA', 'Office Depot', 'Super-Pharm', 'Paz'][i % 6], he: ['סונול', 'בזק', 'איקאה', 'אופיס דיפו', 'סופר-פארם', 'פז'][i % 6] }, a: ['312.40', '129.00', '1,245.00', '189.90', '64.90', '250.00'][i % 6], d: (28 - i * 2) + '/11/2026', th: { ar: 'إيصال', en: 'receipt', he: 'קבלה' } });
+    var sids = many.map(function (f) { return f.id; });
+    var count = st === 'count' ? 260 : st === 'trim' ? 168 : st === 'selecting' ? 170 : 180;
+    var top = '<div class="row" style="margin-bottom:10px"><span class="chip small">' + esc(t('filterYear')) + '</span></div>';
+    var b = '';
+    var line = '';
+    var dlOff = st === 'size' || st === 'count';
+    if (st === 'size') line = '<span class="errline">' + esc(t('overSize')) + '</span>';
+    if (st === 'count') line = '<span class="errline"><span class="num">' + esc(t('ofCap', { n: 260 })) + '</span> · ' + esc(t('overCount')) + '</span>';
+    if (st === 'mismatch') {
+      var gm = '<div class="row"><h3 class="t">' + esc(t('docs')) + '</h3></div><div class="tabs"><span>' + esc(t('toReview')) + '</span><span>' + esc(t('filed')) + '</span><span class="on">' + esc(t('all')) + '</span></div><div class="cards">' + many.map(function (f) { return card(f); }).join('') + '</div>';
+      return h + gm + '<div class="selbar"><span class="errline">' + esc(t('overSize')) + '</span></div>';
+    }
+    if (alt === 'B' && (st === 'size' || st === 'count')) {
+      top += '<div class="banner e" role="alert">' + (st === 'count' ? '<span class="num">' + esc(t('ofCap', { n: 260 })) + '</span> · ' + esc(t('overCount')) + '<span class="sp"></span>' + go(t('keep200'), 'sm', 'trim') : esc(t('overSize'))) + '</div>';
+      line = '';
+    }
+    var meter = '';
+    if (alt === 'C') {
+      var over = st === 'size';
+      var a = st === 'size' ? 640 : st === 'trim' ? 470 : 410;
+      meter = '<span class="meter' + (over ? ' over' : '') + '"><span class="num">' + esc(t('sizeMeter', { a: a })) + '</span><span class="prog"><i style="width:' + Math.min(100, Math.round(a / 5)) + '%"></i></span></span>' + ph('motion: meter fills / goes over', 'P10');
+      if (st === 'size') line = '<span class="errline">' + esc(t('overSize')) + '</span>';
+    }
+    var g = '<div class="row"><h3 class="t">' + esc(t('docs')) + '</h3></div><div class="tabs"><span>' + esc(t('toReview')) + '</span><span>' + esc(t('filed')) + '</span><span class="on">' + esc(t('all')) + '</span></div>' + top + '<div class="cards">' + many.map(function (f) { return card(f, true, true); }).join('') + '</div>';
+    b = '<div class="selbar"><b>' + esc(pl('selected', count)) + '</b>' + meter + line + go(t('zip'), 'pri', null, dlOff ? ' disabled' : '') + go(t('clear'), 'txt') +
+      (dlOff && alt !== 'B' ? wf('untick 12 big PDFs', 'trim') : '') + (alt === 'C' && st === 'selecting' ? wf('press Download → refused', 'size') : '') + '</div>';
+    return h + g + b;
+  }
+
+  // ---------- phone ----------
+  function phoneFrame(inner) {
+    return '<div class="phone" dir="' + (S.lang === 'en' ? 'ltr' : 'rtl') + '" lang="' + S.lang + '"><div class="isl"></div><div class="sb"><span class="num">09:41</span><span class="num">5G</span></div><div class="pscr">' + inner + '</div><div class="home"></div></div>';
+  }
+  function phoneM1(st) {
+    var list = '<div class="ptitle">' + esc(t('receipts')) + '</div><div class="plist">' + FILES.filter(function (f) { return st !== 'snack' || f.id !== 3; }).slice(0, 6).map(function (f) {
+      return '<div class="li"><span class="th"></span><div style="flex:1;min-width:0"><b>' + esc(fname(f)) + '</b><div class="muted small num">' + (f.d || '—') + '</div></div>' + (f.a ? cur(f.a) : '') + '</div>';
+    }).join('') + '</div>';
+    if (st === 'viewer' || st === 'confirm') {
+      var v = '<div class="row" style="justify-content:space-between;margin:6px 0 12px"><span style="color:var(--lavink)">' + esc(t('receipts')) + '</span><button class="pbtn sec" data-pgo="confirm">' + esc(t('del')) + '</button></div><div class="prev" style="height:520px">[' + esc(FILES[2].th[S.lang]) + ']<br>IMG_4471.jpg</div>';
+      if (st === 'confirm') v += '<div class="scrim"><div class="dialog"><b style="font-size:18px">' + esc(t('confirmTitle')) + '</b><div class="row" style="justify-content:flex-end;margin-top:20px">' + pgo(t('cancel'), 'pbtn sec', 'viewer') + pgo(t('del'), 'pbtn', 'snack') + '</div></div></div>';
+      return phoneFrame(v);
+    }
+    return phoneFrame(list + '<div class="snack"><span>' + esc(t('receiptDeleted')) + '</span><button data-pgo="viewer">' + esc(t('undo')) + '</button></div>');
+  }
+  function phonePeriod(docInner, extra) {
+    return '<div class="ptitle">' + esc(t('dlTitle')) + '</div><div class="prow"><div class="muted small">' + esc(t('from')) + ' / ' + esc(t('to')) + '</div><b>' + esc(t('big')) + '</b><div class="muted small">' + esc(t('phoneMonths')) + '</div></div>' +
+      '<div class="prow"><div class="row"><div style="flex:1"><b>' + esc(t('report')) + '</b><div class="muted small">' + esc(t('entries')) + '</div></div>' + pgo(t('download'), 'pbtn sec') + '</div></div>' +
+      '<div class="prow">' + docInner + '</div>' + (extra || '');
+  }
+  function docHead(right) { return '<div class="row"><div style="flex:1;min-width:0"><b>' + esc(t('documents')) + '</b><div class="muted small">' + esc(pl('receipts', 412)) + ' · ' + esc(pl('issued', 480)) + '</div></div>' + right + '</div>'; }
+  function phoneLock(target) {
+    return phoneFrame('<div class="lock"><div class="clock num">09:58</div><div class="date">' + esc(t('dateLock')) + '</div><div class="notif" data-pgo="' + target + '"><span class="ic">' + ph('app icon', 'P6') + '</span><div style="flex:1"><div class="row" style="justify-content:space-between;font-size:12px;opacity:.85"><span>' + esc(t('app')) + '</span><span>' + esc(t('now')) + '</span></div><b>' + esc(t('notif', { p: t('big') })) + '</b></div></div></div>');
+  }
+  function phoneSheet() {
+    return phoneFrame(phonePeriod(docHead('<b class="small">' + esc(t('ready')) + '</b>')) + '<div class="scrim" style="place-items:end stretch;padding:0"></div><div class="sheet"><b>Documents 2026-01..06.zip</b><div class="muted small">' + esc(t('bigSize')) + '</div><div class="apps"><div><i></i>WhatsApp</div><div><i></i>Mail</div><div><i></i>Drive</div><div><i></i>Files</div></div><p class="muted small" style="direction:ltr">System share sheet</p></div>');
+  }
+  function phoneM2(alt, st) {
+    var prepRow = '<div class="small" style="margin-top:8px">' + esc(t('preparing')) + ' <span class="num">' + esc(t('progress', { d: 120, t: 480 })) + '</span></div><div class="prog"><i style="width:25%"></i></div>' + ph('motion + haptic: preparing → ready', 'P7');
+    if (st === 'lock') return phoneLock(alt === 'C' ? 'sheet' : alt === 'B' ? 'tready' : 'ready');
+    if (st === 'sheet') return phoneSheet();
+    if (st === 'failed') return phoneFrame(phonePeriod(docHead('') + '<div class="row" style="margin-top:8px"><span class="errline" style="flex:1">' + esc(t('failed')) + '</span>' + pgo(t('retry'), 'pbtn sec', alt === 'B' ? 'tprep' : alt === 'C' ? 'auto' : 'prep') + '</div>'));
+    if (alt === 'B') {
+      var tray = function (kind) {
+        return '<div class="ptitle" style="font-size:17px;margin-top:16px">' + esc(t('downloads')) + '</div><div class="prow"><div class="row"><div style="flex:1;min-width:0"><b>' + esc(t('documents')) + '</b><div class="muted small">' + esc(t('big')) + '</div></div>' + (kind === 'tready' ? pgo(t('share'), 'pbtn', 'sheet') : '') + '</div>' + (kind === 'tprep' ? prepRow : '') + '</div>';
+      };
+      if (st === 'idle') return phoneFrame(phonePeriod(docHead(pgo(t('download'), 'pbtn', 'tprep'))));
+      if (st === 'tprep') return phoneFrame(phonePeriod(docHead(''), tray('tprep')) + '<div style="padding:4px 0">' + wf('lock the phone', 'lock', 'pgo') + '</div>');
+      if (st === 'tready') return phoneFrame(phonePeriod(docHead(''), tray('tready')));
+    }
+    if (alt === 'C') {
+      return phoneFrame(phonePeriod(docHead('') + prepRow) + '<div style="padding:4px 0">' + wf('lock the phone', 'lock', 'pgo') + '</div>');
+    }
+    if (st === 'idle') return phoneFrame(phonePeriod(docHead(pgo(t('download'), 'pbtn', 'prep'))));
+    if (st === 'prep') return phoneFrame(phonePeriod(docHead('') + prepRow) + '<div style="padding:4px 0">' + wf('lock the phone', 'lock', 'pgo') + '</div>');
+    if (st === 'ready') return phoneFrame(phonePeriod(docHead(pgo(t('share'), 'pbtn', 'sheet')) + '<div class="small" style="margin-top:6px"><b>' + esc(t('ready')) + '</b> · ' + esc(t('bigSize')) + '</div>'));
+    return phoneFrame('');
+  }
+  function phoneM3() {
+    return phoneFrame('<div class="ptitle">' + esc(t('receipts')) + '</div><p class="note" style="direction:ltr">MUT-1343 is a portal fix (the stream sends the portal page back). The phone\'s selection zip is unchanged; nothing to show here.</p>');
+  }
+
+  // ---------- page ----------
+  function seg(group, val, label) { return '<button class="seg" data-set="' + group + ':' + val + '" aria-pressed="' + (String(S[group]) === String(val)) + '">' + esc(label) + '</button>'; }
+  function renderCtl() {
+    document.getElementById('ctl').innerHTML = '<h1>MUT-1371 · wireframes</h1>' +
+      '<div class="grp"><span>Alternative</span>' + seg('alt', 'A', 'A · In place ★') + seg('alt', 'B', 'B · Dedicated place') + seg('alt', 'C', 'C · Proactive') + '</div>' +
+      '<div class="grp"><span>Moment</span>' + seg('m', 1, '1 Delete') + seg('m', 2, '2 Documents zip') + seg('m', 3, '3 Refused zip') + '</div>' +
+      '<div class="grp"><span>Language</span>' + seg('lang', 'ar', 'العربية') + seg('lang', 'en', 'English') + seg('lang', 'he', 'עברית') + '</div>' +
+      '<div class="grp"><span>Theme</span>' + seg('theme', 'light', 'Light') + seg('theme', 'dark', 'Dark') + '</div>';
+  }
+  function renderThesis() {
+    var a = ALTS[S.alt];
+    document.getElementById('thesis').innerHTML = '<h2>' + esc(a.name) + (a.rec ? '<span class="rec">Recommended</span>' : '') + ' — ' + esc(MOMENTS[S.m]) + '</h2>' +
+      '<div><b>Thesis</b>' + esc(a.thesis) + '</div><div><b>Best at</b>' + esc(a.best) + '</div><div><b>Costs</b>' + esc(a.cost) + '</div><div><b>Learns from</b>' + esc(a.learns) + '</div>';
+  }
+  function portalStates() { return STATES[S.m][S.alt].p; }
+  function phoneStates() { var m = STATES[S.m]; return m.phone || m[S.alt].ph; }
+  function stateRow(list, curId, attr) { return '<div class="states">' + list.map(function (s) { return '<button class="st" data-' + attr + '="' + s[0] + '" aria-pressed="' + (s[0] === curId) + '">' + esc(s[1]) + '</button>'; }).join('') + '</div>'; }
+  var NOTES = {
+    1: 'Bulk Delete exists only on the To review tab, so a selection never mixes Filed receipts (they are managed from their expense). Undo instead of a confirm; DELETE is sent when the 6 s window closes (keepalive on tab close). Phone shown as it is (MUT-1327): it asks and offers Undo.',
+    2: 'The receipts zip is replaced by the Documents zip (recommended; Basel picks). Small periods stream as today; Preparing appears only when the ticket says background:true. No expiry date: a ready zip is handed out again for 15 min, then the row quietly returns to normal. Every Preparing ends: client cap max(30 min, 2 × estimate) → failed + Try again.',
+    3: 'After the stream refuses and the page comes back, the selection is read back from sessionStorage (same tab, filters, sort). Download stays off until the selection changes. The count cap is already caught before asking; the reload case is mostly the 500 MB one.'
+  };
+  function render() {
+    document.body.setAttribute('data-theme', S.theme);
+    var pl0 = portalStates(), ph0 = phoneStates();
+    if (!S.p || !pl0.some(function (s) { return s[0] === S.p; })) S.p = pl0[0][0];
+    if (!S.ph || !ph0.some(function (s) { return s[0] === S.ph; })) S.ph = ph0[0][0];
+    renderCtl(); renderThesis();
+    var portal = S.m === 1 ? portalM1(S.alt, S.p) : S.m === 2 ? portalM2(S.alt, S.p) : portalM3(S.alt, S.p);
+    var phone = S.m === 1 ? phoneM1(S.ph) : S.m === 2 ? phoneM2(S.alt, S.ph) : phoneM3();
+    var dir = S.lang === 'en' ? 'ltr' : 'rtl';
+    document.getElementById('stage').innerHTML =
+      '<div class="col wide"><div class="lbl">DESKTOP PORTAL · 1280 wide</div>' + stateRow(pl0, S.p, 'p') +
+      '<div class="pframe"><div class="pbar"><i></i><i></i><i></i><span style="margin-inline-start:10px">app.mtb3a.com</span></div><div class="scr" dir="' + dir + '" lang="' + S.lang + '">' + portal + '</div></div>' +
+      '<div class="note">' + esc(NOTES[S.m]) + '</div></div>' +
+      '<div class="col narrow"><div class="lbl">PHONE · 393 × 852 (iPhone 16)</div>' + stateRow(ph0, S.ph, 'ph') + phone + '</div>';
+  }
+  document.addEventListener('click', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('[data-set],[data-go],[data-pgo],[data-p],[data-ph]') : null;
+    if (!el) return;
+    var v;
+    if ((v = el.getAttribute('data-set'))) {
+      var k = v.split(':')[0], val = v.split(':')[1];
+      S[k] = k === 'm' ? Number(val) : val;
+      if (k === 'alt' || k === 'm') { S.p = null; S.ph = null; }
+    } else if ((v = el.getAttribute('data-go'))) S.p = v;
+    else if ((v = el.getAttribute('data-pgo'))) S.ph = v;
+    else if ((v = el.getAttribute('data-p'))) S.p = v;
+    else if ((v = el.getAttribute('data-ph'))) S.ph = v;
+    render();
+  });
+  render();
+})();
+</script>
+</body>
+</html>
