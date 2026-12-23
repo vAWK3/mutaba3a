@@ -3,6 +3,9 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import type { JournalTx } from '../general-ledger/engine.js';
 import { isLinkableFileKind, type ManualJournalTx } from '../general-ledger/manual.js';
 import type { ReportFilter, ReportLine } from '../general-ledger/reports.js';
+import type { EventAnswer, PartnerCredential, PartnerJournalTx, PartnerLedgerEvent } from '../general-ledger/partner-events/records.js';
+import type { PartnerEventKind } from '../general-ledger/partner-events/types.js';
+import { recordPartnerEvents } from './prisma-partner-events.js';
 import { rateFor } from '../general-ledger/fx.js';
 import { DIMENSION_KEYS, type EntryCursor, type EntryFilter, type EntryPage, type GlEntry, type GlEntryView, type GlLine } from '../general-ledger/journal.js';
 
@@ -78,6 +81,7 @@ export function prismaJournalTx(tx: Tx): JournalTx {
       await tx.glLine.createMany({ data: lines.map((line) => ({ ...line, id: randomUUID(), entryId: entry.id, organizationId, entryDate })) });
       return { ...entry, lines };
     },
+    heldEvents: (organizationId) => tx.glPartnerEvent.count({ where: { organizationId, status: 'HELD' } }),
     async rate(from, home, date) {
       const nearest = async <T>(find: (where: { lte: string } | { gt: string }, order: 'asc' | 'desc') => Promise<T | null>) => (await find({ lte: date }, 'desc')) ?? find({ gt: date }, 'asc');
       const usd = await nearest((day, order) => tx.fxDailyRate.findFirst({ where: { base: 'EUR', quote: 'USD', date: day }, orderBy: { date: order } }));
@@ -138,6 +142,35 @@ export function prismaManualTx(tx: Tx): ManualJournalTx {
       await tx.glEntryAttachment.createMany({ data: ids.map((attachmentId) => ({ entryId, attachmentId, organizationId })) });
     },
   };
+}
+
+const toEvent = (row: Prisma.GlPartnerEventGetPayload<object>): PartnerLedgerEvent => ({ ...row, type: row.type as PartnerEventKind, credential: row.credential as PartnerCredential, answer: row.answer as unknown as EventAnswer });
+
+/** MUT-1290: a partner app's event, its entry and its outbox rows, on the same transaction. */
+export function prismaPartnerTx(tx: Tx): PartnerJournalTx {
+  const one = async (where: Prisma.GlPartnerEventWhereInput) => {
+    const row = await tx.glPartnerEvent.findFirst({ where });
+    return row ? toEvent(row) : null;
+  };
+  return {
+    ...prismaJournalTx(tx),
+    async entry(organizationId, id) {
+      const row = await tx.glEntry.findFirst({ where: { id, organizationId }, include: WITH_LINES });
+      return row ? toEntry(row) : null;
+    },
+    event: (organizationId, provider, eventId) => one({ organizationId, provider, eventId }),
+    eventById: (organizationId, id) => one({ organizationId, id }),
+    successorOf: (organizationId, id) => one({ organizationId, supersedesId: id }),
+    async saveEvent(event) {
+      const data = { ...event, payload: event.payload as Prisma.InputJsonValue, answer: event.answer as unknown as Prisma.InputJsonValue };
+      await tx.glPartnerEvent.upsert({ where: { id: event.id }, create: data, update: data });
+    },
+    announce: (event) => recordPartnerEvents(tx, event),
+  };
+}
+
+export async function heldGlPartnerEvents(db: PrismaClient, organizationId: string): Promise<PartnerLedgerEvent[]> {
+  return (await db.glPartnerEvent.findMany({ where: { organizationId, status: 'HELD' }, orderBy: [{ receivedAt: 'asc' }, { id: 'asc' }] })).map(toEvent);
 }
 
 /** MUT-1287: read through (organizationId, accountId, entryDate); the reports add the lines up. */

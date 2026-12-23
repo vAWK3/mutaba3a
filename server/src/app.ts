@@ -104,7 +104,7 @@ import { contextStorage } from 'hono/context-storage';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { createApiShell } from './app-shell.js';
 import type { ApiKeyEnvironment } from './auth/api-key.js';
-import { authenticate, buildRouteAccessIndex, endpointKey, type AppEnv, type RouteAccessIndex, type SessionSettings } from './auth/middleware.js';
+import { type AuthenticateOptions, authenticate, buildRouteAccessIndex, endpointKey, type AppEnv, type RouteAccessIndex, type SessionSettings } from './auth/middleware.js';
 import { requireMinimumBuild, type MinimumBuildConfig } from './auth/minimum-build.js';
 import { requireNotInMaintenance } from './auth/maintenance.js';
 import { DEFAULT_DEVICE_ABSOLUTE_DAYS, DEFAULT_DEVICE_IDLE_DAYS, LEGACY_CARRY_OVER_PATH, SIGN_IN_POLICY, SignInThrottle, isViaFrontDoor, requestClientIp } from './auth/sessions.js';
@@ -145,6 +145,8 @@ import { authLog } from './observability/auth-log.js';
 import { DEVICE_CORS_PATH, DEVICE_ENDPOINTS, DEVICE_OWNER_ROUTES, deviceCors, partnerDeviceRoutes } from './platform/devices/routes.js';
 import { partnerScopeTable } from './platform/partner-apps.js';
 import { partnerAppGate, partnerProvisioningRoutes, partnerServiceAuth, partnerTenant, type PartnerServiceTokens } from './routes/partner-provisioning.js';
+import { PARTNER_LEDGER_ENDPOINTS, PARTNER_LEDGER_PATTERN, partnerLedgerRoutes } from './routes/partner-ledger.js';
+import { LEDGER_EVENT_TYPE_CONTRACT } from './general-ledger/partner-events/schemas.js';
 import { PARTNER_BUSINESS_IDENTITY_PATTERN, partnerBusinessIdentityRoutes } from './routes/partner-business-identity.js';
 import { adminAuth, adminRoutes, BAD_ADMIN_TOKENS_PER_MINUTE, jobAuth, MALAFAT_DELEGATION_ADMIN_ENDPOINTS, tokenFailureGuard } from './routes/admin.js';
 import { adminOAuthClientRoutes } from './routes/admin-oauth-clients.js';
@@ -1036,7 +1038,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.540.0-mut1783';
+export const API_VERSION = '1.542.0-mut1290';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1242,7 +1244,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     // MUT-1176: partner apps' paired devices (ISSUING_DEVICES).
     { endpoints: DEVICE_ENDPOINTS, on: issuingDevicesOn, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1280: the general ledger (GENERAL_LEDGER).
-    { endpoints: GENERAL_LEDGER_ENDPOINTS, on: deps.generalLedger !== undefined, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    { endpoints: new Set([...GENERAL_LEDGER_ENDPOINTS, ...PARTNER_LEDGER_ENDPOINTS]), on: deps.generalLedger !== undefined, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1800 (ADR-529): supplier credits.
     { endpoints: SUPPLIER_CREDIT_ENDPOINTS, on: deps.supplierCredits ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1662 (ADR-537): Won't be paid; on unless WRITE_OFF=false.
@@ -1274,6 +1276,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     if (off) throw off.refusal();
     await next();
   };
+  const partnerDevices: NonNullable<AuthenticateOptions['devices']> = { on: issuingDevicesOn, refused: (c, outcome) => authLog(deps.logger, { kind: 'device.refused', userId: null, outcome, ip: requestClientIp((name) => c.req.header(name), sessions), requestId: c.get('requestId') ?? null }) };
   app.use('/v1/*', darkLaunchGate);
   // MUT-596: the admin twin of a switched-off feature's operator route is dark too.
   app.use('/admin/v1/*', darkLaunchGate);
@@ -1289,7 +1292,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       accountantAccess,
       accountantPlan,
       delegation: { service: oauthService, on: malafatDelegation },
-      devices: { on: issuingDevicesOn, refused: (c, outcome) => authLog(deps.logger, { kind: 'device.refused', userId: null, outcome, ip: requestClientIp((name) => c.req.header(name), sessions), requestId: c.get('requestId') ?? null }) },
+      devices: partnerDevices,
       ...(deps.refuseKeyMoneyWrites ? { refuseKeyMoneyWrites: true } : {}),
     }),
   );
@@ -1303,11 +1306,11 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   });
   app.use('/admin/*', adminAuth(deps.adminToken, tokenGuard));
   // MUT-1881: a partner app's backend, with its own service token (no person signs in on these).
-  // MUT-1970 (ADR-557): the business identity routes take any of the app's credentials and check them themselves.
+  // MUT-1970 (ADR-557), MUT-1290 (ADR-565): the business identity and ledger routes take any of the app's credentials and check them themselves.
   // MUT-1750: an app behind PARTNER_APPS is unknown here (404) while it is off, before any credential is read.
   app.use('/partner/v1/:provider/*', partnerAppGate(deps.partnerApps ?? false));
   const partnerServiceDoor = partnerServiceAuth(deps.partnerServiceTokens ?? {});
-  app.use('/partner/v1/:provider/*', (c, next) => (PARTNER_BUSINESS_IDENTITY_PATTERN.test(c.req.path) ? next() : partnerServiceDoor(c, next)));
+  app.use('/partner/v1/:provider/*', (c, next) => (PARTNER_BUSINESS_IDENTITY_PATTERN.test(c.req.path) || PARTNER_LEDGER_PATTERN.test(c.req.path) ? next() : partnerServiceDoor(c, next)));
   // MUT-1782: a dark feature's partner routes are dark too, once the app's token has been checked.
   app.use('/partner/v1/*', darkLaunchGate);
   app.use('/partner/v1/:provider/people/*', partnerTenant(deps.store));
@@ -1976,8 +1979,11 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-1782: an app switches on what it sells; the operator anything that is sold.
   app.route('/', entitlementGrantRoutes({ store, baseStore: deps.store, service: entitlements, announce: webhooksOn ? (organizationId) => webhooks.soon(organizationId) : null }));
   app.route('/', partnerEntitlementsRoutes(deps.store, deps.entitlementsApi ? entitlements : null));
+  const partnerBearerOptions = { store: deps.store, environment: deps.keyEnvironment, rateLimiter: deps.rateLimiter, sessions, devices: partnerDevices, delegation: { service: oauthService, on: malafatDelegation } };
   // MUT-1970 (ADR-557): a connected profile's business identity, read and written by partner apps, and their change feed.
-  app.route('/', partnerBusinessIdentityRoutes({ store: deps.store, vault: deps.clientIdentity?.vault ?? null, tokens: deps.partnerServiceTokens ?? {}, logoPrints: portalRouteDeps.issuedPdf?.logoPrints ?? null, bearer: { store: deps.store, environment: deps.keyEnvironment, rateLimiter: deps.rateLimiter, delegation: { service: oauthService, on: malafatDelegation } } }));
+  app.route('/', partnerBusinessIdentityRoutes({ store: deps.store, vault: deps.clientIdentity?.vault ?? null, tokens: deps.partnerServiceTokens ?? {}, logoPrints: portalRouteDeps.issuedPdf?.logoPrints ?? null, bearer: partnerBearerOptions }));
+  // MUT-1290 (ADR-565): partner apps post business events into a connected profile's books (GENERAL_LEDGER, 404 while off).
+  app.route('/', partnerLedgerRoutes({ store: deps.store, tokens: deps.partnerServiceTokens ?? {}, bearer: partnerBearerOptions, announce: webhooksOn ? (organizationId) => webhooks.soon(organizationId) : null }));
   app.route('/', operatorRoutes({ store: deps.store, mailer, logger: deps.logger, settings: sessions, supportAddress: signupReview.supportAddress, openSignup, welcomeMail, webauthn: deps.webauthn ?? null, reporter, partnerProgram, serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger) }));
   // MUT-735 (ADR-281): Operator › Usage, on the same unguarded store behind the same gate.
   app.route('/', operatorUsageRoutes(deps.store));
@@ -2482,6 +2488,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     openapi: '3.1.0',
     // MUT-1752 (ADR-518): which partner app may hold which scope, per kind of credential.
     'x-partner-scopes': partnerScopeTable(),
+    // MUT-1290 (ADR-565): the ledger event types and each one's payload.
+    'x-ledger-event-types': LEDGER_EVENT_TYPE_CONTRACT,
     // MUT-1783: what connected apps receive.
     ...({ webhooks: PARTNER_WEBHOOK_CONTRACT } as object),
     info: {

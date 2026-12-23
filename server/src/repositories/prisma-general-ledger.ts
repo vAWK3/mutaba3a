@@ -3,7 +3,7 @@ import type { ChartChange, ChartSnapshot, GeneralLedgerRepository } from '../gen
 import { auditLedger } from '../general-ledger/audit.js';
 import { syncSources } from '../general-ledger/engine.js';
 import type { Posting } from '../general-ledger/journal.js';
-import { getGlEntry, glReportLines, listGlEntries, prismaJournalTx, prismaManualTx } from './prisma-gl-journal.js';
+import { getGlEntry, glReportLines, heldGlPartnerEvents, listGlEntries, prismaJournalTx, prismaManualTx, prismaPartnerTx } from './prisma-gl-journal.js';
 import { lockOrganization } from './prisma.js';
 
 /** MUT-1281: the posting rules and their record reader on one transaction. Null: this server posts nothing (GENERAL_LEDGER off). */
@@ -48,6 +48,8 @@ export function prismaGeneralLedger(client: () => PrismaClient, postingOf: () =>
     getEntry: (organizationId, id) => getGlEntry(client(), organizationId, id),
     reportLines: (organizationId, filter) => glReportLines(client(), organizationId, filter),
     manual: (_organizationId, work) => client().$transaction((tx) => work(prismaManualTx(tx))),
+    partner: (_organizationId, work) => client().$transaction((tx) => work(prismaPartnerTx(tx))),
+    heldPartnerEvents: (organizationId) => heldGlPartnerEvents(client(), organizationId),
     async audit(organizationId) {
       const posting = postingOf();
       // Reads only, outside a transaction: a long check must not hold a posting up, and a row written meanwhile shows next run.

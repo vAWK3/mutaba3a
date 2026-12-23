@@ -342,6 +342,7 @@ model Organization {
   glEntryAttachments GlEntryAttachment[]
   glLines GlLine[]
   glEntryCounters GlEntryCounter[]
+  glPartnerEvents GlPartnerEvent[]
   accountingCards            AccountingCard[]
   /// MUT-1407: each accountant's number, notes and identity-seen stamp for this profile.
   accountantClientRecords    AccountantClientRecord[]    @relation("ClientRecordProfile")
@@ -3917,6 +3918,50 @@ model GlEntryAttachment {
   @@map("gl_entry_attachments")
 }
 
+/// MUT-1290 (ADR-565): a business event a partner app posted, and what the books did with it. `entryId` and `supersedesId`
+/// are plain ids. An event is corrected at most once (unique supersedesId).
+model GlPartnerEvent {
+  id             String               @id @db.Uuid
+  organizationId String               @db.Uuid
+  organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  provider       IntegrationProvider
+  /// The app's own id of the event: its Idempotency-Key.
+  eventId        String               @db.VarChar(128)
+  type           String               @db.VarChar(40)
+  schemaVersion  Int
+  occurredOn     String               @db.VarChar(10)
+  currency       String               @db.VarChar(3)
+  externalId     String               @db.VarChar(80)
+  label          String?              @db.VarChar(120)
+  branchKey      String?              @db.VarChar(64)
+  deviceKey      String?              @db.VarChar(64)
+  payload        Json
+  fingerprint    String               @db.VarChar(64)
+  status         GlPartnerEventStatus
+  /// The mapping keys it waits for while HELD.
+  heldRoles      String[]
+  entryId        String?              @db.Uuid
+  supersedesId   String?              @unique @db.Uuid
+  /// What the first call answered: a replay answers the same.
+  answer         Json
+  version        Int
+  /// service | apiKey | device
+  credential     String               @db.VarChar(16)
+  credentialId   String?              @db.Uuid
+  receivedAt     DateTime
+  updatedAt      DateTime
+
+  @@unique([organizationId, provider, eventId])
+  @@index([organizationId, status, receivedAt])
+  @@map("gl_partner_events")
+}
+
+enum GlPartnerEventStatus {
+  POSTED
+  HELD
+  REVERSED
+}
+
 /// MUT-1281: the last entry number per profile and fiscal year; its row's lock keeps the numbers gap-free.
 model GlEntryCounter {
   organizationId String       @db.Uuid
@@ -5000,7 +5045,7 @@ model PartnerEvent {
   provider       IntegrationProvider
   integrationId  String              @db.Uuid
   organizationId String              @db.Uuid
-  /// business_identity.changed | customer.changed | matter.created
+  /// business_identity.changed | customer.changed | matter.created | entitlements.changed | ledger_event.posted, held, reversed
   type           String              @db.VarChar(64)
   version        Int
   /// MUT-1899: the customer or project of customer.changed / matter.created

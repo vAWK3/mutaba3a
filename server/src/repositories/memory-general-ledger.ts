@@ -2,6 +2,7 @@ import type { LedgerFacts } from '../general-ledger/audit.js';
 import type { ChartChange, ChartSnapshot, GeneralLedgerRepository, GlAccount, GlBooks, GlMapping } from '../general-ledger/records.js';
 import type { SyncOptions, SyncResult } from '../general-ledger/engine.js';
 import type { ManualDimension, ManualJournalTx } from '../general-ledger/manual.js';
+import type { PartnerJournalTx, PartnerLedgerEvent } from '../general-ledger/partner-events/records.js';
 import type { ReportFilter, ReportLine } from '../general-ledger/reports.js';
 import type { EntryCursor, EntryFilter, EntryPage, GlEntryView, SourceRef } from '../general-ledger/journal.js';
 import type { FxDailyRateRecord, RepresentativeRateRecord } from './ports.js';
@@ -16,6 +17,8 @@ export interface MemoryLedgerFacts {
   /** MUT-1286: whether a line's id is this profile's, and whether a file may be linked. */
   owns(organizationId: string, dimension: ManualDimension, id: string): boolean;
   linkable(organizationId: string, attachmentId: string): boolean;
+  /** MUT-1290: one outbox row for the app that posted the event. */
+  announce(event: Parameters<PartnerJournalTx['announce']>[0]): void;
 }
 
 /** MUT-1281: the journal (memory-gl-journal.ts), named by its shape only so local mode's chunk never pulls it in. */
@@ -24,6 +27,8 @@ export interface MemoryJournalPort {
   list(organizationId: string, filter: EntryFilter, page: { limit: number; cursor: EntryCursor | null }): EntryPage;
   get(organizationId: string, id: string): GlEntryView | null;
   manual<T>(organizationId: string, work: (tx: ManualJournalTx) => Promise<T>): Promise<T>;
+  partner<T>(organizationId: string, work: (tx: PartnerJournalTx) => Promise<T>): Promise<T>;
+  heldPartnerEvents(organizationId: string): PartnerLedgerEvent[];
   reportLines(organizationId: string, filter: ReportFilter): ReportLine[];
   usedAccountIds(organizationId: string): string[];
   drop(organizationId: string): void;
@@ -94,6 +99,14 @@ export class MemoryGeneralLedger implements GeneralLedgerRepository {
     if (!journal) return Promise.reject(new Error('general ledger: no journal'));
     return this.#queue.run(organizationId, () => journal.manual(organizationId, work));
   };
+
+  partner: GeneralLedgerRepository['partner'] = (organizationId, work) => {
+    const { journal } = this;
+    if (!journal) return Promise.reject(new Error('general ledger: no journal'));
+    return this.#queue.run(organizationId, () => journal.partner(organizationId, work));
+  };
+
+  heldPartnerEvents: GeneralLedgerRepository['heldPartnerEvents'] = async (organizationId) => this.journal?.heldPartnerEvents(organizationId) ?? [];
 
   #apply(organizationId: string, change: ChartChange): void {
     if (change.openBooks) this.#books.set(organizationId, { ...change.openBooks });

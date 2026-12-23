@@ -1,3 +1,10 @@
+## 2026-12-23 - MUT-1290: partner apps post business events into the books (ADR-565, epic MUT-1277), dark behind `GENERAL_LEDGER`
+- What: `POST /partner/v1/{provider}/profiles/{profileId}/ledger/events` (scope `ledger:post`; the app's service token, the profile's API key or a paired device) takes `pos.daily_close`, `pos.cash_over_short`, `card.settlement` and `payroll.run_summary`; `GET …/events/{eventId}` reads the status. One event is one balanced entry, by its own id for ever; an event with an unmapped part is held (202) and posts when the accountant maps it; `supersedes` corrects. Accountants see what waits at `GET …/ledger/held-events`. The change feed carries `ledger_event.posted|held|reversed`. API 1.542.0-mut1290, analytics 2.242.0 (`gl_partner_event_received`).
+- Why: Sondok's day and Mthool's payroll reach the books without anyone typing them, and no app writes a debit or a credit.
+- `partnerBearer()` now takes a paired device's token (the business identity routes refuse it).
+- Migration mut1290_gl_partner_events (one table).
+- Files: server/src/general-ledger/partner-events/, server/src/platform/partner-door.ts, server/src/routes/partner-ledger.ts, server/src/repositories/{prisma,memory}-gl-journal.ts.
+
 ## 2026-12-23 - MUT-1783: connected apps are told what changed, by signed webhook (ADR-519, epic MUT-1747), dark behind `PARTNER_WEBHOOKS`
 - What: the operator registers an https address for a connection (`POST /admin/v1/integrations/{id}/webhook`; the secret is shown once, the replaced one signs for 24 hours). Every event of the partner outbox goes there, `entitlements.changed` (new) included: `{ id, type, profileId, version, entityId?, at }`, never a value. `MTB3A-Signature: t=…,v1=…` (HMAC-SHA256). Retries after 1, 5, 15 and 60 minutes, then hourly, given up after 72 hours; the operator lists waiting and given-up events and sends one again. API 1.540.0-mut1783.
 - The job `POST /jobs/v1/partner-events/deliver` runs every minute. It reads every connected profile's entitlements first, so a trial that ends is told within a minute though nobody wrote anything. A grant is also sent at once, best effort.

@@ -56504,6 +56504,205 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/partner/v1/{provider}/profiles/{profileId}/ledger/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post a business event into a connected profile’s books
+         * @description The app says what happened; MTB3A decides the accounts, and the accountant may map each part elsewhere. Never an account, a debit or a credit. Scope `ledger:post`: the app’s service token (any profile connected to it), the profile’s API key, or a device paired with that scope.
+         *
+         *     `Idempotency-Key` is the event’s own id, for ever: sent again with the same body it gets the first answer (`Idempotent-Replayed: true`), with another body 422. A refusal is not remembered, so after the reason is gone the same event may be sent again.
+         *
+         *     201: posted. 202: kept, and it posts by itself once the accountant maps the parts in `roles`; do not send it again. To correct an event, send a new one with `supersedes`. Status changes are in GET /partner/v1/{provider}/events as `ledger_event.posted`, `ledger_event.held` and `ledger_event.reversed`. MUT-1290 (ADR-565). Since 1.542.0-mut1290.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The event’s id in the app: 8–128 characters of [A-Za-z0-9_-:.]. */
+                    "idempotency-key": string;
+                };
+                path: {
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
+                    provider: components["schemas"]["IntegrationProvider"];
+                    /** @description The MTB3A profile the app maps its tenant to. */
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LedgerEventInput"];
+                };
+            };
+            responses: {
+                /** @description Posted */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerEventReceived"];
+                    };
+                };
+                /** @description Held until the accountant maps it */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerEventReceived"];
+                    };
+                };
+                /** @description UNAUTHENTICATED, SERVICE_UNAUTHORIZED, or a key or device token that does not verify */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description INSUFFICIENT_SCOPE; PRINCIPAL_NOT_ACCEPTED: a person’s token */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not connected to this app, not a business profile, its books are not open, or off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PERIOD_CLOSED: the month is closed (details.month); CONFLICT reason ALREADY_SUPERSEDED (details.eventId is the later event) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description EVENT_TYPE_NOT_ENABLED; IDEMPOTENCY_KEY_REUSED; VALIDATION_FAILED, details.reason TENDERS_DIFFER, VAT_ON_ZERO_RATE, ACQUIRER_NOT_CARD, SETTLEMENT_DIFFERS, GROSS_DIFFERS, KIND_REPEATED, LABEL_NOT_TAKEN, NO_RATE, UNKNOWN_EVENT or OTHER_TYPE */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PARTNER_SERVICE_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/partner/v1/{provider}/profiles/{profileId}/ledger/events/{eventId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What became of a posted business event
+         * @description Its status now, by the app’s own event id. Scope `ledger:post`; only events this app posted. MUT-1290 (ADR-565). Since 1.542.0-mut1290.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off). */
+                    provider: components["schemas"]["IntegrationProvider"];
+                    /** @description The MTB3A profile the app maps its tenant to. */
+                    profileId: string;
+                    eventId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The event */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerEventStatus"];
+                    };
+                };
+                /** @description UNAUTHENTICATED, SERVICE_UNAUTHORIZED, or a key or device token that does not verify */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description INSUFFICIENT_SCOPE; PRINCIPAL_NOT_ACCEPTED: a person’s token */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not connected to this app, not a business profile, its books are not open, or off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PARTNER_SERVICE_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/signup-reviews": {
         parameters: {
             query?: never;
@@ -74808,7 +75007,7 @@ export interface paths {
         get?: never;
         /**
          * Set or clear a mapping
-         * @description Applies to postings from now on; history is never re-posted. If-Match: the version read (absent or 0 when unmapped). Audited general_ledger.mapping_changed. MUT-1280 (epic MUT-1277). Additive since 1.523.0-mut1280.
+         * @description Applies to postings from now on; history is never re-posted. A PARTNER_EVENT mapping also posts the partner apps’ events that waited only for it (MUT-1290). If-Match: the version read (absent or 0 when unmapped). Audited general_ledger.mapping_changed. MUT-1280 (epic MUT-1277). Additive since 1.523.0-mut1280.
          */
         put: {
             parameters: {
@@ -74883,6 +75082,92 @@ export interface paths {
                 };
             };
         };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/ledger/held-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A client’s partner events waiting for an account
+         * @description What a connected app posted and the books hold back, oldest first, with the PARTNER_EVENT mapping keys each waits for: set them (PUT …/mappings/PARTNER_EVENT/{key}) and it posts. MUT-1290 (ADR-565). Additive since 1.542.0-mut1290.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The held events */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerHeldEventList"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, or this is off on this server (GENERAL_LEDGER) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_BUSINESS_ONLY, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, or CONFLICT with details.reason BOOKS_NOT_OPEN | BOOKS_OPEN | VERSION_MISMATCH | ACCOUNT_MAPPED | ACCOUNT_HAS_CHILDREN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN | CONTROL) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -76300,7 +76585,7 @@ export interface paths {
         get?: never;
         /**
          * Set or clear a mapping
-         * @description Applies to postings from now on; history is never re-posted. If-Match: the version read (absent or 0 when unmapped). Audited general_ledger.mapping_changed. MUT-1280 (epic MUT-1277). Additive since 1.523.0-mut1280.
+         * @description Applies to postings from now on; history is never re-posted. A PARTNER_EVENT mapping also posts the partner apps’ events that waited only for it (MUT-1290). If-Match: the version read (absent or 0 when unmapped). Audited general_ledger.mapping_changed. MUT-1280 (epic MUT-1277). Additive since 1.523.0-mut1280.
          */
         put: {
             parameters: {
@@ -76374,6 +76659,90 @@ export interface paths {
                 };
             };
         };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ledger/held-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The selected profile’s partner events waiting for an account
+         * @description What a connected app posted and the books hold back, oldest first, with the PARTNER_EVENT mapping keys each waits for: set them (PUT …/mappings/PARTNER_EVENT/{key}) and it posts. MUT-1290 (ADR-565). Additive since 1.542.0-mut1290.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The held events */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerHeldEventList"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, or this is off on this server (GENERAL_LEDGER) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_BUSINESS_ONLY, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, or CONFLICT with details.reason BOOKS_NOT_OPEN | BOOKS_OPEN | VERSION_MISMATCH | ACCOUNT_MAPPED | ACCOUNT_HAS_CHILDREN */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN | CONTROL) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -80534,7 +80903,7 @@ export interface webhooks {
                         version: number;
                         /**
                          * Format: uuid
-                         * @description The customer or matter of an entity event
+                         * @description The customer, matter or ledger event of an entity event
                          */
                         entityId?: string;
                         /** Format: date-time */
@@ -80593,6 +80962,81 @@ export interface components {
         };
         /** @example 2026-10-19 */
         TermsVersion: string;
+        /** @description A Z close. The tenders add up to the sales, their VAT, the tips and the cash over or short. */
+        LedgerEventPosDailyClose: {
+            /** @description True when the day’s documents were issued through MTB3A: they already carry the sales, so only the tender reconciliation posts (cash over or short, tips, and card money moved to card clearing). */
+            issuedThroughMtb3a: boolean;
+            sales: {
+                /**
+                 * @description VAT rate in basis points, ZERO or EXEMPT.
+                 * @example 1800
+                 */
+                rate: string;
+                /** @description After discounts, before VAT. */
+                netMinor: number;
+                vatMinor: number;
+            }[];
+            tenders: {
+                /** @enum {string} */
+                method: "CASH" | "CARD" | "OTHER";
+                /**
+                 * @description The card company, as the app names it: lower case letters, digits and underscores. Use the same one on the settlement.
+                 * @example isracard
+                 */
+                acquirer?: string;
+                /** @description What was taken, tips included; for cash, what was counted. */
+                amountMinor: number;
+                /**
+                 * @description The part of `amountMinor` that is tips.
+                 * @default 0
+                 */
+                tipsMinor: number;
+            }[];
+            /**
+             * @description Counted cash less expected cash: above zero is over, below is short.
+             * @default 0
+             */
+            overShortMinor: number;
+            /** @description For information; it posts nothing. */
+            discountsMinor?: number;
+        };
+        /** @description A cash difference found outside a Z close. One the close already carries is not sent again. */
+        LedgerEventPosCashOverShort: {
+            /** @enum {string} */
+            direction: "over" | "short";
+            amountMinor: number;
+        };
+        /** @description The card company paid the bank. The gross is the deposit, the fee and the fee’s VAT. */
+        LedgerEventCardSettlement: {
+            /**
+             * @description The card company, as the app names it: lower case letters, digits and underscores. Use the same one on the settlement.
+             * @example isracard
+             */
+            acquirer: string;
+            grossMinor: number;
+            feeNetMinor: number;
+            feeVatMinor: number;
+            depositedMinor: number;
+        };
+        /** @description One approved payroll run, in totals only: never an employee, a name or a count. Gross pay is the deductions and the net pay. */
+        LedgerEventPayrollRunSummary: {
+            /** @description The month the pay is for, YYYY-MM. */
+            period: string;
+            grossPayMinor: number;
+            /** @description Withheld from the employees, one row per kind. */
+            deductions: {
+                /** @enum {string} */
+                kind: "income_tax" | "national_insurance" | "pension" | "training_fund" | "other";
+                amountMinor: number;
+            }[];
+            /** @description What the employer pays on top, one row per kind. */
+            employerCosts: {
+                /** @enum {string} */
+                kind: "national_insurance" | "pension" | "severance" | "training_fund" | "other";
+                amountMinor: number;
+            }[];
+            netPayMinor: number;
+        };
         Health: {
             /** @enum {string} */
             status: "ok";
@@ -95725,21 +96169,84 @@ export interface components {
             /** @description Orders the feed. Pass the last one you handled as `after`. */
             seq: number;
             /**
-             * @description MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. MUT-1783: `entitlements.changed` (re-read GET /partner/v1/{provider}/entitlements; `version` is that answer’s). Ignore a type you do not know.
+             * @description MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. MUT-1783: `entitlements.changed` (re-read GET /partner/v1/{provider}/entitlements; `version` is that answer’s). MUT-1290: `ledger_event.*` is an event this app posted to the books; `entityId` is the `id` its answer gave. Ignore a type you do not know.
              * @enum {string}
              */
-            type: "business_identity.changed" | "customer.changed" | "matter.created" | "entitlements.changed";
+            type: "business_identity.changed" | "customer.changed" | "matter.created" | "entitlements.changed" | "ledger_event.posted" | "ledger_event.held" | "ledger_event.reversed";
             /** Format: uuid */
             profileId: string;
             /**
              * Format: uuid
-             * @description The customer or project of an entity event; null for business_identity.changed. Since 1.480.0-mut1899.
+             * @description The customer, project or ledger event of an entity event; null for business_identity.changed. Since 1.480.0-mut1899.
              */
             entityId: string | null;
             /** @description The version the change produced; re-read when yours is older. */
             version: number;
             /** Format: date-time */
             occurredAt: string;
+        };
+        LedgerEventReceived: {
+            /**
+             * Format: uuid
+             * @description MTB3A’s id of the event: `entityId` in the change feed.
+             */
+            id: string;
+            eventId: string;
+            /** @enum {string} */
+            status: "posted" | "held";
+            /** @description The journal entry’s number within its year; null while held, and when the event moved no account. */
+            entryNumber: number | null;
+            entryDate: string | null;
+            /**
+             * @description Why it is held: the accountant has not said where these amounts post. It posts by itself once they do.
+             * @enum {string|null}
+             */
+            reason: "UNMAPPED_ROLE" | null;
+            /** @description What is not mapped yet, as PROVIDER:type:role. */
+            roles: string[];
+        };
+        LedgerEventInput: {
+            /**
+             * @description Its payload: `x-ledger-event-types`. goods.received and stock.movement are refused for now (422 EVENT_TYPE_NOT_ENABLED).
+             * @enum {string}
+             */
+            type: "pos.daily_close" | "pos.cash_over_short" | "card.settlement" | "payroll.run_summary" | "goods.received" | "stock.movement";
+            /** @enum {number} */
+            schemaVersion: 1;
+            /** @description The day it belongs to in the books, in the profile’s timezone. */
+            occurredOn: string;
+            /** @enum {string} */
+            currency: "ILS" | "USD" | "EUR" | "JOD";
+            reference: {
+                /** @description The app’s own number for it, such as the Z number. */
+                externalId: string;
+                /** @description What the accountant reads beside the entry. Never a person’s name; refused on payroll.run_summary. */
+                label?: string;
+            };
+            dimensions?: {
+                branchKey?: string;
+                deviceKey?: string;
+            };
+            /** @description The event id this one corrects: of the same type, and not corrected before. The earlier entry is reversed when this one posts. */
+            supersedes?: string;
+            /** @description The type’s own fields. Amounts are whole numbers of the currency’s minor units. */
+            payload: {
+                [key: string]: unknown;
+            };
+        };
+        LedgerEventStatus: components["schemas"]["LedgerEventReceived"] & {
+            /**
+             * @description reversed: a later event corrected it.
+             * @enum {string}
+             */
+            status?: "posted" | "held" | "reversed";
+            /** @enum {string} */
+            type: "pos.daily_close" | "pos.cash_over_short" | "card.settlement" | "payroll.run_summary";
+            occurredOn: string;
+            /** @description Moves with every status change; the change feed carries it. */
+            version: number;
+            /** Format: date-time */
+            receivedAt: string;
         };
         OperatorSignupReviewList: components["schemas"]["SignupReviewList"] & {
             /** Format: date-time */
@@ -99747,6 +100254,25 @@ export interface components {
              * @description Null removes the mapping.
              */
             accountId: string | null;
+        };
+        LedgerHeldEventList: {
+            items: components["schemas"]["LedgerHeldEvent"][];
+        };
+        LedgerHeldEvent: {
+            /** Format: uuid */
+            id: string;
+            provider: components["schemas"]["IntegrationProvider"];
+            /** @enum {string} */
+            type: "pos.daily_close" | "pos.cash_over_short" | "card.settlement" | "payroll.run_summary";
+            occurredOn: string;
+            reference: {
+                externalId: string;
+                label: string | null;
+            };
+            /** @description The PARTNER_EVENT mapping keys to set. */
+            roles: string[];
+            /** Format: date-time */
+            receivedAt: string;
         };
         LedgerEntryList: {
             items: components["schemas"]["LedgerEntrySummary"][];

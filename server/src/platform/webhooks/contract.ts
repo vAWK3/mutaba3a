@@ -25,7 +25,7 @@ export const PARTNER_WEBHOOK_CONTRACT = {
                 type: { type: 'string', example: 'entitlements.changed' },
                 profileId: { type: 'string', format: 'uuid' },
                 version: { type: 'integer' },
-                entityId: { type: 'string', format: 'uuid', description: 'The customer or matter of an entity event' },
+                entityId: { type: 'string', format: 'uuid', description: 'The customer, matter or ledger event of an entity event' },
                 at: { type: 'string', format: 'date-time' },
               },
             },
