@@ -1,3 +1,8 @@
+## 2026-12-23 - MUT-1456: projects server finished (epic MUT-1462, ADR-475), dark behind `PROJECTS_V2`
+- What: a project's customer and currency are nullable in Postgres (migration mut1456_projects_optional_customer, no row changes). Expense groups become projects by `npm run projects:migrate-groups`, run at the switch, and in local mode by `groupsBecomeProjects` (format 46, `VITE_PROJECTS_V2`). The records export carries `groupProjects`. Contract 2.242.0: `project_created`, `project_entry_added`, `project_suggestion_tapped`. API 1.535.0-mut1456.
+- With the flag off, `GET /v1/projects` lists matters only (the same rows as before). A project with no customer is never announced to Malafat.
+- Files: server/prisma/, server/src/{projects,scripts/groups-to-projects.ts,repositories,routes/projects.ts,records-file}, src/hosted/local/, docs/analytics/events.json.
+
 ## 2026-12-23 - MUT-1284: books check against the books (epic MUT-1277), dark behind `GENERAL_LEDGER`
 - What: Books check R22–R26 (`books-check/rules/ledger-rules.ts`, reading `general-ledger/audit.ts`), engine version 10. R23 "Books out of date" has a fix that posts the record again (`RESYNC_SOURCE`, not undoable). Actions `RESYNC_SOURCE`, `OPEN_LEDGER`. Portal rows under "Books". Contract 2.241.0, API 1.533.0-mut1284. No migration.
 - Why: find gaps in the books before a month is closed.

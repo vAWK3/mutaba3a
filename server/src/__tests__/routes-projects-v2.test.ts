@@ -302,6 +302,17 @@ describe('AC10: PROJECTS_V2', () => {
 });
 
 describe('PROJECTS_V2 off: projects act exactly as before', () => {
+  it('lists no project without a customer after a switch back, to a person or to the API key', async () => {
+    const t = await setup({ projectsV2: false });
+    const c = await t.customer();
+    const m = await t.newProject({ customerId: c.id, currency: 'ILS' });
+    await t.store.projects.create({ organizationId: t.org.id, customerId: null, name: 'Jordan trip', currency: null }, new Date('2026-12-08T09:00:00Z'));
+    for (const headers of [t.as(), t.keyAuth]) {
+      const page = await read(await t.app.request('/v1/projects?kind=all', { headers }));
+      expect(page.items.map((p: Loose) => p.id)).toEqual([m.id]);
+    }
+  });
+
   it('needs a customer and a currency, keeps PATCH and archive for the key, hides the new routes and byCurrency', async () => {
     const t = await setup({ projectsV2: false });
     const noCustomer = await t.project({ currency: 'ILS' });

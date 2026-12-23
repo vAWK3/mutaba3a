@@ -488,6 +488,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   // MUT-2423 (epic MUT-2343): brand_logo_changed (action, place, shrunk) on the phone. The phone's fixture must carry the same bytes.
   '2.240.0': 'e6cfe81cfbd524aa143dd4bd665b9f06da4599c2242b2469d01a9d3a975fd065',
   '2.241.0': 'ee27670f87d219481c2490c777651e143cf637133eb849f9d9b6374219047806',
+  // MUT-1456 (epic MUT-1462, ADR-475): project_created (has_buyer: `customer` and `client` are banned tokens), project_entry_added (source, count), project_suggestion_tapped (phone). The phone's fixture must carry the same bytes.
+  '2.242.0': 'f6e64af921a5e75aee8a409d4380868df439734079132a2e54b3059807c36ac5',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -872,6 +874,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       brand_page_layout_saved: ['portal', 'ios', 'android'],
       brand_page_layout_reset: ['portal', 'ios', 'android'],
       brand_logo_changed: ['ios', 'android'],
+      // MUT-1456 / MUT-1457 / MUT-1458: projects.
+      project_created: ['portal', 'ios', 'android'],
+      project_entry_added: ['portal', 'ios', 'android'],
+      project_suggestion_tapped: ['ios', 'android'],
       member_invited: ['portal'],
       invite_accepted: ['portal', 'ios', 'android'],
       // MUT-1099 / MUT-1100: co-owners and the handover (portal and phone).

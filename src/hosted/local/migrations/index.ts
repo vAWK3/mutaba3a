@@ -1,6 +1,8 @@
 import { CURRENT_STORE_SNAPSHOT_VERSION, type LocalSnapshotMaps } from '../../../../server/src/repositories/memory.js';
-import type { AgreementRecord, ChequeRecord, CreditRecord, CustomerRecord, ExpenseCategoryRecord, ExpenseReceiptRecord, ExpenseRecord, FeeProposalRecord, IntegrationRecord, MembershipRecord, Organization, PaymentAccountRecord, PaymentAccountTransferFields, PaymentRecord, ProjectRecord, ReceivableRecord, SupplementRecord, UserRecord, VendorRecord } from '../../../../server/src/repositories/ports.js';
+import type { AgreementRecord, ChequeRecord, CreditRecord, CustomerRecord, ExpenseCategoryRecord, ExpenseGroupOverrideRecord, ExpenseGroupRecord, ExpenseReceiptRecord, ExpenseRecord, FeeProposalRecord, GroupProjectRecord, IntegrationRecord, MembershipRecord, Organization, PaymentAccountRecord, PaymentAccountTransferFields, PaymentRecord, ProjectRecord, ReceivableRecord, SupplementRecord, UserRecord, VendorRecord } from '../../../../server/src/repositories/ports.js';
 import { backfillReceivableNumbers } from '../../../../server/src/payments/numbering.js';
+import { groupsToProjects } from '../../../../server/src/projects/groups-to-projects.js';
+import { projectsSignedOut } from '../projectsSwitch.js';
 
 /**
  * The portal's local-mode migrations key off `CURRENT_STORE_SNAPSHOT_VERSION`
@@ -340,8 +342,8 @@ function addOccurredTime(snapshot: StoredSnapshot): StoredSnapshot {
 }
 
 /**
- * MUT-1456 (ADR-475), 29 → 30: a project gains informational dates and notes, none on a device yet: null. (The groups →
- * projects step comes with the projects_v2 data migration, branch feature/mut-1456-projects-full.)
+ * MUT-1456 (ADR-475), 29 → 30: a project gains informational dates and notes, none on a device yet: null. (The groups
+ * become projects once projects are on: `groupsBecomeProjects`.)
  */
 export function addProjectFields(snapshot: StoredSnapshot): StoredSnapshot {
   const projs = snapshot.maps.projs as Map<string, Omit<ProjectRecord, 'startOn' | 'endOn' | 'notes'>>;
@@ -489,6 +491,43 @@ function addDocumentsFields(snapshot: StoredSnapshot): StoredSnapshot {
   };
 }
 
+/** MUT-1456 (ADR-475), 45 → 46: which project each expense group became, none on a device yet: an empty `groupProjects` map. */
+function addGroupProjects(snapshot: StoredSnapshot): StoredSnapshot {
+  return { ...snapshot, maps: { ...snapshot.maps, groupProjects: new Map<string, GroupProjectRecord>() } };
+}
+
+/**
+ * MUT-1456 (ADR-475): once projects are on, every live expense group on the device becomes a project with no customer and
+ * its members join it, by the rules of the server's step (`server/src/projects/groups-to-projects.ts`). Not a format
+ * step: a device upgrades its format while projects are still off, and people keep editing groups until the switch. So
+ * it runs on every load, and does nothing once each group is in `groupProjects`. The project takes the group's id, so
+ * a page that reloads (or a second tab) before anything is saved works out the same projects. The group maps stay,
+ * unread, like the server's tables (MUT-1460 drops them). Stamped with the snapshot's `savedAt`: loading has no clock.
+ */
+export function groupsBecomeProjects(snapshot: StoredSnapshot): StoredSnapshot {
+  const { maps, savedAt } = snapshot;
+  const result = groupsToProjects(
+    { groups: maps.expGroups.values(), marks: maps.groupMarks.values(), expenses: maps.exps.values(), projects: maps.projs.values(), mapped: maps.groupProjects.values() },
+    savedAt,
+    (group) => group.id,
+  );
+  if (result.projects.length === 0) return snapshot;
+  const exps = new Map(maps.exps);
+  for (const [expenseId, projectId] of result.joins) {
+    const e = exps.get(expenseId)!;
+    exps.set(expenseId, { ...e, projectId, version: e.version + 1, updatedAt: savedAt });
+  }
+  return {
+    ...snapshot,
+    maps: {
+      ...maps,
+      exps,
+      projs: new Map([...maps.projs, ...result.projects.map((p) => [p.id, p] as const)]),
+      groupProjects: new Map([...maps.groupProjects, ...result.mapRows.map((m) => [m.groupId, m] as const)]),
+    },
+  };
+}
+
 /**
  * Ordered `(from → to)` migrations run in sequence when a loaded snapshot's
  * `formatVersion` is older than `LOCAL_FORMAT_VERSION` (D1, brief §2.5). A
@@ -540,15 +579,16 @@ export const MIGRATIONS: readonly Migration[] = [
   { from: 42, to: 43, migrate: addCategoryGroupFields },
   { from: 43, to: 44, migrate: addMoneyOwner },
   { from: 44, to: 45, migrate: addChequeReturn },
+  { from: 45, to: 46, migrate: addGroupProjects },
 ];
 
 /**
  * Applies every migration in order starting from `snapshot.formatVersion`
  * until it reaches `LOCAL_FORMAT_VERSION`. A missing step in the chain is a
  * bug (a shape changed without a matching migration), not a recoverable
- * runtime state, so it throws rather than silently stopping short.
+ * runtime state, so it throws rather than silently stopping short. With projects on, the groups then become projects (MUT-1456).
  */
-export function migrate(snapshot: StoredSnapshot): StoredSnapshot {
+export function migrate(snapshot: StoredSnapshot, projectsV2: boolean = projectsSignedOut()): StoredSnapshot {
   let current = snapshot;
   while (current.formatVersion < LOCAL_FORMAT_VERSION) {
     const step = MIGRATIONS.find((m) => m.from === current.formatVersion);
@@ -557,5 +597,5 @@ export function migrate(snapshot: StoredSnapshot): StoredSnapshot {
     }
     current = { ...step.migrate(current), formatVersion: step.to };
   }
-  return current;
+  return projectsV2 ? groupsBecomeProjects(current) : current;
 }

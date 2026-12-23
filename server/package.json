@@ -115,6 +115,7 @@
     "reconcile": "tsx src/scripts/reconcile.ts",
     "backfill:personal-categories": "tsx src/scripts/backfill-personal-expense-categories.ts",
     "document-type:switch": "tsx src/scripts/document-type-switch.ts",
+    "projects:migrate-groups": "tsx src/scripts/groups-to-projects.ts",
     "backfill:vendors": "tsx src/scripts/backfill-vendors.ts",
     "vendors:ranking-replay": "tsx src/scripts/vendor-ranking-replay.ts",
     "qa:payroll-seed": "tsx src/scripts/qa-payroll-seed.ts",

@@ -34,6 +34,8 @@ export interface CreateLocalAppOptions {
   paymentLines?: boolean;
   /** MUT-1853 (ADR-541): tax details required signed out (the business customer's number). Absent = off, as the server's TAX_DETAILS_REQUIRED. */
   taxDetailsRequired?: boolean;
+  /** MUT-1456 (ADR-475): projects instead of expense groups signed out. Absent = off, as the server's PROJECTS_V2. */
+  projectsV2?: boolean;
 }
 
 /**
@@ -83,8 +85,8 @@ export function consoleLogger(): Logger {
  * `ATTACHMENTS_NOT_CONFIGURED` / 503 `FX_RATES_UNAVAILABLE`).
  */
 export function createLocalApp(options: CreateLocalAppOptions): LocalApp {
-  const { store, now, attachments = null, fxRates = null, rateLimitPerMinute = LOCAL_RATE_LIMIT_PER_MINUTE, businessDetails = false, cheques = false, paymentLines = false, taxDetailsRequired = false } = options;
-  const { app } = createApiShell({ now, logger: consoleLogger(), businessDetails, cheques, paymentLines, taxDetailsRequired });
+  const { store, now, attachments = null, fxRates = null, rateLimitPerMinute = LOCAL_RATE_LIMIT_PER_MINUTE, businessDetails = false, cheques = false, paymentLines = false, taxDetailsRequired = false, projectsV2 = false } = options;
+  const { app } = createApiShell({ now, logger: consoleLogger(), businessDetails, cheques, paymentLines, taxDetailsRequired, projectsV2 });
 
   const scopedStore = requestScopedStore(store);
   const rateLimiter = new SlidingWindowRateLimiter(rateLimitPerMinute);

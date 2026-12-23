@@ -12,6 +12,8 @@ interface ImportMetaEnv {
   readonly VITE_CHEQUES?: string;
   /** MUT-1481: 'true' allows several payment lines on a receipt in the portal's signed-out mode (the server's PAYMENT_LINES decides signed in). */
   readonly VITE_PAYMENT_LINES?: string;
+  /** MUT-1456: 'true' shows projects instead of expense groups in the portal's signed-out mode (the server's PROJECTS_V2 decides signed in). */
+  readonly VITE_PROJECTS_V2?: string;
   /** MUT-1213: "israel" shows the privacy policy's staged me-west1 wording before the live switch flips (builds and QA only). */
   readonly VITE_PRIVACY_HOSTING?: string;
 }
