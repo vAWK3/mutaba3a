@@ -5,7 +5,7 @@ import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { requireTwoFactor } from '../auth/two-factor-flow.js';
 import { ApiError } from '../errors.js';
 import { TaxAuthorityError, type DecisionAnswer, type DecisionChoice } from '../jurisdictions/il/tax-authority/client.js';
-import { accessTokenFor, allocationInvoiceId, connectionFrom, logTaxAuthority, newState, readState, statusOf, type TaxAuthorityDeps } from '../jurisdictions/il/tax-authority/service.js';
+import { accessTokenFor, allocationInvoiceId, connectionFrom, logTaxAuthority, newState, readState, statusOf, TAX_AUTHORITY_APP_RETURN, type TaxAuthorityDeps } from '../jurisdictions/il/tax-authority/service.js';
 import { planLimitError, type TaxAuthorityPlan } from '../issuing/tax-authority-plan.js';
 import type { JsonObject, LedgerStore, Organization } from '../repositories/ports.js';
 import { managedByOf } from '../issuing/managed-by.js';
@@ -25,6 +25,7 @@ import { conflictResponse, errorResponses, notFoundResponse, validationResponse 
  * the browser back to the portal's invoicing setup: the portal the person pressed Connect on (signed into the state),
  * else this server's own portal when it serves one; with neither (an API-only server, a forged or late state) it
  * answers a short page of its own, never an address with no page behind it.
+ * MUT-2413: a connect the phone app started (`client: "app"`) goes back to the app's own fixed address instead.
  * MUT-572: the owner reports a held allocation's choice (cancel, or a hearing; "continue" is the issue itself).
  * MUT-736 (ADR-282): the connection is a paid-plan feature. On Starter, connect and decisions refuse with 409
  * PLAN_LIMIT, a callback stores nothing (`taxAuthority=plan`), and a kept connection reads `suspended`: never deleted,
@@ -126,7 +127,7 @@ export function registerTaxAuthorityRoutes(app: OpenAPIHono<AppEnv>, deps: TaxAu
       tags: ['Issuing'],
       summary: 'Start connecting this profile to the Tax Authority',
       description:
-        'MUT-571: answers the Tax Authority sign-in address to open in the browser. Its `state` is good for 10 minutes and names this profile and person. Owner only. MUT-736: 409 PLAN_LIMIT (`details`: limit taxAuthority, plan, nextPlan, canUpgrade) when the payer’s plan has no connection (Starter).',
+        'MUT-571: answers the Tax Authority sign-in address to open in the browser. Its `state` is good for 10 minutes and names this profile and person. Owner only. MUT-736: 409 PLAN_LIMIT (`details`: limit taxAuthority, plan, nextPlan, canUpgrade) when the payer’s plan has no connection (Starter). MUT-2413: `client: "app"` brings the browser back to the phone app.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('issuing:write'), requireTwoFactor(deps.store)] as const,
       request: { body: { required: false, content: { 'application/json': { schema: TaxAuthorityConnectRequestSchema } } } },
@@ -137,8 +138,12 @@ export function registerTaxAuthorityRoutes(app: OpenAPIHono<AppEnv>, deps: TaxAu
       const organization = await (deps.setupProfile ? deps.setupProfile(c) : deps.issuingProfile(c, true));
       await requirePlan(organization, c.get('now')());
       const { user } = sessionAuth(c);
-      const returnTo = await allowedReturnTo(c, deps.store, organization);
-      return c.json({ authorizeUrl: ta.client.authorizeUrl(newState(ta.stateSecret, organization.id, user.id, c.get('now')(), returnOriginOf(c, deps.portalOrigin), returnTo)) }, 200);
+      const body = c.req.valid('json');
+      const app = body.client === 'app';
+      // MUT-2413: the app's address is this server's constant; naming another one beside it is refused.
+      if (app && body.returnTo !== undefined) throw returnToRefused();
+      const destination = app ? { app } : { returnOrigin: returnOriginOf(c, deps.portalOrigin), returnTo: await allowedReturnTo(c, deps.store, organization) };
+      return c.json({ authorizeUrl: ta.client.authorizeUrl(newState(ta.stateSecret, c.get('now')(), { profileId: organization.id, userId: user.id, ...destination })) }, 200);
     },
   );
 
@@ -149,10 +154,10 @@ export function registerTaxAuthorityRoutes(app: OpenAPIHono<AppEnv>, deps: TaxAu
       tags: ['Issuing'],
       summary: 'Where the Tax Authority sends the browser back after sign-in',
       description:
-        'MUT-571: unauthenticated; trusts only its signed `state`. Swaps the code for tokens, stores them sealed, and redirects to the invoicing setup of the portal Connect was pressed on (else this server\'s own portal) with `taxAuthority=connected`, `refused` (the owner did not consent), `failed`, or `plan` (MUT-736: the payer’s plan no longer includes the connection; nothing exchanged or stored). With no portal to return to, or a forged or late state, it answers a short page saying what happened.',
+        'MUT-571: unauthenticated; trusts only its signed `state`. Swaps the code for tokens, stores them sealed, and redirects to the invoicing setup of the portal Connect was pressed on (else this server\'s own portal) with `taxAuthority=connected`, `refused` (the owner did not consent), `failed`, or `plan` (MUT-736: the payer’s plan no longer includes the connection; nothing exchanged or stored). MUT-2413: a connect started with `client: "app"` redirects to `mutaba3a://auth/tax-authority?taxAuthority=<outcome>`, which carries only the outcome. With no portal to return to, or a forged or late state, it answers a short page saying what happened.',
       security: [],
       request: { query: z.object({ code: z.string().max(4096).optional(), state: z.string().max(2048).optional(), error: z.string().max(200).optional() }) },
-      responses: { 302: { description: 'Back to the portal' }, 200: { description: 'Done (no portal configured)', content: { 'text/html': { schema: z.string() } } } },
+      responses: { 302: { description: 'Back to the portal, the Malafat page or the phone app' }, 200: { description: 'Done (no portal configured)', content: { 'text/html': { schema: z.string() } } } },
     }),
     async (c) => {
       const ta = configured();
@@ -182,6 +187,8 @@ export function registerTaxAuthorityRoutes(app: OpenAPIHono<AppEnv>, deps: TaxAu
           }
         }
       }
+      // MUT-2413: only the outcome leaves; the app reads the connection again with its own session.
+      if (claim?.app) return c.redirect(`${TAX_AUTHORITY_APP_RETURN}?taxAuthority=${outcome}`, 302);
       // MUT-726: a connect started from Malafat goes back to the Malafat page it came from.
       if (claim?.returnTo) {
         const back = new URL(claim.returnTo);
@@ -364,6 +371,8 @@ export async function reportDecision(ta: TaxAuthorityDeps, deps: Pick<TaxAuthori
   if (!answer.ok) throw new ApiError('VALIDATION_FAILED', 'The Tax Authority did not accept the choice', { reason: 'ALLOCATION_DECISION_REFUSED', message: answer.message, errors: answer.errors, authorityMessage: authorityMessageOf(answer.message, answer.errors) });
 }
 
+const returnToRefused = () => new ApiError('VALIDATION_FAILED', 'This return address is not allowed', { field: 'returnTo', reason: 'RETURN_TO_NOT_ALLOWED' });
+
 const LOOPBACK_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 
 /**
@@ -380,16 +389,15 @@ async function allowedReturnTo(c: Context<AppEnv>, store: Pick<LedgerStore, 'int
   if (!(c.req.header('content-type') ?? '').includes('application/json')) return null;
   const body = (await c.req.json().catch(() => ({}))) as { returnTo?: unknown };
   if (body.returnTo === undefined || body.returnTo === null) return null;
-  const refused = () => new ApiError('VALIDATION_FAILED', 'This return address is not allowed', { field: 'returnTo', reason: 'RETURN_TO_NOT_ALLOWED' });
-  if (typeof body.returnTo !== 'string' || body.returnTo.length > 2000) throw refused();
+  if (typeof body.returnTo !== 'string' || body.returnTo.length > 2000) throw returnToRefused();
   let url: URL;
   try {
     url = new URL(body.returnTo);
   } catch {
-    throw refused();
+    throw returnToRefused();
   }
   const integration = await store.integrations.findByOrganizationAndProvider(organization.id, 'MALAFAT');
-  if (url.protocol !== 'https:' || !integration || integration.status !== 'CONNECTED' || !integration.returnHosts.includes(url.origin)) throw refused();
+  if (url.protocol !== 'https:' || !integration || integration.status !== 'CONNECTED' || !integration.returnHosts.includes(url.origin)) throw returnToRefused();
   return url.toString();
 }
 

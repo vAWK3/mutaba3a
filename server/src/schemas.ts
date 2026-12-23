@@ -8184,6 +8184,7 @@ export const TaxAuthorityStatusSchema = z
 export const TaxAuthorityConnectRequestSchema = z
   .object({
     returnTo: z.string().max(2000).optional().openapi({ description: 'An https URL on an origin the operator allowed for this firm (422 RETURN_TO_NOT_ALLOWED otherwise); the callback sends the browser there with `taxAuthority=<outcome>`. Since 1.391.0-mut726.' }),
+    client: z.enum(['app']).optional().openapi({ description: 'MUT-2413: who asks. `app` (the phone) brings the browser back to `mutaba3a://auth/tax-authority?taxAuthority=<outcome>`; with `returnTo` it answers 422 RETURN_TO_NOT_ALLOWED. Since 1.534.0-mut2413.' }),
   })
   .openapi('TaxAuthorityConnectRequest');
 

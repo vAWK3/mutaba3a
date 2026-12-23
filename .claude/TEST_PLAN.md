@@ -7169,3 +7169,6 @@ MUT-1752: `partner-scopes.test.ts` (the exact table; a scope of another app refu
 
 ## MUT-1287 ledger reports (2026-12-23)
 - `routes-gl-reports.test.ts`: periods, the four reports agree, card paging, CSV and PDF in ar/en/he, refusals, cash view.
+
+## MUT-2413 Tax Authority connect from the phone (2026-12-23)
+- `routes-tax-authority.test.ts` (each outcome's address, `returnTo` and unknown client refused, late state, unchanged without `client`), `-attack` (forged app state), `-plan` (`PLAN_LIMIT`, `plan`), `service.test.ts` (the flag is signed). The stub is recorded by MUT-2346's phone flow.

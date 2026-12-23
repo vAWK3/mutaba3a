@@ -31632,7 +31632,7 @@ export interface paths {
         put?: never;
         /**
          * Start connecting this profile to the Tax Authority
-         * @description MUT-571: answers the Tax Authority sign-in address to open in the browser. Its `state` is good for 10 minutes and names this profile and person. Owner only. MUT-736: 409 PLAN_LIMIT (`details`: limit taxAuthority, plan, nextPlan, canUpgrade) when the payer’s plan has no connection (Starter).
+         * @description MUT-571: answers the Tax Authority sign-in address to open in the browser. Its `state` is good for 10 minutes and names this profile and person. Owner only. MUT-736: 409 PLAN_LIMIT (`details`: limit taxAuthority, plan, nextPlan, canUpgrade) when the payer’s plan has no connection (Starter). MUT-2413: `client: "app"` brings the browser back to the phone app.
          */
         post: {
             parameters: {
@@ -31727,7 +31727,7 @@ export interface paths {
         };
         /**
          * Where the Tax Authority sends the browser back after sign-in
-         * @description MUT-571: unauthenticated; trusts only its signed `state`. Swaps the code for tokens, stores them sealed, and redirects to the invoicing setup of the portal Connect was pressed on (else this server's own portal) with `taxAuthority=connected`, `refused` (the owner did not consent), `failed`, or `plan` (MUT-736: the payer’s plan no longer includes the connection; nothing exchanged or stored). With no portal to return to, or a forged or late state, it answers a short page saying what happened.
+         * @description MUT-571: unauthenticated; trusts only its signed `state`. Swaps the code for tokens, stores them sealed, and redirects to the invoicing setup of the portal Connect was pressed on (else this server's own portal) with `taxAuthority=connected`, `refused` (the owner did not consent), `failed`, or `plan` (MUT-736: the payer’s plan no longer includes the connection; nothing exchanged or stored). MUT-2413: a connect started with `client: "app"` redirects to `mutaba3a://auth/tax-authority?taxAuthority=<outcome>`, which carries only the outcome. With no portal to return to, or a forged or late state, it answers a short page saying what happened.
          */
         get: {
             parameters: {
@@ -31751,7 +31751,7 @@ export interface paths {
                         "text/html": string;
                     };
                 };
-                /** @description Back to the portal */
+                /** @description Back to the portal, the Malafat page or the phone app */
                 302: {
                     headers: {
                         [name: string]: unknown;
@@ -87896,6 +87896,11 @@ export interface components {
         TaxAuthorityConnectRequest: {
             /** @description An https URL on an origin the operator allowed for this firm (422 RETURN_TO_NOT_ALLOWED otherwise); the callback sends the browser there with `taxAuthority=<outcome>`. Since 1.391.0-mut726. */
             returnTo?: string;
+            /**
+             * @description MUT-2413: who asks. `app` (the phone) brings the browser back to `mutaba3a://auth/tax-authority?taxAuthority=<outcome>`; with `returnTo` it answers 422 RETURN_TO_NOT_ALLOWED. Since 1.534.0-mut2413.
+             * @enum {string}
+             */
+            client?: "app";
         };
         AllocationDecisionRequest: {
             /** @description The Idempotency-Key of the issue request that was held */
