@@ -48,7 +48,7 @@ export interface CreateReviewInput extends NewItemInput {
   reviewerUserId: string;
   via: 'operator' | 'agent';
   /** False keeps version 1 as a draft (the operator sends it later). Default: sent now. */
-  send?: boolean;
+  send?: boolean | undefined;
   locale?: ReviewLocale;
 }
 
@@ -85,7 +85,7 @@ export async function createReview(deps: ReviewDeps, input: CreateReviewInput, a
   return { ok: true, value: null, state };
 }
 
-export async function addVersion(deps: ReviewDeps, itemId: string, input: { body: unknown; whatChanged: unknown; files?: ReviewVersionFile[]; send?: boolean }, actor: ReviewActor) {
+export async function addVersion(deps: ReviewDeps, itemId: string, input: { body: unknown; whatChanged: unknown; files?: ReviewVersionFile[] | undefined; send?: boolean | undefined }, actor: ReviewActor) {
   const newId = idOf(deps);
   return resultOf(await deps.store.reviewDesk.transact(itemId, addVersionRule({ ...input, send: input.send ?? true, versionId: newId(), eventIds: [newId(), newId()], actor, at: deps.now() })));
 }
@@ -106,7 +106,7 @@ export async function decideAsReviewer(deps: ReviewDeps, itemId: string, input: 
 }
 
 /** The operator's record of what the reviewer said in a meeting: `to_confirm` until the reviewer confirms or corrects it. */
-export async function recordMeetingAnswer(deps: ReviewDeps, itemId: string, input: { versionId: string; optionKey?: string | null; text?: string | null; saidOn: string }, operatorUserId: string) {
+export async function recordMeetingAnswer(deps: ReviewDeps, itemId: string, input: { versionId: string; optionKey?: string | null | undefined; text?: string | null | undefined; saidOn: string }, operatorUserId: string) {
   const newId = idOf(deps);
   return resultOf(
     await deps.store.reviewDesk.transact(
@@ -158,7 +158,7 @@ export async function setReviewerRole(deps: ReviewDeps, input: { userId: string;
  * page, only after his consent at his first approval). Saving it is the consent: `nameShownConsentedAt` is stamped the
  * first time and kept. A later change applies to later approvals only (a decision keeps the name it was made under).
  */
-export async function putReviewerProfile(deps: ReviewDeps, userId: string, input: { names: unknown; titles: unknown }): Promise<{ ok: true; profile: ReviewerProfileRecord } | { ok: false; refusal: ReviewRefusal }> {
+export async function putReviewerProfile(deps: ReviewDeps, userId: string, input: { names: unknown; titles?: unknown }): Promise<{ ok: true; profile: ReviewerProfileRecord } | { ok: false; refusal: ReviewRefusal }> {
   const clean = checkPublicProfile(input);
   if (isRefusal(clean)) return { ok: false, refusal: clean };
   const at = deps.now();
