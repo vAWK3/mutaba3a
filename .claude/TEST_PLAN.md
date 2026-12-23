@@ -1,3 +1,7 @@
+## MUT-2054 (2026-12-23): the Weekly guide switch and its mail-off page (epic MUT-2048)
+- `MailPrefsGroup.test.tsx`: nesting, fold with Marketing email, failed save, (i), Product news kept on null. `MailOffPage.test.tsx`: guide only, stop-all, undo, already off, unreachable.
+- Release-QA `portal.mailprefs.weekly-guide-switch`, `portal.mailprefs.weekly-guide-mail-off`: written, not run.
+
 ## MUT-2387 (2026-12-22): "Show without document" on the portal (epic MUT-2025)
 - Component (`IncomeDocuments.test.tsx`, `ExpenseDocuments.test.tsx`): off reads today's queries; on reads the merged list, marks, hides the closing row, sends the event; remembered; State filter kept; Overdue wins the state cell; the entry's drawer offers Issue document; no switch for a submitter or without `business_terms`.
 - Release-QA `portal.income-documents.show-without-document`, `portal.expenses-documents.show-without-document`: written, not run (sprint mode).
