@@ -6393,6 +6393,31 @@ export const ReceiptDocumentKindSchema = z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE
 
 export const SetReceiptDocumentKindRequestSchema = z.object({ documentKind: ReceiptDocumentKindSchema }).strict().openapi('SetReceiptDocumentKindRequest');
 
+const DRAFT_FILL_SINCE = 'Since 1.532.0-mut970.';
+export const MAX_RECEIPT_DRAFT_FILL = 50;
+export const ReceiptDraftFillRequestSchema = z
+  .object({
+    items: z.array(z.object({ id: uuid, version: z.number().int().positive() })).min(1).max(MAX_RECEIPT_DRAFT_FILL),
+    categoryId: uuid.optional(),
+    customerId: uuid.optional(),
+  })
+  .strict()
+  .refine((v) => v.categoryId !== undefined || v.customerId !== undefined, { message: 'Give a category or a customer' })
+  .openapi('ReceiptDraftFillRequest');
+export const ReceiptDraftFillSchema = z
+  .object({
+    results: z.array(
+      z.object({
+        id: uuid,
+        status: z.enum(['updated', 'refused']),
+        reason: z.enum(['NOT_FOUND', 'VERSION_CONFLICT', 'FILED']).nullable(),
+        version: z.number().int().nullable().openapi({ description: 'The receipt\u2019s version now; null when it was not found or is filed.' }),
+      }),
+    ),
+    updated: z.number().int(),
+  })
+  .openapi('ReceiptDraftFill');
+
 export const ExpenseReceiptSchema = z
   .object({
     id: uuid,
@@ -6421,6 +6446,7 @@ export const ExpenseReceiptSchema = z
     reading: ReceiptReadingSchema.nullable().openapi({
       description: "MUT-441: the server reading the receipt. 'pending' while it reads (poll the receipt); 'done' once what it read is merged into `suggested` (only fields that were absent); 'failed' when it gave up (type the fields). Null when it isn't reading this receipt. Since 1.84.0-mut441. MUT-1009: also 'pending' while the AI fallback reads it, for a person who turned AI reading on (since 1.233.0-mut1009).",
     }),
+    draft: z.object({ categoryId: uuid.optional(), customerId: uuid.optional() }).nullable().openapi({ description: `MUT-970: the category and customer a person set before reviewing a To-review receipt; they win over what was read. ${DRAFT_FILL_SINCE}` }),
   })
   .openapi('ExpenseReceipt');
 

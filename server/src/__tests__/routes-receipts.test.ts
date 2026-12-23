@@ -485,6 +485,41 @@ describe('PATCH /v1/receipts/{id}/suggestion', () => {
   });
 });
 
+describe('POST /v1/receipts/draft-fill (MUT-970)', () => {
+  it('fills each receipt at its version, reports the refused ones, and approval is still per receipt', async () => {
+    const { h, as } = await setup();
+    const category = await read(await h.app.request('/v1/expense-categories', json({ name: 'Fuel' }, { ...as(), ...idem() })));
+    const a = await upload(h, as());
+    const b = await upload(h, as());
+    const missing = '00000000-0000-4000-8000-000000000000';
+    const res = await h.app.request('/v1/receipts/draft-fill', json({ items: [{ id: a.id, version: a.version }, { id: b.id, version: b.version + 4 }, { id: missing, version: 1 }], categoryId: category.id }, as()));
+    expect(res.status).toBe(200);
+    expect(await read(res)).toEqual({
+      updated: 1,
+      results: [
+        { id: a.id, status: 'updated', reason: null, version: a.version + 1 },
+        { id: b.id, status: 'refused', reason: 'VERSION_CONFLICT', version: b.version },
+        { id: missing, status: 'refused', reason: 'NOT_FOUND', version: null },
+      ],
+    });
+    expect(await read(await h.app.request(`/v1/receipts/${a.id}`, { headers: as() }))).toMatchObject({ filingStatus: 'TO_REVIEW', draft: { categoryId: category.id }, expenseId: null });
+    await h.app.request(`/v1/receipts/${a.id}/approve`, json(approveBody, { ...as(), ...idem() }));
+    const after = await read(await h.app.request('/v1/receipts/draft-fill', json({ items: [{ id: a.id, version: a.version + 2 }], categoryId: category.id }, as())));
+    expect(after.results[0]).toMatchObject({ status: 'refused', reason: 'FILED' });
+  });
+
+  it('refuses an unknown category or customer, or nothing to fill, before any change', async () => {
+    const { h, as } = await setup();
+    const a = await upload(h, as());
+    const items = [{ id: a.id, version: a.version }];
+    const nothing = '00000000-0000-4000-8000-000000000000';
+    for (const body of [{ items }, { items, categoryId: nothing }, { items, customerId: nothing }]) {
+      expect((await h.app.request('/v1/receipts/draft-fill', json(body, as()))).status).toBe(422);
+    }
+    expect((await read(await h.app.request(`/v1/receipts/${a.id}`, { headers: as() }))).draft).toBeNull();
+  });
+});
+
 describe('limits (decision P3)', () => {
   it(`refuses the ${MAX_PENDING_LIBRARY_UPLOADS + 1}th unfinished upload of the day; an older one doesn't count`, async () => {
     const { h, org, userId, as } = await setup();

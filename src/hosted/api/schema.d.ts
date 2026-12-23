@@ -50937,6 +50937,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/receipts/draft-fill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fill a category and/or customer on several To-review receipts, without filing any (MUT-970)
+         * @description Each receipt is changed on its own at the version sent; the others still apply when one is refused (NOT_FOUND, VERSION_CONFLICT or FILED). Nothing is recorded as an expense: each receipt is still reviewed, and its draft wins over what was read. 422 for an unknown or archived category or customer, before any change. Since 1.532.0-mut970.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReceiptDraftFillRequest"];
+                };
+            };
+            responses: {
+                /** @description Per receipt */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ReceiptDraftFill"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No attachments bucket is configured for this deployment */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/receipts/{receiptId}/suggestion": {
         parameters: {
             query?: never;
@@ -85412,6 +85500,13 @@ export interface components {
              */
             aiSkipped?: "limit" | null;
             reading: components["schemas"]["ReceiptReading"];
+            /** @description MUT-970: the category and customer a person set before reviewing a To-review receipt; they win over what was read. Since 1.532.0-mut970. */
+            draft: {
+                /** Format: uuid */
+                categoryId?: string;
+                /** Format: uuid */
+                customerId?: string;
+            } | null;
         };
         ReceiptSuggestion: {
             readerVersion: string;
@@ -92216,6 +92311,30 @@ export interface components {
              * @enum {string}
              */
             mimeType?: "application/pdf" | "image/jpeg" | "image/png" | "image/webp";
+        };
+        ReceiptDraftFill: {
+            results: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                status: "updated" | "refused";
+                /** @enum {string|null} */
+                reason: "NOT_FOUND" | "VERSION_CONFLICT" | "FILED" | null;
+                /** @description The receipt’s version now; null when it was not found or is filed. */
+                version: number | null;
+            }[];
+            updated: number;
+        };
+        ReceiptDraftFillRequest: {
+            items: {
+                /** Format: uuid */
+                id: string;
+                version: number;
+            }[];
+            /** Format: uuid */
+            categoryId?: string;
+            /** Format: uuid */
+            customerId?: string;
         };
         SetReceiptDocumentKindRequest: {
             documentKind: components["schemas"]["ReceiptDocumentKind"];
