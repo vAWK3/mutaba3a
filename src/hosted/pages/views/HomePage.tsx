@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { useLanguage } from '../../../lib/i18n/core';
 import { IncomeDrawerHost } from '../../components/IncomeDrawerHost';
 import { LandingNotices } from '../../components/LandingNotices';
+import { trackPortal } from '../../analytics/portalAnalytics';
 import { splitIncomeDrawer, type HomeSearch } from '../../data/filters';
 import { incomeAffordancesFor } from '../../data/incomeAffordances';
 import { useProfile, useWriteGate } from '../../session/me';
@@ -50,12 +51,13 @@ export function HomePage({ search, setSearch }: HomePageProps) {
         {!business && (
           <HomeViewSwitch
             view={filters.view ?? 'todo'}
-            onChange={(view) =>
+            onChange={(view) => {
+              if (view !== (filters.view ?? 'todo')) void trackPortal('home_view_changed', { view: view === 'in-out' ? 'in_out' : 'receipts' });
               setSearch({
                 ...filters,
                 view: view === 'in-out' ? 'in-out' : undefined,
-              })
-            }
+              });
+            }}
           />
         )}
       </PageHeader>

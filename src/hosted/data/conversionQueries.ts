@@ -3,6 +3,7 @@ import { api, type Conversion, type CreateConversionRequest, type UpdateConversi
 import { useCursorList } from './queries';
 import { profileKey } from '../session/me';
 import type { ConversionFilters } from './filters';
+import { trackPortal } from '../analytics/portalAnalytics';
 
 /**
  * The portal's conversion query and mutation hooks (MUT-161), mirroring
@@ -42,7 +43,10 @@ export function useCreateConversion(profileId: string) {
   return useMutation({
     // MUT-133 D5: attempt-scoped key, as in useCreateExpense.
     mutationFn: ({ body, idempotencyKey }: { body: CreateConversionRequest; idempotencyKey: string }) => api.createConversion(profileId, body, idempotencyKey),
-    onSuccess: () => invalidateConversions(queryClient, profileId),
+    onSuccess: (_created, { body }) => {
+      void trackPortal('conversion_recorded', { from_currency: body.currency, to_currency: body.toCurrency });
+      return invalidateConversions(queryClient, profileId);
+    },
   });
 }
 

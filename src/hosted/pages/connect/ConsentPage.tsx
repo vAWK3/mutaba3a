@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
+import { trackPortal } from '../../analytics/portalAnalytics';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { useT } from '../../../lib/i18n/core';
@@ -80,6 +81,7 @@ function ConsentRequest({ requestId }: { requestId: string }) {
     setFailed(false);
     try {
       const { redirectTo } = await api.decideOauthRequest(requestId, body);
+      if (body.decision === 'approve') void trackPortal('connect_approved', {});
       consentNavigation.assign(redirectTo);
     } catch (error) {
       setBusy(null);

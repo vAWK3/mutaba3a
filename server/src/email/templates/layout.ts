@@ -83,6 +83,8 @@ export interface MailBody {
   optOut?: { text: string; label: string; href: string; after: string };
   /** Communications Law s.30A: an advertisement names its sender (name, address, contact) in the message. */
   sender?: string;
+  /** MUT-2055 (layout M1, the guide card): the guide's picture, centred above the button; a file under MAIL_ART_PATH, its alt text. */
+  picture?: { file: string; alt: string };
   /** MUT-2053: the footer says only who it was sent to, Privacy and the way out: neither a service mail nor marked an advertisement (ADR-602 d1). */
   plainFooter?: boolean;
   /**
@@ -250,6 +252,8 @@ function stepsBlock(steps: NonNullable<MailBody['steps']>, locale: UserLocale, a
 }
 
 const WALKTHROUGH_PX = 96;
+/** The guide card's picture, drawn at 160×128 from its 320×256 file. */
+const CARD_PICTURE = { w: 160, h: 128 };
 
 /** MUT-1852: the how-to block: each step a row of its drawing and the number with its words. */
 function walkthroughBlock(w: NonNullable<MailBody['walkthrough']>, artOrigin: string | undefined, align: string): string {
@@ -359,6 +363,9 @@ export function renderLayout(userLocale: UserLocale, body: MailBody, look?: Look
     ...(body.details && body.details.length > 0 ? [details(body.details, look, align)] : []),
     ...(body.code ? [codeBlock(body.code, look)] : []),
     ...(body.walkthrough ? [walkthroughBlock(body.walkthrough, artOrigin, align)] : []),
+    ...(body.picture && artOrigin
+      ? [`<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:8px auto 16px;"><tr><td><img data-card-picture src="${escapeHtml(`${artOrigin}${MAIL_ART_PATH}${body.picture.file}`)}" alt="${escapeHtml(body.picture.alt)}" width="${CARD_PICTURE.w}" height="${CARD_PICTURE.h}" style="display:block;margin:0 auto;border:0;width:${CARD_PICTURE.w}px;height:${CARD_PICTURE.h}px;"></td></tr></table>`]
+      : []),
     ...(action
       ? [
           `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 16px;"><tr><td align="center" bgcolor="${LINK}" style="background:${LINK};border-radius:10px;"><a href="${escapeHtml(action.href)}" style="display:inline-block;padding:14px 28px;font-size:16px;line-height:20px;font-weight:700;color:${ON_LINK};text-decoration:none;">${escapeHtml(action.label)}</a></td></tr></table>`,

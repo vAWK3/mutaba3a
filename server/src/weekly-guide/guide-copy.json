@@ -1,0 +1,145 @@
+[
+  {
+    "guideId": "scan-a-receipt",
+    "usedWhen": "scan",
+    "subjectEn": "Scan a receipt in seconds",
+    "subjectAr": "امسح إيصالًا في ثوانٍ",
+    "subjectHe": null,
+    "buttonEn": "Scan a receipt",
+    "buttonAr": "مسح إيصال",
+    "buttonHe": null,
+    "hero": "guide-scan-hero"
+  },
+  {
+    "guideId": "receipts-by-email",
+    "usedWhen": "emailReceipts",
+    "subjectEn": "Forward receipts instead of typing them",
+    "subjectAr": "أعِد توجيه الإيصالات بدل كتابتها",
+    "subjectHe": "העבירו קבלות במקום להקליד",
+    "buttonEn": "Get your receipts address",
+    "buttonAr": "عنوان الإيصالات",
+    "buttonHe": "כתובת הקבלות",
+    "hero": "guide-emailin-hero"
+  },
+  {
+    "guideId": "share-a-bank-text",
+    "usedWhen": "bankTexts",
+    "subjectEn": "Start an expense from a bank text",
+    "subjectAr": "ابدأ مصروفًا من رسالة البنك",
+    "subjectHe": null,
+    "buttonEn": "Share a bank text",
+    "buttonAr": "مشاركة رسالة البنك",
+    "buttonHe": null,
+    "hero": "guide-banktext-hero"
+  },
+  {
+    "guideId": "issue-first-invoice",
+    "usedWhen": "invoicing",
+    "subjectEn": "Issue your first invoice from MTB3A",
+    "subjectAr": "أصدِر أول فاتورة من «متابعة»",
+    "subjectHe": "הפקת החשבונית הראשונה ב-MTB3A",
+    "buttonEn": "Issue a document",
+    "buttonAr": "إصدار مستند",
+    "buttonHe": "הפקת מסמך",
+    "hero": "guide-invoice-hero"
+  },
+  {
+    "guideId": "owed-and-payments",
+    "usedWhen": "payments",
+    "subjectEn": "Record payments as they arrive",
+    "subjectAr": "سجّل الدفعات حين تصل",
+    "subjectHe": "רשמו תשלומים כשהם מגיעים",
+    "buttonEn": "Record a payment",
+    "buttonAr": "تسجيل دفعة",
+    "buttonHe": "רישום תשלום",
+    "hero": "guide-owed-hero"
+  },
+  {
+    "guideId": "add-a-client-and-read-a-statement",
+    "usedWhen": "clients",
+    "subjectEn": "Download a client's statement",
+    "subjectAr": "حمّل كشف حساب زبون",
+    "subjectHe": "הורידו דף חשבון ללקוח",
+    "buttonEn": "Add a client",
+    "buttonAr": "إضافة زبون",
+    "buttonHe": "הוספת לקוח",
+    "hero": "guide-clients-hero"
+  },
+  {
+    "guideId": "record-and-pay-a-bill",
+    "usedWhen": "bills",
+    "subjectEn": "Keep track of what you owe suppliers",
+    "subjectAr": "تابع ما تدين به للموردين",
+    "subjectHe": "עקבו אחרי מה שאתם חייבים לספקים",
+    "buttonEn": "Record a bill",
+    "buttonAr": "تسجيل فاتورة مورّد",
+    "buttonHe": "רישום חשבונית ספק",
+    "hero": "guide-bill-hero"
+  },
+  {
+    "guideId": "use-mtb3a-on-the-web",
+    "usedWhen": "portal",
+    "subjectEn": "Open MTB3A on a bigger screen",
+    "subjectAr": "افتح «متابعة» على شاشة أكبر",
+    "subjectHe": "פתחו את MTB3A במסך גדול",
+    "buttonEn": "Open MTB3A on the web",
+    "buttonAr": "فتح «متابعة» على الويب",
+    "buttonHe": "פתיחה באינטרנט",
+    "hero": "guide-web-hero"
+  },
+  {
+    "guideId": "accountant-access",
+    "usedWhen": "accountantAccess",
+    "subjectEn": "Give your accountant read access",
+    "subjectAr": "امنح محاسبك صلاحية القراءة",
+    "subjectHe": "תנו לרואה החשבון גישת קריאה",
+    "buttonEn": "Invite your accountant",
+    "buttonAr": "دعوة المحاسب",
+    "buttonHe": "הזמנת רואה החשבון",
+    "hero": "guide-accountant-hero"
+  },
+  {
+    "guideId": "add-a-co-owner",
+    "usedWhen": "coOwners",
+    "subjectEn": "Manage your profile with a partner",
+    "subjectAr": "أدِر ملفك مع شريك",
+    "subjectHe": "נהלו את הפרופיל עם שותף",
+    "buttonEn": "Add a co-owner",
+    "buttonAr": "إضافة شريك مالك",
+    "buttonHe": "הוספת שותף בעלים",
+    "hero": "guide-coowner-hero"
+  },
+  {
+    "guideId": "tax-authority",
+    "usedWhen": "taxAuthority",
+    "subjectEn": "Get allocation numbers automatically",
+    "subjectAr": "احصل على أرقام التخصيص تلقائيًا",
+    "subjectHe": "קבלו מספרי הקצאה אוטומטית",
+    "buttonEn": "Connect to the Tax Authority",
+    "buttonAr": "الربط بسلطة الضرائب",
+    "buttonHe": "חיבור לרשות המסים",
+    "hero": "guide-tax-hero"
+  },
+  {
+    "guideId": "convert-between-currencies",
+    "usedWhen": "conversions",
+    "subjectEn": "Log a currency exchange",
+    "subjectAr": "سجّل تحويل العملة",
+    "subjectHe": "רשמו המרת מטבע",
+    "buttonEn": "Log an exchange",
+    "buttonAr": "تسجيل تحويل",
+    "buttonHe": "רישום המרה",
+    "hero": "guide-convert-hero"
+  },
+  {
+    "guideId": "connect-claude",
+    "usedWhen": "claude",
+    "subjectEn": "Connect Claude to MTB3A",
+    "subjectAr": "اربط Claude بـ«متابعة»",
+    "subjectHe": "חברו את Claude ל-MTB3A",
+    "buttonEn": "Connect Claude",
+    "buttonAr": "ربط Claude",
+    "buttonHe": "חיבור Claude",
+    "hero": "guide-claude-hero"
+  }
+]
