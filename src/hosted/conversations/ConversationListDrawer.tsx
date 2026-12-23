@@ -1,3 +1,4 @@
+import { QuestionLabel } from '../inquiries/QuestionLabel';
 import { Navigate } from '@tanstack/react-router';
 import { useT } from '../../lib/i18n/core';
 import { omitShellOverlay } from '../data/filters';
@@ -18,7 +19,7 @@ export function ConversationListDrawer({ profileId, onClose }: { profileId: stri
   const list = useProfileConversations(profileId);
   const start = useStartConversation();
   const startable = list.data?.startable ?? [];
-  const only = list.data?.threads.length === 1 && startable.length === 0 ? list.data.threads[0] : undefined;
+  const only = list.data?.threads.length === 1 && startable.length === 0 && !list.data.threads[0]?.inquiry ? list.data.threads[0] : undefined;
   // One accountant: no list, straight into the conversation.
   if (only) return <Navigate to="." search={((prev: Record<string, unknown>) => ({ ...omitShellOverlay(prev), thread: only.id })) as never} replace />;
   return (
@@ -28,10 +29,11 @@ export function ConversationListDrawer({ profileId, onClose }: { profileId: stri
           <ul className="hp-msg-list" data-testid="conversation-list">
             {data.threads.map((thread) => (
               <li key={thread.id} className="hp-msg-row">
-                <button type="button" className="hp-msg-row-main" onClick={() => drawers.openThread(thread.id, 'list')}>
+                <button type="button" className="hp-msg-row-main" onClick={() => (thread.inquiry ? drawers.openInquiry(profileId, thread.id, 'client') : drawers.openThread(thread.id, 'list'))}>
                   <span className="hp-msg-row-name" dir="auto">
                     {thread.unread && <span className="hp-msg-dot" role="img" aria-label={t('hosted.msg.client.unread')} />}
                     {thread.accountantName ?? t('hosted.msg.client.title')}
+                    {thread.inquiry && <QuestionLabel inquiry={thread.inquiry} side="client" threadId={thread.id} />}
                   </span>
                   <span className="hp-muted">{thread.state === 'ended' ? t('hosted.conv.ended') : when.listed(thread.lastMessageAt)}</span>
                 </button>

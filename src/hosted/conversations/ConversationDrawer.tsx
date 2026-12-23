@@ -1,21 +1,19 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { OverflowIcon } from '../../components/icons/generated';
-import { getLocale, useLanguage, useT } from '../../lib/i18n/core';
+import { useT } from '../../lib/i18n/core';
 import { ApiError } from '../api/client';
 import { Drawer } from '../components/Drawer';
 import { QueryView } from '../components/QueryView';
 import { useToast } from '../components/Toast';
 import { RowButton, RowGroup, RowSwitch } from '../components/YouRows';
-import { CLOCK_24H } from '../format/dates';
 import { useClientBooks } from '../data/clientBooksQueries';
 import { useMessageMutes, useSetMessageMute } from '../data/accountantMessageQueries';
 import { ME_KEY } from '../session/me';
-import { DESK_ZONE } from '../support/when';
 import { ReplyComposer } from '../support/ReplyComposer';
 import { CHECKING_POLL_MS, CHECKING_POLL_WINDOW_MS, hasChecking } from './conversationFiles';
-import { conversationsApi, type Conversation, type ConversationMessage, type ThreadRef } from './conversationsApi';
-import { MessageFile } from './ThreadFileView';
+import { conversationsApi, type Conversation, type ThreadRef } from './conversationsApi';
+import { noteQuiet, ThreadBubble } from './ThreadBubble';
 import { useAttachFlow, useSendErrorText } from './useAttachFlow';
 import {
   CONVERSATIONS_KEY,
@@ -108,7 +106,7 @@ export function ConversationDrawer({ source, onClose, onNotFound }: Conversation
     describe,
     canWrite,
     onSent: (messageId, deferredUntil) => {
-      if (deferredUntil) quietByMessage.set(messageId, deferredUntil);
+      noteQuiet(messageId, deferredUntil);
     },
   });
 
@@ -129,13 +127,6 @@ export function ConversationDrawer({ source, onClose, onNotFound }: Conversation
   );
 }
 
-/** Quiet-hours waits of this opening: message id → when push and email go. Shared with the composer through context-free state in the footer. */
-const quietByMessage = new Map<string, string>();
-
-function clockOf(iso: string, language: Parameters<typeof getLocale>[0]): string {
-  return new Intl.DateTimeFormat(getLocale(language), { hour: '2-digit', minute: '2-digit', timeZone: DESK_ZONE, ...CLOCK_24H }).format(new Date(iso));
-}
-
 function Body({ conversation, side, thread }: { conversation: Conversation; side: 'client' | 'accountant'; thread: ThreadRef | null }) {
   const t = useT();
   const [first] = useState(() => new Set(conversation.messages.map((message) => message.id)));
@@ -145,33 +136,9 @@ function Body({ conversation, side, thread }: { conversation: Conversation; side
       {conversation.state === 'ended' && <p className="hp-support-system" data-testid="conversation-ended">{t('hosted.conv.ended')}</p>}
       {conversation.messages.length === 0 && side === 'client' && <p className="hp-support-system">{t('hosted.msg.client.empty')}</p>}
       {conversation.messages.map((message) => (
-        <Bubble key={message.id} message={message} fresh={!first.has(message.id)} thread={thread} />
+        <ThreadBubble key={message.id} message={message} fresh={!first.has(message.id)} thread={thread} />
       ))}
     </div>
-  );
-}
-
-function Bubble({ message, fresh, thread }: { message: ConversationMessage; fresh: boolean; thread: ThreadRef | null }) {
-  const t = useT();
-  const { language } = useLanguage();
-  const quiet = quietByMessage.get(message.id);
-  const [now] = useState(() => Date.now());
-  const waiting = message.mine && quiet && new Date(quiet).getTime() > now;
-  const classes = ['hp-support-bubble', message.mine ? 'hp-support-bubble--you' : 'hp-support-bubble--team', fresh ? 'hp-support-bubble--new' : null].filter(Boolean).join(' ');
-  return (
-    <>
-      <div className={classes} data-testid="conversation-bubble">
-        <span className={message.mine ? 'hp-support-bubble-by sr-only' : 'hp-support-bubble-by'}>{message.mine ? t('hosted.support.thread.you') : (message.authorName ?? t('hosted.msg.client.title'))}</span>
-        {message.body !== '' && <span dir="auto">{message.body}</span>}
-        {message.file && thread && <MessageFile thread={thread} file={message.file} />}
-        {message.broadcast && <span className="hp-support-bubble-by" data-testid="conversation-broadcast">{t('hosted.conv.broadcast')}</span>}
-      </div>
-      {waiting && quiet && (
-        <p className="hp-support-replyby" data-testid="conversation-quiet">
-          {t('hosted.conv.quiet', { time: clockOf(quiet, language) })}
-        </p>
-      )}
-    </>
   );
 }
 
@@ -258,7 +225,7 @@ function Footer({ source, conversation, blockedNow, describe, attach, notice }: 
       send={async (body, idempotencyKey) => {
         const answer = source.side === 'client' ? await conversationsApi.write(source.id, body, idempotencyKey) : await conversationsApi.writeAsAccountant(source.profileId, conversation.id, body, idempotencyKey);
         trackConversation('accountant_thread_message_sent', { side: source.side, deferred: answer.deferredUntil !== null, has_file: false });
-        if (answer.deferredUntil) quietByMessage.set(answer.message.id, answer.deferredUntil);
+        noteQuiet(answer.message.id, answer.deferredUntil);
         queryClient.setQueryData<Conversation>(key, (old) => (old ? { ...old, messages: [...old.messages, answer.message], lastMessageAt: answer.message.createdAt } : old));
         void queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY });
         void queryClient.invalidateQueries({ queryKey: INBOX_KEY });

@@ -449,6 +449,8 @@ const ACCOUNTANT_OPERATIONS = [
   'GET /v1/threads/{id}/files/{fileId}/download',
   'GET /v1/threads/{id}/file-sources',
   'POST /v1/threads/{id}/files/from-source',
+  // MUT-1563 (ADR-747): questions about one record; the accountant's behind a live grant, the owner's own.
+  'GET /v1/inquiries', 'GET /v1/clients/{profileId}/inquiries', 'POST /v1/clients/{profileId}/inquiries', 'POST /v1/clients/{profileId}/inquiries/{id}/close',
   'POST /v1/me/accountant-message-blocks/{accountantUserId}',
   'DELETE /v1/me/accountant-message-blocks/{accountantUserId}',
   'GET /v1/clients/threads',

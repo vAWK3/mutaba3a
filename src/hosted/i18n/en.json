@@ -9007,6 +9007,39 @@
       "plans": "Plans",
       "profileLimit": "You already own as many profiles as one person can."
     },
+    "inquiry": {
+      "toClient": "Ask the client",
+      "fromAccountant": "From your accountant",
+      "line": "Add a line",
+      "reasonButton": "Reason",
+      "close": "Close question",
+      "closedLine": "Question · closed · {date}",
+      "answeredLine": "Question · answered · {time}",
+      "show": "Show",
+      "hide": "Hide",
+      "replied": "Client replied",
+      "asksYou": "Your accountant asks",
+      "noReceipt": "I don't have it",
+      "noDocument": "I don't have it",
+      "attach": "Attach",
+      "asReceipt": "Add as receipt",
+      "filed": "Added as receipt",
+      "closedNow": "This question is closed",
+      "deleted": "Deleted",
+      "kind": {
+        "expense": "Expense",
+        "income": "Income"
+      },
+      "reason": {
+        "missingReceipt": "Receipt missing",
+        "unclearReceipt": "Receipt unclear",
+        "missingDocument": "Document missing",
+        "unclearAmount": "Amount unclear",
+        "category": "Is the category right?",
+        "whoSupplier": "Who is this supplier?",
+        "whoCustomer": "Who is this customer?"
+      }
+    },
     "conv": {
       "write": "Write a message",
       "quiet": "Push and email go at {time}",

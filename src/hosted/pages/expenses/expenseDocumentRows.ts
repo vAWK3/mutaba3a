@@ -1,3 +1,4 @@
+import type { OpenInquiry } from '../../inquiries/inquiryRules';
 import type { Bill, Currency, ExpenseListItem, WithoutBucketCurrency } from '../../api/client';
 import { decimalToMinorString, minorStringToDecimal } from '../../format/minor';
 import type { ExpenseDocState } from '../../data/filters';
@@ -46,6 +47,8 @@ export interface DocumentRow {
   amount: string;
   /** What is left of a partly paid bill. */
   left: string | null;
+  /** MUT-2439: the accountant's open question about it. */
+  question?: OpenInquiry | undefined;
 }
 
 export function billRow(bill: Bill): DocumentRow {
@@ -86,6 +89,7 @@ export function expenseRow(expense: ExpenseListItem, marks = false): DocumentRow
     key: `expense-${expense.id}`,
     source: 'expense',
     id: expense.id,
+    question: expense.openInquiry,
     kind: documentKindOf(backed?.documents) ?? expense.firstReceipt?.kind ?? null,
     number: null,
     supplier: expense.vendor ?? '—',

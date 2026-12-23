@@ -71,6 +71,7 @@ export { LogoutIcon } from './LogoutIcon';
 export { MatterIcon } from './MatterIcon';
 export { MegaphoneIcon } from './MegaphoneIcon';
 export { MegaphoneRtlIcon } from './MegaphoneRtlIcon';
+export { MessagesIcon } from './MessagesIcon';
 export { MissingIcon } from './MissingIcon';
 export { MissingRtlIcon } from './MissingRtlIcon';
 export { MoveIcon } from './MoveIcon';

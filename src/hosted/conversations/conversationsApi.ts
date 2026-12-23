@@ -26,11 +26,13 @@ export type ThreadFileDownload = Schemas['AttachmentDownload'];
 export type ThreadRef = { side: 'client'; threadId: string } | { side: 'accountant'; profileId: string; threadId: string };
 
 const enc = encodeURIComponent;
+/** MUT-1564: the server lists questions about a record only when asked. */
+const WITH_QUESTIONS = { kinds: 'accountant,document_inquiry' } as const;
 
 const threadBase = (ref: ThreadRef) => (ref.side === 'client' ? `/v1/threads/${enc(ref.threadId)}` : `/v1/clients/${enc(ref.profileId)}/threads/${enc(ref.threadId)}`);
 
 export const conversationsApi = {
-  list: (profileId: string, signal?: AbortSignal) => request<ConversationList>('GET', '/v1/threads', { query: { profileId, limit: 50 }, signal }),
+  list: (profileId: string, signal?: AbortSignal, questions = false) => request<ConversationList>('GET', '/v1/threads', { query: { profileId, limit: 50, ...(questions ? WITH_QUESTIONS : {}) }, signal }),
   get: (id: string, signal?: AbortSignal) => request<Conversation>('GET', `/v1/threads/${enc(id)}`, { signal }),
   /** MUT-1952: `help` marks an Ask for help on a refused issue: the accountant's push is urgent (ADR-559). */
   write: (id: string, body: string, idempotencyKey: string, help?: Schemas['AskForHelp'], fileId?: string) =>
@@ -40,7 +42,7 @@ export const conversationsApi = {
   start: (profileId: string, grantId: string, idempotencyKey: string) => request<Conversation>('POST', '/v1/threads', { body: { profileId, grantId }, idempotencyKey }),
   block: (accountantUserId: string, blocked: boolean, idempotencyKey: string) =>
     request<{ accountantUserId: string; blocked: boolean }>(blocked ? 'POST' : 'DELETE', `/v1/me/accountant-message-blocks/${enc(accountantUserId)}`, { idempotencyKey }),
-  inbox: (cursor: string | null, signal?: AbortSignal) => request<Inbox>('GET', '/v1/clients/threads', { query: { limit: 50, ...(cursor ? { cursor } : {}) }, signal }),
+  inbox: (cursor: string | null, signal?: AbortSignal, questions = false) => request<Inbox>('GET', '/v1/clients/threads', { query: { limit: 50, ...(cursor ? { cursor } : {}), ...(questions ? WITH_QUESTIONS : {}) }, signal }),
   /** The accountant's conversation with one client: opened when there is none yet (200 when it was there). */
   open: (profileId: string, idempotencyKey: string) => request<Conversation>('POST', `/v1/clients/${enc(profileId)}/threads`, { idempotencyKey }),
   getAsAccountant: (profileId: string, signal?: AbortSignal) => request<Conversation>('GET', `/v1/clients/${enc(profileId)}/threads`, { signal }),

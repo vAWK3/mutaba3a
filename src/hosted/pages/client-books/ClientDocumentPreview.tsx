@@ -1,3 +1,5 @@
+import { RecordQuestionSection } from '../../inquiries/RecordQuestionSection';
+import { subjectOfDocument } from '../../inquiries/inquiryRules';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { BrandLoader } from '../../../components/brand/BrandLoader';
@@ -45,6 +47,8 @@ export function ClientDocumentPreview({ profileId, doc, position, total, onStep,
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      // The question's own field keeps its arrows.
+      if (event.target instanceof HTMLElement && event.target.closest('input, textarea')) return;
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
       const delta = arrowDelta(event.key, rtl);
       if (delta === null || (delta < 0 ? !canStep.previous : !canStep.next)) return;
@@ -90,6 +94,7 @@ export function ClientDocumentPreview({ profileId, doc, position, total, onStep,
           </Button>
         </div>
         <DocumentBody key={doc.key} profileId={profileId} doc={doc} />
+        <RecordQuestionSection key={`q-${doc.key}`} side="accountant" profileId={profileId} subject={subjectOfDocument(doc)} facts={{ expense: doc.kind === 'receipt', hasFile: true }} place="gallery" />
       </div>
     </Drawer>
   );

@@ -1,3 +1,4 @@
+import { RecordQuestionSection } from '../../inquiries/RecordQuestionSection';
 import { useEffect, useState } from 'react';
 import { useLanguage } from '../../../lib/i18n/core';
 import { BrandLoader } from '../../../components/brand/BrandLoader';
@@ -48,6 +49,7 @@ export function ClientReceiptPane({ profileId, expenseId, onClose, onGone }: { p
               ))}
             </ul>
           )}
+          <RecordQuestionSection side="accountant" profileId={profileId} subject={{ type: 'expense', id: expenseId }} facts={{ expense: true, hasFile: receipts.length > 0 }} place="record" />
         </>
       )}
     </Drawer>

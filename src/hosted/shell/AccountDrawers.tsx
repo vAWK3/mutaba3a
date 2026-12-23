@@ -1,4 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
+import { InquiryByAddress } from '../inquiries/InquiryDrawer';
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { omitShellOverlay, parseProfileDrawer, type ProfileDrawerSearch } from '../data/filters';
 import { BillingDrawer } from '../components/BillingDrawer';
@@ -88,6 +89,7 @@ export function AccountDrawers() {
   const signedOutAsk = useSignedOutSupport(local && !!drawers.state.ask); // asked only when an Ask is open: this device otherwise never touches the server
   // MUT-1384: Ask for help and a support thread, over any page (signed in, where the server has support on).
   // MUT-1712: and an accountant's conversation (`?talk`) or a client's list of them (`?talks`), which SupportDrawers also draws.
+  if (drawers.state.inquiry && !local) return <InquiryByAddress threadId={drawers.state.inquiry} onClose={drawers.close} />;
   if (drawers.state.ask || drawers.state.thread || drawers.state.talk || drawers.state.talks) return <SupportDrawers state={drawers.state} signedOutAsk={signedOutAsk} />;
   // MUT-674: a guide is static content, so it opens signed out too. Keyed by id: Back between two guides starts the second afresh.
   // MUT-1243: a guide opened from Help goes back to Help (its history entry), not to the page.

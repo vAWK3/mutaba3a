@@ -22,6 +22,11 @@ export const INBOX_KEY = [...CONVERSATIONS_KEY, 'inbox'] as const;
 /** An open conversation asks again this often (and on focus), as the support thread does. */
 export const CONVERSATION_POLL_MS = 60_000;
 
+/** MUT-1564: `document_inquiries` in the person's features (DOCUMENT_INQUIRIES): the lists then hold questions too. */
+function useQuestionsListed(): boolean {
+  return (useMeOrNull()?.user.features as readonly string[] | undefined)?.includes('document_inquiries') === true;
+}
+
 export function trackConversation(event: AccountantThreadEvent, properties: Record<string, string | boolean>): void {
   void trackPortal(event, properties);
 }
@@ -43,6 +48,7 @@ export function useUnreadByProfile(): ReadonlyMap<string, number> {
 /** A profile's conversations (the sheet's row, the profile page's row, the list drawer). Off while the flag is. */
 export function useProfileConversations(profileId: string | null) {
   const on = useConversationsOn();
+  const questions = useQuestionsListed();
   return useQuery({
     queryKey: profileConversationsKey(profileId ?? ''),
     enabled: on && profileId !== null,
@@ -50,7 +56,7 @@ export function useProfileConversations(profileId: string | null) {
     retry: false,
     queryFn: async ({ signal }): Promise<ConversationList> => {
       try {
-        return await conversationsApi.list(profileId!, signal);
+        return await conversationsApi.list(profileId!, signal, questions);
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) return { threads: [], nextCursor: null, startable: [] };
         throw error;
@@ -68,7 +74,8 @@ export const inboxQuery = infiniteQueryOptions({
 });
 
 export function useConversationInbox(enabled: boolean) {
-  return useInfiniteQuery({ ...inboxQuery, enabled, refetchInterval: CONVERSATION_POLL_MS });
+  const questions = useQuestionsListed();
+  return useInfiniteQuery({ ...inboxQuery, queryFn: ({ pageParam, signal }) => conversationsApi.inbox(pageParam, signal, questions), enabled, refetchInterval: CONVERSATION_POLL_MS });
 }
 
 /** Block or unblock one accountant (the client). The unread dot and the lists follow. */

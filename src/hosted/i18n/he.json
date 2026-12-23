@@ -8769,6 +8769,39 @@
       "changePassword": "שינוי סיסמה",
       "itWasMe": "זה הייתי אני"
     },
+    "inquiry": {
+      "toClient": "שאלה ללקוח",
+      "fromAccountant": "שאלה מרואה החשבון",
+      "line": "הוספת שורה",
+      "reasonButton": "סיבה",
+      "close": "סגירת השאלה",
+      "closedLine": "שאלה · נסגרה · {date}",
+      "answeredLine": "שאלה · נענתה · {time}",
+      "show": "הצגה",
+      "hide": "הסתרה",
+      "replied": "הלקוח ענה",
+      "asksYou": "שאלה מרואה החשבון",
+      "noReceipt": "אין לי קבלה",
+      "noDocument": "אין לי מסמך",
+      "attach": "צירוף",
+      "asReceipt": "צירוף כקבלה",
+      "filed": "צורפה כקבלה",
+      "closedNow": "השאלה נסגרה",
+      "deleted": "נמחקה",
+      "kind": {
+        "expense": "הוצאה",
+        "income": "הכנסה"
+      },
+      "reason": {
+        "missingReceipt": "חסרה קבלה",
+        "unclearReceipt": "הקבלה לא ברורה",
+        "missingDocument": "חסר מסמך",
+        "unclearAmount": "הסכום לא ברור",
+        "category": "הקטגוריה נכונה?",
+        "whoSupplier": "מי הספק הזה?",
+        "whoCustomer": "מי הלקוח הזה?"
+      }
+    },
     "conv": {
       "write": "כתבו הודעה",
       "quiet": "ההתראה והמייל יישלחו ב-{time}",
