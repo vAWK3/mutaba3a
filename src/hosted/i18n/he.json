@@ -2677,7 +2677,10 @@
           "body": "ייתכן שנמחק, או שהוא שייך לפרופיל אחר."
         },
         "vatRead": "המסמך מציג מע״מ בסך {amount}",
-        "fromVendor": "הקטגוריה האחרונה של הספק הזה"
+        "fromVendor": "הקטגוריה האחרונה של הספק הזה",
+        "deleted": "המסמך נמחק",
+        "deleteFailed": "המחיקה נכשלה. המסמך חזר לבדיקה.",
+        "deleteFiled": "לא נמחק. המסמך נרשם."
       },
       "preview": {
         "label": "המסמך {name}",
@@ -2777,6 +2780,17 @@
         "selectAllMatching": "בחירת כל ה־{count}",
         "allSelected": "כל ה־{count} נבחרו",
         "clearSelection": "ביטול הבחירה",
+        "deleted": {
+          "one": "נמחק מסמך אחד",
+          "two": "נמחקו שני מסמכים",
+          "other": "נמחקו {count} מסמכים"
+        },
+        "deleteFailedSome": {
+          "one": "{count} לא נמחק. חזר לבדיקה.",
+          "two": "{count} לא נמחקו. חזרו לבדיקה.",
+          "other": "{count} לא נמחקו. חזרו לבדיקה."
+        },
+        "pickToDelete": "בחרו מסמכים למחיקה",
         "zip": {
           "download": "הורדה (zip)",
           "preparing": "בהכנה…",

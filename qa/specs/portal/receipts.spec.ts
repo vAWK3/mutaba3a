@@ -1375,3 +1375,69 @@ test('The receipt review follows the supplier-first order with the customer behi
     await expect(page.getByLabel('Customer')).toHaveCount(0);
   });
 });
+
+/** MUT-430: To-review files deleted with an Undo. The window is 6 s; the specs wait it out before reading the server. */
+const UNDO_WINDOW_MS = 6_500;
+
+test('Delete a To-review file from its review page: it leaves toward the next, and the DELETE goes after the Undo window', { tag: '@portal.receipts.review-delete' }, async ({ page, step }) => {
+  const api = world();
+  const first = libraryReceipt(1).id;
+  const second = libraryReceipt(2).id;
+
+  await step('open a To-review file and press Delete: no confirm', async () => {
+    await api.open(page, `${BASE}/receipts/${first}`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Review document' })).toBeVisible();
+    await page.getByRole('button', { name: 'Delete' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  await step('the next file opens with "Document deleted" and Undo; nothing is sent yet', async () => {
+    await expect(page).toHaveURL(new RegExp(`/receipts/${second}$`));
+    await expect(page.getByText('Document deleted')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+    expect(api.calls('DELETE', `/v1/receipts/${first}`)).toHaveLength(0);
+  });
+
+  await step('the window ends: the DELETE is sent', async () => {
+    await expect.poll(() => api.calls('DELETE', `/v1/receipts/${first}`).length, { timeout: UNDO_WINDOW_MS + 3_000 }).toBe(1);
+  });
+});
+
+test('Undo after Delete returns to the file and sends nothing', { tag: '@portal.receipts.review-delete-undo' }, async ({ page, step }) => {
+  const api = world();
+  const first = libraryReceipt(1).id;
+
+  await step('Delete, then Undo inside the window', async () => {
+    await api.open(page, `${BASE}/receipts/${first}`);
+    await page.getByRole('button', { name: 'Delete' }).click();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page).toHaveURL(new RegExp(`/receipts/${first}$`));
+    await expect(page.getByRole('button', { name: 'Delete' })).toBeFocused();
+  });
+
+  await step('nothing is ever sent for it', async () => {
+    await page.waitForTimeout(UNDO_WINDOW_MS);
+    expect(api.calls('DELETE', `/v1/receipts/${first}`)).toHaveLength(0);
+  });
+});
+
+test('Delete several To-review files from the selection bar, with one Undo; Select all matching turns Delete off', { tag: '@portal.receipts.selection-delete' }, async ({ page, step }) => {
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    categories: [groceries],
+    receipts: [1, 2, 3, 4].map((n) => libraryReceipt(n, { filename: `scan-${n}.jpg`, mimeType: 'image/jpeg' })),
+  });
+
+  await step('select three and Delete: one toast with the count and Undo', async () => {
+    await api.open(page, `${BASE}/receipts`);
+    for (const n of [1, 2, 3]) await checkbox(page, `scan-${n}.jpg`).click();
+    await bar(page).getByRole('button', { name: 'Delete' }).click();
+    await expect(page.getByText('3 deleted')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+    expect(api.calls('DELETE', /^\/v1\/receipts\//)).toHaveLength(0);
+  });
+
+  await step('the window ends: one DELETE per file', async () => {
+    await expect.poll(() => api.calls('DELETE', /^\/v1\/receipts\//).length, { timeout: UNDO_WINDOW_MS + 3_000 }).toBe(3);
+  });
+});

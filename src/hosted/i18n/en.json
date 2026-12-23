@@ -2614,7 +2614,10 @@
           "body": "It may have been deleted, or it belongs to another profile."
         },
         "vatRead": "The document shows VAT of {amount}",
-        "fromVendor": "Last used for this supplier"
+        "fromVendor": "Last used for this supplier",
+        "deleted": "Document deleted",
+        "deleteFailed": "Couldn’t delete. It’s back in To review.",
+        "deleteFiled": "Not deleted. It was filed."
       },
       "preview": {
         "label": "Document {name}",
@@ -2712,6 +2715,15 @@
         "selectAllMatching": "Select all {count}",
         "allSelected": "All {count} selected",
         "clearSelection": "Clear",
+        "deleted": {
+          "one": "1 deleted",
+          "other": "{count} deleted"
+        },
+        "deleteFailedSome": {
+          "one": "1 not deleted. Back in To review.",
+          "other": "{count} not deleted. Back in To review."
+        },
+        "pickToDelete": "Pick documents to delete",
         "zip": {
           "download": "Download zip",
           "preparing": "Preparing…",

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useFormState, useWatch } from 'react-hook-form';
@@ -26,6 +26,8 @@ import { useCheckAfterApprove } from '../../data/allocationCheckQueries';
 import { useAttemptKey } from '../../data/attemptKey';
 import { useExpense } from '../../data/expenseQueries';
 import { canAddClient } from '../../data/incomeAffordances';
+import { useDeleteReceipts } from '../../data/useDeleteReceipts';
+import { useHeldReceiptIds } from '../../data/heldReceiptDelete';
 import { cachedListItem, invalidateReceipts, nextReceiptId, useApproveReceipt, useDeleteLibraryReceipt, useReceipt, useReceipts, useReceiptsAvailability } from '../../data/receiptQueries';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { HOSTED_CURRENCIES } from '../../format/currencies';
@@ -96,6 +98,9 @@ export function ReceiptReviewPage({ receiptId, search = {}, setSearch = () => {}
   }
   return <ReceiptReviewBody receiptId={receiptId} profile={profile} back={back} search={search} setSearch={setSearch} />;
 }
+
+/** MUT-430 (P1): which way the next review body arrives after a delete (`next`) or its Undo (`back`); read once by the body that mounts. */
+const arriving: { way: 'next' | 'back' | null } = { way: null };
 
 export interface ReceiptReviewDrawerProps {
   /** The receipt's profile: an accountant's client book has no profile open (MUT-2206: no `useProfile` here). */
@@ -170,6 +175,17 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
   const movedToast = useMovedToast();
   const papersOn = useLinkedPapersOn();
   const [linkTo, setLinkTo] = useState(false);
+  // The body stays mounted from one file to the next: the way is read once per file, when its block lands.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const loadedId = receipt.data?.id;
+  useLayoutEffect(() => {
+    const way = arriving.way;
+    arriving.way = null;
+    if (way && bodyRef.current) bodyRef.current.dataset.arrive = way;
+  }, [loadedId]);
+  // MUT-430: files being deleted (their Undo is up) are no longer in the queue.
+  const held = useHeldReceiptIds(profile.id);
+  const deleteReceipts = useDeleteReceipts(profile.id);
   // MUT-503 (DR2): Move only where there is somewhere to move to and this profile may be written.
   // MUT-305: a firm submitter's receipts stay on the firm.
   const canMove = writable && hasOtherProfiles(me, profile.id) && mayMoveReceiptsFrom(profile);
@@ -178,6 +194,29 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
     const next = nextReceiptId(queue.data, receiptId);
     movedToast(target, receiptId);
     onward(next ? `/p/${profile.id}/expenses/receipts/${next}` : `/p/${profile.id}/expenses/receipts`);
+  };
+
+  /**
+   * MUT-430 (F1): Delete has no confirm. The file leaves toward the next one at once, with an Undo for 6 s; Undo brings
+   * the page back to it (focus on its Delete), the delete itself goes when the toast does.
+   */
+  const onDelete = () => {
+    const next = nextReceiptId(queue.data?.filter((item) => !held.has(item.id)), receiptId);
+    const here = `/p/${profile.id}/expenses/receipts/${receiptId}`;
+    deleteReceipts([receiptId], 'review', () => {
+      arriving.way = 'back';
+      onward(here);
+      window.setTimeout(() => document.querySelector<HTMLElement>('[data-receipt-delete]')?.focus(), 150);
+    });
+    arriving.way = 'next';
+    onward(next ? `/p/${profile.id}/expenses/receipts/${next}` : `/p/${profile.id}/expenses/receipts`);
+    window.setTimeout(() => {
+      const heading = document.querySelector<HTMLElement>('main h1');
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus();
+      }
+    }, 150);
   };
 
   const onLinkedTo = () => {
@@ -233,6 +272,11 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
           {t('hosted.linkedDocs.linkTo')}
         </Button>
       )}
+      {!filed && writable && !local && !embedded && (
+        <Button variant="danger" size="sm" onClick={onDelete} data-receipt-delete>
+          {t('common.delete')}
+        </Button>
+      )}
     </>
   );
   return (
@@ -252,7 +296,7 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
       )}
       {linkTo && papersOn && writable && <LinkToDrawer profileId={profile.id} receipt={receipt.data} onClose={() => setLinkTo(false)} onLinked={onLinkedTo} />}
       {search.move && canMove && <MoveReceiptDrawerHost profile={profile} receiptId={receiptId} onClose={() => setSearch({ ...search, move: undefined })} onMoved={onMoved} />}
-      <div className="hp-receipt-review" data-filing-status={receipt.data.filingStatus}>
+      <div key={receipt.data.id} ref={bodyRef} className="hp-receipt-review" data-filing-status={receipt.data.filingStatus}>
         <section className="hp-receipt-review-preview">
           {showEmail && receipt.data.source === 'email' ? (
             <OriginalEmailPreview profileId={profile.id} receiptId={receipt.data.id} onBack={() => setShowEmail(false)} />

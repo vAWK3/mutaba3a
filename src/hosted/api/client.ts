@@ -1890,8 +1890,8 @@ export const api = {
   completeLibraryReceipt: (profileId: string, receiptId: string) =>
     request<ExpenseReceipt>('POST', `/v1/receipts/${encodeURIComponent(receiptId)}/complete`, { profileId }),
   /** A4: the best-effort cleanup after a failed PUT or complete, so a PENDING row doesn't hold the pending cap. */
-  deleteLibraryReceipt: (profileId: string, receiptId: string) =>
-    request<void>('DELETE', `/v1/receipts/${encodeURIComponent(receiptId)}`, { profileId }),
+  deleteLibraryReceipt: (profileId: string, receiptId: string, keepalive = false) =>
+    request<void>('DELETE', `/v1/receipts/${encodeURIComponent(receiptId)}`, { profileId, keepalive }),
   /** MUT-389: a To-review receipt onto an expense that already exists (nothing is approved, no field changes). */
   fileReceipt: (profileId: string, receiptId: string, expenseId: string, idempotencyKey: string) =>
     request<Schemas['FileReceiptResponse']>('POST', `/v1/receipts/${encodeURIComponent(receiptId)}/file`, { profileId, body: { expenseId }, idempotencyKey }),

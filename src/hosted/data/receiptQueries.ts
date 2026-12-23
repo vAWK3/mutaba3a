@@ -10,6 +10,7 @@ import { useSignedFile } from './signedFile';
 import type { ReceiptStatusFilter } from './filters';
 import type { ReceiptListFilters } from './receiptFilters';
 import { batchIdFor } from './booksCheckBatch';
+import { useHeldReceiptIds } from './heldReceiptDelete';
 
 /**
  * The receipts library in the portal (MUT-260 over MUT-255's /v1/receipts): the gallery's pages, the counts that
@@ -66,12 +67,16 @@ export function isLibraryOff(error: unknown): boolean {
 export type ReceiptsAvailability = 'checking' | 'on' | 'off';
 
 export function useReceiptCounts(profileId: string) {
-  return useQuery({
+  const query = useQuery({
     queryKey: receiptsKey(profileId, 'counts'),
     queryFn: () => api.receiptCounts(profileId),
     staleTime: COUNTS_STALE_MS,
     retry: (failures, error) => !isLibraryOff(error) && failures < 2,
   });
+  // MUT-430: files being deleted behind an Undo toast are already off the To review count.
+  const held = useHeldReceiptIds(profileId).size;
+  const data = query.data;
+  return held > 0 && data ? { ...query, data: { ...data, toReview: Math.max(0, data.toReview - held) } } : query;
 }
 
 /**
