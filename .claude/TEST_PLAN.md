@@ -2,6 +2,7 @@
 - Pure (`server/src/budgets/__tests__`): financial-year months, amounts and line keys, budget against actual, suggestions.
 - Store contract (`store-contract-budgets.ts`), memory and Postgres. Routes (`routes-budgets.test.ts`): roles, approval, limits, transfers between two profiles, earlier months, history.
 - Portal: `budgetRules.test.ts`, `BudgetPage.test.tsx`; signed out: `src/hosted/local/__tests__/budgets.test.ts`.
+- Release-QA, live: `portal-selfservice.budget.owner-follows` on Postgres with production's and the next release's switches.
 - Release-QA: twelve flows `portal.budget.*`, run against the server's own app in process (`qa/support/budgetServer.ts`).
 
 ## MUT-2054 (2026-12-23): the Weekly guide switch and its mail-off page (epic MUT-2048)
