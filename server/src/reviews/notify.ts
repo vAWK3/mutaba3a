@@ -162,6 +162,7 @@ export async function runReviewNotices(deps: {
         locale,
         vars: {
           count: plan.items.length,
+          allQuestions: plan.items.every((i) => i.group === 1),
           titles: plan.items.slice(0, NOTICE_MAX_TITLES).map((i) => titleIn(i.title, locale)),
           more: Math.max(0, plan.items.length - NOTICE_MAX_TITLES),
           link: reviewItemLink(origin, plan.items[0]!.id),
