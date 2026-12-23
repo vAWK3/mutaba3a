@@ -112,9 +112,10 @@ export function describeThreadFileStoreContract(name: string, makeStore: () => P
       const pending = await store.support.startThreadFile(file(thread.id, client.org.id, client.user.id, 2));
       const ready = await store.support.startThreadFile(file(thread.id, client.org.id, client.user.id, 3));
       await store.support.completeThreadFile({ threadId: thread.id, id: ready.id, generation: '5', at: at(4) });
-      // The shared Postgres store may hold other suites' rows; drain until this file's turn, then check only ours.
+      // The shared Postgres store may hold other suites' rows (hundreds of pending receipts after a full run); drain
+      // until this file's turn or the queue is empty, then check only ours.
       let claimed = null;
-      for (let i = 0; i < 200 && !claimed; i++) {
+      while (!claimed) {
         const next = await store.scans.claimNext(at(5), 60_000);
         if (!next) break;
         if (next.id === ready.id) claimed = next;
