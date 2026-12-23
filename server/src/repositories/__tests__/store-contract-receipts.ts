@@ -549,6 +549,13 @@ export function describeLedgerStoreReceiptsContract(name: string, makeStore: () 
   });
 
   describe(`${name} LedgerStore receipts: unfinished uploads (MUT-818)`, () => {
+    it('keeps where an upload came from: the portal, the phone (MUT-1337)', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const from = async (source?: 'UPLOAD' | 'PHONE') => (await store.expenseReceipts.create({ ...w.upload(), ...(source ? { source } : {}) }, at(1))).source ?? 'UPLOAD';
+      expect([await from(), await from('UPLOAD'), await from('PHONE')]).toEqual(['UPLOAD', 'UPLOAD', 'PHONE']);
+    });
+
     it('lists pending uploads created before the cut-off, oldest first, and drops each once, only while it is still pending', async () => {
       const store = await makeStore();
       const w = await world(store);
@@ -560,9 +567,11 @@ export function describeLedgerStoreReceiptsContract(name: string, makeStore: () 
       const deleted = await store.expenseReceipts.create(w.upload(), at(5));
       await store.expenseReceipts.softDelete(deleted.organizationId, deleted.id, at(6));
 
-      const listed = await store.expenseReceipts.unfinishedUploadsBefore(at(10), 10);
-      expect(listed.filter((r) => r.organizationId === w.a.id).map((r) => r.id)).toEqual([old1.id, old2.id]);
-      expect((await store.expenseReceipts.unfinishedUploadsBefore(at(10), 1)).map((r) => r.id)).toEqual([old1.id]);
+      // Read across every profile: on a database earlier runs used, their uploads are listed too, so only this one's count.
+      const mine = async () => (await store.expenseReceipts.unfinishedUploadsBefore(at(10), 100_000)).filter((r) => r.organizationId === w.a.id);
+      const listed = await mine();
+      expect(listed.map((r) => r.id)).toEqual([old1.id, old2.id]);
+      expect(await store.expenseReceipts.unfinishedUploadsBefore(at(10), 1)).toHaveLength(1);
       expect(listed.map((r) => r.id)).not.toContain(fresh.id);
 
       expect(await store.expenseReceipts.dropUnfinishedUpload(w.a.id, old1.id, at(20))).toBe(true);
@@ -570,7 +579,7 @@ export function describeLedgerStoreReceiptsContract(name: string, makeStore: () 
       expect(await store.expenseReceipts.dropUnfinishedUpload(w.b.id, old2.id, at(21))).toBe(false);
       expect(await store.expenseReceipts.dropUnfinishedUpload(w.a.id, done.id, at(21))).toBe(false);
       expect((await store.expenseReceipts.getById(w.a.id, done.id))?.deletedAt ?? null).toBeNull();
-      expect((await store.expenseReceipts.unfinishedUploadsBefore(at(10), 10)).map((r) => r.id)).not.toContain(old1.id);
+      expect((await mine()).map((r) => r.id)).toEqual([old2.id]);
     });
   });
 
