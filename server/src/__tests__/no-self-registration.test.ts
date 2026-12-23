@@ -222,6 +222,9 @@ describe('no self-registration route exists (MUT-37)', () => {
       // MUT-306 (D3, D10): a firm invitation's check, and a new address's account from it (the mailed link proves it).
       'POST /v1/invitations/check',
       'POST /v1/invitations/redeem',
+      // MUT-1176 (ADR-737): a partner app's device trades the owner's 10-minute pairing code for its token; rate limited,
+      // 404 while ISSUING_DEVICES is off, and it creates no account.
+      'POST /v1/issuing-device/pair',
       // MUT-615: the opt-out page of a reminder mail category. It switches one category for the person its token names; no account.
       'POST /v1/list-exports/stream', // MUT-2211: the same ticket-gated stream, for the phone
       'POST /v1/mail-preferences/accountant-messages',

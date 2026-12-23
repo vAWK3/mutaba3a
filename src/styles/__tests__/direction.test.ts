@@ -95,7 +95,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/client-books/ClientBooksPage.tsx': { auto: 4, ltr: 7 }, // owner and profile names (D); MUT-1552: the desk's manager name (D); MUT-762: the contact column's email and phones (B). MUT-1412: + the No., ID / Company no. and withholding cells (B). MUT-1730: + the fee amount cell (B)
   'src/hosted/pages/client-books/ClientContactDrawer.tsx': { auto: 2, ltr: 2 }, // MUT-762: the client's and owner's names (D); email and phone (B)
   'src/hosted/pages/client-books/ClientInvoices.tsx': { auto: 3 }, // MUT-762: the customer's name (list and detail) and a line's description (D)
-  'src/hosted/pages/client-books/DeskList.tsx': { auto: 2 }, // MUT-762: the client's name on the phone row and its link (D)
+  'src/hosted/pages/client-books/DeskList.tsx': { auto: 3 }, // MUT-762: the client's name on the phone row and its link (D); MUT-1774: the manager's name on the phone row (D)
   'src/hosted/pages/client-books/ClientReceiptPane.tsx': { auto: 1 }, // the expense's title (D)
   'src/hosted/pages/share-link/ShareLinkView.tsx': { auto: 4 }, // owner, profile and entry names (D)
   'src/hosted/support/AskDrawer.tsx': { auto: 1, ltr: 3 }, // MUT-1384: the typed message (D); the attached values and the reply email (B)
@@ -236,6 +236,14 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/components/MalafatMembersSection.tsx': { auto: 1 },
   'src/hosted/pages/connect/ConsentPage.tsx': { ltr: 1, auto: 3 }, // MUT-2237: the step count (the host is FSI-isolated in its sentence); the client's name on each step
   'src/hosted/pages/firm-invite/JoinFirmPage.tsx': { auto: 1, ltr: 2 }, // MUT-1130: the invitee's name; the invited email and the password fields
+  // MUT-1288: the accountant's ledger views. Account names, memos, event references and the typed text take their own direction (D).
+  'src/hosted/pages/ledger/AccountsDrawer.tsx': { auto: 2 },
+  'src/hosted/pages/ledger/CloseDrawer.tsx': { auto: 1 },
+  'src/hosted/pages/ledger/HeldEventsDrawer.tsx': { auto: 2 },
+  'src/hosted/pages/ledger/Journal.tsx': { auto: 1 },
+  'src/hosted/pages/ledger/LedgerDrawer.tsx': { auto: 4 },
+  'src/hosted/pages/ledger/ManualEntryDrawer.tsx': { auto: 1 },
+  'src/hosted/pages/ledger/Reports.tsx': { auto: 1 },
   'src/hosted/pages/members/InviteDrawer.tsx': { ltr: 1 }, // MUT-1130: the invited email
   'src/hosted/pages/members/MemberRow.tsx': { auto: 1 }, // MUT-1130: a member's name
   'src/hosted/pages/operator/OperatorAccountsPage.tsx': { ltr: 1, auto: 2 }, // MUT-527: each row's address; the search field (an address or a name) and each row's name

@@ -386,8 +386,11 @@ export function describeLedgerStoreIssuedStatesContract(name: string, makeStore:
       const store = await makeStore();
       const { org, userId, docs } = await seedStatusFixtures(store);
       const doc = (await store.issuing.getById(org.id, docs.invPaid!.id))!;
-      const row = (_n: number, action: string, metadata: Record<string, string>, entityId = doc.receivableId) =>
-        store.audit.append({ organizationId: org.id, actorType: 'USER', actorId: userId, action, entityType: 'receivable', entityId, metadata, requestId: null });
+      // The log orders by the row's time, so each append gets its own millisecond (real write-offs and undos are separate requests).
+      const row = async (_n: number, action: string, metadata: Record<string, string>, entityId = doc.receivableId) => {
+        await new Promise((resolve) => setTimeout(resolve, 3));
+        return store.audit.append({ organizationId: org.id, actorType: 'USER', actorId: userId, action, entityType: 'receivable', entityId, metadata, requestId: null });
+      };
       await row(1, 'receivable.written_off', { amount: '118.00', currency: 'ILS' });
       await row(2, 'receivable.write_off_undone', { source: 'undo', amount: '118.00' });
       await row(3, 'receivable.written_off', { amount: '118.00', currency: 'ILS' });

@@ -216,7 +216,8 @@ describe('every route sits inside the matrix', () => {
     // MUT-2323: an evidence file (GET /v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}/file) makes 133.
     // MUT-2386: the income amounts read.
     // MUT-1751: the profile's entitlements (GET /v1/entitlements) make 135.
-    expect(SESSION_READS.length).toBe(135);
+    // MUT-1274: the day close's three reads (the X, the list, one Z) make 138.
+    expect(SESSION_READS.length).toBe(138);
   });
 
   it.each(SCOPED.map((op) => [op.key, op] as const))('%s: each scope is a matrix row, granted by every principal it declares', (_key, op) => {

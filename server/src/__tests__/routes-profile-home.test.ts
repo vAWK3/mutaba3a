@@ -22,8 +22,8 @@ async function customerOn(h: AccountantHarness, p: Person, profileId: string, na
   return (await read(res)).id as string;
 }
 
-async function owedOn(h: AccountantHarness, p: Person, profileId: string, customerId: string, dueDate: string): Promise<void> {
-  const res = await h.app.request('/v1/income', json({ kind: 'owed', amount: '500.00', currency: 'ILS', occurredOn: '2026-10-01', dueDate, customerId }, { ...p.on(profileId), ...idem() }));
+async function owedOn(h: AccountantHarness, p: Person, profileId: string, customerId: string, dueDate: string, occurredOn = '2026-10-01'): Promise<void> {
+  const res = await h.app.request('/v1/income', json({ kind: 'owed', amount: '500.00', currency: 'ILS', occurredOn, dueDate, customerId }, { ...p.on(profileId), ...idem() }));
   expect(res.status).toBe(201);
 }
 
@@ -236,7 +236,8 @@ describe('GET /v1/profiles/{id}/home: Received and Customers (MUT-2163)', () => 
       expect(res.status).toBe(201);
       ids.push((await read(res)).id as string);
     }
-    await owedOn(h, owner, profileId, ids[0]!, '2026-12-30');
+    // Dated the day the customers were added: all six tie on added-at, so only this income's own day keeps Aya in the five.
+    await owedOn(h, owner, profileId, ids[0]!, '2026-12-30', h.now().toISOString().slice(0, 10));
     const body = await read(await get(h, profileId, owner));
     expect(body.customers.status).toBe('ok');
     expect(body.customers.items).toHaveLength(5);
