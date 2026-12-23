@@ -1,5 +1,6 @@
 import type { UsedFeature } from '../moments/ladder.js';
 import type { UserLocale } from '../repositories/ports.js';
+import guideCopyFile from './guide-copy.json' with { type: 'json' };
 import guideTextFile from './guide-text.json' with { type: 'json' };
 
 /**
@@ -20,7 +21,7 @@ type GuideText = Partial<Record<UserLocale, string>>;
 export type GuideId = keyof typeof guideTextFile;
 const GUIDE_TEXT: Readonly<Record<GuideId, { title: GuideText; lead: GuideText }>> = guideTextFile;
 
-/** DRAFT (the planner's order): MUT-2055 lands the one Basel approves. */
+/** The order Basel approves (MUT-2055): first-week value first. The copy of each is in `guide-copy.json` (`.claude/designs/mut-2048/weekly-guide-copy.md`). */
 export const WEEKLY_GUIDE_ORDER: readonly GuideEntry[] = [
   { guideId: 'scan-a-receipt', usedWhen: 'scan' },
   { guideId: 'receipts-by-email', usedWhen: 'emailReceipts' },
@@ -39,6 +40,26 @@ export const WEEKLY_GUIDE_ORDER: readonly GuideEntry[] = [
 
 /** True only once Basel has approved the order and every subject and button on the Review Desk (MUT-2055). Until then nothing is sent. */
 export const WEEKLY_GUIDE_APPROVED: boolean = false;
+
+interface GuideCopyRow {
+  guideId: string;
+  hero: string;
+  subjectEn: string;
+  subjectAr: string;
+  subjectHe: string | null;
+  buttonEn: string;
+  buttonAr: string;
+  buttonHe: string | null;
+}
+const GUIDE_COPY: ReadonlyMap<string, GuideCopyRow> = new Map((guideCopyFile as GuideCopyRow[]).map((row) => [row.guideId, row]));
+
+/** MUT-2055: the mail's own words for a guide: its subject and its button, and the guide's hero picture (a file of `src/content/guides`). Null when the guide has no words in `locale`. */
+export function guideMailOf(guideId: GuideId, locale: UserLocale): { subject: string; button: string; hero: string } | null {
+  const row = GUIDE_COPY.get(guideId);
+  if (!row) return null;
+  const [subject, button] = locale === 'ar' ? [row.subjectAr, row.buttonAr] : locale === 'he' ? [row.subjectHe, row.buttonHe] : [row.subjectEn, row.buttonEn];
+  return subject && button ? { subject, button, hero: row.hero } : null;
+}
 
 /** The guide's own title and lead in `locale`; null when it is not written in that language (it is then never sent in another). */
 export function guideTextOf(guideId: GuideId, locale: UserLocale): { title: string; lead: string } | null {

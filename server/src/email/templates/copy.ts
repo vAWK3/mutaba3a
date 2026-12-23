@@ -2,7 +2,7 @@ import { DOC_TYPE_TITLES } from '../../issuing/labels.js';
 import type { IssuedDocType } from '../../issuing/types.js';
 import type { UserLocale } from '../../repositories/ports.js';
 import { categoryOptOut } from './opt-out.js';
-import { guideTextOf } from '../../weekly-guide/catalog.js';
+import { guideMailOf, guideTextOf } from '../../weekly-guide/catalog.js';
 import { pilotEndBody } from './pilot-end-copy.js';
 import { accountantTrialBody } from './accountant-trial-copy.js';
 import { cardTrialChargedBody, cardTrialDay, cardTrialReminderBody, planName } from './card-trial-copy.js';
@@ -2556,11 +2556,37 @@ function productNewsBody(vars: TemplateVars['product-news'], locale: UserLocale)
     sender: ADVERTISER_SENDER[locale],
   };
 }
-/** MUT-2053: only the guide's own approved words and the shipped opt-out line; MUT-2055 brings the subjects, the button labels and the layout. */
+/**
+ * The weekly guide names its sender as the policy and the terms do (ADR-605: Barmajiyat Ltd, its registered office, info@mtb3a.com). `ADVERTISER_SENDER`
+ * above still says Narabnd Studio Ltd (ADR-286, superseded): the come-back offer and the product news keep it until their own ticket changes it.
+ */
+export const GUIDE_SENDER: Record<UserLocale, string> = {
+  en: 'Sent by Barmajiyat Ltd, 65 London Wall, London, United Kingdom. Contact: info@mtb3a.com.',
+  ar: 'أرسلتها Barmajiyat Ltd، 65 London Wall، لندن، المملكة المتحدة. للتواصل: info@mtb3a.com.',
+  he: 'נשלח על ידי Barmajiyat Ltd, 65 London Wall, לונדון, בריטניה. ליצירת קשר: info@mtb3a.com.',
+};
+/** The picture's words: the guide's title is what it shows. */
+const GUIDE_STOP: Record<UserLocale, string> = { en: 'Stop the weekly guide', ar: 'إيقاف الدليل الأسبوعي', he: 'הפסקת המדריך השבועי' };
+/**
+ * MUT-2055 (layout M1, the guide card): the guide's picture, its own approved title and lead, one button (the guide's), and a footer of
+ * the recipient, the sender's details (s.30A) and the way out, with no advertisement label (ADR-602 d1). Subjects and buttons: `guide-copy.json`.
+ */
 function weeklyGuideBody({ guideId, link, offLink }: TemplateVars['weekly-guide'], locale: UserLocale): CustomerMailBody {
   const text = guideTextOf(guideId, locale);
-  if (!text) throw new Error(`guide ${guideId} is not written in ${locale}: the sender passes it over`);
-  return { subject: text.title, preheader: text.lead, headline: text.title, intro: [[text.lead]], action: { label: text.title, href: link }, optOut: categoryOptOut(locale, offLink), plainFooter: true };
+  const mail = guideMailOf(guideId, locale);
+  if (!text || !mail) throw new Error(`guide ${guideId} is not written in ${locale}: the sender passes it over`);
+  const rtl = locale !== 'en';
+  return {
+    subject: mail.subject,
+    preheader: text.lead,
+    headline: text.title,
+    intro: [[text.lead]],
+    picture: { file: `${mail.hero}${rtl ? '-rtl' : ''}-2x.png`, alt: text.title },
+    action: { label: mail.button, href: link },
+    optOut: { text: '', label: GUIDE_STOP[locale], href: offLink, after: '' },
+    sender: GUIDE_SENDER[locale],
+    plainFooter: true,
+  };
 }
 const productNews: Copy<'product-news'> = { en: (v) => productNewsBody(v, 'en'), ar: (v) => productNewsBody(v, 'ar'), he: (v) => productNewsBody(v, 'he') };
 
