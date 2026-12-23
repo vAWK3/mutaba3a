@@ -88,7 +88,7 @@ describe('session-only scopes (MUT-42 D4)', () => {
   });
 
   it('grants both expense scopes to a session, from the matrix', () => {
-    expect(SESSION_ONLY_SCOPES).toEqual(['expenses:write', 'capture:write', 'conversions:read', 'conversions:write', 'issuing:read', 'issuing:write', 'bills:read', 'bills:write', 'ledger:write']);
+    expect(SESSION_ONLY_SCOPES).toEqual(['expenses:write', 'capture:write', 'conversions:read', 'conversions:write', 'issuing:read', 'issuing:write', 'bills:read', 'bills:write', 'ledger:write', 'budgets:read', 'budgets:write']);
     expect(sessionScopes()).toEqual(expect.arrayContaining(['expenses:read', 'expenses:write']));
   });
 

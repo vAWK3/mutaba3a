@@ -177,7 +177,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.555.0-mut2053
+  version: 1.556.0-mut1513
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -6672,6 +6672,7 @@ components:
             - accountant_accepted
             - quote_accepted
             - business_paper_expiring
+            - budget_ready
             - null
           description: "For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005."
         profileId:
@@ -6715,6 +6716,7 @@ components:
             - accountant
             - document
             - business_papers
+            - budget
           description: "MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005."
         threadId:
           type: string
@@ -25167,6 +25169,8 @@ components:
             - documentSms
             - employees
             - savedItems
+            - budgetLines
+            - budgetYears
           description: "MUT-1436: `documentSms` (monthly; documents sent by SMS) additive since 1.357.0-mut1436. MUT-981: `accountantMessages` (monthly; client books your messages reach) additive since 1.266.0-mut981."
         plan:
           type: string
@@ -26433,6 +26437,776 @@ components:
         - currency
         - rate
         - derived
+    FiscalYearSetting:
+      type: object
+      properties:
+        startMonth:
+          type: integer
+          minimum: 1
+          maximum: 12
+      required:
+        - startMonth
+      additionalProperties: false
+    BudgetList:
+      type: object
+      properties:
+        budgets:
+          type: array
+          items:
+            $ref: "#/components/schemas/Budget"
+        startMonth:
+          type: integer
+        currentYear:
+          type: integer
+          description: The financial year today is in.
+        years:
+          type: array
+          items:
+            type: object
+            properties:
+              fiscalYear:
+                type: integer
+              months:
+                type: array
+                items:
+                  type: string
+                  pattern: ^\d{4}-\d{2}$
+                  description: Calendar month, YYYY-MM
+              allowed:
+                type: boolean
+                description: "False: the plan has no budget for this year (`limits.budgetYears`)."
+            required:
+              - fiscalYear
+              - months
+              - allowed
+          description: The current financial year and the next one.
+        baseCurrency:
+          allOf:
+            - $ref: "#/components/schemas/Currency"
+            - description: The profile’s own currency, the one `base` totals are in.
+        lineCap:
+          type: integer
+          nullable: true
+          description: Lines the plan allows on one budget; null = no limit.
+        canEdit:
+          type: boolean
+        canApprove:
+          type: boolean
+      required:
+        - budgets
+        - startMonth
+        - currentYear
+        - years
+        - baseCurrency
+        - lineCap
+        - canEdit
+        - canApprove
+    Budget:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        fiscalYear:
+          type: integer
+        startMonth:
+          type: integer
+        months:
+          type: array
+          items:
+            type: string
+            pattern: ^\d{4}-\d{2}$
+            description: Calendar month, YYYY-MM
+        status:
+          type: string
+          enum:
+            - DRAFT
+            - APPROVED
+        approved:
+          type: object
+          nullable: true
+          properties:
+            name:
+              type: string
+              nullable: true
+            accountant:
+              type: boolean
+            at:
+              type: string
+              format: date-time
+          required:
+            - name
+            - accountant
+            - at
+        prepared:
+          type: object
+          nullable: true
+          properties:
+            name:
+              type: string
+              nullable: true
+            accountant:
+              type: boolean
+            at:
+              type: string
+              format: date-time
+          required:
+            - name
+            - accountant
+            - at
+          description: Who prepared the draft for the owners, when it wasn’t one of them.
+        version:
+          type: integer
+      required:
+        - id
+        - fiscalYear
+        - startMonth
+        - months
+        - status
+        - approved
+        - prepared
+        - version
+    BudgetWithLines:
+      type: object
+      properties:
+        budget:
+          $ref: "#/components/schemas/Budget"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/BudgetLine"
+        lineLimit:
+          type: object
+          properties:
+            used:
+              type: integer
+            cap:
+              type: integer
+              nullable: true
+          required:
+            - used
+            - cap
+      required:
+        - budget
+        - lines
+        - lineLimit
+    BudgetLine:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        budgetId:
+          type: string
+          format: uuid
+        direction:
+          $ref: "#/components/schemas/BudgetDirection"
+        name:
+          type: string
+          nullable: true
+        currency:
+          $ref: "#/components/schemas/Currency"
+        amounts:
+          $ref: "#/components/schemas/BudgetAmounts"
+        everyMonth:
+          type: boolean
+        categoryId:
+          type: string
+          nullable: true
+          format: uuid
+        customerId:
+          type: string
+          nullable: true
+          format: uuid
+        projectId:
+          type: string
+          nullable: true
+          format: uuid
+        transfer:
+          type: object
+          nullable: true
+          properties:
+            side:
+              type: string
+              enum:
+                - to
+                - from
+            profileId:
+              type: string
+              nullable: true
+              format: uuid
+            profileName:
+              type: string
+              nullable: true
+          required:
+            - side
+            - profileId
+            - profileName
+          description: The other profile. Its id and name are null for a reader who doesn’t own both.
+        source:
+          type: string
+          enum:
+            - TYPED
+            - SUGGESTED
+            - QUESTION
+            - FROM_AGREEMENT
+        office:
+          type: object
+          nullable: true
+          properties:
+            action:
+              type: string
+              enum:
+                - added
+                - changed
+            name:
+              type: string
+              nullable: true
+            at:
+              type: string
+              format: date-time
+          required:
+            - action
+            - name
+            - at
+          description: "The accountant’s last touch: they added it, or made the last change."
+        endedFrom:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}$
+          description: "Removed from an approved budget: it plans nothing from this month on."
+        canEdit:
+          type: boolean
+        version:
+          type: integer
+      required:
+        - id
+        - budgetId
+        - direction
+        - name
+        - currency
+        - amounts
+        - everyMonth
+        - categoryId
+        - customerId
+        - projectId
+        - transfer
+        - source
+        - office
+        - endedFrom
+        - canEdit
+        - version
+    BudgetDirection:
+      type: string
+      enum:
+        - IN
+        - OUT
+        - TRANSFER
+      description: "OUT: an expense category (`categoryId` null = uncategorised). IN: money received (`customerId` null = everyone without a line). TRANSFER: to another profile of the same owner; never income or cost."
+    BudgetAmounts:
+      type: object
+      additionalProperties:
+        type: string
+        pattern: ^-?\d+(\.\d+)?$
+        description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+      description: Month (YYYY-MM) → amount in the line’s currency. A month with nothing is absent.
+    CreateBudgetRequest:
+      type: object
+      properties:
+        fiscalYear:
+          type: integer
+          minimum: 2000
+          maximum: 2200
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/NewBudgetLine"
+          maxItems: 200
+      required:
+        - fiscalYear
+      additionalProperties: false
+    NewBudgetLine:
+      type: object
+      properties:
+        direction:
+          $ref: "#/components/schemas/BudgetDirection"
+        name:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 80
+        currency:
+          $ref: "#/components/schemas/Currency"
+        amounts:
+          $ref: "#/components/schemas/BudgetAmounts"
+        categoryId:
+          type: string
+          nullable: true
+          format: uuid
+        customerId:
+          type: string
+          nullable: true
+          format: uuid
+        projectId:
+          type: string
+          nullable: true
+          format: uuid
+        transferProfileId:
+          type: string
+          nullable: true
+          format: uuid
+        source:
+          type: string
+          enum:
+            - TYPED
+            - SUGGESTED
+            - QUESTION
+            - FROM_AGREEMENT
+      required:
+        - direction
+        - currency
+        - amounts
+      additionalProperties: false
+    BudgetSuggestions:
+      type: object
+      properties:
+        history:
+          type: string
+          enum:
+            - none
+            - thin
+            - rich
+        monthsUsed:
+          type: integer
+        suggestions:
+          type: array
+          items:
+            $ref: "#/components/schemas/BudgetSuggestion"
+      required:
+        - history
+        - monthsUsed
+        - suggestions
+    BudgetSuggestion:
+      type: object
+      properties:
+        direction:
+          type: string
+          enum:
+            - IN
+            - OUT
+        currency:
+          $ref: "#/components/schemas/Currency"
+        categoryId:
+          type: string
+          nullable: true
+          format: uuid
+        customerId:
+          type: string
+          nullable: true
+          format: uuid
+        customerName:
+          type: string
+          nullable: true
+        cadence:
+          type: string
+          enum:
+            - monthly
+            - everyMonths
+            - yearly
+        intervalMonths:
+          type: integer
+        amounts:
+          $ref: "#/components/schemas/BudgetAmounts"
+        source:
+          type: string
+          enum:
+            - SUGGESTED
+            - FROM_AGREEMENT
+        repeating:
+          type: boolean
+      required:
+        - direction
+        - currency
+        - categoryId
+        - customerId
+        - customerName
+        - cadence
+        - intervalMonths
+        - amounts
+        - source
+        - repeating
+    BudgetQuestionSet:
+      type: object
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        icon:
+          type: string
+        open:
+          type: boolean
+          description: "Opens by itself: there is too little history to suggest from."
+        questions:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+              direction:
+                type: string
+                enum:
+                  - IN
+                  - OUT
+              name:
+                type: string
+              categoryId:
+                type: string
+                nullable: true
+                format: uuid
+            required:
+              - key
+              - direction
+              - name
+              - categoryId
+      required:
+        - key
+        - name
+        - icon
+        - open
+        - questions
+    BudgetGlimpse:
+      type: object
+      properties:
+        budgetId:
+          type: string
+          nullable: true
+          format: uuid
+        categories:
+          type: array
+          items:
+            type: object
+            properties:
+              categoryId:
+                type: string
+                nullable: true
+                format: uuid
+              currency:
+                $ref: "#/components/schemas/Currency"
+              budgeted:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+              actual:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+              remaining:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+              over:
+                type: boolean
+            required:
+              - categoryId
+              - currency
+              - budgeted
+              - actual
+              - remaining
+              - over
+      required:
+        - budgetId
+        - categories
+    AddBudgetLinesRequest:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/NewBudgetLine"
+          minItems: 1
+          maxItems: 200
+      required:
+        - lines
+      additionalProperties: false
+    BudgetLineDetail:
+      type: object
+      properties:
+        line:
+          $ref: "#/components/schemas/BudgetLine"
+        history:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+                nullable: true
+              accountant:
+                type: boolean
+              at:
+                type: string
+                format: date-time
+              before:
+                $ref: "#/components/schemas/BudgetAmounts"
+              after:
+                $ref: "#/components/schemas/BudgetAmounts"
+            required:
+              - name
+              - accountant
+              - at
+              - before
+              - after
+          description: Newest first; only the months that changed, in the line’s currency.
+      required:
+        - line
+        - history
+    BudgetLinePatch:
+      type: object
+      properties:
+        name:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 80
+        currency:
+          $ref: "#/components/schemas/Currency"
+        amounts:
+          $ref: "#/components/schemas/BudgetAmounts"
+        applyFrom:
+          type: string
+          pattern: ^\d{4}-\d{2}$
+          description: On an approved budget, the first month the change reaches; default the current month. An earlier month changes what was approved, on purpose.
+        categoryId:
+          type: string
+          nullable: true
+          format: uuid
+        customerId:
+          type: string
+          nullable: true
+          format: uuid
+        projectId:
+          type: string
+          nullable: true
+          format: uuid
+      additionalProperties: false
+    BudgetLineIds:
+      type: object
+      properties:
+        lineIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          maxItems: 200
+      required:
+        - lineIds
+      additionalProperties: false
+    BudgetMonth:
+      type: object
+      properties:
+        month:
+          type: string
+          pattern: ^\d{4}-\d{2}$
+          description: Calendar month, YYYY-MM
+        started:
+          type: boolean
+          description: "False for a month still ahead: nothing happened yet, so clients show the budget alone."
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              lineId:
+                type: string
+                format: uuid
+              group:
+                type: string
+                enum:
+                  - income
+                  - everyMonth
+                  - someMonths
+                  - transfers
+              budgeted:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+              actual:
+                type: string
+                nullable: true
+                pattern: ^-?\d+(\.\d+)?$
+                description: Null on a transfer.
+              remaining:
+                type: string
+                nullable: true
+                pattern: ^-?\d+(\.\d+)?$
+                description: budgeted − actual; negative when over.
+              over:
+                type: boolean
+                description: Spent more than budgeted. Never true for income.
+            required:
+              - lineId
+              - group
+              - budgeted
+              - actual
+              - remaining
+              - over
+        notBudgeted:
+          type: array
+          items:
+            type: object
+            properties:
+              direction:
+                type: string
+                enum:
+                  - IN
+                  - OUT
+              currency:
+                $ref: "#/components/schemas/Currency"
+              categoryId:
+                type: string
+                nullable: true
+                format: uuid
+              customerId:
+                type: string
+                nullable: true
+                format: uuid
+              total:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+              count:
+                type: integer
+            required:
+              - direction
+              - currency
+              - categoryId
+              - customerId
+              - total
+              - count
+        totals:
+          type: array
+          items:
+            type: object
+            properties:
+              currency:
+                $ref: "#/components/schemas/Currency"
+              incomeBudgeted:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+              incomeActual:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+              expenseBudgeted:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+              expenseActual:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+              expenseRemaining:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+              leftOver:
+                type: string
+                pattern: ^-?\d+(\.\d+)?$
+                description: Income budgeted minus expenses budgeted.
+            required:
+              - currency
+              - incomeBudgeted
+              - incomeActual
+              - expenseBudgeted
+              - expenseActual
+              - expenseRemaining
+              - leftOver
+        base:
+          type: object
+          nullable: true
+          properties:
+            currency:
+              $ref: "#/components/schemas/Currency"
+            incomeBudgeted:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            incomeActual:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            expenseBudgeted:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            expenseActual:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            expenseRemaining:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            leftOver:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Income budgeted minus expenses budgeted.
+          required:
+            - currency
+            - incomeBudgeted
+            - incomeActual
+            - expenseBudgeted
+            - expenseActual
+            - expenseRemaining
+            - leftOver
+          description: Every currency in the profile’s own, at `rates`. Null when a rate is missing.
+        rates:
+          $ref: "#/components/schemas/BudgetRates"
+      required:
+        - month
+        - started
+        - lines
+        - notBudgeted
+        - totals
+        - base
+        - rates
+    BudgetRates:
+      type: object
+      nullable: true
+      properties:
+        date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        source:
+          type: string
+          enum:
+            - ECB
+        stale:
+          type: boolean
+        rates:
+          type: array
+          items:
+            type: object
+            properties:
+              currency:
+                $ref: "#/components/schemas/Currency"
+              rate:
+                type: number
+                description: Units of the currency per 1 of the base currency.
+            required:
+              - currency
+              - rate
+      required:
+        - date
+        - source
+        - stale
+        - rates
+      description: The rates behind `base`; null when everything is already in one currency, or no rate could be read.
     CreateProfileRequest:
       type: object
       properties:
@@ -30316,6 +31090,8 @@ components:
             - members
             - employees
             - savedItemsMax
+            - budgetLinesMax
+            - budgetYears
         from:
           type: integer
         to:
@@ -30434,6 +31210,12 @@ components:
         savedItemsMax:
           type: integer
           description: "MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.477.0-mut2005."
+        budgetLinesMax:
+          type: integer
+          description: "MUT-1515: lines on one budget; 1000000 = unlimited. Additive."
+        budgetYears:
+          type: integer
+          description: "MUT-1515: financial years a profile may budget at once: 1 = the current one, 2 = the next one too. Additive."
       required:
         - businesses
         - partners
@@ -30653,6 +31435,12 @@ components:
                   savedItemsMax:
                     type: integer
                     description: "MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.477.0-mut2005."
+                  budgetLinesMax:
+                    type: integer
+                    description: "MUT-1515: lines on one budget; 1000000 = unlimited. Additive."
+                  budgetYears:
+                    type: integer
+                    description: "MUT-1515: financial years a profile may budget at once: 1 = the current one, 2 = the next one too. Additive."
                 required:
                   - businesses
                   - partners
@@ -31560,6 +32348,8 @@ components:
                         - members
                         - employees
                         - savedItemsMax
+                        - budgetLinesMax
+                        - budgetYears
                     value:
                       type: integer
                     effectiveFrom:
@@ -41761,6 +42551,8 @@ components:
                   - members
                   - employees
                   - savedItemsMax
+                  - budgetLinesMax
+                  - budgetYears
               value:
                 type: integer
               effectiveFrom:
@@ -41802,6 +42594,8 @@ components:
                   - members
                   - employees
                   - savedItemsMax
+                  - budgetLinesMax
+                  - budgetYears
               value:
                 type: integer
               previousValue:
@@ -41870,6 +42664,8 @@ components:
                   - members
                   - employees
                   - savedItemsMax
+                  - budgetLinesMax
+                  - budgetYears
               value:
                 type: integer
               previousValue:
@@ -41948,6 +42744,8 @@ components:
                   - members
                   - employees
                   - savedItemsMax
+                  - budgetLinesMax
+                  - budgetYears
               value:
                 type: integer
               effectiveFrom:
@@ -41989,6 +42787,8 @@ components:
                   - members
                   - employees
                   - savedItemsMax
+                  - budgetLinesMax
+                  - budgetYears
               value:
                 type: integer
               previousValue:
@@ -42066,6 +42866,12 @@ components:
                 savedItemsMax:
                   type: integer
                   description: "MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.477.0-mut2005."
+                budgetLinesMax:
+                  type: integer
+                  description: "MUT-1515: lines on one budget; 1000000 = unlimited. Additive."
+                budgetYears:
+                  type: integer
+                  description: "MUT-1515: financial years a profile may budget at once: 1 = the current one, 2 = the next one too. Additive."
               additionalProperties: false
             solo:
               type: object
@@ -42102,6 +42908,12 @@ components:
                 savedItemsMax:
                   type: integer
                   description: "MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.477.0-mut2005."
+                budgetLinesMax:
+                  type: integer
+                  description: "MUT-1515: lines on one budget; 1000000 = unlimited. Additive."
+                budgetYears:
+                  type: integer
+                  description: "MUT-1515: financial years a profile may budget at once: 1 = the current one, 2 = the next one too. Additive."
               additionalProperties: false
             business:
               type: object
@@ -42138,6 +42950,12 @@ components:
                 savedItemsMax:
                   type: integer
                   description: "MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.477.0-mut2005."
+                budgetLinesMax:
+                  type: integer
+                  description: "MUT-1515: lines on one budget; 1000000 = unlimited. Additive."
+                budgetYears:
+                  type: integer
+                  description: "MUT-1515: financial years a profile may budget at once: 1 = the current one, 2 = the next one too. Additive."
               additionalProperties: false
             firm:
               type: object
@@ -42174,6 +42992,12 @@ components:
                 savedItemsMax:
                   type: integer
                   description: "MUT-2007: saved items per business profile; 500 on every plan. Additive since 1.477.0-mut2005."
+                budgetLinesMax:
+                  type: integer
+                  description: "MUT-1515: lines on one budget; 1000000 = unlimited. Additive."
+                budgetYears:
+                  type: integer
+                  description: "MUT-1515: financial years a profile may budget at once: 1 = the current one, 2 = the next one too. Additive."
               additionalProperties: false
           additionalProperties: false
       required:
@@ -76281,6 +77105,980 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "503":
           description: "No rates to serve: the provider is down or answered with an unusable rate date, and this instance has nothing cached within 7 days of its rate date; or no rate source is configured"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/profile/fiscal-year:
+    get:
+      tags:
+        - Budgets
+      summary: The month the profile’s financial year starts in (MUT-1515)
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The setting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FiscalYearSetting"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    put:
+      tags:
+        - Budgets
+      summary: Set the month the financial year starts in (MUT-1515)
+      description: Owners only. A draft budget moves onto the new months, each amount staying in its calendar month; an approved budget keeps its months. Setting the old month back restores a draft exactly.
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FiscalYearSetting"
+      responses:
+        "200":
+          description: The setting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FiscalYearSetting"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/budgets:
+    get:
+      tags:
+        - Budgets
+      summary: The profile’s budgets, and the years it may budget (MUT-1515)
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The budgets
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BudgetList"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Budgets
+      summary: Start a draft budget for a financial year, with its first lines (MUT-1515)
+      description: "The current financial year or the next. One budget per year: 409 BUDGET_EXISTS names it. All the lines or none. Over the plan: 409 PLAN_LIMIT (`budgetLines`, `budgetYears`). A draft an accountant or a bookkeeper prepares puts one notice in each owner’s bell."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBudgetRequest"
+      responses:
+        "201":
+          description: The draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BudgetWithLines"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/budgets/suggestions:
+    get:
+      tags:
+        - Budgets
+      summary: Lines suggested from the profile’s own records (MUT-1516)
+      description: "From full months only: the median of up to the last six for what is paid most months, its own months for what is paid every few months or once a year, live retainers for income, and money received (never Owed). Each keeps its currency. Nothing is stored. `history: thin` (under three full months) or `none`: ask the question sets."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: integer
+            minimum: 2000
+            maximum: 2200
+          required: true
+          name: year
+          in: query
+      responses:
+        "200":
+          description: The suggestions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BudgetSuggestions"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/budgets/question-sets:
+    get:
+      tags:
+        - Budgets
+      summary: The guided questions, by set (MUT-1516)
+      description: A business is asked about its own categories, by group; a person about their home, transport and family. Each answer is a monthly line on the category. Names follow Accept-Language.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The sets
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sets:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/BudgetQuestionSet"
+                required:
+                  - sets
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/budgets/glimpse:
+    get:
+      tags:
+        - Budgets
+      summary: The approved budget per expense category, for the Expenses page (MUT-1517)
+      description: Only an approved budget, only categories with a line that month; empty otherwise. `actual` is the whole category in that currency, as the expense summary has it.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}$
+            description: Calendar month, YYYY-MM
+          required: true
+          description: Calendar month, YYYY-MM
+          name: month
+          in: query
+      responses:
+        "200":
+          description: The figures
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BudgetGlimpse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/budgets/{budgetId}:
+    get:
+      tags:
+        - Budgets
+      summary: A budget and its lines (MUT-1515)
+      description: The lines in the order they were added, then transfers other profiles of the owner make to this one.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: budgetId
+          in: path
+      responses:
+        "200":
+          description: The budget
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BudgetWithLines"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Budgets
+      summary: Delete a draft and its lines (MUT-1515)
+      description: "An approved budget is never deleted: 409 BUDGET_APPROVED."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: budgetId
+          in: path
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/budgets/{budgetId}/approve:
+    post:
+      tags:
+        - Budgets
+      summary: Approve a budget (MUT-1515, If-Match)
+      description: "Owners and co-owners only: 403 ROLE_NOT_PERMITTED for anyone else. A repeat answers the budget as it is."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: budgetId
+          in: path
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      responses:
+        "200":
+          description: The budget
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Budget"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/budgets/{budgetId}/unapprove:
+    post:
+      tags:
+        - Budgets
+      summary: "Back to draft: the Undo after approving (MUT-1515, If-Match)"
+      description: "Owners and co-owners only: 403 ROLE_NOT_PERMITTED for anyone else. A repeat answers the budget as it is."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: budgetId
+          in: path
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      responses:
+        "200":
+          description: The budget
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Budget"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/budgets/{budgetId}/lines:
+    post:
+      tags:
+        - Budgets
+      summary: Add lines (MUT-1515)
+      description: "All or none. One line per category, customer or profile, project and currency: 409 BUDGET_LINE_EXISTS. On an approved budget they start this month. Over the plan’s `budgetLinesMax`: 409 PLAN_LIMIT (`budgetLines`)."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: budgetId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddBudgetLinesRequest"
+      responses:
+        "201":
+          description: The new lines
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  lines:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/BudgetLine"
+                required:
+                  - lines
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/budget-lines/{lineId}:
+    get:
+      tags:
+        - Budgets
+      summary: A line with its history (MUT-1515)
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: lineId
+          in: path
+      responses:
+        "200":
+          description: The line
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BudgetLineDetail"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags:
+        - Budgets
+      summary: Change a line (MUT-1515, If-Match)
+      description: "`amounts` replaces the line’s months. On an approved budget it reaches this month and later, unless `applyFrom` names an earlier one; every change is in the line’s history. The currency can’t change while earlier months keep theirs: 422 BUDGET_CURRENCY_LOCKED. A transfer changes on both profiles."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: lineId
+          in: path
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BudgetLinePatch"
+      responses:
+        "200":
+          description: The line
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BudgetLine"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/budget-lines/remove:
+    post:
+      tags:
+        - Budgets
+      summary: Remove lines (MUT-1515)
+      description: From a draft they go; from an approved budget they plan nothing from this month on and keep the months before. Undone with /restore. A line already removed is skipped.
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BudgetLineIds"
+      responses:
+        "200":
+          description: The ids removed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  lineIds:
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
+                required:
+                  - lineIds
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/budget-lines/restore:
+    post:
+      tags:
+        - Budgets
+      summary: Bring removed lines back (MUT-1515)
+      description: "The Undo after a removal: all of them or none. 409 BUDGET_LINE_EXISTS when another line took the place, 409 PLAN_LIMIT over the plan."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                lineIds:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                  minItems: 1
+                  maxItems: 200
+              required:
+                - lineIds
+              additionalProperties: false
+      responses:
+        "200":
+          description: The lines
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  lines:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/BudgetLine"
+                required:
+                  - lines
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/budgets/{budgetId}/month/{month}:
+    get:
+      tags:
+        - Budgets
+      summary: A month of the budget against what was spent and received (MUT-1517)
+      description: "Spent and received are the expense summary’s and Reports’ own figures: approved expenses less supplier credits, money received less refunds, never Owed. Each lands on one line, or in `notBudgeted`. Totals per currency; `base` converts them for display at `rates` (ADR-004). Transfers are in no total."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: budgetId
+          in: path
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}$
+            description: Calendar month, YYYY-MM
+          required: true
+          description: Calendar month, YYYY-MM
+          name: month
+          in: path
+      responses:
+        "200":
+          description: The month
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BudgetMonth"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
           content:
             application/json:
               schema:

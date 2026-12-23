@@ -41,8 +41,10 @@ import type { LedgerStore } from './repositories/ports.js';
  * `how_to_pay` (MUT-2274, epic MUT-2005): ways to pay on the customer's statement link, before HOW_TO_PAY opens them to
  *   everyone (env flag on OR this grant, feature-grants.ts `grantedOnProfile`). Checked on the profile's owner, so co-owners, staff, accountants and
  *   the public page see what the owner's grant allows.
+ * `budget` (epic MUT-1513, ADR-743): budgets (the ✦ More › Budget page, its routes and the Expenses glimpse) before BUDGET
+ *   opens them to everyone. Checked on the signed-in person, so an accountant needs their own grant while the flag is off.
  */
-export const FEATURES = ['agent_access', 'agent_access_off', 'accountant_access', 'invoicing', 'partner_program', 'email_receipts', 'invoice_inbox', 'invoice_inbox_off', 'trial_cap_90', 'team_access', 'issuing_foreign_currency', 'saved_items', 'customer_reminders', 'quote_accept', 'business_papers', 'repeat_documents', 'contact_import', 'list_export', 'issued_iqr', 'iqr_reader', 'how_to_pay'] as const;
+export const FEATURES = ['agent_access', 'agent_access_off', 'accountant_access', 'invoicing', 'partner_program', 'email_receipts', 'invoice_inbox', 'invoice_inbox_off', 'trial_cap_90', 'team_access', 'issuing_foreign_currency', 'saved_items', 'customer_reminders', 'quote_accept', 'business_papers', 'repeat_documents', 'contact_import', 'list_export', 'issued_iqr', 'iqr_reader', 'how_to_pay', 'budget'] as const;
 export type Feature = (typeof FEATURES)[number];
 
 export function isFeature(name: string): name is Feature {

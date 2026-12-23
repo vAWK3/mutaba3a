@@ -28,6 +28,8 @@ export const GRANTABLE_FLAGS = {
   issued_iqr: 'issuedIqr',
   // MUT-2274: ways to pay on the statement link (HOW_TO_PAY). Resolved on the profile's owner (`grantedOnProfile`), as the public page is.
   how_to_pay: 'howToPay',
+  // MUT-1515 (epic MUT-1513): budgets (BUDGET).
+  budget: 'budget',
 } as const satisfies Partial<Record<Feature, keyof AppEnv['Variables']>>;
 
 export type GrantableFeature = keyof typeof GRANTABLE_FLAGS;

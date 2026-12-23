@@ -505,6 +505,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.249.0': '73851a7f1bbc0c8a45fb9948f53cc47fbc1ab125f60ca2ff7838c36f0f540ab4',
   // MUT-2054 (epic MUT-2048): mail_prefs_changed gains `weekly_guide`, `phone_settings` and the phone; setting_info_opened gains marketing_email and weekly_guide.
   '2.250.0': '0d387a2a23713160623445ac0858fc72d8864950f82a4498ca5f07e278817eab',
+  // MUT-1520 (epic MUT-1513): the budget_* events and fiscal_year_set; `budget` on more_item_opened and category_created, `categories` on expense_view_opened (portal).
+  '2.251.0': '88e847ffdda97fb7a1b42c611909b8af1df86538f697f9d1ee508fbc4b1bfb9b',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -1026,6 +1028,18 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       daily_checkin_setting_changed: ['portal', 'ios', 'android'],
       mail_prefs_changed: ['portal', 'ios', 'android'],
       receipt_preview_opened: ['portal'],
+      budget_built: ['portal'],
+      budget_suggestions_accepted: ['portal'],
+      budget_question_set_toggled: ['portal'],
+      budget_line_added: ['portal'],
+      budget_line_edited: ['portal'],
+      budget_line_removed: ['portal'],
+      budget_approved: ['portal'],
+      budget_approval_undone: ['portal'],
+      budget_month_viewed: ['portal'],
+      budget_glimpse_opened: ['portal'],
+      budget_limit_reached: ['portal'],
+      fiscal_year_set: ['portal'],
       ledger_books_open_started: ['portal'],
       ledger_drilled: ['portal'],
       ledger_exported: ['portal'],

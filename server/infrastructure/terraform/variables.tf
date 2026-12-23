@@ -952,6 +952,12 @@ variable "customer_reminders" {
   default     = false
 }
 
+variable "budget" {
+  description = "MUT-1515 (epic MUT-1513, ADR-743): sets BUDGET=true: `budget` in /v1/me and its routes, for everyone."
+  type        = bool
+  default     = false
+}
+
 variable "saved_items" {
   description = "MUT-2007 (epic MUT-2005): sets SAVED_ITEMS=true: `saved_items` in /v1/me and its routes."
   type        = bool

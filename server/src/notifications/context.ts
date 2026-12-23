@@ -2,7 +2,7 @@ import { isVisibleProfile, visibilityUserOf } from '../profile-visibility.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { NOTIFICATION_WINDOW_DAYS } from './types.js';
 
-export type NotificationStore = Pick<LedgerStore, 'support' | 'memberships' | 'organizations' | 'users' | 'accountantRequests' | 'accountantGrants' | 'notifications'>;
+export type NotificationStore = Pick<LedgerStore, 'support' | 'memberships' | 'organizations' | 'users' | 'accountantRequests' | 'accountantGrants' | 'notifications' | 'budgets'>;
 
 export interface NotificationContext {
   store: NotificationStore;

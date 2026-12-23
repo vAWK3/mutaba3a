@@ -1663,7 +1663,7 @@
         "bills": "חשבוניות ספקים",
         "receipts": "מסמכים",
         "needs": "חסרה קבלה",
-        "clear": "לפירעון"
+        "clear": "לפירעון", "categories": "לפי קטגוריה"
       },
       "layout": {
         "label": "תצוגה",
@@ -5118,7 +5118,7 @@
         "entries": "רשומות",
         "invoices": "חשבוניות",
         "payroll": "שכר",
-        "customers": "לקוחות", "ledger": "ספר ראשי"
+        "customers": "לקוחות", "ledger": "ספר ראשי", "budget": "תקציב"
       },
       "tabs": {
         "clients": "לקוחות",
@@ -9531,10 +9531,150 @@
         "period_ready": "{client}: תקופה מוכנה לבדיקה",
         "accountant_accepted": "ההזמנה אושרה · {accountant}",
         "quote_accepted": "הצעת המחיר אושרה · {quote}",
-        "business_paper_expiring": "מסמך עומד לפוג"
+        "business_paper_expiring": "מסמך עומד לפוג",
+        "budget_ready": "תקציב מוכן לאישורך · {accountant}"
       }
     },
+    "budget": {
+      "title": "תקציב",
+      "year": "שנת הכספים",
+      "addLine": "הוספת סעיף",
+      "addLineFor": "הוספת סעיף: {name}",
+      "newLine": "סעיף חדש",
+      "readOnly": "לקריאה בלבד",
+      "preparedBy": "הוכן בידי {name} · {date}",
+      "preparedByAccountant": "הוכן בידי רואה החשבון {name} · {date}",
+      "preparedByAccountantPlain": "הוכן בידי רואה החשבון · {date}",
+      "empty": "אין תקציב לשנת {year}",
+      "build": "הכנת תקציב",
+      "draft": "טיוטה",
+      "approve": "אישור",
+      "approvedToast": "תקציב {year} אושר",
+      "undo": "ביטול",
+      "month": "חודש",
+      "months": "חודשים",
+      "previousMonth": "החודש הקודם",
+      "nextMonth": "החודש הבא",
+      "currency": "מטבע",
+      "allIn": "הכול ב-{currency}",
+      "noRate": "אין כרגע שער חליפין. יש לבחור מטבע.",
+      "rate": "שער חליפין",
+      "rateSource": "הבנק המרכזי האירופי · {date}",
+      "monthEmpty": "אין סעיפים בחודש זה",
+      "incomeLine": "הכנסות",
+      "uncategorized": "ללא קטגוריה",
+      "notBudgeted": "מחוץ לתקציב",
+      "over": "חריגה של {amount}",
+      "openSpent": "הוצאות: {name}",
+      "of": "מתוך {amount}",
+      "transfer": {
+        "to": "אל: {profile}",
+        "from": "מ: {profile}"
+      },
+      "groups": {
+        "income": "הכנסות",
+        "everyMonth": "כל חודש",
+        "someMonths": "לא כל חודש",
+        "transfers": "בין הפרופילים שלך"
+      },
+      "columns": {
+        "line": "סעיף",
+        "budget": "תקציב",
+        "spent": "הוצא",
+        "collected": "התקבל",
+        "received": "התקבל",
+        "remaining": "נותר"
+      },
+      "figures": {
+        "expenses": "תקציב הוצאות",
+        "income": "תקציב הכנסות"
+      },
+      "limit": {
+        "years": "המסלול שלך לא כולל תקציב לשנה הבאה",
+        "lines": {
+          "one": "המסלול שלך כולל סעיף אחד",
+          "two": "המסלול שלך כולל שני סעיפים",
+          "other": "המסלול שלך כולל {count} סעיפים"
+        }
+      },
+      "direction": {
+        "label": "סוג הסעיף",
+        "OUT": "הוצאה",
+        "IN": "הכנסה",
+        "TRANSFER": "בין הפרופילים שלך"
+      },
+      "category": "קטגוריה",
+      "customer": "לקוח",
+      "anyCustomer": "כל הלקוחות",
+      "transferTo": "אל הפרופיל",
+      "name": "שם",
+      "nameOptional": "לא חובה",
+      "amount": "סכום",
+      "timing": {
+        "label": "מתי",
+        "every": "כל חודש",
+        "chosen": "חודשים נבחרים",
+        "once": "פעם אחת",
+        "each": "סכום לכל חודש"
+      },
+      "appliesFrom": "חל מ",
+      "earlierMonths": "חודשים קודמים",
+      "changeEarlier": "שינוי חודשים קודמים",
+      "history": "היסטוריה",
+      "changedBy": "שונה בידי {name}",
+      "approvedBy": "התקציב אושר בידי {name}",
+      "remove": "מחיקה",
+      "removeDraft": "למחוק את הסעיף „{name}”?",
+      "removeFromNow": "למחוק את הסעיף „{name}” החל מ{month}?",
+      "lineRemoved": "הסעיף „{name}” נמחק",
+      "errors": {
+        "failed": "לא נשמר. נסו שוב.",
+        "exists": "בתקציב כבר יש סעיף כזה במטבע הזה",
+        "changed": "התקציב השתנה. טענו מחדש.",
+        "currencyLocked": "החודשים הקודמים במטבע אחר. יש להוסיף סעיף במטבע החדש.",
+        "notYours": "יש לבחור פרופיל אחר שלך",
+        "amount": "יש להזין סכום",
+        "months": "יש לבחור חודש"
+      },
+      "builder": {
+        "title": "תקציב {year}",
+        "perMonth": "לחודש",
+        "amountOf": "הסכום של {name}",
+        "currencyOf": "המטבע של {name}",
+        "fromAgreement": "מההסכם",
+        "questions": "שאלות",
+        "questionsInfo": "על השאלות",
+        "questionsHelp": "כל תשובה הופכת לסעיף חודשי",
+        "howMuch": "כמה בחודש?",
+        "count": "{used}/{cap} סעיפים",
+        "fromMonths": {
+          "one": "מהחודש האחרון",
+          "two": "מהחודשיים האחרונים",
+          "other": "מ-{count} החודשים האחרונים"
+        },
+        "add": {
+          "one": "הוספת סעיף אחד",
+          "two": "הוספת שני סעיפים",
+          "other": "הוספת {count} סעיפים"
+        },
+        "added": {
+          "one": "נוסף סעיף אחד",
+          "two": "נוספו שני סעיפים",
+          "other": "נוספו {count} סעיפים"
+        },
+        "everyMonths": {
+          "one": "כל חודש",
+          "two": "כל חודשיים",
+          "other": "כל {count} חודשים"
+        }
+      },
+      "fiscalYear": "תחילת שנת הכספים",
+      "byCategoryEmpty": "אין הוצאות בחודש זה",
+      "link": "תקציב",
+      "linkFor": "תקציב, {month}"
+    },
     "special": {
+      "budget": { "name": "תקציב" },
       "label": "תכונות מיוחדות",
       "issueDocument": { "name": "הפקת מסמך" },
       "invoice": { "name": "חשבונית" },

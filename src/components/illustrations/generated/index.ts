@@ -16,6 +16,8 @@ import { BooksCheckRunStillScene } from './BooksCheckRunStillScene';
 import { BooksCheckRunScene } from './BooksCheckRunScene';
 import { BooksNotOpenRtlScene } from './BooksNotOpenRtlScene';
 import { BooksNotOpenScene } from './BooksNotOpenScene';
+import { BudgetEmptyRtlScene } from './BudgetEmptyRtlScene';
+import { BudgetEmptyScene } from './BudgetEmptyScene';
 import { ChangeScheduledRtlScene } from './ChangeScheduledRtlScene';
 import { ChangeScheduledScene } from './ChangeScheduledScene';
 import { ClaimedSpotRtlScene } from './ClaimedSpotRtlScene';
@@ -331,6 +333,8 @@ export const SCENE_ART = {
   'books-check-run': BooksCheckRunScene,
   'books-not-open-rtl': BooksNotOpenRtlScene,
   'books-not-open': BooksNotOpenScene,
+  'budget-empty-rtl': BudgetEmptyRtlScene,
+  'budget-empty': BudgetEmptyScene,
   'change-scheduled-rtl': ChangeScheduledRtlScene,
   'change-scheduled': ChangeScheduledScene,
   'claimed-spot-rtl': ClaimedSpotRtlScene,

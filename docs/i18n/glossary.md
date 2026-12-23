@@ -566,3 +566,17 @@ Template entries (wholesale, services, farm) are listed with their three names i
 | promised-to-pay | Promised to pay | وعد بالدفع | הבטחה לשלם | common | - | none: MUT-2321 | - | - | Contact outcome. |
 | disputes-amount | Disputes the amount | اعتراض على المبلغ | חולק על הסכום | common | - | none: MUT-2321 | - | - | Pause reason. |
 | payment-plan-instalments | Payment plan | دفع بالتقسيط | הסדר תשלומים | common | - | none: MUT-2321 | - | - | Pause reason; «خطة» stays out per the plan-word rule. |
+
+## Budget (MUT-1513)
+
+| id | en | ar | he | register | ar source | official source | replaces (ships today) | avoid | note |
+|---|---|---|---|---|---|---|---|---|---|
+| budget | Budget | الموازنة | תקציב | common | - | none: MUT-1513 | - | - | What a profile plans for a financial year. Basel 2026-12-19: never «الميزانية» (balance sheet), never Plan (the subscription). |
+| budget-line | Line | بند | סעיף | common | - | none: MUT-1513 | - | - | One planned amount on a budget. Draft until Basel approves. |
+| budget-draft | Draft | مسودة | טיוטה | common | - | none: MUT-1513 | - | - | A budget no owner approved yet. Draft until Basel approves. |
+| not-budgeted | Not budgeted | خارج الموازنة | מחוץ לתקציב | common | - | none: MUT-1513 | - | - | Spent or received with no line that month. Draft until Basel approves. |
+| every-month | Every month | كل شهر | כל חודש | common | - | none: MUT-1513 | - | - | Budget group: an amount in each month. Draft until Basel approves. |
+| not-every-month | Not every month | ليس كل شهر | לא כל חודש | common | - | none: MUT-1513 | - | - | Budget group: amounts in some months only. Draft until Basel approves. |
+| between-your-profiles | Between your profiles | بين ملفاتك | בין הפרופילים שלך | common | - | none: MUT-1513 | - | - | Money planned from one of a person’s profiles to another; no verb, «تحويل» means conversion or a bank transfer. Draft until Basel approves. |
+| financial-year | Financial year | السنة المالية | שנת הכספים | common | - | none: MUT-1513 | - | - | Twelve months from the profile’s start month. Draft until Basel approves. |
+| over-budget | Over by {amount} | تجاوز {amount} | חריגה של {amount} | common | - | none: MUT-1513 | - | - | Shown only when a line is over. Draft until Basel approves. |

@@ -1,7 +1,11 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { amountsIn } from './prisma-budgets.js';
 import { RECEIVABLE_NUMBER_PREFIX, receivableCounterKey } from '../payments/numbering.js';
 import type {
   AgreementRecord,
+  BudgetLineChangeRecord,
+  BudgetLineRecord,
+  BudgetRecord,
   VendorRecord,
   VendorNameRecord,
   AllocationRecord,
@@ -158,6 +162,13 @@ const CHEQUE = cols<ChequeRecord>()({
   amountMinor: true, currency: true, maturityOn: true, handedOn: true, drawerName: true, payeeName: true, state: true, previousState: true, stateOn: true, bundleId: true,
   imageFileId: true, readId: true, returnedOn: true, returnReasonCode: true, returnReasonNote: true, bankFeeMinor: true, bankFeeCurrency: true, feeExpenseId: true, createdByUserId: true, version: true, createdAt: true, updatedAt: true,
 });
+// MUT-1515 (ADR-743): budgets, their lines and each line's history.
+const BUDGET = cols<BudgetRecord>()({ id: true, organizationId: true, fiscalYear: true, startMonth: true, status: true, approvedAt: true, approvedByUserId: true, preparedByUserId: true, version: true, createdAt: true, updatedAt: true });
+const BUDGET_LINE = cols<BudgetLineRecord>()({
+  id: true, budgetId: true, organizationId: true, direction: true, name: true, currency: true, amounts: true, categoryId: true, customerId: true, projectId: true, transferProfileId: true, source: true,
+  createdByUserId: true, createdByOffice: true, changedByUserId: true, changedByOffice: true, changedAt: true, endedFrom: true, version: true, createdAt: true, updatedAt: true, deletedAt: true,
+});
+const BUDGET_LINE_CHANGE = cols<BudgetLineChangeRecord>()({ id: true, lineId: true, organizationId: true, userId: true, byOffice: true, before: true, after: true, at: true });
 const VENDOR_NAME = cols<VendorNameRecord>()({ id: true, organizationId: true, vendorId: true, name: true, nameKey: true, createdAt: true });
 const INBOX_ENTRY = cols<InboxEntryRecord>()({ id: true, userId: true, kind: true, amountMinor: true, currency: true, occurredOn: true, note: true, captureSource: true, version: true, createdAt: true, updatedAt: true });
 
@@ -172,6 +183,7 @@ export const EXPORT_COLUMNS: ReadonlyArray<{ model: string; select: Record<strin
   { model: 'ExpenseGroup', select: EXPENSE_GROUP }, { model: 'ExpenseGroupOverride', select: GROUP_MARK }, { model: 'GroupProjectMap', select: GROUP_PROJECT }, { model: 'InboxEntry', select: INBOX_ENTRY },
   { model: 'Vendor', select: VENDOR }, { model: 'VendorName', select: VENDOR_NAME }, { model: 'PaymentAccount', select: PAYMENT_ACCOUNT },
   { model: 'Cheque', select: CHEQUE },
+  { model: 'Budget', select: BUDGET }, { model: 'BudgetLine', select: BUDGET_LINE }, { model: 'BudgetLineChange', select: BUDGET_LINE_CHANGE },
 ];
 
 /** The rows one Prisma delegate returns for `findMany`: what every id-keyed export read needs from it. */
@@ -179,7 +191,7 @@ interface IdKeyedDelegate {
   findMany(args: { where: Record<string, unknown>; select: Record<string, true>; orderBy: { id: 'asc' }; take: number }): Promise<Array<{ id: string }>>;
 }
 
-function idKeyed(prisma: PrismaClient): { [F in Exclude<ProfileExportField, 'counters' | 'groupMarks' | 'groupProjects'>]: { delegate: IdKeyedDelegate; select: Record<string, true> } } {
+function idKeyed(prisma: PrismaClient): { [F in Exclude<ProfileExportField, 'counters' | 'groupMarks' | 'groupProjects' | 'budgetSettings'>]: { delegate: IdKeyedDelegate; select: Record<string, true> } } {
   const d = (delegate: unknown) => delegate as IdKeyedDelegate;
   return {
     custs: { delegate: d(prisma.customer), select: CUSTOMER },
@@ -206,6 +218,9 @@ function idKeyed(prisma: PrismaClient): { [F in Exclude<ProfileExportField, 'cou
     refunds: { delegate: d(prisma.refund), select: REFUND },
     paymentAccounts: { delegate: d(prisma.paymentAccount), select: PAYMENT_ACCOUNT },
     cheques: { delegate: d(prisma.cheque), select: CHEQUE },
+    budgets: { delegate: d(prisma.budget), select: BUDGET },
+    budgetLines: { delegate: d(prisma.budgetLine), select: BUDGET_LINE },
+    budgetLineChanges: { delegate: d(prisma.budgetLineChange), select: BUDGET_LINE_CHANGE },
   };
 }
 
@@ -246,16 +261,27 @@ export function prismaRecordsExport(client: () => PrismaClient): RecordsExportRe
     return pageOf(rows.map((row): [string, GroupProjectRecord] => [row.groupId, row]), limit);
   }
 
+  /** One row, and only for a profile that moved its financial year (the memory store writes one only then). */
+  async function budgetSettingsPage(organizationId: string, afterKey: string | null): Promise<ExportPage<{ organizationId: string; fiscalYearStartMonth: number }>> {
+    const row = afterKey ? null : await client().organization.findFirst({ where: { id: organizationId, fiscalYearStartMonth: { not: 1 } }, select: { fiscalYearStartMonth: true } });
+    return { entries: row ? [[organizationId, { organizationId, fiscalYearStartMonth: row.fiscalYearStartMonth }]] : [], nextKey: null };
+  }
+
   return {
     snapshot: () => openExportSnapshot(client()),
     profilePage: async <F extends ProfileExportField>(organizationId: string, field: F, afterKey: string | null, limit: number): Promise<ExportPage<ProfileExportRecords[F]>> => {
       if (field === 'counters') return (await counterPage(organizationId, afterKey, limit)) as ExportPage<ProfileExportRecords[F]>;
       if (field === 'groupMarks') return (await groupMarkPage(organizationId, afterKey, limit)) as ExportPage<ProfileExportRecords[F]>;
       if (field === 'groupProjects') return (await groupProjectPage(organizationId, afterKey, limit)) as ExportPage<ProfileExportRecords[F]>;
-      const { delegate, select } = idKeyed(client())[field as Exclude<ProfileExportField, 'counters' | 'groupMarks' | 'groupProjects'>];
+      if (field === 'budgetSettings') return (await budgetSettingsPage(organizationId, afterKey)) as ExportPage<ProfileExportRecords[F]>;
+      const { delegate, select } = idKeyed(client())[field as Exclude<ProfileExportField, 'counters' | 'groupMarks' | 'groupProjects' | 'budgetSettings'>];
       const page = await idPage<ProfileExportRecords[F]>(delegate, select, field === 'allocs' ? { organizationId, releasedAt: null } : { organizationId }, afterKey, limit);
       // MUT-1956: `privateSale` is in the file only when true (absent reads false), the same on both stores.
       if (field === 'pays') for (const [, row] of page.entries) if (!(row as { privateSale?: boolean }).privateSale) delete (row as { privateSale?: boolean }).privateSale;
+      // MUT-1515: a line's amounts are JSON numbers in Postgres and minor units (bigint) everywhere else.
+      if (field === 'budgetLines' || field === 'budgetLineChanges') {
+        for (const [, row] of page.entries) for (const key of ['amounts', 'before', 'after'] as const) if (key in (row as object)) (row as Record<string, unknown>)[key] = amountsIn((row as Record<string, Prisma.JsonValue>)[key]!);
+      }
       return page;
     },
     inboxPage: (userId, afterKey, limit) => idPage(client().inboxEntry as unknown as IdKeyedDelegate, INBOX_ENTRY, { userId }, afterKey, limit),

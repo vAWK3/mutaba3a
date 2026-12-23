@@ -1,4 +1,4 @@
-import { GeneralLedgerIcon, GeneralLedgerRtlIcon, PriceListIcon, PriceListRtlIcon, DeliveryNoteIcon, DeliveryNoteRtlIcon, OrderIcon, OrderRtlIcon, IssueDocumentIcon, IssueDocumentRtlIcon, QuoteIcon, QuoteRtlIcon, SuggestedIcon, SuggestedRtlIcon, TransactionInvoiceIcon, TransactionInvoiceRtlIcon, RepeatIcon, RepeatRtlIcon } from '../../components/icons/generated';
+import { BudgetIcon, BudgetRtlIcon, GeneralLedgerIcon, GeneralLedgerRtlIcon, PriceListIcon, PriceListRtlIcon, DeliveryNoteIcon, DeliveryNoteRtlIcon, OrderIcon, OrderRtlIcon, IssueDocumentIcon, IssueDocumentRtlIcon, QuoteIcon, QuoteRtlIcon, SuggestedIcon, SuggestedRtlIcon, TransactionInvoiceIcon, TransactionInvoiceRtlIcon, RepeatIcon, RepeatRtlIcon } from '../../components/icons/generated';
 import type { IconProps } from '../../components/icons/generated/types';
 import { useDirection } from '../../lib/i18n/core';
 
@@ -40,4 +40,9 @@ export function RepeatGlyph(props: IconProps) {
 /** MUT-1288 (Claude Design, MUT-1277, pick A): the general ledger's icon, with its own right-to-left drawing. */
 export function GeneralLedgerGlyph(props: IconProps) {
   return useDirection() === 'rtl' ? <GeneralLedgerRtlIcon {...props} /> : <GeneralLedgerIcon {...props} />;
+}
+
+/** MUT-1519 (Claude Design D1, MUT-1513, pick B): the budget's icon, with its own right-to-left drawing. */
+export function BudgetGlyph(props: IconProps) {
+  return useDirection() === 'rtl' ? <BudgetRtlIcon {...props} /> : <BudgetIcon {...props} />;
 }

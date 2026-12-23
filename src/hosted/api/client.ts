@@ -1599,6 +1599,26 @@ export const api = {
   acceptQuoteLink: (token: string, name: string) => request<Schemas['PublicQuote']>('POST', '/v1/quote-links/accept', { body: { token, name } }),
   quoteLinkPdf: async (token: string) => (await send('POST', '/v1/quote-links/pdf', { body: { token }, accept: 'application/pdf' })).blob(),
   /** MUT-2217 (MUT-2007): the profile's price list (saved items). */
+  /** MUT-1515..1517 (ADR-743): budgets, behind BUDGET (404 off). */
+  budgets: (profileId: string) => request<Schemas['BudgetList']>('GET', '/v1/budgets', { profileId }),
+  budget: (profileId: string, budgetId: string) => request<Schemas['BudgetWithLines']>('GET', `/v1/budgets/${encodeURIComponent(budgetId)}`, { profileId }),
+  budgetMonth: (profileId: string, budgetId: string, month: string) => request<Schemas['BudgetMonth']>('GET', `/v1/budgets/${encodeURIComponent(budgetId)}/month/${encodeURIComponent(month)}`, { profileId }),
+  budgetGlimpse: (profileId: string, month: string) => request<Schemas['BudgetGlimpse']>('GET', '/v1/budgets/glimpse', { profileId, query: { month } }),
+  budgetSuggestions: (profileId: string, year: number) => request<Schemas['BudgetSuggestions']>('GET', '/v1/budgets/suggestions', { profileId, query: { year } }),
+  budgetQuestionSets: (profileId: string) => request<{ sets: Schemas['BudgetQuestionSet'][] }>('GET', '/v1/budgets/question-sets', { profileId }),
+  createBudget: (profileId: string, body: Schemas['CreateBudgetRequest'], idempotencyKey: string) => request<Schemas['BudgetWithLines']>('POST', '/v1/budgets', { profileId, body, idempotencyKey }),
+  deleteBudget: (profileId: string, budgetId: string) => request<void>('DELETE', `/v1/budgets/${encodeURIComponent(budgetId)}`, { profileId }),
+  approveBudget: (profileId: string, budgetId: string, version: number) => request<Schemas['Budget']>('POST', `/v1/budgets/${encodeURIComponent(budgetId)}/approve`, { profileId, ifMatchVersion: String(version) }),
+  unapproveBudget: (profileId: string, budgetId: string, version: number) => request<Schemas['Budget']>('POST', `/v1/budgets/${encodeURIComponent(budgetId)}/unapprove`, { profileId, ifMatchVersion: String(version) }),
+  addBudgetLines: (profileId: string, budgetId: string, body: Schemas['AddBudgetLinesRequest'], idempotencyKey: string) =>
+    request<{ lines: Schemas['BudgetLine'][] }>('POST', `/v1/budgets/${encodeURIComponent(budgetId)}/lines`, { profileId, body, idempotencyKey }),
+  budgetLine: (profileId: string, lineId: string) => request<Schemas['BudgetLineDetail']>('GET', `/v1/budget-lines/${encodeURIComponent(lineId)}`, { profileId }),
+  updateBudgetLine: (profileId: string, lineId: string, version: number, body: Schemas['BudgetLinePatch']) =>
+    request<Schemas['BudgetLine']>('PATCH', `/v1/budget-lines/${encodeURIComponent(lineId)}`, { profileId, body, ifMatchVersion: String(version) }),
+  removeBudgetLines: (profileId: string, lineIds: string[]) => request<{ lineIds: string[] }>('POST', '/v1/budget-lines/remove', { profileId, body: { lineIds } }),
+  restoreBudgetLines: (profileId: string, lineIds: string[]) => request<{ lines: Schemas['BudgetLine'][] }>('POST', '/v1/budget-lines/restore', { profileId, body: { lineIds } }),
+  fiscalYear: (profileId: string) => request<Schemas['FiscalYearSetting']>('GET', '/v1/profile/fiscal-year', { profileId }),
+  setFiscalYear: (profileId: string, body: Schemas['FiscalYearSetting']) => request<Schemas['FiscalYearSetting']>('PUT', '/v1/profile/fiscal-year', { profileId, body }),
   savedItems: (profileId: string, query: { q?: string; currency?: string; includeArchived?: 'true'; limit?: number } = {}, signal?: AbortSignal) =>
     request<{ items: Schemas['SavedItem'][] }>('GET', '/v1/saved-items', { profileId, query, signal }),
   createSavedItem: (profileId: string, body: Schemas['CreateSavedItemRequest']) => request<Schemas['SavedItem']>('POST', '/v1/saved-items', { profileId, body }),

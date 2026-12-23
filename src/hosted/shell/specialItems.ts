@@ -1,4 +1,5 @@
 import type { HostedProfile } from '../api/client';
+import { BUDGET_FEATURE } from '../pages/budget/budgetRules';
 import { LEDGER_FEATURE } from '../data/ledgerFeature';
 import { isSubmitter, maySeeExpenseGroups } from '../data/roleAccess';
 
@@ -10,18 +11,20 @@ import { isSubmitter, maySeeExpenseGroups } from '../data/roleAccess';
  * address is `/reports`. MUT-1935 (option A): the rows lost their sub-lines, and the Add tiles above them
  * (`quickEntries.ts`) are the entries, the allocation number check among them.
  */
-export type SpecialItemId = 'reports' | 'ledger' | 'exchange' | 'groups';
+export type SpecialItemId = 'reports' | 'budget' | 'ledger' | 'exchange' | 'groups';
 
 export interface SpecialItem {
   id: SpecialItemId;
-  icon: 'insights' | 'ledger' | 'convert' | 'trip';
+  icon: 'insights' | 'budget' | 'ledger' | 'convert' | 'trip';
 }
 
-const SPECIAL_PATH: Record<SpecialItemId, string> = { reports: '/reports', ledger: '/ledger', exchange: '/conversions', groups: '/expenses/groups' };
+const SPECIAL_PATH: Record<SpecialItemId, string> = { reports: '/reports', budget: '/budget', ledger: '/ledger', exchange: '/conversions', groups: '/expenses/groups' };
 
 export function specialItems(profile: Pick<HostedProfile, 'role'>, features: readonly string[] = []): SpecialItem[] {
   // A firm submitter's portal is Expenses only (DR2): no exchange, and Groups total everyone's spending (D6)
   const items: SpecialItem[] = [{ id: 'reports', icon: 'insights' }];
+  // MUT-1518 (ADR-743): budgets, for everyone who reads the profile's money
+  if (!isSubmitter(profile) && features.includes(BUDGET_FEATURE)) items.push({ id: 'budget', icon: 'budget' });
   // MUT-1288: the firm's books are its Bookkeeper's; an owner is never shown them (ADR-564 G3)
   if (profile.role === 'BOOKKEEPER' && features.includes(LEDGER_FEATURE)) items.push({ id: 'ledger', icon: 'ledger' });
   if (!isSubmitter(profile)) items.push({ id: 'exchange', icon: 'convert' });

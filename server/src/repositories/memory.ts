@@ -13,6 +13,8 @@ import { assertExpenseRowWritable, assertExpensePatchWritable } from '../expense
 import { copyChanges, type IssuerIdentityCopy } from '../business-identity/compose.js';
 import { isProofKind } from '../expenses/backing.js';
 import { MemoryOfficeEntries } from './memory-office-entries.js';
+import { memoryBudgets, type BudgetMaps, type BudgetSettingsRecord } from './memory-budgets.js';
+import type { BudgetLineChangeRecord, BudgetLineRecord, BudgetRecord, BudgetRepository } from './ports.js';
 import { MemoryDocumentNotes } from './memory-document-notes.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
 import type { BarmajiyatIdentityRecord, BarmajiyatIdentityRepository } from './ports.js';
@@ -517,8 +519,9 @@ import { pickOffice } from '../accountants/office.js';
  * 45 (MUT-2057, ADR-670): `cheques` gained `returnedOn`, `returnReasonCode`, `returnReasonNote`, `bankFeeMinor`,
  *    `bankFeeCurrency` and `feeExpenseId` (null on every cheque a device holds).
  * 46 (MUT-1456, ADR-475): a new `groupProjects` map, which project each expense group became (empty until projects are on).
+ * 47 (MUT-1515, ADR-743): new `budgets`, `budgetLines`, `budgetLineChanges` and `budgetSettings` maps.
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 46;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 47;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
@@ -567,6 +570,11 @@ export interface LocalSnapshotMaps {
   paymentAccounts: Map<string, PaymentAccountRecord>;
   /** MUT-1443 (format 34): cheques received and paid with, on their payments. */
   cheques: Map<string, ChequeRecord>;
+  /** MUT-1515 (format 47): budgets, their lines, each line's history, and the profile's financial-year start (by organization). */
+  budgets: Map<string, BudgetRecord>;
+  budgetLines: Map<string, BudgetLineRecord>;
+  budgetLineChanges: Map<string, BudgetLineChangeRecord>;
+  budgetSettings: Map<string, BudgetSettingsRecord>;
 }
 
 export interface LocalSnapshot {
@@ -5612,6 +5620,9 @@ export class MemoryLedgerStore implements LedgerStore {
 
   /** MUT-2043: the last reminder per customer (customerId → when, who). */
   private readonly reminded = new Map<string, { organizationId: string; at: Date; userId: string }>();
+  /** MUT-1515 (ADR-743): budgets; the snapshot holds these maps. */
+  private readonly budgetMaps: BudgetMaps = { budgets: new Map(), budgetLines: new Map(), budgetLineChanges: new Map(), budgetSettings: new Map() };
+  readonly budgets: BudgetRepository = memoryBudgets(this.budgetMaps);
   /** MUT-2007: saved items, newest-used first. */
   private readonly savedItemRows = new Map<string, SavedItemRecord>();
   readonly savedItems: SavedItemRepository = {
@@ -10206,7 +10217,10 @@ export class MemoryLedgerStore implements LedgerStore {
       // MUT-308: a firm's bills, their payments and allocations.
       this.billMap, this.billPaymentMap, this.billAllocMap,
       this.contactImportMap,
+      this.budgetMaps.budgets, this.budgetMaps.budgetLines, this.budgetMaps.budgetLineChanges, this.budgetMaps.budgetSettings,
     ];
+    // MUT-1515: a transfer to a deleted profile goes with it (ON DELETE CASCADE).
+    for (const [id, l] of this.budgetMaps.budgetLines) if (l.transferProfileId && deleted.has(l.transferProfileId)) this.budgetMaps.budgetLines.delete(id);
     for (const map of maps) for (const [key, row] of map) if (inDeleted(row)) map.delete(key);
     // MUT-992: the deleted profiles' employees and checklist items (ON DELETE CASCADE); their files went with `files`.
     this.payroll.dropProfiles(deleted);
@@ -10273,6 +10287,16 @@ export class MemoryLedgerStore implements LedgerStore {
     }
     for (const c of this.convs.values()) if (c.createdByUserId === userId) c.createdByUserId = null;
     for (const g of this.expGroups.values()) if (g.createdByUserId === userId) g.createdByUserId = null;
+    // MUT-1515: who approved, prepared, added or changed a budget (plain ids).
+    for (const b of this.budgetMaps.budgets.values()) {
+      if (b.approvedByUserId === userId) b.approvedByUserId = null;
+      if (b.preparedByUserId === userId) b.preparedByUserId = null;
+    }
+    for (const l of this.budgetMaps.budgetLines.values()) {
+      if (l.createdByUserId === userId) l.createdByUserId = null;
+      if (l.changedByUserId === userId) l.changedByUserId = null;
+    }
+    for (const c of this.budgetMaps.budgetLineChanges.values()) if (c.userId === userId) c.userId = null;
     for (const a of this.paymentAccountMap.values()) if (a.createdByUserId === userId) a.createdByUserId = null;
     for (const c of this.chequeMap.values()) if (c.createdByUserId === userId) c.createdByUserId = null;
     for (const i of this.contactImportMap.values()) if (i.createdByUserId === userId) i.createdByUserId = null;
@@ -10919,7 +10943,7 @@ export class MemoryLedgerStore implements LedgerStore {
       custs: m.custs, projs: m.projs, refs: m.refs, rates: m.rates, agrs: m.agrs, insts: m.insts, charges: m.charges, recs: m.recs, supps: m.supps, versions: m.versions,
       pays: m.pays, allocs: liveAllocations(m.allocs), credits: m.credits, counters: m.counters, props: m.props, exps: m.exps, expCats: m.expCats, expReceipts: m.expReceipts,
       convs: m.convs, expGroups: m.expGroups, groupMarks: m.groupMarks, groupProjects: m.groupProjects, vendors: m.vendors, vendorNames: m.vendorNames, refunds: m.refunds,
-      paymentAccounts: m.paymentAccounts, cheques: m.cheques,
+      paymentAccounts: m.paymentAccounts, cheques: m.cheques, budgets: m.budgets, budgetLines: m.budgetLines, budgetLineChanges: m.budgetLineChanges, budgetSettings: m.budgetSettings,
     };
   }
 
@@ -11269,6 +11293,7 @@ export class MemoryLedgerStore implements LedgerStore {
         expGroups: this.expGroups,
         groupMarks: this.groupMarks,
         groupProjects: this.groupProjects,
+        ...this.budgetMaps,
         inbox: this.inbox,
         vendors: this.vendorMap,
         vendorNames: this.vendorNames,
@@ -11317,6 +11342,10 @@ export class MemoryLedgerStore implements LedgerStore {
     replaceMap(this.expGroups, maps.expGroups);
     replaceMap(this.groupMarks, maps.groupMarks);
     replaceMap(this.groupProjects, maps.groupProjects);
+    replaceMap(this.budgetMaps.budgets, maps.budgets);
+    replaceMap(this.budgetMaps.budgetLines, maps.budgetLines);
+    replaceMap(this.budgetMaps.budgetLineChanges, maps.budgetLineChanges);
+    replaceMap(this.budgetMaps.budgetSettings, maps.budgetSettings);
     replaceMap(this.inbox, maps.inbox);
     replaceMap(this.vendorMap, maps.vendors);
     replaceMap(this.vendorNames, maps.vendorNames);

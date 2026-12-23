@@ -1,0 +1,146 @@
+app: portal
+area: budget
+title: Budgets (MUT-1513)
+tier: secondary
+# The portal over the server's own app, in the test process on its in-memory store (qa/support/budgetServer.ts): the
+# figures are the server's. Rounding, permissions per role, limits and the storage are server tests.
+paths:
+  - src/hosted/pages/budget/**
+  - src/hosted/data/budgetQueries.ts
+  - src/hosted/analytics/budgetAnalytics.ts
+  - src/hosted/components/FiscalYearRow.tsx
+  - src/hosted/pages/expenses/ExpenseCategoriesPage.tsx
+  - server/src/budgets/**
+  - server/src/routes/budgets.ts
+features:
+  - id: build-from-history
+    title: "Build the first budget from six months of records"
+    tier: secondary
+    tickets: [MUT-1516, MUT-1518]
+    steps:
+      - "Open ✦ More and press Budget"
+      - "Untick one suggestion and change another"
+      - "Press Add"
+    expect:
+      - "The builder is filled from the last six months, each line in its own currency"
+      - "The draft shows the kept lines with the edited amount"
+  - id: build-from-questions
+    title: "Build a budget by answering questions, with no history"
+    tier: secondary
+    tickets: [MUT-1516, MUT-1518]
+    steps:
+      - "Open Budget on a new business"
+      - "Answer two questions and turn a set off"
+      - "Press Add, then Undo"
+    expect:
+      - "The sets are open and nothing is suggested"
+      - "An answered question stays when its set is off"
+      - "Undo leaves no budget"
+  - id: month
+    title: "The month: spent against planned, in two currencies"
+    tier: secondary
+    tickets: [MUT-1517, MUT-1519]
+    steps:
+      - "Open Budget in March"
+      - "Press USD, then All in ILS"
+      - "Add a line from Not budgeted"
+      - "Press next month"
+    expect:
+      - "Only the line that is over is red, by how much"
+      - "The total in shekels names the rate, its source and day"
+      - "A month ahead shows the budget alone"
+  - id: approve
+    title: "Approve a budget, undo it, and approve again"
+    tier: secondary
+    tickets: [MUT-1515, MUT-1519]
+    steps:
+      - "Press Approve"
+      - "Press Undo"
+      - "Approve again and reload"
+    expect:
+      - "The draft mark leaves, comes back on Undo, and stays gone after the reload"
+  - id: edit-line
+    title: "Change a line of an approved budget from this month, then an earlier month"
+    tier: secondary
+    tickets: [MUT-1515, MUT-1518]
+    steps:
+      - "Change a line’s amount"
+      - "Open it again"
+      - "Press Change earlier months"
+      - "Delete another line and undo"
+    expect:
+      - "Earlier months keep what was approved until they are changed on purpose"
+      - "History says who changed what"
+      - "A deleted line stays in the months before"
+  - id: transfer
+    title: "Plan money between two of my profiles"
+    tier: secondary
+    tickets: [MUT-1515]
+    steps:
+      - "Add a line between your profiles"
+      - "Open the other profile’s budget"
+    expect:
+      - "The line shows on both, to and from"
+      - "It is in no total"
+  - id: accountant-prepares
+    title: "The accountant prepares, the owner is told and approves"
+    tier: secondary
+    tickets: [MUT-1515, MUT-1518]
+    steps:
+      - "As the accountant, build the budget in the client’s book"
+      - "As the owner, open the bell"
+      - "Press Approve"
+    expect:
+      - "The accountant has no Approve"
+      - "The owner has one notice, which opens the draft"
+  - id: read-only
+    title: "An accountant with read access reads the budget and changes nothing"
+    tier: secondary
+    tickets: [MUT-1519]
+    steps:
+      - "Open the client’s book and press Budget"
+      - "Open a line"
+    expect:
+      - "The figures show"
+      - "There is no Add, Save or Delete"
+  - id: starter-limit
+    title: "Starter has 25 lines, then the way to more"
+    tier: secondary
+    tickets: [MUT-1515, MUT-1518]
+    steps:
+      - "Add a 26th line"
+      - "Pick next year"
+    expect:
+      - "The refusal names the limit and offers Solo, and keeps what was typed"
+      - "Next year is on a paid plan"
+  - id: glimpse
+    title: "Expenses by category, read against the approved budget"
+    tier: secondary
+    tickets: [MUT-1519]
+    steps:
+      - "Open Expenses while the budget is a draft"
+      - "Approve it and open By category"
+      - "Press Budget"
+    expect:
+      - "No By category for a draft"
+      - "Each category shows its budget, red only when over"
+      - "The link opens the same month"
+  - id: financial-year
+    title: "Start the financial year in April"
+    tier: secondary
+    tickets: [MUT-1515, MUT-1518]
+    steps:
+      - "Pick April in the profile’s settings"
+      - "Open the budget"
+    expect:
+      - "The draft runs April to March with each amount in its month"
+  - id: personal-arabic
+    title: "Personal, in Arabic: right to left, personal words, one view"
+    tier: secondary
+    tickets: [MUT-1516, MUT-1518]
+    steps:
+      - "Open Budget on Personal in Arabic"
+      - "Answer rent in Arabic digits and add it"
+    expect:
+      - "The personal question sets show"
+      - "The line, the month and the draft mark are in Arabic"

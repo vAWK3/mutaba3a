@@ -526,6 +526,7 @@ const app = createApp({
   categorySetup: config.CATEGORY_SETUP,
   // MUT-2007 (epic MUT-2005): dark unless SAVED_ITEMS.
   savedItems: config.SAVED_ITEMS,
+  budget: config.BUDGET,
   // MUT-2006 (epic MUT-2005): dark unless CUSTOMER_REMINDERS.
   customerReminders: config.CUSTOMER_REMINDERS,
   // MUT-2012: dark unless BUSINESS_PAPERS.

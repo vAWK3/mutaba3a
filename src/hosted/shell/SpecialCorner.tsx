@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Keyb
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { AllocationCheckIcon, ChequeIcon, ConvertIcon, InsightsIcon, ReceiptIcon, SpecialIcon, StatementIcon, TaxInvoiceIcon, TripIcon } from '../../components/icons/generated';
 import { useT } from '../../lib/i18n/core';
-import { GeneralLedgerGlyph, IssueDocumentGlyph } from '../components/DirectionalIcons';
+import { BudgetGlyph, GeneralLedgerGlyph, IssueDocumentGlyph } from '../components/DirectionalIcons';
 import type { HostedProfile } from '../api/client';
 import { trackMoreItemOpened, type MoreItem } from '../analytics/profileSettingsAnalytics';
 import { startQuickEntry, useQuickEntryCompletion } from '../analytics/quickEntryAnalytics';
@@ -27,7 +27,7 @@ import { useQuickEntryFacts } from './useQuickEntryFacts';
 export const SPECIAL_CORNER_ID = 'hp-special';
 export const SPECIAL_MENU_ID = 'hp-special-menu';
 
-const ICONS = { insights: InsightsIcon, ledger: GeneralLedgerGlyph, convert: ConvertIcon, trip: TripIcon } as const;
+const ICONS = { insights: InsightsIcon, budget: BudgetGlyph, ledger: GeneralLedgerGlyph, convert: ConvertIcon, trip: TripIcon } as const;
 
 /** The phone's tile icons (`quick_entry_block.dart`), from the generated set. */
 const ENTRY_ICONS: Record<QuickEntryId, typeof ReceiptIcon> = {
@@ -41,7 +41,7 @@ const ENTRY_ICONS: Record<QuickEntryId, typeof ReceiptIcon> = {
 };
 
 /** The contract's name for each row (`more_item_opened.item`). */
-const EVENT_ITEM: Record<SpecialItemId, MoreItem> = { reports: 'reports', ledger: 'ledger', exchange: 'exchange', groups: 'groups' };
+const EVENT_ITEM: Record<SpecialItemId, MoreItem> = { reports: 'reports', budget: 'budget', ledger: 'ledger', exchange: 'exchange', groups: 'groups' };
 
 /** The Glance's address; a second press on its row returns to the page it was opened from (MUT-448). */
 const GLANCE_PATH = '/reports';

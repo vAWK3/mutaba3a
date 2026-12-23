@@ -1,3 +1,4 @@
+import { officeNameFor } from '../../budgets/office-name.js';
 import { windowStart, profileNameFor, type NotificationContext } from '../context.js';
 import { NOTIFICATION_LIMIT, type NotificationItem, type NotificationTarget } from '../types.js';
 
@@ -15,6 +16,9 @@ const targetOf = (kind: NonNullable<NotificationItem['reminderKind']>, profileId
     // MUT-2012: the profile's business papers (the subject is the paper's kind).
     case 'business_paper_expiring':
       return { type: 'business_papers', ...profile };
+    // MUT-1515: the Budget page (the subject is who prepared it).
+    case 'budget_ready':
+      return { type: 'budget', ...profile };
     case 'quote_accepted': {
       const documentId = acceptedQuoteIdOf(eventKey);
       return { type: 'document', ...profile, ...(documentId ? { documentId } : {}) };
@@ -49,6 +53,19 @@ async function acceptedAccountantName(ctx: NotificationContext, profileId: strin
 }
 
 /**
+ * MUT-1515: who prepared the budget a budget_ready event is about (its key is `budget-ready:<budgetId>`), while it still
+ * waits. Null once it is approved or deleted: the row is left out, as nothing is left to do about it.
+ */
+async function waitingBudget(ctx: NotificationContext, profileId: string, eventKey: string): Promise<{ preparedBy: string | null } | null> {
+  const [prefix, budgetId] = eventKey.split(':');
+  const budget = prefix === 'budget-ready' && budgetId ? await ctx.store.budgets.getById(profileId, budgetId) : null;
+  if (!budget || budget.status !== 'DRAFT' || !budget.preparedByUserId) return null;
+  // Its bookkeeper by name; the accountant by the office's.
+  const member = await ctx.store.memberships.find(budget.preparedByUserId, profileId);
+  return { preparedBy: member ? ((await ctx.store.users.getById(budget.preparedByUserId))?.displayName ?? null) : await officeNameFor(ctx.store, profileId, budget.preparedByUserId) };
+}
+
+/**
  * The reminders the server pushes (ADR-531: receipts_ready, receipts_asked, period_ready, accountant_accepted), from the
  * bell events `EventPush.send` stores. An event whose profile the person can no longer see is left out. `subject` is the
  * period key, or for accountant_accepted the accountant's name (MUT-2084).
@@ -65,6 +82,11 @@ export async function reminderItems(ctx: NotificationContext): Promise<Notificat
       if (r.kind === 'accountant_accepted') {
         subject = r.profileId ? await acceptedAccountantName(ctx, r.profileId, r.eventKey) : null;
         if (subject === null) return null;
+      }
+      if (r.kind === 'budget_ready') {
+        const waiting = r.profileId ? await waitingBudget(ctx, r.profileId, r.eventKey) : null;
+        if (waiting === null) return null;
+        subject = waiting.preparedBy;
       }
       return {
         id: `reminder:${r.id}`,
