@@ -1,6 +1,7 @@
 import { z } from '@hono/zod-openapi';
 import { SUPPORTED_CURRENCIES } from '../../money.js';
 import { IntegrationProviderSchema, IsoDateSchema } from '../../schemas.js';
+import { ENTRY_KINDS } from '../journal.js';
 import { EVENT_TYPES, PARTNER_EVENT_KINDS, RESERVED_EVENT_TYPES } from './types.js';
 
 /** MUT-1290 (ADR-565 d3): what a partner app sends and reads back. */
@@ -51,6 +52,19 @@ export const LedgerEventStatusSchema = LedgerEventReceivedSchema.extend({
   occurredOn: z.string(),
   version: z.number().int().openapi({ description: 'Moves with every status change; the change feed carries it.' }),
   receivedAt: z.string().datetime(),
+  entries: z
+    .array(
+      z
+        .object({
+          number: z.number().int(),
+          entryDate: z.string(),
+          kind: z.enum(ENTRY_KINDS).openapi({ description: 'PARTNER: the event’s own entry. REVERSAL: what undid it once a later event corrected it.' }),
+          lines: z.array(z.object({ accountId: z.string().uuid(), debit: z.string().nullable(), credit: z.string().nullable() }).openapi('LedgerEventEntryLine')),
+        })
+        .openapi('LedgerEventEntry'),
+    )
+    .optional()
+    .openapi({ description: 'In the books’ home currency. Only for a credential that holds `ledger:read` (MUT-2406).' }),
 }).openapi('LedgerEventStatus');
 
 export const LedgerHeldEventListSchema = z

@@ -1,19 +1,15 @@
 import { createRoute, type OpenAPIHono, type z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import type { AppEnv } from '../auth/middleware.js';
-import { todayIn } from '../dates.js';
 import { ApiError } from '../errors.js';
 import type { LedgerActor } from '../general-ledger/access.js';
-import { booksNotOpen } from '../general-ledger/chart.js';
-import { cashReportSource } from '../general-ledger/reader.js';
 import { reportCsv, reportLabel, reportPdf, type ReportLabel, type ReportTable } from '../general-ledger/report-files.js';
-import { accountCard, balanceSheet, periodRange, profitAndLoss, trialBalance, type AmountRow, type CardCursor, type ReportAccount, type ReportDimension } from '../general-ledger/reports.js';
+import { accountCardView, decodeCardCursor, headMoney, reportAccountView, reportSource, trialBalanceView, type ReportHead } from '../general-ledger/report-source.js';
+import { accountCard, balanceSheet, profitAndLoss, trialBalance, type AmountRow, type ReportAccount } from '../general-ledger/reports.js';
 import {
   LedgerAccountCardQuerySchema, LedgerAccountCardSchema, LedgerBalanceSheetSchema, LedgerProfitAndLossQuerySchema, LedgerProfitAndLossSchema, LedgerReportQuerySchema, LedgerTrialBalanceSchema,
 } from '../general-ledger/schemas.js';
-import { readChart } from '../general-ledger/service.js';
 import { shortDate } from '../statements/pdf/model.js';
-import { formatMoney, type Currency } from '../money.js';
 import { parseLimit } from '../pagination.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema } from '../schemas.js';
@@ -24,7 +20,6 @@ export const LEDGER_REPORT_PATHS = [
 ] as const;
 
 const SINCE = ' MUT-1287 (epic MUT-1277). Additive since 1.531.0-mut1287.';
-const DIMENSIONS: Record<string, ReportDimension> = { customer: 'customerId', vendor: 'vendorId', project: 'projectId', paymentAccount: 'paymentAccountId', branch: 'branchKey' };
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 const ERRORS = {
   402: errorResponse('ACCOUNTANT_PLAN_REQUIRED'),
@@ -45,40 +40,17 @@ export interface ReportRouteDeps {
   security: Array<Record<string, string[]>>;
 }
 
-const invalid = (field: string, reason?: string) => new ApiError('VALIDATION_FAILED', 'This report cannot be made as asked', { field, ...(reason ? { reason } : {}) });
-
 export function mountLedgerReports(router: OpenAPIHono<AppEnv>, deps: ReportRouteDeps): void {
   const { store, base, tags, security, request } = deps;
 
-  /** The door, the books, the period and the lines every report starts from. */
+  /** The door, then the books, the period and the lines every report starts from. */
   async function source(c: Context<AppEnv>, query: Query) {
     const who = await deps.actor(c);
-    const { books, accounts } = await readChart(store, who.organization.id);
-    if (!books) throw booksNotOpen();
-    const basis = query.basis ?? 'accrual';
-    const period = query.period ? periodRange(query.period) : null;
-    if (query.period && !period) throw invalid('period');
-    const to = period?.to ?? query.to ?? todayIn(who.organization.timezone, c.get('now')());
-    const from = period?.from ?? query.from ?? `${to.slice(0, 4)}-01-01`;
-    if (from > to) throw invalid('from');
-    if (!query.dimension !== !query.dimensionId) throw invalid('dimensionId');
-    const dimension = query.dimension ? { key: DIMENSIONS[query.dimension]!, value: query.dimensionId! } : undefined;
-    const head = { basis, from, to, homeCurrency: books.homeCurrency };
-    if (basis === 'cash') {
-      if (books.homeCurrency !== 'ILS') throw invalid('basis', 'CASH_ILS_ONLY');
-      if (dimension) throw invalid('dimension', 'CASH_NO_DIMENSION');
-      return { who, head, ...(await cashReportSource(store, who.organization.id, to)) };
-    }
-    const reportAccounts: ReportAccount[] = accounts.map((a) => ({ id: a.id, code: a.code, names: { ar: a.nameAr, en: a.nameEn, he: a.nameHe }, type: a.type, systemRole: a.systemRole }));
-    return { who, head, accounts: reportAccounts, lines: await store.generalLedger.reportLines(who.organization.id, { to, dimension }) };
+    return { who, ...(await reportSource(store, who.organization, c.get('now')(), query)) };
   }
 
-  type Head = Awaited<ReturnType<typeof source>>['head'];
-  const money = (head: Head) => (minor: bigint) => formatMoney({ minor, currency: head.homeCurrency as Currency });
-  const accountView = ({ id, code, names, type }: ReportAccount) => ({ accountId: id, code, names, type });
-
   /** The same report as a file, when asked for one. */
-  async function file(c: Context<AppEnv>, who: LedgerActor, head: Head, query: Query, name: string, table: Pick<ReportTable, 'title' | 'columns' | 'rows'> & { from?: string | null }) {
+  async function file(c: Context<AppEnv>, who: LedgerActor, head: ReportHead, query: Query, name: string, table: Pick<ReportTable, 'title' | 'columns' | 'rows'> & { from?: string | null }) {
     const format = query.format ?? 'json';
     if (format === 'json') return null;
     const language = query.lang ?? 'ar';
@@ -109,9 +81,7 @@ export function mountLedgerReports(router: OpenAPIHono<AppEnv>, deps: ReportRout
       rows: [...rows.map((r) => [r.account.code ?? '', nameIn(r.account, query), r.opening, r.debit, r.credit, r.closing]), ['', reportLabel('total', query.lang ?? 'ar'), totals.opening, totals.debit, totals.credit, totals.closing]],
     });
     if (sent) return sent;
-    const m = money(head);
-    const amounts = (r: { opening: bigint; debit: bigint; credit: bigint; closing: bigint }) => ({ opening: m(r.opening), debit: m(r.debit), credit: m(r.credit), closing: m(r.closing) });
-    return c.json({ ...head, rows: rows.map((r) => ({ ...accountView(r.account), ...amounts(r) })), totals: amounts(totals) }, 200);
+    return c.json(trialBalanceView(head, { rows, totals }), 200);
   }) as never);
 
   router.openapi(route('profit-and-loss', 'Profit and loss', 'Income less expenses in the period. A year close is left out unless asked.', LedgerProfitAndLossQuerySchema, LedgerProfitAndLossSchema), (async (c: Context<AppEnv>) => {
@@ -129,8 +99,8 @@ export function mountLedgerReports(router: OpenAPIHono<AppEnv>, deps: ReportRout
       rows: [...sectionRows('income', report.income), ...sectionRows('expenses', report.expenses), ['', reportLabel('net', language), report.net]],
     });
     if (sent) return sent;
-    const m = money(head);
-    const view = (rows: AmountRow[]) => rows.map((r) => ({ ...accountView(r.account), amount: m(r.amount) }));
+    const m = headMoney(head);
+    const view = (rows: AmountRow[]) => rows.map((r) => ({ ...reportAccountView(r.account), amount: m(r.amount) }));
     return c.json({ ...head, income: view(report.income.rows), expenses: view(report.expenses.rows), totalIncome: m(report.income.total), totalExpenses: m(report.expenses.total), net: m(report.net) }, 200);
   }) as never);
 
@@ -156,8 +126,8 @@ export function mountLedgerReports(router: OpenAPIHono<AppEnv>, deps: ReportRout
       ],
     });
     if (sent) return sent;
-    const m = money(head);
-    const view = (rows: AmountRow[]) => rows.map((r) => ({ ...accountView(r.account), amount: m(r.amount) }));
+    const m = headMoney(head);
+    const view = (rows: AmountRow[]) => rows.map((r) => ({ ...reportAccountView(r.account), amount: m(r.amount) }));
     return c.json(
       { ...asOf, assets: view(report.assets.rows), liabilities: view(report.liabilities.rows), equity: view(report.equity.rows), earnings: m(report.earnings), totalAssets: m(report.assets.total), totalLiabilities: m(report.liabilities.total), totalEquity: m(report.totalEquity) },
       200,
@@ -170,7 +140,7 @@ export function mountLedgerReports(router: OpenAPIHono<AppEnv>, deps: ReportRout
     const account = accounts.find((a) => a.id === query.accountId);
     if (!account) throw new ApiError('NOT_FOUND', 'Account not found');
     const asFile = (query.format ?? 'json') !== 'json';
-    const card = accountCard(lines, account.id, head.from, { limit: asFile ? Number.MAX_SAFE_INTEGER : parseLimit(query.limit), after: !asFile && query.cursor ? decodeCursor(query.cursor) : null });
+    const card = accountCard(lines, account.id, head.from, { limit: asFile ? Number.MAX_SAFE_INTEGER : parseLimit(query.limit), after: !asFile && query.cursor ? decodeCardCursor(query.cursor) : null });
     const language = query.lang ?? 'ar';
     const sent = await file(c, who, head, query, 'account-card', {
       title: 'accountCard',
@@ -182,23 +152,6 @@ export function mountLedgerReports(router: OpenAPIHono<AppEnv>, deps: ReportRout
       ],
     });
     if (sent) return sent;
-    const m = money(head);
-    return c.json(
-      {
-        ...head,
-        account: accountView(account),
-        opening: m(card.opening),
-        closing: m(card.closing),
-        items: card.items.map(({ line, balance }) => ({ entryId: line.entryId, number: line.number, date: line.entryDate, memo: line.memo, source: line.source, debit: m(line.debitMinor), credit: m(line.creditMinor), balance: m(balance) })),
-        nextCursor: card.next ? Buffer.from(`${card.next.entryDate}:${card.next.number}:${card.next.lineNo}`).toString('base64url') : null,
-      },
-      200,
-    );
+    return c.json(accountCardView(head, account, card), 200);
   }) as never);
-}
-
-function decodeCursor(cursor: string): CardCursor {
-  const match = /^(\d{4}-\d{2}-\d{2}):(\d+):(\d+)$/.exec(Buffer.from(cursor, 'base64url').toString());
-  if (!match) throw invalid('cursor');
-  return { entryDate: match[1]!, number: Number(match[2]), lineNo: Number(match[3]) };
 }

@@ -177,7 +177,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.542.0-mut1290
+  version: 1.543.0-mut2406
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -38350,11 +38350,392 @@ components:
             receivedAt:
               type: string
               format: date-time
+            entries:
+              type: array
+              items:
+                $ref: "#/components/schemas/LedgerEventEntry"
+              description: In the books’ home currency. Only for a credential that holds `ledger:read` (MUT-2406).
           required:
             - type
             - occurredOn
             - version
             - receivedAt
+    LedgerEventEntry:
+      type: object
+      properties:
+        number:
+          type: integer
+        entryDate:
+          type: string
+        kind:
+          type: string
+          enum:
+            - SOURCE
+            - REVERSAL
+            - MANUAL
+            - OPENING
+            - YEAR_CLOSE
+            - PARTNER
+          description: "PARTNER: the event’s own entry. REVERSAL: what undid it once a later event corrected it."
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/LedgerEventEntryLine"
+      required:
+        - number
+        - entryDate
+        - kind
+        - lines
+    LedgerEventEntryLine:
+      type: object
+      properties:
+        accountId:
+          type: string
+          format: uuid
+        debit:
+          type: string
+          nullable: true
+        credit:
+          type: string
+          nullable: true
+      required:
+        - accountId
+        - debit
+        - credit
+    PartnerLedgerAccounts:
+      type: object
+      properties:
+        homeCurrency:
+          type: string
+        accounts:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartnerLedgerAccount"
+        mappings:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartnerLedgerMapping"
+          description: "Where the accountant sends this app’s own events: PROVIDER:type:role. A part that is not listed posts to its default account, or is held."
+      required:
+        - homeCurrency
+        - accounts
+        - mappings
+    PartnerLedgerAccount:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        nameAr:
+          type: string
+        nameEn:
+          type: string
+        nameHe:
+          type: string
+        type:
+          type: string
+          enum:
+            - ASSET
+            - LIABILITY
+            - EQUITY
+            - INCOME
+            - EXPENSE
+        parentId:
+          type: string
+          nullable: true
+          format: uuid
+          description: Grouping only; records post to accounts that group nothing.
+        form6111Code:
+          type: string
+          nullable: true
+        systemRole:
+          type: string
+          nullable: true
+          enum:
+            - CUSTOMERS_CONTROL
+            - SUPPLIERS_CONTROL
+            - VAT_OUTPUT
+            - VAT_INPUT
+            - CASH
+            - BANK_DEFAULT
+            - CARD_CLEARING_DEFAULT
+            - CHEQUES_IN_HAND
+            - CHEQUES_ISSUED
+            - WITHHOLDING_RECEIVABLE
+            - INCOME_DEFAULT
+            - INCOME_EXEMPT
+            - EXPENSE_UNCATEGORISED
+            - BAD_DEBTS
+            - FX_DIFFERENCE
+            - ROUNDING
+            - RETAINED_EARNINGS
+            - OPENING_BALANCES
+            - SUSPENSE
+            - null
+        archivedAt:
+          type: string
+          nullable: true
+          format: date-time
+      required:
+        - id
+        - code
+        - nameAr
+        - nameEn
+        - nameHe
+        - type
+        - parentId
+        - form6111Code
+        - systemRole
+        - archivedAt
+    PartnerLedgerMapping:
+      type: object
+      properties:
+        key:
+          type: string
+        accountId:
+          type: string
+          format: uuid
+      required:
+        - key
+        - accountId
+    LedgerTrialBalance:
+      type: object
+      properties:
+        basis:
+          type: string
+          enum:
+            - accrual
+            - cash
+        from:
+          type: string
+          nullable: true
+        to:
+          type: string
+        homeCurrency:
+          type: string
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/LedgerTrialBalanceRow"
+        totals:
+          $ref: "#/components/schemas/LedgerTrialBalanceTotals"
+      required:
+        - basis
+        - from
+        - to
+        - homeCurrency
+        - rows
+        - totals
+    LedgerTrialBalanceRow:
+      type: object
+      properties:
+        accountId:
+          type: string
+          description: The account’s id; on the cash basis, the derived account key.
+        code:
+          type: string
+          nullable: true
+        names:
+          $ref: "#/components/schemas/LedgerReportNames"
+        type:
+          type: string
+          enum:
+            - ASSET
+            - LIABILITY
+            - EQUITY
+            - INCOME
+            - EXPENSE
+        opening:
+          type: string
+        debit:
+          type: string
+        credit:
+          type: string
+        closing:
+          type: string
+      required:
+        - accountId
+        - code
+        - names
+        - type
+        - opening
+        - debit
+        - credit
+        - closing
+    LedgerReportNames:
+      type: object
+      properties:
+        ar:
+          type: string
+        en:
+          type: string
+        he:
+          type: string
+      required:
+        - ar
+        - en
+        - he
+    LedgerTrialBalanceTotals:
+      type: object
+      properties:
+        opening:
+          type: string
+        debit:
+          type: string
+        credit:
+          type: string
+        closing:
+          type: string
+      required:
+        - opening
+        - debit
+        - credit
+        - closing
+    PartnerLedgerAccountCard:
+      allOf:
+        - $ref: "#/components/schemas/LedgerAccountCard"
+        - type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/PartnerLedgerAccountCardLine"
+    LedgerReportAccount:
+      type: object
+      properties:
+        accountId:
+          type: string
+          description: The account’s id; on the cash basis, the derived account key.
+        code:
+          type: string
+          nullable: true
+        names:
+          $ref: "#/components/schemas/LedgerReportNames"
+        type:
+          type: string
+          enum:
+            - ASSET
+            - LIABILITY
+            - EQUITY
+            - INCOME
+            - EXPENSE
+      required:
+        - accountId
+        - code
+        - names
+        - type
+    PartnerLedgerAccountCardLine:
+      type: object
+      properties:
+        entryId:
+          type: string
+        number:
+          type: integer
+        date:
+          type: string
+        source:
+          type: object
+          nullable: true
+          properties:
+            type:
+              type: string
+            id:
+              type: string
+          required:
+            - type
+            - id
+        debit:
+          type: string
+        credit:
+          type: string
+        balance:
+          type: string
+      required:
+        - entryId
+        - number
+        - date
+        - source
+        - debit
+        - credit
+        - balance
+    LedgerAccountCard:
+      type: object
+      properties:
+        basis:
+          type: string
+          enum:
+            - accrual
+            - cash
+        from:
+          type: string
+          nullable: true
+        to:
+          type: string
+        homeCurrency:
+          type: string
+        account:
+          $ref: "#/components/schemas/LedgerReportAccount"
+        opening:
+          type: string
+        closing:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LedgerAccountCardLine"
+        nextCursor:
+          type: string
+          nullable: true
+      required:
+        - basis
+        - from
+        - to
+        - homeCurrency
+        - account
+        - opening
+        - closing
+        - items
+        - nextCursor
+    LedgerAccountCardLine:
+      type: object
+      properties:
+        entryId:
+          type: string
+        number:
+          type: integer
+        date:
+          type: string
+        memo:
+          type: string
+          nullable: true
+        source:
+          type: object
+          nullable: true
+          properties:
+            type:
+              type: string
+            id:
+              type: string
+          required:
+            - type
+            - id
+        debit:
+          type: string
+        credit:
+          type: string
+        balance:
+          type: string
+      required:
+        - entryId
+        - number
+        - date
+        - memo
+        - source
+        - debit
+        - credit
+        - balance
     OperatorSignupReviewList:
       allOf:
         - $ref: "#/components/schemas/SignupReviewList"
@@ -49133,99 +49514,6 @@ components:
         - employeeId
         - paymentAccountId
         - memo
-    LedgerTrialBalance:
-      type: object
-      properties:
-        basis:
-          type: string
-          enum:
-            - accrual
-            - cash
-        from:
-          type: string
-          nullable: true
-        to:
-          type: string
-        homeCurrency:
-          type: string
-        rows:
-          type: array
-          items:
-            $ref: "#/components/schemas/LedgerTrialBalanceRow"
-        totals:
-          $ref: "#/components/schemas/LedgerTrialBalanceTotals"
-      required:
-        - basis
-        - from
-        - to
-        - homeCurrency
-        - rows
-        - totals
-    LedgerTrialBalanceRow:
-      type: object
-      properties:
-        accountId:
-          type: string
-          description: The account’s id; on the cash basis, the derived account key.
-        code:
-          type: string
-          nullable: true
-        names:
-          $ref: "#/components/schemas/LedgerReportNames"
-        type:
-          type: string
-          enum:
-            - ASSET
-            - LIABILITY
-            - EQUITY
-            - INCOME
-            - EXPENSE
-        opening:
-          type: string
-        debit:
-          type: string
-        credit:
-          type: string
-        closing:
-          type: string
-      required:
-        - accountId
-        - code
-        - names
-        - type
-        - opening
-        - debit
-        - credit
-        - closing
-    LedgerReportNames:
-      type: object
-      properties:
-        ar:
-          type: string
-        en:
-          type: string
-        he:
-          type: string
-      required:
-        - ar
-        - en
-        - he
-    LedgerTrialBalanceTotals:
-      type: object
-      properties:
-        opening:
-          type: string
-        debit:
-          type: string
-        credit:
-          type: string
-        closing:
-          type: string
-      required:
-        - opening
-        - debit
-        - credit
-        - closing
     LedgerProfitAndLoss:
       type: object
       properties:
@@ -49341,106 +49629,6 @@ components:
         - totalAssets
         - totalLiabilities
         - totalEquity
-    LedgerAccountCard:
-      type: object
-      properties:
-        basis:
-          type: string
-          enum:
-            - accrual
-            - cash
-        from:
-          type: string
-          nullable: true
-        to:
-          type: string
-        homeCurrency:
-          type: string
-        account:
-          $ref: "#/components/schemas/LedgerReportAccount"
-        opening:
-          type: string
-        closing:
-          type: string
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/LedgerAccountCardLine"
-        nextCursor:
-          type: string
-          nullable: true
-      required:
-        - basis
-        - from
-        - to
-        - homeCurrency
-        - account
-        - opening
-        - closing
-        - items
-        - nextCursor
-    LedgerReportAccount:
-      type: object
-      properties:
-        accountId:
-          type: string
-          description: The account’s id; on the cash basis, the derived account key.
-        code:
-          type: string
-          nullable: true
-        names:
-          $ref: "#/components/schemas/LedgerReportNames"
-        type:
-          type: string
-          enum:
-            - ASSET
-            - LIABILITY
-            - EQUITY
-            - INCOME
-            - EXPENSE
-      required:
-        - accountId
-        - code
-        - names
-        - type
-    LedgerAccountCardLine:
-      type: object
-      properties:
-        entryId:
-          type: string
-        number:
-          type: integer
-        date:
-          type: string
-        memo:
-          type: string
-          nullable: true
-        source:
-          type: object
-          nullable: true
-          properties:
-            type:
-              type: string
-            id:
-              type: string
-          required:
-            - type
-            - id
-        debit:
-          type: string
-        credit:
-          type: string
-        balance:
-          type: string
-      required:
-        - entryId
-        - number
-        - date
-        - memo
-        - source
-        - debit
-        - credit
-        - balance
     LedgerManualEntry:
       type: object
       properties:
@@ -89475,7 +89663,7 @@ paths:
       tags:
         - Partner apps
       summary: What became of a posted business event
-      description: Its status now, by the app’s own event id. Scope `ledger:post`; only events this app posted. MUT-1290 (ADR-565). Since 1.542.0-mut1290.
+      description: Its status now, by the app’s own event id. Scope `ledger:post` or `ledger:read`; only events this app posted. With `ledger:read` it also carries the event’s entries. MUT-1290 (ADR-565). Since 1.542.0-mut1290.
       security:
         - serviceToken: []
         - apiKey: []
@@ -89523,6 +89711,275 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: Not connected to this app, not a business profile, its books are not open, or off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: PARTNER_SERVICE_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/ledger/accounts:
+    get:
+      tags:
+        - Partner apps
+      summary: A connected profile’s chart of accounts
+      description: "Every account, archived ones included, and where this app’s own events post. Scope `ledger:read`: the app’s service token or the profile’s API key. 404 while the profile’s books are not open. MUT-2406. Since 1.543.0-mut2406."
+      security:
+        - serviceToken: []
+        - apiKey: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/IntegrationProvider"
+          required: true
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off)."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A profile the app maps its tenant to.
+          required: true
+          description: The MTB3A profile the app maps its tenant to.
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: A connected profile’s chart of accounts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerLedgerAccounts"
+        "401":
+          description: UNAUTHENTICATED, SERVICE_UNAUTHORIZED, or a key or device token that does not verify
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "INSUFFICIENT_SCOPE; PRINCIPAL_NOT_ACCEPTED: a person’s token"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not connected to this app, not a business profile, its books are not open, or off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: a bad period, or details.reason CASH_ILS_ONLY"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: PARTNER_SERVICE_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/ledger/balances:
+    get:
+      tags:
+        - Partner apps
+      summary: A connected profile’s account balances
+      description: "Opening, debit, credit and closing per account, with totals: the accountant’s trial balance for the same period and basis. Scope `ledger:read`: the app’s service token or the profile’s API key. 404 while the profile’s books are not open. MUT-2406. Since 1.543.0-mut2406."
+      security:
+        - serviceToken: []
+        - apiKey: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/IntegrationProvider"
+          required: true
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off)."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A profile the app maps its tenant to.
+          required: true
+          description: The MTB3A profile the app maps its tenant to.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            description: "2026, 2026-Q4 or 2026-10. Or give from and to. Default: this year to today."
+          required: false
+          description: "2026, 2026-Q4 or 2026-10. Or give from and to. Default: this year to today."
+          name: period
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Calendar date in the organization timezone, YYYY-MM-DD
+          required: false
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+          name: from
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Calendar date in the organization timezone, YYYY-MM-DD
+          required: false
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+          name: to
+          in: query
+        - schema:
+            type: string
+            enum:
+              - accrual
+              - cash
+            description: "Default accrual. Cash is derived from the records (ADR-422): shekel books only, no dimension."
+          required: false
+          description: "Default accrual. Cash is derived from the records (ADR-422): shekel books only, no dimension."
+          name: basis
+          in: query
+      responses:
+        "200":
+          description: A connected profile’s account balances
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerTrialBalance"
+        "401":
+          description: UNAUTHENTICATED, SERVICE_UNAUTHORIZED, or a key or device token that does not verify
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "INSUFFICIENT_SCOPE; PRINCIPAL_NOT_ACCEPTED: a person’s token"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not connected to this app, not a business profile, its books are not open, or off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: a bad period, or details.reason CASH_ILS_ONLY"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: PARTNER_SERVICE_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /partner/v1/{provider}/profiles/{profileId}/ledger/account-card:
+    get:
+      tags:
+        - Partner apps
+      summary: One account’s lines
+      description: "Oldest first, with a running balance; pass `nextCursor` back for the next page. No memo: it is the accountant’s own text. Scope `ledger:read`: the app’s service token or the profile’s API key. 404 while the profile’s books are not open. MUT-2406. Since 1.543.0-mut2406."
+      security:
+        - serviceToken: []
+        - apiKey: []
+      parameters:
+        - schema:
+            $ref: "#/components/schemas/IntegrationProvider"
+          required: true
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off)."
+          name: provider
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: The MTB3A profile the app maps its tenant to.
+          required: true
+          description: The MTB3A profile the app maps its tenant to.
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            description: "2026, 2026-Q4 or 2026-10. Or give from and to. Default: this year to today."
+          required: false
+          description: "2026, 2026-Q4 or 2026-10. Or give from and to. Default: this year to today."
+          name: period
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Calendar date in the organization timezone, YYYY-MM-DD
+          required: false
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+          name: from
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Calendar date in the organization timezone, YYYY-MM-DD
+          required: false
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+          name: to
+          in: query
+        - schema:
+            type: string
+            enum:
+              - accrual
+              - cash
+            description: "Default accrual. Cash is derived from the records (ADR-422): shekel books only, no dimension."
+          required: false
+          description: "Default accrual. Cash is derived from the records (ADR-422): shekel books only, no dimension."
+          name: basis
+          in: query
+        - schema:
+            type: string
+            minLength: 1
+            maxLength: 80
+          required: true
+          name: accountId
+          in: query
+        - schema:
+            type: string
+            maxLength: 200
+          required: false
+          name: cursor
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+          required: false
+          name: limit
+          in: query
+      responses:
+        "200":
+          description: One account’s lines
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerLedgerAccountCard"
+        "401":
+          description: UNAUTHENTICATED, SERVICE_UNAUTHORIZED, or a key or device token that does not verify
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "INSUFFICIENT_SCOPE; PRINCIPAL_NOT_ACCEPTED: a person’s token"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not connected to this app, not a business profile, its books are not open, or off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "VALIDATION_FAILED: a bad period, or details.reason CASH_ILS_ONLY"
           content:
             application/json:
               schema:
