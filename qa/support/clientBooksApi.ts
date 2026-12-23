@@ -5,6 +5,7 @@ import { OFFICE_A, QA_TERMS_VERSION, QA_USER_ID, meBody, office, openSignedInPor
 import { STORAGE } from './portalApi';
 import type { MessagesStub } from './messagesStub';
 import type { ConversationsStub } from './conversationsStub';
+import type { ReviewsStub } from './reviewsStub';
 
 /**
  * MUT-562: an in-memory API for the accountant's side of sharing (MUT-559/560/575's routes): the Client books desk,
@@ -239,6 +240,10 @@ export interface ClientBooksOptions {
   businessProfile?: boolean;
   /** MUT-996 (epic MUT-989): the operator-granted features on /v1/me's `user.features` (`payroll` names the Payroll part and the desk's payslip column). */
   features?: string[];
+  /** MUT-2270 (epic MUT-2250): the review desk (qa/support/reviewsStub.ts); /v1/me then carries `reviewer` and the routes answer. Absent = not a reviewer (404). */
+  reviews?: ReviewsStub;
+  /** MUT-2271: the signed-in person is an operator (`user.operator`), for the console's Reviews tab. */
+  operator?: boolean;
   /** MUT-996: another stub's routes (qa/support/payrollApi.ts) answered before this one's; null = not theirs. */
   extend?: (method: string, path: string, url: URL, body: Record<string, unknown> | null) => { status: number; contentType?: string; body: string } | null;
 }
@@ -300,10 +305,11 @@ export class ClientBooksApi {
     const base = meBody(this.profiles(), language, undefined, undefined, this.roles);
     return {
       ...base,
-      user: { ...base.user, phone: this.ownPhone, ...(this.options.features ? { features: this.options.features } : {}) },
+      user: { ...base.user, phone: this.ownPhone, ...(this.options.features ? { features: this.options.features } : {}), ...(this.options.operator ? { operator: true } : {}) },
       ...(this.office ? { office: { profileId: OFFICE_PROFILE, role: this.office.role } } : this.options.officeSetup ? { office: null } : {}),
       clients: this.clients.map((c) => this.clientRow(c)),
       ...(this.options.conversations ? { accountantUnread: this.options.conversations.unreadByProfile() } : {}),
+      ...(this.options.reviews ? { reviewer: { open: this.options.reviews.openCount() } } : {}),
       ...(this.options.freeBooksUsed ? { clientBooks: { count: 3, freeLimit: 3, cap: this.planActive ? 50 : 3, readable: 3, plan } } : {}),
     };
   }
@@ -405,6 +411,11 @@ export class ClientBooksApi {
     // MUT-2002: accountant client requests (the desk's Invites, the client's accept); 404 while no stub is mounted (ACCOUNTANT_REQUESTS off)
     if (path.startsWith('/v1/clients/requests') || path.startsWith('/v1/clients/invites/') || path.startsWith('/v1/me/accountant-requests') || (this.options.requests && /^\/v1\/profiles\/[\w-]+\/accountants$/.test(path))) {
       return this.options.requests?.answer(method, path, body) ?? error(404, 'NOT_FOUND');
+    }
+    if (key === 'GET /v1/operator/signup-reviews' && this.options.operator) return json({ data: [], nextCursor: null, stepUpUntil: null });
+    // MUT-2270/2271: the review desk; 404 while no stub is mounted (not a reviewer, or the desk off)
+    if (path.startsWith('/v1/reviews') || path.startsWith('/v1/operator/review')) {
+      return this.options.reviews?.answer(method, path, url, body) ?? error(404, 'NOT_FOUND');
     }
     // MUT-1712: accountant-client conversations; 404 while no stub is mounted (ACCOUNTANT_THREADS off)
     if (path.startsWith('/v1/threads') || path.startsWith('/v1/me/accountant-message-blocks') || path === '/v1/clients/threads' || /^\/v1\/clients\/[\w-]+\/threads/.test(path)) {

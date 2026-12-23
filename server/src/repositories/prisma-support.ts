@@ -96,7 +96,8 @@ const toConversation = (row: SupportThread): ConversationThreadRecord => ({
   createdAt: row.createdAt,
   updatedAt: row.updatedAt,
 });
-const conversationWhere = { kind: { not: 'support' } } as const satisfies Prisma.SupportThreadWhereInput;
+/** MUT-2257: a profile's conversations only: never the desk's `support` threads, never the review desk's `review` ones (no profile). */
+const conversationWhere = { kind: { notIn: ['support', 'review'] } } as const satisfies Prisma.SupportThreadWhereInput;
 
 const toReply = (row: SupportSavedReply): SupportSavedReplyRecord => ({ id: row.id, title: row.title, body: (row.body ?? {}) as SupportSavedReplyRecord['body'], createdAt: row.createdAt, updatedAt: row.updatedAt });
 

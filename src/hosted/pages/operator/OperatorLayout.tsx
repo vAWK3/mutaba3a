@@ -5,6 +5,7 @@ import { ErrorIcon } from '../../../components/icons/generated';
 import { SectionTabs } from '../../components/SectionTabs';
 import { useOperatorAccount, useOperatorSignups } from '../../data/operatorQueries';
 import { useSupportAttention } from '../../data/operatorSupportQueries';
+import { useReviewsAttention, useReviewsOn } from '../../reviews/useOperatorReviews';
 import { OperatorStepUpProvider } from '../../operator/OperatorStepUp';
 import { useMe } from '../../session/me';
 import { useSelfServiceDoors } from '../../session/selfServiceDoors';
@@ -24,9 +25,14 @@ export function OperatorLayout({ headingRef, children }: { headingRef: RefObject
   const attention = useSupportAttention();
   // MUT-737 (AC4): with open sign-up nothing waits for review, so Signups is a filter of Accounts, not a tab.
   const openSignup = useSelfServiceDoors().openSignup;
+  // MUT-2271 (epic MUT-2250): the review desk, with how many items wait at Changes asked. The list answers 404 while the
+  // desk's routes are off; the tab shows only when it answers.
+  const reviewsOn = useReviewsOn();
+  const reviewsWaiting = useReviewsAttention(reviewsOn);
   const tabs = [
     ...(openSignup ? [] : [{ to: '/operator/signups', label: waiting ? t('hosted.operator.tabs.signupsCount', { count: waiting }) : t('hosted.operator.tabs.signups') }]),
     { to: '/operator/support', label: attention ? t('hosted.operator.tabs.supportCount', { count: attention }) : t('hosted.operator.tabs.support') },
+    ...(reviewsOn ? [{ to: '/operator/reviews', label: reviewsWaiting ? t('hosted.operator.tabs.reviewsCount', { count: reviewsWaiting }) : t('hosted.operator.tabs.reviews') }] : []),
     { to: '/operator/accounts', label: t('hosted.operator.tabs.accounts') },
     // MUT-735 (ADR-281): who uses what, on which plan.
     { to: '/operator/usage', label: t('hosted.operator.tabs.usage') },

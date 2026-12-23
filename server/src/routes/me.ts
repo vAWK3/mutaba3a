@@ -44,6 +44,7 @@ import { teamRefusal, withOwnerTeamAccess, withOwnerTeamAccessOne } from '../fir
 import { consentStatesOf } from '../consent/view.js';
 import { marketingAskDue } from '../prompts/marketing-email-ask.js';
 import { applyTeamDecision } from '../identity/team-profiles.js';
+import { reviewerOfMe } from './reviews.js';
 
 /** MUT-370 (D9): `buildMe`'s `passkeysAt`: the request's clock where this server offers passkeys, else null. */
 export const passkeysClockOf = (c: Context<AppEnv>): Date | null => (c.get('passkeys') ? c.get('now')() : null);
@@ -659,7 +660,10 @@ export async function buildMeFor(c: Context<AppEnv>, store: LedgerStore, user: U
   const base = await buildMeBase(c, store, user, terms, billingAt);
   const view = c.get('teamProfiles');
   const me = view ? applyTeamDecision(base, await view.decide(user.id, base.profiles.filter((p) => p.type === 'BUSINESS').map((p) => p.id))) : base;
-  return withIdentity(c, store, user, me);
+  const withId = await withIdentity(c, store, user, me);
+  // MUT-2258: the reviewer's open count, only while the review desk is on for him.
+  const reviewer = await reviewerOfMe(c, store, user.id);
+  return reviewer ? { ...withId, reviewer } : withId;
 }
 
 /** MUT-1158: `agentAccess` in Me; typed nullable so a delegated Me (delegatedMe) can leave it out. */

@@ -1,3 +1,40 @@
+## 2026-12-23 - Portal (MUT-2271, epic MUT-2250): Operator › Reviews
+- Why: Basel files and follows review items and keeps the reviewer roster.
+- Changed: `/operator/reviews` (tab with the Changes asked count): items by status with ticket, reviewer and age; the item drawer with versions, decisions (reviewer or meeting), byline once approved, notes, Record meeting answer, New version, Close; New review (title, text, 2–6 options, mtb3a.com link, ticket, files as facts and SHA-256, reviewer), a REVIEW_PERSONAL_DATA refusal shown on its field; reviewers with consented name, title and date, grant by person ID, remove. `operator_review_created {kind}` (contract 2.254.0). No step-up, as the support desk.
+- Files: `src/hosted/pages/operator/{OperatorReviewsPage,OperatorReviewDrawers,OperatorLayout}.tsx`, `src/hosted/reviews/useOperatorReviews.ts`, `src/hosted/router.tsx`, `qa/support/{reviewsStub,clientBooksApi}.ts`.
+- Tests: `src/hosted/pages/operator/__tests__/OperatorReviews.test.tsx`. QA: `portal.review-desk.operator-files-item`, `operator-records-meeting-answer`.
+
+## 2026-12-23 - Portal (MUT-2270, epic MUT-2250, layout B): the reviewer's Reviews, dark
+- Why: the accountant answers or approves in a few taps from his desk.
+- Changed: `/client-books/reviews` for a reviewer with the desk on (others are sent to `/`): Open grouped To confirm · To answer · To approve and History; the item in the pane (`?item=`), the next one after each decision, 6 s Undo; options, Other or text; Confirm or Correct a meeting answer; Approve (first time: name and professional title with the byline preview) or Ask for changes; newer-version and closed banners; offline keeps the draft on the device. Desk pill entry and You › Account › Name on reviewed pages, reviewers only. Portal events `review_list_opened`, `review_desk_item_opened` (To review owns `review_item_opened`), `review_answered`, `review_approved`, `review_changes_asked`, `review_confirmed`, `review_decision_undone` (contract 2.253.0). Copy is the ux.md deck, a draft until approved.
+- Files: `src/hosted/reviews/**`, `src/hosted/pages/client-books/reviews/**`, `src/hosted/pages/client-books/DeskPill.tsx`, `src/hosted/router.tsx`, `src/hosted/data/filters.ts`, `src/hosted/pages/settings/{SettingsPanes.tsx,settingsRows.ts}`, `src/hosted/i18n/*.json`.
+- Tests: `src/hosted/reviews/__tests__/reviewRules.test.ts`, `src/hosted/pages/client-books/reviews/__tests__/ReviewsPage.test.tsx`. QA: `portal.review-desk.*` (reviewer scenarios), `qa/support/reviewsStub.ts`.
+
+## 2026-12-23 - Scripts and website (MUT-2272, epic MUT-2250): file and read reviews from scripts; bylines only from an approval
+- Why: agents put questions to the accountant and read his answers through the API; a help page names him only when our record holds his approval.
+- Changed: `scripts/reviews/{file,answers,pull}.mjs` (+ `lib.mjs`): file a markdown batch (dry run by default, idempotent by ticket and title), print a ticket's answers as a comment body, and append approved help pages to `src/content/help/reviews.json` with the decision, the version hash and the consented name and title. `REVIEW_DECISION_CUTOFF` (2027-01-01 until the API release): an entry from that day without a `decisionId` fails the build. Help pages show "Reviewed by {name, title}, {date}" from such an entry; older entries render as before. First batch: `scripts/reviews/batches/mut-2247.md` (nine questions, he/ar/en). Blog bylines wait for MUT-2022's blog.
+- Files: `scripts/reviews/**`, `src/content/help/{types,reviewRules,catalog}.ts`, `src/pages/landing/help/{HelpArticlePage.tsx,copy.ts}`, `docs/operations/before-release.md`.
+- Tests: `scripts/reviews/__tests__/reviews.test.mjs` (`npm run reviews:test`), `scripts/help-review/__tests__/help-review.test.mjs` (cutoff, byline, failing fixture).
+
+## 2026-12-23 - Server (MUT-2259, epic MUT-2250): the reviewer's daily mail, dark
+- Why: the reviewer should hear about new items once a morning, not per item.
+- Changed: `server/src/reviews/notify.ts` (`planNotice`, `runReviewNotices`) on `/jobs/v1/support/sweep`: 08:00–09:00 Jerusalem, never Saturday, at most one a day, only when something opened since the last mail (new item, new version, meeting answer) or one reminder after 3 days; template `review-open` (he/ar/en, up to 8 titles, link to the first open item with `via=email`), under the accountant-notices mail category (its one-click off). `notice_sent` review event; server event `review_notice_sent {reason, open}` (contract 2.252.0). API 1.557.0-mut2259.
+- Files: `server/src/reviews/{notify,records}.ts`, `server/src/repositories/{memory,prisma}-reviews.ts`, `server/src/auth/store-guard.ts`, `server/src/email/{ports,mail-kinds}.ts`, `server/src/email/templates/{review-copy,copy,look}.ts`, `server/src/routes/support-sweep.ts`, `scripts/mail-preview.ts`.
+- Tests: `server/src/reviews/__tests__/notify.test.ts`.
+
+## 2026-12-23 - Server (MUT-2258, epic MUT-2250, ADR-661): the review desk's API, dark
+- Why: the reviewer, the operator and agents need routes over MUT-2257's rules.
+- Changed: `/v1/reviews` (list, item, decisions, withdraw within 10 s, notes, seen, `me/profile`), `/v1/operator/reviews` and `/admin/v1/reviews` (list, create, get, versions, send, meeting-answer, close, notes, `approved`), `/v1/operator/reviewers` (roster, grant, remove); `/v1/me.reviewer {open}`; errors REVIEW_CLOSED, REVIEW_VERSION_STALE, REVIEW_NOT_MEETING, REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED, REVIEW_PERSONAL_DATA, REVIEW_WITHDRAW_EXPIRED (409). Server events `review_item_created`, `review_decided` (contract 2.251.0). API 1.556.0-mut2258.
+- Files: `server/src/routes/reviews.ts`, `server/src/reviews/schemas.ts`, `server/src/routes/me.ts`, `server/src/app.ts`, `server/src/errors.ts`, `docs/analytics/events.json`.
+- Tests: `server/src/routes/__tests__/routes-reviews.test.ts`. QA: through MUT-2270/2271's scenarios.
+
+## 2026-12-18 - Server (MUT-2257, epic MUT-2250, ADR-661 accepted): the review desk's data, rules and policy, dark
+- Why: tax questions and content for the pilot accountant need a record in our database (who answered or approved which version, when) that agents, tickets and the website can build from. Basel picked option A, layout B and the byline name + professional title + date after consent.
+- Changed: migrations `20261223120000_mut2257_review_desk_kind` (enum `review`, `users.reviewerAt`) and `20261223120100_mut2257_review_desk` (tables `review_items`, `review_versions`, `review_decisions`, `review_events`, `reviewer_profiles`; the support_threads organization CHECK admits `review`; append-only triggers on decisions and events, frozen sent versions; `down.sql` beside it). `server/src/reviews/` (status, hash, personal-data guard, rules, service), `support/kinds/review.ts`, store `reviewDesk` (memory + Postgres), feature `review_desk` (REVIEW_DESK env OR grant, given with the reviewer role), purge catalog entries (review_bypass for nulling ids), store-guard classification, terraform/env `review_desk`.
+- Not built here: routes and OpenAPI (MUT-2258), mail (MUT-2259), scripts and bylines (MUT-2272), file uploads on a version (facts and hash only).
+- Files: `server/prisma/schema.prisma`, the two migrations, `server/src/reviews/**`, `server/src/support/{records.ts,kinds/review.ts,kinds/policy.ts}`, `server/src/repositories/{ports,memory,prisma,memory-reviews,prisma-reviews,prisma-support,prisma-purge-tables}.ts`, `server/src/{features,feature-grants,config,app-shell,app,index}.ts`, `server/src/auth/{middleware,store-guard}.ts`, terraform.
+- Tests: `reviews/__tests__/{personal-data,hash-status,service}.test.ts`, `repositories/__tests__/store-{memory,prisma}-reviews.test.ts` (contract, CHECK, triggers, desk isolation). QA: none (no UI).
+
 ## 2026-12-23: sign-up boxes and connect-approval pages were drawn as the consent drawer
 
 - `.hp-consent` is the consent ask's fixed side drawer; the sign-up boxes (live since 2026-12-22) and the connect-approval and Malafat sign-in pages shared the class. They now use `hp-signup-consents` and `hp-grant`. Guard: `src/hosted/__tests__/consentClass.test.ts`.

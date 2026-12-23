@@ -13,6 +13,7 @@ import type { RankRow } from '../vendors/ranking.js';
 import type { Form101Repository } from '../payroll/form101/repository.js';
 import type { OfficeEntryRepository } from '../office-writes/entries.js';
 import type { SupportRepository } from '../support/records.js';
+import type { ReviewRepository } from '../reviews/records.js';
 import type { BooksCheckWindow } from '../books-check/window.js';
 import type { AccountingExportRepository } from '../accounting-export/records.js';
 import type { BackgroundJobRepository } from '../background/records.js';
@@ -4285,6 +4286,8 @@ export interface LedgerStore {
   mailMeasurement: MailMeasurementRepository;
   /** MUT-1240 (epic MUT-1238, ADR-470): the support desk's threads, messages, saved replies and settings. */
   support: SupportRepository;
+  /** MUT-2257 (ADR-661): the accountant review desk (items on `review` threads, versions, append-only decisions and audit, the reviewer roster). Server only. */
+  reviewDesk: ReviewRepository;
   /** MUT-434: the OAuth authorization server's clients, requests, grants, codes and tokens. */
   oauth: OAuthRepository;
   /** MUT-559 (ADR-245): read-only access an owner gives an accountant to one profile. Never a membership. */
