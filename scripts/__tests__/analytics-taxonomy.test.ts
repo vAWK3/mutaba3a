@@ -488,8 +488,9 @@ const PINNED_VERSIONS: Record<string, string> = {
   // MUT-2423 (epic MUT-2343): brand_logo_changed (action, place, shrunk) on the phone. The phone's fixture must carry the same bytes.
   '2.240.0': 'e6cfe81cfbd524aa143dd4bd665b9f06da4599c2242b2469d01a9d3a975fd065',
   '2.241.0': 'ee27670f87d219481c2490c777651e143cf637133eb849f9d9b6374219047806',
+  '2.242.0': 'e8fdcd12677c23c25c9872389b55c7995e54c73328b6bcd91ca9b7373d019839',
   // MUT-2052 (epic MUT-2048): serverEvents mail_sent, mail_link_clicked (link) and mail_converted (days), each with mail, campaign and feature. The phone's fixture must carry the same bytes.
-  '2.244.0': '34520a6cdffc42e1bc363091f1fd36405a8054fb8af1a6e572fb37813f72dbe4',
+  '2.244.0': '31091fa22c0ab78fa2e71edff6a175bb979e7c8310cdd4d6a7304257e4ea2f5e',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

@@ -1,7 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import type { AppDependencies } from '../app.js';
 import { memoryServerEvents } from '../analytics/server-events.js';
 import { reportPosted } from '../general-ledger/events.js';
-import { openBooks } from '../general-ledger/service.js';
+import { releaseHeldEvents } from '../general-ledger/partner-events/post.js';
+import { addAccount, openBooks, putMapping } from '../general-ledger/service.js';
 import { enableMemoryPosting } from '../repositories/memory-gl-posting.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import { accountantHarness, businessOf, idem, json, person, read, T0, type Loose } from './helpers/accountants.js';
@@ -10,11 +13,11 @@ import { accountantHarness, businessOf, idem, json, person, read, T0, type Loose
  * MUT-1282 AC 5: what the phone and the portal write through the API posts to the books, one test per write path the phone
  * uses; the answers are the same with books and without.
  */
-async function setup(books: boolean) {
+async function setup(books: boolean, over: Partial<AppDependencies> = {}) {
   const store = new MemoryLedgerStore();
   const events = memoryServerEvents();
   enableMemoryPosting(store, { now: () => T0, onPosted: (_id, result) => reportPosted(result, events, { warn: () => {} }) });
-  const h = accountantHarness({ store, cheques: true, supplierCredits: true } as never);
+  const h = accountantHarness({ store, cheques: true, supplierCredits: true, ...over } as never);
   const owner = await person(h);
   const profileId = await businessOf(h, owner);
   if (books) await openBooks(store, (await store.organizations.getById(profileId))!, { at: T0, status: 'ACTIVE' });
@@ -93,5 +96,63 @@ describe('the phone’s writes post (MUT-1282)', () => {
     const [without, withBooks] = [await shape(false), await shape(true)];
     expect(without.answers).toEqual(withBooks.answers);
     expect([without.entries, without.events, withBooks.entries]).toEqual([0, 0, 2]);
+  });
+});
+
+describe('payroll from an HR app beside the salary expense (MUT-1689)', () => {
+  /** The contract's own example, so the page and the API can't drift apart. */
+  const page = readFileSync(new URL('../../../docs/contracts/payroll-posting.md', import.meta.url), 'utf8');
+  const example = JSON.parse(/```json\n([\s\S]*?)```/.exec(page)![1]!);
+  const token = { 'x-service-token': 'mthool-service-token-with-at-least-32-chars' };
+
+  it('counts wages once: the run owes the net pay and the Salaries expense pays it off', async () => {
+    const w = await setup(true, { generalLedger: {}, partnerServiceTokens: { MTHOOL: token['x-service-token'] } });
+    await w.store.integrations.connect({ organizationId: w.profileId, provider: 'MTHOOL', externalTenantId: 'mt-1', displayName: 'HR', connectedByApiKeyId: null, at: T0 });
+    const send = (body: unknown, key: string) => w.h.app.request(`/partner/v1/MTHOOL/profiles/${w.profileId}/ledger/events`, json(body, { ...token, 'idempotency-key': key }));
+
+    const held = await send(example, 'run-2026-12-v1');
+    expect(held.status, await held.clone().text()).toBe(202);
+    const { roles } = await read(held);
+    expect(roles).toEqual(['income_tax_due', 'national_insurance_due', 'net_pay_due', 'pension_due', 'severance_due'].map((r) => `MTHOOL:payroll.run_summary:${r}`));
+
+    const account = (code: string, nameEn: string) => addAccount(w.store, w.profileId, { code, nameAr: nameEn, nameEn, nameHe: nameEn, type: 'LIABILITY' });
+    const [payable, authorities] = [await account('2250', 'Wages payable'), await account('2260', 'Payroll authorities')];
+    const salaries = ((await w.call('GET', '/v1/expense-categories')).items as Array<{ id: string; name: string }>).find((c) => c.name === 'Salaries' || c.name === 'رواتب وأجور')!;
+    for (const key of roles as string[]) await putMapping(w.store, w.profileId, { kind: 'PARTNER_EVENT', key, accountId: key.endsWith(':net_pay_due') ? payable.id : authorities.id, expectedVersion: null });
+    await putMapping(w.store, w.profileId, { kind: 'EXPENSE_CATEGORY', key: salaries.id, accountId: payable.id, expectedVersion: null });
+    expect(await releaseHeldEvents(w.store, w.profileId, T0)).toHaveLength(1);
+
+    const run = { 5400: 2500000n, 5410: 432500n, 1200: 0n };
+    const sums = async () => {
+      const codes = new Map((await w.store.generalLedger.read(w.profileId)).accounts.map((a) => [a.id, a.code]));
+      const out: Record<string, bigint> = {};
+      for (const l of (await w.journal()).flatMap((e) => e.lines)) out[codes.get(l.accountId)!] = (out[codes.get(l.accountId)!] ?? 0n) + l.debitMinor - l.creditMinor;
+      return out;
+    };
+    expect(await sums()).toEqual({ 5400: run[5400], 5410: run[5410], 2250: -1895000n, 2260: -1037500n });
+    await w.post('/v1/expenses', { amount: '18950.00', ...on, categoryId: salaries.id, paidWith: 'BANK' });
+    expect(await sums()).toEqual({ 5400: run[5400], 5410: run[5410], 2250: 0n, 2260: -1037500n, 1200: -1895000n });
+
+    // Sent again, nothing more; corrected, the first run is undone in the same move.
+    expect((await send(example, 'run-2026-12-v1')).status).toBe(202);
+    const raised = { ...example, supersedes: 'run-2026-12-v1', payload: { ...example.payload, grossPayMinor: example.payload.grossPayMinor + 10000, netPayMinor: example.payload.netPayMinor + 10000 } };
+    expect((await send(raised, 'run-2026-12-v2')).status).toBe(201);
+    expect(await sums()).toEqual({ 5400: 2510000n, 5410: run[5410], 2250: -10000n, 2260: -1037500n, 1200: -1895000n });
+  });
+
+  it('takes nothing about a person', async () => {
+    const w = await setup(true, { generalLedger: {}, partnerServiceTokens: { MTHOOL: token['x-service-token'] } });
+    await w.store.integrations.connect({ organizationId: w.profileId, provider: 'MTHOOL', externalTenantId: 'mt-1', displayName: 'HR', connectedByApiKeyId: null, at: T0 });
+    const send = (body: unknown) => w.h.app.request(`/partner/v1/MTHOOL/profiles/${w.profileId}/ledger/events`, json(body, { ...token, ...idem() }));
+    const refused = [
+      { ...example, payload: { ...example.payload, employeeName: 'Rana Haddad' } },
+      { ...example, payload: { ...example.payload, employeeCount: 1 } },
+      { ...example, payload: { ...example.payload, deductions: [{ kind: 'income_tax', amountMinor: 605000, employeeId: '1' }] } },
+      { ...example, reference: { externalId: 'Rana Haddad' } },
+      { ...example, reference: { externalId: 'run-1', label: 'Rana Haddad' } },
+      { ...example, note: 'Rana Haddad' },
+    ];
+    for (const body of refused) expect((await send(body)).status).toBe(422);
+    expect(await w.store.generalLedger.heldPartnerEvents(w.profileId)).toEqual([]);
   });
 });

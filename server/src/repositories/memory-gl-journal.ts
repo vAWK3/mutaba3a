@@ -2,6 +2,7 @@ import { auditLedger, type LedgerFacts } from '../general-ledger/audit.js';
 import { assertBalanced, syncSources, type JournalTx, type SyncOptions, type SyncResult } from '../general-ledger/engine.js';
 import { rateFor } from '../general-ledger/fx.js';
 import type { ManualJournalTx } from '../general-ledger/manual.js';
+import type { PartnerJournalTx, PartnerLedgerEvent } from '../general-ledger/partner-events/records.js';
 import type { ReportFilter, ReportLine } from '../general-ledger/reports.js';
 import type { EntryCursor, EntryFilter, EntryPage, GlEntry, GlEntryView, Posting, SourceRef } from '../general-ledger/journal.js';
 import type { MemoryGeneralLedger, MemoryJournalPort } from './memory-general-ledger.js';
@@ -17,6 +18,8 @@ export class MemoryJournal implements MemoryJournalPort {
   readonly #entries = new Map<string, GlEntry[]>();
 
   readonly #attachments = new Map<string, string[]>();
+  /** MUT-1290: partner events by profile, in the order they came. */
+  readonly #events = new Map<string, PartnerLedgerEvent[]>();
 
   constructor(
     private readonly ledger: MemoryGeneralLedger,
@@ -59,6 +62,39 @@ export class MemoryJournal implements MemoryJournalPort {
     }
   }
 
+  /** MUT-1290: all or nothing, the outbox rows included. */
+  async partner<T>(organizationId: string, work: (tx: PartnerJournalTx) => Promise<T>): Promise<T> {
+    const kept = [...this.#of(organizationId)];
+    const events = this.#events.get(organizationId) ?? [];
+    const staged = [...events];
+    const outbox: Array<Parameters<PartnerJournalTx['announce']>[0]> = [];
+    const find = (match: (e: PartnerLedgerEvent) => boolean) => structuredClone(staged.find(match)) ?? null;
+    try {
+      const result = await work({
+        ...this.#tx(),
+        entry: async (org, id) => this.get(org, id),
+        event: async (_org, provider, eventId) => find((e) => e.provider === provider && e.eventId === eventId),
+        eventById: async (_org, id) => find((e) => e.id === id),
+        successorOf: async (_org, id) => find((e) => e.supersedesId === id),
+        saveEvent: async (event) => {
+          const at = staged.findIndex((e) => e.id === event.id);
+          staged.splice(at < 0 ? staged.length : at, at < 0 ? 0 : 1, structuredClone(event));
+        },
+        announce: async (event) => void outbox.push(event),
+      });
+      this.#events.set(organizationId, staged);
+      for (const event of outbox) this.ledger.facts.announce(event);
+      return result;
+    } catch (error) {
+      this.#entries.set(organizationId, kept);
+      throw error;
+    }
+  }
+
+  heldPartnerEvents(organizationId: string): PartnerLedgerEvent[] {
+    return structuredClone((this.#events.get(organizationId) ?? []).filter((e) => e.status === 'HELD'));
+  }
+
   #of(organizationId: string): GlEntry[] {
     const entries = this.#entries.get(organizationId) ?? [];
     this.#entries.set(organizationId, entries);
@@ -86,6 +122,7 @@ export class MemoryJournal implements MemoryJournalPort {
         entries.push(entry);
         return entry;
       },
+      heldEvents: async (organizationId) => this.heldPartnerEvents(organizationId).length,
       rate: async (from, home, date) => {
         const days = [...this.ledger.facts.fxDaily()];
         const day = nearest([...new Set(days.map((r) => r.date))], date);
@@ -146,6 +183,7 @@ export class MemoryJournal implements MemoryJournalPort {
 
   drop(organizationId: string): void {
     this.#entries.delete(organizationId);
+    this.#events.delete(organizationId);
   }
 }
 

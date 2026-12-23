@@ -7169,6 +7169,15 @@ MUT-1752: `partner-scopes.test.ts` (the exact table; a scope of another app refu
 
 ## The suite's entitlements (MUT-1751)
 `resolve.test.ts` (golden: every tier, state and cover against today's gates; stored rows; next change), `routes-entitlements.test.ts` (who may ask, ETag, versions that move with time, the partner read), `store-contract-entitlements.ts` (memory and Postgres).
+## MUT-2406 partner apps read the books (2026-12-23)
+- Routes (`routes-partner-ledger.test.ts`): balances equal the accountant's trial balance for three periods and both bases; paging; no memo; entries of a corrected event; refused without the scope, across profiles and apps, to a device and a person; no write method answers; 404 while replaying.
+- No QA scenario (API only).
+
+## MUT-1290 partner events into the books (2026-12-23)
+- Store contract (`store-contract-gl-partner-events.ts`, memory and Postgres): one balanced entry per event, replay, another body, four sends at once; a day issued through MTB3A; a settlement clears the Z close's account; refund days; held, partly mapped, released; corrections, also of a held one; closed months; a refusal stores nothing.
+- Routes (`routes-partner-ledger.test.ts`): service token, API key, device and person; another app, another profile, no connection, no books, no scope, ended device; reserved types, a payroll label; the accountant's list and the release on mapping; flag off.
+- No QA scenario (API only).
+
 ## MUT-1286 hand-written journal entries (2026-12-23)
 - `routes-gl-manual.test.ts`: post, replay, reverse once, every refusal, foreign rate, closed month, read-only and owner refused.
 

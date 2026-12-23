@@ -191,3 +191,16 @@ export const LedgerReportQuerySchema = z.object({
 });
 export const LedgerProfitAndLossQuerySchema = LedgerReportQuerySchema.extend({ includeYearClose: z.enum(['true', 'false']).optional() });
 export const LedgerAccountCardQuerySchema = LedgerReportQuerySchema.extend({ accountId: z.string().min(1).max(80), cursor: z.string().max(200).optional(), limit: z.coerce.number().int().min(1).max(200).optional() });
+
+/** MUT-2406: what a partner app reads. The accountant's figures, without anyone's free text. */
+const partnerPeriod = LedgerReportQuerySchema.pick({ period: true, from: true, to: true, basis: true });
+export const PartnerLedgerBalancesQuerySchema = partnerPeriod;
+export const PartnerLedgerCardQuerySchema = partnerPeriod.extend({ accountId: z.string().min(1).max(80), cursor: z.string().max(200).optional(), limit: z.coerce.number().int().min(1).max(200).optional() });
+export const PartnerLedgerAccountsSchema = z
+  .object({
+    homeCurrency: z.string(),
+    accounts: z.array(LedgerAccountSchema.omit({ allowManual: true, version: true }).openapi('PartnerLedgerAccount')),
+    mappings: z.array(z.object({ key: z.string(), accountId: z.string().uuid() }).openapi('PartnerLedgerMapping')).openapi({ description: 'Where the accountant sends this app’s own events: PROVIDER:type:role. A part that is not listed posts to its default account, or is held.' }),
+  })
+  .openapi('PartnerLedgerAccounts');
+export const PartnerLedgerAccountCardSchema = LedgerAccountCardSchema.extend({ items: z.array(LedgerAccountCardSchema.shape.items.element.omit({ memo: true }).openapi('PartnerLedgerAccountCardLine')) }).openapi('PartnerLedgerAccountCard');

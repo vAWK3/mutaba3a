@@ -1293,6 +1293,9 @@ export const STORE_ACCESS: StoreAccess = {
     audit: 'operator',
     manual: 'sessionOnly',
     reportLines: 'sessionOnly',
+    // MUT-1290: the partner door (its own credential checks) and a saved mapping's release, both beneath the guard.
+    partner: 'operator',
+    heldPartnerEvents: 'sessionOnly',
   },
   // MUT-1407 (epic MUT-1400, ADR-474): an accountant's client numbers, notes and ranges. Session only; the routes check the
   // ACTIVE grant (clientReadable) before any call. markIdentitySeen is MUT-1410's.

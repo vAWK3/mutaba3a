@@ -9225,6 +9225,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const file = this.files.get(id);
       return !!file && file.organizationId === organizationId && file.status === 'READY' && !file.deletedAt && !notApiFile(file.kind);
     },
+    announce: (event) => this.partnerEventRows.record(event),
   });
   readonly taxIdentities: MemoryTaxIdentities = new MemoryTaxIdentities({
     vatIdOf: (organizationId) => this.issuerMap.get(organizationId)?.vatId ?? null,

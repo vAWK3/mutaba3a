@@ -18,7 +18,7 @@ export interface LedgerFacts {
   rates: Array<{ ref: SourceRef; date: string; entryId: string | null; reason: 'STALE_RATE' | 'NO_RATE' }>;
   /** A control account that differs from the records' open balances, per original currency. */
   controls: Array<{ account: ControlAccount; currency: string; differenceMinor: bigint }>;
-  /** Partner events waiting to post: 0 until MUT-1290 holds any. */
+  /** MUT-1290: partner events waiting for a mapping. */
   partnerEventsHeld: number;
 }
 
@@ -53,7 +53,7 @@ export async function auditLedger(tx: JournalTx, posting: Posting, organizationI
   const refs = new Map((await posting.reader.refs(organizationId)).map((ref) => [refKey(ref), ref]));
   for (const [key, e] of live) refs.set(key, { type: e.sourceType as SourceType, id: e.sourceId! });
 
-  const facts: LedgerFacts = { outOfSync: [], orphans: [], rates: [], controls: [], partnerEventsHeld: 0 };
+  const facts: LedgerFacts = { outOfSync: [], orphans: [], rates: [], controls: [], partnerEventsHeld: await tx.heldEvents(organizationId) };
   const open = new Map<string, bigint>();
   const add: Add = (account, currency, minor) => void open.set(`${account}|${currency}`, (open.get(`${account}|${currency}`) ?? 0n) + minor);
 

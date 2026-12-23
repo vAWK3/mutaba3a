@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { WALK_IN_NAME } from '../jurisdictions/il/uniform-file/accounts.js';
+import { WALK_IN_NAME } from '../jurisdictions/index.js';
 import type { CustomerRecord } from '../repositories/ports.js';
 
 /**

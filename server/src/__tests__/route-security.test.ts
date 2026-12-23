@@ -806,7 +806,7 @@ const NEVER_DELEGATED_PREFIXES = [
 
 /** MUT-1280: the books' chart and mappings, on a named client (the accountant) and on the selected profile (a Bookkeeper). */
 const LEDGER_OPERATIONS = ['/v1/clients/{profileId}/ledger', '/v1/ledger'].flatMap((base) => [
-  `GET ${base}/books`, `POST ${base}/books`, `GET ${base}/accounts`, `POST ${base}/accounts`, `PATCH ${base}/accounts/{accountId}`,
+  `GET ${base}/held-events`, `GET ${base}/books`, `POST ${base}/books`, `GET ${base}/accounts`, `POST ${base}/accounts`, `PATCH ${base}/accounts/{accountId}`,
   `DELETE ${base}/accounts/{accountId}`, `POST ${base}/accounts/{accountId}/archive`, `GET ${base}/mappings`, `PUT ${base}/mappings/{kind}/{key}`,
   // MUT-1281: the journal.
   `GET ${base}/entries`, `GET ${base}/entries/{entryId}`,

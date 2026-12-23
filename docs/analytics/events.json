@@ -3385,6 +3385,14 @@
         "as": { "type": "enum", "values": ["accountant", "bookkeeper"], "description": "Who took it." }
       }
     },
+    "gl_partner_event_received": {
+      "description": "MUT-1290 (epic MUT-1277, contract 2.242.0): a connected app posted a business event into a profile's books, or one the books held was posted after the accountant mapped it; sent by the API after the write (GENERAL_LEDGER). A repeat of an event already received sends nothing. Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never an amount, a currency, a name or an id.",
+      "properties": {
+        "provider": { "type": "enum", "values": ["malafat", "mthool", "sondok"], "description": "The app." },
+        "type": { "type": "enum", "values": ["pos_daily_close", "pos_cash_over_short", "card_settlement", "payroll_run_summary"], "description": "The kind of event." },
+        "status": { "type": "enum", "values": ["posted", "held", "released"], "description": "Posted at once, held for a mapping, or held earlier and posted now." }
+      }
+    },
     "gl_manual_entry_posted": {
       "description": "MUT-1286 (epic MUT-1277, contract 2.238.0): an accountant or bookkeeper posted or reversed a hand-written journal entry; sent by the API after the write (GENERAL_LEDGER). Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never an amount, a currency, a name, a memo or an id.",
       "properties": {
