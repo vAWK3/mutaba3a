@@ -8,7 +8,7 @@ import { featureOn } from '../feature-grants.js';
 import { decodeCursor, encodeCursor } from '../pagination.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import type { ReviewDecisionRecord, ReviewerProfileRecord, ReviewItemRecord, ReviewItemState, ReviewRefusal, ReviewStatus } from '../reviews/records.js';
-import type { ReviewActor } from '../reviews/rules.js';
+import { contextHostsOf, type ReviewActor } from '../reviews/rules.js';
 import {
   ApprovedReviewListSchema,
   MeetingAnswerSchema,
@@ -194,6 +194,8 @@ export interface ReviewRouteOptions {
   store: LedgerStore;
   /** The unguarded base store (operator and admin routes, the roster). */
   baseStore: LedgerStore;
+  /** The website's origin (WEBSITE_ORIGIN): a context link may only point there. */
+  websiteOrigin?: string | null;
 }
 
 /** Server events (docs/analytics/events.json): codes and counts only, never a title, a text or a name. */
@@ -207,7 +209,8 @@ function emitDecided(c: Context<AppEnv>, d: ReviewDecisionRecord, item: ReviewIt
 export function reviewRoutes(options: ReviewRouteOptions): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
   const reviewerDeps = (c: Context<AppEnv>): ReviewDeps => ({ store: options.store, now: c.get('now') });
-  const baseDeps = (c: Context<AppEnv>): ReviewDeps => ({ store: options.baseStore, now: c.get('now') });
+  const contextHosts = contextHostsOf(options.websiteOrigin);
+  const baseDeps = (c: Context<AppEnv>): ReviewDeps => ({ store: options.baseStore, now: c.get('now'), contextHosts });
 
   /** The signed-in reviewer: 404 unless the desk is on for him and he holds the role. */
   async function reviewer(c: Context<AppEnv>): Promise<string> {
@@ -433,7 +436,7 @@ export function reviewRoutes(options: ReviewRouteOptions): OpenAPIHono<AppEnv> {
         path: base,
         tags,
         summary: 'File a question or a page for review (MUT-2258)',
-        description: 'Refused with 409 REVIEW_PERSONAL_DATA when any text or file name carries an e-mail, phone, Israeli ID, IBAN or card number. `contextUrl` only on https://mtb3a.com. The reviewer is mailed by the daily notice (MUT-2259).',
+        description: 'Refused with 409 REVIEW_PERSONAL_DATA when any text or file name carries an e-mail, phone, Israeli ID, IBAN or card number. `contextUrl` only on the website (WEBSITE_ORIGIN). The reviewer is mailed by the daily notice (MUT-2259).',
         security,
         request: { body: body(NewReviewSchema) },
         responses: { 201: json(OperatorReviewSchema), ...COMMON, ...CONFLICTS, ...(admin ? {} : STEP_UP) },

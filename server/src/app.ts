@@ -1698,7 +1698,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', payMethodRoutes(store));
   // MUT-2258 (ADR-661): the review desk: the reviewer's own (404 unless `review_desk` is on for him and he holds the role),
   // the operator console's (under operatorGate) and the agents' (admin token). Hosted only: the signed-out portal never mounts them.
-  app.route('/', reviewRoutes({ store, baseStore: deps.store }));
+  app.route('/', reviewRoutes({ store, baseStore: deps.store, websiteOrigin: deps.websiteOrigin ?? null }));
   // MUT-2006: customer reminders (CUSTOMER_REMINDERS): drafts, the record, Undo and the history.
   app.route(
     '/',
