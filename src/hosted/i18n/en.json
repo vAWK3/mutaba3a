@@ -1,5 +1,7 @@
 {
   "common": {
+    "walkInCustomer": "Walk-in customer",
+    "back": "Back",
     "dateField": {
       "between": "Between {min} and {max}",
       "onOrAfter": "{min} or later",
@@ -27,6 +29,148 @@
     "loadingSlow": "Still loading…"
   },
   "hosted": {
+    "collections": {
+      "stepsTitle": "Reminder steps",
+      "startSteps": "Remind in steps",
+      "firstStep": "First: {step} · {day}",
+      "stage": {
+        "friendly": "Friendly reminder",
+        "firm": "Firm reminder",
+        "final": "Final reminder",
+        "prelegal": "Pre-legal notice"
+      },
+      "stageOfN": "Step {n} of {total}",
+      "today": "Today",
+      "fromDate": "From {day}",
+      "send": "Send",
+      "remind": "Remind",
+      "open": "Open",
+      "pause": "Pause",
+      "resume": "Resume",
+      "pausedUntil": "Paused until {day}",
+      "pausedR": "Paused · {reason}",
+      "reason": {
+        "PROMISED": "Promised to pay",
+        "DISPUTED": "Disputes the amount",
+        "PAYMENT_PLAN": "Payment plan",
+        "OTHER": "Other"
+      },
+      "stopSteps": "Stop steps for {name}",
+      "allSent": "All steps sent",
+      "stepsAll": "Steps for every customer",
+      "autoStart": "Start automatically for every late customer",
+      "printLetter": "Print letter",
+      "calledInstead": "I called instead",
+      "log": "Contact log",
+      "noLog": "No contact yet",
+      "addContact": "Log contact",
+      "kind": {
+        "phone_call": "Call",
+        "in_person": "Meeting",
+        "letter": "Registered letter"
+      },
+      "channel": {
+        "phone_call": "Call",
+        "in_person": "Meeting",
+        "letter": "Letter",
+        "registered": "Registered letter"
+      },
+      "noPromise": "No promise",
+      "promised": "Promised to pay",
+      "when": "When",
+      "fileTitle": "Collection file",
+      "fileReady": "Ready",
+      "fAgreement": "Signed agreement with the price",
+      "fProof": "Proof of service or delivery",
+      "fAttempts": "Contact attempts",
+      "fWarning": "Pre-legal notice",
+      "ofThree": "{count} of {min}",
+      "sentX": "Sent {day}",
+      "notSent": "Not sent",
+      "readyFrom": "Ready from {day}",
+      "postal": "Registered-mail receipt",
+      "otherPaper": "Other paper",
+      "addPaper": "Add a paper",
+      "attach": "Attach",
+      "dropHere": "Drop a file here or choose one",
+      "download": "Download file",
+      "downloaded": "Downloaded {when}",
+      "fileLang": "File language",
+      "exSummary": "Summary (PDF)",
+      "closeFile": "Close file",
+      "closeAsk": "Close the file? Steps stop for {name}.",
+      "fileClosed": "File closed",
+      "reopen": "Reopen",
+      "filesReady": "Collection file ready",
+      "toSend": "Reminders to send",
+      "toastRec": "Recorded · {stage} · {name}",
+      "toastPaused": "Steps paused for {name}",
+      "toastResumed": "Steps resumed",
+      "toastStopped": "Steps stopped for {name}",
+      "toastLogged": "Contact logged",
+      "toastAttached": "Added to the file",
+      "toastDownloaded": "Collection file downloaded",
+      "toastClosed": "File closed",
+      "toastStarted": "Steps started for {name}",
+      "toastHidden": "Hidden until tomorrow",
+      "hideTillTomorrow": "Hide until tomorrow",
+      "needsConn": "Needs a connection",
+      "lvlReminders": "Reminders only",
+      "lvlEscalate": "Escalate",
+      "lvlHelp": "Reminders only: a friendly reminder, then a firm one. Escalate: after those, a final reminder, then a pre-legal notice.",
+      "customerPage": "Customer page",
+      "contactsN": {
+        "one": "{count} attempt",
+        "other": "{count} attempts"
+      },
+      "missingN": {
+        "one": "{count} missing",
+        "other": "{count} missing"
+      },
+      "afterDays": {
+        "one": "{count} day after the due date",
+        "other": "{count} days after the due date"
+      }
+    },
+      "payMethods": {
+        "done": "Done",
+        "title": "Ways to pay",
+        "info": "Shown on the statement page you send.",
+        "loadErr": "Couldn't load ways to pay.",
+        "saveErr": "Couldn't save. Try again.",
+        "readOnly": "Read only",
+        "none": "None",
+        "addWays": "+ Ways to pay",
+        "kind": {
+          "BANK_TRANSFER": "Bank transfer",
+          "PAY_LINK": "Payment link",
+          "CHEQUE": "Cheque",
+          "CASH": "Cash",
+          "PHONE": "Phone",
+          "OFFICE": "Office"
+        },
+        "addBank": "+ Bank account",
+        "addPhone": "+ Phone",
+        "addAddress": "+ Address",
+        "needsLink": "Needs the link",
+        "urlErr": "A link starting with https://",
+        "payableTo": "Payable to",
+        "hours": "Opening hours",
+        "bankAsk": "Customers will see:",
+        "show": "Show",
+        "fBank": "Bank",
+        "fBranch": "Branch",
+        "fAcc": "Account number",
+        "fHolder": "Account holder",
+        "fIban": "IBAN",
+        "toastOn": "{way} on",
+        "toastOff": "{way} off",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "dflt": "Default",
+        "diff": "Different for this customer",
+        "noneForSend": "No ways to pay in this send"
+      },
       "remind": {
         "action": "Remind",
         "title": "Remind {name}",
@@ -154,6 +298,7 @@
         "openErr": "The file did not open"
       },
       "priceList": {
+        "otherCurrencies": "Other currencies",
         "title": "Price list",
         "noName": "No {language} name",
         "lang": {
@@ -457,6 +602,7 @@
         "all": "No income yet"
       }
     },
+    "showUndocumented": "Show without document",
     "expenseDocuments": {
       "label": "Expense documents",
       "filter": {
@@ -560,6 +706,9 @@
       "reload": "Reload"
     },
     "auth": {
+      "method": { "code": "Email code", "passkey": "Passkey" },
+      "otherWay": "Another way",
+      "changeEmail": "Change",
       "checking": "Checking your session",
       "title": "Sign in",
       "email": "Email",
@@ -600,7 +749,10 @@
       "signOut": "Sign out",
       "signOutFailed": "Couldn't sign out. Check your connection and try again.",
       "changePassword": "Change password",
-      "lostAccess": "You no longer have access to {profile}.",
+      "removedFromTeam": {
+        "title": "You're no longer on {biz}'s team",
+        "switch": "Switch profile"
+      },
       "forgot": "Forgot your password?",
       "create": {
         "lead": "No account?",
@@ -706,6 +858,7 @@
       "rule": "Use {min} to {max} characters.",
       "tooShort": "Use at least {min} characters.",
       "tooLong": "Use {max} characters or fewer.",
+      "common": "Choose a less common password.",
       "submit": "Save and sign in",
       "saving": "Saving…",
       "signingIn": "Signing in…",
@@ -794,6 +947,8 @@
           "personal": "Personal",
           "member": "Member"
         },
+        "noAccess": "No access in MTB3A",
+        "unnamed": "Business profile",
         "firm": "Team"
       },
       "attention": "New reply"
@@ -1235,7 +1390,7 @@
         "deposit": "Cheque {number} deposited",
         "clear": "Cheque cleared",
         "bounce": "Cheque bounced · {amount} owed again",
-        "return": "Cheque returned · Bill open again · {amount}",
+        "return": "Cheque returned · Bill to pay again · {amount}",
         "returnExpense": "Cheque returned · Now a bill · due {date}"
       },
       "saved": {
@@ -1595,6 +1750,18 @@
       "clientInMalafat": "Not listed? Add the client in Malafat.",
       "clientInMalafatReceived": "Not listed? Add the client in Malafat, or leave it empty and link it later."
     },
+    "withholding": {
+      "label": "Withholding tax",
+      "none": "None",
+      "other": "Other",
+      "percent": "Withholding tax percent",
+      "received": "Collected {amount}",
+      "invalid": "Enter a percent above 0 and below 100",
+      "report": {
+        "title": "Withholding tax",
+        "noClient": "No client"
+      }
+    },
     "settle": {
       "record": "Record payment",
       "titleLeft": "Record payment · {amount} left",
@@ -1907,7 +2074,7 @@
       "save": "Save",
       "saved": "Saved",
       "importPending": "Updating from Malafat. Try again in a few minutes.",
-      "readOnly": "Only a partner can edit"
+      "readOnly": "Only an owner can edit"
     },
     "malafat": {
       "label": "A suggestion for law firms and accounting offices",
@@ -2174,7 +2341,8 @@
         "unfiled": "Receipt with no expense",
         "noreceipt": "Expense with no receipt",
         "detail": "Details to fix",
-        "recon": "Statements"
+        "recon": "Statements",
+        "books": "Books"
       },
       "cause": {
         "R10": "No answer",
@@ -2202,7 +2370,12 @@
         "R18": "On the {month} statement · no expense",
         "R19": "Not on its statement",
         "R20": "The statement says {account}",
-        "R21": "Not on the bank statement"
+        "R21": "Not on the bank statement",
+        "R22": "Balance differs · {currency}",
+        "R23": "Books out of date",
+        "R24": "Entry without its record",
+        "R25": "Partner events waiting",
+        "R26": "Check the exchange rate"
       },
       "act": {
         "R17": "Open",
@@ -2226,7 +2399,8 @@
         "R18": "Open statement",
         "R19": "Open statement",
         "R20": "Set to {account}",
-        "R21": "Open"
+        "R21": "Open",
+        "R23": "Update the books"
       },
       "r8": {
         "here": "This profile",
@@ -2256,7 +2430,8 @@
         "saved": "Saved",
         "expenseDeleted": "Expense deleted",
         "receiptDeleted": "Receipt deleted",
-        "removed": "Removed from the group"
+        "removed": "Removed from the group",
+        "R23": "Books updated"
       },
       "changed": "Changed since the check",
       "running": "Checking…",
@@ -2680,7 +2855,7 @@
         "pending": "If your bank asked you to approve it, finish it in Manage billing.",
         "activeMonth": "Billed monthly.",
         "activeYear": "Billed yearly.",
-        "activeTrial": "Cancel any time before then from Manage billing.",
+        "activeTrial": "Cancel any time before then in Billing.",
         "renewsAt": "Renews at {list} on {date}.",
         "pauseScheduled": "Billing restarts on its own on {until}.",
         "paused": "Billing restarts on {date}."
@@ -2824,6 +2999,8 @@
         "lockedNotYours": "Its creator hasn't subscribed. You can still download its records.",
         "drawerNote": "This profile is read-only.",
         "refused": "This profile is read-only now. Subscribe to add or change records.",
+        "refusedPaused": "Paused until {date}.",
+        "newProfileBlockedPaused": "Paused until {date}. No new profiles before then.",
         "newProfileBlocked": "Subscribe to add a profile: your plan has ended.",
         "readOnlyPaused": "Your plan is paused until {date}.",
         "readOnlyEndedTitle": "Your plan has ended",
@@ -2913,6 +3090,7 @@
         "title": "This month",
         "documents": "{used} of {cap} documents",
         "scans": "{used} of {cap} scans",
+        "businesses": "{used} of {cap} businesses",
         "thisMonth": "{usage} this month",
         "resets": "Resets on {date}",
         "documentsLeft": {
@@ -3040,6 +3218,10 @@
           "changed": "Amount updated",
           "chooseBusinesses": "Choose which businesses stay active",
           "failed": "Couldn't change the plan"
+        },
+        "businessesOwned": {
+          "one": "You have {count} business",
+          "other": "You have {count} businesses"
         }
       },
       "accountantTrial": {
@@ -3090,10 +3272,22 @@
       "apps": "Apps"
     },
     "signup": {
+      "ask": {
+        "title": "Don’t miss our news and offers",
+        "news": "New features, once a month",
+        "offers": "Offers on plans",
+        "to": "Marketing emails to {email}",
+        "yes": "Yes, email me",
+        "no": "No thanks",
+        "saveFailed": "Couldn’t save. Turn on Product news in Settings."
+      },
       "title": "Create your account",
       "lead": "Enter your email.",
       "termsLink": "Read the terms",
-      "submit": "Continue",
+      "submit": "Next",
+      "agree": { "terms": "I agree to the Terms of service and Privacy policy", "marketing": "I agree to receive marketing emails", "privacyName": "Privacy policy" },
+      "optional": "optional",
+      "termsRequired": "Tick to agree to the Terms of service and Privacy policy.",
       "sent": {
         "title": "Check your email",
         "body": "We sent a link to {email}. Open it within 24 hours."
@@ -3508,12 +3702,22 @@
       "wants": "wants to connect to your MTB3A account.",
       "trust": {
         "VERIFIED": "This is Claude, by Anthropic.",
-        "LOOPBACK": "This is an app on your own computer, such as Claude Code.",
-        "UNVERIFIED": "We couldn’t verify this app. Allow it only if you started this connection yourself. It will send you back to"
+        "LOOPBACK": "This is an app on your own computer, such as Claude Code."
       },
-      "scope": {
-        "read": "See your profiles, clients, categories, suppliers and expenses",
-        "write": "Add expenses to your inbox or to a profile you choose, after you approve them in the chat"
+      "access": "Access",
+      "choice": {
+        "read": "Can read",
+        "readLine": "Sees your profiles, customers, categories, suppliers and expenses",
+        "write": "Can read and add",
+        "writeLine": "Adds expenses to review"
+      },
+      "unverified": {
+        "title": "Unverified app",
+        "line": "We couldn’t verify this app.",
+        "returnsTo": "Sends you back to {host}",
+        "ask": "Did you start this connection?",
+        "no": "No, cancel",
+        "yes": "Yes, next"
       },
       "allow": "Allow",
       "deny": "Deny",
@@ -3581,6 +3785,7 @@
         "partners": "Partners",
         "pilotEnding": "Pilot ending",
         "moments": "Moments",
+        "mail": "Mail",
         "productNews": "Product news",
         "support": "Messages",
         "supportCount": "Messages · {count}"
@@ -4141,6 +4346,23 @@
         "declined": "Declined",
         "waiting": "Waiting"
       },
+      "mail": {
+        "off": "Tracking is off",
+        "empty": "No mail sent",
+        "mail": {
+          "product-news": "Product news",
+          "weekly-guide": "Weekly guide"
+        },
+        "cols": {
+          "mail": "Mail",
+          "campaign": "Issue",
+          "sent": "Sent",
+          "bounced": "Bounced",
+          "clicked": "Clicked",
+          "converted": "Used the feature",
+          "optedOut": "Unsubscribed"
+        }
+      },
       "productNews": {
         "listLabel": "Issues",
         "empty": "No issues",
@@ -4434,6 +4656,175 @@
         "gone": "This request has ended"
       }
     },
+    "ledgerBooks": {
+      "tab": "Ledger",
+      "reports": {
+        "tb": "Trial balance",
+        "pl": "Profit and loss",
+        "bs": "Balance sheet",
+        "journal": "Journal"
+      },
+      "accounts": "Chart of accounts",
+      "postsTo": "Posts to",
+      "defaultAccount": "Default account",
+      "close": "Close",
+      "card": "Account card",
+      "code": "Code",
+      "account": "Account",
+      "opening": "Opening",
+      "closing": "Closing",
+      "debit": "Debit",
+      "credit": "Credit",
+      "creditSense": "Cr",
+      "balance": "Balance",
+      "amount": "Amount",
+      "total": "Total",
+      "totalOf": "Total: {section}",
+      "result": "Result",
+      "resultForYear": "Result for the year",
+      "basis": "Basis",
+      "accrual": "Accrual",
+      "cash": "Cash",
+      "difference": "Difference",
+      "download": "Download",
+      "newEntry": "New journal entry",
+      "entryTitle": "Journal entry {n}",
+      "number": "No.",
+      "date": "Date",
+      "kind": "Kind",
+      "memo": "Memo",
+      "source": "Source",
+      "postedAt": "Posted",
+      "addLine": "Add line",
+      "ofLine": "{what}, line {n}",
+      "post": "Post",
+      "posted": "Journal entry {n} posted",
+      "open": "Open",
+      "mapped": "Saved",
+      "undo": "Undo",
+      "reverse": "Reverse",
+      "reverseConfirm": "Reverse journal entry {n} on {date}?",
+      "reversedBy": "Reversed by {n}",
+      "reverses": "Reverses {n}",
+      "staleRate": "Exchange rate of {date}",
+      "controlShort": "Records only",
+      "findAccount": "Find an account",
+      "empty": "No journal entries in {period}",
+      "archived": "Archived",
+      "types": {
+        "ASSET": "Assets",
+        "LIABILITY": "Liabilities",
+        "EQUITY": "Equity",
+        "INCOME": "Income",
+        "EXPENSE": "Expenses"
+      },
+      "kinds": {
+        "SOURCE": "From a record",
+        "MANUAL": "Manual",
+        "REVERSAL": "Reversal",
+        "OPENING": "Opening",
+        "YEAR_CLOSE": "Year close",
+        "PARTNER": "Partner app"
+      },
+      "sources": {
+        "receivable": "Income",
+        "receivable_write_off": "Won't be paid",
+        "receivable_credit": "Credit note",
+        "bill": "Supplier bill",
+        "expense": "Expense",
+        "supplier_credit": "Supplier credit",
+        "conversion": "Currency exchange",
+        "payment": "Payment",
+        "receipt_invoice": "Invoice for a payment",
+        "bill_payment": "Bill payment",
+        "refund": "Refund",
+        "cheque": "Cheque",
+        "partner_event": "Partner app",
+        "year_close": "Year close"
+      },
+      "mappingKinds": {
+        "EXPENSE_CATEGORY": "Expense categories",
+        "INCOME_RATE": "Income by VAT rate",
+        "PAYMENT_METHOD": "Payment methods",
+        "PAYMENT_ACCOUNT": "Cards and accounts",
+        "PARTNER_EVENT": "Partner apps"
+      },
+      "methods": {
+        "CASH": "Cash",
+        "BANK": "Bank transfer",
+        "CARD": "Card",
+        "CHEQUE": "Cheque",
+        "OTHER": "Other"
+      },
+      "vatRate": "VAT {rate}%",
+      "rates": {
+        "ZERO": "Zero rate",
+        "EXEMPT": "Exempt"
+      },
+      "salesAt": "Sales, VAT {rate}%",
+      "events": {
+        "pos_daily_close": "Daily close",
+        "pos_cash_over_short": "Cash over or short",
+        "card_settlement": "Card settlement",
+        "payroll_run_summary": "Payroll"
+      },
+      "roles": {
+        "cash": "Cash",
+        "card": "Card",
+        "clearing": "Card clearing",
+        "other_tender": "Other payment",
+        "tips": "Tips",
+        "cash_over_short": "Cash over or short",
+        "sales_zero": "Sales, zero rate",
+        "sales_exempt": "Sales, exempt",
+        "bank": "Bank",
+        "card_fee": "Card fees",
+        "gross_pay": "Gross pay",
+        "net_pay_due": "Net pay due",
+        "income_tax_due": "Income tax due",
+        "employer_national_insurance": "National Insurance, employer",
+        "national_insurance_due": "National Insurance due",
+        "employer_pension": "Pension, employer",
+        "pension_due": "Pension due",
+        "employer_training_fund": "Training fund, employer",
+        "training_fund_due": "Training fund due",
+        "employer_severance": "Severance, employer",
+        "severance_due": "Severance due",
+        "employer_other": "Other, employer",
+        "other_due": "Other due"
+      },
+      "held": {
+        "one": "{count} held event",
+        "other": "{count} held events"
+      },
+      "dryRun": {
+        "one": "{count} record since {month}",
+        "other": "{count} records since {month}"
+      },
+      "dryRunNone": "No records",
+      "heldTitle": "Held events",
+      "heldNone": "No held events",
+      "map": "Map",
+      "notOpen": "Books aren't open",
+      "openBooks": "Open books",
+      "replaying": "{a} of {b}",
+      "canLeave": "You can leave this page",
+      "failed": "The books weren't opened. Try again.",
+      "closeYear": "Close {y}",
+      "openMonths": "Open months: {months}",
+      "toRetained": "to retained earnings",
+      "closedOn": "Closed {date}",
+      "reopen": "Reopen",
+      "reason": "Reason",
+      "noYears": "No years to close",
+      "errors": {
+        "failed": "That didn't go through. Try again.",
+        "monthClosed": "{month} is closed",
+        "beforeBooks": "The books start in {month}",
+        "control": "Control account: posts from the records only",
+        "changed": "This changed meanwhile. Try again."
+      }
+    },
     "clientBooks": {
       "holds": {
         "title": "Held invoices",
@@ -4615,7 +5006,7 @@
         "entries": "Entries",
         "invoices": "Invoices",
         "payroll": "Payroll",
-        "customers": "Customers"
+        "customers": "Customers", "ledger": "Ledger"
       },
       "tabs": {
         "clients": "Clients",
@@ -4933,6 +5324,61 @@
         }
       }
     },
+      "barmajiyat": {
+        "title": "Barmajiyat",
+        "button": "Continue with Barmajiyat",
+        "or": "or with your MTB3A account",
+        "back": "Back to sign in",
+        "submit": "Link",
+        "quiet": {
+          "passkey": "Passkey",
+          "olderPasskey": "Try your older MTB3A passkey",
+          "malafat": "Malafat"
+        },
+        "choice": {
+          "title": "Continue to MTB3A",
+          "start": "Start with MTB3A",
+          "have": "I already have an MTB3A account"
+        },
+        "link": {
+          "title": "Link your MTB3A account",
+          "sendCode": "Send a code",
+          "usePassword": "Use my MTB3A password instead",
+          "email": "MTB3A email",
+          "password": "MTB3A password",
+          "none": "I have no MTB3A account"
+        },
+        "code": {
+          "title": "Enter the code",
+          "label": "Code",
+          "resend": "Send again",
+          "again": "Send again in {seconds}s"
+        },
+        "passkey": {
+          "title": "Add a passkey",
+          "add": "Add a passkey",
+          "later": "Not now"
+        },
+        "passkeys": {
+          "old": "MTB3A (old)",
+          "linked": "linked",
+          "manage": "Manage"
+        },
+        "error": {
+          "cancelled": "Sign-in was cancelled.",
+          "failed": "Barmajiyat sign-in didn’t finish. Try again.",
+          "state_invalid": "This sign-in has expired. Start again.",
+          "unreachable": "Couldn’t reach MTB3A. Check your connection and try again.",
+          "rateLimited": "Too many tries. Try again later.",
+          "wrongPassword": "Wrong password",
+          "alreadyLinked": "This address is already linked",
+          "invalidEmail": "Enter a valid email.",
+          "codeWrong": "Wrong code",
+          "codeExpired": "Code expired",
+          "codeLocked": "Too many wrong codes. Try again later.",
+          "codeCooldown": "A code was just sent. Wait a moment."
+        }
+      },
     "malafatSignIn": {
       "button": "Sign in with Malafat",
       "officeTitle": "Your Malafat office",
@@ -5577,6 +6023,23 @@
       "issueAs": "Issue the {type}",
       "failed": "Something went wrong on our side. Trying again won't issue it twice.",
       "openSetup": "Open the invoicing setup",
+      "currency": {
+        "label": "Currency",
+        "locked": {
+          "income": "Income’s currency",
+          "owed": "Currency of the amount to collect",
+          "original": "Original’s currency",
+          "quote": "Quote’s currency"
+        },
+        "lockedTip": {
+          "income": "A document keeps its income’s currency.",
+          "owed": "A document keeps the currency of the amount to collect.",
+          "original": "A document keeps its original’s currency.",
+          "quote": "A document keeps its quote’s currency."
+        },
+        "offer": "Issue in {code}?",
+        "priceDecimals": "Up to {digits} decimals in {code}."
+      },
       "fx": {
         "currency": "Currency",
         "shekelEquivalent": "Shekel equivalent",
@@ -6023,6 +6486,12 @@
       "attachShort": "Attach",
       "showRow": "Invoice {number}, issued elsewhere, for {client}",
       "removeFailed": "The invoice could not be removed. Try again."
+    },
+    "customerFirst": {
+      "skip": "Skip (private sale)",
+      "privateSale": "Private sale",
+      "addToIncome": "Add the client to the income",
+      "incomeNoClient": "The income is recorded with no client"
     },
     "documentsDue": {
       "title": "To issue",
@@ -6491,6 +6960,7 @@
       }
     },
     "desk": {
+      "marketingAgreed": "Client agreed to marketing emails",
       "add": "Add client",
       "filters": {
         "label": "Show",
@@ -7588,9 +8058,18 @@
         "monthlySummary": "Monthly summary",
         "dailyCheckin": "Daily check-in",
         "pilotEnd": "Pilot ending",
-        "productNews": "Product news"
+        "productNews": "Product news",
+        "marketingEmail": "Marketing email",
+        "weeklyGuide": "Weekly guide"
       },
       "productNewsSub": "Once a month",
+      "weeklyGuideSub": "Sundays",
+      "info": {
+        "marketingEmail": "Product news, offers and the weekly guide. Off stops all three.",
+        "weeklyGuide": "A feature that’s new to you, by mail."
+      },
+      "stopAll": "Stop all marketing mail",
+      "allOff": "All marketing mail is off.",
       "unsubscribed": "Unsubscribed",
       "turnBackOn": "Turn back on",
       "footer": "Stop these emails",
@@ -9015,6 +9494,13 @@
       "none": "—"
     },
     "review": {
+      "agent": {
+        "group": "Expenses from {app}",
+        "confirm": "Confirm",
+        "confirmAll": "Confirm all",
+        "deleteAsk": "Delete this expense?",
+        "confirmed": { "one": "1 expense confirmed", "other": "{count} expenses confirmed" }
+      },
         "title": "To review",
         "tab": "To review",
         "tabCount": "To review · {count}",
@@ -9068,6 +9554,10 @@
         "rows": {
           "one": "{count} row",
           "other": "{count} rows"
+        },
+        "rowsToReview": {
+          "one": "{count} row to review",
+          "other": "{count} rows to review"
         },
         "expires": "Until {date}",
         "action": {
@@ -9259,6 +9749,54 @@
       "prompt": {
         "choose": "Choose one",
         "save": "Save"
+      }
+    },
+    "pageLayout": {
+      "title": "Page and font",
+      "default": "Default",
+      "pageSize": "Page size",
+      "a4": "A4",
+      "letter": "Letter",
+      "margins": "Margins",
+      "top": "Top",
+      "bottom": "Bottom",
+      "right": "Right",
+      "left": "Left",
+      "marginTopA11y": "Top margin, cm",
+      "marginBottomA11y": "Bottom margin, cm",
+      "marginRightA11y": "Right margin, cm",
+      "marginLeftA11y": "Left margin, cm",
+      "cm": "cm",
+      "rangeCm": "From {min} to {max} cm",
+      "range": "From {min} to {max}",
+      "bodyFont": "Body font",
+      "headingFont": "Heading font",
+      "fontSample": "متابعة · מעקב · Invoice 1,250",
+      "textSize": "Text size",
+      "pt": "pt",
+      "lineSpacing": "Line spacing",
+      "headingSize": "Heading size",
+      "reset": "Reset",
+      "resetDone": "Back to default",
+      "undo": "Undo",
+      "save": "Save",
+      "saved": "Saved",
+      "cancel": "Cancel",
+      "readOnly": "Only an owner can edit",
+      "conflict": "Someone else saved changes just now.",
+      "keepMine": "Save mine",
+      "showSaved": "Show saved",
+      "saveFailed": "Couldn’t save.",
+      "previewFailed": "Couldn’t show the preview.",
+      "retry": "Try again",
+      "scale": {
+        "COMPACT": "Compact",
+        "STANDARD": "Standard",
+        "FORMAL": "Formal"
+      },
+      "pages": {
+        "one": "{count} page",
+        "other": "{count} pages"
       }
     },
     "pdfPages": {

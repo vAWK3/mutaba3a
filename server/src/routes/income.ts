@@ -102,6 +102,8 @@ export function incomeRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
           // MUT-339 (S4): kept as when it was logged on the phone, within 48 hours.
           loggedAtOf(body.capturedAt, now),
         );
+        // MUT-1956 (S3b, ADR-705): Skip is remembered, so the private sale waits in To issue and Issue all may issue it.
+        if (body.skipCustomer) await store.payments.markPrivateSale(organization.id, payment.id, now);
         // MUT-1957: what the person is told next, kept in the audit so it answers "what was this person told".
         const next = await nextOf(payment.id);
         await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'income.received', entityType: 'payment', entityId: payment.id, metadata: { ...metadata, nextState: next.state }, requestId: c.get('requestId') });

@@ -61,7 +61,7 @@ export function describeLedgerStoreStatementConfirmContract(name: string, makeSt
   const postedPayments = async (store: LedgerStore, organizationId: string) => (await store.payments.list(organizationId, { status: 'POSTED' }, { limit: 100, cursor: null })).items;
 
   describe(`${name} LedgerStore statement confirm contract (MUT-1135)`, () => {
-    it('MUT-1200: refuses an expense row dated in a closed month with PeriodClosed and writes nothing; income, link and skip rows are never locked', async () => {
+    it('MUT-1200: refuses an expense or income row (MUT-1452) dated in a closed month with PeriodClosed and writes nothing; link and skip rows are never locked', async () => {
       const store = await makeStore();
       const s = await setup(store);
       await store.organizations.setTeam(s.a.id, { enabled: true, ownerUserIds: [s.user.id] }, at(4), { actorId: null, requestId: null });
@@ -78,9 +78,13 @@ export function describeLedgerStoreStatementConfirmContract(name: string, makeSt
       expect((await store.bankStatementReads.get(s.a.id, s.read.id))?.status).not.toBe('CONFIRMED');
       expect(await store.bankStatementReads.priorRowKeys(s.a.id, [hash('a'), hash('b'), hash('c')])).toEqual([]);
 
-      // Income, a link and a skip are never locked, even dated in the closed month.
-      const income = { ...incomeEntry('c', s.customer.id), income: { ...(incomeEntry('c', s.customer.id) as Extract<StatementConfirmEntry, { kind: 'income' }>).income, receivedOn: '2026-09-10' } } as StatementConfirmEntry;
-      const ok = await store.bankStatementReads.confirm(input(s, [income, { kind: 'link', rowKeySha256: hash('d'), expenseId: linked.id }, { kind: 'skip', rowKeySha256: hash('e') }, expenseEntry('a', { occurredOn: '2026-10-03' })]));
+      // MUT-1452: an income row dated in the closed month refuses the whole Confirm too.
+      const incomeOn = (receivedOn: string) => ({ ...incomeEntry('c', s.customer.id), income: { ...(incomeEntry('c', s.customer.id) as Extract<StatementConfirmEntry, { kind: 'income' }>).income, receivedOn } }) as StatementConfirmEntry;
+      await expect(store.bankStatementReads.confirm(input(s, [incomeOn('2026-09-10'), expenseEntry('a', { occurredOn: '2026-10-03' })]))).rejects.toBeInstanceOf(PeriodClosed);
+      expect(await postedPayments(store, s.a.id)).toHaveLength(0);
+
+      // A link and a skip are never locked.
+      const ok = await store.bankStatementReads.confirm(input(s, [incomeOn('2026-10-10'), { kind: 'link', rowKeySha256: hash('d'), expenseId: linked.id }, { kind: 'skip', rowKeySha256: hash('e') }, expenseEntry('a', { occurredOn: '2026-10-03' })]));
       expect(ok.kind).toBe('confirmed');
       expect(await postedPayments(store, s.a.id)).toHaveLength(1);
     });
@@ -103,7 +107,7 @@ export function describeLedgerStoreStatementConfirmContract(name: string, makeSt
       expect(await liveExpenses(store, s.a.id)).toHaveLength(1);
       expect(await store.bankStatementReads.priorRowKeys(s.a.id, [hash('a')])).toEqual([]);
 
-      const confirmed = await store.bankStatementReads.confirm(input(s, [expenseEntry('a'), inB(expenseEntry('b', { occurredOn: '2026-12-03' })), inB(incomeEntry('c', null)), inB({ kind: 'link', rowKeySha256: hash('d'), expenseId: mineInB.id }), inB({ kind: 'skip', rowKeySha256: hash('e') })]));
+      const confirmed = await store.bankStatementReads.confirm(input(s, [expenseEntry('a'), inB(expenseEntry('b', { occurredOn: '2026-12-03' })), inB({ ...incomeEntry('c', null), income: { ...(incomeEntry('c', null) as Extract<StatementConfirmEntry, { kind: 'income' }>).income, receivedOn: '2026-12-03' } } as StatementConfirmEntry), inB({ kind: 'link', rowKeySha256: hash('d'), expenseId: mineInB.id }), inB({ kind: 'skip', rowKeySha256: hash('e') })]));
       if (confirmed.kind !== 'confirmed') throw new Error(confirmed.kind);
       expect(confirmed.confirm.organizationId).toBe(s.a.id);
       expect((await liveExpenses(store, s.a.id)).filter((e) => e.statementConfirmId)).toHaveLength(1);

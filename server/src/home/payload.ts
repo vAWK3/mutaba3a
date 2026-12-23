@@ -2,12 +2,14 @@ import type { HomeContext } from './context.js';
 import { rankHome, type RankedHome } from './rank.js';
 import { homeAccountant, type HomeAccountant } from './sources/accountant.js';
 import { loadStatementSchedule, type StatementScheduleItem } from '../bank-statements/schedule-load.js';
-import { homeCustomers, type HomeCustomer } from './sources/customers.js';
+import { homeCustomers, noTaxIdCards, type HomeCustomer } from './sources/customers.js';
 import { homeDocuments, type HomeDocument } from './sources/documents.js';
 import { homeReceived, type HomeReceived } from './sources/received.js';
 import { businessDetailsCards, toIssueCards } from './sources/issuing.js';
 import { nudgeCards } from './sources/nudges.js';
 import { overdueOwedCards } from './sources/owed.js';
+import { approvalCards, monthNotClosedCards } from './sources/firm.js';
+import { collectionCaseCards, collectionStepsDueCard } from './sources/collections.js';
 import { billCards, booksCheckCards, chequeCards } from './sources/payables.js';
 import { accountantRequestCards, needsReceiptCards, vatPeriodCards } from './sources/period.js';
 import type { HomeCandidate } from './types.js';
@@ -24,10 +26,15 @@ export const NEEDS_YOU_SOURCES: Readonly<Record<string, HomeSource>> = {
   business_details: businessDetailsCards,
   to_issue: toIssueCards,
   overdue_owed: overdueOwedCards,
+  collection_steps_due: collectionStepsDueCard,
+  collection_case_ready: collectionCaseCards,
   needs_receipt: needsReceiptCards,
   cheques: chequeCards,
   bills: billCards,
   books_check: booksCheckCards,
+  expenses_to_approve: approvalCards,
+  month_not_closed: monthNotClosedCards,
+  clients_no_tax_id: noTaxIdCards,
 };
 
 export interface HomePayload {

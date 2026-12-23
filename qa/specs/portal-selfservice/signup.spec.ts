@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { attachScreenshot, expectNoHorizontalOverflow } from '../../support/brand';
 import { plansBody } from '../../support/signupDoor';
-import { reachHome, address, chooseLanguage, expireSignupLinks, mailTo, operatorAccount, outbox, setupLinkIn, signInThroughForm, skipSetupPasskey } from '../../support/selfService';
+import { reachHome, address, chooseLanguage, siteLeads, expireSignupLinks, mailTo, operatorAccount, outbox, setupLinkIn, signInThroughForm, skipSetupPasskey, submitSignup, declineMarketingAsk } from '../../support/selfService';
 import { openYou, youRow } from '../../support/you';
 import { stubTurnstile } from '../../support/turnstile';
 
@@ -18,11 +18,9 @@ const COPY = {
   en: {
     title: 'Create your account',
     email: 'Email',
-    continue: 'Continue',
     sent: 'Check your email',
     finish: 'Finish creating your account',
     password: 'New password',
-    terms: /terms of service/,
     create: 'Create account',
     home: 'Home',
     billing: 'Billing',
@@ -31,11 +29,9 @@ const COPY = {
   ar: {
     title: 'أنشئ حسابك',
     email: 'البريد الإلكتروني',
-    continue: 'متابعة',
     sent: 'تفقّد بريدك الإلكتروني',
     finish: 'أكمل إنشاء حسابك',
     password: 'كلمة المرور الجديدة',
-    terms: /شروط الخدمة/,
     create: 'أنشئ الحساب',
     home: 'الرئيسية',
     billing: 'الاشتراك',
@@ -56,8 +52,8 @@ const CHOICE = {
 async function askForLink(page: Page, email: string, language: Language) {
   await page.goto('/signup');
   await expect(page.getByRole('heading', { level: 1, name: COPY[language].title })).toBeVisible();
-  await page.getByLabel(COPY[language].email).fill(email);
-  await page.getByRole('button', { name: COPY[language].continue }).click();
+  await page.getByLabel(COPY[language].email, { exact: true }).fill(email);
+  await submitSignup(page, language);
   await expect(page.getByRole('heading', { level: 1, name: COPY[language].sent })).toBeVisible();
 }
 
@@ -68,7 +64,6 @@ async function finishSetup(page: Page, email: string, language: Language) {
   await page.getByRole('button', { name: CHOICE[language].business }).click();
   await expect(page.getByRole('heading', { level: 1, name: COPY[language].finish })).toBeVisible();
   await page.getByLabel(COPY[language].password).fill(PASSWORD);
-  await page.getByRole('checkbox', { name: COPY[language].terms }).check();
   await page.getByRole('button', { name: COPY[language].create }).click();
   return mail;
 }
@@ -76,6 +71,7 @@ async function finishSetup(page: Page, email: string, language: Language) {
 /** MUT-619: a new account signed in by /setup is offered a passkey first; these flows press Not now, then the business screen, then Home. */
 async function expectHomeAfterSetup(page: Page, language: Language) {
   await skipSetupPasskey(page, language);
+  await declineMarketingAsk(page, language);
   const c = CHOICE[language];
   await expect(page.getByRole('heading', { level: 1, name: c.yours })).toBeVisible();
   await page.getByLabel(c.name).fill('QA business');
@@ -101,15 +97,15 @@ test.beforeEach(async ({ page }) => {
 
 test('A new person signs up in Arabic and lands signed in on their personal profile', { tag: '@portal-selfservice.signup.create' }, async ({ page, step }) => {
   const arabic = address('create-ar');
-  await step('Open /signup with no language chosen: Arabic, right to left, the terms come with the password', async () => {
+  await step('Open /signup with no language chosen: Arabic, right to left, the terms box beside the address', async () => {
     await page.goto('/signup');
     await expect(page.getByRole('heading', { level: 1, name: COPY.ar.title })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.getByTitle('Turnstile (QA stand-in)')).toBeVisible();
   });
-  await step('Type a new business address and press Continue: "Check your email" names it', async () => {
-    await page.getByLabel(COPY.ar.email).fill(arabic);
-    await page.getByRole('button', { name: COPY.ar.continue }).click();
+  await step('Tick the terms, type a new business address and press Next: "Check your email" names it', async () => {
+    await page.getByLabel(COPY.ar.email, { exact: true }).fill(arabic);
+    await submitSignup(page, 'ar');
     await expect(page.getByRole('heading', { level: 1, name: COPY.ar.sent })).toBeVisible();
     await expect(page.getByText(arabic)).toBeVisible();
   });
@@ -124,9 +120,8 @@ test('A new person signs up in Arabic and lands signed in on their personal prof
     await expect(page.getByRole('heading', { level: 1, name: COPY.ar.finish })).toBeVisible();
     await expect(page.getByLabel('الحساب')).toHaveValue(arabic);
   });
-  await step('Type a password, tick the terms and press Create account; the passkey offer, then the business screen, then Home', async () => {
+  await step('Type a password and press Create account; the passkey offer, then the business screen, then Home', async () => {
     await page.getByLabel(COPY.ar.password).fill(PASSWORD);
-    await page.getByRole('checkbox', { name: COPY.ar.terms }).check();
     await page.getByRole('button', { name: COPY.ar.create }).click();
     await expectHomeAfterSetup(page, 'ar');
   });
@@ -180,7 +175,8 @@ test('A failed or refused check says so, keeps the address, and sends nothing wh
   const email = address('check');
   const signups: string[] = [];
   page.on('request', (request) => {
-    if (request.method() === 'POST' && new URL(request.url()).pathname === '/v1/signups') signups.push(request.url());
+    // MUT-2319: the page probes the current terms version with a throwaway address; only a person's own request counts.
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/v1/signups' && !request.postData()?.includes('terms-probe@')) signups.push(request.url());
   });
   await step('With the check failing, the widget says it couldn’t run, with Try again and the support address', async () => {
     await page.unroute('https://challenges.cloudflare.com/**');
@@ -191,21 +187,27 @@ test('A failed or refused check says so, keeps the address, and sends nothing wh
     await expect(failure.getByRole('button', { name: 'Try again' })).toBeVisible();
     await expect(failure.getByRole('link')).toHaveAttribute('href', /^mailto:/);
   });
-  await step('Press Continue: nothing is sent, and the address stays typed', async () => {
-    await page.getByLabel('Email').fill(email);
-    await page.getByRole('button', { name: 'Continue' }).click();
-    await expect(page.getByLabel('Email')).toHaveValue(email);
+  await step('Tick the terms and press Next: nothing is sent, and the address stays typed', async () => {
+    await page.getByLabel('Email', { exact: true }).fill(email);
+    await submitSignup(page, 'en');
+    await expect(page.getByLabel('Email', { exact: true })).toHaveValue(email);
     expect(signups).toEqual([]);
   });
   await step('With the check passing, the server refuses the token once: "The check didn’t pass", the address kept', async () => {
     await page.unroute('https://challenges.cloudflare.com/**');
     await stubTurnstile(page, 'pass');
-    await page.route('**/v1/signups', (route) => route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ error: { code: 'CHECK_FAILED', message: 'x', details: null, requestId: 'qa' } }) }), { times: 1 });
+    // The page's terms-version probe (MUT-2319) also posts here, with a throwaway address: it goes through; the person's own press is refused once.
+    let refused = false;
+    await page.route('**/v1/signups', (route) => {
+      if (refused || route.request().postData()?.includes('terms-probe@')) return route.fallback();
+      refused = true;
+      return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ error: { code: 'CHECK_FAILED', message: 'x', details: null, requestId: 'qa' } }) });
+    });
     await page.goto('/signup');
-    await page.getByLabel('Email').fill(email);
-    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByLabel('Email', { exact: true }).fill(email);
+    await submitSignup(page, 'en');
     await expect(page.getByRole('alert')).toHaveText("The check didn't pass. Try again.");
-    await expect(page.getByLabel('Email')).toHaveValue(email);
+    await expect(page.getByLabel('Email', { exact: true })).toHaveValue(email);
   });
 });
 
@@ -218,13 +220,13 @@ for (const [id, domain, copy] of [
     const email = address(id, domain);
     await step(`Sign up with an @${domain} address`, async () => {
       await page.goto('/signup');
-      await page.getByLabel('Email').fill(email);
-      await page.getByRole('button', { name: 'Continue' }).click();
+      await page.getByLabel('Email', { exact: true }).fill(email);
+      await submitSignup(page, 'en');
     });
     await step('The field says why, and keeps the address; nothing reaches the outbox', async () => {
       await expect(page.getByText(copy)).toBeVisible();
-      await expect(page.getByLabel('Email')).toHaveValue(email);
-      await expect(page.getByLabel('Email')).toHaveAttribute('aria-invalid', 'true');
+      await expect(page.getByLabel('Email', { exact: true })).toHaveValue(email);
+      await expect(page.getByLabel('Email', { exact: true })).toHaveAttribute('aria-invalid', 'true');
       expect(await outbox(email)).toEqual([]);
     });
   });
@@ -238,10 +240,10 @@ test('Asking again for the same address within a minute says to wait, and keeps 
   });
   await step('Open /signup again and ask for the same address within the minute: wait a minute', async () => {
     await page.goto('/signup');
-    await page.getByLabel('Email').fill(email);
-    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByLabel('Email', { exact: true }).fill(email);
+    await submitSignup(page, 'en');
     await expect(page.getByRole('alert')).toHaveText('Please wait a minute before asking again.');
-    await expect(page.getByLabel('Email')).toHaveValue(email);
+    await expect(page.getByLabel('Email', { exact: true })).toHaveValue(email);
   });
 });
 
@@ -252,7 +254,7 @@ test('While signup is closed, /signup says accounts are by request and sign-in o
     await page.goto('/signup');
     await expect(page.getByRole('heading', { level: 1, name: 'Accounts are by request for now' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Request an account' })).toHaveAttribute('href', /\/hosted$/);
-    await expect(page.getByLabel('Email')).toHaveCount(0);
+    await expect(page.getByLabel('Email', { exact: true })).toHaveCount(0);
   });
   await step('Open sign-in: Forgot your password? shows, Create an account doesn’t', async () => {
     await page.goto('/sign-in');
@@ -309,8 +311,8 @@ test('At 375 px in Arabic, every signup screen fits with nothing scrolling sidew
     expect(check!.x + check!.width).toBeLessThanOrEqual(card!.x + card!.width);
   });
   await step('"Check your email" fits', async () => {
-    await page.getByLabel(COPY.ar.email).fill(email);
-    await page.getByRole('button', { name: COPY.ar.continue }).click();
+    await page.getByLabel(COPY.ar.email, { exact: true }).fill(email);
+    await submitSignup(page, 'ar');
     await expect(page.getByRole('heading', { level: 1, name: COPY.ar.sent })).toBeVisible();
     await expectNoHorizontalOverflow(page, 'check your email at 375 px');
   });
@@ -324,7 +326,6 @@ test('At 375 px in Arabic, every signup screen fits with nothing scrolling sidew
   });
   await step('Home of the new account fits', async () => {
     await page.getByLabel(COPY.ar.password).fill(PASSWORD);
-    await page.getByRole('checkbox', { name: COPY.ar.terms }).check();
     await page.getByRole('button', { name: COPY.ar.create }).click();
     await expectHomeAfterSetup(page, 'ar');
     await expectNoHorizontalOverflow(page, 'Home at 375 px');
@@ -350,9 +351,38 @@ test('The /signup plan picker shows in Hebrew at 375 px, right to left, and pick
     await expectNoHorizontalOverflow(page);
     await attachScreenshot(page, 'signup-plans-he-375');
   });
-  await step('Press Solo: the button says "המשך עם Solo"', async () => {
+  await step('Press Solo: the button says "ממשיכים עם Solo"', async () => {
     await picker.locator('label.hp-signup-plan').filter({ hasText: 'Solo' }).click();
-    await expect(page.getByRole('button', { name: 'המשך עם Solo' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'ממשיכים עם Solo' })).toBeVisible();
     await attachScreenshot(page, 'signup-plans-he-solo');
+  });
+});
+
+test('A sign-up from the VAT tool link (ChatGPT visit) lands on the account as tool vat ar, cookieless (MUT-2266)', { tag: '@portal-selfservice.signup.site-acquisition' }, async ({ page, step }) => {
+  const email = address('mut2266-site');
+  const today = new Date().toISOString().slice(0, 10);
+  const count = (rows: Array<{ value: string; signups: number }>, value: string) => rows.find((r) => r.value === value)?.signups ?? 0;
+  const before = await siteLeads(today);
+  await step('Open the sign-up from the VAT calculator\'s link: the acquisition parameters leave the address at once', async () => {
+    await page.goto('/signup?lang=en&from=tool&tool=vat&site_lang=ar&ref_kind=ai&ai_source=chatgpt');
+    await expect(page.getByRole('heading', { level: 1, name: COPY.en.title })).toBeVisible();
+    expect(new URL(page.url()).search).toBe('');
+    expect((await page.context().cookies()).some((c) => /from|ref_kind|acquisition/i.test(`${c.name}=${c.value}`))).toBe(false);
+  });
+  await step('Ask for the link, open it, choose a business and create the account', async () => {
+    await page.getByLabel(COPY.en.email, { exact: true }).fill(email);
+    await submitSignup(page, 'en');
+    await expect(page.getByRole('heading', { level: 1, name: COPY.en.sent })).toBeVisible();
+    await page.goto(setupLinkIn(await mailTo(email, 'finish-signup')));
+    await page.getByRole('button', { name: CHOICE.en.business }).click();
+    await page.getByLabel(COPY.en.password).fill(PASSWORD);
+    await page.getByRole('button', { name: COPY.en.create }).click();
+    await expectHomeAfterSetup(page, 'en');
+  });
+  await step('The week\'s leads count one more on tool vat ar, and one more from ChatGPT', async () => {
+    const after = await siteLeads(today);
+    expect(after.signups).toBe(before.signups + 1);
+    expect(count(after.pages, 'tool vat ar')).toBe(count(before.pages, 'tool vat ar') + 1);
+    expect(count(after.by.ai_source, 'chatgpt')).toBe(count(before.by.ai_source, 'chatgpt') + 1);
   });
 });

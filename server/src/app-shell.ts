@@ -1,3 +1,7 @@
+import { loggedServerEvents, type ServerEvents } from './analytics/server-events.js';
+import type { PasskeyServiceClient } from './identity/passkey-client.js';
+import type { TeamProfilesView } from './identity/team-profiles.js';
+import { validationDetails } from './auth/common-passwords.js';
 import { PeriodClosed } from './close/period.js';
 import { randomUUID } from 'node:crypto';
 import { OpenAPIHono } from '@hono/zod-openapi';
@@ -20,6 +24,10 @@ export interface ApiShellDependencies {
   billingGate?: boolean;
   /** MUT-370 (D9): whether this server offers passkeys (WEBAUTHN_RP_ID set). Absent = off (the portal's local mode). */
   passkeys?: boolean;
+  /** BAR-77: the passkey service client; absent = none. */
+  passkeyService?: PasskeyServiceClient | null;
+  /** BAR-77: the sink of the API's own analytics events (signed_in, passkey_sign_in_*); absent = a log line. */
+  serverEventSink?: ServerEvents;
   /** MUT-474: a dev server's owned-profile cap (QA_MAX_OWNED_PROFILES). Absent = the product limit. */
   maxOwnedProfiles?: number | undefined;
   /** MUT-559 (ACCOUNTANT_ACCESS): whether /v1/me lists `clients`. Absent = off (the portal's local mode). */
@@ -54,6 +62,8 @@ export interface ApiShellDependencies {
   documentSms?: boolean;
   /** MUT-1489 (REVIEW_INBOX): whether /v1/me names `review_inbox` in features. Absent = off (the portal's local mode). */
   reviewInbox?: boolean;
+  /** MUT-1391 (AGENT_REVIEWS): whether /v1/me names `agent_reviews` in features. Absent = off (the portal's local mode). */
+  agentReviews?: boolean;
   /** MUT-1606 (BUSINESS_DETAILS, ADR-488): the printed account's transfer details and the transfer answer. Absent = off. */
   businessDetails?: boolean;
   /** MUT-1853 (TAX_DETAILS_REQUIRED, ADR-541): a business customer carries its number for tax documents and a business profile's tax identity gates issuing. Absent = off. */
@@ -62,6 +72,12 @@ export interface ApiShellDependencies {
   sectionTools?: boolean;
   /** MUT-2035 (BUSINESS_TERMS, epic MUT-2025, ADR-567): `business_terms` in /v1/me features. Absent = off. */
   businessTerms?: boolean;
+  /** MUT-2305 (CUSTOMER_FIRST_STRICT, ADR-712): the S4 refusal of a receipt with no customer and no Skip. Absent = off. */
+  customerFirstStrict?: boolean;
+  /** MUT-1322 (WITHHOLDING_TAX, ADR-710): `withholding_tax` in /v1/me features; `withholding` input answers 422 while off. Absent = off. */
+  withholdingTax?: boolean;
+  /** BAR-69 (TEAM_PROFILE_LIST): /v1/me's profile list merged with the Team service. Absent = off. */
+  teamProfiles?: TeamProfilesView | null;
   /** MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): `business_home` in /v1/me features and GET /v1/profiles/{id}/home. Absent = off. */
   businessHome?: boolean;
   /** MUT-2088 (ADR-640): statements are on here (BANK_STATEMENTS with OCR and attachments): Home carries the statement schedule. Absent = off. */
@@ -106,12 +122,22 @@ export interface ApiShellDependencies {
   howToPay?: boolean;
   /** MUT-2257 (REVIEW_DESK): the accountant review desk for every reviewer; off, only where the person holds the `review_desk` grant. Absent = off. */
   reviewDesk?: boolean;
+  /** MUT-2322 (COLLECTIONS): Collections, for people with customer reminders on. Absent = off. */
+  collections?: boolean;
+  /** MUT-2314 (ONE_PROFILE, epic MUT-2310, ADR-726): `one_profile` in /v1/me features; the phone keeps one app-wide current profile. Absent = off. */
+  oneProfile?: boolean;
+  /** MUT-1288 (GENERAL_LEDGER): `general_ledger` in /v1/me features, for accountants and bookkeepers. Absent = off. */
+  generalLedger?: boolean;
+  /** MUT-1750 (PARTNER_APPS): apps behind the switch (Sondok) may be connected. Absent = off. */
+  partnerApps?: boolean;
   /** MUT-1662 (WRITE_OFF, ADR-537): Won't be paid; off, the write-off routes answer 404 and /v1/me never names `write_off`. Absent = ON. */
   writeOff?: boolean;
   /** MUT-1481 (PAYMENT_LINES, ADR-534): several payment lines on one issued document; off, more than one is 422 PAYMENT_LINES_OFF. Absent = off. */
   paymentLines?: boolean;
   /** MUT-1615 (DOCUMENT_LOOK_V2): whether /v1/me names `document_look` in features and the letterhead preview answers. Absent = off. */
   documentLook?: boolean;
+  /** MUT-2298 (PAGE_LAYOUT with DOCUMENT_LOOK_V2): the page layout is editable and /v1/me names `page_layout`. Absent = off. */
+  pageLayout?: boolean;
   /** MUT-1711 (ACCOUNTANT_THREADS, ADR-508): /v1/me names `accountant_threads` and carries `accountantUnread`. Absent = off. */
   accountantThreads?: boolean;
   /** MUT-1547 (ACCOUNTANT_OFFICE, ADR-512): an accountant's client records and ranges are read by their office. Absent = off. */
@@ -164,7 +190,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
   const app = new OpenAPIHono<AppEnv>({
     defaultHook: (result, c) => {
       if (!result.success) {
-        const err = new ApiError('VALIDATION_FAILED', 'Request validation failed', result.error.issues);
+        const err = new ApiError('VALIDATION_FAILED', 'Request validation failed', validationDetails(result.error.issues));
         return c.json(err.toEnvelope(c.get('requestId')), err.status);
       }
       return undefined;
@@ -177,6 +203,8 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('now', now);
     c.set('billingGate', deps.billingGate ?? false);
     c.set('passkeys', deps.passkeys ?? false);
+    c.set('passkeyService', deps.passkeyService ?? null);
+    c.set('serverEventSink', deps.serverEventSink ?? loggedServerEvents(logger));
     c.set('twoFactorIssuingGate', deps.twoFactorIssuingGate ?? false);
     c.set('invoicingForAll', deps.invoicingForAll ?? false);
     c.set('agentAccessForAll', deps.agentAccessForAll ?? false);
@@ -205,10 +233,14 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('documentSend', deps.documentSend ?? false);
     c.set('documentSms', deps.documentSms ?? false);
     c.set('reviewInbox', deps.reviewInbox ?? false);
+    c.set('agentReviews', deps.agentReviews ?? false);
     c.set('businessDetails', deps.businessDetails ?? false);
     c.set('taxDetailsRequired', deps.taxDetailsRequired ?? false);
     c.set('sectionTools', deps.sectionTools ?? false);
     c.set('businessTerms', deps.businessTerms ?? false);
+    c.set('withholdingTax', deps.withholdingTax ?? false);
+    c.set('teamProfiles', deps.teamProfiles ?? null);
+    c.set('customerFirstStrict', deps.customerFirstStrict ?? false);
     c.set('businessHome', deps.businessHome ?? false);
     c.set('statements', deps.statements ?? false);
     c.set('issueFirst', deps.issueFirst ?? false);
@@ -231,10 +263,15 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('issuedIqr', deps.issuedIqr ?? false);
     c.set('howToPay', deps.howToPay ?? false);
     c.set('reviewDesk', deps.reviewDesk ?? false);
+    c.set('collections', deps.collections ?? false);
+    c.set('oneProfile', deps.oneProfile ?? false);
+    c.set('generalLedger', deps.generalLedger ?? false);
+    c.set('partnerApps', deps.partnerApps ?? false);
     c.set('writeOff', deps.writeOff ?? true);
     c.set('serverEvents', logger);
     c.set('paymentLines', deps.paymentLines ?? false);
     c.set('documentLook', deps.documentLook ?? false);
+    c.set('pageLayout', deps.pageLayout ?? false);
     c.set('accountantThreads', deps.accountantThreads ?? false);
     c.set('accountantPlan', deps.accountantPlan ?? ACCOUNTANT_PLAN_OFF);
     // MUT-447 (review): a handled failure inside a partial answer is logged and reported like an unhandled one, so it

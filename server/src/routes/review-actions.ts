@@ -13,6 +13,8 @@ import { approvalContextOf, moveInvoiceToReceipt } from './income-invoices.js';
 import { formatMoney, type Currency } from '../money.js';
 import { ownsProfile } from '../personal-profile.js';
 import { approveReceipt } from '../receipts/approve-core.js';
+import { confirmAgentExpensePatch } from '../expenses/approval.js';
+import { AGENT_EXPENSE_PREFIX } from '../review/sources/agent-expenses.js';
 import type { ExpenseReceiptRecord, IncomeInvoiceRecord, LedgerStore } from '../repositories/ports.js';
 import { LockConflict } from '../repositories/memory.js';
 import { sourceOfId } from '../review/merge.js';
@@ -188,7 +190,9 @@ export function reviewActionRoutes(store: LedgerStore, rawStore: LedgerStore, op
         amount: formatMoney({ minor: BigInt(s.totalMinor!.value), currency }),
         currency,
         vendor: s.vendorName!.value,
-        ...(s.categoryId?.value ? { categoryId: s.categoryId.value } : {}),
+        // MUT-970: what the person filled in wins over what was read.
+        ...(receipt.draft?.categoryId ? { categoryId: receipt.draft.categoryId } : s.categoryId?.value ? { categoryId: s.categoryId.value } : {}),
+        ...(receipt.draft?.customerId ? { customerId: receipt.draft.customerId } : {}),
       };
       try {
         const done = await approveReceipt({ store, organization, userId: user.id, requestId: c.get('requestId'), now, receiptId: receipt.id, body: body as never, pair: null });
@@ -224,8 +228,34 @@ export function reviewActionRoutes(store: LedgerStore, rawStore: LedgerStore, op
       if (result.status !== 'approved') return refused('REVIEW_ITEM_REFUSED', { code: result.reason ?? 'REFUSED', ...(result.details ?? {}) });
       return { id: item.id, status: 'confirmed', reason: null, entry: result.entry ? { kind: result.entry.kind === 'OWED' ? 'OWED' : 'RECEIVED', id: result.entry.id } : null };
     }
+    if (found.source.prefix === AGENT_EXPENSE_PREFIX) return confirmAgentExpense(c, item, found.uuid, refused);
     // Statements, unsorted entries and batches open their own review: a person chooses rows, a profile or a client there.
     return refused('REVIEW_ITEM_OPENS_ONLY', { why: found.source.prefix });
+  }
+
+  /**
+   * MUT-2236 (ADR-708, D5): Confirm on an expense an agent added. Only its own person, in their own session: a delegated
+   * call (Malafat acting as the person) is refused, an MCP token never reaches this route (PERSON only), and another
+   * member's id answers NOT_FOUND. The row enters the books as it is; the person's approval rule applies from here.
+   */
+  async function confirmAgentExpense(c: Context<AppEnv>, item: Confirm, expenseId: string, refused: (reason: NonNullable<ConfirmResult['reason']>, details?: Record<string, unknown>) => ConfirmResult): Promise<ConfirmResult> {
+    const { organization, user, via } = sessionAuth(c);
+    if (via) return refused('REVIEW_ITEM_REFUSED', { code: 'PERSON_ONLY' });
+    const expense = await store.expenses.getById(organization.id, expenseId);
+    if (!expense || expense.createdByUserId !== user.id) return refused('NOT_FOUND');
+    const now = c.get('now')();
+    const patch = expense.version === item.version ? await confirmAgentExpensePatch(store, expense, organization, user.id) : null;
+    if (!patch) return refused('REVIEW_ITEM_CHANGED', { currentVersion: expense.version });
+    try {
+      const result = await store.expenses.update(organization.id, expense.id, item.version, patch, now);
+      if (result.kind === 'not_found') return refused('NOT_FOUND');
+      if (result.kind === 'stale') return refused('REVIEW_ITEM_CHANGED', { currentVersion: result.record.version });
+    } catch (err) {
+      if (err instanceof ApiError) return refused('REVIEW_ITEM_REFUSED', { code: err.code, ...(err.details ? { reason: (err.details as { reason?: unknown }).reason } : {}) });
+      throw err;
+    }
+    await store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action: 'expense.review_confirmed', entityType: 'expense', entityId: expense.id, metadata: { approval: patch.approval ?? null, captureSource: expense.captureSource ?? null }, requestId: c.get('requestId') });
+    return { id: item.id, status: 'confirmed', reason: null, entry: { kind: 'EXPENSE', id: expense.id } };
   }
 
   app.openapi(
@@ -234,7 +264,7 @@ export function reviewActionRoutes(store: LedgerStore, rawStore: LedgerStore, op
       path: '/v1/review/confirm',
       tags: TAG,
       summary: 'Confirm clean To-review items together, each through its own approval',
-      description: `At most ${MAX_REVIEW_CONFIRMS} items \`{id, version}\`. Each is its own transaction and answers on its own: a receipt is approved into an expense from what it read; an invoice copy is approved the way its suggestion says (add, attach or settle) with no choice left to make. A row whose \`missing\` is not empty is refused REVIEW_ITEM_INCOMPLETE (\`details.missing\`); a stale version REVIEW_ITEM_CHANGED; statements, unsorted entries, batches and copies that need a choice REVIEW_ITEM_OPENS_ONLY. The same Idempotency-Key answers the same.`,
+      description: `At most ${MAX_REVIEW_CONFIRMS} items \`{id, version}\`. Each is its own transaction and answers on its own: a receipt is approved into an expense from what it read; an expense an agent added (MUT-2236) enters the books as it is, for its own person only and never on a delegated call; an invoice copy is approved the way its suggestion says (add, attach or settle) with no choice left to make. A row whose \`missing\` is not empty is refused REVIEW_ITEM_INCOMPLETE (\`details.missing\`); a stale version REVIEW_ITEM_CHANGED; statements, unsorted entries, batches and copies that need a choice REVIEW_ITEM_OPENS_ONLY. The same Idempotency-Key answers the same.`,
       security: PERSON,
       middleware: [requireScope('expenses:write'), idempotent(store, 'review.confirm')] as const,
       request: { headers: IdempotencyHeaderSchema, body: jsonBody(ReviewConfirmRequestSchema) },

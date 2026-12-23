@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>BAR-38: Sign in with Barmajiyat, wireframes (desktop and phone)</title>
+<style>
+  :root { --ink:#1b1b1f; --mute:#6b6b76; --line:#dcdce2; --bg:#f4f4f7; --card:#fff; --accent:#1f5fd6; --ok:#1c7c4d; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 -apple-system,system-ui,sans-serif; color:var(--ink); background:var(--bg); }
+  header { padding:24px 32px 8px; } h1 { margin:0 0 4px; font-size:22px; } .sub { color:var(--mute); max-width:900px; }
+  .tabs { display:flex; gap:8px; padding:12px 32px; flex-wrap:wrap; position:sticky; top:0; background:var(--bg); z-index:2; border-bottom:1px solid var(--line); }
+  .tabs label { padding:6px 14px; border:1px solid var(--line); border-radius:999px; cursor:pointer; background:var(--card); font-size:14px; }
+  input[name=t] { display:none; }
+  section.p { display:none; padding:24px 32px 64px; }
+  #t1:checked ~ .tabs label[for=t1], #t2:checked ~ .tabs label[for=t2], #t3:checked ~ .tabs label[for=t3], #t4:checked ~ .tabs label[for=t4], #t5:checked ~ .tabs label[for=t5], #t6:checked ~ .tabs label[for=t6], #t7:checked ~ .tabs label[for=t7] { background:var(--ink); color:#fff; border-color:var(--ink); }
+  #t1:checked ~ #p1, #t2:checked ~ #p2, #t3:checked ~ #p3, #t4:checked ~ #p4, #t5:checked ~ #p5, #t6:checked ~ #p6, #t7:checked ~ #p7 { display:block; }
+  .row { display:flex; gap:32px; flex-wrap:wrap; align-items:flex-start; margin-bottom:28px; }
+  .cap { font-size:13px; color:var(--mute); margin:0 0 8px; } .cap b { color:var(--ink); }
+  .desk { width:560px; min-height:400px; padding:28px 0; background:var(--card); border:1px solid var(--line); border-radius:12px; display:grid; place-items:center; }
+  .phone { width:290px; min-height:540px; background:var(--card); border:8px solid #222; border-radius:34px; padding:48px 20px 20px; display:flex; flex-direction:column; }
+  .box { width:320px; display:flex; flex-direction:column; gap:12px; } .phone .box { width:auto; flex:1; justify-content:center; }
+  .logo { width:40px; height:40px; border-radius:10px; background:var(--ink); color:#fff; display:grid; place-items:center; font-weight:700; align-self:center; }
+  h2 { margin:4px 0; font-size:19px; text-align:center; } .t2 { text-align:center; color:var(--mute); font-size:13px; margin:0; }
+  .field { border:1px solid var(--line); border-radius:10px; padding:10px 12px; color:var(--mute); font-size:14px; }
+  .btn { border-radius:10px; padding:11px 12px; text-align:center; font-weight:600; border:1px solid var(--line); background:var(--card); }
+  .btn.pri { background:var(--accent); color:#fff; border-color:var(--accent); } .btn.dark { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .link { text-align:center; color:var(--accent); font-size:13px; } .sep { display:flex; align-items:center; gap:10px; color:var(--mute); font-size:12px; } .sep::before,.sep::after { content:""; flex:1; height:1px; background:var(--line); }
+  .note { max-width:560px; font-size:13px; color:var(--mute); } .note li { margin:2px 0; } .pick { color:var(--ok); font-weight:600; }
+  .code { display:flex; gap:6px; justify-content:center; } .code i { width:34px; height:42px; border:1px solid var(--line); border-radius:8px; display:block; }
+  .rtl { direction:rtl; }
+  table { border-collapse:collapse; font-size:13px; } td,th { border:1px solid var(--line); padding:6px 10px; text-align:left; background:var(--card); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sign in with Barmajiyat: wireframes</h1>
+  <div class="sub">BAR-38 R1, ADR-711. Desktop portal and the phone app, side by side. Wireframes only: no code until you pick. Copy is minimal and in English here; Arabic (default, right to left) and Hebrew follow the arabic-copy pass after the pick. «Barmajiyat» is the account name in every language.</div>
+</header>
+
+<input type="radio" name="t" id="t1" checked><input type="radio" name="t" id="t2"><input type="radio" name="t" id="t3"><input type="radio" name="t" id="t4"><input type="radio" name="t" id="t5"><input type="radio" name="t" id="t6"><input type="radio" name="t" id="t7">
+<div class="tabs">
+  <label for="t1">1 · Sign-in door (3 options)</label>
+  <label for="t2">2 · Barmajiyat page</label>
+  <label for="t3">3 · Link my account</label>
+  <label for="t4">4 · Add a passkey</label>
+  <label for="t5">5 · Settings and removal</label>
+  <label for="t6">6 · Decisions</label>
+  <label for="t7">7 · Picked</label>
+</div>
+
+<!-- 1 -->
+<section class="p" id="p1">
+  <p class="note"><b>The one decision:</b> how prominent the Barmajiyat door is on the existing sign-in screen. Today it holds email and password, a passkey door and Malafat. Only A is a real choice for the long run; B and C are the alternatives.</p>
+
+  <p class="cap"><b>A · Two equal doors</b> <span class="pick">(recommended)</span>: the account you already use stays; Barmajiyat sits beside it.</p>
+  <div class="row">
+    <div class="desk"><div class="box">
+      <div class="logo">M</div><h2>Sign in</h2>
+      <div class="field">Email</div><div class="field">Password</div>
+      <div class="btn pri">Sign in</div>
+      <div class="sep">or</div>
+      <div class="btn">Continue with Barmajiyat</div>
+      <div class="btn">Sign in with Malafat</div>
+      <div class="link">Passkey</div>
+    </div></div>
+    <div class="phone"><div class="box">
+      <div class="logo">M</div><h2>Sign in</h2>
+      <div class="field">Email</div><div class="field">Password</div>
+      <div class="btn pri">Sign in</div>
+      <div class="sep">or</div>
+      <div class="btn">Continue with Barmajiyat</div>
+      <div class="btn">Sign in with Malafat</div>
+    </div></div>
+  </div>
+
+  <p class="cap"><b>B · Barmajiyat first</b>: the new account is the main door; the MTB3A password sits under "Other ways". Right for release R3, too aggressive for R1 while most people have no Barmajiyat account.</p>
+  <div class="row">
+    <div class="desk"><div class="box">
+      <div class="logo">M</div><h2>Sign in</h2>
+      <div class="btn dark">Continue with Barmajiyat</div>
+      <div class="link">Other ways</div>
+    </div></div>
+    <div class="phone"><div class="box">
+      <div class="logo">M</div><h2>Sign in</h2>
+      <div class="btn dark">Continue with Barmajiyat</div>
+      <div class="link">Other ways</div>
+    </div></div>
+  </div>
+
+  <p class="cap"><b>C · Quiet link</b>: the form is unchanged; one text link below. Least disruption, but almost nobody finds it, so the claim step (and the passkey re-enrol) would sit idle.</p>
+  <div class="row">
+    <div class="desk"><div class="box">
+      <div class="logo">M</div><h2>Sign in</h2>
+      <div class="field">Email</div><div class="field">Password</div>
+      <div class="btn pri">Sign in</div>
+      <div class="link">Passkey · Malafat · Barmajiyat</div>
+    </div></div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="p" id="p2">
+  <p class="note"><b>The Barmajiyat page</b> (<code>id.brmajiyat.com</code>): one page for every app. Passkeys under <code>brmajiyat.com</code> cannot run on <code>app.mtb3a.com</code>, so the portal sends the person here and gets them back signed in. The phone opens the native passkey sheet instead (associated domain <code>brmajiyat.com</code>), no page.</p>
+  <div class="row">
+    <div>
+      <p class="cap">Desktop and phone web</p>
+      <div class="desk"><div class="box">
+        <div class="logo">B</div><h2>Barmajiyat</h2>
+        <div class="btn dark">Sign in with a passkey</div>
+        <div class="sep">or</div>
+        <div class="field">Email</div><div class="field">Password</div>
+        <div class="btn pri">Continue</div>
+        <div class="link">Create an account · Forgot password</div>
+      </div></div>
+    </div>
+    <div>
+      <p class="cap">Phone web (same page)</p>
+      <div class="phone"><div class="box">
+        <div class="logo">B</div><h2>Barmajiyat</h2>
+        <div class="btn dark">Sign in with a passkey</div>
+        <div class="sep">or</div>
+        <div class="field">Email</div><div class="field">Password</div>
+        <div class="btn pri">Continue</div>
+      </div></div>
+    </div>
+  </div>
+  <ul class="note"><li>The page names the app being signed in to in the top line ("MTB3A") and nothing else.</li><li>Second factor for team ADMINs (authenticator or email code) is asked here, in the same page.</li><li>Returns to the app; the app asks the server for its own session. No app ever sees the password.</li></ul>
+</section>
+
+<!-- 3 -->
+<section class="p" id="p3">
+  <p class="note"><b>Link my account.</b> Shown once, when a Barmajiyat account has no MTB3A account linked yet (<code>needs_link</code>). Linking needs proof of control: the MTB3A password, or, when both addresses match and are verified, an email code. Never the email alone. Nothing is created until they confirm.</p>
+  <div class="row">
+    <div>
+      <p class="cap"><b>3a · Same address on both</b>: one tap, a code to that address.</p>
+      <div class="desk"><div class="box">
+        <h2>Link your MTB3A account</h2><p class="t2">a•••@studio.ps</p>
+        <div class="btn pri">Send a code</div>
+        <div class="link">Use my MTB3A password instead</div>
+      </div></div>
+    </div>
+    <div>
+      <p class="cap"><b>3b</b> · the code</p>
+      <div class="phone"><div class="box">
+        <h2>Enter the code</h2><p class="t2">a•••@studio.ps</p>
+        <div class="code"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="btn pri">Link</div><div class="link">Send again</div>
+      </div></div>
+    </div>
+  </div>
+  <div class="row">
+    <div>
+      <p class="cap"><b>3c · Different address</b>: the MTB3A email and password (the only proof then).</p>
+      <div class="desk"><div class="box">
+        <h2>Link your MTB3A account</h2>
+        <div class="field">MTB3A email</div><div class="field">MTB3A password</div>
+        <div class="btn pri">Link</div>
+        <div class="link">I have no MTB3A account</div>
+      </div></div>
+    </div>
+    <div>
+      <p class="cap"><b>3d · No MTB3A account</b>: nothing to link; the person starts a new one (self-signup stays closed, ADR-037: ask the owner who invited them).</p>
+      <div class="phone"><div class="box">
+        <h2>No MTB3A account</h2>
+        <div class="btn">Back</div>
+      </div></div>
+    </div>
+  </div>
+  <ul class="note"><li>Errors are one line each: "Wrong password" · "This address is already linked" · "Code expired".</li><li>A person with a second-step on their MTB3A account still gets it after linking.</li></ul>
+</section>
+
+<!-- 4 -->
+<section class="p" id="p4">
+  <p class="note"><b>Add a passkey</b> (BAR-44 AC 3): offered once, right after a person claims a Barmajiyat account, because old <code>mtb3a.com</code> passkeys cannot move. Dismissing never blocks sign-in; the offer returns at most twice more (ADR-191's rule: Not now hides it 30 days).</p>
+  <div class="row">
+    <div class="desk"><div class="box">
+      <div class="logo">B</div><h2>Add a passkey</h2>
+      <div class="btn pri">Add a passkey</div>
+      <div class="link">Not now</div>
+    </div></div>
+    <div class="phone"><div class="box">
+      <div class="logo">B</div><h2>Add a passkey</h2>
+      <div class="btn pri">Add a passkey</div>
+      <div class="link">Not now</div>
+    </div></div>
+  </div>
+  <ul class="note"><li>The device's own sheet does the rest (Face ID, Windows Hello, a phone over QR).</li><li>No explainer text: the one line the person needs is the title.</li></ul>
+</section>
+
+<!-- 5 -->
+<section class="p" id="p5">
+  <p class="note"><b>Settings and removal.</b> The existing "Passkeys" list under Account keeps its place; each row now says where it lives. Old <code>mtb3a.com</code> rows stay until release R3 retires them.</p>
+  <div class="row">
+    <div class="desk" style="place-items:start center;padding-top:28px"><div class="box" style="width:440px">
+      <h2 style="text-align:start">Passkeys</h2>
+      <div class="field" style="color:var(--ink)">iCloud Keychain · Barmajiyat · last used today <span style="float:right;color:var(--accent)">Remove</span></div>
+      <div class="field" style="color:var(--ink)">Chrome on Mac · MTB3A (old) · last used 3 days ago <span style="float:right;color:var(--accent)">Remove</span></div>
+      <div class="btn">Add a passkey</div>
+      <h2 style="text-align:start;margin-top:12px">Barmajiyat account</h2>
+      <div class="field" style="color:var(--ink)">a•••@studio.ps · linked <span style="float:right;color:var(--accent)">Manage</span></div>
+    </div></div>
+    <div class="phone"><div class="box" style="justify-content:flex-start;gap:10px">
+      <h2 style="text-align:start">Passkeys</h2>
+      <div class="field" style="color:var(--ink)">iCloud Keychain<br><small>Barmajiyat · today</small></div>
+      <div class="field" style="color:var(--ink)">iPhone<br><small>MTB3A (old) · 3 days ago</small></div>
+      <div class="btn">Add a passkey</div>
+    </div></div>
+  </div>
+  <ul class="note"><li>"Manage" opens the Barmajiyat page (password, second factor, passkeys), because those live there.</li><li>Removing a passkey asks the device for confirmation; the last way in cannot be removed.</li></ul>
+</section>
+
+<!-- 6 -->
+<section class="p" id="p6">
+  <p class="note"><b>Decisions I need</b> (answer in a line; defaults in bold):</p>
+  <table>
+    <tr><th>#</th><th>Question</th><th>Default</th></tr>
+    <tr><td>D1</td><td>Sign-in screen: A two doors, B Barmajiyat first, C quiet link</td><td><b>A</b> for R1, B at R3</td></tr>
+    <tr><td>D2</td><td>The Barmajiyat page lives at <code>id.brmajiyat.com</code> (Firebase Hosting, DNS on Cloudflare)</td><td><b>yes</b></td></tr>
+    <tr><td>D3</td><td>Link step: email code when the addresses match, password when they don't</td><td><b>yes</b></td></tr>
+    <tr><td>D4</td><td>Passkey offer: once after claiming, then at most twice more, 30 days apart</td><td><b>yes</b></td></tr>
+    <tr><td>D5</td><td>Phone uses the native passkey sheet; password and second factor open the Barmajiyat page in an in-app browser</td><td><b>yes</b></td></tr>
+    <tr><td>D6</td><td>"Create an account" on the Barmajiyat page: allowed (it makes only a Barmajiyat account; MTB3A access still needs an invitation or a link)</td><td><b>yes</b></td></tr>
+    <tr><td>D7</td><td>Google / Apple sign-in on the Barmajiyat page</td><td><b>not in R1</b></td></tr>
+  </table>
+  <p class="note">Malafat gets the same Barmajiyat page and the same link step (its own sign-in screen, in its repo). The Arabic and Hebrew copy follows your pick.</p>
+</section>
+
+<!-- 7 -->
+<section class="p" id="p7">
+  <p class="note"><b>Decided by Basel, 2026-12-20:</b> sign-in door = a mix of B and C. Barmajiyat is the main button on top; the MTB3A form stays on screen below it, unchanged; passkey and Malafat are quiet links. D2 to D6 yes; D6 widened (a Barmajiyat account opens any Barmajiyat product; profile setup is per product); D7 yes (Google and Apple on the Barmajiyat page).</p>
+  <div class="row">
+    <div class="desk"><div class="box">
+      <div class="logo">M</div><h2>Sign in</h2>
+      <div class="btn dark">Continue with Barmajiyat</div>
+      <div class="sep">or with your MTB3A account</div>
+      <div class="field">Email</div><div class="field">Password</div>
+      <div class="btn">Sign in</div>
+      <div class="link">Passkey · Malafat</div>
+    </div></div>
+    <div class="phone"><div class="box">
+      <div class="logo">M</div><h2>Sign in</h2>
+      <div class="btn dark">Continue with Barmajiyat</div>
+      <div class="sep">or</div>
+      <div class="field">Email</div><div class="field">Password</div>
+      <div class="btn">Sign in</div>
+      <div class="link">Passkey · Malafat</div>
+    </div></div>
+    <div>
+      <p class="cap"><b>No MTB3A account yet</b> (replaces 3d): the Barmajiyat account is enough to be signed in; MTB3A then makes the account and asks for the profile.</p>
+      <div class="desk" style="width:420px"><div class="box">
+        <h2>Link or start</h2><p class="t2">a•••@studio.ps</p>
+        <div class="btn pri">Start with MTB3A</div>
+        <div class="btn">I already have an MTB3A account</div>
+      </div></div>
+    </div>
+  </div>
+  <p class="cap"><b>Barmajiyat page</b>: passkey on top, then Google and Apple, then email and password.</p>
+  <div class="row"><div class="desk"><div class="box">
+    <div class="logo">B</div><h2>Barmajiyat</h2>
+    <div class="btn dark">Sign in with a passkey</div>
+    <div class="btn">Continue with Google</div><div class="btn">Continue with Apple</div>
+    <div class="sep">or</div>
+    <div class="field">Email</div><div class="field">Password</div><div class="btn pri">Continue</div>
+  </div></div></div>
+</section>
+</body>
+</html>

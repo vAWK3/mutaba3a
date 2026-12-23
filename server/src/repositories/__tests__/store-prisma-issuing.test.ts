@@ -50,8 +50,18 @@ if (!url) {
       await expect(run(id)).rejects.toThrow(/immutable/);
     });
 
-    it.each(['issued_documents', 'issued_document_lines', 'issued_document_copies', 'issued_document_counters', 'issued_document_originals'])('refuses TRUNCATE %s', async (table) => {
-      await expect(raw.$executeRawUnsafe(`TRUNCATE "${table}"`)).rejects.toThrow(/immutable|append-only/);
+    it('MUT-1274: refuses to change or remove a day close', async () => {
+      const org = await store.organizations.create({ name: 'Z', slug: `z-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
+      const closed = await store.dayCloses.close({ organizationId: org.id, businessDate: '2026-11-22', closedByUserId: org.id, closedByDeviceId: null, cash: { currency: 'ILS', openingFloatMinor: null }, countedCashMinor: null, requestKey: unique() }, new Date());
+      if (closed.kind !== 'closed') throw new Error('closed');
+      await expect(raw.$executeRaw`UPDATE "issued_day_closes" SET "number" = 9 WHERE "id" = ${closed.close.id}::uuid`).rejects.toThrow(/immutable/);
+      await expect(raw.$executeRaw`DELETE FROM "issued_day_closes" WHERE "id" = ${closed.close.id}::uuid`).rejects.toThrow(/immutable/);
+    });
+
+    it.each(['issued_day_closes', 'issued_documents', 'issued_document_lines', 'issued_document_copies', 'issued_document_counters', 'issued_document_originals'])('refuses TRUNCATE %s', async (table) => {
+      // `attachments` references issued_documents: without CASCADE Postgres refuses on the foreign key before the guard is asked.
+      const cascade = table === 'issued_documents' ? ' CASCADE' : '';
+      await expect(raw.$executeRawUnsafe(`TRUNCATE "${table}"${cascade}`)).rejects.toThrow(/immutable|append-only/);
     });
 
     it('MUT-711: a number issued before allocationSource reads as API; a source never stands without a number', async () => {

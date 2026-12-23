@@ -1,3 +1,9 @@
+## ConsentBoxes, EmailFirstSignIn (MUT-2319, ADR-724)
+`src/hosted/components/ConsentBoxes.tsx`: `ConsentBoxes({ termsVersion, terms, marketing, onTerms, onMarketing, termsMissing, disabled, termsRef })`, the sign-up screen's required terms box (Terms of service and Privacy policy linked to the exact version, `TermsEnglishNote` in Hebrew) and optional marketing box (never pre-ticked); used by `EmailLinkForm` (`consentBoxes`) on `/signup` and `/join/$code`. `src/hosted/pages/auth/EmailFirstSignIn.tsx`: the email-first sign-in card (option C), a presentational body `SignInForm` drives; `SignInCodeStep` takes `otherWayLabel` and `autoSubmit` for it. Tests: `SignupConsent.test.tsx`, `EmailFirstSignIn.test.tsx`.
+
+## PayMethodsPane, PayMethodsDrawer / WaysToPayRow, CustomerPayMethodsRow, RequestPayMethods, PayMethodIcon, PayMethods (statement page) (MUT-2276, MUT-2277)
+`src/hosted/components/payMethods/`. `PayMethodsPane({ profile })`: the business's six ways (switch, up/down order, in-place bank consent, https link, payee, hours), saved one change at a time with Undo; used by `PayMethodsDrawer` (Business details' `WaysToPayRow`) and in place inside the Remind drawer. `CustomerPayMethodsRow({ profile, customerId, customerName })`: the customer page's row and drawer (Default or Different). `RequestPayMethods({ profile, ticked, onToggle, onAdd? })`: the chip row of one send (Remind, statement Copy link). `PayMethodIcon({ kind })`: custom-set icons only (phone and office borrow the keypad and the workplace; cash and map-pin have none until Claude Design draws them). Data: `data/payMethodRules.ts` (pure), `data/payMethodQueries.ts`; events `analytics/payMethodsAnalytics.ts`. The public page's section is `pages/statement-link/PayMethods.tsx` (`PayMethodsSection`, `usePayMethods` hook in `usePayMethods.ts`, words in `payCopy.ts`, rules in `payRules.ts`). CSS `.hp-ways-*`, `.hp-way-*`, `.hp-pay-*`. Tests: `components/payMethods/__tests__/`, `pages/__tests__/PayMethodsFlows.test.tsx`, `pages/statement-link/__tests__/StatementPayMethods.test.tsx`.
+
 ## PapersSection, PaperEditDrawer, PaperShareDrawer, BusinessPaperLinkPage (MUT-2224)
 - `src/hosted/components/papers/`: the profile's Business papers section (rows, active links), the add/replace/dates/remove drawer and the share drawer (days, WhatsApp / Mail / Copy). Rules in `data/paperRules.ts`, hooks in `data/paperQueries.ts`, events in `analytics/businessPaperAnalytics.ts`. The public page is `pages/business-paper-link/BusinessPaperLinkPage.tsx` (`/bp#token`), built on the statement link page's shell. Reuse for any papers entry; never compose a paper link elsewhere.
 
@@ -2250,6 +2256,9 @@ await importProfileFile(file, existing ? { mode: 'merge', profileId: existing.id
 **Purpose**: MUT-424's "one level in": a `<nav aria-label="More in <destination>">` box of `RowNavLink` rows (label, one-line description, ›) at the bottom of a destination page, outside its `QueryView`. Props: `destination`, `links: { key: 'receivables' | 'conversions' | 'documents', to }[]` (copy from `hosted.deeper.<key>`). No counts or figures. Used by Owed, Paid and Clients.
 Tests: `src/hosted/pages/__tests__/destinations.test.tsx`; QA `portal.shell.one-level-in`.
 
+### Ledger views — `src/hosted/pages/ledger/` (MUT-1288)
+`AccountPicker` (an account by code or name in any language; `manual` marks control accounts, `jump` empties itself after a pick), `Balance` / `Side` (a figure in its debit or credit sense, never a minus), `useSaveMapping` (save with Undo). `PeriodFilter` moved out of `ClientBookPage` to `client-books/PeriodFilter.tsx`. `SectionTab.replace`: a tab that replaces the address.
+
 ### SectionTabs — `src/hosted/components/SectionTabs.tsx`
 **Purpose**: sub-pages of one section as underlined router links in a labelled `<nav>`, `aria-current="page"` on the lit one (17A). Props: `label`, `tabs: { to, label, exact?, search? }[]` (`exact` for the parent route's own tab; `search` carried by the link, MUT-425's `from`), `variant?: 'underline' | 'segmented'` (MUT-425: the You page's Account · Notifications · App · Help pill). Not a tablist: each tab is a route. `useExpensesTabs()` (ExpenseGroupsList.tsx) builds Expenses · Groups.
 Tests: `src/hosted/pages/__tests__/ExpenseGroups.test.tsx` (aria-current on both routes).
@@ -2571,7 +2580,7 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 - `server/src/oauth/service.ts`: `OAuthService` (`register`, `startAuthorization`, `describeRequest`, `decide`, `token`, `authenticateAccess`, `revokeToken`), `OAUTH_TTL`, `isLive`. `server/src/oauth/tokens.ts`: `OAUTH_TOKEN_PREFIX`, `isAccessToken`, `isOAuthToken` (no imports: bundled into the portal's local mode). `server/src/oauth/audit.ts`: `agentAuditFor`, `AGENT_CONNECTED`, `AGENT_DISCONNECTED`.
 - `OAuthRepository` (`store.oauth`, memory + Prisma); `authenticateAgent` (`server/src/auth/agent-auth.ts`); `agentStoreGuard`; `createMcpServer` (`server/src/mcp/server.ts`, MUT-435/436's seam for tools); routes `oauth.ts`, `oauth-consent.ts`, `oauth-cleanup.ts`, `mcp.ts`.
 - `ErrorReporter.captureMessage` (`server/src/observability/reporter.ts`) for security events.
-- Portal: `CopyField` (`src/hosted/components/CopyField.tsx`: read-only LTR value + Copy, polite status), `ConnectClaudeDrawer`, `ConsentPage` + `consentSearch.ts` (`parseConsentSearch`, `consentNavigation` seam), `useHasFeature` (`src/hosted/session/features.ts`), `OAUTH_GRANTS_KEY`. CSS `hp-copy-*`, `hp-connect-*`, `hp-consent-*`.
+- Portal: `CopyField` (`src/hosted/components/CopyField.tsx`: read-only LTR value + Copy, polite status), `ConnectClaudeDrawer`, `ConsentPage` + `consentSearch.ts` (`parseConsentSearch`, `consentNavigation` seam) + `consentRules.ts` (MUT-2237: `needsUnverifiedStep`, `offersAccessChoice`, `defaultAccess`, `decisionBody`; the page's unverified step and `RadioCards` access choice), `useHasFeature` (`src/hosted/session/features.ts`), `OAUTH_GRANTS_KEY`. CSS `hp-copy-*`, `hp-connect-*`, `hp-consent-*`.
 
 ### Operator console — MUT-460 (ADR-213)
 - `src/hosted/operator/stepUp.ts`: `isStepUpFresh(until, now)` (30 s margin), `stepUpWithPasskey()` (`ok` / `cancelled` / `refused` / `noPasskey` / `failed`), `runOperatorAction(action, { withPasskey, onSteppedUp })` (`done` / `needsPasskey` after a 403 / `stepUpFailed` / `error`). No UI; MUT-461/462 reuse it.
@@ -2934,6 +2943,8 @@ Tests: `server/src/auth/__tests__/{self-service,turnstile}.test.ts`, `server/src
 
 ### PilotEndLine, PilotRecapCard — `src/hosted/components/PilotEndLine.tsx`, `PilotRecapCard.tsx` (new, MUT-1106)
 **Purpose**: a pilot's last month (epic MUT-1101, ADR-388, PILOT_END on). `PilotEndLine` is Home's quiet line (the `TrialBanner` rule: hide 3 days on this device, not in the last 3 days or the grace; butter from 7 days; co-owner: date and "Managed by", no action). `PilotRecapCard` is Billing's "Your pilot": the server's `pilotRecap` (never counted in the portal), plus Starter's drops and "Nothing is deleted." after the end. View model `data/pilotEnd.ts` (`pilotEndNoticeOf`, `coOwnedPilotOf`, `recapTimeOf`, `pilotEventContext`). Tests: `data/__tests__/pilotEnd.test.ts`, `components/__tests__/PilotEnd.test.tsx`; QA `portal.pilot.pilot-*`.
+| `src/hosted/pages/operator/OperatorMail.tsx` | MUT-2052: Operator › Mail: one row per campaign mail and issue with its counts; the partners report's table (`hp-partners-table`) |
+| `src/hosted/pages/mail-link/MailLinkPage.tsx` | MUT-2052: `/go/<token>`: asks where a campaign mail's link leads and replaces itself with that page |
 | `src/hosted/pages/operator/OperatorProductNews.tsx` | MUT-1233: Operator › Product news (issue rows, preview per language, Approve and Send through `OperatorConfirm`, a `Drawer` to write); reuses `RowGroup`, `RowButton`, `RowSwitch`, `SegmentedControl`, `useOperatorRun` | route `/operator/product-news` |
 | `src/hosted/components/invoices/InvoiceSheet.tsx` | MUT-509: Income › Invoices' sheet (rows, daily-total rows, filter chips with counts, checks, action choice, J/K keys, the approve bar) on `HostedTable` | `<InvoiceSheet profileId view items dailyGroups filter onFilter onOpen receiptsLibrary writable online />` in `InvoicesPage` |
 | `src/hosted/components/invoices/InvoiceCell.tsx` | MUT-509: a sheet cell corrected in place (text button → input; Enter/blur saves with If-Match; Escape keeps) | `<InvoiceCell profileId item field="number" label>{shown}</InvoiceCell>` |
@@ -3080,7 +3091,7 @@ MUT-1883: an item with `fixIn: 'MTB3A'` (branding, Business details) renders as 
 `appendRevision` / `catalogOf` (`incremental.ts`): incremental updates to a signed PDF. `appendDss` / `vriKeyOf` (`dss.ts`): a DSS revision. `revocationSource` / `revocationHttp` / `verifyOcspResponse` / `verifyCrl` (`revocation.ts`): CA-agnostic OCSP/CRL with verification and caching. `answerOcspRequest` / `issueCrl` (`revocation-authority.ts`): in-process responder and CRL for dev and tests. `ObjectReader` / `revisionsOf` (`revisions.ts`): sync reader by revision. `signDocument` / `addLongTermValidation` / `signerRevocationStatus` (`pades.ts`). `checkLongTermValidation` (`verify.ts`). Reusable by signature requests (no issued-document types inside).
 
 ### Foreign-currency issuing — `src/hosted/components/issuing/` (MUT-1868)
-`ShekelEquivalent` (the group under a foreign document's totals: net, VAT, total in shekels from the preview's `fx`, the rate row with Change), `RateOverridePopover` (the person's own rate: LTR field, live draft, reference tinted past 10%, Done, Use the official rate), `ClientCountryAsk` and `VatTreatmentChip` (`ClientCountry.tsx`: the one-time country question and the 0%-export chip). `useIssuingRules` / `issuableCurrency` / `rateDistance` (`data/issuingRules.ts`): the gate is `/v1/issuing/rules` listing foreign currencies.
+`ShekelEquivalent` (the group under a foreign document's totals: net, VAT, total in shekels from the preview's `fx`, the rate row with Change), `RateOverridePopover` (the person's own rate: LTR field, live draft, reference tinted past 10%, Done, Use the official rate), `ClientCountryAsk` and `VatTreatmentChip` (`ClientCountry.tsx`: the one-time country question and the 0%-export chip). `useIssuingRules` / `issuableCurrency` / `rateDistance` (`data/issuingRules.ts`): the gate is `/v1/issuing/rules` listing foreign currencies. MUT-1955 (ADR-706): `CurrencyPill` (`components/issuing/CurrencyPill.tsx`: the document's currency as a pill, a native select; locked shows a lock, the source's label and one line on tap) and `data/documentCurrency.ts` (`currencyLockOf`, `offeredCurrency`, `currencyControlShown`, `issuingCurrenciesOf`, `currencyKind`, `entryCurrencyRefused`).
 ### Server: people directory (MUT-1882)
 `server/src/platform/people` (`PeopleService`, `peopleRoutes({door})`, `peopleEventOfChange`) with `store.directory` (memory and Prisma). Reuse it for anything that needs who works where; payroll's repository composes the same rows. `partnerServiceAuth` and `partnerTenant` (`server/src/routes/partner-provisioning.ts`, `auth/middleware.ts`) are the app door's guards.
 
@@ -3185,3 +3196,33 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 
 ## Review desk service (server, MUT-2257)
 `server/src/reviews/`: `rules.ts` (pure rules returning a plan or a refusal), `service.ts` (createReview, addVersion, sendDraft, decideAsReviewer, recordMeetingAnswer, withdrawDecision, closeReview, addNote, markSeen, setReviewerRole, putReviewerProfile), `personal-data.ts` (`personalDataIn`, `findPersonalData`: e-mail, phone, Israeli ID, IBAN, card; reusable for any text that must carry no customer data), `hash.ts` (`contentHash`), `status.ts` (`statusOf`). Store: `reviewDesk.transact(itemId, rule)` runs a pure rule under the item's row lock.
+## Customer step (MUT-1956, ADR-705)
+- No new component: the step is `IssueDocumentDrawer`'s client field (Skip, folded «Private sale», Add the client to the income row). Rules and analytics values in `src/hosted/data/customerStep.ts` (`customerSkipAllowed`, `customerStepDocType`, `buyerStepOf`). `ClientPicker` gains `onTyped(hasText)` (analytics only, never the text). `api.linkPaymentClient` writes the chosen client to a no-client Received.
+## WithholdingField, WithholdingCard (MUT-1322)
+- `src/hosted/components/WithholdingField.tsx`: Withholding tax on a payment (None, 5%, 10%, Other %) with the Collected line; rules in `components/withholding.ts`. `pages/views/WithholdingCard.tsx`: Reports' withholding per client (`data/withholdingQueries.ts`).
+
+
+- **AgentExpenses** (`src/hosted/pages/review/AgentExpenses.tsx`, MUT-2236, ADR-708): To review's «Expenses from {app}» group: title · count with Confirm all, bare rows (name opens the expense drawer, date · category, amount) with Confirm and Delete (InPlaceConfirm row). Page-specific; reuse only for another before-the-books group with its own actions.
+
+## SignupMarketingStep (MUT-2378)
+`src/hosted/pages/auth/SignupMarketingStep.tsx` + `marketingAsk.ts`. The sign-up's one marketing ask: `{ email, onDone }`; CSS `.hp-signup-ask*`.
+
+## ClientMarketingRow (MUT-2337)
+`src/hosted/pages/client-books/ClientMarketingRow.tsx`. The "Client agreed to marketing emails" label and `Switch` (`.hp-desk-marketing`), used by `AddCustomerDrawer` and the unclaimed client's `CustomerDrawer`.
+
+## Collections (MUT-2324)
+- `src/hosted/components/collections/`: `ChaseCard` (one customer, one currency), `ChaseDrawer` (card and its panes in one drawer), `ChasePanes`, `PaneFooter` (a pane's buttons in the drawer footer), `CollectionTrack` (mini and full), `CollectionsNeeds` (Home item), `CollectionRowActions` (To collect rows), `CustomerCollectionsSection`, `useStartSteps`. Rules in `data/collectionRules.ts`, hooks in `data/collectionQueries.ts`.
+- `RemindPane` (in `reminders/RemindDrawer.tsx`): the Remind drawer's content, framed by the drawer or by a pane.
+
+## Show without document (MUT-2387, portal)
+- `useShowUndocumented(page, profileId, offered)` (`src/hosted/data/showUndocumented.ts`): the remembered switch and its event.
+- `ShowUndocumentedSwitch` (`components/documentFirst/`): the labelled switch beside a list's own control, inside `.hp-undoc-bar`.
+- `EntryDocumentAction` (`components/documentFirst/`): Issue document or Attach invoice for an undocumented Owed or Received, passed to `RedateDrawer` as `documentAction`.
+
+## Undocumented amounts (MUT-2386, server)
+- `income/undocumented-amounts.ts` `undocumentedAmounts` (pure) and `income/undocumented-load.ts` `undocumentedAmountsOf`: the money no document covers, each amount once.
+- `routes/issued-list-items.ts` `issuedListItems` / `documentsWithState`: the one serialization of an issued-document list row; use it for any route that returns document rows.
+
+## Collections follow-up (MUT-2389)
+- `idempotentWhenKeyed(store, operation)` (`server/src/idempotency.ts`): `idempotent` for a route whose clients may send no key.
+- `captureRowExit` (`src/lib/motion/rowExit.ts`) takes a list row as well as a table row. Read the container ref inside the effect's cleanup, not on mount.

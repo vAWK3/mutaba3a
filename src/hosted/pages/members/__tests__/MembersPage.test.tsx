@@ -47,7 +47,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('who gets the page', () => {
   it('an owner has Firm in the profile chip and the list', async () => {
     const { user } = portal('OWNER', [person({}), SAMI]);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Members' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Team' })).toBeInTheDocument();
     await screen.findByText('Sami Khoury');
     expect(row('Sami Khoury')).toBeInTheDocument();
     expect(await firmRow(user, /^Profile:/, 'Profiles', /^Team/)).toHaveAttribute('href', `/p/${ORG_A}/firm`);

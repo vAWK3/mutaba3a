@@ -293,3 +293,60 @@ test('Claude shows me every look-alike and records nothing until I choose', { ta
     await expect(page.getByRole('row').filter({ hasText: '18.00' })).toHaveCount(2);
   });
 });
+
+test('Claude sends a whole card statement; I confirm it once and each line lands in its profile, and Undo takes it back', { tag: '@portal-selfservice.mcp.send-for-review' }, async ({ page, step }) => {
+  const me = await person(page, { agentAccess: true });
+  await grantCoverage(me.id);
+  const accessToken = await connect(page);
+  const origin = liveState().origin;
+  let rana = '';
+  const record = async (profileId: string, vendor: string, amount: string, occurredOn: string) => {
+    const res = await page.request.post(`${origin}/v1/expenses`, { headers: { origin, 'x-mutaba3a-profile': profileId, 'idempotency-key': `qa-mcp-${randomUUID()}` }, data: { occurredOn, amount, currency: 'ILS', vendor } });
+    expect(res.status(), await res.text()).toBe(201);
+  };
+  const recorded = async (profileId: string) => ((await (await page.request.get(`${origin}/v1/expenses`, { headers: { origin, 'x-mutaba3a-profile': profileId } })).json()) as { items: Array<{ captureSource: string | null }> }).items.filter((e) => e.captureSource === 'mcp').length;
+  await step('I have filed Carmel Print in Rana Studio and Aroma in Personal, and Bezeq is already recorded', async () => {
+    const created = await page.request.post(`${origin}/v1/profiles`, { headers: { origin, 'idempotency-key': `qa-mcp-${randomUUID()}` }, data: { name: 'Rana Studio', type: 'BUSINESS', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' } });
+    expect(created.status(), await created.text()).toBe(201);
+    rana = ((await created.json()) as { id: string }).id;
+    await record(rana, 'Carmel Print', '30.00', '2026-09-20');
+    await record(me.profileId, 'Aroma', '18.00', '2026-09-21');
+    await record(rana, 'Bezeq', '129.90', '2026-10-05');
+  });
+  let sent: { reviewId: string; reviewUrl: string; counts: Record<string, number> } | null = null;
+  await step('Claude sends 14 lines for review', async () => {
+    const line = (vendor: string, amount: string, day: number) => ({ vendor, amount, currency: 'ILS', occurredOn: `2026-10-${String(day).padStart(2, '0')}` });
+    const lines = [
+      ...[1, 6, 11, 16, 21].map((day) => line('Carmel Print', `${40 + day}.00`, day)),
+      ...[2, 9, 16, 23].map((day) => line('Aroma', `${20 + day}.00`, day)),
+      line('Canva', '54.90', 3), line('Office Depot', '88.00', 4), line('חנות חדשה', '61.00', 8),
+      line('Bezeq', '129.90', 5), line('Zara', '-120.00', 7),
+    ];
+    const out = await callTool(accessToken, 'send_for_review', { lines, idempotencyKey: `qa-mcp-${randomUUID()}` });
+    expect(out.isError, out.text).toBe(false);
+    sent = out.structured as unknown as typeof sent;
+    expect(sent!.counts).toEqual({ suggested: 9, toDecide: 3, alreadyInBooks: 1, skipped: 1 });
+    expect(await recorded(rana)).toBe(0);
+  });
+  await step('Open the link Claude gives', async () => {
+    await page.goto(new URL(sent!.reviewUrl).pathname + new URL(sent!.reviewUrl).search);
+    await expect(page.getByRole('heading', { name: 'From Claude' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'To decide' }).getByRole('combobox', { name: 'Profile' })).toHaveCount(3);
+    await expect(page.getByTestId('statement-confirm')).toBeDisabled();
+  });
+  await step('Choose Rana Studio for the three lines with no profile, then Confirm', async () => {
+    const pickers = page.getByRole('region', { name: 'To decide' }).getByRole('combobox', { name: 'Profile' });
+    for (let i = 0; i < 3; i += 1) await pickers.nth(i).selectOption({ label: 'Rana Studio' });
+    await expect(page.getByTestId('statement-confirm')).toBeEnabled();
+    await page.getByTestId('statement-confirm').click();
+    await expect(page.getByTestId('statement-summary-profile')).toHaveCount(2);
+    expect(await recorded(rana)).toBe(8);
+    expect(await recorded(me.profileId)).toBe(4);
+  });
+  await step('Press Undo within 30 seconds', async () => {
+    await page.getByTestId('statement-undo').click();
+    await expect(page.getByTestId('statement-confirm')).toBeVisible();
+    expect(await recorded(rana)).toBe(0);
+    expect(await recorded(me.profileId)).toBe(0);
+  });
+});

@@ -8,6 +8,7 @@ import { TrialBadge } from './DeskTrial';
 import { DeskPill, MatchHint } from './DeskCells';
 import { useTp } from '../../../lib/i18n/plural';
 import { useCountsLine } from './useCountsLine';
+import { managerName } from './managerRules';
 import { edgeOf, pillOf, type DeskRow } from './deskRules';
 import type { ClientVat } from './vatPeriodRules';
 
@@ -27,13 +28,15 @@ interface DeskListProps {
   payslips?: { month: string; by: ReadonlyMap<string, { active: number; withPayslip: number; paid?: number }> } | null;
   /** MUT-1408: the matched value to show under a client's name while a search is on. */
   hints?: ReadonlyMap<string, string | null>;
+  /** MUT-1774: an office's members, to name each client's manager; null outside a managed desk. */
+  managers?: ReadonlyArray<{ userId: string; name: string }> | null;
 }
 
-export function DeskList({ rows, vatBy, now, label, onContact, payslips, hints }: DeskListProps) {
+export function DeskList({ rows, vatBy, now, label, onContact, payslips, hints, managers }: DeskListProps) {
   return (
     <ul className="hp-desk-list" aria-label={label}>
       {rows.map((row) => (
-        <DeskListRow key={row.key} row={row} item={row.client ? vatBy?.get(row.client.profileId) : undefined} now={now} onContact={onContact} payslips={payslips ?? null} hint={hints?.get(row.key) ?? null} />
+        <DeskListRow key={row.key} row={row} item={row.client ? vatBy?.get(row.client.profileId) : undefined} now={now} onContact={onContact} payslips={payslips ?? null} hint={hints?.get(row.key) ?? null} managers={managers ?? null} />
       ))}
     </ul>
   );
@@ -41,7 +44,7 @@ export function DeskList({ rows, vatBy, now, label, onContact, payslips, hints }
 
 const needsPlan = (client: AccountantClientWithStats | null) => (client as { needsPlan?: boolean } | null)?.needsPlan === true;
 
-function DeskListRow({ row, item, now, onContact, payslips, hint }: { row: DeskRow; item: ClientVat | undefined; now: Date; onContact: (row: DeskRow) => void; payslips: DeskListProps['payslips']; hint: string | null }) {
+function DeskListRow({ row, item, now, onContact, payslips, hint, managers }: { managers: DeskListProps['managers']; row: DeskRow; item: ClientVat | undefined; now: Date; onContact: (row: DeskRow) => void; payslips: DeskListProps['payslips']; hint: string | null }) {
   const { t, language } = useLanguage();
   const slips = payslips && row.client && row.state !== 'ended' ? monthCount(payslips.by.get(row.client.profileId)) : null;
   const edge = edgeOf(row, item, now);
@@ -63,6 +66,11 @@ function DeskListRow({ row, item, now, onContact, payslips, hint }: { row: DeskR
           <bdi dir="auto">{row.name}</bdi>
         )}
         <MatchHint value={hint} />
+        {managers && row.client && (
+          <div className="hp-muted hp-desk-list-sub">
+            <bdi dir="auto" data-testid="desk-manager">{managerName(managers, row.client.managerUserId) ?? t('hosted.desk.manager.partners')}</bdi>
+          </div>
+        )}
         <ViaLinkBadge show={row.client?.viaPartnerLink} />
         {row.customer?.trial && row.state !== 'ended' && (
           <div className="hp-desk-list-sub">

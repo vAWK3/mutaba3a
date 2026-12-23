@@ -1,4 +1,7 @@
+import { isWalkInSalesCustomer } from './customers/walk-in.js';
 import type { RankedVendorSuggestion } from './vendors/suggest.js';
+import { outstandingMinorOf } from './money/outstanding.js';
+import { percentText } from './issuing/withholding.js';
 import { isForeignCustomer } from './issuing/export.js';
 import { billTermDaysOf } from './bills/term-days.js';
 import { approvalRequired } from './expenses/approval.js';
@@ -210,6 +213,11 @@ export function serializeApiKey(k: ApiKeyRecord) {
   };
 }
 
+/** MUT-1750: the operator's view of a key, with its partner app. */
+export function serializeAdminApiKey(k: ApiKeyRecord) {
+  return { ...serializeApiKey(k), provider: k.provider };
+}
+
 export function serializeIntegration(i: IntegrationRecord) {
   return {
     id: i.id,
@@ -419,6 +427,7 @@ export function serializeReceivable(r: ReceivableRecord, today: IsoDate) {
   return {
     id: r.id,
     customerId: r.customerId,
+    ...(isWalkInSalesCustomer(r.organizationId, r.customerId) ? { walkIn: true } : {}),
     projectId: r.projectId,
     agreementId: r.agreementId,
     origin: r.origin,
@@ -472,7 +481,7 @@ export function serializeCharge(c: RetainerChargeRecord, receivable: ReceivableR
 
 /** What is still owed on a receivable; what statuses and allocations are checked against. */
 export function outstandingMinor(r: Pick<ReceivableRecord, 'grossMinor' | 'paidMinor' | 'creditedMinor' | 'writtenOffMinor'>): bigint {
-  return r.grossMinor - r.paidMinor - r.creditedMinor - (r.writtenOffMinor ?? 0n);
+  return outstandingMinorOf(r);
 }
 
 /** MUT-1662: the write-off a receivable carries, or null. */
@@ -512,6 +521,7 @@ export function serializePayment(p: PaymentRecord, allocations: Array<ReturnType
     id: p.id,
     number: p.number,
     customerId: p.customerId,
+    ...(isWalkInSalesCustomer(p.organizationId, p.customerId) ? { walkIn: true } : {}),
     projectId: p.projectId,
     origin: paymentOriginWire(p.origin),
     madeIn: madeInOf({ kind: 'payment', origin: p.origin, captureSource: p.captureSource ?? null }),
@@ -519,6 +529,9 @@ export function serializePayment(p: PaymentRecord, allocations: Array<ReturnType
     capturedBy,
     currency: p.currency as Currency,
     amount: amt(p.amountMinor, p.currency),
+    // MUT-1322 (ADR-705): the part withheld at source; money in = amount − withheld.
+    withheld: amt(p.withheldMinor ?? 0n, p.currency),
+    withholdingPercent: percentText(p.withholdingRateBp),
     allocated: amt(p.allocatedMinor, p.currency),
     // MUT-643: refunded money counts in allocated (it is used); this says how much of it went back to the client.
     refunded: amt(refundedMinor, p.currency),
@@ -833,6 +846,7 @@ export function serializeExpenseReceipt(r: ExpenseReceiptRecord) {
     reading: readingOf(r.readStatus, r.aiReadStatus),
     documentKind: r.documentKind ?? null,
     documentKindSource: r.documentKindSource ?? null,
+    draft: r.draft ?? null,
   };
 }
 
@@ -1036,6 +1050,7 @@ export function serializeGrant(g: EntitlementGrantRecord) {
     cohort: g.cohort,
     referredByUserId: g.referredByUserId,
     givenByUserId: g.givenByUserId,
+    documentsPerMonth: g.documentsPerMonth,
   };
 }
 
@@ -1262,7 +1277,10 @@ export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentR
     issuer: d.issuer as Record<string, unknown>,
     notes: d.notes,
     originalId: d.originalId,
-    paymentDetails: d.paymentDetails ? { method: d.paymentDetails.method, reference: d.paymentDetails.reference, receivedOn: d.paymentDetails.receivedOn, ...(d.paymentDetails.cheque ? { cheque: { ...d.paymentDetails.cheque } } : {}) } : null,
+    paymentDetails: d.paymentDetails ? { method: d.paymentDetails.method, reference: d.paymentDetails.reference, receivedOn: d.paymentDetails.receivedOn, ...(d.paymentDetails.cheque ? { cheque: { ...d.paymentDetails.cheque } } : {}), ...(d.paymentDetails.card ? { card: { ...d.paymentDetails.card } } : {}) } : null,
+    // MUT-1322 (ADR-705): what the client withheld at source; the lines hold the rest.
+    withheld: amt(d.withheldMinor ?? 0n, d.currency),
+    withholdingPercent: percentText(d.withholdingRateBp),
     paymentLines: d.paymentLines.map((l) => serializeIssuedPaymentLine(l, d.currency as Currency)),
     allocationNumber: d.allocationNumber,
     allocationSource: d.allocationSource,
@@ -1294,6 +1312,7 @@ export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentR
     customerOrderRef: d.customerOrderRef ?? null,
     exitTime: d.exitTime ?? null,
     hasIqr: d.hasIqr === true,
+    device: d.device ? { id: d.device.id, number: d.device.number, name: d.device.name } : null,
     deliveryNote: d.docType === 'DELIVERY_NOTE' ? serializeDeliveryNote(d, cancellation) : null,
     fromQuote: fromQuote ? serializeFromQuote(fromQuote) : null,
   };

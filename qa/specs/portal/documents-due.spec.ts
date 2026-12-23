@@ -73,3 +73,28 @@ test('Issue all for a business client without its number asks for it in the conf
     await expect(page.getByTestId(`due-row-${E2}`)).toHaveCount(0);
   });
 });
+
+/** MUT-668: a payment recorded through the API is issuable (link only). The server half (origin kept, 409 HAS_DOCUMENT) is in routes-issuing-api-payment.test.ts. Written with the build, not run yet. */
+test('A payment an app recorded through the API is listed as issuable and opens the Issue drawer', { tag: '@portal.documents-due.api-payment-issuable' }, async ({ page, step }) => {
+  const ENTRY_API = 'e0000000-0000-4000-8000-000000000068';
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    invoicing: 'ready',
+    clients: 1,
+    clientNames: ['Northwind Labs'],
+    documentsDue: [{ kind: 'TAX_INVOICE_RECEIPT', entry: { kind: 'received', id: ENTRY_API, number: 'PAY-2026-0068' }, customerId: C1, amount: '500.00', currency: 'ILS', date: '2026-12-11', linkOnly: true }],
+  });
+
+  await step('Open Documents › To issue with a 500.00 payment a connected app recorded for a client', async () => {
+    await api.open(page, `/p/${OFFICE_A}/documents/to-issue`);
+    const row = page.getByTestId(`due-row-${ENTRY_API}`);
+    await expect(row).toContainText('₪500.00');
+    await expect(row.locator('.hp-due-why')).toHaveCount(0);
+  });
+
+  await step('Choose Issue on the row', async () => {
+    await page.getByTestId(`due-issue-${ENTRY_API}`).click();
+    const drawer = page.getByRole('dialog', { name: 'Issue a document' });
+    await expect(drawer.getByRole('textbox', { name: 'Price', exact: true })).toHaveValue('500.00');
+  });
+});

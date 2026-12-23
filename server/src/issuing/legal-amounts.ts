@@ -74,6 +74,8 @@ export function lineBaseOf(composed: ComposedDocument, lineIndex: number): bigin
 
 type LegalDocumentInput = Pick<IssuedDocumentRecord, 'currency' | 'subtotalMinor' | 'discountMinor' | 'netMinor' | 'vatMinor' | 'grossMinor' | 'lines' | 'baseCurrency' | 'fxRate' | 'netBaseMinor' | 'vatBaseMinor' | 'grossBaseMinor'> & {
   paymentLines?: IssuedPaymentLine[];
+  /** MUT-1322 (ADR-705): a 320/400's withholding tax; in the base currency it is the base gross less the base money. */
+  withheldMinor?: bigint;
 };
 
 /**
@@ -96,8 +98,11 @@ export function legalDocumentOf<D extends LegalDocumentInput>(doc: D): D & { for
     return { ...line, unitPriceMinor, discountMinor: toBase(line.discountMinor), netMinor, vatMinor: lineVat[i]! };
   });
   const own = doc.paymentLines ?? [];
+  const withheld = doc.withheldMinor ?? 0n;
   const paidOwn = own.reduce((s, l) => s + l.amountMinor, 0n);
   const paidBase = paidOwn === doc.grossMinor ? legal.grossMinor : toBase(paidOwn);
+  // MUT-1322: the withheld part is what the base gross leaves after the base money, so the journal still balances.
+  const withheldBase = withheld > 0n ? legal.grossMinor - (own.length > 0 ? paidBase : toBase(doc.grossMinor - withheld)) : 0n;
   const amounts = spread(paidBase, own.map((l) => l.amountMinor));
   const paymentLines = own.map((l, i) => ({ ...l, amountMinor: amounts[i]!, tenderedMinor: l.tenderedMinor === null ? null : toBase(l.tenderedMinor) }));
   return {
@@ -110,6 +115,7 @@ export function legalDocumentOf<D extends LegalDocumentInput>(doc: D): D & { for
     grossMinor: legal.grossMinor,
     lines,
     ...(doc.paymentLines ? { paymentLines } : {}),
+    ...(withheld > 0n ? { withheldMinor: withheldBase } : {}),
     foreign: { currency: doc.currency, grossMinor: doc.grossMinor },
   };
 }

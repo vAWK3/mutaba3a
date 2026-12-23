@@ -26,6 +26,8 @@ export interface SectionTab {
    * since the router's match ignores the search.
    */
   current?: boolean;
+  /** MUT-1288: the address is replaced, not added to the history (a switch, not a place to come back from). */
+  replace?: boolean;
 }
 
 export function SectionTabs({ label, tabs, variant = 'underline' }: { label: string; tabs: SectionTab[]; variant?: 'underline' | 'segmented' }) {
@@ -36,6 +38,7 @@ export function SectionTabs({ label, tabs, variant = 'underline' }: { label: str
           key={tab.search ? `${tab.to}?${new URLSearchParams(tab.search).toString()}` : tab.to}
           to={tab.to}
           search={tab.search ?? {}}
+          replace={tab.replace}
           {...(tab.current === undefined
             ? { activeOptions: { exact: tab.exact ?? false, includeSearch: false }, activeProps: { className: 'hp-section-tab-on', 'aria-current': 'page' as const }, className: 'hp-section-tab' }
             : { className: tab.current ? 'hp-section-tab hp-section-tab-on' : 'hp-section-tab', 'aria-current': tab.current ? ('page' as const) : undefined })}

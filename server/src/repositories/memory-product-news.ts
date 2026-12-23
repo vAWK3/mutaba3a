@@ -1,5 +1,4 @@
-import type { ProductNewsIssueRecord, ProductNewsRepository, UserRecord } from './ports.js';
-import { mailPrefsOf } from './ports.js';
+import type { GuidePerson, ProductNewsIssueRecord, ProductNewsRepository, UserRecord } from './ports.js';
 
 const copy = (issue: ProductNewsIssueRecord): ProductNewsIssueRecord => ({
   ...issue,
@@ -21,10 +20,15 @@ export class MemoryProductNews implements ProductNewsRepository {
   #seq = 0;
   readonly #people: () => Iterable<UserRecord>;
   readonly #accountantIds: () => ReadonlySet<string>;
+  readonly #marketingOn: (person: UserRecord) => boolean;
+  readonly #hasSession: (userId: string) => boolean;
 
-  constructor(people: () => Iterable<UserRecord>, accountantIds: () => ReadonlySet<string>) {
+  /** MUT-2318 (ADR-724): `marketingOn` is the person's marketing_email (a yes on file that may be mailed, MUT-2375); no answer is off. */
+  constructor(people: () => Iterable<UserRecord>, accountantIds: () => ReadonlySet<string>, marketingOn: (person: UserRecord) => boolean, hasSession: (userId: string) => boolean) {
     this.#people = people;
     this.#accountantIds = accountantIds;
+    this.#marketingOn = marketingOn;
+    this.#hasSession = hasSession;
   }
 
   list: ProductNewsRepository['list'] = async () => [...this.#issues.values()].sort((a, b) => b.month.localeCompare(a.month)).map(copy);
@@ -85,6 +89,34 @@ export class MemoryProductNews implements ProductNewsRepository {
       .filter((p) => p.status === 'ACTIVE' && !p.closure && !accountants.has(p.id) && (after === null || p.id > after))
       .sort((a, b) => a.id.localeCompare(b.id))
       .slice(0, limit)
-      .map((p) => ({ userId: p.id, email: p.email, locale: p.locale, optedOut: mailPrefsOf(p.mailPrefs).productNews === 'OFF' }));
+      .map((p) => ({ userId: p.id, email: p.email, locale: p.locale, optedOut: !this.#marketingOn(p) }));
   };
+
+  guidePeople: ProductNewsRepository['guidePeople'] = async ({ after, limit }) => {
+    const accountants = this.#accountantIds();
+    return [...this.#people()]
+      .filter((p) => p.status === 'ACTIVE' && (after === null || p.id > after))
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .slice(0, limit)
+      .map((p) => this.#guidePerson(p, accountants));
+  };
+
+  guidePersonOf: ProductNewsRepository['guidePersonOf'] = async (userId) => {
+    const person = [...this.#people()].find((p) => p.id === userId && p.status === 'ACTIVE');
+    return person ? this.#guidePerson(person, this.#accountantIds()) : null;
+  };
+
+  #guidePerson(p: UserRecord, accountants: ReadonlySet<string>): GuidePerson {
+    return {
+      userId: p.id,
+      email: p.email,
+      locale: p.locale,
+      createdAt: p.createdAt,
+      signedIn: p.lastSignInAt !== null || this.#hasSession(p.id),
+      closing: Boolean(p.closure),
+      accountant: accountants.has(p.id),
+      marketing: this.#marketingOn(p),
+      optedOut: p.mailPrefs?.weeklyGuide === 'OFF',
+    };
+  }
 }

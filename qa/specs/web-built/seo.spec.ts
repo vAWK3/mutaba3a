@@ -29,13 +29,13 @@ test.describe('with JavaScript off', () => {
         await expect(page.locator('.boot-splash')).toHaveCount(0);
         await attachScreenshot(page, `no-js ${path}`);
       });
-      await step(`${path}: title, description, canonical and the ar, en and default alternates`, async () => {
+      await step(`${path}: title, description, canonical and its alternates (the home also has he, MUT-2262)`, async () => {
         await expect(page).toHaveTitle(/\S/);
         await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /\S/);
         const canonical = await page.locator('link[rel="canonical"]').getAttribute('href');
         expect(canonical).toMatch(new RegExp(`^https://[^/]+${path === '/' ? '/$' : `${path}$`}`));
         const alternates = await page.locator('link[rel="alternate"][hreflang]').evaluateAll((links) => links.map((l) => l.getAttribute('hreflang')));
-        expect(alternates).toEqual(['ar', 'en', 'x-default']);
+        expect(alternates).toEqual(path === '/' ? ['ar', 'en', 'he', 'x-default'] : ['ar', 'en', 'x-default']);
         await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute('content', 'ar_AR');
       });
     }
@@ -65,7 +65,7 @@ test('/en/ pages open in English and a switch moves the address', { tag: '@web-b
     await expect(page.getByRole('heading', { level: 1, name: en.landing.privacyPolicy.title })).toBeVisible();
   });
   await step('Switch to Arabic: the Arabic policy at /privacy', async () => {
-    await page.locator('.landing-lang-toggle').click();
+    await page.locator('.landing-lang-option[lang="ar"]').click();
     await expect(page.getByRole('heading', { level: 1, name: ar.landing.privacyPolicy.title })).toBeVisible();
     await expect(page).toHaveURL(/\/privacy$/);
     await attachScreenshot(page, 'switched to Arabic');
@@ -82,14 +82,14 @@ test('robots.txt names the sitemap, and every sitemap page answers', { tag: '@we
     expect(robots).toMatch(/^Allow: \/$/m);
     expect(robots).toMatch(/^Sitemap: https:\/\/[^/]+\/sitemap\.xml$/m);
   });
-  await step('Open /sitemap.xml: each page in Arabic and English, with alternates', async () => {
+  await step('Open /sitemap.xml: each page in its languages (the home in Arabic, English and Hebrew), with alternates', async () => {
     const response = await page.goto('/sitemap.xml');
     expect(response?.status()).toBe(200);
     const xml = (await response?.text()) ?? '';
     locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]!);
-    // The help pages (MUT-692) follow their own files; web-built.help covers them
-    const site = locs.map((loc) => new URL(loc).pathname).filter((path) => !/^\/(?:en\/|he\/)?help(?:\/|$)/.test(path));
-    expect(site).toEqual(['/', '/en/', '/privacy', '/en/privacy', '/terms', '/en/terms']);
+    // The help pages (MUT-692) and the tools, features and blog pages (MUT-2020 to 2022) follow their own files; web-built.help and web-built.site-tools cover them
+    const site = locs.map((loc) => new URL(loc).pathname).filter((path) => !/^\/(?:en\/|he\/)?(?:help|tools|features|blog)(?:\/|$)/.test(path));
+    expect(site).toEqual(['/', '/en/', '/he/', '/privacy', '/en/privacy', '/terms', '/en/terms']);
     expect(xml.match(/hreflang="x-default"/g)?.length).toBe(locs.length);
   });
   await step('Every listed page answers here with its own canonical', async () => {
@@ -133,8 +133,92 @@ test('llms.txt lists public pages that all answer and are in the sitemap', { tag
     const sitemap = await (await request.get('/sitemap.xml')).text();
     const locs = new Set([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]));
     for (const url of urls) {
-      expect(locs.has(url), url).toBe(true);
+      // llms-full.txt is a text file beside the pages, never a sitemap entry
+      if (!url.endsWith('.txt')) expect(locs.has(url), url).toBe(true);
       expect((await request.get(new URL(url).pathname)).status(), url).toBe(200);
     }
   });
+});
+
+test('robots.txt names the AI bots and each of them gets the home page', { tag: '@web-built.seo.robots-ai' }, async ({ page, request, step }) => {
+  const agents = ['OAI-SearchBot', 'PerplexityBot', 'Claude-SearchBot', 'Bingbot'];
+  await step('Open /robots.txt: the search, user-fetch and training bots are named and allowed', async () => {
+    const response = await page.goto('/robots.txt');
+    const robots = (await response?.text()) ?? '';
+    for (const agent of [...agents, 'ChatGPT-User', 'Claude-User', 'Perplexity-User', 'GPTBot', 'ClaudeBot', 'Google-Extended']) expect(robots).toContain(`User-agent: ${agent}`);
+    expect(robots).not.toMatch(/Disallow:\s*\S/);
+  });
+  for (const agent of agents) {
+    await step(`Fetch the home page, /en/ and /llms.txt as ${agent}: 200, the site's own content`, async () => {
+      for (const path of ['/', '/en/', '/llms.txt']) {
+        const response = await request.get(path, { headers: { 'user-agent': `${agent}/1.0` } });
+        expect(response.status()).toBe(200);
+        expect(await response.text()).not.toMatch(/just a moment|captcha/i);
+      }
+    });
+  }
+});
+
+test('the home page declares the business and the app, and one FAQ question per visible answer', { tag: '@web-built.seo.jsonld' }, async ({ page, step }) => {
+  for (const path of ['/', '/en/']) {
+    await step(`Open ${path} and read its structured data`, async () => {
+      await page.goto(path);
+      const blocks = (await page.locator('script[type="application/ld+json"]').allTextContents()).map((text) => JSON.parse(text));
+      const types = blocks.flatMap((block) => [block['@type']].flat());
+      for (const type of ['Organization', 'WebSite', 'MobileApplication', 'WebApplication']) expect(types).toContain(type);
+      const organization = blocks.find((block) => block['@type'] === 'Organization');
+      expect(organization.knowsLanguage).toEqual(['ar', 'he', 'en']);
+      expect(organization.areaServed[0]).toEqual({ '@type': 'Country', name: 'IL' });
+      expect(organization.sameAs.length).toBeGreaterThan(0);
+      expect(JSON.stringify(blocks)).not.toMatch(/aggregateRating|"review"/);
+      const faq = blocks.filter((block) => block['@type'] === 'FAQPage').flatMap((block) => block.mainEntity);
+      const visible = (await page.locator('#root').textContent()) ?? '';
+      for (const entry of faq) expect(visible).toContain(entry.name);
+      expect(await page.locator('[data-part="site-answer"]').count()).toBeGreaterThanOrEqual(faq.length);
+    });
+  }
+});
+
+test('a Hebrew page and its other versions list each other', { tag: '@web-built.seo.hreflang-he' }, async ({ page, step }) => {
+  const alternatesOf = async () => page.locator('link[rel="alternate"][hreflang]').evaluateAll((links) => links.map((l) => `${l.getAttribute('hreflang')}=${new URL(l.getAttribute('href')!).pathname}`));
+  const expected = ['ar=/tools/vat-calculator', 'he=/he/tools/vat-calculator', 'en=/en/tools/vat-calculator', 'x-default=/tools/vat-calculator'].sort();
+  for (const path of ['/he/tools/vat-calculator', '/tools/vat-calculator', '/en/tools/vat-calculator']) {
+    await step(`Open ${path}: the four alternates`, async () => {
+      await page.goto(path);
+      expect((await alternatesOf()).sort()).toEqual(expected);
+      if (path.startsWith('/he')) {
+        await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+        await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/he\/tools\/vat-calculator$/);
+      }
+    });
+  }
+  await step('The privacy policy, which has no Hebrew, names no /he/ alternate', async () => {
+    await page.goto('/privacy');
+    expect((await alternatesOf()).join(' ')).not.toContain('/he/');
+  });
+});
+
+test('every sitemap page is reachable from the home within three clicks', { tag: '@web-built.seo.links' }, async ({ request, step }) => {
+  const sitemap = await (await request.get('/sitemap.xml')).text();
+  const listed = [...sitemap.matchAll(/<loc>https?:\/\/[^/]+([^<]*)<\/loc>/g)].map((m) => m[1] || '/').filter((path) => !path.startsWith('/he/') && !path.startsWith('/en/'));
+  const reached = new Set<string>(['/']);
+  let frontier = ['/'];
+  for (let click = 1; click <= 3; click += 1) {
+    await step(`Click ${click}: follow every internal link of ${frontier.length} page(s)`, async () => {
+      const next: string[] = [];
+      for (const path of frontier) {
+        const html = await (await request.get(path)).text();
+        for (const [, href] of html.matchAll(/<a\b[^>]*\shref="(\/[^"#?]*)/g)) {
+          const target = href.length > 1 && href.endsWith('/') ? href.slice(0, -1) : href;
+          if (!reached.has(target)) {
+            reached.add(target);
+            next.push(target);
+          }
+        }
+      }
+      frontier = next;
+    });
+  }
+  const orphans = listed.filter((path) => !reached.has(path));
+  expect(orphans).toEqual([]);
 });

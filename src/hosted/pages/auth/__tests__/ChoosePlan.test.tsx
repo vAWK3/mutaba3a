@@ -47,7 +47,7 @@ describe('/choose-plan', () => {
     const view = renderPortal('/choose-plan?plan=gold');
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/signup'));
     // An odd plan may stay in the address; the page ignores it: no plan named on the button.
-    expect(await screen.findByRole('button', { name: 'Continue' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Next' })).toBeInTheDocument();
   });
 
   it('signed in: Billing › Subscribe opens on the plan and period, on the first profile', async () => {

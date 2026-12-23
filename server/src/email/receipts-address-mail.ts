@@ -5,20 +5,20 @@ import type { LedgerStore } from '../repositories/ports.js';
 import type { Mailer } from './ports.js';
 
 /**
- * MUT-1144 (epic MUT-1067, copy deck §9.6): the account's receipts address goes into two mails the product sends anyway:
- * the welcome of a paid trial and the confirmation of an upgrade. Sent to the payer's account email, in their language,
+ * MUT-1144 (epic MUT-1067, copy deck §9.6): the account's receipts address goes into the confirmation of an upgrade.
+ * MUT-2075: a paid trial's start no longer sends its own mail; the one welcome carries the trial (email/welcome.ts). Sent to the payer's account email, in their language,
  * from the Stripe webhook's own news only (a reconcile's first sight of an old subscription is not news), for the paid
  * plans that have receipts by email, and only while EMAIL_RECEIPTS is on. Each is sent once: the mailer's send log keeps
  * the key. Best effort: a failure is logged and never the sync's.
  */
 const RECEIPT_TIERS: ReadonlySet<string> = new Set(['SOLO', 'BUSINESS', 'FIRM']);
 
-export type ReceiptsAddressMailKind = 'paid-trial-welcome' | 'upgrade-confirmed';
+export type ReceiptsAddressMailKind = 'upgrade-confirmed';
 
 /** Which mail this change calls for, if any. Pure. */
 export function receiptsAddressMailFor(change: SubscriptionChange): ReceiptsAddressMailKind | null {
   if (!change.fromWebhook || !RECEIPT_TIERS.has(change.tier.toUpperCase())) return null;
-  if (change.outcome === 'created') return change.status === 'trialing' ? 'paid-trial-welcome' : change.status === 'active' ? 'upgrade-confirmed' : null;
+  if (change.outcome === 'created') return change.status === 'active' ? 'upgrade-confirmed' : null;
   return change.upgraded ? 'upgrade-confirmed' : null;
 }
 

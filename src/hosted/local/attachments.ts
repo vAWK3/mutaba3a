@@ -34,6 +34,12 @@ export class LocalAttachmentStorage implements AttachmentStorage {
     return stat ? { sizeBytes: stat.size, contentType: stat.type || null } : null;
   }
 
+  /** MUT-2239: the first bytes, for the same type check on complete as the server's. */
+  async readHead(key: string, _generation: string | null, length: number): Promise<Uint8Array | null> {
+    const file = await this.blobs.getFile(key);
+    return file ? new Uint8Array(file.bytes).subarray(0, length) : null;
+  }
+
   async remove(key: string): Promise<void> {
     this.staged.add(key);
   }
@@ -41,6 +47,11 @@ export class LocalAttachmentStorage implements AttachmentStorage {
   /** The interface's, for MUT-333's hard delete; local mode never registers it. Staged like `remove`. */
   async removePrefix(prefix: string): Promise<void> {
     for (const key of await this.blobs.keys()) if (key.startsWith(`${prefix}/`)) this.staged.add(key);
+  }
+
+  /** The interface's, for the documents zip's job (MUT-1640); local mode never registers it. */
+  async writeStream(): Promise<void> {
+    throw new Error('not on this device');
   }
 
   /** The interface's, for the hosted export (MUT-325); local mode never registers those routes. */

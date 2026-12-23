@@ -49,7 +49,7 @@ export function pilotEndOn(billing: Partial<Pick<BillingOverview, 'pilotRecap'>>
  * read has no pilot for them). `manager` is the creator's name, else their email.
  */
 export function coOwnedPilotOf(me: Pick<Me, 'profiles' | 'user'>): { until: string; manager: string } | null {
-  for (const profile of me.profiles) {
+  for (const profile of me.profiles ?? []) {
     const owners = profile.owners;
     const until = profile.billing?.until;
     if (!profile.owned || !owners || owners.length < 2 || profile.billing?.source !== 'OPERATOR' || !until) continue;

@@ -94,6 +94,25 @@ describe('buildUniformFile', () => {
     expect([...file.bkmv].every((b) => b === 0x0d || b === 0x0a || (b >= 0x20 && b < 0x7f) || (b >= 0xe0 && b <= 0xfa))).toBe(true);
   });
 
+  it('MUT-1322 (ADR-705): a receipt with withholding: C100 1224 holds what was withheld, 1223 the gross, D120 the money then the withholding (MUT-2306)', () => {
+    const receipt = doc('RECEIPT', 11, { lines: [line('תשלום', 1_000n, 10_000)] });
+    const withheld = { ...receipt, withheldMinor: shekels(500), paymentLines: [{ index: 0, method: 'BANK' as const, amountMinor: shekels(9_500), receivedOn: '2026-03-10', reference: null, cheque: null, cardLast4: null, cardIssuer: null, tenderedMinor: null, paymentId: null, chequeId: null }] };
+    const bkmv = lines(buildUniformFile(input([withheld, doc('RECEIPT', 12)])).bkmv);
+    const [c100, plain] = bkmv.filter((l) => code(l) === 'C100');
+    expect(signed(field(c100!, 348, 15))).toBe(shekels(10_000));
+    expect(signed(field(c100!, 363, 12))).toBe(shekels(500));
+    expect(signed(field(plain!, 363, 12))).toBe(0n);
+    // MUT-2306 (ADR-713): the money first, then the withholding as its own line, 1306 "other": the lines add up to 1223.
+    const d120 = bkmv.filter((l) => code(l) === 'D120' && field(l, 26, 20).trim() === '11');
+    expect(d120.map((l) => [Number(field(l, 46, 4)), field(l, 50, 1), signed(field(l, 104, 15))])).toEqual([
+      [1, '4', shekels(9_500)],
+      [2, '9', shekels(500)],
+    ]);
+    expect(d120.reduce((s, l) => s + signed(field(l, 104, 15)), 0n)).toBe(signed(field(c100!, 348, 15)));
+    // A document with nothing withheld gets no withholding line.
+    expect(bkmv.filter((l) => code(l) === 'D120' && field(l, 26, 20).trim() === '12').every((l) => field(l, 50, 1) !== '9')).toBe(true);
+  });
+
   it('AC2: INI counts match BKMVDATA, record numbers run from 1, and the primary id is the same in three places', () => {
     const file = buildUniformFile(
       input([
@@ -353,6 +372,14 @@ describe('MUT-1481 (L6): one D120 per payment line', () => {
     expect(field(d120[0]!, 119, 1)).toBe('0');
     // C100's total is the document's (VAT on the document, the lines only split how it was paid).
     expect(signed(field(out.find((l) => code(l) === 'C100')!, 348, 15))).toBe(gross);
+  });
+
+  it.each([['INSTALLMENTS', '2'], ['CREDIT', '3'], ['DEFERRED', '4'], ['OTHER', '5']] as const)('MUT-1273: a %s card deal writes 1315 = %s', (dealType, code1315) => {
+    const issued = doc('TAX_INVOICE_RECEIPT', 10, { lines: [line('Work', 1_000n, 1000)] });
+    const card = { ...issued, paymentDetails: { method: 'CARD' as const, reference: null, receivedOn: issued.documentDate, card: { dealType, acquirer: 'MAX' as const } }, paymentLines: [pl(0, { method: 'CARD', amountMinor: issued.grossMinor, cardIssuer: 'Max' })] };
+    const file = buildUniformFile(input([card])).bkmv;
+    const d120 = docRecords(file).find((l) => code(l) === 'D120')!;
+    expect([field(d120, 119, 1), field(d120, 140, 1)]).toEqual(['6', code1315]);
   });
 
   it('OTHER is code 9', () => {

@@ -49,6 +49,9 @@ const FIRM_INVITATION_PATHS = [
 ];
 const REVIEWED_SELF_SERVICE_PATHS: ReadonlySet<string> = new Set([
   '/v1/signups',
+  // BAR-38 (ADR-720 d5), deliberately: a Barmajiyat account opens any Barmajiyat product. The account is made only from an address
+  // Identity verified (a signed token, never a typed address), only when no MTB3A account holds it, with the IP limiter and terms.
+  '/v1/auth/identity/signup',
   '/oauth/register',
   '/v1/accountant-invites/check',
   '/v1/accountant-invites/accept',
@@ -157,6 +160,8 @@ describe('no self-registration route exists (MUT-37)', () => {
       // and creates no account.
       'GET /v1/issuing/tax-authority/callback',
       'GET /v1/join/{code}',
+      // MUT-2211 (ADR-672): a list export's file; its credential is the ticket the signed-in POST minted, as a period download. Creates no account.
+      'GET /v1/list-exports/stream',
       'GET /v1/partner-terms',
       'GET /v1/plans', // MUT-950: the plans' limits, public data
       'GET /v1/public/fx-rates',
@@ -172,12 +177,21 @@ describe('no self-registration route exists (MUT-37)', () => {
       // MUT-559 (ADR-245): the accountant invite's check, and signing up from it.
       'POST /v1/accountant-invites/check',
       'POST /v1/accountant-invites/signup',
+      // BAR-38: Sign in with Barmajiyat Identity; links only an existing account by proof of control, creates none.
+      'POST /v1/auth/identity',
+      'POST /v1/auth/identity/link',
+      'POST /v1/auth/identity/link/code',
+      // BAR-77: the portal reports a passkey sign-in that did not finish; a coarse browser family goes to analytics, same-site only, and it creates no account.
+      'POST /v1/auth/identity/passkey-ceremony',
+      'POST /v1/auth/identity/signup',
       'POST /v1/auth/malafat/consent',
       'POST /v1/auth/malafat/exchange',
       'POST /v1/auth/malafat/link',
       // MUT-835: the second step of linking Malafat while two-step sign-in is on.
       'POST /v1/auth/malafat/link/two-factor',
       'POST /v1/billing/stripe/webhook',
+      // MUT-2224: a business paper's public link; the token in the body is the credential, behind its per-address view budget. Creates no account.
+      'POST /v1/business-paper-links/view',
       'POST /v1/device-sessions',
       // MUT-1044 (ADR-378): with DEVICE_SIGNUP on, a create ask's code creates the account here (the mailbox proved it).
       'POST /v1/device-sessions/code',
@@ -208,11 +222,18 @@ describe('no self-registration route exists (MUT-37)', () => {
       // MUT-306 (D3, D10): a firm invitation's check, and a new address's account from it (the mailed link proves it).
       'POST /v1/invitations/check',
       'POST /v1/invitations/redeem',
+      // MUT-1176 (ADR-737): a partner app's device trades the owner's 10-minute pairing code for its token; rate limited,
+      // 404 while ISSUING_DEVICES is off, and it creates no account.
+      'POST /v1/issuing-device/pair',
       // MUT-615: the opt-out page of a reminder mail category. It switches one category for the person its token names; no account.
+      'POST /v1/list-exports/stream', // MUT-2211: the same ticket-gated stream, for the phone
+      // MUT-2052: where a campaign mail's link leads. It records the open; no account.
+      'POST /v1/mail-links/{token}',
       'POST /v1/mail-preferences/accountant-messages',
       'POST /v1/mail-preferences/accountant-messages/unsubscribe',
       'POST /v1/mail-preferences/category',
       // MUT-535 (D8): the monthly summary's opt-out page. It switches one mail for the person its signed token names; no account.
+      'POST /v1/mail-preferences/marketing-off', // MUT-2053: the weekly guide's opt-out page, "Stop all marketing mail"; no account.
       'POST /v1/mail-preferences/monthly-summary',
       // ADR-279: promotional mail's opt-out page and the one-click unsubscribe. They only switch mail; no account.
       'POST /v1/mail-preferences/offers',
@@ -225,6 +246,11 @@ describe('no self-registration route exists (MUT-37)', () => {
       'POST /v1/passkey-challenges',
       // MUT-314 (ADR-248): a period download's stream; its credential is the ticket in the body. Creates no account.
       'POST /v1/period-downloads/stream',
+      // MUT-2010 / MUT-2214: a customer's quote page (view, accept and PDF); the link's token in the body is the credential, behind the
+      // token's view budget and the accept budget, same origin only. Accepting records a name on the quote; it creates no account.
+      'POST /v1/quote-links/accept',
+      'POST /v1/quote-links/pdf',
+      'POST /v1/quote-links/view',
       // MUT-1072: a receipts-by-email sender's confirm link (the token in the body, 72 h, single use). Creates no account.
       'POST /v1/receipt-email/verify',
       'POST /v1/sessions',
@@ -244,6 +270,7 @@ describe('no self-registration route exists (MUT-37)', () => {
       // MUT-665 (ADR-364): a client opens a live statement with the link's token in the body; no account, no sign-in.
       // MUT-1436: the SMS provider's delivery receipt, HMAC-signed over the raw body; moves a delivery row, creates no account.
       'POST /v1/sms/dlr',
+      'POST /v1/statement-links/pay-event', // MUT-2274: the statement page's beacon; the link's token, same origin and the address's budget; it records an analytics event and creates no account
       'POST /v1/statement-links/pdf',
       'POST /v1/statement-links/view',
       // MUT-1240 (ADR-470): the signed-out Ask for help (Turnstile, ip limit); it opens a thread, never an account.

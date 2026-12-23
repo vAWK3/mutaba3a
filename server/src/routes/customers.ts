@@ -1,4 +1,6 @@
 import type { Context } from 'hono';
+import type { ServerEvents } from '../analytics/server-events.js';
+import { endArchivedCollections } from '../collections/sequences.js';
 import { featureOn } from '../feature-grants.js';
 import { remindedFieldOf } from '../reminders/customer-reminder.js';
 import { isCountryCode } from '../countries.js';
@@ -40,6 +42,7 @@ import {
 } from '../schemas.js';
 import { percentOfBasisPoints, serializeCustomer } from '../serializers.js';
 import { documentNumberLabel } from '../issuing/labels.js';
+import { lastCurrencyOf } from '../issuing/last-currency.js';
 import { issuingProfileOf } from './issuing.js';
 import {
   conflictResponse,
@@ -111,7 +114,7 @@ function clientBookField(books: ReadonlyMap<string, string>, id: string): { clie
   return profileId ? { clientBook: { profileId } } : {};
 }
 
-export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
+export function customerRoutes(store: LedgerStore, events?: ServerEvents): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
 
   app.openapi(
@@ -236,7 +239,9 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const customer = await mustGet(store, organization.id, c.req.valid('param').customerId);
       const [refs, writers, books] = await Promise.all([referencesByEntity(store, organization.id, 'CUSTOMER', [customer.id]), officeWritersOf(store, organization.id, 'customer', [customer.id]), clientBooksOfCustomers(c, store, organization.id, [customer.id])]);
       const reminded = await remindedFieldOf(store, organization.id, await featureOn(c, store, 'customer_reminders'), [customer.id]);
-      return c.json({ ...serializeCustomer(customer, refs.get(customer.id)), ...officeWriterField(writers, customer.id), ...clientBookField(books, customer.id), ...reminded(customer.id) }, 200);
+      // MUT-1955 (S2): the issue drawer's currency offer; the people's apps only (an API key reads no issued documents through here).
+      const lastCurrency = c.get('auth').kind === 'apiKey' ? undefined : await lastCurrencyOf(store, organization.id, customer.id);
+      return c.json({ ...serializeCustomer(customer, refs.get(customer.id)), ...officeWriterField(writers, customer.id), ...clientBookField(books, customer.id), ...reminded(customer.id), ...(lastCurrency !== undefined ? { lastCurrency } : {}) }, 200);
     },
   );
 
@@ -353,6 +358,8 @@ export function customerRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         entityId: archived.id,
         requestId: c.get('requestId'),
       });
+      // MUT-2322: chasing an archived customer ends (CUSTOMER_ARCHIVED); the daily run catches any this misses.
+      if (events) await endArchivedCollections({ store, events, organization, userId: null, requestId: c.get('requestId'), at: c.get('now')() }, archived.id);
       return c.json(serializeCustomer(archived, refs.get(archived.id)), 200);
     },
   );

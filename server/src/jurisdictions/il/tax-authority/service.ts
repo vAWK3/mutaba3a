@@ -13,13 +13,15 @@ import type { TokenBox } from './token-box.js';
 /**
  * MUT-571/572 (ADR-264): a profile's connection and its allocation numbers, over the injected client.
  *
- * - The connect `state` is an HMAC over (profile, person, expiry, and the portal origin the person started from): the
- *   unauthenticated callback trusts nothing else.
+ * - The connect `state` is an HMAC over (profile, person, expiry, and where the person started from: a
+ *   portal origin, a Malafat page or the phone app): the unauthenticated callback trusts nothing else.
  * - An access token lives about 10 minutes. It is refreshed under the connection's lock, so the single-use refresh
  *   token is sent once even when two issues need a token at the same moment.
  * - The consent lasts 90 days from `consented_on`. After that the connection is expired and the owner connects again.
  */
 const STATE_TTL_MS = 10 * 60_000;
+/** MUT-2413: where a connect started in the phone app returns. A constant: no request can name an app address. */
+export const TAX_AUTHORITY_APP_RETURN = 'mutaba3a://auth/tax-authority';
 export const CONSENT_DAYS = 90;
 /** Refresh a little before the access token ends, so a request never leaves with one about to lapse. */
 const EXPIRY_MARGIN_MS = 60_000;
@@ -49,10 +51,21 @@ export interface StateClaim {
   userId: string;
   returnOrigin: string | null;
   /** MUT-726: a connect started from Malafat returns to this address (an allowed Malafat origin), not the portal. */
-  returnTo?: string | null;
+  returnTo: string | null;
+  /** MUT-2413: a connect started in the phone app returns to TAX_AUTHORITY_APP_RETURN. */
+  app: boolean;
 }
 
-export function signState(secret: string, payload: { profileId: string; userId: string; expiresAt: number; returnOrigin?: string }): string {
+/** What a connect signs into its state. The optional fields say where the callback sends the browser. */
+export interface StateInput {
+  profileId: string;
+  userId: string;
+  returnOrigin?: string | null;
+  returnTo?: string | null;
+  app?: boolean;
+}
+
+export function signState(secret: string, payload: StateInput & { expiresAt: number }): string {
   const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
   const mac = createHmac('sha256', `tax-authority-state:${secret}`).update(body).digest('base64url');
   return `${body}.${mac}`;
@@ -65,16 +78,16 @@ export function readState(secret: string, state: string, now: Date): StateClaim 
   const given = Buffer.from(mac, 'base64url');
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
   try {
-    const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as { profileId?: unknown; userId?: unknown; expiresAt?: unknown; returnOrigin?: unknown; returnTo?: unknown };
+    const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as { profileId?: unknown; userId?: unknown; expiresAt?: unknown; returnOrigin?: unknown; returnTo?: unknown; app?: unknown };
     if (typeof payload.profileId !== 'string' || typeof payload.userId !== 'string' || typeof payload.expiresAt !== 'number' || payload.expiresAt < now.getTime()) return null;
-    return { profileId: payload.profileId, userId: payload.userId, returnOrigin: typeof payload.returnOrigin === 'string' ? payload.returnOrigin : null, returnTo: typeof payload.returnTo === 'string' ? payload.returnTo : null };
+    return { profileId: payload.profileId, userId: payload.userId, returnOrigin: typeof payload.returnOrigin === 'string' ? payload.returnOrigin : null, returnTo: typeof payload.returnTo === 'string' ? payload.returnTo : null, app: payload.app === true };
   } catch {
     return null;
   }
 }
 
-export function newState(secret: string, profileId: string, userId: string, now: Date, returnOrigin: string | null = null, returnTo: string | null = null): string {
-  return signState(secret, { profileId, userId, expiresAt: now.getTime() + STATE_TTL_MS, ...(returnOrigin ? { returnOrigin } : {}), ...(returnTo ? { returnTo } : {}) });
+export function newState(secret: string, now: Date, { profileId, userId, returnOrigin, returnTo, app }: StateInput): string {
+  return signState(secret, { profileId, userId, expiresAt: now.getTime() + STATE_TTL_MS, ...(returnOrigin ? { returnOrigin } : {}), ...(returnTo ? { returnTo } : {}), ...(app ? { app } : {}) });
 }
 
 /** The record a fresh consent (or a refresh) stores: tokens sealed, the consent's end kept from the first consent. */

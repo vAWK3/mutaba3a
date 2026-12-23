@@ -137,6 +137,12 @@ variable "share_links_enabled" {
   default     = true
 }
 
+variable "documents_zip_job" {
+  description = "MUT-1640 (ADR-742): sets DOCUMENTS_ZIP_JOB=true: a period's documents zip too large to stream in one request is built by the background queue (POST/GET /v1/period-downloads/documents-job) and downloaded by a signed link. Also schedules the background run. false (default) = the routes answer 404."
+  type        = bool
+  default     = false
+}
+
 variable "period_downloads_enabled" {
   description = "MUT-314/MUT-558 (ADR-248; MUT-577/579): sets PERIOD_DOWNLOADS=true, the global switch for period downloads (the Excel report and the receipts zip) for owners, accountants and share links (a link's download also needs share_links_enabled). true (default): on. false = the kill switch: every download route answers 404. The Cloud Run request timeout (900 s, MUT-314) is sized for these."
   type        = bool
@@ -684,6 +690,12 @@ variable "open_signup" {
   }
 }
 
+variable "email_first_sign_in" {
+  description = "MUT-2318 (epic MUT-2316, ADR-724): sets EMAIL_FIRST_SIGN_IN=true: GET /v1/self-service answers emailFirstSignIn, so the portal (MUT-2319) and the phone (MUT-2320) show the email-first sign-in and the sign-up screen with its terms and marketing boxes. Recording the boxes' answers does not depend on it. false (default) = the current screens."
+  type        = bool
+  default     = false
+}
+
 variable "device_signup" {
   description = "MUT-1044 (ADR-378): sets DEVICE_SIGNUP=true: the phone's Create an account (a /join partner link) mails an address with no account a sign-in code that creates the account, with no Turnstile unless device_signup_captcha (per-network and server-wide budgets, the domain screen and the mailbox proof instead). Needs self_signup_enabled and open_signup (the server refuses to boot otherwise). false (default) = the phone signs in existing accounts only."
   type        = bool
@@ -760,8 +772,26 @@ variable "review_inbox" {
   default     = false
 }
 
+variable "agent_reviews" {
+  description = "MUT-1391 (epic MUT-432): sets AGENT_REVIEWS=true: the MCP tools send_for_review and list_reviews, their rows in To review, one push, and `agent_reviews` in /v1/me features. Needs the mut1391 migration, bank statements and review_inbox. false (default) = none of it. Turn on only once the phone build with MUT-1393 is live."
+  type        = bool
+  default     = false
+}
+
 variable "tax_details_required" {
   description = "MUT-1853 (epic MUT-1401, ADR-541): sets TAX_DETAILS_REQUIRED=true: `tax_details_required` in /v1/me features; a business customer is created (or switched to Business) only with its number and gets a tax invoice, invoice-receipt or credit note only with it; a business profile issues only once its tax identity is complete (409 ISSUING_SETUP_INCOMPLETE with TAX_IDENTITY); bookkeepers may remind the owners. Needs the mut1853 migration. false (default) = none of it. Turn on only after MUT-1855..1858 are merged and the phone build with MUT-1857/1858 is live (docs/operations/before-release.md)."
+  type        = bool
+  default     = false
+}
+
+variable "customer_first_strict" {
+  description = "MUT-2305 (MUT-1956, ADR-712): sets CUSTOMER_FIRST_STRICT=true: an issue of a receipt, or an invoice-receipt from a Received, with neither a customer nor skipCustomer is refused (422 CUSTOMER_OR_SKIP_REQUIRED). false (default) = that bare request issues as in api-v0.37.0. Turn on in the same apply that raises ios_min_build and android_min_build to 50, after iOS 0.14.0 is live and Android is at 100% (docs/operations/before-release.md)."
+  type        = bool
+  default     = false
+}
+
+variable "withholding_tax" {
+  description = "MUT-1322 (ADR-705, ADR-710): sets WITHHOLDING_TAX=true: `withholding_tax` in /v1/me features; the portal and the phone show the Withholding tax control on Record payment and the Reports withholding section, and `withholding` input is accepted. false (default) = hidden in both and a request carrying `withholding` answers 422 WITHHOLDING_UNAVAILABLE. Turn on with the API release that has MUT-1322 (docs/operations/before-release.md)."
   type        = bool
   default     = false
 }
@@ -804,6 +834,48 @@ variable "business_details" {
 
 variable "cheques" {
   description = "MUT-1443 (epic MUT-1401, ADR-493): sets CHEQUES=true: cheques received and paid with (/v1/cheques*, /v1/cheque-bundles, the cheque field on money writes and on the issue request's payment line, D120 fields 1307-1311, `cheques` in /v1/me features). Needs the mut1443 migration. false (default) = the routes answer 404 and the cheque field is refused. Turn on after QA with the portal and phone tickets (MUT-1415, MUT-1480)."
+  type        = bool
+  default     = false
+}
+
+variable "partner_apps" {
+  description = "MUT-1750 (epic MUT-1747, ADR-518): sets PARTNER_APPS=true: apps that joined after Malafat and Mthool (Sondok) may be connected. Needs the mut1750 migrations. false (default) = 404 wherever such an app is named. Malafat and Mthool do not depend on it."
+  type        = bool
+  default     = false
+}
+
+variable "partner_webhooks" {
+  description = "MUT-1783 (ADR-519 d7): sets PARTNER_WEBHOOKS=true and makes the per-minute partner-events-deliver job: change notices to the addresses connected apps registered. Needs the mut1783 migration, and entitlements_api for entitlements.changed. false (default) = nothing is registered or sent; the feed keeps every event."
+  type        = bool
+  default     = false
+}
+
+variable "entitlements_api" {
+  description = "MUT-1751 (ADR-519): sets ENTITLEMENTS_API=true: GET /v1/entitlements, and the version and items of GET /partner/v1/{provider}/entitlements. Needs the mut1751 migration. false (default) = 404, and the partner read answers as before it."
+  type        = bool
+  default     = false
+}
+
+variable "issuing_devices" {
+  description = "MUT-1176 (ADR-518): sets ISSUING_DEVICES=true: a partner app's paired devices (Sondok's points of sale) issue documents for the profile they are paired to. Needs partner_apps and the mut1176 migrations. false (default) = their routes answer 404 and no device token works."
+  type        = bool
+  default     = false
+}
+
+variable "issuing_device_origins" {
+  description = "MUT-1176: the web origins whose pages may call /v1/issuing-device/* (Sondok's web app), e.g. [\"https://pos.example.com\"]. Empty (default) = none; a native app needs none."
+  type        = list(string)
+  default     = []
+}
+
+variable "general_ledger" {
+  description = "MUT-1280 (epic MUT-1277, ADR-564): sets GENERAL_LEDGER=true: the general ledger (chart and mappings at /v1/ledger/* and /v1/clients/{profileId}/ledger/*). Needs the mut1280 migration. false (default) = the routes answer 404 and no books open. Stays off until posting (MUT-1281/1282) and the replay (MUT-1283) are in."
+  type        = bool
+  default     = false
+}
+
+variable "general_ledger_accountant_open" {
+  description = "MUT-1283: sets GENERAL_LEDGER_ACCOUNTANT_OPEN=true: a client's accountant opens the books from the desk. false (default) = only the operator does, with gl:replay (docs/operations/general-ledger-replay.md). Turn on after the first profiles were opened by hand."
   type        = bool
   default     = false
 }
@@ -858,6 +930,18 @@ variable "linked_papers" {
 
 variable "review_desk" {
   description = "MUT-2257 (epic MUT-2250): sets REVIEW_DESK=true: the accountant review desk (/v1/reviews, `review_desk` in /v1/me) for every reviewer. false (default) = only people holding the `review_desk` grant (given with the reviewer role)."
+  type        = bool
+  default     = false
+}
+
+variable "collections" {
+  description = "MUT-2322 (epic MUT-2321): sets COLLECTIONS=true: collection sequences, steps through Remind, the contact log, Home's step card and the daily collections run (its Cloud Scheduler job). false (default). Production refuses to start with it on while a country's rules have no approval recorded in the jurisdiction pack (MUT-2326)."
+  type        = bool
+  default     = false
+}
+
+variable "one_profile" {
+  description = "MUT-2314 (epic MUT-2310, ADR-726): sets ONE_PROFILE=true: `one_profile` in /v1/me features; the phone keeps one app-wide current profile, switched on the Account page and shown as a top-bar tag. No route, no migration. false (default) = the phone keeps ADR-487's per-page profiles. Turn on only with the phone build that has MUT-2313 (docs/operations/before-release.md)."
   type        = bool
   default     = false
 }
@@ -940,6 +1024,12 @@ variable "payment_lines" {
   default     = false
 }
 
+variable "page_layout" {
+  description = "MUT-2298 (epic MUT-2105, ADR-700): sets PAGE_LAYOUT=true: the business profile's page layout is editable (PUT /v1/business-brand `pageLayout`, `page_layout` in /v1/me). Needs document_look_v2. false (default) = a body with `pageLayout` is 422 PAGE_LAYOUT_OFF; every PDF prints its style's own layout."
+  type        = bool
+  default     = false
+}
+
 variable "document_look_v2" {
   description = "MUT-1614 (epic MUT-1611): sets DOCUMENT_LOOK_V2=true: issued-document PDFs print in the second look (direction B, colour band: the document's accent, the signature area with signature and stamp images, the footer band). Read at render time, so every copy, already-issued documents included, re-prints in the look that is on. false (default) = the first look (black or blue ink). Turn on after QA of MUT-1614/1615/1616."
   type        = bool
@@ -947,7 +1037,7 @@ variable "document_look_v2" {
 }
 
 variable "projects_v2" {
-  description = "MUT-1456 (epic MUT-1404, ADR-475): sets PROJECTS_V2=true: `projects_v2` in /v1/me features (the portal and the phone show projects instead of expense groups) and /v1/expense-groups* answers 410 GONE_USE_PROJECTS. false (default) = groups answer as before. Keep off until the projects_v2 data migration (branch feature/mut-1456-projects-full) is released, then the portal and the phone."
+  description = "MUT-1456 (epic MUT-1404, ADR-475): sets PROJECTS_V2=true: `projects_v2` in /v1/me features (the portal and the phone show projects instead of expense groups) and /v1/expense-groups* answers 410 GONE_USE_PROJECTS. false (default) = groups answer as before. Turn on only with the portal (MUT-1457) and the phone (MUT-1458), then run projects:migrate-groups at once (before-release.md)."
   type        = bool
   default     = false
 }
@@ -1100,6 +1190,18 @@ variable "product_news_mail" {
   default     = false
 }
 
+variable "mail_link_tracking" {
+  description = "MUT-2052 (epic MUT-2048, ADR-745): sets MAIL_LINK_TRACKING=true and creates the daily mail conversions job (06:00 Jerusalem): product news and the weekly guide carry tagged /go links, and their sends, clicks and conversions are recorded for 13 months. Needs the MUT-2052 migration applied and the privacy policy's line on promotional mail links live. false (default) = plain links and nothing recorded. Only Basel turns it on, after approving that line."
+  type        = bool
+  default     = false
+}
+
+variable "weekly_guide_mail" {
+  description = "MUT-2053 (epic MUT-2048, ADR-745): sets WEEKLY_GUIDE_MAIL=true and, with mail on, creates the Sunday job (10:00 and 14:00 Jerusalem) that mails each owner who said yes to marketing email one guide about a feature they do not use yet; the apps then show its switch. Needs the MUT-2052 and MUT-2053 migrations applied, the approved layout, words and order (MUT-2055; without them the job answers order-not-approved) and the privacy policy naming the mail. false (default) = nobody is mailed. Only Basel turns it on."
+  type        = bool
+  default     = false
+}
+
 variable "email_receipts" {
   description = "MUT-1080 (epic MUT-1067, ADR-390): sets EMAIL_RECEIPTS=true and mounts INBOUND_HMAC_SECRET (generated in email_receipts.tf): receipts@ files forwarded receipts for people the operator granted email_receipts (stage 1), and the daily upkeep job (POST /jobs/v1/receipt-email/maintenance, 00:10 Jerusalem) runs. Needs server_ocr_enabled (the inbound task rides its READ_QUEUE). false (default) = every /v1/receipt-email route answers 404 and POST /v1/email/inbound answers 503. Turn on only once Cloudflare's Worker, the Email Routing rule and the MX/SPF of the receipts domain (receipts@mtb3a.cloud, MUT-1257; never the apex domain's, which are Microsoft 365's) are live (docs/operations/before-release.md, MUT-1080)."
   type        = bool
@@ -1116,6 +1218,12 @@ variable "email_receipts_auto_forward" {
   description = "MUT-1088: Gmail automatic forwards file as AUTO under EMAIL_RECEIPTS. true (default) leaves the API's own default (on); false sets EMAIL_RECEIPTS_AUTO_FORWARD=false, the kill switch."
   type        = bool
   default     = true
+}
+
+variable "identity_project_id" {
+  description = "BAR-38 (ADR-711 R1): sets IDENTITY_PROJECT_ID: the Firebase project whose ID tokens POST /v1/auth/identity accepts (issuer and audience). Empty (default) = the two identity routes answer 404. Production: barmajiyat-identity."
+  type        = string
+  default     = ""
 }
 
 variable "malafat_sign_in" {
@@ -1257,6 +1365,54 @@ variable "mthool_service_token_secret" {
 
 variable "malafat_service_token_secret" {
   description = "MUT-1970 (ADR-557): the id of the EXISTING Secret Manager secret holding Malafat's service token (production: malafat-service-token, created by hand, not by Terraform). Set, it reaches Cloud Run as MALAFAT_SERVICE_TOKEN, opening /partner/v1/MALAFAT/* (the business identity feed). Empty (default) = no token mounted, the Malafat door answers 503 PARTNER_SERVICE_NOT_CONFIGURED."
+  type        = string
+  default     = ""
+}
+
+variable "sondok_service_token_secret" {
+  description = "MUT-1750 (ADR-518): the id of the EXISTING Secret Manager secret holding Sondok's service token (production: sondok-service-token, created by hand, not by Terraform). Set, it reaches Cloud Run as SONDOK_SERVICE_TOKEN, opening /partner/v1/SONDOK/* once partner_apps is on. Empty (default) = no token mounted, that door answers 503 PARTNER_SERVICE_NOT_CONFIGURED."
+  type        = string
+  default     = ""
+}
+
+variable "passkey_service_url" {
+  description = "BAR-77 (ADR-720, ADR-721): the passkey service's base URL (barmajiyat-platform/services/passkey on Cloud Run). With passkey_service_secret it sets PASSKEY_SERVICE_URL: /v1/me says `identity.passkeys` so the passkey offer never shows to an account that has one, and the sign-in doors read the service's kill switch. Empty (default) = neither: the offer is hidden for linked accounts and the door stays on. Needs identity_project_id to matter."
+  type        = string
+  default     = ""
+}
+
+variable "team_reconciler_enabled" {
+  description = "BAR-78 (BAR-46, ADR-711 d3): sets TEAM_RECONCILER_ENABLED=true and creates the 5-minute Cloud Scheduler job that runs POST /jobs/v1/team-reconcile: the Team service's copy of every MIRROR business is brought to MTB3A's memberships. false (default) = the route answers 404 and no job exists. Needs team_service_url and team_service_secret. The scheduler_paused switch still applies."
+  type        = bool
+  default     = false
+}
+
+variable "team_service_url" {
+  description = "BAR-78: the Team service's base URL (barmajiyat-platform/services/team on Cloud Run). Used only with team_reconciler_enabled."
+  type        = string
+  default     = ""
+}
+
+variable "passkey_service_secret" {
+  description = "BAR-77: the id of the EXISTING Secret Manager secret holding this server's key for the passkey service (the raw secret; the service holds its SHA-256 under the app name mtb3a). Created by hand, only referenced here. Empty (default) = no passkey service."
+  type        = string
+  default     = ""
+}
+
+variable "team_service_secret" {
+  description = "BAR-78: the id of the EXISTING Secret Manager secret holding this server's key for the Team service (the raw secret; the service holds its SHA-256 under the app name mtb3a). Created by hand, only referenced here. Used only with team_reconciler_enabled."
+  type        = string
+  default     = ""
+}
+
+variable "email_code_service_url" {
+  description = "BAR-38: the email-code service's base URL (barmajiyat-platform/services/email-code on Cloud Run). With email_code_service_secret it sets EMAIL_CODE_URL. Empty (default) = the code door answers 404."
+  type        = string
+  default     = ""
+}
+
+variable "email_code_service_secret" {
+  description = "BAR-38: the id of the EXISTING Secret Manager secret holding this server's key for the email-code service (the raw secret; the service holds its SHA-256 under the app name mtb3a). Created by hand, only referenced here. Empty (default) = no email-code service."
   type        = string
   default     = ""
 }

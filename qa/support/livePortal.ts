@@ -258,7 +258,7 @@ export async function payCheckoutByApi(page: Page, person: LivePerson, lookupKey
 
 // ---- MUT-418: people who start at a real signup, so their free trial is the one the redeem starts ----------------
 
-const DB = { container: 'mutaba3a-test-pg', database: 'mutaba3a_qa_billing' };
+const DB = { container: 'mutaba3a-test-pg', database: process.env.QA_LIVE_DB ?? 'mutaba3a_qa_billing' };
 const SIGNUP_PASSWORD = 'qa-live-trial-passphrase-long';
 
 export interface TrialPerson extends LivePerson {
@@ -313,6 +313,10 @@ export async function finishSignupInPage(page: Page, signup: { email: string; se
   await page.getByRole('button', { name: copy.create }).click();
   // ...then the three receipt screens, the last of which opens capture (the first profile's Expenses)
   await page.getByRole('button', { name: copy.next }).click({ timeout: 30_000 });
+  // The first-run AI-reading ask (consentAsk.receiptAi) would take this visit's one moment and push the trial step to a later
+  // day (the arbiter's day cap), so it is answered "Not now" through the API, as its own button does; 409 = not due, fine.
+  const ownMe = await (await page.request.get('/v1/me')).json();
+  if (ownMe.receiptAi?.ask) await page.request.post('/v1/me/prompts/receiptAi/answer', { data: { answer: 'later', approach: ownMe.receiptAi.ask }, headers: { origin: liveState().portalOrigin } });
   await page.getByRole('button', { name: copy.next }).click();
   await page.getByRole('button', { name: copy.scan }).click();
   await page.waitForURL(/\/p\/[0-9a-f-]{36}/, { timeout: 30_000 });

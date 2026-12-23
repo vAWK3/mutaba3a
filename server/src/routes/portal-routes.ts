@@ -1,4 +1,5 @@
 import type { SealedIdVault } from '../pii/sealed-id.js';
+import type { ServerEvents } from '../analytics/server-events.js';
 import { issuedDocumentNoteRoutes } from './issued-document-notes.js';
 import { issuedPaperRoutes } from './issued-papers.js';
 import { paperLinkRoutes } from './paper-links.js';
@@ -6,13 +7,14 @@ import type { OcrClient } from '../receipts/ocr-client.js';
 import type { TaxAuthorityDeps, UniformFileHouse } from '../jurisdictions/index.js';
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import type { AppEnv } from '../auth/middleware.js';
+import type { LedgerClose } from '../general-ledger/close-gate.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import type { CachedFxRates } from '../fx-rates.js';
 import type { Logger } from '../logger.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { attachmentRoutes } from './attachments.js';
 import { conversionRoutes } from './conversions.js';
-import { issuingRoutes, type DocumentSendDeps, type IssuedPdf } from './issuing.js';
+import { issuingRoutes, type DocumentSendDeps, type IssuedPdf, type StoredBooksOf } from './issuing.js';
 import { loggedIssuingEvents } from '../issuing/issuing-events.js';
 import { expenseCategoryRoutes } from './expense-categories.js';
 import { expenseGroupRoutes } from './expense-groups.js';
@@ -76,6 +78,10 @@ export interface PortalRouteDependencies {
    * receipts back to the library instead of deleting them; false in the portal's signed-out mode, which has none, and
    * on the hosted server unless RECEIPTS_LIBRARY is on (MUT-389).
    */
+  /** MUT-1285: the general ledger's part in a month close. Absent (local mode, GENERAL_LEDGER off): none. */
+  ledgerClose?: LedgerClose | null;
+  /** MUT-1289: the profile's stored books for the uniform file. Absent likewise. */
+  storedBooks?: StoredBooksOf | null;
   receiptsLibrary: boolean;
   /** MUT-735 (ADR-281): issued documents and finished scans are metered; absent (off) in the portal's signed-out mode. */
   metering?: boolean;
@@ -86,6 +92,8 @@ export interface PortalRouteDependencies {
    * business that issues elsewhere sees what its approvals linked. Hosted only, set where the inbox is mounted.
    */
   issuedElsewhereLinks?: boolean;
+  /** MUT-1176: the routes a partner app's paired device issues through; never in the signed-out portal. */
+  issuingDevices?: boolean;
   /** MUT-1435: sending an issued document by email (hosted only; the signed-out portal has no mailer). */
   documentSend?: DocumentSendDeps | null;
   /** MUT-1489: which intake sources To review can reach. Absent = none (the signed-out portal: an empty list, zero counts). */
@@ -94,10 +102,12 @@ export interface PortalRouteDependencies {
   representativeRates?: { url: string; timeoutMs: number } | null;
   /** MUT-1962 (ADR-554): opens the profile's sealed ID number where the issuer copy needs it (hosted; absent signed out, where ONE_BUSINESS_IDENTITY is off). */
   identityVault?: SealedIdVault | null;
+  /** MUT-2322: the API's own events (archiving a customer ends its collections). Absent signed out, which has no collections. */
+  serverEvents?: ServerEvents;
 }
 
 export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => OpenAPIHono<AppEnv>> = [
-  (deps) => customerRoutes(deps.store),
+  (deps) => customerRoutes(deps.store, deps.serverEvents),
   (deps) => projectRoutes(deps.store),
   // MUT-1456 (ADR-475): put entries on a project, or take them off.
   (deps) => projectEntryRoutes(deps.store),
@@ -121,7 +131,7 @@ export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => Ope
   (deps) => conversionRoutes(deps.store),
   // MUT-568 (ADR-260): issued documents.
   (deps) =>
-    issuingRoutes(deps.store, deps.issuedPdf ?? null, { deps: deps.taxAuthority ?? null, portalOrigin: deps.portalOrigin ?? null, servesPortal: deps.servesPortal ?? false, manualAllocationUrl: deps.manualAllocationUrl ?? null, canUpgrade: deps.planCheckout ?? false }, { storage: deps.attachments.storage, ocr: deps.ocr ?? null, urlTtlSeconds: deps.attachments.urlTtlSeconds, scanning: deps.attachments.scanning !== false, issuedElsewhereLinks: deps.issuedElsewhereLinks ?? false }, deps.uniformFileSoftware ?? undefined, deps.metering ?? false, deps.documentSend ?? null, deps.logger ? loggedIssuingEvents(deps.logger) : undefined, deps.representativeRates ? { ...deps.representativeRates, ...(deps.logger ? { logger: deps.logger } : {}) } : null, deps.identityVault ?? null),
+    issuingRoutes(deps.store, deps.issuedPdf ?? null, { deps: deps.taxAuthority ?? null, portalOrigin: deps.portalOrigin ?? null, servesPortal: deps.servesPortal ?? false, manualAllocationUrl: deps.manualAllocationUrl ?? null, canUpgrade: deps.planCheckout ?? false }, { storage: deps.attachments.storage, ocr: deps.ocr ?? null, urlTtlSeconds: deps.attachments.urlTtlSeconds, scanning: deps.attachments.scanning !== false, issuedElsewhereLinks: deps.issuedElsewhereLinks ?? false }, deps.uniformFileSoftware ?? undefined, deps.metering ?? false, deps.documentSend ?? null, deps.logger ? loggedIssuingEvents(deps.logger) : undefined, deps.representativeRates ? { ...deps.representativeRates, ...(deps.logger ? { logger: deps.logger } : {}) } : null, deps.identityVault ?? null, deps.issuingDevices ?? false, deps.storedBooks ?? null),
   // MUT-1599 (epic MUT-1586): internal notes on issued documents, beside them.
   (deps) => issuedDocumentNoteRoutes(deps.store),
   // MUT-2176 (epic MUT-2175, ADR-643): outside papers on issued documents, behind LINKED_PAPERS.
@@ -133,7 +143,7 @@ export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => Ope
   // MUT-596: who is on the profile, read-only (a Malafat firm's seats).
   (deps) => memberRoutes(deps.store),
   // MUT-312: a firm's month close.
-  (deps) => monthCloseRoutes(deps.store),
+  (deps) => monthCloseRoutes(deps.store, deps.ledgerClose ?? null),
   // MUT-1489 (epic MUT-1402): To review, one read model over every intake source; empty and zero signed out.
   (deps) => reviewRoutes(deps.store, deps.review ?? {}),
   (deps) => meRoutes(deps.store, deps.terms, deps.billing),

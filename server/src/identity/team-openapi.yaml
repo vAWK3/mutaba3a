@@ -1,0 +1,209 @@
+# vendored: barmajiyat-platform services/team/openapi.yaml @ d597e8548 (main) version 0.4.0 sha256 c2ab3ab50997532ea577249e132b12471a64a07537141561f4e2f36f7b6695bd
+# Do not edit by hand: npm --prefix server run team:vendor
+openapi: 3.1.0
+info:
+  title: Barmajiyat team service
+  version: 0.4.0
+  description: 'One team per business, ADMIN or MEMBER (BAR-39, ADR-711). Person routes need an Identity ID token (Authorization Bearer) and the calling app''s service key (x-service-key, `<app>.<secret>`). Feed, organisation setup and the by-uid reads need the service key only. 0.2.0 (BAR-63): a person''s organisations, one membership by uid, optional business name. 0.3.0 (BAR-64): invites by email, accepted with a verified matching email. 0.4.0 (BAR-87): a person''s team change (add, role, remove, approve, deny, invite, cancel, resend) needs a token whose auth_time is at most CONFIRM_WINDOW_SECONDS (600) old, else 401 CONFIRM_REQUIRED; apps without the Identity token get a fresh one from the Barmajiyat page''s confirm step (mode=confirm, BAR-84). Reads, service-key routes and accepting one''s own invite are not affected.'
+servers:
+  - url: https://team.barmajiyat.invalid
+paths:
+  /health:
+    get:
+      summary: Liveness
+      responses: { '200': { description: ok } }
+  /v1/orgs/{orgId}:
+    put:
+      summary: Create the team of a business (idempotent); the owner becomes an ADMIN. A re-PUT with a different name renames it (event org.renamed)
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/OrgBody' } } } }
+      responses:
+        '201': { description: created }
+        '200': { description: already exists with this owner }
+        '409': { $ref: '#/components/responses/Error' }
+  /v1/orgs/{orgId}/seed:
+    put:
+      summary: Seed or refresh a MIRROR team from MTB3A's memberships (service key only; idempotent; never deletes). A different name renames (event org.renamed)
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/SeedBody' } } } }
+      responses: { '201': { description: created }, '200': { description: refreshed or unchanged }, '409': { $ref: '#/components/responses/Error' } }
+  /v1/orgs/{orgId}/state:
+    get:
+      summary: The whole team, REMOVED rows included, and its source (service key only; for the reconciler and the drift check)
+      responses: { '200': { description: ok }, '404': { $ref: '#/components/responses/Error' } }
+  /v1/orgs/{orgId}/source:
+    put:
+      summary: Flip a business between MIRROR and TEAM (service key only; the caller has run its drift check)
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/SourceBody' } } } }
+      responses: { '200': { description: ok }, '404': { $ref: '#/components/responses/Error' } }
+  /v1/orgs/{orgId}/members:
+    get:
+      summary: List the team and pending requests (any member)
+      responses: { '200': { description: ok }, '404': { $ref: '#/components/responses/Error' } }
+    post:
+      summary: Add or invite a person (ADMIN)
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/AddBody' } } } }
+      responses: { '201': { description: added }, '401': { $ref: '#/components/responses/ConfirmRequired' }, '403': { $ref: '#/components/responses/Error' }, '409': { $ref: '#/components/responses/Error' } }
+  /v1/orgs/{orgId}/members/me:
+    get:
+      summary: The caller's role and status; apps cache for cacheTtlSeconds and stop serving after outageGraceSeconds without an answer
+      responses: { '200': { description: ok }, '404': { $ref: '#/components/responses/Error' } }
+  /v1/orgs/{orgId}/members/{id}:
+    get:
+      summary: One person's row by uid, REMOVED included, answered like members/me (service key only; for servers that do not hold the Identity token)
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Membership' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      summary: Mirror one membership from MTB3A while the business is MIRROR (service key only)
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/MirrorBody' } } } }
+      responses: { '200': { description: ok }, '409': { $ref: '#/components/responses/Error' } }
+    patch:
+      summary: Change a team role (ADMIN); demoting an ADMIN returns a pending request
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/RoleBody' } } } }
+      responses: { '200': { description: applied, or request pending }, '401': { $ref: '#/components/responses/ConfirmRequired' }, '409': { $ref: '#/components/responses/Error' } }
+    delete:
+      summary: Remove a person; a MEMBER at once, an ADMIN through a request unless the owner acts
+      responses: { '200': { description: applied, or request pending }, '401': { $ref: '#/components/responses/ConfirmRequired' }, '409': { $ref: '#/components/responses/Error' } }
+  /v1/orgs/{orgId}/requests/{id}/approve:
+    post:
+      summary: Approve a pending request (another ADMIN)
+      responses: { '200': { description: applied }, '401': { $ref: '#/components/responses/ConfirmRequired' }, '410': { $ref: '#/components/responses/Error' } }
+  /v1/orgs/{orgId}/requests/{id}/deny:
+    post:
+      summary: Deny a pending request (another ADMIN)
+      responses: { '200': { description: denied }, '401': { $ref: '#/components/responses/ConfirmRequired' } }
+  /v1/orgs/{orgId}/invites:
+    get:
+      summary: Pending invites of a TEAM business (any member); invites past 14 days are closed as expired on this read
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/OrgInviteList' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+    post:
+      summary: Invite an email (ADMIN, TEAM businesses only). 201 new; 200 when a pending invite to the same address was refreshed. The app sends the email in its own words
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/InviteBody' } } } }
+      responses:
+        '201': { description: created, content: { application/json: { schema: { $ref: '#/components/schemas/InviteResult' } } } }
+        '200': { description: refreshed, content: { application/json: { schema: { $ref: '#/components/schemas/InviteResult' } } } }
+        '401': { $ref: '#/components/responses/ConfirmRequired' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+  /v1/orgs/{orgId}/invites/{id}:
+    delete:
+      summary: Cancel a pending invite (ADMIN); the address is dropped, only its hash is kept
+      responses: { '200': { description: cancelled }, '401': { $ref: '#/components/responses/ConfirmRequired' }, '404': { $ref: '#/components/responses/Error' }, '409': { $ref: '#/components/responses/Error' } }
+  /v1/orgs/{orgId}/invites/{id}/resend:
+    post:
+      summary: Start the 14 days again (ADMIN); the app sends the email again
+      responses: { '200': { description: refreshed }, '401': { $ref: '#/components/responses/ConfirmRequired' }, '404': { $ref: '#/components/responses/Error' }, '409': { $ref: '#/components/responses/Error' } }
+  /v1/me/invites:
+    get:
+      summary: Pending invites for the caller's verified email (Identity token and service key)
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/MyInviteList' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+  /v1/me/invites/{id}/accept:
+    post:
+      summary: Accept with the token's verified email equal to the invite's; the row becomes ACTIVE with id = uid
+      responses:
+        '200': { description: accepted, content: { application/json: { schema: { $ref: '#/components/schemas/Accepted' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+  /v1/people/{uid}/invites:
+    get:
+      summary: Pending invites for an email the calling server verified at token exchange (service key only)
+      parameters:
+        - { name: email, in: query, required: true, schema: { type: string } }
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/MyInviteList' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+  /v1/people/{uid}/invites/{id}/accept:
+    post:
+      summary: Accept for a uid whose email the calling server verified (service key only)
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/AcceptBody' } } } }
+      responses:
+        '200': { description: accepted, content: { application/json: { schema: { $ref: '#/components/schemas/Accepted' } } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+  /v1/me/orgs:
+    get:
+      summary: The organisations the caller belongs to, REMOVED excluded (Identity token and service key)
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/OrgList' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+  /v1/people/{uid}/orgs:
+    get:
+      summary: The organisations a person belongs to, by uid, REMOVED excluded (service key only)
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/OrgList' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+  /v1/feed:
+    get:
+      summary: Events after a cursor, oldest first, for per-minute cleanup in each app
+      parameters:
+        - { name: after, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses: { '200': { description: ok } }
+components:
+  responses:
+    Error:
+      description: '{ error: { code } }. Codes: UNAUTHENTICATED, CONFIRM_REQUIRED (401, see ConfirmRequired), VALIDATION_FAILED, FORBIDDEN, APPROVER_NOT_ALLOWED, NOT_A_MEMBER, ORG_NOT_FOUND, REQUEST_NOT_FOUND, REQUEST_EXPIRED, OWNER_PROTECTED, LAST_ADMIN, NO_APPROVER, ALREADY_MEMBER, ALREADY_ROLE, REQUEST_NOT_PENDING, OWNER_MISMATCH, NOT_AUTHORITATIVE (a person edits only TEAM businesses; MIRROR invites stay in MTB3A), NOT_MIRRORED, EMAIL_NOT_VERIFIED (403), INVITE_EMAIL_MISMATCH (403), INVITE_EXPIRED (410), INVITE_NOT_PENDING (409), INVITE_NOT_FOUND (404). Feed events for invites: invite.created, invite.resent, invite.cancelled, invite.accepted (target = uid), invite.expired; detail {inviteId, role}, never the address'
+    ConfirmRequired:
+      description: 'BAR-87: the token is valid but its auth_time is older than windowSeconds (600), or missing. The app sends the person to the Barmajiyat page with mode=confirm (BAR-84) and repeats the call with the fresh token'
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: { type: object, required: [code, windowSeconds], properties: { code: { const: CONFIRM_REQUIRED }, windowSeconds: { type: integer, const: 600 } } }
+  schemas:
+    OrgBody: { type: object, required: [ownerId], properties: { ownerId: { type: string }, name: { type: string, minLength: 1, maxLength: 200 } } }
+    AddBody: { type: object, required: [id, role], properties: { id: { type: string }, role: { enum: [ADMIN, MEMBER] }, status: { enum: [INVITED, ACTIVE], default: ACTIVE } } }
+    RoleBody: { type: object, required: [role], properties: { role: { enum: [ADMIN, MEMBER] } } }
+    SeedBody: { type: object, required: [ownerId, members], properties: { ownerId: { type: string }, name: { type: string, minLength: 1, maxLength: 200 }, members: { type: array, items: { type: object, required: [id, role, status], properties: { id: { type: string }, role: { enum: [ADMIN, MEMBER] }, status: { enum: [INVITED, ACTIVE, REMOVED] } } } } } }
+    MirrorBody: { type: object, required: [role, status], properties: { role: { enum: [ADMIN, MEMBER] }, status: { enum: [INVITED, ACTIVE, REMOVED] } } }
+    SourceBody: { type: object, required: [source], properties: { source: { enum: [MIRROR, TEAM] } } }
+    OrgRow:
+      type: object
+      required: [orgId, name, role, status, source, isOwner]
+      properties:
+        orgId: { type: string }
+        name: { type: [string, 'null'] }
+        role: { enum: [ADMIN, MEMBER] }
+        status: { enum: [INVITED, ACTIVE] }
+        source: { enum: [MIRROR, TEAM] }
+        isOwner: { type: boolean }
+    OrgList: { type: object, required: [orgs], properties: { orgs: { type: array, items: { $ref: '#/components/schemas/OrgRow' } } } }
+    Membership:
+      type: object
+      required: [id, role, status, isOwner, source, cacheTtlSeconds, outageGraceSeconds]
+      properties:
+        id: { type: string }
+        role: { enum: [ADMIN, MEMBER] }
+        status: { enum: [INVITED, ACTIVE, REMOVED] }
+        isOwner: { type: boolean }
+        source: { enum: [MIRROR, TEAM] }
+        cacheTtlSeconds: { type: integer }
+        outageGraceSeconds: { type: integer }
+    InviteBody: { type: object, required: [email, role], properties: { email: { type: string, maxLength: 254 }, role: { enum: [ADMIN, MEMBER] } } }
+    AcceptBody: { type: object, required: [email], properties: { email: { type: string, maxLength: 254 } } }
+    InviteResult: { type: object, required: [id, state, expiresAt], properties: { id: { type: string }, state: { enum: [PENDING, CANCELLED] }, expiresAt: { type: string, format: date-time } } }
+    OrgInviteList:
+      type: object
+      required: [invites]
+      properties:
+        invites:
+          type: array
+          items: { type: object, required: [id, email, role, invitedBy, expiresAt], properties: { id: { type: string }, email: { type: string }, role: { enum: [ADMIN, MEMBER] }, invitedBy: { type: string }, expiresAt: { type: string, format: date-time } } }
+    MyInviteList:
+      type: object
+      required: [invites]
+      properties:
+        invites:
+          type: array
+          items: { type: object, required: [id, orgId, name, role, invitedBy, expiresAt], properties: { id: { type: string }, orgId: { type: string }, name: { type: [string, 'null'] }, role: { enum: [ADMIN, MEMBER] }, invitedBy: { type: string }, expiresAt: { type: string, format: date-time } } }
+    Accepted: { type: object, required: [orgId, role, status], properties: { orgId: { type: string }, role: { enum: [ADMIN, MEMBER] }, status: { const: ACTIVE } } }

@@ -4,6 +4,7 @@ import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
 import { BillDrawer } from '../../components/bills/BillDrawer';
 import { NewBillDrawer } from '../../components/bills/NewBillDrawer';
+import { ShowUndocumentedSwitch } from '../../components/documentFirst/ShowUndocumentedSwitch';
 import { WithoutReceipt } from '../../components/documentFirst/WithoutReceipt';
 import { ExpenseDrawer } from '../../components/ExpenseDrawer';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
@@ -15,6 +16,9 @@ import { useExpenses } from '../../data/expenseQueries';
 import { EXPENSE_DOC_STATES, type ExpenseDocState, type ExpensesViewSearch } from '../../data/filters';
 import { issuingEligible, useIssuer } from '../../data/issuingQueries';
 import { canAddClient } from '../../data/incomeAffordances';
+import { isSubmitter } from '../../data/roleAccess';
+import { useShowUndocumented } from '../../data/showUndocumented';
+import { useIsLocalMode } from '../../session/mode';
 import { useMeOrNull, useProfile, useWriteGate } from '../../session/me';
 import { ExpensesNav } from '../expenses/ExpensesNav';
 import { bucketsShown, composeDocumentRows, type DocumentRow } from '../expenses/expenseDocumentRows';
@@ -27,6 +31,8 @@ import './expenseDocuments.css';
  * All · To pay · Paid: To pay is the bills not settled, Paid the expenses with their document, All the To pay rows then the Paid
  * rows (Basel's refinement A). After the list: the Needs receipt and Without receipt bucket rows (not on To pay). A To pay row
  * opens its bill (`?bill=`), a Paid row its expense (`?expense=`): the drawers the Bills and Expenses lists already have.
+ * MUT-2387: with "Show without document" on, the Paid rows are every expense, those with no document marked, and the
+ * Without receipt row (whose records are then in the list) goes.
  */
 export interface ExpenseDocumentsListProps {
   search: ExpensesViewSearch;
@@ -43,15 +49,17 @@ export function ExpenseDocumentsList({ search, state, setSearch }: ExpenseDocume
   const wantBills = state !== 'paid';
   const wantPaid = state !== 'to-pay';
   const bills = useBills(profile.id, { status: undefined }, wantBills);
-  const paid = useExpenses(profile.id, { from: search.from, to: search.to }, true, wantPaid);
+  const local = useIsLocalMode();
+  const undocumented = useShowUndocumented('expenses', profile.id, !local && !isSubmitter(profile));
+  const paid = useExpenses(profile.id, { from: search.from, to: search.to }, !undocumented.on, wantPaid);
   const exempt = useIssuer(profile.id, me !== null && issuingEligible(profile, me)).data?.dealerType === 'EXEMPT';
   const showVat = !exempt;
   useExpenseListViewed(state, true);
 
   const rows = useMemo<DocumentRow[] | undefined>(() => {
     if ((wantBills && !bills.data) || (wantPaid && !paid.data)) return undefined;
-    return composeDocumentRows(state, bills.data ?? [], paid.data ?? []);
-  }, [state, wantBills, wantPaid, bills.data, paid.data]);
+    return composeDocumentRows(state, bills.data ?? [], paid.data ?? [], undocumented.on);
+  }, [state, wantBills, wantPaid, bills.data, paid.data, undocumented.on]);
 
   const patch = (change: Partial<ExpensesViewSearch>) => setSearch({ ...search, ...change });
   const closeDrawers = () => patch({ bill: undefined, billPane: undefined, newBill: undefined, expense: undefined, newExpense: undefined, paidBy: undefined, moveExpense: undefined });
@@ -83,12 +91,15 @@ export function ExpenseDocumentsList({ search, state, setSearch }: ExpenseDocume
         {recordButton}
       </PageHeader>
       <ExpensesNav active="documents" layout="list" />
-      <SegmentedTabs<ExpenseDocState>
-        label={t('hosted.expenseDocuments.filter.label')}
-        options={segments}
-        value={state}
-        onChange={(next) => patch({ state: next, bill: undefined, billPane: undefined, expense: undefined })}
-      />
+      <div className="hp-undoc-bar">
+        <SegmentedTabs<ExpenseDocState>
+          label={t('hosted.expenseDocuments.filter.label')}
+          options={segments}
+          value={state}
+          onChange={(next) => patch({ state: next, bill: undefined, billPane: undefined, expense: undefined })}
+        />
+        {undocumented.offered && <ShowUndocumentedSwitch on={undocumented.on} onChange={undocumented.set} />}
+      </div>
       <QueryView
         queries={activeQueries}
         data={rows}
@@ -118,7 +129,7 @@ export function ExpenseDocumentsList({ search, state, setSearch }: ExpenseDocume
           </>
         )}
       </QueryView>
-      {bucketsShown(state) && (
+      {bucketsShown(state) && !undocumented.on && (
         <>
           <WithoutReceipt
             period={{ from: search.from, to: search.to }}

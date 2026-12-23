@@ -1,5 +1,6 @@
 import { parseLiveJurisdictions } from './issuing/jurisdictions.js';
 import { BOI_RATES_DEFAULT_URL } from './jurisdictions/index.js';
+import { unreviewedCollectionCountries } from './collections/review.js';
 import { isIP } from 'node:net';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { webauthnConfigOf } from './auth/webauthn.js';
@@ -229,6 +230,12 @@ const envSchema = z.object({
    * address is TD-213's abuse case). Off: webmail and unverified domains wait for review, as before.
    */
   OPEN_SIGNUP: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-2318 (epic MUT-2316, ADR-724): the email-first sign-in and the sign-up screen with its terms and marketing boxes
+   * (portal MUT-2319, phone MUT-2320), published as `emailFirstSignIn` on GET /v1/self-service. Recording the boxes'
+   * answers never depends on it. Only "true" turns it on.
+   */
+  EMAIL_FIRST_SIGN_IN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-1044 (ADR-378): the phone's Create an account. Only exactly "true" turns it on: a create ask (a `partnerCode` on
    * POST /v1/device-sign-in-codes) mails an address with no account a code, and signing in with it creates the account,
@@ -485,6 +492,11 @@ const envSchema = z.object({
   /** MUT-1489 (epic MUT-1402): To review, one list and one count over every intake source (`/v1/review*`), and `review_inbox` in /v1/me features. Off: the routes answer 404 before auth and clients keep today's views. */
   REVIEW_INBOX: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
+   * MUT-1391 (epic MUT-432, ADR-746): the MCP tools send_for_review and list_reviews, what they send in To review, its push, and
+   * `agent_reviews` in /v1/me features. Works only where statements are on (BANK_STATEMENTS); shown in To review (REVIEW_INBOX).
+   */
+  AGENT_REVIEWS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
    * MUT-1511 (epic MUT-1238, security review H2): the desk's intake caps (support/limits.ts). New threads per person (by
    * account, or by verified address for mail), P1 operator alerts per requester, mail per verified sender, mail from
    * unverified senders for the whole desk, and acknowledgements for the whole desk.
@@ -498,8 +510,8 @@ const envSchema = z.object({
   /**
    * MUT-1456 (epic MUT-1404, ADR-475): projects replace expense groups for the clients. On, /v1/me names `projects_v2`
    * in features (the portal and the phone switch together) and /v1/expense-groups* answers 410 GONE_USE_PROJECTS. Off
-   * (the default): projects act exactly as before. Never on before the projects_v2 data migration (branch
-   * feature/mut-1456-projects-full) is released: Postgres still needs a customer and a currency on every project.
+   * (the default): projects act exactly as before. Turn it on only with the portal (MUT-1457) and the
+   * phone (MUT-1458), then run `npm run projects:migrate-groups` at once (docs/operations/before-release.md).
    */
   PROJECTS_V2: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
@@ -527,6 +539,19 @@ const envSchema = z.object({
    * every profile keeps today's words. Personal profiles keep them either way (MUT-2031).
    */
   BUSINESS_TERMS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-2305 / MUT-1956 (CUSTOMER_FIRST_STRICT, ADR-712): the S4 refusal. On, an issue of a receipt (or an invoice-receipt from a Received) with
+   * neither a customerId nor skipCustomer (and no appliesToDocumentId) is 422 VALIDATION_FAILED, reason CUSTOMER_OR_SKIP_REQUIRED. Off (the default,
+   * and production until the phone min-build floors reach 50): that bare request issues as in api-v0.37.0. The portal and the phone always send a customer or Skip.
+   */
+  CUSTOMER_FIRST_STRICT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1322 (WITHHOLDING_TAX, ADR-705, phone 0.14.0 gate): withholding tax (ניכוי במקור) on a payment or receipt: the control on Record payment
+   * and issue, and the withholding report. On, /v1/me names `withholding_tax` and the portal and the phone show them; `withholding` input is
+   * accepted. Off (the default): both clients hide them (a missing name reads as off) and a request that carries `withholding` answers 422
+   * VALIDATION_FAILED (details.reason WITHHOLDING_UNAVAILABLE, field `withholding`). Reading what was already recorded is never gated.
+   */
+  WITHHOLDING_TAX: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): the phone's business Home. On, /v1/me names `business_home` and
    * GET /v1/profiles/{profileId}/home answers; off (the default), that route is 404 and the apps keep today's bar.
@@ -569,6 +594,23 @@ const envSchema = z.object({
    * Off (the default): every one of its routes answers 404 before authentication.
    */
   ACCOUNTING_EXPORT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1750 (ADR-518): apps that joined after Malafat and Mthool (Sondok) may be connected. Off: 404 wherever one is named. */
+  PARTNER_APPS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1783 (ADR-519 d7): the partner outbox is sent to the apps' registered addresses, every minute. Off: nothing is registered or sent; the feed keeps every event. */
+  PARTNER_WEBHOOKS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1751 (ADR-519): GET /v1/entitlements, and the partner read's version and items. Off: 404, and the partner read answers as before it. */
+  ENTITLEMENTS_API: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1176: a partner app's devices (Sondok's points of sale) pair to a profile and issue. Off: their routes answer 404 and no device token works. Needs PARTNER_APPS. */
+  ISSUING_DEVICES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1176: the origins whose pages may call /v1/issuing-device/* (Sondok's web app), comma-separated. Empty: none (a native app needs none). */
+  ISSUING_DEVICE_ORIGINS: z.string().default('').transform((v) => v.split(',').map((o) => o.trim()).filter(Boolean)).pipe(z.array(z.string().regex(/^https?:\/\/[^/\s]+$/, 'an origin, with no path'))),
+  /** MUT-1280 (epic MUT-1277): the general ledger. Off: no books open and every ledger route answers 404. */
+  GENERAL_LEDGER: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1283 (Basel, 2026-12-15: the operator first, then the accountant): whether a client's accountant may open the books
+   * from the desk. Off: only the operator does (`npm run gl:replay`). Does nothing without GENERAL_LEDGER.
+   */
+  GENERAL_LEDGER_ACCOUNTANT_OPEN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-1795 (epic MUT-1402, ADR-635): the VAT at risk on expenses still needing a receipt (GET /v1/expenses/vat-at-risk)
    * and Books check R17. Off (the default): the route answers 404 FEATURE_OFF and R17 never runs. On with the portal and
@@ -635,6 +677,19 @@ const envSchema = z.object({
   HOW_TO_PAY: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   // MUT-2257 (epic MUT-2250, ADR-661): the accountant review desk for every reviewer. Off, only for a person holding the `review_desk` grant (given with the reviewer role).
   REVIEW_DESK: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-2322 (epic MUT-2321): Collections (sequences, steps through Remind, the contact log, the daily run). Off (the
+   * default): `collections` is absent from /v1/me, its routes and the job answer 404, Home shows no step. An environment
+   * flag only (never a per-person grant). Production refuses it while a country's collection rules are not reviewed and approved
+   * (MUT-2326, `reviewed.on` in the pack); dev, test, staging and QA may turn it on.
+   */
+  COLLECTIONS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-2314 (epic MUT-2310, ADR-726): the phone keeps one app-wide current profile (switched on the Account page, shown
+   * as a top-bar tag). On, /v1/me names `one_profile`. Off (the default): the phone keeps ADR-487's per-page profiles.
+   * No route, no migration; turn on only with the phone build that has MUT-2313.
+   */
+  ONE_PROFILE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-1662 (epic MUT-1401, ADR-537): Won't be paid (`/v1/receivables/{id}/write-off`, `undo-write-off`, `written-off`, the
    * Books check's R14, `write_off` in /v1/me features). On (the default); `false` makes the routes answer 404 before
@@ -817,7 +872,19 @@ const envSchema = z.object({
    * work either way. Nothing schedules it: an operator presses Send for a month Basel approved.
    */
   PRODUCT_NEWS_MAIL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
-  /** MUT-1233: Hebrew readers get the Hebrew issue text only while this is on (the server's copy of the portal's Hebrew flag); off, they get English. */
+  /**
+   * MUT-2052 (epic MUT-2048, ADR-745): campaign mail (product news, the weekly guide) carries tagged links, and its sends,
+   * clicks and conversions are recorded for 13 months. Off (the default, until Basel approves the privacy policy's line):
+   * links are plain and nothing is recorded.
+   */
+  MAIL_LINK_TRACKING: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-2053 (epic MUT-2048, ADR-745): the Sunday mail that teaches one feature the person does not use yet. Off (the
+   * default): it mails nobody, and /v1/me/mail-prefs answers `weeklyGuide: null`, so no app shows its switch. On it also
+   * needs the approved order (`WEEKLY_GUIDE_APPROVED`, MUT-2055) and the privacy policy naming the mail.
+   */
+  WEEKLY_GUIDE_MAIL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1233: Hebrew readers get the Hebrew issue text only while this is on (the server's copy of the portal's Hebrew flag); off, they get English. MUT-2053: the weekly guide reads it too. */
   PRODUCT_NEWS_HEBREW: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-1614 (epic MUT-1611): issued-document PDFs in the second look (direction B, colour band: the accent, the
@@ -825,6 +892,8 @@ const envSchema = z.object({
    * look is on. Off (default): the first look, black or blue ink. Removed one release after it is turned on.
    */
   DOCUMENT_LOOK_V2: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-2298 (epic MUT-2105, ADR-700): the business profile's page layout is editable (PUT /v1/business-brand `pageLayout`) and `page_layout` is in /v1/me. Needs DOCUMENT_LOOK_V2. Off (the default): a body with `pageLayout` is 422 PAGE_LAYOUT_OFF. */
+  PAGE_LAYOUT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-1002 (ADR-385): the opt-in daily check-in. Off (the default, until MUT-616's privacy text is approved): the
    * sweep answers 404 and period-status says `flags.dailyCheckin: false`, so the apps don't offer it.
@@ -860,6 +929,43 @@ const envSchema = z.object({
    * on; Malafat's side must list this server's callback in MTB3A_SIGN_IN_REDIRECT_URIS (MAL-1539).
    */
   MALAFAT_SIGN_IN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** BAR-38 (ADR-541): the Barmajiyat Identity project whose ID tokens are accepted (`barmajiyat-identity`). Unset = Sign in with Barmajiyat is off. */
+  IDENTITY_PROJECT_ID: z.string().min(1).max(64).optional(),
+  /**
+   * BAR-77 (ADR-720, ADR-721): the passkey service (`barmajiyat-platform/services/passkey`) and this server's key in its list
+   * (`mtb3a.<secret>`). Both set = on: /v1/me says `identity.passkeys` (so the offer never shows when one exists) and the
+   * sign-in doors read the kill switch (`GET /v1/config`). Unset = the offer is hidden for linked accounts and the door stays on.
+   */
+  PASSKEY_SERVICE_URL: z.string().url().optional(),
+  PASSKEY_SERVICE_SECRET: z.string().min(16).optional(),
+  /**
+   * BAR-78 (BAR-46, ADR-711 d3): the Team service (`barmajiyat-platform/services/team`) and this server's key in its list
+   * (`mtb3a.<secret>`). TEAM_RECONCILER_ENABLED turns on the 5-minute MIRROR reconciler job (POST /jobs/v1/team-reconcile);
+   * off (the default) it answers 404. On needs both of the others.
+   */
+  TEAM_RECONCILER_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * BAR-69 (ADR-711 d10): /v1/me's profile list follows the Team service for a person linked to Identity: removed from a
+   * TEAM business = gone within a minute, a TEAM business without an MTB3A role listed as `teamNoAccess`. Off (the
+   * default) = the list is MTB3A's own. On needs TEAM_SERVICE_URL and TEAM_SERVICE_SECRET.
+   */
+  TEAM_PROFILE_LIST: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * BAR-85 (decision A): team changes from MTB3A are confirmed on the Barmajiyat page first (`mode=confirm`, BAR-84), then
+   * made with the Team service's two keys (POST /v1/team/*). Off (the default) = those routes answer 404. On needs
+   * TEAM_SERVICE_URL, TEAM_SERVICE_SECRET, IDENTITY_PROJECT_ID and IDENTITY_RETURN_URL (the portal's exact `/identity/return`
+   * entry in the page's allowlist). TEAM_CONFIRM_STRONG (BAR-51): also demand a passkey or the page's `second_factor` claim;
+   * leave off until the page can put that claim in the token for the email code.
+   */
+  TEAM_CONFIRM: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  TEAM_CONFIRM_STRONG: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  IDENTITY_PAGE_ORIGIN: z.string().url().default('https://id.brmajiyat.com'),
+  IDENTITY_RETURN_URL: z.string().url().optional(),
+  TEAM_SERVICE_URL: z.string().url().optional(),
+  TEAM_SERVICE_SECRET: z.string().min(16).optional(),
+  /** BAR-38/BAR-45: the email-code service (mailbox proof of a link). Both set = on; unset = the link falls back to a fresh Identity sign-in. */
+  EMAIL_CODE_URL: z.string().url().optional(),
+  EMAIL_CODE_SECRET: z.string().min(16).optional(),
   /** MUT-595: a firm's own Malafat origin, `{slug}` for its address. A local tenant host in dev. */
   MALAFAT_ORIGIN_TEMPLATE: z
     .string()
@@ -883,6 +989,11 @@ const envSchema = z.object({
    * it on; a link's download also needs SHARE_LINKS.
    */
   PERIOD_DOWNLOADS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-1640 (ADR-742): a period's documents zip too large to stream inside one request is built by the background queue
+   * and downloaded by a signed link. Needs PERIOD_DOWNLOADS, attachments and the Scheduler's background run.
+   */
+  DOCUMENTS_ZIP_JOB: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-314: expense and income rows one Excel report may hold. */
   PERIOD_PACK_MAX_ROWS: z.coerce.number().int().min(1).max(200_000).default(20_000),
   /** MUT-314: bytes of receipts one receipts zip may hold (500 MiB; no ZIP64, so well below 4 GiB). */
@@ -891,6 +1002,13 @@ const envSchema = z.object({
   PERIOD_PACK_CONCURRENCY: z.coerce.number().int().min(1).max(20).default(3),
   // MUT-436 (review D3/D5): an agent may add to the inbox only once the phone decodes 'mcp' and its minimum build is raised.
   MCP_INBOX_WRITES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-2236: writes one OAuth grant may make in any 24 hours (add_expense, file_inbox_entry, start_receipt_upload). 0 refuses every write. */
+  /** MUT-2237: comma-separated extra Origins a browser may call /mcp from (the portal's own is always allowed); empty = none. */
+  MCP_ALLOWED_ORIGINS: z
+    .string()
+    .default('')
+    .transform((v) => v.split(',').map((o) => o.trim()).filter(Boolean)),
+  MCP_WRITES_PER_GRANT_PER_DAY: z.coerce.number().int().min(0).max(10_000).default(50),
   /**
    * MUT-361 (ADR-181 D7): the lapse gate — a READ_ONLY profile refuses session writes and a LOCKED one everything but
    * the records export (billing/gate.ts). On unless exactly "false": the operator's kill switch, e.g. while a pilot user
@@ -930,6 +1048,8 @@ const envSchema = z.object({
   MTHOOL_SERVICE_TOKEN: secret('MTHOOL_SERVICE_TOKEN').optional(),
   /** MUT-1970 (ADR-557): Malafat's backend reads the business identity feed (/partner/v1/MALAFAT/events) with this as X-Service-Token. Secret Manager. Unset = those calls answer 503. */
   MALAFAT_SERVICE_TOKEN: secret('MALAFAT_SERVICE_TOKEN').optional(),
+  /** MUT-1750 (ADR-518): Sondok's backend calls /partner/v1/SONDOK/* with this as X-Service-Token. Secret Manager. Unset = those calls answer 503 (404 while PARTNER_APPS is off). */
+  SONDOK_SERVICE_TOKEN: secret('SONDOK_SERVICE_TOKEN').optional(),
   /**
    * MUT-434 (D19): the secret an agent's renewed tokens are derived under, so a retried refresh gets the same pair.
    * Secret Manager. Needs PORTAL_ORIGIN (the issuer). Unset = the OAuth endpoints and /mcp answer 503. Rotating it
@@ -1103,6 +1223,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (config.ANDROID_SHA256_FINGERPRINTS && !config.ANDROID_SHA256_FINGERPRINTS.split(',').some((fp) => fp.trim().length > 0)) {
     throw new ConfigError('Invalid configuration:\n  ANDROID_SHA256_FINGERPRINTS: must contain at least one non-blank fingerprint');
   }
+  // MUT-2243 (pen-test hardening, MUT-2232): without PORTAL_ORIGIN every link, CSRF check and OAuth issuer falls back to the
+  // request's own Host header, which a caller chooses. Deployed servers must name their origin, over https.
+  if (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') {
+    if (!config.PORTAL_ORIGIN) {
+      throw new ConfigError(`Invalid configuration:\n  PORTAL_ORIGIN: required on ${config.NODE_ENV}, the origin links and the same-origin check point at (not taken from the request's Host header)`);
+    }
+    if (!isBareHttpsOrigin(config.PORTAL_ORIGIN)) {
+      throw new ConfigError(`Invalid configuration:\n  PORTAL_ORIGIN: must be a bare https origin on ${config.NODE_ENV} (scheme and host, no path), got "${config.PORTAL_ORIGIN}"`);
+    }
+  }
   if (config.FRONT_DOOR_TOKEN && !config.PORTAL_ORIGIN) {
     throw new ConfigError('Invalid configuration:\n  FRONT_DOOR_TOKEN: needs PORTAL_ORIGIN, the origin the front door serves the portal on');
   }
@@ -1163,6 +1293,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   receiptReadingConfig(config);
   issuingSignerConfig(config);
+  collectionsConfig(config);
   if (config.QA_MAX_OWNED_PROFILES !== undefined && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging')) {
     throw new ConfigError(`Invalid configuration:\n  QA_MAX_OWNED_PROFILES: the profile cap override is for the dev server and local QA only, never ${config.NODE_ENV}`);
   }
@@ -1179,6 +1310,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     }
   }
   return { ...config, ...attachments, SENTRY_ENVIRONMENT: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, ...mailConfig(config), TURNSTILE_SECRET: turnstileSecret(config), EMAIL_DOMAIN_CHECKER: domainChecker(config) };
+}
+
+/** MUT-2322 (the MUT-2326 gate): production runs Collections only once each country's rules and wording are reviewed and approved. */
+export function collectionsConfig(config: Pick<z.infer<typeof envSchema>, 'COLLECTIONS' | 'NODE_ENV'>, unreviewed: () => string[] = unreviewedCollectionCountries): void {
+  if (!config.COLLECTIONS || config.NODE_ENV !== 'production') return;
+  const pending = unreviewed();
+  if (pending.length > 0) {
+    throw new ConfigError(`Invalid configuration:\n  COLLECTIONS: the collection rules and wording for ${pending.join(', ')} are not yet reviewed and approved (MUT-2326; set reviewed.on in the jurisdiction pack); keep COLLECTIONS=false in production until then`);
+  }
 }
 
 /** MUT-641 (ADR-265): production signs only with a real certificate, and a KMS signer has everything it needs. */
@@ -1216,6 +1356,7 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   const callsModel = config.RECEIPT_AI && !config.RECEIPT_AI_FAKE;
   const onVertex = config.RECEIPT_AI_PROVIDER === 'vertex';
   if (config.RECEIPT_AI && !config.SERVER_OCR) refuse('RECEIPT_AI', 'AI reading runs inside the receipt reads: turn SERVER_OCR on');
+  if (config.AGENT_REVIEWS && !config.BANK_STATEMENTS) refuse('AGENT_REVIEWS', 'what an agent sends is reviewed on the statements routes: turn BANK_STATEMENTS on');
   if (config.STATEMENT_AI && !(config.RECEIPT_AI && config.BANK_STATEMENTS)) refuse('STATEMENT_AI', 'the statement AI step needs RECEIPT_AI (its opt-in, plan and cap) and BANK_STATEMENTS');
   if (callsModel && !onVertex && !config.RECEIPT_AI_ANTHROPIC_API_KEY) refuse('RECEIPT_AI_ANTHROPIC_API_KEY', 'RECEIPT_AI_PROVIDER=anthropic needs the Anthropic API key (Secret Manager); or set RECEIPT_AI=false');
   if (callsModel && onVertex && !config.VERTEX_PROJECT) refuse('VERTEX_PROJECT', 'RECEIPT_AI needs the Vertex AI project to call');
@@ -1245,6 +1386,10 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   if (config.CLIENT_IDENTITY && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.PROFILE_PII_KEY) {
     refuse('PROFILE_PII_KEY', `business profiles' ID numbers need their own key on ${config.NODE_ENV}`);
   }
+  if (Boolean(config.PASSKEY_SERVICE_URL) !== Boolean(config.PASSKEY_SERVICE_SECRET)) refuse('PASSKEY_SERVICE_URL', 'the passkey service needs both PASSKEY_SERVICE_URL and PASSKEY_SERVICE_SECRET, or neither');
+  if (config.TEAM_RECONCILER_ENABLED && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET)) refuse('TEAM_RECONCILER_ENABLED', 'the reconciler needs TEAM_SERVICE_URL and TEAM_SERVICE_SECRET');
+  if (config.TEAM_PROFILE_LIST && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET)) refuse('TEAM_PROFILE_LIST', 'the Team profile list needs TEAM_SERVICE_URL and TEAM_SERVICE_SECRET');
+  if (config.TEAM_CONFIRM && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET && config.IDENTITY_PROJECT_ID && config.IDENTITY_RETURN_URL)) refuse('TEAM_CONFIRM', 'team changes need TEAM_SERVICE_URL, TEAM_SERVICE_SECRET, IDENTITY_PROJECT_ID and IDENTITY_RETURN_URL');
   if (config.ONE_BUSINESS_IDENTITY && !config.CLIENT_IDENTITY) refuse('ONE_BUSINESS_IDENTITY', 'Business details own the identity: turn CLIENT_IDENTITY on first');
   if (config.FORM_101 && !config.PAYROLL) refuse('FORM_101', 'Form 101 lives inside payroll: turn PAYROLL on first');
   if (config.FORM_101_SIGNER === 'inApp' && !config.FORM_101_SIGNER_A) refuse('FORM_101_SIGNER', 'signing in the app waits for the Tax Authority: turn FORM_101_SIGNER_A on first');
@@ -1383,4 +1528,13 @@ function mailConfig(config: z.infer<typeof envSchema>): { MAIL_DAILY_CAP: number
   const reserve = config.MAIL_SECURITY_RESERVE ?? Math.min(Math.ceil(daily / 10), daily - 1);
   if (reserve >= daily) refuse('MAIL_SECURITY_RESERVE', `must be below MAIL_DAILY_CAP (${reserve} >= ${daily})`);
   return { MAIL_DAILY_CAP: daily, MAIL_SECURITY_RESERVE: reserve };
+}
+
+function isBareHttpsOrigin(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && url.origin === value.replace(/\/$/, '');
+  } catch {
+    return false;
+  }
 }

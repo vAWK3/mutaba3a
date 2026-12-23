@@ -65,7 +65,7 @@ describe('scopes', () => {
   });
 
   it('publishes every scope with a resource:verb shape', () => {
-    for (const s of SCOPES) expect(s).toMatch(/^[a-z]+:(read|write)$/);
+    for (const s of SCOPES) expect(s).toMatch(/^[a-z]+:(read|write|grant|post)$/);
   });
 });
 
@@ -77,7 +77,7 @@ describe('session-only scopes (MUT-42 D4)', () => {
   ];
 
   it('leaves the key vocabulary Malafat sees as it was, plus the optional expenses:read (MUT-717), the people:read/write pair (MUT-1882) and the business:read/write pair (MUT-1970); firm:write is retired (MUT-1883)', () => {
-    expect([...SCOPES]).toEqual([...KEY_VOCABULARY, 'expenses:read', 'people:read', 'people:write', 'business:read', 'business:write']);
+    expect([...SCOPES]).toEqual([...KEY_VOCABULARY, 'expenses:read', 'people:read', 'people:write', 'business:read', 'business:write', 'entitlements:read', 'entitlements:grant', 'ledger:read', 'ledger:post']);
     expect(parseScopes(['integration:read', 'firm:write'])).toEqual({ ok: false, invalid: ['firm:write'] });
     expect([...MALAFAT_REQUIRED_SCOPES]).toEqual(KEY_VOCABULARY);
   });
@@ -88,7 +88,7 @@ describe('session-only scopes (MUT-42 D4)', () => {
   });
 
   it('grants both expense scopes to a session, from the matrix', () => {
-    expect(SESSION_ONLY_SCOPES).toEqual(['expenses:write', 'capture:write', 'conversions:read', 'conversions:write', 'issuing:read', 'issuing:write', 'bills:read', 'bills:write']);
+    expect(SESSION_ONLY_SCOPES).toEqual(['expenses:write', 'capture:write', 'conversions:read', 'conversions:write', 'issuing:read', 'issuing:write', 'bills:read', 'bills:write', 'ledger:write']);
     expect(sessionScopes()).toEqual(expect.arrayContaining(['expenses:read', 'expenses:write']));
   });
 

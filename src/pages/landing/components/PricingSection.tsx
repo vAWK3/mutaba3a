@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { getLocale, useLanguage, useT } from '../../../lib/i18n';
 import { useTp } from '../../../lib/i18n/plural';
-import { landingLanguageOf } from '../../../lib/i18n/languages';
+import { portalHandoffLanguage } from '../../../lib/i18n/languages';
+import { withVisitAcquisition } from '../signupDoor';
 import { useInView } from '../../../hooks/useInView';
 import {
   firstCurrency,
@@ -92,7 +93,7 @@ export function PricingSection({ plans, portalUrl, signupUrl }: { plans: readonl
     captureLandingEvent('pricing_period_switched', { period: next });
   };
   const chosen = (plan: PublicPlan['plan']) => () => captureLandingEvent('pricing_plan_chosen', { plan, period, currency, offer: offerShown });
-  const lang = landingLanguageOf(language);
+  const lang = portalHandoffLanguage(language);
   const badge = yearlyBadge(plans, currency);
   const endDate = launch ? new Intl.DateTimeFormat(getLocale(language), { day: 'numeric', month: 'long', year: 'numeric', timeZone: OFFER_TIME_ZONE }).format(new Date(launch.endsAt)) : '';
 
@@ -132,7 +133,8 @@ export function PricingSection({ plans, portalUrl, signupUrl }: { plans: readonl
             const shown = shownPrice(plan, period, currency);
             const recommended = plan.plan === RECOMMENDED_PLAN;
             const planName = t(`landing.pricing.plans.${plan.plan}`);
-            const href = plan.plan === 'starter' ? signupUrl : signupUrl && `${portalUrl}/choose-plan?plan=${plan.plan}&period=${period}&lang=${lang}`;
+            // MUT-2266: a paid plan's link carries the visit's acquisition too (signupUrl already does)
+            const href = plan.plan === 'starter' ? signupUrl : signupUrl && withVisitAcquisition(`${portalUrl}/choose-plan?plan=${plan.plan}&period=${period}&lang=${lang}`, { from: 'home' }, language);
             const { limits } = plan;
             return (
               <article key={plan.plan} className={`landing-pricing-card${recommended ? ' landing-pricing-card--recommended' : ''}`}>

@@ -22,6 +22,27 @@ describe('buildJournal (cash basis, double entry)', () => {
     expect([...accounts.keys()].sort()).toEqual(['BANK', 'INC1800', 'VATOUT']);
   });
 
+  it('MUT-1322 (ADR-705): withholding: the money in, the withheld part on the withholding account, the rest as before', () => {
+    const bankLine = (amountMinor: bigint) => [{ index: 0, method: 'BANK' as const, amountMinor, receivedOn: '2026-03-10', reference: null, cheque: null, cardLast4: null, cardIssuer: null, tenderedMinor: null, paymentId: null, chequeId: null }];
+    const receipt = doc('RECEIPT', 9, { lines: [line('תשלום', 10_000, true)] });
+    const withheld = { ...receipt, withheldMinor: 50_000n, paymentLines: bankLine(950_000n) };
+    const { entries, accounts } = buildJournal(input({ documents: [withheld] }));
+    expect(shape(entries[0]!)).toEqual(['D BANK 950000', 'D WHTREC 50000', `C ${CUSTOMER_KEY} 1000000`]);
+    expect(accounts.get('WHTREC')).toMatchObject({ name: 'ניכוי במקור מלקוחות', group: { code: '130' }, pnl: false });
+    const ir = doc('TAX_INVOICE_RECEIPT', 10);
+    const irWithheld = { ...ir, withheldMinor: 5_900n, paymentLines: bankLine(118_000n - 5_900n) };
+    expect(shape(buildJournal(input({ documents: [irWithheld] })).entries[0]!)).toEqual(['D BANK 112100', 'D WHTREC 5900', 'C INC1800 100000', 'C VATOUT 18000']);
+    // A record with no lines of its own reads its one line as the money (gross − withheld).
+    const legacy = { ...ir, withheldMinor: 5_900n };
+    expect(shape(buildJournal(input({ documents: [legacy] })).entries[0]!)).toEqual(['D BANK 112100', 'D WHTREC 5900', 'C INC1800 100000', 'C VATOUT 18000']);
+  });
+
+  it('MUT-1273: card money is debited to the card account, not the bank', () => {
+    const { entries, accounts } = buildJournal(input({ documents: [doc('TAX_INVOICE_RECEIPT', 1, { method: 'CARD' as 'BANK' })] }));
+    expect(shape(entries[0]!)[0]).toMatch(/^D CARDS /);
+    expect([...accounts.keys()]).toContain('CARDS');
+  });
+
   it('cash goes to the cash account', () => {
     const { entries } = buildJournal(input({ documents: [doc('TAX_INVOICE_RECEIPT', 1, { method: 'CASH' })] }));
     expect(entries[0]!.lines[0]).toMatchObject({ account: 'CASH', side: 'D' });

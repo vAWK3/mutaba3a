@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Consent B: an unverified app gets its own first step</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=IBM+Plex+Sans+Hebrew:wght@400;600&family=Noto+Naskh+Arabic:wght@700&display=swap"><style>
+:root{
+  --bg:#FCF6ED; --surface:#FFFCF7; --surface-2:#F4F2FB; --line:#E6E2ED; --line-strong:#cfc8dc;
+  --text:#392F4B; --muted:#564E68; --accent:#795DBA; --accent-solid:#5E439E; --on-accent:#FDF8F0;
+  --accent-subtle:#E0D7FF; --on-accent-subtle:#4D387E; --warn:#67450A; --warn-subtle:#F6E8B3;
+  --err:#742B35; --err-subtle:#FFCED5; --ok:#00513E; --ok-subtle:#BAEBD4; --overlay:rgba(57,47,75,.28);
+  --anno-bg:#ffffff; --anno-text:#1f1a29; --rec:#00513E; --rec-bg:#BAEBD4;
+  --font: "IBM Plex Sans Arabic","IBM Plex Sans Hebrew",system-ui,sans-serif;
+  --font-head: "Noto Naskh Arabic","IBM Plex Sans Arabic",serif;
+  --font-num: "IBM Plex Mono",ui-monospace,monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#221B2D; --surface:#2E273C; --surface-2:#3B334C; --line:#4B435A; --line-strong:#6a6080;
+  --text:#F4EEE4; --muted:#cfc6db; --accent:#a58be6; --accent-solid:#BCABF1; --on-accent:#221B2D;
+  --accent-subtle:#4D387E; --on-accent-subtle:#E0D7FF; --warn:#F6E8B3; --warn-subtle:#5a4512;
+  --err:#FFCED5; --err-subtle:#5e2730; --ok:#BAEBD4; --ok-subtle:#1f4a3d; --overlay:rgba(0,0,0,.5);
+  --anno-bg:#181320; --anno-text:#efe9f7; --rec:#BAEBD4; --rec-bg:#1f4a3d; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#221B2D; --surface:#2E273C; --surface-2:#3B334C; --line:#4B435A; --line-strong:#6a6080;
+  --text:#F4EEE4; --muted:#cfc6db; --accent:#a58be6; --accent-solid:#BCABF1; --on-accent:#221B2D;
+  --accent-subtle:#4D387E; --on-accent-subtle:#E0D7FF; --warn:#F6E8B3; --warn-subtle:#5a4512;
+  --err:#FFCED5; --err-subtle:#5e2730; --ok:#BAEBD4; --ok-subtle:#1f4a3d; --overlay:rgba(0,0,0,.5);
+  --anno-bg:#181320; --anno-text:#efe9f7; --rec:#BAEBD4; --rec-bg:#1f4a3d; color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--anno-bg);color:var(--anno-text);font:15px/1.5 system-ui,sans-serif;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.anno{max-width:1180px;margin-inline:auto;display:grid;gap:10px}
+.anno h1{font-size:22px;margin:0;text-wrap:balance}
+.anno p,.anno li{margin:0;max-width:75ch}
+.anno ul{margin:0;padding-inline-start:20px;display:grid;gap:4px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 10px;border-radius:999px;background:var(--surface-2);color:var(--text);margin-inline-end:6px}
+.tag.rec{background:var(--rec-bg);color:var(--rec)}
+.nav{display:flex;flex-wrap:wrap;gap:8px;font-size:13px}
+.nav a{color:inherit}
+.frames{max-width:1180px;margin:20px auto 0;display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.cap{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;opacity:.75;margin-block-end:6px}
+.fr{min-width:0}
+.desk{width:min(820px,100%);}
+.screen{background:var(--bg);color:var(--text);font-family:var(--font);border:1px solid var(--line-strong);border-radius:14px;overflow:hidden;position:relative}
+.desk .screen{min-height:560px}
+.phone .screen{width:340px;max-width:100%;min-height:640px;border-radius:34px;border-width:8px;border-color:#2b2436}
+.ic{width:20px;height:20px;flex:none}
+.sm .ic,.ic.sm{width:16px;height:16px}
+/* portal chrome */
+.chrome{display:flex;align-items:center;gap:8px;padding:12px 16px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:36px;padding-inline:12px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-size:13px;font-weight:500}
+.dot{width:10px;height:10px;border-radius:50%;background:#2E8A6A}
+.pill{display:flex;gap:2px;padding:4px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-size:13px}
+.pill span{padding:6px 12px;border-radius:999px}
+.pill .on{background:var(--accent-subtle);color:var(--on-accent-subtle);font-weight:600}
+.you{margin-inline-start:auto;width:36px;height:36px;border-radius:50%;background:var(--surface-2);border:1px solid var(--line)}
+.page{padding:8px 24px 24px;display:grid;gap:14px}
+.page h2{font-family:var(--font-head);font-size:20px;margin:0}
+.tabs{display:flex;gap:6px;font-size:13px;flex-wrap:wrap}
+.tabs span{padding:6px 12px;border-radius:999px;border:1px solid var(--line)}
+.tabs .on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.count{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-size:11px;font-weight:600;text-align:center;line-height:20px;margin-inline-start:6px}
+/* rows */
+.group{border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
+.ghead{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);font-weight:600;font-size:14px;flex-wrap:wrap}
+.ghead .sp{margin-inline-start:auto}
+.row{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line);min-height:56px;flex-wrap:wrap}
+.row:first-of-type{border-top:0}
+.row .main{flex:1;min-width:140px;display:grid}
+.row .name{font-weight:600;font-size:14px}
+.row .meta{font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.amt{font-family:var(--font-num);font-size:14px;unicode-bidi:isolate;white-space:nowrap}
+.acts{display:flex;gap:4px;flex-wrap:wrap}
+.lb{display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:0 10px;border-radius:10px;font-size:13px;font-weight:600;color:var(--accent-solid);background:none;border:0}
+.lb.danger{color:var(--err)}
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;background:var(--accent-subtle);color:var(--on-accent-subtle)}
+.badge.warn{background:var(--warn-subtle);color:var(--warn)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 18px;border-radius:12px;font:600 14px var(--font);border:1px solid transparent}
+.btn.pri{background:var(--accent-solid);color:var(--on-accent)}
+.btn.sec{background:var(--surface);color:var(--text);border-color:var(--line-strong)}
+.btn.tonal{background:var(--accent-subtle);color:var(--on-accent-subtle)}
+.btn.dis{opacity:.45}
+.btn.danger{background:var(--err);color:var(--bg)}
+.btn.full{width:100%}
+.banner{display:flex;gap:10px;align-items:flex-start;padding:12px;border-radius:12px;font-size:14px}
+.banner.warn{background:var(--warn-subtle);color:var(--warn)}
+.banner.info{background:var(--accent-subtle);color:var(--on-accent-subtle)}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.ltr{direction:ltr;unicode-bidi:isolate;font-family:var(--font-num);font-size:13px}
+.app-mark{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:12px;border:1.5px dashed var(--line-strong);font:600 10px var(--font-num);color:var(--muted);flex:none}
+/* consent (AuthLayout) */
+.auth{display:grid;place-items:start center;padding:28px 16px}
+.brand{font-family:var(--font-head);font-weight:700;font-size:18px;margin-block-end:14px;display:flex;align-items:center;gap:6px;justify-content:center}
+.brand i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.card{width:min(420px,100%);background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:22px;display:grid;gap:14px;box-shadow:0 12px 40px rgba(57,47,75,.08)}
+.card h3{font-family:var(--font-head);font-size:20px;margin:0}
+.who{display:flex;gap:10px;align-items:center}
+.who b{font-size:15px}
+.opts{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:12px;border-top:1px solid var(--line);min-height:56px}
+.opt:first-child{border-top:0}
+.opt.sel{background:var(--surface-2)}
+.radio{width:20px;height:20px;border-radius:50%;border:2px solid var(--line-strong);flex:none;margin-top:2px}
+.sel .radio{border:6px solid var(--accent-solid)}
+.box{width:20px;height:20px;border-radius:6px;border:2px solid var(--line-strong);flex:none;margin-top:2px;display:grid;place-items:center}
+.box.on{background:var(--accent-solid);border-color:var(--accent-solid);color:var(--on-accent)}
+.box.on .ic{width:14px;height:14px}
+.opt b{display:block;font-size:14px}
+.opt span{font-size:12px;color:var(--muted)}
+.legend{font-size:13px;font-weight:600;color:var(--muted)}
+.actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.sw{width:44px;height:26px;border-radius:999px;background:var(--line-strong);position:relative;flex:none;margin-inline-start:auto}
+.sw::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:20px;height:20px;border-radius:50%;background:var(--surface)}
+.sw.on{background:var(--accent-solid)}
+.sw.on::after{inset-inline-start:21px}
+.sw.off-dis{opacity:.45}
+.step{font:500 11px var(--font-num);color:var(--muted)}
+.big-warn{display:grid;justify-items:center;text-align:center;gap:10px;padding-block:6px}
+.big-warn .ic{width:40px;height:40px;color:var(--warn)}
+/* phone (Flutter) */
+.status{height:28px}
+.appbar{display:flex;align-items:center;gap:8px;padding:6px 16px 10px;font-family:var(--font-head);font-weight:700;font-size:18px}
+.appbar .sp{margin-inline-start:auto}
+.pbody{padding:0 12px 90px;display:grid;gap:12px}
+.bottombar{position:absolute;inset:auto 0 0 0;display:flex;justify-content:space-around;align-items:center;padding:8px 8px 18px;background:var(--surface);border-top:1px solid var(--line);font-size:10px}
+.bottombar span{display:grid;justify-items:center;gap:2px;color:var(--muted)}
+.bottombar .on{color:var(--accent-solid);font-weight:600}
+.sheet{position:absolute;inset:auto 0 0 0;background:var(--surface);border-radius:22px 22px 0 0;padding:10px 14px 22px;display:grid;gap:10px;box-shadow:0 -10px 30px rgba(0,0,0,.15)}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line-strong);margin-inline:auto}
+.scrim{position:absolute;inset:0;background:var(--overlay)}
+.drawer{position:absolute;inset-block:0;inset-inline-end:0;width:min(430px,100%);background:var(--surface);border-inline-start:1px solid var(--line);display:grid;grid-template-rows:auto 1fr auto;box-shadow:-12px 0 40px rgba(0,0,0,.12)}
+.dhead{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--line);font-weight:600}
+.dhead .sp{margin-inline-start:auto}
+.dbody{padding:14px 16px;display:grid;gap:12px;align-content:start;overflow:hidden}
+.dfoot{display:flex;gap:8px;justify-content:space-between;padding:12px 16px;border-top:1px solid var(--line);background:var(--bg);flex-wrap:wrap}
+.stickybar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;background:var(--accent-subtle);color:var(--on-accent-subtle);font-size:14px;font-weight:600;flex-wrap:wrap}
+.stickybar .sp{margin-inline-start:auto}
+.pend{background:color-mix(in oklab,var(--accent-subtle) 35%,var(--surface))}
+.ph{border:1.5px dashed var(--line-strong);border-radius:8px;padding:2px 6px;font-size:11px;color:var(--muted)}
+.home-grid{display:grid;grid-template-columns:240px 1fr;gap:14px}
+.lane{display:grid;gap:8px;align-content:start}
+.lanecard{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:10px 12px;font-size:13px;display:grid;gap:4px}
+.needrow{display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid var(--line);font-size:14px;min-height:48px}
+.needrow:first-of-type{border-top:0}
+.needrow .sp{margin-inline-start:auto}
+.chev{transform:scaleX(-1)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media (max-width:760px){.home-grid{grid-template-columns:1fr}}
+</style></head>
+<body>
+<header class="anno">
+  <nav class="nav" aria-label="Wireframes"><a href="index.html">Decision sheet</a> · <a href="mut-2237-consent-A.html">Consent A</a> · <a href="mut-2237-consent-B.html">Consent B</a> · <a href="mut-2237-consent-C.html">Consent C</a> · <a href="mut-2236-review-A.html">Review A</a> · <a href="mut-2236-review-B.html">Review B</a> · <a href="mut-2236-review-C.html">Review C</a></nav>
+  <div><span class="tag">MUT-2237</span><span class="tag">Option B</span><span class="tag rec">Recommended</span></div>
+  <h1>Consent B: an unverified app gets its own first step</h1>
+  <p>An unverified app opens on a step of its own: the warning, the address it returns to, and one question, «هل بدأت هذا الربط بنفسك؟». No cancels (sends <code>deny</code>); Yes swaps the card to the usual consent, still marked unverified. Claude and apps on this computer skip step 1.</p>
+  <ul><li>Meets the ticket's 'clear extra step' literally, and the step cannot be skipped: the server refuses approve without <code>acknowledgeUnverified</code>.</li><li>Card swaps its body (DESIGN.md 'panes inside a drawer'), no second page or route; Back returns to step 1.</li><li>Yes is tonal, not filled, so the strongest button on step 1 is not the risky one; Allow stays the only filled button.</li><li>Cost: one more state to build and test than A (about half a day).</li></ul>
+  <p class="small" style="opacity:.75">Wireframe, not a mock-up: Thmanyah is replaced by IBM Plex Sans Arabic and Noto Naskh (Thmanyah is not on Google Fonts); colours are DESIGN.md roles. Icons are the project's own set (assets/icons/source); the dashed "app" square is a placeholder, the set has no app or Claude mark yet.</p>
+</header>
+<main class="frames"><section class="fr desk"><div class="cap">Desktop · step 1 of 2 · unverified app</div><div class="screen" dir="rtl" lang="ar"><div class="auth"><div class="brand"><i></i>متابعة</div><div class="card"><div class="step" dir="ltr" style="text-align:end">1 / 2</div>
+<div class="big-warn"><svg class="ic" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5"></path><circle cx="12" cy="16.5" r="1.5" fill="currentColor" stroke="none"></circle></svg><h3>تطبيق غير موثّق</h3>
+<div class="who" style="justify-content:center"><span class="app-mark" title="placeholder: no app mark in the icon set">app</span><b dir="auto">Expense Helper</b></div>
+<div class="small">يعيدك إلى <span class="ltr">expense-helper.app</span></div></div>
+<p style="margin:0;font-weight:600;text-align:center">هل بدأت هذا الربط بنفسك؟</p>
+<div class="actions" style="justify-content:stretch"><span class="btn sec" style="flex:1">لا، إلغاء</span><span class="btn tonal" style="flex:1">نعم، التالي</span></div></div></div></div></section><section class="fr phone"><div class="cap">Phone browser · step 2 of 2 · unverified</div><div class="screen" dir="rtl" lang="ar"><div class="status"></div><div class="auth"><div class="brand"><i></i>متابعة</div><div class="card"><div class="step" dir="ltr" style="text-align:end">2 / 2</div><h3>ربط تطبيق</h3><div class="who"><span class="app-mark" title="placeholder: no app mark in the icon set">app</span><div><b dir="auto">Expense Helper</b><div class="small muted">يريد الارتباط بحسابك في متابعة.</div></div></div><div class="badge warn" style="justify-self:start"><svg class="ic sm" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5"></path><circle cx="12" cy="16.5" r="1.5" fill="currentColor" stroke="none"></circle></svg>تطبيق غير موثّق</div><div><div class="legend">الصلاحية</div></div>
+<div class="opts" role="radiogroup">
+  <div class="opt sel"><span class="radio"></span><div><b>يقرأ فقط</b><span>يرى ملفاتك وزبائنك وفئاتك ومورّديك ومصاريفك</span></div></div>
+  <div class="opt"><span class="radio"></span><div><b>يقرأ ويضيف</b><span>يضيف مصاريف للمراجعة</span></div></div>
+</div><div class="actions"><span class="btn sec">الرفض</span><span class="btn pri">السماح</span></div></div></div></div></section><section class="fr phone"><div class="cap">Phone browser · Claude (no step 1)</div><div class="screen" dir="rtl" lang="ar"><div class="status"></div><div class="auth"><div class="brand"><i></i>متابعة</div><div class="card"><h3>ربط تطبيق</h3><div class="who"><span class="app-mark" title="placeholder: no app mark in the icon set">app</span><div><b dir="auto">Claude</b><div class="small muted">يريد الارتباط بحسابك في متابعة.</div></div></div><p class="small muted" style="margin:0">هذا Claude من Anthropic.</p><div><div class="legend">الصلاحية</div></div>
+<div class="opts" role="radiogroup">
+  <div class="opt"><span class="radio"></span><div><b>يقرأ فقط</b><span>يرى ملفاتك وزبائنك وفئاتك ومورّديك ومصاريفك</span></div></div>
+  <div class="opt sel"><span class="radio"></span><div><b>يقرأ ويضيف</b><span>يضيف مصاريف للمراجعة</span></div></div>
+</div><div class="actions"><span class="btn sec">الرفض</span><span class="btn pri">السماح</span></div></div></div></div></section></main>
+</body></html>

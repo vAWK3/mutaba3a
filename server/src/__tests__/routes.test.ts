@@ -83,7 +83,7 @@ describe('operations', () => {
     expect(doc.openapi).toBe('3.1.0');
     expect(doc.info.version).toBe(API_VERSION);
     // MUT-560: share links (ADR-247).
-    expect(API_VERSION).toMatch(/^1\.\d+\.0-mut\d+$/);
+    expect(API_VERSION).toMatch(/^1\.\d+\.0-(mut|bar)\d+$/);
     for (const s of SCOPES) expect(doc.info.description).toContain(s);
     expect(doc.info.description).toContain('IDEMPOTENCY_KEY_REUSED');
     expect(Object.keys(doc.paths)).toEqual(
@@ -284,7 +284,7 @@ describe('personal profiles are never bound, keyed or shown as firms (MUT-120)',
     const h = harness();
     const { org } = await personalOrganization(h);
     const generated = generateApiKey('test');
-    await h.store.apiKeys.create({ organizationId: org.id, name: 'planted', environment: generated.environment, prefix: generated.prefix, keyHash: generated.keyHash, scopes: [...SCOPES], expiresAt: null });
+    await h.store.apiKeys.create({ organizationId: org.id, provider: 'MALAFAT', name: 'planted', environment: generated.environment, prefix: generated.prefix, keyHash: generated.keyHash, scopes: [...SCOPES], expiresAt: null });
     const res = await h.app.request(
       '/v1/integration/bind',
       json({ provider: 'MALAFAT', externalTenantId: 'tenant-personal', displayName: 'Nope' }, { authorization: `Bearer ${generated.secret}`, 'idempotency-key': 'idem-personal-0001' }),

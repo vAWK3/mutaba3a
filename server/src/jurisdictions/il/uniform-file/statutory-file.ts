@@ -20,11 +20,11 @@ const primaryId = () => String(ID_FLOOR + (BigInt(`0x${randomBytes(8).toString('
 export const IL_STATUTORY_FILE: NonNullable<JurisdictionPack['statutoryFile']> = {
   mime: UNIFORM_FILE_MIME,
   housePlaceholder: UNIFORM_FILE_HOUSE_PLACEHOLDER,
-  async build({ house, coreVersion, issuer, source, range, now, lang, books }) {
+  async build({ house, coreVersion, issuer, source, range, now, lang, books, ledger }) {
     const software = { ...house, name: SOFTWARE_NAME, version: coreVersion };
     let file;
     try {
-      file = await prepareUniformFile({ issuer, source, range, producedAt: now, primaryId: primaryId(), software, books });
+      file = await prepareUniformFile({ issuer, source, range, producedAt: now, primaryId: primaryId(), software, books, ledger });
     } catch (err) {
       if (err instanceof BooksTooLargeError) throw new ApiError('VALIDATION_FAILED', 'An amount in the books is too large for the uniform file', { reason: 'UNIFORM_FILE_AMOUNT_TOO_LARGE' });
       if (!(err instanceof DocumentTooLargeError)) throw err;

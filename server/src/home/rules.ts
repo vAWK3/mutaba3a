@@ -44,3 +44,23 @@ export function pickHomePeriod<P extends HomePeriodFacts>(previous: P | null, cu
   if (current && dayMs(current.end) - todayMs <= PERIOD_CLOSING_DAYS * DAY_MS && dayMs(current.end) >= todayMs) return { period: current, closing: true };
   return null;
 }
+
+/** The month after `month` (YYYY-MM). */
+export function nextMonth(month: string): string {
+  const date = new Date(`${month}-01T00:00:00Z`);
+  date.setUTCMonth(date.getUTCMonth() + 1);
+  return date.toISOString().slice(0, 7);
+}
+
+/**
+ * MUT-312 (U6): the month Home names as not closed, or null. Only a firm that has closed before (it uses the close), once
+ * the month after its last closed one has ended, and from the 5th of the month that follows (calm: not on the 1st).
+ */
+export function monthNotClosed(closedThrough: string | null | undefined, today: string): string | null {
+  if (!closedThrough) return null;
+  const next = nextMonth(closedThrough);
+  const thisMonth = today.slice(0, 7);
+  if (next >= thisMonth) return null;
+  if (thisMonth === nextMonth(next) && today.slice(8, 10) < '05') return null;
+  return next;
+}

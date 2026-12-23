@@ -7,6 +7,8 @@ import { api, ApiError, type Passkey, type Schemas } from '../api/client';
 import { formatInstant } from '../format/dates';
 import { StepUpFailureBanner, type RunFailure } from '../operator/OperatorStepUp';
 import { prefetchStepUpOptions, stepUpWithPasskey } from '../operator/stepUp';
+import { goToIdentityPage, maskEmail } from '../pages/auth/identity/identityPage';
+import { meQuery } from '../session/me';
 import { addPasskeyFlow, PASSKEYS_KEY, passkeysChanged } from '../passkeys/addPasskey';
 import { ErrorIcon } from '../../components/icons/generated';
 import { Drawer } from './Drawer';
@@ -25,6 +27,9 @@ import { useToast } from './Toast';
  * MUT-415: `review` opens it as the step after a password change or a recovery: the intro says these passkeys still
  * sign in and to remove any the person doesn't recognise, and Done takes Add's place. The list is the same.
  *
+ * BAR-38 (ADR-720): once the account is linked to a Barmajiyat account, these rows are the old, MTB3A ones (they cannot
+ * move), Add a passkey opens the Barmajiyat page, and a Barmajiyat row with Manage sits under the list.
+ *
  * MUT-459 (ADR-212): an operator never steps up with the password. When adding, renaming or removing meets 403
  * RECENT_SIGN_IN_REQUIRED `{ method: 'passkey' }`, Add becomes "Confirm with passkey": that tap runs the operator
  * step-up with one of their passkeys (a phone's over the QR code included), and the next tap adds. Two taps, so each
@@ -37,6 +42,7 @@ type Banner = 'addFailed' | 'wrongPassword' | 'renameFailed' | 'removeFailed' | 
 
 export function PasskeysDrawer({ onClose, review }: { onClose: () => void; review?: 'password' | 'recovery' | undefined }) {
   const t = useT();
+  const { language } = useLanguage();
   const showToast = useToast();
   const queryClient = useQueryClient();
   const ids = useId();
@@ -52,6 +58,8 @@ export function PasskeysDrawer({ onClose, review }: { onClose: () => void; revie
   const passwordRef = useRef<HTMLInputElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
 
+  const linked = passkeys.data?.barmajiyatLinked === true;
+  const me = useQuery({ ...meQuery, enabled: linked });
   const limit = passkeys.data?.limit ?? 10;
   const atLimit = (passkeys.data?.items.length ?? 0) >= limit;
 
@@ -145,7 +153,7 @@ export function PasskeysDrawer({ onClose, review }: { onClose: () => void; revie
               ref={addRef}
               type={stepUp && !operatorConfirm ? 'submit' : 'button'}
               form={stepUp && !operatorConfirm ? FORM_ID : undefined}
-              onClick={operatorConfirm ? () => void confirmWithPasskey() : stepUp ? undefined : () => void add()}
+              onClick={operatorConfirm ? () => void confirmWithPasskey() : stepUp ? undefined : linked ? () => goToIdentityPage({ mode: 'manage', add: 'passkey', locale: language }) : () => void add()}
               disabled={atLimit && !operatorConfirm}
               aria-disabled={adding || undefined}
               aria-busy={adding}
@@ -181,6 +189,7 @@ export function PasskeysDrawer({ onClose, review }: { onClose: () => void; revie
               <PasskeyRow
                 key={passkey.id}
                 passkey={passkey}
+                old={linked}
                 focus={focusId === passkey.id}
                 onFocused={() => setFocusId(null)}
                 onBanner={setBanner}
@@ -195,6 +204,22 @@ export function PasskeysDrawer({ onClose, review }: { onClose: () => void; revie
           </ul>
         )}
       </QueryView>
+      {linked && (
+        <div className="hp-passkey-row" role="group" aria-label={t('hosted.barmajiyat.title')}>
+          <span className="hp-passkey-text">
+            <span className="hp-passkey-name">{t('hosted.barmajiyat.title')}</span>
+            <span className="hp-option-sub" dir="ltr">
+              {me.data ? `${maskEmail(me.data.user.email)} · ` : ''}
+              {t('hosted.barmajiyat.passkeys.linked')}
+            </span>
+          </span>
+          <span className="hp-passkey-actions">
+            <button type="button" className="hp-link-button press" onClick={() => goToIdentityPage({ mode: 'manage', locale: language })}>
+              {t('hosted.barmajiyat.passkeys.manage')}
+            </button>
+          </span>
+        </div>
+      )}
       {stepUp && (
         <form id={FORM_ID} noValidate onSubmit={(e) => void add(e)} className="hp-passkey-stepup">
           <p>{t('hosted.account.passkeys.stepUp')}</p>
@@ -242,6 +267,7 @@ type RowMode = 'view' | 'rename' | 'confirm';
 
 function PasskeyRow({
   passkey,
+  old,
   focus,
   onFocused,
   onBanner,
@@ -249,6 +275,8 @@ function PasskeyRow({
   onRemoved,
 }: {
   passkey: Passkey;
+  /** BAR-38: this account is linked to Barmajiyat, so this row is the old one. */
+  old: boolean;
   focus: boolean;
   onFocused: () => void;
   onBanner: (banner: Banner | null) => void;
@@ -279,7 +307,7 @@ function PasskeyRow({
     if (mode === 'rename') nameRef.current?.focus();
   }, [mode]);
 
-  const meta = metaLine(passkey, language, t);
+  const meta = old ? `${metaLine(passkey, language, t)} · ${t('hosted.barmajiyat.passkeys.old')}` : metaLine(passkey, language, t);
 
   function cancel() {
     setMode('view');

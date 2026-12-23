@@ -16,6 +16,8 @@ export function invalidateIncome(queryClient: ReturnType<typeof useQueryClient>,
   for (const key of ['receivables', 'payments', 'receivable', 'payment', 'paymentsForEntry', 'credits', 'summary'] as const) {
     void queryClient.invalidateQueries({ queryKey: profileKey(profileId, key) });
   }
+  // MUT-2387: the Income list with undocumented amounts.
+  void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'documents-due', 'income-amounts') });
 }
 
 /**

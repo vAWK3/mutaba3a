@@ -5,9 +5,11 @@ import { Button } from '../../components/ui/Button';
 import { Input, Select } from '../../components/ui/Input';
 import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { useLanguage } from '../../lib/i18n/core';
-import { BackIcon, EditIcon, ErrorIcon, InfoIcon, LockIcon, OfflineIcon, PendingIcon, SwapHorizontalIcon } from '../../components/icons/generated';
+import { BackIcon, EditIcon, ErrorIcon, InfoIcon, LockIcon, OfflineIcon, PendingIcon, SuccessIcon, SwapHorizontalIcon } from '../../components/icons/generated';
 import { ApiError, apiErrorReason, api, type Currency, type Customer, type HostedProfile, type IssueDocumentRequest, type IssuedDocType, type IssuedDocument } from '../api/client';
 import { useAttemptKey } from '../data/attemptKey';
+import { refreshAfterDue } from '../data/documentsDueQueries';
+import { customerSkipAllowed, customerStepDocType, buyerStepOf } from '../data/customerStep';
 import { FIELD_CODES, ISSUE_REFUSALS, isHeldRefusal, issueRefusalCodeOf, issueRefusalEntry, issueRefusalKey, type RefusalAction } from '../data/issueRefusals';
 import { approvedHoldFor, useCancelHold, useOwnHolds } from '../data/allocationHolds';
 import { accountantOptions, helpTargets } from '../data/issueHelp';
@@ -33,6 +35,8 @@ import { foreignCurrenciesOf, homeCountryOf, offersExport, rateDistance, useIssu
 import { useCustomer } from '../data/queries';
 import { ClientCountryAsk, VatTreatmentChip, type Treatment } from './issuing/ClientCountry';
 import { ShekelEquivalent } from './issuing/ShekelEquivalent';
+import { CurrencyPill } from './issuing/CurrencyPill';
+import { currencyControlShown, currencyKind, currencyLockOf, entryCurrencyRefused, issuingCurrenciesOf, offeredCurrency, priceDecimalsOf, priceTooPrecise } from '../data/documentCurrency';
 import type { RateReference } from './issuing/RateOverridePopover';
 import { useCreatePaymentAccount, usePaymentAccounts, useUpdatePaymentAccount } from '../data/paymentAccountQueries';
 import { useUpdateProfile } from '../data/profileQueries';
@@ -83,6 +87,8 @@ import { stepTitleKey } from '../pages/invoicing/setupSteps';
  */
 export interface IssueStart {
   customerId?: string;
+  /** MUT-1956 (S3b): a private sale from To issue: Skip was pressed already, so the drawer opens with it. */
+  skipCustomer?: boolean;
   docType?: IssuedDocType;
   /** A credit note: the tax invoice it credits (its lines come too). */
   originalId?: string;
@@ -107,7 +113,11 @@ export interface IssueStart {
   transfer?: IssueDocumentRequest['transfer'];
   /** MUT-1580: the due date a similar document starts with, as days after its date (its printed due date's offset). */
   dueDays?: number;
-  /** MUT-1868: the currency of the entry or the original this document is for (default ILS); the drawer has no currency control. */
+  /**
+   * MUT-1868: the currency of the entry, the original or the quote this document is for (default ILS). MUT-1955: the
+   * drawer's currency pill starts from it; an entry, an original or a quote locks it (`currencyLockOf`), a similar
+   * document or a repeat may change it.
+   */
   currency?: string;
   /** MUT-1868: a credit note: the number of the tax invoice whose rate it keeps. */
   originalNumber?: string;
@@ -147,11 +157,14 @@ export interface Line {
 
 const EMPTY_NOTE_LINE: NoteLine = { description: '', quantity: '', unit: '', unitPrice: '' };
 const EMPTY_LINE: Line = { description: '', kind: 'SERVICE', quantity: '1', unitPrice: '', discount: '' };
-const DECIMAL = /^\d{1,13}(\.\d{1,2})?$/;
 const QUANTITY = /^\d{1,9}(\.\d{1,3})?$/;
 const positiveQuantity = (q: string) => QUANTITY.test(q.trim()) && /[1-9]/.test(q);
 const DESCRIPTION_MAX = 300;
-const money = (v: string) => (DECIMAL.test(v.trim()) ? (v.includes('.') ? v.trim().padEnd(v.trim().indexOf('.') + 3, '0') : `${v.trim()}.00`) : null);
+/** A price or discount as the API takes it: two decimals, three for JOD (the document's currency, MUT-1955). */
+const money = (v: string, decimals = 2) => {
+  const text = v.trim();
+  return new RegExp(`^\\d{1,13}(\\.\\d{1,${decimals}})?$`).test(text) ? (text.includes('.') ? text.padEnd(text.indexOf('.') + 3, '0') : `${text}.00`) : null;
+};
 
 /** A document type's own word for the button and the heading. */
 const TYPES: IssuedDocType[] = ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE'];
@@ -188,17 +201,16 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const exempt = issuer.data?.dealerType === 'EXEMPT';
   const me = useMeOrNull();
   const priceList = priceListOn(me?.user.features);
-  // MUT-1868 (ADR-544): the document's currency is the entry's (or the original's); the pack's rules say whether foreign ones are on.
+  // MUT-1868 (ADR-544): the pack's rules say whether foreign currencies are on.
   const rules = useIssuingRules(profile.id);
   const foreignOn = foreignCurrenciesOf(rules.data).length > 0;
-  const currency = (start.currency ?? 'ILS') as Currency;
-  const foreign = currency !== 'ILS';
   // MUT-1975 (ADR-627): converting a quote: its targets come from the rules for this business type, never a list of ours.
   const quote = start.quote ?? null;
   const targets = quote ? quoteTargetsOf(rules.data, issuer.data?.dealerType) : [];
-  const exponent = isoExponent(currency) ?? 2;
 
   const [customerId, setCustomerId] = useState(start.customerId ?? '');
+  // MUT-1956: Skip (a private sale) pressed on the customer step; it counts only while the type allows it and no client is chosen.
+  const [skipPressed, setSkipped] = useState(start.skipCustomer === true);
   // MUT-727 (ux F3): on a Malafat firm a free-standing document needs a client and a matter; the matter fills the client, and a client change clears a matter of another client.
   const managed = isManagedInMalafat(setup.data);
   const needsMatter = managed && !start.fromEntry && !start.originalId && !start.appliesToDocumentId;
@@ -236,6 +248,17 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const fallbackType = issueFirst ? (defaultTypeOf(allowedTypes, defaultTypeFor(rules.data, issuer.data?.dealerType)) ?? baseType) : baseType;
   const openedType = start.docType ?? suggestedType ?? fallbackType;
   const docType = chosenType ?? openedType;
+  // MUT-1955 (pick B+C): the currency is chosen on the document; the start's (an entry's, an original's, a quote's) locks it.
+  // Changing it keeps the typed numbers (Q3); the pill and the offer show only while foreign currencies are on (Q8).
+  const issuing = issuingCurrenciesOf(rules.data);
+  const startCurrency = start.currency ?? 'ILS';
+  const [chosenCurrency, setChosenCurrency] = useState<string | null>(null);
+  const currencyLock = currencyLockOf(start, docType);
+  const currency = (currencyLock || chosenCurrency === null || !issuing.includes(chosenCurrency) ? startCurrency : chosenCurrency) as Currency;
+  const foreign = currency !== 'ILS';
+  const exponent = isoExponent(currency) ?? 2;
+  const currencyShown = foreignOn && currencyControlShown(docType, issuing);
+  const [offerKept, setOfferKept] = useState<string | null>(null);
   const openedSource: TypeSource = start.docType ? (start.typeSource ?? 'preset') : suggestedType && typeSuggestion.data ? sourceOf(typeSuggestion.data) : 'default';
   const suggestedTypeProp = suggestedType && !start.docType ? typeProp(suggestedType) : 'none';
   const buyerHow = useRef<'chosen' | 'added'>('chosen');
@@ -255,6 +278,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const pickType = (type: IssuedDocType) => {
     if (type === docType) return;
     setChosenType(type);
+    // MUT-1956: a type that can't go without a customer clears a Skip.
+    if (!customerSkipAllowed(type, start.fromEntry?.kind === 'received')) setSkipped(false);
     if (issueFirst) void trackPortal('issue_type_changed', { suggested_type: suggestedTypeProp, to_type: typeProp(type), type_source: openedSource });
   };
   const [lines, setLines] = useState<Line[]>(start.lines ?? [{ ...EMPTY_LINE, unitPrice: start.amount ?? '' }]);
@@ -309,12 +334,22 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const takesPayment = docType === 'TAX_INVOICE_RECEIPT' || docType === 'RECEIPT';
   // MUT-662: a payment request falls due like a tax invoice.
   const hasDueDate = docType === 'TAX_INVOICE' || docType === 'PAYMENT_REQUEST';
-  // An exempt dealer issues receipts only (the issuer is loaded before this form renders, so the first type is right).
-  // MUT-660 (N1): money received with no client takes its invoice-receipt with no client (linked to the entry).
-  const noClientEntry = start.fromEntry?.kind === 'received' && !start.customerId;
-  const needsCustomer = (docType !== 'RECEIPT' && !noClientEntry) || needsMatter;
+  // MUT-1956 (ADR-558, option A; overrides MUT-660 N1): every document asks for its customer first, in this drawer's
+  // client field. Skip (a private sale) only where the type allows none (the server's `customerSkipAllowed`): a receipt,
+  // or an invoice-receipt from a Received; never with a Malafat matter or a quote's locked client.
+  const fromReceived = start.fromEntry?.kind === 'received';
+  const skipAllowed = !needsMatter && !quote && customerSkipAllowed(docType, fromReceived);
+  const skipped = skipPressed && skipAllowed && customerId === '';
+  // A Received recorded with no client: a document for it must name the entry's client (409 ENTRY_MISMATCH), so the chosen
+  // one is written to the income first, on the person's tap (Add the client to the income); Issue waits for it.
+  const entryNoCustomer = fromReceived && !start.customerId;
+  const [incomeLinkedTo, setIncomeLinkedTo] = useState<string | null>(null);
+  const [linking, setLinking] = useState(false);
+  const [linkFailed, setLinkFailed] = useState(false);
+  const awaitingIncomeLink = entryNoCustomer && customerId !== '' && incomeLinkedTo !== customerId;
+  const customerSettled = customerId !== '' || skipped;
   // MUT-2141: opened from an Issue document start with no client yet, the drawer opens on the client field (the customer step).
-  const focusClient = issueFirst && !!start.from && !start.customerId && needsCustomer;
+  const focusClient = issueFirst && !!start.from && !start.customerId;
   useEffect(() => {
     if (focusClient) document.getElementById(`${formId}-client`)?.focus();
   }, [focusClient, formId]);
@@ -371,7 +406,24 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const [committedRate, setCommittedRate] = useState<string | null>(null);
   const [rateDraft, setRateDraft] = useState<string | null>(null);
   const [rateOpen, setRateOpen] = useState(false);
-  const ownRate = foreign && docType !== 'CREDIT_NOTE' ? (rateDraft ?? committedRate) : null;
+  // MUT-1955: a quote carries no shekel figures (the server reads no rate for it), so it takes no rate either.
+  const ratesApply = foreign && !isQuote;
+  const ownRate = ratesApply && docType !== 'CREDIT_NOTE' ? (rateDraft ?? committedRate) : null;
+  // MUT-1955 (Q3, plan §2.3): a change keeps the typed numbers, never converts; the rate and the treatment belonged to the other currency.
+  const changeCurrency = (next: string, via: 'menu' | 'offer') => {
+    if (next === currency || currencyLock) return;
+    void trackPortal('document_currency_changed', { from_kind: currencyKind(currency), to_kind: currencyKind(next), via, doc_type: docType.toLowerCase() });
+    setChosenCurrency(next);
+    setCommittedRate(null);
+    setRateDraft(null);
+    setRateOpen(false);
+    setTreatmentOf(null);
+  };
+  const lockedShown = () => {
+    if (currencyLock) void trackPortal('document_currency_locked_shown', { source: currencyLock, doc_type: docType.toLowerCase() });
+  };
+  // Option C: the client's last document's currency, offered once per client until the person chooses or keeps the current one.
+  const offer = currencyShown && customer?.id === customerId && offerKept !== customerId ? offeredCurrency({ lastCurrency: customer.lastCurrency, current: currency, issuing, locked: currencyLock !== null, chosen: chosenCurrency !== null }) : null;
 
   const suggestion = useDueSuggestion(profile.id, customerId || null, hasDueDate);
   const suggestedDays = start.dueDays ?? suggestion.data?.days ?? null;
@@ -395,10 +447,11 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const updateAccount = useUpdatePaymentAccount(profile.id);
   const answerProfile = useUpdateProfile(profile.id);
 
-  const discountInvalid = (l: Line) => !!l.discount.trim() && money(l.discount) === null;
-  const linesValid = isDelivery ? noteValid : lines.length > 0 && lines.every((l) => l.description.trim() && positiveQuantity(l.quantity) && money(l.unitPrice) !== null && !discountInvalid(l));
+  const moneyIn = (v: string) => money(v, priceDecimalsOf(currency));
+  const discountInvalid = (l: Line) => !!l.discount.trim() && moneyIn(l.discount) === null;
+  const linesValid = isDelivery ? noteValid : lines.length > 0 && lines.every((l) => l.description.trim() && positiveQuantity(l.quantity) && moneyIn(l.unitPrice) !== null && !discountInvalid(l));
   const body: IssueDocumentRequest | null =
-    linesValid && (!needsCustomer || customerId) && !asksCountry && startReady && !validInvalid
+    linesValid && customerSettled && !asksCountry && startReady && !validInvalid
       ? {
           docType,
           documentDate,
@@ -406,7 +459,9 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           ...(treatment ? { vatTreatment: treatment } : {}),
           ...(ownRate ? { fxRateOverride: { rate: ownRate } } : {}),
           language: language_,
-          ...(customerId ? { customerId } : {}),
+          // MUT-1956: until the chosen client is on the income, the preview asks without it (Issue waits for the tap).
+          ...(customerId && !awaitingIncomeLink ? { customerId } : {}),
+          ...(skipped ? { skipCustomer: true } : {}),
           ...(needsMatter && matterId ? { projectId: matterId } : {}),
           ...(hasDueDate && dueDate ? { dueDate } : {}),
           ...(transferRequest !== undefined ? { transfer: transferRequest } : {}),
@@ -437,8 +492,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                 description: l.description.trim(),
                 kind: l.kind,
                 quantity: l.quantity.trim(),
-                unitPrice: money(l.unitPrice)!,
-                ...(l.discount.trim() ? { discount: money(l.discount)! } : {}),
+                unitPrice: moneyIn(l.unitPrice)!,
+                ...(l.discount.trim() ? { discount: moneyIn(l.discount)! } : {}),
                 ...(l.pricesIncludeVat !== undefined ? { pricesIncludeVat: l.pricesIncludeVat } : {}),
                 ...(l.vatExempt ? { vatExempt: true } : {}),
               })),
@@ -465,7 +520,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   if (preview.data && preview.data.vatTreatment === 'STANDARD' && preview.data.vatRateBasisPoints > 0 && standardRate !== String(preview.data.vatRateBasisPoints / 100)) setStandardRate(String(preview.data.vatRateBasisPoints / 100));
   const shownTreatment: Treatment = treatment ?? preview.data?.vatTreatment ?? 'ZERO_RATED_EXPORT';
   const fxUnavailable = [preview.error, issue.error].some((e) => e instanceof ApiError && apiErrorReason(e) === 'FX_RATE_UNAVAILABLE');
-  const awaitingRate = foreign && !fx;
+  const awaitingRate = ratesApply && !fx;
   const [drafting, setDrafting] = useState(false);
   // MUT-643 (ADR-276): the preview says how much of this credit note the client already paid; that part needs a choice.
   const paidPart = docType === 'CREDIT_NOTE' ? (preview.data?.creditNote?.paid ?? null) : null;
@@ -594,6 +649,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   };
   const clientSaved = (saved: Customer) => {
     setClientView(null);
+    setSkipped(false);
     if (needsMatter) pickClient(saved.id);
     else {
       buyerHow.current = 'added';
@@ -627,6 +683,54 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     });
   }, [allocationSkipped, docType, customer, canAdd]);
 
+  // MUT-1956 (contract 2.212.0): the customer step, counted once per draft: shown, done (at Issue) or closed unanswered.
+  const stepPlace = start.from === 'to_issue' ? 'to_issue' : 'issue_drawer';
+  const stepShown = useRef(false);
+  const stepDone = useRef(false);
+  const stepTyped = useRef(false);
+  useEffect(() => {
+    if (stepShown.current || start.customerId || quote || !writable) return;
+    stepShown.current = true;
+    const stepDocType = customerStepDocType(docType);
+    void trackPortal('customer_step_shown', { place: stepPlace, entry: fromReceived ? 'received' : 'none', can_skip: skipAllowed, ...(stepDocType ? { doc_type: stepDocType } : {}) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per draft, as it first showed
+  }, []);
+  const close = () => {
+    if (stepShown.current && !stepDone.current && customerId === '' && !skipped) void trackPortal('customer_step_closed', { place: stepPlace, had_input: stepTyped.current });
+    onClose();
+  };
+  const skipCustomer = () => {
+    setSkipped(true);
+    void queryClient.invalidateQueries({ queryKey: issuedKey(profile.id, 'preview') });
+  };
+  const chooseClient = (id: string) => {
+    setSkipped(false);
+    setLinkFailed(false);
+    if (needsMatter) pickClient(id);
+    else {
+      buyerHow.current = 'chosen';
+      setCustomerId(id);
+    }
+  };
+  // MUT-1956 (S1): the tap writes the chosen client to the Received (If-Match on the version read now); Issue then follows.
+  const addToIncome = async () => {
+    if (!start.fromEntry || start.fromEntry.kind !== 'received' || !customerId || linking) return;
+    const paymentId = start.fromEntry.id;
+    setLinking(true);
+    setLinkFailed(false);
+    try {
+      const payment = await api.payment(profile.id, paymentId);
+      await api.linkPaymentClient(profile.id, paymentId, customerId, String(payment.version));
+      setIncomeLinkedTo(customerId);
+      refreshAfterDue(queryClient, profile.id);
+      void queryClient.invalidateQueries({ queryKey: profileKey(profile.id, 'income') });
+    } catch {
+      setLinkFailed(true);
+    } finally {
+      setLinking(false);
+    }
+  };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setTried(true);
@@ -638,7 +742,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
       }
       if (!body) return;
     }
-    if (!body || awaitingAllocation || awaitingPaidChoice || awaitingRate || transferBlocked || (needsMatter && !matterId)) return;
+    if (!body || awaitingAllocation || awaitingPaidChoice || awaitingRate || transferBlocked || awaitingIncomeLink || (needsMatter && !matterId)) return;
     // MUT-1975: lines that differ from the conversion's start say why (Negotiated or Counter-offer) before Issue.
     if (outcomeAsked && !outcome) return;
     if (taxFixer && !(await taxCard.save())) return;
@@ -712,7 +816,9 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           void trackPortal('document_issued', {
             doc_type: doc.docType.toLowerCase(),
             // MUT-2141 (contract 2.181.0): how the type and the customer were set; never the customer.
-            ...(issueFirst ? { type_source: chosenType && chosenType !== openedType ? 'chosen' : openedSource, type_kept: !chosenType || chosenType === openedType, suggested_type: suggestedTypeProp, buyer_step: start.customerId ? 'preset' : !customerId ? 'skipped' : buyerHow.current } : {}),
+            ...(issueFirst ? { type_source: chosenType && chosenType !== openedType ? 'chosen' : openedSource, type_kept: !chosenType || chosenType === openedType, suggested_type: suggestedTypeProp } : {}),
+            // MUT-1956 (contract 2.212.0): how the customer was set, on every issue; never the customer.
+            buyer_step: buyerStepOf({ preset: !!start.customerId, customerId, skipped, how: buyerHow.current }),
             ...(doc.docType === 'TAX_INVOICE' && start.appliesToDocumentId && start.appliesToType ? { applies_to_type: start.appliesToType } : {}),
             // MUT-2056, MUT-2007 (contract 2.202.0, 2.204.0): whether an order number was on it, and how many lines came from the price list; never a value.
             ...(takesOrderRef(doc.docType) ? { has_order_ref: sent.customerOrderRef !== undefined } : {}),
@@ -722,7 +828,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             // MUT-1966 (contract 2.152.0): why no allocation number was requested, from the preview the person saw.
             allocation_skipped: allocationSkipped === null || doc.allocationSource ? 'none' : allocationSkipped.reason === 'NO_CUSTOMER' ? 'no_customer' : 'customer_no_number',
             // MUT-1868 (contract 2.138.0/2.139.0): only where foreign currencies are on; never the currency, the rate or an amount.
-            ...(foreignOn ? { currency_kind: foreign ? 'foreign' : 'base', vat_treatment: doc.vatTreatment === 'ZERO_RATED_EXPORT' ? 'zero_rated_export' : 'standard', ...(doc.fx ? { rate_source: doc.fx.source === 'ISSUER' ? 'issuer' : 'official' } : {}) } : {}),
+            // MUT-1955 (contract 2.214.0): currency_chosen = the person left the currency the drawer opened with.
+            ...(foreignOn ? { currency_kind: foreign ? 'foreign' : 'base', currency_chosen: !currencyLock && currency !== startCurrency, vat_treatment: doc.vatTreatment === 'ZERO_RATED_EXPORT' ? 'zero_rated_export' : 'standard', ...(doc.fx ? { rate_source: doc.fx.source === 'ISSUER' ? 'issuer' : 'official' } : {}) } : {}),
             // MUT-1975 (contract 2.161.0): buckets and codes only, never the note, a number or an amount.
             ...(doc.docType === 'QUOTE' && doc.validUntil ? { valid_days: validDaysBucket(doc.documentDate, doc.validUntil) } : {}),
             // MUT-2171 (contract 2.189.0): a delivery note's own facts; buckets and booleans only, never a line, a quantity or a price.
@@ -740,6 +847,16 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               ? conversionProps(quote, sent.fromQuote.share.mode, previewQuote ?? { covers: '0', remainingAfter: '1', amended: doc.fromQuote ? doc.fromQuote.outcome !== 'AS_QUOTED' : false, deltaPercent: '0' }, doc.fromQuote && doc.fromQuote.outcome !== 'AS_QUOTED' ? doc.fromQuote.outcome : (sent.fromQuote.outcome as QuoteOutcome | undefined) ?? null, doc.documentDate)
               : {}),
           });
+          if (stepShown.current) {
+            stepDone.current = true;
+            const stepDocType = customerStepDocType(doc.docType);
+            void trackPortal('customer_step_done', {
+              how: skipped ? 'skipped' : buyerHow.current,
+              updated_income: incomeLinkedTo !== null,
+              over_threshold: skipped && allocationSkipped?.reason === 'NO_CUSTOMER',
+              ...(stepDocType ? { doc_type: stepDocType } : {}),
+            });
+          }
           if (sent.manualAllocation) {
             allocationStep.current.issued = true;
             void trackPortal('allocation_manual_entered', { doc_type: docType.toLowerCase(), opened_link: allocationStep.current.openedLink });
@@ -759,6 +876,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
         onError: (error) => {
           if (via) void trackPortal('issue_allocation_decision', { choice: via, by: 'owner', result: 'failed', where: 'drawer' });
           if ((managed || taxIdentityRefusal(error)) && error instanceof ApiError && apiErrorReason(error) === 'ISSUING_SETUP_INCOMPLETE') void queryClient.invalidateQueries({ queryKey: setupKey(profile.id) });
+          // MUT-1955 (S3): the entry keeps its currency; the refusal reads as the lock's own line.
+          if (error instanceof ApiError && entryCurrencyRefused(error.details)) lockedShown();
           if (error instanceof ApiError) void trackPortal('document_issue_refused', { doc_type: docType.toLowerCase(), code: issueRefusalCode(taxIdentityRefusal(error) ? 'profile_tax_details_required' : (apiErrorReason(error) ?? error.code)), ...(foreignOn ? { currency_kind: foreign ? 'foreign' : 'base', vat_treatment: sent.vatTreatment === 'ZERO_RATED_EXPORT' ? 'zero_rated_export' : 'standard' } : {}) });
           // MUT-1967 (MUT-1855): a business client without its number opens the fix view; the draft stays.
           if (error instanceof ApiError && apiErrorReason(error) === 'CUSTOMER_TAX_ID_REQUIRED' && customer) openFix(customer, 'fix');
@@ -830,7 +949,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const refusalCode = refusalError ? issueRefusalCodeOf(refusalError) : 'UNKNOWN';
   const refusalDetails = (refusalError?.details ?? {}) as { heldKey?: unknown; authorityMessage?: unknown };
   const refusedHeld = refusalError !== null && isHeldRefusal(refusalError);
-  const refusalText = ownPrompt ? null : refusalError ? refusalMessage(refusalError, t, language) : refusal ? t('hosted.issue.failed') : null;
+  const entryCurrencyLine = refusalError !== null && currencyLock !== null && entryCurrencyRefused(refusalError.details) ? t(`hosted.issue.currency.lockedTip.${currencyLock}`) : null;
+  const refusalText = ownPrompt ? null : (entryCurrencyLine ?? (refusalError ? refusalMessage(refusalError, t, language) : refusal ? t('hosted.issue.failed') : null));
   const original = typeof refusalDetails.authorityMessage === 'string' && refusalDetails.authorityMessage !== '' ? refusalDetails.authorityMessage : null;
 
   // MUT-1952 (ADR-560): a held allocation number is the accountant's to decide. The owner may cancel, ask the accountant, or
@@ -918,7 +1038,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     <Drawer
       help="issue-document"
       title={clientView ? (clientView.customer?.name ?? t('hosted.issue.newClient.title')) : t('hosted.issue.title')}
-      onClose={onClose}
+      onClose={close}
       closeLabel={t('common.close')}
       readOnly={!writable}
       footer={
@@ -994,8 +1114,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                 form={formId}
                 isLoading={issue.isPending || taxCard.saving}
                 keepLabelWhileLoading
-                disabled={awaitingAllocation || awaitingPaidChoice || awaitingRate || (taxCardOn && taxRole === 'bookkeeper')}
-                aria-describedby={awaitingAllocation ? `${formId}-allocation-note` : awaitingPaidChoice ? `${formId}-paid-part` : undefined}
+                disabled={awaitingAllocation || awaitingPaidChoice || awaitingRate || awaitingIncomeLink || (taxCardOn && taxRole === 'bookkeeper')}
+                aria-describedby={awaitingAllocation ? `${formId}-allocation-note` : awaitingPaidChoice ? `${formId}-paid-part` : awaitingIncomeLink ? `${formId}-add-income` : undefined}
                 data-testid="issue-submit"
               >
                 {t('hosted.issue.issueAs', { type: typeLabel(docType) })}
@@ -1050,7 +1170,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               docType: language === 'en' ? typeLabel(docType).toLowerCase() : typeLabel(docType),
               customerName: customer && customer.id === customerId ? customer.name : null,
               amount: preview.data ? formatDecimal(preview.data.gross, currency, language) : null,
-              lines: lines.flatMap((l) => (l.description.trim() && money(l.unitPrice) !== null ? [{ description: l.description.trim(), amount: formatDecimal(money(l.unitPrice)!, currency, language) }] : [])),
+              lines: lines.flatMap((l) => (l.description.trim() && moneyIn(l.unitPrice) !== null ? [{ description: l.description.trim(), amount: formatDecimal(moneyIn(l.unitPrice)!, currency, language) }] : [])),
             }}
             formId={helpFormId}
             title={t('hosted.issue.title')}
@@ -1124,35 +1244,75 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               <span>{t('hosted.issue.refusals.QUOTE_CHANGED')}</span>
             </p>
           )}
-          {needsCustomer && (
-            <div className="hp-issue-field">
-              <label htmlFor={`${formId}-client`} className="hp-issue-label">
-                {t('hosted.issue.client')}
-                {quote && (
-                  <span className="hp-issue-lock" aria-hidden="true">
-                    <LockIcon size={14} />
-                  </span>
-                )}
-              </label>
+          <div className="hp-issue-field" data-testid="issue-customer-step">
+            <label htmlFor={`${formId}-client`} className="hp-issue-label">
+              {t('hosted.issue.client')}
+              {quote && (
+                <span className="hp-issue-lock" aria-hidden="true">
+                  <LockIcon size={14} />
+                </span>
+              )}
+            </label>
+            {skipped ? (
+              // MUT-1956: Skip folds the field to «Private sale»; pressing it opens the search again.
+              <button type="button" id={`${formId}-client`} className="hp-issue-private-sale press" aria-pressed="true" onClick={() => setSkipped(false)} data-testid="issue-private-sale">
+                <SuccessIcon size={16} />
+                <span>{t('hosted.customerFirst.privateSale')}</span>
+              </button>
+            ) : (
               <ClientPicker
                 id={`${formId}-client`}
                 profileId={profile.id}
                 value={customerId}
-                onChange={needsMatter ? pickClient : (id) => { buyerHow.current = 'chosen'; setCustomerId(id); }}
-                disabled={linked || quote !== null}
+                onChange={chooseClient}
+                disabled={(linked && !(entryNoCustomer && incomeLinkedTo === null)) || quote !== null}
                 placeholder={t('hosted.issue.clientPlaceholder')}
+                onTyped={(has) => {
+                  if (has) stepTyped.current = true;
+                }}
                 {...(canAdd ? { onCreateDeferred: openNewClient } : {})}
               />
-              {customer && customer.id === customerId && customer.taxId && (
-                <p className="hp-muted hp-issue-client-number" data-testid="issue-client-number">
-                  <bdi dir="ltr">{customer.taxId}</bdi>
+            )}
+            {customer && customer.id === customerId && customer.taxId && (
+              <p className="hp-muted hp-issue-client-number" data-testid="issue-client-number">
+                <bdi dir="ltr">{customer.taxId}</bdi>
+              </p>
+            )}
+            {skipAllowed && customerId === '' && !skipped && writable && (
+              <div className="hp-issue-skip">
+                <Button type="button" variant="secondary" size="sm" onClick={skipCustomer} data-testid="issue-skip-customer">
+                  {t('hosted.customerFirst.skip')}
+                </Button>
+              </div>
+            )}
+            {awaitingIncomeLink && (
+              <div className="hp-issue-add-income" id={`${formId}-add-income`} data-testid="issue-add-income">
+                <p className="hp-issue-allocation-skipped">
+                  <InfoIcon className="hp-banner-icon" />
+                  <span>{t('hosted.customerFirst.incomeNoClient')}</span>
                 </p>
-              )}
-              {tried && !customerId && <p className="input-error-message">{t('hosted.issue.clientRequired')}</p>}
-              {allocationSkipped && <AllocationSkippedLine reason={allocationSkipped.reason} onAddNumber={canAdd && customer && customer.id === customerId ? () => openFix(customer, 'allocation_line') : null} />}
-              {needsMatter && !customerId && <p className="hp-muted">{t('hosted.malafat.clientNotListed')}</p>}
-            </div>
-          )}
+                <Button type="button" size="sm" isLoading={linking} keepLabelWhileLoading onClick={() => void addToIncome()} data-testid="issue-add-to-income">
+                  {t('hosted.customerFirst.addToIncome')}
+                </Button>
+                {linkFailed && <p className="input-error-message" role="alert">{t('hosted.issue.notes.failed')}</p>}
+              </div>
+            )}
+            {tried && !customerSettled && <p className="input-error-message">{t('hosted.issue.clientRequired')}</p>}
+            {allocationSkipped && !awaitingIncomeLink && <AllocationSkippedLine reason={allocationSkipped.reason} onAddNumber={canAdd && customer && customer.id === customerId ? () => openFix(customer, 'allocation_line') : null} />}
+            {needsMatter && !customerId && <p className="hp-muted">{t('hosted.malafat.clientNotListed')}</p>}
+            {offer && (
+              // MUT-1955 (option C): the client's last currency, one tap; the other button keeps the current one.
+              <p className="hp-issue-allocation-skipped" role="status" data-testid="issue-currency-offer">
+                <span>{t('hosted.issue.currency.offer', { code: `\u2066${offer}\u2069` })}</span>
+                <Button type="button" size="sm" onClick={() => changeCurrency(offer, 'offer')} data-testid="issue-currency-offer-take">
+                  <bdi dir="ltr">{offer}</bdi>
+                </Button>
+                <Button type="button" size="sm" variant="secondary" onClick={() => setOfferKept(customerId)} data-testid="issue-currency-offer-keep">
+                  <bdi dir="ltr">{currency}</bdi>
+                </Button>
+              </p>
+            )}
+          </div>
           {needsMatter && (
             <div className="hp-issue-field">
               <label htmlFor={`${formId}-matter`} className="hp-issue-label">
@@ -1164,7 +1324,6 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             </div>
           )}
 
-          {!needsCustomer && allocationSkipped && <AllocationSkippedLine reason={allocationSkipped.reason} onAddNumber={null} />}
           {asksCountry && customer && <ClientCountryAsk profileId={profile.id} customer={customer} home={home} />}
           {showTreatment && abroadCountry && (
             <VatTreatmentChip
@@ -1175,7 +1334,8 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
             />
           )}
 
-          <div className="hp-issue-field">
+          {/* MUT-1975 (D-B3): a quote is never capped, so at Starter's cap the type stays live: choosing Quote lifts the refusal. */}
+          <div className="hp-issue-field hp-issue-type-field" data-testid="issue-type-field">
             <span id={`${formId}-type`} className="hp-issue-label">
               {t('hosted.issue.type')}
             </span>
@@ -1241,6 +1401,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           <section className="hp-issue-lines" aria-labelledby={`${formId}-lines`}>
             <div className="hp-issue-lines-head">
               <h3 id={`${formId}-lines`}>{t('hosted.issue.lines')}</h3>
+              {currencyShown && <CurrencyPill place="lines" withLabel currency={currency} options={issuing} lock={currencyLock} onChange={(next) => changeCurrency(next, 'menu')} onLockedTap={lockedShown} />}
               <label className="hp-issue-switch">
                 <input type="checkbox" checked={pricesIncludeVat} disabled={linked} onChange={(e) => setVatIncluded(e.target.checked)} />
                 <span>{t('hosted.issue.pricesIncludeVat')}</span>
@@ -1292,7 +1453,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                     inputMode="decimal"
                     readOnly={linked}
                     onChange={(e) => setLine(i, { unitPrice: e.target.value })}
-                    error={tried && money(line.unitPrice) === null ? t('hosted.issue.numberInvalid') : undefined}
+                    error={priceTooPrecise(line.unitPrice, currency) ? t('hosted.issue.currency.priceDecimals', { code: currency, digits: String(priceDecimalsOf(currency)) }) : tried && moneyIn(line.unitPrice) === null ? t('hosted.issue.numberInvalid') : undefined}
                   />
                   <span className="hp-issue-line-net" aria-live="polite">
                     {preview.data?.lines[i] ? formatDecimal(preview.data.lines[i].net, currency, language) : ''}
@@ -1505,12 +1666,15 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               <dd>{preview.data ? formatDecimal(preview.data.vat, currency, language) : '—'}</dd>
             </div>
             <div className="hp-issue-gross">
-              <dt>{foreign ? t('hosted.issue.fx.grossIn', { currency }) : t('hosted.issue.gross')}</dt>
+              <dt>
+                {foreign ? t('hosted.issue.fx.grossIn', { currency }) : t('hosted.issue.gross')}
+                {currencyShown && <CurrencyPill place="totals" currency={currency} options={issuing} lock={currencyLock} onChange={(next) => changeCurrency(next, 'menu')} onLockedTap={lockedShown} />}
+              </dt>
               <dd>{preview.data ? formatDecimal(preview.data.gross, currency, language) : '—'}</dd>
             </div>
           </dl>
           )}
-          {foreign && (
+          {ratesApply && (
             <ShekelEquivalent
               fx={fx}
               vatRateBasisPoints={preview.data?.vatRateBasisPoints ?? null}

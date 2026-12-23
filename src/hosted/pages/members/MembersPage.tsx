@@ -116,7 +116,7 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
 
   return (
     <>
-      <PageHeader title={t('hosted.members.title')}>
+      <PageHeader title={t('hosted.profilePage.sections.firm')}>
         {editable && (
           <div className="hp-member-head">
             {cap !== null && <span className="hp-option-sub" data-testid="seat-count">{t('hosted.members.seats', { n: String(used), max: String(cap) })}</span>}

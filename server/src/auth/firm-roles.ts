@@ -51,6 +51,10 @@ export const FIRM_ROLE_MATRIX: readonly FirmRoleRow[] = [
   // MUT-1882: the people directory is a partner key's door; a session reaches those people through payroll.
   { domain: 'people', OWNER: 'none', BOOKKEEPER: 'none', SUBMITTER: 'none' },
   { domain: 'issuing', OWNER: 'as session', BOOKKEEPER: 'as session', SUBMITTER: 'none' },
+  // MUT-1280 (ADR-564 d7): the books are the Bookkeeper's; owners never see debits or credits (Basel, 2026-12-05).
+  { domain: 'ledger', OWNER: 'none', BOOKKEEPER: 'read-write', SUBMITTER: 'none' },
+  // MUT-1751 (ADR-519): what the business has switched on; every member reads it, no session writes it.
+  { domain: 'entitlements', OWNER: 'read', BOOKKEEPER: 'read', SUBMITTER: 'read' },
 ];
 
 /**
@@ -133,6 +137,8 @@ export const SUBMITTER_OWN_WRITES: ReadonlySet<string> = new Set([
   'expenseReceipts.completeOnExpense',
   /** MUT-1421: correct the kind of their own scan (the chip). */
   'expenseReceipts.setDocumentKind',
+  /** MUT-970: fill in their own scans before review. */
+  'expenseReceipts.setDraft',
   'inboxEntries.fileAsExpense',
   /** MUT-1456: their own expenses onto a project with no customer (the route checks both). */
   'projects.setEntries',
@@ -164,6 +170,8 @@ export const SUBMITTER_REFUSED_WRITES: ReadonlySet<string> = new Set([
   'expenseReceipts.moveToProfile',
   /** MUT-791: a statement lists the firm's whole account, not one person's expenses. */
   'bankStatementReads.create',
+  /** MUT-1391: an agent sends lines for the person's own profiles, never as a firm's submitter. */
+  'bankStatementReads.createAgentReview',
   'bankStatementReads.remove',
   'bankStatementReads.saveChoices',
   'bankStatementReads.recordRowKeys',

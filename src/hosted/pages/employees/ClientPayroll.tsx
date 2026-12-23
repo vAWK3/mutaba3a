@@ -47,9 +47,9 @@ export function ClientPayroll({ profileId, ownerName, month: monthParam, employe
   const authorOf = (userId: string | null) => (!userId || userId === me.user.id || !ownerName ? null : t('hosted.employees.by', { name: ownerName }));
 
   const columns: Column<EmployeeSummary>[] = [
-    { key: 'name', header: t('hosted.employees.columns.name'), cell: (row) => <span dir="auto">{fullName(row)}</span> },
+    { key: 'name', phone: 'title', header: t('hosted.employees.columns.name'), cell: (row) => <span dir="auto">{fullName(row)}</span> },
     {
-      key: 'documents',
+      key: 'documents', phone: (row) => (progressOf(row).done < progressOf(row).total ? 'detail' : 'hide'),
       header: t('hosted.employees.columns.documents'),
       cell: (row) => {
         const { done, total } = progressOf(row);

@@ -78,7 +78,7 @@ export function DocumentsList({ filters, setFilters, fixedCustomerId }: Document
   const columns = useMemo<Column<DocumentRow>[]>(
     () => [
       {
-        key: 'name',
+        key: 'name', phone: 'title',
         header: t('hosted.documents.columns.name'),
         cell: (r) => (
           <>
@@ -95,10 +95,10 @@ export function DocumentsList({ filters, setFilters, fixedCustomerId }: Document
       { key: 'kind', header: t('hosted.documents.columns.kind'), cell: (r) => r.kind },
       ...(fixedCustomerId ? [] : [{ key: 'client', header: t('hosted.documents.columns.client'), cell: (r: DocumentRow) => r.client }]),
       { key: 'invoice', header: t('hosted.documents.columns.invoice'), cell: (r) => <bdi dir="ltr">{r.invoice}</bdi> },
-      { key: 'added', header: t('hosted.documents.columns.added'), cell: (r) => r.added },
+      { key: 'added', phone: 'detail', header: t('hosted.documents.columns.added'), cell: (r) => r.added },
       { key: 'size', header: t('hosted.documents.columns.size'), numeric: true, cell: (r) => r.size },
       {
-        key: 'download',
+        key: 'download', phone: 'action',
         header: '',
         cell: (r) =>
           r.ready && canDownload(r.scanStatus) ? (

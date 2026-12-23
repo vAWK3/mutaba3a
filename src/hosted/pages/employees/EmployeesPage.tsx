@@ -79,20 +79,20 @@ function EmployeesBody({ profile, search, embedded }: { profile: HostedProfile; 
   const columns = useMemo<Column<EmployeeSummary>[]>(
     () => [
       {
-        key: 'name',
+        key: 'name', phone: 'title',
         header: t('hosted.employees.columns.name'),
         cell: (row) => <span dir="auto">{fullName(row)}</span>,
       },
       { key: 'position', header: t('hosted.employees.columns.position'), cell: (row) => <span dir="auto">{row.position ?? '—'}</span> },
       {
-        key: 'documents',
+        key: 'documents', phone: (row) => (progressOf(row).done < progressOf(row).total ? 'detail' : 'hide'),
         header: t('hosted.employees.columns.documents'),
         cell: (row) => {
           const { done, total } = progressOf(row);
           return total === 0 ? '—' : t('hosted.employees.progress', { n: String(done), total: String(total) });
         },
       },
-      { key: 'status', header: t('hosted.employees.columns.status'), cell: (row) => (row.status === 'LEFT' ? <span className="hp-emp-chip hp-emp-chip--na">{t('hosted.employees.status.left')}</span> : chips.chipOf(row.id)) },
+      { key: 'status', phone: 'detail', header: t('hosted.employees.columns.status'), cell: (row) => (row.status === 'LEFT' ? <span className="hp-emp-chip hp-emp-chip--na">{t('hosted.employees.status.left')}</span> : chips.chipOf(row.id)) },
     ],
     [t, chips],
   );

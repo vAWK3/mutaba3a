@@ -27,15 +27,17 @@ export function issueOffers(saved: IncomeResponse, defaultLine: string, exempt: 
 
 /**
  * MUT-1957: the issue drawer's start for the offer the server's `next` made for a Received just saved. The server decided
- * which document (and the payment request it settles); this only carries the entry over, as `issueOffers` does. `customerId`
- * is the person's pick on a NEEDS_CUSTOMER card (the seam MUT-1956 replaces); it wins over the entry's own.
+ * which document (and the payment request it settles); this only carries the entry over, as `issueOffers` does. A Received
+ * with no customer starts with none: the drawer opens on its customer step (MUT-1956).
  */
-export function issueStartForNext(saved: IncomeResponse, offer: { docType: NonNullable<IssueStart['docType']>; appliesToDocumentId: string | null }, defaultLine: string, customerId?: string): IssueStart {
+export function issueStartForNext(saved: IncomeResponse, offer: { docType: NonNullable<IssueStart['docType']>; appliesToDocumentId: string | null; skipCustomer?: boolean }, defaultLine: string): IssueStart {
   const line = { description: saved.title?.trim() || defaultLine, kind: 'SERVICE' as const, quantity: '1', unitPrice: saved.amount, discount: '', pricesIncludeVat: true };
-  const customer = customerId ?? saved.customerId ?? undefined;
+  const customer = saved.customerId ?? undefined;
   return {
     docType: offer.docType,
     ...(customer ? { customerId: customer } : {}),
+    // MUT-1956 (S3b): an offer for a sale the person already skipped the customer for keeps the Skip.
+    ...(!customer && offer.skipCustomer ? { skipCustomer: true } : {}),
     ...(offer.appliesToDocumentId ? { appliesToDocumentId: offer.appliesToDocumentId } : {}),
     ...(saved.currency !== 'ILS' ? { currency: saved.currency } : {}),
     lines: [line],

@@ -26,9 +26,15 @@ export async function listReview(scope: ReviewScope, query: { filter: ReviewFilt
 /** The one count: each open source's own count, added. */
 export async function countReview(scope: ReviewScope, sources: readonly ReviewSource[] = REVIEW_SOURCES_REGISTRY): Promise<ReviewCounts> {
   const counts = await Promise.all(openSources(scope, sources).map((s) => s.count(scope)));
-  return counts.reduce<ReviewCounts>(
-    (sum, c) => ({ total: sum.total + c.total, unknownDirection: sum.unknownDirection + c.unknownDirection, byDirection: { IN: sum.byDirection.IN + c.byDirection.IN, OUT: sum.byDirection.OUT + c.byDirection.OUT } }),
-    NO_COUNTS,
+  return counts.reduce<ReviewCounts & { fromAgent: number }>(
+    (sum, c) => ({
+      total: sum.total + c.total,
+      unknownDirection: sum.unknownDirection + c.unknownDirection,
+      byDirection: { IN: sum.byDirection.IN + c.byDirection.IN, OUT: sum.byDirection.OUT + c.byDirection.OUT },
+      fromAgent: sum.fromAgent + (c.fromAgent ?? 0),
+      ...(c.fromClaude ?? sum.fromClaude ? { fromClaude: (c.fromClaude ?? sum.fromClaude)! } : {}),
+    }),
+    { ...NO_COUNTS, fromAgent: 0 },
   );
 }
 

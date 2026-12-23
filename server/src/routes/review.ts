@@ -33,6 +33,8 @@ export interface ReviewRouteOptions {
   invoiceInbox?: InvoiceInboxDoor;
   /** MUT-1804 (BOOKS_RECONCILE_ENABLED): receipt items carry the reconciliation findings of the newest Books check run. */
   reconcile?: boolean;
+  /** MUT-1391 (AGENT_REVIEWS, where statements are read): what the caller's own agent sent for review. */
+  agentReviews?: boolean;
 }
 
 const TAG = ['To review'];
@@ -49,7 +51,7 @@ export async function invoiceInboxOpenFor(store: Pick<LedgerStore, 'features'>, 
 
 /** The scope every adapter reads: who asks, on which profile, with what this deployment has on. */
 export async function reviewScopeOf(c: Context<AppEnv>, store: LedgerStore, options: ReviewRouteOptions): Promise<ReviewScope> {
-  const { organization, user, membershipRole, firmRole, scopes } = sessionAuth(c);
+  const { organization, user, membershipRole, firmRole, scopes, via } = sessionAuth(c);
   return {
     store,
     organization,
@@ -61,6 +63,7 @@ export async function reviewScopeOf(c: Context<AppEnv>, store: LedgerStore, opti
     invoiceInboxOpen: await invoiceInboxOpenFor(store, user.id, options.invoiceInbox ?? 'off'),
     statementsOpen: options.statements ?? false,
     receiptsOpen: options.receipts ?? false,
+    agentReviewsOpen: options.agentReviews === true && !via,
   };
 }
 
@@ -74,7 +77,7 @@ export function reviewRoutes(store: LedgerStore, options: ReviewRouteOptions = {
       tags: TAG,
       summary: 'Everything waiting before the books, money in and out, newest first',
       description:
-        'One list over every intake source (receipts, invoice copies, statement reads, your own unsorted entries), each a row with what was read, what it still lacks (`missing`) and which existing review opens it. Nothing here is money until a person confirms it. `direction=UNKNOWN` lists rows that lack their direction. A source the caller or the deployment has closed contributes nothing. 404 while REVIEW_INBOX is off and for an accountant.',
+        'One list over every intake source (receipts, invoice copies, statement reads, your own unsorted entries, what your own agent sent for review), each a row with what was read, what it still lacks (`missing`) and which existing review opens it. Nothing here is money until a person confirms it. `direction=UNKNOWN` lists rows that lack their direction. A source the caller or the deployment has closed contributes nothing. 404 while REVIEW_INBOX is off and for an accountant.',
       security: PERSON,
       middleware: [requireScope('expenses:read')] as const,
       request: { query: ListReviewQuerySchema },
@@ -98,7 +101,7 @@ export function reviewRoutes(store: LedgerStore, options: ReviewRouteOptions = {
       path: '/v1/review/counts',
       tags: TAG,
       summary: 'How many items wait To review, in total and by direction',
-      description: 'One count per source, added: `total`, `unknownDirection` (rows lacking their direction) and `byDirection`. Statement reads count in `total` only: they hold both directions.',
+      description: 'One count per source, added: `total`, `unknownDirection` (rows lacking their direction) and `byDirection`. Statement reads and an agent’s reviews count in `total` only: they hold both directions.',
       security: PERSON,
       middleware: [requireScope('expenses:read')] as const,
       responses: { 200: { description: 'The counts', content: { 'application/json': { schema: ReviewCountsSchema } } }, ...errorResponses },

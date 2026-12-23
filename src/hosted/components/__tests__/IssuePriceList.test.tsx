@@ -58,14 +58,15 @@ describe('the price list in the issue drawer (MUT-2217)', () => {
     expect(trackPortal).toHaveBeenCalledWith('saved_item_picked', { from: 'suggest' });
   });
 
-  it('an item in another currency fills the name but not the price', async () => {
+  it('MUT-1955 (Q5): an item in another currency sits under Other currencies and comes with its own number, never converted', async () => {
     const { user } = portal();
     const drawer = await open(user);
     await user.type(drawer.getByLabelText('Price'), '50');
     await user.type(drawer.getByLabelText('Description'), 'Des');
+    expect(await drawer.findByTestId('line-picker-other-heading')).toHaveTextContent('Other currencies');
     await user.click((await drawer.findAllByTestId('line-picker-option'))[1]!);
     expect(drawer.getByLabelText('Description')).toHaveValue('Design day USD');
-    expect(drawer.getByLabelText('Price')).toHaveValue('50');
+    expect(drawer.getByLabelText('Price')).toHaveValue('300.00');
   });
 
   it('Add to price list saves the typed line once', async () => {

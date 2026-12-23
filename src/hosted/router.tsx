@@ -6,6 +6,7 @@ import { SignInPage, type ArrivalReason } from './pages/auth/SignInPage';
 import { SetupPage } from './pages/auth/SetupPage';
 import { MalafatOfficePage } from './pages/auth/malafat/MalafatOfficePage';
 import { MalafatReturnPage } from './pages/auth/malafat/MalafatReturnPage';
+import { IdentityReturnPage } from './pages/auth/identity/IdentityReturnPage';
 import { SignupPage } from './pages/auth/SignupPage';
 import { ChoosePlanPage } from './pages/auth/ChoosePlanPage';
 import { parseChoosePlan } from './pages/auth/choosePlan';
@@ -36,6 +37,8 @@ import { ClientsPage } from './pages/views/ClientsPage';
 import { ClientDetailPage } from './pages/views/ClientDetailPage';
 import { DocumentsPage } from './pages/views/DocumentsList';
 import { ExpensesPage } from './pages/expenses/ExpensesPage';
+import { LedgerPage } from './pages/ledger/LedgerPage';
+import { parseLedgerPageSearch } from './pages/ledger/ledgerRules';
 import { ConversionsPage } from './pages/views/ConversionsList';
 import { ExpenseGroupsPage } from './pages/views/ExpenseGroupsList';
 import { ExpenseGroupDetail } from './pages/views/ExpenseGroupDetail';
@@ -59,6 +62,7 @@ import { JoinFirmPage } from './pages/firm-invite/JoinFirmPage';
 import { MembersPage } from './pages/members/MembersPage';
 import { MonthClosePage } from './pages/members/MonthClosePage';
 import { VatSummaryPage } from './pages/members/VatSummaryPage';
+import { MailLinkPage } from './pages/mail-link/MailLinkPage';
 import { MailOffPage } from './pages/mail-off/MailOffPage';
 import { UploadLinkPage } from './pages/upload-link/UploadLinkPage';
 import { Form101Page } from './pages/form-101/Form101Page';
@@ -94,6 +98,7 @@ import { OperatorUsagePage } from './pages/operator/OperatorUsagePage';
 import { OperatorPartnersPage } from './pages/operator/OperatorPartnersPage';
 import { OperatorPilotEndingPage } from './pages/operator/OperatorPilotEndingPage';
 import { OperatorMomentsPage } from './pages/operator/OperatorMomentsPage';
+import { OperatorMail } from './pages/operator/OperatorMail';
 import { OperatorProductNews } from './pages/operator/OperatorProductNews';
 import { OperatorSupportPage } from './pages/operator/OperatorSupportPage';
 import type { SupportQueueFilter } from './data/operatorSupportQueries';
@@ -181,6 +186,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
   /** MUT-596: Sign in with Malafat, public like sign-in: the office step, and the return that runs the exchange. */
   const malafatRoute = createRoute({ getParentRoute: () => rootRoute, path: '/malafat', component: MalafatOfficePage });
   const malafatReturnRoute = createRoute({ getParentRoute: () => rootRoute, path: '/malafat/return', component: MalafatReturnPage });
+  // BAR-38 (ADR-720): where the Barmajiyat page sends the person back, signed in there (the token rides in the fragment).
+  const identityReturnRoute = createRoute({ getParentRoute: () => rootRoute, path: '/identity/return', component: IdentityReturnPage });
 
   /** MUT-368: the two self-service doors, public like sign-in; each asks GET /v1/self-service whether it is open. */
   const signupRoute = createRoute({
@@ -238,6 +245,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
   const businessPaperLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/bp', component: BusinessPaperLinkPage });
   /** MUT-535 (D8): the monthly summary mail's turn-it-off page; its signed token names the person. */
   const mailOffRoute = createRoute({ getParentRoute: () => rootRoute, path: '/mail-off', component: MailOffPage });
+  /** MUT-2052 (epic MUT-2048): a campaign mail's tagged link: on to the page it names. Public; with the app on the phone, the app opens instead. */
+  const mailLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/go/$token', component: MailLinkPage });
   /** MUT-998 (epic MUT-989): an employee's upload link; public, the token in the fragment, opens in Arabic. */
   const uploadLinkRoute = createRoute({ getParentRoute: () => rootRoute, path: '/u', component: UploadLinkPage });
   /** MUT-1904 (story MUT-1887): an employee's Form 101 invitation; public, the token in the fragment, opens in Arabic. */
@@ -351,6 +360,19 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     validateSearch: parseReports,
     component: function Reports() {
       return <ReportsPage search={omitShellOverlay(reportsRoute.useSearch())} setSearch={useReplaceSearch()} />;
+    },
+  });
+
+  /** MUT-1288 (epic MUT-1277): the firm's own books, for its Bookkeeper; an accountant reads them in the client's book. */
+  const ledgerRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/ledger',
+    validateSearch: (raw: Raw) => parseLedgerPageSearch(raw),
+    component: function Ledger() {
+      const navigate = useNavigate();
+      const setSearch = (period: Raw) => void navigate({ to: '.', search: ((prev: Raw) => ({ ...prev, preset: undefined, from: undefined, to: undefined, ...period })) as never, replace: true });
+      return <LedgerPage profile={useProfile()} search={ledgerRoute.useSearch()} setSearch={(next) => setSearch(next as Raw)} />;
     },
   });
 
@@ -1042,11 +1064,20 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     component: () => <OperatorPage>{() => <OperatorProductNews />}</OperatorPage>,
   });
 
+  /** MUT-2052 (epic MUT-2048): what each campaign mail did. */
+  const operatorMailRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/operator/mail',
+    component: () => <OperatorPage>{() => <OperatorMail />}</OperatorPage>,
+  });
+
   const routeTree = rootRoute.addChildren([
     signInRoute,
     setupRoute,
     malafatRoute,
     malafatReturnRoute,
+    identityReturnRoute,
     signupRoute,
     choosePlanRoute,
     joinRoute,
@@ -1062,6 +1093,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     quoteLinkRoute,
     businessPaperLinkRoute,
     mailOffRoute,
+    mailLinkRoute,
     uploadLinkRoute,
     form101Route,
     verifySenderRoute,
@@ -1085,6 +1117,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       operatorPilotEndingRoute,
       operatorMomentsRoute,
       operatorProductNewsRoute,
+      operatorMailRoute,
       operatorSupportRoute,
       operatorSupportThreadRoute,
       operatorSignupsRoute,
@@ -1099,6 +1132,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         incomeRoute,
         invoicesRoute,
         reportsRoute,
+        ledgerRoute,
         clientsRoute,
         clientRoute,
         vendorRoute,

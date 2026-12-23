@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUT-2378 · One more ask about marketing emails</title>
+<meta name="claude:search" content="Three interactive wireframes for the screen MTB3A shows once after a self-service sign-up when the marketing box was left off: a full step, a step with the same box again, or a sheet over the next step. Desktop portal and phone, Arabic, English and Hebrew, light and dark, small phone with large text.">
+<style>
+:root{--canvas:#FCF6ED;--surface:#FFFCF7;--line:#E6E2ED;--field:#F4F2FB;--ink:#392F4B;--ink2:#564E68;--primary:#795DBA;--on:#FDF8F0;--lav:#E0D7FF;--lavink:#4D387E;--strong:#8d83a3;--veil:#392f4b80;--err:#A32D3D}
+:root.dark{--canvas:#221B2D;--surface:#2E273C;--line:#4B435A;--field:#3B334C;--ink:#F4EEE4;--ink2:#BAB3C8;--primary:#BCA9F7;--on:#2B1F3F;--lav:#453A64;--lavink:#DBCEFF;--strong:#9b91b0;--veil:#0f0a1888;--err:#FFB3BC}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--canvas);color:var(--ink);font:16px/1.5 "IBM Plex Sans Arabic","IBM Plex Sans Hebrew",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+header{padding:20px 20px 0;max-width:1220px;margin:auto}
+h1{font-size:26px;line-height:1.15;margin:0 0 14px;font-weight:600}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.seg{display:flex;background:var(--field);border-radius:14px;padding:4px;flex-wrap:wrap}
+.seg button{border:0;background:none;min-height:44px;padding:0 14px;border-radius:11px}
+.seg button[aria-pressed=true]{background:var(--surface);font-weight:600;box-shadow:0 1px 3px #0002}
+#note{margin:0 0 12px;color:var(--ink2);max-width:75ch}
+main{max-width:1220px;margin:auto;padding:8px 20px 40px;display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:28px;align-items:start}
+figure{margin:0}figcaption{font-size:14px;color:var(--ink2);margin-bottom:8px}
+.desk{position:relative;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--canvas);min-height:640px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 20px;gap:18px}
+.brand{font-weight:700;font-size:22px;letter-spacing:.2px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:26px;width:400px;max-width:100%}
+.card.wide{width:780px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:center}
+h2{font-size:1.45em;line-height:1.25;margin:0 0 14px;font-weight:600}
+.art{border:2px dashed var(--strong);border-radius:20px;background:var(--field);color:var(--ink2);display:grid;place-items:center;min-height:190px;font-size:14px;direction:ltr}
+.wide .art{min-height:320px}.art.s{min-height:120px;margin-bottom:16px}.art.m{margin-bottom:20px}
+ul{list-style:none;margin:0 0 14px;padding:0}
+li{display:flex;gap:12px;align-items:center;padding:8px 0;font-weight:500}
+li i{flex:none;width:40px;height:40px;border-radius:12px;background:var(--lav);color:var(--lavink);display:grid;place-items:center}
+.to{color:var(--ink2);font-size:.9em;margin:0 0 18px;overflow-wrap:anywhere}
+.acts{display:grid;gap:10px}.acts.row{grid-template-columns:1fr 1fr}
+.btn{min-height:52px;border-radius:14px;border:1px solid var(--primary);background:var(--lav);color:var(--lavink);padding:8px 14px;font-weight:600;width:100%}
+.btn.p{background:var(--primary);color:var(--on)}
+.ck{display:flex;gap:12px;align-items:flex-start;min-height:44px;border:0;background:none;padding:10px 0;text-align:start;width:100%;margin-bottom:10px}
+.ck i{flex:none;width:24px;height:24px;border-radius:6px;border:2px solid var(--strong);display:grid;place-items:center;color:var(--on)}
+.ck[aria-checked=true] i{background:var(--primary);border-color:var(--primary)}.ck[aria-checked=false] svg{display:none}
+.tile{display:block;width:100%;border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:18px;margin-bottom:10px;font-weight:500}
+.veil{position:absolute;inset:0;background:var(--veil);display:grid;place-items:center;padding:20px}
+.toast{position:absolute;bottom:18px;inset-inline:18px;background:var(--ink);color:var(--canvas);border-radius:14px;padding:12px 16px;text-align:center;font-size:.92em}
+.phone{position:relative;width:360px;max-width:100%;margin:auto;height:720px;border:8px solid #2b2536;border-radius:42px;background:var(--canvas);overflow:hidden;display:flex;flex-direction:column}
+.phone.small{width:320px;height:568px;border-radius:26px;font-size:20px}
+.scroll{flex:1;overflow:auto;padding:38px 20px 12px}.pin{padding:10px 20px 20px;border-top:1px solid transparent}
+.phone.small .art{min-height:84px;margin-bottom:12px}.phone.small li{padding:4px 0}
+.phone .veil{place-items:end stretch;padding:0}
+.sheet{background:var(--surface);border-radius:26px 26px 0 0;padding:12px 20px 20px;max-height:94%;display:flex;flex-direction:column;align-self:end}.roll{overflow:auto;flex:0 1 auto}.pin .to,.sheet .to{margin:4px 0 10px}
+.grab{width:40px;height:5px;border-radius:9px;background:var(--strong);margin:0 auto 14px}
+section{max-width:1220px;margin:auto;padding:0 20px 56px}
+section h3{font-size:18px;margin:0 0 10px}
+.flow{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;padding:0;list-style:none}
+.flow li{display:block;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 14px;font-weight:400;font-size:15px}
+.flow li.me{background:var(--primary);color:var(--on);font-weight:600}
+.hint{color:var(--ink2);font-size:14px;margin:0 0 6px}
+@media(max-width:960px){main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:620px){.card.wide{grid-template-columns:minmax(0,1fr)}.wide .art{min-height:170px}.acts.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+<h1>One more ask about marketing emails</h1>
+<div class="bar"><div class="seg" id="opt" role="group" aria-label="Alternative"></div></div>
+<p id="note"></p>
+<div class="bar">
+<div class="seg" id="lang" role="group" aria-label="Language"></div>
+<div class="seg" id="theme" role="group" aria-label="Theme"></div>
+<div class="seg" id="size" role="group" aria-label="Phone size"></div>
+<div class="seg" id="offers" role="group" aria-label="Offers row"></div>
+<div class="seg" id="step" role="group" aria-label="Screen"></div>
+</div>
+</header>
+<main>
+<figure><figcaption>Desktop portal</figcaption><div class="desk" id="desk"></div></figure>
+<figure><figcaption>Phone app</figcaption><div class="phone" id="phone"></div></figure>
+</main>
+<section>
+<h3>Where it sits</h3>
+<p class="hint">Portal</p><ol class="flow"><li>Sign-up, box left off</li><li>Link in the email</li><li>What will you track?</li><li>Password</li><li>Passkey offer</li><li class="me">This ask, once</li><li>Business details or receipt tour</li><li>Categories (business)</li><li>AI reading ask</li><li>First page</li></ol>
+<p class="hint">Phone</p><ol class="flow"><li>Sign-up, box left off</li><li>Email code</li><li class="me">This ask, once</li><li>What will you track?</li><li>Business details or receipt tour</li><li>AI reading ask</li><li>Capture</li></ol>
+</section>
+<script>
+{
+const T={
+ar:{title:'لا تفوّت جديد MTB3A وعروضه',titleN:'لا تفوّت جديد MTB3A',news:'ميزات جديدة، مرة في الشهر',offers:'عروض على برامج الاشتراك',to:'رسائل تسويقية إلى',yes:'نعم، أرسلوها إليّ',no:'لا، شكرًا',box:'أوافق على استلام رسائل تسويقية بالبريد الإلكتروني',next:'التالي',fail:'تعذّر الحفظ. فعّل «أخبار المنتج» من الإعدادات.',q:'ماذا ستتابع؟',b:'لعمل تجاري',p:'لمصاريفي الشخصية',biz:'عملك',f1:'اسم العمل',f2:'البلد'},
+en:{title:"Don’t miss our news and offers",titleN:"Don’t miss what’s new in MTB3A",news:'New features, once a month',offers:'Offers on plans',to:'Marketing emails to',yes:'Yes, email me',no:'No thanks',box:'I agree to receive marketing emails',next:'Next',fail:'Couldn’t save. Turn on Product news in Settings.',q:'What will you track?',b:'For a business',p:'For my own expenses',biz:'Your business',f1:'Business name',f2:'Country'},
+he:{title:'לא לפספס חידושים ומבצעים',titleN:'לא לפספס את החידושים של MTB3A',news:'תכונות חדשות, פעם בחודש',offers:'מבצעים על מסלולים',to:'דוא״ל שיווקי אל',yes:'כן, שלחו לי',no:'לא תודה',box:'הסכמה לקבלת דוא״ל שיווקי',next:'הבא',fail:'השמירה לא הצליחה. הפעילו את ״חדשות המוצר״ בהגדרות.',q:'מה לעקוב אחריו?',b:'לעסק',p:'להוצאות אישיות',biz:'פרטי העסק',f1:'שם העסק',f2:'מדינה'}};
+const OPT={
+A:['A · Its own step (recommended)','A full step with a large illustration and two buttons of the same size and weight. One tap either way.'],
+B:['B · The box again','The illustration, then the same box they left off, still off, and Next. Next alone continues without it. Saying yes takes two taps.'],
+C:['C · A sheet over the next step','A smaller illustration on a sheet, with the next setup step already behind it. Closing the sheet or No thanks continues.']};
+const s={opt:'A',lang:'ar',theme:'light',size:'n',offers:'y',step:'ask',box:false};
+const $=i=>document.getElementById(i),MAIL='nour@example.com';
+const svg=p=>`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const HORN='<path d="M2.99 10.62L10.46 4.64L13.37 16.28L3.96 14.51Z"/><path d="M7.76 15.31L9.97 19.19"/><path d="M18.76 4.84A5.8 5.8 0 0 1 20.6 12.21"/><circle cx="16.57" cy="9.3" r="1.45" fill="currentColor" stroke="none"/>';
+const TAG=svg('<path d="M12.6 3H5a2 2 0 0 0-2 2v7.6a2 2 0 0 0 .6 1.4l7.4 7.4a2 2 0 0 0 2.8 0l6.6-6.6a2 2 0 0 0 0-2.8L14 3.6a2 2 0 0 0-1.4-.6z"/><circle cx="7.8" cy="7.8" r="1.6" fill="currentColor" stroke="none"/>'),OK=svg('<path d="M5 13l3 3"/><path d="M8 16l10-10"/>');
+const seg=(k,items)=>{$(k).innerHTML=items.map(([v,l])=>`<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${v===s[k]}">${l}</button>`).join('')};
+function render(){
+ const t=T[s.lang],o=s.opt,rtl=s.lang!=='en',of=s.offers==='y';
+ document.documentElement.classList.toggle('dark',s.theme==='dark');
+ seg('opt',Object.entries(OPT).map(([k,v])=>[k,v[0]]));seg('lang',[['ar','العربية'],['en','English'],['he','עברית']]);seg('theme',[['light','Light'],['dark','Dark']]);
+ seg('size',[['n','Phone'],['s','Small phone, large text']]);seg('offers',[['y','News and offers'],['n','News only']]);seg('step',[['ask','The ask'],['next','Continued'],['fail','Yes, but saving failed']]);
+ $('note').textContent=OPT[o][1];
+ const horn=rtl?svg(`<g transform="matrix(-1 0 0 1 24 0)">${HORN}</g>`):svg(HORN);
+ const art=c=>`<div class="art ${c}">illustration</div>`,h=`<h2>${of?t.title:t.titleN}</h2>`;
+ const list=`<ul><li><i>${horn}</i>${t.news}</li>${of?`<li><i>${TAG}</i>${t.offers}</li>`:''}</ul>`;
+ const to=`<p class="to">${t.to} <bdi dir="ltr">${MAIL}</bdi></p>`;
+ const two=r=>`<div class="acts ${r}"><button type="button" class="btn" data-k="step" data-v="next">${t.yes}</button><button type="button" class="btn" data-k="step" data-v="next">${t.no}</button></div>`;
+ const box=`<button type="button" class="ck" role="checkbox" data-t="box" aria-checked="${s.box}"><i>${OK}</i><span>${t.box}</span></button>`,nx=`<button type="button" class="btn p" data-k="step" data-v="next">${t.next}</button>`;
+ const biz=`<div class="card"><h2>${t.biz}</h2><div class="tile">${t.f1}</div><div class="tile">${t.f2}</div><div class="btn p" style="display:grid;place-items:center">${t.next}</div></div>`;
+ const choice=`<div class="scroll"><h2>${t.q}</h2><div class="tile">${t.b}</div><div class="tile">${t.p}</div></div>`;
+ const brand='<div class="brand" dir="ltr">MTB3A</div>',toast=s.step==='fail'?`<div class="toast" role="status">${t.fail}</div>`:'';
+ let d,p;
+ if(s.step!=='ask'){d=brand+biz+toast;p=choice+toast}
+ else if(o==='A'){d=brand+`<div class="card wide">${art('')}<div>${h}${list}${to}${two('row')}</div></div>`;p=`<div class="scroll">${art('m')}${h}${list}</div><div class="pin">${to}${two('')}</div>`}
+ else if(o==='B'){d=brand+`<div class="card">${art('m')}${h}${list}${box}${nx}</div>`;p=`<div class="scroll">${art('m')}${h}${list}${box}</div><div class="pin">${nx}</div>`}
+ else{d=brand+biz+`<div class="veil"><div class="card" role="dialog" aria-modal="true">${art('s')}${h}${list}${to}${two('row')}</div></div>`;p=choice+`<div class="veil"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div><div class="roll">${art('s')}${h}${list}</div>${to}${two('')}</div></div>`}
+ $('phone').className='phone'+(s.size==='s'?' small':'');
+ for(const [i,x] of [['desk',d],['phone',p]]){const e=$(i);e.dir=rtl?'rtl':'ltr';e.lang=s.lang;e.innerHTML=x}
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-k],[data-t]');if(!b)return;
+ const host=b.closest('[id]'),id=host.id,at=[...host.querySelectorAll('button')].indexOf(b);
+ if(b.dataset.t)s.box=!s.box;else{s[b.dataset.k]=b.dataset.v;if(b.dataset.k==='opt'){s.step='ask';s.box=false}}
+ render();$(id).querySelectorAll('button')[at]?.focus({preventScroll:true})});
+render();
+}
+</script>
+</body>
+</html>

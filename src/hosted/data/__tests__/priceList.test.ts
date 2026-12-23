@@ -18,13 +18,14 @@ describe('the price list rules (MUT-2217)', () => {
   });
 
   it('a pick copies the price only in the document currency', () => {
-    expect(lineFromItem(item(), 'he', 'ILS', false, '')).toMatchObject({ description: 'עיצוב', unitPrice: '300.00', kind: 'SERVICE' });
-    expect(lineFromItem(item({ currency: 'USD' }), 'he', 'ILS', false, '50.00').unitPrice).toBe('50.00');
+    expect(lineFromItem(item(), 'he', false)).toMatchObject({ description: 'עיצוב', unitPrice: '300.00', kind: 'SERVICE' });
+    // MUT-1955 (Q5): an item in another currency comes with its own number unchanged, never converted.
+    expect(lineFromItem(item({ currency: 'USD' }), 'he', false).unitPrice).toBe('300.00');
   });
 
   it('a pick sets the line VAT only where it differs from the document', () => {
-    expect(lineFromItem(item({ pricesIncludeVat: true, vatExempt: true }), 'he', 'ILS', false, '')).toMatchObject({ pricesIncludeVat: true, vatExempt: true });
-    expect(lineFromItem(item(), 'he', 'ILS', false, '')).not.toHaveProperty('pricesIncludeVat');
+    expect(lineFromItem(item({ pricesIncludeVat: true, vatExempt: true }), 'he', false)).toMatchObject({ pricesIncludeVat: true, vatExempt: true });
+    expect(lineFromItem(item(), 'he', false)).not.toHaveProperty('pricesIncludeVat');
   });
 
   it('offers a line typed three times, not yet saved, most typed first, ties in first-seen order', () => {

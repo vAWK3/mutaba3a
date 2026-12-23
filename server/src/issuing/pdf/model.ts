@@ -1,4 +1,5 @@
-import type { IssuedDocumentRecord, IssuedPaymentLine } from '../../repositories/ports.js';
+import type { BrandPageLayout, IssuedDocumentRecord, IssuedPaymentLine } from '../../repositories/ports.js';
+import { percentText } from '../withholding.js';
 import { israeliBankByCode } from '../../banking/israeli-banks.js';
 import { roundHalfUpDiv } from '../../vat.js';
 import { HOME_COUNTRY } from '../export.js';
@@ -71,6 +72,8 @@ export interface PdfViewModel {
   ink: string;
   /** MUT-1614: the accent the document prints in (its snapshot; else its ink, BLACK → graphite, BLUE → blue). */
   accent: AccentKey;
+  /** MUT-2106 (ADR-700 d5): the page layout frozen at issue; null = each style's own (never customised, or issued before). */
+  pageLayout: BrandPageLayout | null;
   title: string;
   /** D-PDF1: the Hebrew legal title on Arabic and English documents. */
   legalTitle: string | null;
@@ -226,6 +229,18 @@ function signatureBlock(doc: IssuedDocumentRecord, l: PdfLabels, options: PdfRen
   };
 }
 
+const LAYOUT_NUMBERS = ['marginTop', 'marginBottom', 'marginLeft', 'marginRight', 'baseFontSize', 'lineHeight'] as const;
+const LAYOUT_STRINGS = ['pageSize', 'bodyFont', 'headingFont', 'headingScale'] as const;
+
+/** MUT-2106: the snapshot's `pageLayout`, whole, or null (absent or damaged: the document prints its style's own layout). */
+export function snapshotPageLayout(raw: unknown): BrandPageLayout | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (!LAYOUT_NUMBERS.every((key) => typeof r[key] === 'number' && Number.isFinite(r[key])) || !LAYOUT_STRINGS.every((key) => typeof r[key] === 'string')) return null;
+  if (r['pageSize'] !== 'A4' && r['pageSize'] !== 'LETTER') return null;
+  return Object.fromEntries([...LAYOUT_NUMBERS, ...LAYOUT_STRINGS].map((key) => [key, r[key]])) as unknown as BrandPageLayout;
+}
+
 export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: PdfRenderOptions): PdfViewModel {
   const language: DocumentLanguage = (DOCUMENT_LANGUAGES as readonly string[]).includes(doc.language) ? (doc.language as DocumentLanguage) : 'he';
   const l = PDF_LABELS[language];
@@ -235,7 +250,8 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
   const issuer = doc.issuer;
   const dealer = str(issuer['dealerType']) as keyof PdfLabels['issuerId'] | null;
   const customer = doc.customer;
-  const customerName = str(customer['name']);
+  // MUT-1177: a walk-in buyer with no name is printed as the walk-in.
+  const customerName = str(customer['name']) ?? (customer['walkIn'] === true ? l.walkIn : null);
   // MUT-1853 (Q5): a business abroad's number is printed after its country code ("DE 123456789").
   const customerTaxId = str(customer['taxId']);
   const customerCountry = str(customer['country']);
@@ -272,7 +288,9 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
     if (exemptNet > 0n) totals.push({ label: l.taxable, value: money(doc.netMinor - exemptNet) }, { label: l.exempt, value: money(exemptNet) });
     totals.push({ label: l.net, value: money(doc.netMinor) }, { label: l.vat(percent(doc.vatRateBasisPoints)), value: money(doc.vatMinor) });
   }
-  const grandKind = doc.docType === 'CREDIT_NOTE' ? l.totalCredit : doc.docType === 'RECEIPT' ? l.received : doc.docType === 'PAYMENT_REQUEST' ? l.totalRequested : l.total;
+  // MUT-1322 (ADR-705): with withholding tax the grand total is the gross before it; the payment block says the rest.
+  const withheld = doc.withheldMinor ?? 0n;
+  const grandKind = withheld > 0n ? l.withholding.gross : doc.docType === 'CREDIT_NOTE' ? l.totalCredit : doc.docType === 'RECEIPT' ? l.received : doc.docType === 'PAYMENT_REQUEST' ? l.totalRequested : l.total;
   // MUT-1867: a foreign-currency total names its currency, so it is never read as the shekel figure.
   const grandLabel = foreign ? `${grandKind} (${doc.currency})` : grandKind;
   const cancelled = options.cancelledAs ? [`${CANCELLED_MARK[language]} · ${documentNumberLabel('CANCELLATION', options.cancelledAs)}`] : [];
@@ -287,13 +305,17 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
           : null;
   // MUT-2143: a delivery note prints prices only when it was issued with them; then a total, never VAT.
   const delivery = doc.docType === 'DELIVERY_NOTE' ? { pricesShown: doc.grossMinor > 0n } : null;
-  const payment = paymentRows(doc, l, money);
+  const payment = [
+    ...(withheld > 0n ? [{ label: l.withholding.withheld(percentText(doc.withholdingRateBp)), value: money(withheld) }, { label: l.withholding.net, value: money(doc.grossMinor - withheld) }] : []),
+    ...paymentRows(doc, l, money),
+  ];
   return {
     language,
     rtl: language !== 'en',
     labels: l,
     ink,
     accent: accentOf(issuer['accent'], doc.ink, doc.style),
+    pageLayout: snapshotPageLayout(issuer['pageLayout']),
     title: docTypeTitle(language, doc.docType, doc.jurisdictionPackVersion),
     legalTitle: language === 'he' ? null : docTypeTitle('he', doc.docType, doc.jurisdictionPackVersion),
     number: documentNumberLabel(doc.docType, doc.number),
@@ -363,10 +385,18 @@ function paymentRows(doc: IssuedDocumentRecord, l: PdfLabels, money: (minor: big
         ]
       : []),
     ...(line.cardLast4 ? [{ label: l.method.CARD, value: cardText(line) }] : []),
+    ...cardDealRows(doc, l),
     ...(line.reference ? [{ label: l.reference, value: line.reference }] : []),
     { label: l.receivedOn, value: formatDate(line.receivedOn) },
     ...cashRows,
   ];
+}
+
+/** MUT-1273: the deal type the slip said, with the number of instalments when there are any. */
+function cardDealRows(doc: IssuedDocumentRecord, l: PdfLabels): LabelValue[] {
+  const card = doc.paymentDetails?.card;
+  if (!card?.dealType) return [];
+  return [{ label: l.cardDeal.heading, value: card.installments ? l.cardDeal.installments(card.installments) : l.cardDeal.types[card.dealType] }];
 }
 
 /** One line's details on a multi-line document: the cheque (number, bank/branch/account, its date), the card, the reference. */

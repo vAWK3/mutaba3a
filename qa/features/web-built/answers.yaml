@@ -1,0 +1,30 @@
+app: web-built
+area: answers
+title: The answers bank on the website (MUT-2254)
+tier: secondary
+paths:
+  - src/content/answers/**
+  - src/pages/landing/site/AnswerBlock.tsx
+  - src/pages/landing/site/siteSeo.ts
+  - src/pages/landing/seo/jsonLd.ts
+  - src/pages/landing/seo/seoFiles.ts
+features:
+  - id: block
+    title: A reviewed answer shows on its page with its date, readable with JavaScript off
+    tier: secondary
+    tickets: [MUT-2254, MUT-2255]
+    steps:
+      - With JavaScript off, open the features page in Arabic
+    expect:
+      - A question heading and its direct answer are visible, right to left
+      - The block ends with its last-review date in Arabic month names
+      - The page carries a FAQPage whose questions and answers are the visible text
+  - id: draft-hidden
+    title: A draft tax answer is absent from the page, its structured data and llms-full.txt
+    tier: secondary
+    tickets: [MUT-2254]
+    steps:
+      - Open the VAT calculator page, then /llms-full.txt (the VAT-rate answer is published without a reviewer, ADR-694; the tax-office answer is the draft)
+    expect:
+      - The draft tax-office question appears on no page and in no FAQPage
+      - llms-full.txt lists only reviewed answers

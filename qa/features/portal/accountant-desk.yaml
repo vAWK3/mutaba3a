@@ -72,6 +72,19 @@ features:
       - The code pane offers Take card beside Done
       - The card step keeps the code visible, presets the country from Add, and shows the monthly and yearly prices
       - Checkout is started for the new client with the plan, payment, country and address
+  - id: marketing-consent
+    title: The accountant records that a client agreed to marketing emails, and can change it until the client takes over (MUT-2337)
+    tier: secondary
+    tickets: [MUT-2337]
+    steps:
+      - Add a client without touching the switch, and one with it on
+      - Reopen each client's drawer and change the switch
+      - The client claims the account
+    expect:
+      - The switch is off when Add client opens; off sends no marketingEmail, on sends marketingEmail true
+      - The drawer shows the recorded choice and a change is kept after reopening
+      - Once claimed the switch is gone from the drawer
+      - The switch reads right to left in Arabic and works by keyboard
   - id: claimed
     title: A client who claims while the drawer is open loses the setup actions
     tier: secondary
@@ -354,5 +367,5 @@ features:
       - Open the office Team as a partner
       - Open it as staff
     expect:
-      - Each member shows how many clients they manage, and the partner can Invite
+      - The page is titled Team, each member shows how many clients they manage, and the partner can Invite
       - Staff see both members and no Invite

@@ -48,6 +48,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'card-failed': { updateLink: 'https://portal.example.test/?billing=true' },
   'card-failed-reminder': { daysLeft: 6, readOnlyAfter: true, updateLink: 'https://portal.example.test/?billing=true' },
   'product-news': { month: { year: 2026, month: 12 }, subject: 'Receipts now read themselves', headline: 'This month', paragraphs: [['Scan a receipt and the amount, date and shop fill in.'], ['\u2022 Plans: ', { ltr: 'https://example.test/news' }]], offLink: 'https://portal.example.test/mail-off?mail=product-news#tok_ABC123def' },
+  'weekly-guide': { guideId: 'receipts-by-email', link: 'https://portal.example.test/?guide=receipts-by-email', offLink: 'https://portal.example.test/mail-off?mail=weekly-guide#tok_ABC123def' },
   'comeback-offer': { stage: 'day-90', firstMonth: 900, listMonth: 2900, firstYear: 27000, listYear: 29000, currency: 'ILS', subscribeLink: 'https://portal.example.test/?billing=true&step=subscribe', offLink: 'https://portal.example.test/mail-off?mail=offers#tok_ABC123def' },
   'tax-authority-reconnect': { stage: 'soon', daysLeft: 6, profileName: 'Sader Studio', link: 'https://portal.example.test/p/sample-profile/you/invoicing' },
   'form101-decision': { employerName: 'Studio Haddad', taxYear: 2027, decision: 'accepted' },
@@ -65,9 +66,9 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'accountant-request': { officeName: 'Haddad & Co', link: 'https://portal.example.test/p/x?request=req_1', expiresOn: { year: 2026, month: 11, day: 20 }, newAccount: false },
   'quote-accepted': { quoteNumber: 'QT-0012', acceptedName: 'Rana Khoury', profileName: 'Sader Studio', link: 'https://portal.example.test/p/x/documents', offLink: 'https://portal.example.test/mail-off?mail=document-notices#t' },
   'accountant-accepted': { accountantName: 'Sami Haddad', profileName: 'Sader Studio', link: 'https://portal.example.test/p/x/you/sharing', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#t' },
-  'accountant-unclaimed-digest': { waiting: 7, removingSoon: 2, deskLink: 'https://portal.example.test/client-books' },
-  'vat-period-client': { businessName: 'Café Nour', period: { kind: 'BIMONTHLY', year: 2026, firstMonth: 9, lastMonth: 10 }, dueOn: { year: 2026, month: 11, day: 15 }, link: 'https://portal.example.test/sign-in', reminder: false },
-  'vat-period-accountant-digest': { ended: 4, deskLink: 'https://portal.example.test/client-books' },
+  'accountant-unclaimed-digest': { waiting: 7, removingSoon: 2, deskLink: 'https://portal.example.test/client-books', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#tok_ABC123def' },
+  'vat-period-client': { businessName: 'Café Nour', period: { kind: 'BIMONTHLY', year: 2026, firstMonth: 9, lastMonth: 10 }, dueOn: { year: 2026, month: 11, day: 15 }, link: 'https://portal.example.test/sign-in', reminder: false, offLink: 'https://portal.example.test/mail-off?mail=period-notices#tok_ABC123def' },
+  'vat-period-accountant-digest': { ended: 4, deskLink: 'https://portal.example.test/client-books', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#tok_ABC123def' },
   'receipt-sender-verify': { ownerName: 'Basel Sader', email: 'basel@studio.example', profileName: 'Sader Studio', link: 'https://portal.example.test/verify-sender#t=tok_ABCdef', hours: 72 },
   // MUT-1104: the pilot-end series; one sample for the six stages.
   'pilot-end-d30': PILOT_END_SAMPLE,
@@ -92,7 +93,6 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'receipt-email-cap-reached': { used: 50, cap: 50, month: { year: 2026, month: 12 }, until: { year: 2027, month: 1, day: 1 }, plansLink: 'https://portal.example.test/plans' },
   'receipt-email-no-plan': { plansLink: 'https://portal.example.test/plans' },
   'invoice-copies-held': { held: 3, until: { year: 2027, month: 1, day: 1 }, plansLink: 'https://portal.example.test/plans' },
-  'paid-trial-welcome': { address: 'receipts@mtb3a.cloud' },
   'upgrade-confirmed': { address: 'receipts@mtb3a.cloud' },
   'receipt-email-gmail-confirm': { email: 'office@studio.example', link: 'https://portal.example.test/expenses/receipts' },
   // MUT-1356: a card trial's reminders and its first charge (ADR-528).
@@ -140,7 +140,6 @@ const NUMERIC_VARS: Partial<Record<MailTemplateId, string[]>> = {
   // MUT-2010: the quote's printed number (a document number, not an amount).
   'quote-accepted': ['QT-0012'],
   // MUT-1144: the receipts address is the one product address with a digit (the product's own name, not an amount).
-  'paid-trial-welcome': ['receipts@mtb3a.cloud'],
   // MUT-1355: the trial's last day, named in the mail three days before it.
   'accountant-trial-ending': [pilotDay({ year: 2027, month: 3, day: 4 }, 'en'), pilotDay({ year: 2027, month: 3, day: 4 }, 'ar')],
   'upgrade-confirmed': ['receipts@mtb3a.cloud'],
@@ -459,8 +458,10 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'offer-renewing-soon': { en: 'Your MTB3A first year ends on November 12, 2027', ar: 'تنتهي سنتك الأولى في متابعة يوم 12 تشرين الثاني 2027' },
   'card-failed': { en: "Your card didn't go through", ar: 'لم تنجح عملية الدفع ببطاقتك' },
   'card-failed-reminder': { en: 'Your card still isn’t going through', ar: 'ما زالت عملية الدفع ببطاقتك لا تنجح' },
-  'product-news': { en: 'פרסומת: Receipts now read themselves · December 2026', ar: 'פרסומת: Receipts now read themselves · كانون الأول 2026' },
-  'comeback-offer': { en: 'פרסומת: Come back to MTB3A for ₪9 your first month', ar: 'פרסומת: عُد إلى متابعة بـ \u2068₪9\u2069 لشهرك الأول' },
+  'product-news': { en: 'Receipts now read themselves · December 2026', ar: 'Receipts now read themselves · كانون الأول 2026' },
+  // MUT-2053: the guide's own title until MUT-2055's approved subjects.
+  'weekly-guide': { en: 'Receipts by email', ar: 'الإيصالات بالبريد' },
+  'comeback-offer': { en: 'Come back to MTB3A for ₪9 your first month', ar: 'عُد إلى متابعة بـ \u2068₪9\u2069 لشهرك الأول' },
   'accountant-invite': { en: 'Basel Sader shared “Sader Studio” with you on MTB3A', ar: 'Basel Sader يشاركك ملف «Sader Studio» في متابعة' },
   'firm-invite': { en: 'Rana Saleh invited you to “Saleh & Co” on MTB3A', ar: 'Rana Saleh يدعوك إلى «Saleh & Co» في متابعة' },
   'owner-invite': { en: 'Basel Sader invited you to Sader Studio on MTB3A', ar: 'دعاك Basel Sader إلى «Sader Studio» على متابعة' },
@@ -508,7 +509,6 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'receipt-email-cap-reached': { en: "Receipts by email: December 2026's limit is reached", ar: 'اكتمل حدّ الإيصالات بالبريد لشهر كانون الأول 2026' },
   'receipt-email-no-plan': { en: 'Receipts by email is on paid plans', ar: 'الإيصالات بالبريد في برامج الاشتراك المدفوعة' },
   'invoice-copies-held': { en: 'Invoice copies waiting', ar: 'نسخ فواتير تنتظر' },
-  'paid-trial-welcome': { en: 'Your receipts address', ar: 'عنوان إيصالاتك' },
   'upgrade-confirmed': { en: 'Your plan is active', ar: 'خطتك فعّالة' },
   'receipt-email-gmail-confirm': { en: 'Gmail asks to confirm forwarding from office@studio.example', ar: 'يطلب Gmail تأكيد إعادة التوجيه من office@studio.example' },
   'issued-document': { en: 'Tax invoice 1042 · Café Nour', ar: 'فاتورة ضريبية 1042 · Café Nour' },
@@ -584,6 +584,8 @@ describe.each(CUSTOMER_IDS)('MUT-468 frame: %s', (id) => {
   it('names the recipient left-to-right and keeps the password line in the footer', () => {
     for (const { locale, mail } of mails) {
       expect(mail.html).toContain(`<bdi dir="ltr">${RECIPIENT}</bdi>`);
+      // MUT-2053 (Basel's M1 mail layout): the weekly guide's footer is the recipient, Privacy and the way out, nothing else.
+      if (id === 'weekly-guide') continue;
       expect(mail.html).toContain(locale === 'ar' ? 'تطلب منك متابعة كلمة المرور' : 'never asks for your password');
     }
   });
@@ -789,9 +791,9 @@ describe('the come-back offer is an advertisement (Communications Law s.30A)', (
   const vars = SAMPLE['comeback-offer'];
   for (const stage of ['day-30', 'day-90'] as const) {
     for (const locale of ['en', 'ar'] as const) {
-      it(`${stage} in ${locale}: «פרסומת» opens the subject, the sender's details are in both parts, and the unsubscribe stays`, () => {
+      it(`${stage} in ${locale}: no label opens the subject, the sender's details are in both parts, and the unsubscribe stays`, () => {
         const mail = renderMail('comeback-offer', locale, { ...vars, stage }, FRAME);
-        expect(mail.subject.startsWith('פרסומת: ')).toBe(true);
+        expect(mail.subject).not.toContain('פרסומת');
         for (const part of [mail.html, mail.text]) {
           expect(part).toContain('Narabnd Studio Ltd');
           expect(part).toContain('18');
@@ -804,7 +806,7 @@ describe('the come-back offer is an advertisement (Communications Law s.30A)', (
     }
   }
 
-  it('no other mail carries a sender block or the advertisement label', () => {
+  it('no other mail carries a sender block', () => {
     for (const id of CUSTOMER_IDS.filter((t) => t !== 'comeback-offer' && t !== 'product-news' && t !== 'earlier-welcome')) {
       const mail = renderMail(id, 'en', SAMPLE[id] as never, FRAME);
       expect(mail.subject).not.toContain('פרסומת');

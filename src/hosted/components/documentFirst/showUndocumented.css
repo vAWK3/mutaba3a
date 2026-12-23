@@ -1,0 +1,7 @@
+/* MUT-2387 (layout A). Logical properties, so right-to-left mirrors. */
+.hp-undoc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.hp-undoc-switch { display: inline-flex; align-items: center; gap: var(--space-2); margin-inline-start: auto; min-block-size: 44px; }
+
+@media (max-width: 720px) {
+  .hp-undoc-switch { inline-size: 100%; justify-content: space-between; margin-inline-start: 0; }
+}

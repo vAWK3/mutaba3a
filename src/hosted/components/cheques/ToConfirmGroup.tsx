@@ -49,7 +49,7 @@ export function ToConfirmGroup({ profile, writable }: { profile: HostedProfile; 
   const columns = useMemo<Column<ChequeIntake>[]>(
     () => [
       {
-        key: 'who',
+        key: 'who', phone: 'title',
         header: t('hosted.cheques.columns.client'),
         cell: (row) => (
           <>
@@ -66,9 +66,9 @@ export function ToConfirmGroup({ profile, writable }: { profile: HostedProfile; 
           </>
         ),
       },
-      { key: 'due', header: t('hosted.cheques.fields.maturityOn'), cell: (row) => (row.fields.date ? formatDay(row.fields.date, language) : '—') },
+      { key: 'due', phone: 'detail', header: t('hosted.cheques.fields.maturityOn'), cell: (row) => (row.fields.date ? formatDay(row.fields.date, language) : '—') },
       {
-        key: 'amount',
+        key: 'amount', phone: 'amount',
         header: t('hosted.cheques.fields.amount'),
         numeric: true,
         cell: (row) => (row.fields.amount && row.fields.currency ? <DecimalAmount value={row.fields.amount} currency={row.fields.currency} /> : '—'),

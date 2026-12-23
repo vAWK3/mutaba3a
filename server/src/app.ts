@@ -1,4 +1,12 @@
+import { collectionsPushRoutes } from './routes/collections-push.js';
+import type { TeamProfilesView } from './identity/team-profiles.js';
 import { coverageEndingOf, warnCoOwners } from './billing/coverage-ending.js';
+import { uniformFileLedgerOf } from './general-ledger/reader.js';
+import { ledgerClose } from './general-ledger/close-gate.js';
+import { replayHandler } from './general-ledger/replay/job.js';
+import { backgroundRoutes } from './background/routes.js';
+import { DOCUMENTS_JOB_ENDPOINTS, documentsZipHandler } from './routes/documents-zip-job.js';
+import { JobRunner } from './background/runner.js';
 import { usagePruneRoutes } from './routes/usage-prune.js';
 import { momentsGoalsJobRoutes } from './routes/moments-goals-job.js';
 import { momentsLearnJobRoutes } from './routes/moments-learn-job.js';
@@ -13,7 +21,10 @@ import { supportLimiters, type SupportLimits } from './support/limits.js';
 import { createSupportNotifier, SUPPORT_ACK_PER_ADDRESS_PER_HOUR, SUPPORT_ACK_WINDOW_MS, type SupportNotifier } from './support/notify.js';
 import { supportSweepRoutes } from './routes/support-sweep.js';
 import { OPERATOR_SUPPORT_METRICS_ROUTES, operatorSupportMetricsRoutes } from './routes/operator-support-metrics.js';
+import { adminAcquisitionRoutes, OPERATOR_ACQUISITION_ROUTES, operatorAcquisitionRoutes } from './routes/acquisition-summary.js';
+import { MAIL_LINKS_PER_MINUTE, mailMeasurementRoutes, OPERATOR_MAIL_ROUTES } from './routes/mail-measurement.js';
 import { productNewsSendRoutes } from './routes/product-news-send.js';
+import { weeklyGuideRoutes } from './routes/weekly-guide.js';
 import { accountantSweepRoutes } from './routes/accountant-sweep.js';
 import { PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, pushDeviceRoutes } from './routes/push-devices.js';
 import { DISABLED_PUSH, type PushService } from './push/service.js';
@@ -25,6 +36,7 @@ import { ACCOUNTANT_OFFICE_ORGANIZATION_INDEPENDENT_ROUTES, accountantOfficeRout
 import { CLIENT_FEE_ROUTES, clientFeeRoutes } from './routes/client-fees.js';
 import { loggedClientFeeEvents, type ClientFeeEvents } from './client-fees/fees.js';
 import { CLIENT_RECORD_ENDPOINTS, CLIENT_RECORD_ORGANIZATION_INDEPENDENT_ROUTES, clientRecordRoutes } from './routes/client-records.js';
+import { GENERAL_LEDGER_ENDPOINTS, GENERAL_LEDGER_ORGANIZATION_INDEPENDENT_ROUTES, generalLedgerRoutes, type GeneralLedgerOptions } from './routes/general-ledger.js';
 import { ACCOUNTING_EXPORT_ENDPOINTS, ACCOUNTING_EXPORT_ORGANIZATION_INDEPENDENT_ROUTES, accountingExportRoutes } from './routes/accounting-export.js';
 import { CLIENT_TAX_IDENTITY_ENDPOINTS, CLIENT_TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, clientTaxIdentityRoutes } from './routes/client-tax-identity.js';
 import { fileEmailedCheque } from './cheques/intake.js';
@@ -36,6 +48,8 @@ import { WRITE_OFF_ENDPOINTS } from './routes/receivables.js';
 import { CHEQUE_READ_ENDPOINTS, chequeReadRoutes } from './routes/cheque-read.js';
 import { businessBrandRoutes } from './routes/business-brand.js';
 import { businessIdentityJobRoutes } from './routes/business-identity.js';
+import { teamReconcileJobRoutes } from './routes/team-reconcile.js';
+import type { TeamReconciler } from './identity/team-reconciler.js';
 import { TAX_IDENTITY_ENDPOINTS, TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, taxIdentityJobRoutes, taxIdentityRoutes } from './routes/tax-identity.js';
 import { profileIdVault, type SealedIdVault } from './pii/sealed-id.js';
 import { payrollJobRoutes } from './routes/payroll-jobs.js';
@@ -59,6 +73,7 @@ import { REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, reportingRhythmRoutes
 import { PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, periodStatusRoutes } from './routes/period-status.js';
 import { NOTIFICATION_ORGANIZATION_INDEPENDENT_ROUTES, notificationRoutes } from './routes/notifications.js';
 import { PROFILE_HOME_ORGANIZATION_INDEPENDENT_ROUTES, profileHomeRoutes } from './routes/profile-home.js';
+import { MARKETING_ASK_ORGANIZATION_INDEPENDENT_ROUTES, marketingEmailAskRoutes } from './routes/marketing-email-ask.js';
 import { PROMPT_ORGANIZATION_INDEPENDENT_ROUTES, promptRoutes } from './routes/prompts.js';
 import { ME_REMINDERS_ORGANIZATION_INDEPENDENT_ROUTES, meReminderRoutes } from './routes/me-reminders.js';
 import type { ReminderServerSettings } from './reminders/settings.js';
@@ -66,6 +81,8 @@ import { ME_DAILY_CHECKIN_ORGANIZATION_INDEPENDENT_ROUTES, meDailyCheckinRoutes 
 import { dailyCheckinSweepRoutes } from './routes/daily-checkin-sweep.js';
 import type { DailyCheckinUnsubscribe } from './reminders/daily-checkin-mail.js';
 import { vatPeriodSweepRoutes } from './routes/vat-period-sweep.js';
+import { CASE_FILE_POLICY, collectionRoutes } from './routes/collections.js';
+import { collectionsSweepRoutes } from './routes/collections-sweep.js';
 import { ACCOUNTANT_MESSAGE_ENDPOINTS, ACCOUNTANT_MESSAGE_ORGANIZATION_INDEPENDENT_ROUTES, accountantMessageRoutes } from './routes/accountant-message-templates.js';
 import { ACCOUNTANT_MESSAGE_SEND_ENDPOINTS, ACCOUNTANT_MESSAGE_SEND_ORGANIZATION_INDEPENDENT_ROUTES, accountantMessageSendRoutes } from './routes/accountant-messages.js';
 import { runWithScanFlag } from './attachments/scan/flag.js';
@@ -95,18 +112,22 @@ import { contextStorage } from 'hono/context-storage';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { createApiShell } from './app-shell.js';
 import type { ApiKeyEnvironment } from './auth/api-key.js';
-import { authenticate, buildRouteAccessIndex, endpointKey, type AppEnv, type RouteAccessIndex, type SessionSettings } from './auth/middleware.js';
+import { type AuthenticateOptions, authenticate, buildRouteAccessIndex, endpointKey, type AppEnv, type RouteAccessIndex, type SessionSettings } from './auth/middleware.js';
 import { requireMinimumBuild, type MinimumBuildConfig } from './auth/minimum-build.js';
 import { requireNotInMaintenance } from './auth/maintenance.js';
-import { DEFAULT_DEVICE_ABSOLUTE_DAYS, DEFAULT_DEVICE_IDLE_DAYS, LEGACY_CARRY_OVER_PATH, SIGN_IN_POLICY, SignInThrottle, isViaFrontDoor } from './auth/sessions.js';
+import { DEFAULT_DEVICE_ABSOLUTE_DAYS, DEFAULT_DEVICE_IDLE_DAYS, LEGACY_CARRY_OVER_PATH, SIGN_IN_POLICY, SignInThrottle, isViaFrontDoor, requestClientIp } from './auth/sessions.js';
 import { SCOPES } from './auth/scopes.js';
 import { requestScopedStore } from './auth/store-guard.js';
 import { ARGON2_MINIMUMS, createArgon2Hasher, type PasswordHasher } from './auth/users.js';
 import { ApiError, ERROR_CODES } from './errors.js';
+import { edgeClosedPaths } from './http/edge-closed.js';
+import { jsonBodyCap } from './http/json-body-cap.js';
+import { hostGuard } from './http/host-guard.js';
 import { CURRENT_TERMS, type CurrentTerms } from './legal.js';
 import type { CachedFxRates } from './fx-rates.js';
 import type { Logger } from './logger.js';
 import { loggedMcpTelemetry } from './mcp/telemetry.js';
+import { DEFAULT_MCP_WRITE_CAP } from './mcp/write-cap.js';
 import { NOOP_REPORTER, type ErrorReporter } from './observability/reporter.js';
 import { SENTRY_INGEST_ORIGIN } from './observability/sentry-ingest.js';
 import { limiterFor, type RateLimiter } from './rate-limit.js';
@@ -122,12 +143,27 @@ import type { LedgerStore, OAuthClientRecord } from './repositories/ports.js';
 import { remoteKeys } from './oauth/client-assertion.js';
 import type { JWTVerifyGetKey } from 'jose';
 import type { AttachmentStorage } from './attachments/storage.js';
-import { partnerEntitlementsRoutes } from './platform/entitlements/routes.js';
-import { partnerProvisioningRoutes, partnerServiceAuth, partnerTenant, type PartnerServiceTokens } from './routes/partner-provisioning.js';
+import { ENTITLEMENT_ENDPOINTS, entitlementRoutes, partnerEntitlementsRoutes } from './platform/entitlements/routes.js';
+import { ENTITLEMENT_GRANT_ENDPOINTS, entitlementGrantRoutes } from './platform/entitlements/grant-routes.js';
+import { WebhookDelivery, webhookBox, type PostWebhook } from './platform/webhooks/deliver.js';
+import { PARTNER_WEBHOOK_CONTRACT } from './platform/webhooks/contract.js';
+import { partnerWebhookRoutes } from './platform/webhooks/routes.js';
+import { EntitlementService } from './platform/entitlements/service.js';
+import { authLog } from './observability/auth-log.js';
+import { DEVICE_CORS_PATH, DEVICE_ENDPOINTS, DEVICE_OWNER_ROUTES, deviceCors, partnerDeviceRoutes } from './platform/devices/routes.js';
+import { partnerScopeTable } from './platform/partner-apps.js';
+import { partnerAppGate, partnerProvisioningRoutes, partnerServiceAuth, partnerTenant, type PartnerServiceTokens } from './routes/partner-provisioning.js';
+import { PARTNER_LEDGER_ENDPOINTS, PARTNER_LEDGER_PATTERN, partnerLedgerRoutes } from './routes/partner-ledger.js';
+import { LEDGER_EVENT_TYPE_CONTRACT } from './general-ledger/partner-events/schemas.js';
 import { PARTNER_BUSINESS_IDENTITY_PATTERN, partnerBusinessIdentityRoutes } from './routes/partner-business-identity.js';
-import { adminAuth, adminRoutes, jobAuth, MALAFAT_DELEGATION_ADMIN_ENDPOINTS } from './routes/admin.js';
+import { adminAuth, adminRoutes, BAD_ADMIN_TOKENS_PER_MINUTE, jobAuth, MALAFAT_DELEGATION_ADMIN_ENDPOINTS, tokenFailureGuard } from './routes/admin.js';
 import { adminOAuthClientRoutes } from './routes/admin-oauth-clients.js';
 import { MALAFAT_SIGN_IN_ENDPOINTS, malafatSignInRoutes } from './routes/malafat-sign-in.js';
+import type { EmailCodeClient } from './identity/email-code-client.js';
+import { IDENTITY_SIGN_IN_ENDPOINTS, identitySignInRoutes } from './routes/identity-sign-in.js';
+import { TEAM_CONFIRM_ENDPOINTS, TEAM_CONFIRM_ORGANIZATION_INDEPENDENT_ROUTES, teamConfirmRoutes } from './routes/team-confirm.js';
+import type { TeamConfirm } from './identity/team-confirm.js';
+import type { IdentityVerifier } from './identity/token.js';
 import type { MalafatSignInConfig } from './malafat/sign-in-client.js';
 import { adminBillingRoutes } from './routes/admin-billing.js';
 import { adminPlanLimitsRoutes } from './routes/admin-plan-limits.js';
@@ -156,6 +192,7 @@ import { SENDER_ADD_POLICY, SENDER_VERIFY_MAIL_POLICY } from './receipt-email/se
 import { DEV_INBOUND_PATH, INBOUND_ENDPOINTS, INBOUND_JOB_PATH, INBOUND_WEBHOOK_POLICY, receiptEmailInboundRoutes, type InboundDispatcher } from './routes/receipt-email-inbound.js';
 import { systemResolver, type ResolveTxt } from './email/inbound/auth.js';
 import { sendReceiptsAddressMail } from './email/receipts-address-mail.js';
+import { sendTrialWelcome } from './email/trial-welcome.js';
 import { releaseHeldEmails, type InboundPipelineDeps } from './email/inbound/pipeline.js';
 import { userSubjectKey } from './usage/subject.js';
 import type { ReceiptAiRequester } from './receipts/ai/opt-in.js';
@@ -181,6 +218,7 @@ import { fetchClientMetadata, type CimdFetchResult } from './oauth/trust.js';
 import { defaultOAuthLimiters, oauthRoutes, type OAuthLimiters } from './routes/oauth.js';
 import { OAUTH_ORGANIZATION_INDEPENDENT_ROUTES, oauthConsentRoutes } from './routes/oauth-consent.js';
 import { mcpRoutes } from './routes/mcp.js';
+import { BAD_TOKEN_LOOKUPS_PER_MINUTE } from './auth/agent-auth.js';
 import { oauthCleanupRoutes } from './routes/oauth-cleanup.js';
 import { ORGANIZATION_INDEPENDENT_ROUTES, sessionRoutes } from './routes/sessions.js';
 import { CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES, accountClosureRoutes } from './routes/account-closure.js';
@@ -236,7 +274,7 @@ import { logoPrints, renderIssuedDocumentPdf } from './issuing/pdf/render.js';
 import { DOCUMENT_SEND_POLICY } from './issuing/send.js';
 import type { SmsTransport } from './sms/ports.js';
 import { smsDlrRoutes } from './routes/sms-dlr.js';
-import { renderStatementPdf } from './statements/pdf/render.js';
+import { statementRenderer } from './statements/pdf/render.js';
 import { STATEMENT_LINK_CREATE_POLICY, STATEMENT_LINK_VIEW_IP_POLICY } from './statements/links.js';
 import { statementRoutes } from './routes/statements.js';
 import { customerReminderRoutes } from './routes/customer-reminders.js';
@@ -244,6 +282,7 @@ import { savedItemRoutes } from './routes/saved-items.js';
 import { payMethodRoutes } from './routes/pay-methods.js';
 import { REVIEW_ORGANIZATION_INDEPENDENT_ROUTES, reviewRoutes } from './routes/reviews.js';
 import { loggedServerEvents, type ServerEvents } from './analytics/server-events.js';
+import type { PasskeyServiceClient } from './identity/passkey-client.js';
 import { REMINDER_DRAFT_POLICY } from './reminders/customer-reminder.js';
 import { quoteLinkRoutes } from './routes/quote-links.js';
 import { businessPaperRoutes } from './routes/business-papers.js';
@@ -262,6 +301,7 @@ import { receiptReadingRoutes } from './routes/receipt-reading.js';
 import { RECEIPT_READ_JOB_PATH } from './receipts/reading/cloud-tasks.js';
 import { createStatementReader } from './bank-statements/job.js';
 import { contactImportRoutes, contactImportSweepRoutes } from './routes/contact-imports.js';
+import { createAgentReviewPush } from './bank-statements/agent-push.js';
 import { bankStatementRoutes, STATEMENT_READ_JOB_PATH } from './routes/bank-statements.js';
 import { createInvoiceReader, type InvoiceReader } from './income-invoices/reading/job.js';
 import { INCOME_INVOICE_READ_JOB_PATH, incomeInvoiceRoutes } from './routes/income-invoices.js';
@@ -269,6 +309,7 @@ import { invoiceCopiesRoutes } from './routes/invoice-copies.js';
 import { invoiceCopiesUpkeep, type InvoiceCopiesDeps } from './email/inbound/invoice-copies.js';
 import { needsReceiptRoutes } from './routes/needs-receipt.js';
 import type { VatAtRiskRates } from './expenses/vat-at-risk-load.js';
+import { incomeAmountRoutes } from './routes/income-amounts.js';
 import { incomeWithoutDocumentRoutes } from './routes/income-without-document.js';
 import { BOOKS_CHECK_ENDPOINTS, booksCheckRoutes } from './routes/books-check.js';
 import { REVIEW_ENDPOINTS } from './routes/review.js';
@@ -290,14 +331,17 @@ import { loggedCardTrialMailEvents, loggedTrialEvents, type CardTrialMailEvents,
 import type { OcrClient } from './receipts/ocr-client.js';
 import { retainerRoutes } from './routes/retainers.js';
 import { vatRoutes } from './routes/vat.js';
+import type { FxHistoryDeps } from './fx-history.js';
 import { healthRoutes } from './routes/health.js';
 import { importRoutes } from './routes/import.js';
 import { integrationRoutes } from './routes/integration.js';
-import { wellKnownRoutes, type AppAssociationConfig } from './routes/well-known.js';
+import { securityTxt, wellKnownRoutes, type AppAssociationConfig } from './routes/well-known.js';
 import { CaptureSourceSchema, CONFLICT_REASONS, TermsStatusSchema, VALIDATION_REASONS, VatPeriodViewSchema } from './schemas.js';
 import { DAYS_IN_PAST_LIMIT } from './agreements/compose.js';
 
 export interface AppDependencies {
+  /** MUT-2243: the host names a deployed server answers to (besides run.app); unset = no Host check. */
+  allowedHosts?: readonly string[];
   store: LedgerStore;
   logger: Logger;
   rateLimiter: RateLimiter;
@@ -389,6 +433,14 @@ export interface AppDependencies {
   receiptUploadLimiter?: RateLimiter;
   /** MUT-436 (review D3): MCP_INBOX_WRITES — agents may add to the inbox (off until the phone release decodes 'mcp'). */
   mcpInboxWrites?: boolean;
+  /** MUT-2236: MCP_WRITES_PER_GRANT_PER_DAY, writes one grant may make in any 24 hours. Absent = the default cap. */
+  mcpWriteCap?: number;
+  /** MUT-2237: MCP_ALLOWED_ORIGINS, extra Origins a browser may call /mcp from. */
+  mcpAllowedOrigins?: string[];
+  /** MUT-2237: failed /mcp token lookups one address may make per minute. Absent = BAD_TOKEN_LOOKUPS_PER_MINUTE. */
+  mcpBadTokenLimit?: number;
+  /** MUT-2233: failed /admin and /jobs token tries one address may make per minute. Absent = BAD_ADMIN_TOKENS_PER_MINUTE. */
+  adminBadTokenLimit?: number;
   /** MUT-1157: the website's origin (https://<apex>), for the public help URL `how_to` returns. Unset = no public URL. */
   websiteOrigin?: string;
   /**
@@ -461,6 +513,8 @@ export interface AppDependencies {
   documentSigner?: DocumentSigner | null;
   /** MUT-1614 (DOCUMENT_LOOK_V2): issued-document PDFs print in the second look. Absent = the first look. */
   documentLookV2?: boolean;
+  /** MUT-2298 (PAGE_LAYOUT, ADR-700): the page layout is editable and `page_layout` is in /v1/me; only with documentLookV2. Absent = off. */
+  pageLayout?: boolean;
   /** MUT-569: the uniform file's software fields; absent = the placeholders (zeros, "MTB3A"). */
   uniformFileSoftware?: UniformFileHouse | null;
   /** MUT-667 (ADR-544): the Bank of Israel rates endpoint (BOI_RATES_URL). Absent = the stored rates only (tests). */
@@ -611,6 +665,10 @@ export interface AppDependencies {
   serverEvents?: ServerEvents;
   /** MUT-2006: drafts per person per hour (REMINDER_DRAFT_POLICY). */
   customerReminderDraftLimiter?: RateLimiter;
+  /** MUT-2333: case files per person per hour (CASE_FILE_POLICY); tests pass their own. */
+  caseFileLimiter?: RateLimiter;
+  /** MUT-2333: TESTS ONLY: smaller case-file limits (production: CASE_FILE_LIMITS). */
+  caseFileLimits?: { maxFiles: number; maxBytes: number };
   form101IpLimiter?: RateLimiter;
   form101InvitationLimiter?: RateLimiter;
   /**
@@ -650,6 +708,12 @@ export interface AppDependencies {
   moments?: MomentsServerSettings;
   /** MUT-1233 (PRODUCT_NEWS_MAIL, PRODUCT_NEWS_HEBREW): the monthly product-news email. Absent = off: Send sends nothing. */
   productNews?: { enabled: boolean; hebrew: boolean };
+  /** MUT-2052 (MAIL_LINK_TRACKING, ADR-745): campaign mail carries tagged links and is measured. Absent = off: plain links, nothing recorded. */
+  mailLinkTracking?: boolean;
+  /** MUT-2053 (WEEKLY_GUIDE_MAIL, ADR-745): the Sunday guide mail and its switch in mail-prefs. Absent = off: nobody is mailed, `weeklyGuide` is null. */
+  weeklyGuideMail?: boolean;
+  /** MUT-2052: recorded link opens per client address per minute. Defaults to MAIL_LINKS_PER_MINUTE. */
+  mailLinkLimiter?: RateLimiter;
   /** MUT-1240 (SUPPORT_DESK_ENABLED, ADR-470): the support desk's person-facing routes. Absent = off (404); the operator's desk is always on. */
   supportDesk?: boolean;
   /**
@@ -667,8 +731,13 @@ export interface AppDependencies {
   smsDlr?: { secret: string } | null;
   /** MUT-1435: the budget of document sends per profile (tests); default 60 an hour. */
   documentSendLimiter?: RateLimiter;
+  /** MUT-2242: the day's caps per person and per account (tests inject small ones). */
+  documentSendDailyPersonLimiter?: RateLimiter;
+  documentSendDailyAccountLimiter?: RateLimiter;
   /** MUT-1489 (REVIEW_INBOX): `/v1/review*` and `review_inbox` in /v1/me features. Absent = off: the routes answer 404 before auth. */
   reviewInbox?: boolean;
+  /** MUT-1391 (AGENT_REVIEWS): an agent's lines wait in To review as one group. Absent = off; no effect where statements are not read. */
+  agentReviews?: boolean;
   /**
    * MUT-1606 (BUSINESS_DETAILS, ADR-488): the business's printed receiving account and "customers pay by transfer":
    * `business_details` in /v1/me features. Absent = off: the new fields are refused (422 FEATURE_OFF) and never returned.
@@ -684,6 +753,14 @@ export interface AppDependencies {
   sectionTools?: boolean;
   /** MUT-2035 (BUSINESS_TERMS, epic MUT-2025, ADR-567): `business_terms` in /v1/me features. Absent = off. */
   businessTerms?: boolean;
+  /** MUT-2305 (CUSTOMER_FIRST_STRICT, ADR-712): the S4 refusal of a receipt with no customer and no Skip. Absent = off. */
+  customerFirstStrict?: boolean;
+  /** MUT-1322 (WITHHOLDING_TAX, ADR-710): `withholding_tax` in /v1/me features; `withholding` input answers 422 while off. Absent = off. */
+  withholdingTax?: boolean;
+  /** BAR-69 (TEAM_PROFILE_LIST): /v1/me's profile list merged with the Team service; null/absent = off. */
+  teamProfiles?: TeamProfilesView | null;
+  /** BAR-85 (TEAM_CONFIRM): team changes confirmed on the Barmajiyat page; null/absent = /v1/team/* answers 404. */
+  teamConfirm?: TeamConfirm | null;
   /** MUT-2043 (BUSINESS_HOME, epic MUT-2041, ADR-630): `business_home` in /v1/me features and the Home payload route. Absent = off. */
   businessHome?: boolean;
   /** MUT-2151 (ISSUE_FIRST, epic MUT-2132, ADR-637): `issue_first` in /v1/me features. Absent = off. */
@@ -707,6 +784,10 @@ export interface AppDependencies {
   supplierCredits?: boolean;
   /** MUT-1164 (ACCOUNTING_EXPORT): the accounting-software export's card map. Absent = off: `/v1/profiles/{profileId}/accounting-export/*` answer 404 before authentication. */
   accountingExport?: boolean;
+  /** MUT-1280 (GENERAL_LEDGER): the general ledger. Absent = off: `/v1/ledger/*` and `/v1/clients/{profileId}/ledger/*` answer 404 before authentication. */
+  generalLedger?: GeneralLedgerOptions | undefined;
+  /** MUT-2407: the provider of past days' exchange rates (FX_RATES_URL), for the daily store and the ledger's replay. Absent = nothing is fetched. */
+  fxHistory?: Pick<FxHistoryDeps, 'url' | 'timeoutMs' | 'fetch'>;
   /** MUT-1975 (QUOTES, ADR-627): quotes. Absent = off: issuing or converting one is 422 FEATURE_OFF, /v1/me never names `quotes`. */
   quotes?: boolean;
   /** MUT-2152 (DOCUMENT_FLOW, ADR-637): each document's next steps and chain. Absent = off: the fields are absent, /v1/me never names `document_flow`. */
@@ -741,6 +822,18 @@ export interface AppDependencies {
   howToPay?: boolean;
   /** MUT-2257 (REVIEW_DESK): the accountant review desk for every reviewer; off, only with the person's `review_desk` grant. Absent = off. */
   reviewDesk?: boolean;
+  /** MUT-2322 (COLLECTIONS): Collections' routes, Home's step card and the daily run. Absent = off. */
+  collections?: boolean;
+  /** MUT-2314 (ONE_PROFILE, epic MUT-2310, ADR-726): `one_profile` in /v1/me features. Absent = off. */
+  oneProfile?: boolean;
+  /** MUT-1750 (PARTNER_APPS): apps that joined after Malafat and Mthool (Sondok) may be connected. Absent = off: 404 wherever one is named. */
+  partnerApps?: boolean;
+  /** MUT-1783 (PARTNER_WEBHOOKS): change notices to connected apps' registered addresses; `post` is a test's. Absent = off. */
+  partnerWebhooks?: { on: boolean; post?: PostWebhook };
+  /** MUT-1751 (ENTITLEMENTS_API): the suite's entitlements read. Absent = off: 404, and the partner read as before. */
+  entitlementsApi?: boolean;
+  /** MUT-1176 (ISSUING_DEVICES): partner apps' paired devices, and the web origins that may call their routes. Absent = off. */
+  issuingDevices?: { on: boolean; origins?: readonly string[] };
   /** MUT-1662 (WRITE_OFF, ADR-537): Won't be paid. Absent = ON (the default); false: its routes answer 404 before authentication and /v1/me never names `write_off`. */
   writeOff?: boolean;
   /**
@@ -824,6 +917,14 @@ export interface AppDependencies {
   oauthClientLocalHttp?: boolean;
   /** MUT-595 (MALAFAT_SIGN_IN): Sign in with Malafat; null or absent = its routes answer 404. */
   malafatSignIn?: MalafatSignInConfig | null;
+  /** BAR-38 (ADR-541, ADR-711): the Barmajiyat Identity token verifier. Absent = Sign in with Barmajiyat is off (404). */
+  identityVerifier?: IdentityVerifier | null;
+  /** BAR-38: the email-code service client (EMAIL_CODE_URL and EMAIL_CODE_SECRET). Absent = the code door answers 404. */
+  emailCode?: EmailCodeClient | null;
+  /** BAR-77: the passkey service (count by uid, kill switch). Null or absent = the offer is hidden for linked accounts and the door stays on. */
+  passkeyService?: PasskeyServiceClient | null;
+  /** BAR-78: the MIRROR reconciler the 5-minute job runs. Null or absent = POST /jobs/v1/team-reconcile answers 404. */
+  teamReconciler?: TeamReconciler | null;
   /** MUT-559: ACCOUNTANTS_PER_PROFILE_MAX. Default ACCOUNTANTS_PER_PROFILE_DEFAULT (5). */
   accountantsPerProfileMax?: number;
   /** MUT-559: invites per owner per hour. Defaults to ACCOUNTANT_INVITE_POLICY. */
@@ -853,6 +954,11 @@ export interface AppDependencies {
   /** MUT-560 review: summaries per viewer per minute. Defaults to SHARE_LINK_SUMMARY_POLICY. */
   shareLinkSummaryLimiter?: RateLimiter;
   /**
+   * MUT-1640 (DOCUMENTS_ZIP_JOB, ADR-742): a period's documents zip too large to stream is built by the background
+   * queue. Absent or false = its two routes answer 404. Needs periodDownloads and attachments.
+   */
+  documentsZipJob?: boolean;
+  /**
    * MUT-314 (PERIOD_DOWNLOADS, ADR-248): period downloads (the Excel report and the receipts zip). Absent or false =
    * every download route answers 404 before authentication (the server deploys dark). A link's also needs `shareLinks`.
    */
@@ -869,7 +975,7 @@ export interface AppDependencies {
  * Session routes that act on the person, not on an organization (no X-Mutaba3a-Profile). authenticate() selects a
  * profile for every other session route; exported so a test can walk the profile-scoped ones (MUT-559's matrix).
  */
-export const SESSION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([...ORGANIZATION_INDEPENDENT_ROUTES, ...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES, ...INBOX_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES, ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_GIFT_ROUTES, ...BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, ...PLANS_ORGANIZATION_INDEPENDENT_ROUTES, ...CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES, ...PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES, ...OAUTH_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_USAGE_ROUTES, ...OPERATOR_PILOT_ENDING_ROUTES, ...OPERATOR_ALLOCATION_ORPHANS_ROUTES, ...OPERATOR_SUPPORT_METRICS_ROUTES, ...OPERATOR_PROVISIONING_ROUTES, ...OPERATOR_PARTNER_ROUTES, ...PARTNER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_REQUEST_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, ...VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_ALLOCATION_HOLD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_ORGANIZATION_INDEPENDENT_ROUTES, ...PAYROLL_ORGANIZATION_INDEPENDENT_ROUTES, ...FORM_101_EMPLOYER_ENDPOINTS, ...TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_RECORD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_OFFICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_FEE_ROUTES, ...CLIENT_TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTING_EXPORT_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_SEND_ORGANIZATION_INDEPENDENT_ROUTES, ...REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, ...PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_HOME_ORGANIZATION_INDEPENDENT_ROUTES, ...NOTIFICATION_ORGANIZATION_INDEPENDENT_ROUTES, ...PROMPT_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_REMINDERS_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_DAILY_CHECKIN_ORGANIZATION_INDEPENDENT_ROUTES, ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, ...MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_AI_ORGANIZATION_INDEPENDENT_ROUTES, ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES, ...PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CONSENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_CONSENT_ROUTES, ...MOMENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_MOMENT_ROUTES, ...OPERATOR_PRODUCT_NEWS_ROUTES, ...SUPPORT_ORGANIZATION_INDEPENDENT_ROUTES, ...THREAD_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_SUPPORT_ROUTES, ...REVIEW_ORGANIZATION_INDEPENDENT_ROUTES, ...OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES, ...FIRM_INVITATION_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATION_ORGANIZATION_INDEPENDENT_ROUTES]);
+export const SESSION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([...ORGANIZATION_INDEPENDENT_ROUTES, ...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES, ...INBOX_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES, ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_GIFT_ROUTES, ...BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, ...PLANS_ORGANIZATION_INDEPENDENT_ROUTES, ...CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES, ...PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES, ...OAUTH_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_USAGE_ROUTES, ...OPERATOR_PILOT_ENDING_ROUTES, ...OPERATOR_ALLOCATION_ORPHANS_ROUTES, ...OPERATOR_SUPPORT_METRICS_ROUTES, ...OPERATOR_ACQUISITION_ROUTES, ...OPERATOR_PROVISIONING_ROUTES, ...OPERATOR_PARTNER_ROUTES, ...PARTNER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_REQUEST_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, ...VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_ALLOCATION_HOLD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_ORGANIZATION_INDEPENDENT_ROUTES, ...PAYROLL_ORGANIZATION_INDEPENDENT_ROUTES, ...FORM_101_EMPLOYER_ENDPOINTS, ...TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_RECORD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_OFFICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_FEE_ROUTES, ...CLIENT_TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTING_EXPORT_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_OWNER_ROUTES, ...GENERAL_LEDGER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_SEND_ORGANIZATION_INDEPENDENT_ROUTES, ...REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, ...PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_HOME_ORGANIZATION_INDEPENDENT_ROUTES, ...NOTIFICATION_ORGANIZATION_INDEPENDENT_ROUTES, ...PROMPT_ORGANIZATION_INDEPENDENT_ROUTES, ...MARKETING_ASK_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_REMINDERS_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_DAILY_CHECKIN_ORGANIZATION_INDEPENDENT_ROUTES, ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, ...MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_AI_ORGANIZATION_INDEPENDENT_ROUTES, ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES, ...PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CONSENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_CONSENT_ROUTES, ...MOMENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_MOMENT_ROUTES, ...OPERATOR_PRODUCT_NEWS_ROUTES, ...OPERATOR_MAIL_ROUTES, ...SUPPORT_ORGANIZATION_INDEPENDENT_ROUTES, ...THREAD_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_SUPPORT_ROUTES, ...OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES, ...FIRM_INVITATION_ORGANIZATION_INDEPENDENT_ROUTES, ...REVIEW_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATION_ORGANIZATION_INDEPENDENT_ROUTES, ...TEAM_CONFIRM_ORGANIZATION_INDEPENDENT_ROUTES]);
 
 /** MUT-434: requests per minute one agent grant may make on /mcp. */
 export const AGENT_REQUESTS_PER_MINUTE = 120;
@@ -896,6 +1002,7 @@ const PORTAL_EXCLUDED_EXACT = new Set([
   '/dev/attachments',
   '/.well-known/apple-app-site-association',
   '/.well-known/assetlinks.json',
+  '/.well-known/security.txt',
   // MUT-434: the OAuth discovery documents and the MCP endpoint answer JSON even when OAuth is off, never the SPA.
   '/.well-known/oauth-authorization-server',
   '/.well-known/oauth-protected-resource',
@@ -939,7 +1046,9 @@ function isLegacyPageVisit(method: string, path: string): boolean {
 // MUT-545: base-uri and object-src, which default-src doesn't cover: no injected <base> or plugin content.
 const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com';
 const STORAGE_ORIGIN = 'https://storage.googleapis.com';
-const PORTAL_CSP = `default-src 'self'; script-src 'self' ${TURNSTILE_ORIGIN}; frame-src 'self' ${TURNSTILE_ORIGIN} ${STORAGE_ORIGIN}; connect-src 'self' ${STORAGE_ORIGIN} https://eu.i.posthog.com ${SENTRY_INGEST_ORIGIN}; img-src 'self' data: ${STORAGE_ORIGIN}; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'`;
+// BAR-58 (ADR-720): the in-place passkey ceremony POSTs the custom token to the Identity Toolkit REST host from the browser.
+const IDENTITY_TOOLKIT_ORIGIN = 'https://identitytoolkit.googleapis.com';
+const PORTAL_CSP = `default-src 'self'; script-src 'self' ${TURNSTILE_ORIGIN}; frame-src 'self' ${TURNSTILE_ORIGIN} ${STORAGE_ORIGIN}; connect-src 'self' ${STORAGE_ORIGIN} https://eu.i.posthog.com ${SENTRY_INGEST_ORIGIN} ${IDENTITY_TOOLKIT_ORIGIN}; img-src 'self' data: ${STORAGE_ORIGIN}; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'`;
 
 /** A source map: uploaded to Sentry at build time, never served (MUT-149 AC4, D6 layer 3). */
 const isSourceMap = (path: string) => path.endsWith('.map');
@@ -957,7 +1066,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.496.0-mut2258';
+export const API_VERSION = '1.556.0-mut2258';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -988,16 +1097,22 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const accountantRequestsOn = Boolean(deps.accountantRequests && accountantAccess);
   // MUT-2088: the one test for "statements are on" (the routes, To review's source and Home's schedule).
   const statementsOn = Boolean(deps.bankStatements && deps.receiptReading && deps.attachments);
-  const { app } = createApiShell({ now, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, agentAccessForAll: deps.agentAccessForAll ?? false, malafatFirmIssuing: deps.malafatFirmIssuing ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), form101: Boolean(deps.payroll?.form101), form101SignInApp: Boolean(deps.payroll?.form101) && deps.payroll?.form101Signing?.kind === 'inApp', clientIdentity: Boolean(deps.clientIdentity), booksCheck: Boolean(deps.booksCheck), moments: deps.moments?.engine ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off', invoiceCopies: invoiceCopiesOn, supportDesk: deps.supportDesk ?? false, projectsV2: deps.projectsV2 ?? false, documentActions: deps.documentActions ?? false, documentSend: deps.documentSend ?? false, documentSms: Boolean(deps.documentSend && deps.documentSms), cheques: deps.cheques ?? false, supplierCredits: deps.supplierCredits ?? false, quotes: deps.quotes ?? false, writeOff: deps.writeOff ?? true, paymentLines: deps.paymentLines ?? false, documentLook: deps.documentLookV2 ?? false, accountantThreads: accountantThreadsOn, accountantOffice: deps.accountantOffice ?? false, accountantWrite: deps.accountantWrite ?? false, accountantRequests: accountantRequestsOn, reviewInbox: deps.reviewInbox ?? false, businessDetails: deps.businessDetails ?? false, taxDetailsRequired: deps.taxDetailsRequired ?? false, sectionTools: deps.sectionTools ?? false, businessTerms: deps.businessTerms ?? false, businessHome: deps.businessHome ?? false, statements: statementsOn, issueFirst: deps.issueFirst ?? false, documentFlow: deps.documentFlow ?? false, deliveryNotes: deps.deliveryNotes ?? false, linkedPapers: deps.linkedPapers ?? false, categorySetup: deps.categorySetup ?? false, savedItems: deps.savedItems ?? false, customerReminders: deps.customerReminders ?? false, quoteAccept: deps.quoteAccept ?? false, businessPapers: deps.businessPapers ?? false, repeatDocuments: deps.repeatDocuments ?? false, contactImport: deps.contactImport ?? false, listExport: deps.listExport ?? false, issuedIqr: deps.issuedIqr ?? false, howToPay: deps.howToPay ?? false, reviewDesk: deps.reviewDesk ?? false, oneBusinessIdentity: Boolean(deps.oneBusinessIdentity && deps.clientIdentity), accountantPlan, partnerProgram: partnerProgram.on });
+  // MUT-1391: an agent's review is read and confirmed on the statements' routes.
+  const agentReviewsOn = statementsOn && (deps.agentReviews ?? false);
+  const { app } = createApiShell({ now, agentReviews: agentReviewsOn, logger: deps.logger, reporter, billingGate: deps.billingGate ?? false, twoFactorIssuingGate: deps.twoFactorIssuingGate ?? false, invoicingForAll: deps.invoicingForAll ?? false, agentAccessForAll: deps.agentAccessForAll ?? false, malafatFirmIssuing: deps.malafatFirmIssuing ?? false, ...(deps.invoicingJurisdictions ? { invoicingJurisdictions: deps.invoicingJurisdictions } : {}), planCheckout: deps.planCheckout ?? Boolean(deps.stripe?.checkoutGateway), soloTrialOfferSince: deps.soloTrialOfferSince ?? null, receiptAi: deps.receiptAi ?? false, passkeys: Boolean(deps.webauthn), passkeyService: deps.passkeyService ?? null, serverEventSink: deps.serverEvents ?? loggedServerEvents(deps.logger), teamProfiles: deps.teamProfiles ?? null, maxOwnedProfiles: deps.maxOwnedProfiles, accountantAccess, ownerInvites: deps.ownerInvites ?? false, payroll: Boolean(deps.payroll), form101: Boolean(deps.payroll?.form101), form101SignInApp: Boolean(deps.payroll?.form101) && deps.payroll?.form101Signing?.kind === 'inApp', clientIdentity: Boolean(deps.clientIdentity), booksCheck: Boolean(deps.booksCheck), moments: deps.moments?.engine ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off', invoiceCopies: invoiceCopiesOn, supportDesk: deps.supportDesk ?? false, projectsV2: deps.projectsV2 ?? false, documentActions: deps.documentActions ?? false, documentSend: deps.documentSend ?? false, documentSms: Boolean(deps.documentSend && deps.documentSms), cheques: deps.cheques ?? false, supplierCredits: deps.supplierCredits ?? false, quotes: deps.quotes ?? false, writeOff: deps.writeOff ?? true, paymentLines: deps.paymentLines ?? false, documentLook: deps.documentLookV2 ?? false, pageLayout: Boolean(deps.pageLayout && deps.documentLookV2), accountantThreads: accountantThreadsOn, accountantOffice: deps.accountantOffice ?? false, accountantWrite: deps.accountantWrite ?? false, accountantRequests: accountantRequestsOn, reviewInbox: deps.reviewInbox ?? false, businessDetails: deps.businessDetails ?? false, taxDetailsRequired: deps.taxDetailsRequired ?? false, sectionTools: deps.sectionTools ?? false, businessTerms: deps.businessTerms ?? false, withholdingTax: deps.withholdingTax ?? false, customerFirstStrict: deps.customerFirstStrict ?? false, businessHome: deps.businessHome ?? false, statements: statementsOn, issueFirst: deps.issueFirst ?? false, documentFlow: deps.documentFlow ?? false, deliveryNotes: deps.deliveryNotes ?? false, linkedPapers: deps.linkedPapers ?? false, categorySetup: deps.categorySetup ?? false, savedItems: deps.savedItems ?? false, customerReminders: deps.customerReminders ?? false, quoteAccept: deps.quoteAccept ?? false, businessPapers: deps.businessPapers ?? false, repeatDocuments: deps.repeatDocuments ?? false, contactImport: deps.contactImport ?? false, listExport: deps.listExport ?? false, issuedIqr: deps.issuedIqr ?? false, howToPay: deps.howToPay ?? false, collections: deps.collections ?? false, oneProfile: deps.oneProfile ?? false, generalLedger: deps.generalLedger !== undefined, partnerApps: deps.partnerApps ?? false, reviewDesk: deps.reviewDesk ?? false, oneBusinessIdentity: Boolean(deps.oneBusinessIdentity && deps.clientIdentity), accountantPlan, partnerProgram: partnerProgram.on });
   // MUT-1224: one switch cache per instance, shared by the arbiter and the operator's switch (a change here is seen at once).
   const momentSettings = deps.moments ?? MOMENTS_OFF;
   const supportEvents = deps.supportEvents ?? loggedSupportEvents(deps.logger);
   const momentSwitches = new MomentSwitchCache();
   // MUT-617 (ADR-531): the server events the phone cannot know offline, pushed under the reminders' and the moments budget's rules.
-  const eventPush = createEventPush({ store: deps.store, push: deps.push ?? DISABLED_PUSH, settings: momentSettings, switches: momentSwitches, logger: deps.logger });
+  const eventPush = createEventPush({ store: deps.store, push: deps.push ?? DISABLED_PUSH, settings: momentSettings, switches: momentSwitches, logger: deps.logger, ...(deps.reminders ? { reminderCaps: deps.reminders.caps } : {}) });
 
   // The store guard reads the request it runs in from here (store-guard.ts).
   app.use('*', contextStorage());
+  // MUT-2241: a JSON body is at most 1 MiB (per-route overrides in http/json-body-cap.ts).
+  app.use('*', jsonBodyCap());
+  // MUT-2243: deployed servers answer only to their own host names (index.ts passes the set; unset = off, as in tests and dev).
+  if (deps.allowedHosts) app.use('*', hostGuard(new Set(deps.allowedHosts)));
   // MUT-56: whether responses report `scanStatus` (the serializers read it from the request's context).
   app.use('*', (_c, next) => runWithScanFlag(scanOn, next));
   app.use('*', async (c, next) => {
@@ -1007,7 +1122,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     // Web release standard (MUT-551): the portal and API host stays out of search indexes (WO-3), and the basic
     // transport and content headers (WX-4). HTTPS only in production, so HSTS is a year; this host only.
     c.header('X-Robots-Tag', 'noindex');
-    c.header('Strict-Transport-Security', 'max-age=31536000');
+    c.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     c.header('X-Content-Type-Options', 'nosniff');
     c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
     // MUT-545: the portal uses no camera stream, microphone or location (photos come from a file input), and is
@@ -1052,10 +1167,14 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     partnerProgram,
     logger: deps.logger,
     trialEvents,
+    // MUT-2330: `marketing_email_consent_changed` when the phone's sign-up records the marketing answer.
+    serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger),
   };
   // Every route reaches the ledger through the guard authenticate() sets (ADR-037 decision 7); authenticate itself reads the base store.
   const store = requestScopedStore(deps.store);
   const sessions = deps.sessions ?? defaultSessionSettings();
+  // MUT-2233: /admin, /jobs and /openapi.json are closed to anything that came in through the public front door.
+  app.use('*', edgeClosedPaths(sessions.frontDoorToken));
   // MUT-1406: off, no route reaches the vault; this stands in so the routes register either way.
   const clientIdentityVault = deps.clientIdentity?.vault ?? profileIdVault(`pepper:${sessions.pepper}`, sessions.pepper);
   // MUT-1726: links an office's client books to customers on its books, on the store beneath the guard (the office's books, not the client's).
@@ -1095,6 +1214,9 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   let routeAccess: RouteAccessIndex | undefined;
   // Built on first request, after every route below has registered its OpenAPI definition. Shared with requireMinimumBuild (MUT-293) so both answer "is this route public" from the one index.
   const resolveRouteAccess = (): RouteAccessIndex => (routeAccess ??= buildRouteAccessIndex(app.openAPIRegistry.definitions, app.routes));
+  // MUT-1176: before every gate, so a browser can read a refusal and its preflight never needs a credential.
+  const issuingDevicesOn = deps.issuingDevices?.on ?? false;
+  app.use(DEVICE_CORS_PATH, deviceCors(deps.issuingDevices?.origins ?? []));
   app.use('/v1/*', requireNotInMaintenance({ on: deps.maintenance ?? false, logger: deps.logger }));
   app.use(
     '/v1/*',
@@ -1105,6 +1227,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     }),
   );
   const periodDownloads = deps.periodDownloads ?? false;
+  const documentsZipJob = Boolean(deps.documentsZipJob && periodDownloads && deps.attachments);
   // MUT-314 (ADR-248): one set of download services for both mints (owner/accountant, share link) and the stream.
   const downloadServices: PeriodDownloadServices = {
     limits: deps.periodPackLimits ?? { maxRows: PERIOD_PACK_MAX_ROWS_DEFAULT, maxReceiptBytes: PERIOD_PACK_MAX_RECEIPT_BYTES_DEFAULT },
@@ -1147,6 +1270,12 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     { endpoints: new Set([...CHEQUE_ENDPOINTS, ...CHEQUE_READ_ENDPOINTS, ...CHEQUE_INTAKE_ENDPOINTS]), on: deps.cheques ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1164: the accounting-software export's card map (ACCOUNTING_EXPORT).
     { endpoints: ACCOUNTING_EXPORT_ENDPOINTS, on: deps.accountingExport ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    // MUT-1751: the suite's entitlements (ENTITLEMENTS_API).
+    { endpoints: new Set([...ENTITLEMENT_ENDPOINTS, ...ENTITLEMENT_GRANT_ENDPOINTS]), on: deps.entitlementsApi ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    // MUT-1176: partner apps' paired devices (ISSUING_DEVICES).
+    { endpoints: DEVICE_ENDPOINTS, on: issuingDevicesOn, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    // MUT-1280: the general ledger (GENERAL_LEDGER).
+    { endpoints: new Set([...GENERAL_LEDGER_ENDPOINTS, ...PARTNER_LEDGER_ENDPOINTS]), on: deps.generalLedger !== undefined, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1800 (ADR-529): supplier credits.
     { endpoints: SUPPLIER_CREDIT_ENDPOINTS, on: deps.supplierCredits ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1662 (ADR-537): Won't be paid; on unless WRITE_OFF=false.
@@ -1157,8 +1286,14 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     { endpoints: new Set([...REVIEW_ENDPOINTS, ...REVIEW_ACTION_ENDPOINTS]), on: deps.reviewInbox ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     { endpoints: SHARE_LINK_ENDPOINTS, on: deps.shareLinks ?? false, refusal: shareLinkUnavailable },
     { endpoints: PERIOD_DOWNLOAD_ENDPOINTS, on: periodDownloads, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    // MUT-1640: the large documents zip's job (DOCUMENTS_ZIP_JOB).
+    { endpoints: DOCUMENTS_JOB_ENDPOINTS, on: documentsZipJob, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-593 (ADR-254 D10): Connected apps and the operator's per-firm switch.
     { endpoints: new Set([...CONNECTED_APPS_ENDPOINTS, ...MALAFAT_DELEGATION_OPERATOR_ENDPOINTS, ...MALAFAT_DELEGATION_ADMIN_ENDPOINTS]), on: malafatDelegation, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    // BAR-38: Sign in with Barmajiyat Identity (R1, beside the old sign-in).
+    { endpoints: IDENTITY_SIGN_IN_ENDPOINTS, on: Boolean(deps.identityVerifier), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    // BAR-85: team changes confirmed on the Barmajiyat page.
+    { endpoints: TEAM_CONFIRM_ENDPOINTS, on: Boolean(deps.teamConfirm), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-595: Sign in with Malafat.
     { endpoints: MALAFAT_SIGN_IN_ENDPOINTS, on: Boolean(deps.malafatSignIn), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-580: the partner's page and the operator's partner routes (GET /v1/join answers {valid:false} instead).
@@ -1174,6 +1309,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     if (off) throw off.refusal();
     await next();
   };
+  const partnerDevices: NonNullable<AuthenticateOptions['devices']> = { on: issuingDevicesOn, refused: (c, outcome) => authLog(deps.logger, { kind: 'device.refused', userId: null, outcome, ip: requestClientIp((name) => c.req.header(name), sessions), requestId: c.get('requestId') ?? null }) };
   app.use('/v1/*', darkLaunchGate);
   // MUT-596: the admin twin of a switched-off feature's operator route is dark too.
   app.use('/admin/v1/*', darkLaunchGate);
@@ -1189,19 +1325,30 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       accountantAccess,
       accountantPlan,
       delegation: { service: oauthService, on: malafatDelegation },
+      devices: partnerDevices,
       ...(deps.refuseKeyMoneyWrites ? { refuseKeyMoneyWrites: true } : {}),
     }),
   );
   // MUT-459 (ADR-212): after authenticate(), so a signed-out caller has its 401; a signed-in non-operator gets 404.
   app.use('/v1/operator/*', operatorGate());
-  app.use('/admin/*', adminAuth(deps.adminToken));
+  // MUT-2233: one failed-token budget per address for /admin and /jobs, so guessing a token is limited on the direct run.app host too.
+  const tokenGuard = tokenFailureGuard(limiterFor('adminBadToken', deps.adminBadTokenLimit ?? BAD_ADMIN_TOKENS_PER_MINUTE), {
+    trustedProxyHops: sessions.trustedProxyHops,
+    ...(sessions.frontDoorToken ? { frontDoorToken: sessions.frontDoorToken } : {}),
+    ...(sessions.forwarderToken ? { forwarderToken: sessions.forwarderToken } : {}),
+  });
+  app.use('/admin/*', adminAuth(deps.adminToken, tokenGuard));
   // MUT-1881: a partner app's backend, with its own service token (no person signs in on these).
-  // MUT-1970 (ADR-557): the business identity routes take any of the app's credentials and check them themselves.
+  // MUT-1970 (ADR-557), MUT-1290 (ADR-565): the business identity and ledger routes take any of the app's credentials and check them themselves.
+  // MUT-1750: an app behind PARTNER_APPS is unknown here (404) while it is off, before any credential is read.
+  app.use('/partner/v1/:provider/*', partnerAppGate(deps.partnerApps ?? false));
   const partnerServiceDoor = partnerServiceAuth(deps.partnerServiceTokens ?? {});
-  app.use('/partner/v1/:provider/*', (c, next) => (PARTNER_BUSINESS_IDENTITY_PATTERN.test(c.req.path) ? next() : partnerServiceDoor(c, next)));
+  app.use('/partner/v1/:provider/*', (c, next) => (PARTNER_BUSINESS_IDENTITY_PATTERN.test(c.req.path) || PARTNER_LEDGER_PATTERN.test(c.req.path) ? next() : partnerServiceDoor(c, next)));
+  // MUT-1782: a dark feature's partner routes are dark too, once the app's token has been checked.
+  app.use('/partner/v1/*', darkLaunchGate);
   app.use('/partner/v1/:provider/people/*', partnerTenant(deps.store));
   // MUT-441 (R8): the receipt read job takes only Google's OIDC tokens (its own middleware), never the shared token.
-  const sharedJobAuth = jobAuth(deps.jobToken ?? null);
+  const sharedJobAuth = jobAuth(deps.jobToken ?? null, tokenGuard);
   // The read jobs take Google's OIDC tokens on their own routes, never the shared X-Job-Token.
   // MUT-1073: the inbound email task is a Cloud Task too (Google OIDC on its own route).
   app.use('/jobs/*', (c, next) => (c.req.path === RECEIPT_READ_JOB_PATH || c.req.path === STATEMENT_READ_JOB_PATH || c.req.path === INCOME_INVOICE_READ_JOB_PATH || c.req.path === INBOUND_JOB_PATH || c.req.path === BOOKS_CHECK_JOB_PATH ? next() : sharedJobAuth(c, next)));
@@ -1277,17 +1424,23 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-333: Close my account / Keep my account, signed in only (the signed-out portal has no account to close).
   app.route('/', accountClosureRoutes({ store, passwordHasher, throttle: signInThrottle, settings: sessions, mailer, logger: deps.logger, stripe: deps.stripe?.accountGateway ?? null }));
   // MUT-235: the setup-link routes share the sign-in IP limiter, under their own key.
-  app.route('/', accountSetupRoutes({ store, passwordHasher, settings: sessions, ipLimiter: signInIpLimiter, throttle: signInThrottle, terms, mailer, logger: deps.logger, reviewDigest: signupReview.digest, twoFactor, openSignup, welcomeMail, checkout: deps.stripe?.checkoutGateway ?? null, partnerProgram, trialEvents }));
+  app.route('/', accountSetupRoutes({ store, passwordHasher, settings: sessions, ipLimiter: signInIpLimiter, throttle: signInThrottle, terms, mailer, logger: deps.logger, reviewDigest: signupReview.digest, twoFactor, openSignup, welcomeMail, checkout: deps.stripe?.checkoutGateway ?? null, partnerProgram, trialEvents, serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger) }));
   // MUT-366: the routes that mail those links. Public, like sign-in; the switch closes signup, never recovery.
-  const selfService = { ...(deps.selfService ?? defaultSelfServiceOptions()), malafatSignIn: Boolean(deps.malafatSignIn), support: deps.supportDesk ?? false };
-  app.route('/', selfServiceRoutes({ store, settings: sessions, mailer, logger: deps.logger, options: selfService, now, partnerProgram }));
+  const selfService = { ...(deps.selfService ?? defaultSelfServiceOptions()), malafatSignIn: Boolean(deps.malafatSignIn), barmajiyatSignIn: Boolean(deps.identityVerifier), barmajiyatLinkCode: Boolean(deps.identityVerifier && deps.emailCode), ...(deps.passkeyService ? { barmajiyatPasskeyDoor: () => deps.passkeyService!.door() } : {}), support: deps.supportDesk ?? false, onCreateMailCap: deps.selfService?.onCreateMailCap ?? ((scope: 'global' | 'domain', domain?: string) => reporter.captureMessage('warning', 'device_signup_mail_cap', { scope, ...(domain ? { domain } : {}) })) };
+  app.route('/', selfServiceRoutes({ store, settings: sessions, mailer, logger: deps.logger, options: selfService, now, partnerProgram, terms }));
   // MUT-580 (ADR-374): the partner's link and counts, the public /join check and the daily referral sweep.
   app.route('/', partnerRoutes({ store, baseStore: deps.store, settings: sessions, config: partnerProgram, ipLimiter: signInIpLimiter, logger: deps.logger }));
   // MUT-595: Sign in with Malafat, on the raw store like sign-in, sharing its throttle and IP limiter.
   app.route(
     '/',
-    malafatSignInRoutes({ store: deps.store, passwordHasher, settings: sessions, throttle: signInThrottle, ipLimiter: signInIpLimiter, terms, webauthn: deps.webauthn ?? null, config: deps.malafatSignIn ?? null, twoFactor, partnerProgram }),
+    malafatSignInRoutes({ store: deps.store, passwordHasher, settings: sessions, throttle: signInThrottle, ipLimiter: signInIpLimiter, terms, webauthn: deps.webauthn ?? null, config: deps.malafatSignIn ?? null, twoFactor, partnerProgram, serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger) }),
   );
+  // BAR-38: Sign in with Barmajiyat Identity, on the raw store like the other sign-ins, sharing their throttle and IP limiter.
+  {
+    // Always mounted so the dark-launch gate can answer 404 while off; the stub is never reached then.
+    const offVerifier: IdentityVerifier = { verify: async () => { throw new ApiError('NOT_FOUND', 'Not found'); } };
+    app.route('/', identitySignInRoutes({ store: deps.store, passwordHasher, settings: sessions, throttle: signInThrottle, ipLimiter: signInIpLimiter, terms, twoFactor, verifier: deps.identityVerifier ?? offVerifier, emailCode: deps.emailCode ?? null, partnerProgram }));
+  }
   // MUT-559 (ADR-245): an owner's accountants, and the invite an accountant accepts or signs up from. The public pair
   // shares the sign-in IP limiter under its own key, and signup's Turnstile check.
   app.route(
@@ -1362,7 +1515,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       : {}),
   });
   app.route('/', accountantRequestsKit.routes);
-  app.route('/', accountantCustomerRoutes({ store, settings: sessions, mailer, logger: deps.logger, partnerProgram, trials: deps.accountantTrials ?? null, ...(accountantRequestsOn ? { requestSender: accountantRequestsKit.send } : {}) }));
+  app.route('/', accountantCustomerRoutes({ store, settings: sessions, mailer, logger: deps.logger, partnerProgram, trials: deps.accountantTrials ?? null, serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger), ...(accountantRequestsOn ? { requestSender: accountantRequestsKit.send } : {}) }));
   // MUT-782 (ADR-343): the client's Done and the accountant's period and review, on the store the routes check themselves.
   app.route('/', vatPeriodRoutes({ store, baseStore: deps.store, eventPush, accountantPlan, vatDetailed: deps.vatDetailedReport ?? false, mail: { mailer, logger: deps.logger, settings: sessions } }));
   // MUT-1952 (ADR-560): the accountant decides on an issue the Tax Authority holds; the Tax Authority's token is read and refreshed beneath the guard.
@@ -1422,10 +1575,11 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-603 (ADR-382, ADR-383): the owner's rhythm, period status, soft asks and reminder preferences.
   app.route('/', reportingRhythmRoutes({ store }));
   // MUT-2043 (ADR-630): the phone's business Home (BUSINESS_HOME; the route answers 404 while it is off).
-  app.route('/', profileHomeRoutes({ store }));
+  app.route('/', profileHomeRoutes({ store, events: deps.serverEvents ?? loggedServerEvents(deps.logger) }));
   // MUT-2083 (ADR-631): the bell's list and read mark (BUSINESS_HOME; 404 while it is off).
   app.route('/', notificationRoutes({ store }));
   app.route('/', periodStatusRoutes({ store, vatDetailed: deps.vatDetailedReport ?? false, ...(deps.reminders ? { reminders: deps.reminders } : {}) }));
+  app.route('/', marketingEmailAskRoutes({ store, serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger), logger: deps.logger }));
   app.route('/', promptRoutes({ store, taxEnvironment: deps.taxAuthority?.client.environment ?? null, moments: momentSettings, momentSwitches }));
   // MUT-1224 (ADR-441, ADR-442): the moments arbiter, ledger and push plan.
   app.route('/', momentRoutes({ store, settings: momentSettings, switches: momentSwitches, taxEnvironment: deps.taxAuthority?.client.environment ?? null }));
@@ -1448,6 +1602,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const portalRouteDeps: PortalRouteDependencies = {
     store,
     identityVault: clientIdentityVault,
+    // MUT-2322: archiving a customer ends its collections, with their events.
+    serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger),
     attachments: { storage: deps.attachments ?? null, urlTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900, scanning: scanOn },
     fxRates: deps.fxRates ?? null,
     terms,
@@ -1455,13 +1611,16 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     // MUT-735 (ADR-281): the hosted server meters issued documents and scans.
     metering: true,
     receiptsLibrary: deps.receiptsLibrary ?? false,
+    storedBooks: deps.generalLedger ? (organizationId, range) => uniformFileLedgerOf(deps.store, organizationId, range) : null,
+    ledgerClose: deps.generalLedger ? ledgerClose(deps.store, deps.logger) : null,
     logger: deps.logger,
     // MUT-507: where the invoice inbox is mounted (below, under the same condition).
+    issuingDevices: true,
     issuedElsewhereLinks: Boolean(deps.invoiceInbox && deps.receiptReading && deps.attachments),
     // MUT-1435: the mailer, the pepper that signs links and where they point; sending itself is dark behind DOCUMENT_SEND.
-    documentSend: { enabled: deps.documentSend ?? false, mailer, pepper: sessions.pepper, linkOrigin: sessions.portalOrigin ?? null, limiter: deps.documentSendLimiter ?? limiterFor('documentSend', DOCUMENT_SEND_POLICY.perProfilePerHour, 3_600_000), sms: deps.documentSms ?? null },
+    documentSend: { enabled: deps.documentSend ?? false, mailer, pepper: sessions.pepper, linkOrigin: sessions.portalOrigin ?? null, limiter: deps.documentSendLimiter ?? limiterFor('documentSend', DOCUMENT_SEND_POLICY.perProfilePerHour, 3_600_000), dailyPersonLimiter: deps.documentSendDailyPersonLimiter ?? limiterFor('documentSendPersonDay', DOCUMENT_SEND_POLICY.perPersonPerDay, 86_400_000), dailyAccountLimiter: deps.documentSendDailyAccountLimiter ?? limiterFor('documentSendAccountDay', DOCUMENT_SEND_POLICY.perAccountPerDay, 86_400_000), onDailyCap: (scope, info) => reporter.captureMessage('warning', 'document_send_daily_cap', { scope, organizationId: info.organizationId }), sms: deps.documentSms ?? null },
     // MUT-1489: the sources To review can reach on this deployment.
-    review: { receipts: deps.receiptsLibrary ?? false, reconcile: Boolean(deps.booksReconcile && deps.booksCheck), statements: statementsOn, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off' },
+    review: { receipts: deps.receiptsLibrary ?? false, reconcile: Boolean(deps.booksReconcile && deps.booksCheck), statements: statementsOn, agentReviews: agentReviewsOn, invoiceInbox: deps.invoiceInbox && deps.receiptReading && deps.attachments ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off' },
     // MUT-571/572: hosted only, like the PDF.
     taxAuthority: deps.taxAuthority ? { ...deps.taxAuthority, store, alerts: securityAlerts } : null,
     manualAllocationUrl: deps.manualAllocationUrl ?? null,
@@ -1475,7 +1634,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     representativeRates: deps.representativeRates ?? null,
     // MUT-640: hosted only; the signed-out portal's local app passes none.
     issuedPdf: {
-      render: (doc, options) => renderIssuedDocumentPdf(doc, { ...options, iqr: { appRegId: deps.uniformFileSoftware?.registrationNumber ?? null } }, { lookV2: deps.documentLookV2 === true }),
+      render: (doc, options) => renderIssuedDocumentPdf(doc, { ...options, iqr: { appRegId: deps.uniformFileSoftware?.registrationNumber ?? null } }, { lookV2: deps.documentLookV2 === true, pageLayout: deps.documentLookV2 === true && deps.pageLayout === true }),
       sign: deps.documentSigner ? (doc, pdf, signedAt, options) => deps.documentSigner!.sign(pdf, signatureDetailsOf(doc, signedAt), options) : null,
       signingFailed: ({ organizationId, documentId, error }) => deps.logger.error({ organizationId, documentId, err: error, signer: deps.documentSigner?.kind }, 'issued document could not be signed; nothing was sent'),
       logoPrints,
@@ -1489,9 +1648,11 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', needsReceiptRoutes(store, vatAtRiskRates ? { rates: vatAtRiskRates } : null));
   // MUT-1651 (ADR-497): Income's Without document bucket, before the income routes so `without-document` is never read as an income id.
   app.route('/', incomeWithoutDocumentRoutes(store));
+  // MUT-2386 (ADR-730): Income with the amounts no document stands for; before the income routes, as above.
+  app.route('/', incomeAmountRoutes(store));
   // MUT-1060: the books check's report, always in the contract; the dark-launch table answers 404 while BOOKS_CHECK is off.
   // FX rates are read and cached on the store beneath the guard.
-  app.route('/', booksCheckRoutes(store, { fx: deps.booksCheck?.fx ? { store: deps.store, ...deps.booksCheck.fx } : null, logger: deps.logger, scanning: scanOn, clientIdentity: Boolean(deps.clientIdentity), paidWithSince: deps.booksCheck?.paidWithSince ?? null, writeOff: deps.writeOff ?? true, form101: deps.payroll ? { payroll: deps.store.payroll, form101: deps.payroll.form101 ? deps.store.form101 : null } : null, vatAtRisk: vatAtRiskRates ? { rates: vatAtRiskRates } : null, reconcile: deps.booksReconcile ?? false }));
+  app.route('/', booksCheckRoutes(store, { fx: deps.booksCheck?.fx ? { store: deps.store, ...deps.booksCheck.fx } : null, logger: deps.logger, scanning: scanOn, clientIdentity: Boolean(deps.clientIdentity), paidWithSince: deps.booksCheck?.paidWithSince ?? null, writeOff: deps.writeOff ?? true, form101: deps.payroll ? { payroll: deps.store.payroll, form101: deps.payroll.form101 ? deps.store.form101 : null } : null, vatAtRisk: vatAtRiskRates ? { rates: vatAtRiskRates } : null, reconcile: deps.booksReconcile ?? false, ledger: deps.generalLedger ? deps.store.generalLedger : null }));
   for (const route of PORTAL_ROUTES) app.route('/', route(portalRouteDeps));
   // MUT-325: signed in only, so outside PORTAL_ROUTES; signed out, Your data writes the same file from this device.
   app.route('/', recordsExportRoutes(store, { storage: deps.attachments ?? null, scanning: scanOn, logger: deps.logger, threads: accountantThreadsOn }));
@@ -1500,6 +1661,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route(
     '/',
     periodDownloadRoutes({
+      documentsJob: documentsZipJob,
       store,
       baseStore: deps.store,
       settings: sessions,
@@ -1523,7 +1685,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       store,
       baseStore: deps.store,
       settings: sessions,
-      render: renderStatementPdf,
+      render: statementRenderer(deps.documentLookV2 === true),
       createLimiter: deps.statementLinkCreateLimiter ?? limiterFor('statementLinkCreate', STATEMENT_LINK_CREATE_POLICY.perUserPerHour, 3_600_000),
       viewIpLimiter: deps.statementLinkViewIpLimiter ?? limiterFor('statementLinkViewIp', STATEMENT_LINK_VIEW_IP_POLICY.perIpPerMinute),
       // MUT-2274: the page's beacon (pay_page_opened, pay_method_used).
@@ -1545,6 +1707,22 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       settings: sessions,
       draftLimiter: deps.customerReminderDraftLimiter ?? limiterFor('customerReminderDraft', REMINDER_DRAFT_POLICY.perUserPerHour, 3_600_000),
       events: deps.serverEvents ?? loggedServerEvents(deps.logger),
+    }),
+  );
+  // MUT-2322 (COLLECTIONS): the policy, sequences, the next step and the contact log.
+  app.route(
+    '/',
+    collectionRoutes({
+      store,
+      events: deps.serverEvents ?? loggedServerEvents(deps.logger),
+      storage: deps.attachments ?? null,
+      uploadTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900,
+      // MUT-2333: the case file carries signed copies of the overdue documents, and is made ten times an hour per person.
+      issuedPdf: portalRouteDeps.issuedPdf ?? null,
+      caseFileLimiter: deps.caseFileLimiter ?? limiterFor('caseFile', CASE_FILE_POLICY.perUserPerHour, 3_600_000),
+      logger: deps.logger,
+      ...(deps.caseFileLimits ? { caseFileLimits: deps.caseFileLimits } : {}),
+      statementLookV2: deps.documentLookV2 === true,
     }),
   );
   // MUT-2010 (QUOTE_ACCEPT): a quote's public link and its acceptance. Hosted only (no quotes signed out), so outside
@@ -1654,7 +1832,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   const booksCheckDispatcher = deps.booksCheck ? (deps.booksCheck.dispatcher ?? new InlineDispatcher()) : null;
   const booksCheckBatch: BooksCheckBatchDeps | null =
     deps.booksCheck && booksCheckDispatcher
-      ? { store: deps.store, paidWithSince: deps.booksCheck.paidWithSince ?? null, vatAtRisk: vatAtRiskRates ? { store: deps.store, rates: vatAtRiskRates } : null, reconcile: { store: deps.store, on: deps.booksReconcile ?? false }, writeOff: deps.writeOff ?? true, form101: deps.payroll ? { payroll: deps.store.payroll, form101: deps.payroll.form101 ? deps.store.form101 : null } : null, taxIdentities: deps.clientIdentity ? deps.store.taxIdentities : null, dispatcher: booksCheckDispatcher, fx: deps.booksCheck.fx ? { store: deps.store, ...deps.booksCheck.fx, logger: deps.logger, now } : null, logger: deps.logger, now }
+      ? { store: deps.store, ledger: deps.generalLedger ? deps.store.generalLedger : null, paidWithSince: deps.booksCheck.paidWithSince ?? null, vatAtRisk: vatAtRiskRates ? { store: deps.store, rates: vatAtRiskRates } : null, reconcile: { store: deps.store, on: deps.booksReconcile ?? false }, writeOff: deps.writeOff ?? true, form101: deps.payroll ? { payroll: deps.store.payroll, form101: deps.payroll.form101 ? deps.store.form101 : null } : null, taxIdentities: deps.clientIdentity ? deps.store.taxIdentities : null, dispatcher: booksCheckDispatcher, fx: deps.booksCheck.fx ? { store: deps.store, ...deps.booksCheck.fx, logger: deps.logger, now } : null, logger: deps.logger, now }
       : null;
   if (booksCheckBatch && booksCheckDispatcher instanceof InlineDispatcher) booksCheckDispatcher.bind((runId) => runBatchJob(booksCheckBatch, runId));
   const chequeStorage = deps.attachments;
@@ -1753,9 +1931,10 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-791: statements, read on the same OCR service; hosted only (outside PORTAL_ROUTES), and only where turned on.
   if (statementsOn && deps.bankStatements && deps.receiptReading && deps.attachments) {
     const statementAi = deps.statementAi ? { model: deps.statementAi.model, flagOn: deps.receiptAi === true, events: deps.statementAi.events ?? loggedStatementAiEvents(deps.logger), limitEvents: aiLimitEvents } : null;
-    const statementReader = createStatementReader({ store: deps.store, storage: deps.attachments, ocr: deps.receiptReading.ocr, dispatcher: deps.bankStatements.dispatcher, logger: deps.logger, now, ...(statementAi ? { ai: statementAi } : {}) });
+    const agentReviewEvents = deps.serverEvents ?? loggedServerEvents(deps.logger);
+    const statementReader = createStatementReader({ store: deps.store, storage: deps.attachments, ocr: deps.receiptReading.ocr, dispatcher: deps.bankStatements.dispatcher, logger: deps.logger, now, onAgentReviewExpired: () => agentReviewEvents.emit('claude_review_expired', {}), ...(statementAi ? { ai: statementAi } : {}) });
     if (deps.bankStatements.dispatcher instanceof InlineDispatcher) deps.bankStatements.dispatcher.bind((id) => statementReader.readOne(id));
-    app.route('/', bankStatementRoutes(store, { storage: deps.attachments, reader: statementReader, verifier: deps.receiptReadVerifier ?? null, logger: deps.logger, render: deps.receiptThumbnails?.render ?? null }));
+    app.route('/', bankStatementRoutes(store, { storage: deps.attachments, reader: statementReader, verifier: deps.receiptReadVerifier ?? null, logger: deps.logger, render: deps.receiptThumbnails?.render ?? null, agentReviews: agentReviewsOn ? { events: agentReviewEvents, push: createAgentReviewPush({ store: deps.store, eventPush, logger: deps.logger }) } : null }));
   }
   // MUT-436: one budget for starting receipt uploads, whether a person's session or their agent starts them.
   const receiptUploadLimiter = deps.receiptUploadLimiter ?? limiterFor('receiptUpload', RECEIPT_UPLOAD_POLICY.perMinute);
@@ -1814,7 +1993,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', publicFxRateRoutes({ rates: deps.fxRates ?? null, ipLimiter: deps.publicFxIpLimiter ?? limiterFor('publicFxIp', PUBLIC_FX_POLICY.ipPerMinute), trustedProxyHops: sessions.trustedProxyHops, ...(sessions.frontDoorToken ? { frontDoorToken: sessions.frontDoorToken } : {}), ...(sessions.forwarderToken ? { forwarderToken: sessions.forwarderToken } : {}) }));
   app.route('/', adminRoutes({ store, adminToken: deps.adminToken, keyEnvironment: deps.keyEnvironment }));
   app.route('/', adminOAuthClientRoutes({ store, logger: deps.logger, issuer: sessions.portalOrigin ?? null, localHttp: deps.oauthClientLocalHttp ?? false }));
-  app.route('/', adminUserRoutes({ store, logger: deps.logger, sessions, terms, reporter, mailer, alerts: securityAlerts, push: deps.push ?? DISABLED_PUSH }));
+  app.route('/', adminUserRoutes({ store, logger: deps.logger, sessions, terms, reporter, mailer, alerts: securityAlerts, push: deps.push ?? DISABLED_PUSH, serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger) }));
   // MUT-1151 (ADR-420): the incident register and the two-step coverage list.
   app.route('/', adminSecurityRoutes({ store, logger: deps.logger }));
   // MUT-367: the signup review queue (operator; the store guard refuses every principal, as for accountSetup).
@@ -1822,10 +2001,30 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-459 (ADR-212): the portal's operator console. The unguarded base store, as /admin's: the store guard refuses
   // `operator` methods to every principal, and these routes reach them only through operatorGate.
   app.route('/', partnerProvisioningRoutes(deps.store, { vault: deps.clientIdentity?.vault ?? null }));
-  app.route('/', partnerEntitlementsRoutes(deps.store));
+  // MUT-1751 (ADR-519): one answer for every app, with the switches the product's own gates read. Beneath the guard: the routes decide who asks.
+  const entitlements = new EntitlementService(deps.store, {
+    invoicingForAll: deps.invoicingForAll ?? false,
+    malafatFirmIssuing: deps.malafatFirmIssuing ?? false,
+    agentAccessForAll: deps.agentAccessForAll ?? false,
+    invoiceInbox: invoiceInboxOn ? (deps.invoiceInbox?.forAll ? 'all' : 'granted') : 'off',
+    emailReceipts: emailReceipts.on ? (emailReceipts.allPaid ? 'all' : 'granted') : 'off',
+    accountantAccess,
+  });
+  app.route('/', entitlementRoutes({ store, service: entitlements }));
+  // MUT-1783 (ADR-519 d7): the partner outbox, sent as well as read.
+  const webhooksOn = deps.partnerWebhooks?.on ?? false;
+  const webhookSecrets = webhookBox(sessions.pepper);
+  const webhooks = new WebhookDelivery({ store: deps.store, box: webhookSecrets, logger: deps.logger, now, ...(deps.partnerWebhooks?.post ? { post: deps.partnerWebhooks.post } : {}) });
+  app.route('/', partnerWebhookRoutes({ store: deps.store, box: webhookSecrets, delivery: webhooks, on: webhooksOn, entitlements: deps.entitlementsApi ? entitlements : null, logger: deps.logger }));
+  // MUT-1782: an app switches on what it sells; the operator anything that is sold.
+  app.route('/', entitlementGrantRoutes({ store, baseStore: deps.store, service: entitlements, announce: webhooksOn ? (organizationId) => webhooks.soon(organizationId) : null }));
+  app.route('/', partnerEntitlementsRoutes(deps.store, deps.entitlementsApi ? entitlements : null));
+  const partnerBearerOptions = { store: deps.store, environment: deps.keyEnvironment, rateLimiter: deps.rateLimiter, sessions, devices: partnerDevices, delegation: { service: oauthService, on: malafatDelegation } };
   // MUT-1970 (ADR-557): a connected profile's business identity, read and written by partner apps, and their change feed.
-  app.route('/', partnerBusinessIdentityRoutes({ store: deps.store, vault: deps.clientIdentity?.vault ?? null, tokens: deps.partnerServiceTokens ?? {}, bearer: { store: deps.store, environment: deps.keyEnvironment, rateLimiter: deps.rateLimiter, delegation: { service: oauthService, on: malafatDelegation } } }));
-  app.route('/', operatorRoutes({ store: deps.store, mailer, logger: deps.logger, settings: sessions, supportAddress: signupReview.supportAddress, openSignup, welcomeMail, webauthn: deps.webauthn ?? null, reporter, partnerProgram }));
+  app.route('/', partnerBusinessIdentityRoutes({ store: deps.store, vault: deps.clientIdentity?.vault ?? null, tokens: deps.partnerServiceTokens ?? {}, logoPrints: portalRouteDeps.issuedPdf?.logoPrints ?? null, bearer: partnerBearerOptions }));
+  // MUT-1290 (ADR-565): partner apps post business events into a connected profile's books (GENERAL_LEDGER, 404 while off).
+  app.route('/', partnerLedgerRoutes({ store: deps.store, tokens: deps.partnerServiceTokens ?? {}, bearer: partnerBearerOptions, announce: webhooksOn ? (organizationId) => webhooks.soon(organizationId) : null }));
+  app.route('/', operatorRoutes({ store: deps.store, mailer, logger: deps.logger, settings: sessions, supportAddress: signupReview.supportAddress, openSignup, welcomeMail, webauthn: deps.webauthn ?? null, reporter, partnerProgram, serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger) }));
   // MUT-735 (ADR-281): Operator › Usage, on the same unguarded store behind the same gate.
   app.route('/', operatorUsageRoutes(deps.store));
   // MUT-1108: Operator › Pilot ending.
@@ -1836,18 +2035,44 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', operatorConsentRoutes(deps.store));
   // MUT-1224 (ADR-442): Operator › Moments, the per-moment switch, on the same unguarded store behind the same gate.
   app.route('/', operatorMomentRoutes({ store: deps.store, logger: deps.logger, settings: momentSettings, switches: momentSwitches }));
+  // MUT-2052 (ADR-745): what campaign mail did: the public link door, the daily conversions job, Operator › Mail. Dark while MAIL_LINK_TRACKING is off.
+  const mailEvents = deps.serverEvents ?? loggedServerEvents(deps.logger);
+  const mailTracking = deps.mailLinkTracking ? mailEvents : null;
+  app.route('/', mailMeasurementRoutes({ store: deps.store, settings: sessions, limiter: deps.mailLinkLimiter ?? limiterFor('mailLink', MAIL_LINKS_PER_MINUTE), events: mailEvents, logger: deps.logger, tracking: mailTracking !== null }));
   // MUT-1233: Operator › Product news (draft, preview, Approve, Send), on the same unguarded store behind the same gate.
-  app.route('/', operatorProductNewsRoutes({ store: deps.store, mailer, logger: deps.logger, enabled: deps.productNews?.enabled ?? false, hebrew: deps.productNews?.hebrew ?? false, portalOrigin: sessions.portalOrigin, pepper: sessions.pepper }));
+  app.route('/', operatorProductNewsRoutes({ store: deps.store, mailer, logger: deps.logger, enabled: deps.productNews?.enabled ?? false, hebrew: deps.productNews?.hebrew ?? false, portalOrigin: sessions.portalOrigin, pepper: sessions.pepper, tracking: mailTracking }));
   app.route('/', operatorProvisioningRoutes(deps.store));
   app.route('/', operatorPartnerRoutes({ store: deps.store, settings: sessions, config: partnerProgram, logger: deps.logger }));
   // MUT-735 (ADR-281 §12): the daily usage retention job (/jobs/*, the job token), on the unguarded store.
   app.route('/', usagePruneRoutes({ store: deps.store, logger: deps.logger, storage: deps.attachments ?? null }));
+  // MUT-1640 (ADR-742): long work outside the request, and MUT-2407's daily exchange rate (/jobs/*, the job token), on the unguarded store.
+  const jobRunner = new JobRunner({ store: deps.store, handlers: {
+    ...(deps.generalLedger ? { gl_replay: replayHandler({ store: deps.store, logger: deps.logger, fx: deps.fxHistory ?? null }) } : {}),
+    ...(documentsZipJob && deps.attachments ? { documents_zip: documentsZipHandler({ store: deps.store, storage: deps.attachments, issuedPdf: portalRouteDeps.issuedPdf ?? null, scanning: scanOn, logger: deps.logger }) } : {}),
+  }, now, logger: deps.logger, report: (error) => reporter.captureException(error) });
+  app.route('/', backgroundRoutes({ store: deps.store, runner: jobRunner, logger: deps.logger, fx: deps.fxHistory ?? null }));
   // MUT-1232 (ADR-444): the nightly moment goals (/jobs/*, the job token), on the unguarded store.
   app.route('/', momentsGoalsJobRoutes({ store: deps.store, logger: deps.logger }));
   // MUT-1230 (ADR-445): the nightly learning job; does nothing while MOMENTS_LEARNING is off.
   app.route('/', momentsLearnJobRoutes({ store: deps.store, logger: deps.logger, settings: momentSettings }));
   // MUT-1233: the monthly product-news send as a job route (the job token); the operator's Send runs the same code. Dark while PRODUCT_NEWS_MAIL is off.
-  app.route('/', productNewsSendRoutes({ store: deps.store, mailer, logger: deps.logger, enabled: deps.productNews?.enabled ?? false, hebrew: deps.productNews?.hebrew ?? false, portalOrigin: sessions.portalOrigin, pepper: sessions.pepper }));
+  app.route('/', productNewsSendRoutes({ store: deps.store, mailer, logger: deps.logger, enabled: deps.productNews?.enabled ?? false, hebrew: deps.productNews?.hebrew ?? false, portalOrigin: sessions.portalOrigin, pepper: sessions.pepper, tracking: mailTracking }));
+  // MUT-2053 (ADR-745): the weekly guide mail (job + operator), on the unguarded store. Dark while WEEKLY_GUIDE_MAIL is off.
+  app.route(
+    '/',
+    weeklyGuideRoutes({
+      store: deps.store,
+      mailer,
+      logger: deps.logger,
+      enabled: deps.weeklyGuideMail ?? false,
+      hebrew: deps.productNews?.hebrew ?? false,
+      portalOrigin: sessions.portalOrigin,
+      pepper: sessions.pepper,
+      tracking: mailTracking,
+      features: { taxEnvironment: deps.taxAuthority?.client.environment ?? null, ownerInvites: deps.ownerInvites ?? false, emailReceipts },
+      refuseLoopbackLinks: deps.trialMail?.refuseLoopbackLinks ?? false,
+    }),
+  );
   // MUT-767 (ADR-300): the daily sweep of unclaimed provisioned accounts, on the unguarded store.
   app.route('/', accountantSweepRoutes({ store: deps.store, mailer, logger: deps.logger, settings: sessions, enabled: deps.accountantProvisioning ?? false, push: deps.push ?? DISABLED_PUSH }));
   // MUT-780 (ADR-351): a signed-in phone's push token.
@@ -1860,6 +2085,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', taxIdentityJobRoutes({ store: deps.store, vault: clientIdentityVault, logger: deps.logger, enabled: Boolean(deps.clientIdentity) }));
   // MUT-1962 (ADR-554): the daily drift count of the issuer copy against Business details.
   app.route('/', businessIdentityJobRoutes({ store: deps.store, vault: clientIdentityVault, logger: deps.logger, enabled: Boolean(deps.oneBusinessIdentity && deps.clientIdentity), reconcile: Boolean(deps.clientIdentity) }));
+  // BAR-78 (BAR-46): the MIRROR reconciler on the scheduler, every 5 minutes; TEAM_RECONCILER_ENABLED off answers 404 after the job token.
+  app.route('/', teamReconcileJobRoutes({ reconciler: deps.teamReconciler ?? null, logger: deps.logger, reporter }));
   // MUT-1002 (ADR-385): the daily check-in, every 15 minutes.
   app.route(
     '/',
@@ -1873,13 +2100,17 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       enabled: deps.reminders?.dailyCheckin ?? false,
     }),
   );
+  // MUT-2322: the daily collections run (COLLECTIONS).
+  app.route('/', collectionsSweepRoutes({ store: deps.store, events: deps.serverEvents ?? loggedServerEvents(deps.logger), logger: deps.logger, enabled: deps.collections ?? false, storage: deps.attachments ?? null }));
+  // MUT-2339: the daily collections push (COLLECTIONS; it opens a Home item, so BUSINESS_HOME too).
+  app.route('/', collectionsPushRoutes({ store: deps.store, push: deps.push ?? DISABLED_PUSH, events: deps.serverEvents ?? loggedServerEvents(deps.logger), logger: deps.logger, enabled: Boolean(deps.collections && deps.businessHome), customerReminders: deps.customerReminders ?? false }));
   app.route('/', vatPeriodSweepRoutes({ store: deps.store, mailer, logger: deps.logger, settings: sessions, enabled: deps.vatPeriodReminders ?? false }));
   // MUT-950: the plan limits through the admin token (the portal's operator console, MUT-951, calls the same action).
   app.route('/', adminPlanLimitsRoutes(store, { logger: deps.logger }));
   // MUT-1065: the partner terms' status through the admin token (the operator console calls the same action).
   app.route('/', adminPartnerTermsRoutes(deps.store, { logger: deps.logger }));
   app.route('/', adminAttachmentScanRoutes(deps.store));
-  app.route('/', adminBillingRoutes(store,{ checkout: deps.stripe?.checkoutGateway ?? null, countries: deps.billingCountries ?? BILLING_COUNTRIES, partners: { config: partnerProgram, pepper: sessions.pepper } }));
+  app.route('/', adminBillingRoutes(store,{ checkout: deps.stripe?.checkoutGateway ?? null, countries: deps.billingCountries ?? BILLING_COUNTRIES, partners: { config: partnerProgram, pepper: sessions.pepper }, serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger) }));
   // MUT-360: outside PORTAL_ROUTES (the local app has no Stripe); the sync writes on the unguarded store (ADR-162 decision 6).
   // MUT-750 (ADR-290): the tax follows an address that moves into or out of Israel (needs the plan and checkout doors).
   const billingCountries = deps.billingCountries ?? BILLING_COUNTRIES;
@@ -1895,6 +2126,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
         webhookGateway: deps.stripe.webhookGateway,
         sync: createStripeSync({ store: deps.store, webhookGateway: deps.stripe.webhookGateway, reconcileGateway: deps.stripe.reconcileGateway, ...(deps.stripe.checkoutGateway ? { invoiceTaxNumbers: deps.stripe.checkoutGateway, customerEmails: deps.stripe.checkoutGateway } : {}), ...(taxFollowsAddress ? { taxFollowsAddress } : {}), onSubscriptionChanged: async (payer, change) => {
             await releaseHeldFor(payer);
+            // MUT-2075 (ADR-527): a card trial's start is the one welcome with the trial's facts, never a second mail.
+            await sendTrialWelcome({ welcome: welcomeMail, store: deps.store, stripe: checkoutDoor, portalOrigin: sessions.portalOrigin, logger: deps.logger }, payer, change);
             await sendReceiptsAddressMail({ on: emailReceipts.on, store: deps.store, mailer, logger: deps.logger }, payer, change).catch((err: unknown) => deps.logger.error({ err, code: 'receipts_address_mail_failed' }, 'receipts address mail not sent'));
             // MUT-846: a webhook that sets a plan to end, or past due, may end the creator's coverage of a shared profile.
             if (change.fromWebhook) {
@@ -2016,6 +2249,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       plan: deps.stripe?.planGateway ?? null,
       ...(deps.monthlySummaryDailySends ? { sendBudget: deps.monthlySummaryDailySends } : {}),
       refuseLoopbackLinks: deps.trialMail?.refuseLoopbackLinks ?? false,
+      serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger),
+      weeklyGuide: deps.weeklyGuideMail ?? false,
     }),
   );
   // MUT-675 (ADR-344): the Get started card's state, person-level, on the guarded store like billing's person reads.
@@ -2072,6 +2307,9 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   );
   // MUT-1246 (ADR-478): the support numbers for the console; a read, always on like the rest of the operator's desk.
   app.route('/', operatorSupportMetricsRoutes(deps.store));
+  // MUT-2268 (ADR-703): site-attributed sign-ups for the console and the weekly Pulse line (admin token); reads, always on.
+  app.route('/', operatorAcquisitionRoutes(deps.store));
+  app.route('/', adminAcquisitionRoutes(deps.store));
   app.route('/', receiptAiRoutes({ sessionStore: store, store: deps.store, requester: deps.receiptAiRequester ?? receiptAiReader?.requester ?? null }));
   // MUT-571 AC3: the daily Tax Authority re-consent reminders (job + operator), on the unguarded store like the trial mails.
   app.route(
@@ -2106,14 +2344,21 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   if (deps.devOutbox) app.route('/', devOutboxRoutes(deps.devOutbox));
   if (deps.localAttachments) app.route('/', devAttachmentRoutes(deps.localAttachments));
   if (deps.appAssociation) app.route('/', wellKnownRoutes(deps.appAssociation));
+  // MUT-2244 (RFC 9116): the security contact, always on, ahead of the portal's files.
+  app.get('/.well-known/security.txt', (c) => c.text(securityTxt(SUPPORT_ADDRESS, c.get('now')()), 200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' }));
   // MUT-434 (ADR-197): the OAuth server and the MCP endpoint, always mounted so an unconfigured server answers 503, not the SPA.
   const requestPaths = { trustedProxyHops: sessions.trustedProxyHops, ...(sessions.frontDoorToken ? { frontDoorToken: sessions.frontDoorToken } : {}), ...(sessions.forwarderToken ? { forwarderToken: sessions.forwarderToken } : {}) };
   app.route('/', oauthRoutes({ service: oauthService, limiters: deps.oauth?.limiters ?? defaultOAuthLimiters(), paths: requestPaths }));
   app.route('/', oauthConsentRoutes({ store, service: oauthService, forAll: deps.agentAccessForAll ?? false }));
   app.route('/', connectedAppRoutes({ store }));
+  // BAR-85: always mounted so the dark-launch gate answers 404 while off; the stub is never reached then.
+  {
+    const offTeamConfirm = { start: () => { throw new ApiError('NOT_FOUND', 'Not found'); }, complete: () => { throw new ApiError('NOT_FOUND', 'Not found'); }, write: () => { throw new ApiError('NOT_FOUND', 'Not found'); }, endSession: () => undefined } as unknown as TeamConfirm;
+    app.route('/', teamConfirmRoutes({ confirm: deps.teamConfirm ?? offTeamConfirm }));
+  }
   app.route('/', oauthCleanupRoutes(deps.store));
-  app.route('/', mcpRoutes({ service: oauthService, store: deps.store, agentAccessForAll: deps.agentAccessForAll ?? false, guardedStore: store, reporter, rateLimiter: deps.oauth?.agentLimiter ?? limiterFor('agent', AGENT_REQUESTS_PER_MINUTE), personRateLimiter: deps.oauth?.agentPersonLimiter ?? limiterFor('agentPerson', AGENT_PERSON_REQUESTS_PER_MINUTE), version: deps.version,
-    tools: { inboxWrites: deps.mcpInboxWrites ?? false, storage: deps.attachments ?? null, urlTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900, receiptsLibrary: deps.receiptsLibrary ?? false, uploadLimiter: receiptUploadLimiter, reading: receiptReader, help: { websiteOrigin: deps.websiteOrigin ?? null, portalOrigin: sessions.portalOrigin ?? null } }, telemetry: loggedMcpTelemetry(deps.logger) }));
+  app.route('/', mcpRoutes({ service: oauthService, store: deps.store, agentAccessForAll: deps.agentAccessForAll ?? false, guardedStore: store, reporter, rateLimiter: deps.oauth?.agentLimiter ?? limiterFor('agent', AGENT_REQUESTS_PER_MINUTE), personRateLimiter: deps.oauth?.agentPersonLimiter ?? limiterFor('agentPerson', AGENT_PERSON_REQUESTS_PER_MINUTE), badTokenLimiter: limiterFor('mcpBadToken', deps.mcpBadTokenLimit ?? BAD_TOKEN_LOOKUPS_PER_MINUTE), paths: requestPaths, allowedOrigins: [...(sessions.portalOrigin ? [sessions.portalOrigin] : []), ...(deps.mcpAllowedOrigins ?? [])], version: deps.version,
+    tools: { inboxWrites: deps.mcpInboxWrites ?? false, agentReviews: agentReviewsOn, writeCap: deps.mcpWriteCap ?? DEFAULT_MCP_WRITE_CAP, storage: deps.attachments ?? null, urlTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900, receiptsLibrary: deps.receiptsLibrary ?? false, uploadLimiter: receiptUploadLimiter, reading: receiptReader, help: { websiteOrigin: deps.websiteOrigin ?? null, portalOrigin: sessions.portalOrigin ?? null } }, telemetry: loggedMcpTelemetry(deps.logger) }));
 
   // MUT-560 (ADR-247): share links, registered last so the published components keep their order. The visitor's routes share the sign-in IP limiter under their own key; the link's
   // own bookkeeping runs on the base store (as authenticate() reads sessions), the profile's records through the guard.
@@ -2174,6 +2419,23 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-1410: the accountant's door to a client's tax identity; the owners are mailed on a change (accountant notices).
   // MUT-1164: a business profile's accounting-software card map; owners, co-owners and an ACTIVE accountant (ACCOUNTING_EXPORT, 404 while off).
   app.route('/', accountingExportRoutes({ store, baseStore: deps.store, accountantPlan }));
+  // MUT-1176: partner apps' paired devices (ISSUING_DEVICES, 404 while off).
+  app.route(
+    '/',
+    partnerDeviceRoutes({
+      store,
+      baseStore: deps.store,
+      pepper: sessions.pepper,
+      environment: deps.keyEnvironment,
+      partnerApps: deps.partnerApps ?? false,
+      settings: sessions,
+      pairLimiter: limiterFor('devicePairIp', SIGN_IN_POLICY.ipPerMinute),
+      authLog: deps.logger,
+      onWrongCode: (c) => securityAlerts.signInFailed(c, { user: null, lockedUntil: null, method: 'device-pair' }),
+    }),
+  );
+  // MUT-1280: the books' chart and mappings, for accountants and a firm's Bookkeeper (GENERAL_LEDGER, 404 while off).
+  app.route('/', generalLedgerRoutes({ store, baseStore: deps.store, accountantPlan, ...deps.generalLedger }));
   app.route('/', clientTaxIdentityRoutes({ store, baseStore: deps.store, vault: clientIdentityVault, accountantPlan, mail: { mailer, logger: deps.logger, settings: sessions } }));
   // MUT-993: the employee's upload page (public; the token in the body is the credential, read on the base store).
   app.route(
@@ -2257,6 +2519,13 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       'client for resource <origin>/v1 and bound to one Malafat tenant. The person\'s own permissions apply unchanged, on the tenant\'s profile ' +
       'only (X-Mutaba3a-Profile must name it; any other profile is 404 PROFILE_NOT_FOUND). Only routes that list this scheme accept it.',
   });
+  app.openAPIRegistry.registerComponent('securitySchemes', 'issuingDevice', {
+    type: 'http',
+    scheme: 'bearer',
+    description:
+      'A partner app’s paired device (MUT-1176): `Authorization: Bearer mid_…`, answered once by POST /v1/issuing-device/pair. Bound to one profile and to the owner who paired it. ' +
+      'Opens only the routes that list this scheme; each needs its scope (`issuing:device`, never held by a key or a delegated token). 401 DEVICE_REVOKED or DEVICE_EXPIRED: pair again.',
+  });
   app.openAPIRegistry.registerComponent('securitySchemes', 'jobToken', {
     type: 'apiKey',
     in: 'header',
@@ -2284,6 +2553,12 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
 
   app.doc('/openapi.json', {
     openapi: '3.1.0',
+    // MUT-1752 (ADR-518): which partner app may hold which scope, per kind of credential.
+    'x-partner-scopes': partnerScopeTable(),
+    // MUT-1290 (ADR-565): the ledger event types and each one's payload.
+    'x-ledger-event-types': LEDGER_EVENT_TYPE_CONTRACT,
+    // MUT-1783: what connected apps receive.
+    ...({ webhooks: PARTNER_WEBHOOK_CONTRACT } as object),
     info: {
       title: API_TITLE,
       version: API_VERSION,
@@ -2418,6 +2693,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
 
     app.get('*', async (c, next) => {
       if (isPortalExcludedPath(c.req.path)) return next();
+      // MUT-2244: a file under /assets/ that is not in the build is a 404, never the SPA shell.
+      if (c.req.path.startsWith('/assets/')) return c.notFound();
       return serveStatic({ root: distDir, path: '/index.html' })(c, next);
     });
   }

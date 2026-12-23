@@ -12,6 +12,8 @@ interface ImportMetaEnv {
   readonly VITE_CHEQUES?: string;
   /** MUT-1481: 'true' allows several payment lines on a receipt in the portal's signed-out mode (the server's PAYMENT_LINES decides signed in). */
   readonly VITE_PAYMENT_LINES?: string;
+  /** MUT-1456: 'true' shows projects instead of expense groups in the portal's signed-out mode (the server's PROJECTS_V2 decides signed in). */
+  readonly VITE_PROJECTS_V2?: string;
   /** MUT-1213: "israel" shows the privacy policy's staged me-west1 wording before the live switch flips (builds and QA only). */
   readonly VITE_PRIVACY_HOSTING?: string;
 }
@@ -26,6 +28,12 @@ declare const __APP_VERSION__: string;
 declare const __PORTAL_URL__: string;
 /** The landing's public /hosted page, set by the hosted build only (MUT-188); absent elsewhere. */
 declare const __HOSTED_OFFER_URL__: string;
+/** BAR-38 (ADR-720): the Barmajiyat page's origin (`MUTABA3A_IDENTITY_PAGE_ORIGIN`); portal build only (typeof guard, ADR-076). */
+declare const __IDENTITY_PAGE_ORIGIN__: string;
+/** BAR-58 (ADR-720): the passkey service's base URL (`MUTABA3A_PASSKEY_URL`); "" = no in-place passkey, the Barmajiyat page is used. Typeof guard. */
+declare const __PASSKEY_SERVICE_URL__: string;
+/** BAR-58: the Barmajiyat Identity project's public web API key (`MUTABA3A_IDENTITY_API_KEY`), for the custom-token exchange. Typeof guard. */
+declare const __IDENTITY_API_KEY__: string;
 /** MUT-324: the landing's /terms; portal build only (read through a typeof guard, ADR-076). */
 declare const __TERMS_URL__: string;
 /** MUT-1419: the landing's /get page the ways-to-log QR points to; portal build only (typeof guard, ADR-076). */

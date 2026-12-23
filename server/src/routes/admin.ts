@@ -5,6 +5,8 @@ import { generateApiKey, type ApiKeyEnvironment } from '../auth/api-key.js';
 import type { AppEnv } from '../auth/middleware.js';
 import { assertIsoDate } from '../agreements/compose.js';
 import { ApiError, ownedProfileConflict } from '../errors.js';
+import { requestClientIp, type RequestPathSettings } from '../auth/sessions.js';
+import type { RateLimiter } from '../rate-limit.js';
 
 import { profileOwnerOf } from '../personal-profile.js';
 import { UniqueViolation } from '../repositories/memory.js';
@@ -24,13 +26,15 @@ import {
   OrganizationDetailSchema,
   AdminOrganizationSchema,
   RevokeApiKeyRequestSchema,
-  ApiKeySummarySchema,
+  AdminApiKeySummarySchema,
   ReceiptEditRatesQuerySchema,
   ReceiptEditRatesSchema,
   OperatorMalafatDelegationRequestSchema,
   OperatorMalafatDelegationSchema,
 } from '../schemas.js';
-import { serializeAdminOrganization, serializeApiKey, serializeAuditEvent, serializeIntegration, serializeMembership } from '../serializers.js';
+import type { KeyScope } from '../auth/scopes.js';
+import { allowedScopes } from '../platform/partner-apps.js';
+import { serializeAdminOrganization, serializeAdminApiKey, serializeAuditEvent, serializeIntegration, serializeMembership } from '../serializers.js';
 
 /** MUT-255: the longest range one edit-rate read covers. */
 const MAX_EDIT_RATE_DAYS = 366;
@@ -51,28 +55,68 @@ export interface AdminOptions {
   keyEnvironment: ApiKeyEnvironment;
 }
 
+/** MUT-2233: failed admin and job token tries one address may make per minute before it is refused with 429. */
+export const BAD_ADMIN_TOKENS_PER_MINUTE = 10;
+
+/**
+ * MUT-2233 (pen-test, AC3): counts failed X-Admin-Token / X-Job-Token tries per client address, kept apart per door.
+ * A client at its limit is refused before the compare, a valid token included until the window clears; only failures
+ * use the budget. The address is the front door's when it vouches, else X-Forwarded-For, so the direct run.app path is
+ * limited too.
+ */
+export interface TokenFailureGuard {
+  refuseIfLimited(c: Context<AppEnv>, door: 'admin' | 'job'): Promise<ApiError | null>;
+  strike(c: Context<AppEnv>, door: 'admin' | 'job'): Promise<void>;
+}
+
+export function tokenFailureGuard(limiter: RateLimiter, paths: RequestPathSettings): TokenFailureGuard {
+  const keyOf = (c: Context<AppEnv>, door: string) => `${door}-bad-token:${requestClientIp((name) => c.req.header(name), paths)}`;
+  return {
+    async refuseIfLimited(c, door) {
+      if (!limiter.peek) return null;
+      const standing = await limiter.peek(keyOf(c, door), c.get('now')());
+      if (standing.allowed) return null;
+      c.header('Retry-After', String(standing.retryAfterSeconds));
+      return new ApiError('RATE_LIMITED', 'Too many requests from this address', { retryAfterSeconds: standing.retryAfterSeconds });
+    },
+    async strike(c, door) {
+      await limiter.check(keyOf(c, door), c.get('now')());
+    },
+  };
+}
+
 /**
  * MUT-360 D2: the token the nightly Cloud Scheduler job presents on /jobs/*. It opens nothing else, and the admin
  * token doesn't open /jobs. Optional, unlike the admin token: unset, every /jobs request is refused before any
  * compare (two empty buffers would pass timingSafeEqual).
  */
-export function jobAuth(jobToken: string | null): MiddlewareHandler<AppEnv> {
+export function jobAuth(jobToken: string | null, guard?: TokenFailureGuard): MiddlewareHandler<AppEnv> {
   const expected = jobToken ? Buffer.from(jobToken, 'utf8') : null;
   return async (c, next) => {
     if (!expected) throw new ApiError('JOBS_NOT_CONFIGURED', 'No job token is configured on this server');
+    const standing = await guard?.refuseIfLimited(c, 'job');
+    if (standing) throw standing;
     const given = Buffer.from(c.req.header('x-job-token') ?? '', 'utf8');
-    if (!(given.length === expected.length && timingSafeEqual(given, expected))) throw new ApiError('JOB_UNAUTHORIZED', 'Missing or invalid X-Job-Token');
+    if (!(given.length === expected.length && timingSafeEqual(given, expected))) {
+      await guard?.strike(c, 'job');
+      throw new ApiError('JOB_UNAUTHORIZED', 'Missing or invalid X-Job-Token');
+    }
     await next();
   };
 }
 
-export function adminAuth(adminToken: string): MiddlewareHandler<AppEnv> {
+export function adminAuth(adminToken: string, guard?: TokenFailureGuard): MiddlewareHandler<AppEnv> {
   const expected = Buffer.from(adminToken, 'utf8');
   return async (c, next) => {
+    const standing = await guard?.refuseIfLimited(c, 'admin');
+    if (standing) throw standing;
     const presented = c.req.header('x-admin-token') ?? '';
     const given = Buffer.from(presented, 'utf8');
     const ok = given.length === expected.length && timingSafeEqual(given, expected);
-    if (!ok) throw new ApiError('ADMIN_UNAUTHORIZED', 'Missing or invalid X-Admin-Token');
+    if (!ok) {
+      await guard?.strike(c, 'admin');
+      throw new ApiError('ADMIN_UNAUTHORIZED', 'Missing or invalid X-Admin-Token');
+    }
     await next();
   };
 }
@@ -89,6 +133,13 @@ const OrganizationIdParam = z.object({ organizationId: z.string().uuid().openapi
 const MemberParams = OrganizationIdParam.extend({ userId: z.string().uuid().openapi({ param: { name: 'userId', in: 'path' } }) });
 const SetMemberRoleRequestSchema = z.object({ role: z.enum(['OWNER', 'BOOKKEEPER', 'SUBMITTER']) }).openapi('SetMemberRoleRequest');
 const ApiKeyIdParam = z.object({ apiKeyId: z.string().uuid().openapi({ param: { name: 'apiKeyId', in: 'path' } }) });
+
+/**
+ * MUT-1752: a key request that names no app is the form from before MUT-1750, when any published scope was issued.
+ * Malafat's own QA sends every scope of its contract that way, the people directory's included; that still works. New
+ * scopes never enter this list: they go through the app's table.
+ */
+const UNNAMED_APP_EXTRA_SCOPES: ReadonlySet<KeyScope> = new Set<KeyScope>(['people:read', 'people:write']);
 
 export function adminRoutes(options: AdminOptions): OpenAPIHono<AppEnv> {
   const { store } = options;
@@ -164,7 +215,7 @@ export function adminRoutes(options: AdminOptions): OpenAPIHono<AppEnv> {
         memberships.map(async (m) => ({ userId: m.userId, email: (await store.users.getById(m.userId))?.email ?? '', role: m.role })),
       );
       return c.json(
-        { organization: serializeAdminOrganization(org), apiKeys: keys.map(serializeApiKey), integrations: integrations.map(serializeIntegration), members },
+        { organization: serializeAdminOrganization(org), apiKeys: keys.map(serializeAdminApiKey), integrations: integrations.map(serializeIntegration), members },
         200,
       );
     },
@@ -185,6 +236,7 @@ export function adminRoutes(options: AdminOptions): OpenAPIHono<AppEnv> {
         201: { description: 'Issued', content: { 'application/json': { schema: CreateApiKeyResponseSchema } } },
         404: { description: 'Unknown organization', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
         409: { description: 'A profile a person owns cannot hold an API key (CONFLICT, details.reason PERSONAL_PROFILE on the built-in personal profile, OWNED_PROFILE on one they created)', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
+        400: { description: 'SCOPE_NOT_ALLOWED_FOR_APP: a scope this app’s keys can’t hold (details.scopes); no key is issued', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
         422: { description: 'Validation failed', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
         ...adminErrors,
       },
@@ -200,9 +252,16 @@ export function adminRoutes(options: AdminOptions): OpenAPIHono<AppEnv> {
         throw new ApiError('VALIDATION_FAILED', 'expiresAt must be in the future');
       }
 
+      const provider = body.provider ?? 'MALAFAT';
+      // MUT-1752: only what the app's keys may hold. A caller from before keys named an app may still ask for the directory.
+      const asked = body.provider === undefined ? body.scopes.filter((s) => !UNNAMED_APP_EXTRA_SCOPES.has(s)) : body.scopes;
+      const allowed = allowedScopes({ provider, kind: 'apiKey', requested: asked });
+      if (!allowed.ok) throw new ApiError('SCOPE_NOT_ALLOWED_FOR_APP', `${provider} keys can’t hold: ${allowed.notAllowed.join(', ')}`, { provider, kind: 'apiKey', scopes: allowed.notAllowed });
+
       const generated = generateApiKey(options.keyEnvironment);
       const record = await store.apiKeys.create({
         organizationId: org.id,
+        provider,
         name: body.name,
         environment: generated.environment,
         prefix: generated.prefix,
@@ -217,10 +276,10 @@ export function adminRoutes(options: AdminOptions): OpenAPIHono<AppEnv> {
         action: 'api_key.issued',
         entityType: 'api_key',
         entityId: record.id,
-        metadata: { scopes: body.scopes, prefix: record.prefix },
+        metadata: { provider, scopes: body.scopes, prefix: record.prefix },
         requestId: c.get('requestId'),
       });
-      return c.json({ apiKey: serializeApiKey(record), secret: generated.secret }, 201);
+      return c.json({ apiKey: serializeAdminApiKey(record), secret: generated.secret }, 201);
     },
   );
 
@@ -236,7 +295,7 @@ export function adminRoutes(options: AdminOptions): OpenAPIHono<AppEnv> {
         body: { required: true, content: { 'application/json': { schema: RevokeApiKeyRequestSchema } } },
       },
       responses: {
-        200: { description: 'Revoked (or already revoked)', content: { 'application/json': { schema: ApiKeySummarySchema } } },
+        200: { description: 'Revoked (or already revoked)', content: { 'application/json': { schema: AdminApiKeySummarySchema } } },
         404: { description: 'Unknown key', content: { 'application/json': { schema: ErrorEnvelopeSchema } } },
         ...adminErrors,
       },
@@ -256,7 +315,7 @@ export function adminRoutes(options: AdminOptions): OpenAPIHono<AppEnv> {
         metadata: { reason },
         requestId: c.get('requestId'),
       });
-      return c.json(serializeApiKey(record), 200);
+      return c.json(serializeAdminApiKey(record), 200);
     },
   );
 

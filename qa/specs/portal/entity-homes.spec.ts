@@ -183,7 +183,7 @@ test('A client with matters has a Matters tab; a matter opens read-only with its
     await expect(rows.nth(2)).toContainText('800.00');
   });
   await step('Choose Retainer 2026: the drawer shows المتفق عليه, the entries and يُدار في Malafat, and no edit action', async () => {
-    await matters.getByRole('link', { name: 'Retainer 2026' }).click();
+    await matters.getByRole('button', { name: 'Retainer 2026' }).click();
     const drawer = page.getByRole('dialog', { name: 'Retainer 2026' });
     await expect(drawer).toBeVisible();
     await expect(drawer).toContainText('يُدار في Malafat');

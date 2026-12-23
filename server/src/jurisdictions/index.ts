@@ -8,10 +8,11 @@ export type { ChequeReturnReason, ChequeReturnReasonList } from './il/cheque-ret
 export { assertPacksFor, defaultPack, hasPack, packFor, registeredCountries, registerPackForTests } from './registry.js';
 export { HttpTaxAuthorityClient } from './il/tax-authority/client.js';
 export { TokenBox } from './il/tax-authority/token-box.js';
+export { WALK_IN_NAME } from './il/uniform-file/accounts.js';
 export { RegistryLookup } from './il/registry.js';
 export { BOI_RATES_DEFAULT_URL } from './il/representative-rate.js';
 export type { UniformFile, UniformFileBooks, UniformFileHouse } from './il/uniform-file/export.js';
-export type { UniformFilePage, UniformFileSource, UniformFileStreamBooks } from './il/uniform-file/stream.js';
+export type { UniformFilePage, UniformFileSource, UniformFileLedger, UniformFileStreamBooks } from './il/uniform-file/stream.js';
 export type { StatutoryFileBuild } from './pack.js';
 export type { UniformFileExpense } from './il/uniform-file/journal.js';
 export type { ExpenseForPcn874, IssuedForPcn874, Pcn874File, VatDetailedRefusal } from './il/pcn874/index.js';

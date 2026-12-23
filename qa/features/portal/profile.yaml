@@ -98,11 +98,11 @@ features:
       - The open profile's row has no gear
       - The other profile's settings page opens and the work profile in the address is still the open one
   - id: settings-person-only
-    title: Settings holds only the person; From your accountant follows Notifications
+    title: Settings holds only the person; accountant messages live in conversations, not a Settings row
     tier: secondary
-    tickets: [MUT-1658]
+    tickets: [MUT-1658, MUT-1715]
     steps:
       - Open Settings as a person who has received an accountant's message
     expect:
       - No profile rows are in Settings
-      - From your accountant is the row after Notifications, with the unread count
+      - No From your accountant row (MUT-1715 moved accountant messages to the conversations); Privacy & data follows Notifications

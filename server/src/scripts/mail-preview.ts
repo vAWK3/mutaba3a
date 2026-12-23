@@ -39,7 +39,7 @@ const PILOT_END_SAMPLE = (overrides: Partial<PilotEndMailVars> = {}): PilotEndMa
   offLink: 'https://app.example.com/mail-off?mail=pilot-end#sample',
   ...overrides,
 });
-const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
+export const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'finish-signup': { link: SAMPLE_LINK, validHours: 24 },
   'account-exists': { signInLink: SAMPLE_SIGN_IN, recoverLink: 'https://app.example.com/recover' },
   'reset-password': { link: SAMPLE_LINK, validHours: 1 },
@@ -61,6 +61,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'offer-renewing-soon': { renewsOn: { year: 2027, month: 11, day: 12 }, listAmount: 29000, currency: 'ILS', manageLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/?billing=true` },
   'card-failed': { updateLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/?billing=true` },
   'product-news': { month: { year: 2026, month: 12 }, subject: 'Receipts now read themselves', headline: 'This month', paragraphs: [['Scan a receipt and the amount, date and shop fill in.'], ['\u2022 Plans: ', { ltr: 'https://example.test/news' }]], offLink: 'https://app.example.com/mail-off?mail=product-news#sample-token' },
+  'weekly-guide': { guideId: 'receipts-by-email', link: `${SAMPLE_PORTAL}/?guide=receipts-by-email`, offLink: `${SAMPLE_PORTAL}/mail-off?mail=weekly-guide#sample-token` },
   'comeback-offer': { stage: 'day-90', firstMonth: 900, listMonth: 2900, firstYear: 27000, listYear: 29000, currency: 'ILS', subscribeLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/?billing=true&step=subscribe`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off?mail=offers#sample-token` },
   'tax-authority-reconnect': { stage: 'soon', daysLeft: 6, profileName: 'Sader Studio', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/p/sample-profile/you/invoicing` },
   'form101-decision': { employerName: 'Studio Haddad', taxYear: 2027, decision: 'accepted' },
@@ -78,9 +79,9 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'accountant-request': { officeName: 'Haddad & Co', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/p/sample?request=sample`, expiresOn: { year: 2026, month: 11, day: 20 }, newAccount: false },
   'quote-accepted': { quoteNumber: 'QT-0012', acceptedName: 'Rana Khoury', profileName: 'Sader Studio', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/p/sample/documents`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off?mail=document-notices#sample` },
   'accountant-accepted': { accountantName: 'Sami Haddad', profileName: 'Sader Studio', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/p/sample/profiles/sample/accountant`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off?mail=accountant-notices#sample` },
-  'accountant-unclaimed-digest': { waiting: 7, removingSoon: 2, deskLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/client-books` },
-  'vat-period-client': { businessName: 'Café Nour', period: { kind: 'BIMONTHLY', year: 2026, firstMonth: 9, lastMonth: 10 }, dueOn: { year: 2026, month: 11, day: 15 }, link: SAMPLE_SIGN_IN, reminder: false },
-  'vat-period-accountant-digest': { ended: 4, deskLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/client-books` },
+  'accountant-unclaimed-digest': { waiting: 7, removingSoon: 2, deskLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/client-books`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off?mail=accountant-notices#sample` },
+  'vat-period-client': { businessName: 'Café Nour', period: { kind: 'BIMONTHLY', year: 2026, firstMonth: 9, lastMonth: 10 }, dueOn: { year: 2026, month: 11, day: 15 }, link: SAMPLE_SIGN_IN, reminder: false, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off?mail=period-notices#sample` },
+  'vat-period-accountant-digest': { ended: 4, deskLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/client-books`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off?mail=accountant-notices#sample` },
   'receipt-sender-verify': { ownerName: 'Basel Sader', email: 'basel@studio.example', profileName: 'Sader Studio', link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/verify-sender#t=sample`, hours: 72 },
   'pilot-end-d30': PILOT_END_SAMPLE({ offer: null }),
   'pilot-end-d14': PILOT_END_SAMPLE({ offer: null }),
@@ -102,7 +103,6 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'support-call-reminder': { kind: 'callback', at: { day: { year: 2026, month: 12, day: 15 }, time: '10:00' }, link: 'https://portal.example.test/operator/support/abc' },
   'daily-checkin': { variant: 1, link: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/capture`, offLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/mail-off#tok` },
   'receipt-email-cap-reached': { used: 50, cap: 50, month: { year: 2026, month: 12 }, until: { year: 2027, month: 1, day: 1 }, plansLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/plans` },
-  'paid-trial-welcome': { address: 'receipts@mtb3a.cloud' },
   'upgrade-confirmed': { address: 'receipts@mtb3a.cloud' },
   'invoice-copies-held': { held: 3, until: { year: 2027, month: 1, day: 1 }, plansLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/plans` },
   'receipt-email-no-plan': { plansLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/plans` },
@@ -137,8 +137,9 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'card-failed-reminder': { daysLeft: 6, readOnlyAfter: true, updateLink: `${SAMPLE_SIGN_IN.replace(/\/sign-in$/, '')}/?billing=true` },
 };
 /** MUT-469: templates with a second variant get a second preview, named `<id>-<variant>`. */
-const VARIANTS: ReadonlyArray<{ name: string; id: MailTemplateId; vars: TemplateVars[MailTemplateId] }> = [
+export const VARIANTS: ReadonlyArray<{ name: string; id: MailTemplateId; vars: TemplateVars[MailTemplateId] }> = [
   { name: 'welcome-approved', id: 'welcome', vars: { ...SAMPLE.welcome, variant: 'approved', signInLink: SAMPLE_SIGN_IN } },
+  { name: 'welcome-card-trial', id: 'welcome', vars: { ...SAMPLE.welcome, trial: { plan: 'solo', endDate: { year: 2026, month: 12, day: 22 } } } },
 ];
 const SAMPLE_RECIPIENT = 'rana@example.com';
 /** Rendered with this origin, then rewritten to a relative path so the files open offline. */

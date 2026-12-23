@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 900" width="1280" height="900" role="img" aria-label="Project budget page at 800 ms">
+<rect width="1280" height="900" fill="#FCF6ED"/>
+<text x="1248" y="58" font-family="'IBM Plex Sans Arabic','Noto Sans Arabic',system-ui,sans-serif" font-size="30" font-weight="700" fill="#392F4B" text-anchor="end">تطبيق المتجر</text>
+<text x="1248" y="122" font-family="'IBM Plex Sans Arabic','Noto Sans Arabic',system-ui,sans-serif" font-size="16" font-weight="400" fill="#564E68" text-anchor="end">الشهر</text>
+<text x="1118" y="122" font-family="'IBM Plex Sans Arabic','Noto Sans Arabic',system-ui,sans-serif" font-size="16" font-weight="400" fill="#564E68" text-anchor="end">السنة</text>
+<text x="988" y="122" font-family="'IBM Plex Sans Arabic','Noto Sans Arabic',system-ui,sans-serif" font-size="16" font-weight="400" fill="#564E68" text-anchor="end">التدفق النقدي</text>
+<text x="858" y="122" font-family="'IBM Plex Sans Arabic','Noto Sans Arabic',system-ui,sans-serif" font-size="16" font-weight="600" fill="#392F4B" text-anchor="end">المشاريع</text>
+<rect x="778" y="132" width="80" height="3" rx="1.5" fill="#795DBA"/>
+<rect x="32" y="138" width="1216" height="1" rx="0" fill="#E6E2ED"/>
+<g opacity="1" transform="translate(0 0)">
+<rect x="32" y="152" width="1216" height="48" rx="14" fill="#BAEBD4"/>
+<g transform="translate(1208 166) scale(0.83)" fill="none" stroke="#00513E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 12h6M10 16h4"/></g>
+<text x="1196" y="182" font-family="'IBM Plex Sans Arabic','Noto Sans Arabic',system-ui,sans-serif" font-size="16" font-weight="600" fill="#00513E" text-anchor="end">عرض سعر 0142 مقبول · 2 نيسان</text>
+</g>
+<rect x="956" y="216" width="292" height="84" rx="16" fill="#FFFCF7" stroke="#E6E2ED" stroke-width="1"/>
+<text x="1228" y="244" font-family="'IBM Plex Sans Arabic','Noto Sans Arabic',system-ui,sans-serif" font-size="13" font-weight="500" fill="#564E68" text-anchor="end">قيمة العقد</text>
+<rect x="1118" y="258" width="110" height="20" rx="6" fill="#392F4B" opacity="0.85"/>
+<rect x="650" y="216" width="292" height="84" rx="16" fill="#FFFCF7" stroke="#E6E2ED" stroke-width="1"/>
+<text x="922" y="244" font-family="'IBM Plex Sans Arabic','Noto Sans Arabic',system-ui,sans-serif" font-size="13" font-weight="500" fill="#564E68" text-anchor="end">التكاليف</text>
+<rect x="826" y="258" width="96" height="20" rx="6" fill="#392F4B" opacity="0.85"/>
+<rect x="344" y="216" width="292" height="84" rx="16" fill="#FFFCF7" stroke="#E6E2ED" stroke-width="1"/>
+<text x="616" y="244" font-family="'IBM Plex Sans Arabic','Noto Sans Arabic',system-ui,sans-serif" font-size="13" font-weight="500" fill="#564E68" text-anchor="end">الربح</text>
+<rect x="532" y="258" width="84" height="20" rx="6" fill="#392F4B" opacity="0.85"/>
+<rect x="38" y="216" width="292" height="84" rx="16" fill="#FFFCF7" stroke="#E6E2ED" stroke-width="1"/>
+<text x="310" y="244" font-family="'IBM Plex Sans Arabic','Noto Sans Arabic',system-ui,sans-serif" font-size="13" font-weight="500" fill="#564E68" text-anchor="end">أكثر نقد مطلوب</text>
+<rect x="210" y="258" width="100" height="20" rx="6" fill="#392F4B" opacity="0.85"/>
+<rect x="32" y="316" width="1216" height="260" rx="18" fill="#FFFCF7" stroke="#E6E2ED" stroke-width="1"/>
+<text x="1224" y="348" font-family="'IBM Plex Sans Arabic','Noto Sans Arabic',system-ui,sans-serif" font-size="14" font-weight="500" fill="#564E68" text-anchor="end">مع هذا المشروع</text>
+<rect x="52" y="332" width="40" height="22" rx="11" fill="#795DBA"/>
+<circle cx="63" cy="343" r="8" fill="#FDF8F0"/>
+<path d="M1220 500 L80 500" fill="none" stroke="#564E68" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.8" stroke-dasharray="6 6"/>
+<path d="M980 372 L980 556" fill="none" stroke="#564E68" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"/>
+<text x="972" y="384" font-family="'IBM Plex Sans Arabic','Noto Sans Arabic',system-ui,sans-serif" font-size="12" font-weight="500" fill="#564E68" text-anchor="end">اليوم</text>
+<path d="M1210 462 L1208.88 461.71 L1207.62 461.36 L1206.21 460.95 L1204.68 460.49 L1203.02 459.97 L1201.25 459.42 L1199.38 458.84 L1197.41 458.22 L1195.35 457.59 L1193.22 456.94 L1191.01 456.28 L1188.75 455.62 L1186.43 454.97 L1184.07 454.33 L1181.68 453.71 L1179.26 453.11 L1176.82 452.54 L1174.38 452.02 L1171.93 451.53 L1169.49 451.1 L1167.07 450.72 L1164.68 450.41 L1162.32 450.17 L1160 450 L1157.69 449.92 L1155.35 449.93 L1152.98 450.01 L1150.58 450.17 L1148.15 450.38 L1145.7 450.66 L1143.23 450.98 L1140.74 451.33 L1138.23 451.72 L1135.71 452.14 L1133.17 452.56 L1130.62 453 L1128.07 453.44 L1125.51 453.86 L1122.94 454.28 L1120.37 454.67 L1117.8 455.02 L1115.23 455.34 L1112.67 455.62 L1110.12 455.83 L1107.57 455.99 L1105.03 456.07 L1102.51 456.08 L1100 456 L1097.5 455.84 L1095 455.6 L1092.5 455.31 L1090 454.95 L1087.5 454.54 L1085 454.08 L1082.5 453.58 L1080 453.04 L1077.5 452.47 L1075 451.87 L1072.5 451.26 L1070 450.62 L1067.5 449.99 L1065 449.34 L1062.5 448.71 L1060 448.07 L1057.5 447.46 L1055 446.86 L1052.5 446.29 L1050 445.75 L1047.5 445.24 L1045 444.78 L1042.5 444.36 L1040 444 L1037.45 443.68 L1034.81 443.37 L1032.09 443.09 L1029.31 442.82 L1026.47 442.58 L1023.59 442.34 L1020.69 442.13 L1017.78 441.93 L1014.86 441.74 L1011.96 441.56 L1009.09 441.4 L1006.25 441.25 L1003.47 441.11 L1000.75 440.98 L998.11 440.86 L995.56 440.74 L993.11 440.63 L990.78 440.53 L988.58 440.43 L986.53 440.34 L984.63 440.25 L982.9 440.17 L981.35 440.08 L980 440" fill="none" stroke="#564E68" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M980 440 L977.31 440.25 L974.27 440.5 L970.88 440.76 L967.18 441.03 L963.18 441.3 L958.91 441.59 L954.38 441.9 L949.63 442.22 L944.67 442.57 L939.52 442.93 L934.21 443.33 L928.75 443.75 L923.17 444.2 L917.49 444.69 L911.74 445.21 L905.93 445.78 L900.08 446.38 L894.22 447.03 L888.37 447.73 L882.55 448.47 L876.78 449.27 L871.08 450.12 L865.48 451.03 L860 452 L854.55 453.05 L849.03 454.19 L843.46 455.41 L837.82 456.7 L832.14 458.07 L826.41 459.5 L820.63 460.98 L814.81 462.52 L808.96 464.09 L803.08 465.7 L797.18 467.34 L791.25 469 L785.3 470.67 L779.35 472.35 L773.38 474.03 L767.41 475.7 L761.44 477.36 L755.47 479 L749.51 480.61 L743.56 482.19 L737.64 483.72 L731.73 485.2 L725.85 486.63 L720 488 L714.17 489.34 L708.33 490.68 L702.5 492.03 L696.67 493.38 L690.83 494.73 L685 496.08 L679.17 497.41 L673.33 498.74 L667.5 500.05 L661.67 501.35 L655.83 502.62 L650 503.88 L644.17 505.1 L638.33 506.3 L632.5 507.46 L626.67 508.59 L620.83 509.68 L615 510.73 L609.17 511.74 L603.33 512.7 L597.5 513.61 L591.67 514.46 L585.83 515.26 L580 516 L574.17 516.69 L568.33 517.35 L562.5 517.97 L556.67 518.55 L550.83 519.1 L545 519.61 L539.17 520.08 L533.33 520.52 L527.5 520.92 L521.67 521.27 L515.83 521.59 L510 521.88 L504.17 522.12 L498.33 522.32 L492.5 522.47 L486.67 522.59 L480.83 522.67 L475 522.7 L469.17 522.69 L463.33 522.64 L457.5 522.55 L451.67 522.41 L445.83 522.23 L440 522 L434.15 521.72 L428.27 521.39 L422.36 521.01 L416.44 520.57 L410.49 520.09 L404.53 519.56 L398.56 518.99 L392.59 518.37 L386.62 517.71 L380.65 517.01 L374.7 516.27 L368.75 515.5 L362.82 514.69 L356.92 513.85 L351.04 512.98 L345.19 512.07 L339.37 511.14 L333.59 510.19 L327.86 509.21 L322.18 508.2 L316.54 507.18 L310.97 506.14 L305.45 505.08 L300 504 L294.58 502.89 L289.17 501.71 L283.77 500.49 L278.38 499.21 L273.01 497.89 L267.66 496.53 L262.33 495.13 L257.04 493.7 L251.78 492.25 L246.56 490.77 L241.38 489.26 L236.25 487.75 L231.17 486.22 L226.15 484.69 L221.19 483.16 L216.3 481.63 L211.47 480.11 L206.72 478.59 L202.04 477.1 L197.45 475.62 L192.95 474.17 L188.54 472.74 L184.22 471.35 L180 470 L175.83 468.65 L171.68 467.26 L167.54 465.85 L163.43 464.42 L159.35 462.97 L155.31 461.52 L151.33 460.05 L147.41 458.59 L143.55 457.14 L139.78 455.7 L136.09 454.27 L132.5 452.88 L129.01 451.51 L125.64 450.17 L122.38 448.88 L119.26 447.63 L116.27 446.43 L113.44 445.3 L110.76 444.22 L108.24 443.22 L105.9 442.29 L103.74 441.44 L101.77 440.67 L100 440" fill="none" stroke="#795DBA" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="980" cy="440" r="6" fill="#E89960"/>
+<text x="1224" y="609" font-family="'IBM Plex Sans Arabic','Noto Sans Arabic',system-ui,sans-serif" font-size="12" font-weight="500" fill="#564E68" text-anchor="end">التصميم</text>
+<rect x="780" y="596" width="200" height="18" rx="9" fill="#F4F2FB" stroke="#795DBA" stroke-width="1.5"/>
+<text x="1224" y="639" font-family="'IBM Plex Sans Arabic','Noto Sans Arabic',system-ui,sans-serif" font-size="12" font-weight="500" fill="#564E68" text-anchor="end">التطوير</text>
+<rect x="440" y="626" width="320" height="18" rx="9" fill="#F4F2FB" stroke="#795DBA" stroke-width="1.5"/>
+<text x="1224" y="669" font-family="'IBM Plex Sans Arabic','Noto Sans Arabic',system-ui,sans-serif" font-size="12" font-weight="500" fill="#564E68" text-anchor="end">التسليم</text>
+<rect x="180" y="656" width="240" height="18" rx="9" fill="#F4F2FB" stroke="#795DBA" stroke-width="1.5"/>
+<rect x="32" y="696" width="1216" height="176" rx="18" fill="#FFFCF7" stroke="#E6E2ED" stroke-width="1"/>
+<text x="1224" y="724" font-family="'IBM Plex Sans Arabic','Noto Sans Arabic',system-ui,sans-serif" font-size="13" font-weight="600" fill="#564E68" text-anchor="end">الدور</text>
+<text x="860" y="724" font-family="'IBM Plex Sans Arabic','Noto Sans Arabic',system-ui,sans-serif" font-size="13" font-weight="600" fill="#564E68" text-anchor="end">الساعات</text>
+<text x="720" y="724" font-family="'IBM Plex Sans Arabic','Noto Sans Arabic',system-ui,sans-serif" font-size="13" font-weight="600" fill="#564E68" text-anchor="end">السعر</text>
+<text x="580" y="724" font-family="'IBM Plex Sans Arabic','Noto Sans Arabic',system-ui,sans-serif" font-size="13" font-weight="600" fill="#564E68" text-anchor="end">المخطط</text>
+<text x="420" y="724" font-family="'IBM Plex Sans Arabic','Noto Sans Arabic',system-ui,sans-serif" font-size="13" font-weight="600" fill="#564E68" text-anchor="end">الفعلي</text>
+<rect x="32" y="738" width="1216" height="1" rx="0" fill="#E6E2ED"/>
+<rect x="1104" y="756" width="120" height="10" rx="5" fill="#392F4B" opacity="0.6"/>
+<rect x="804" y="756" width="56" height="10" rx="5" fill="#564E68" opacity="0.5"/>
+<rect x="650" y="756" width="70" height="10" rx="5" fill="#564E68" opacity="0.5"/>
+<rect x="536" y="756" width="44" height="10" rx="5" fill="#564E68" opacity="0.5"/>
+<rect x="356" y="756" width="64" height="10" rx="5" fill="#392F4B" opacity="0.6"/>
+<rect x="32" y="774" width="1216" height="1" rx="0" fill="#E6E2ED"/>
+<rect x="1074" y="792" width="150" height="10" rx="5" fill="#392F4B" opacity="0.6"/>
+<rect x="790" y="792" width="70" height="10" rx="5" fill="#564E68" opacity="0.5"/>
+<rect x="676" y="792" width="44" height="10" rx="5" fill="#564E68" opacity="0.5"/>
+<rect x="524" y="792" width="56" height="10" rx="5" fill="#564E68" opacity="0.5"/>
+<rect x="370" y="792" width="50" height="10" rx="5" fill="#392F4B" opacity="0.6"/>
+<rect x="32" y="810" width="1216" height="1" rx="0" fill="#E6E2ED"/>
+<rect x="1124" y="828" width="100" height="10" rx="5" fill="#392F4B" opacity="0.6"/>
+<rect x="816" y="828" width="44" height="10" rx="5" fill="#564E68" opacity="0.5"/>
+<rect x="664" y="828" width="56" height="10" rx="5" fill="#564E68" opacity="0.5"/>
+<rect x="510" y="828" width="70" height="10" rx="5" fill="#564E68" opacity="0.5"/>
+<rect x="342" y="828" width="78" height="10" rx="5" fill="#392F4B" opacity="0.6"/>
+</svg>

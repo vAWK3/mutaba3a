@@ -39,17 +39,20 @@ import { posthogReceiptAiEvents } from './receipts/ai/posthog-events.js';
 import { posthogAiLimitEvents } from './receipts/ai/limit-reached.js';
 import { posthogCardTrialMailEvents, posthogTrialEvents } from './billing/trial-events.js';
 import { posthogForm101Events } from './payroll/form101/events.js';
-import { posthogServerEvents } from './analytics/server-events.js';
+import { loggedServerEvents, posthogServerEvents } from './analytics/server-events.js';
 import { Form101Sealer } from './payroll/form101/seal.js';
 import { trustAnchorsFrom } from './payroll/form101/signer.js';
 import { limiterFor, useSharedRateLimits } from './rate-limit.js';
 import { createSharedRateLimits } from './rate-limit-shared.js';
 import { createUpstashWindowStore } from './rate-limit-upstash.js';
+import { reportPosted } from './general-ledger/events.js';
+import { prismaPosting } from './repositories/prisma-gl-posting.js';
 import { PrismaLedgerStore } from './repositories/prisma.js';
 import { GcsAttachmentStorage } from './attachments/storage.js';
 import { runSweep } from './attachments/scan/scan-sweep.js';
 import { CloudRunScanner, FakeScanner } from './attachments/scan/scanner-client.js';
 import { LocalAttachmentStorage, requestOrigin } from './attachments/local-storage.js';
+import { allowedHostsOf } from './http/host-guard.js';
 import { SIGN_IN_POLICY, SignInThrottle, sessionDigest } from './auth/sessions.js';
 import { createArgon2Hasher } from './auth/users.js';
 import { CachedFxRates, FrankfurterSource } from './fx-rates.js';
@@ -65,6 +68,7 @@ import { EMAIL_WEBHOOK_POLICY } from './routes/email-webhook.js';
 import { defaultOAuthLimiters } from './routes/oauth.js';
 import { createMailHealth } from './email/mail-health.js';
 import { createMailer } from './email/mailer.js';
+import { MAIL_MEASUREMENT_RETENTION_MS } from './email/mail-measurement.js';
 import type { MailTransport } from './email/ports.js';
 import { createResendTransport } from './email/transports/resend.js';
 import { createLogTransport } from './email/transports/log.js';
@@ -81,6 +85,16 @@ import { createRdapClient } from './email/domains/rdap.js';
 import { createReviewDigest, REVIEW_PAGE_PATH, scheduleReviewDigest } from './email/review-digest.js';
 import { webauthnConfigOf } from './auth/webauthn.js';
 import { pruneSecurity } from './security/attack-alerts.js';
+import { createEmailCodeClient } from './identity/email-code-client.js';
+import { createPasskeyServiceClient } from './identity/passkey-client.js';
+import { TeamClient } from './identity/team-client.js';
+import { createTeamConfirm } from './identity/team-confirm.js';
+import { createTeamReconciler } from './identity/team-reconciler.js';
+import { createTeamProfilesView } from './identity/team-profiles.js';
+import { Redis } from '@upstash/redis';
+import { createLayeredMembershipStore, createLocalMembershipStore, createTeamMembershipChecker, createUpstashMembershipStore } from './identity/team-membership.js';
+import { prismaTeamSnapshotLoader } from './identity/team-snapshot-db.js';
+import { createIdentityVerifier } from './identity/token.js';
 
 const config = loadConfig();
 assertPacksFor(config.INVOICING_JURISDICTIONS);
@@ -94,11 +108,25 @@ const reporter = createSentryReporter({
   environment: config.SENTRY_ENVIRONMENT,
   release: apiRelease(serverPackageVersion(), config.SERVICE_VERSION),
 });
+const posthogKey = config.POSTHOG_PROJECT_KEY;
+const posthogEnabled = serverPostHogEnabled({ runtimeEnv: config.NODE_ENV, flag: parseTelemetryFlag(POSTHOG_ENABLED_FLAG, config.POSTHOG_ENABLED), key: posthogKey });
+const serverEvents = posthogEnabled && posthogKey ? posthogServerEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) : loggedServerEvents(logger);
 // MUT-731 (ADR-284): STARTER_PLAN is the store's, so every entitlement reader (routes and jobs) resolves the same way.
 // MUT-1102 (ADR-388): PILOT_END likewise, so the pilot grace resolves the same in every reader.
-const store = PrismaLedgerStore.connect(config.DATABASE_URL, { starterPlan: config.STARTER_PLAN, pilotEnd: config.PILOT_END, paidBusinessCaps: config.PAID_BUSINESS_CAPS, paidHardCaps: config.PAID_HARD_CAPS, onPlanLimitsError: (error) => logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'plan limits could not be read; serving the last good rows or the code values') });
+// MUT-1282 (epic MUT-1277): with GENERAL_LEDGER on, every money write posts to the profile's books; off, the store is as before.
+const store = PrismaLedgerStore.connect(config.DATABASE_URL, { starterPlan: config.STARTER_PLAN, pilotEnd: config.PILOT_END, paidBusinessCaps: config.PAID_BUSINESS_CAPS, paidHardCaps: config.PAID_HARD_CAPS, onPlanLimitsError: (error) => logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'plan limits could not be read; serving the last good rows or the code values'), ...(config.GENERAL_LEDGER ? { posting: prismaPosting, postWrites: { onPosted: (_organizationId, result) => reportPosted(result, serverEvents, logger) } } : {}) });
 // MUT-872 (ADR-550): every budget below is counted in Upstash when it is configured (always, on production and staging),
 // so the limits hold across Cloud Run instances; it is installed before the first limiter is built.
+/** BAR-66/BAR-69: the membership cache in Upstash when configured (shared by every instance), this process as the fallback. */
+function teamProfilesViewOf(client: TeamClient) {
+  const shared = config.UPSTASH_REDIS_REST_URL && config.UPSTASH_REDIS_REST_TOKEN
+    ? createUpstashMembershipStore(new Redis({ url: config.UPSTASH_REDIS_REST_URL, token: config.UPSTASH_REDIS_REST_TOKEN, retry: false, enableTelemetry: false }))
+    : null;
+  const cache = createLayeredMembershipStore({ shared, local: createLocalMembershipStore(), onSharedError: (error) => logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'team membership cache unreachable; this instance only') });
+  const checker = createTeamMembershipChecker({ client, store: cache, pepper: config.SESSION_TOKEN_PEPPER, logger });
+  return createTeamProfilesView({ identities: store.barmajiyatIdentities, client, checker, logger });
+}
+
 const sharedRateLimits = config.UPSTASH_REDIS_REST_URL && config.UPSTASH_REDIS_REST_TOKEN
   ? createSharedRateLimits({ store: createUpstashWindowStore({ url: config.UPSTASH_REDIS_REST_URL, token: config.UPSTASH_REDIS_REST_TOKEN }), pepper: config.SESSION_TOKEN_PEPPER, logger })
   : null;
@@ -174,6 +202,8 @@ const selfService = {
   starterPlan: config.STARTER_PLAN,
   // MUT-737 (ADR-289): every verified sign-up opens at once; the review and its digest are retired.
   openSignup: config.OPEN_SIGNUP,
+  // MUT-2318 (ADR-724): the email-first sign-in and the sign-up screen with its two boxes.
+  emailFirstSignIn: config.EMAIL_FIRST_SIGN_IN,
   // MUT-1072: the doors say receipts by email is open to every paid account (stage 3).
   emailReceipts: config.EMAIL_RECEIPTS && config.EMAIL_RECEIPTS_ALL_PAID,
   // MUT-1064: the website's Books check block shows only while the books check is on and published (BOOKS_CHECK_PUBLIC).
@@ -330,8 +360,6 @@ const pushService = config.FCM_PROJECT_ID
   ? createPushService({ store, sender: new FcmPushSender({ projectId: config.FCM_PROJECT_ID, account: config.FCM_SERVICE_ACCOUNT_JSON ? parseServiceAccount(config.FCM_SERVICE_ACCOUNT_JSON) : undefined }), logger })
   : DISABLED_PUSH;
 // MUT-1018 (ADR-236): `receipt_ai_read` reaches PostHog only from a production API (POSTHOG_ENABLED overrides); otherwise a log line.
-const posthogKey = config.POSTHOG_PROJECT_KEY;
-const posthogEnabled = serverPostHogEnabled({ runtimeEnv: config.NODE_ENV, flag: parseTelemetryFlag(POSTHOG_ENABLED_FLAG, config.POSTHOG_ENABLED), key: posthogKey });
 const app = createApp({
   store,
   logger,
@@ -343,7 +371,7 @@ const app = createApp({
   ...(posthogEnabled && posthogKey ? { trialEvents: posthogTrialEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   // MUT-1356: card_trial_mail_sent, behind the same telemetry gate.
   // MUT-1902: the employee's Form 101 events, behind the same gate.
-  ...(posthogEnabled && posthogKey ? { serverEvents: posthogServerEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
+  serverEvents,
   ...(posthogEnabled && posthogKey ? { form101Events: posthogForm101Events({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   ...(posthogEnabled && posthogKey ? { cardTrialMailEvents: posthogCardTrialMailEvents({ key: posthogKey, environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV, warn: (message) => logger.warn({}, message) }) } : {}),
   rateLimiter,
@@ -355,6 +383,8 @@ const app = createApp({
   // SIGNING_NOT_CONFIGURED. A kms signer whose chain is wrong stops the boot here (documentSignerFrom).
   documentSigner,
   documentLookV2: config.DOCUMENT_LOOK_V2,
+  // MUT-2298 (epic MUT-2105): dark unless PAGE_LAYOUT (and DOCUMENT_LOOK_V2).
+  pageLayout: config.PAGE_LAYOUT,
   adminToken: config.MUTABA3A_ADMIN_TOKEN,
   keyEnvironment: config.API_KEY_ENVIRONMENT,
   version: config.SERVICE_VERSION,
@@ -376,6 +406,8 @@ const app = createApp({
   invoiceInbox,
   invoiceCopies: config.INVOICE_COPIES,
   mcpInboxWrites: config.MCP_INBOX_WRITES,
+  mcpWriteCap: config.MCP_WRITES_PER_GRANT_PER_DAY,
+  mcpAllowedOrigins: config.MCP_ALLOWED_ORIGINS,
   ...(config.WEBSITE_ORIGIN ? { websiteOrigin: config.WEBSITE_ORIGIN } : {}),
   accountantAccess: config.ACCOUNTANT_ACCESS,
   ownerInvites: config.OWNER_INVITES,
@@ -422,6 +454,8 @@ const app = createApp({
   // MUT-1224 (epic MUT-1222): the moments engine (dark unless MOMENTS_ENGINE) and Basel's budget (MOMENTS_*).
   moments: momentsSettingsFrom(config, (message) => logger.warn(message)),
   productNews: { enabled: config.PRODUCT_NEWS_MAIL, hebrew: config.PRODUCT_NEWS_HEBREW },
+  mailLinkTracking: config.MAIL_LINK_TRACKING,
+  weeklyGuideMail: config.WEEKLY_GUIDE_MAIL,
   // MUT-1240 (ADR-470): the support desk's person-facing routes, dark unless SUPPORT_DESK_ENABLED.
   supportDesk: config.SUPPORT_DESK_ENABLED,
   // MUT-469: the welcome mail, and the store listings its badges link to.
@@ -446,6 +480,8 @@ const app = createApp({
   smsDlr: config.SMS_DLR_SECRET ? { secret: config.SMS_DLR_SECRET } : null,
   // MUT-1489 (epic MUT-1402): To review's routes and its feature name, dark unless REVIEW_INBOX.
   reviewInbox: config.REVIEW_INBOX,
+  // MUT-1391 (epic MUT-432): what a person's Claude sends for review, dark unless AGENT_REVIEWS (and only where statements are read).
+  agentReviews: config.AGENT_REVIEWS,
   // MUT-1606 (ADR-488): the business's transfer details and answer, dark unless BUSINESS_DETAILS.
   businessDetails: config.BUSINESS_DETAILS,
   // MUT-1853 (ADR-541): tax details required, dark unless TAX_DETAILS_REQUIRED.
@@ -454,6 +490,10 @@ const app = createApp({
   sectionTools: config.SECTION_TOOLS,
   // MUT-2035 (ADR-567): business profiles' state words, dark unless BUSINESS_TERMS.
   businessTerms: config.BUSINESS_TERMS,
+  // MUT-1322 (ADR-705, ADR-710): withholding tax controls and input, dark unless WITHHOLDING_TAX.
+  withholdingTax: config.WITHHOLDING_TAX,
+  // MUT-2305 (ADR-712): the S4 refusal of a receipt with no customer and no Skip, dark unless CUSTOMER_FIRST_STRICT.
+  customerFirstStrict: config.CUSTOMER_FIRST_STRICT,
   // MUT-2043 (ADR-630): the phone's business Home, dark unless BUSINESS_HOME.
   businessHome: config.BUSINESS_HOME,
   // MUT-2151 (ADR-637): Issue document leads, dark unless ISSUE_FIRST.
@@ -467,6 +507,9 @@ const app = createApp({
   supplierCredits: config.SUPPLIER_CREDITS,
   // MUT-1164 (epic MUT-1162): the accounting-software export, dark unless ACCOUNTING_EXPORT.
   accountingExport: config.ACCOUNTING_EXPORT,
+  fxHistory: { url: config.FX_RATES_URL, timeoutMs: config.FX_RATES_TIMEOUT_MS },
+  // MUT-1280 (epic MUT-1277): the general ledger, dark unless GENERAL_LEDGER.
+  generalLedger: config.GENERAL_LEDGER ? { accountantOpens: config.GENERAL_LEDGER_ACCOUNTANT_OPEN } : undefined,
   // MUT-1795 (ADR-635): the VAT at risk and Books check R17, dark unless VAT_AT_RISK_ENABLED.
   vatAtRisk: config.VAT_AT_RISK_ENABLED,
   // MUT-1804 (ADR-636): Books check R18–R21 and the scoped run on filing, dark unless BOOKS_RECONCILE_ENABLED.
@@ -503,6 +546,10 @@ const app = createApp({
   howToPay: config.HOW_TO_PAY,
   // MUT-2257 (epic MUT-2250): the review desk, dark unless REVIEW_DESK, or the person's `review_desk` grant.
   reviewDesk: config.REVIEW_DESK,
+  // MUT-2322 (epic MUT-2321): dark unless COLLECTIONS (production refuses an unapproved country, config.ts, MUT-2326).
+  collections: config.COLLECTIONS,
+  // MUT-2314 (epic MUT-2310, ADR-726): the phone's one current profile, dark unless ONE_PROFILE.
+  oneProfile: config.ONE_PROFILE,
   // MUT-1662 (ADR-537): Won't be paid, on unless WRITE_OFF=false.
   writeOff: config.WRITE_OFF,
   // MUT-1481 (ADR-534): payment lines, dark unless PAYMENT_LINES.
@@ -523,11 +570,36 @@ const app = createApp({
   malafatDelegation: config.MALAFAT_DELEGATION,
   refuseKeyMoneyWrites: config.MALAFAT_REFUSE_KEY_MONEY_WRITES,
   oauthClientLocalHttp: config.OAUTH_CLIENT_LOCAL_HTTP,
+  emailCode: config.EMAIL_CODE_URL && config.EMAIL_CODE_SECRET ? createEmailCodeClient({ baseUrl: config.EMAIL_CODE_URL, app: 'mtb3a', secret: config.EMAIL_CODE_SECRET }) : null,
+  // BAR-77: the passkey service (the offer's passkey count, the door's kill switch); unset = the offer is hidden for linked accounts, the door stays on.
+  passkeyService: config.PASSKEY_SERVICE_URL && config.PASSKEY_SERVICE_SECRET ? createPasskeyServiceClient({ baseUrl: config.PASSKEY_SERVICE_URL, app: 'mtb3a', secret: config.PASSKEY_SERVICE_SECRET }) : null,
+  // BAR-78: the MIRROR reconciler (every 5 minutes on the scheduler); off = the job answers 404.
+  // BAR-69: /v1/me's profile list follows the Team service (off = MTB3A's own list).
+  teamProfiles: config.TEAM_PROFILE_LIST && config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET
+    ? teamProfilesViewOf(new TeamClient({ baseUrl: config.TEAM_SERVICE_URL, app: 'mtb3a', secret: config.TEAM_SERVICE_SECRET }))
+    : null,
+  // BAR-85: team changes confirmed on the Barmajiyat page (off = /v1/team/* answers 404).
+  teamConfirm: config.TEAM_CONFIRM && config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET && config.IDENTITY_PROJECT_ID && config.IDENTITY_RETURN_URL
+    ? createTeamConfirm({
+        verifier: createIdentityVerifier({ projectId: config.IDENTITY_PROJECT_ID }),
+        team: new TeamClient({ baseUrl: config.TEAM_SERVICE_URL, app: 'mtb3a', secret: config.TEAM_SERVICE_SECRET }),
+        uidOf: async (userId) => (await store.barmajiyatIdentities.findByUser(userId))?.uid ?? null,
+        pageOrigin: config.IDENTITY_PAGE_ORIGIN,
+        returnUrl: config.IDENTITY_RETURN_URL,
+        requireStrong: config.TEAM_CONFIRM_STRONG,
+        now: () => new Date(),
+      })
+    : null,
+  teamReconciler: config.TEAM_RECONCILER_ENABLED && config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET
+    ? createTeamReconciler({ load: prismaTeamSnapshotLoader(config.DATABASE_URL), client: new TeamClient({ baseUrl: config.TEAM_SERVICE_URL, app: 'mtb3a', secret: config.TEAM_SERVICE_SECRET }), now: () => new Date() })
+    : null,
+  identityVerifier: config.IDENTITY_PROJECT_ID ? createIdentityVerifier({ projectId: config.IDENTITY_PROJECT_ID }) : null,
   malafatSignIn: config.MALAFAT_SIGN_IN ? { originTemplate: config.MALAFAT_ORIGIN_TEMPLATE, clientId: config.MALAFAT_SIGN_IN_CLIENT_ID } : null,
   accountantsPerProfileMax: config.ACCOUNTANTS_PER_PROFILE_MAX,
   shareLinks: config.SHARE_LINKS,
   shareLinksPerProfileMax: config.SHARE_LINKS_PER_PROFILE_MAX,
   periodDownloads: config.PERIOD_DOWNLOADS,
+  documentsZipJob: config.DOCUMENTS_ZIP_JOB,
   periodPackLimits: { maxRows: config.PERIOD_PACK_MAX_ROWS, maxReceiptBytes: config.PERIOD_PACK_MAX_RECEIPT_BYTES },
   periodPackConcurrency: config.PERIOD_PACK_CONCURRENCY,
   billingGate: config.BILLING_GATE,
@@ -565,6 +637,7 @@ const app = createApp({
     timeCost: config.ARGON2_TIME_COST,
     parallelism: config.ARGON2_PARALLELISM,
   }),
+  ...(config.NODE_ENV === 'production' || config.NODE_ENV === 'staging' ? { allowedHosts: [...allowedHostsOf([config.PORTAL_ORIGIN, ...(webauthn?.origins ?? [])])] } : {}),
   sessions: {
     pepper: config.SESSION_TOKEN_PEPPER,
     idleMinutes: config.SESSION_IDLE_MINUTES,
@@ -587,7 +660,15 @@ const app = createApp({
   // MUT-525 (D12, R6): offers.json, or the QA run's own coupon on a test server.
   offers: offersFor({ launch: config.BILLING_OFFER_COUPON_ID, stay: config.BILLING_STAY_COUPON_ID, pilot: config.BILLING_PILOT_COUPON_ID, comeback: config.BILLING_COMEBACK_COUPON_ID_ILS && config.BILLING_COMEBACK_COUPON_ID_USD ? { ILS: config.BILLING_COMEBACK_COUPON_ID_ILS, USD: config.BILLING_COMEBACK_COUPON_ID_USD } : undefined }),
   jobToken: config.MUTABA3A_JOB_TOKEN ?? null,
-  partnerServiceTokens: { ...(config.MTHOOL_SERVICE_TOKEN ? { MTHOOL: config.MTHOOL_SERVICE_TOKEN } : {}), ...(config.MALAFAT_SERVICE_TOKEN ? { MALAFAT: config.MALAFAT_SERVICE_TOKEN } : {}) },
+  partnerServiceTokens: { ...(config.MTHOOL_SERVICE_TOKEN ? { MTHOOL: config.MTHOOL_SERVICE_TOKEN } : {}), ...(config.MALAFAT_SERVICE_TOKEN ? { MALAFAT: config.MALAFAT_SERVICE_TOKEN } : {}), ...(config.SONDOK_SERVICE_TOKEN ? { SONDOK: config.SONDOK_SERVICE_TOKEN } : {}) },
+  // MUT-1750 (epic MUT-1747): Sondok may be connected; dark unless PARTNER_APPS.
+  partnerApps: config.PARTNER_APPS,
+  // MUT-1783: change notices to connected apps; dark unless PARTNER_WEBHOOKS.
+  partnerWebhooks: { on: config.PARTNER_WEBHOOKS },
+  // MUT-1751: the suite's entitlements read; dark unless ENTITLEMENTS_API.
+  entitlementsApi: config.ENTITLEMENTS_API,
+  // MUT-1176: paired devices; dark unless ISSUING_DEVICES.
+  issuingDevices: { on: config.ISSUING_DEVICES, origins: config.ISSUING_DEVICE_ORIGINS },
   oauth: config.OAUTH_DERIVE_KEY ? { deriveKey: config.OAUTH_DERIVE_KEY, limiters: oauthLimiters, agentLimiter, agentPersonLimiter } : null,
   stripeWebhookIpLimiter,
   billingSessionLimiter,
@@ -700,6 +781,8 @@ const pruneTimer = setInterval(() => {
 pruneTimer.unref();
 const mailPruneTimer = setInterval(() => {
   void store.email.pruneDeliveries(new Date(Date.now() - MAIL_LOG_RETENTION_MS)).catch((err: unknown) => logger.error({ err }, 'mail send log prune failed'));
+  // MUT-2052 (ADR-745): campaign sends and clicks, 13 months.
+  void store.mailMeasurement.prune(new Date(Date.now() - MAIL_MEASUREMENT_RETENTION_MS)).catch((err: unknown) => logger.error({ err }, 'mail measurement prune failed'));
   void store.accountSetup.pruneSignupLinks(new Date(Date.now() - SIGNUP_LINK_RETENTION_MS)).catch((err: unknown) => logger.error({ err }, 'signup link prune failed'));
   // MUT-618 (D3): sign-in codes live 10 minutes; rows go a day after they expire.
   void store.signInCodes.prune(new Date(Date.now() - SIGN_IN_CODE_POLICY.pruneAfterExpiryHours * 3_600_000)).catch((err: unknown) => logger.error({ err }, 'sign-in code prune failed'));

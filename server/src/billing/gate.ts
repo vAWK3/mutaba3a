@@ -25,7 +25,7 @@ export type GateClass = 'open' | 'person' | 'pathProfile';
  * The only profile-scoped endpoints a LOCKED profile still answers: MUT-325's records export and its receipts, and
  * MUT-314's period download (D14: a lapse never blocks a download; its stream is public, outside the gate).
  */
-export const LOCKED_OPEN_ENDPOINTS: ReadonlySet<string> = new Set(['GET /v1/records-export', 'GET /v1/records-export/receipts/:receiptId', 'GET /v1/records-export/conversation-files/:fileId', 'GET /v1/period-downloads/ticket', 'POST /v1/receipts/zip-ticket']);
+export const LOCKED_OPEN_ENDPOINTS: ReadonlySet<string> = new Set(['GET /v1/records-export', 'GET /v1/records-export/receipts/:receiptId', 'GET /v1/records-export/conversation-files/:fileId', 'GET /v1/period-downloads/ticket', 'POST /v1/receipts/zip-ticket', 'POST /v1/period-downloads/documents-job', 'GET /v1/period-downloads/documents-job']);
 
 /**
  * Every organization-independent session endpoint, classified. A test walks the app's organization-independent set
@@ -137,6 +137,7 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   // MUT-1953: Operator > Allocation orphans, a read behind the operator gate.
   'GET /v1/operator/allocation-orphans': 'open',
   // MUT-1233: Operator › Product news (draft, approve, send): the operator is never gated by a plan.
+  'GET /v1/operator/mail': 'open',
   'GET /v1/operator/product-news': 'open',
   'PUT /v1/operator/product-news/:month': 'open',
   'POST /v1/operator/product-news/:month/approve': 'open',
@@ -184,6 +185,8 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   'GET /v1/accountant/customers': 'open',
   'POST /v1/accountant/customers/:userId/link': 'open',
   'PUT /v1/accountant/customers/:userId/email': 'open',
+  // MUT-2375: what the customer said about marketing email is a consent, never a paid feature (as PUT /v1/me/consents).
+  'PUT /v1/accountant/customers/:userId/marketing-email': 'open',
   // MUT-1352: changing the trial they gave is the accountant's act, never gated by their own billing.
   'PUT /v1/accountant/customers/:userId/trial': 'open',
   // MUT-766: the accountant never pays; the Checkout is the customer's own plan.

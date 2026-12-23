@@ -40,6 +40,22 @@ function arClients(n: number): string {
   return `${n} عميلًا لم يستلموا حساباتهم`;
 }
 
+/** MUT-2339: the deck's plural forms: 1, 2, 3 to 10, 11 and over. */
+function arReminders(n: number): string {
+  if (n === 1) return 'تذكير واحد';
+  if (n === 2) return 'تذكيران';
+  if (n <= 10) return `${n} تذكيرات`;
+  return `${n} تذكيرًا`;
+}
+
+/** MUT-1391: 1, 2, 3 to 10, 11 and over, as the object of «sent». */
+function arSentRows(n: number): string {
+  if (n === 1) return 'سطرًا واحدًا';
+  if (n === 2) return 'سطرين';
+  if (n % 100 >= 3 && n % 100 <= 10) return `${n} أسطر`;
+  return n % 100 >= 11 ? `${n} سطرًا` : `${n} سطر`;
+}
+
 /** Hebrew counted noun (D9): one, two, and everything else (ICU `one`, `two`, `other`); gender-neutral (D15). */
 function heCustomers(n: number): string {
   if (n === 1) return 'לקוח אחד עדיין לא קיבל את החשבון שלו';
@@ -159,11 +175,23 @@ const COPY: Record<PushKind, Record<UserLocale, (v: Vars, n: Names) => PushCopy>
     en: (v) => ({ title: EN_TITLE, body: `Quote ${quoteLabel(v)} was accepted` }),
     he: (v) => ({ title: HE_TITLE, body: `הצעת המחיר ${quoteLabel(v)} התקבלה` }),
   },
+  // MUT-1391 (ux.md 11.7): how many lines and nothing else. The mark keeps «Claude» from pulling the number to its side.
+  claude_review: {
+    ar: (v) => ({ title: AR_TITLE, body: `أرسل Claude \u200f${arSentRows(v.count ?? 0)} للمراجعة` }),
+    en: (v) => ({ title: EN_TITLE, body: `Claude sent ${v.count === 1 ? '1 row' : `${v.count ?? 0} rows`} to review` }),
+    he: (v) => ({ title: HE_TITLE, body: `Claude שלח ${v.count === 1 ? 'שורה אחת' : v.count === 2 ? 'שתי שורות' : `\u200f${v.count ?? 0} שורות`} לבדיקה` }),
+  },
   // MUT-2012: the paper's kind and the days left; never its number or file name.
   business_paper_expiring: {
     ar: (v) => ({ title: AR_TITLE, body: paperLine('ar', v) }),
     en: (v) => ({ title: EN_TITLE, body: paperLine('en', v) }),
     he: (v) => ({ title: HE_TITLE, body: paperLine('he', v) }),
+  },
+  // MUT-2339 (copy deck MUT-2326, `push`): the count and nothing else.
+  collections_due: {
+    ar: (v) => ({ title: AR_TITLE, body: `${arReminders(v.count ?? 1)} للإرسال اليوم` }),
+    en: (v) => ({ title: EN_TITLE, body: `${v.count === 1 ? '1 reminder' : `${v.count} reminders`} to send today` }),
+    he: (v) => ({ title: HE_TITLE, body: `${v.count === 1 ? 'תזכורת אחת' : `${v.count} תזכורות`} לשליחה היום` }),
   },
   // MUT-1251: the operator's test push (`push:test`), the same line on every phone.
   test: {

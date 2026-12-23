@@ -152,9 +152,9 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
 
   const columns = useMemo<Column<ExpenseRow>[]>(
     () => [
-      { key: 'date', header: t('hosted.expenses.columns.date'), cell: (r) => r.date },
+      { key: 'date', phone: 'detail', header: t('hosted.expenses.columns.date'), cell: (r) => r.date },
       {
-        key: 'title',
+        key: 'title', phone: 'title',
         header: t('hosted.expenses.columns.title'),
         cell: (r) => (
           <>
@@ -218,7 +218,7 @@ export function ExpensesList({ filters, setFilters }: ExpensesListProps) {
       },
       { key: 'category', header: t('hosted.expenses.columns.category'), cell: (r) => r.category },
       { key: 'client', header: t('hosted.expenses.columns.client'), cell: (r) => r.client },
-      { key: 'amount', header: t('hosted.expenses.columns.amount'), numeric: true, cell: (r) => <DecimalAmount value={r.amount} currency={r.currency} /> },
+      { key: 'amount', phone: 'amount', header: t('hosted.expenses.columns.amount'), numeric: true, cell: (r) => <DecimalAmount value={r.amount} currency={r.currency} /> },
     ],
     [t, language, profile.id],
   );

@@ -1,0 +1,22 @@
+{
+  "kind": "product",
+  "status": "reviewed",
+  "ar": {
+    "q": "هل تعمل متابعة بأكثر من عملة؟",
+    "a": "نعم. يُحفظ كل مبلغ بعملته الأصلية كما سجّلته، وتُجمع المبالغ لكل عملة على حدة، فلا يختلط الدولار بالشيكل. وإن حوّلت من عملة إلى أخرى فتُعرض العملة الأساسية مع سعر الصرف ومصدره وتاريخه."
+  },
+  "en": {
+    "q": "Does MTB3A work in more than one currency?",
+    "a": "Yes. Every amount is kept in its original currency as you logged it, and totals are added per currency, so dollars never mix with shekels. When you convert from one currency to another, MTB3A shows the base currency with the exchange rate, its source and its date."
+  },
+  "he": {
+    "q": "האם MTB3A עובדת ביותר ממטבע אחד?",
+    "a": "כן. כל סכום נשמר במטבע המקורי שבו נרשם, והסכומים מסוכמים בנפרד לכל מטבע, כך שדולרים לא מתערבבים עם שקלים. כשממירים ממטבע אחד לאחר, מוצגים מטבע הבסיס, שער ההמרה, המקור שלו והתאריך."
+  },
+  "sources": [],
+  "reviewer": null,
+  "lastReviewed": "2026-12-18",
+  "linksTo": {
+    "section": "features"
+  }
+}

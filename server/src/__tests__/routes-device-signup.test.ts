@@ -43,6 +43,8 @@ interface HarnessOptions {
   deviceSignupAskLimiter?: RateLimiter;
   deviceSignupMailLimiter?: RateLimiter;
   deviceSignupCreateLimiter?: RateLimiter;
+  deviceSignupDomainLimiters?: { webmail: RateLimiter; other: RateLimiter };
+  onCreateMailCap?: (scope: 'global' | 'domain', domain?: string) => void;
 }
 
 function harness(options: HarnessOptions = {}) {
@@ -75,6 +77,8 @@ function harness(options: HarnessOptions = {}) {
       deviceSignupAskLimiter: options.deviceSignupAskLimiter ?? generous(),
       deviceSignupMailLimiter: options.deviceSignupMailLimiter ?? generous(),
       deviceSignupCreateLimiter: options.deviceSignupCreateLimiter ?? generous(),
+      ...(options.deviceSignupDomainLimiters ? { deviceSignupDomainLimiters: options.deviceSignupDomainLimiters } : {}),
+      ...(options.onCreateMailCap ? { onCreateMailCap: options.onCreateMailCap } : {}),
       floors: FLOORS,
     },
     partnerProgram: options.partnerProgram ?? ON,
@@ -365,6 +369,33 @@ describe('abuse controls (MUT-1044)', () => {
     const person = await existing(h);
     expect((await askCreate(h, person.email)).status).toBe(202);
     expect(h.outbox.list({ to: person.email })).toHaveLength(1);
+  });
+
+  it('MUT-2234: one domain cannot use more than its share of the day\'s create mails, and the alert fires once', async () => {
+    const alerts: Array<[string, string | undefined]> = [];
+    const day = 24 * 3_600_000;
+    const h = harness({ deviceSignupDomainLimiters: { webmail: new SlidingWindowRateLimiter(3, day), other: new SlidingWindowRateLimiter(2, day) }, onCreateMailCap: (scope, domain) => alerts.push([scope, domain]) });
+    const a = address('corp.example');
+    const b = address('corp.example');
+    const c = address('corp.example');
+    const d = address('corp.example');
+    for (const email of [a, b, c, d]) expect((await askCreate(h, email)).status).toBe(202);
+    expect(h.outbox.list({ to: a })).toHaveLength(1);
+    expect(h.outbox.list({ to: b })).toHaveLength(1);
+    expect(h.outbox.list({ to: c })).toHaveLength(0);
+    expect(h.outbox.list({ to: d })).toHaveLength(0);
+    expect(alerts).toEqual([['domain', 'corp.example']]);
+    // Another domain still gets its own share.
+    const other = address('another.example');
+    expect((await askCreate(h, other)).status).toBe(202);
+    expect(h.outbox.list({ to: other })).toHaveLength(1);
+  });
+
+  it('MUT-2234: the server-wide breaker raises the alert once', async () => {
+    const alerts: string[] = [];
+    const h = harness({ deviceSignupMailLimiter: new SlidingWindowRateLimiter(1, 24 * 3_600_000), onCreateMailCap: (scope) => alerts.push(scope) });
+    for (let i = 0; i < 3; i++) await askCreate(h, address(`d${i}.example`));
+    expect(alerts).toEqual(['global']);
   });
 
   it('the code\'s own limits hold: wrong tries count down, the fifth kills it, and no account is made', async () => {

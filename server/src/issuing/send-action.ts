@@ -14,7 +14,7 @@ import { resetsOn, usageMonthOf } from '../usage/month.js';
 import { isMobilePhone, normalizeContact } from './consent.js';
 import { DEFAULT_COUNTRY } from './jurisdictions.js';
 import { documentNumberLabel } from './labels.js';
-import { documentLinkUrl, DOCUMENT_LINK_TTL_DAYS, linkExpiryOf } from './send.js';
+import { documentLinkUrl, DOCUMENT_LINK_TTL_DAYS, DOCUMENT_SEND_POLICY, linkExpiryOf } from './send.js';
 import { smsDocumentText, shortLinkToken } from './sms-text.js';
 
 /**
@@ -75,7 +75,30 @@ export async function sendIssuedDocument(ctx: SendActionContext, input: SendActi
     const retryAt = new Date(input.now.getTime() + budget.retryAfterSeconds * 1000).toISOString();
     throw new ApiError('RATE_LIMITED', 'Too many documents sent; try again later', { retryAfterSeconds: budget.retryAfterSeconds, retryAt });
   }
+  await checkDailyCaps(ctx, input);
   return input.body.channel === 'SMS' ? sendBySms(ctx, input, input.body) : sendByEmail(ctx, input, input.body);
+}
+
+/** MUT-2242: the day's caps. The profile's hour passed first; one refusal answers the same RATE_LIMITED, with Retry-After. */
+async function checkDailyCaps(ctx: SendActionContext, input: SendActionInput): Promise<void> {
+  const { send } = ctx;
+  const refuse = (scope: 'person' | 'account', retryAfterSeconds: number): never => {
+    send.onDailyCap?.(scope, { organizationId: input.organization.id, userId: input.userId });
+    const retryAt = new Date(input.now.getTime() + retryAfterSeconds * 1000).toISOString();
+    throw new ApiError('RATE_LIMITED', 'Too many documents sent today; try again later', { retryAfterSeconds, retryAt });
+  };
+  if (send.dailyPersonLimiter) {
+    const weight = input.body.consent ? DOCUMENT_SEND_POLICY.inlineConsentWeight : 1;
+    for (let i = 0; i < weight; i += 1) {
+      const decision = await send.dailyPersonLimiter.check(`document-send-day:person:${input.userId}`, input.now);
+      if (!decision.allowed) refuse('person', decision.retryAfterSeconds);
+    }
+  }
+  if (send.dailyAccountLimiter) {
+    const stamp = await ctx.usageStamp();
+    const decision = await send.dailyAccountLimiter.check(`document-send-day:account:${stamp?.subjectKey ?? input.organization.id}`, input.now);
+    if (!decision.allowed) refuse('account', decision.retryAfterSeconds);
+  }
 }
 
 function sentAnswer(copyIndex: number, to: string, expiresAt: number) {

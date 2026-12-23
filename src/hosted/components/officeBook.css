@@ -11,7 +11,7 @@
 .hp-band-arrow:disabled { opacity: 0.35; cursor: default; }
 .hp-band-arrow:focus-visible, .hp-band-back:focus-visible { outline: 2px solid var(--m-canvas); outline-offset: 2px; }
 .hp-band-position { min-inline-size: 5ch; text-align: center; font-family: var(--font-mono); font-size: var(--text-label); font-variant-numeric: tabular-nums; }
-.hp-band-name { margin: 0; flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-body); font-weight: 600; }
+.hp-band-name { margin: 0; color: inherit; flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-body); font-weight: 600; }
 .hp-band-chip { flex: none; padding: var(--space-1) var(--space-2); border-radius: var(--radius-pill); border: 1px solid color-mix(in oklab, var(--m-canvas) 55%, transparent); font-size: var(--text-label); }
 /* Chevrons point in the reading direction (AD1): ‹ at the start, › at the end, in both directions of text. */
 .hp-band-chev--start, .hp-band-arrow--previous .hp-band-chev { transform: scaleX(-1); }

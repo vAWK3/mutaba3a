@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ConfigError, loadConfig, readOidcAudience, registrationNumberWarning } from '../config.js';
+import { collectionsConfig, ConfigError, loadConfig as loadConfigRaw, readOidcAudience, registrationNumberWarning } from '../config.js';
 import { UNOWNED_DOMAINS } from '../email/ports.js';
 import { ACCOUNTANT_INVITE_POLICY } from '../accountants/grants.js';
 import { OWNER_INVITE_POLICY } from '../co-owner-invites.js';
@@ -19,6 +19,11 @@ const base = {
   UPSTASH_REDIS_REST_URL: 'https://example-123.upstash.io',
   UPSTASH_REDIS_REST_TOKEN: 'test-token',
 };
+
+// MUT-2243: production and staging refuse to start without PORTAL_ORIGIN; the other production cases get one here.
+// The cases that test the rule itself call loadConfigRaw.
+const loadConfig: typeof loadConfigRaw = (env = process.env, ...rest) =>
+  loadConfigRaw((env.NODE_ENV === 'production' || env.NODE_ENV === 'staging') && !env.PORTAL_ORIGIN ? { ...env, PORTAL_ORIGIN: 'https://app.deployed.example' } : env, ...rest);
 
 describe('loadConfig — argon2 parameters (MUT-37)', () => {
   it('defaults to OWASP argon2id profile 1', () => {
@@ -189,6 +194,12 @@ describe('loadConfig — the server reads receipts (MUT-441)', () => {
     expect(() => loadConfig({ ...base, SERVER_OCR: 'true', OCR_URL: 'http://ocr.example.test' })).toThrow(/OCR_URL/);
   });
 
+  it('AGENT_REVIEWS (MUT-1391): off by default; on needs BANK_STATEMENTS', () => {
+    const statements = { ...base, SERVER_OCR: 'true', OCR_URL: 'http://localhost:8790', BANK_STATEMENTS: 'true' };
+    expect(loadConfig(statements).AGENT_REVIEWS).toBe(false);
+    expect(() => loadConfig({ ...base, AGENT_REVIEWS: 'true' })).toThrow(/BANK_STATEMENTS/);
+    expect(loadConfig({ ...statements, AGENT_REVIEWS: 'true' }).AGENT_REVIEWS).toBe(true);
+  });
   it('INVOICE_COPIES (MUT-1297): off by default; on needs INVOICE_INBOX', () => {
     const inbox = { ...base, SERVER_OCR: 'true', OCR_URL: 'http://localhost:8790', INVOICE_INBOX: 'true' };
     expect(loadConfig(base).INVOICE_COPIES).toBe(false);
@@ -679,7 +690,7 @@ describe('loadConfig — mail (MUT-359)', () => {
 
   it('MUT-468: production mail needs PORTAL_ORIGIN, where the mail art is served; WEBSITE_ORIGIN stays optional', () => {
     const production = { ...base, NODE_ENV: 'production', ...resend, TURNSTILE_SECRET: '0x4AAAAAAAmut468livesecretforconfigtests' };
-    expect(() => loadConfig(production)).toThrow('PORTAL_ORIGIN');
+    expect(() => loadConfigRaw(production)).toThrow('PORTAL_ORIGIN');
     expect(loadConfig({ ...production, PORTAL_ORIGIN: 'https://app.example.test' }).WEBSITE_ORIGIN).toBeUndefined();
     // The art origin must be an https origin there, or every mail would point at broken or mixed-content pictures.
     for (const bad of ['http://app.example.test', 'HTTPS://APP.EXAMPLE.TEST', 'https://app.example.test/portal']) {
@@ -1101,5 +1112,41 @@ describe('loadConfig — FORM_101_SIGNER (MUT-1903)', () => {
     expect(loadConfig(base).FORM_101_SIGNER).toBe('upload');
     expect(() => loadConfig({ ...base, FORM_101_SIGNER: 'inApp' })).toThrow('FORM_101_SIGNER_A');
     expect(loadConfig({ ...base, FORM_101_SIGNER: 'inApp', FORM_101_SIGNER_A: 'true' }).FORM_101_SIGNER).toBe('inApp');
+  });
+});
+
+describe('loadConfig — PORTAL_ORIGIN is required where deployed (MUT-2243)', () => {
+  it.each(['production', 'staging'])('refuses %s without PORTAL_ORIGIN, naming it', (env) => {
+    expect(() => loadConfigRaw({ ...base, NODE_ENV: env })).toThrow(ConfigError);
+    expect(() => loadConfigRaw({ ...base, NODE_ENV: env })).toThrow('PORTAL_ORIGIN');
+  });
+
+  it.each(['http://app.example.com', 'https://app.example.com/portal', 'https://app.example.com?x=1'])('refuses %s on production', (value) => {
+    expect(() => loadConfigRaw({ ...base, NODE_ENV: 'production', PORTAL_ORIGIN: value })).toThrow('PORTAL_ORIGIN');
+  });
+
+  it.each(['production', 'staging'])('accepts a bare https origin on %s', (env) => {
+    expect(loadConfigRaw({ ...base, NODE_ENV: env, PORTAL_ORIGIN: 'https://app.example.com' }).PORTAL_ORIGIN).toBe('https://app.example.com');
+  });
+
+  it.each(['development', 'test'])('leaves %s free of it', (env) => {
+    expect(loadConfigRaw({ ...base, NODE_ENV: env }).PORTAL_ORIGIN).toBeUndefined();
+  });
+});
+
+describe('loadConfig — Collections needs an approved country in production (MUT-2322, MUT-2326)', () => {
+  it('is off by default, and on freely outside production', () => {
+    expect(loadConfig(base).COLLECTIONS).toBe(false);
+    for (const NODE_ENV of ['development', 'test', 'staging']) expect(loadConfig({ ...base, NODE_ENV, COLLECTIONS: 'true' }).COLLECTIONS).toBe(true);
+  });
+
+  it('production accepts it with Israel’s pack as shipped (approved, MUT-2326)', () => {
+    expect(loadConfig({ ...base, NODE_ENV: 'production', COLLECTIONS: 'true' }).COLLECTIONS).toBe(true);
+    expect(loadConfig({ ...base, NODE_ENV: 'production' }).COLLECTIONS).toBe(false);
+  });
+
+  it('production runs it once every country is approved, and refuses one that is not', () => {
+    expect(() => collectionsConfig({ COLLECTIONS: true, NODE_ENV: 'production' }, () => [])).not.toThrow();
+    expect(() => collectionsConfig({ COLLECTIONS: true, NODE_ENV: 'production' }, () => ['IL'])).toThrow(ConfigError);
   });
 });

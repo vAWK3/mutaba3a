@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path id="columns" d="M5.5 19V14M10 19V11M14.5 19V13M19 19V9.5"/>
+  <path id="limit" d="M4 5H5.5M8.8 5H10.3M13.6 5H15.1"/>
+  <circle id="nuqta" cx="19.6" cy="5" r="1.5" fill="currentColor" stroke="none"/>
+</svg>

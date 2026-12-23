@@ -14,6 +14,7 @@ const toBrand = (row: BrandRow, locales: LocaleRow[]): BusinessBrandRecord => ({
   replyToEmail: row.replyToEmail,
   disclaimer: row.disclaimer,
   pageLayout: pageLayoutOf(row.pageLayout),
+  pageLayoutCustomised: row.pageLayoutCustomised,
   locales: locales.map((l) => ({ locale: l.locale as BrandLocale, firmName: l.firmName, address: l.address, tagline: l.tagline })),
   version: row.version,
   updatedAt: row.updatedAt,

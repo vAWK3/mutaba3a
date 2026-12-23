@@ -3,14 +3,14 @@
     "id": "brand",
     "en": "MTB3A",
     "ar": "متابعة",
-    "he": "מתאבעה",
+    "he": "MTB3A",
     "register": "common",
     "official": "none: ADR-173, ADR-459",
     "replaces": {
       "en": [],
       "ar": [],
       "he": [
-        "MTB3A (in Hebrew text)"
+        "מתאבעה"
       ]
     },
     "avoid": {
@@ -24,7 +24,7 @@
     },
     "section": "Brand and places",
     "personal": "shared",
-    "note": "ADR-459 named the Hebrew מתאבעה. It ships 0 times, the sweep (MUT-2032) moves it in."
+    "note": "Basel 2026-12-19 overrides ADR-459: MTB3A in Latin letters in every language, never a Hebrew name."
   },
   {
     "id": "malafat",
@@ -3790,6 +3790,48 @@
     "note": "With a passport: رقم الهوية أو جواز السفر / מספר זהות או דרכון."
   },
   {
+    "id": "withholding-tax",
+    "en": "Withholding tax",
+    "ar": "اقتطاع الضريبة من المصدر",
+    "he": "ניכוי במקור",
+    "register": "common",
+    "official": "Income Tax Ordinance s.164; uniform file 1.31 C100 1224",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "VAT and tax",
+    "personal": "business",
+    "note": "MUT-1322 (ADR-705): the part of a payment the client kept and paid to the Tax Authority. A percent: 5%, 10% or another. Arabic «اقتطاع» as Jordan's income tax law (T3); «خصم» is the credit word (ruled out). Needs a Kol Zchut check. Draft until Basel approves."
+  },
+  {
+    "id": "withholding-certificate",
+    "en": "Withholding tax certificate",
+    "ar": "شهادة اقتطاع الضريبة من المصدر",
+    "he": "אישור ניכוי מס במקור",
+    "register": "common",
+    "official": "Tax Authority (Basel, 2026-12-08)",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "VAT and tax",
+    "personal": "business",
+    "note": "MUT-1322: the certificate a client gives with the rate it withholds. Arabic common usage (T4). Draft until Basel approves."
+  },
+  {
     "id": "business-type",
     "en": "Business type",
     "ar": "نوع المصلحة",
@@ -4264,6 +4306,144 @@
     },
     "section": "Accountant register (accountant surfaces only: S9)",
     "note": "Owner or accountant with a grant (MUT-1452)."
+  },
+  {
+    "id": "general-ledger",
+    "en": "Ledger",
+    "ar": "دفتر الأستاذ",
+    "he": "ספר ראשי",
+    "register": "accountant",
+    "official": "none: accounting term",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Accountant register (accountant surfaces only: S9)",
+    "note": "The books' view on the accountant's desk (MUT-1288). A customer's card stays Ledger card. Draft until Basel approves."
+  },
+  {
+    "id": "trial-balance",
+    "en": "Trial balance",
+    "ar": "ميزان المراجعة",
+    "he": "מאזן בוחן",
+    "register": "accountant",
+    "official": "none: accounting term",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Accountant register (accountant surfaces only: S9)",
+    "note": "MUT-1288. Draft until Basel approves."
+  },
+  {
+    "id": "journal-entry",
+    "en": "Journal entry",
+    "ar": "قيد يومية",
+    "he": "פקודת יומן",
+    "register": "accountant",
+    "official": "none: accounting term",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Accountant register (accountant surfaces only: S9)",
+    "note": "MUT-1288. The book of them: Journal / دفتر اليومية / יומן כללי. Never a bare entry: Entries are the owner's records. Draft until Basel approves."
+  },
+  {
+    "id": "chart-of-accounts",
+    "en": "Chart of accounts",
+    "ar": "دليل الحسابات",
+    "he": "מפתח חשבונות",
+    "register": "accountant",
+    "official": "none: accounting term",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Accountant register (accountant surfaces only: S9)",
+    "note": "MUT-1288. Where a record goes: Posts to / يُرحَّل إلى / נרשם לחשבון. Draft until Basel approves."
+  },
+  {
+    "id": "account-card",
+    "en": "Account card",
+    "ar": "بطاقة الحساب",
+    "he": "כרטסת חשבון",
+    "register": "accountant",
+    "official": "none: accounting term",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Accountant register (accountant surfaces only: S9)",
+    "note": "MUT-1288. A ledger account's movements; the customer's is ledger-card. Draft until Basel approves."
+  },
+  {
+    "id": "close-year",
+    "en": "Close {year}",
+    "ar": "إغلاق السنة {year}",
+    "he": "סגירת שנת {year}",
+    "register": "accountant",
+    "official": "none: accounting term",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Accountant register (accountant surfaces only: S9)",
+    "note": "MUT-1288. As close-month: إغلاق, never إقفال. Draft until Basel approves."
   },
   {
     "id": "add-client",
@@ -5455,6 +5635,50 @@
     "avoid": {
       "en": [],
       "ar": [],
+      "he": []
+    },
+    "section": "Notifications and help",
+    "personal": "shared"
+  },
+  {
+    "id": "marketing-email",
+    "en": "Marketing email",
+    "ar": "الرسائل التسويقية",
+    "he": "דוא״ל שיווקי",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Notifications and help",
+    "personal": "shared"
+  },
+  {
+    "id": "weekly-guide",
+    "en": "Weekly guide",
+    "ar": "الدليل الأسبوعي",
+    "he": "המדריך השבועי",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [
+        "Newsletter"
+      ],
+      "ar": [
+        "النشرة"
+      ],
       "he": []
     },
     "section": "Notifications and help",
@@ -6718,6 +6942,66 @@
     "note": "A line's quantity; with a unit on a delivery note (head رأس / ראש, kg كغم / ק״ג). MUT-2171."
   },
   {
+    "id": "page-and-font",
+    "en": "Page and font",
+    "ar": "الصفحة والخط",
+    "he": "עמוד וגופן",
+    "register": "common",
+    "official": "none: product word (MUT-2107)",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "note": "The editor of a business’s page size, margins, fonts and spacing (Branding › Documents)."
+  },
+  {
+    "id": "margins",
+    "en": "Margins",
+    "ar": "الهوامش",
+    "he": "שוליים",
+    "register": "common",
+    "official": "none: product word (MUT-2107)",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "note": "Top · Bottom · Right · Left: أعلى · أسفل · يمين · يسار; physical sides in every language."
+  },
+  {
+    "id": "line-spacing",
+    "en": "Line spacing",
+    "ar": "تباعد الأسطر",
+    "he": "מרווח שורות",
+    "register": "common",
+    "official": "none: product word (MUT-2107)",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Documents (official names: S1 to S5)",
+    "note": "Heading size is حجم العناوين / גודל כותרות; text size is حجم الخط / גודל גופן."
+  },
+  {
     "id": "linked-documents",
     "en": "Linked documents",
     "ar": "مستندات مرتبطة",
@@ -6951,5 +7235,362 @@
     "section": "Website and saved items (MUT-2005)",
     "personal": "shared",
     "note": "Payment term counted from the last day of the invoice month: جاري+60 / End of month + 60 / שוטף+60. The Hebrew loanword never appears in Arabic or English. Draft until Basel approves (MUT-2020)."
+  },
+  {
+    "id": "portal",
+    "en": "Portal",
+    "ar": "البوابة",
+    "he": "פורטל",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Website and saved items (MUT-2005)",
+    "personal": "shared",
+    "note": "The web app at app.mtb3a.com, beside the phone app. Hebrew added for the website home (MUT-2262). Draft until Basel approves."
+  },
+  {
+    "id": "two-step-sign-in",
+    "en": "Two-step sign-in",
+    "ar": "الدخول بخطوتين",
+    "he": "אימות דו-שלבי",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Website and saved items (MUT-2005)",
+    "personal": "shared",
+    "note": "The portal already ships this Hebrew. Used on the website home (MUT-2262). Draft until Basel approves."
+  },
+  {
+    "id": "create-account",
+    "en": "Create an account",
+    "ar": "إنشاء حساب",
+    "he": "פתיחת חשבון",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Website and saved items (MUT-2005)",
+    "personal": "shared",
+    "note": "The signup action. Hebrew follows the help centre (MUT-692). The portal still ships יצירת חשבון, which the copy sweep aligns. Website home (MUT-2262). Draft until Basel approves."
+  },
+  {
+    "id": "request-account",
+    "en": "Request an account",
+    "ar": "طلب حساب",
+    "he": "בקשת חשבון",
+    "register": "common",
+    "official": "none: product word",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Website and saved items (MUT-2005)",
+    "personal": "shared",
+    "note": "Asks us for an offer when signup is closed. Hebrew follows the help centre (MUT-692). Website home (MUT-2262). Draft until Basel approves."
+  },
+  {
+    "id": "collection-file",
+    "en": "Collection file",
+    "ar": "ملف التحصيل",
+    "he": "תיק גבייה",
+    "register": "common",
+    "official": "none: MUT-2321",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Collections (MUT-2321)",
+    "personal": "shared",
+    "note": "The bundle for one customer: agreement, proof, contact attempts, notice. Not «القضية»; «الملف» alone stays a matter, so always say ملف التحصيل."
+  },
+  {
+    "id": "reminder-steps",
+    "en": "Reminder steps",
+    "ar": "خطوات التذكير",
+    "he": "שלבי תזכורת",
+    "register": "common",
+    "official": "none: MUT-2321",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Collections (MUT-2321)",
+    "personal": "shared",
+    "note": "Four steps per customer. Reminder (P) is already تذكير / תזכורת."
+  },
+  {
+    "id": "reminder-friendly",
+    "en": "Friendly reminder",
+    "ar": "تذكير ودّي",
+    "he": "תזכורת ידידותית",
+    "register": "common",
+    "official": "none: MUT-2321",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Collections (MUT-2321)",
+    "personal": "shared",
+    "note": "Step 1."
+  },
+  {
+    "id": "reminder-firm",
+    "en": "Firm reminder",
+    "ar": "تذكير حازم",
+    "he": "תזכורת נחרצת",
+    "register": "common",
+    "official": "none: MUT-2321",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Collections (MUT-2321)",
+    "personal": "shared",
+    "note": "Step 2. Hebrew word needs a native check (alt: תקיפה)."
+  },
+  {
+    "id": "reminder-final",
+    "en": "Final reminder",
+    "ar": "تذكير أخير",
+    "he": "תזכורת אחרונה",
+    "register": "common",
+    "official": "none: MUT-2321",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Collections (MUT-2321)",
+    "personal": "shared",
+    "note": "Step 3. Replaces the draft «Final notice / إنذار أخير»: «إنذار» is kept for pre-legal only."
+  },
+  {
+    "id": "pre-legal-notice",
+    "en": "Pre-legal notice",
+    "ar": "إنذار قبل إجراء قانوني",
+    "he": "התראה לפני הליכים",
+    "register": "common",
+    "official": "none: MUT-2321",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Collections (MUT-2321)",
+    "personal": "shared",
+    "note": "Step 4, the formal notice. Formal term: lawyer confirms the Arabic and Hebrew wording (Tax-Authority-style source rule: copy, not coin)."
+  },
+  {
+    "id": "contact-log",
+    "en": "Contact log",
+    "ar": "سجلّ التواصل",
+    "he": "יומן פניות",
+    "register": "common",
+    "official": "none: MUT-2321",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Collections (MUT-2321)",
+    "personal": "shared",
+    "note": "List of what the business did to reach the customer."
+  },
+  {
+    "id": "contact-attempt",
+    "en": "Contact attempt",
+    "ar": "محاولة تواصل",
+    "he": "ניסיון פנייה",
+    "register": "common",
+    "official": "none: MUT-2321",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Collections (MUT-2321)",
+    "personal": "shared",
+    "note": "One entry: call, meeting, registered letter, or a sent step. Plural محاولات التواصل."
+  },
+  {
+    "id": "registered-letter",
+    "en": "Registered letter",
+    "ar": "بريد مسجّل",
+    "he": "דואר רשום",
+    "register": "common",
+    "official": "none: MUT-2321",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Collections (MUT-2321)",
+    "personal": "shared",
+    "note": "Postal receipt is إيصال البريد المسجّل / אישור דואר רשום."
+  },
+  {
+    "id": "chasing",
+    "en": "Chasing",
+    "ar": "المطالبات",
+    "he": "מעקב גבייה",
+    "register": "common",
+    "official": "none: MUT-2321",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Collections (MUT-2321)",
+    "personal": "shared",
+    "note": "Tab name (layout B only). Not المتابعة: that is the product's name."
+  },
+  {
+    "id": "promised-to-pay",
+    "en": "Promised to pay",
+    "ar": "وعد بالدفع",
+    "he": "הבטחה לשלם",
+    "register": "common",
+    "official": "none: MUT-2321",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Collections (MUT-2321)",
+    "personal": "shared",
+    "note": "Contact outcome."
+  },
+  {
+    "id": "disputes-amount",
+    "en": "Disputes the amount",
+    "ar": "اعتراض على المبلغ",
+    "he": "חולק על הסכום",
+    "register": "common",
+    "official": "none: MUT-2321",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Collections (MUT-2321)",
+    "personal": "shared",
+    "note": "Pause reason."
+  },
+  {
+    "id": "payment-plan-instalments",
+    "en": "Payment plan",
+    "ar": "دفع بالتقسيط",
+    "he": "הסדר תשלומים",
+    "register": "common",
+    "official": "none: MUT-2321",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Collections (MUT-2321)",
+    "personal": "shared",
+    "note": "Pause reason; «خطة» stays out per the plan-word rule."
   }
 ]

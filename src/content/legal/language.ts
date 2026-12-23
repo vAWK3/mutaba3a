@@ -1,8 +1,8 @@
 import { linkedLanguageOf } from '../../lib/i18n/linkLanguage';
-import type { LandingLanguage } from '../../lib/i18n/languages';
+import type { LegalTextLanguage } from '../../lib/i18n/languages';
 
 /** The languages the legal texts are written in (MUT-324): Arabic and English; a Hebrew reader gets the English text (MUT-686 D10). */
-export type LegalLanguage = LandingLanguage;
+export type LegalLanguage = LegalTextLanguage;
 
 /**
  * The `?lang` a link to /terms or /privacy names (MUT-324 review fix 1, MUT-356): the

@@ -1,6 +1,7 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import type { AppEnv } from '../auth/middleware.js';
+import type { ServerEvents } from '../analytics/server-events.js';
 import { TOKEN_ACTOR, type ActionContext } from '../operator/actor.js';
 import { assertFutureExpiry, billingGrantActions } from '../operator/actions/billingGrants.js';
 import { normalizeEmail } from '../auth/users.js';
@@ -16,7 +17,7 @@ import {
   BillingAccountListSchema,
   BillingStatusSchema,
   BillingUncoveredSchema,
-  CreateEntitlementGrantRequestSchema,
+  CreateEntitlementGrantRequestSchema, UpdateEntitlementGrantRequestSchema,
   EntitlementGrantListSchema,
   EntitlementGrantSchema,
   ErrorEnvelopeSchema,
@@ -43,12 +44,14 @@ export interface AdminBillingOptions {
   countries: BillingCountries;
   /** MUT-580: a pilot grant naming a partner makes the tester his referral (operator/actions/billingGrants.ts). Absent = never. */
   partners?: { config: PartnerProgramConfig; pepper: string };
+  /** MUT-2318: where a pilot grant's `marketing_email_consent_changed` goes. Absent = nowhere. */
+  serverEvents?: ServerEvents;
 }
 
 export function adminBillingRoutes(store: LedgerStore, options: AdminBillingOptions): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
   // MUT-462 (ADR-212 D1): grants live in operator/actions/billingGrants.ts, shared with /v1/operator/accounts.
-  const grants = billingGrantActions({ store, ...(options.partners ? { partners: options.partners } : {}) });
+  const grants = billingGrantActions({ store, ...(options.partners ? { partners: options.partners } : {}), ...(options.serverEvents ? { serverEvents: options.serverEvents } : {}) });
   /** The admin token's request facts: no identity, so the audit rows keep actorId null and grantedBy 'admin'. */
   const ctxOf = (c: Context<AppEnv>): ActionContext => ({ actor: TOKEN_ACTOR, at: c.get('now')(), requestId: c.get('requestId'), requestUrl: c.req.url });
 
@@ -98,9 +101,28 @@ export function adminBillingRoutes(store: LedgerStore, options: AdminBillingOpti
       const body = c.req.valid('json');
       assertFutureExpiry(body.expiresAt, c.get('now')());
       const target = body.organizationId !== undefined ? { userId: null, organizationId: body.organizationId } : { userId: await personId(body), organizationId: null };
-      const grant = await grants.create({ target, tier: body.tier, reason: body.reason, expiresAt: body.expiresAt, cohort: body.cohort, referredByUserId: body.referredByUserId, watchConsent: body.watchConsent }, ctxOf(c));
+      const grant = await grants.create({ target, tier: body.tier, reason: body.reason, expiresAt: body.expiresAt, cohort: body.cohort, referredByUserId: body.referredByUserId, watchConsent: body.watchConsent, documentsPerMonth: body.documentsPerMonth }, ctxOf(c));
       return c.json(serializeGrant(grant), 201);
     },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'patch',
+      path: '/admin/v1/billing/grants/{grantId}',
+      tags: ['Admin'],
+      summary: "Set or clear a pilot grant's monthly document allowance",
+      description: 'MUT-1275: while the grant is live the payer’s document cap is the greater of the plan’s and this. Never shown as a plan limit.',
+      security: [{ adminToken: [] }],
+      request: { params: GrantIdParam, body: { required: true, content: { 'application/json': { schema: UpdateEntitlementGrantRequestSchema } } } },
+      responses: {
+        200: { description: 'The grant', content: { 'application/json': { schema: EntitlementGrantSchema } } },
+        404: errorResponse('No such grant'),
+        422: errorResponse('Not a pilot grant, or revoked'),
+        ...adminErrors,
+      },
+    }),
+    async (c) => c.json(serializeGrant(await grants.setAllowance(c.req.valid('param').grantId, c.req.valid('json').documentsPerMonth, ctxOf(c))), 200),
   );
 
   app.openapi(

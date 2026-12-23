@@ -1,7 +1,8 @@
 import { ARABIC_LOCALE, type IsoDate } from '../../dates.js';
 import { DOC_TYPE_TITLES, type DocumentLanguage } from '../../issuing/labels.js';
 import { PDF_LABELS } from '../../issuing/pdf/labels.js';
-import { INKS } from '../../issuing/pdf/model.js';
+import { countryName, INKS } from '../../issuing/pdf/model.js';
+import { accentOf, ACCENTS } from '../../issuing/types.js';
 import { currencyExponent, type Currency } from '../../money.js';
 import type { CustomerRecord, IssuerDetailsRecord } from '../../repositories/ports.js';
 import type { StatementLine, StatementPage, StatementView } from '../build.js';
@@ -43,6 +44,8 @@ export interface StatementPdfModel {
   /** MUT-646: the business's current logo; null prints the name as type, larger (AC2). */
   logo: Buffer | null;
   client: { name: string; idLine: string | null; address: string | null };
+  /** MUT-1972 (DOCUMENT_LOOK_V2): the invoice look's accent, and the rest of the client's details; null prints as before. */
+  look: { accent: string; client: { attn: string | null; country: string | null; contact: string[] } } | null;
   period: string;
   currencyLine: string;
   /** The currency's sign, for the running header. */
@@ -79,6 +82,8 @@ export interface StatementPdfInput {
   note: string | null;
   qrUrl: string | null;
   printedAt: Date;
+  /** MUT-1972: print on the invoice look (DOCUMENT_LOOK_V2). */
+  lookV2?: boolean | undefined;
 }
 
 const LOCALES: Record<DocumentLanguage, string> = { ar: ARABIC_LOCALE, he: 'he-IL', en: 'en-GB' };
@@ -172,7 +177,7 @@ function pdfLine(line: StatementLine, tags: StatementLineTags, input: StatementP
   };
 }
 
-function businessOf(input: StatementPdfInput): StatementPdfModel['business'] {
+export function businessOf(input: Pick<StatementPdfInput, 'issuer' | 'language' | 'organizationName'>): StatementPdfModel['business'] {
   const { issuer, language } = input;
   if (!issuer) return { name: input.organizationName, idLine: null, address: null, contact: [] };
   const dealer = PDF_LABELS[language].issuerId[issuer.dealerType] ?? PDF_LABELS[language].customerId;
@@ -181,6 +186,20 @@ function businessOf(input: StatementPdfInput): StatementPdfModel['business'] {
     idLine: issuer.vatId.trim() ? `${dealer} ${issuer.vatId.trim()}` : null,
     address: [issuer.address, issuer.city].map((v) => v?.trim()).filter(Boolean).join(', ') || null,
     contact: [issuer.phone, issuer.email, issuer.website].map((v) => v?.trim() ?? '').filter((v) => v !== ''),
+  };
+}
+
+function lookOf(input: StatementPdfInput): NonNullable<StatementPdfModel['look']> {
+  const { issuer, customer, language } = input;
+  const contactName = customer.contactName?.trim();
+  const country = customer.country?.trim();
+  return {
+    accent: ACCENTS[accentOf(issuer?.accent, issuer?.ink, issuer?.documentStyle ?? 'PROFESSIONAL')].main,
+    client: {
+      attn: contactName ? `${PDF_LABELS[language].attn}: ${contactName}` : null,
+      country: country ? countryName(country, language) : null,
+      contact: [customer.email, customer.phone].map((v) => v?.trim() ?? '').filter((v) => v !== ''),
+    },
   };
 }
 
@@ -200,6 +219,7 @@ export function statementViewModel(input: StatementPdfInput): StatementPdfModel 
     labels: l,
     business: businessOf(input),
     logo: input.logo ? Buffer.from(input.logo) : null,
+    look: input.lookV2 ? lookOf(input) : null,
     client: { name: input.customer.name, idLine: customerId ? `${PDF_LABELS[language].customerId} ${customerId}` : null, address: input.customer.address?.trim() || null },
     period: view.from === null && view.to === null ? `${l.allMovements} · ${longDate(last, language)}` : `${longDate(first, language)} – ${longDate(last, language)}`,
     currencyLine: l.currency(l.currencies[currency]),

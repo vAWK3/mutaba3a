@@ -20,8 +20,10 @@ async function setup(options: Parameters<typeof harness>[0] = {}) {
   return { h, p, bearer: agent.bearer };
 }
 
+/** MUT-2236 (ADR-708): an agent's expense waits To review, outside GET /v1/expenses; each is read by id (its drawer's read). */
 async function expensesOf(h: Harness, p: Person, profileId: string): Promise<Loose[]> {
-  return (await read(await h.app.request('/v1/expenses', { headers: as(p, profileId) }))).items;
+  const page = await h.store.expenses.list(profileId, { includeToReview: true }, { limit: 100, cursor: null });
+  return Promise.all(page.items.map(async (e) => read(await h.app.request(`/v1/expenses/${e.id}`, { headers: as(p, profileId) }))));
 }
 
 describe('add_expense: where it goes (AC1)', () => {

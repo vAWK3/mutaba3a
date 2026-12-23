@@ -85,7 +85,7 @@ describe('output VAT follows the tax event (MUT-2076)', () => {
 describe('a tax document with no Owed behind it (MUT-1278)', () => {
   const walkIn = async (w: Awaited<ReturnType<typeof world>>, documentDate = '2026-11-06') => {
     const money = await w.received({ occurredOn: documentDate });
-    return w.issue({ docType: 'TAX_INVOICE_RECEIPT', documentDate, customerId: undefined, fromEntry: { kind: 'received', id: money.id }, payment: pay(documentDate), lines: line('500.00') });
+    return w.issue({ docType: 'TAX_INVOICE_RECEIPT', documentDate, customerId: undefined, skipCustomer: true, fromEntry: { kind: 'received', id: money.id }, payment: pay(documentDate), lines: line('500.00') });
   };
 
   it('a no-client Received\'s tax invoice/receipt counts in output VAT on its date; the rows and the books band agree', async () => {

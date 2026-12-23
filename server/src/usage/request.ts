@@ -12,7 +12,7 @@ import { usageStampFor } from './plan-of.js';
 export function requestUsage(store: Pick<LedgerStore, 'billing' | 'memberships' | 'organizations' | 'integrations' | 'planLimits'>, c: Context<AppEnv>, organization: Organization): () => Promise<UsageStamp> {
   return async () => {
     const auth = c.get('auth');
-    const principal: DoorPrincipal = auth.kind === 'apiKey' ? { kind: 'apiKey' } : { kind: 'session', sessionKind: auth.session?.kind ?? null, delegated: auth.via !== null };
+    const principal: DoorPrincipal = auth.kind === 'apiKey' ? { kind: 'apiKey' } : auth.device ? { kind: 'device' } : { kind: 'session', sessionKind: auth.session?.kind ?? null, delegated: auth.via !== null };
     const stamp = await usageStampFor(
       store,
       { organization, principal, actorUserId: auth.kind === 'session' ? auth.user.id : null, writerOfRecord: auth.kind === 'session' ? auth.writerOfRecord : null },

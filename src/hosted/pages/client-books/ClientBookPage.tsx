@@ -1,5 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react';
-import { DateField } from '../../../components/ui/DateField';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import { Button } from '../../../components/ui/Button';
@@ -43,22 +42,29 @@ import { ClientInvoices } from './ClientInvoices';
 import { ClientWithoutReceipt } from './ClientWithoutReceipt';
 import { ClientPayables } from './ClientPayables';
 import { ClientReceiptPane } from './ClientReceiptPane';
+import { LEDGER_FEATURE } from '../../data/ledgerFeature';
+import { PeriodFilter } from './PeriodFilter';
+import { useLedgerBooks, useRefetchLedger } from '../../data/ledgerQueries';
+import { LedgerSide, LedgerView } from '../ledger/LedgerView';
+import type { LedgerSource } from '../ledger/ledgerContext';
+import { ledgerPeriod, sourceOpener } from '../ledger/ledgerPeriod';
+import { useCanWriteEntries } from '../ledger/useCanWriteEntries';
+import { useLedgerNav } from '../ledger/useLedgerNav';
 import {
   DESK_PAGE,
   dayLabel,
+  firstDay,
+  lastDay,
   isEnded,
   monthOfDate,
   monthsBetween,
   periodLabel,
   periodOf,
   periodSearch,
-  presetPeriod,
   totalsOf,
   visibleRows,
   type ClientBookSearch,
-  type Month,
   type Period,
-  type Preset,
 } from './clientBooksRules';
 
 /**
@@ -129,8 +135,15 @@ function NoLongerShared({ client }: { client: AccountantClientWithStats | null }
 function ClientBook({ client, search, setSearch, onGone }: { client: AccountantClientWithStats; search: ClientBookSearch; setSearch: (next: ClientBookSearch) => void; onGone: () => void }) {
   const { t, language } = useLanguage();
   const [current] = useState(() => monthOfDate(new Date()));
-  const period = periodOf(search, current);
   const profileId = client.profileId;
+  // MUT-1288: the books, where the server names them to this accountant and answers for this client.
+  const ledgerOn = useMe().user.features.includes(LEDGER_FEATURE);
+  const ledgerDoor = useMemo(() => ({ kind: 'client' as const, profileId }), [profileId]);
+  const hasLedger = useLedgerBooks(ledgerDoor, ledgerOn).isSuccess;
+  const showLedger = hasLedger && search.view === 'ledger';
+  const refetchLedger = useRefetchLedger(ledgerDoor);
+  const ledgerNav = useLedgerNav();
+  const vatPeriods = useClientVatPeriods();
   // MUT-1728: `canWrite` is published only while ACCOUNTANT_WRITE is on; absent keeps today's read-only book exactly.
   const office = client.canWrite !== undefined;
   const writes = canWriteClient(client);
@@ -141,11 +154,16 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
   const [travel] = useState<BookTravel>(takeBookTravel);
   const refresh = useRefreshClientBook(profileId);
   // MUT-1323: the client's latest ended VAT period whose detailed VAT report the desk offers (null: not offered).
-  const vatOffer = useClientVatPeriods().data?.items.find((item) => item.profileId === profileId)?.vatDetailed ?? null;
+  const vatOffer = vatPeriods.data?.items.find((item) => item.profileId === profileId)?.vatDetailed ?? null;
+  // MUT-1288: the books open on the last ended VAT period until a period is chosen; the rest of the book on this month.
+  const periodChosen = Boolean(search.preset || search.from || search.to);
+  const period = showLedger && !periodChosen ? ledgerPeriod(vatOffer, current) : periodOf(search, current);
+  const canWriteEntries = useCanWriteEntries(ledgerDoor, writes, showLedger);
   const [drawer, setDrawer] = useState<{ mode: 'create' } | { mode: 'edit'; id: string } | null>(null);
   const closeDrawer = () => {
     setDrawer(null);
     refresh();
+    if (showLedger) void refetchLedger();
   };
   // MUT-1777: income and customers on the client's own profile, through the drawers the owner's pages use.
   const clientProfile = useMemo(() => clientBookProfile(client), [client]);
@@ -153,6 +171,7 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
   const closeIncome = () => {
     setIncomeDrawer(null);
     refresh();
+    if (showLedger) void refetchLedger();
   };
   const [customerDrawer, setCustomerDrawer] = useState<{ mode: 'create' } | { mode: 'edit'; customer: Customer } | null>(null);
   const [flashedCustomer, setFlashedCustomer] = useState<string | null>(null);
@@ -206,8 +225,13 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
   const openExpense = (row: EntryRow) => row.kind === 'expense' && row.receiptRef && setDrawer({ mode: 'edit', id: row.receiptRef });
   // MUT-1777: a received row opens its payment in the income drawers.
   const openWritable = (row: EntryRow) => (row.kind === 'expense' ? openExpense(row) : row.incomeId ? setIncomeDrawer({ payment: row.incomeId }) : undefined);
+  // MUT-1288: the record behind a journal entry opens where it always does; a read-only grant has only the receipt pane.
+  const openSource = ({ type, id }: LedgerSource) =>
+    writes ? sourceOpener(type, id, (expenseId) => setDrawer({ mode: 'edit', id: expenseId }), setIncomeDrawer) : type === 'expense' ? () => update({ entry: id }) : null;
   const flashIds = useMemo(() => rows.flatMap((entry) => (entry.kind === 'expense' ? [entry.expense.id] : [entry.income.id])), [rows]);
   const flashed = useSavedFlashRows('hosted-client-book', flashIds, { isLoading: entries.isPending, isFetching: entries.isFetching });
+
+  const ledgerDays = { from: firstDay(period.from), to: lastDay(period.to), label: periodLabel(period.from, period.to, language) };
 
   return (
     <div className="hp-desk hp-client-book" data-travel={String(travel)}>
@@ -245,6 +269,10 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
       <div className="hp-client-book-body">
         <aside className="hp-client-book-side" aria-label={t('hosted.clientBooks.filters.label')}>
           <PeriodFilter period={period} current={current} onChange={setPeriod} />
+          {showLedger ? (
+            <LedgerSide door={ledgerDoor} period={ledgerDays} />
+          ) : (
+            <>
           {!gallery && <TypeFilter search={search} onChange={(patch) => update({ ...patch, entry: undefined })} />}
           <section className="hp-client-book-totals" aria-label={t('hosted.clientBooks.totals.label', { period: periodLabel(period.from, period.to, language) })}>
             {totals.isPending ? (
@@ -278,12 +306,19 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
             vatDetailed={vatOffer ? { label: periodLabel(vatOffer.from, vatOffer.to, language), mint: (asOf) => api.periodDownloadTicket(profileId, { type: 'vat-detailed', from: vatOffer.from, to: vatOffer.to, lang: language, asOf }) } : null}
             onDownloaded={(file) => void trackPortal('period_downloaded', { place: 'client_books', file: file === 'vat-detailed' ? 'vat_detailed' : file, months: file === 'vat-detailed' && vatOffer ? monthsBetween(vatOffer.from, vatOffer.to) : monthsBetween(period.from, period.to) })}
           />
+            </>
+          )}
         </aside>
 
         <section className="hp-client-book-main">
           {office && (
             <div className="hp-book-toolbar" data-testid="client-book-toolbar">
-              {writes && !showCustomers && (
+              {canWriteEntries && (
+                <Button size="sm" onClick={() => ledgerNav.setSearch({ newEntry: true }, 'push')} data-testid="ledger-new-entry">
+                  {t('hosted.ledgerBooks.newEntry')}
+                </Button>
+              )}
+              {writes && !showCustomers && !showLedger && (
                 <>
                   <Button size="sm" onClick={() => setDrawer({ mode: 'create' })} data-testid="client-book-record">
                     {t('hosted.expenses.record')}
@@ -300,16 +335,30 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
               )}
             </div>
           )}
-          {(hasInvoices || hasPayroll || writes) && (
-            <SegmentedControl<'entries' | 'invoices' | 'payroll' | 'customers'>
+          {(hasInvoices || hasPayroll || writes || hasLedger) && (
+            <SegmentedControl<'entries' | 'invoices' | 'payroll' | 'customers' | 'ledger'>
               ariaLabel={t('hosted.clientBooks.views.label')}
-              value={showCustomers ? 'customers' : showPayroll ? 'payroll' : showInvoices ? 'invoices' : 'entries'}
+              value={showLedger ? 'ledger' : showCustomers ? 'customers' : showPayroll ? 'payroll' : showInvoices ? 'invoices' : 'entries'}
               onChange={(view) => update({ view: view === 'entries' ? undefined : view, entry: undefined, invoice: undefined, employee: undefined })}
-              options={(['entries', ...(hasInvoices ? (['invoices'] as const) : []), ...(hasPayroll ? (['payroll'] as const) : []), ...(writes ? (['customers'] as const) : [])] as const).map((value) => ({ value, label: t(`hosted.clientBooks.views.${value}`) }))}
+              options={(['entries', ...(hasInvoices ? (['invoices'] as const) : []), ...(hasPayroll ? (['payroll'] as const) : []), ...(writes ? (['customers'] as const) : []), ...(hasLedger ? (['ledger'] as const) : [])] as const).map((value) => ({ value, label: t(`hosted.clientBooks.views.${value}`) }))}
             />
           )}
-          {!showPayroll && !showInvoices && !showCustomers && !gallery && <LayoutControl gallery={false} onChange={setLayout} />}
-          {showCustomers ? (
+          {!showPayroll && !showInvoices && !showCustomers && !showLedger && !gallery && <LayoutControl gallery={false} onChange={setLayout} />}
+          {showLedger ? (
+            !periodChosen && vatPeriods.isPending ? (
+              <Skeleton rows={8} />
+            ) : (
+              <LedgerView
+                door={ledgerDoor}
+                period={ledgerDays}
+                writes={writes}
+                openSource={openSource}
+                covered={drawer !== null || incomeDrawer !== null || search.entry !== undefined}
+                path={`/client-books/${profileId}`}
+                keep={{ view: 'ledger', ...(periodChosen ? (periodSearch(period) as Record<string, string>) : {}) }}
+              />
+            )
+          ) : showCustomers ? (
             <ClientBookCustomers profileId={profileId} onOpen={(customer) => setCustomerDrawer({ mode: 'edit', customer })} flashedId={flashedCustomer} />
           ) : showPayroll ? (
             <ClientPayroll
@@ -423,30 +472,6 @@ function withoutPeriod(search: ClientBookSearch): ClientBookSearch {
   delete rest.from;
   delete rest.to;
   return rest;
-}
-
-function PeriodFilter({ period, current, onChange }: { period: Period; current: Month; onChange: (next: Period) => void }) {
-  const { t } = useLanguage();
-  const ids = useId();
-  return (
-    <fieldset className="hp-client-book-filter">
-      <legend>{t('hosted.clientBooks.filters.period')}</legend>
-      <SegmentedControl<Preset>
-        ariaLabel={t('hosted.clientBooks.filters.period')}
-        value={period.preset}
-        onChange={(preset) => onChange(preset === 'custom' ? { ...period, preset } : presetPeriod(preset, current))}
-        options={(['month', 'quarter', 'year', 'custom'] as const).map((value) => ({ value, label: t(`hosted.clientBooks.filters.${value}`) }))}
-      />
-      {period.preset === 'custom' && (
-        <div className="hp-client-book-months">
-          <label htmlFor={`${ids}-from`}>{t('hosted.clientBooks.filters.fromMonth')}</label>
-          <DateField id={`${ids}-from`} mode="month" max={current} value={period.from} onValueChange={(next) => next && onChange({ ...period, from: next })} />
-          <label htmlFor={`${ids}-to`}>{t('hosted.clientBooks.filters.toMonth')}</label>
-          <DateField id={`${ids}-to`} mode="month" max={current} value={period.to} onValueChange={(next) => next && onChange({ ...period, to: next })} />
-        </div>
-      )}
-    </fieldset>
-  );
 }
 
 /** Expenses ☑ Income ☑ (at least one stays on), Only with a receipt ☐. */

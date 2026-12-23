@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { ApiError, type IssuerDetails } from '../../../api/client';
 import { HostedLanguageProvider, PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
+import { usePortalUsage } from '../../../analytics/portalAnalytics';
 import { DefaultsStep, DetailsStep, LOGO_MAX_BYTES, LogoStep, NumberingStep, TaxAuthorityStep } from '../InvoicingSteps';
 import { MeProvider } from '../../../session/me';
 import { me as meOf } from '../../../__tests__/harness';
@@ -602,5 +603,86 @@ describe('contact details step (MUT-1964)', () => {
     wrap(<DetailsStep profileId="p1" issuer={null} setup={withIdentity(DONE_IDENTITY)} onPreview={() => undefined} onDone={() => undefined} />);
     expect(screen.getByLabelText('VAT file or company number')).toBeInTheDocument();
     expect(screen.queryByTestId('setup-identity')).toBeNull();
+  });
+});
+
+/** MUT-2415 (contract 2.245.0): the connection's events. The browser leaving and coming back is one attempt. */
+describe('the Tax Authority events (MUT-2415)', () => {
+  const NONE = { state: 'none', connectedAt: null, until: null, environment: null, plan: { allowed: true, nextPlan: null } };
+  const CONNECTED = { ...NONE, state: 'connected', connectedAt: new Date().toISOString(), until: new Date(Date.now() + 60 * 86_400_000).toISOString(), environment: 'sandbox' };
+  const step = () => wrap(<TaxAuthorityStep profileId="p1" onDone={() => undefined} />);
+  const sent = (event: string) => (trackPortal.mock.calls as unknown[][]).filter((call) => call[0] === event).map((call) => call[1]);
+  const assign = vi.fn();
+  const realLocation = window.location;
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    assign.mockClear();
+    usePortalUsage.setState({ choice: 'on', owner: 'u1', ask: false });
+  });
+  afterEach(() => {
+    usePortalUsage.setState({ choice: null, owner: null, ask: false });
+    Object.defineProperty(window, 'location', { configurable: true, value: realLocation });
+    window.history.replaceState(null, '', '/');
+  });
+
+  const leave = async () => {
+    Object.defineProperty(window, 'location', { configurable: true, value: { ...realLocation, search: '', assign } });
+    api.taxStatus.mockResolvedValue(NONE);
+    step();
+    await userEvent.setup().click(await screen.findByTestId('tax-authority-connect'));
+  };
+  const comeBack = (outcome: string) => {
+    cleanup();
+    Object.defineProperty(window, 'location', { configurable: true, value: realLocation });
+    window.history.replaceState(null, '', `/p/p1/you/invoicing?taxAuthority=${outcome}`);
+    step();
+  };
+
+  it('counts Connect with place setup, before leaving', async () => {
+    api.taxConnect.mockResolvedValue({ authorizeUrl: 'https://tax.example/authorize' });
+    await leave();
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://tax.example/authorize'));
+    expect(sent('tax_authority_connect_started')).toEqual([{ place: 'setup' }]);
+  });
+
+  it('counts nothing when Connect is refused', async () => {
+    api.taxConnect.mockRejectedValue(new ApiError(500, 'INTERNAL', 'no'));
+    await leave();
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(trackPortal).not.toHaveBeenCalled();
+  });
+
+  it.each(['connected', 'refused', 'failed', 'plan'])('counts the return %s once, not again on a reload', async (outcome) => {
+    api.taxConnect.mockResolvedValue({ authorizeUrl: 'https://tax.example/authorize' });
+    await leave();
+    await waitFor(() => expect(assign).toHaveBeenCalled());
+    comeBack(outcome);
+    await waitFor(() => expect(sent('tax_authority_connect_finished')).toEqual([{ outcome }]));
+    comeBack(outcome);
+    await screen.findByTestId('tax-authority-step');
+    expect(sent('tax_authority_connect_finished')).toEqual([{ outcome }]);
+  });
+
+  it('counts no return from an address nobody left for, or an unknown value', async () => {
+    api.taxStatus.mockResolvedValue(NONE);
+    comeBack('connected');
+    await screen.findByTestId('tax-authority-steps');
+    api.taxConnect.mockResolvedValue({ authorizeUrl: 'https://tax.example/authorize' });
+    cleanup();
+    await leave();
+    await waitFor(() => expect(assign).toHaveBeenCalled());
+    comeBack('nonsense');
+    await screen.findByTestId('tax-authority-steps');
+    expect(sent('tax_authority_connect_finished')).toEqual([]);
+  });
+
+  it('counts a disconnect once the server confirms it', async () => {
+    api.taxStatus.mockResolvedValue(CONNECTED);
+    api.taxDisconnect.mockResolvedValueOnce(undefined);
+    step();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Disconnect' }));
+    await waitFor(() => expect(sent('tax_authority_disconnected')).toEqual([{}]));
   });
 });

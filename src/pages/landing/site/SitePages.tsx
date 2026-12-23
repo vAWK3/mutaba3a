@@ -10,6 +10,7 @@ import { HelpNotFound } from '../help/HelpArticlePage';
 import { HelpLayout, helpHref } from '../help/HelpLayout';
 import { useHelpLanguage } from '../help/HelpShell';
 import './site.css';
+import { AnswersSection } from './AnswerBlock';
 import { AppCta } from './AppCta';
 import type { SiteKind } from './appCtaLogic';
 import { DueDateCalculator, VatCalculator } from './Calculators';
@@ -60,9 +61,9 @@ function Row({ href, name, line, tag }: { href: string; name: string; line?: str
   );
 }
 
-function Frame({ path, kind, page, children }: { path: string; kind: SiteKind; page: 'index' | 'explainer'; children: ReactNode }) {
+function Frame({ path, kind, page, tool, children }: { path: string; kind: Exclude<SiteKind, 'home'>; page: 'index' | 'explainer'; tool?: 'vat' | 'due_date'; children: ReactNode }) {
   return (
-    <HelpLayout languages={HELP_LANGUAGES} pathFor={(other) => helpHref(path, other)} analytics={{ page }} site={kind}>
+    <HelpLayout languages={HELP_LANGUAGES} pathFor={(other) => helpHref(path, other)} analytics={{ page }} site={kind} {...(tool ? { tool } : {})}>
       {children}
     </HelpLayout>
   );
@@ -83,6 +84,7 @@ export function ToolsIndexPage() {
           <Row key={slug} href={helpHref(`/tools/${slug}`, language)} name={toolCopy(slug, language).title} line={toolCopy(slug, language).line} />
         ))}
       </ul>
+      <AnswersSection path="/tools" />
     </Frame>
   );
 }
@@ -117,7 +119,7 @@ function Tool({ slug, language }: { slug: ToolSlug; language: HelpLanguage }) {
   const others = TOOL_SLUGS.filter((each) => each !== slug);
   const feature = liveFeatures().find((each) => each.slug === 'issue-documents');
   return (
-    <Frame path={`/tools/${slug}`} kind="tool" page="explainer">
+    <Frame path={`/tools/${slug}`} kind="tool" page="explainer" tool={TOOL_EVENT_NAME[slug]}>
       <Crumbs section={copy.index} path="/tools" page={tool.title} />
       <article className="site-article">
         <h1 id="site-calc-title" className="help-title">
@@ -125,8 +127,9 @@ function Tool({ slug, language }: { slug: ToolSlug; language: HelpLanguage }) {
         </h1>
         <p className="help-lead">{tool.line}</p>
         <ToolBody slug={slug} />
-        <AppCta kind="tool" placement="tool_result" />
+        <AppCta kind="tool" placement="tool_result" tool={TOOL_EVENT_NAME[slug]} />
         <HowItCounts slug={slug} />
+        <AnswersSection path={`/tools/${slug}`} />
         <aside className="site-related" aria-labelledby="site-related-title">
           <h2 id="site-related-title">{SITE_COPY[language].features.related}</h2>
           <ul className="site-list">
@@ -157,6 +160,7 @@ export function FeaturesIndexPage() {
           <Row key={feature.slug} href={helpHref(`/features/${feature.slug}`, language)} name={t(feature.title, language)} line={t(feature.line, language)} />
         ))}
       </ul>
+      <AnswersSection path="/features" />
     </Frame>
   );
 }
@@ -187,6 +191,7 @@ function Feature({ feature, language }: { feature: (typeof FEATURES)[number]; la
           ))}
         </ol>
         <p className="site-note">{copy.worksOn}</p>
+        <AnswersSection path={`/features/${feature.slug}`} />
         {helpHere && (
           <aside className="site-related" aria-labelledby="site-related-title">
             <h2 id="site-related-title">{copy.related}</h2>

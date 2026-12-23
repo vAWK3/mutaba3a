@@ -26,7 +26,7 @@ const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 
 /** MUT-42: a hosted profile's expenses — sessions only, never a key. */
 /** MUT-717: the four expense reads Malafat's key makes too, on its connected firm (the handlers check that). */
-const EXPENSE_KEY_READS = ['GET /v1/expenses', 'GET /v1/expenses/{expenseId}', 'GET /v1/expenses/{expenseId}/receipts/{receiptId}/download', 'GET /v1/summaries/expenses'];
+const EXPENSE_KEY_READS = ['GET /v1/entitlements', 'GET /v1/expenses', 'GET /v1/expenses/{expenseId}', 'GET /v1/expenses/{expenseId}/receipts/{receiptId}/download', 'GET /v1/summaries/expenses'];
 
 const EXPENSE_OPERATIONS = [
   'GET /v1/expenses',
@@ -77,6 +77,7 @@ const EXPENSE_OPERATIONS = [
   // MUT-1143: the original email behind a receipt from email.
   'GET /v1/receipts/{receiptId}/original-email',
   'PATCH /v1/receipts/{receiptId}/suggestion',
+  'POST /v1/receipts/draft-fill',
   // MUT-1421: what kind of document a To-review receipt is.
   'PATCH /v1/receipts/{receiptId}',
   'POST /v1/receipts/{receiptId}/approve',
@@ -138,7 +139,7 @@ const BANK_STATEMENT_OPERATIONS = ['POST /v1/bank-statements/reads', 'GET /v1/ba
   // MUT-1795 (ADR-635): the VAT at risk on Needs receipt.
   'GET /v1/expenses/vat-at-risk', 'POST /v1/expenses/vat-at-risk/later', 'DELETE /v1/expenses/vat-at-risk/later',
   // MUT-1651 (ADR-497): the month's "No receipt", its undo, and the Without receipt / Without document buckets.
-  'POST /v1/expenses/needs-receipt/waive-month', 'POST /v1/expenses/needs-receipt/unwaive', 'GET /v1/expenses/without-receipt', 'GET /v1/income/without-document',
+  'POST /v1/expenses/needs-receipt/waive-month', 'POST /v1/expenses/needs-receipt/unwaive', 'GET /v1/expenses/without-receipt', 'GET /v1/income/amounts', 'GET /v1/income/without-document',
   // MUT-1060 (ADR-432): the books check reads the person's own expenses and receipts: sessions only, never an API key.
   'POST /v1/books-check/runs', 'GET /v1/books-check/latest', 'GET /v1/books-check/counts',
   // MUT-1061: an upload batch's summary.
@@ -245,6 +246,8 @@ const ISSUING_OPERATIONS = [
   'GET /v1/issuing/settings',
   'PUT /v1/issuing/starting-numbers/{docType}',
   'GET /v1/issuing/gaps',
+  // MUT-1274: the day close (Z), its X and the closes.
+  'GET /v1/issuing/day-closes/current', 'POST /v1/issuing/day-closes', 'GET /v1/issuing/day-closes', 'GET /v1/issuing/day-closes/{id}',
   // MUT-569: the uniform file.
   'GET /v1/issuing/uniform-file',
   // MUT-1321: sending the uniform files to the Tax Authority.
@@ -290,6 +293,7 @@ const ISSUING_OPERATIONS = [
   // MUT-1435: send to a customer by email.
   'POST /v1/issued-documents/send-batch',
   'POST /v1/issued-documents/zip-ticket',
+  'POST /v1/period-downloads/documents-job',
   'POST /v1/issued-documents/{documentId}/send',
   'POST /v1/issued-documents/preview/pdf',
   // MUT-1615: the letterhead picker's preview PDF (a person's session; DOCUMENT_LOOK_V2).
@@ -299,6 +303,9 @@ const ISSUING_OPERATIONS = [
   // MUT-660: documents due, Issue all and the not-for-invoice marks.
   'GET /v1/documents-due',
   'GET /v1/documents-due/count',
+  // MUT-1751: what the profile has switched on.
+  'GET /v1/entitlements',
+  'GET /v1/period-downloads/documents-job',
   // MUT-2008 (ADR-657): repeat schedules, beside documents due.
   'POST /v1/repeat-schedules', 'GET /v1/repeat-schedules', 'GET /v1/repeat-schedules/{scheduleId}', 'PATCH /v1/repeat-schedules/{scheduleId}', 'POST /v1/repeat-schedules/{scheduleId}/pause', 'POST /v1/repeat-schedules/{scheduleId}/resume', 'POST /v1/repeat-schedules/{scheduleId}/end', 'POST /v1/repeat-schedules/{scheduleId}/skip', 'GET /v1/repeat-schedules/{scheduleId}/issue-start', 'GET /v1/issued-documents/{documentId}/repeat',
   // MUT-2007 (ADR-649): saved items, per profile (SAVED_ITEMS).
@@ -307,6 +314,12 @@ const ISSUING_OPERATIONS = [
   'POST /v1/customers/{customerId}/reminders/draft', 'POST /v1/customers/{customerId}/reminders', 'GET /v1/customers/{customerId}/reminders', 'POST /v1/customer-reminders/{reminderId}/undo',
   // MUT-2274: ways to pay, the business's and a customer's (HOW_TO_PAY or the owner's grant).
   'GET /v1/pay-methods', 'PUT /v1/pay-methods', 'GET /v1/customers/{customerId}/pay-methods', 'PUT /v1/customers/{customerId}/pay-methods', 'DELETE /v1/customers/{customerId}/pay-methods',
+  // MUT-2322 (COLLECTIONS): the policy, the list, a customer's collections, a sequence's changes and logged contacts.
+  'GET /v1/collections/policy', 'PUT /v1/collections/policy', 'GET /v1/collections', 'GET /v1/customers/{customerId}/collections', 'PUT /v1/customers/{customerId}/collections/level', 'POST /v1/customers/{customerId}/collections/{currency}/start', 'POST /v1/customers/{customerId}/collections/{currency}/pause', 'POST /v1/customers/{customerId}/collections/{currency}/resume', 'POST /v1/customers/{customerId}/collections/{currency}/stop', 'POST /v1/customers/{customerId}/contact-attempts',
+  // MUT-2323: the collection file: act, dismiss and its evidence.
+  'POST /v1/customers/{customerId}/collections/{currency}/case/act', 'POST /v1/customers/{customerId}/collections/{currency}/case/dismiss', 'POST /v1/customers/{customerId}/collections/{currency}/case/evidence/upload', 'POST /v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}/complete', 'DELETE /v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}', 'GET /v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}/file',
+  // MUT-2333: the collection file as one ZIP and the printed letter.
+  'POST /v1/customers/{customerId}/collections/{currency}/case-file', 'GET /v1/customers/{customerId}/collections/{currency}/letter',
   'POST /v1/documents-due/issue',
   'POST /v1/documents-due/not-for-invoice',
   // MUT-661: a payment and its document in one step.
@@ -385,6 +398,8 @@ const ACCOUNTANT_OPERATIONS = [
   'POST /v1/accountant/customers/{userId}/link',
   'PUT /v1/accountant/customers/{userId}/email',
   'PUT /v1/accountant/customers/{userId}/trial',
+  // MUT-2375: what the customer told the accountant about marketing email, until they claim the account.
+  'PUT /v1/accountant/customers/{userId}/marketing-email',
   // MUT-766: the activation Checkout for an unclaimed customer.
   'POST /v1/accountant/customers/{userId}/checkout-session',
   // MUT-782 (ADR-343): VAT periods. The client's Done and read, and the accountant's two writes under /v1/clients.
@@ -452,12 +467,17 @@ const ACCOUNTANT_OPERATIONS = [
   // MUT-2043 (ADR-630): the phone's business Home and its Remind mark.
   'GET /v1/profiles/{profileId}/home',
   'POST /v1/profiles/{profileId}/home/reminded',
+  // MUT-2341: put a Home item away until tomorrow, and undo it.
+  'POST /v1/profiles/{profileId}/home/dismissals',
+  'DELETE /v1/profiles/{profileId}/home/dismissals/{item}',
   // MUT-2083 (ADR-631): the bell's list and read mark.
   'GET /v1/me/notifications',
   'POST /v1/me/notifications/{id}/read',
   'GET /v1/me/prompts',
   'GET /v1/me/prompts/next',
   'POST /v1/me/prompts/{key}/answer',
+  // MUT-2381: the marketing-email ask after a self-service sign-up.
+  'POST /v1/me/marketing-email-ask',
   'POST /v1/profiles/{profileId}/prompts/{key}/answer',
   'GET /v1/me/reminders',
   'PUT /v1/me/reminders',
@@ -530,6 +550,8 @@ const ACCOUNTANT_OPERATIONS = [
   // MUT-994: the desk's month status and MUT-997's ID match (accountant only).
   'GET /v1/clients/payroll/month-status',
   'POST /v1/clients/{profileId}/payroll/match-ids',
+  // MUT-1176: the owner's door to partner devices (session-only, the profile named in the path).
+  'POST /v1/profiles/{profileId}/devices', 'GET /v1/profiles/{profileId}/devices', 'DELETE /v1/profiles/{profileId}/devices/{deviceId}',
   // MUT-1406 (ADR-474): a business profile's tax identity, the owner's door (session-only, the profile named in the path).
   'GET /v1/profiles/{profileId}/tax-identity',
   'PUT /v1/profiles/{profileId}/tax-identity',
@@ -666,6 +688,7 @@ const OPERATOR_OPERATIONS = [
   'GET /v1/operator/usage/overview',
   'GET /v1/operator/usage/people',
   'GET /v1/operator/accounts/{userId}/usage',
+  'GET /v1/operator/acquisition/summary',
   'GET /v1/operator/usage/routes',
   'GET /v1/operator/usage/export.csv',
   // MUT-580: the partner program on an account (referral, link, rotation, override).
@@ -689,6 +712,8 @@ const OPERATOR_OPERATIONS = [
   // MUT-1230: one person's learned moments profile, read-only.
   'GET /v1/operator/moments/person',
   // MUT-1233: the monthly product news (draft, approve, send).
+  // MUT-2052: what campaign mail did.
+  'GET /v1/operator/mail',
   'GET /v1/operator/product-news',
   'PUT /v1/operator/product-news/{month}',
   'POST /v1/operator/product-news/{month}/approve',
@@ -718,6 +743,8 @@ const OPERATOR_OPERATIONS = [
 
 /** MUT-593 (ADR-254): You › Connected apps, from the portal or the phone; never a delegated token. */
 const CONNECTED_APP_OPERATIONS = ['GET /v1/me/connected-apps', 'DELETE /v1/me/connected-apps/{grantId}'];
+/** BAR-85: team changes confirmed on the Barmajiyat page; a person's own session only. */
+const TEAM_CONFIRM_OPERATIONS = ['POST /v1/team/confirm/start', 'POST /v1/team/confirm/complete', 'POST /v1/team/changes'];
 /** MUT-1158: the person's own switch for connecting an AI (portal and phone sessions; never an API key or an agent). */
 const AGENT_SWITCH_OPERATIONS = ['PUT /v1/me/agent-access'];
 /** MUT-596: who is on the selected profile, read-only (a Malafat firm's seats); a person's, never a key's. */
@@ -752,6 +779,7 @@ const NEVER_DELEGATED_PREFIXES = [
   '/v1/me/password',
   '/v1/me/closure',
   '/v1/me/connected-apps',
+  '/v1/team',
   '/v1/me/passkey-prompt',
   '/v1/me/terms-acceptance',
   '/v1/me/malafat-suggestions',
@@ -778,8 +806,21 @@ const NEVER_DELEGATED_PREFIXES = [
   '/v1/clients',
 ];
 
+/** MUT-1280: the books' chart and mappings, on a named client (the accountant) and on the selected profile (a Bookkeeper). */
+const LEDGER_OPERATIONS = ['/v1/clients/{profileId}/ledger', '/v1/ledger'].flatMap((base) => [
+  `GET ${base}/held-events`, `GET ${base}/years`, `POST ${base}/years/{year}/close`, `POST ${base}/years/{year}/reopen`, `GET ${base}/books`, `GET ${base}/books/preview`, `POST ${base}/books`, `GET ${base}/accounts`, `POST ${base}/accounts`, `PATCH ${base}/accounts/{accountId}`,
+  `DELETE ${base}/accounts/{accountId}`, `POST ${base}/accounts/{accountId}/archive`, `GET ${base}/mappings`, `PUT ${base}/mappings/{kind}/{key}`,
+  // MUT-1281: the journal.
+  `GET ${base}/entries`, `GET ${base}/entries/{entryId}`,
+  // MUT-1286: hand-written entries.
+  `POST ${base}/entries`, `POST ${base}/entries/{entryId}/reversal`,
+  // MUT-1287: the reports.
+  `GET ${base}/reports/trial-balance`, `GET ${base}/reports/account-card`, `GET ${base}/reports/profit-and-loss`, `GET ${base}/reports/balance-sheet`,
+]);
 /** The portal's read surface (hosted-portal.md §5–§6), the two identity routes, and the expense operations. */
+
 const SESSION_OPERATIONS = [
+  ...LEDGER_OPERATIONS,
   ...AGENT_CONSENT_OPERATIONS,
   ...AGENT_SWITCH_OPERATIONS,
   ...OPERATOR_OPERATIONS,
@@ -802,6 +843,7 @@ const SESSION_OPERATIONS = [
   ...ENTRIES_OPERATIONS,
   ...RECORDS_EXPORT_OPERATIONS,
   ...CONNECTED_APP_OPERATIONS,
+  ...TEAM_CONFIRM_OPERATIONS,
   'DELETE /v1/sessions/current',
   'GET /v1/agreements',
   'GET /v1/agreements/{agreementId}',
@@ -914,6 +956,8 @@ const SESSION_OPERATIONS = [
   // MUT-483: a period's billed, received and credited.
   'GET /v1/summaries/period',
   'GET /v1/summaries/projects/{projectId}',
+  // MUT-1322: withholding tax per client (summaries:read, as the period).
+  'GET /v1/summaries/withholding',
   'GET /v1/vat-rates',
   // MUT-65: a session may now create a customer or a project on its own personal profile.
   'POST /v1/customers',
@@ -959,6 +1003,8 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
   'POST /v1/invitations/check', 'POST /v1/invitations/redeem',
   // MUT-1098: an owner invite's check, decline and signup (the token in the body).
   'POST /v1/owner-invites/check', 'POST /v1/owner-invites/decline', 'POST /v1/owner-invites/signup',
+  // MUT-1176: a partner device's pairing code (the code in the body is the credential).
+  'POST /v1/issuing-device/pair',
   // MUT-1240: the signed-out Ask for help (Turnstile and an ip limit).
   'POST /v1/support/public',
   // MUT-560: a share link's visitor has no account; the token and the viewer token travel in the body.
@@ -975,12 +1021,16 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
   'GET /v1/list-exports/stream', 'POST /v1/list-exports/stream',
   // MUT-2274: the statement page's beacon, through the same guards (the token in the body).
   'POST /v1/statement-links/pay-event',
+  // BAR-38: Sign in with Barmajiyat Identity; the person is not signed in yet.
+  'POST /v1/auth/identity', 'POST /v1/auth/identity/link', 'POST /v1/auth/identity/link/code', 'POST /v1/auth/identity/signup', 'POST /v1/auth/identity/passkey-ceremony',
   // MUT-595: Sign in with Malafat; the person is not signed in yet.
   'GET /v1/auth/malafat/office', 'GET /v1/auth/malafat/start', 'GET /v1/auth/malafat/callback', 'POST /v1/auth/malafat/exchange', 'POST /v1/auth/malafat/link', 'POST /v1/auth/malafat/link/two-factor', 'POST /v1/auth/malafat/consent',
   // MUT-535 (D8): the monthly summary's opt-out page; the signed token in the body is its credential and it changes one switch.
   'POST /v1/mail-preferences/monthly-summary',
   // ADR-279: promotional mail's opt-out page, and a mail client's one-click unsubscribe (its own one-mail token).
-  'POST /v1/mail-preferences/offers', 'POST /v1/mail-preferences/unsubscribe', 'POST /v1/mail-preferences/category',
+  'POST /v1/mail-preferences/offers', 'POST /v1/mail-preferences/unsubscribe', 'POST /v1/mail-preferences/category', 'POST /v1/mail-preferences/marketing-off',
+  // MUT-2052: where a campaign mail's link leads; the signed token in the path, the answer is a portal path.
+  'POST /v1/mail-links/{token}',
   // MUT-580: whether a /join code opens; answers {valid} only.
   'GET /v1/join/{code}',
   // MUT-1065: whether the partner terms are in force (the website's /partner-terms reads it).
@@ -1059,12 +1109,20 @@ beforeAll(async () => {
     // MUT-1072/1073: receipts by email on, so its routes answer their auth refusals rather than the dark-launch 404.
     emailReceipts: { on: true, allPaid: true },
     malafatDelegation: true,
+    // MUT-1176: and partner devices (ISSUING_DEVICES), whose routes otherwise answer 404 first.
+    partnerApps: true,
+    issuingDevices: { on: true },
+    // MUT-1751: and the entitlements read (ENTITLEMENTS_API).
+    entitlementsApi: true,
+    // BAR-85: team changes confirmed on the Barmajiyat page, so their doors answer their auth refusals.
+    teamConfirm: {} as never,
     // MUT-560: and share links (SHARE_LINKS).
     shareLinks: true,
     // MUT-1098: and owner invites (OWNER_INVITES), whose routes otherwise answer 404 first.
     ownerInvites: true,
     // MUT-314: and period downloads (PERIOD_DOWNLOADS).
     periodDownloads: true,
+    documentsZipJob: true,
     // MUT-791: and bank statements (BANK_STATEMENTS), which mount only with a reader and a bucket.
     attachments: new MemoryAttachmentStorage(),
     receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } },
@@ -1232,9 +1290,12 @@ describe('authenticate() enforces each declaration', () => {
     expect(wrong).toEqual([]);
   });
 
+  /** MUT-1280: ledger routes refuse a key as LEDGER_ACCOUNTANT_ONLY (routes-general-ledger.test.ts), not by kind. */
+  const LEDGER_KEY = /\/ledger\//;
+
   it('an API key is refused on every session-only operation', async () => {
-    const sessionOnly = operations.filter((o) => accepts(o, 'session') && !accepts(o, 'apiKey'));
-    expect(sessionOnly.map((o) => o.key).sort()).toEqual([...AGENT_CONSENT_OPERATIONS, ...AGENT_SWITCH_OPERATIONS, ...OPERATOR_OPERATIONS, ...IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...INCOME_INVOICE_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...MEMBER_OPERATIONS, ...FIRM_BOOKS_OPERATIONS, ...PROJECT_PERSON_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
+    const sessionOnly = operations.filter((o) => accepts(o, 'session') && !accepts(o, 'apiKey') && !LEDGER_KEY.test(o.key));
+    expect(sessionOnly.map((o) => o.key).sort()).toEqual([...AGENT_CONSENT_OPERATIONS, ...AGENT_SWITCH_OPERATIONS, ...OPERATOR_OPERATIONS, ...IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...INCOME_INVOICE_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...TEAM_CONFIRM_OPERATIONS, ...MEMBER_OPERATIONS, ...FIRM_BOOKS_OPERATIONS, ...PROJECT_PERSON_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
     for (const op of sessionOnly) {
       const res = await request(op, { authorization: `Bearer ${fullKey}` });
       expect(res.status, op.key).toBe(403);
@@ -1243,8 +1304,8 @@ describe('authenticate() enforces each declaration', () => {
   });
 
   it('an API key is refused on every device-session-only operation (MUT-64)', async () => {
-    const deviceOnly = operations.filter((o) => accepts(o, 'deviceSession') && !accepts(o, 'apiKey'));
-    expect(deviceOnly.map((o) => o.key).sort()).toEqual([...DEVICE_IDENTITY_OPERATIONS, ...AGENT_SWITCH_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...INCOME_INVOICE_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...MEMBER_OPERATIONS, ...FIRM_BOOKS_OPERATIONS, ...PROJECT_PERSON_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
+    const deviceOnly = operations.filter((o) => accepts(o, 'deviceSession') && !accepts(o, 'apiKey') && !LEDGER_KEY.test(o.key));
+    expect(deviceOnly.map((o) => o.key).sort()).toEqual([...DEVICE_IDENTITY_OPERATIONS, ...AGENT_SWITCH_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...INCOME_INVOICE_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...TEAM_CONFIRM_OPERATIONS, ...MEMBER_OPERATIONS, ...FIRM_BOOKS_OPERATIONS, ...PROJECT_PERSON_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
     for (const op of deviceOnly) {
       const res = await request(op, { authorization: `Bearer ${fullKey}` });
       expect(res.status, op.key).toBe(403);

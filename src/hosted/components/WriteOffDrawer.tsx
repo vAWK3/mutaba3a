@@ -17,6 +17,8 @@ import { Drawer } from './Drawer';
 import { Empty, QueryView, Skeleton } from './QueryView';
 import { SettleFooter } from './SettleFields';
 import { useToast } from './Toast';
+import { ClosedMonthNotice } from './ClosedMonthNotice';
+import { closedMonthOf } from '../data/closeRules';
 
 /**
  * MUT-1662 (option B, wireframe): Won't be paid, the screen behind the owed item drawer's action. The customer, "To write
@@ -66,6 +68,7 @@ function WriteOffForm({ profile, receivable, onDone }: { profile: HostedProfile;
   const [date, setDate] = useState(today);
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [closedMonth, setClosedMonth] = useState<string | null>(null);
   const client = customers.data?.get(receivable.customerId)?.name;
   const money = (value: string) => isolateAmount(formatDecimal(value, receivable.currency, language));
   const paid = !isZeroDecimal(receivable.paid);
@@ -75,6 +78,7 @@ function WriteOffForm({ profile, receivable, onDone }: { profile: HostedProfile;
     if (write.isPending) return;
     if (!date || date > today) return setError(t('hosted.income.errors.dateFuture'));
     setError(null);
+    setClosedMonth(null);
     try {
       const body = { receivableId: receivable.id, date, reason, idempotencyKey: attempt.keyFor({ date, reason }) };
       const result = await write.mutateAsync(body);
@@ -88,7 +92,9 @@ function WriteOffForm({ profile, receivable, onDone }: { profile: HostedProfile;
         },
       });
       onDone();
-    } catch {
+    } catch (failure) {
+      const closed = closedMonthOf(failure);
+      if (closed) return setClosedMonth(closed);
       setError(t('hosted.writeOff.failed'));
     }
   };
@@ -122,6 +128,7 @@ function WriteOffForm({ profile, receivable, onDone }: { profile: HostedProfile;
         </Badge>
       )}
       {error && <p className="form-error" role="alert">{error}</p>}
+      {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile} />}
     </form>
   );
 }

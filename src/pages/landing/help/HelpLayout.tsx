@@ -1,5 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import type { ReactNode } from 'react';
+import type { SiteTool } from '../../../lib/analytics/siteAcquisition';
 import '../LandingPage.css';
 import './help.css';
 import { Wordmark } from '../../../components/brand/Wordmark';
@@ -24,9 +25,9 @@ const BAR_MARK_SIZE = 32;
 /** A help path (`/help`, `/help/<slug>`) in `language`. */
 export const helpHref = (path: string, language: HelpLanguage) => localizedPath(path, language);
 
-/** The landing and legal pages are Arabic and English only: a Hebrew reader goes to the Hebrew help centre (ux.md 14). */
+/** The home in the page's own language, Hebrew included since MUT-2262 (ADR-695), so every page links back to its own language's home (MUT-2264). */
 function homeHref(language: HelpLanguage): string {
-  return language === 'he' ? helpHref('/help', 'he') : localizedPath('/', language);
+  return localizedPath('/', language);
 }
 
 const siteLanguage = (language: HelpLanguage): 'ar' | 'en' => (language === 'en' ? 'en' : 'ar');
@@ -36,10 +37,11 @@ const siteLanguage = (language: HelpLanguage): 'ar' | 'en' => (language === 'en'
  * account on the landing's form, as the landing's own header does. The portal has no Hebrew yet (MUT-686), so a Hebrew
  * page opens its Arabic signup.
  */
-function SignupButton() {
+function SignupButton({ site, tool }: { site?: 'tool' | 'feature' | 'blog' | undefined; tool?: SiteTool | undefined }) {
   const language = useHelpLanguage();
   const copy = HELP_COPY[language];
-  const { signupUrl } = useLandingDoors(siteLanguage(language));
+  // MUT-2266: the link says which page brought the person, in the page's own language (Hebrew too).
+  const { signupUrl } = useLandingDoors(siteLanguage(language), { from: site ?? 'help', lang: language, ...(tool ? { tool } : {}) });
   if (signupUrl) {
     return (
       <a href={signupUrl} target="_blank" rel="noopener noreferrer" className="landing-header-cta help-cta" data-part="help-cta" data-cta="signup" data-visible="true">
@@ -107,6 +109,8 @@ interface HelpLayoutProps {
   analytics: { page: HelpPageKind; cluster?: HelpCluster };
   /** MUT-2248: set on a tools, features or blog page, so its calls to action count with `from` = that kind. */
   site?: 'tool' | 'feature' | 'blog';
+  /** MUT-2266: on a calculator's page, which one (the sign-up link carries it). */
+  tool?: SiteTool;
   children: ReactNode;
 }
 
@@ -123,7 +127,7 @@ function sectionLinks(language: HelpLanguage): Array<{ path: string; label: stri
   ];
 }
 
-export function HelpLayout({ languages, pathFor, analytics, site, children }: HelpLayoutProps) {
+export function HelpLayout({ languages, pathFor, analytics, site, tool, children }: HelpLayoutProps) {
   const language = useHelpLanguage();
   const copy = HELP_COPY[language];
   const portalUrl = hostedPortalUrl();
@@ -157,7 +161,7 @@ export function HelpLayout({ languages, pathFor, analytics, site, children }: He
               </a>
             )}
             <LanguageSwitch languages={languages} pathFor={pathFor} />
-            <SignupButton />
+            <SignupButton site={site} tool={tool} />
           </div>
         </div>
       </header>

@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient, ProductNewsIssue } from '@prisma/client';
-import type { ProductNewsIssueRecord, ProductNewsRepository, UserLocale } from './ports.js';
-import { mailPrefsOf } from './ports.js';
+import { MARKETING_EMAIL_ID, marketingMailAllowed } from '../consent/marketing-email.js';
+import type { ConsentSource } from '../consent/rules.js';
+import { mailPrefsOf, type GuidePerson, type ProductNewsIssueRecord, type ProductNewsRepository, type UserLocale } from './ports.js';
 
 /**
  * MUT-1233: the monthly product-news issues on Postgres. Every state change is one conditional statement
@@ -22,6 +23,41 @@ function toRecord(row: ProductNewsIssue): ProductNewsIssueRecord {
     updatedAt: row.updatedAt,
   };
 }
+
+/** MUT-2318, MUT-2375: whether a person's stored marketing_email answer lets marketing mail out. */
+function marketingAllowed(person: { passwordHash: string | null; consentAnswers: ReadonlyArray<{ choice: string; source: string }> }): boolean {
+  const [row] = person.consentAnswers;
+  const answer = row ? { choice: row.choice === 'YES' ? ('yes' as const) : ('no' as const), source: row.source as ConsentSource } : null;
+  return marketingMailAllowed(answer, person.passwordHash !== null);
+}
+
+/** MUT-2053: what the weekly guide reads of a person. */
+const GUIDE_PERSON = {
+  id: true,
+  email: true,
+  locale: true,
+  createdAt: true,
+  lastSignInAt: true,
+  closeRequestedAt: true,
+  accountantProvisioningEnabledAt: true,
+  mailPrefs: true,
+  passwordHash: true,
+  sessions: { take: 1, select: { id: true } },
+  accountantGrants: { take: 1, select: { id: true } },
+  consentAnswers: { where: { consentId: MARKETING_EMAIL_ID }, select: { choice: true, source: true } },
+} satisfies Prisma.UserSelect;
+
+const toGuidePerson = (p: Prisma.UserGetPayload<{ select: typeof GUIDE_PERSON }>): GuidePerson => ({
+  userId: p.id,
+  email: p.email,
+  locale: p.locale as UserLocale,
+  createdAt: p.createdAt,
+  signedIn: p.lastSignInAt !== null || p.sessions.length > 0,
+  closing: p.closeRequestedAt !== null,
+  accountant: p.accountantGrants.length > 0 || p.accountantProvisioningEnabledAt !== null,
+  marketing: marketingAllowed(p),
+  optedOut: mailPrefsOf(p.mailPrefs).weeklyGuide === 'OFF',
+});
 
 export function prismaProductNews(db: () => PrismaClient): ProductNewsRepository {
   const read = async (month: string) => {
@@ -82,11 +118,21 @@ export function prismaProductNews(db: () => PrismaClient): ProductNewsRepository
       const rows = await db().user.findMany({
         // The mail is for owners: an accountant (an accepted grant, ended or not, or an approved provisioner) has their own news.
         where: { status: 'ACTIVE', closeRequestedAt: null, accountantGrants: { none: {} }, accountantProvisioningEnabledAt: null, ...(after ? { id: { gt: after } } : {}) },
-        select: { id: true, email: true, locale: true, mailPrefs: true },
+        // MUT-2318 (ADR-724): Product news goes only to a yes to marketing_email; no answer is off.
+        // MUT-2375 (ADR-728): a yes their provisioner recorded waits until the account is claimed (has a password).
+        select: { id: true, email: true, locale: true, passwordHash: true, consentAnswers: { where: { consentId: MARKETING_EMAIL_ID }, select: { choice: true, source: true } } },
         orderBy: { id: 'asc' },
         take: limit,
       });
-      return rows.map((p) => ({ userId: p.id, email: p.email, locale: p.locale as UserLocale, optedOut: mailPrefsOf(p.mailPrefs).productNews === 'OFF' }));
+      return rows.map((p) => ({ userId: p.id, email: p.email, locale: p.locale as UserLocale, optedOut: !marketingAllowed(p) }));
+    },
+
+    guidePeople: async ({ after, limit }) =>
+      (await db().user.findMany({ where: { status: 'ACTIVE', ...(after ? { id: { gt: after } } : {}) }, select: GUIDE_PERSON, orderBy: { id: 'asc' }, take: limit })).map(toGuidePerson),
+
+    guidePersonOf: async (userId) => {
+      const person = await db().user.findFirst({ where: { id: userId, status: 'ACTIVE' }, select: GUIDE_PERSON });
+      return person ? toGuidePerson(person) : null;
     },
   };
 }

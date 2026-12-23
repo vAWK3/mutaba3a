@@ -90,7 +90,7 @@ describe('the website hydrates its server render', () => {
     vi.restoreAllMocks();
   });
 
-  it.each(['/', '/en/', '/privacy', '/en/terms', '/partner-terms', '/help', '/tools', '/tools/vat-calculator', '/en/tools/payment-due-date', '/he/blog', '/he/features'])('%s hydrates without a mismatch', async (pathname) => {
+  it.each(['/', '/en/', '/he/', '/privacy', '/en/terms', '/partner-terms', '/help', '/tools', '/tools/vat-calculator', '/en/tools/payment-due-date', '/he/blog', '/he/features'])('%s hydrates without a mismatch', async (pathname) => {
     container.innerHTML = renderWebsitePage(pathname);
     expect(container.querySelectorAll('h1')).toHaveLength(1);
     const prerendered = container.firstElementChild;

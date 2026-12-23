@@ -38,7 +38,7 @@ async function showForm(routes: Record<string, Handler> = open(), mode: 'pass' |
 async function ask(view: Awaited<ReturnType<typeof showForm>>, address: string) {
   await view.user.clear(view.email);
   await view.user.type(view.email, address);
-  await view.user.click(screen.getByRole('button', { name: 'Continue' }));
+  await view.user.click(screen.getByRole('button', { name: 'Next' }));
 }
 
 describe('/signup open', () => {
@@ -102,7 +102,7 @@ describe('/signup open', () => {
     await ask(view, 'rana@studio.example');
     expect(await screen.findByRole('alert')).toHaveTextContent("The check didn't pass. Try again.");
     expect(view.email).toHaveValue('rana@studio.example');
-    await view.user.click(screen.getByRole('button', { name: 'Continue' }));
+    await view.user.click(screen.getByRole('button', { name: 'Next' }));
     await screen.findByRole('heading', { name: 'Check your email' });
     const tokens = view.api.calls.filter((c) => c.url.pathname === '/v1/signups').map((c) => (c.body as { turnstileToken: string }).turnstileToken);
     expect(tokens).toEqual(['token-1', 'token-2']);
@@ -114,7 +114,7 @@ describe('/signup open', () => {
     await ask(view, 'rana@studio.example');
     expect(await screen.findByRole('alert')).toHaveTextContent('Please wait a minute before asking again.');
     wait = 3 * 3600;
-    await view.user.click(screen.getByRole('button', { name: 'Continue' }));
+    await view.user.click(screen.getByRole('button', { name: 'Next' }));
     expect(await screen.findByText("You've asked several times today. Try again in 3 hours.")).toBeInTheDocument();
     expect(view.email).toHaveValue('rana@studio.example');
   });
@@ -150,7 +150,7 @@ describe('/signup open', () => {
     await ask(view, 'rana@studio.example');
     expect(screen.getByRole('button', { name: "Checking that you're a person…" })).toBeDisabled();
     await act(async () => void view.turnstile.last()!['error-callback']('600010'));
-    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
     expect(screen.getByText(/The check that you're a person couldn't run/)).toBeInTheDocument();
     expect(view.api.count(SIGNUP)).toBe(0);
   });

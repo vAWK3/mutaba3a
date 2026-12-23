@@ -14,6 +14,11 @@ paths:
   - src/hosted/pages/brand/brandRules.ts
   - src/hosted/pages/brand/brand.css
   - src/hosted/data/businessBrandQueries.ts
+  - src/hosted/pages/brand/PageLayoutDrawer.tsx
+  - src/hosted/pages/brand/pageLayout.ts
+  - src/hosted/pages/brand/pageLayout.css
+  - src/hosted/pages/invoicing/LetterheadPreview.tsx
+  - src/hosted/components/PdfPages.tsx
 features:
   - id: brand-edit
     title: An owner changes the phone and the footer; the letterhead and the next document show them
@@ -41,3 +46,53 @@ features:
     expect:
       - Identity carries the "Something is missing" dot, the other tabs none, and "Next: Logo" shows above the tabs
       - The dot is gone from Identity
+  - id: page-layout-edit
+    title: An owner sets the page and font in the drawer and saves it
+    tier: secondary
+    tickets: [MUT-2107]
+    steps:
+      - As the owner of a never-customised business, open Branding › Documents › Page and font
+      - Type Top 0.5 and press Enter
+      - Set Top 4.5, Text size 11 and Heading size Formal
+      - Set Line spacing 2.0, then 1.4
+      - Press Save
+    expect:
+      - The drawer shows Default values with IBM Plex selected and no Reset
+      - The field reads 0.9 and "From 0.9 to 5 cm" shows under it
+      - The preview is drawn again with the unsaved layout
+      - '"2 pages" shows at 2.0 and is gone at 1.4'
+      - The drawer closes, Saved shows, the row reads "A4 · IBM Plex 11 · Formal" and the PUT carries the layout with If-Match
+  - id: page-layout-reset
+    title: An owner resets the page and font, undoes it, and keeps a draft through a close
+    tier: secondary
+    tickets: [MUT-2107]
+    steps:
+      - As the owner of a customised business, open the drawer and press Reset
+      - Press Undo
+      - Open the drawer, change Text size and press the close button, then open it again
+      - Press Cancel and open it again
+    expect:
+      - The values go to the style's own, Reset is gone, "Back to default" shows with Undo and the row reads Default
+      - The row returns to its summary
+      - The changed value is kept and Save is enabled
+      - The saved value shows
+  - id: page-layout-readonly
+    title: A Bookkeeper reads the page and font and cannot change it
+    tier: secondary
+    tickets: [MUT-2107]
+    steps:
+      - As a Bookkeeper, open the Page and font row
+    expect:
+      - The values show as rows beside the preview, "Only an owner can edit" shows, and there is no Reset, Cancel or Save
+  - id: page-layout-conflict
+    title: A save that meets someone else's change keeps the draft
+    tier: secondary
+    tickets: [MUT-2107]
+    steps:
+      - As the owner, open the drawer and change Bottom to 3.0, then press Save (the server answers 409)
+      - Press Save mine
+      - Repeat the conflict and press Show saved
+    expect:
+      - '"Someone else saved changes just now." shows and Bottom is still 3'
+      - Saved shows and the row is updated
+      - The saved values show in the form

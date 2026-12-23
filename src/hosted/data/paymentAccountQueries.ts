@@ -11,6 +11,11 @@ export function usePaymentAccounts(profileId: string, enabled = true) {
   return useQuery({ queryKey: paymentAccountsKey(profileId), queryFn: () => api.paymentAccounts(profileId), select: (data) => data.items, enabled, staleTime: STALE_MS });
 }
 
+/** MUT-2252: the settings section's list, removed accounts included (the server lists them only on request). The key sits under `paymentAccountsKey`, so every write refreshes it. */
+export function useAllPaymentAccounts(profileId: string) {
+  return useQuery({ queryKey: [...paymentAccountsKey(profileId), 'with-removed'], queryFn: () => api.paymentAccounts(profileId, { includeArchived: true }), select: (data) => data.items, staleTime: STALE_MS });
+}
+
 export function useCreatePaymentAccount(profileId: string) {
   const queryClient = useQueryClient();
   return useMutation({

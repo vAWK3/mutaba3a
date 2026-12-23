@@ -1,0 +1,97 @@
+app: portal
+area: general-ledger
+title: The accountant's general ledger (MUT-1288, epic MUT-1277)
+tier: secondary
+# In-memory API: qa/support/ledgerApi.ts through ClientBooksApi's `extend`, with `features: ['general_ledger']`.
+# Who may read or write, balance, idempotency and the figures themselves are server tests.
+paths:
+  - src/hosted/pages/ledger/**
+  - src/hosted/data/ledgerQueries.ts
+  - src/hosted/data/ledgerFeature.ts
+  - src/hosted/pages/client-books/PeriodFilter.tsx
+features:
+  - id: trial-balance
+    title: "The trial balance opens first, follows the basis, and names its period"
+    tier: secondary
+    tickets: [MUT-1288]
+    steps:
+      - "Open a client’s book and press Ledger"
+      - "Press Cash"
+      - "Open Profit and loss, then Balance sheet"
+    expect:
+      - "The trial balance shows with equal totals and no difference"
+      - "Each report shows its own totals"
+  - id: drill-down
+    title: "A figure drills to its account, its entry and back, one level at a time"
+    tier: secondary
+    tickets: [MUT-1288]
+    steps:
+      - "Press an account"
+      - "Press a line of its card"
+      - "Press the browser’s Back twice"
+    expect:
+      - "The entry names the record behind it"
+      - "Back shows the card, then the trial balance"
+  - id: manual-entry
+    title: "A balanced journal entry posts and can be reversed"
+    tier: secondary
+    tickets: [MUT-1288]
+    steps:
+      - "Press New journal entry and fill one side"
+      - "Fill the other side and press Post"
+      - "Open it, press Reverse and confirm"
+    expect:
+      - "Post is off until the difference is zero"
+      - "The entry is in the journal, and its reversal names it"
+  - id: manual-entry-refused
+    title: "An entry in a closed month is refused at the date, and nothing typed is lost"
+    tier: secondary
+    tickets: [MUT-1288]
+    steps:
+      - "Pick a control account"
+      - "Fill a balanced entry in a closed month and press Post"
+      - "Close the drawer and open it again"
+    expect:
+      - "The control account says it posts from the records only"
+      - "The month is named as closed"
+      - "What was typed is still there"
+  - id: mapping
+    title: "A category is mapped with Undo, and a held event posts once its part has an account"
+    tier: secondary
+    tickets: [MUT-1288]
+    steps:
+      - "Open Chart of accounts and give a category an account"
+      - "Press Undo"
+      - "Press Map on a held event and give its part an account"
+    expect:
+      - "Undo puts the default account back"
+      - "Nothing is held any more"
+  - id: owner-absent
+    title: "Without the ledger the book has no Ledger, by its switch or its address"
+    tier: secondary
+    tickets: [MUT-1288]
+    steps:
+      - "Open the ledger’s address without the feature"
+    expect:
+      - "The book’s entries show, and the switch has no Ledger"
+  - id: year-close
+    title: "A year closes after its result is shown, and reopens with a reason"
+    tier: secondary
+    tickets: [MUT-1288]
+    steps:
+      - "Press Close, then the year"
+      - "Confirm"
+      - "Press Reopen and give a reason"
+    expect:
+      - "The amount going to retained earnings shows before the confirm"
+      - "The year is closed, then open again"
+  - id: open-books
+    title: "Books open after their counts, and the trial balance follows"
+    tier: secondary
+    tickets: [MUT-1288]
+    steps:
+      - "Press Open books"
+      - "Press it again"
+    expect:
+      - "The number of records and the first month show before anything is written"
+      - "Progress shows, then the trial balance"

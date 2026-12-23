@@ -8,6 +8,8 @@ import { loadPdfjs } from './pdf/loadPdfjs';
 const RESIZE_DEBOUNCE_MS = 150;
 const LAZY_MARGIN_PX = 800;
 const BYTES_GC_MS = 30 * 60 * 1000;
+/** MUT-2107: a blob the server counted pages for (`X-Page-Count`). */
+type CountedBlob = Blob & { pageCount?: number | null };
 const A4_RATIO = '210 / 297';
 
 type PageProps = { pdf: PDFDocumentProxy; index: number; width: number };
@@ -65,16 +67,60 @@ function PdfPage({ pdf, index, width }: PageProps) {
  * The bytes come from `fetchPdf` (the uncounted view copy) and stay in memory for the session. One focusable image
  * for assistive tech; a click, Enter or Space calls `onOpen` (the full-screen viewer).
  */
-export function PdfPages({ queryKey, fetchPdf, label, onOpen, keepPrevious = false, thumbnail = false }: { queryKey: readonly unknown[]; fetchPdf: (signal?: AbortSignal) => Promise<Blob>; label: string; onOpen?: () => void; keepPrevious?: boolean; thumbnail?: boolean }) {
+export function PdfPages({
+  queryKey,
+  fetchPdf,
+  label,
+  onOpen,
+  keepPrevious = false,
+  thumbnail = false,
+  staleDelayMs = 0,
+  onPageCount,
+  messages,
+}: {
+  queryKey: readonly unknown[];
+  fetchPdf: (signal?: AbortSignal) => Promise<CountedBlob>;
+  label: string;
+  onOpen?: () => void;
+  keepPrevious?: boolean;
+  thumbnail?: boolean;
+  /** MUT-2107: the previous page dims only once the next has taken this long (the loader delay), not at once. */
+  staleDelayMs?: number;
+  /** MUT-2107: the server's page count for the bytes on screen, when it gave one. */
+  onPageCount?: (pages: number | null) => void;
+  /** MUT-2107: the failure words of the surface that draws it (keys); the default is the document's. */
+  messages?: { failed: string; retry: string };
+}) {
   const t = useT();
   // MUT-1615: `fetchPdf` gets the query's signal, so a superseded request is cancelled; `keepPrevious` keeps the last page
   // (dimmed) until the next is ready, so a change never blanks it; `thumbnail` is a picture only (no focus, no click).
-  const bytes = useQuery({ queryKey: ['pdf-view', ...queryKey], queryFn: async ({ signal }) => (await fetchPdf(signal)).arrayBuffer(), staleTime: Infinity, gcTime: BYTES_GC_MS, retry: false, ...(keepPrevious ? { placeholderData: keepPreviousData } : {}) });
+  const bytes = useQuery({ queryKey: ['pdf-view', ...queryKey], queryFn: async ({ signal }) => {
+      const blob = await fetchPdf(signal);
+      return { buffer: await blob.arrayBuffer(), pages: blob.pageCount ?? null };
+    },
+    staleTime: Infinity, gcTime: BYTES_GC_MS, retry: false, ...(keepPrevious ? { placeholderData: keepPreviousData } : {}) });
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
+  const [dimmed, setDimmed] = useState(false);
   const [parseFailed, setParseFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [width, setWidth] = useState(0);
   const box = useRef<HTMLDivElement>(null);
+
+  const pages = bytes.data?.pages ?? null;
+  const placeholder = bytes.isPlaceholderData;
+  const [wasPlaceholder, setWasPlaceholder] = useState(placeholder);
+  if (wasPlaceholder !== placeholder) {
+    setWasPlaceholder(placeholder);
+    if (!placeholder) setDimmed(false);
+  }
+  useEffect(() => {
+    if (!placeholder || staleDelayMs <= 0) return;
+    const timer = setTimeout(() => setDimmed(true), staleDelayMs);
+    return () => clearTimeout(timer);
+  }, [placeholder, staleDelayMs]);
+  useEffect(() => {
+    if (bytes.data && !placeholder) onPageCount?.(pages);
+  }, [bytes.data, placeholder, pages, onPageCount]);
 
   useEffect(() => {
     if (!bytes.data) return;
@@ -83,7 +129,7 @@ export function PdfPages({ queryKey, fetchPdf, label, onOpen, keepPrevious = fal
     void loadPdfjs()
       .then((lib) => {
         if (gone) return null;
-        task = lib.getDocument({ data: new Uint8Array(bytes.data.slice(0)) });
+        task = lib.getDocument({ data: new Uint8Array(bytes.data.buffer.slice(0)) });
         return task.promise;
       })
       .then((d) => {
@@ -133,9 +179,9 @@ export function PdfPages({ queryKey, fetchPdf, label, onOpen, keepPrevious = fal
           <p className="hp-pdf-title">{label}</p>
         ) : (
           <>
-            <p role="alert">{t('hosted.pdfPages.failed')}</p>
+            <p role="alert">{t(messages?.failed ?? 'hosted.pdfPages.failed')}</p>
             <Button type="button" variant="secondary" onClick={() => void (parseFailed ? (setParseFailed(false), setAttempt((n) => n + 1)) : bytes.refetch())}>
-              {t('hosted.pdfPages.retry')}
+              {t(messages?.retry ?? 'hosted.pdfPages.retry')}
             </Button>
           </>
         )}
@@ -147,7 +193,7 @@ export function PdfPages({ queryKey, fetchPdf, label, onOpen, keepPrevious = fal
     <div
       ref={box}
       className="hp-pdf"
-      data-stale={bytes.isPlaceholderData || undefined}
+      data-stale={(placeholder && (staleDelayMs <= 0 || dimmed)) || undefined}
       {...(thumbnail ? { 'aria-hidden': true } : { role: 'img', tabIndex: 0, 'aria-label': label, onClick: onOpen, onKeyDown: onKey })}
     >
       {pdf ? (

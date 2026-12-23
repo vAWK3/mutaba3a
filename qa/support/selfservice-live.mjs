@@ -57,7 +57,7 @@ function storeLinkEnv() {
 const ORIGIN = `http://localhost:${API_PORT}`;
 const PG_CONTAINER = 'mutaba3a-test-pg';
 const DB_NAME = `mutaba3a_qa_selfservice_${process.pid}`;
-const DATABASE_URL = `postgresql://mutaba3a:mutaba3a@localhost:54329/${DB_NAME}`;
+const DATABASE_URL = process.env.QA_SELFSERVICE_DB_URL_BASE ? `${process.env.QA_SELFSERVICE_DB_URL_BASE}/${DB_NAME}` : `postgresql://mutaba3a:mutaba3a@localhost:54329/${DB_NAME}`;
 /**
  * MUT-1299: the API's Prisma pool, capped so two QA kits (this one and the phone's floor servers) share
  * mutaba3a-test-pg's connections. Prisma's default is about 23 here. Migrations keep the bare URL.
@@ -186,10 +186,16 @@ async function main() {
       ...storeLinkEnv(),
       // MUT-1233: the monthly product-news mail and the job token its job route needs (qa/support/selfService.ts QA_JOB_TOKEN).
       PRODUCT_NEWS_MAIL: 'true',
+      // MUT-2052: tagged links in campaign mail, and what they did (operator.spec.ts mail-measurement).
+      MAIL_LINK_TRACKING: 'true',
+      // MUT-2053: the weekly guide mail (weekly-guide.spec.ts); nobody is mailed until its order is approved in code (MUT-2055).
+      WEEKLY_GUIDE_MAIL: 'true',
       // MUT-1374 (ADR-476): the support desk's person routes, mail and sweep (the job token above).
       SUPPORT_DESK_ENABLED: 'true',
       MUTABA3A_JOB_TOKEN: 'qa-selfservice-job-token-0123456789abcdef',
       SELF_SIGNUP_ENABLED: 'true',
+      // MUT-2234: production.tfvars has DEVICE_SIGNUP_CAPTCHA on, which needs a secret; Cloudflare's always-pass test secret.
+      TURNSTILE_SECRET: '1x0000000000000000000000000000000AA',
       // MUT-1578 (ADR-488): the business's details on, so the business step is followed by the transfer question (flows press Later).
       BUSINESS_DETAILS: 'true',
       // MUT-1481: several payment lines on a receipt (issuing-api.spec.ts split-cash-card).
@@ -232,6 +238,9 @@ async function main() {
       // The portal's QA runs against this API and the phone's QA reuses it; every other flow keeps both off.
       ...(process.env.QA_MALAFAT_FIRM_ISSUING === 'true' ? { MALAFAT_FIRM_ISSUING: 'true', INVOICING_FOR_ALL: 'true' } : {}),
       // MUT-2139: Your categories after Your business, and the Get started row, only when asked: QA_CATEGORY_SETUP=true (CATEGORY_SETUP is on in the release; the other flows keep the old path).
+      // MUT-1391: what Claude sends for review (mcp.spec.ts send-for-review), only when asked: QA_AGENT_REVIEWS=true. It needs the OCR sidecar
+      // (statements), and it turns To review and statements on, which the other flows are not written for.
+      ...(process.env.QA_AGENT_REVIEWS === 'true' ? { BANK_STATEMENTS: 'true', REVIEW_INBOX: 'true', AGENT_REVIEWS: 'true' } : {}),
       ...(process.env.QA_CATEGORY_SETUP === 'true' ? { CATEGORY_SETUP: 'true' } : {}),
       // Switch rollout (Basel 2026-11-27, docs/operations/before-release.md): the production target, on here too.
       // INVOICING_FOR_ALL and ACCOUNTANT_PLAN stay off. TD-371: STARTER_PLAN and OPEN_SIGNUP are on, the flows that
@@ -294,7 +303,7 @@ async function main() {
   process.on('SIGTERM', () => stop());
 
   mkdirSync(path.dirname(STATE), { recursive: true });
-  writeFileSync(STATE, JSON.stringify({ origin: ORIGIN, adminToken: ADMIN_TOKEN, database: DB_NAME, container: PG_CONTAINER, operatorDigest: OPERATOR_DIGEST_ADDRESS, ocr: Boolean(ocr), receiptAi: Boolean(ocr) }, null, 2));
+  writeFileSync(STATE, JSON.stringify({ origin: ORIGIN, adminToken: ADMIN_TOKEN, database: DB_NAME, container: PG_CONTAINER, pepper: PEPPER, operatorDigest: OPERATOR_DIGEST_ADDRESS, ocr: Boolean(ocr), receiptAi: Boolean(ocr) }, null, 2));
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

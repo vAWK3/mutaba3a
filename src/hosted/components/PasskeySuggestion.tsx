@@ -1,6 +1,7 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui/Button';
+import { trackPasskeyOffer } from '../analytics/portalAnalytics';
 import { useT } from '../../lib/i18n/core';
 import { passkeySuggestionShows } from '../data/passkeyPrompt';
 import { useAnswerPasskeyPrompt } from '../data/passkeyPromptQueries';
@@ -42,6 +43,14 @@ function SuggestionCard() {
   const drawers = useAccountDrawers();
   const answer = useAnswerPasskeyPrompt();
   useMomentRendered('ask.passkey');
+  // BAR-77: counted once per card shown, also under StrictMode's double effect.
+  const shown = useRef(false);
+  const spent = useMe().user.passkeyPrompt?.notNowCount ?? 0;
+  useEffect(() => {
+    if (shown.current) return;
+    shown.current = true;
+    trackPasskeyOffer('passkey_offer_shown', spent);
+  }, [spent]);
   const [adding, setAdding] = useState(false);
   // Code review: once added, the card is done, even before /v1/me says so (no second ceremony on a slow refetch)
   const [added, setAdded] = useState(false);
@@ -57,6 +66,7 @@ function SuggestionCard() {
     switch (outcome.kind) {
       case 'added':
         setAdded(true);
+        trackPasskeyOffer('passkey_offer_accepted');
         void answerMoment('ask.passkey', 'accept');
         showToast(t('hosted.account.passkeys.added'), { tone: 'info' });
         await passkeysChanged(queryClient);
@@ -95,6 +105,7 @@ function SuggestionCard() {
             {t('hosted.passkeys.suggest.add')}
           </Button>
           <button type="button" className="hp-link-button" onClick={() => {
+              trackPasskeyOffer('passkey_offer_dismissed');
               void answerMoment('ask.passkey', 'later');
               answer.mutate('not-now');
             }} disabled={busy}>

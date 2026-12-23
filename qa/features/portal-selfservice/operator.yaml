@@ -571,7 +571,7 @@ features:
       - server/src/email/product-news.ts
       - server/src/repositories/prisma-product-news.ts
     steps:
-      - As the operator, open Operator › Product news and press New issue
+      - As the operator, with another account that said yes to marketing emails (Product news goes only to a yes), open Operator › Product news and press New issue
       - Write an Arabic and an English subject and text, mark Receipt scan and Save
       - Read the preview in Arabic, then English
       - Press Approve and confirm
@@ -579,9 +579,33 @@ features:
       - Open the mail the other account received, and press its Unsubscribe link
       - Press Send again
     expect:
-      - The issue reads Draft, and its Arabic subject starts with פרסומת and ends with the Levantine month and year
+      - The issue reads Draft, and its Arabic subject carries no advertisement label and ends with the Levantine month and year
       - The English preview shows the subject, the headline and the text as the mail will
       - Approve is available only once Arabic and English are written; the row then reads Approved with the operator's name
       - The row reads Sent with the count, and a Sent to line says how many
       - The mail carries the advertisement label, the sender line and an unsubscribe link, and the link asks first and turns Product news off
       - A second Send is a no-op (the issue has no Send button)
+  # MUT-2052 (epic MUT-2048): the QA API runs with MAIL_LINK_TRACKING on. The issue is stored approved for a month of its own and sent by the
+  # job route; the send is then set back five minutes, since an open in its first minute is taken for a link scanner's.
+  - id: mail-measurement
+    title: A campaign mail's link leads to its page and is counted once; Operator › Mail shows each campaign's counts
+    tickets: [MUT-2052]
+    paths:
+      - src/hosted/pages/operator/OperatorMail.tsx
+      - src/hosted/data/operatorMailQueries.ts
+      - src/hosted/pages/mail-link/MailLinkPage.tsx
+      - server/src/routes/mail-measurement.ts
+      - server/src/email/mail-links.ts
+      - server/src/email/mail-measurement.ts
+      - server/src/repositories/prisma-mail-measurement.ts
+      - server/src/repositories/memory-mail-measurement.ts
+    steps:
+      - As the operator, with another account that gets this month's product news and a weekly guide on record, open the news mail and press its link to Reports
+      - Open the same link again
+      - Open the link with its signature changed
+      - Open a link whose page is another website
+      - Open Operator › Mail
+    expect:
+      - The mail shows the plain address of Reports, and pressing it lands on Reports
+      - The changed link still lands on Reports; the link to another website lands on the start page of the portal
+      - Operator › Mail shows the product news with one person clicked, and the weekly guide with one sent and one who used the feature

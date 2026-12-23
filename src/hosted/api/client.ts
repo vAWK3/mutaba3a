@@ -52,12 +52,34 @@ export type ContactImportResult = Schemas['ContactImportResult'];
 export type ListExportRequest = Schemas['ListExportRequest'];
 export type ListExportStarted = Schemas['ListExportStarted'];
 export type ChequeAction = 'deposit' | 'undo-deposit' | 'clear' | 'undo-clear' | 'bounce' | 'undo-bounce' | 'return' | 'undo-return';
+/** MUT-2274/2277: ways to pay. */
+export type PayMethod = Schemas['PayMethod'];
+export type PayMethodList = Schemas['PayMethodList'];
+export type PayMethodInput = Schemas['PayMethodInput'];
+export type CustomerPayMethods = Schemas['CustomerPayMethods'];
+
 /** MUT-2006/2212 (epic MUT-2005): payment reminders to a customer. */
 export type ReminderDraft = Schemas['CustomerReminderDraft'];
 export type ReminderDraftRequest = Schemas['CustomerReminderDraftRequest'];
 export type ReminderRecordRequest = Schemas['CustomerReminderRecordRequest'];
 export type ReminderRecorded = Schemas['CustomerReminderRecorded'];
 export type ReminderHistory = Schemas['CustomerReminderHistory'];
+/** MUT-2322/2323/2333/2338 (epic MUT-2321): Collections. */
+export type CustomerCollections = Schemas['CustomerCollections'];
+export type CollectionCurrency = CustomerCollections['currencies'][number];
+export type CollectionSequence = NonNullable<Schemas['CollectionSequence']>;
+export type CollectionStage = Schemas['CollectionStage'];
+export type CollectionLevel = Schemas['CollectionLevel'];
+export type CollectionPolicy = Schemas['CollectionPolicy'];
+export type PutCollectionPolicyRequest = Schemas['PutCollectionPolicyRequest'];
+export type CollectionListItem = Schemas['CollectionListItem'];
+export type CollectionFile = Schemas['CollectionFile'];
+export type CollectionEvidence = Schemas['CollectionFileEvidence'];
+export type CollectionEvidenceKind = CollectionEvidence['kind'];
+export type PauseCollectionRequest = Schemas['PauseCollectionRequest'];
+export type ContactAttemptRequest = Schemas['ContactAttemptRequest'];
+export type HomeCard = Schemas['HomeCard'];
+export type HomeCollectionStep = Schemas['HomeCollectionStep'];
 /** MUT-980/981 (epic MUT-977): accountant messages. */
 export type MessageTemplate = Schemas['MessageTemplate'];
 export type MessageStarter = Schemas['MessageStarter'];
@@ -112,6 +134,35 @@ export interface PayrollDoor {
   kind: 'profile' | 'client';
   profileId: string;
 }
+/**
+ * MUT-1288 (epic MUT-1277, ADR-564 d7): which door a ledger call goes through: an accountant's client route, or the firm's
+ * Bookkeeper on the open profile. Owners have neither.
+ */
+export interface LedgerDoor {
+  kind: 'client' | 'profile';
+  profileId: string;
+}
+const ledgerPath = (door: LedgerDoor, path: string) => (door.kind === 'client' ? `/v1/clients/${encodeURIComponent(door.profileId)}/ledger${path}` : `/v1/ledger${path}`);
+/** The Bookkeeper's door reads the selected profile; the accountant's names the client in the path. */
+const ledgerOn = (door: LedgerDoor) => (door.kind === 'profile' ? { profileId: door.profileId } : {});
+export interface LedgerReportQuery extends Record<string, string | undefined> {
+  from: string;
+  to: string;
+  basis?: 'cash';
+}
+export type LedgerReportName = 'trial-balance' | 'account-card' | 'profit-and-loss' | 'balance-sheet';
+export type LedgerBooksState = Schemas['LedgerBooksState'];
+export type LedgerAccount = Schemas['LedgerAccount'];
+export type LedgerMapping = Schemas['LedgerMapping'];
+export type LedgerTrialBalance = Schemas['LedgerTrialBalance'];
+export type LedgerProfitAndLoss = Schemas['LedgerProfitAndLoss'];
+export type LedgerBalanceSheet = Schemas['LedgerBalanceSheet'];
+export type LedgerAccountCard = Schemas['LedgerAccountCard'];
+export type LedgerEntry = Schemas['LedgerEntry'];
+export type LedgerEntrySummary = Schemas['LedgerEntrySummary'];
+export type LedgerManualEntry = Schemas['LedgerManualEntry'];
+export type LedgerHeldEvent = Schemas['LedgerHeldEvent'];
+export type LedgerYears = Schemas['LedgerYears'];
 const payrollBase = (door: PayrollDoor) => `/v1/${door.kind === 'profile' ? 'profiles' : 'clients'}/${encodeURIComponent(door.profileId)}/payroll`;
 const employeePath = (door: PayrollDoor, employeeId: string) => `${payrollBase(door)}/employees/${encodeURIComponent(employeeId)}`;
 export interface PayrollFileBody {
@@ -221,6 +272,9 @@ export type IssuingSettingsPatch = Schemas['IssuingSettingsPatch'];
 export type DocumentTypeSetting = Schemas['DocumentTypeSetting'];
 export type IssuedDocument = Schemas['IssuedDocument'];
 export type IssuedDocumentPage = Schemas['IssuedDocumentPage'];
+export type IncomeAmountsPage = Schemas['IncomeAmounts'];
+export type IncomeAmountItem = Schemas['IncomeAmountItem'];
+export type UndocumentedAmount = Schemas['UndocumentedAmount'];
 /** MUT-1909 (epic MUT-1586): a document's log and its internal notes. */
 export type IssuedDocumentEvent = Schemas['IssuedDocumentEvent'];
 export type IssuedDocumentNote = Schemas['IssuedDocumentNote'];
@@ -318,6 +372,8 @@ export type CurrencySummary = Schemas['CurrencySummary'];
 export type CustomerSummaryRow = Schemas['CustomerSummaryRow'];
 export type CustomerSummary = Schemas['CustomerSummary'];
 export type ActivitySummary = Schemas['ActivitySummary'];
+/** MUT-1322 (ADR-705): withholding tax per client over a range. */
+export type WithholdingSummary = Schemas['WithholdingSummary'];
 export type ProjectSummary = Schemas['ProjectSummary'];
 export type ItemStatus = Schemas['ItemStatus'];
 export type CustomerSummaryStatus = Schemas['CustomerSummaryStatus'];
@@ -510,6 +566,8 @@ export type TwoFactorChallenge = OkJson<'/v1/me/two-factor/challenge', 'post'>;
 export type SelfServiceDoors = Schemas['SelfServiceDoors'];
 /** MUT-596: Sign in with Malafat's next step, or the person signed in. */
 export type MalafatSignInState = Schemas['MalafatSignInState'];
+/** BAR-38 (ADR-720): Sign in with Barmajiyat. */
+export type IdentityState = Schemas['IdentitySignInState'];
 export type MalafatConsentRequest = Schemas['MalafatConsentRequest'];
 /** MUT-596: Malafat acting for the person in one firm (You › Connected apps). */
 export type ConnectedApp = Schemas['ConnectedApp'];
@@ -608,6 +666,8 @@ export type OperatorMomentPerson = Schemas['OperatorMomentPerson'];
 export type OperatorMoment = Schemas['OperatorMoment'];
 export type OperatorMomentStats = Schemas['OperatorMomentStats'];
 export type ProductNewsList = Schemas['ProductNewsList'];
+/** MUT-2052: Operator › Mail. */
+export type OperatorMailList = Schemas['OperatorMailList'];
 export type ProductNewsIssue = Schemas['ProductNewsIssue'];
 export type ProductNewsRun = Schemas['ProductNewsRun'];
 export type ProductNewsDraft = Schemas['ProductNewsDraftRequest'];
@@ -659,6 +719,12 @@ export class ApiError extends Error {
     this.requestId = requestId;
     this.retryAfterSeconds = retryAfterSeconds;
   }
+}
+
+/** The one request field a refusal names, `details.field` (MUT-903). */
+export function apiErrorField(error: ApiError): string | undefined {
+  const details = error.details as { field?: unknown } | null;
+  return typeof details?.field === 'string' ? details.field : undefined;
 }
 
 /**
@@ -801,10 +867,11 @@ const CHANGE_PASSWORD_PATH = '/v1/me/password';
 // MUT-596: Sign in with Malafat (office, exchange, link, consent) is the server's: the page is signed out while it runs.
 // MUT-618: asking for an emailed sign-in code is the server's: the in-page backend has no mailer.
 // MUT-535: the monthly summary's opt-out page is the server's: it changes an account's mail, signed in here or not.
+// MUT-2052: where a campaign mail's link leads is the server's: it records the open, signed in here or not.
 // MUT-710: mailing a new second-step code is the server's: the page is signed out while it runs.
 // MUT-1384 (ADR-470 §8): a signed-out question goes to the server, never the in-page backend.
 // MUT-2214: a customer opens a quote link signed out; its view, accept and PDF are the server's, never the in-page backend's (release QA found the page "couldn't be opened").
-const ALWAYS_REMOTE = /^\/v1\/(upload-links|sessions|account-setup|self-service|signups|account-recovery|sign-in-codes|passkey-challenges|oauth|accountant-invites|invitations|share-links|business-paper-links|quote-links|form-101|join|auth\/malafat|mail-preferences|two-factor|receipt-email\/verify|support\/public)(\/|\?|$)/;
+const ALWAYS_REMOTE = /^\/v1\/(upload-links|sessions|account-setup|self-service|signups|account-recovery|sign-in-codes|passkey-challenges|oauth|accountant-invites|invitations|share-links|business-paper-links|quote-links|form-101|join|auth\/malafat|mail-preferences|mail-links|two-factor|receipt-email\/verify|support\/public)(\/|\?|$)/;
 /**
  * MUT-562: a share link's visitor routes answer 401 SHARE_VIEW_EXPIRED when the visitor's 8 hours end. That is the
  * link page's own PIN-again state, never the end of whoever is signed in on this browser.
@@ -1024,7 +1091,7 @@ export async function request<T>(method: Method, path: string, options: RequestO
 type Get<P extends keyof paths> = OkJson<P, 'get'>;
 
 /** One function per operation the portal uses (hosted-portal.md §6, §7.3). */
-export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd' | 'productNews';
+export type MailCategory = 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'pilotEnd' | 'productNews' | 'weeklyGuide';
 
 export const api = {
   me: (options: { signal?: AbortSignal } = {}) => request<Get<'/v1/me'>>('GET', '/v1/me', { signal: options.signal }),
@@ -1126,6 +1193,8 @@ export const api = {
   saveOperatorProductNews: (month: string, draft: ProductNewsDraft) => request<ProductNewsIssue>('PUT', `/v1/operator/product-news/${month}`, { body: draft }),
   approveOperatorProductNews: (month: string) => request<ProductNewsIssue>('POST', `/v1/operator/product-news/${month}/approve`),
   sendOperatorProductNews: (month: string) => request<ProductNewsRun>('POST', `/v1/operator/product-news/${month}/send`),
+  /** MUT-2052: what each campaign mail did (sent, bounced, clicked, converted, opted out). */
+  operatorMail: (signal?: AbortSignal) => request<OperatorMailList>('GET', '/v1/operator/mail', { signal }),
   operatorPilotEnding: (signal?: AbortSignal) => request<OperatorPilotEnding>('GET', '/v1/operator/pilot-ending', { signal }),
   operatorUsageRoutes: (signal?: AbortSignal) => request<OperatorUsageRoutes>('GET', '/v1/operator/usage/routes', { signal }),
   /** The CSV export (needs a fresh step-up): the file and its name. */
@@ -1139,9 +1208,9 @@ export const api = {
   operatorStepUp: (body: Schemas['PasskeySignInRequest']) => request<Schemas['OperatorStepUp']>('POST', '/v1/operator/step-up', { body }),
   /** MUT-434: the agent asking to connect, for the consent page (404 once answered or expired). */
   oauthRequest: (requestId: string, signal?: AbortSignal) => request<Schemas['OAuthAuthorizationRequest']>('GET', `/v1/oauth/requests/${encodeURIComponent(requestId)}`, { signal }),
-  /** MUT-434: allow or deny; either way the answer is where to send the browser (409 when already answered). */
-  decideOauthRequest: (requestId: string, decision: Schemas['OAuthDecisionRequest']['decision']) =>
-    request<Schemas['OAuthDecision']>('POST', `/v1/oauth/requests/${encodeURIComponent(requestId)}/decision`, { body: { decision } }),
+  /** MUT-434: allow or deny; either way the answer is where to send the browser (409 when already answered). MUT-2237: an approve may narrow `scopes` and carry `acknowledgeUnverified`. */
+  decideOauthRequest: (requestId: string, body: Schemas['OAuthDecisionRequest']) =>
+    request<Schemas['OAuthDecision']>('POST', `/v1/oauth/requests/${encodeURIComponent(requestId)}/decision`, { body }),
   /** MUT-434: connected agents and the MCP address (403 FEATURE_NOT_ENABLED without agent_access). */
   listOauthGrants: (signal?: AbortSignal) => request<Schemas['OAuthGrantList']>('GET', '/v1/oauth/grants', { signal }),
   /** MUT-434: the agent loses access on its next call. */
@@ -1168,6 +1237,13 @@ export const api = {
   /** MUT-596 (MUT-595): whether an address is a Malafat office (404 when not, or when Sign in with Malafat is off). */
   malafatOffice: (tenant: string, signal?: AbortSignal) => request<Schemas['MalafatOffice']>('GET', '/v1/auth/malafat/office', { query: { tenant }, signal }),
   /** MUT-596: the result code Malafat's return carries in the fragment; single use. A signed_in answer sets the session cookie. */
+  /** BAR-38: the Barmajiyat page's ID token for an MTB3A session: signed_in, or needs_link with what the link screens show. */
+  /** BAR-77: a passkey sign-in that did not finish, for analytics (enums only). 204. */
+  passkeyCeremony: (report: Schemas['PasskeyCeremonyReport']) => request<void>('POST', '/v1/auth/identity/passkey-ceremony', { body: report }),
+  identitySignIn: (idToken: string) => request<IdentityState>('POST', '/v1/auth/identity', { body: { idToken, client: 'web' } }),
+  identityLink: (body: { idToken: string; email: string; password?: string; code?: string }) => request<IdentityState>('POST', '/v1/auth/identity/link', { body: { ...body, client: 'web' } }),
+  identityLinkCode: (idToken: string, email: string) => request<{ sent: true; resendAfterSeconds: number }>('POST', '/v1/auth/identity/link/code', { body: { idToken, email, client: 'web' } }),
+  identitySignup: (body: Omit<Schemas['IdentitySignupRequest'], 'client'>) => request<IdentityState>('POST', '/v1/auth/identity/signup', { body: { ...body, client: 'web' } }),
   malafatExchange: (result: string) => request<MalafatSignInState>('POST', '/v1/auth/malafat/exchange', { body: { result } }),
   /** MUT-596: prove the MTB3A account that has the email, with its password or a passkey assertion. */
   malafatLink: (body: Schemas['MalafatLinkRequest']) => request<MalafatSignInState>('POST', '/v1/auth/malafat/link', { body }),
@@ -1203,6 +1279,20 @@ export const api = {
   /** MUT-580: whether a partner's /join code opens a link now (public; never names the partner). */
   joinCode: (code: string, signal?: AbortSignal) => request<Schemas['JoinCodeCheck']>('GET', `/v1/join/${encodeURIComponent(code)}`, { signal }),
   signup: (body: SignupRequest, signal?: AbortSignal) => request<Schemas['SelfServiceAccepted']>('POST', '/v1/signups', { body, signal }),
+  /**
+   * MUT-2319 (ADR-724): the terms version the sign-up boxes name. No signed-out route says it, so this asks POST /v1/signups
+   * with a version that cannot be current: the server checks `consent` before the bot check, mails nothing, and answers
+   * 409 TERMS_VERSION_STALE naming `details.current`. Null when it cannot be learnt (the caller then waits for a real 409).
+   */
+  currentTermsVersion: async (signal?: AbortSignal): Promise<string | null> => {
+    try {
+      await api.signup({ email: 'terms-probe@example.com', turnstileToken: 'terms-probe', consent: { termsVersion: '1970-01-01', marketingEmail: false } }, signal);
+    } catch (error) {
+      const current = error instanceof ApiError && error.code === 'TERMS_VERSION_STALE' ? (error.details as { current?: unknown } | null)?.current : null;
+      return typeof current === 'string' ? current : null;
+    }
+    return null;
+  },
   /** MUT-366/368: always 202 {status:"sent"}; mails a link only to an account that can use one. */
   recoverAccount: (body: AccountRecoveryRequest, signal?: AbortSignal) =>
     request<Schemas['SelfServiceAccepted']>('POST', '/v1/account-recovery', { body, signal }),
@@ -1303,6 +1393,10 @@ export const api = {
   setMailPref: (category: MailCategory, on: boolean) => request<Schemas['MailCategoryState']>('PUT', '/v1/me/mail-prefs', { body: { category, on } }),
   /** MUT-615: the mail-off page of a reminder mail category; 404: the link no longer works. */
   categoryMailPreference: (token: string, category: MailCategory, on: boolean) => request<Schemas['MailCategoryState']>('POST', '/v1/mail-preferences/category', { body: { token, category, on } }),
+  /** MUT-2053: "Stop all marketing mail" on the weekly guide's mail-off page; 404: the link no longer works. */
+  marketingOff: (token: string) => request<Schemas['OfferMail']>('POST', '/v1/mail-preferences/marketing-off', { body: { token } }),
+  /** MUT-2052: the portal path a campaign mail's `/go/<token>` link leads to; always one, whatever the token. */
+  openMailLink: (token: string) => request<Schemas['MailLinkTarget']>('POST', `/v1/mail-links/${encodeURIComponent(token)}`),
   /** ADR-279: the come-back offer's unsubscribe page (promotional mail only). */
   offerMailPreference: (token: string, on: boolean) => request<Schemas['OfferMail']>('POST', '/v1/mail-preferences/offers', { body: { token, on } }),
   /** MUT-418: answer the first-run trial step, or hide the Home trial banner for 3 days. */
@@ -1396,8 +1490,14 @@ export const api = {
   removeIssuerSignImage: (profileId: string, kind: SignImageKind) => request<void>('DELETE', `/v1/issuer/${kind}`, { profileId }),
   issuerSignImage: async (profileId: string, kind: SignImageKind, signal?: AbortSignal) => (await send('GET', `/v1/issuer/${kind}`, { profileId, signal, accept: 'image/png, image/jpeg' })).blob(),
   /** MUT-1615: a fixed sample document in the unsaved letterhead choices, as a draft PDF (404 while the second look is off). */
-  letterheadPreviewPdf: async (profileId: string, body: LetterheadPreviewRequest, signal?: AbortSignal) =>
-    (await send('POST', '/v1/issuing/letterhead/preview/pdf', { profileId, body, signal, accept: 'application/pdf' })).blob(),
+  letterheadPreviewPdf: async (profileId: string, body: LetterheadPreviewRequest, signal?: AbortSignal): Promise<Blob & { pageCount: number | null }> => {
+    const response = await send('POST', '/v1/issuing/letterhead/preview/pdf', { profileId, body, signal, accept: 'application/pdf' });
+    // MUT-2106: the sample's page count is the server's (X-Page-Count), the one source for the chip (MUT-2107).
+    // Not an amount: a page count.
+    // eslint-disable-next-line no-restricted-syntax
+    const count = Number(response.headers.get('X-Page-Count'));
+    return Object.assign(await response.blob(), { pageCount: Number.isInteger(count) && count > 0 ? count : null });
+  },
   /** MUT-570: issued documents. Every call is 404 where issuing is off for the profile. */
   /** MUT-571: the profile's Tax Authority connection; 404 where this server has none configured. */
   /** MUT-574: a draft check; keeps nothing. 409 TAX_AUTHORITY_NOT_CONNECTED, 422 ISSUER_DETAILS_REQUIRED / ALLOCATION_NUMBER_INVALID, 404 TAX_AUTHORITY_OFF. */
@@ -1434,6 +1534,9 @@ export const api = {
     request<CustomerStatement>('GET', `/v1/customers/${encodeURIComponent(customerId)}/statement`, { profileId, query, signal }),
   issuedDocuments: (profileId: string, query: IssuedDocumentsQuery = {}, signal?: AbortSignal) =>
     request<IssuedDocumentPage>('GET', '/v1/issued-documents', { profileId, query: { limit: 50, ...query }, signal }),
+  /** MUT-2387: Income with the amounts no document stands for merged in by date (MUT-2386); newest first only. */
+  incomeAmounts: (profileId: string, query: Query<'/v1/income/amounts'> = {}, signal?: AbortSignal) =>
+    request<IncomeAmountsPage>('GET', '/v1/income/amounts', { profileId, query: { limit: 50, ...query }, signal }),
   /** MUT-1635: how many documents each status chip holds, for the same filters minus the state. */
   issuedDocumentCounts: (profileId: string, query: IssuedDocumentsQuery = {}, signal?: AbortSignal) =>
     request<Schemas['IssuedDocumentCounts']>('GET', '/v1/issued-documents/counts', { profileId, query: countsQuery(query), signal }),
@@ -1611,6 +1714,42 @@ export const api = {
   undoReminder: (profileId: string, reminderId: string) => request<void>('POST', `/v1/customer-reminders/${encodeURIComponent(reminderId)}/undo`, { profileId }),
   customerReminders: (profileId: string, customerId: string, signal?: AbortSignal) =>
     request<ReminderHistory>('GET', `/v1/customers/${encodeURIComponent(customerId)}/reminders`, { profileId, signal }),
+  /** MUT-2322 (COLLECTIONS): a customer's collections, per currency. */
+  customerCollections: (profileId: string, customerId: string, signal?: AbortSignal) =>
+    request<CustomerCollections>('GET', `/v1/customers/${encodeURIComponent(customerId)}/collections`, { profileId, signal }),
+  collections: (profileId: string, query: { state: 'due' | 'active' | 'paused' | 'case_ready'; cursor?: string | undefined; limit?: number }, signal?: AbortSignal) =>
+    request<Schemas['CollectionList']>('GET', '/v1/collections', { profileId, query: { ...query }, signal }),
+  collectionPolicy: (profileId: string, signal?: AbortSignal) => request<CollectionPolicy>('GET', '/v1/collections/policy', { profileId, signal }),
+  saveCollectionPolicy: (profileId: string, version: number, body: PutCollectionPolicyRequest) =>
+    request<CollectionPolicy>('PUT', '/v1/collections/policy', { profileId, body, ifMatchVersion: String(version) }),
+  setCollectionLevel: (profileId: string, customerId: string, level: CollectionLevel) =>
+    request<Schemas['CustomerCollectionLevel']>('PUT', `/v1/customers/${encodeURIComponent(customerId)}/collections/level`, { profileId, body: { level } }),
+  startCollection: (profileId: string, customerId: string, currency: Currency, level?: CollectionLevel) =>
+    request<CollectionSequence>('POST', `/v1/customers/${encodeURIComponent(customerId)}/collections/${currency}/start`, { profileId, ...(level ? { body: { level } } : {}) }),
+  pauseCollection: (profileId: string, customerId: string, currency: Currency, body: PauseCollectionRequest) =>
+    request<CollectionSequence>('POST', `/v1/customers/${encodeURIComponent(customerId)}/collections/${currency}/pause`, { profileId, body }),
+  resumeCollection: (profileId: string, customerId: string, currency: Currency) =>
+    request<CollectionSequence>('POST', `/v1/customers/${encodeURIComponent(customerId)}/collections/${currency}/resume`, { profileId }),
+  stopCollection: (profileId: string, customerId: string, currency: Currency) =>
+    request<CollectionSequence>('POST', `/v1/customers/${encodeURIComponent(customerId)}/collections/${currency}/stop`, { profileId }),
+  logCollectionContact: (profileId: string, customerId: string, body: ContactAttemptRequest) =>
+    request<Schemas['ContactAttemptRecorded']>('POST', `/v1/customers/${encodeURIComponent(customerId)}/contact-attempts`, { profileId, body }),
+  closeCollectionFile: (profileId: string, customerId: string, currency: Currency) =>
+    request<CollectionFile>('POST', `/v1/customers/${encodeURIComponent(customerId)}/collections/${currency}/case/act`, { profileId }),
+  startCollectionEvidence: (profileId: string, customerId: string, currency: Currency, body: Schemas['CollectionEvidenceUploadRequest']) =>
+    request<Schemas['CollectionEvidenceUpload']>('POST', `/v1/customers/${encodeURIComponent(customerId)}/collections/${currency}/case/evidence/upload`, { profileId, body }),
+  completeCollectionEvidence: (profileId: string, customerId: string, currency: Currency, evidenceId: string) =>
+    request<CollectionEvidence>('POST', `/v1/customers/${encodeURIComponent(customerId)}/collections/${currency}/case/evidence/${evidenceId}/complete`, { profileId }),
+  collectionEvidenceFile: (profileId: string, customerId: string, currency: Currency, evidenceId: string) =>
+    request<Schemas['CollectionEvidenceDownload']>('GET', `/v1/customers/${encodeURIComponent(customerId)}/collections/${currency}/case/evidence/${evidenceId}/file`, { profileId }),
+  collectionCaseFile: async (profileId: string, customerId: string, currency: Currency, language: string) =>
+    (await send('POST', `/v1/customers/${encodeURIComponent(customerId)}/collections/${currency}/case-file`, { profileId, query: { language }, accept: 'application/zip' })).blob(),
+  collectionLetter: async (profileId: string, customerId: string, currency: Currency, stage: 'final' | 'prelegal', language: string) =>
+    (await send('GET', `/v1/customers/${encodeURIComponent(customerId)}/collections/${currency}/letter`, { profileId, query: { stage, language }, accept: 'application/pdf' })).blob(),
+  /** MUT-2341: put a Home item away until tomorrow, and back. */
+  dismissHomeItem: (profileId: string, item: 'collection_steps_due') =>
+    request<{ item: string; until: string }>('POST', `/v1/profiles/${encodeURIComponent(profileId)}/home/dismissals`, { body: { item } }),
+  restoreHomeItem: (profileId: string, item: 'collection_steps_due') => request<void>('DELETE', `/v1/profiles/${encodeURIComponent(profileId)}/home/dismissals/${item}`),
   /** MUT-1443: several cheques from one client, one payment each, one write, under one Idempotency-Key. */
   createChequeBundle: (profileId: string, body: ChequeBundleRequest, idempotencyKey: string, keepalive = false) =>
     request<ChequeBundleResponse>('POST', '/v1/cheque-bundles', { profileId, body, idempotencyKey, keepalive }),
@@ -1633,7 +1772,7 @@ export const api = {
   updateExpense: (profileId: string, expenseId: string, body: UpdateExpenseRequest, version: string) =>
     request<Expense>('PATCH', `/v1/expenses/${encodeURIComponent(expenseId)}`, { profileId, body, ifMatchVersion: version }),
   // MUT-1472 (ADR-482): the profile's cards and bank accounts (last 4 digits only), and how a vendor was paid last.
-  paymentAccounts: (profileId: string) => request<Schemas['PaymentAccountList']>('GET', '/v1/payment-accounts', { profileId }),
+  paymentAccounts: (profileId: string, options: { includeArchived?: boolean } = {}) => request<Schemas['PaymentAccountList']>('GET', options.includeArchived ? '/v1/payment-accounts?includeArchived=true' : '/v1/payment-accounts', { profileId }),
   createPaymentAccount: (profileId: string, body: CreatePaymentAccountRequest, idempotencyKey: string) =>
     request<PaymentAccount>('POST', '/v1/payment-accounts', { profileId, body, idempotencyKey }),
   updatePaymentAccount: (profileId: string, accountId: string, body: UpdatePaymentAccountRequest, version: number) =>
@@ -1698,6 +1837,8 @@ export const api = {
   // MUT-175: Reports — what came in and went out over a period, with a 12-month history.
   activitySummary: (profileId: string, query: Query<'/v1/summaries/activity'>) =>
     request<Get<'/v1/summaries/activity'>>('GET', '/v1/summaries/activity', { profileId, query }),
+  withholdingSummary: (profileId: string, query: Query<'/v1/summaries/withholding'>) =>
+    request<Get<'/v1/summaries/withholding'>>('GET', '/v1/summaries/withholding', { profileId, query }),
 
   // MUT-448: the Reports Glance's one read across the person's profiles (MUT-447): no X-Mutaba3a-Profile. With no
   // from/to the server picks this month in the base profile's timezone (eng D4).
@@ -1954,6 +2095,9 @@ export const api = {
     request<IncomeResponse>('PATCH', `/v1/income/${encodeURIComponent(incomeId)}`, { profileId, body, ifMatchVersion: version }),
   redatePayment: (profileId: string, paymentId: string, body: UpdatePaymentRequest, version: string) =>
     request<Payment>('PATCH', `/v1/payments/${encodeURIComponent(paymentId)}`, { profileId, body, ifMatchVersion: version }),
+  /** MUT-1956 (ADR-558): write the chosen client to a Received recorded with no client (If-Match on the version read). */
+  linkPaymentClient: (profileId: string, paymentId: string, customerId: string, version: string) =>
+    request<Payment>('PUT', `/v1/payments/${encodeURIComponent(paymentId)}/client`, { profileId, body: { customerId }, ifMatchVersion: version }),
 
   // Profiles (MUT-182/183): session routes, no X-Mutaba3a-Profile header. Create carries an
   // attempt-scoped Idempotency-Key; the PATCH sends the version read when the edit opened.
@@ -2138,6 +2282,12 @@ export const api = {
     request<Schemas['ProvisionedLink']>('POST', `/v1/accountant/customers/${encodeURIComponent(userId)}/link`, { idempotencyKey }),
   changeCustomerEmail: (userId: string, email: string, idempotencyKey: string) =>
     request<Schemas['ProvisionedLink']>('PUT', `/v1/accountant/customers/${encodeURIComponent(userId)}/email`, { body: { email }, idempotencyKey }),
+  /** MUT-2337 (ADR-728): what the customer told the accountant about marketing email; 403 CUSTOMER_CLAIMED after the claim. */
+  setCustomerMarketingEmail: (userId: string, on: boolean) =>
+    request<Schemas['ProvisionedMarketingEmail']>('PUT', `/v1/accountant/customers/${encodeURIComponent(userId)}/marketing-email`, { body: { on } }),
+  /** MUT-2378 (MUT-2381): a step of the one marketing-email ask after sign-up; the server records it and sends its events. */
+  marketingEmailAskStep: (step: Schemas['MarketingEmailAskRequest']['step'], signal?: AbortSignal) =>
+    request<Schemas['MarketingEmailAskResponse']>('POST', '/v1/me/marketing-email-ask', { body: { step }, signal }),
   /** MUT-1353 (ADR-469): Change length of the trial this accountant gave; `days` counts from the trial's first day. */
   changeCustomerTrial: (userId: string, days: number, idempotencyKey: string) =>
     request<Schemas['DeskTrial']>('PUT', `/v1/accountant/customers/${encodeURIComponent(userId)}/trial`, { body: { days }, idempotencyKey }),
@@ -2197,7 +2347,19 @@ export const api = {
   restoreStatementLink: (profileId: string, linkId: string) => request<Schemas['StatementLink']>('POST', `/v1/statement-links/${encodeURIComponent(linkId)}/restore`, { profileId, body: {} }),
   // MUT-665: a live statement link's visitor. The token travels in the body only; no profile, no session needed.
   viewStatementLink: (token: string, signal?: AbortSignal) => request<Schemas['LiveStatement']>('POST', '/v1/statement-links/view', { body: { token }, signal }),
+  // MUT-2274/2276: the public page's beacon (opened, or a way to pay used). No profile, no session; 204.
+  statementPayEvent: (body: Schemas['StatementPayEventRequest']) => request<void>('POST', '/v1/statement-links/pay-event', { body }),
   statementLinkPdf: async (token: string) => (await send('POST', '/v1/statement-links/pdf', { body: { token }, accept: 'application/pdf' })).blob(),
+
+  // MUT-2274/2277: ways to pay. The business's ordered set (PUT replaces it, If-Match the read version), a customer's own choice (DELETE = follow the business).
+  payMethods: (profileId: string, signal?: AbortSignal) => request<Schemas['PayMethodList']>('GET', '/v1/pay-methods', { profileId, signal }),
+  putPayMethods: (profileId: string, version: number, body: Schemas['PutPayMethodsRequest']) =>
+    request<Schemas['PayMethodList']>('PUT', '/v1/pay-methods', { profileId, body, ifMatchVersion: String(version) }),
+  customerPayMethods: (profileId: string, customerId: string, signal?: AbortSignal) =>
+    request<Schemas['CustomerPayMethods']>('GET', `/v1/customers/${encodeURIComponent(customerId)}/pay-methods`, { profileId, signal }),
+  putCustomerPayMethods: (profileId: string, customerId: string, payMethodIds: string[]) =>
+    request<Schemas['CustomerPayMethods']>('PUT', `/v1/customers/${encodeURIComponent(customerId)}/pay-methods`, { profileId, body: { payMethodIds } }),
+  clearCustomerPayMethods: (profileId: string, customerId: string) => request<void>('DELETE', `/v1/customers/${encodeURIComponent(customerId)}/pay-methods`, { profileId }),
 
   // MUT-2224 (epic MUT-2005, server MUT-2012): the business papers, one row per kind; the public page's view needs no profile or session.
   businessPapers: (profileId: string, signal?: AbortSignal) => request<BusinessPapers>('GET', '/v1/business-papers', { profileId, signal }),
@@ -2272,6 +2434,31 @@ export const api = {
   uploadLinkCheck: (token: string, signal?: AbortSignal) => request<Schemas['UploadLinkCheck']>('POST', '/v1/upload-links/check', { body: { token }, signal }),
   uploadLinkStart: (body: Schemas['UploadLinkStartRequest']) => request<Schemas['StartPayrollUploadResponse']>('POST', '/v1/upload-links/uploads', { body }),
   uploadLinkComplete: (body: Schemas['UploadLinkCompleteRequest']) => request<Schemas['UploadLinkComplete']>('POST', '/v1/upload-links/uploads/complete', { body }),
+
+  // MUT-1288 (epic MUT-1277): the books, both doors. Nothing here is signed out (a signed-out profile keeps no books).
+  ledgerBooks: (door: LedgerDoor, signal?: AbortSignal) => request<LedgerBooksState>('GET', ledgerPath(door, '/books'), { ...ledgerOn(door), signal }),
+  ledgerBooksPreview: (door: LedgerDoor, signal?: AbortSignal) => request<Schemas['LedgerBooksPreview']>('GET', ledgerPath(door, '/books/preview'), { ...ledgerOn(door), signal }),
+  openLedgerBooks: (door: LedgerDoor) => request<Schemas['LedgerBooks']>('POST', ledgerPath(door, '/books'), { ...ledgerOn(door), body: {} }),
+  ledgerAccounts: (door: LedgerDoor, signal?: AbortSignal) => request<Schemas['LedgerAccountList']>('GET', ledgerPath(door, '/accounts'), { ...ledgerOn(door), signal }),
+  ledgerMappings: (door: LedgerDoor, signal?: AbortSignal) => request<Schemas['LedgerMappingList']>('GET', ledgerPath(door, '/mappings'), { ...ledgerOn(door), signal }),
+  /** `accountId` null: back to the default account. `version`: the mapping's as read, 0 when there was none. */
+  putLedgerMapping: (door: LedgerDoor, mapping: { kind: LedgerMapping['kind']; key: string; accountId: string | null; version: number }) =>
+    request<LedgerMapping>('PUT', ledgerPath(door, `/mappings/${mapping.kind}/${encodeURIComponent(mapping.key)}`), { ...ledgerOn(door), body: { accountId: mapping.accountId }, ifMatchVersion: String(mapping.version) }),
+  ledgerHeldEvents: (door: LedgerDoor, signal?: AbortSignal) => request<Schemas['LedgerHeldEventList']>('GET', ledgerPath(door, '/held-events'), { ...ledgerOn(door), signal }),
+  ledgerEntries: (door: LedgerDoor, query: { from: string; to: string; cursor?: string; limit?: number }, signal?: AbortSignal) => request<Schemas['LedgerEntryList']>('GET', ledgerPath(door, '/entries'), { ...ledgerOn(door), query, signal }),
+  ledgerEntry: (door: LedgerDoor, entryId: string, signal?: AbortSignal) => request<LedgerEntry>('GET', ledgerPath(door, `/entries/${encodeURIComponent(entryId)}`), { ...ledgerOn(door), signal }),
+  postLedgerEntry: (door: LedgerDoor, body: LedgerManualEntry, idempotencyKey: string) => request<LedgerEntry>('POST', ledgerPath(door, '/entries'), { ...ledgerOn(door), body, idempotencyKey }),
+  reverseLedgerEntry: (door: LedgerDoor, entryId: string, idempotencyKey: string) => request<LedgerEntry>('POST', ledgerPath(door, `/entries/${encodeURIComponent(entryId)}/reversal`), { ...ledgerOn(door), body: {}, idempotencyKey }),
+  ledgerReport: <T>(door: LedgerDoor, name: LedgerReportName, query: LedgerReportQuery, signal?: AbortSignal) => request<T>('GET', ledgerPath(door, `/reports/${name}`), { ...ledgerOn(door), query, signal }),
+  /** The same report as a file: its bytes and its name. */
+  ledgerReportFile: async (door: LedgerDoor, name: LedgerReportName, query: LedgerReportQuery & { format: 'csv' | 'pdf'; lang: string }) => {
+    const response = await send('GET', ledgerPath(door, `/reports/${name}`), { ...ledgerOn(door), query, accept: query.format === 'csv' ? 'text/csv' : 'application/pdf' });
+    const filename = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1] ?? `${name}.${query.format}`;
+    return { blob: await response.blob(), filename };
+  },
+  ledgerYears: (door: LedgerDoor, signal?: AbortSignal) => request<LedgerYears>('GET', ledgerPath(door, '/years'), { ...ledgerOn(door), signal }),
+  closeLedgerYear: (door: LedgerDoor, year: number) => request<LedgerYears>('POST', ledgerPath(door, `/years/${year}/close`), ledgerOn(door)),
+  reopenLedgerYear: (door: LedgerDoor, year: number, reason: string) => request<LedgerYears>('POST', ledgerPath(door, `/years/${year}/reopen`), { ...ledgerOn(door), body: { reason } }),
 
   /** Display-only reference rates (MUT-228, ADR-087); no profile header. */
   fxRates: (base: Currency) => request<FxRatesResponse>('GET', '/v1/fx-rates', { query: { base } }),

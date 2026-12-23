@@ -15,7 +15,7 @@ import { HELP_COPY } from './copy.ts';
 
 const titled = (title: string, language: HelpLanguage) => `${title} · ${SITE_NAME[language]}`;
 
-/** Home › Help centre › page; the landing has no Hebrew, so a Hebrew trail starts at the help centre (MUT-693). */
+/** Home › Help centre › page; a Hebrew trail still starts at the help centre (MUT-693); the Hebrew home (MUT-2262) could now be its first item, a change of behaviour left for its own ticket. */
 function trailOf(language: HelpLanguage, path: string, title?: string): Pick<PageStructured, 'trail'> {
   const items: Array<{ name: string; path: string }> = [];
   if (language !== 'he') items.push({ name: HELP_COPY[language].footer.home, path: '/' });
@@ -60,7 +60,9 @@ export function helpSeoPages(catalog: Pick<HelpCatalog, 'pages' | 'languages' | 
         ...trailOf(language, path, headline),
       };
     }
-    return { path, languages: [...page.languages], text, structured, noindexLanguages: missing, inSitemap: true, llms: { section: 'help' } };
+    // MUT-2264: the sitemap's lastmod is the page's own review date (else its first review), never the build time
+    const lastmod = catalog.lastReviewed(page) ?? datePublished;
+    return { path, languages: [...page.languages], text, structured, noindexLanguages: missing, inSitemap: true, llms: { section: 'help' }, ...(lastmod ? { lastmod } : {}) };
   });
   return [index, ...pages];
 }

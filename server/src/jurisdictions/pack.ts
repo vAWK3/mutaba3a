@@ -6,10 +6,11 @@ import type { aboveAllocationThreshold, allocationNumberRequired, normalizeAlloc
 import type * as TaxAuthorityService from './il/tax-authority/service.js';
 import type { defaultVatPeriodKind, latestEndedVatPeriod, vatFilingDueDate, vatPeriodFromKey } from './il/vat-periods.js';
 import type { UniformFileHouse } from './il/uniform-file/export.js';
-import type { UniformFileSource, UniformFileStreamBooks } from './il/uniform-file/stream.js';
+import type { UniformFileSource, UniformFileLedger, UniformFileStreamBooks } from './il/uniform-file/stream.js';
 import type { buildPcn874, vatDetailedAvailability } from './il/pcn874/index.js';
 import type { ChequeReturnReasonList } from './il/cheque-return-reasons.js';
 import type { RepresentativeRateDeps } from './il/representative-rate.js';
+import type { CollectionsRules } from '../collections/rules.js';
 
 
 /**
@@ -150,6 +151,8 @@ export interface JurisdictionPack {
       lang: 'ar' | 'en' | 'he';
       /** MUT-1156: the bookkeeping module's records (the journal); absent = documents only. */
       books?: UniformFileStreamBooks | null;
+      /** MUT-1289: the profile's stored books, in place of `books`. */
+      ledger?: UniformFileLedger | null | undefined;
     }) => Promise<StatutoryFileBuild>;
   };
   /**
@@ -160,6 +163,11 @@ export interface JurisdictionPack {
     readonly availability: typeof vatDetailedAvailability;
     readonly build: typeof buildPcn874;
   };
+  /**
+   * MUT-2322 (epic MUT-2321): chasing a late customer: default stages, spacing, quiet hours and the review record (MUT-2326).
+   * Absent where the country has none: Collections is then not offered to its profiles.
+   */
+  readonly collections?: CollectionsRules;
 }
 
 /** MUT-875: a statutory file ready to stream (see `JurisdictionPack.statutoryFile.build`). */

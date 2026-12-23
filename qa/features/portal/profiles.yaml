@@ -123,17 +123,29 @@ features:
       - The confirm reads "You'll lose access to Sader & Haddad. What you recorded stays." and Save is gone while it is open
       - The personal profile opens with the toast "You left Sader & Haddad", the profile page is gone, and the profile chip's sheet no longer lists the shared profile
   - id: co-owner-removed
-    title: Someone removed while working on the shared profile lands on their personal profile with a banner naming it (MUT-373)
+    title: Someone removed while working on the shared profile gets one screen naming it, and Switch profile opens the profiles (MUT-373, BAR-69)
     tier: secondary
     paths:
       - src/hosted/session/AuthGate.tsx
       - src/hosted/session/lostAccess.ts
+      - src/hosted/queryClient.ts
     steps:
       - Work on the shared profile's Clients
       - Meanwhile the creator removes you; open Expenses
     expect:
-      - The portal moves to the personal profile and shows "You no longer have access to Sader & Haddad."
-      - Close dismisses the banner
+      - One screen says "You're no longer on Sader & Haddad's team" with the share-ended art and one button, Switch profile
+      - Switch profile opens the profiles on the personal profile
+  - id: team-no-access
+    title: A business whose team you are on with no MTB3A role is listed greyed in the profiles and opens nothing (BAR-69)
+    tier: secondary
+    paths:
+      - src/hosted/shell/ProfileSheet.tsx
+    steps:
+      - Open the profiles from the chip
+      - Tap Zeituna Restaurant
+    expect:
+      - Zeituna Restaurant is listed with "No access in MTB3A", greyed
+      - The tap keeps you on the open profile
   - id: co-owner-full-rights
     title: A co-owner adds a client, records a payment and an expense, and renames the shared profile — the rights its creator has (MUT-373)
     tier: secondary

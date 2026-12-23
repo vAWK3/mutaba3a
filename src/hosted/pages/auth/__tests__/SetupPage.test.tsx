@@ -123,6 +123,14 @@ describe('a valid link', () => {
 });
 
 describe('the password rule', () => {
+  it('says a common password is too common (422 PASSWORD_COMMON), under the field (MUT-2244)', async () => {
+    chooseEnglish();
+    const { user, password } = await openForm({ [REDEEM]: () => fail(422, 'VALIDATION_FAILED', { reason: 'PASSWORD_COMMON', fields: ['password'], issues: [] }) });
+    await save(user, password, 'Password1234');
+    expect(await screen.findByText('Choose a less common password.')).toBeInTheDocument();
+    expect(screen.queryByText('Use at least 12 characters.')).toBeNull();
+  });
+
   it('refuses a short or a long password inline and sends nothing', async () => {
     const { api, user, password } = await openForm();
     await save(user, password, 'a'.repeat(11));
@@ -453,6 +461,28 @@ describe('a signup link (MUT-368)', () => {
     await user.click(screen.getByRole('checkbox', { name: /terms of service/ }));
     await user.click(screen.getByRole('button', { name: 'Create account' }));
   }
+
+  it('a link that carries the accepted terms shows no terms box and redeems without a version (MUT-2319)', async () => {
+    chooseEnglish();
+    const carried = () => ok({ state: 'valid', email: EMAIL, locale: 'en', purpose: 'SIGNUP', expiresAt: '2026-10-19T09:00:00.000Z', termsVersion: TERMS_VERSION, termsAccepted: true });
+    const { api, user } = await openSignup(signupRoutes({ [CHECK]: carried }));
+    await user.click(screen.getByRole('button', { name: 'For my own expenses' }));
+    await user.type(await screen.findByLabelText('New password'), PASSWORD);
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+    await waitFor(() => expect(redeems(api)).toHaveLength(1));
+    const body = redeems(api)[0]!.body as Record<string, unknown>;
+    expect(body).not.toHaveProperty('acceptedTermsVersion');
+    expect(body).toMatchObject({ token: TOKEN, password: PASSWORD });
+  });
+
+  it('every other link keeps the terms box, even when the check says nothing about terms (MUT-2319)', async () => {
+    chooseEnglish();
+    const { user } = await openSignup(signupRoutes());
+    await user.click(screen.getByRole('button', { name: 'For my own expenses' }));
+    await screen.findByLabelText('New password');
+    expect(screen.getByRole('checkbox', { name: /terms of service/ })).toBeInTheDocument();
+  });
 
   it('starts with the choice "What will you track?", then the password step, with no name, currency or time zone (MUT-788)', async () => {
     chooseEnglish();

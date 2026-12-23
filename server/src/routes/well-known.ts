@@ -10,15 +10,15 @@ export interface AppAssociationConfig {
 }
 
 /**
- * The three portal paths iOS/Android are allowed to open natively (MUT-111).
+ * The portal paths iOS/Android are allowed to open natively (MUT-111).
  * Deliberately excludes /sign-in, /clients*, /documents*, /receivables*,
  * /v1/* and /assets/* — those must keep opening in Safari/Chrome, not the app.
  */
 // MUT-575: the accountant invite link opens in the app. Never /share* or /client-books*: link visitors and the desk
 // stay on the web. MUT-580: a partner's /join/<code> link opens Create an account in the app (MUT-584 consumes it).
 // MUT-1098: a co-owner invite (/owner-invite#token) opens in the app (MUT-1100). Apple's CDN caches this ~1 day: deploy
-// the API before the phone release that relies on it.
-export const ALLOWED_APPLINKS_PATHS = ['/p/*/expenses*', '/p/*/payments*', '/capture*', '/accountant-invite*', '/join/*', '/owner-invite*'];
+// the API before the phone release that relies on it. MUT-2052: a campaign mail's /go/<token> link opens in the app (MUT-2385).
+export const ALLOWED_APPLINKS_PATHS = ['/p/*/expenses*', '/p/*/payments*', '/capture*', '/accountant-invite*', '/join/*', '/owner-invite*', '/go/*'];
 
 /**
  * iOS/Android app-association files (MUT-111, hosted-portal.md §9-adjacent):
@@ -77,4 +77,10 @@ export function wellKnownRoutes(config: AppAssociationConfig): OpenAPIHono<AppEn
   );
 
   return app;
+}
+
+/** MUT-2244 (RFC 9116): where to report a vulnerability. Valid for a year from `now`, so a stale file is noticed. */
+export function securityTxt(contact: string, now: Date): string {
+  const expires = new Date(now.getTime() + 365 * 86_400_000).toISOString();
+  return [`Contact: mailto:${contact}`, `Expires: ${expires}`, 'Preferred-Languages: en, ar, he', ''].join('\n');
 }

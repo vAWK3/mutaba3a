@@ -1,0 +1,42 @@
+app: portal
+area: mailprefs
+title: Marketing email consent in mail settings
+tier: secondary
+paths:
+  - src/hosted/components/MailPrefsGroup.tsx
+  - src/hosted/pages/mail-off/MailOffPage.tsx
+features:
+  # MUT-2319 (epic MUT-2316, ADR-724): Product news is the one marketing consent; the server maps the switch to marketing_email.
+  - id: marketing-consent
+    title: "The Product news switch is the marketing email consent: it turns off, sends its own change and stays off after a reload (MUT-2319)"
+    tier: secondary
+    tickets: [MUT-2319]
+    steps:
+      - Open You > Notifications
+      - Turn Product news off, then reload
+    expect:
+      - The switch sends { category productNews, on false } and reads off after the reload
+      - The row reads Unsubscribed
+  # MUT-2054 (epic MUT-2048, wireframe A): Weekly guide nested under Marketing email, and its mail's off page.
+  - id: weekly-guide-switch
+    title: "Weekly guide sits under Marketing email: it stays off after a reload and folds away with Marketing email (MUT-2054)"
+    tier: secondary
+    tickets: [MUT-2054]
+    steps:
+      - Open You > Notifications
+      - Turn Weekly guide off, then reload
+      - Turn Marketing email off
+    expect:
+      - Weekly guide reads off after the reload and Marketing email stays on
+      - With Marketing email off the Weekly guide row is gone
+  - id: weekly-guide-mail-off
+    title: "The weekly guide's mail link stops the guide, and can stop all marketing mail (MUT-2054)"
+    tier: secondary
+    tickets: [MUT-2054]
+    steps:
+      - Open the weekly guide's turn-off link and press Turn it off
+      - Press Stop all marketing mail
+      - Open You > Notifications
+    expect:
+      - The page says Turned off with Turn it back on, then All marketing mail is off
+      - Marketing email reads off in settings

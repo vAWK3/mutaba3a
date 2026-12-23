@@ -59,6 +59,6 @@ describe('statement review rules (MUT-793)', () => {
   });
 
   it('reads the first section total that does not match', () => {
-    expect(totalMismatch(read)).toEqual({ read: '900', printed: '1000' });
+    expect(totalMismatch(read)).toEqual({ read: '900', printed: '1000', currency: 'ILS' });
   });
 });

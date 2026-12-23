@@ -32,3 +32,15 @@ features:
     expect:
       - The App Store listing opens in a new tab
       - A landing_cta_clicked with cta app_store goes to PostHog
+  - id: ref-kind
+    title: A visit says where it came from as two enums, never the referrer (MUT-2265)
+    tier: secondary
+    paths:
+      - src/lib/analytics/refKind.ts
+    steps:
+      - Open the home page with utm_source=chatgpt.com
+      - Open the home page with no referrer and no campaign
+    expect:
+      - landing_page_viewed carries ref_kind ai and ai_source chatgpt
+      - Without a referrer it carries ref_kind direct and no ai_source
+      - No event carries the address, the query or a referrer

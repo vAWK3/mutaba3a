@@ -44,7 +44,7 @@ describe('GET /v1/issuing/uniform-file (MUT-569)', () => {
     const invoice = await issue(h, w.on, { docType: 'TAX_INVOICE', documentDate: '2026-11-02', customerId: w.customerId, lines: [line('تطوير'), line('ייעוץ')] });
     await issue(h, w.on, { docType: 'TAX_INVOICE_RECEIPT', documentDate: '2026-11-03', customerId: w.customerId, payment: { method: 'BANK', receivedOn: '2026-11-03' }, lines: [line('Hosting')] });
     await issue(h, w.on, { docType: 'CREDIT_NOTE', documentDate: '2026-11-04', customerId: w.customerId, originalId: invoice.id, lines: [line('خصم', '10.00')] });
-    await issue(h, w.on, { docType: 'RECEIPT', documentDate: '2026-11-05', payment: { method: 'CASH', receivedOn: '2026-11-05' }, lines: [line('دفعة')] });
+    await issue(h, w.on, { docType: 'RECEIPT', skipCustomer: true, documentDate: '2026-11-05', payment: { method: 'CASH', receivedOn: '2026-11-05' }, lines: [line('دفعة')] });
 
     const res = await download(h, w.on, 'from=2026-11-01&to=2026-11-06&lang=en');
     expect(res.status, await res.clone().text()).toBe(200);

@@ -45,6 +45,14 @@ describe('inboxMayShow (AC1, 1a)', () => {
     expect(inboxMayShow(withInbox, { ...business, managedInMalafat: true }, false)).toBe(false);
   });
 
+  it('opens on a Malafat-synced profile whose money MTB3A owns (MUT-1899, ADR-662 d7), and only for its owner', () => {
+    const switched = { ...business, managedInMalafat: true, moneyInMtb3a: true };
+    expect(inboxMayShow(withInbox, switched, false)).toBe(true);
+    expect(inboxMayShow(withInbox, { ...switched, owned: false }, false)).toBe(false);
+    expect(inboxMayShow(withInbox, { ...switched, writerOfRecord: 'MALAFAT' }, false)).toBe(false);
+    expect(inboxMayShow(withInbox, { ...business, managedInMalafat: true, moneyInMtb3a: false }, false)).toBe(false);
+  });
+
   it('reads 403, 404 and 503 as off; anything else keeps the tab', () => {
     expect(isInboxOff(new ApiError(404, 'NOT_FOUND', 'x'))).toBe(true);
     expect(isInboxOff(new ApiError(403, 'FORBIDDEN', 'x', { reason: 'PROFILE_KIND_NOT_ALLOWED' }))).toBe(true);

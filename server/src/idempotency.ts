@@ -179,6 +179,15 @@ export function idempotent(store: LedgerStore, operation: string): MiddlewareHan
 }
 
 /**
+ * MUT-2389: [idempotent] where the key is optional, for writes that released phone builds and the portal send without
+ * one. The phone's Collections outbox sends one and replays after a lost answer; without the header nothing changes.
+ */
+export function idempotentWhenKeyed(store: LedgerStore, operation: string): MiddlewareHandler<AppEnv> {
+  const keyed = idempotent(store, operation);
+  return async (c, next) => (c.req.header(IDEMPOTENCY_HEADER) === undefined ? next() : keyed(c, next));
+}
+
+/**
  * MUT-131: the same contract as [idempotent], for a route with no
  * organization at all (POST /v1/inbox) — partitioned by the signed-in
  * person instead. No `claimKeyFor`-style hashing needed: the userId column
@@ -204,12 +213,19 @@ export function identityIdempotent(store: LedgerStore, operation: string): Middl
  * API keys keep the bare key, as before.
  */
 export function claimKeyFor(auth: AuthContext, key: string): string {
+  // MUT-1176: a device's keys are its own: never another device's, nor its owner's.
+  if (auth.kind === 'session' && auth.device) return deviceClaimKey(auth.device.id, key);
   return auth.kind === 'session' ? sessionClaimKey(auth.user.id, key) : key;
 }
 
 /** `s:` + SHA-256 of user and key: 66 characters, so it fits the existing 128-character column. Reaching it from another principal would take the session's own key and user id. */
 export function sessionClaimKey(userId: string, key: string): string {
   return `s:${createHash('sha256').update(`${userId}\n${key}`).digest('hex')}`;
+}
+
+/** MUT-1176: `d:` + SHA-256 of device and key. Also the document's `requestKey`, so no other caller's retry finds a device's sale. */
+export function deviceClaimKey(deviceId: string, key: string): string {
+  return `d:${createHash('sha256').update(`${deviceId}\n${key}`).digest('hex')}`;
 }
 
 /**

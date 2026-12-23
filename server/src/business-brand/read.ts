@@ -1,9 +1,11 @@
 import { identityBlockOf } from '../business-identity/read.js';
+import { nativePageLayout } from '../doc-layout/native.js';
 import { brandedIssuer, hasContact } from '../issuing/malafat-brand.js';
 import type { AccentKey, DocumentStyle, INK_COLOURS } from '../issuing/types.js';
 import type { BrandPackRecord, BusinessBrandRecord, IssuerDetailsRecord, IssuingSetupRecord, LedgerStore, Organization } from '../repositories/ports.js';
 import type { TaxIdentityRecord } from '../tax-identity/records.js';
 import { defaultBusinessBrand } from './defaults.js';
+import { PAGE_LAYOUT_BOUNDS } from './page-layout.js';
 
 /**
  * MUT-1883 (ADR-542): one business profile, read as one record. What already lives elsewhere is read from there and never
@@ -102,6 +104,10 @@ export function businessBrandView(sources: BusinessBrandSources) {
     replyToEmail: brand.replyToEmail,
     disclaimer: brand.disclaimer,
     pageLayout: brand.pageLayout,
+    pageLayoutCustomised: brand.pageLayoutCustomised,
+    // MUT-2298 (ADR-700 d1): what the next document prints: the saved layout, else the style's own.
+    effectivePageLayout: brand.pageLayoutCustomised ? brand.pageLayout : nativePageLayout(printed?.documentStyle),
+    pageLayoutBounds: PAGE_LAYOUT_BOUNDS,
     issuerVersion: issuer?.version ?? null,
     importPending: pack !== null,
     tiers,

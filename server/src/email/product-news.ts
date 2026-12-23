@@ -11,8 +11,9 @@ import type { NewsInline, TemplateVars } from './ports.js';
  *   `**bold**` `_it_` `` `code` ``  the markers are dropped (a mail frame has no inline emphasis)
  *   `[label](https://…)`  the label, then the address to copy (read left to right); any other link keeps only its label
  *
- * Nothing else: no images, no raw HTML (shown as typed), no tracking pixel, no redirect link. `renderNewsMarkdown` is also
- * what the operator's preview shows.
+ * Nothing else: no images, no raw HTML (shown as typed), no tracking pixel. `renderNewsMarkdown` is also what the operator's
+ * preview shows. MUT-2052 (ADR-745): with MAIL_LINK_TRACKING on, a link to the portal still reads as its own address and opens
+ * its tagged `/go` link; the text version keeps the plain address.
  */
 export const NEWS_SUBJECT_MAX = 200;
 export const NEWS_BODY_MAX = 8000;
@@ -89,12 +90,26 @@ export function renderNewsMarkdown(markdown: string): RenderedNews {
   return { headline, paragraphs: paragraphs.slice(0, NEWS_PARAGRAPHS_MAX) };
 }
 
+/** The tagged link for the mail's `link`th link (from 1), or null to leave it as it is (an address outside the portal). */
+export type TagLink = (href: string, link: number) => string | null;
+
+function tagLinks(paragraphs: NewsInline[][], tag: TagLink): NewsInline[][] {
+  let link = 0;
+  return paragraphs.map((parts) =>
+    parts.map((part) => {
+      if (typeof part === 'string') return part;
+      const href = tag(part.ltr, ++link);
+      return href ? { ltr: part.ltr, href } : part;
+    }),
+  );
+}
+
 /** The template's variables for one issue in one locale. */
-export function newsVarsFor(issue: Pick<ProductNewsIssueRecord, 'month' | 'subject' | 'body'>, locale: UserLocale, offLink: string): TemplateVars['product-news'] {
+export function newsVarsFor(issue: Pick<ProductNewsIssueRecord, 'month' | 'subject' | 'body'>, locale: UserLocale, offLink: string, tag?: TagLink): TemplateVars['product-news'] {
   const month = parseNewsMonth(issue.month);
   if (!month) throw new Error(`product news month must be YYYY-MM, got ${JSON.stringify(issue.month)}`);
   const { headline, paragraphs } = renderNewsMarkdown(issue.body[locale]);
-  return { month, subject: issue.subject[locale].trim(), headline, paragraphs, offLink };
+  return { month, subject: issue.subject[locale].trim(), headline, paragraphs: tag ? tagLinks(paragraphs, tag) : paragraphs, offLink };
 }
 
 const complete = (issue: Pick<ProductNewsIssueRecord, 'subject' | 'body'>, locale: UserLocale) => issue.subject[locale].trim().length > 0 && issue.body[locale].trim().length > 0;

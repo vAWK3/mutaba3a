@@ -17,7 +17,7 @@ import { ownsProfile } from '../personal-profile.js';
  * authenticate() and requireScope(), and drives the store guard
  * (store-guard.ts) from the same rows.
  */
-export type Domain = 'integration' | 'customers' | 'projects' | 'agreements' | 'payments' | 'attachments' | 'summaries' | 'audit' | 'expenses' | 'capture' | 'identity' | 'conversions' | 'issuing' | 'bills' | 'people';
+export type Domain = 'integration' | 'customers' | 'projects' | 'agreements' | 'payments' | 'attachments' | 'summaries' | 'audit' | 'expenses' | 'capture' | 'identity' | 'conversions' | 'issuing' | 'bills' | 'people' | 'ledger' | 'entitlements';
 export type Access = 'read-write' | 'read' | 'none';
 export type WriterOfRecord = 'MALAFAT' | 'USER' | null;
 /** The two columns of the matrix that are enforced on the server. */
@@ -65,6 +65,11 @@ export const WRITABILITY_MATRIX: readonly MatrixRow[] = [
   { domain: 'bills', scopes: ['bills:read', 'bills:write'], routes: '/v1/bills*, /v1/bill-payments*, /v1/summaries/payables', apiKey: 'none', session: 'read-write', writerOfRecord: 'USER' },
   // MUT-1882 (ADR-543): the people directory, who works where. A partner app's key only; the owner edits employees through payroll's door.
   { domain: 'people', scopes: ['people:read', 'people:write'], routes: '/v1/people/*', apiKey: 'read-write', session: 'none', writerOfRecord: null },
+  // MUT-1280 (ADR-564 d7): the books. No session holds it by default: a firm's Bookkeeper does (LEDGER_ROLE), and a writing
+  // accountant through /v1/clients. Owners never (G3).
+  { domain: 'ledger', scopes: ['ledger:read', 'ledger:write'], routes: '/v1/ledger/*', apiKey: 'none', session: 'none', writerOfRecord: null },
+  // MUT-1751 (ADR-519): what the profile has switched on. Every member reads it; only an app grants (MUT-1782), never a session.
+  { domain: 'entitlements', scopes: ['entitlements:read', 'entitlements:grant'], routes: '/v1/entitlements*', apiKey: 'read-write', session: 'read', writerOfRecord: null },
 ];
 
 function granted(access: Access, scope: string): boolean {
@@ -131,6 +136,8 @@ function malafatMoneyAccess(domain: Domain, moneyRole: MembershipRole | null | u
  * route check, the store guard and GET /v1/me all ask here.
  */
 export function sessionAccessFor(domain: Domain, profileWriter: ProfileWriter, role: FirmRole | null = null, moneyRole?: MembershipRole | null, viaMalafat = false): Access {
+  // MUT-1280: only the Bookkeeper's membership opens the books, whatever the profile or the writer of record.
+  if (domain === 'ledger') return role === 'BOOKKEEPER' || moneyRole === 'BOOKKEEPER' ? 'read-write' : 'none';
   const base: Access =
     profileWriter === 'MALAFAT' && ROLE_GATED_DOMAINS.has(domain)
       ? malafatMoneyAccess(domain, moneyRole)
@@ -209,9 +216,9 @@ export const ACCOUNTANT_DOMAINS: ReadonlySet<Domain> = new Set(['expenses', 'pay
 /**
  * MUT-1725 (ADR-512 d5): the domains an office with a writing grant writes in a client's books: expenses (with vendors,
  * categories, groups and receipts), money (`payments`: owed, settle, credits; `capture`: income), the receipts library's
- * attachments, and customers. Never issuing, bills, conversions, projects, agreements, integration or identity.
+ * attachments, customers, and (MUT-1280) the ledger. Never issuing, bills, conversions, projects, agreements, integration or identity.
  */
-export const ACCOUNTANT_WRITE_DOMAINS: ReadonlySet<Domain> = new Set(['expenses', 'payments', 'capture', 'attachments', 'customers']);
+export const ACCOUNTANT_WRITE_DOMAINS: ReadonlySet<Domain> = new Set(['expenses', 'payments', 'capture', 'attachments', 'customers', 'ledger']);
 
 /**
  * MUT-1725: the money role an office writes with: BOOKKEEPER-equivalent, never OWNER (ADR-512 d5). On a Malafat-fed
@@ -246,9 +253,10 @@ export function officeMayWrite(domain: Domain, profileWriter: ProfileWriter): bo
 /**
  * MUT-665: reads that are a POST only because they carry a body (the statement's note and layout; nothing is stored).
  * MUT-1336: the receipts library's zip ticket is one too (the ids or filter ride in the body; a ticket is minted, nothing stored).
+ * MUT-1640: starting a large documents zip is one too (a queued job is bookkeeping; the profile's records are only read).
  * They pass the accountant's method gate, then the same scope check a GET gets, and the store guard still refuses any write.
  */
-export const ACCOUNTANT_READ_POSTS: ReadonlySet<string> = new Set(['POST /v1/customers/:customerId/statement/pdf', 'POST /v1/receipts/zip-ticket', 'POST /v1/issued-documents/zip-ticket']);
+export const ACCOUNTANT_READ_POSTS: ReadonlySet<string> = new Set(['POST /v1/customers/:customerId/statement/pdf', 'POST /v1/receipts/zip-ticket', 'POST /v1/issued-documents/zip-ticket', 'POST /v1/period-downloads/documents-job']);
 
 /**
  * MUT-507 (ADR-448 decision 2): the invoice inbox is not offered to accountants in v1; tagged payments:read, its reads

@@ -11,6 +11,9 @@ import { Drawer } from './Drawer';
 import { mapCorrectionError } from './incomeApiErrors';
 import { amountError, parseIncomeAmount } from './incomeForm';
 import { useToast } from './Toast';
+import { useRefusalText } from './pausedRefusal';
+import { ClosedMonthNotice } from './ClosedMonthNotice';
+import { closedMonthOf } from '../data/closeRules';
 
 /**
  * MUT-453: Reverse payment, Reduce amount owed and Cancel amount owed, opened from the entry drawer (RedateDrawer).
@@ -45,6 +48,7 @@ const CONFIRM_KEYS: Record<CorrectionMode, string> = { reverse: 'hosted.correct.
 export function CorrectionPane({ mode, profile, record, onBack, onDone, onReread }: CorrectionPaneProps) {
   const { t, language } = useLanguage();
   const showToast = useToast();
+  const refusalText = useRefusalText();
   const attempt = useAttemptKey();
   const reverse = useReversePayment(profile.id);
   const credit = useCreditReceivable(profile.id);
@@ -75,6 +79,8 @@ export function CorrectionPane({ mode, profile, record, onBack, onDone, onReread
   const invalidAmount = mode === 'reduce' ? amountError(parsed, currency) : null;
   const reasonMissing = reason.trim() === '';
 
+  const [closedMonth, setClosedMonth] = useState<string | null>(null);
+
   const amountMessage =
     serverAmountError ?? (submitted && invalidAmount ? t(invalidAmount.key, invalidAmount.params) : over && owed ? t('hosted.settle.exceeds', { amount: money(owed.outstanding) }) : null);
 
@@ -83,6 +89,7 @@ export function CorrectionPane({ mode, profile, record, onBack, onDone, onReread
     if (saving) return;
     setSubmitted(true);
     setServerAmountError(null);
+    setClosedMonth(null);
     if (reasonMissing || (mode === 'reduce' && (parsed.kind !== 'ok' || over))) return;
     const trimmed = reason.trim();
     try {
@@ -108,6 +115,8 @@ export function CorrectionPane({ mode, profile, record, onBack, onDone, onReread
       if (!mounted.current) return;
       // A stored 409 replays for the same key and body: a retry after one starts a new attempt (the routes say so).
       if (error instanceof ApiError && error.code === 'CONFLICT') attempt.succeeded();
+      const closed = closedMonthOf(error);
+      if (closed) return setClosedMonth(closed);
       const mapped = mapCorrectionError(error);
       const amountField = mapped.fields.find((f) => f.field === 'amount');
       if (amountField) {
@@ -116,7 +125,7 @@ export function CorrectionPane({ mode, profile, record, onBack, onDone, onReread
         if (mode === 'reduce') setServerAmountError(message);
         else showToast(message);
       }
-      if (mapped.toast) showToast(t(mapped.toast));
+      if (mapped.toast) showToast(refusalText(mapped.toast));
       if (mapped.reread) onReread();
     }
   };
@@ -139,6 +148,7 @@ export function CorrectionPane({ mode, profile, record, onBack, onDone, onReread
       }
     >
       <form id={FORM_ID} onSubmit={onSubmit} noValidate>
+        {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile} />}
         {payment && <p className="hp-settle-note hp-correct-explain">{t('hosted.correct.reverseExplain')}</p>}
         {mode === 'cancel' && owed && <p className="hp-settle-note hp-correct-explain">{t('hosted.correct.cancelExplain', { amount: money(owed.outstanding) })}</p>}
         {mode === 'reduce' && owed && (

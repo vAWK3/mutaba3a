@@ -259,3 +259,45 @@ describe('a dead accountant’s link (B7)', () => {
     expect(await screen.findByRole('heading', { name: 'This link has expired' })).toBeInTheDocument();
   });
 });
+
+describe('the marketing box on the client’s setup page (MUT-2337)', () => {
+  const BOX = { name: 'I agree to receive marketing emails (optional)' };
+  const onRecord = (marketingEmail: boolean | null) => ({ [CLAIM]: () => ok({ ok: true, marketingEmail }) });
+
+  it.each([
+    ['starts ticked when the accountant recorded a yes', true, true],
+    ['starts empty when the accountant recorded a no', false, false],
+    ['starts empty with nothing on record', null, false],
+  ])('%s, and what the client saves is sent', async (_name, record, checked) => {
+    const api = setup(onRecord(record));
+    const { user } = renderPortal(`/setup#${TOKEN}`);
+    await passCodeStep(user);
+    expect((screen.getByRole('checkbox', BOX) as HTMLInputElement).checked).toBe(checked);
+    await user.type(screen.getByLabelText('New password'), PASSWORD);
+    await user.click(screen.getByRole('checkbox', { name: /terms of service/ }));
+    await user.click(screen.getByRole('button', { name: 'Save and sign in' }));
+    await waitFor(() => expect(calls(api, REDEEM)).toHaveLength(1));
+    expect(calls(api, REDEEM)[0]?.body).toMatchObject({ marketingEmail: checked });
+  });
+
+  it('sends the client’s own change with the password', async () => {
+    const api = setup(onRecord(true));
+    const { user } = renderPortal(`/setup#${TOKEN}`);
+    await passCodeStep(user);
+    await user.click(screen.getByRole('checkbox', BOX));
+    await user.type(screen.getByLabelText('New password'), PASSWORD);
+    await user.click(screen.getByRole('checkbox', { name: /terms of service/ }));
+    await user.click(screen.getByRole('button', { name: 'Save and sign in' }));
+    await waitFor(() => expect(calls(api, REDEEM)).toHaveLength(1));
+    expect(calls(api, REDEEM)[0]?.body).toMatchObject({ marketingEmail: false });
+  });
+
+  it('has no box and sends nothing when the answer carries no record', async () => {
+    const api = setup();
+    const { user } = renderPortal(`/setup#${TOKEN}`);
+    await setPassword(user);
+    await waitFor(() => expect(calls(api, REDEEM)).toHaveLength(1));
+    expect(screen.queryByRole('checkbox', BOX)).toBeNull();
+    expect(calls(api, REDEEM)[0]?.body).not.toHaveProperty('marketingEmail');
+  });
+});

@@ -351,3 +351,58 @@ describe('Take card', () => {
     expect(prices).not.toHaveTextContent('VAT');
   });
 });
+
+describe('marketing consent for a client (MUT-2337)', () => {
+  const SWITCH = { name: 'Client agreed to marketing emails' };
+  const PUT = `PUT /v1/accountant/customers/${U_CAFE}/marketing-email`;
+  const unclaimed = (marketingEmail: boolean | null) => [customer(U_CAFE, CAFE, 'Café Nour', { marketingEmail })];
+
+  it.each([
+    ['off: nothing is sent', false],
+    ['on: marketingEmail true is sent', true],
+  ])('Add client, %s', async (_name, on) => {
+    const posts: unknown[] = [];
+    const { user } = desk('/client-books?newCustomer=true', { 'POST /v1/accountant/customers': (req) => (posts.push(req.body), ok(created(), 201)) });
+    const dialog = await screen.findByRole('dialog', { name: 'Add client' });
+    expect(within(dialog).getByRole('switch', SWITCH)).not.toBeChecked();
+    await user.type(within(dialog).getByLabelText('Client name'), 'Samer Haddad');
+    await user.type(within(dialog).getByLabelText('Business name'), 'Café Nour');
+    await user.type(within(dialog).getByLabelText('Email'), 'samer@cafenour.ps');
+    if (on) await user.click(within(dialog).getByRole('switch', SWITCH));
+    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    if (on) expect(posts[0]).toMatchObject({ marketingEmail: true });
+    else expect(posts[0]).not.toHaveProperty('marketingEmail');
+  });
+
+  it('the unclaimed client’s drawer shows the recorded choice and changes it, by keyboard too', async () => {
+    const puts: unknown[] = [];
+    const { user } = desk(`/client-books?customer=${U_CAFE}`, { [PUT]: (req) => (puts.push(req.body), ok({ marketingEmail: (req.body as { on: boolean }).on })) }, unclaimed(true));
+    const dialog = await screen.findByRole('dialog', { name: 'Client' });
+    const toggle = within(dialog).getByRole('switch', SWITCH);
+    expect(toggle).toBeChecked();
+    toggle.focus();
+    await user.keyboard(' ');
+    await waitFor(() => expect(toggle).not.toBeChecked());
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(toggle).toBeChecked());
+    expect(puts).toEqual([{ on: false }, { on: true }]);
+  });
+
+  it('a failed save puts the switch back and says so', async () => {
+    const { user } = desk(`/client-books?customer=${U_CAFE}`, { [PUT]: () => fail(500, 'INTERNAL') }, unclaimed(false));
+    const dialog = await screen.findByRole('dialog', { name: 'Client' });
+    await user.click(within(dialog).getByRole('switch', SWITCH));
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
+    expect(within(dialog).getByRole('switch', SWITCH)).not.toBeChecked();
+  });
+
+  it.each([
+    ['claimed', [customer(U_CAFE, CAFE, 'Café Nour', { state: 'claimed', marketingEmail: null })]],
+    ['answered by the client themselves', unclaimed(null)],
+  ])('has no switch once %s', async (_name, rows) => {
+    desk(`/client-books?customer=${U_CAFE}`, {}, rows);
+    const dialog = await screen.findByRole('dialog', { name: 'Client' });
+    expect(within(dialog).queryByRole('switch', SWITCH)).toBeNull();
+  });
+});

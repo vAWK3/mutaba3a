@@ -539,7 +539,7 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
   const columns = useMemo<Column<DeskRow>[]>(
     () => [
       {
-        key: 'customer',
+        key: 'customer', phone: 'title',
         header: identity ? <SortHeader label={t('hosted.desk.cols.client')} active={sort === 'name'} onClick={() => setSort(sort === 'name' ? 'urgency' : 'name')} /> : t('hosted.desk.cols.client'),
         cell: (row) => (
           <>
@@ -661,7 +661,7 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
       ...(hasOfficeOwed
         ? ([
             {
-              key: 'officeOwed',
+              key: 'officeOwed', phone: 'amount',
               header: t('hosted.fees.cols.owed'),
               numeric: true,
               cell: (row) => {
@@ -744,13 +744,13 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
               ? []
               : [
                   {
-                    key: 'lastFiled',
+                    key: 'lastFiled', phone: (row: DeskRow) => (row.client && row.state !== 'ended' && !needsPlan(row.client) ? 'detail' : 'hide'),
                     header: t('hosted.desk.cols.lastFiled'),
                     cell: (row: DeskRow) => (row.client && row.state !== 'ended' && !needsPlan(row.client) ? lastFiledWords(row.client.lastFiled, language, t('hosted.desk.lastFiledNone')) : '—'),
                   } satisfies Column<DeskRow>,
                 ]),
             {
-              key: 'vat',
+              key: 'vat', phone: (row: DeskRow) => (row.client && row.state !== 'ended' && !needsPlan(row.client) && itemOf(row)?.period?.state !== 'CONFIRMED' ? 'detail' : 'hide'),
               header: t('hosted.desk.cols.status'),
               cell: (row: DeskRow) => {
                 if (!row.client || row.state === 'ended') return '—';
@@ -855,7 +855,7 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
     [t, tp, language, onSubscribe, onOpen, onContact, vatBy, onVat, now, payslips, matchOf, searched, identity, onClient, sort, manager, hasOfficeOwed],
   );
   if (rows.length === 0) return <p className="hp-muted" role="status">{lookingUp ? t('hosted.desk.lookingUp') : idOffline ? t('hosted.taxIdentity.offline') : query.trim() ? t('hosted.clientBooks.searchEmpty', { query: query.trim() }) : t('hosted.desk.noMatch')}</p>;
-  if (isPhone) return <DeskList rows={rows} vatBy={vatBy} now={now} label={t('hosted.clientBooks.title')} onContact={onContact} payslips={payslips} hints={new Map(rows.map((row) => [row.key, searched ? hintOf(row, matchOf.get(row.key)) : null]))} />;
+  if (isPhone) return <DeskList rows={rows} vatBy={vatBy} now={now} label={t('hosted.clientBooks.title')} onContact={onContact} payslips={payslips} managers={manager?.choices ?? null} hints={new Map(rows.map((row) => [row.key, searched ? hintOf(row, matchOf.get(row.key)) : null]))} />;
   return (
     <HostedTable
       columns={columns}

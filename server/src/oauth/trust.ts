@@ -90,6 +90,24 @@ export function parseCimdUrl(raw: string): { ok: true; url: URL } | { ok: false;
   return { ok: true, url };
 }
 
+/** The eight 16-bit groups of an IPv6 address (`::` expanded, a dotted-quad tail read as two groups); null when it does not parse. */
+function ipv6Groups(address: string): number[] | null {
+  let text = address;
+  const quad = /^(.*:)(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(text);
+  if (quad) {
+    const [, head = '', a = '', b = '', c = '', d = ''] = quad;
+    text = `${head}${((Number(a) << 8) | Number(b)).toString(16)}:${((Number(c) << 8) | Number(d)).toString(16)}`;
+  }
+  const halves = text.split('::');
+  if (halves.length > 2) return null;
+  const parse = (part: string) => (part === '' ? [] : part.split(':').map((g) => (/^[0-9a-f]{1,4}$/.test(g) ? parseInt(g, 16) : Number.NaN)));
+  const head = parse(halves[0] ?? '');
+  const tail = halves.length === 2 ? parse(halves[1] ?? '') : [];
+  const fill = halves.length === 2 ? 8 - head.length - tail.length : 0;
+  const groups = [...head, ...new Array<number>(Math.max(fill, 0)).fill(0), ...tail];
+  return groups.length === 8 && groups.every((g) => Number.isInteger(g)) ? groups : null;
+}
+
 /**
  * The SSRF guard: true only for plausibly public unicast addresses, failing closed. IPv4-mapped IPv6 is unwrapped and
  * judged as IPv4, or ::ffff:169.254.169.254 would walk past a v4-only list.
@@ -104,6 +122,11 @@ export function isPublicUnicastAddress(address: string, family: number): boolean
     if (/^fe[89ab]/.test(normalised)) return false; // fe80::/10 link-local
     if (/^f[cd]/.test(normalised)) return false; // fc00::/7 unique local
     if (normalised.startsWith('ff')) return false; // multicast
+    const groups = ipv6Groups(normalised);
+    if (!groups) return false;
+    if (groups[0] === 0x64 && groups[1] === 0xff9b) return false; // 64:ff9b::/96 NAT64 (embeds a v4 address) and 64:ff9b:1::/48 beside it
+    if (groups[0] === 0x2002) return false; // 2002::/16 6to4 (embeds a v4 address)
+    if (groups[0] === 0x100 && groups[1] === 0 && groups[2] === 0 && groups[3] === 0) return false; // 100::/64 discard-only
     return true;
   }
   if (!isIPv4(address)) return false;
@@ -113,6 +136,7 @@ export function isPublicUnicastAddress(address: string, family: number): boolean
   if (a === 172 && b >= 16 && b <= 31) return false;
   if (a === 192 && (b === 168 || b === 0)) return false;
   if (a === 100 && b >= 64 && b <= 127) return false;
+  if (a === 198 && (b === 18 || b === 19)) return false; // 198.18.0.0/15 benchmarking
   return true;
 }
 
@@ -150,14 +174,14 @@ export interface CimdFetchOptions {
   timeoutMs?: number;
 }
 
-const BLOCKED_ADDRESS_CODE = 'CIMD_BLOCKED_ADDRESS';
+export const BLOCKED_ADDRESS_CODE = 'CIMD_BLOCKED_ADDRESS';
 type LookupCallback = (err: NodeJS.ErrnoException | null, address?: string | Array<{ address: string; family: number }>, family?: number) => void;
 
 /**
  * Wraps DNS so the addresses the socket actually connects to are the ones checked: resolving first and fetching after
  * would leave a rebinding window between the two.
  */
-function guardedLookup(lookupFn: typeof dnsLookup) {
+export function guardedLookup(lookupFn: typeof dnsLookup) {
   return (hostname: string, options: unknown, callback?: LookupCallback): void => {
     const cb = (typeof options === 'function' ? options : callback) as LookupCallback;
     const opts = (typeof options === 'function' ? {} : (options ?? {})) as Record<string, unknown>;

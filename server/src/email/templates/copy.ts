@@ -2,13 +2,14 @@ import { DOC_TYPE_TITLES } from '../../issuing/labels.js';
 import type { IssuedDocType } from '../../issuing/types.js';
 import type { UserLocale } from '../../repositories/ports.js';
 import { categoryOptOut } from './opt-out.js';
+import { guideTextOf } from '../../weekly-guide/catalog.js';
 import { pilotEndBody } from './pilot-end-copy.js';
 import { accountantTrialBody } from './accountant-trial-copy.js';
-import { cardTrialChargedBody, cardTrialReminderBody } from './card-trial-copy.js';
+import { cardTrialChargedBody, cardTrialDay, cardTrialReminderBody, planName } from './card-trial-copy.js';
 import { supportAlertBody, supportCallBody, supportDigestBody, supportReceivedBody, supportReplyBody, supportWeeklyBody } from './support-copy.js';
 import { formatMinor } from '../../billing/money.js';
 import { ARABIC_LOCALE, HEBREW_LOCALE } from '../../dates.js';
-import type { CalendarDay, MailMoney, MailOffer, MailSummaryProfile, MailTemplateId, TaxIdentityMailField, TemplateVars } from '../ports.js';
+import type { CalendarDay, MailMoney, MailOffer, MailSummaryProfile, MailTemplateId, TaxIdentityMailField, TemplateVars, WelcomeTrial } from '../ports.js';
 import type { CustomerMailBody, Inline, MailBody } from './layout.js';
 import type { CustomerTemplateId } from './look.js';
 
@@ -367,6 +368,22 @@ const WELCOME_WORDS = {
   },
 } satisfies Record<UserLocale, Record<string, unknown>>;
 
+/** MUT-2075: the card trial's two rows, in the welcome of an account that started on one. */
+const WELCOME_TRIAL_LABELS = {
+  en: { plan: 'Plan', ends: 'Free trial ends' },
+  ar: { plan: 'برنامج الاشتراك', ends: 'نهاية التجربة المجانية' },
+  he: { plan: 'מסלול', ends: 'הניסיון החינמי מסתיים' },
+} as const;
+
+function welcomeTrialRows(locale: UserLocale, trial: WelcomeTrial): NonNullable<CustomerMailBody['details']> {
+  const labels = WELCOME_TRIAL_LABELS[locale];
+  const plan = planName(trial.plan, locale);
+  return [
+    { label: labels.plan, value: locale === 'ar' ? `«${plan}»` : plan },
+    { label: labels.ends, value: cardTrialDay(trial.endDate, locale) },
+  ];
+}
+
 function welcomeBody(locale: UserLocale, vars: TemplateVars['welcome']): CustomerMailBody {
   const w = WELCOME_WORDS[locale];
   const approved = vars.variant === 'approved';
@@ -380,6 +397,7 @@ function welcomeBody(locale: UserLocale, vars: TemplateVars['welcome']): Custome
     preheader: approved ? w.approvedPreheader : w.signupPreheader,
     headline: w.headline,
     intro: [[approved ? w.approvedBody : w.signupBody]],
+    ...(vars.trial ? { details: welcomeTrialRows(locale, vars.trial) } : {}),
     ...(approved ? { action: { label: w.signIn, href: vars.signInLink! } } : {}),
     steps: [
       { chip: 'client', label: w.steps.client, href: vars.steps.client, ...(approved ? {} : { button: true }) },
@@ -1667,8 +1685,6 @@ const cardFailedReminder: Copy<'card-failed-reminder'> = {
  * after a paid plan ended. The records are still there; the first month back costs the list price less the come-back
  * coupon's amount. Only the subject differs between the two stages.
  */
-/** Communications Law s.30A: an advertisement's subject opens with this word (Hebrew, whatever the mail's language). */
-export const ADVERTISEMENT_LABEL = 'פרסומת';
 /** Communications Law s.30A: an advertisement names its sender (name, address, contact) in the message; the come-back offer and the product news share it. */
 export const ADVERTISER_SENDER: Record<UserLocale, string> = {
   en: 'Sent by Narabnd Studio Ltd, Az-Zahra St. 18, Jerusalem, Israel. Contact: info@mtb3a.com.',
@@ -1683,7 +1699,7 @@ const comebackOffer: Copy<'comeback-offer'> = {
     const named = plan && plan !== 'freelancer' ? PLAN_NAMES_EN[plan] : null;
     const yearLine = firstYear !== null && listYear !== null ? ` Prefer a year? Your first year is ${money(firstYear)}, then ${money(listYear)}.` : '';
     return {
-      subject: `${ADVERTISEMENT_LABEL}: ${stage === 'day-30' ? 'Your MTB3A records are still here' : `Come back to MTB3A for ${first} your first month`}`,
+      subject: `${stage === 'day-30' ? 'Your MTB3A records are still here' : `Come back to MTB3A for ${first} your first month`}`,
       preheader: `Your first month back is ${first}, then ${month} a month.`,
       headline: 'Your records are still here',
       intro: [
@@ -1709,7 +1725,7 @@ const comebackOffer: Copy<'comeback-offer'> = {
     const named = plan && plan !== 'freelancer' ? PLAN_NAMES_AR[plan] : null;
     const yearLine = firstYear !== null && listYear !== null ? ` تفضّل الاشتراك السنوي؟ سنتك الأولى بـ ${money(firstYear)}، ثم ${money(listYear)}.` : '';
     return {
-      subject: `${ADVERTISEMENT_LABEL}: ${stage === 'day-30' ? 'سجلاتك في متابعة ما زالت هنا' : `عُد إلى متابعة بـ ${first} لشهرك الأول`}`,
+      subject: `${stage === 'day-30' ? 'سجلاتك في متابعة ما زالت هنا' : `عُد إلى متابعة بـ ${first} لشهرك الأول`}`,
       preheader: `شهرك الأول عند العودة بـ ${first}، ثم ${month} شهريًا.`,
       headline: 'سجلاتك ما زالت هنا',
       intro: [
@@ -1733,7 +1749,7 @@ const comebackOffer: Copy<'comeback-offer'> = {
     const named = plan && plan !== 'freelancer' ? PLAN_NAMES_HE[plan] : null;
     const yearLine = firstYear !== null && listYear !== null ? ` לתשלום שנתי: השנה הראשונה ב-${money(firstYear)}, לאחר מכן ${money(listYear)}.` : '';
     return {
-      subject: `${ADVERTISEMENT_LABEL}: ${stage === 'day-30' ? 'הרשומות שלכם ב-MTB3A עדיין כאן' : `חזרו ל-MTB3A ב-${first} לחודש הראשון`}`,
+      subject: `${stage === 'day-30' ? 'הרשומות שלכם ב-MTB3A עדיין כאן' : `חזרו ל-MTB3A ב-${first} לחודש הראשון`}`,
       preheader: `החודש הראשון בחזרה ב-${first}, לאחר מכן ${month} לחודש.`,
       headline: 'הרשומות שלכם עדיין כאן',
       intro: [
@@ -2087,7 +2103,7 @@ const customerSetupCancelled: Copy<'customer-setup-cancelled'> = {
 
 /** MUT-767 (ADR-300): the accountant's daily digest of clients who have not claimed. Counts only. */
 const accountantUnclaimedDigest: Copy<'accountant-unclaimed-digest'> = {
-  en: ({ waiting, removingSoon, deskLink }) => ({
+  en: ({ waiting, removingSoon, deskLink, offLink }) => ({
     subject: waiting === 1 ? '1 client hasn’t claimed their MTB3A account' : `${waiting} clients haven’t claimed their MTB3A accounts`,
     preheader: removingSoon > 0 ? `${removingSoon} removed within a week unless they claim or pay.` : 'Send them a new link from your desk.',
     headline: 'Clients waiting to claim',
@@ -2096,8 +2112,9 @@ const accountantUnclaimedDigest: Copy<'accountant-unclaimed-digest'> = {
       ...(removingSoon > 0 ? [[removingSoon === 1 ? '1 of them hasn’t paid and is removed within a week.' : `${removingSoon} of them haven’t paid and are removed within a week.`]] : []),
     ],
     action: { label: 'Open my desk', href: deskLink },
+    optOut: categoryOptOut('en', offLink),
   }),
-  ar: ({ waiting, removingSoon, deskLink }) => ({
+  ar: ({ waiting, removingSoon, deskLink, offLink }) => ({
     subject: waiting === 1 ? 'عميل واحد لم يستلم حسابه في متابعة بعد' : `${waiting} من عملائك لم يستلموا حساباتهم في متابعة بعد`,
     preheader: removingSoon > 0 ? `${removingSoon} منها تُحذف خلال أسبوع ما لم يُستلم أو يُدفع.` : 'أرسل لهم رابطًا جديدًا من مكتبك.',
     headline: 'عملاء بانتظار استلام حساباتهم',
@@ -2106,8 +2123,9 @@ const accountantUnclaimedDigest: Copy<'accountant-unclaimed-digest'> = {
       ...(removingSoon > 0 ? [[removingSoon === 1 ? 'واحد منها غير مدفوع ويُحذف خلال أسبوع.' : `${removingSoon} منها غير مدفوعة وتُحذف خلال أسبوع.`]] : []),
     ],
     action: { label: 'فتح مكتبي', href: deskLink },
+    optOut: categoryOptOut('ar', offLink),
   }),
-  he: ({ waiting, removingSoon, deskLink }) => ({
+  he: ({ waiting, removingSoon, deskLink, offLink }) => ({
     subject: waiting === 1 ? 'הגדרת החשבון של לקוח אחד טרם הושלמה ב-MTB3A' : `הגדרת החשבונות של ${waiting} לקוחות טרם הושלמה ב-MTB3A`,
     preheader: removingSoon > 0 ? `${removingSoon} מהם יוסרו תוך שבוע, אלא אם יושלם החשבון או ישולם.` : 'שלחו להם קישור חדש מהשולחן שלכם.',
     headline: 'לקוחות ממתינים להשלמת החשבון',
@@ -2116,6 +2134,7 @@ const accountantUnclaimedDigest: Copy<'accountant-unclaimed-digest'> = {
       ...(removingSoon > 0 ? [[removingSoon === 1 ? 'אחד מהם לא שולם ויוסר תוך שבוע.' : `${removingSoon} מהם לא שולמו ויוסרו תוך שבוע.`]] : []),
     ],
     action: { label: 'פתיחת השולחן', href: deskLink },
+    optOut: categoryOptOut('he', offLink),
   }),
 };
 
@@ -2128,7 +2147,7 @@ function vatPeriodLabel(period: TemplateVars['vat-period-client']['period'], loc
 }
 
 const vatPeriodClient: Copy<'vat-period-client'> = {
-  en: ({ period, dueOn, link, reminder }) => {
+  en: ({ period, dueOn, link, reminder, offLink }) => {
     const label = vatPeriodLabel(period, 'en');
     return {
       subject: reminder ? `Reminder: all receipts for ${label} sent?` : `All receipts for ${label} sent?`,
@@ -2136,9 +2155,10 @@ const vatPeriodClient: Copy<'vat-period-client'> = {
       headline: `All receipts for ${label} sent?`,
       intro: [[dueOn ? `VAT for ${label} is due ${mailDay(dueOn, 'en')}.` : `${label} has ended.`], ['Send every receipt, then tap Done.']],
       action: { label: 'Open MTB3A', href: link },
+      optOut: categoryOptOut('en', offLink),
     };
   },
-  ar: ({ period, dueOn, link, reminder }) => {
+  ar: ({ period, dueOn, link, reminder, offLink }) => {
     const label = vatPeriodLabel(period, 'ar');
     return {
       subject: reminder ? `تذكير: هل أُرسلت كل إيصالات ${label}؟` : `هل أُرسلت كل إيصالات ${label}؟`,
@@ -2146,9 +2166,10 @@ const vatPeriodClient: Copy<'vat-period-client'> = {
       headline: `هل أُرسلت كل إيصالات ${label}؟`,
       intro: [[dueOn ? `موعد ضريبة القيمة المضافة عن ${label}: ${mailDay(dueOn, 'ar')}.` : `انتهت فترة ${label}.`], ['أرسل كل الإيصالات ثم اضغط «تم».']],
       action: { label: 'فتح متابعة', href: link },
+      optOut: categoryOptOut('ar', offLink),
     };
   },
-  he: ({ period, dueOn, link, reminder }) => {
+  he: ({ period, dueOn, link, reminder, offLink }) => {
     const label = vatPeriodLabel(period, 'he');
     return {
       subject: reminder ? `תזכורת: האם כל הקבלות ל-${label} נשלחו?` : `האם כל הקבלות ל-${label} נשלחו?`,
@@ -2156,31 +2177,35 @@ const vatPeriodClient: Copy<'vat-period-client'> = {
       headline: `האם כל הקבלות ל-${label} נשלחו?`,
       intro: [[dueOn ? `מע״מ ל-${label} לתשלום עד ${mailDay(dueOn, 'he')}.` : `תקופת ${label} הסתיימה.`], ['שלחו את כל הקבלות, ואז לחצו על “סיום”.']],
       action: { label: 'פתיחת MTB3A', href: link },
+      optOut: categoryOptOut('he', offLink),
     };
   },
 };
 
 const vatPeriodAccountantDigest: Copy<'vat-period-accountant-digest'> = {
-  en: ({ ended, deskLink }) => ({
+  en: ({ ended, deskLink, offLink }) => ({
     subject: ended === 1 ? 'A VAT period ended for 1 client' : `VAT periods ended for ${ended} clients`,
     preheader: 'Open your desk to see who has sent receipts.',
     headline: 'VAT periods ended',
     intro: [[ended === 1 ? 'A VAT period ended for 1 client.' : `VAT periods ended for ${ended} clients.`]],
     action: { label: 'Open my desk', href: deskLink },
+    optOut: categoryOptOut('en', offLink),
   }),
-  ar: ({ ended, deskLink }) => ({
+  ar: ({ ended, deskLink, offLink }) => ({
     subject: ended === 1 ? 'انتهت فترة ضريبة القيمة المضافة لعميل واحد' : `انتهت فترة ضريبة القيمة المضافة لـ${ended} من عملائك`,
     preheader: 'افتح مكتبك لترى من أرسل إيصالاته.',
     headline: 'فترات ضريبة منتهية',
     intro: [[ended === 1 ? 'انتهت فترة ضريبة القيمة المضافة لعميل واحد.' : `انتهت فترة ضريبة القيمة المضافة لـ${ended} من عملائك.`]],
     action: { label: 'فتح مكتبي', href: deskLink },
+    optOut: categoryOptOut('ar', offLink),
   }),
-  he: ({ ended, deskLink }) => ({
+  he: ({ ended, deskLink, offLink }) => ({
     subject: ended === 1 ? 'תקופת מע״מ הסתיימה עבור לקוח אחד' : `תקופות מע״מ הסתיימו עבור ${ended} לקוחות`,
     preheader: 'פתחו את השולחן כדי לראות אילו לקוחות שלחו קבלות.',
     headline: 'תקופות מע״מ הסתיימו',
     intro: [[ended === 1 ? 'תקופת מע״מ הסתיימה עבור לקוח אחד.' : `תקופות מע״מ הסתיימו עבור ${ended} לקוחות.`]],
     action: { label: 'פתיחת השולחן', href: deskLink },
+    optOut: categoryOptOut('he', offLink),
   }),
 };
 
@@ -2326,28 +2351,6 @@ const invoiceCopiesHeld: Copy<'invoice-copies-held'> = {
     headline: 'העתקי חשבוניות ממתינים',
     intro: [[`${held} עד ${mailDay(until, 'he')}`]],
     action: { label: 'תוכניות', href: plansLink },
-  }),
-};
-
-/** MUT-1144 (copy deck §9.6), MUT-1821 (own subject and headline, so a card-trial sign-up's two mails are not both "Welcome"; Hebrew a draft until MUT-689): the receipts-address mail of a paid trial and the confirmation of an upgrade; the address is read left to right in any language. */
-const paidTrialWelcome: Copy<'paid-trial-welcome'> = {
-  ar: ({ address }) => ({
-    subject: 'عنوان إيصالاتك',
-    preheader: `أعِد توجيه الإيصالات إلى ${address}`,
-    headline: 'عنوان إيصالاتك',
-    intro: [['أعِد توجيه الإيصالات إلى ', { ltr: address }]],
-  }),
-  en: ({ address }) => ({
-    subject: 'Your receipts address',
-    preheader: `Forward receipts to ${address}`,
-    headline: 'Your receipts address',
-    intro: [['Forward receipts to ', { ltr: address }]],
-  }),
-  he: ({ address }) => ({
-    subject: 'כתובת הקבלות שלכם',
-    preheader: `אפשר להעביר קבלות אל ${address}`,
-    headline: 'כתובת הקבלות שלכם',
-    intro: [['אפשר להעביר קבלות אל ', { ltr: address }]],
   }),
 };
 
@@ -2533,8 +2536,7 @@ const moveNotice: Copy<'move-notice'> = {
 
 /**
  * MUT-1233 (epic MUT-1222): the monthly product news. The words are the operator's (approved per month in Operator › Product news);
- * the frame's own are here: the default headline, the opt-out and the advertiser's details. An advertisement (s.30A): the subject
- * opens with «פרסומת», the sender is named and the Unsubscribe link is the same as the come-back offer's. No tracking, no button.
+ * the frame's own are here: the default headline, the opt-out and the advertiser's details. No advertisement label in the subject (ADR-602, MUT-2050): the sender is named and the Unsubscribe link is the same as the come-back offer's. No tracking, no button.
  */
 const PRODUCT_NEWS_WORDS: Record<UserLocale, { title: string; optOut: { text: string; label: string; after: string } }> = {
   en: { title: 'What’s new in MTB3A', optOut: { text: "Don't want product news from MTB3A?", label: 'Unsubscribe.', after: 'Emails about your account still reach you.' } },
@@ -2546,13 +2548,19 @@ function productNewsBody(vars: TemplateVars['product-news'], locale: UserLocale)
   const words = PRODUCT_NEWS_WORDS[locale];
   const first = vars.paragraphs[0]?.map((part) => (typeof part === 'string' ? part : part.ltr)).join('') ?? '';
   return {
-    subject: `${ADVERTISEMENT_LABEL}: ${vars.subject} · ${monthName(vars.month, locale, true)}`,
+    subject: `${vars.subject} · ${monthName(vars.month, locale, true)}`,
     preheader: first.length > NEWS_PREHEADER_MAX ? `${first.slice(0, NEWS_PREHEADER_MAX - 1).trimEnd()}…` : first || vars.subject,
     headline: vars.headline ?? words.title,
     intro: vars.paragraphs.length > 0 ? vars.paragraphs : [[vars.subject]],
     optOut: { text: words.optOut.text, label: words.optOut.label, href: vars.offLink, after: words.optOut.after },
     sender: ADVERTISER_SENDER[locale],
   };
+}
+/** MUT-2053: only the guide's own approved words and the shipped opt-out line; MUT-2055 brings the subjects, the button labels and the layout. */
+function weeklyGuideBody({ guideId, link, offLink }: TemplateVars['weekly-guide'], locale: UserLocale): CustomerMailBody {
+  const text = guideTextOf(guideId, locale);
+  if (!text) throw new Error(`guide ${guideId} is not written in ${locale}: the sender passes it over`);
+  return { subject: text.title, preheader: text.lead, headline: text.title, intro: [[text.lead]], action: { label: text.title, href: link }, optOut: categoryOptOut(locale, offLink), plainFooter: true };
 }
 const productNews: Copy<'product-news'> = { en: (v) => productNewsBody(v, 'en'), ar: (v) => productNewsBody(v, 'ar'), he: (v) => productNewsBody(v, 'he') };
 
@@ -2765,7 +2773,6 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'receipt-email-cap-reached': receiptEmailCapReached,
   'invoice-copies-held': invoiceCopiesHeld,
   'receipt-email-no-plan': receiptEmailNoPlan,
-  'paid-trial-welcome': paidTrialWelcome,
   'upgrade-confirmed': upgradeConfirmed,
   'receipt-email-gmail-confirm': receiptEmailGmailConfirm,
   'accountant-message': accountantMessage,
@@ -2798,6 +2805,7 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'support-call-booked': { en: (v) => supportCallBody('booked', v, 'en'), ar: (v) => supportCallBody('booked', v, 'ar'), he: (v) => supportCallBody('booked', v, 'he') },
   'support-call-reminder': { en: (v) => supportCallBody('reminder', v, 'en'), ar: (v) => supportCallBody('reminder', v, 'ar'), he: (v) => supportCallBody('reminder', v, 'he') },
   'product-news': productNews,
+  'weekly-guide': { en: (v) => weeklyGuideBody(v, 'en'), ar: (v) => weeklyGuideBody(v, 'ar'), he: (v) => weeklyGuideBody(v, 'he') },
   'tax-identity-changed': taxIdentityChanged,
   'tax-details-reminder': taxDetailsReminder,
   'office-write-notice': officeWriteNotice,

@@ -41,6 +41,11 @@ export const PURGE_PROFILE_TABLES = [
   'receivable_credits',
   'vendor_names',
   'api_keys',
+  // MUT-1751: what was switched on for the profile, and its answer's version.
+  'profile_entitlements',
+  'entitlement_versions',
+  // MUT-1176: partner apps' paired devices; issued documents keep the device's number and name.
+  'partner_devices',
   // MUT-1970: the partner outbox names its connection (no foreign keys), so it goes before the integrations.
   'partner_events',
   'business_identity_versions',
@@ -70,6 +75,18 @@ export const PURGE_PROFILE_TABLES = [
   'customer_reminders',
   // MUT-2006: the history of those reminders, the same way.
   'customer_reminder_log',
+  // MUT-2322: a customer's collection sequences name the customer, so they go first (also ON DELETE CASCADE); the
+  // profile's collection policy goes with it.
+  'collection_sequences',
+  'collection_policies',
+  // MUT-2341: who put a Home item away until tomorrow (also ON DELETE CASCADE).
+  'home_dismissals',
+  // MUT-2323: a collection file's decisions and its evidence rows name the customer (also ON DELETE CASCADE); the
+  // evidence files are attachments (kind CASE_EVIDENCE), which the profile's attachments purge takes with their objects.
+  'case_evidence',
+  'collection_cases',
+  // MUT-2009: a contact import and its per-row answers name the file's people; the file is under the profile's bucket prefix.
+  'contact_imports',
   'customers',
   'vat_rates',
   'receivables',
@@ -137,6 +154,23 @@ export const PURGE_PROFILE_TABLES = [
   // MUT-1164: the profile's accounting-export cards and card map (also ON DELETE CASCADE).
   'accounting_cards',
   'accounting_card_maps',
+  // MUT-1640: the profile's background jobs (also ON DELETE CASCADE).
+  'background_jobs',
+  // MUT-1290: the partner apps' ledger events (also ON DELETE CASCADE).
+  'gl_partner_events',
+  // MUT-1285: the closed years (also ON DELETE CASCADE).
+  'gl_fiscal_years',
+  // MUT-1283: what earlier records added to the opening entry (also ON DELETE CASCADE).
+  'gl_opening_records',
+  // MUT-1281: the journal, lines before entries (the purge sets app.gl_purge, or the triggers refuse), before the accounts they name.
+  'gl_entry_attachments',
+  'gl_lines',
+  'gl_entries',
+  'gl_entry_counters',
+  // MUT-1280: the books' mappings, then the accounts they name, then the books row (also ON DELETE CASCADE).
+  'gl_mappings',
+  'gl_accounts',
+  'gl_books',
   // MUT-1407: every accountant's number, notes and identity-seen stamp for the deleted profile (also ON DELETE CASCADE).
   'accountant_client_records',
   // MUT-791: statements being read, and what they read (also ON DELETE CASCADE; files under the profile's prefix).
@@ -186,6 +220,8 @@ export const PURGE_PROFILE_TABLES_EXEMPT: Readonly<Record<string, string>> = {
   // its own date, the profile's own rows with the last (ADR-277 as amended 2026-11-25).
   issuer_details: 'kept 7 years, until its last document goes: the business details printed on its issued documents (MUT-644)',
   issued_document_counters: 'kept 7 years, until its last document goes: numbering of the retained documents (MUT-644)',
+  issued_day_closes: 'kept 7 years, until its last document goes: the day closes over its issued documents, INSERT-only (MUT-1274, MUT-644)',
+  issued_day_close_counters: 'kept 7 years, until its last document goes: numbering of the day closes (MUT-1274)',
   issued_documents: 'kept 7 years from each document\'s date: legal records, INSERT-only (MUT-644)',
   issued_document_lines: 'kept 7 years from each document\'s date: legal records, INSERT-only (MUT-644)',
   issued_document_payment_lines: 'kept 7 years from each document\'s date: how a receipt was paid, INSERT-only (MUT-1481, MUT-644)',
@@ -225,7 +261,7 @@ export const RETAINED_ISSUING_DOCUMENT_TABLES = [
 ] as const;
 
 /** The profile's own retained rows, deleted with its last document (or by an erasure, D7). */
-export const RETAINED_ISSUING_PROFILE_TABLES = ['issuer_details', 'issued_document_counters', 'issued_cancellation_counters', 'issuer_logos', 'issuer_sign_images', 'digital_document_consents'] as const;
+export const RETAINED_ISSUING_PROFILE_TABLES = ['issuer_details', 'issued_document_counters', 'issued_cancellation_counters', 'issuer_logos', 'issuer_sign_images', 'digital_document_consents', 'issued_day_closes', 'issued_day_close_counters'] as const;
 
 /** Every retained issuing table: exactly the "kept 7 years" exemptions above (a unit test pins it). */
 export const RETAINED_ISSUING_TABLES = [...RETAINED_ISSUING_DOCUMENT_TABLES.map(([table]) => table), ...RETAINED_ISSUING_PROFILE_TABLES] as const;
@@ -251,6 +287,16 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   // MUT-1102 (ADR-388): the pilot-end notices sent to the person (also ON DELETE CASCADE, and with their grant's).
   'pilot_end_notices.userId': 'delete',
   'inbox_entries.userId': 'delete',
+  // MUT-2341: the person's dismissed Home items (also ON DELETE CASCADE).
+  'home_dismissals.userId': 'delete',
+  // MUT-2052 (ADR-745): the campaign mails sent to the person, with their clicks (also ON DELETE CASCADE).
+  'mail_sends.userId': 'delete',
+  // MUT-2339: the day of the person's last collections push (also ON DELETE CASCADE).
+  'collection_push_log.userId': 'delete',
+  // BAR-38 (ADR-711): the person's link to their Barmajiyat Identity account (ON DELETE CASCADE).
+  'barmajiyat_identities.userId': 'delete',
+  // MUT-2009: who uploaded an import, on a profile that survives (SET NULL).
+  'contact_imports.createdByUserId': 'anonymize',
   'memberships.userId': 'delete',
   'passkeys.userId': 'delete',
   // MUT-780: the person's phone push tokens (also ON DELETE CASCADE).
@@ -280,6 +326,10 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'books_check_fix_alls.appliedByUserId': 'anonymize',
   // MUT-1112: the person's consent answers (also ON DELETE CASCADE); consent_counts name no one.
   'consent_answers.userId': 'delete',
+  // MUT-2318 (ADR-724): the history of the person's marketing_email answers (also ON DELETE CASCADE).
+  'consent_events.userId': 'delete',
+  // MUT-2375 (ADR-728): who recorded it for someone else (an accountant); the other person's history stays, naming no one (SET NULL).
+  'consent_events.recordedByUserId': 'anonymize',
   // MUT-1240: the person's support threads go with them (their messages cascade; also ON DELETE CASCADE). Threads an
   // operator owned, and the replies they wrote, stay without their id (SET NULL).
   // M3 (epic MUT-1238 security review): threads whose requesterEmail is the person's address go too (prisma.ts purge).
@@ -417,6 +467,8 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'payslips.uploadedByUserId',
   // MUT-1406: who first gave a business profile's type; a plain id.
   'profile_tax_identities.answeredByUserId',
+  // MUT-1281: who posted a manual journal entry; a plain id.
+  'gl_entries.actorId',
   // MUT-1164: who last set a card; a plain id.
   'accounting_cards.updatedBy',
   // MUT-1599: who wrote an internal note on an issued document; a plain id (the note stays, without its author).
@@ -425,6 +477,13 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'customer_reminders.remindedByUserId',
   // MUT-2006: who sent a reminder; a plain id.
   'customer_reminder_log.remindedByUserId',
+  // MUT-2322: who started a collection sequence, who last changed the collection policy; plain ids.
+  'collection_sequences.startedByUserId',
+  'collection_policies.updatedByUserId',
+  // MUT-2323: who dismissed or acted on a collection file, who added evidence; plain ids.
+  'collection_cases.dismissedByUserId',
+  'collection_cases.actedByUserId',
+  'case_evidence.createdByUserId',
   // MUT-1472: who added a card or bank account; a plain id.
   'payment_accounts.createdByUserId',
   // MUT-2007: who saved an item; a plain id.

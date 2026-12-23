@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { hostedPortalUrl } from '../../lib/goHosted';
-import { landingLanguageOf } from '../../lib/i18n/languages';
+import { portalHandoffLanguage } from '../../lib/i18n/languages';
 import type { Language } from '../../lib/i18n/types';
+import { referralFromBrowser } from '../../lib/analytics/refKind';
+import { withSiteAcquisition, type SiteFrom, type SiteLinkInput, type SiteTool } from '../../lib/analytics/siteAcquisition';
 
 /**
  * MUT-369 (D1–D3, D17): whether the landing shows "Create an account" (and, MUT-731, describes the free Starter
@@ -66,8 +68,30 @@ export function resetSignupDoorForTests() {
 
 /** The portal's signup page in the page's language (MUT-369 AC1; the portal reads `?lang`, D5). */
 export function signupHref(portalUrl: string, language: Language): string {
-  // The website carries Arabic and English only (MUT-686, MUT-689): a Hebrew value reads as English here
-  return `${portalUrl}/signup?lang=${landingLanguageOf(language)}`;
+  // Hebrew only where the portal offers it (MUT-686 flag); otherwise the portal would drop it, so English is handed
+  return `${portalUrl}/signup?lang=${portalHandoffLanguage(language)}`;
+}
+
+/** MUT-2266: the page a sign-up link sits on; the language is the page's own (Hebrew included). */
+export interface SignupSource {
+  from: SiteFrom;
+  tool?: SiteTool;
+  lang?: Language;
+}
+
+/**
+ * MUT-2266 (ADR-703): what a site link into the portal says about this visit, from the browser only (the referrer's
+ * host and `?utm_source` through MUT-2265's classifier, `?utm_campaign` when it is ours). Never the referrer, URL or query.
+ */
+export function siteLinkInput(source: SignupSource, language: Language): SiteLinkInput {
+  const referral = typeof document === 'undefined' ? { ref_kind: 'direct' as const } : referralFromBrowser(document, window.location);
+  const campaign = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('utm_campaign');
+  return { from: source.from, lang: source.lang ?? language, referral, ...(source.tool ? { tool: source.tool } : {}), campaign };
+}
+
+/** A portal link with this visit's acquisition (MUT-2266); called only in the browser, after the doors answered. */
+export function withVisitAcquisition(href: string, source: SignupSource, language: Language): string {
+  return withSiteAcquisition(href, siteLinkInput(source, language));
 }
 
 /**
@@ -75,7 +99,7 @@ export function signupHref(portalUrl: string, language: Language): string {
  * plan, which it does only while someone could sign up for it; and whether it shows the receipts-by-email block,
  * which it does only once the server opens that feature to every paid account (stage 3), signup open or not.
  */
-export function useLandingDoors(language: Language): { signupUrl: string | null; starter: boolean; emailReceipts: boolean; booksCheck: boolean } {
+export function useLandingDoors(language: Language, source: SignupSource = { from: 'home' }): { signupUrl: string | null; starter: boolean; emailReceipts: boolean; booksCheck: boolean } {
   const portalUrl = hostedPortalUrl();
   const [doors, setDoors] = useState<LandingDoors>(CLOSED);
 
@@ -90,6 +114,6 @@ export function useLandingDoors(language: Language): { signupUrl: string | null;
     };
   }, [portalUrl]);
 
-  const signupUrl = doors.signup && portalUrl ? signupHref(portalUrl, language) : null;
+  const signupUrl = doors.signup && portalUrl ? withVisitAcquisition(signupHref(portalUrl, language), source, language) : null;
   return { signupUrl, starter: signupUrl !== null && doors.starterPlan, emailReceipts: doors.emailReceipts, booksCheck: doors.booksCheck };
 }

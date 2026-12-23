@@ -571,12 +571,21 @@ export interface StubVatPeriod {
 export interface FakeApiSeed {
   profiles: StubProfile[];
   /**
+   * MUT-2124/2134: the person's default profile. Left out, an account with two or more profiles answers with its first one, so the
+   * first-entry question (WhereLoggingStartsDialog) stays out of every other flow; pass `null` to see that question.
+   */
+  defaultProfileId?: string | null;
+  /**
    * MUT-1099: the `/owner-invite` page. `check` answers POST /v1/owner-invites/check (absent: 404 INVITE_NOT_FOUND);
    * `joins` is the shared profile an accept or a signup adds to /v1/me; `refuse` makes the accept answer that error.
    */
   ownerInvite?: { check?: Record<string, unknown>; joins?: StubProfile; refuse?: { status: number; code: string; details?: Record<string, unknown> } };
+  /** MUT-2378: /v1/me `marketingEmailAsk` says the sign-up's marketing ask is due, until any step of it is posted. */
+  marketingEmailAsk?: boolean;
   /** MUT-834: /v1/me `handoverOffers` (the receiver's Take over card). */
   handoverOffers?: Array<{ inviteId: string; profileId: string; profileName: string; fromName: string | null; fromEmail: string | null; expiresAt: string }>;
+  /** BAR-69: TEAM businesses the person is on without an MTB3A role (`/v1/me` `teamNoAccess`). */
+  teamNoAccess?: Array<{ id: string; name: string | null }>;
   /** MUT-309: the firm's vendor bills (qa/support/billsApi.ts); none when absent, and every bills route still answers. */
   bills?: StubBill[];
   /** MUT-2178 (LINKED_PAPERS): a bill's `linked[]` by bill id, answered on its read; the list is the caller's, so its own paper routes can change it. */
@@ -602,6 +611,12 @@ export interface FakeApiSeed {
   extraFeatures?: string[];
   /** MUT-1615: the second document look is on (`/v1/me` features names `document_look`; the letterhead preview PDF and the signature and stamp images answer). */
   documentLook?: boolean;
+  /**
+   * MUT-2107 (pair with `documentLook` and `extraFeatures: ['page_layout']`): Page and font. `customised` starts the business with a
+   * saved layout (a summary row); `conflictOnSave` answers the next PUT of a page layout 409 VERSION_MISMATCH once. The preview
+   * answers `X-Page-Count`: 2 while the draft's line spacing is 1.9 or more, else 1.
+   */
+  pageLayout?: { customised?: boolean; conflictOnSave?: boolean };
   /** MUT-995: the account's payroll feature, so an owned business profile has its Employees section (no employee routes). */
   payroll?: boolean;
   /** MUT-1580: GET /v1/issuing/due-suggestion answers this (days after the document date and its source); none when absent. */
@@ -654,6 +669,8 @@ export interface FakeApiSeed {
   signedIn?: boolean;
   /** The setup link `/setup#<token>` carries (MUT-236); `valid` turns `used` once redeemed, as on the server. */
   setupLink?: StubSetupLink;
+  /** MUT-2319: the public doors GET /v1/self-service answers (a spec that opens /sign-in or /signup signed out). Absent: not asked. */
+  doors?: Record<string, boolean>;
   /** The account's password (MUT-237): POST /v1/me/password checks it against this. */
   currentPassword?: string;
   /** MUT-324: false makes the portal show the Updated-terms step until the spec agrees. Defaults to true. */
@@ -712,6 +729,8 @@ export interface FakeApiSeed {
   vatDetailed?: { key: string; from: string; to: string };
   /** MUT-1585: issued documents already on a profile's Documents list (by profile id), newest first, as the server would hold them. */
   issuedDocs?: Record<string, StubIssuedSeed[]>;
+  /** MUT-2387: the Owed and Received no document stands for, merged by date into GET /v1/income/amounts. */
+  incomeEntries?: Array<{ source: 'owed' | 'received'; id: string; number: string; title: string | null; customerId: string | null; client: string | null; date: string; dueDate: string | null; overdue: boolean; amount: string; left: string; currency: Currency; state: 'TO_COLLECT' | 'PARTLY_COLLECTED' | 'COLLECTED'; mark: 'TO_ISSUE' | 'TO_ATTACH' | 'WITHOUT_DOCUMENT' }>;
   /** MUT-1585: the person's `document_send` feature (Not sent, Delivery, bulk Send) and `document_actions` (the document page). */
   documentFeatures?: { send?: boolean; actions?: boolean };
   /** MUT-1856 (TAX_DETAILS_REQUIRED on; needs `identity`): the setup lists TAX_IDENTITY, with the fields the profile's tax identity still lacks, and issuing is refused until they are filled. */
@@ -821,6 +840,8 @@ export interface FakeApiSeed {
   foreignCurrency?: { rates: Partial<Record<'USD' | 'EUR' | 'JOD', string>>; rateDate: string };
   /** MUT-1868: the clients' countries by index (ISO 3166-1; null = none), beside `clientNames`. */
   clientCountries?: Array<string | null>;
+  /** MUT-1955 (S2): each client's `lastCurrency` on GET /v1/customers/{id} (the server derives it from the issued documents). */
+  clientLastCurrencies?: Array<string | null>;
   /** MUT-660: Reports' income split (GET /v1/summaries/activity invoiceSplit); absent = not an invoicing profile's answer. */
   invoiceSplit?: Array<{ currency: Currency; invoiceIncome: string; notForInvoice: string; all: string }>;
   /**
@@ -862,6 +883,8 @@ export interface DueSeed {
   held?: boolean;
   /** MUT-2077: where the money behind the entry stands (the server's `backing`); absent for an older server. */
   backing?: { state: 'PARTLY_COLLECTED' | 'COLLECTED' | 'TO_COLLECT'; remaining?: string; gross?: string };
+  /** MUT-1956 (S3b): a Received the person pressed Skip for: issuable with no client, in its own group. */
+  privateSale?: boolean;
 }
 
 /** MUT-646: one profile's invoicing setup, as the server keeps it. */
@@ -955,7 +978,21 @@ interface StubIssuing {
   /** MUT-1883: the brand's own fields (PUT /v1/business-brand); the contacts, letterhead and images stay the issuer's. */
   brand?: StubBrand;
 }
+interface StubPageLayout {
+  pageSize: string;
+  marginTop: number;
+  marginBottom: number;
+  marginLeft: number;
+  marginRight: number;
+  bodyFont: string;
+  headingFont: string;
+  baseFontSize: number;
+  lineHeight: number;
+  headingScale: string;
+}
 interface StubBrand {
+  /** MUT-2107: the saved page layout; absent = never customised. */
+  pageLayout?: StubPageLayout;
   version: number;
   brandColor: string | null;
   documentLanguages: string[];
@@ -1148,12 +1185,14 @@ export interface StubSetupLink {
   state: SetupLinkState;
   email?: string;
   locale?: 'en' | 'ar' | 'he';
-  purpose?: 'SETUP' | 'RESET';
+  purpose?: 'SETUP' | 'RESET' | 'SIGNUP';
+  /** MUT-2319 (ADR-724): the sign-up screen already recorded the current terms; the redeem then needs no version. */
+  termsAccepted?: boolean;
   /**
    * MUT-769: an account an accountant created (MUT-764/765): the check names him and the business, the code is checked
    * on /v1/account-setup/claim-code (five tries) and again with the password. On a dead link it adds `provisioned`.
    */
-  claim?: { accountantName: string | null; businessName: string | null; code: string; triesLeft?: number };
+  claim?: { accountantName: string | null; businessName: string | null; code: string; triesLeft?: number; marketingEmail?: boolean | null };
 }
 
 /** MUT-731: a Starter person's month and choices, as the fake server holds them. */
@@ -1186,6 +1225,11 @@ export interface PaidSeed {
   gift?: { used?: boolean; running?: 'documents' | 'scans' };
   /** MUT-734: a change already scheduled for the period end. */
   scheduled?: { plan: 'starter' | 'solo' | 'business'; kind: 'DOWNGRADE' | 'TO_STARTER' };
+  /**
+   * BAR-76: the server's PAID_BUSINESS_CAPS on: /v1/me `limits.businesses` names the count, and a change down below the
+   * businesses owned is refused (409 PLAN_LIMIT {used, cap}) instead of asking which stay active. Off by default (MUT-734).
+   */
+  businessCaps?: boolean;
 }
 
 /** MUT-734: the ladder the fake's plan changes rank by (ADR-275 RANK). */
@@ -1317,6 +1361,10 @@ export class FakeApi {
   private readonly conversions;
   /** MUT-665: live statement links as the server keeps them: one live link per client and currency; the token is the id's. */
   readonly statementLinks: StubStatementLink[] = [];
+  /** MUT-2276: what the live page's `pay` carries (the resolved ways to pay); null = none resolve. */
+  publicPay: { methods: Record<string, unknown>[] } | null = null;
+  /** MUT-2276: the page's beacon posts (`opened`, `used`), in order. */
+  readonly payEvents: Record<string, unknown>[] = [];
   private readonly groups: StubGroup[];
   private readonly marks: Map<string, Mark>;
   private readonly today: string;
@@ -1346,6 +1394,7 @@ export class FakeApi {
   /** MUT-453: each Owed entry's credits, newest first. */
   private readonly credits = new Map<string, { id: string; receivableId: string; amount: string; net: string; vat: string; reason: string; effectiveDate: string; createdAt: string }[]>();
   private setupLink: StubSetupLink | null;
+  private readonly doors: Record<string, boolean> | null;
   private currentPassword: string;
   /** MUT-324: false = the person is behind on the terms and the portal asks them first. */
   private termsAccepted: boolean;
@@ -1353,7 +1402,9 @@ export class FakeApi {
   private termsVersion = QA_TERMS_VERSION;
   /** MUT-1099: the `/owner-invite` page's seed, and the receiver's handover offers. */
   private ownerInviteSeed: FakeApiSeed['ownerInvite'] | null = null;
+  private marketingAskDue = false;
   private handoverOffers: NonNullable<FakeApiSeed['handoverOffers']> | null = null;
+  private teamNoAccess: NonNullable<FakeApiSeed['teamNoAccess']> = [];
   /** MUT-373: profiles the person lost access to elsewhere; a request naming one answers 404, as the server does. */
   private readonly gone = new Set<string>();
   /** MUT-175: per-profile Reports records. */
@@ -1410,10 +1461,11 @@ export class FakeApi {
   private readonly malafatMissing: Set<string> | null;
   /** MUT-676: the Get started state: the steps that apply, those finished, and the person's Hide. */
   private usageAnswer: { version: number; choice: 'yes' | 'no'; source: 'prompt' | 'settings' | 'legacy' } | null;
+  private incomeEntries: NonNullable<ConstructorParameters<typeof FakeApi>[0]['incomeEntries']> = [];
   private receiptAi: { on: boolean; offer: boolean; agreed: boolean; cap: { used: number; limit: number; level: string; resetsOn: string; window: 'week' | 'month' } | null; aiRead: Record<string, unknown>; ask: 'start' | 'review' | 'home' | null; missedCount: number } | null;
   private reminders: { rhythm: { kind: string; recordsDueDay: number; setBy: string } | null; previous: Record<string, unknown> | null; accountant: string; askAnswered: boolean; prefs: { kinds: Record<string, boolean>; bestTime: string; daysOff: string[]; tips: boolean; tipsLevel: 'more' | 'normal' | 'fewer' | 'off' } } | null;
   private readonly checkin: { email: boolean; time: string; days: string[]; phones: number; offerDue: boolean; enabled: boolean; timesShown: number } | null;
-  private readonly mailPrefs: { accountantNotices: boolean; periodNotices: boolean; dailyCheckin: boolean; productNews: boolean; monthlySummary: boolean } | null;
+  private readonly mailPrefs: { accountantNotices: boolean; periodNotices: boolean; dailyCheckin: boolean; productNews: boolean; monthlySummary: boolean; weeklyGuide?: boolean } | null;
   private readonly getStarted: { steps: string[]; done: Set<string>; dismissed: boolean } | null;
   /** MUT-611: the feature prompt's guide and the answer the person gave (null = still due). */
   private readonly featurePrompt: { guideId: string | null; answer: string | null; momentId: string; key: string } | null;
@@ -1460,12 +1512,16 @@ export class FakeApi {
   private schedule: StubStatementAccount[] = [];
   private readonly requests: RequestsStub | null;
   private readonly documentLook: boolean;
+  private pageLayoutConflicts: number;
+  private readonly pageLayoutSeed: NonNullable<FakeApiSeed['pageLayout']>;
   private readonly payroll: boolean;
   private readonly dueSuggestion: { days: number | null; source: string };
   private readonly typeSuggestions: NonNullable<FakeApiSeed['typeSuggestion']>;
   private docTypes: FakeApiSeed['documentTypes'];
   /** MUT-1868: the foreign-currency gate and the official rates it freezes. */
   private readonly foreign: { rates: Partial<Record<string, string>>; rateDate: string } | null;
+  /** MUT-1955 (S2): the clients' last document currencies by index (GET /v1/customers/{id} `lastCurrency`). */
+  private readonly lastCurrencies: ReadonlyArray<string | null>;
   private readonly issuerBankDetails: string | null;
 
   constructor(seed: FakeApiSeed) {
@@ -1495,6 +1551,8 @@ export class FakeApi {
     this.home = seed.home ?? null;
     this.requests = seed.requests ?? null;
     this.documentLook = seed.documentLook === true;
+    this.pageLayoutSeed = seed.pageLayout ?? {};
+    this.pageLayoutConflicts = seed.pageLayout?.conflictOnSave ? 1 : 0;
     this.payroll = seed.payroll === true;
     this.dueSuggestion = seed.dueSuggestion ?? { days: null, source: 'NONE' };
     this.typeSuggestions = seed.typeSuggestion ?? {};
@@ -1538,10 +1596,14 @@ export class FakeApi {
     this.starter = seed.starter && !seed.paid ? { ...seed.starter, documents: seed.starter.documents ?? 0, scans: seed.starter.scans ?? 0 } : null;
     this.paid = seed.paid ? { ...seed.paid, documents: seed.paid.documents ?? 0, scans: seed.paid.scans ?? 0, periodEnd: PAID_PERIOD_END() } : null;
     this.profiles = seed.profiles.map((stub) => ({ stub, defaultCurrency: 'ILS', version: 1 }));
+    this.defaultProfileId = seed.defaultProfileId !== undefined ? seed.defaultProfileId : seed.profiles.length >= 2 ? (seed.profiles.find((p) => !p.personalDefault) ?? seed.profiles[0]).id : null;
     this.ownerInviteSeed = seed.ownerInvite ?? null;
+    this.marketingAskDue = seed.marketingEmailAsk ?? false;
     this.handoverOffers = seed.handoverOffers ? [...seed.handoverOffers] : null;
+    this.teamNoAccess = seed.teamNoAccess ? [...seed.teamNoAccess] : [];
     this.customers = Array.from({ length: seed.clients ?? 0 }, (_, i) => ({ ...customer(i), ...(seed.clientNames?.[i] ? { name: seed.clientNames[i] } : {}), ...(seed.clientPreference ? { documentsPreference: seed.clientPreference } : {}), ...(seed.clientTaxIds?.[i] ? { taxId: seed.clientTaxIds[i], noTaxId: false } : {}), country: seed.clientCountries?.[i] ?? null, ...(seed.clientKinds?.[i] ? { kind: seed.clientKinds[i] } : {}) }));
     this.foreign = seed.foreignCurrency ?? null;
+    this.lastCurrencies = seed.clientLastCurrencies ?? [];
     this.projects = [...(seed.projects ?? [])];
     this.receivables = [...(seed.receivables ?? [])];
     this.payments = [...(seed.payments ?? [])];
@@ -1560,6 +1622,7 @@ export class FakeApi {
     this.registry = new Map((seed.registry ?? []).map((r) => [r.taxId, r]));
     this.uncategorized = seed.uncategorizedOnTypeChange ?? 0;
     this.setupLink = seed.setupLink ?? null;
+    this.doors = seed.doors ?? null;
     this.currentPassword = seed.currentPassword ?? 'the-current-password';
     this.termsAccepted = seed.termsAccepted ?? true;
     this.closure = seed.closure ?? null;
@@ -1603,6 +1666,7 @@ export class FakeApi {
     this.vatDetailed = seed.vatDetailed ?? null;
     this.issuing = seed.invoicing ? new Map() : null;
     this.issuedSeeds = seed.issuedDocs ?? {};
+    this.incomeEntries = seed.incomeEntries ?? [];
     this.documentFeatures = seed.documentFeatures;
     this.issuerBankDetails = seed.issuerBankDetails ?? null;
     this.invoicingReady = seed.invoicing === 'ready' || seed.invoicing === 'ready-no-contact';
@@ -1674,7 +1738,7 @@ export class FakeApi {
     const elsewhere = this.profiles.find((p) => p.stub.id === e.headers['x-mutaba3a-profile'])?.stub.issuesInvoicesElsewhere === true;
     if (elsewhere && e.method === 'GET' && id === 'count') return json({ total: 0 });
     if (elsewhere && e.method === 'GET' && !id && q('view') !== 'not-for-invoice') return json({ view: 'to-issue', groups: [], counts: { total: 0, byKind: {} } });
-    const wire = (d: DueSeed, marked: boolean) => ({ kind: marked ? null : d.kind, entry: d.entry, customerId: d.customerId, amount: d.amount, currency: d.currency ?? 'ILS', date: d.date, issuable: !marked && d.issuable !== false, reason: marked ? null : (d.reason ?? null), appliesToDocumentId: null, ...(d.backing ? { backing: d.backing } : {}), hold: !marked && this.heldEntries.has(d.entry.id) ? { heldKey: `hold-${d.entry.id}`, status: 'HELD' } : null });
+    const wire = (d: DueSeed, marked: boolean) => ({ kind: marked ? null : d.kind, entry: d.entry, customerId: d.customerId, amount: d.amount, currency: d.currency ?? 'ILS', date: d.date, issuable: !marked && d.issuable !== false, reason: marked ? null : (d.reason ?? null), appliesToDocumentId: null, ...(d.privateSale ? { privateSale: true } : {}), ...(d.backing ? { backing: d.backing } : {}), hold: !marked && this.heldEntries.has(d.entry.id) ? { heldKey: `hold-${d.entry.id}`, status: 'HELD' } : null });
     const body = (e.body ?? {}) as { items?: Array<{ kind: string; id: string }>; value?: boolean; customerId?: string | null };
     const same = (d: DueSeed, r: { kind: string; id: string }) => d.entry.id === r.id && d.entry.kind === r.kind;
     if (e.method === 'GET' && id === 'count') return json({ total: this.due.items.length });
@@ -1683,10 +1747,12 @@ export class FakeApi {
       const months = Number(q('olderThanMonths') ?? '0');
       const cutoff = months ? (() => { const d = new Date(`${this.today}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - months); return d.toISOString().slice(0, 10); })() : null;
       const list = (view === 'to-issue' ? this.due.items : this.due.marked).filter((d) => !cutoff || d.date < cutoff);
-      const groups: Array<{ customerId: string | null; items: Json[] }> = [];
+      const groups: Array<{ customerId: string | null; privateSale: boolean; items: Json[] }> = [];
       for (const d of list) {
-        let g = groups.find((x) => x.customerId === d.customerId);
-        if (!g) groups.push((g = { customerId: d.customerId, items: [] }));
+        // MUT-1956 (S3b): private sales and No client are two groups with no client.
+        const privateSale = d.customerId === null && d.privateSale === true;
+        let g = groups.find((x) => x.customerId === d.customerId && x.privateSale === privateSale);
+        if (!g) groups.push((g = { customerId: d.customerId, privateSale, items: [] }));
         g.items.push(wire(d, view === 'not-for-invoice') as unknown as Json);
       }
       return json({ view, groups, counts: { total: list.length, byKind: {} } });
@@ -1849,12 +1915,14 @@ export class FakeApi {
       // MUT-559: present only while the server has accountant access on (the portal's gate, MUT-561 D8)
       ...(this.accountants ? { clients: [] } : {}),
       ...(this.handoverOffers && this.handoverOffers.length > 0 ? { handoverOffers: this.handoverOffers } : {}),
+      ...(this.teamNoAccess.length > 0 ? { teamNoAccess: this.teamNoAccess } : {}),
       billingStanding: this.billingStanding,
+      ...(this.marketingAskDue ? { marketingEmailAsk: { due: true as const } } : {}),
       consents: [this.usageConsentState(), this.agreementState()],
       ...(this.receiptAi ? { receiptAi: this.receiptAiState() } : {}),
       ...(this.booksCheck ? { booksCheck: { access: this.booksCheck.access } } : {}),
       ...(this.starter ? { plan: this.starterPlan() } : {}),
-      ...(this.paid ? { plan: this.paidPlan(), limits: { ...body.limits, maxOwnedProfiles: PAID_CAPS[this.paid.plan].businesses + 1 } } : {}),
+      ...(this.paid ? { plan: this.paidPlan(), limits: { ...body.limits, maxOwnedProfiles: PAID_CAPS[this.paid.plan].businesses + 1, ...(this.paid.businessCaps ? { businesses: { owned: this.ownedBusinesses().length, cap: PAID_CAPS[this.paid.plan].businesses, plan: this.paid.plan } } : {}) } } : {}),
       // MUT-731: the server publishes Starter's one business plus the personal profile as the owned-profile cap (me.ts).
       ...(this.starter && !this.starter.cancelled ? { limits: { ...body.limits, maxOwnedProfiles: Math.min(body.limits.maxOwnedProfiles, 2) } } : {}),
       profiles: body.profiles.map((p) => {
@@ -2173,6 +2241,10 @@ export class FakeApi {
       });
     }
     // MUT-734: Change plan: the preview, the change (up applied now, down scheduled), and Undo.
+    if (e.method === 'POST' && id === 'plan-change') {
+      const refused = this.belowCount(((e.body ?? {}) as { plan: 'starter' | 'solo' | 'business' | 'firm' }).plan);
+      if (refused) return refused;
+    }
     if (e.method === 'POST' && id === 'plan-change' && sub === 'preview') return json(this.planChangePreview(((e.body ?? {}) as { plan: 'starter' | 'solo' | 'business' | 'firm' }).plan));
     if (e.method === 'POST' && id === 'plan-change' && !sub) {
       const body = (e.body ?? {}) as { plan: 'starter' | 'solo' | 'business' | 'firm'; activeBusinessIds?: string[] };
@@ -2212,6 +2284,21 @@ export class FakeApi {
       return json({ cap: PAID_CAPS[p.plan].businesses, active: p.businesses.active, readOnly: p.businesses.readOnly, mustChoose: false });
     }
     return null;
+  }
+
+  /** The person's own businesses, as the plan counts them. */
+  private ownedBusinesses() {
+    return this.profiles.filter((s) => s.stub.owned && s.stub.type === 'BUSINESS');
+  }
+
+  /** BAR-76: with `businessCaps`, a change down below the businesses owned is 409 PLAN_LIMIT, as the server answers it. */
+  private belowCount(plan: 'starter' | 'solo' | 'business' | 'firm') {
+    const p = this.paid!;
+    if (!p.businessCaps || (plan !== 'starter' && PLAN_RANK[plan] > PLAN_RANK[p.plan])) return null;
+    const cap = plan === 'starter' ? 1 : PAID_CAPS[plan].businesses;
+    const used = this.ownedBusinesses().length;
+    if (used <= cap) return null;
+    return json({ error: { code: 'PLAN_LIMIT', message: 'limit', details: { limit: 'businesses', plan, nextPlan: null, canUpgrade: false, used, cap } } }, 409);
   }
 
   /** MUT-734: POST /v1/billing/plan-change/preview, as the server answers it (the proration fixed for QA). */
@@ -2360,7 +2447,9 @@ export class FakeApi {
       await route.fulfill(this.setupAnswer(entry));
       return true;
     }
-    const isSession = entry.path === '/v1/sessions' || entry.path === '/v1/sessions/current';
+    const isSession = entry.path === '/v1/sessions' || entry.path === '/v1/sessions/current' || entry.path === '/v1/sessions/code';
+    // MUT-2319: the public sign-in and sign-up routes (the doors, the emailed code, the sign-up ask) answer signed out.
+    if (this.doors && (entry.path === '/v1/self-service' || /^\/v1\/(signups|sign-in-codes)$/.test(entry.path))) return this.publicAuth(entry, route);
     // MUT-1099: the owner invitation's check, decline and signup are public (the page opens signed out); the in-app handover answers need a session.
     const isPublicInvite = /^\/v1\/owner-invites\/(check|accept|decline|signup)$/.test(entry.path);
     if (!this.signedIn && !isSession && !isPublicInvite) {
@@ -2373,7 +2462,23 @@ export class FakeApi {
     return true;
   }
 
+  /** MUT-2319: GET /v1/self-service, POST /v1/signups (consent checked as the server does) and POST /v1/sign-in-codes. */
+  private async publicAuth(e: Logged, route: Route): Promise<boolean> {
+    if (e.path === '/v1/self-service') await route.fulfill(json(this.doors));
+    else if (e.path === '/v1/sign-in-codes') await route.fulfill(json({ status: 'sent' }, 202));
+    else {
+      const consent = (e.body as { consent?: { termsVersion?: string } } | null)?.consent;
+      if (consent && consent.termsVersion !== this.termsVersion) await route.fulfill(json({ error: { code: 'TERMS_VERSION_STALE', message: 'changed', details: { current: this.termsVersion } } }, 409));
+      else await route.fulfill(json({ status: 'sent' }, 202));
+    }
+    return true;
+  }
+
   private answer(e: Logged, language: 'en' | 'ar' | 'he') {
+    if (e.path === '/v1/me/marketing-email-ask') {
+      this.marketingAskDue = false;
+      return json({ marketingEmail: (e.body as { step?: string } | null)?.step === 'accept' });
+    }
     const { method, path, query } = e;
     const seg = path.split('/').filter(Boolean); // ['v1', resource, id?, sub?, subId?, action?]
     const [, resource, id, sub, subId, action] = seg;
@@ -2519,10 +2624,15 @@ export class FakeApi {
     }
     // MUT-615: a reminder mail's mail-off page (restored).
     if (resource === 'mail-preferences' && id === 'category' && method === 'POST' && this.mailPrefs) {
-      const change = (e.body ?? {}) as { token?: string; category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'productNews'; on: boolean };
+      const change = (e.body ?? {}) as { token?: string; category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'productNews' | 'weeklyGuide'; on: boolean };
       if (change.token === 'dead.token') return notFound();
       this.mailPrefs[change.category] = change.on;
-      return json({ category: change.category, on: change.on });
+      return json({ category: change.category, on: change.on, ...(change.category === 'weeklyGuide' ? { marketingEmail: { on: this.mailPrefs.productNews } } : {}) });
+    }
+    // MUT-2054: "Stop all marketing mail" on the weekly guide's mail-off page.
+    if (resource === 'mail-preferences' && id === 'marketing-off' && method === 'POST' && this.mailPrefs) {
+      this.mailPrefs.productNews = false;
+      return json({ on: false });
     }
     // MUT-615: the reminder mail categories and the monthly summary switch (restored).
     if (resource === 'me' && (id === 'mail-prefs' || id === 'monthly-summary-mail')) return this.mailPrefsAnswer(id, method, e.body);
@@ -2600,6 +2710,7 @@ export class FakeApi {
       if (id === 'organization') return json({ asOf: '2026-10-15', currencies: this.summary });
       if (id === 'activity') return this.activityAnswer(named, q);
       if (id === 'verdict') return this.verdictAnswer(q);
+      if (id === 'withholding') return this.withholdingAnswer(q);
       if (id === 'customers' && sub) return this.customerSummaries.has(sub) ? json(this.customerSummaries.get(sub)) : notFound();
     }
     if (resource === 'customers' && method === 'POST' && !id) {
@@ -2611,6 +2722,14 @@ export class FakeApi {
     }
     if (resource === 'issuer' || resource === 'issuing' || resource === 'issued-documents' || resource === 'business-brand') return this.issuingAnswer(e, resource, id, sub, subId, action);
     if (resource === 'documents-due') return this.dueAnswer(e, id, q);
+    if (resource === 'income' && id === 'amounts' && method === 'GET') {
+      const listed = this.issuingAnswer(e, 'issued-documents', undefined, undefined, undefined, undefined);
+      const documents = (JSON.parse(listed.body as string) as { items: Array<{ documentDate: string }> }).items;
+      const wanted = q('state');
+      const entries = this.incomeEntries.filter((x) => !wanted || (wanted === 'paid' ? x.state === 'COLLECTED' : x.state !== 'COLLECTED'));
+      const items = [...documents.map((document) => ({ date: document.documentDate, item: { source: 'document', document } })), ...entries.map((entry) => ({ date: entry.date, item: entry }))];
+      return json({ items: items.sort((a, b) => b.date.localeCompare(a.date)).map((x) => x.item), nextCursor: null });
+    }
     // MUT-570: the Owed an issued tax invoice posted, as GET /v1/receivables/{id} reads it.
     if (resource === 'receivables' && method === 'GET' && id && this.issuedOwed(id)) return json(this.issuedOwed(id));
     if (resource === 'allocation-numbers' && id === 'check' && method === 'POST') return this.allocationCheckAnswer(e.headers['x-mutaba3a-profile'], (e.body ?? {}) as AllocationCheckBody);
@@ -2638,7 +2757,8 @@ export class FakeApi {
     if (resource === 'customers' && method === 'GET') {
       if (!id) return page(this.customers);
       const found = this.customers.find((c) => c.id === id);
-      return found ? json(found) : notFound();
+      // MUT-1955 (S2): the single read carries the currency of the client's last document (null when none).
+      return found ? json({ ...found, lastCurrency: this.lastCurrencies[this.customers.indexOf(found)] ?? null }) : notFound();
     }
     if (resource === 'projects' && method === 'POST' && !id) {
       // MUT-318: the matter picker's Add «name». The new matter joins every matter list the next GET returns.
@@ -2781,6 +2901,10 @@ export class FakeApi {
       this.statementLinks.push(made);
       return json(serialize(made), 201);
     }
+    if (id === 'pay-event') {
+      this.payEvents.push((e.body ?? {}) as Record<string, unknown>);
+      return { status: 204, body: '' };
+    }
     if (id === 'view' || id === 'pdf') {
       const token = String((e.body as { token?: string } | null)?.token ?? '');
       const link = this.statementLinks.find((l) => `tok-${l.id}` === token);
@@ -2824,6 +2948,7 @@ export class FakeApi {
       inCredit: running < 0,
       truncatedBefore: false,
       lines,
+      pay: this.publicPay,
     });
   }
 
@@ -3129,11 +3254,11 @@ export class FakeApi {
       return json({ on: state.monthlySummary });
     }
     if (method === 'PUT') {
-      const change = body as { category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'productNews'; on: boolean };
+      const change = body as { category: 'accountantNotices' | 'periodNotices' | 'dailyCheckin' | 'productNews' | 'weeklyGuide'; on: boolean };
       state[change.category] = change.on;
       return json({ category: change.category, on: change.on });
     }
-    return json({ accountantNotices: { on: state.accountantNotices }, periodNotices: { on: state.periodNotices }, dailyCheckin: { on: state.dailyCheckin }, productNews: { on: state.productNews } });
+    return json({ accountantNotices: { on: state.accountantNotices }, periodNotices: { on: state.periodNotices }, dailyCheckin: { on: state.dailyCheckin }, productNews: { on: state.productNews }, weeklyGuide: state.weeklyGuide === undefined ? null : { on: state.weeklyGuide } });
   }
 
   /** MUT-676: GET /v1/me/get-started and POST …/dismiss. The invoicing step follows the setup the person finishes (details and numbering), never a flag. */
@@ -3284,7 +3409,7 @@ export class FakeApi {
         state.starts = { ...state.starts, ...((body.starts ?? {}) as Record<string, number>) };
         return setup();
       }
-      if (id === 'letterhead' && sub === 'preview' && subId === 'pdf' && method === 'POST') return this.documentLook ? { status: 200, contentType: 'application/pdf', body: LETTERHEAD_PDF } : notFound();
+      if (id === 'letterhead' && sub === 'preview' && subId === 'pdf' && method === 'POST') return this.documentLook ? { status: 200, contentType: 'application/pdf', headers: { 'X-Page-Count': String(((body.pageLayout as { lineHeight?: number } | null | undefined)?.lineHeight ?? 0) >= 1.9 ? 2 : 1) }, body: LETTERHEAD_PDF } : notFound();
       if (id === 'due-suggestion' && method === 'GET') return json(this.dueSuggestion);
       if (id === 'type-suggestion' && method === 'GET') return json((e.query.get('customerId') ? this.typeSuggestions.byCustomer?.[e.query.get('customerId')!] : undefined) ?? this.typeSuggestions.business ?? { docType: 'TAX_INVOICE', source: 'DEFAULT' });
       // MUT-864: the owner's one choice on a held number: Cancel the invoice. The item is an ordinary row again.
@@ -3368,12 +3493,18 @@ export class FakeApi {
    * Bookkeeper is 403 READ_ONLY_PROFILE; a stale If-Match is 409 VERSION_MISMATCH.
    */
   private brandAnswer(e: Logged, stub: StubProfile, state: StubIssuing, ifMatch: number | null, managed: Set<string> | null) {
-    const brand = (state.brand ??= { version: 0, brandColor: null, documentLanguages: ['he'], locales: {}, socialLinks: { linkedin: null, instagram: null, facebook: null, x: null }, replyToEmail: null, disclaimer: null });
+    const brand = (state.brand ??= { ...(this.pageLayoutSeed.customised ? { pageLayout: { pageSize: 'A4', marginTop: 2.5, marginBottom: 2.5, marginLeft: 2, marginRight: 2, bodyFont: 'Serif', headingFont: 'Plex', baseFontSize: 10.5, lineHeight: 1.4, headingScale: 'FORMAL' } } : {}), version: 0, brandColor: null, documentLanguages: ['he'], locales: {}, socialLinks: { linkedin: null, instagram: null, facebook: null, x: null }, replyToEmail: null, disclaimer: null });
     if (e.method === 'PUT') {
       if (!(stub.role === 'OWNER' || (stub.role === undefined && stub.owned !== false))) return json({ error: { code: 'FORBIDDEN', message: 'Only an owner', details: { reason: 'READ_ONLY_PROFILE' } } }, 403);
+      if (e.body && 'pageLayout' in (e.body as object) && this.pageLayoutConflicts > 0) {
+        this.pageLayoutConflicts -= 1;
+        brand.version += 1;
+        return conflict('VERSION_MISMATCH');
+      }
       if (ifMatch !== brand.version) return conflict('VERSION_MISMATCH');
       const body = (e.body ?? {}) as unknown as Partial<Omit<StubBrand, 'version' | 'locales' | 'socialLinks'>> & { socialLinks?: Partial<StubBrand['socialLinks']>; locales?: Record<string, Partial<StubBrand['locales'][string]> | null> };
       const blank = { firmName: null, address: null, tagline: null };
+      if (body.pageLayout !== undefined) brand.pageLayout = body.pageLayout ?? undefined;
       if (body.brandColor !== undefined) brand.brandColor = body.brandColor;
       if (body.documentLanguages !== undefined) brand.documentLanguages = body.documentLanguages;
       if (body.replyToEmail !== undefined) brand.replyToEmail = body.replyToEmail;
@@ -3402,7 +3533,10 @@ export class FakeApi {
       socialLinks: brand.socialLinks,
       replyToEmail: brand.replyToEmail,
       disclaimer: brand.disclaimer,
-      pageLayout: { pageSize: 'A4', marginTop: 2.5, marginBottom: 2.5, marginLeft: 2, marginRight: 2, bodyFont: 'Noto Sans', headingFont: 'Noto Sans', baseFontSize: 11, lineHeight: 1.6, headingScale: 'STANDARD' },
+      pageLayout: brand.pageLayout ?? { pageSize: 'A4', marginTop: 2.5, marginBottom: 2.5, marginLeft: 2, marginRight: 2, bodyFont: 'Noto Sans', headingFont: 'Noto Sans', baseFontSize: 11, lineHeight: 1.6, headingScale: 'STANDARD' },
+      pageLayoutCustomised: brand.pageLayout !== undefined,
+      effectivePageLayout: brand.pageLayout ?? { pageSize: 'A4', marginTop: 1.2, marginBottom: 1.8, marginLeft: 1.4, marginRight: 1.4, bodyFont: 'Plex', headingFont: 'Serif', baseFontSize: 9.5, lineHeight: 1.3, headingScale: 'STANDARD' },
+      pageLayoutBounds: { marginTop: { min: 0.9, max: 5, step: 0.1 }, marginBottom: { min: 1.8, max: 5, step: 0.1 }, marginLeft: { min: 0.5, max: 5, step: 0.1 }, marginRight: { min: 0.5, max: 5, step: 0.1 }, baseFontSize: { min: 8, max: 16, step: 0.5 }, lineHeight: { min: 1, max: 2, step: 0.1 } },
       issuerVersion: issuer?.version ?? null,
       importPending: false,
       tiers: { essential, recommended, next: recommended[0] ?? null },
@@ -3559,7 +3693,9 @@ export class FakeApi {
       const foreignFacts = this.foreignFacts(body, totals);
       if ('error' in foreignFacts) return foreignFacts.error;
       const skipped = this.allocationSkippedFor(body, totals.net);
-      return json({ ...totals, ...foreignFacts.facts, fromQuote, validUntil: body.docType === 'QUOTE' ? (body.validUntil ?? addDaysIso(String(body.documentDate), 30)) : null, creditNote, allocationSkipped: skipped ? { reason: 'CUSTOMER_NO_NUMBER' } : null, allocation: !skipped && this.needsAllocation(body, totals.net) ? { mode: automatic ? 'AUTOMATIC' : 'MANUAL', nextNumber: this.nextNumber(state, String(body.docType)), documentDate: body.documentDate, net: totals.net, customerTaxId: '516123452', requestUrl: 'https://www.gov.il/he/departments/israel_tax_authority/govil-landing-page', automaticOn: this.automaticOn(), automaticAvailable: !!this.taxAuthority } : null });
+      // MUT-1956 (ADR-555): a Skip (private sale) at or over the threshold takes no number: no customer was chosen.
+      const noCustomer = !skipped && this.noCustomerSkipped(body, totals.net);
+      return json({ ...totals, ...foreignFacts.facts, fromQuote, validUntil: body.docType === 'QUOTE' ? (body.validUntil ?? addDaysIso(String(body.documentDate), 30)) : null, creditNote, allocationSkipped: skipped ? { reason: 'CUSTOMER_NO_NUMBER' } : noCustomer ? { reason: 'NO_CUSTOMER' } : null, allocation: !skipped && this.needsAllocation(body, totals.net) ? { mode: automatic ? 'AUTOMATIC' : 'MANUAL', nextNumber: this.nextNumber(state, String(body.docType)), documentDate: body.documentDate, net: totals.net, customerTaxId: '516123452', requestUrl: 'https://www.gov.il/he/departments/israel_tax_authority/govil-landing-page', automaticOn: this.automaticOn(), automaticAvailable: !!this.taxAuthority } : null });
     }
     if (method === 'GET' && id === 'counts') {
       const all = matching((k) => e.query.get(k), false);
@@ -3839,6 +3975,11 @@ export class FakeApi {
     return (this.manualAllocation || !!this.taxAuthority) && (body.docType === 'TAX_INVOICE' || body.docType === 'TAX_INVOICE_RECEIPT') && !!body.customerId && toMinor(net) >= 500_000;
   }
 
+  /** MUT-1956: an invoice-receipt issued with Skip (no customer) at or over the threshold, where numbers are in play. */
+  private noCustomerSkipped(body: Record<string, Json>, net: string): boolean {
+    return (this.manualAllocation || !!this.taxAuthority) && body.skipCustomer === true && body.docType === 'TAX_INVOICE_RECEIPT' && toMinor(net) >= 500_000;
+  }
+
   /** MUT-1967 (`clientsByNumber`): a qualifying invoice to a client with no number gets no allocation request. */
   private allocationSkippedFor(body: Record<string, Json>, net: string): boolean {
     return this.clientsByNumber && this.qualifiesForAllocation(body, net) && !this.customers.find((c) => c.id === body.customerId)?.taxId;
@@ -4014,6 +4155,8 @@ export class FakeApi {
     const treatment = this.treatmentOf(body);
     const currency = String(body.currency ?? 'ILS');
     if (currency === 'ILS') return { facts: { vatTreatment: treatment, fx: null } };
+    // MUT-1955: a quote (and a delivery note) carries no shekel figures and reads no rate, as the server.
+    if (body.docType === 'QUOTE' || body.docType === 'DELIVERY_NOTE') return { facts: { vatTreatment: treatment, fx: null } };
     const official = this.foreign?.rates[currency];
     const own = (body.fxRateOverride as { rate?: string } | undefined)?.rate;
     if (!own && !official) return { error: json({ error: { code: 'VALIDATION_FAILED', message: 'No official rate', details: { reason: 'FX_RATE_UNAVAILABLE' } } }, 422) };
@@ -4060,7 +4203,7 @@ export class FakeApi {
     if (e.path === '/v1/account-setup/check') {
       if (link.state !== 'valid') return json(claim && link.state !== 'invalid' ? { state: link.state, purpose: 'SETUP', provisioned: true } : { state: link.state });
       const named = claim ? { claim: { accountantName: claim.accountantName, businessName: claim.businessName, codeLocked: (claim.triesLeft ?? 5) <= 0 } } : {};
-      return json({ state: 'valid', email, locale: link.locale ?? 'en', purpose: link.purpose ?? 'SETUP', expiresAt: '2026-10-19T09:00:00.000Z', termsVersion: this.termsVersion, ...named });
+      return json({ state: 'valid', email, locale: link.locale ?? 'en', purpose: link.purpose ?? 'SETUP', expiresAt: '2026-10-19T09:00:00.000Z', termsVersion: this.termsVersion, ...(link.termsAccepted ? { termsAccepted: true } : {}), ...named });
     }
     if (link.state !== 'valid') return json({ error: { code: 'SETUP_LINK_UNUSABLE', message: 'Ask for a new link', details: { state: link.state } } }, 410);
     // MUT-765: the claim code on its own route, and again with the password; the fifth wrong one locks it
@@ -4068,10 +4211,10 @@ export class FakeApi {
     if (claim) {
       const refused = this.claimCodeRefusal(claim, (e.body as { claimCode?: string } | null)?.claimCode);
       if (refused) return refused;
-      if (e.path === '/v1/account-setup/claim-code') return json({ ok: true });
+      if (e.path === '/v1/account-setup/claim-code') return json({ ok: true, ...(claim.marketingEmail === undefined ? {} : { marketingEmail: claim.marketingEmail }) });
     }
     // MUT-324: the real server checks the version after the link state
-    if ((e.body as { acceptedTermsVersion?: string } | null)?.acceptedTermsVersion !== this.termsVersion) {
+    if (!link.termsAccepted && (e.body as { acceptedTermsVersion?: string } | null)?.acceptedTermsVersion !== this.termsVersion) {
       return json({ error: { code: 'TERMS_VERSION_STALE', message: 'changed', details: { current: this.termsVersion } } }, 409);
     }
     this.markSetupLink('used');
@@ -4159,7 +4302,7 @@ export class FakeApi {
       const id = this.nextId(0x5b);
       const link: StubShareLink = { id, period, from, to, createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + (body.expiresInDays ?? 7) * 86_400_000).toISOString(), lastOpenedAt: null, status: 'active', endedAt: null, viewers: 0, maxViewers: 3, createdByName: 'Nour Haddad' };
       list.push(link);
-      const url = `http://127.0.0.1:5175/share#qaShareToken${id.slice(0, 8)}abcdefghijklmnopqrstuvwxyz`;
+      const url = `http://127.0.0.1:${process.env.QA_PORTAL_PORT ?? 5175}/share#qaShareToken${id.slice(0, 8)}abcdefghijklmnopqrstuvwxyz`;
       return json({ id, url, period, from, to, expiresAt: link.expiresAt, createdAt: link.createdAt }, 201);
     }
     return notFound();
@@ -4313,7 +4456,7 @@ export class FakeApi {
     if (e.method === 'POST' && sub === 'write-off') return this.writeOff(found, e.body as { date?: string; reason?: string });
     if (e.method === 'POST' && sub === 'undo-write-off') return this.undoWriteOff(found);
     if (e.method === 'POST' && (sub === 'settle' || sub === 'settle-and-issue')) {
-      const body = e.body as { amount: string; paidAt: string; method: 'CASH' | 'BANK'; issue?: boolean };
+      const body = e.body as { amount: string; paidAt: string; method: 'CASH' | 'BANK'; issue?: boolean; withholding?: { percent: string } };
       const paid = toMinor(found.paid) + toMinor(body.amount);
       found.paid = toDecimal(paid);
       found.outstanding = toDecimal(toMinor(found.gross) - paid);
@@ -4328,6 +4471,10 @@ export class FakeApi {
         allocations: [allocation(this.serial++, { receivableId: found.id, projectId: found.projectId ?? uid(0xa, 0), amount: body.amount, left: found.outstanding })],
         mine: true,
       });
+      // MUT-1322: the part withheld at source, of the amount (half up), as the server keeps it on the payment.
+      const percent = body.withholding?.percent;
+      const withheld = percent ? Math.floor((toMinor(body.amount) * Math.round(Number(percent) * 100) + 5_000) / 10_000) : 0;
+      Object.assign(made, { withheld: toDecimal(withheld), withholdingPercent: percent ?? null });
       this.payments.unshift(made);
       // MUT-661: settle-and-issue also answers what happened to the payment's document (the fake issues no real document).
       const offerAfterSaving = (e.body as { offerAfterSaving?: boolean }).offerAfterSaving;
@@ -4352,6 +4499,26 @@ export class FakeApi {
    * none more than it owes (422, nothing written), then ONE payment with one allocation each. The fake profile issues
    * nothing, so `issues` is empty (invoicing off), as the server says for such a profile.
    */
+  /** MUT-1322: GET /v1/summaries/withholding in miniature: what each client withheld, from the payments in the range. */
+  private withholdingAnswer(q: (key: string) => string | undefined) {
+    const from = q('from') ?? `${new Date().getFullYear()}-01-01`;
+    const to = q('to') ?? `${from.slice(0, 4)}-12-31`;
+    const rows = new Map<string, { customerId: string | null; customerName: string | null; currency: string; withheld: number; settled: number; payments: number }>();
+    for (const p of this.payments as Array<Record<string, unknown>>) {
+      const withheld = toMinor(String(p.withheld ?? '0.00'));
+      const on = String(p.receivedOn);
+      if (withheld <= 0 || p.status === 'REVERSED' || on < from || on > to) continue;
+      const customerId = (p.customerId as string | null) ?? null;
+      const key = `${customerId}-${String(p.currency)}`;
+      const row = rows.get(key) ?? { customerId, customerName: this.customers.find((c) => c.id === customerId)?.name ?? null, currency: String(p.currency), withheld: 0, settled: 0, payments: 0 };
+      row.withheld += withheld;
+      row.settled += toMinor(String(p.amount));
+      row.payments += 1;
+      rows.set(key, row);
+    }
+    return json({ from, to, rows: [...rows.values()].map((r) => ({ ...r, withheld: toDecimal(r.withheld), settled: toDecimal(r.settled) })) });
+  }
+
   private settleBatch(body: SettleBatchBody) {
     const touched = body.allocations.map((a) => ({ a, r: this.receivables.find((r) => r.id === a.receivableId) }));
     if (touched.some(({ r }) => !r || r.origin !== 'ADJUSTMENT' || r.customerId !== body.customerId || r.currency !== body.currency)) return notFound();
@@ -4381,7 +4548,12 @@ export class FakeApi {
 
   /** What a step leaves waiting (an offer not taken, a Later) is in To issue, as `documentsDue` derives it. */
   private queueDue(next: Json | null, paymentId: string, customerId: string | null, amount: string, currency: Currency, date: string) {
-    if (!next || !customerId || !this.issuing) return;
+    if (!next || !this.issuing) return;
+    // MUT-1956 (S3a): a Received with no client waits under No client, an item the issue form asks a customer for.
+    if (!customerId) {
+      if (next.state === 'NEEDS_CUSTOMER') this.due.items.push({ kind: 'TAX_INVOICE_RECEIPT', entry: { kind: 'received', id: paymentId, number: `PAY-${paymentId.slice(-4)}` }, customerId: null, amount, currency, date, issuable: false, reason: 'NEEDS_CUSTOMER' });
+      return;
+    }
     const waiting = next.state === 'OFFER' || (next.state === 'WAITS' && next.place === 'TO_ISSUE');
     if (waiting) this.due.items.push({ kind: 'TAX_INVOICE_RECEIPT', entry: { kind: 'received', id: paymentId, number: `PAY-${paymentId.slice(-4)}` }, customerId, amount, currency, date });
   }
@@ -4431,6 +4603,16 @@ export class FakeApi {
     if (e.method === 'POST' && sub === 'reverse') return this.reverse(found, (e.body as { reason: string }).reason);
     if (e.method === 'POST' && sub === 'apply') return this.applyPayment(found, e.body as { allocations: { receivableId: string; amount: string }[]; issue?: boolean });
     if (e.method === 'GET') return json(found);
+    // MUT-1956 (S1): the issue form's «Add the client to the income» writes the chosen client to a no-client Received.
+    if (e.method === 'PUT' && sub === 'client') {
+      if (e.headers['if-match'] !== String(found.version)) return conflict('VERSION_MISMATCH');
+      if (found.customerId) return conflict('ALREADY_LINKED');
+      const customerId = (e.body as { customerId: string }).customerId;
+      found.customerId = customerId;
+      found.version += 1;
+      for (const d of this.due.items) if (d.entry.id === id) Object.assign(d, { customerId, issuable: true, reason: null });
+      return json(found);
+    }
     if (e.method === 'PATCH') {
       if (e.headers['if-match'] !== String(found.version)) return conflict('VERSION_MISMATCH');
       found.receivedOn = (e.body as { receivedOn: string }).receivedOn;
@@ -4641,7 +4823,7 @@ export class FakeApi {
     const unprint = () => {
       for (const a of this.accounts) if (a.onDocuments) Object.assign(a, { onDocuments: false, branchCode: null, accountNumber: null, holderName: null, iban: null });
     };
-    if (!id && e.method === 'GET') return json({ items: this.accounts.filter((a) => !a.archived && (!e.query.get('kind') || a.kind === e.query.get('kind'))).map(wire) });
+    if (!id && e.method === 'GET') return json({ items: this.accounts.filter((a) => (!a.archived || e.query.get('includeArchived') === 'true') && (!e.query.get('kind') || a.kind === e.query.get('kind'))).map(wire) });
     if (!id && e.method === 'POST') {
       const b = e.body as Write & { kind: 'CARD' | 'BANK' };
       const tail = b.tail ?? b.accountNumber?.slice(-4) ?? '';
@@ -4711,6 +4893,8 @@ export class FakeApi {
           // MUT-2251 / MUT-2252: a vendor's page and a payment account's page list their own expenses.
           .filter((x) => (!q('vendorId') || x.vendorId === q('vendorId')) && (!q('paymentAccountId') || (x as { paymentAccountId?: string }).paymentAccountId === q('paymentAccountId')))
           .filter((x) => (!q('from') || x.occurredOn >= q('from')!) && (!q('to') || x.occurredOn <= q('to')!))
+          // MUT-2387: `receipt=with` leaves out an expense whose `backing` names no document.
+          .filter((x) => q('receipt') !== 'with' || (x as { backing?: { documents: unknown[] } }).backing?.documents.length !== 0)
           .filter((x) => !group || (q('groupMembership') === 'excluded' ? this.isLeftOut(group, x) : this.isMember(group, x)))
           .sort((a, b) => (a.occurredOn === b.occurredOn ? (a.id < b.id ? 1 : -1) : a.occurredOn < b.occurredOn ? 1 : -1))
           .map(listed);

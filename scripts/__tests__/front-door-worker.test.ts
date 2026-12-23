@@ -95,3 +95,18 @@ describe('front-door Worker', () => {
     expect(calls).toHaveLength(0);
   });
 });
+
+describe('front-door Worker, closed paths (MUT-2233)', () => {
+  it.each(['/admin/v1/organizations', '/jobs/v1/receipts/read', '/openapi.json', '/ADMIN/v1/x', '//jobs/x', '/%61dmin/v1/x'])('answers 404 for %s without calling upstream', async (path) => {
+    const calls = captureFetch();
+    const res = await worker.fetch(new Request(`https://app.placeholder.example${path}`), ENV);
+    expect(res.status).toBe(404);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('still forwards the open paths', async () => {
+    const calls = captureFetch();
+    await worker.fetch(new Request('https://app.placeholder.example/v1/me'), ENV);
+    expect(calls).toHaveLength(1);
+  });
+});

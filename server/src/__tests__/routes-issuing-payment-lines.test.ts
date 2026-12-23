@@ -145,7 +145,7 @@ describe('MUT-1481: payments[] on an issued document', () => {
 
   it('the single `payment` is unchanged: one line for the gross, read back as paymentLines', async () => {
     const w = await world({ paymentLines: false });
-    const res = await w.issue({ docType: 'RECEIPT', lines: w.lines('250.00'), payment: { method: 'BANK', receivedOn: w.today, reference: 'R-1' } });
+    const res = await w.issue({ docType: 'RECEIPT', skipCustomer: true, lines: w.lines('250.00'), payment: { method: 'BANK', receivedOn: w.today, reference: 'R-1' } });
     expect(res.status, await res.clone().text()).toBe(201);
     const issued = (await read(res)) as Loose;
     expect(issued.paymentDetails).toEqual({ method: 'BANK', reference: 'R-1', receivedOn: w.today });
@@ -172,9 +172,9 @@ describe('MUT-1481 (L5): the cash-limit warning never blocks', () => {
 
   it('only the cash lines count, and a walk-in (no customer) counts as a private person', async () => {
     const w = await world();
-    const walkIn = await w.issue({ docType: 'RECEIPT', lines: w.lines('7000.00'), payments: [{ method: 'CASH', amount: '6500.00', receivedOn: w.today }, { method: 'CARD', amount: '500.00', receivedOn: w.today }] });
+    const walkIn = await w.issue({ docType: 'RECEIPT', skipCustomer: true, lines: w.lines('7000.00'), payments: [{ method: 'CASH', amount: '6500.00', receivedOn: w.today }, { method: 'CARD', amount: '500.00', receivedOn: w.today }] });
     expect(((await read(walkIn)) as Loose).warnings?.[0]?.code).toBe('CASH_OVER_LIMIT');
-    const card = await w.issue({ docType: 'RECEIPT', lines: w.lines('7000.00'), payments: [{ method: 'CASH', amount: '1000.00', receivedOn: w.today }, { method: 'CARD', amount: '6000.00', receivedOn: w.today }] });
+    const card = await w.issue({ docType: 'RECEIPT', skipCustomer: true, lines: w.lines('7000.00'), payments: [{ method: 'CASH', amount: '1000.00', receivedOn: w.today }, { method: 'CARD', amount: '6000.00', receivedOn: w.today }] });
     expect(((await read(card)) as Loose).warnings).toBeUndefined();
   });
 });

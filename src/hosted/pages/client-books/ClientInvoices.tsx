@@ -1,3 +1,4 @@
+import { buyerName } from '../../data/buyerName';
 import { useState } from 'react';
 import { BrandLoader } from '../../../components/brand/BrandLoader';
 import { Button } from '../../../components/ui/Button';
@@ -17,7 +18,6 @@ import { moneyDay, type Period } from './clientBooksRules';
  */
 const documentTitle = (t: (key: string) => string, doc: Pick<IssuedDocumentListItem, 'docType' | 'number'> & { displayNumber?: string | null }) =>
   `${t(`hosted.issue.types.${doc.docType}`)} ${doc.displayNumber ?? doc.number}`;
-const customerName = (doc: IssuedDocumentListItem) => (typeof doc.customer?.name === 'string' ? doc.customer.name : '');
 
 export function ClientInvoices({ profileId, period, openId, onOpen }: { profileId: string; period: Period; openId: string | undefined; onOpen: (id: string | undefined) => void }) {
   const { t, language } = useLanguage();
@@ -50,7 +50,7 @@ export function ClientInvoices({ profileId, period, openId, onOpen }: { profileI
                   </button>
                 </td>
                 <td>
-                  <bdi dir="auto">{customerName(doc)}</bdi>
+                  <bdi dir="auto">{buyerName(doc, t('hosted.common.walkInCustomer'))}</bdi>
                 </td>
                 <td>{moneyDay(doc.documentDate, language)}</td>
                 <td className="hp-num">
@@ -97,7 +97,7 @@ function ClientInvoicePane({ profileId, documentId, onClose }: { profileId: stri
       ) : (
         <>
           <p className="hp-receipt-pane-line">
-            <bdi dir="auto">{typeof doc.data.customer?.name === 'string' ? doc.data.customer.name : ''}</bdi> · {moneyDay(doc.data.documentDate, language)}
+            <bdi dir="auto">{buyerName(doc.data, t('hosted.common.walkInCustomer'))}</bdi> · {moneyDay(doc.data.documentDate, language)}
           </p>
           <dl className="hp-client-book-currency">
             <dt>{t('hosted.clientBooks.invoices.subtotal')}</dt>

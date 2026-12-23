@@ -12,6 +12,7 @@ Epic: MUT-152. The event list, with each event's emitters and meaning, is
 | Hosted portal | Off until the signed-in person turns it on | MUT-155 |
 | Portal welcome, before sign-in (`/` and `/welcome`) | None needed: cookieless like the landing, its own SDK instance, nothing stored; only `portal_welcome_choice` | MUT-513 |
 | Partner `/join` page and the sign-up completion (MUT-582) | None needed: the welcome's cookieless instance; only `partner_link_opened` and `partner_signup_attributed` | MUT-582 |
+| Site sign-up attribution (MUT-2266) | None needed: no cookie, no banner. The site writes enums into its link to the portal; the portal keeps them in `sessionStorage` for the sign-up tab only and clears them once sent; the API sends `site_signup_attributed` once per account (production API only, ADR-236) | MUT-2266 |
 | Phone app (iOS, Android) | Off until the signed-in person turns it on | MUT-157 |
 | The free local app (`/app` in the browser, desktop) | **Never sends** (ADR-024) | — |
 | Hosted API server | **Never sends** (MUT-156 closed) | — |
@@ -155,6 +156,28 @@ Four events, epic MUT-579. PostHog carries the top of the funnel only: the hoste
 - **`referred` is an event property, not a person property.** Every client runs `person_profiles: never` and never calls `identify()`, so a person property cannot be set (deviation from the MUT-582 plan, decided here). It comes from the sign-up redeem response (`POST /v1/account-setup` answers `referred` only while `PARTNER_PROGRAM` is on); absent means nothing is sent. A VOID referral (self, colleague) reads false.
 - **Helpers (portal):** `trackPartnerLinkOpened()`, `trackPartnerSignupAttributed(referred)`, `trackPartnerPageViewed()`, `trackPartnerLinkCopied(method)` in `src/hosted/analytics/portalAnalytics.ts`. The UI tickets (MUT-1019, MUT-583, MUT-584) only call them; the phone's `guardEvent()` allowlist gains the three phone events with MUT-584.
 - **Dashboard:** "Partner funnel" in PostHog project 304889 (test accounts filtered): link to checkout, sign-up to checkout referred vs organic (breakdown by `referred`, first touch), links opened and sign-ups, Partner area use. The cookieless events do not join a later consented ID, so the link-to-checkout steps only match within PostHog's daily cookieless hash; paid truth is the server report.
+
+## Barmajiyat sign-in and the passkey (BAR-77, contract 2.216.0)
+
+| Event | Where | Properties |
+|---|---|---|
+| `signed_in` | API, where a session is made (`serverEvents`) | `method` (password, passkey_legacy, barmajiyat, barmajiyat_passkey, malafat, email_code), `platform` (web, app) |
+| `passkey_sign_in_success` | API, with `signed_in` when a passkey was the way in | `method`, `platform`, `browser_family` |
+| `passkey_sign_in_cancelled`, `passkey_sign_in_unfinished`, `passkey_fallback_used` | API, from the portal's `POST /v1/auth/identity/passkey-ceremony` (`serverEvents`) | `reason` (failed: refused, network, timeout, other; fallback: related_origins, older_passkey), `browser_family` |
+| `passkey_offer_shown`, `passkey_offer_accepted`, `passkey_offer_dismissed` | portal, the Home card (signed in, consent on) | `offers_left` (three, two, one) on shown |
+
+- The signed-out sign-in page loads no analytics: it reports to the API, which sends the event. Never an account, an address, a uid or a token.
+- PostHog project 304889: dashboard "Barmajiyat sign-in" and the alert "Passkey sign-in success under 85%" are created after the first release sends these events (docs/operations/before-release.md). The R3 gate "no legacy sign-in for 30 days" reads `signed_in` by `method`.
+
+## Site leads (MUT-2266, MUT-2268, contract 2.211.0)
+
+| Step | Where | Properties |
+|---|---|---|
+| Site link into the portal | `from`, `tool`, `site_lang`, `ref_kind`, `ai_source`, `utm_campaign` as query parameters (`src/lib/analytics/siteAcquisition.ts`) | enums only; the portal takes them off the address at its start |
+| `site_signup_attributed` | API, at the redeem that creates the account (`serverEvents`) | `from`, `tool`, `lang`, `ref_kind`, `ai_source`, `utm_campaign` |
+| Weekly leads | `npm --prefix server run leads:week` (admin token) or `GET /v1/operator/acquisition/summary` | counts per page, language, source and assistant; first document and paying; never an id or an address |
+
+PostHog: dashboard "Website → app" (project 304889, dashboard 1227408) ends its funnel on `site_signup_attributed` and has a leads-per-week tile; test accounts are filtered (`filterTestAccounts`), and the event comes from the production API only.
 
 ## Opt-in experience (portal and phone)
 

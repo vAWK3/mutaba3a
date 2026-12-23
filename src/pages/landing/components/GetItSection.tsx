@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
-import { useT } from '../../../lib/i18n';
+import { useLanguage, useT } from '../../../lib/i18n';
 import { MOBILE_APP_LINKS, storeLinkUrl } from '../../../content/download-config';
 import { hostedPortalUrl } from '../../../lib/goHosted';
-import { AndroidIcon, BrowserIcon, ChevronIcon, IosIcon } from './PlatformIcons';
+import { BrowserIcon, ChevronIcon } from './PlatformIcons';
+import { StoreBadge } from './StoreBadge';
 import { HostedRequestForm } from './HostedRequestForm';
 
 /** One way in: icon, label, and a chevron saying it goes somewhere (a new tab). */
@@ -36,10 +37,10 @@ function OptionTile({ href, icon, label, primary = false }: { href: string; icon
  * so focus follows the page.
  */
 export function GetItSection({ signupUrl = null, starter = false }: { signupUrl?: string | null; starter?: boolean }) {
-  const t = useT();
+  const { t, language } = useLanguage();
   const portalUrl = hostedPortalUrl();
-  const iosUrl = storeLinkUrl(MOBILE_APP_LINKS.ios, 'mutaba3a-landing');
-  const androidUrl = storeLinkUrl(MOBILE_APP_LINKS.android, 'mutaba3a-landing');
+  const iosUrl = storeLinkUrl(MOBILE_APP_LINKS.ios, 'mutaba3a-landing', 'home');
+  const androidUrl = storeLinkUrl(MOBILE_APP_LINKS.android, 'mutaba3a-landing', 'home');
   const open = Boolean(signupUrl);
 
   const options = (
@@ -49,8 +50,8 @@ export function GetItSection({ signupUrl = null, starter = false }: { signupUrl?
       {(iosUrl || androidUrl) && (
         <div className="landing-get-it-apps">
           <span className="landing-get-it-apps-label">{t('landing.getIt.appsLabel')}</span>
-          {iosUrl && <OptionTile href={iosUrl} icon={<IosIcon size={22} />} label={t('landing.getIt.appsIos')} />}
-          {androidUrl && <OptionTile href={androidUrl} icon={<AndroidIcon size={22} />} label={t('landing.getIt.appsAndroid')} />}
+          {iosUrl && <StoreBadge store="ios" href={iosUrl} language={language} />}
+          {androidUrl && <StoreBadge store="android" href={androidUrl} language={language} />}
         </div>
       )}
     </div>

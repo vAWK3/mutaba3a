@@ -21,7 +21,7 @@ async function world(cheques = true) {
   expect((await h.app.request('/v1/issuer', json(ISSUER, on, 'PUT'))).status).toBe(200);
   expect((await h.app.request('/v1/issuing/numbering', json({ alreadyIssuing: false }, on, 'PUT'))).status).toBe(200);
   const today = h.now().toISOString().slice(0, 10);
-  const receipt = (payment: Record<string, unknown>) => ({ docType: 'RECEIPT', documentDate: today, currency: 'ILS', language: 'en', payment: { receivedOn: today, ...payment }, lines: [{ description: 'Payment', kind: 'SERVICE', quantity: '1', unitPrice: '500.00' }] });
+  const receipt = (payment: Record<string, unknown>) => ({ docType: 'RECEIPT', skipCustomer: true, documentDate: today, currency: 'ILS', language: 'en', payment: { receivedOn: today, ...payment }, lines: [{ description: 'Payment', kind: 'SERVICE', quantity: '1', unitPrice: '500.00' }] });
   const issue = (b: Record<string, unknown>) => h.app.request('/v1/issued-documents', json(b, { ...on, ...idem() }));
   const reason = async (res: Response) => ({ status: res.status, reason: (await read(res)).error?.details?.reason as string | undefined });
   return { h, on, today, receipt, issue, reason };
@@ -49,7 +49,7 @@ describe('MUT-1443: a receipt for a cheque', () => {
   it('issuing from a Received paid by cheque takes the cheque recorded with it', async () => {
     const w = await world();
     const received = (await read(await w.h.app.request('/v1/income', json({ kind: 'received', amount: '500.00', currency: 'ILS', occurredOn: w.today, method: 'CHEQUE', cheque: CHEQUE }, { ...w.on, ...idem() })))) as Loose;
-    const res = await w.issue({ docType: 'RECEIPT', documentDate: w.today, currency: 'ILS', language: 'en', fromEntry: { kind: 'received', id: received.id }, lines: [{ description: 'Payment', kind: 'SERVICE', quantity: '1', unitPrice: '500.00' }] });
+    const res = await w.issue({ docType: 'RECEIPT', skipCustomer: true, documentDate: w.today, currency: 'ILS', language: 'en', fromEntry: { kind: 'received', id: received.id }, lines: [{ description: 'Payment', kind: 'SERVICE', quantity: '1', unitPrice: '500.00' }] });
     expect(res.status, await res.clone().text()).toBe(201);
     expect(((await read(res)) as Loose).paymentDetails).toMatchObject({ method: 'CHEQUE', cheque: CHEQUE });
   });

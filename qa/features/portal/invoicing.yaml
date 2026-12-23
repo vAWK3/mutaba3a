@@ -44,9 +44,10 @@ features:
   - id: letterhead-style
     title: Choose the letterhead's style, colour, signature and stamp beside the real PDF, then save them as the defaults (MUT-1615)
     tier: secondary
-    tickets: [MUT-1615]
+    tickets: [MUT-1615, MUT-2106]
     paths:
       - server/src/issuing/sample.ts
+      - server/src/doc-layout/**
     steps:
       - Open the invoicing setup on Nour Studio (second look on) and choose the Defaults step
       - Read the preview, then choose Modern
@@ -55,6 +56,7 @@ features:
       - Choose a signature image and a stamp image, then remove the stamp
       - Choose Next
       - At 390 px wide open the Defaults step again, tap the preview and close it
+      - On a profile whose page layout is customised (Letter, 3 cm top margin, Serif; PAGE_LAYOUT on), open the Defaults step again
     expect:
       - The left column is the real PDF of a sample tax invoice, asked of POST /v1/issuing/letterhead/preview/pdf with the unsaved choices
       - Modern is checked and its default colour (green) is picked; the preview is asked again with style MODERN
@@ -63,6 +65,7 @@ features:
       - Each image saves at once with PUT /v1/issuer/signature and /v1/issuer/stamp; Remove stamp sends DELETE /v1/issuer/stamp
       - Next saves PUT /v1/issuer/defaults with documentStyle MODERN, accent wine, signLine true and signerName Dana Levi
       - At phone width the tap opens the PDF full screen over the page and Close brings the step back, with no horizontal overflow
+      - MUT-2106: with the customised layout the preview is a Letter page with the wider top margin and the Serif face, and the preview response carries X-Page-Count 1
   - id: document-look
     title: The three document styles in their default colour, with a signature and a stamp, on a Hebrew and an Arabic tax invoice (MUT-1616)
     tier: secondary
@@ -133,7 +136,7 @@ features:
       - Cancel is not offered while an invoice-receipt refers to it; the panel says to credit the invoice-receipt first
       - The request reads Paid in full and offers no further payment
       - The second request reads Cancelled with CX-0001, and the list shows Cancelled
-      - In Arabic the list reads right to left with "طلب دفع PR-0001"
+      - In Arabic the list reads right to left with "فاتورة صفقة PR-0001"
   - id: issue-gate
     title: Issuing waits for the setup; a client page issues for that client; no issuing, no Issued tab (MUT-570)
     tier: secondary
@@ -442,6 +445,7 @@ features:
     tickets: [MUT-736]
     paths:
       - src/hosted/pages/invoicing/InvoicingSteps.tsx
+      - src/hosted/analytics/taxAuthorityAnalytics.ts
     steps:
       - As a Starter person, open the profile chip's sheet › Invoicing on Nour Studio and choose step 5, the Tax Authority
       - Choose Upgrade to Solo

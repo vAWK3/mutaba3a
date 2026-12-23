@@ -77,10 +77,11 @@ function pageParts(): (string | null)[] {
 }
 
 describe('LandingPage structure', () => {
-  it('renders the twelve parts in order, then the footer', () => {
+  it('renders the parts in order (MUT-2260: the tools band after the hero, the answers after the features, pricing and platforms), then the footer', () => {
     renderLanding('en');
     expect(pageParts()).toEqual([
       'hero',
+      'tools',
       'chapter-receipts',
       'chapter-accountant',
       'chapter-clients',
@@ -91,6 +92,7 @@ describe('LandingPage structure', () => {
       'get-it',
       'phone',
       'malafat',
+      'answers',
       'faq',
     ]);
     expect(screen.getByRole('contentinfo')).toBeInTheDocument();
@@ -231,14 +233,14 @@ describe('LandingPage phone and portal (MUT-173)', () => {
       android: { available: true, url: 'https://play.google.com/store/apps/details?id=com.barmajiyat.mutaba3a' },
     };
     renderLanding('en');
-    const ios = within(stores()).getByRole('link', { name: 'iPhone, on the App Store' });
+    const ios = within(stores()).getByRole('link', { name: 'App Store' });
     // The landing's campaign rides along, so the store consoles can attribute installs (MUT-154)
     expect(ios).toHaveAttribute('href', 'https://apps.apple.com/app/id1?ct=mutaba3a-landing');
     expect(ios).toHaveAttribute('target', '_blank');
     expect(ios.getAttribute('rel')).toContain('noopener');
-    expect(within(stores()).getByRole('link', { name: 'Android, on Google Play' })).toHaveAttribute(
+    expect(within(stores()).getByRole('link', { name: 'Google Play' })).toHaveAttribute(
       'href',
-      'https://play.google.com/store/apps/details?id=com.barmajiyat.mutaba3a&referrer=utm_source%3Dmutaba3a%26utm_medium%3Dweb%26utm_campaign%3Dmutaba3a-landing',
+      'https://play.google.com/store/apps/details?id=com.barmajiyat.mutaba3a&referrer=utm_source%3Dsite%26utm_medium%3Dhome%26utm_campaign%3Dmutaba3a-landing',
     );
     expect(within(stores()).getAllByRole('link')).toHaveLength(2);
     expect(stores().textContent).not.toMatch(/coming soon/);
@@ -268,7 +270,7 @@ describe('LandingPage phone and portal (MUT-173)', () => {
     apps.links = { ios: { available: true, url: null }, android: { available: true, url: 'https://play.google.com/x' } };
     renderLanding('en');
     expect(stores().textContent).not.toMatch(/coming soon/);
-    expect(within(stores()).getByRole('link', { name: 'Android, on Google Play' })).toBeInTheDocument();
+    expect(within(stores()).getByRole('link', { name: 'Google Play' })).toBeInTheDocument();
   });
 
   it('reads the same in Arabic', () => {
@@ -400,7 +402,7 @@ describe('LandingPage title (MUT-77)', () => {
     renderLanding('en');
     expect(document.title).toBe("MTB3A — Share a receipt. It's filed.");
 
-    fireEvent.click(screen.getByRole('button', { name: /Switch language/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'AR' }));
     expect(document.title).toBe('متابعة | شارك الإيصال. يُحفظ.');
   });
 });
@@ -490,20 +492,20 @@ describe('LandingPage self-service signup (MUT-369)', () => {
     vi.stubGlobal('__PORTAL_URL__', PORTAL);
     vi.stubGlobal('fetch', doors(true));
     renderLanding(language);
-    await waitFor(() => expect(document.querySelector('.hero-cta-primary')).toHaveAttribute('href', `${PORTAL}/signup?lang=${language}`));
+    await waitFor(() => expect(document.querySelector('.hero-cta-primary')).toHaveAttribute('href', `${PORTAL}/signup?lang=${language}&from=home&site_lang=${language}&ref_kind=direct`));
   }
 
   it('leads with "Create an account" on the portal signup page, in a new tab, in the bar too', async () => {
     await renderOpen('en');
     const hero = part('hero');
     const create = within(hero).getByRole('link', { name: /^Create an account/ });
-    expect(create).toHaveAttribute('href', `${PORTAL}/signup?lang=en`);
+    expect(create).toHaveAttribute('href', `${PORTAL}/signup?lang=en&from=home&site_lang=en&ref_kind=direct`);
     expect(create).toHaveAttribute('target', '_blank');
     expect(create.getAttribute('rel')).toContain('noopener');
     expect(hero).not.toHaveTextContent('Request an account');
     expect(hero).not.toHaveTextContent(/no public sign-up/);
     const bar = document.querySelector('[data-part="header-cta"]')!;
-    expect(bar).toHaveAttribute('href', `${PORTAL}/signup?lang=en`);
+    expect(bar).toHaveAttribute('href', `${PORTAL}/signup?lang=en&from=home&site_lang=en&ref_kind=direct`);
     expect(bar).toHaveTextContent('Create an account');
   });
 
@@ -512,7 +514,7 @@ describe('LandingPage self-service signup (MUT-369)', () => {
     const getIt = part('get-it');
     const options = within(getIt).getAllByRole('link');
     expect(options[0]).toHaveAccessibleName(/^Create an account/);
-    expect(options[0]).toHaveAttribute('href', `${PORTAL}/signup?lang=en`);
+    expect(options[0]).toHaveAttribute('href', `${PORTAL}/signup?lang=en&from=home&site_lang=en&ref_kind=direct`);
     expect(within(getIt).getByRole('heading', { name: 'Want us to set it up for you?' })).toBeInTheDocument();
     expect(within(getIt).getByRole('form')).toBeInTheDocument();
     expect(getIt).not.toHaveTextContent(/no public sign-up/);
@@ -530,7 +532,7 @@ describe('LandingPage self-service signup (MUT-369)', () => {
 
   it('opens signup in Arabic from the Arabic page', async () => {
     await renderOpen('ar');
-    expect(within(part('hero')).getByRole('link', { name: /^أنشئ حسابًا/ })).toHaveAttribute('href', `${PORTAL}/signup?lang=ar`);
+    expect(within(part('hero')).getByRole('link', { name: /^أنشئ حسابًا/ })).toHaveAttribute('href', `${PORTAL}/signup?lang=ar&from=home&site_lang=ar&ref_kind=direct`);
     expect(within(part('get-it')).getByRole('heading', { name: 'تريد أن نُعدّه لك؟' })).toBeInTheDocument();
   });
 
@@ -585,14 +587,14 @@ describe('LandingPage free Starter plan (MUT-731)', () => {
     vi.stubGlobal('__PORTAL_URL__', PORTAL);
     vi.stubGlobal('fetch', doors(body));
     renderLanding(language);
-    await waitFor(() => expect(document.querySelector('.hero-cta-primary')).toHaveAttribute('href', `${PORTAL}/signup?lang=${language}`));
+    await waitFor(() => expect(document.querySelector('.hero-cta-primary')).toHaveAttribute('href', `${PORTAL}/signup?lang=${language}&from=home&site_lang=${language}&ref_kind=direct`));
   }
 
   it('says Starter is free in the hero and Get it, and the buttons say Start free', async () => {
     await renderWith({ signup: true, starterPlan: true });
     expect(part('hero')).toHaveTextContent('Starter is free.');
     expect(part('hero')).toHaveTextContent('straight into your books');
-    expect(within(part('hero')).getByRole('link', { name: /^Start free/ })).toHaveAttribute('href', `${PORTAL}/signup?lang=en`);
+    expect(within(part('hero')).getByRole('link', { name: /^Start free/ })).toHaveAttribute('href', `${PORTAL}/signup?lang=en&from=home&site_lang=en&ref_kind=direct`);
     expect(document.querySelector('[data-part="header-cta"]')).toHaveTextContent('Start free');
     expect(part('get-it')).toHaveTextContent('Start on Starter, free. Move to Solo, Business or Firm when you need more.');
     expect(part('get-it').querySelector('.landing-get-it-note')).toBeNull();
@@ -632,14 +634,17 @@ describe('LandingPage free Starter plan (MUT-731)', () => {
     ['the server is older and says nothing', { signup: true }],
   ])('names no Starter and asks nothing about invoicing while %s', async (_case, body) => {
     await renderWith(body);
-    expect(document.querySelector('main')?.textContent).not.toMatch(/Starter|invoic/i);
+    // The due-date calculator's own "Invoice date" label is a tool, not a product claim.
+    const main = document.querySelector('main')!.cloneNode(true) as HTMLElement;
+    main.querySelectorAll('[data-part="tools"], [data-part="home-calculator"]').forEach((el) => el.remove());
+    expect(main.textContent).not.toMatch(/Starter|invoicing|issue (tax )?invoices?|tax invoice/i);
     expect(within(part('faq')).getAllByRole('button')).toHaveLength(9);
     expect(pageParts()).not.toContain('chapter-invoices');
   });
 
   it('adds the invoices chapter, after receipts, only while Starter is on', async () => {
     await renderWith({ signup: true, starterPlan: true });
-    expect(pageParts().slice(1, 4)).toEqual(['chapter-receipts', 'chapter-invoices', 'chapter-accountant']);
+    expect(pageParts().slice(2, 5)).toEqual(['chapter-receipts', 'chapter-invoices', 'chapter-accountant']);
     expect(within(part('chapter-invoices')).getByRole('heading', { level: 2 })).toHaveTextContent('Tax invoice, sent from your phone.');
   });
 });
@@ -689,7 +694,7 @@ describe('LandingPage "Forward the email. Filed." (MUT-1080)', () => {
     ['the server is older and says nothing', { signup: true }],
   ])('shows nothing about it while %s', async (_case, body) => {
     await renderWith(body);
-    await waitFor(() => expect(document.querySelector('.hero-cta-primary')).toHaveAttribute('href', `${PORTAL}/signup?lang=en`));
+    await waitFor(() => expect(document.querySelector('.hero-cta-primary')).toHaveAttribute('href', `${PORTAL}/signup?lang=en&from=home&site_lang=en&ref_kind=direct`));
     expect(pageParts()).not.toContain('chapter-forward');
     expect(document.querySelector('main')?.textContent).not.toMatch(/receipts@|Forward the email/);
   });
@@ -754,7 +759,7 @@ describe('LandingPage Books check block (MUT-1064)', () => {
     ['the server is older and says nothing', { signup: true }],
   ])('shows nothing about it while %s', async (_case, body) => {
     await renderWith(body);
-    await waitFor(() => expect(document.querySelector('.hero-cta-primary')).toHaveAttribute('href', `${PORTAL}/signup?lang=en`));
+    await waitFor(() => expect(document.querySelector('.hero-cta-primary')).toHaveAttribute('href', `${PORTAL}/signup?lang=en&from=home&site_lang=en&ref_kind=direct`));
     expect(pageParts()).not.toContain('chapter-books-check');
     expect(document.querySelector('main')?.textContent).not.toMatch(/Books check|See what's missing/);
   });
@@ -850,11 +855,12 @@ describe('LandingPage prices (MUT-365)', () => {
     await waitFor(() => expect(document.querySelector('main [data-part="pricing"]')).not.toBeNull());
   }
 
-  it('shows the plans between the businesses chapter and the privacy band', async () => {
+  it('shows the plans after the businesses chapter, then the privacy band, and the answers after the platforms', async () => {
     await renderPriced('en');
     const parts = pageParts();
     expect(parts.indexOf('pricing')).toBe(parts.indexOf('chapter-businesses') + 1);
     expect(parts[parts.indexOf('pricing') + 1]).toBe('privacy');
+    expect(parts.indexOf('answers')).toBeGreaterThan(parts.indexOf('malafat'));
   });
 
   it('names only the served amounts, and nothing else on the page names a price', async () => {
@@ -871,7 +877,9 @@ describe('LandingPage prices (MUT-365)', () => {
       return copy.textContent ?? '';
     };
     for (const name of pageParts().filter((n) => n !== 'pricing' && n !== null)) {
-      expect(`${name}: ${words(name!)}`).not.toMatch(/[₪$€]\s?\d|\d\s?(₪|\$|USD|ILS)|\/month|per month|checkout|trial/i);
+      // The answers may speak of billing in words (no amount: the amounts rule above and below holds for them too)
+      const rule = name === 'answers' ? /[₪$€]\s?\d|\d\s?(₪|\$|USD|ILS)/ : /[₪$€]\s?\d|\d\s?(₪|\$|USD|ILS)|\/month|per month|checkout|trial/i;
+      expect(`${name}: ${words(name!)}`).not.toMatch(rule);
     }
   });
 

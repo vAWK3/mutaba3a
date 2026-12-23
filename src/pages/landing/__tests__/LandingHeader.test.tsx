@@ -13,7 +13,7 @@ import en from '../../../lib/i18n/translations/en';
  * these prove the contract the CSS keys off.
  */
 
-function renderHeader({ language = 'en', showCta = true }: { language?: 'en' | 'ar'; showCta?: boolean } = {}) {
+function renderHeader({ language = 'en', showCta = true }: { language?: 'en' | 'ar' | 'he'; showCta?: boolean } = {}) {
   localStorage.setItem('mutaba3a-language', language);
   return render(
     <ThemeProvider>
@@ -71,16 +71,41 @@ describe('LandingHeader', () => {
   it.each([
     ['en', 'Switch language'],
     ['ar', 'تغيير اللغة'],
-  ] as const)('names the language switch in %s, keeping its visible letters in the name', (language, label) => {
+  ] as const)('names the language switch in %s and offers one button per language, Arabic first (MUT-2262)', (language, label) => {
     renderHeader({ language });
-    const toggle = screen.getByRole('button', { name: new RegExp(label) });
-    expect(toggle).toHaveAccessibleName(expect.stringMatching(/EN/));
+    const group = screen.getByRole('group', { name: label });
+    const options = [...group.querySelectorAll('button')];
+    expect(options.map((option) => option.getAttribute('lang'))).toEqual(['ar', 'he', 'en']);
+    expect(options.map((option) => option.getAttribute('aria-pressed'))).toEqual(['ar', 'he', 'en'].map((code) => String(code === language)));
+    expect(options[1]).toHaveTextContent('עברית');
   });
 
-  it('switches the page language', () => {
+  it('switches the page language straight to the one tapped', () => {
     renderHeader();
-    fireEvent.click(screen.getByRole('button', { name: /Switch language/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'AR' }));
     expect(document.documentElement.lang).toBe('ar');
+    fireEvent.click(screen.getByRole('button', { name: 'עברית' }));
+    expect(document.documentElement.lang).toBe('he');
+    expect(document.documentElement.dir).toBe('rtl');
+    fireEvent.click(screen.getByRole('button', { name: 'EN' }));
+    expect(document.documentElement.lang).toBe('en');
+  });
+
+  it('offers only the languages the page is written in: the legal pages have no Hebrew button', () => {
+    localStorage.setItem('mutaba3a-language', 'en');
+    render(
+      <ThemeProvider>
+        <LanguageProvider>
+          <LandingHeader homeHref="/" languages={['ar', 'en']} />
+        </LanguageProvider>
+      </ThemeProvider>,
+    );
+    expect([...document.querySelectorAll('.landing-lang-toggle button')].map((o) => o.getAttribute('lang'))).toEqual(['ar', 'en']);
+  });
+
+  it('names the product the same in Hebrew: the Latin logotype first, then متابعة', () => {
+    renderHeader({ language: 'he' });
+    expect(document.querySelector('.landing-header-brand')).toHaveAccessibleName('MTB3A متابعة');
   });
 
   it('marks its button hidden while the hero button is on screen, and shown once it is not', () => {

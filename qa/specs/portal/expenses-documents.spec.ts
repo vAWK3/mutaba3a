@@ -1,6 +1,6 @@
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, office } from '../../support/portal';
-import { FakeApi, expense, libraryReceipt, todayInJerusalem } from '../../support/portalApi';
+import { FakeApi, category, expense, libraryReceipt, todayInJerusalem } from '../../support/portalApi';
 import { stubBill } from '../../support/billsApi';
 
 /**
@@ -71,8 +71,10 @@ test('Deductible VAT is the figure beside a tax invoice and a dash without one',
 });
 
 test('A Needs receipt row with a supplier tax invoice offers To pay; one tap makes it a bill under To pay', { tag: '@portal.expenses-documents.backing-needs-receipt-to-pay' }, async ({ page, step }) => {
-  const waiting = { ...expense(1, { amount: '585.00', vendor: 'Nablus Print House', title: 'Printing', occurredOn: TODAY }), backing: { state: 'PAID', documents: [doc('TAX_INVOICE')], proof: false, vatDeductible: true, awaiting: 'NEEDS_RECEIPT' } };
-  const api = seed({ expenses: [waiting as never], bills: [] });
+  // The edit drawer saves only with a category (the form requires one), so the expense carries one.
+  const printing = category(1, 'Printing');
+  const waiting = { ...expense(1, { amount: '585.00', vendor: 'Nablus Print House', title: 'Printing', occurredOn: TODAY, categoryId: printing.id }), backing: { state: 'PAID', documents: [doc('TAX_INVOICE')], proof: false, vatDeductible: true, awaiting: 'NEEDS_RECEIPT' } };
+  const api = seed({ expenses: [waiting as never], bills: [], categories: [printing] });
   await step('Open Needs receipt with an expense that has a supplier tax invoice and no proof of payment', async () => {
     await api.open(page, `${EXPENSES}?view=needs`, 'ar');
     await api.open(page, `${EXPENSES}?view=needs`, 'en');
@@ -114,3 +116,31 @@ test('A scan read as a supplier bill opens on Not paid yet, and the person can s
     await expect(page.getByRole('button', { name: 'Approve and file' })).toBeVisible();
   });
 });
+
+/** MUT-2387 (sprint mode, not run). */
+test('Show without document mixes expenses with no receipt into the Paid rows', { tag: '@portal.expenses-documents.show-without-document' }, async ({ page, step }) => {
+  const documented = { ...expense(1, { amount: '1170.00', vendor: 'Paid Supplier', title: 'Toner', occurredOn: TODAY }), backing: { state: 'PAID', documents: [doc('TAX_INVOICE_RECEIPT')], proof: true, vatDeductible: true, awaiting: null } };
+  const bare = { ...expense(2, { amount: '240.00', vendor: 'North Station', title: 'Fuel', occurredOn: TODAY }), backing: { state: 'PAID', documents: [], proof: false, vatDeductible: false, awaiting: 'NEEDS_RECEIPT' } };
+  const api = seed({ expenses: [documented as never, bare as never], bills: [stubBill(1, TODAY, { vendor: 'Nablus Print House', backing: BACKED })] });
+  const rows = page.getByTestId('expense-document-row');
+  const toggle = page.getByRole('switch', { name: 'Show without document' });
+  await step('Open Expenses on a business profile with a bill, a documented expense and one with no receipt', async () => {
+    await api.open(page, EXPENSES, 'en');
+    await expect(rows).toHaveCount(2);
+    await expect(toggle).not.toBeChecked();
+  });
+  await step('Turn on Show without document', async () => {
+    await toggle.click();
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0)).toHaveAttribute('data-source', 'bill');
+    await expect(page.getByTestId('expense-document-mark')).toHaveText('Needs receipt');
+    await expect(page.getByTestId('bucket-row-expense')).toHaveCount(0);
+  });
+  await step('Open Expenses again, then turn it off', async () => {
+    await api.open(page, EXPENSES, 'en');
+    await expect(rows).toHaveCount(3);
+    await toggle.click();
+    await expect(rows).toHaveCount(2);
+  });
+});
+

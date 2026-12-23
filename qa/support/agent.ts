@@ -12,34 +12,38 @@ const PASSWORD = 'the first long passphrase';
 const HOME = /\/p\/[0-9a-f-]{36}$/;
 export const CALLBACK = 'http://127.0.0.1:59871/callback';
 
+/** MUT-2237: an https redirect on no known host, so the consent page treats the app as unverified. */
+export const UNVERIFIED_CALLBACK = 'https://expense-helper.example/callback';
+
 export interface Agent {
   clientId: string;
   verifier: string;
   authorizeUrl: string;
+  redirect: string;
 }
 
-/** The agent's half: DCR registration, then the authorize link it would open in the browser. */
-export async function registerAgent(): Promise<Agent> {
+/** The agent's half: DCR registration, then the authorize link it would open in the browser. MUT-2237: `name` and `redirect` play another app (an unverified one). */
+export async function registerAgent({ name = 'Claude Code', redirect = CALLBACK }: { name?: string; redirect?: string } = {}): Promise<Agent> {
   const { origin } = liveState();
   const res = await fetch(`${origin}/oauth/register`, {
     method: 'POST',
     // Each registration from its own test address (TEST-NET-3; the env trusts one proxy hop), as the signup specs do:
     // the server allows 10 registrations per address per hour (OAUTH_POLICY), and a release run registers more.
     headers: { 'content-type': 'application/json', 'x-forwarded-for': `203.0.113.${1 + Math.floor(Math.random() * 254)}` },
-    body: JSON.stringify({ client_name: 'Claude Code', redirect_uris: [CALLBACK], token_endpoint_auth_method: 'none', application_type: 'native' }),
+    body: JSON.stringify({ client_name: name, redirect_uris: [redirect], token_endpoint_auth_method: 'none', application_type: redirect === CALLBACK ? 'native' : 'web' }),
   });
   expect(res.status, `register ${await res.clone().text()}`).toBe(201);
   const { client_id: clientId } = (await res.json()) as { client_id: string };
   const verifier = randomBytes(32).toString('base64url');
   const challenge = createHash('sha256').update(verifier).digest('base64url');
-  const query = new URLSearchParams({ response_type: 'code', client_id: clientId, redirect_uri: CALLBACK, code_challenge: challenge, code_challenge_method: 'S256', state: 'qa-state', resource: `${origin}/mcp` });
-  return { clientId, verifier, authorizeUrl: `${origin}/oauth/authorize?${query.toString()}` };
+  const query = new URLSearchParams({ response_type: 'code', client_id: clientId, redirect_uri: redirect, code_challenge: challenge, code_challenge_method: 'S256', state: 'qa-state', resource: `${origin}/mcp` });
+  return { clientId, verifier, authorizeUrl: `${origin}/oauth/authorize?${query.toString()}`, redirect };
 }
 
-/** Answers the loopback redirect inside the page, as the agent's local listener would, and returns where it landed. */
-export async function catchCallback(page: Page): Promise<() => Promise<URL>> {
+/** Answers the agent's redirect inside the page, as the agent's local listener would, and returns where it landed. */
+export async function catchCallback(page: Page, callback: string = CALLBACK): Promise<() => Promise<URL>> {
   let landed: URL | null = null;
-  await page.route(`${CALLBACK}**`, async (route) => {
+  await page.route(`${callback}**`, async (route) => {
     landed = new URL(route.request().url());
     await route.fulfill({ status: 200, contentType: 'text/html', body: '<p>You can close this window.</p>' });
   });
@@ -54,7 +58,7 @@ export async function exchange(agent: Agent, code: string): Promise<string> {
   const res = await fetch(`${origin}/oauth/token`, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ grant_type: 'authorization_code', client_id: agent.clientId, code, code_verifier: agent.verifier, redirect_uri: CALLBACK, resource: `${origin}/mcp` }).toString(),
+    body: new URLSearchParams({ grant_type: 'authorization_code', client_id: agent.clientId, code, code_verifier: agent.verifier, redirect_uri: agent.redirect, resource: `${origin}/mcp` }).toString(),
   });
   expect(res.status, `token ${await res.clone().text()}`).toBe(200);
   return ((await res.json()) as { access_token: string }).access_token;

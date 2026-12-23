@@ -2,6 +2,7 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
 import type { Context } from 'hono';
 import { personSession, type AppEnv, type SessionSettings } from '../auth/middleware.js';
+import type { ServerEvents } from '../analytics/server-events.js';
 import { beginOperatorStepUp, finishOperatorStepUp, operatorStepUpUntil } from '../auth/step-up.js';
 import type { WebauthnConfig } from '../auth/webauthn.js';
 import { ApiError } from '../errors.js';
@@ -11,6 +12,7 @@ import { assertFutureExpiry, billingGrantActions } from '../operator/actions/bil
 import { featureActions, type FeatureActionOptions } from '../operator/actions/features.js';
 import { malafatDelegationActions } from '../operator/actions/malafatDelegation.js';
 import { moneyOwnerActions } from '../operator/actions/moneyOwner.js';
+import { partnerAppOpen } from '../platform/partner-apps.js';
 import { partnerConnectionActions } from '../operator/actions/partnerConnection.js';
 import { signupReviewActions, type SignupReviewActionOptions } from '../operator/actions/signupReviews.js';
 import {
@@ -85,6 +87,8 @@ export interface OperatorRouteOptions extends SignupReviewActionOptions {
   onGranted?: FeatureActionOptions['onGranted'];
   /** MUT-580: a pilot grant naming a partner makes the tester his referral. Absent = off. */
   partnerProgram?: PartnerProgramConfig;
+  /** MUT-2318: where a pilot grant's `marketing_email_consent_changed` goes. Absent = nowhere. */
+  serverEvents?: ServerEvents;
 }
 
 /** Every operator route is the person's own, on no profile (no X-Mutaba3a-Profile); the lapse gate leaves them open. */
@@ -136,7 +140,7 @@ export function operatorRoutes(options: OperatorRouteOptions): OpenAPIHono<AppEn
   const { store, webauthn, logger, settings } = options;
   const accountOptions = { store, logger, sessions: settings, ...(options.reporter ? { reporter: options.reporter } : {}) };
   const accounts = accountActions(accountOptions);
-  const grants = billingGrantActions({ store, ...(options.partnerProgram ? { partners: { config: options.partnerProgram, pepper: settings.pepper } } : {}) });
+  const grants = billingGrantActions({ store, ...(options.partnerProgram ? { partners: { config: options.partnerProgram, pepper: settings.pepper } } : {}), ...(options.serverEvents ? { serverEvents: options.serverEvents } : {}) });
   const features = featureActions({ ...accountOptions, ...(options.onGranted ? { onGranted: options.onGranted } : {}) });
   const delegation = malafatDelegationActions({ store });
   const moneyOwner = moneyOwnerActions({ store });
@@ -548,6 +552,8 @@ export function operatorRoutes(options: OperatorRouteOptions): OpenAPIHono<AppEn
     }),
     async (c) => {
       const { organizationId, provider } = c.req.valid('param');
+      // MUT-1750: an app behind PARTNER_APPS is unknown while it is off.
+      if (!partnerAppOpen(provider, c.get('partnerApps'))) throw new ApiError('NOT_FOUND', 'Not found');
       const result = await partners.connect(organizationId, provider, c.req.valid('json'), contextOf(c));
       return c.json({ integration: serializeIntegration(result.integration), created: result.created }, result.created ? 201 : 200);
     },

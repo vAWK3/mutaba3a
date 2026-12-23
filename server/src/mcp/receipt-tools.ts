@@ -16,6 +16,7 @@ import {
 import type { RateLimiter } from '../rate-limit.js';
 import type { Organization } from '../repositories/ports.js';
 import { agentProfile, assertAgentMayWrite, hasScope, idempotencyKeyInput, runTool, withToolIdempotency, type McpContext } from './context.js';
+import { assertUnderWriteCap, recordWrite, type WriteCapOptions } from './write-cap.js';
 import { CAPTURE_SOURCE_MCP } from './write-tools.js';
 
 /**
@@ -24,7 +25,7 @@ import { CAPTURE_SOURCE_MCP } from './write-tools.js';
  * verified, the MUT-56 scan once it lands there; AC4). A client that can't make HTTP requests (a Claude.ai chat)
  * can't upload; the descriptions tell it to send the person to MTB3A instead.
  */
-export interface ReceiptToolOptions extends Omit<ReceiptDeps, 'store'> {
+export interface ReceiptToolOptions extends Omit<ReceiptDeps, 'store'>, WriteCapOptions {
   /** RECEIPTS_LIBRARY: a To-review target exists only where the library does. */
   receiptsLibrary: boolean;
   uploadLimiter: RateLimiter;
@@ -91,12 +92,15 @@ export function registerReceiptTools(server: McpServer, ctx: McpContext, options
         const organization = await writableProfile(args.profileId);
         const file = { filename: args.filename, mimeType: args.mimeType, sizeBytes: args.sizeBytes };
         const result = await withToolIdempotency(ctx, { kind: 'profile', organizationId: organization.id }, 'start_receipt_upload', args, async () => {
+          // MUT-2236: a receipt upload is a write like any other; the grant's daily cap applies before it starts.
+          await assertUnderWriteCap(ctx, options.writeCap);
           // The start budget and pending cap apply on both targets for an agent (review: no unlimited pending uploads).
           const limited = { ...deps, uploadLimiter: options.uploadLimiter };
           const started =
             args.target.kind === 'expense'
               ? await startExpenseReceipt(limited, actorFor(organization), args.target.expenseId, file)
               : await startLibraryReceipt(limited, actorFor(organization), file);
+          await recordWrite(ctx, 'start_receipt_upload', organization.id);
           return { receiptId: started.receipt.id, expenseId: started.receipt.expenseId, upload: started.upload };
         });
         // A replay after the signed URL expired gets a fresh one for the same receipt (review), not a dead URL.

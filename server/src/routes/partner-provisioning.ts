@@ -3,7 +3,7 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { MiddlewareHandler } from 'hono';
 import type { AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
-import { partnerScopeSet } from '../auth/scopes.js';
+import { partnerAppOpen, partnerScopeSet } from '../platform/partner-apps.js';
 import { UniqueViolation } from '../repositories/memory.js';
 import type { IntegrationProvider, LedgerStore } from '../repositories/ports.js';
 import { ProvisionPartnerProfileRequestSchema, ProvisionPartnerProfileResponseSchema } from '../business-identity/schemas.js';
@@ -35,6 +35,15 @@ const digest = (value: string) => createHash('sha256').update(value, 'utf8').dig
 
 /** The service tokens by partner app; an app without one has no way in (503, never an empty compare). */
 export type PartnerServiceTokens = Partial<Record<IntegrationProvider, string>>;
+
+/** MUT-1750 (ADR-518): an app behind PARTNER_APPS answers like an unknown one while the switch is off. */
+export function partnerAppGate(partnerApps: boolean): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    const provider = IntegrationProviderSchema.safeParse(c.req.param('provider'));
+    if (provider.success && !partnerAppOpen(provider.data, partnerApps)) throw new ApiError('NOT_FOUND', 'Not found');
+    await next();
+  };
+}
 
 /** Constant-time compare on digests, so the length of the token never shows. */
 export function partnerServiceAuth(tokens: PartnerServiceTokens): MiddlewareHandler<AppEnv> {

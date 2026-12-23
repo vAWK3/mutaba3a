@@ -5,7 +5,7 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { trackPortal } from '../../analytics/portalAnalytics';
 import type { Currency, HostedProfile, PaymentAccount, PaymentAccountKind } from '../../api/client';
 import { useEntityExpenses } from '../../data/expenseQueries';
-import { usePaymentAccounts } from '../../data/paymentAccountQueries';
+import { useAllPaymentAccounts } from '../../data/paymentAccountQueries';
 import { monthTotals } from '../../data/entityHomes';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay, todayInZone } from '../../format/dates';
@@ -22,7 +22,7 @@ import { AccountPane } from './PaymentAccountLine';
  * archives it: its expenses, payments and statements keep naming it, and it stays listed under Removed.
  */
 export function PaymentAccountsSection({ profile, work, accountId }: { profile: HostedProfile; work: HostedProfile; accountId?: string }) {
-  const accounts = usePaymentAccounts(profile.id);
+  const accounts = useAllPaymentAccounts(profile.id);
   return (
     <QueryView queries={[accounts]} data={accounts.data} loading={<Skeleton />}>
       {(list) => {

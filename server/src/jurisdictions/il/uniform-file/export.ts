@@ -1,4 +1,5 @@
-import type { IssuedDocumentRecord, PaymentMethod } from '../../../repositories/ports.js';
+import { CARD_DEAL_TYPES } from '../../../repositories/ports.js';
+import type { IssuedCardDetails, IssuedDocumentRecord, PaymentMethod } from '../../../repositories/ports.js';
 import { roundHalfUpDiv } from '../../../vat.js';
 import { STATUTORY_DOC_TYPES, type DealerType, type IssuedDocType } from '../../../issuing/types.js';
 import { HOME_COUNTRY } from '../../../issuing/export.js';
@@ -57,6 +58,8 @@ const TRANSACTION_SERVICE = 1;
 const TRANSACTION_SALE = 2;
 /** D120 1306: 1 cash, 2 cheque, 3 credit card, 4 bank transfer, 9 other (MUT-1481). */
 const PAYMENT_CODES = { CASH: 1, BANK: 4, CHEQUE: 2, CARD: 3, OTHER: 9 } as const satisfies Record<PaymentMethod, number>;
+/** D120 1306 for the withholding-tax line (MUT-2306, ADR-713): 1.31 has no code of its own for ניכוי במקור, so "other". */
+const WITHHOLDING_PAYMENT_CODE = 9;
 /** D120 1313, the clearing company (spec 1.31): 1 Isracard, 2 Cal, 3 Diners, 4 American Express, 6 Leumi Card (Max). */
 const CARD_COMPANY_CODES: ReadonlyArray<[RegExp, number]> = [
   [/isracard|ישראכרט|إسراكارد/i, 1],
@@ -65,14 +68,18 @@ const CARD_COMPANY_CODES: ReadonlyArray<[RegExp, number]> = [
   [/amex|american express|אמריקן|أمريكان/i, 4],
   [/leumi|\bmax\b|לאומי|מקס|ماكس/i, 6],
 ];
-/** D120 1315: 1 a regular card transaction (instalments and credit are not taken yet). */
-const CARD_REGULAR = 1;
+/** D120 1315: 1 regular, 2 instalments, 3 credit, 4 deferred, 5 other (spec 1.31); a regular deal when none was said. */
+const cardDealCode = (dealType: IssuedCardDetails['dealType']): number => (dealType ? CARD_DEAL_TYPES.indexOf(dealType) + 1 : 1);
 
 export type UniformFileDocument = Pick<
   IssuedDocumentRecord,
   | 'id' | 'docType' | 'number' | 'documentDate' | 'issuedAt' | 'subtotalMinor' | 'discountMinor' | 'netMinor'
   | 'vatRateBasisPoints' | 'vatMinor' | 'grossMinor' | 'customerId' | 'customer' | 'originalId' | 'paymentDetails' | 'lines' | 'paymentLines' | 'paymentId'
 > &
+  // MUT-1322 (ADR-705): a 320/400's withholding tax (absent on documents built by hand and before it).
+  Partial<Pick<IssuedDocumentRecord, 'withheldMinor'>> &
+  // MUT-1176: the paired device that issued it (absent on documents built by hand and before it).
+  Partial<Pick<IssuedDocumentRecord, 'device'>> &
   // MUT-1867 (MUT-667): a foreign-currency document's frozen shekel figures (absent on documents built by hand).
   Partial<Pick<IssuedDocumentRecord, 'currency' | 'baseCurrency' | 'fxRate' | 'netBaseMinor' | 'vatBaseMinor' | 'grossBaseMinor'>> & {
   /** MUT-1156: a credit note's refund, whose money went back. */
@@ -104,6 +111,7 @@ export function withoutAmounts(doc: UniformFileDocument): UniformFileDocument {
     subtotalMinor: 0n, discountMinor: 0n, netMinor: 0n, vatRateBasisPoints: 0, vatMinor: 0n, grossMinor: 0n,
     netBaseMinor: null, vatBaseMinor: null, grossBaseMinor: null, baseCurrency: null, fxRate: null,
     lines: doc.lines.map((l) => ({ ...l, unitPriceMinor: 0n, discountMinor: 0n, netMinor: 0n, pricesIncludeVat: false, vatRateBasisPoints: 0, vatMinor: 0n, netBaseMinor: null })),
+    withheldMinor: 0n,
   };
 }
 
@@ -470,7 +478,11 @@ export function writeDocument(out: RecordSink, doc: UniformFileDocument, input: 
       // MUT-1867 (MUT-667): a foreign-currency document's own total (two implied decimals) and its ISO code; the shekel
       // fields below hold the frozen shekel figures. [unverified against the 1.31 PDF: the simulator run is the proof]
       ...(doc.foreign ? { 1217: twoDecimals(doc.foreign.grossMinor, doc.foreign.currency), 1218: doc.foreign.currency } : {}),
-      1219: doc.subtotalMinor, 1220: -doc.discountMinor, 1221: doc.netMinor, 1222: doc.vatMinor, 1223: doc.grossMinor, 1224: 0n,
+      // MUT-1322 (ADR-705): 1224 is the withholding tax (סכום הניכוי במקור); 1223 stays the document's gross. D120 lists the
+      // money and then the withholding as its own line (MUT-2306, ADR-713), so the receipt lines add up to 1223.
+      1219: doc.subtotalMinor, 1220: -doc.discountMinor, 1221: doc.netMinor, 1222: doc.vatMinor, 1223: doc.grossMinor, 1224: doc.withheldMinor ?? 0n,
+      // MUT-1176: the user who produced it is the paired device, when one did; a person's document leaves it empty, as before.
+      1233: doc.device ? `POS-${doc.device.number}` : '',
       // MUT-1925: no allocation number here; 1.31 has no field for it (see the C100 note in layout.ts).
       1225: customerKey(doc), 1230: date,
     },
@@ -504,8 +516,23 @@ export function writeDocument(out: RecordSink, doc: UniformFileDocument, input: 
         ...(line.cheque ? { 1307: line.cheque.bankCode, 1308: line.cheque.branch, 1309: line.cheque.account, 1310: line.cheque.number } : {}),
         1311: isoDate(line.cheque?.maturityOn ?? line.receivedOn), 1312: line.amountMinor,
         // MUT-1481 (MUT-1273): a card's clearing company (when its issuer is one the spec codes), its name, a regular deal.
-        ...(line.method === 'CARD' ? { 1313: cardCompanyCode(line.cardIssuer), 1314: line.cardIssuer ?? undefined, 1315: CARD_REGULAR } : {}),
+        ...(line.method === 'CARD' ? { 1313: cardCompanyCode(line.cardIssuer), 1314: line.cardIssuer ?? undefined, 1315: cardDealCode(doc.paymentDetails?.card?.dealType) } : {}),
         1322: date,
+      },
+      1301,
+    );
+  }
+  // MUT-2306 (ADR-713): what the client withheld at source settles the rest of the document, so it is a receipt line of its
+  // own, 1306 "other" (9), after the money: the D120 lines then add up to 1223, the Tax Authority simulator's totals check
+  // for a 400 (2026-12-19). C100 1224 still names the withholding; the journal and the reports read the money lines only.
+  const withheld = doc.withheldMinor ?? 0n;
+  if (withheld > 0n) {
+    const last = paymentLines.at(-1);
+    out.add(
+      'D120',
+      {
+        1300: 'D120', 1302: vat, 1303: type, 1304: number, 1305: (last ? last.index + 1 : 0) + 1, 1306: WITHHOLDING_PAYMENT_CODE,
+        1311: isoDate(last?.receivedOn ?? doc.documentDate), 1312: withheld, 1322: date,
       },
       1301,
     );
@@ -547,7 +574,7 @@ export function writeAccountRow(out: RecordSink, vat: string, row: AccountRow): 
     'B110',
     {
       1400: 'B110', 1402: vat, 1403: row.account.key, 1404: row.account.name, 1405: row.account.group.code, 1406: row.account.group.name,
-      1407: row.address, 1414: row.opening, 1415: row.debit, 1416: row.credit, 1419: row.taxId,
+      1407: row.address, 1414: row.opening, 1415: row.debit, 1416: row.credit, 1417: row.account.form6111, 1419: row.taxId,
     },
     1401,
   );

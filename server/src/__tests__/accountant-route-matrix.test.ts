@@ -19,7 +19,7 @@ import { ADMIN, issuingHarness, businessOf, expenseOn, idem, receiptedExpenseOn,
  * looked at and added, so nothing becomes readable to an accountant by accident.
  */
 /** MUT-665: a read that is a POST only for its body; routes-statements.test.ts prints it as an accountant. */
-const ALLOWED_READ_POSTS = ['POST /v1/customers/{customerId}/statement/pdf', 'POST /v1/receipts/zip-ticket', 'POST /v1/issued-documents/zip-ticket'];
+const ALLOWED_READ_POSTS = ['POST /v1/customers/{customerId}/statement/pdf', 'POST /v1/receipts/zip-ticket', 'POST /v1/issued-documents/zip-ticket', 'POST /v1/period-downloads/documents-job'];
 /** MUT-1599 (Basel 2026-12-13, A): the writes every accountant with a grant makes: their own internal notes (routes-issued-document-notes.test.ts runs them). */
 const ALLOWED_NOTE_WRITES = ['POST /v1/issued-documents/{documentId}/notes', 'PATCH /v1/issued-documents/{documentId}/notes/{noteId}', 'DELETE /v1/issued-documents/{documentId}/notes/{noteId}', 'POST /v1/issued-documents/{documentId}/notes/{noteId}/restore'];
 
@@ -50,6 +50,12 @@ const ALLOWED_GETS = [
   'GET /v1/customers/{customerId}/statement',
   // MUT-2274: the ways to pay chosen for a customer (account number masked for the accountant).
   'GET /v1/customers/{customerId}/pay-methods',
+  // MUT-2322 (COLLECTIONS): an accountant reads a customer's collections, the list and the policy (customers:read).
+  'GET /v1/collections',
+  'GET /v1/collections/policy',
+  'GET /v1/customers/{customerId}/collections',
+  // MUT-2323: an evidence file of a collection file (the handler answers 404 for an id nobody uploaded).
+  'GET /v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}/file',
   'GET /v1/expense-categories',
   'GET /v1/expense-groups',
   'GET /v1/expense-groups/{groupId}',
@@ -69,6 +75,8 @@ const ALLOWED_GETS = [
   'GET /v1/repeat-schedules/{scheduleId}',
   // MUT-1651 (D9): income marked not for invoice; money, never an expense row without a receipt.
   'GET /v1/income/without-document',
+  // MUT-2386: the documents and the Owed and Received money beside them; money only, never an expense row.
+  'GET /v1/income/amounts',
   // MUT-568: issued documents, read under the grant when the owner holds `invoicing`.
   'GET /v1/issued-documents',
   'GET /v1/issued-documents/{documentId}',
@@ -121,11 +129,16 @@ const ALLOWED_GETS = [
   'GET /v1/issuing/type-suggestion',
   'GET /v1/issuing/order-ref-suggestion',
   'GET /v1/issuing/document-consents',
+  // MUT-1274 (AC6): the day closes and the X, which an accountant reads and downloads; closing stays an owner write.
+  'GET /v1/issuing/day-closes',
+  'GET /v1/issuing/day-closes/current',
+  'GET /v1/issuing/day-closes/{id}',
   'GET /v1/expenses/vat-period',
   // MUT-1795: the VAT at risk on the client's Needs receipt (read, as Needs receipt).
   'GET /v1/expenses/vat-at-risk',
   'GET /v1/payments',
   // MUT-314: the period download's mint, tagged expenses/payments/attachments:read (no list edit: D7).
+  'GET /v1/period-downloads/documents-job',
   'GET /v1/period-downloads/ticket',
   'GET /v1/payments/{paymentId}',
   // MUT-575: a client's feed, admitted by its scope tags alone (expenses, payments and conversions read).
@@ -153,6 +166,8 @@ const ALLOWED_GETS = [
   'GET /v1/summaries/payables',
   'GET /v1/summaries/period',
   'GET /v1/summaries/projects/{projectId}',
+  // MUT-1322: withholding tax per client for the annual return (summaries:read).
+  'GET /v1/summaries/withholding',
   // MUT-313: the VAT summary an owner hands the accountant (bills:read and summaries:read, both theirs).
   'GET /v1/summaries/vat',
   'GET /v1/summaries/vat/rows',
@@ -174,6 +189,7 @@ const QUERIES: Record<string, string> = {
   'GET /v1/summaries/vat/rows': '?from=2026-11-01&to=2026-11-30&currency=ILS&side=output',
   'GET /v1/customers/{customerId}/statement': '?currency=ILS',
   'GET /v1/period-downloads/ticket': '?type=report&from=2026-10&to=2026-10',
+  'GET /v1/period-downloads/documents-job': '?from=2026-10&to=2026-10',
   'GET /v1/issuing/uniform-file': '?from=2026-11-01&to=2026-11-05',
   'GET /v1/books-check/counts': '?month=2026-11',
   'GET /v1/issuing/document-consents': '?email=client@example.com',
@@ -214,7 +230,7 @@ const call = (op: Operation, query = '') =>
 beforeAll(async () => {
   storage = new MemoryAttachmentStorage();
   // MUT-507: the invoice inbox is mounted (INVOICE_INBOX, on the OCR reader), so its routes are walked too: never an accountant's.
-  h = issuingHarness({ howToPay: true, businessPapers: true, repeatDocuments: true, savedItems: true, cheques: true, supplierCredits: true, linkedPapers: true, vatAtRisk: true, reviewInbox: true, booksCheck: { fx: null }, receiptsLibrary: true, attachments: storage, periodDownloads: true, receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } }, invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true }, invoiceCopies: true, taxAuthority: { client: new FakeTaxAuthority(), box: new TokenBox('matrix-secret-with-at-least-32-characters'), stateSecret: 'matrix-state', accountingSoftwareNumber: 987654321 } });
+  h = issuingHarness({ entitlementsApi: true, partnerApps: true, issuingDevices: { on: true }, customerReminders: true, collections: true, howToPay: true, businessPapers: true, repeatDocuments: true, savedItems: true, cheques: true, supplierCredits: true, linkedPapers: true, vatAtRisk: true, reviewInbox: true, booksCheck: { fx: null }, receiptsLibrary: true, attachments: storage, periodDownloads: true, documentsZipJob: true, receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } }, invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true }, invoiceCopies: true, taxAuthority: { client: new FakeTaxAuthority(), box: new TokenBox('matrix-secret-with-at-least-32-characters'), stateSecret: 'matrix-state', accountingSoftwareNumber: 987654321 } });
   owner = await person(h, { displayName: 'Basel Sader' });
   profileId = await businessOf(h, owner, 'Sader Studio');
   const other = await businessOf(h, owner, 'Other Studio');
@@ -280,6 +296,8 @@ beforeAll(async () => {
   // MUT-1633: a signature and a stamp, so their GETs answer 200.
   for (const kind of ['signature', 'stamp'] as const) await h.store.issuing.addSignImage(profileId, kind, { contentType: 'image/png', bytes: new Uint8Array(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')), sha256: '0'.repeat(64) }, h.now());
   ids.documentId = (await seed('/v1/issued-documents', { docType: 'TAX_INVOICE', documentDate: '2026-11-01', currency: 'ILS', language: 'en', customerId: customer.id, lines: [{ description: 'Logo', kind: 'SERVICE', quantity: '1', unitPrice: '100.00' }] })).id;
+  // MUT-1274: the owner closes the day, so the close reads a real Z.
+  ids.dayCloseId = (await seed('/v1/issuing/day-closes', {})).id;
   // MUT-647: an invoice issued elsewhere on the Owed, so its list and its file read a real one.
   const externalKey = `attachments/${profileId}/00000000-0000-4000-8000-0000000000e7`;
   storage.put(externalKey, { sizeBytes: 64, contentType: 'application/pdf' });
@@ -305,7 +323,8 @@ beforeAll(async () => {
     )
     // Profile-scoped: everything that acts on one profile (a session names it in X-Mutaba3a-Profile, a key implies it).
     // MUT-1882: /v1/people/* is dark (404) without the payroll vault this harness leaves out; see routes-people-directory.test.ts.
-    .filter((op) => !SESSION_ORGANIZATION_INDEPENDENT_ROUTES.has(`${op.method} ${hono(op.path)}`) && !op.path.startsWith('/v1/operator/') && !op.path.startsWith('/v1/people/'));
+    // MUT-1280: /v1/ledger/* (the Bookkeeper's door) is dark without GENERAL_LEDGER; see routes-general-ledger.test.ts.
+    .filter((op) => !SESSION_ORGANIZATION_INDEPENDENT_ROUTES.has(`${op.method} ${hono(op.path)}`) && !op.path.startsWith('/v1/operator/') && !op.path.startsWith('/v1/people/') && !op.path.startsWith('/v1/ledger/'));
   operations = all.filter((op) => op.session);
   keyOnly = all.filter((op) => !op.session);
 });
@@ -362,11 +381,11 @@ describe('the accountant route matrix (MUT-559)', () => {
     for (const key of ALLOWED_GETS) {
       const op = operations.find((o) => o.key === key)!;
       // The expense's receipt and the library's receipt are both {receiptId}.
-      const path = op.path.replace(/\{([^}]+)\}/g, (_m, name: string) => (name === 'receiptId' && op.path.startsWith('/v1/expenses/') ? ids.expenseReceiptId : name === 'batchId' || name === 'scheduleId' ? PLACEHOLDER : name === 'kind' ? 'books_approval' : ids[name]) ?? `missing-${name}`);
+      const path = op.path.replace(/\{([^}]+)\}/g, (_m, name: string) => (name === 'receiptId' && op.path.startsWith('/v1/expenses/') ? ids.expenseReceiptId : name === 'id' && op.path.startsWith('/v1/issuing/day-closes/') ? ids.dayCloseId : name === 'batchId' || name === 'scheduleId' || name === 'evidenceId' ? PLACEHOLDER : name === 'currency' ? 'ILS' : name === 'kind' ? 'books_approval' : ids[name]) ?? `missing-${name}`);
       const res = await h.app.request(`${path}${QUERIES[key] ?? ''}`, { headers: accountant.on(profileId) });
       // The streak is a person's own personal profile's (409 NOT_PERSONAL on a shared business profile).
-      // A schedule nobody made (MUT-2008) and a kind with no paper (MUT-2012) are 404 from the handler too. A batch nobody uploaded is 404 from the handler itself (MUT-1061), after the guard let the accountant in; so is the original email of a receipt that was uploaded (MUT-1143).
-      const expected = key === 'GET /v1/expenses/streak' ? 409 : key === 'GET /v1/issued-documents/{documentId}/repeat' ? 200 : key === 'GET /v1/books-check/batches/{batchId}' || key === 'GET /v1/receipts/{receiptId}/original-email' || key === 'GET /v1/repeat-schedules/{scheduleId}' || key === 'GET /v1/business-papers/{kind}/file' ? 404 : 200;
+      // No zip was asked for (MUT-1640). A schedule nobody made (MUT-2008) and a kind with no paper (MUT-2012) are 404 from the handler too. A batch nobody uploaded is 404 from the handler itself (MUT-1061), after the guard let the accountant in; so is the original email of a receipt that was uploaded (MUT-1143).
+      const expected = key === 'GET /v1/expenses/streak' ? 409 : key === 'GET /v1/issued-documents/{documentId}/repeat' ? 200 : key === 'GET /v1/books-check/batches/{batchId}' || key === 'GET /v1/receipts/{receiptId}/original-email' || key === 'GET /v1/repeat-schedules/{scheduleId}' || key === 'GET /v1/business-papers/{kind}/file' || key === 'GET /v1/period-downloads/documents-job' || key === 'GET /v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}/file' ? 404 : 200;
       if (res.status !== expected) wrong.push(`${key} → ${res.status} ${await res.text()}`);
     }
     expect(wrong).toEqual([]);

@@ -15,6 +15,14 @@ describe('specialItems', () => {
     for (const role of ['OWNER', 'BOOKKEEPER'] as const) expect(specialItems(profile({ firm: true, role })).map((item) => item.id)).toEqual(['reports', 'exchange', 'groups']);
   });
 
+  it('gives a Bookkeeper the Ledger where the server names it, never an owner (MUT-1288)', () => {
+    const ids = (role: 'OWNER' | 'BOOKKEEPER' | 'SUBMITTER') => specialItems(profile({ firm: true, role }), ['general_ledger']).map((item) => item.id);
+    expect(ids('BOOKKEEPER')).toEqual(['reports', 'ledger', 'exchange', 'groups']);
+    expect(ids('OWNER')).not.toContain('ledger');
+    expect(ids('SUBMITTER')).not.toContain('ledger');
+    expect(specialPath(P, 'ledger')).toBe(`/p/${P}/ledger`);
+  });
+
   it('gives a firm submitter Reports only: the pill is Expenses only and Groups total everyone', () => {
     expect(specialItems(profile({ firm: true, role: 'SUBMITTER' })).map((item) => item.id)).toEqual(['reports']);
   });

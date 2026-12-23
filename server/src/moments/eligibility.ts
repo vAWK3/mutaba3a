@@ -8,6 +8,7 @@ import { promptPolicy, promptView, resolvePrompt } from '../prompts/policy.js';
 import { approachOfMoment, RECEIPT_AI_ASK_KEY, receiptAiAskClosed } from '../prompts/receipt-ai-ask.js';
 import { receiptAiAskFor } from '../receipts/ai/view.js';
 import type { LedgerStore, ProfileType } from '../repositories/ports.js';
+import { MARKETING_ASK_MOMENT_ID } from '../prompts/marketing-email-ask.js';
 import { MOMENTS_CATALOG, serverDecides, type MomentEntry, type MomentsCatalog } from './catalog.js';
 import type { MomentCandidate } from './choose.js';
 import { ladderFromCatalog, type Ladder } from './ladder.js';
@@ -166,7 +167,7 @@ export async function eligibleMoments(input: EligibilityInput): Promise<Eligibil
   const receiptAiAsk =
     input.receiptAi && needs((m) => m.source.kind === 'prompt' && m.source.key === RECEIPT_AI_ASK_KEY) && !receiptAiAskClosed(input.userPrompts, now) ? await receiptAiAskFor(store, userId, now, true) : null;
   // MUT-1233: only read when a feature tip could be offered at all.
-  const heldByNews = features.length > 0 ? await heldByNewsOf(store, now, catalog) : new Set<string>();
+  const heldByNews = features.length > 0 ? await heldByNewsOf(store, userId, now, catalog) : new Set<string>();
   const consentAsk = new Map(consentStatesOf(answers).map((s) => [s.id, s.ask]));
   const featureByKey = new Map(features.map((f) => [f.key, f]));
 
@@ -190,6 +191,8 @@ export async function eligibleMoments(input: EligibilityInput): Promise<Eligibil
     const { source } = entry;
     const named = input.clientCandidates.has(entry.id);
     if (!serverDecides(entry) && !named) continue;
+    // MUT-2381: a step of the sign-up flow (GET /v1/me `marketingEmailAsk`), never the arbiter's, whatever a client names.
+    if (entry.id === MARKETING_ASK_MOMENT_ID) continue;
     switch (source.kind) {
       case 'client':
         eligible.push(entry);

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { renderWebsitePage } from '../../../../entry-web-server';
 import { osOf, qrTarget } from '../appCtaLogic';
@@ -24,6 +25,32 @@ describe('tools pages', () => {
     // 10 Mar 2027, end of month + 60 = 30 May 2027, a Sunday
     expect(text(renderWebsitePage('/en/tools/payment-due-date'))).toContain('30 May 2027');
     expect(text(renderWebsitePage('/he/tools/payment-due-date'))).toContain('שוטף');
+  });
+
+  it('RTL: ar and he tool pages are right to left and every amount and date sits in an isolated bdi; en is left to right (MUT-2264)', () => {
+    const bdis = (html: string) => [...html.matchAll(/<bdi([^>]*)>([^<]*)<\/bdi>/g)].map((m) => ({ attrs: m[1], body: m[2] }));
+    for (const path of ['/tools/vat-calculator', '/he/tools/vat-calculator']) {
+      const html = renderWebsitePage(path);
+      const amounts = bdis(html).filter((b) => /\d.*₪|₪.*\d/.test(b.body));
+      expect(amounts.map((b) => b.body.replace(/\s/g, ' '))).toEqual(['1,180.00 ₪', '1,000.00 ₪', '180.00 ₪']);
+      for (const amount of amounts) expect(amount.attrs).toContain('dir="ltr"');
+      // no amount is left outside a bdi in the result block
+      const result = html.slice(html.indexOf('data-part="site-result"'), html.indexOf('data-part="site-result"') + 900);
+      expect(result.replace(/<bdi[^>]*>[^<]*<\/bdi>/g, '')).not.toMatch(/\d,?\d*\.\d{2}/);
+    }
+    for (const path of ['/tools/payment-due-date', '/he/tools/payment-due-date']) {
+      const html = renderWebsitePage(path);
+      const result = html.slice(html.indexOf('data-part="site-result"'), html.indexOf('data-part="site-result"') + 600);
+      expect(result).toMatch(/<bdi[^>]*>[^<]*\d[^<]*<\/bdi>/);
+      expect(result.replace(/<bdi[^>]*>[^<]*<\/bdi>/g, '')).not.toMatch(/\d{4}/);
+    }
+    // the support address inside Arabic and Hebrew text is isolated too
+    expect(renderWebsitePage('/he/tools')).toMatch(/<bdi>info@mtb3a\.com<\/bdi>/);
+  });
+
+  it('no icon on the tool pages is flipped by a direction rule', () => {
+    const css = readFileSync('src/pages/landing/site/site.css', 'utf8');
+    expect(css).not.toMatch(/scaleX\(-1\)|rotate\(180deg\)/);
   });
 
   it('an unknown tool is the help 404, in the URL language', () => {
@@ -70,6 +97,18 @@ describe('helpers', () => {
   });
   it('the QR target carries the site UTM', () => {
     expect(qrTarget('tool', 'https://example.com/get')).toBe('https://example.com/get?utm_source=site&utm_content=tool');
+  });
+});
+
+describe('MUT-2020 share cards', () => {
+  it('each calculator names its own card per language; other pages keep the shared one', async () => {
+    const { siteSeoPages } = await import('../siteSeo');
+    const { pageHead } = await import('../../seo/head');
+    const vat = siteSeoPages().find((p) => p.path === '/tools/vat-calculator')!;
+    const head = pageHead(vat, 'he', 'https://example.com', { title: 't', description: 'd', imageAlt: 'a' });
+    expect(head.og.find(([k]) => k === 'og:image')?.[1]).toBe('https://example.com/og/vat-he.png');
+    const index = siteSeoPages().find((p) => p.path === '/tools')!;
+    expect(pageHead(index, 'en', 'https://example.com', { title: 't', description: 'd', imageAlt: 'a' }).og.find(([k]) => k === 'og:image')?.[1]).toBe('https://example.com/og-card-ar-1200x630.png');
   });
 });
 

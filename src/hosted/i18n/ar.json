@@ -1,5 +1,7 @@
 {
   "common": {
+    "walkInCustomer": "زبون عابر",
+    "back": "رجوع",
     "dateField": {
       "between": "بين {min} و{max}",
       "onOrAfter": "{min} أو بعده",
@@ -27,6 +29,160 @@
     "loadingSlow": "ما زلنا نحمّل…"
   },
   "hosted": {
+    "collections": {
+      "stepsTitle": "خطوات التذكير",
+      "startSteps": "تذكير على مراحل",
+      "firstStep": "أول خطوة: {step} · {day}",
+      "stage": {
+        "friendly": "تذكير ودّي",
+        "firm": "تذكير حازم",
+        "final": "تذكير أخير",
+        "prelegal": "إنذار قبل إجراء قانوني"
+      },
+      "stageOfN": "الخطوة {n} من {total}",
+      "today": "اليوم",
+      "fromDate": "من {day}",
+      "send": "إرسال",
+      "remind": "تذكير",
+      "open": "فتح",
+      "pause": "إيقاف مؤقت",
+      "resume": "استئناف",
+      "pausedUntil": "متوقف حتى {day}",
+      "pausedR": "متوقف · {reason}",
+      "reason": {
+        "PROMISED": "وعد بالدفع",
+        "DISPUTED": "اعتراض على المبلغ",
+        "PAYMENT_PLAN": "دفع بالتقسيط",
+        "OTHER": "غير ذلك"
+      },
+      "stopSteps": "إنهاء الخطوات لـ{name}",
+      "allSent": "أُرسلت كل الخطوات",
+      "stepsAll": "الخطوات لكل الزبائن",
+      "autoStart": "البدء تلقائيًا لكل زبون متأخر",
+      "printLetter": "طباعة رسالة",
+      "calledInstead": "اتصلت بدلًا من ذلك",
+      "log": "سجلّ التواصل",
+      "noLog": "لا تواصل بعد",
+      "addContact": "تسجيل تواصل",
+      "kind": {
+        "phone_call": "مكالمة",
+        "in_person": "لقاء",
+        "letter": "بريد مسجّل"
+      },
+      "channel": {
+        "phone_call": "مكالمة",
+        "in_person": "لقاء",
+        "letter": "رسالة",
+        "registered": "بريد مسجّل"
+      },
+      "noPromise": "دون وعد",
+      "promised": "وعد بالدفع",
+      "when": "الوقت",
+      "fileTitle": "ملف التحصيل",
+      "fileReady": "جاهز",
+      "fAgreement": "اتفاق موقّع يذكر السعر",
+      "fProof": "إثبات تقديم الخدمة أو التسليم",
+      "fAttempts": "محاولات التواصل",
+      "fWarning": "إنذار قبل إجراء قانوني",
+      "ofThree": "{count} من {min}",
+      "sentX": "أُرسلت {day}",
+      "notSent": "لم تُرسل",
+      "readyFrom": "جاهزة من {day}",
+      "postal": "إيصال البريد المسجّل",
+      "otherPaper": "مستند آخر",
+      "addPaper": "إضافة مستند",
+      "attach": "إرفاق",
+      "dropHere": "اسحب ملفًا هنا أو اختر ملفًا",
+      "download": "تنزيل الملف",
+      "downloaded": "نُزّل {when}",
+      "fileLang": "لغة الملف",
+      "exSummary": "ملخّص (PDF)",
+      "closeFile": "إغلاق الملف",
+      "closeAsk": "إغلاق الملف؟ تتوقف الخطوات لـ{name}.",
+      "fileClosed": "الملف مغلق",
+      "reopen": "إعادة فتح",
+      "filesReady": "ملف تحصيل جاهز",
+      "toSend": "تذكيرات للإرسال",
+      "toastRec": "سُجّل · {stage} · {name}",
+      "toastPaused": "الخطوات لـ{name} متوقفة مؤقتًا",
+      "toastResumed": "استؤنفت الخطوات",
+      "toastStopped": "أُنهيت الخطوات لـ{name}",
+      "toastLogged": "سُجّل التواصل",
+      "toastAttached": "أُرفق بالملف",
+      "toastDownloaded": "نُزّل ملف التحصيل",
+      "toastClosed": "أُغلق الملف",
+      "toastStarted": "بدأت الخطوات لـ{name}",
+      "toastHidden": "أُخفيت حتى الغد",
+      "hideTillTomorrow": "إخفاء حتى الغد",
+      "needsConn": "يحتاج اتصالًا",
+      "lvlReminders": "تذكيرات فقط",
+      "lvlEscalate": "تصعيد",
+      "lvlHelp": "تذكيرات فقط: تذكير ودّي ثم تذكير حازم. تصعيد: بعدهما تذكير أخير ثم إنذار قبل إجراء قانوني.",
+      "customerPage": "صفحة الزبون",
+      "contactsN": {
+        "zero": "{count} محاولة",
+        "one": "محاولة واحدة",
+        "two": "محاولتان",
+        "few": "{count} محاولات",
+        "many": "{count} محاولة",
+        "other": "{count} محاولة"
+      },
+      "missingN": {
+        "zero": "ناقص {count}",
+        "one": "ناقص {count}",
+        "two": "ناقص {count}",
+        "few": "ناقص {count}",
+        "many": "ناقص {count}",
+        "other": "ناقص {count}"
+      },
+      "afterDays": {
+        "zero": "بعد {count} يوم من موعد الدفع",
+        "one": "بعد يوم من موعد الدفع",
+        "two": "بعد يومين من موعد الدفع",
+        "few": "بعد {count} أيام من موعد الدفع",
+        "many": "بعد {count} يومًا من موعد الدفع",
+        "other": "بعد {count} يوم من موعد الدفع"
+      }
+    },
+      "payMethods": {
+        "done": "تم",
+        "title": "طرق الدفع",
+        "info": "تظهر في صفحة كشف الحساب التي ترسلها.",
+        "loadErr": "تعذّر تحميل طرق الدفع.",
+        "saveErr": "تعذّر الحفظ. حاول مجدداً.",
+        "readOnly": "للاطلاع فقط",
+        "none": "بدون",
+        "addWays": "+ طرق الدفع",
+        "kind": {
+          "BANK_TRANSFER": "تحويل بنكي",
+          "PAY_LINK": "رابط الدفع",
+          "CHEQUE": "شيك",
+          "CASH": "نقدًا",
+          "PHONE": "الهاتف",
+          "OFFICE": "المكتب"
+        },
+        "addBank": "+ حساب بنكي",
+        "addPhone": "+ رقم هاتف",
+        "addAddress": "+ العنوان",
+        "needsLink": "ينقصه الرابط",
+        "urlErr": "رابط يبدأ بـ https://",
+        "payableTo": "لأمر",
+        "hours": "ساعات العمل",
+        "bankAsk": "سيرى الزبائن:",
+        "show": "إظهار",
+        "fBank": "البنك",
+        "fBranch": "الفرع",
+        "fAcc": "رقم الحساب",
+        "fHolder": "اسم صاحب الحساب",
+        "fIban": "IBAN",
+        "toastOn": "{way}: تظهر",
+        "toastOff": "{way}: لا تظهر",
+        "moveUp": "تحريك للأعلى",
+        "moveDown": "تحريك للأسفل",
+        "dflt": "الافتراضية",
+        "diff": "مختلفة لهذا الزبون",
+        "noneForSend": "بلا طرق دفع في هذا الإرسال"
+      },
       "remind": {
         "action": "تذكير",
         "title": "تذكير {name}",
@@ -178,6 +334,7 @@
         "openErr": "تعذّر فتح الملف"
       },
       "priceList": {
+        "otherCurrencies": "عملات أخرى",
         "title": "قائمة الأسعار",
         "noName": "بلا اسم {language}",
         "lang": {
@@ -513,6 +670,7 @@
         "all": "لا يوجد دخل بعد"
       }
     },
+    "showUndocumented": "إظهار ما بلا مستند",
     "expenseDocuments": {
       "label": "مستندات المصاريف",
       "filter": {
@@ -628,6 +786,9 @@
       "reload": "إعادة التحميل"
     },
     "auth": {
+      "method": { "code": "رمز عبر البريد الإلكتروني", "passkey": "مفتاح المرور" },
+      "otherWay": "طريقة أخرى",
+      "changeEmail": "تغيير",
       "checking": "جارٍ التحقق من جلستك",
       "title": "تسجيل الدخول",
       "email": "البريد الإلكتروني",
@@ -672,7 +833,10 @@
       "signOut": "تسجيل الخروج",
       "signOutFailed": "تعذّر تسجيل الخروج. تحقّق من اتصالك وحاول مجدداً.",
       "changePassword": "تغيير كلمة المرور",
-      "lostAccess": "لم يعد لك وصول إلى {profile}.",
+      "removedFromTeam": {
+        "title": "لم تعد في فريق {biz}",
+        "switch": "تبديل الملف"
+      },
       "forgot": "نسيت كلمة المرور؟",
       "create": {
         "lead": "ليس لديك حساب؟",
@@ -778,6 +942,7 @@
       "rule": "استخدم من {min} إلى {max} حرفًا.",
       "tooShort": "استخدم {min} حرفًا على الأقل.",
       "tooLong": "استخدم {max} حرفًا أو أقل.",
+      "common": "اختر كلمة مرور أقل شيوعًا.",
       "submit": "احفظ وسجّل الدخول",
       "saving": "جارٍ الحفظ…",
       "signingIn": "جارٍ تسجيل الدخول…",
@@ -866,6 +1031,8 @@
           "personal": "شخصي",
           "member": "عضو"
         },
+        "noAccess": "بلا وصول في متابعة",
+        "unnamed": "ملف تجاري",
         "firm": "الفريق"
       },
       "attention": "رد جديد"
@@ -1315,7 +1482,7 @@
         "deposit": "أُودع الشيك {number}",
         "clear": "صُرف الشيك",
         "bounce": "رجع الشيك · {amount} مستحق من جديد",
-        "return": "رجع الشيك · الفاتورة مفتوحة من جديد · {amount}",
+        "return": "رجع الشيك · الفاتورة للدفع من جديد · {amount}",
         "returnExpense": "رجع الشيك · صار فاتورة · تستحق {date}"
       },
       "saved": {
@@ -1683,6 +1850,18 @@
       "clientInMalafat": "العميل غير موجود؟ أضفه في Malafat.",
       "clientInMalafatReceived": "العميل غير موجود؟ أضفه في Malafat، أو اتركه فارغًا واربطه لاحقًا."
     },
+    "withholding": {
+      "label": "اقتطاع الضريبة من المصدر",
+      "none": "بدون",
+      "other": "نسبة أخرى",
+      "percent": "نسبة الاقتطاع من المصدر",
+      "received": "محصَّل {amount}",
+      "invalid": "أدخل نسبة أكبر من 0 وأقل من 100",
+      "report": {
+        "title": "اقتطاع الضريبة من المصدر",
+        "noClient": "بدون زبون"
+      }
+    },
     "settle": {
       "record": "تسجيل دفعة",
       "titleLeft": "تسجيل دفعة · {amount} متبقٍ",
@@ -2031,7 +2210,7 @@
       "save": "حفظ",
       "saved": "حُفظ",
       "importPending": "جارٍ النقل من Malafat. حاول مجددًا بعد دقائق.",
-      "readOnly": "التعديل للشريك فقط"
+      "readOnly": "التعديل للمالك فقط"
     },
     "malafat": {
       "label": "اقتراح لمكاتب المحاماة والمحاسبة",
@@ -2309,7 +2488,8 @@
         "unfiled": "إيصال بلا مصروف",
         "noreceipt": "مصروف بلا إيصال",
         "detail": "بيانات للتصحيح",
-        "recon": "كشوف الحساب"
+        "recon": "كشوف الحساب",
+        "books": "الدفاتر"
       },
       "cause": {
         "R10": "بلا إجابة",
@@ -2337,7 +2517,12 @@
         "R18": "في كشف {month} · بلا مصروف",
         "R19": "غير موجود في الكشف",
         "R20": "في الكشف: {account}",
-        "R21": "غير موجود في كشف البنك"
+        "R21": "غير موجود في كشف البنك",
+        "R22": "الرصيد لا يطابق الدفاتر · {currency}",
+        "R23": "الدفاتر غير محدّثة",
+        "R24": "قيد بلا سجلّه",
+        "R25": "أحداث من الشركاء بانتظار التسجيل",
+        "R26": "راجِع سعر الصرف"
       },
       "act": {
         "R17": "فتح",
@@ -2361,7 +2546,8 @@
         "R18": "فتح الكشف",
         "R19": "فتح الكشف",
         "R20": "تغيير إلى {account}",
-        "R21": "فتح"
+        "R21": "فتح",
+        "R23": "تحديث الدفاتر"
       },
       "r8": {
         "here": "هذا الملف",
@@ -2392,7 +2578,8 @@
         "saved": "تم الحفظ",
         "expenseDeleted": "حُذف المصروف",
         "receiptDeleted": "حُذف الإيصال",
-        "removed": "أُزيل من المجموعة"
+        "removed": "أُزيل من المجموعة",
+        "R23": "تم تحديث الدفاتر"
       },
       "changed": "تغيّر منذ الفحص",
       "running": "جارٍ الفحص…",
@@ -2852,7 +3039,7 @@
         "pending": "إن طلب منك مصرفك الموافقة عليها، فأكملها من «إدارة الدفع».",
         "activeMonth": "يُدفع شهريًا.",
         "activeYear": "يُدفع سنويًا.",
-        "activeTrial": "يمكنك الإلغاء قبلها من «إدارة الدفع».",
+        "activeTrial": "يمكنك الإلغاء قبلها من «الاشتراك».",
         "renewsAt": "يتجدد بسعر {list} في {date}.",
         "pauseScheduled": "يعود الدفع وحده في {until}.",
         "paused": "يعود الدفع في {date}."
@@ -3020,6 +3207,8 @@
         "lockedNotYours": "لم يشترك منشئه. ما زال بإمكانك تحميل سجلاته.",
         "drawerNote": "هذا الملف للقراءة فقط.",
         "refused": "أصبح هذا الملف للقراءة فقط. اشترك لتضيف السجلات أو تعدّلها.",
+        "refusedPaused": "متوقف مؤقتًا حتى {date}.",
+        "newProfileBlockedPaused": "متوقف مؤقتًا حتى {date}. لا ملفات جديدة قبلها.",
         "newProfileBlocked": "اشترك لتضيف ملفًا: انتهى برنامج اشتراكك.",
         "readOnlyPaused": "اشتراكك متوقف مؤقتًا حتى {date}.",
         "readOnlyEndedTitle": "انتهى اشتراكك",
@@ -3117,6 +3306,7 @@
         "title": "هذا الشهر",
         "documents": "{used} من {cap} مستندات",
         "scans": "{used} من {cap} مسحًا",
+        "businesses": "{used} من {cap} ملفات تجارية",
         "thisMonth": "{usage} هذا الشهر",
         "resets": "يبدأ العدّ من جديد في {date}",
         "documentsLeft": {
@@ -3272,6 +3462,14 @@
           "changed": "تحدّث المبلغ",
           "chooseBusinesses": "اختر الأنشطة التي تبقى فعّالة",
           "failed": "تعذّر تغيير برنامج الاشتراك"
+        },
+        "businessesOwned": {
+          "zero": "ليس لديك ملفات تجارية",
+          "one": "لديك ملف تجاري واحد",
+          "two": "لديك ملفان تجاريان",
+          "few": "لديك {count} ملفات تجارية",
+          "many": "لديك {count} ملفًا تجاريًا",
+          "other": "لديك {count} ملف تجاري"
         }
       },
       "accountantTrial": {
@@ -3334,10 +3532,22 @@
       "apps": "التطبيق"
     },
     "signup": {
+      "ask": {
+        "title": "لا تفوّت جديد متابعة وعروضه",
+        "news": "ميزات جديدة، مرة في الشهر",
+        "offers": "عروض على برامج الاشتراك",
+        "to": "رسائل تسويقية إلى {email}",
+        "yes": "نعم، أرسلوها إليّ",
+        "no": "لا، شكرًا",
+        "saveFailed": "تعذّر الحفظ. فعّل «أخبار المنتج» من الإعدادات."
+      },
       "title": "أنشئ حسابك",
       "lead": "أدخل بريدك الإلكتروني.",
       "termsLink": "اقرأ الشروط",
-      "submit": "متابعة",
+      "submit": "التالي",
+      "agree": { "terms": "أوافق على شروط الخدمة وسياسة الخصوصية", "marketing": "أوافق على استلام رسائل تسويقية بالبريد الإلكتروني", "privacyName": "سياسة الخصوصية" },
+      "optional": "اختياري",
+      "termsRequired": "ضع علامة للموافقة على شروط الخدمة وسياسة الخصوصية.",
       "sent": {
         "title": "تفقّد بريدك الإلكتروني",
         "body": "أرسلنا رابطًا إلى {email}. افتحه خلال 24 ساعة."
@@ -3788,12 +3998,22 @@
       "wants": "يريد الارتباط بحسابك في متابعة.",
       "trust": {
         "VERIFIED": "هذا Claude من Anthropic.",
-        "LOOPBACK": "هذا تطبيق على جهازك، مثل Claude Code.",
-        "UNVERIFIED": "لم نتمكّن من التحقق من هذا التطبيق. اسمح له فقط إن كنت أنت من بدأ هذا الربط. سيعيدك إلى"
+        "LOOPBACK": "هذا تطبيق على جهازك، مثل Claude Code."
       },
-      "scope": {
-        "read": "رؤية ملفاتك وعملائك وفئاتك والموردين والمصاريف",
-        "write": "إضافة مصاريف إلى صندوقك أو إلى ملف تختاره، بعد موافقتك عليها في المحادثة"
+      "access": "الصلاحية",
+      "choice": {
+        "read": "يقرأ فقط",
+        "readLine": "يرى ملفاتك وزبائنك وفئاتك ومورّديك ومصاريفك",
+        "write": "يقرأ ويضيف",
+        "writeLine": "يضيف مصاريف للمراجعة"
+      },
+      "unverified": {
+        "title": "تطبيق غير موثّق",
+        "line": "لم نتحقق من هذا التطبيق.",
+        "returnsTo": "يعيدك إلى {host}",
+        "ask": "هل بدأت هذا الربط بنفسك؟",
+        "no": "لا، إلغاء",
+        "yes": "نعم، التالي"
       },
       "allow": "السماح",
       "deny": "الرفض",
@@ -3861,6 +4081,7 @@
         "partners": "الشركاء",
         "pilotEnding": "تجارب تنتهي",
         "moments": "اللحظات",
+        "mail": "البريد",
         "productNews": "أخبار المنتج",
         "support": "الرسائل",
         "supportCount": "الرسائل · {count}"
@@ -4441,6 +4662,23 @@
         "declined": "رُفض",
         "waiting": "بانتظار المراجعة"
       },
+      "mail": {
+        "off": "التتبع متوقف",
+        "empty": "لم تُرسل رسائل",
+        "mail": {
+          "product-news": "أخبار المنتج",
+          "weekly-guide": "الدليل الأسبوعي"
+        },
+        "cols": {
+          "mail": "الرسالة",
+          "campaign": "الإصدار",
+          "sent": "أُرسلت",
+          "bounced": "ارتدّت",
+          "clicked": "نقروا",
+          "converted": "استخدموا الميزة",
+          "optedOut": "ألغوا الاشتراك"
+        }
+      },
       "productNews": {
         "listLabel": "الإصدارات",
         "empty": "لا توجد إصدارات",
@@ -4738,6 +4976,183 @@
         "gone": "انتهى الطلب"
       }
     },
+    "ledgerBooks": {
+      "tab": "دفتر الأستاذ",
+      "reports": {
+        "tb": "ميزان المراجعة",
+        "pl": "الأرباح والخسائر",
+        "bs": "الميزانية العمومية",
+        "journal": "دفتر اليومية"
+      },
+      "accounts": "دليل الحسابات",
+      "postsTo": "يُرحَّل إلى",
+      "defaultAccount": "الحساب الافتراضي",
+      "close": "الإغلاق",
+      "card": "بطاقة الحساب",
+      "code": "الرمز",
+      "account": "الحساب",
+      "opening": "افتتاحي",
+      "closing": "ختامي",
+      "debit": "مدين",
+      "credit": "دائن",
+      "creditSense": "دائن",
+      "balance": "الرصيد",
+      "amount": "المبلغ",
+      "total": "المجموع",
+      "totalOf": "مجموع {section}",
+      "result": "النتيجة",
+      "resultForYear": "نتيجة السنة",
+      "basis": "أساس المحاسبة",
+      "accrual": "استحقاق",
+      "cash": "نقدي",
+      "difference": "الفرق",
+      "download": "تنزيل",
+      "newEntry": "قيد يومية جديد",
+      "entryTitle": "قيد يومية {n}",
+      "number": "الرقم",
+      "date": "التاريخ",
+      "kind": "النوع",
+      "memo": "البيان",
+      "source": "المصدر",
+      "postedAt": "تاريخ الترحيل",
+      "addLine": "إضافة سطر",
+      "ofLine": "{what}، السطر {n}",
+      "post": "ترحيل",
+      "posted": "رُحّل القيد {n}",
+      "open": "فتح",
+      "mapped": "حُفظ",
+      "undo": "تراجع",
+      "reverse": "عكس القيد",
+      "reverseConfirm": "عكس القيد {n} بتاريخ {date}؟",
+      "reversedBy": "عُكس بالقيد {n}",
+      "reverses": "يعكس القيد {n}",
+      "staleRate": "سعر الصرف بتاريخ {date}",
+      "controlShort": "من السجلات فقط",
+      "findAccount": "ابحث عن حساب",
+      "empty": "لا قيود في {period}",
+      "archived": "مؤرشف",
+      "types": {
+        "ASSET": "الأصول",
+        "LIABILITY": "الالتزامات",
+        "EQUITY": "حقوق الملكية",
+        "INCOME": "الإيرادات",
+        "EXPENSE": "المصاريف"
+      },
+      "kinds": {
+        "SOURCE": "من سجل",
+        "MANUAL": "يدوي",
+        "REVERSAL": "عكسي",
+        "OPENING": "افتتاحي",
+        "YEAR_CLOSE": "إغلاق السنة",
+        "PARTNER": "تطبيق شريك"
+      },
+      "sources": {
+        "receivable": "دخل",
+        "receivable_write_off": "لن يُدفع",
+        "receivable_credit": "إشعار دائن",
+        "bill": "فاتورة مورّد",
+        "expense": "مصروف",
+        "supplier_credit": "رصيد لدى مورّد",
+        "conversion": "صرف العملات",
+        "payment": "دفعة",
+        "receipt_invoice": "فاتورة عن دفعة",
+        "bill_payment": "دفع فاتورة مورّد",
+        "refund": "استرداد",
+        "cheque": "شيك",
+        "partner_event": "تطبيق شريك",
+        "year_close": "إغلاق السنة"
+      },
+      "mappingKinds": {
+        "EXPENSE_CATEGORY": "تصنيفات المصاريف",
+        "INCOME_RATE": "الدخل حسب نسبة الضريبة",
+        "PAYMENT_METHOD": "طرق الدفع",
+        "PAYMENT_ACCOUNT": "البطاقات والحسابات",
+        "PARTNER_EVENT": "التطبيقات الشريكة"
+      },
+      "methods": {
+        "CASH": "نقدًا",
+        "BANK": "تحويل بنكي",
+        "CARD": "بطاقة",
+        "CHEQUE": "شيك",
+        "OTHER": "أخرى"
+      },
+      "vatRate": "ضريبة القيمة المضافة {rate}%",
+      "rates": {
+        "ZERO": "نسبة صفر",
+        "EXEMPT": "معفى"
+      },
+      "salesAt": "مبيعات، ضريبة {rate}%",
+      "events": {
+        "pos_daily_close": "إغلاق اليوم",
+        "pos_cash_over_short": "فرق الصندوق",
+        "card_settlement": "تسوية البطاقات",
+        "payroll_run_summary": "الرواتب"
+      },
+      "roles": {
+        "cash": "الصندوق",
+        "card": "بطاقة",
+        "clearing": "بطاقات قيد التحصيل",
+        "other_tender": "دفع آخر",
+        "tips": "البقشيش",
+        "cash_over_short": "فرق الصندوق",
+        "sales_zero": "مبيعات بنسبة صفر",
+        "sales_exempt": "مبيعات معفاة",
+        "bank": "البنك",
+        "card_fee": "عمولة البطاقات",
+        "gross_pay": "الرواتب الإجمالية",
+        "net_pay_due": "صافي الرواتب المستحقة",
+        "income_tax_due": "ضريبة الدخل للدفع",
+        "employer_national_insurance": "التأمين الوطني، حصة المشغّل",
+        "national_insurance_due": "التأمين الوطني للدفع",
+        "employer_pension": "التقاعد، حصة المشغّل",
+        "pension_due": "التقاعد للدفع",
+        "employer_training_fund": "صندوق الاستكمال، حصة المشغّل",
+        "training_fund_due": "صندوق الاستكمال للدفع",
+        "employer_severance": "تعويضات نهاية الخدمة، حصة المشغّل",
+        "severance_due": "تعويضات نهاية الخدمة للدفع",
+        "employer_other": "أخرى، حصة المشغّل",
+        "other_due": "أخرى للدفع"
+      },
+      "held": {
+        "zero": "لا أحداث معلّقة",
+        "one": "حدث معلّق واحد",
+        "two": "حدثان معلّقان",
+        "few": "{count} أحداث معلّقة",
+        "many": "{count} حدثًا معلّقًا",
+        "other": "{count} حدث معلّق"
+      },
+      "dryRun": {
+        "zero": "لا سجلات",
+        "one": "سجل واحد منذ {month}",
+        "two": "سجلان منذ {month}",
+        "few": "{count} سجلات منذ {month}",
+        "many": "{count} سجلًا منذ {month}",
+        "other": "{count} سجل منذ {month}"
+      },
+      "dryRunNone": "لا سجلات",
+      "heldTitle": "أحداث معلّقة",
+      "heldNone": "لا أحداث معلّقة",
+      "map": "ربط",
+      "notOpen": "الدفاتر غير مفتوحة",
+      "openBooks": "فتح الدفاتر",
+      "replaying": "{a} من {b}",
+      "canLeave": "يمكنك مغادرة الصفحة",
+      "failed": "لم تُفتح الدفاتر. حاول مجددًا.",
+      "closeYear": "إغلاق السنة {y}",
+      "openMonths": "أشهر مفتوحة: {months}",
+      "toRetained": "إلى الأرباح المحتجزة",
+      "closedOn": "أُغلقت في {date}",
+      "reopen": "إعادة فتح",
+      "reason": "السبب",
+      "noYears": "لا سنوات للإغلاق",
+      "errors": {
+        "failed": "لم تكتمل العملية. حاول مجددًا.",
+        "monthClosed": "شهر {month} مغلق",
+        "beforeBooks": "تبدأ الدفاتر في {month}",
+        "control": "حساب مراقبة: يُرحَّل من السجلات فقط",
+        "changed": "تغيّر هذا في الأثناء. حاول مجددًا."
+      }
+    },
     "clientBooks": {
       "holds": {
         "title": "فواتير معلّقة",
@@ -4939,7 +5354,7 @@
         "entries": "القيود",
         "invoices": "الفواتير",
         "payroll": "الرواتب",
-        "customers": "الزبائن"
+        "customers": "الزبائن", "ledger": "دفتر الأستاذ"
       },
       "tabs": {
         "clients": "العملاء",
@@ -5264,6 +5679,61 @@
         }
       }
     },
+      "barmajiyat": {
+        "title": "Barmajiyat",
+        "button": "المتابعة عبر Barmajiyat",
+        "or": "أو بحسابك في متابعة",
+        "back": "العودة إلى تسجيل الدخول",
+        "submit": "ربط",
+        "quiet": {
+          "passkey": "مفتاح المرور",
+          "olderPasskey": "جرّب مفتاح المرور القديم في متابعة",
+          "malafat": "Malafat"
+        },
+        "choice": {
+          "title": "الدخول إلى متابعة",
+          "start": "ابدأ في متابعة",
+          "have": "لديّ حساب في متابعة"
+        },
+        "link": {
+          "title": "ربط حسابك في متابعة",
+          "sendCode": "إرسال رمز",
+          "usePassword": "استخدام كلمة المرور بدلًا من ذلك",
+          "email": "البريد في متابعة",
+          "password": "كلمة المرور في متابعة",
+          "none": "ليس لديّ حساب في متابعة"
+        },
+        "code": {
+          "title": "أدخل الرمز",
+          "label": "الرمز",
+          "resend": "إرسال مجددًا",
+          "again": "إرسال مجددًا بعد {seconds} ث"
+        },
+        "passkey": {
+          "title": "إضافة مفتاح مرور",
+          "add": "إضافة مفتاح مرور",
+          "later": "ليس الآن"
+        },
+        "passkeys": {
+          "old": "متابعة (قديم)",
+          "linked": "مرتبط",
+          "manage": "إدارة"
+        },
+        "error": {
+          "cancelled": "أُلغي تسجيل الدخول.",
+          "failed": "لم يكتمل الدخول عبر Barmajiyat. حاول مجددًا.",
+          "state_invalid": "انتهت صلاحية هذا الدخول. ابدأ من جديد.",
+          "unreachable": "تعذّر الوصول إلى متابعة. تحقّق من اتصالك وحاول مجددًا.",
+          "rateLimited": "محاولات كثيرة. حاول لاحقًا.",
+          "wrongPassword": "كلمة المرور غير صحيحة",
+          "alreadyLinked": "هذا العنوان مرتبط بالفعل",
+          "invalidEmail": "أدخل بريدًا إلكترونيًا صحيحًا.",
+          "codeWrong": "الرمز غير صحيح",
+          "codeExpired": "انتهت صلاحية الرمز",
+          "codeLocked": "محاولات خاطئة كثيرة. حاول لاحقًا.",
+          "codeCooldown": "أُرسل رمز للتو. انتظر قليلًا."
+        }
+      },
     "malafatSignIn": {
       "button": "الدخول عبر Malafat",
       "officeTitle": "مكتبك في Malafat",
@@ -5928,6 +6398,23 @@
       "issueAs": "إصدار {type}",
       "failed": "حدث خطأ عندنا. المسودة محفوظة ولن يصدر المستند مرتين.",
       "openSetup": "فتح إعداد الفوترة",
+      "currency": {
+        "label": "العملة",
+        "locked": {
+          "income": "عملة الدخل",
+          "owed": "عملة المبلغ للتحصيل",
+          "original": "عملة المستند الأصلي",
+          "quote": "عملة عرض السعر"
+        },
+        "lockedTip": {
+          "income": "يصدر المستند بعملة الدخل نفسها.",
+          "owed": "يصدر المستند بعملة المبلغ للتحصيل نفسها.",
+          "original": "يصدر المستند بعملة المستند الأصلي نفسها.",
+          "quote": "يصدر المستند بعملة عرض السعر نفسها."
+        },
+        "offer": "الإصدار بعملة {code}؟",
+        "priceDecimals": "الخانات العشرية في {code} على الأكثر: {digits}."
+      },
       "fx": {
         "currency": "العملة",
         "shekelEquivalent": "المقابل بالشيكل",
@@ -6390,6 +6877,12 @@
       "attachShort": "إرفاق",
       "showRow": "الفاتورة {number}، صادرة من جهة أخرى، لـ {client}",
       "removeFailed": "تعذّرت إزالة الفاتورة. حاول مجدداً."
+    },
+    "customerFirst": {
+      "skip": "تخطي (بيع خاص)",
+      "privateSale": "بيع خاص",
+      "addToIncome": "إضافة الزبون إلى الدخل",
+      "incomeNoClient": "الدخل المسجّل بلا زبون"
     },
     "documentsDue": {
       "title": "للإصدار",
@@ -6930,6 +7423,7 @@
       }
     },
     "desk": {
+      "marketingAgreed": "وافق العميل على الرسائل التسويقية بالبريد الإلكتروني",
       "add": "إضافة عميل",
       "filters": {
         "label": "عرض",
@@ -8184,9 +8678,18 @@
         "monthlySummary": "الملخّص الشهري",
         "dailyCheckin": "سؤال آخر اليوم",
         "pilotEnd": "نهاية التجربة",
-        "productNews": "أخبار المنتج"
+        "productNews": "أخبار المنتج",
+        "marketingEmail": "الرسائل التسويقية",
+        "weeklyGuide": "الدليل الأسبوعي"
       },
       "productNewsSub": "مرة في الشهر",
+      "weeklyGuideSub": "كل أحد",
+      "info": {
+        "marketingEmail": "أخبار المنتج والعروض والدليل الأسبوعي. إيقافها يوقف الثلاثة.",
+        "weeklyGuide": "تصلك بالبريد ميزة جديدة عليك."
+      },
+      "stopAll": "أوقف كل الرسائل التسويقية",
+      "allOff": "أُوقفت كل الرسائل التسويقية.",
       "unsubscribed": "أُلغي من البريد",
       "turnBackOn": "أعِد تشغيله",
       "footer": "لا أريد هذه الرسائل",
@@ -9667,6 +10170,13 @@
       "none": "—"
     },
     "review": {
+      "agent": {
+        "group": "مصاريف من {app}",
+        "confirm": "تأكيد",
+        "confirmAll": "تأكيد الكل",
+        "deleteAsk": "حذف هذا المصروف؟",
+        "confirmed": { "zero": "{count} مصروف مؤكد", "one": "مصروف واحد مؤكد", "two": "مصروفان مؤكدان", "few": "{count} مصاريف مؤكدة", "many": "{count} مصروفًا مؤكدًا", "other": "{count} مصروف مؤكد" }
+      },
         "title": "للمراجعة",
         "tab": "للمراجعة",
         "tabCount": "للمراجعة · {count}",
@@ -9724,6 +10234,14 @@
           "few": "{count} أسطر",
           "many": "{count} سطرًا",
           "other": "{count} سطر"
+        },
+        "rowsToReview": {
+          "zero": "لا أسطر للمراجعة",
+          "one": "سطر واحد للمراجعة",
+          "two": "سطران للمراجعة",
+          "few": "{count} أسطر للمراجعة",
+          "many": "{count} سطرًا للمراجعة",
+          "other": "{count} سطر للمراجعة"
         },
         "expires": "حتى {date}",
         "action": {
@@ -9931,6 +10449,58 @@
       "prompt": {
         "choose": "اختر واحدًا",
         "save": "حفظ"
+      }
+    },
+    "pageLayout": {
+      "title": "الصفحة والخط",
+      "default": "افتراضي",
+      "pageSize": "حجم الصفحة",
+      "a4": "A4",
+      "letter": "Letter",
+      "margins": "الهوامش",
+      "top": "أعلى",
+      "bottom": "أسفل",
+      "right": "يمين",
+      "left": "يسار",
+      "marginTopA11y": "الهامش العلوي، سم",
+      "marginBottomA11y": "الهامش السفلي، سم",
+      "marginRightA11y": "الهامش الأيمن، سم",
+      "marginLeftA11y": "الهامش الأيسر، سم",
+      "cm": "سم",
+      "rangeCm": "من {min} إلى {max} سم",
+      "range": "من {min} إلى {max}",
+      "bodyFont": "خط النص",
+      "headingFont": "خط العناوين",
+      "fontSample": "متابعة · מעקב · Invoice 1,250",
+      "textSize": "حجم الخط",
+      "pt": "pt",
+      "lineSpacing": "تباعد الأسطر",
+      "headingSize": "حجم العناوين",
+      "reset": "إعادة الضبط",
+      "resetDone": "عاد إلى الافتراضي",
+      "undo": "تراجع",
+      "save": "حفظ",
+      "saved": "حُفظ",
+      "cancel": "إلغاء",
+      "readOnly": "التعديل للمالك فقط",
+      "conflict": "حفظ شخص آخر تغييرات قبل قليل.",
+      "keepMine": "حفظ تغييراتي",
+      "showSaved": "عرض المحفوظ",
+      "saveFailed": "تعذّر الحفظ.",
+      "previewFailed": "تعذّر عرض المعاينة.",
+      "retry": "حاول مجددًا",
+      "scale": {
+        "COMPACT": "مدمج",
+        "STANDARD": "قياسي",
+        "FORMAL": "رسمي"
+      },
+      "pages": {
+        "zero": "{count} صفحة",
+        "one": "صفحة واحدة",
+        "two": "صفحتان",
+        "few": "{count} صفحات",
+        "many": "{count} صفحة",
+        "other": "{count} صفحة"
       }
     },
     "pdfPages": {

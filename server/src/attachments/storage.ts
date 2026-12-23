@@ -1,5 +1,7 @@
 import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { Storage } from '@google-cloud/storage';
+import { matchesDeclaredType } from './magic-bytes.js';
 import { contentDisposition, type DownloadDisposition } from './rules.js';
 
 /**
@@ -43,6 +45,8 @@ export interface AttachmentStorage {
    * portal can't fetch a signed URL itself). Streamed, never buffered.
    */
   read(key: string, generation?: string | null): Promise<ReadableStream<Uint8Array> | null>;
+  /** MUT-2239: the object's first `length` bytes (a ranged read), null when it isn't there. For the type check on `complete`. */
+  readHead(key: string, generation: string | null, length: number): Promise<Uint8Array | null>;
   /**
    * MUT-56 (D6): moves an infected object out of the serving bucket into the quarantine bucket (copy with
    * `ifGenerationMatch: 0`, where 412 means it is already there, then delete the source), so even a signed URL issued
@@ -64,6 +68,8 @@ export interface AttachmentStorage {
    * CORS, so a browser can't PUT to a signed URL). At most the upload cap (10 MB), so buffered.
    */
   write(key: string, bytes: Uint8Array, contentType: string): Promise<void>;
+  /** MUT-1640: a file the API builds, too large to hold (a documents zip), chunk by chunk. A failed source leaves no object. */
+  writeStream(key: string, chunks: AsyncIterable<Uint8Array>, contentType: string): Promise<void>;
 }
 
 export class GcsAttachmentStorage implements AttachmentStorage {
@@ -128,11 +134,24 @@ export class GcsAttachmentStorage implements AttachmentStorage {
     await this.storage.bucket(this.bucket).file(key).save(Buffer.from(bytes), { contentType, resumable: false });
   }
 
+  async writeStream(key: string, chunks: AsyncIterable<Uint8Array>, contentType: string): Promise<void> {
+    await pipeline(Readable.from(chunks, { objectMode: false }), this.storage.bucket(this.bucket).file(key).createWriteStream({ contentType }));
+  }
+
   async read(key: string, generation?: string | null): Promise<ReadableStream<Uint8Array> | null> {
     const file = this.storage.bucket(this.bucket).file(key, generation ? { generation } : undefined);
     const [exists] = await file.exists();
     if (!exists) return null;
     return Readable.toWeb(file.createReadStream()) as ReadableStream<Uint8Array>;
+  }
+
+  async readHead(key: string, generation: string | null, length: number): Promise<Uint8Array | null> {
+    const file = this.storage.bucket(this.bucket).file(key, generation ? { generation } : undefined);
+    const [exists] = await file.exists();
+    if (!exists) return null;
+    const chunks: Buffer[] = [];
+    for await (const chunk of file.createReadStream({ start: 0, end: length - 1 })) chunks.push(chunk as Buffer);
+    return new Uint8Array(Buffer.concat(chunks)).subarray(0, length);
   }
 
   async quarantine(key: string, generation?: string | null): Promise<void> {
@@ -149,6 +168,13 @@ export class GcsAttachmentStorage implements AttachmentStorage {
     await this.storage.bucket(this.bucket).file(key).delete({ ignoreNotFound: true });
   }
 }
+
+const TEST_HEADERS: Record<string, Uint8Array> = {
+  'application/pdf': new TextEncoder().encode('%PDF-1.4\n'),
+  'image/jpeg': Uint8Array.from([0xff, 0xd8, 0xff, 0xe0]),
+  'image/png': Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+  'image/heic': Uint8Array.from([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63]),
+};
 
 /** Test double: objects appear when a test calls `put`; URLs are deterministic strings. */
 export class MemoryAttachmentStorage implements AttachmentStorage {
@@ -169,6 +195,12 @@ export class MemoryAttachmentStorage implements AttachmentStorage {
 
   async write(key: string, bytes: Uint8Array, contentType: string): Promise<void> {
     this.put(key, { sizeBytes: bytes.byteLength, contentType }, bytes);
+  }
+
+  async writeStream(key: string, chunks: AsyncIterable<Uint8Array>, contentType: string): Promise<void> {
+    const parts: Uint8Array[] = [];
+    for await (const chunk of chunks) parts.push(chunk);
+    await this.write(key, new Uint8Array(Buffer.concat(parts)), contentType);
   }
 
   async signUpload(key: string, input: { mimeType: string; sizeBytes: number; ttlSeconds: number; now: Date }) {
@@ -208,6 +240,21 @@ export class MemoryAttachmentStorage implements AttachmentStorage {
     if (object && (!generation || object.generation === generation)) this.quarantined.set(key, { object, bytes: this.contents.get(key) });
     this.objects.delete(key);
     this.contents.delete(key);
+  }
+
+  /**
+   * MUT-2239: with `strictHeads` the real first bytes. Otherwise bytes that are not a header of the object's own type
+   * (most tests put placeholder bytes) read as a well-formed one, so only the tests of the check itself see a mismatch.
+   */
+  strictHeads = false;
+
+  async readHead(key: string, generation: string | null, length: number): Promise<Uint8Array | null> {
+    const object = this.objects.get(key);
+    if (!object || (generation && object.generation !== generation)) return null;
+    const bytes = this.contents.get(key) ?? new Uint8Array();
+    const type = object.contentType ?? '';
+    if (!this.strictHeads && TEST_HEADERS[type] && !matchesDeclaredType(bytes, type)) return TEST_HEADERS[type]!.slice(0, length);
+    return bytes.slice(0, length);
   }
 
   async read(key: string, generation?: string | null): Promise<ReadableStream<Uint8Array> | null> {

@@ -1,3 +1,4 @@
+import type { GuideId } from '../weekly-guide/catalog.js';
 import type { IssuedDocType } from '../issuing/types.js';
 import type { UserLocale } from '../repositories/ports.js';
 import type { RegistrationField } from '../tax-identity/business-type.js';
@@ -77,8 +78,7 @@ export const TEMPLATE_IDS = [
   'receipt-email-gmail-confirm',
   // MUT-1297 (ADR-458 decision 10): invoice copies held over the scan cap.
   'invoice-copies-held',
-  // MUT-1144 (copy deck §9.6): the receipts address in the paid-trial welcome and the upgrade-confirmed mails.
-  'paid-trial-welcome',
+  // MUT-1144 (copy deck §9.6): the receipts address in the upgrade-confirmed mail (MUT-2075: the paid trial's own welcome is the one welcome).
   'upgrade-confirmed',
   'accountant-message',
   // MUT-1732: a client wrote in a conversation, to the accountant (at most once per 15 minutes per conversation).
@@ -100,6 +100,8 @@ export const TEMPLATE_IDS = [
   'earlier-welcome',
   // MUT-1233 (epic MUT-1222): the monthly product-news email, approved per month by an operator; an advertisement (s.30A).
   'product-news',
+  // MUT-2053 (epic MUT-2048): the Sunday mail about one feature the person does not use yet.
+  'weekly-guide',
   // MUT-1410 (epic MUT-1400, ADR-474 d5): the accountant changed the owner's business details (field names only).
   'tax-identity-changed',
   // MUT-1853 (epic MUT-1401, ADR-541, Q4): a bookkeeper reminded the owners to complete the business details (field names only).
@@ -213,6 +215,15 @@ export const RECIPIENT_CAP_EXEMPT: ReadonlySet<MailTemplateId> = new Set<MailTem
  * plan's price before VAT (minor units, with its currency), the trial's last day and the day the card is charged
  * (Asia/Jerusalem; written with the weekday), and the last 4 digits of the card on file. `manageLink` opens Billing.
  */
+/**
+ * MUT-2075 (overrides ADR-159 §5 for the welcome, ADR-527): the welcome of an account that started on a card trial names
+ * the plan and the trial's last day (a calendar day, Asia/Jerusalem; never an amount, a price or a card).
+ */
+export interface WelcomeTrial {
+  plan: OfferMailPlan;
+  endDate: CalendarDay;
+}
+
 export interface CardTrialReminderVars {
   plan: OfferMailPlan;
   interval: 'month' | 'year';
@@ -264,8 +275,8 @@ export interface PilotEndMailVars {
   offLink: string;
 }
 
-/** MUT-1233: a piece of a product-news paragraph: plain text, or a link's address (read left to right). */
-export type NewsInline = string | { ltr: string };
+/** MUT-1233: a piece of a product-news paragraph: plain text, or a link's address (read left to right). MUT-2052: `href` is the tagged link the address opens, while MAIL_LINK_TRACKING is on. */
+export type NewsInline = string | { ltr: string; href?: string };
 
 /**
  * MUT-1374 (ADR-476, ADR-159 §5 override log): the support mails name a reply-by day and time (Asia/Jerusalem, 24-hour; a
@@ -327,11 +338,13 @@ export interface TemplateVars {
   'support-call-reminder': SupportCallMailVars;
   /**
    * MUT-1233 (ADR-159 §5 exception, like `accountant-message`): the issue's words, written by an operator and approved for the
-   * month: `subject` is the operator's line (the template adds «פרסומת:» and the month), `headline` the Markdown's first heading
+   * month: `subject` is the operator's line (the template adds the month), `headline` the Markdown's first heading
    * (null = the default), `paragraphs` its safe subset (paragraphs, bullets, bold, links as their address). `month` is the
    * issue's month (named in the subject, Levantine in Arabic). `offLink` is the mail-off page, `{portal}/mail-off?mail=product-news#token`.
    */
   'product-news': { month: { year: number; month: number }; subject: string; headline: string | null; paragraphs: NewsInline[][]; offLink: string };
+  /** MUT-2053: the guide (its own title and lead, in the mail's language, are the words), the link that opens it, and the mail-off page `{portal}/mail-off?mail=weekly-guide#token`. MUT-2055 draws the picked layout. */
+  'weekly-guide': { guideId: GuideId; link: string; offLink: string };
   'pilot-end-d30': PilotEndMailVars;
   'pilot-end-d14': PilotEndMailVars;
   'pilot-end-d7': PilotEndMailVars;
@@ -367,7 +380,7 @@ export interface TemplateVars {
    * MUT-469: the welcome. `signup`: step 1 is the button. `approved`: Sign in (`signInLink`) is the button and the three
    * steps are links. `steps` are the portal's /start/<step>?from=welcome links; a store whose link is null is left out.
    */
-  welcome: { variant: 'signup' | 'approved'; signInLink?: string; steps: { client: string; income: string; owed: string }; stores: { ios: string | null; android: string | null } };
+  welcome: { variant: 'signup' | 'approved'; signInLink?: string; steps: { client: string; income: string; owed: string }; stores: { ios: string | null; android: string | null }; trial?: WelcomeTrial };
   'account-declined': { supportAddress: string };
   /** MUT-367: to the operator. */
   'review-digest': { pending: number; command: string; reviewLink: string | null };
@@ -494,7 +507,7 @@ export interface TemplateVars {
    * MUT-767 (ADR-300): one mail a day at most to an accountant whose customers wait to claim: how many wait, and how
    * many of the unpaid ones are removed within a week. Counts only, never a customer's name or address.
    */
-  'accountant-unclaimed-digest': { waiting: number; removingSoon: number; deskLink: string };
+  'accountant-unclaimed-digest': { waiting: number; removingSoon: number; deskLink: string; offLink: string };
   /**
    * MUT-782 (ADR-343): to a client profile's owner when a VAT period ends (and again as a follow-up): are all receipts
    * sent? `period` names the months; `dueOn` is the filing day, the filing day. No amount.
@@ -523,9 +536,9 @@ export interface TemplateVars {
    * of the document-notices category. No amount.
    */
   'quote-accepted': { quoteNumber: string; acceptedName: string; profileName: string; link: string; offLink: string };
-  'vat-period-client': { businessName: string; period: { kind: 'MONTHLY' | 'BIMONTHLY' | 'YEARLY'; year: number; firstMonth: number; lastMonth: number }; dueOn: CalendarDay | null; link: string; reminder: boolean };
+  'vat-period-client': { businessName: string; period: { kind: 'MONTHLY' | 'BIMONTHLY' | 'YEARLY'; year: number; firstMonth: number; lastMonth: number }; dueOn: CalendarDay | null; link: string; reminder: boolean; offLink: string };
   /** MUT-782: one mail a day at most to an accountant whose clients' VAT periods ended: how many. Counts only, never a client's name. */
-  'vat-period-accountant-digest': { ended: number; deskLink: string };
+  'vat-period-accountant-digest': { ended: number; deskLink: string; offLink: string };
   /** MUT-1002: the opt-in daily check-in; `variant` picks the deck's wording (MUT-602), `offLink` turns it off (MUT-615). */
   'daily-checkin': { variant: 1 | 2 | 3; link: string; offLink: string };
   /**
@@ -542,8 +555,7 @@ export interface TemplateVars {
   'receipt-email-cap-reached': { used: number; cap: number; month: { year: number; month: number }; until: CalendarDay; plansLink: string };
   /** MUT-1073 (copy deck §9.5): to the account email of a sender whose payer has no paid plan, at most once a month. */
   'receipt-email-no-plan': { plansLink: string };
-  /** MUT-1144 (copy deck §9.6): to the payer when a paid trial starts / a plan upgrade lands: the account's receipts address as text. */
-  'paid-trial-welcome': { address: string };
+  /** MUT-1144 (copy deck §9.6): to the payer when a plan upgrade lands: the account's receipts address as text. */
   'upgrade-confirmed': { address: string };
   /**
    * MUT-1088 (copy deck §8 `emailInGmailAsk`): to the account email of a verified sender's owner when Gmail asks to

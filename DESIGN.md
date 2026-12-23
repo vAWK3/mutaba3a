@@ -84,7 +84,7 @@ Spacing is `--space-*` (N × 4px, from the token file's one scale, MUT-165); rad
   - `drawer-footer-right` holds Cancel (`Button variant="secondary"`) then the primary action (`Button`, primary). Example: `ChangePasswordDrawer.tsx`.
   - `drawer-footer-left` holds a record's Delete (`Button variant="danger"`), on edit only. Example: `ExpenseDrawer.tsx`.
   - The primary submits the drawer's `<form>` by `form={FORM_ID}`. While it saves it is busy (`aria-busy` / `isLoading`, `keepLabelWhileLoading` where the label must stay), never removed.
-- **Wide drawer (MUT-509):** `Drawer size="wide"` (class `hp-drawer-wide`, `--drawer-width: 1040px`, still capped at the viewport) is only for a review beside an original: Income › Invoices' `InvoiceReviewDrawer`. The body is the `hp-receipt-review` grid (original | form); under 760 px the original stacks on top.
+- **Wide drawer (MUT-509):** `Drawer size="wide"` (class `hp-drawer-wide`, `--drawer-width: 1040px`, still capped at the viewport) is only for a preview or an original beside a form: Income › Invoices' `InvoiceReviewDrawer` (the original beside its form, the `hp-receipt-review` grid) and Branding › Documents' `PageLayoutDrawer` (MUT-2107: the real PDF beside the page and font controls, the `hp-pl` grid). Under 760 px the preview or original stacks on top.
 - **Document panel (MUT-1593):** `Drawer size="document"` (class `hp-drawer-document`, `--drawer-width: 760px`, still capped at the viewport) is a document beside its list: Income > Documents and a client's Documents tab open the issued document (the same view as its deep-link page, one column, rail first) in it, with the URL's `doc` key; opening pushes one history entry so Back closes it. Previous / Next and the up and down arrows move through the list's rows without closing.
 - **Panes inside a drawer:** a drawer that needs a second step swaps its body (`CorrectionPane.tsx` in `RedateDrawer`) rather than opening a drawer on a drawer.
 
@@ -124,7 +124,7 @@ Spacing is `--space-*` (N × 4px, from the token file's one scale, MUT-165); rad
 
 ### List rows
 
-- **Data lists:** `HostedTable` (`src/hosted/components/HostedTable.tsx`) on `Table.css`. It takes pre-shaped rows and opens a row by a `row-link` button in its `linkColumn`. `canOpen` turns that off per row, and `stickyEnd` pins the row actions on a narrow window. States come from `QueryView`: `Skeleton`, `Empty` (with an action), `Unreachable` (Retry) and `CrashCard`.
+- **Data lists:** `HostedTable` (`src/hosted/components/HostedTable.tsx`) on `Table.css`. It takes pre-shaped rows and opens a row by a `row-link` button in its `linkColumn`. `canOpen` turns that off per row, and `stickyEnd` pins the row actions on a narrow window. Below 760px each row stacks (MUT-823): give columns a `phone` slot (`title`, `amount`, `detail`, `lead`, `action`, `hide`); title and amount on the first line, then the date and only what asks for something (late, due), never "paid". States come from `QueryView`: `Skeleton`, `Empty` (with an action), `Unreachable` (Retry) and `CrashCard`.
 - **Settings-style rows:** `RowGroup` plus `RowButton` / `RowLink` / `RowNavLink` / `RowSwitch` / `RowNote` (`src/hosted/components/YouRows.tsx`). Rows are full width, at least 44px, and grouped in one bordered box with `--divider` lines; no per-row cards or shadows. `tone="action"` is an accent-text row such as "New profile", and `tone="danger"` a destructive one. `inert` keeps a row focusable so it can say why it does nothing. `current` marks the row you're on. A row that goes one level in ends in a bidi-mirrored ›.
 - **Rows with their own actions:** the row's name and meta come first. Then come text buttons (`.hp-link-button`, danger ones with `.hp-danger`), always visible and at least 44px tall, never only on hover. They wrap under the meta line at 375 px. Recipes: `.hp-passkey-row` (`PasskeysDrawer.tsx`), `.hp-profile-row` (`ProfilesManageDrawer.tsx`, `ProfileOwnersSection.tsx`). Reuse one of these before making a third.
 - **Names in a row:** `dir="auto"`, one line with an ellipsis where the row is a choice (`.hp-profile-row-name`), wrapping anywhere where it's the subject (`.hp-passkey-name`).
@@ -143,6 +143,10 @@ Spacing is `--space-*` (N × 4px, from the token file's one scale, MUT-165); rad
 ### The "or" divider
 
 - **Divider:** `.hp-divider` (`src/hosted/hosted.css`, MUT-115 DR1). A `--text-label` word between two `--border` rules, in `--muted`. Its only use today is between the password form and "Sign in with a passkey" (`src/hosted/pages/auth/SignInPage.tsx`). It isn't rendered when the second way in isn't offered (no passkey support).
+
+### Consent checkboxes (MUT-2319)
+
+- **Component:** `ConsentBoxes` (`src/hosted/components/ConsentBoxes.tsx`): native checkboxes in `.hp-check-row` rows inside `.hp-field`, as the setup page's terms box. Required box: `aria-invalid` and `.hp-field-error` with `aria-describedby` when missing. The button it gates stays focusable (`aria-disabled`, dimmed by the global rule) so a tap can explain.
 
 ### Icons
 
@@ -238,3 +242,4 @@ Every reminder, notification, reminder mail and in-app offer of MUT-601 reads li
 - No reminder ships before Basel signs the deck off in a comment on MUT-602.
 
 - **Add lane (MUT-2090):** Home's Add lane is cards, one purpose line each. Issue document is the only filled button on the page (MUT-2145's lead card); every action in the lane is `Button variant="tonal"` (due or late) or `secondary` (quiet). A statement row reads "Isracard •••• 4821" through `AccountName`, a line under it (Due 10 Dec, Next 12 Jan), a `Late` badge only when the server says LATE, and a tonal Add. The day of the month is chosen in place (Automatic, then 1-28).
+- **Ledger (MUT-1288):** the accountant's books (`hp-gl-*`). Reports are `SectionTabs` under the book's own switch, one level down. Codes and amounts are mono and tabular; Debit comes before Credit from the start side in every language. A credit balance carries the word, never a minus. Rose only for a difference, butter only for held events and an old rate; balanced books say nothing. Drills are panes of one document drawer.

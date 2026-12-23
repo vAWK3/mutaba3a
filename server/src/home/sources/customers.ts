@@ -1,6 +1,7 @@
 import { todayIn, type IsoDate } from '../../dates.js';
 import type { CustomerRecord } from '../../repositories/ports.js';
 import type { HomeContext } from '../context.js';
+import type { HomeCandidate } from '../types.js';
 
 /** The business Home's Customers section shows the newest five. */
 export const HOME_CUSTOMERS = 5;
@@ -60,4 +61,14 @@ export async function homeCustomers(ctx: HomeContext): Promise<HomeCustomer[]> {
   const rows = await Promise.all(missing.map((id) => store.customers.getById(organization.id, id)));
   const customers = [...added, ...rows.flatMap((r) => (r ? [r] : []))];
   return mergeRecentCustomers(customers, activity);
+}
+
+/**
+ * MUT-2414 (ADR-662 d6): clients still without a tax ID, one count that opens the first of them, on Details where the
+ * number goes. The portal's rule (`src/hosted/data/noTaxId.ts`), for everyone Home answers.
+ */
+export async function noTaxIdCards(ctx: HomeContext): Promise<HomeCandidate[]> {
+  const { count, first } = await ctx.store.customers.withoutTaxId(ctx.organization.id);
+  if (!first) return [];
+  return [{ id: 'clients_no_tax_id', type: 'clients_no_tax_id', urgency: 'open', count, target: { route: 'customer', params: { customerId: first.id, section: 'details' } } }];
 }

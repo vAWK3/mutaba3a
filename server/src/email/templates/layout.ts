@@ -53,8 +53,8 @@ export const TEXT_PAIRS: ReadonlyArray<{ fg: string; bg: string; where: string }
 /** MUT-400: the product's name in each language. */
 export const BRAND_NAME: Record<UserLocale, string> = { en: 'MTB3A', ar: 'متابعة', he: 'MTB3A' };
 
-/** A piece of a paragraph: plain text, or a value that reads left-to-right inside any language (an address, a command). */
-export type Inline = string | { ltr: string } | { mailto: string };
+/** A piece of a paragraph: plain text, or a value that reads left-to-right inside any language (an address, a command); with `href`, a link. */
+export type Inline = string | { ltr: string; href?: string } | { mailto: string };
 
 export interface MailBody {
   subject: string;
@@ -83,6 +83,8 @@ export interface MailBody {
   optOut?: { text: string; label: string; href: string; after: string };
   /** Communications Law s.30A: an advertisement names its sender (name, address, contact) in the message. */
   sender?: string;
+  /** MUT-2053: the footer says only who it was sent to, Privacy and the way out: neither a service mail nor marked an advertisement (ADR-602 d1). */
+  plainFooter?: boolean;
   /**
    * MUT-469: numbered first steps after the button: each its icon, the number as text (so the order survives images
    * off), and a link, or the one button (`button`). Every link also shows its raw URL, as everywhere (ADR-101).
@@ -143,6 +145,8 @@ const PROMOTIONAL: Record<UserLocale, string> = {
   he: 'זוהי הודעה שיווקית מ-MTB3A',
 };
 const SENT_TO: Record<UserLocale, string> = { en: ', sent to ', ar: '، أُرسلت إلى ', he: ', נשלחה אל ' };
+/** `SENT_TO` on its own line. */
+const SENT_TO_LINE: Record<UserLocale, string> = { en: 'Sent to ', ar: 'أُرسلت إلى ', he: 'נשלחה אל ' };
 const PRIVACY: Record<UserLocale, string> = { en: 'Privacy', ar: 'الخصوصية', he: 'פרטיות' };
 
 export function escapeHtml(value: string): string {
@@ -165,7 +169,10 @@ const originOf = (value: string): string => new URL(checkedHref(value)).origin;
 
 function inlineHtml(part: Inline): string {
   if (typeof part === 'string') return escapeHtml(part);
-  if ('ltr' in part) return `<bdi dir="ltr">${escapeHtml(part.ltr)}</bdi>`;
+  if ('ltr' in part) {
+    const value = `<bdi dir="ltr">${escapeHtml(part.ltr)}</bdi>`;
+    return part.href ? `<a href="${escapeHtml(checkedHref(part.href))}" style="color:${LINK};">${value}</a>` : value;
+  }
   return `<a href="mailto:${escapeHtml(part.mailto)}" style="color:${LINK};"><bdi dir="ltr">${escapeHtml(part.mailto)}</bdi></a>`;
 }
 
@@ -301,15 +308,16 @@ function section(entry: NonNullable<MailBody['sections']>[number], look: Look | 
   ].join('');
 }
 
-function footer(locale: UserLocale, frame: MailFrame, optOut?: MailBody['optOut'], sender?: string): string {
+function footer(locale: UserLocale, frame: MailFrame, { optOut, sender, plainFooter }: Pick<MailBody, 'optOut' | 'sender' | 'plainFooter'>): string {
   const kind = escapeHtml((sender ? PROMOTIONAL : SERVICE)[locale]);
-  const service = frame.to ? `${kind}${SENT_TO[locale]}<bdi dir="ltr">${escapeHtml(frame.to)}</bdi>.` : `${kind}.`;
+  const to = frame.to ? `<bdi dir="ltr">${escapeHtml(frame.to)}</bdi>` : null;
+  const service = plainFooter ? to && `${SENT_TO_LINE[locale]}${to}` : to ? `${kind}${SENT_TO[locale]}${to}.` : `${kind}.`;
   const privacy = frame.websiteOrigin ? `${originOf(frame.websiteOrigin)}/privacy?lang=${locale}` : null;
   return [
     '<tr><td align="center" style="padding:28px 24px 0;text-align:center;">',
     `<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto 12px;"><tr><td><div style="width:6px;height:6px;border-radius:3px;background:${NUQTA};font-size:0;line-height:0;"></div></td></tr></table>`,
-    `<p style="margin:0 0 8px;font-size:14px;line-height:1.55;font-weight:700;color:${INK};">${escapeHtml(SAFE[locale])}</p>`,
-    `<p style="margin:0 0 8px;font-size:13px;line-height:1.6;color:${SECONDARY_INK};">${service}</p>`,
+    ...(plainFooter ? [] : [`<p style="margin:0 0 8px;font-size:14px;line-height:1.55;font-weight:700;color:${INK};">${escapeHtml(SAFE[locale])}</p>`]),
+    ...(service ? [`<p style="margin:0 0 8px;font-size:13px;line-height:1.6;color:${SECONDARY_INK};">${service}</p>`] : []),
     ...(sender ? [`<p data-sender style="margin:0 0 8px;font-size:13px;line-height:1.6;color:${SECONDARY_INK};">${escapeHtml(sender)}</p>`] : []),
     ...(optOut
       ? [`<p data-opt-out style="margin:0 0 8px;font-size:13px;line-height:1.6;color:${SECONDARY_INK};">${escapeHtml(optOut.text)} <a href="${escapeHtml(checkedHref(optOut.href))}" style="color:${LINK};">${escapeHtml(optOut.label)}</a> ${escapeHtml(optOut.after)}<br><bdi dir="ltr">${escapeHtml(checkedHref(optOut.href))}</bdi></p>`]
@@ -366,7 +374,7 @@ export function renderLayout(userLocale: UserLocale, body: MailBody, look?: Look
       ? [`<div style="margin-top:24px;padding-top:20px;border-top:1px solid ${LINE};">`, ...body.outro.map((p) => paragraphHtml(p, SECONDARY_INK)), '</div>']
       : []),
     '</td></tr>',
-    footer(locale, frame, body.optOut, body.sender),
+    footer(locale, frame, body),
     '</table>',
     MSO_CLOSE,
     '</td></tr>',
@@ -391,8 +399,7 @@ export function renderLayout(userLocale: UserLocale, body: MailBody, look?: Look
     ...(body.outro ?? []).map((p) => p.map(inlineText).join('')).flatMap((p) => [p, '']),
     ...(body.sender ? [body.sender, ''] : []),
     ...(body.optOut ? [`${body.optOut.text} ${body.optOut.label} ${body.optOut.after}`, body.optOut.href, ''] : []),
-    '--',
-    body.sender ? `${PROMOTIONAL[locale]}. ${SAFE[locale]}` : FOOTER[locale],
+    ...(body.plainFooter ? (frame.to ? ['--', `${SENT_TO_LINE[locale]}${frame.to}`] : []) : ['--', body.sender ? `${PROMOTIONAL[locale]}. ${SAFE[locale]}` : FOOTER[locale]]),
   ].join('\n');
 
   return { subject: body.subject, text, html };

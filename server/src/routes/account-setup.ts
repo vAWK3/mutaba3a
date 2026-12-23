@@ -1,3 +1,5 @@
+import type { ServerEvents } from '../analytics/server-events.js';
+import { SITE_SIGNUP_EVENT, siteSignupEventProperties } from '../analytics/site-acquisition.js';
 import type { WelcomeMail } from '../email/welcome.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
@@ -32,6 +34,7 @@ import { twoFactorRequired, type TwoFactorFlow } from '../auth/two-factor-flow.j
 import { staleTerms, termsAcceptanceOf, termsAcceptedAudit, termsAcceptedEvent } from '../terms-acceptance.js';
 import { draftForSignupLink, PARTNER_PROGRAM_OFF, type PartnerProgramConfig } from '../partners/program.js';
 import { businessTrialStarted, type TrialEvents } from '../billing/trial-events.js';
+import { emitMarketingEmailChanged, MARKETING_EMAIL_ID, marketingEmailRow } from '../consent/marketing-email.js';
 
 /**
  * The two public routes a setup link reaches (MUT-235, ADR-088). MUT-366: a
@@ -68,6 +71,8 @@ export interface AccountSetupRouteOptions {
   partnerProgram?: PartnerProgramConfig;
   /** MUT-1721: told when a sign-up starts its trial. Absent = nothing. */
   trialEvents?: TrialEvents;
+  /** MUT-2266 (ADR-703): where `site_signup_attributed` goes (once, at the redeem that creates a site-attributed account). Absent = nowhere. */
+  serverEvents?: ServerEvents;
   /** MUT-469: the welcome mail (WELCOME_MAIL). Absent = off. */
   welcomeMail?: WelcomeMail;
 }
@@ -128,7 +133,8 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
       const state = stateOf(found, now);
       if (state === 'valid' && found.kind === 'signup') {
         const { link } = found;
-        return c.json({ state, email: link.email, locale: link.locale, purpose: link.purpose, expiresAt: link.expiresAt.toISOString(), termsVersion: terms.version, wantedPlan: link.wantedPlan }, 200);
+        // MUT-2318 (ADR-724): the sign-up screen already took the current terms, so the page asks for them no more.
+        return c.json({ state, email: link.email, locale: link.locale, purpose: link.purpose, expiresAt: link.expiresAt.toISOString(), termsVersion: terms.version, wantedPlan: link.wantedPlan, termsAccepted: termsCarried(link) }, 200);
       }
       if (state === 'valid' && found.kind === 'person' && found.link && found.person) {
         const { link, person } = found;
@@ -187,7 +193,9 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
       const claim = await claimOfLink(store, found.link);
       if (!claim) throw new ApiError('CONFLICT', 'This link needs no code', { reason: 'NO_CLAIM_CODE' });
       await verifyClaimWithLog(found.person, claim, body.claimCode);
-      return c.json({ ok: true as const }, 200);
+      // MUT-2377 (ADR-728): what is on record about marketing email, for the page's box; only once the code is right.
+      const onRecord = (await store.consents.answersOf(found.person.id)).find((a) => a.consentId === MARKETING_EMAIL_ID);
+      return c.json({ ok: true as const, marketingEmail: onRecord ? onRecord.choice === 'yes' : null }, 200);
     },
   );
 
@@ -234,7 +242,7 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
       request: { body: { required: true, content: { 'application/json': { schema: SetupLinkRedeemRequestSchema } } } },
       responses: {
         200: { description: 'Password set; sign in with POST /v1/sessions', content: { 'application/json': { schema: SetupLinkRedeemResponseSchema } } },
-        409: errorResponse('TERMS_VERSION_STALE — acceptedTermsVersion is missing or not the current terms; details.current names it'),
+        409: errorResponse('TERMS_VERSION_STALE — acceptedTermsVersion is missing or not the current terms; details.current names it. MUT-2318: a SIGNUP link whose check answered termsAccepted needs none (one sent must still be current)'),
         403: errorResponse('CROSS_SITE_REQUEST; CLAIM_CODE_WRONG or CLAIM_CODE_LOCKED (MUT-765: a link whose check answered `claim` needs `claimCode`); TWO_FACTOR_REQUIRED (MUT-710 D11: the person has two-step sign-in on and sent no challenge; details carry a new one), TWO_FACTOR_CODE_WRONG, TWO_FACTOR_TOO_MANY_TRIES or TWO_FACTOR_CHALLENGE_EXPIRED'),
         410: errorResponse('SETUP_LINK_UNUSABLE — details.state is expired, used, superseded or invalid'),
         422: errorResponse('Validation failed (the password is 12 to 128 characters)'),
@@ -247,13 +255,20 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
       const found = await lookUp(body.token);
       const state = stateOf(found, now);
       if (state !== 'valid') throw unusable(refusalOf(state));
-      // MUT-324 C4: after the link state (a dead link says why it is dead), before the slow hash.
-      if (body.acceptedTermsVersion !== terms.version) throw staleTerms(terms);
+      // MUT-324 C4: after the link state (a dead link says why it is dead), before the slow hash. MUT-2318: a SIGNUP link
+      // that carries the sign-up screen's acceptance of the current terms needs no second one; one sent must be current.
+      const carried = found.kind === 'signup' && termsCarried(found.link);
+      if (body.acceptedTermsVersion === undefined ? !carried : body.acceptedTermsVersion !== terms.version) throw staleTerms(terms);
       if (found.kind === 'signup') return c.json(await redeemSignup(c, found.link, body), 200);
       if (!found.link || !found.person) throw unusable('invalid');
       return c.json(await redeemPersonLink(c, found.link, found.person, body), 200);
     },
   );
+
+  /** MUT-2318: the link holds the sign-up screen's acceptance of the terms in force now. */
+  function termsCarried(link: SignupLinkRecord): boolean {
+    return link.consent?.termsVersion === terms.version;
+  }
 
   /** MUT-765: a lock is logged (an alert source: brute force or a confused customer); the code is never logged. */
   async function verifyClaimWithLog(person: UserRecord, claim: Awaited<ReturnType<typeof claimOfLink>> & object, typed: string): Promise<void> {
@@ -288,7 +303,7 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
     return grant ? [grantAudit(grant, 'accountant.customer_claimed', person.id, c.get('requestId'))] : [];
   }
 
-  type RedeemBody = { token: string; password: string; claimCode?: string | undefined; challengeToken?: string | undefined; code?: string | undefined; recoveryCode?: string | undefined; termsLocale?: 'en' | 'ar' | 'he' | undefined; clientRelease?: string | undefined; displayName?: string | undefined; defaultCurrency?: string | undefined; timezone?: string | undefined; business?: boolean | undefined };
+  type RedeemBody = { token: string; password: string; claimCode?: string | undefined; challengeToken?: string | undefined; code?: string | undefined; recoveryCode?: string | undefined; marketingEmail?: boolean | undefined; termsLocale?: 'en' | 'ar' | 'he' | undefined; clientRelease?: string | undefined; displayName?: string | undefined; defaultCurrency?: string | undefined; timezone?: string | undefined; business?: boolean | undefined };
   /** MUT-367 (D22): the account's status after the redeem; PENDING_REVIEW signs in to 403 ACCOUNT_UNDER_REVIEW. */
   type Redeemed = { email: string; status: 'ACTIVE' | 'PENDING_REVIEW'; referred?: boolean };
   const redeemedStatus = (status: UserRecord['status']): Redeemed['status'] => (status === 'PENDING_REVIEW' ? 'PENDING_REVIEW' : 'ACTIVE');
@@ -310,8 +325,11 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
     const termsAudit = await termsAcceptedAudit(store, person, acceptance, c.get('requestId'));
     // A fresh instant after the slow hash: the expiry check and passwordChangedAt must not predate a sign-in that ran meanwhile.
     const at = c.get('now')();
-    const redeemed = await store.accountSetup.redeem({ tokenDigest, passwordHash, at, audit, terms: acceptance, termsAudit });
+    // MUT-2377 (ADR-728): the person's own marketing answer, on an accountant's link only; absent keeps what is on record.
+    const marketing = claim && body.marketingEmail !== undefined ? { on: body.marketingEmail, source: 'setup_page' as const, surface: 'portal' as const, at } : null;
+    const redeemed = await store.accountSetup.redeem({ tokenDigest, passwordHash, at, audit, terms: acceptance, termsAudit, consentChange: marketing ? marketingEmailRow(marketing) : null });
     if (!redeemed) throw unusable(await stateAfterLosing(body.token, at));
+    if (marketing && redeemed.consentChanged) emitMarketingEmailChanged(options.serverEvents, marketing);
     twoFactor.log(c, 'password.reset', person.id, { outcome: link.purpose });
     if (claim) await verifiedAddressToStripe(person.id, redeemed.email);
     // The database lockout is cleared by the redeem; the in-process sign-in throttle is cleared here, so the sign-in that follows works.
@@ -358,6 +376,9 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
     const requestId = c.get('requestId');
     const at = c.get('now')();
     const outcome = signupAccountOutcome(link, at, { openSignup });
+    // MUT-2318 (ADR-724): the sign-up screen's marketing box, recorded with the account (ticked or not). A link from the
+    // older screens records nothing: no answer means no marketing mail.
+    const marketing = link.consent ? { on: link.consent.marketingEmail, source: 'signup' as const, surface: 'portal' as const, at } : null;
     // MUT-580 (ADR-374): the partner link the sign-up came through, if it still opens (read now, written with the account).
     const referral = await draftForSignupLink(store, options.partnerProgram ?? PARTNER_PROGRAM_OFF, settings.pepper, link, at);
     const created = await store.accountSetup.redeemSignup({
@@ -379,12 +400,16 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
         termsAcceptedEvent(personalOrganizationId, userId, acceptance, requestId),
       ],
       referral,
+      consentChange: marketing ? marketingEmailRow(marketing) : null,
     });
     if (!created) throw unusable(await stateAfterLosing(body.token, at));
+    if (marketing) emitMarketingEmailChanged(options.serverEvents, marketing);
     if (outcome.status === 'PENDING_REVIEW') await afterPendingSignup(created.user);
     // MUT-469: an account that opens at once is welcomed; one under review is, when it is approved.
     else if (options.welcomeMail) await options.welcomeMail.send({ id: created.user.id, email: created.user.email, locale: created.user.locale }, 'signup', signInLinkOf(settings, c.req.url));
     if (outcome.trialStartsAt) options.trialEvents?.trialStarted(businessTrialStarted());
+    // MUT-2266: once per account: only the redeem that created it gets here (the link is spent in the same transaction).
+    if (link.acquisition) options.serverEvents?.emit(SITE_SIGNUP_EVENT, siteSignupEventProperties(link.acquisition));
     // MUT-582: only while the program is on, and a VOID referral (self, colleague) is not one; never the partner or the code.
     const referredFlag = options.partnerProgram?.on ? { referred: referral !== null && referral.status !== 'VOID' } : {};
     return { email: created.user.email, status: redeemedStatus(created.user.status), ...referredFlag };

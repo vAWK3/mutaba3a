@@ -55,6 +55,7 @@ locals {
   usage_prune_job = "mutaba3a-usage-prune${local.suffix}"
   # MUT-1962 (ADR-554): the daily business identity drift count.
   business_identity_drift_job = "mutaba3a-business-identity-drift${local.suffix}"
+  team_reconcile_job          = "mutaba3a-team-reconcile${local.suffix}"
   # MUT-767 (ADR-300): the daily sweep of accounts an accountant created that nobody claimed.
   accountant_unclaimed_sweep_job = "mutaba3a-accountant-unclaimed-sweep${local.suffix}"
   # MUT-580 (ADR-374): the daily expiry of partner referrals with no first payment after 90 days.
@@ -66,43 +67,18 @@ locals {
   # MUT-1232 (ADR-444): the nightly moment goals: a goal row for everyone who reached a moment's goal inside its window.
   moments_goals_job = "mutaba3a-moments-goals${local.suffix}"
   moments_learn_job = "mutaba3a-moments-learn${local.suffix}"
+  # MUT-2052 (ADR-745): the daily check of whether a campaign mail led to its feature being used.
+  mail_conversions_job = "mutaba3a-mail-conversions${local.suffix}"
+  # MUT-2053 (ADR-745): the Sunday guide mail.
+  weekly_guide_job = "mutaba3a-weekly-guide-send${local.suffix}"
   # MUT-1002 (ADR-385): the opt-in daily check-in, every 15 minutes.
-  daily_checkin_sweep_job = "mutaba3a-daily-checkin-sweep${local.suffix}"
+  daily_checkin_sweep_job   = "mutaba3a-daily-checkin-sweep${local.suffix}"
   business_papers_sweep_job = "mutaba3a-business-papers-sweep${local.suffix}"
-  # MUT-2012 (ADR-656): business papers, daily at 07:00 UTC (outside quiet hours in Israel): the expiry reminders (30 and
-# 7 days before, and on lapse; each once per paper and expiry) and the removal of versions older than 30 days. Only with
-# business_papers; a retry or a second run sends nothing twice. Epic MUT-2005: always scheduled, since the operator's
-# `business_papers` grant opens papers to one owner while the flag is off; the job reminds only where the flag or the
-# owner's grant says so.
-resource "google_cloud_scheduler_job" "business_papers_sweep" {
-  count = 1
-
-  project          = var.project_id
-  name             = local.business_papers_sweep_job
-  region           = var.region
-  description      = "Business paper expiry reminders and old-version removal (MUT-2012)."
-  schedule         = "0 7 * * *"
-  time_zone        = "Etc/UTC"
-  attempt_deadline = "180s"
-  paused           = local.scheduler_paused
-
-  retry_config {
-    retry_count = 1
-  }
-
-  http_target {
-    http_method = "POST"
-    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/business-papers/sweep"
-    headers = {
-      "X-Job-Token"  = random_password.job_token.result
-      "Content-Type" = "application/json"
-    }
-  }
-
-  depends_on = [google_project_service.apis]
-}
-
-# MUT-1374 (ADR-476): the support desk's reply-clock sweep, every 10 minutes.
+  # MUT-2322 (epic MUT-2321): the daily collections run (ends paid ones, resumes lapsed promises, auto start).
+  collections_sweep_job = "mutaba3a-collections-sweep${local.suffix}"
+  # MUT-2339: the daily collections push.
+  collections_push_job = "mutaba3a-collections-push${local.suffix}"
+  # MUT-1374 (ADR-476): the support desk's reply-clock sweep, every 10 minutes.
   support_sweep_job  = "mutaba3a-support-sweep${local.suffix}"
   support_weekly_job = "mutaba3a-support-weekly${local.suffix}"
   # MUT-419: the daily trial reminders need mail, Stripe (their Subscribe links) and the lapse gate (what they announce).
@@ -119,6 +95,8 @@ resource "google_cloud_scheduler_job" "business_papers_sweep" {
   comeback_mail_enabled = var.mailer == "resend" && var.stripe_enabled && var.comeback_mail_enabled
   # MUT-535: the monthly summary needs mail and the operator's go-ahead; without Stripe it mails without the yearly line.
   monthly_summary_mail_enabled = var.mailer == "resend" && var.monthly_summary_mail_enabled
+  # MUT-2053: the weekly guide needs mail and its switch.
+  weekly_guide_mail_enabled = var.mailer == "resend" && var.weekly_guide_mail
   # MUT-571 AC3: the Tax Authority re-consent reminders need mail and the operator's go-ahead (the connection is configured).
   tax_authority_reminders_enabled = var.mailer == "resend" && var.tax_authority_reminders_enabled
 
@@ -152,6 +130,7 @@ resource "google_cloud_scheduler_job" "business_papers_sweep" {
     var.accountant_access_enabled ? { ACCOUNTANT_ACCESS = "true" } : {},
     var.share_links_enabled ? { SHARE_LINKS = "true" } : {},
     var.period_downloads_enabled ? { PERIOD_DOWNLOADS = "true" } : {},
+    var.documents_zip_job ? { DOCUMENTS_ZIP_JOB = "true" } : {},
     var.accountant_plan_enabled ? { ACCOUNTANT_PLAN = "true" } : {},
     # MUT-1098 (ADR-387): co-owner invites.
     var.owner_invites_enabled ? { OWNER_INVITES = "true" } : {},
@@ -1005,6 +984,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2318 (ADR-724): the email-first sign-in and the sign-up screen with its two boxes (the doors' emailFirstSignIn).
+        dynamic "env" {
+          for_each = var.email_first_sign_in ? { EMAIL_FIRST_SIGN_IN = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1044 (ADR-378): the phone's Create an account; needs self_signup_enabled and open_signup.
         dynamic "env" {
           for_each = var.device_signup ? { DEVICE_SIGNUP = "true" } : {}
@@ -1124,6 +1111,14 @@ resource "google_cloud_run_v2_service" "api" {
         # MUT-1489 (epic MUT-1402): To review, one list and one count over every intake source; off = /v1/review* answers 404 and /v1/me does not name review_inbox.
         dynamic "env" {
           for_each = var.review_inbox ? { REVIEW_INBOX = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1391 (epic MUT-432): what a person's own Claude sends for review; off = no send_for_review or list_reviews tool.
+        dynamic "env" {
+          for_each = var.agent_reviews ? { AGENT_REVIEWS = "true" } : {}
           content {
             name  = env.key
             value = env.value
@@ -1278,6 +1273,22 @@ resource "google_cloud_run_v2_service" "api" {
         # MUT-1853 (ADR-541): tax details required; off = nothing changes. On only after the phone build with MUT-1857/1858 is live.
         dynamic "env" {
           for_each = var.tax_details_required ? { TAX_DETAILS_REQUIRED = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-2305 (ADR-712): the S4 refusal of a receipt with no customer and no Skip; off = the bare request issues.
+        dynamic "env" {
+          for_each = var.customer_first_strict ? { CUSTOMER_FIRST_STRICT = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1322 (ADR-710): withholding tax controls and input; off = hidden in the clients, `withholding` input answers 422.
+        dynamic "env" {
+          for_each = var.withholding_tax ? { WITHHOLDING_TAX = "true" } : {}
           content {
             name  = env.key
             value = env.value
@@ -1443,6 +1454,23 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-2322 (epic MUT-2321): collections. The API refuses to start with it on in production while a
+        # country's pack has no approval recorded (reviewed.on, MUT-2326).
+        dynamic "env" {
+          for_each = var.collections ? { COLLECTIONS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-2314 (epic MUT-2310, ADR-726): the phone's one current profile; on only with the phone build that has MUT-2313.
+        dynamic "env" {
+          for_each = var.one_profile ? { ONE_PROFILE = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-2006 (epic MUT-2005): customer_reminders
         dynamic "env" {
           for_each = var.customer_reminders ? { CUSTOMER_REMINDERS = "true" } : {}
@@ -1454,6 +1482,56 @@ resource "google_cloud_run_v2_service" "api" {
         # MUT-1164 (epic MUT-1162): the accounting-software export; off = its routes answer 404.
         dynamic "env" {
           for_each = var.accounting_export ? { ACCOUNTING_EXPORT = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1750 (ADR-518): apps behind the switch (Sondok) may be connected; off = 404 wherever one is named.
+        dynamic "env" {
+          for_each = var.partner_apps ? { PARTNER_APPS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1783 (ADR-519 d7): change notices to connected apps; off = nothing is registered or sent.
+        dynamic "env" {
+          for_each = var.partner_webhooks ? { PARTNER_WEBHOOKS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1751 (ADR-519): the suite's entitlements read; off = 404.
+        dynamic "env" {
+          for_each = var.entitlements_api ? { ENTITLEMENTS_API = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1176 (ADR-518): partner apps' paired devices; off = their routes answer 404 and no device token works.
+        dynamic "env" {
+          for_each = var.issuing_devices ? { ISSUING_DEVICES = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        dynamic "env" {
+          for_each = length(var.issuing_device_origins) > 0 ? { ISSUING_DEVICE_ORIGINS = join(",", var.issuing_device_origins) } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-1280 (epic MUT-1277): the general ledger; off = its routes answer 404 and no books open.
+        dynamic "env" {
+          for_each = merge(
+            var.general_ledger ? { GENERAL_LEDGER = "true" } : {},
+            var.general_ledger && var.general_ledger_accountant_open ? { GENERAL_LEDGER_ACCOUNTANT_OPEN = "true" } : {},
+          )
           content {
             name  = env.key
             value = env.value
@@ -1499,6 +1577,14 @@ resource "google_cloud_run_v2_service" "api" {
         # MUT-1614 (epic MUT-1611): issued-document PDFs in the second look; off = the first look.
         dynamic "env" {
           for_each = var.document_look_v2 ? { DOCUMENT_LOOK_V2 = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # MUT-2298 (epic MUT-2105): the page layout is editable; off = PUT /v1/business-brand refuses `pageLayout`.
+        dynamic "env" {
+          for_each = var.page_layout ? { PAGE_LAYOUT = "true" } : {}
           content {
             name  = env.key
             value = env.value
@@ -1555,6 +1641,75 @@ resource "google_cloud_run_v2_service" "api" {
           content {
             name  = env.key
             value = env.value
+          }
+        }
+        # BAR-38 (ADR-711 R1): Sign in with Barmajiyat Identity; unset = its routes answer 404.
+        dynamic "env" {
+          for_each = var.identity_project_id != "" ? { IDENTITY_PROJECT_ID = var.identity_project_id } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # BAR-77: the passkey service (the offer's passkey count, the door's kill switch); unset = the offer is hidden for linked accounts and the door stays on.
+        dynamic "env" {
+          for_each = local.passkey_service_enabled ? { PASSKEY_SERVICE_URL = var.passkey_service_url } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        # BAR-38: the email-code service (the code door, the second factor); unset = the code door answers 404.
+        dynamic "env" {
+          for_each = local.email_code_service_enabled ? { EMAIL_CODE_URL = var.email_code_service_url } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        dynamic "env" {
+          for_each = local.email_code_service_enabled ? [var.email_code_service_secret] : []
+          content {
+            name = "EMAIL_CODE_SECRET"
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
+          }
+        }
+        # BAR-78 (BAR-46): the MIRROR reconciler job; off (default) = POST /jobs/v1/team-reconcile answers 404. The Team service URL
+        # and this server's key in its list (a hand-made Secret Manager secret, team_service_secret) come with it (team_reconciler.tf).
+        dynamic "env" {
+          for_each = var.team_reconciler_enabled ? { TEAM_RECONCILER_ENABLED = "true", TEAM_SERVICE_URL = var.team_service_url } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        dynamic "env" {
+          for_each = local.passkey_service_enabled ? [var.passkey_service_secret] : []
+          content {
+            name = "PASSKEY_SERVICE_SECRET"
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
+          }
+        }
+        dynamic "env" {
+          for_each = var.team_reconciler_enabled ? [var.team_service_secret] : []
+          content {
+            name = "TEAM_SERVICE_SECRET"
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
           }
         }
         # MUT-595 (ADR-254 D1): Sign in with Malafat; off = its routes answer 404.
@@ -1687,6 +1842,19 @@ resource "google_cloud_run_v2_service" "api" {
           for_each = local.malafat_service_token_enabled ? [var.malafat_service_token_secret] : []
           content {
             name = "MALAFAT_SERVICE_TOKEN"
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
+          }
+        }
+        # MUT-1750 (ADR-518): Sondok's service token for /partner/v1/SONDOK/*; only when sondok_service_token_secret names the secret (partner_apps.tf).
+        dynamic "env" {
+          for_each = local.sondok_service_token_enabled ? [var.sondok_service_token_secret] : []
+          content {
+            name = "SONDOK_SERVICE_TOKEN"
             value_source {
               secret_key_ref {
                 secret  = env.value
@@ -1905,6 +2073,10 @@ resource "google_cloud_run_v2_service" "api" {
     google_secret_manager_secret_iam_member.api_reads_front_door_token,
     google_secret_manager_secret_iam_member.api_reads_mthool_service_token,
     google_secret_manager_secret_iam_member.api_reads_malafat_service_token,
+    google_secret_manager_secret_iam_member.api_reads_sondok_service_token,
+    google_secret_manager_secret_iam_member.api_reads_passkey_service_secret,
+    google_secret_manager_secret_iam_member.api_reads_email_code_service_secret,
+    google_secret_manager_secret_iam_member.api_reads_team_service_secret,
     google_secret_manager_secret_iam_member.api_reads_job_token,
     google_secret_manager_secret_iam_member.api_reads_stripe_secret_key,
     google_secret_manager_secret_iam_member.api_reads_stripe_webhook_secret,
@@ -2386,6 +2558,67 @@ resource "google_cloud_scheduler_job" "moments_learn" {
   depends_on = [google_project_service.apis]
 }
 
+# MUT-2052 (ADR-745): campaign mail's conversions, daily at 06:00 Jerusalem: who used, within 7 days of a mail, the feature it
+# teaches. Only with mail_link_tracking (off, nothing is recorded to check). A retry or a second run counts nothing twice.
+resource "google_cloud_scheduler_job" "mail_conversions" {
+  count = var.mail_link_tracking ? 1 : 0
+
+  project          = var.project_id
+  name             = local.mail_conversions_job
+  region           = var.region
+  description      = "Campaign mail conversions, daily (MUT-2052)."
+  schedule         = "0 6 * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "280s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 3
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/mail/conversions"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-2053 (ADR-745): the weekly guide mail, Sundays at 10:00 Jerusalem, and at 14:00 for whoever the first run did not reach
+# (the day's mail cap, a failure). Once per person and week (the send log), so a retry or the second run mails nobody twice.
+# Only with mail on and weekly_guide_mail.
+resource "google_cloud_scheduler_job" "weekly_guide" {
+  count = local.weekly_guide_mail_enabled ? 1 : 0
+
+  project          = var.project_id
+  name             = local.weekly_guide_job
+  region           = var.region
+  description      = "Weekly guide mail, Sundays (MUT-2053)."
+  schedule         = "0 10,14 * * 0"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "280s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 3
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/weekly-guide/send"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
 # MUT-767 (ADR-300): the daily sweep of unclaimed accounts an accountant created, at 10:00 Jerusalem: the customer's
 # reminders on days 3, 10, 30 and 53 (each sent once, the audit row), one digest per accountant a day, and on day 60
 # an unpaid one is closed with its grace over, so the hourly account purge deletes it (paid ones are kept and flagged).
@@ -2484,6 +2717,94 @@ resource "google_cloud_scheduler_job" "accountant_message_dispatch" {
   depends_on = [google_project_service.apis]
 }
 
+# MUT-1783 (ADR-519 d7): every minute, connected apps are told what changed: each connected profile's entitlements are read
+# (so a trial that simply ended is noticed) and due notices are sent. Events are leased, so overlapping runs send one once.
+# Only with partner_webhooks.
+resource "google_cloud_scheduler_job" "partner_events_deliver" {
+  count = var.partner_webhooks ? 1 : 0
+
+  project          = var.project_id
+  name             = "mutaba3a-partner-events-deliver${local.suffix}"
+  region           = var.region
+  description      = "Change notices to connected apps (MUT-1783)."
+  schedule         = "* * * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "55s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 0
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/partner-events/deliver"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-1640 (ADR-742): the background queue; its first work is the general ledger's replay. MUT-2407: the ECB's daily rate.
+resource "google_cloud_scheduler_job" "background_run" {
+  count = var.general_ledger || var.documents_zip_job ? 1 : 0
+
+  project          = var.project_id
+  name             = "mutaba3a-background-run${local.suffix}"
+  region           = var.region
+  description      = "Works the background jobs (MUT-1640)."
+  schedule         = "* * * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "300s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 0
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/background/run"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+resource "google_cloud_scheduler_job" "fx_rates_store" {
+  count = var.general_ledger ? 1 : 0
+
+  project          = var.project_id
+  name             = "mutaba3a-fx-rates-store${local.suffix}"
+  region           = var.region
+  description      = "Keeps the daily exchange rates (MUT-2407)."
+  schedule         = "15 6 * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "120s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 2
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/fx-rates/store"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
 resource "google_cloud_scheduler_job" "vat_period_sweep" {
   count = var.vat_period_reminders ? 1 : 0
 
@@ -2503,6 +2824,66 @@ resource "google_cloud_scheduler_job" "vat_period_sweep" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/vat-periods/sweep"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-2339: one push per person at 09:00 Israel time when reminders are due; a second run the same day sends nothing.
+resource "google_cloud_scheduler_job" "collections_push" {
+  count = var.collections ? 1 : 0
+
+  project          = var.project_id
+  name             = local.collections_push_job
+  region           = var.region
+  description      = "Daily collections push (MUT-2339)."
+  schedule         = "0 9 * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "280s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 2
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/collections/push"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-2322 (epic MUT-2321): the daily collections run at 07:00 Israel time: a sequence with nothing overdue ends, a
+# lapsed promise resumes, and profiles that turned auto start on get theirs. Every write is at the version read, so a
+# retry does nothing twice. No push, no mail. Only with collections.
+resource "google_cloud_scheduler_job" "collections_sweep" {
+  count = var.collections ? 1 : 0
+
+  project          = var.project_id
+  name             = local.collections_sweep_job
+  region           = var.region
+  description      = "Daily collections run (MUT-2322)."
+  schedule         = "0 7 * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "280s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 2
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/collections/sweep"
     headers = {
       "X-Job-Token"  = random_password.job_token.result
       "Content-Type" = "application/json"
@@ -2692,6 +3073,17 @@ resource "google_storage_bucket" "attachments" {
       matches_prefix = ["list-exports/"]
     }
   }
+
+  # MUT-1640 (ADR-742): a documents zip built in the background, and the copies made for it, go after a day.
+  lifecycle_rule {
+    action {
+      type = "Delete"
+    }
+    condition {
+      age            = 1
+      matches_prefix = ["zip-exports/"]
+    }
+  }
 }
 
 # Read/write/delete objects in the bucket, nothing else in the project.
@@ -2706,4 +3098,37 @@ resource "google_service_account_iam_member" "api_signs_as_itself" {
   service_account_id = google_service_account.api.name
   role               = "roles/iam.serviceAccountTokenCreator"
   member             = "serviceAccount:${google_service_account.api.email}"
+}
+
+# MUT-2012 (ADR-656): business papers, daily at 07:00 UTC (outside quiet hours in Israel): the expiry reminders (30 and
+# 7 days before, and on lapse; each once per paper and expiry) and the removal of versions older than 30 days. Only with
+# business_papers; a retry or a second run sends nothing twice. Epic MUT-2005: always scheduled, since the operator's
+# `business_papers` grant opens papers to one owner while the flag is off; the job reminds only where the flag or the
+# owner's grant says so.
+resource "google_cloud_scheduler_job" "business_papers_sweep" {
+  count = 1
+
+  project          = var.project_id
+  name             = local.business_papers_sweep_job
+  region           = var.region
+  description      = "Business paper expiry reminders and old-version removal (MUT-2012)."
+  schedule         = "0 7 * * *"
+  time_zone        = "Etc/UTC"
+  attempt_deadline = "180s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 1
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/business-papers/sweep"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
 }

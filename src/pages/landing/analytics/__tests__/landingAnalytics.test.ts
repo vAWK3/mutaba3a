@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import {
+  captureLandingEvent,
   ctaForHref,
   resetLandingAnalyticsForTests,
   startLandingAnalytics,
@@ -72,6 +73,45 @@ describe('startLandingAnalytics', () => {
     expect(options).toMatchObject({ cookieless_mode: 'always', autocapture: false, person_profiles: 'never', api_host: 'https://eu.i.posthog.com' });
   });
 
+  it('sends a tool result or app action captured before counting started, in order, once it has', async () => {
+    const ph = fakePostHog();
+    captureLandingEvent('landing_tool_result_shown', { tool: 'vat' });
+    captureLandingEvent('landing_app_cta_seen', { from: 'tool', placement: 'tool_result' });
+    expect(ph.capture).not.toHaveBeenCalled();
+    await startLandingAnalytics({ key: KEY, load: vi.fn().mockResolvedValue(ph) });
+    expect(ph.capture.mock.calls.map(([event, properties]) => [event, properties])).toEqual([
+      ['landing_tool_result_shown', { tool: 'vat', ref_kind: 'direct' }],
+      ['landing_app_cta_seen', { from: 'tool', placement: 'tool_result' }],
+    ]);
+    await startLandingAnalytics({ key: KEY, load: vi.fn().mockResolvedValue(ph) });
+    expect(ph.capture).toHaveBeenCalledTimes(2);
+  });
+
+  it('MUT-2265: page views, tool results and store taps say where the visit came from, never the referrer; other events do not', async () => {
+    const ph = fakePostHog();
+    window.history.replaceState({}, '', '/?utm_source=chatgpt.com');
+    await startLandingAnalytics({ key: KEY, load: vi.fn().mockResolvedValue(ph) });
+    captureLandingEvent('landing_page_viewed', { page_kind: 'home' });
+    captureLandingEvent('landing_store_tapped', { store: 'app_store', from: 'home' });
+    captureLandingEvent('landing_tool_viewed', { tool: 'vat' });
+    await Promise.resolve();
+    window.history.replaceState({}, '', '/');
+    const sent = ph.capture.mock.calls.map(([event, properties]) => [event, properties]);
+    expect(sent).toEqual([
+      ['landing_page_viewed', { page_kind: 'home', ref_kind: 'ai', ai_source: 'chatgpt' }],
+      ['landing_store_tapped', { store: 'app_store', from: 'home', ref_kind: 'ai', ai_source: 'chatgpt' }],
+      ['landing_tool_viewed', { tool: 'vat' }],
+    ]);
+    expect(JSON.stringify(sent)).not.toContain('utm_source');
+  });
+
+  it('still drops a pricing event captured before counting started', async () => {
+    const ph = fakePostHog();
+    captureLandingEvent('pricing_viewed', { plan: 'x' });
+    await startLandingAnalytics({ key: KEY, load: vi.fn().mockResolvedValue(ph) });
+    expect(ph.capture).not.toHaveBeenCalled();
+  });
+
   it('stamps the visible language on each event', async () => {
     const ph = fakePostHog();
     await startLandingAnalytics({ key: KEY, load: vi.fn().mockResolvedValue(ph) });
@@ -87,7 +127,7 @@ describe('startLandingAnalytics', () => {
     document.getElementById('inner')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     document.getElementById('mac')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     expect(ph.capture).toHaveBeenCalledTimes(1);
-    expect(ph.capture).toHaveBeenCalledWith('landing_cta_clicked', { cta: 'hosted_offer', from: 'home' }, { send_instantly: true });
+    expect(ph.capture).toHaveBeenCalledWith('landing_cta_clicked', { cta: 'hosted_offer', from: 'home', ref_kind: 'direct' }, { send_instantly: true });
   });
 
   it('counts the help centre\'s signup click with its page type and cluster, never a slug (MUT-693)', async () => {
@@ -100,7 +140,7 @@ describe('startLandingAnalytics', () => {
     expect(ph.capture).toHaveBeenCalledTimes(1);
     expect(ph.capture).toHaveBeenCalledWith(
       'landing_cta_clicked',
-      { cta: 'signup', from: 'help', help_page: 'explainer', help_cluster: 'allocation' },
+      { cta: 'signup', from: 'help', help_page: 'explainer', help_cluster: 'allocation', ref_kind: 'direct' },
       { send_instantly: true },
     );
   });

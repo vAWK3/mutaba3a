@@ -1,3 +1,8 @@
+import { isWalkInSalesCustomer, walkInSalesCustomer, walkInSalesCustomerIdOf } from '../customers/walk-in.js';
+import type { CollectionPushLogRepository } from '../collections/push.js';
+import type { HomeDismissalRepository } from '../home/dismissals.js';
+import { PAYING_SUBSCRIPTION_STATUSES, sanitizeSiteAcquisition } from '../analytics/site-acquisition.js';
+import { prismaCaseEvidence, prismaCollectionCases } from './prisma-collection-cases.js';
 import { storageKey } from '../attachments/rules.js';
 import { assertExpenseRowWritable, assertExpensePatchWritable } from '../expenses/row-guard.js';
 import type { IsoDate } from '../dates.js';
@@ -5,6 +10,7 @@ import { NON_PROOF_KINDS } from '../expenses/backing.js';
 import { allocationCheckColumns, clearsAllocationCheck } from './allocation-check-columns.js';
 import { clearanceOf } from '../issuing/clearance.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
+import type { BarmajiyatIdentityRecord, BarmajiyatIdentityRepository, IdentityProof } from './ports.js';
 import { assertOpenPeriod, CLOSE_PENDING_IDS, closeAuditRow, periodLockApplies, watermarkAfterReopen } from '../close/period.js';
 import type { StatementScheduleReadRecord, ContactImportRepository } from './ports.js';
 import type { ContactImportRecord, ImportMapping, ImportResult } from '../contact-import/types.js';
@@ -39,7 +45,9 @@ import type { ApproveIncomeInvoicesInput, ApproveIncomeInvoicesResult, ExternalE
 import { prismaBillingInvoices } from './prisma-billing-invoices.js';
 import { prismaBooksCheck } from './prisma-books-check.js';
 import { booksCheckWindowOf as parseBooksCheckWindow, type BooksCheckWindow } from '../books-check/window.js';
-import { prismaConsents } from './prisma-consents.js';
+import { prismaConsents, recordConsentChangeTx, toConsentAnswer } from './prisma-consents.js';
+import { takeMarketingAskStep } from '../prompts/marketing-email-ask.js';
+import { deskMarketingEmail, MARKETING_EMAIL_ID, signupConsentOf } from '../consent/marketing-email.js';
 import { prismaClientRecords } from './prisma-client-records.js';
 import { prismaStepUp } from './prisma-step-up.js';
 import { prismaBrandPacks } from './prisma-brand-packs.js';
@@ -47,11 +55,19 @@ import { prismaBusinessBrand } from './prisma-business-brand.js';
 import { prismaOfficeEntries } from './prisma-office-entries.js';
 import { prismaDocumentNotes } from './prisma-document-notes.js';
 import { prismaAccountingExport } from './prisma-accounting-export.js';
+import { withPosting, type PostingOptions } from './prisma-gl-posting.js';
+import { lockBooks } from './prisma-gl-journal.js';
+import { prismaBackgroundJobs } from './prisma-background-jobs.js';
+import { prismaGeneralLedger, type PrismaPosting } from './prisma-general-ledger.js';
 import { applyIssuerCopy, prismaTaxIdentities, syncTaxIdentityFromIssuer, toTaxIdentity } from './prisma-tax-identities.js';
+import { prismaEntitlements } from './prisma-entitlements.js';
+import { prismaDayCloses } from './prisma-day-closes.js';
+import { prismaPartnerDevices } from './prisma-partner-devices.js';
 import { businessIdentityChanged, prismaPartnerEvents } from './prisma-partner-events.js';
 import { prismaMoments } from './prisma-moments.js';
 import { prismaGoalFacts } from './prisma-goal-facts.js';
 import { prismaMomentProfiles } from './prisma-moment-profiles.js';
+import { prismaMailMeasurement } from './prisma-mail-measurement.js';
 import { prismaProductNews } from './prisma-product-news.js';
 import { prismaSupport } from './prisma-support.js';
 import { prismaReviews } from './prisma-reviews.js';
@@ -61,7 +77,7 @@ import { randomUUID } from 'node:crypto';
 import { initialState, toClearStates } from '../cheques/states.js';
 import { owedVatFields } from '../income/compose.js';
 import { KeyedQueue, Semaphore } from './keyed-queue.js';
-import { Prisma, PrismaClient, type DigitalDocumentConsent as PrismaDigitalDocumentConsent, type IssuedDocumentDelivery as PrismaIssuedDocumentDelivery } from '@prisma/client';
+import { Prisma, PrismaClient, type ConsentAnswer, type DigitalDocumentConsent as PrismaDigitalDocumentConsent, type IssuedDocumentDelivery as PrismaIssuedDocumentDelivery } from '@prisma/client';
 import type { KeyScope } from '../auth/scopes.js';
 import { parseScopes } from '../auth/scopes.js';
 import { categoryNameKey } from '../expenses/names.js';
@@ -91,7 +107,7 @@ import { applyPromptAnswer } from '../prompts/policy.js';
 import { mergeReminderPrefs, resolveReminderPrefs } from '../reminders/prefs.js';
 import type { TermsLocale } from '../legal.js';
 import { OPEN_PROPOSAL_STATUSES } from '../proposals/transitions.js';
-import { issuesElsewhereWrite, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
+import { isBusinessProfile, issuesElsewhereWrite, ledgerLock, payByTransferWrite, ownedProfileCreatedAudit, ownedProfileUpdatedAudit, profileOwnerOf, profileTypeOf, type TypeChangeDetail } from '../personal-profile.js';
 import { firmAuditRow, invitationDeadState, removeMemberRefusal, roleChangedAudit, roleForNewMembership, seatRefusal, setRoleRefusal, staffSeatsUsed, TEAM_SWITCH_GRANTED_BY, teamEnableRefusal, teamOwnersOf, teamRefusal, withOwnerTeamAccessOne } from '../firm.js';
 import { grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf, ownerRemovedAudit, ownerTransferredAudit, removeOwnerDecision, type HandoverRefusal } from '../co-owners.js';
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
@@ -253,6 +269,7 @@ import type {
   VatRateRepository,
   CustomerFilter,
   CustomerRecord,
+  DueInputsRecord,
   CustomerRepository,
   ExternalEntityType,
   ExternalReferenceRepository,
@@ -301,6 +318,7 @@ import type {
   UserFeatureRecord,
   OAuthAuthorizationRequestRecord,
   ExternalIdentityRecord,
+  HeldMarketingEmail,
   MalafatSignInFacts,
   MalafatSignInOutcome,
   MalafatSignInRecord,
@@ -365,6 +383,7 @@ import type {
   ReceiptCursor,
   ReceiptSort,
   ReceiptDocumentKind,
+  ReceiptDraft,
   ReceiptDocumentKindSource,
   ReceiptThumbnailStatus,
   ReceiptSuggestion,
@@ -408,7 +427,7 @@ import type {
   ScanRepository,
   FixLinkTemplates,
 } from './ports.js';
-import { SCHEDULE_READS_LIMIT, CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, definedTransferFields, EXTERNAL_INVOICE_DOC_TYPES, STATEMENT_CAPTURE_SOURCE, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, pickFirstReceipts, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES } from './ports.js';
+import { SCHEDULE_READS_LIMIT, CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, definedTransferFields, EXTERNAL_INVOICE_DOC_TYPES, STATEMENT_CAPTURE_SOURCE, MCP_CAPTURE_SOURCE, AGENT_REVIEW_MIME, mailPrefsOf, VAT_ASKS_PER_PERIOD, MONTHLY_SUMMARY_CHOICES, READY_RECEIPT, pickFirstReceipts, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES, SENT_REMINDER_CHANNELS } from './ports.js';
 import { FEATURES, isFeature } from '../features.js';
 import { billPaymentNumber, ledgerYear, receivableNumber } from '../payments/numbering.js';
 import { planBillPayment, splitPlan } from '../bills/allocate.js';
@@ -416,6 +435,7 @@ import { postingFor } from '../bills/posting.js';
 import { billOutstanding, billStatusFor, changesPaidMoney } from '../bills/state.js';
 import { creditLeft, creditStatusFor, leavesReview, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
 import type { CustomerPayMethodsRepository, PayMethodKind, PayMethodRecord, PayMethodRepository, PayMethodSet } from './ports.js';
+import type { CollectionEndReason, CollectionPauseReason, CollectionPolicyRecord, CollectionPolicyRepository, CollectionSequenceRecord, CollectionSequenceRepository, CollectionSequenceState, CollectionStage, CollectionLevel, CollectionStageRule } from '../collections/records.js';
 import type { CustomerReminderLogRecord, CustomerReminderRepository, SavedItemNames, SavedItemRecord, SavedItemRepository, NotificationReminderKind, NotificationRepository, ReminderChannel } from './ports.js';
 
 /** MUT-2007: a stored saved item as the port reads it. */
@@ -424,8 +444,18 @@ function savedItemOf(r: { id: string; organizationId: string; names: unknown; na
 }
 
 /** MUT-2006: a stored reminder row as the port reads it. */
-function reminderLogOf(r: { id: string; organizationId: string; customerId: string; currency: string; receivableIds: string[]; channel: string; messageLanguage: string; remindedAt: Date; remindedByUserId: string | null }): CustomerReminderLogRecord {
-  return { id: r.id, organizationId: r.organizationId, customerId: r.customerId, currency: r.currency, receivableIds: r.receivableIds, channel: r.channel as ReminderChannel, messageLanguage: r.messageLanguage, remindedAt: r.remindedAt, remindedByUserId: r.remindedByUserId };
+function reminderLogOf(r: { id: string; organizationId: string; customerId: string; currency: string; receivableIds: string[]; channel: string; messageLanguage: string; remindedAt: Date; remindedByUserId: string | null; sequenceId: string | null; stage: string | null; registered: boolean | null }): CustomerReminderLogRecord {
+  return { id: r.id, organizationId: r.organizationId, customerId: r.customerId, currency: r.currency, receivableIds: r.receivableIds, channel: r.channel as ReminderChannel, messageLanguage: r.messageLanguage, remindedAt: r.remindedAt, remindedByUserId: r.remindedByUserId, sequenceId: r.sequenceId, stage: r.stage as CollectionStage | null, registered: r.registered };
+}
+
+/** MUT-2322: a stored collection policy as the port reads it. */
+function collectionPolicyOf(r: { organizationId: string; stages: Prisma.JsonValue; autoStart: boolean; minDaysBetweenSteps: number | null; caseMinDaysOverdue: number | null; caseMinAmount: Prisma.JsonValue; caseMinAttempts: number | null; defaultLevel: string | null; version: number; updatedAt: Date; updatedByUserId: string | null }): CollectionPolicyRecord {
+  return { organizationId: r.organizationId, stages: (r.stages as unknown as CollectionStageRule[] | null) ?? null, autoStart: r.autoStart, minDaysBetweenSteps: r.minDaysBetweenSteps, caseMinDaysOverdue: r.caseMinDaysOverdue, caseMinAmount: (r.caseMinAmount as Record<string, string> | null) ?? null, caseMinAttempts: r.caseMinAttempts, defaultLevel: r.defaultLevel as CollectionLevel | null, version: r.version, updatedAt: r.updatedAt, updatedByUserId: r.updatedByUserId };
+}
+
+/** MUT-2322: a stored collection sequence as the port reads it. */
+function collectionSequenceOf(r: { id: string; organizationId: string; customerId: string; currency: string; state: string; anchorOn: string; startedAt: Date; startedByUserId: string | null; pausedAt: Date | null; pauseReason: string | null; promisedOn: string | null; endedAt: Date | null; endReason: string | null; version: number; createdAt: Date; updatedAt: Date }): CollectionSequenceRecord {
+  return { ...r, state: r.state as CollectionSequenceState, pauseReason: r.pauseReason as CollectionPauseReason | null, endReason: r.endReason as CollectionEndReason | null };
 }
 import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditStatus, SupplierCreditTarget, SupplierCreditView } from './ports.js';
 import { COPY_REPLAY_MS } from '../issuing/copies.js';
@@ -510,7 +540,7 @@ function needsReceiptWhere(organizationIds: string | readonly string[], filter?:
   return Prisma.sql`e."organizationId" = ANY(${typeof organizationIds === 'string' ? [organizationIds] : [...organizationIds]}::uuid[])
     AND e."deletedAt" IS NULL
     AND e."receiptWaived" = false
-    AND e."approval" <> 'REJECTED'
+    AND e."approval" NOT IN ('REJECTED', 'TO_REVIEW')
     AND ${BUSINESS_PROFILE}
     AND ${NO_PROOF_RECEIPT}
     AND NOT EXISTS (SELECT 1 FROM "payslips" ps WHERE ps."expenseId" = e."id" AND ps."supersededAt" IS NULL AND ps."withdrawnAt" IS NULL)
@@ -524,7 +554,7 @@ function withoutReceiptWhere(organizationIds: readonly string[], filter?: Withou
   return Prisma.sql`e."organizationId" = ANY(${[...organizationIds]}::uuid[])
     AND e."deletedAt" IS NULL
     AND e."receiptWaived" = true
-    AND e."approval" <> 'REJECTED'
+    AND e."approval" NOT IN ('REJECTED', 'TO_REVIEW')
     AND ${BUSINESS_PROFILE}
     AND ${NO_PROOF_RECEIPT}
     ${filter?.from ? Prisma.sql`AND e."occurredOn" >= ${filter.from}` : Prisma.empty}
@@ -535,16 +565,21 @@ export class PrismaLedgerStore implements LedgerStore {
   /** MUT-731 (ADR-284): `starterPlan` is the server's STARTER_PLAN (BillingRepository.starterPlan). Absent = off. */
   constructor(
     private readonly prisma: PrismaClient,
-    options: { starterPlan?: boolean; pilotEnd?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean; onPlanLimitsError?: (error: unknown) => void } = {},
+    options: { starterPlan?: boolean; pilotEnd?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean; onPlanLimitsError?: (error: unknown) => void; posting?: PrismaPosting; postWrites?: PostingOptions } = {},
   ) {
     this.planLimitRows = cachedRows(async () => (await this.prisma.planLimitChange.findMany({ orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(toPlanLimitRow), options.onPlanLimitsError ? { onError: options.onPlanLimitsError } : {});
+    this.posting = options.posting ?? null;
+    if (options.postWrites) this.prisma = withPosting(prisma, options.postWrites);
     (this.billing as { starterPlan: boolean }).starterPlan = options.starterPlan === true;
     (this.billing as { pilotEnd: boolean }).pilotEnd = options.pilotEnd === true;
     (this.billing as { paidBusinessCaps: boolean }).paidBusinessCaps = options.paidBusinessCaps === true;
     (this.billing as { paidHardCaps: boolean }).paidHardCaps = options.paidHardCaps === true;
   }
 
-  static connect(databaseUrl: string, options: { starterPlan?: boolean; pilotEnd?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean; onPlanLimitsError?: (error: unknown) => void } = {}): PrismaLedgerStore {
+  /** MUT-1281: the ledger's posting rules, for `generalLedger.sync`; null posts nothing. `postWrites` (MUT-1282) makes every money write post. Both are GENERAL_LEDGER's. */
+  private readonly posting: PrismaPosting | null;
+
+  static connect(databaseUrl: string, options: { starterPlan?: boolean; pilotEnd?: boolean; paidBusinessCaps?: boolean; paidHardCaps?: boolean; onPlanLimitsError?: (error: unknown) => void; posting?: PrismaPosting; postWrites?: PostingOptions } = {}): PrismaLedgerStore {
     // ADR-091 (MUT-148): a minimal error never prints the query input into a log line or an error report.
     // MUTABA3A-API-4: a read is retried once when Postgres closed an idle connection (P1017).
     return new PrismaLedgerStore(withReadRetry(new PrismaClient({ datasources: { db: { url: databaseUrl } }, errorFormat: SENTRY_RULES.serverPrismaErrorFormat })), options);
@@ -601,15 +636,21 @@ export class PrismaLedgerStore implements LedgerStore {
           await lockOrganization(tx, id);
           // MUT-373: its creator, or a co-owner — whose branch demands an owned BUSINESS profile (outside voice OV2), so an
           // OWNER-role member of an operator firm never matches, and the D1 stamp below only ever runs for the creator.
-          const current = await tx.organization.findFirst({ where: { id, OR: [ownedBy(ownerUserId), coOwnedBy(ownerUserId)] } });
+          // MUT-2301: a Malafat firm's Partner (an OWNER member of a firm with `memberSyncAt`) matches through `malafatFirmOwnedBy`; no stamp for them.
+          const current = await tx.organization.findFirst({ where: { id, OR: [ownedBy(ownerUserId), coOwnedBy(ownerUserId), malafatFirmOwnedBy(ownerUserId)] } });
           if (!current) return { kind: 'not_found' as const };
           if (current.version !== expectedVersion) return { kind: 'stale' as const, record: current };
-          const from = profileTypeOf(current);
+          // MUT-2301: a Malafat firm has no stored type, yet the server counts it as a business (`isBusinessProfile`).
+          const from = profileTypeOf(current) ?? (isBusinessProfile(current) ? 'BUSINESS' : null);
           const retype = patch.profileType !== undefined && patch.profileType !== from;
           // MUT-373 (OV3): under the same lock a co-owner grant takes, so a profile can't be retyped PERSONAL while shared.
           if (retype && patch.profileType === 'PERSONAL' && (await tx.membership.count({ where: { organizationId: id, role: 'OWNER' } })) > 1) {
             return { kind: 'co_owned' as const };
           }
+          // MUT-1280: the books keep the currency they opened in (under the lock opening them takes).
+          // MUT-1282: and they are a business's: a profile that keeps books stays one.
+          const locks = ledgerLock(current.defaultCurrency, patch, retype);
+          if (locks && (await tx.glBooks.findUnique({ where: { organizationId: id }, select: { organizationId: true } }))) return { kind: 'ledger_locked' as const, field: locks };
           // MUT-1296: refused before any write (the CHECK would refuse it anyway); a change to PERSONAL clears it.
           const elsewhere = issuesElsewhereWrite(current, patch.profileType ?? from, patch.issuesInvoicesElsewhere);
           if (elsewhere === 'refuse') return { kind: 'not_business' as const };
@@ -624,7 +665,7 @@ export class PrismaLedgerStore implements LedgerStore {
           const typeChange = retype ? await replaceCategories(tx, id, preset ?? [], at) : null;
           const data: Prisma.OrganizationUncheckedUpdateInput = { version: { increment: 1 } };
           // qa-reconcile D1: a MUT-120 profile the old revision wrote without an owner gets stamped on its first update.
-          if (current.ownerUserId === null) Object.assign(data, { ownerUserId, profileType: from });
+          if (current.ownerUserId === null && current.memberSyncAt === null) Object.assign(data, { ownerUserId, profileType: from });
           if (patch.name !== undefined) data.name = patch.name;
           if (patch.defaultCurrency !== undefined) data.defaultCurrency = patch.defaultCurrency;
           if (patch.profileType !== undefined) data.profileType = patch.profileType;
@@ -697,6 +738,8 @@ export class PrismaLedgerStore implements LedgerStore {
         this.prisma.$transaction(async (tx) => {
           // MUT-312: the UPDATE-strength lock waits for every expense write holding FOR SHARE, then holds new ones off.
           await lockOrganization(tx, id);
+          // MUT-1282: and the books' row, which every posting takes: none lands in the month after it closes.
+          await lockBooks(tx, id);
           const current = await tx.organization.findUnique({ where: { id }, select: { closedThroughMonth: true } });
           if (!current) return { kind: 'not_found' as const };
           if (current.closedThroughMonth !== expectedThrough) return { kind: 'moved' as const, closedThrough: current.closedThroughMonth };
@@ -716,9 +759,13 @@ export class PrismaLedgerStore implements LedgerStore {
       translate(() =>
         this.prisma.$transaction(async (tx) => {
           await lockOrganization(tx, id);
+          // MUT-1282: and the books' row, which every posting takes: none lands in the month after it closes.
+          await lockBooks(tx, id);
           const current = await tx.organization.findUnique({ where: { id }, select: { closedThroughMonth: true } });
           if (!current) return { kind: 'not_found' as const };
           if (current.closedThroughMonth !== month) return { kind: 'not_latest' as const, closedThrough: current.closedThroughMonth };
+          const year = Number(month.slice(0, 4));
+          if ((await tx.glFiscalYear.count({ where: { organizationId: id, year } })) > 0) return { kind: 'year_closed' as const, year };
           const organization = await tx.organization.update({ where: { id }, data: { closedThroughMonth: watermarkAfterReopen(month) } });
           await tx.auditEvent.createMany({ data: auditRows([closeAuditRow(id, 'period.reopened', audit, { month, reason })], at) });
           return { kind: 'reopened' as const, organization };
@@ -746,11 +793,13 @@ export class PrismaLedgerStore implements LedgerStore {
     create: (input) =>
       translate(() =>
         this.prisma.$transaction(async (tx) => {
-          const created = await insertPerson(tx, { ...input, status: 'ACTIVE', emailVerifiedAt: null, trialStartedAt: null });
+          const created = await insertPerson(tx, { ...input, status: 'ACTIVE', emailVerifiedAt: input.emailVerifiedAt ?? null, trialStartedAt: null });
           // MUT-235 review fix: the first setup link commits with the user, or neither does.
           if (input.setupLink) {
             await tx.accountSetupToken.create({ data: { userId: created.user.id, ...input.setupLink, createdAt: input.at } });
           }
+          // MUT-2375: what whoever opens the account recorded about marketing_email, with the account.
+          if (input.consentChange) await recordConsentChangeTx(tx, { userId: created.user.id, ...input.consentChange });
           return created;
         }),
       ),
@@ -927,6 +976,22 @@ export class PrismaLedgerStore implements LedgerStore {
         })),
         nextCursor: rows.length > limit && last ? { lastSignInAt: last.lastSignInAt, createdAt: last.createdAt, id: last.id } : null,
       };
+    },
+    // MUT-2266/2268 (ADR-703): the site page behind a sign-up; re-sanitized on read, so a hand-edited row never leaks free text.
+    siteAcquisitionOf: async (userId) => {
+      const row = await this.prisma.user.findUnique({ where: { id: userId }, select: { acquisition: true } });
+      return row ? sanitizeSiteAcquisition(row.acquisition) : null;
+    },
+    siteSignupsSince: async (since) => {
+      const rows = await this.prisma.user.findMany({
+        where: { createdAt: { gte: since }, acquisition: { not: Prisma.DbNull } },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: { id: true, acquisition: true, billingAccount: { select: { subscriptions: { where: { status: { in: [...PAYING_SUBSCRIPTION_STATUSES] } }, select: { id: true }, take: 1 } } } },
+      });
+      return rows.flatMap((row) => {
+        const acquisition = sanitizeSiteAcquisition(row.acquisition);
+        return acquisition ? [{ userId: row.id, acquisition, paying: (row.billingAccount?.subscriptions.length ?? 0) > 0 }] : [];
+      });
     },
     acceptTerms: (input) =>
       translate(() =>
@@ -1807,7 +1872,7 @@ export class PrismaLedgerStore implements LedgerStore {
       const out: VatSweepTarget[] = [];
       const batch = Math.max(limit, 50);
       let cursor = after;
-      const person = (u: { id: string; email: string; displayName: string; locale: string }): VatSweepPerson => ({ userId: u.id, email: u.email, displayName: u.displayName, locale: u.locale as UserLocale });
+      const person = (u: { id: string; email: string; displayName: string; locale: string; mailPrefs: unknown }): VatSweepPerson => ({ userId: u.id, email: u.email, displayName: u.displayName, mailPrefs: mailPrefsOf(u.mailPrefs), locale: u.locale as UserLocale });
       const live = { status: 'ACTIVE', passwordHash: { not: null }, closeRequestedAt: null } as const;
       while (out.length < limit) {
         const orgs = await this.prisma.organization.findMany({
@@ -1820,8 +1885,8 @@ export class PrismaLedgerStore implements LedgerStore {
             name: true,
             timezone: true,
             vatPeriodSetting: { select: { kind: true, setBy: true } },
-            memberships: { where: { role: 'OWNER', user: live }, select: { user: { select: { id: true, email: true, displayName: true, locale: true } } } },
-            accountantGrants: { where: { status: 'ACTIVE', accountantUserId: { not: null }, accountant: live }, select: { accountant: { select: { id: true, email: true, displayName: true, locale: true } } } },
+            memberships: { where: { role: 'OWNER', user: live }, select: { user: { select: { id: true, email: true, displayName: true, locale: true, mailPrefs: true } } } },
+            accountantGrants: { where: { status: 'ACTIVE', accountantUserId: { not: null }, accountant: live }, select: { accountant: { select: { id: true, email: true, displayName: true, locale: true, mailPrefs: true } } } },
           },
         });
         if (orgs.length === 0) break;
@@ -1963,6 +2028,18 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly reminders: ReminderRepository = {
     userPromptsOf: async (userId) => (await this.prisma.user.findUnique({ where: { id: userId }, select: { prompts: true } }))?.prompts ?? null,
     profilePromptsOf: async (organizationId) => (await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { prompts: true } }))?.prompts ?? null,
+    takeMarketingAsk: ({ userId, step, at, change }) =>
+      this.prisma.$transaction(async (tx) => {
+        const [locked] = await tx.$queryRaw<Array<{ prompts: unknown }>>`SELECT "prompts" FROM "users" WHERE "id" = ${userId}::uuid FOR NO KEY UPDATE`;
+        if (!locked) return null;
+        // The answer row too: a change from Settings or a mail's link racing this one is applied before or after, whole.
+        const [row] = await tx.$queryRaw<ConsentAnswer[]>`SELECT * FROM "consent_answers" WHERE "userId" = ${userId}::uuid AND "consentId" = ${MARKETING_EMAIL_ID} FOR UPDATE`;
+        const answer = row ? toConsentAnswer(row) : null;
+        const taken = takeMarketingAskStep(locked.prompts, answer, step, at);
+        if (taken.prompts) await tx.user.update({ where: { id: userId }, data: { prompts: taken.prompts as Prisma.InputJsonValue } });
+        const recorded = taken.record && (await recordConsentChangeTx(tx, { userId, ...change })).changed;
+        return { marketingEmail: recorded ? change.choice === 'yes' : answer?.choice === 'yes', counted: taken.counted, recorded, spent: taken.spent };
+      }),
     answerUserPrompt: ({ userId, key, policy, answer, at, approach }) =>
       this.prisma.$transaction(async (tx) => {
         const [locked] = await tx.$queryRaw<Array<{ prompts: unknown }>>`SELECT "prompts" FROM "users" WHERE "id" = ${userId}::uuid FOR NO KEY UPDATE`;
@@ -2043,8 +2120,14 @@ export class PrismaLedgerStore implements LedgerStore {
         this.prisma.taxAuthorityConnection.count({ where: { organizationId } }),
         this.prisma.oAuthGrant.count({ where: { userId, tenantId: null } }),
         this.prisma.issuedDocument.count({ where: { organizationId } }),
+        // MUT-2053: the features the weekly guide teaches that no tip offers.
+        this.prisma.expenseReceipt.count({ where: { organizationId, inboundEmailId: { not: null }, deletedAt: null } }),
+        this.prisma.customer.count({ where: { organizationId, walkInOf: null, id: { notIn: organizationIds.map(walkInSalesCustomerIdOf) } } }),
+        this.prisma.paymentAllocation.count({ where: { organizationId, releasedAt: null, payment: { origin: 'CAPTURE' } } }),
+        this.prisma.bill.count({ where: { organizationId, deletedAt: null } }),
+        this.prisma.conversion.count({ where: { organizationId, deletedAt: null } }),
       ]);
-      const [bindings, identities, otherMembers, coOwnerInvites, taxAuthorityConnections, agentGrants, issuedDocuments] = used as [number, number, number, number, number, number, number];
+      const [bindings, identities, otherMembers, coOwnerInvites, taxAuthorityConnections, agentGrants, issuedDocuments, emailReceipts, clients, payments, bills, conversions] = used as [number, number, number, number, number, number, number, number, number, number, number, number];
       return {
         phoneEntries: expPhone + payPhone,
         widgetEntries: expWidget + payWidget,
@@ -2057,6 +2140,11 @@ export class PrismaLedgerStore implements LedgerStore {
         taxAuthorityConnections,
         agentGrants,
         issuedDocuments,
+        emailReceipts,
+        clients,
+        payments,
+        bills,
+        conversions,
       };
     },
     unsortedCount: (userId) => this.prisma.inboxEntry.count({ where: { userId } }),
@@ -2128,6 +2216,8 @@ export class PrismaLedgerStore implements LedgerStore {
                 data: { id: t.id, userId: user.id, organizationId: null, tier: t.tier, reason: t.reason, expiresAt: t.expiresAt, grantedBy: 'accountant', createdAt: input.at, cohort: t.cohort, referredByUserId: t.referredByUserId, givenByUserId: input.accountantUserId },
               });
             }
+            // MUT-2375 (ADR-728): the marketing_email yes the accountant recorded, with the account.
+            if (input.consentChange) await recordConsentChangeTx(tx, { userId: user.id, ...input.consentChange });
             await tx.auditEvent.createMany({ data: auditRows(audit, input.at) });
             return { kind: 'created', user, personalOrganization, organization, grant };
           }),
@@ -2218,6 +2308,16 @@ export class PrismaLedgerStore implements LedgerStore {
         throw err;
       }
     },
+    recordConsent: ({ accountantUserId, customerUserId, change }) =>
+      this.prisma.$transaction(async (tx) => {
+        // The customer's row lock: their claim (the redeem updates this row) and this change are applied one after the other.
+        const [person] = await tx.$queryRaw<Array<{ passwordHash: string | null; provisionedByUserId: string | null }>>`SELECT "passwordHash", "provisionedByUserId" FROM "users" WHERE "id" = ${customerUserId}::uuid FOR NO KEY UPDATE`;
+        if (!person || person.provisionedByUserId !== accountantUserId) return { kind: 'not_found' as const };
+        if (!(await tx.accountantGrant.findFirst({ where: { accountantUserId, status: 'ACTIVE', organization: { ownerUserId: customerUserId } }, select: { id: true } }))) return { kind: 'not_found' as const };
+        if (person.passwordHash !== null) return { kind: 'claimed' as const };
+        const { answer, changed } = await recordConsentChangeTx(tx, { userId: customerUserId, ...change });
+        return { kind: 'recorded' as const, marketingEmail: deskMarketingEmail(answer, false), changed };
+      }),
     failClaimCode: async (tokenDigest) => {
       const rows = await this.prisma.$queryRaw<Array<{ claimCodeAttempts: number }>>`
         UPDATE "account_setup_tokens" SET "claimCodeAttempts" = "claimCodeAttempts" + 1
@@ -2286,7 +2386,8 @@ export class PrismaLedgerStore implements LedgerStore {
       });
       if (rows.length === 0) return [];
       const ids = rows.map((r) => r.id);
-      const [grants, links] = await Promise.all([
+      const [consents, grants, links] = await Promise.all([
+        this.prisma.consentAnswer.findMany({ where: { userId: { in: ids }, consentId: MARKETING_EMAIL_ID } }),
         this.prisma.accountantGrant.findMany({ where: { accountantUserId, status: 'ACTIVE', organization: { ownerUserId: { in: ids } } }, select: { createdAt: true, organization: { select: { id: true, name: true, ownerUserId: true } } }, orderBy: { createdAt: 'asc' } }),
         this.prisma.accountSetupToken.findMany({ where: { userId: { in: ids } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }),
       ]);
@@ -2303,6 +2404,7 @@ export class PrismaLedgerStore implements LedgerStore {
             locale: r.locale as UserLocale,
             provisionedAt: r.provisionedAt,
             claimed: r.passwordHash !== null,
+            marketingEmail: deskMarketingEmail(mapNullable(consents.find((a) => a.userId === r.id) ?? null, toConsentAnswer), r.passwordHash !== null),
             profile: org ? { id: org.id, name: org.name } : null,
             link: newest
               ? {
@@ -2754,7 +2856,8 @@ export class PrismaLedgerStore implements LedgerStore {
         preferencesOf(this.prisma, organizationId),
         this.prisma.$queryRaw<DuePaymentRow[]>`
           SELECT p."id", p."number", p."customerId", p."origin"::text AS "origin", p."status"::text AS "status", p."currency", p."amountMinor", p."receivedOn",
-                 p."notForInvoice", p."receiptNumber",
+                 p."notForInvoice", p."receiptNumber", p."privateSale", p."allocatedMinor",
+                 (SELECT c."name" FROM "customers" c WHERE c."id" = p."customerId") AS "customerName",
                  EXISTS (SELECT 1 FROM "external_invoices" x WHERE x."organizationId" = p."organizationId" AND x."entryKind" = 'RECEIVED' AND x."entryId" = p."id" AND x."removedAt" IS NULL) AS "externalInvoice"
           FROM "payments" p
           WHERE p."organizationId" = ${organizationId}::uuid AND p."status" = 'POSTED' AND p."origin" <> 'ISSUED_DOCUMENT'
@@ -2767,7 +2870,8 @@ export class PrismaLedgerStore implements LedgerStore {
       const [allocations, shares] = await Promise.all([liveAllocationsOf(this.prisma, organizationId, payments.map((p) => p.id)), documentedSharesOf(this.prisma, organizationId, payments.map((p) => p.id))]);
       const reached = [...new Set([...allocations.values()].flat().map((a) => a.receivableId))];
       const receivables = await this.prisma.$queryRaw<DueReceivableRow[]>`
-        SELECT r."id", r."number", r."customerId", r."origin"::text AS "origin", r."currency", r."grossMinor", r."paidMinor", r."creditedMinor", r."postingDate", r."notForInvoice",
+        SELECT r."id", r."number", r."customerId", r."origin"::text AS "origin", r."currency", r."grossMinor", r."paidMinor", r."creditedMinor", r."postingDate", r."notForInvoice", r."writtenOffMinor", r."dueDate", r."title",
+               (SELECT c."name" FROM "customers" c WHERE c."id" = r."customerId") AS "customerName",
                (r."deletedAt" IS NOT NULL) AS "deleted",
                EXISTS (SELECT 1 FROM "issued_documents" d WHERE d."organizationId" = r."organizationId" AND d."receivableId" = r."id" AND d."docType" IN ('TAX_INVOICE', 'TAX_INVOICE_RECEIPT')) AS "documented",
                (SELECT d."id"::text FROM "issued_documents" d WHERE d."organizationId" = r."organizationId" AND d."receivableId" = r."id" AND d."docType" = 'TAX_INVOICE' ORDER BY d."issuedAt", d."id" LIMIT 1) AS "taxInvoiceId",
@@ -3084,7 +3188,7 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly periodPack: PeriodPackRepository = {
     estimate: async (organizationId, bounds, asOf) => {
       const days = { ...(bounds.occurredFrom !== undefined && { gte: bounds.occurredFrom }), lt: bounds.occurredBefore };
-      const expenseWhere = { organizationId, deletedAt: null, occurredOn: days, createdAt: { lte: asOf }, ...(bounds.expensesWithReceipt ? { receipts: { some: READY_RECEIPT } } : {}) };
+      const expenseWhere = { organizationId, deletedAt: null, approval: { not: 'TO_REVIEW' as const }, occurredOn: days, createdAt: { lte: asOf }, ...(bounds.expensesWithReceipt ? { receipts: { some: READY_RECEIPT } } : {}) };
       const [expenses, income, receipts] = await Promise.all([
         this.prisma.expense.count({ where: expenseWhere }),
         this.prisma.payment.count({ where: { organizationId, status: 'POSTED', receivedOn: days, createdAt: { lte: asOf } } }),
@@ -3554,7 +3658,7 @@ export class PrismaLedgerStore implements LedgerStore {
           let grant: OAuthGrantRecord | null = null;
           if (input.approve) {
             const row = await tx.oAuthGrant.create({
-              data: { userId: input.userId, clientId: request.clientId, redirectUri: request.redirectUri, scopes: request.scopes, resource: request.resource, tenantId: request.tenantId, createdAt: input.at, expiresAt: input.approve.grantExpiresAt },
+              data: { userId: input.userId, clientId: request.clientId, redirectUri: request.redirectUri, scopes: input.approve.scopes ?? request.scopes, resource: request.resource, tenantId: request.tenantId, createdAt: input.at, expiresAt: input.approve.grantExpiresAt },
             });
             await tx.oAuthCode.create({
               data: { codeDigest: input.approve.code.digest, grantId: row.id, codeChallenge: request.codeChallenge, redirectUri: request.redirectUri, resource: request.resource, createdAt: input.at, expiresAt: input.approve.code.expiresAt },
@@ -3987,7 +4091,9 @@ export class PrismaLedgerStore implements LedgerStore {
           // MUT-324: an operator reset after acceptance must still set the password, so an existing acceptance is kept.
           const accepted = await insertTermsAcceptance(tx, userId, input.terms, input.at);
           if (accepted && input.termsAudit.length > 0) await tx.auditEvent.createMany({ data: auditRows(input.termsAudit, input.at) });
-          return toUser(user);
+          // MUT-2377 (ADR-728): their own marketing answer, under the user's row lock taken above.
+          const consent = input.consentChange ? await recordConsentChangeTx(tx, { userId, ...input.consentChange }) : null;
+          return { ...toUser(user), ...(consent?.changed ? { consentChanged: true as const } : {}) };
         }),
       ),
     // MUT-366 (D12): issue and redeem of SIGNUP links serialise per address on a transaction-scoped advisory lock;
@@ -4015,6 +4121,10 @@ export class PrismaLedgerStore implements LedgerStore {
               partnerLinkId: input.partnerLinkId ?? inherited?.partnerLinkId ?? null,
               wantedPlan: input.wantedPlan?.plan ?? null,
               wantedPeriod: input.wantedPlan?.period ?? null,
+              // MUT-2266: never inherited, like the wanted plan.
+              acquisition: input.acquisition ? { ...input.acquisition } : Prisma.DbNull,
+              // MUT-2318: never inherited, like the wanted plan.
+              consent: input.consent ? { termsVersion: input.consent.termsVersion, marketingEmail: input.consent.marketingEmail } : Prisma.DbNull,
             },
           });
           return toSignupLink(row);
@@ -4050,6 +4160,8 @@ export class PrismaLedgerStore implements LedgerStore {
               passwordChosen: input.passwordChosen ?? true,
               signedUpVia: input.signedUpVia ?? null,
             });
+            // MUT-2266: the site page that brought the sign-up, with the account.
+            if (signup.acquisition) await tx.user.update({ where: { id: user.id }, data: { acquisition: { ...signup.acquisition } } });
             // MUT-367: a PENDING_REVIEW account waits on its review row, written with it.
             if (input.review) {
               await tx.signupReview.create({ data: { userId: user.id, domain: input.review.domain, classification: input.review.classification, reasons: input.review.reasons, createdAt: input.at } });
@@ -4058,6 +4170,8 @@ export class PrismaLedgerStore implements LedgerStore {
             if (input.terms) await insertTermsAcceptance(tx, user.id, input.terms, input.at);
             // MUT-580: the account's referral, with the account.
             if (input.referral) await insertReferralTx(tx, user.id, input.referral, input.at);
+            // MUT-2318 (ADR-724): the sign-up screen's marketing answer and its first history row, with the account.
+            if (input.consentChange) await recordConsentChangeTx(tx, { userId: user.id, ...input.consentChange });
             const audit = input.auditFor({ userId: user.id, personalOrganizationId: personalOrganization.id });
             if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(audit, input.at) });
             return { user, personalOrganization };
@@ -4303,8 +4417,9 @@ export class PrismaLedgerStore implements LedgerStore {
             else if (seat.malafatRole !== m.role) result.changed++;
             const row = await tx.externalIdentity.upsert({
               where: { provider_tenantId_subject: { provider: 'MALAFAT', tenantId, subject: m.subject } },
-              create: { provider: 'MALAFAT', tenantId, subject: m.subject, organizationId, email: m.email, malafatRole: m.role, createdAt: at, updatedAt: at },
-              update: { email: m.email, malafatRole: m.role, organizationId, removedAt: null, updatedAt: at },
+              create: { provider: 'MALAFAT', tenantId, subject: m.subject, organizationId, email: m.email, malafatRole: m.role, createdAt: at, updatedAt: at, ...heldMarketingColumns(m.marketingEmail) },
+              // MUT-2375: held for a pending seat only; absent leaves what is held.
+              update: { email: m.email, malafatRole: m.role, organizationId, removedAt: null, updatedAt: at, ...(seat?.userId ? {} : heldMarketingColumns(m.marketingEmail)) },
             });
             if (row.userId) {
               const role = membershipRoleOf(m.role);
@@ -4315,7 +4430,7 @@ export class PrismaLedgerStore implements LedgerStore {
           }
           for (const seat of existing.values()) {
             if (seat.removedAt || listed.has(seat.subject)) continue;
-            await tx.externalIdentity.update({ where: { id: seat.id }, data: { removedAt: at, updatedAt: at } });
+            await tx.externalIdentity.update({ where: { id: seat.id }, data: { removedAt: at, updatedAt: at, ...NO_HELD_MARKETING } });
             result.removed++;
             if (seat.userId) {
               await tx.membership.deleteMany({ where: { userId: seat.userId, organizationId } });
@@ -4336,7 +4451,7 @@ export class PrismaLedgerStore implements LedgerStore {
       translate(() =>
         this.prisma.$transaction(async (tx) => {
           // D7: the conditional update is the claim; a second first sign-in finds userId set and changes nothing.
-          const { count } = await tx.externalIdentity.updateMany({ where: { provider, tenantId, subject, userId: null, removedAt: null }, data: { userId, linkedAt: at, updatedAt: at } });
+          const { count } = await tx.externalIdentity.updateMany({ where: { provider, tenantId, subject, userId: null, removedAt: null }, data: { userId, linkedAt: at, updatedAt: at, ...NO_HELD_MARKETING } });
           const row = await tx.externalIdentity.findUnique({ where: { provider_tenantId_subject: { provider, tenantId, subject } } });
           if (count === 0 || !row) return { claimed: false, identity: mapNullable(row, toExternalIdentity) };
           // A link with no firm (the tenant isn't bound to MTB3A) makes no membership.
@@ -4354,7 +4469,7 @@ export class PrismaLedgerStore implements LedgerStore {
         let row;
         if (seat) {
           // The claim is conditional, so a second consent racing this one finds it linked and reads 'elsewhere' or 'linked'.
-          const { count } = await tx.externalIdentity.updateMany({ where: { id: seat.id, userId: null }, data: { userId: input.userId, linkedAt: input.at, updatedAt: input.at } });
+          const { count } = await tx.externalIdentity.updateMany({ where: { id: seat.id, userId: null }, data: { userId: input.userId, linkedAt: input.at, updatedAt: input.at, ...NO_HELD_MARKETING } });
           row = await tx.externalIdentity.findUniqueOrThrow({ where });
           if (count === 0) return row.userId === input.userId ? { kind: 'linked' as const, identity: toExternalIdentity(row) } : { kind: 'elsewhere' as const };
           if (row.organizationId && !row.removedAt) await upsertSeatMembershipInTx(tx, input.userId, row.organizationId, membershipRoleOf(row.malafatRole as MalafatRole), input.at);
@@ -4370,6 +4485,22 @@ export class PrismaLedgerStore implements LedgerStore {
         }
         if (input.audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(input.audit, input.at) });
         return { kind: 'linked' as const, identity: toExternalIdentity(row) };
+      }),
+  };
+
+  readonly barmajiyatIdentities: BarmajiyatIdentityRepository = {
+    findByUid: async (uid) => mapNullable(await this.prisma.barmajiyatIdentity.findUnique({ where: { uid } }), toBarmajiyatIdentity),
+    findByUser: async (userId) => mapNullable(await this.prisma.barmajiyatIdentity.findUnique({ where: { userId } }), toBarmajiyatIdentity),
+    link: async ({ uid, userId, proof, at, audit }) =>
+      this.prisma.$transaction(async (tx) => {
+        const byUid = await tx.barmajiyatIdentity.findUnique({ where: { uid } });
+        const byUser = await tx.barmajiyatIdentity.findUnique({ where: { userId } });
+        if (byUid && byUid.userId === userId) return { linked: true as const, identity: toBarmajiyatIdentity(byUid) };
+        if (byUid) return { linked: false as const, reason: 'UID_TAKEN' as const };
+        if (byUser) return { linked: false as const, reason: 'USER_LINKED' as const };
+        const row = await tx.barmajiyatIdentity.create({ data: { uid, userId, proof, linkedAt: at } });
+        await writeAudit(tx, audit, at);
+        return { linked: true as const, identity: toBarmajiyatIdentity(row) };
       }),
   };
 
@@ -4444,6 +4575,7 @@ export class PrismaLedgerStore implements LedgerStore {
       });
       return toPage(rows.map(toAuditEvent), page);
     },
+    countSince: (filter, since) => this.prisma.auditEvent.count({ where: { entityType: filter.entityType, entityId: filter.entityId, action: filter.action, createdAt: { gte: since } } }),
   };
 
   // MUT-992 (ADR-396): payroll's files share the table; `attachments` never reads or changes a payroll kind (API_FILE).
@@ -4675,7 +4807,7 @@ export class PrismaLedgerStore implements LedgerStore {
       const customer = await this.prisma.customer.findFirst({ where: { id: input.customerId, organizationId: input.organizationId, status: 'ACTIVE' }, select: { id: true } });
       if (!customer) return null;
       return this.prisma.$transaction(async (tx) => {
-        const row = await tx.customerReminderLog.create({ data: { organizationId: input.organizationId, customerId: input.customerId, currency: input.currency, receivableIds: [...input.receivableIds], channel: input.channel, messageLanguage: input.messageLanguage, remindedAt: input.at, remindedByUserId: input.userId } });
+        const row = await tx.customerReminderLog.create({ data: { organizationId: input.organizationId, customerId: input.customerId, currency: input.currency, receivableIds: [...input.receivableIds], channel: input.channel, messageLanguage: input.messageLanguage, remindedAt: input.at, remindedByUserId: input.userId, sequenceId: input.sequenceId ?? null, stage: input.stage ?? null, registered: input.registered ?? null, ...(input.prevLink ? { prevLinkState: { linkId: input.prevLink.linkId, payMethodIds: input.prevLink.payMethodIds, payDetailsUntil: input.prevLink.payDetailsUntil?.toISOString() ?? null, language: input.prevLink.language } } : {}) } });
         await tx.customerReminder.upsert({ where: { customerId: input.customerId }, create: { customerId: input.customerId, organizationId: input.organizationId, remindedAt: input.at, remindedByUserId: input.userId }, update: { remindedAt: input.at, remindedByUserId: input.userId } });
         return reminderLogOf(row);
       });
@@ -4685,19 +4817,33 @@ export class PrismaLedgerStore implements LedgerStore {
         const row = await tx.customerReminderLog.findFirst({ where: { id, organizationId, remindedByUserId: userId, undoneAt: null } });
         if (!row || at.getTime() - row.remindedAt.getTime() > windowMs) return false;
         await tx.customerReminderLog.update({ where: { id }, data: { undoneAt: at } });
+        // MUT-2275: the link goes back to what it said before this reminder (a revoked link stays revoked).
+        const prev = row.prevLinkState as { linkId: string; payMethodIds: string[] | null; payDetailsUntil: string | null; language: string } | null;
+        if (prev) await tx.statementLink.updateMany({ where: { id: prev.linkId, organizationId, revokedAt: null }, data: { payMethodIds: prev.payMethodIds ?? [], payDetailsUntil: prev.payDetailsUntil ? new Date(prev.payDetailsUntil) : null, language: prev.language } });
         const left = await tx.customerReminderLog.findFirst({ where: { organizationId, customerId: row.customerId, undoneAt: null }, orderBy: { remindedAt: 'desc' } });
         if (left) await tx.customerReminder.update({ where: { customerId: row.customerId }, data: { remindedAt: left.remindedAt, remindedByUserId: left.remindedByUserId ?? userId } });
         else await tx.customerReminder.deleteMany({ where: { customerId: row.customerId } });
         return true;
       }),
     history: async (organizationId, customerId, { currency, limit }) => {
-      const rows = await this.prisma.customerReminderLog.findMany({ where: { organizationId, customerId, undoneAt: null, ...(currency ? { currency } : {}) }, orderBy: { remindedAt: 'desc' }, take: limit });
+      const rows = await this.prisma.customerReminderLog.findMany({ where: { organizationId, customerId, undoneAt: null, channel: { in: [...SENT_REMINDER_CHANNELS] }, ...(currency ? { currency } : {}) }, orderBy: { remindedAt: 'desc' }, take: limit });
       return rows.map(reminderLogOf);
     },
     lastByCurrency: async (organizationId, customerId) => {
-      const rows = await this.prisma.customerReminderLog.findMany({ where: { organizationId, customerId, undoneAt: null }, orderBy: { remindedAt: 'desc' } });
+      const rows = await this.prisma.customerReminderLog.findMany({ where: { organizationId, customerId, undoneAt: null, channel: { in: [...SENT_REMINDER_CHANNELS] } }, orderBy: { remindedAt: 'desc' } });
       const out = new Map<string, CustomerReminderLogRecord>();
       for (const r of rows) if (!out.has(r.currency)) out.set(r.currency, reminderLogOf(r));
+      return out;
+    },
+    logOf: async (organizationId, customerId, currency) => {
+      const rows = await this.prisma.customerReminderLog.findMany({ where: { organizationId, customerId, currency, undoneAt: null }, orderBy: [{ remindedAt: 'asc' }, { id: 'asc' }] });
+      return rows.map(reminderLogOf);
+    },
+    stepsOf: async (organizationId, sequenceIds) => {
+      const out = new Map<string, CustomerReminderLogRecord[]>();
+      if (sequenceIds.length === 0) return out;
+      const rows = await this.prisma.customerReminderLog.findMany({ where: { organizationId, sequenceId: { in: [...new Set(sequenceIds)] }, undoneAt: null }, orderBy: [{ remindedAt: 'asc' }, { id: 'asc' }] });
+      for (const r of rows) out.set(r.sequenceId!, [...(out.get(r.sequenceId!) ?? []), reminderLogOf(r)]);
       return out;
     },
     markReminded: async ({ organizationId, customerId, userId, at }) => {
@@ -4710,6 +4856,99 @@ export class PrismaLedgerStore implements LedgerStore {
       if (customerIds.length === 0) return new Map();
       const rows = await this.prisma.customerReminder.findMany({ where: { organizationId, customerId: { in: [...customerIds] } }, select: { customerId: true, remindedAt: true } });
       return new Map(rows.map((r) => [r.customerId, r.remindedAt]));
+    },
+  };
+
+  /** MUT-2339: `collection_push_log`, the person's last push day. The update or the insert wins once per day. */
+  readonly collectionPushLog: CollectionPushLogRepository = {
+    claim: async (userId, day, at) => {
+      if ((await this.prisma.collectionPushLog.updateMany({ where: { userId, sentOn: { not: day } }, data: { sentOn: day, updatedAt: at } })).count > 0) return true;
+      return (await this.prisma.collectionPushLog.createMany({ data: [{ userId, sentOn: day, updatedAt: at }], skipDuplicates: true })).count > 0;
+    },
+  };
+
+  /** MUT-2341: `home_dismissals`, one row per profile, person and item. */
+  readonly homeDismissals: HomeDismissalRepository = {
+    listOf: (organizationId, userId) => this.prisma.homeDismissal.findMany({ where: { organizationId, userId }, select: { item: true, until: true } }),
+    put: async ({ organizationId, userId, item, until, at }) => {
+      await this.prisma.homeDismissal.upsert({ where: { organizationId_userId_item: { organizationId, userId, item } }, create: { organizationId, userId, item, until, updatedAt: at }, update: { until, updatedAt: at } });
+    },
+    remove: async (organizationId, userId, item) => (await this.prisma.homeDismissal.deleteMany({ where: { organizationId, userId, item } })).count > 0,
+  };
+
+  /** MUT-2322 (epic MUT-2321): `collection_policies`, one optional row per profile, versioned. */
+  readonly collectionPolicies: CollectionPolicyRepository = {
+    get: async (organizationId) => {
+      const row = await this.prisma.collectionPolicy.findUnique({ where: { organizationId } });
+      return row ? collectionPolicyOf(row) : null;
+    },
+    put: async ({ organizationId, expectedVersion, policy, userId, at }) => {
+      const org = await this.prisma.organization.findUnique({ where: { id: organizationId }, select: { id: true } });
+      if (!org) return { kind: 'not_found' as const };
+      const data = { stages: policy.stages === null ? Prisma.DbNull : (policy.stages as unknown as Prisma.InputJsonValue), autoStart: policy.autoStart, minDaysBetweenSteps: policy.minDaysBetweenSteps, caseMinDaysOverdue: policy.caseMinDaysOverdue, caseMinAmount: policy.caseMinAmount === null ? Prisma.DbNull : (policy.caseMinAmount as Prisma.InputJsonValue), caseMinAttempts: policy.caseMinAttempts, defaultLevel: policy.defaultLevel, version: expectedVersion + 1, updatedAt: at, updatedByUserId: userId };
+      if (expectedVersion === 1) {
+        // The first write: a row at version 2, unless one appeared meanwhile.
+        const created = await this.prisma.collectionPolicy.createMany({ data: [{ organizationId, ...data }], skipDuplicates: true });
+        if (created.count === 1) return { kind: 'updated' as const, record: collectionPolicyOf(await this.prisma.collectionPolicy.findUniqueOrThrow({ where: { organizationId } })) };
+      } else {
+        const { count } = await this.prisma.collectionPolicy.updateMany({ where: { organizationId, version: expectedVersion }, data });
+        if (count === 1) return { kind: 'updated' as const, record: collectionPolicyOf(await this.prisma.collectionPolicy.findUniqueOrThrow({ where: { organizationId } })) };
+      }
+      const current = await this.prisma.collectionPolicy.findUnique({ where: { organizationId } });
+      return { kind: 'stale' as const, record: current ? collectionPolicyOf(current) : { organizationId, ...policy, version: 1, updatedAt: at, updatedByUserId: null } };
+    },
+    autoStartProfiles: async () => (await this.prisma.collectionPolicy.findMany({ where: { autoStart: true }, select: { organizationId: true }, orderBy: { organizationId: 'asc' } })).map((r) => r.organizationId),
+  };
+
+  /** MUT-2322: `collection_sequences`; one open per customer and currency (a partial unique index). */
+  readonly collectionSequences: CollectionSequenceRepository = {
+    start: async ({ organizationId, customerId, currency, anchorOn, userId, at }) => {
+      const customer = await this.prisma.customer.findFirst({ where: { id: customerId, organizationId, status: 'ACTIVE' }, select: { id: true } });
+      if (!customer) return { kind: 'not_found' as const };
+      const open = () => this.prisma.collectionSequence.findFirst({ where: { organizationId, customerId, currency, state: { not: 'ENDED' } } });
+      const existing = await open();
+      if (existing) return { kind: 'exists' as const, record: collectionSequenceOf(existing) };
+      try {
+        const row = await this.prisma.collectionSequence.create({ data: { organizationId, customerId, currency, state: 'ACTIVE', anchorOn, startedAt: at, startedByUserId: userId, version: 1, createdAt: at, updatedAt: at } });
+        return { kind: 'created' as const, record: collectionSequenceOf(row) };
+      } catch (err) {
+        // Two starts at once: the partial unique index keeps one; the other reads it.
+        if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')) throw err;
+        const won = await open();
+        if (!won) throw err;
+        return { kind: 'exists' as const, record: collectionSequenceOf(won) };
+      }
+    },
+    get: async (organizationId, id) => {
+      const row = await this.prisma.collectionSequence.findFirst({ where: { id, organizationId } });
+      return row ? collectionSequenceOf(row) : null;
+    },
+    openOf: async (organizationId, customerId) =>
+      (await this.prisma.collectionSequence.findMany({ where: { organizationId, customerId, state: { not: 'ENDED' } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map(collectionSequenceOf),
+    latestOf: async (organizationId, customerId, currency) => {
+      const row = await this.prisma.collectionSequence.findFirst({ where: { organizationId, customerId, currency }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] });
+      return row ? collectionSequenceOf(row) : null;
+    },
+    update: async (organizationId, id, expectedVersion, patch, at) => {
+      const data: Prisma.CollectionSequenceUpdateManyMutationInput = { state: patch.state, version: { increment: 1 }, updatedAt: at };
+      if (patch.anchorOn !== undefined) data.anchorOn = patch.anchorOn;
+      if (patch.pausedAt !== undefined) data.pausedAt = patch.pausedAt;
+      if (patch.pauseReason !== undefined) data.pauseReason = patch.pauseReason;
+      if (patch.promisedOn !== undefined) data.promisedOn = patch.promisedOn;
+      if (patch.endedAt !== undefined) data.endedAt = patch.endedAt;
+      if (patch.endReason !== undefined) data.endReason = patch.endReason;
+      const { count } = await this.prisma.collectionSequence.updateMany({ where: { id, organizationId, version: expectedVersion }, data });
+      const row = await this.prisma.collectionSequence.findFirst({ where: { id, organizationId } });
+      if (!row) return { kind: 'not_found' as const };
+      return count === 1 ? { kind: 'updated' as const, record: collectionSequenceOf(row) } : { kind: 'stale' as const, record: collectionSequenceOf(row) };
+    },
+    list: async (organizationId, filter, page) => {
+      const rows = await this.prisma.collectionSequence.findMany({ where: { organizationId, state: { in: [...filter.states] }, ...cursorWhere(page) }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: page.limit + 1 });
+      return toPage(rows.map(collectionSequenceOf), page);
+    },
+    listOpen: async (page) => {
+      const rows = await this.prisma.collectionSequence.findMany({ where: { state: { not: 'ENDED' }, ...cursorWhere(page) }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: page.limit + 1 });
+      return toPage(rows.map(collectionSequenceOf), page);
     },
   };
 
@@ -4741,10 +4980,21 @@ export class PrismaLedgerStore implements LedgerStore {
 
   readonly customers: CustomerRepository = {
     create: (input, at, reference) => translate(() => this.prisma.$transaction((tx) => createCustomerTx(tx, input, at, reference))),
-    getById: (organizationId, id) => this.prisma.customer.findFirst({ where: { id, organizationId } }),
+    getById: (organizationId, id) => (isWalkInSalesCustomer(organizationId, id) ? Promise.resolve(null) : this.prisma.customer.findFirst({ where: { id, organizationId } })),
     findByTaxId: (organizationId, taxId) => this.prisma.customer.findFirst({ where: { organizationId, taxId, status: 'ACTIVE' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
-    findByName: (organizationId, name) => this.prisma.customer.findFirst({ where: { organizationId, name, status: 'ACTIVE' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
-    listRecent: (organizationId, limit) => this.prisma.customer.findMany({ where: { organizationId, status: 'ACTIVE' }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit }),
+    findByName: (organizationId, name) => this.prisma.customer.findFirst({ where: { organizationId, name, status: 'ACTIVE', id: { not: walkInSalesCustomerIdOf(organizationId) } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
+    listRecent: (organizationId, limit) => this.prisma.customer.findMany({ where: { organizationId, status: 'ACTIVE', id: { not: walkInSalesCustomerIdOf(organizationId) } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit }),
+    // One statement: the window count is the whole matching set, the row the first of it.
+    withoutTaxId: async (organizationId) => {
+      const [row] = await this.prisma.$queryRaw<{ id: string; count: bigint }[]>`
+        SELECT "id", count(*) OVER () AS "count" FROM "customers"
+        WHERE "organizationId" = ${organizationId}::uuid AND "status" = 'ACTIVE' AND "id" <> ${walkInSalesCustomerIdOf(organizationId)}::uuid AND ("taxId" IS NULL OR "taxId" = '')
+        ORDER BY "name", "id" LIMIT 1`;
+      return row ? { count: Number(row.count), first: { id: row.id } } : { count: 0, first: null };
+    },
+    collectionLevelOf: async (organizationId, id) => (await this.prisma.customer.findFirst({ where: { id, organizationId }, select: { collectionLevel: true } }))?.collectionLevel ?? null,
+    // Raw, so Prisma's @updatedAt handling leaves the customer's own `updatedAt` alone.
+    setCollectionLevel: async (organizationId, id, level) => (await this.prisma.$executeRaw`UPDATE "customers" SET "collectionLevel" = ${level} WHERE "id" = ${id}::uuid AND "organizationId" = ${organizationId}::uuid`) === 1,
     list: async (organizationId, filter, page) => {
       const ids = await this.entityIdsForExternal(organizationId, 'CUSTOMER', filter);
       if (ids !== null && ids.length === 0) return { items: [], nextCursor: null };
@@ -4753,7 +5003,8 @@ export class PrismaLedgerStore implements LedgerStore {
           organizationId,
           ...(filter.status ? { status: filter.status } : {}),
           ...(filter.q ? { name: { contains: filter.q, mode: 'insensitive' as const } } : {}),
-          ...(ids ? { id: { in: ids } } : {}),
+          // MUT-1177: the hidden walk-in client is in no list. Under AND, so neither filter replaces the other or the cursor's OR.
+          AND: [{ id: { not: walkInSalesCustomerIdOf(organizationId) } }, ...(ids ? [{ id: { in: ids } }] : [])],
           ...cursorWhere(page),
         },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -4774,12 +5025,14 @@ export class PrismaLedgerStore implements LedgerStore {
       if (patch.documentsPreference !== undefined) data.documentsPreference = patch.documentsPreference;
       if (patch.kind !== undefined) data.kind = patch.kind;
       if (patch.contactName !== undefined) data.contactName = patch.contactName;
+      if (isWalkInSalesCustomer(organizationId, id)) return { kind: 'not_found' };
       const { count } = await this.prisma.customer.updateMany({ where: { id, organizationId, version: expectedVersion }, data });
       const record = await this.prisma.customer.findFirst({ where: { id, organizationId } });
       if (!record) return { kind: 'not_found' };
       return count === 1 ? { kind: 'updated', record } : { kind: 'stale', record };
     },
     archive: async (organizationId, id, at) => {
+      if (isWalkInSalesCustomer(organizationId, id)) return null;
       await this.prisma.customer.updateMany({
         where: { id, organizationId, status: 'ACTIVE' },
         data: { status: 'ARCHIVED', archivedAt: at, version: { increment: 1 }, updatedAt: at },
@@ -4792,27 +5045,15 @@ export class PrismaLedgerStore implements LedgerStore {
     create: (input, at, reference, capacity) =>
       translate(() =>
         this.prisma.$transaction(async (tx) => {
-          // MUT-1456: Postgres keeps customerId and currency required until the projects_v2 data migration
-          // (branch feature/mut-1456-projects-full); the routes never ask for a project without them while PROJECTS_V2 is off.
-          const { customerId, currency } = input;
-          if (customerId === null || currency === null) throw new ProjectsV2SchemaMissing();
-          void capacity;
-          const customer = await tx.customer.findFirst({ where: { id: customerId, organizationId: input.organizationId }, select: { id: true } });
-          if (!customer) throw new ForeignKeyViolation('projects.customerId');
-          const row = await tx.project.create({
-            data: {
-              organizationId: input.organizationId,
-              customerId,
-              name: input.name,
-              currency,
-              ...(input.vatTreatment !== undefined ? { vatTreatment: input.vatTreatment } : {}),
-              startOn: input.startOn ?? null,
-              endOn: input.endOn ?? null,
-              notes: input.notes ?? null,
-              createdAt: at,
-              updatedAt: at,
-            },
-          });
+          if (input.customerId !== null) {
+            const customer = await tx.customer.findFirst({ where: { id: input.customerId, organizationId: input.organizationId }, select: { id: true } });
+            if (!customer) throw new ForeignKeyViolation('projects.customerId');
+          } else if (capacity) {
+            // MUT-1456: the org row lock serializes concurrent creates, so the count and the insert can't interleave past the cap.
+            await lockOrganization(tx, input.organizationId);
+            if ((await tx.project.count({ where: { organizationId: input.organizationId, customerId: null, archivedAt: null } })) >= capacity.noCustomerCap) throw new InsufficientCapacity(input.organizationId);
+          }
+          const row = await tx.project.create({ data: { ...input, createdAt: at, updatedAt: at } });
           if (reference) {
             await tx.externalReference.create({
               data: { organizationId: input.organizationId, entityType: 'PROJECT', entityId: row.id, ...reference, createdAt: at },
@@ -4843,7 +5084,6 @@ export class PrismaLedgerStore implements LedgerStore {
     update: async (organizationId, id, expectedVersion, patch, at): Promise<UpdateResult<ProjectRecord>> => {
       const data: Prisma.ProjectUpdateManyMutationInput = { version: { increment: 1 }, updatedAt: at };
       if (patch.name !== undefined) data.name = patch.name;
-      if (patch.currency === null) throw new ProjectsV2SchemaMissing();
       if (patch.currency !== undefined) data.currency = patch.currency;
       if (patch.vatTreatment !== undefined) data.vatTreatment = patch.vatTreatment;
       if (patch.startOn !== undefined) data.startOn = patch.startOn;
@@ -4863,10 +5103,8 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     countActiveByCustomer: (organizationId, customerId) => this.prisma.project.count({ where: { organizationId, customerId, status: 'ACTIVE' } }),
     hasPostedActivity: async (organizationId, id) => (await this.prisma.agreement.count({ where: { organizationId, projectId: id } })) > 0,
-    findActiveByName: async (organizationId, customerId, name, exceptId) =>
-      customerId === null
-        ? null
-        : this.prisma.project.findFirst({
+    findActiveByName: (organizationId, customerId, name, exceptId) =>
+      this.prisma.project.findFirst({
         where: { organizationId, customerId, archivedAt: null, name: { equals: name, mode: 'insensitive' }, ...(exceptId ? { id: { not: exceptId } } : {}) },
       }),
     unarchive: (organizationId, id, at, capacity) =>
@@ -4875,8 +5113,10 @@ export class PrismaLedgerStore implements LedgerStore {
           const project = await tx.project.findFirst({ where: { id, organizationId } });
           if (!project) return null;
           if (project.status === 'ACTIVE') return project;
-          // MUT-1456: every project has a customer until the projects_v2 data migration, so none counts toward the cap.
-          void capacity;
+          if (project.customerId === null) {
+            await lockOrganization(tx, organizationId);
+            if ((await tx.project.count({ where: { organizationId, customerId: null, archivedAt: null } })) >= capacity.noCustomerCap) return null;
+          }
           await tx.project.updateMany({ where: { id, organizationId, status: 'ARCHIVED' }, data: { status: 'ACTIVE', archivedAt: null, version: { increment: 1 }, updatedAt: at } });
           return tx.project.findFirst({ where: { id, organizationId } });
         }),
@@ -5103,6 +5343,7 @@ export class PrismaLedgerStore implements LedgerStore {
                 if (count !== 1) throw new StaleWrite();
               }
               const credits: CreditRecord[] = [];
+              if (input.credits.length > 0) await lockOpenPeriod(tx, organizationId, [input.credit.effectiveDate]);
               for (const c of input.credits) {
                 const r = await tx.receivable.findUniqueOrThrow({ where: { id: c.receivableId } });
                 if (r.status !== 'OPEN' || c.amountMinor > r.grossMinor - r.paidMinor - r.creditedMinor) throw new StaleWrite();
@@ -5213,6 +5454,7 @@ export class PrismaLedgerStore implements LedgerStore {
           let credit: CreditRecord | null = null;
           if (locked) {
             const r = await tx.receivable.findUniqueOrThrow({ where: { id: locked.id } });
+            await lockOpenPeriod(tx, organizationId, [input.credit.effectiveDate]);
             credit = await tx.receivableCredit.create({ data: { organizationId, receivableId: r.id, amountMinor: r.grossMinor, netMinor: r.netMinor, vatMinor: r.vatMinor, ...input.credit, createdAt: at } });
             await settleReceivable(tx, r.id, { creditedMinor: { increment: r.grossMinor } });
           }
@@ -5341,6 +5583,7 @@ export class PrismaLedgerStore implements LedgerStore {
       const exists = await this.prisma.receivable.findFirst({ where: { id: receivableId, organizationId, deletedAt: null }, select: { id: true } });
       if (!exists) return { kind: 'not_found' as const };
       return this.prisma.$transaction(async (tx) => {
+        await lockOpenPeriod(tx, organizationId, [input.date]);
         const locked = await lockReceivable(tx, receivableId);
         const held = await tx.receivable.findUniqueOrThrow({ where: { id: receivableId }, select: { writtenOffMinor: true } });
         const rest = locked.grossMinor - locked.paidMinor - locked.creditedMinor - held.writtenOffMinor;
@@ -5354,6 +5597,8 @@ export class PrismaLedgerStore implements LedgerStore {
       const exists = await this.prisma.receivable.findFirst({ where: { id: receivableId, organizationId, deletedAt: null }, select: { id: true } });
       if (!exists) return { kind: 'not_found' as const };
       return this.prisma.$transaction(async (tx) => {
+        const writtenOff = await tx.receivable.findUniqueOrThrow({ where: { id: receivableId }, select: { writtenOffOn: true } });
+        await lockOpenPeriod(tx, organizationId, [writtenOff.writtenOffOn]);
         await lockReceivable(tx, receivableId);
         const held = (await tx.receivable.findUniqueOrThrow({ where: { id: receivableId }, select: { writtenOffMinor: true } })).writtenOffMinor;
         if (held <= 0n) return { kind: 'not_written_off' as const };
@@ -5425,7 +5670,12 @@ export class PrismaLedgerStore implements LedgerStore {
     // landing in between would otherwise hide a row a POSTED payment is allocated to. Same shape as
     // payments.reverse re-asserting `status: 'POSTED'`. A refusal shows up as a row that comes back undeleted.
     softDeleteAdjustment: async (organizationId, id, at) => {
-      await this.prisma.receivable.updateMany({ where: { id, organizationId, deletedAt: null, paidMinor: 0n, creditedMinor: 0n, origin: { not: 'ISSUED_DOCUMENT' } }, data: { deletedAt: at } });
+      await this.prisma.$transaction(async (tx) => {
+        const row = await tx.receivable.findFirst({ where: { id, organizationId, deletedAt: null }, select: { postingDate: true } });
+        if (!row) return;
+        await lockOpenPeriod(tx, organizationId, [row.postingDate]);
+        await tx.receivable.updateMany({ where: { id, organizationId, deletedAt: null, paidMinor: 0n, creditedMinor: 0n, origin: { not: 'ISSUED_DOCUMENT' } }, data: { deletedAt: at } });
+      });
       return this.prisma.receivable.findFirst({ where: { id, organizationId } });
     },
     // One transaction (MUT-223 pre-landing review, write-race fix): the updated row stays locked until commit, so the re-read is exactly this
@@ -5433,6 +5683,8 @@ export class PrismaLedgerStore implements LedgerStore {
     redateAdjustment: (organizationId, id, userId, expectedVersion, postingDate, dueDate, anyMaker = false) =>
       this.prisma.$transaction(async (tx): Promise<UpdateResult<ReceivableRecord>> => {
         const owned = { id, organizationId, origin: 'ADJUSTMENT' as const, ...(anyMaker ? {} : { createdByUserId: userId }), deletedAt: null };
+        const before = await tx.receivable.findFirst({ where: owned, select: { postingDate: true } });
+        if (before) await lockOpenPeriod(tx, organizationId, [before.postingDate, postingDate]);
         const { count } = await tx.receivable.updateMany({ where: { ...owned, version: expectedVersion }, data: { postingDate, ...(dueDate ? { dueDate } : {}), version: { increment: 1 } } });
         if (count === 1) return { kind: 'updated', record: await tx.receivable.findUniqueOrThrow({ where: { id } }) };
         const record = await tx.receivable.findFirst({ where: owned });
@@ -5521,6 +5773,7 @@ export class PrismaLedgerStore implements LedgerStore {
       const exists = await this.prisma.payment.findFirst({ where: { id: paymentId, organizationId } });
       if (!exists) return null;
       return this.prisma.$transaction(async (tx) => {
+        await lockPaymentPeriodTx(tx, organizationId, paymentId);
         if (!(await markReversedTx(tx, paymentId, null, reason, null, at))) return { payment: await tx.payment.findUniqueOrThrow({ where: { id: paymentId } }), changed: false, allocationsUndone: 0 };
         await assertNoRefundTx(tx, paymentId);
         // MUT-456: read after markReversedTx locked the payment's row, so a concurrent allocate can't change the count.
@@ -5542,6 +5795,7 @@ export class PrismaLedgerStore implements LedgerStore {
       const input: CreatePaymentInput = { ...replacement, replacesPaymentId: paymentId };
       return this.paymentWrite(() =>
         this.prisma.$transaction(async (tx) => {
+          await lockPaymentPeriodTx(tx, organizationId, paymentId);
           if (!(await markReversedTx(tx, paymentId, expectedVersion, reason, reasonCode, at))) {
             const current = await tx.payment.findUniqueOrThrow({ where: { id: paymentId }, select: { status: true } });
             throw new StateConflict('payment', current.status === 'POSTED' ? 'PREVIEW_STALE' : 'PAYMENT_NOT_POSTED');
@@ -5596,9 +5850,10 @@ export class PrismaLedgerStore implements LedgerStore {
     undoCapture: async (organizationId, paymentId, userId, at) => {
       // One conditional write. allocate() holds FOR UPDATE on this row; whichever commits first wins, and Postgres
       // re-checks this WHERE against the row allocate() left behind, so an allocation is never silently undone.
-      const { count } = await this.prisma.payment.updateMany({
-        where: { id: paymentId, organizationId, origin: 'CAPTURE', createdByUserId: userId, status: 'POSTED', allocatedMinor: 0n },
-        data: { status: 'REVERSED', reversedAt: at, reversalReason: CAPTURE_UNDO_REASON, version: { increment: 1 }, updatedAt: at },
+      const { count } = await this.prisma.$transaction(async (tx) => {
+        const where = { id: paymentId, organizationId, origin: 'CAPTURE' as const, createdByUserId: userId, status: 'POSTED' as const, allocatedMinor: 0n };
+        if (await tx.payment.findFirst({ where, select: { id: true } })) await lockPaymentPeriodTx(tx, organizationId, paymentId);
+        return tx.payment.updateMany({ where, data: { status: 'REVERSED', reversedAt: at, reversalReason: CAPTURE_UNDO_REASON, version: { increment: 1 }, updatedAt: at } });
       });
       const payment = await this.prisma.payment.findFirst({ where: { id: paymentId, organizationId } });
       if (count === 1) return { result: 'reversed', payment };
@@ -5610,6 +5865,7 @@ export class PrismaLedgerStore implements LedgerStore {
     redateCapture: (organizationId, paymentId, userId, expectedVersion, receivedOn, at, anyMaker = false) =>
       this.prisma.$transaction(async (tx): Promise<UpdateResult<PaymentRecord>> => {
         const owned = { id: paymentId, organizationId, ...(anyMaker ? {} : { origin: 'CAPTURE' as const, createdByUserId: userId }), status: 'POSTED' as const };
+        if (await tx.payment.findFirst({ where: owned, select: { id: true } })) await lockPaymentPeriodTx(tx, organizationId, paymentId, receivedOn);
         const { count } = await tx.payment.updateMany({ where: { ...owned, version: expectedVersion }, data: { receivedOn, version: { increment: 1 }, updatedAt: at } });
         if (count === 1) return { kind: 'updated', record: await tx.payment.findUniqueOrThrow({ where: { id: paymentId } }) };
         const record = await tx.payment.findFirst({ where: owned });
@@ -5619,6 +5875,7 @@ export class PrismaLedgerStore implements LedgerStore {
       translate(() =>
         this.prisma.$transaction(async (tx): Promise<UpdateResult<PaymentRecord>> => {
           const owned = { id: paymentId, organizationId, ...(anyMaker ? {} : { origin: 'CAPTURE' as const, createdByUserId: userId }), status: 'POSTED' as const };
+          if (await tx.payment.findFirst({ where: owned, select: { id: true } })) await lockPaymentPeriodTx(tx, organizationId, paymentId);
           const { count } = await tx.payment.updateMany({ where: { ...owned, version: expectedVersion }, data: { paymentAccountId, version: { increment: 1 }, updatedAt: at } });
           if (count === 1) return { kind: 'updated', record: await tx.payment.findUniqueOrThrow({ where: { id: paymentId } }) };
           const record = await tx.payment.findFirst({ where: owned });
@@ -5627,14 +5884,20 @@ export class PrismaLedgerStore implements LedgerStore {
       ),
     linkCustomer: (organizationId, paymentId, expectedVersion, customerId, at) =>
       this.prisma.$transaction(async (tx): Promise<UpdateResult<PaymentRecord>> => {
-        const { count } = await tx.payment.updateMany({ where: { id: paymentId, organizationId, status: 'POSTED', customerId: null, allocatedMinor: 0n, version: expectedVersion }, data: { customerId, version: { increment: 1 }, updatedAt: at } });
+        await lockPaymentPeriodTx(tx, organizationId, paymentId);
+        // MUT-1956: a client chosen later ends a private sale.
+        const { count } = await tx.payment.updateMany({ where: { id: paymentId, organizationId, status: 'POSTED', customerId: null, allocatedMinor: 0n, version: expectedVersion }, data: { customerId, privateSale: false, version: { increment: 1 }, updatedAt: at } });
         const record = await tx.payment.findFirst({ where: { id: paymentId, organizationId } });
         if (!record) return { kind: 'not_found' };
         return count === 1 ? { kind: 'updated', record } : { kind: 'stale', record };
       }),
+    markPrivateSale: async (organizationId, paymentId, at) => {
+      await this.prisma.payment.updateMany({ where: { id: paymentId, organizationId, status: 'POSTED', customerId: null }, data: { privateSale: true, updatedAt: at } });
+    },
     // One transaction, so the record returned (and audited) is the one this write produced (MUT-481 review 3).
     setReceiptNumber: (organizationId, paymentId, expectedVersion, receiptNumber, at) =>
       this.prisma.$transaction(async (tx): Promise<UpdateResult<PaymentRecord>> => {
+        await lockPaymentPeriodTx(tx, organizationId, paymentId);
         const { count } = await tx.payment.updateMany({ where: { id: paymentId, organizationId, status: 'POSTED', version: expectedVersion }, data: { receiptNumber, version: { increment: 1 }, updatedAt: at } });
         // A miss re-reads without the status filter, so a reversed payment is told apart from a stale version (review R3).
         const record = await tx.payment.findFirst({ where: { id: paymentId, organizationId } });
@@ -5931,7 +6194,7 @@ export class PrismaLedgerStore implements LedgerStore {
         SELECT e."vendorId"::text AS "vendorId", v."canonicalName" AS "name", count(*)::int AS "expenseCount", max(e."occurredOn") AS "lastOccurredOn"
         FROM "expenses" e
         JOIN "vendors" v ON v."id" = e."vendorId"
-        WHERE e."organizationId" = ${organizationId}::uuid AND e."deletedAt" IS NULL AND e."vendorId" IS NOT NULL
+        WHERE e."organizationId" = ${organizationId}::uuid AND e."deletedAt" IS NULL AND e."vendorId" IS NOT NULL AND e."approval" <> 'TO_REVIEW'
           ${filter.createdByUserId ? Prisma.sql`AND e."createdByUserId" = ${filter.createdByUserId}::uuid` : Prisma.empty}
           ${filter.withReceipt ? Prisma.sql`AND EXISTS (SELECT 1 FROM "expense_receipts" r WHERE r."expenseId" = e."id" AND r."status" = 'READY' AND r."deletedAt" IS NULL)` : Prisma.empty}
           ${page.nameKey ? Prisma.sql`AND EXISTS (SELECT 1 FROM "vendor_names" n WHERE n."vendorId" = v."id" AND n."nameKey" LIKE ${`%${escapeLike(page.nameKey)}%`} ESCAPE '\\')` : Prisma.empty}
@@ -6651,6 +6914,7 @@ export class PrismaLedgerStore implements LedgerStore {
           const c = await lockChequeTx(tx, organizationId, id);
           if (!c || c.direction !== 'RECEIVED' || !c.paymentId) return { kind: 'not_found' };
           if (c.version !== expectedVersion || (c.state !== 'IN_HAND' && c.state !== 'DEPOSITED')) return { kind: 'stale', record: c };
+          await lockOpenPeriod(tx, organizationId, [stateOn]);
           const before = await tx.payment.findUniqueOrThrow({ where: { id: c.paymentId } });
           const unpaid = before.amountMinor - before.allocatedMinor;
           if (!(await markReversedTx(tx, before.id, null, CHEQUE_BOUNCED_REASON, CHEQUE_BOUNCED, at))) throw new StateConflict('payment', 'PAYMENT_NOT_POSTED');
@@ -6679,6 +6943,7 @@ export class PrismaLedgerStore implements LedgerStore {
           const c = await lockChequeTx(tx, organizationId, id);
           if (!c || c.direction !== 'RECEIVED' || !c.paymentId) return { kind: 'not_found' };
           if (c.version !== expectedVersion || c.state !== 'BOUNCED' || c.stateOn !== stateOn) return { kind: 'stale', record: c };
+          await lockOpenPeriod(tx, organizationId, [stateOn]);
           const [p] = await tx.$queryRaw<Array<{ status: string; reversalReasonCode: string | null }>>`SELECT "status", "reversalReasonCode" FROM "payments" WHERE "id" = ${c.paymentId}::uuid FOR UPDATE`;
           if (!p || p.status !== 'REVERSED' || p.reversalReasonCode !== CHEQUE_BOUNCED) throw new StateConflict('payment', 'PAYMENT_NOT_POSTED');
           const back = await tx.paymentAllocation.findMany({ where: { paymentId: c.paymentId, releasedAt: null } });
@@ -7300,6 +7565,20 @@ export class PrismaLedgerStore implements LedgerStore {
       if (count === 0 && record.filingStatus === 'FILED') return { kind: 'filed' };
       return count === 1 ? { kind: 'updated', record: toExpenseReceipt(record) } : { kind: 'stale', record: toExpenseReceipt(record) };
     },
+    setDraft: async (organizationId, id, expectedVersion, draft) => {
+      const existing = await this.prisma.expenseReceipt.findFirst({ where: { id, organizationId, deletedAt: null } });
+      if (!existing) return { kind: 'not_found' };
+      if (existing.filingStatus === 'FILED') return { kind: 'filed' };
+      const { count } = await this.prisma.expenseReceipt.updateMany({
+        where: { id, organizationId, deletedAt: null, filingStatus: 'TO_REVIEW', version: expectedVersion },
+        // Merged over what the guarded version read: a stale version updates nothing.
+        data: { draft: { ...toExpenseReceipt(existing).draft, ...draft } as Prisma.InputJsonValue, version: { increment: 1 } },
+      });
+      const record = await this.prisma.expenseReceipt.findFirst({ where: { id, organizationId, deletedAt: null } });
+      if (!record) return { kind: 'not_found' };
+      if (count === 0 && record.filingStatus === 'FILED') return { kind: 'filed' };
+      return count === 1 ? { kind: 'updated', record: toExpenseReceipt(record) } : { kind: 'stale', record: toExpenseReceipt(record) };
+    },
     setDocumentKind: async (organizationId, id, expectedVersion, kind) => {
       const existing = await this.prisma.expenseReceipt.findFirst({ where: { id, organizationId, deletedAt: null } });
       if (!existing) return { kind: 'not_found' };
@@ -7423,7 +7702,7 @@ export class PrismaLedgerStore implements LedgerStore {
         const { storageKey: previousStorageKey } = await tx.expenseReceipt.findUniqueOrThrow({ where: { id: params.receiptId }, select: { storageKey: true } });
         const { count } = await tx.expenseReceipt.updateMany({
           where: { id: params.receiptId, organizationId: params.organizationId, filingStatus: 'TO_REVIEW', status: 'READY', deletedAt: null },
-          data: { organizationId: params.targetOrganizationId, storageKey: params.storageKey, ...RESCAN_AFTER_COPY(), approved: Prisma.DbNull, approvedAt: null, approvedByUserId: null, version: { increment: 1 } },
+          data: { organizationId: params.targetOrganizationId, storageKey: params.storageKey, ...RESCAN_AFTER_COPY(), approved: Prisma.DbNull, approvedAt: null, approvedByUserId: null, draft: Prisma.DbNull, version: { increment: 1 } },
         });
         // The row is locked, so this can't happen short of a bug; throwing rolls the move back.
         if (count !== 1) throw new Error(`receipt ${params.receiptId} changed under its lock`);
@@ -7481,6 +7760,9 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly payroll = prismaPayroll(() => this.prisma);
   /** MUT-2012: business papers and their links. */
   readonly businessPapers = prismaBusinessPapers(() => this.prisma);
+  /** MUT-2323: collection files' decisions and their evidence. */
+  readonly collectionCases = prismaCollectionCases(() => this.prisma);
+  readonly caseEvidence = prismaCaseEvidence(() => this.prisma);
   /** MUT-2008: repeat schedules. */
   readonly repeatSchedules = prismaRepeatSchedules(() => this.prisma);
   /** MUT-1882 (ADR-543): the people directory, the same rows payroll's employees are. */
@@ -7522,12 +7804,17 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly taxIdentities = prismaTaxIdentities(() => this.prisma);
   /** MUT-1164: a business profile's accounting-export card map. */
   readonly accountingExport = prismaAccountingExport(() => this.prisma);
+  readonly generalLedger = prismaGeneralLedger(() => this.prisma, () => this.posting);
   /** MUT-1738 (ADR-513 d3): Malafat's step-up keys and spent assertion ids. */
   readonly stepUp = prismaStepUp(() => this.prisma, auditRows);
   /** MUT-1740 (ADR-513 d5): Malafat's brand packs. */
   readonly brandPacks = prismaBrandPacks(() => this.prisma);
   readonly businessBrand = prismaBusinessBrand(() => this.prisma, auditRows);
   readonly partnerEvents = prismaPartnerEvents(() => this.prisma);
+  readonly entitlements = prismaEntitlements(() => this.prisma);
+  readonly backgroundJobs = prismaBackgroundJobs(() => this.prisma);
+  readonly partnerDevices = prismaPartnerDevices(() => this.prisma);
+  readonly dayCloses = prismaDayCloses(() => this.prisma);
   /** MUT-1407 (ADR-474): accountants' client numbers, notes and numbering ranges. */
   readonly clientRecords = prismaClientRecords(() => this.prisma);
   readonly officeEntries = prismaOfficeEntries(() => this.prisma);
@@ -7539,6 +7826,8 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly momentProfiles = prismaMomentProfiles(() => this.prisma);
   /** MUT-1233: the monthly product-news issues. */
   readonly productNews = prismaProductNews(() => this.prisma);
+  /** MUT-2052 (ADR-745): the campaign mails' sends and clicks. */
+  readonly mailMeasurement = prismaMailMeasurement(() => this.prisma);
   readonly support = prismaSupport(() => this.prisma);
   readonly reviewDesk = prismaReviews(() => this.prisma);
   /** MUT-1151 (ADR-420): attack alerts, sign-in devices, failure windows, incidents. */
@@ -7629,11 +7918,11 @@ export class PrismaLedgerStore implements LedgerStore {
       await this.prisma.bankStatementRead.updateMany({ where: { id, organizationId, storageKey }, data: { storageKey: null } });
     },
     choices: async (readId) => (await this.prisma.bankStatementChoice.findMany({ where: { readId }, orderBy: { rowKey: 'asc' } })).map(toStatementChoice),
-    saveChoices: async (organizationId, readId, expectedVersion, changes, by, at) =>
+    saveChoices: async (organizationId, readId, expectedVersion, changes, by, at, agentOf) =>
       this.prisma.$transaction(async (tx) => {
         // The read's row is the lock: two devices saving at once are serialized, and the second sees the new version.
         await tx.$executeRaw`SELECT 1 FROM "bank_statement_reads" WHERE "id" = ${readId}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
-        const row = await tx.bankStatementRead.findFirst({ where: { id: readId, organizationId } });
+        const row = await tx.bankStatementRead.findFirst({ where: { id: readId, organizationId, ...statementOwnedBy(agentOf) } });
         if (!row) return { kind: 'not_found' as const };
         if (row.status !== 'DONE' && row.status !== 'REVIEW') return { kind: 'not_ready' as const, record: toStatementRead(row) };
         if (row.version !== expectedVersion) return { kind: 'stale' as const, record: toStatementRead(row) };
@@ -7678,7 +7967,7 @@ export class PrismaLedgerStore implements LedgerStore {
         // One upload at a time per profile and file, so the same file sent twice at once is one read.
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`bank_statement_read:${input.organizationId}:${input.fileSha256}`}))`;
         const live = await tx.bankStatementRead.findFirst({
-          where: { organizationId: input.organizationId, fileSha256: input.fileSha256, status: { not: 'FAILED' }, OR: [{ expiresAt: null }, { expiresAt: { gt: input.at } }] },
+          where: { organizationId: input.organizationId, fileSha256: input.fileSha256, ...statementOwnedBy(), status: { not: 'FAILED' }, OR: [{ expiresAt: null }, { expiresAt: { gt: input.at } }] },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         });
         if (live) return { kind: 'exists' as const, record: toStatementRead(live) };
@@ -7696,8 +7985,44 @@ export class PrismaLedgerStore implements LedgerStore {
           throw err;
         }
       }),
+    createAgentReview: async (input) =>
+      this.prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`agent_review:${input.userId}:${input.linesSha256}`}))`;
+        const live = await tx.bankStatementRead.findFirst({ where: { fileSha256: input.linesSha256, ...statementOwnedBy(input.userId), expiresAt: { gt: input.at } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] });
+        if (live) return { kind: 'exists' as const, record: toStatementRead(live) };
+        const row = await translate(() =>
+          tx.bankStatementRead.create({
+            data: {
+              id: input.id, organizationId: input.organizationId, uploadedByUserId: input.userId, source: 'agent', storageKey: null, fileSha256: input.linesSha256, mimeType: AGENT_REVIEW_MIME, sizeBytes: 0,
+              status: 'DONE', pagesTotal: 1, pagesDone: 1, result: input.result as unknown as Prisma.InputJsonValue, expiresAt: input.expiresAt, createdAt: input.at, updatedAt: input.at, ...summaryColumns(input.result),
+            },
+          }),
+        );
+        return { kind: 'created' as const, record: toStatementRead(row) };
+      }),
+    getAgentReview: async (userId, id) => {
+      const row = await this.prisma.bankStatementRead.findFirst({ where: { id, ...statementOwnedBy(userId) } });
+      return row ? toStatementRead(row) : null;
+    },
+    listAgentReviews: async (userId, at, limit) =>
+      (await this.prisma.bankStatementRead.findMany({ where: { ...statementOwnedBy(userId), status: { in: ['DONE', 'REVIEW'] }, expiresAt: { gt: at } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit })).map(toStatementRead),
+    markAgentReviewOpened: async (userId, id, at) => {
+      await this.prisma.bankStatementRead.updateMany({ where: { id, ...statementOwnedBy(userId), openedAt: null }, data: { openedAt: at } });
+    },
+    listAgentPushDue: async (createdBefore, at, limit) =>
+      (
+        await this.prisma.bankStatementRead.findMany({
+          where: { source: 'agent', status: { in: ['DONE', 'REVIEW'] }, openedAt: null, pushedAt: null, createdAt: { lte: createdBefore }, expiresAt: { gt: at }, uploadedByUserId: { not: null } },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          take: limit,
+        })
+      ).map(toStatementRead),
+    claimAgentPush: async (id, at) => (await this.prisma.bankStatementRead.updateMany({ where: { id, source: 'agent', openedAt: null, pushedAt: null }, data: { pushedAt: at } })).count === 1,
+    releaseAgentPush: async (id) => {
+      await this.prisma.bankStatementRead.updateMany({ where: { id, source: 'agent' }, data: { pushedAt: null } });
+    },
     get: async (organizationId, id) => {
-      const row = await this.prisma.bankStatementRead.findFirst({ where: { id, organizationId } });
+      const row = await this.prisma.bankStatementRead.findFirst({ where: { id, organizationId, ...statementOwnedBy() } });
       return row ? toStatementRead(row) : null;
     },
     claim: async (id, at, leaseMs) => {
@@ -7743,7 +8068,7 @@ export class PrismaLedgerStore implements LedgerStore {
       return count === 1 ? 'saved' : 'stale';
     },
     setPaymentAccount: async (organizationId, id, paymentAccountId, at) => {
-      const { count } = await translate(() => this.prisma.bankStatementRead.updateMany({ where: { id, organizationId }, data: { paymentAccountId, updatedAt: at } }));
+      const { count } = await translate(() => this.prisma.bankStatementRead.updateMany({ where: { id, organizationId, ...statementOwnedBy() }, data: { paymentAccountId, updatedAt: at } }));
       if (count === 0) return null;
       const row = await this.prisma.bankStatementRead.findFirst({ where: { id, organizationId } });
       return row ? toStatementRead(row) : null;
@@ -7760,20 +8085,20 @@ export class PrismaLedgerStore implements LedgerStore {
         })
       ).map(toStatementRead),
     listFor: async (organizationId, limit) =>
-      (await this.prisma.bankStatementRead.findMany({ where: { organizationId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit })).map(toStatementRead),
+      (await this.prisma.bankStatementRead.findMany({ where: { organizationId, ...statementOwnedBy() }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit })).map(toStatementRead),
     scheduleReads: async (organizationId) =>
       (
         await this.prisma.bankStatementRead.findMany({
-          where: { organizationId, paymentAccountId: { not: null }, status: { in: ['DONE', 'REVIEW', 'CONFIRMED'] } },
+          where: { organizationId, ...statementOwnedBy(), paymentAccountId: { not: null }, status: { in: ['DONE', 'REVIEW', 'CONFIRMED'] } },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           take: SCHEDULE_READS_LIMIT,
           select: { id: true, paymentAccountId: true, status: true, createdAt: true, periodTo: true },
         })
       ).map((r) => ({ id: r.id, paymentAccountId: r.paymentAccountId!, status: r.status as StatementScheduleReadRecord['status'], createdAt: r.createdAt, periodTo: r.periodTo ? r.periodTo.toISOString().slice(0, 10) : null })),
     listExpired: async (at, limit) =>
-      (await this.prisma.bankStatementRead.findMany({ where: { expiresAt: { lte: at }, status: { not: 'CONFIRMED' } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: limit })).map(toStatementRead),
-    remove: async (organizationId, id) => {
-      const row = await this.prisma.bankStatementRead.findFirst({ where: { id, organizationId } });
+      (await this.prisma.bankStatementRead.findMany({ where: { expiresAt: { lte: at }, OR: [{ status: { not: 'CONFIRMED' } }, { source: 'agent' }] }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: limit })).map(toStatementRead),
+    remove: async (organizationId, id, agentOf) => {
+      const row = await this.prisma.bankStatementRead.findFirst({ where: { id, organizationId, ...statementOwnedBy(agentOf) } });
       if (!row) return null;
       const { count } = await this.prisma.bankStatementRead.deleteMany({ where: { id, organizationId } });
       return count === 1 ? toStatementRead(row) : null;
@@ -7886,7 +8211,7 @@ export class PrismaLedgerStore implements LedgerStore {
         this.prisma.payment.count({ where: { organizationId, ...capturedPayment, createdAt: created, allocations: { none: { releasedAt: null } }, captureSource: { in: quick } } }),
         this.prisma.paymentAllocation.count({ where: { organizationId, releasedAt: null, createdAt: created, payment: capturedPayment } }),
         this.prisma.conversion.count({ where: { organizationId, deletedAt: null, createdAt: created } }),
-        this.prisma.bankStatementRead.count({ where: { organizationId, status: 'DONE', createdAt: created } }),
+        this.prisma.bankStatementRead.count({ where: { organizationId, ...statementOwnedBy(), status: 'DONE', createdAt: created } }),
         this.prisma.statementLink.count({ where: { organizationId, createdAt: created } }),
         this.prisma.shareLink.count({ where: { organizationId, createdAt: created } }),
       ]);
@@ -7907,6 +8232,8 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     hasLivePilot: async (userId, at) =>
       (await this.prisma.entitlementGrant.count({ where: { userId, cohort: { not: null }, tier: { not: 'ACCOUNTANT' }, revokedAt: null, expiresAt: { gt: at } }, take: 1 })) > 0,
+    pilotDocumentsAllowanceOf: async (userId, at) =>
+      (await this.prisma.entitlementGrant.aggregate({ _max: { documentsPerMonth: true }, where: { userId, cohort: { not: null }, revokedAt: null, expiresAt: { gt: at } } }))._max.documentsPerMonth,
     pilotWelcomeSeenOf: async (userId) => (await this.prisma.user.findUnique({ where: { id: userId }, select: { pilotWelcomeSeenAt: true } }))?.pilotWelcomeSeenAt ?? null,
     pilotDroppedSeenOf: async (userId) => (await this.prisma.user.findUnique({ where: { id: userId }, select: { pilotDroppedSeenAt: true } }))?.pilotDroppedSeenAt ?? null,
     markPilotDroppedSeen: async (userId, at, notBefore) => {
@@ -8082,6 +8409,13 @@ export class PrismaLedgerStore implements LedgerStore {
         return { grant, revoked: count > 0 };
       }),
     getGrant: (id) => this.prisma.entitlementGrant.findUnique({ where: { id } }),
+    setGrantAllowance: (id, documentsPerMonth, at, audit) =>
+      this.prisma.$transaction(async (tx) => {
+        const { count } = await tx.entitlementGrant.updateMany({ where: { id, revokedAt: null, cohort: { not: null } }, data: { documentsPerMonth } });
+        if (count === 0) return null;
+        if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(audit, at) });
+        return tx.entitlementGrant.findUnique({ where: { id } });
+      }),
     listGrants: ({ userId, organizationId, activeAt }) =>
       this.prisma.entitlementGrant.findMany({
         where: {
@@ -8315,6 +8649,8 @@ export class PrismaLedgerStore implements LedgerStore {
         // R19: the profiles they created, in id order (removeOwner's lock), so a co-owner leaving can't race the transfer.
         await tx.$queryRaw`SELECT id FROM organizations WHERE "ownerUserId" = ${userId}::uuid OR "personalOwnerUserId" = ${userId}::uuid ORDER BY id FOR NO KEY UPDATE`;
         const decision = await purgeDecisionIn(tx, userId);
+        // MUT-1281: the journal's triggers let only the purge delete or change its rows, and only in this transaction.
+        await tx.$executeRaw`SELECT set_config('app.gl_purge', 'on', true)`;
         // R18: never with other people's work in it; the transaction writes nothing.
         if (decision.blockedProfileIds.length > 0) throw new StateConflict('account', 'PROFILE_HAS_MEMBERS');
         // MUT-834: the handover's own writes (its audit is the purge's tombstone set, reason account_deleted).
@@ -8359,6 +8695,9 @@ export class PrismaLedgerStore implements LedgerStore {
         await tx.pushDevice.deleteMany({ where: { userId } });
         // MUT-1112: the person's consent answers (also ON DELETE CASCADE); the anonymous counters stay.
         await tx.consentAnswer.deleteMany({ where: { userId } });
+        await tx.consentEvent.deleteMany({ where: { userId } });
+        // MUT-2052: the campaign mails sent to the person; their clicks cascade (also ON DELETE CASCADE).
+        await tx.mailSend.deleteMany({ where: { userId } });
         // MUT-1002 (ADR-188): the daily check-in send log (also ON DELETE CASCADE).
         await tx.dailyCheckinSend.deleteMany({ where: { userId } });
         // MUT-1238 (security review M3): the person's support threads go, and so do the ones opened from their address
@@ -9097,8 +9436,9 @@ function liveClientGrantWhere(accountantUserId: string): Prisma.AccountantGrantW
  * its transaction (the org row before any expense or receipt row).
  */
 async function lockOpenPeriod(tx: Tx, organizationId: string, dates: ReadonlyArray<string | null | undefined>): Promise<void> {
-  const [plain] = await tx.$queryRaw<Array<{ ownerUserId: string | null; personalOwnerUserId: string | null; profileType: Organization['profileType']; memberSyncAt: Date | null; closedThroughMonth: string | null; ownerTeamAccess: boolean }>>`
+  const [plain] = await tx.$queryRaw<Array<{ ownerUserId: string | null; personalOwnerUserId: string | null; profileType: Organization['profileType']; memberSyncAt: Date | null; closedThroughMonth: string | null; ownerTeamAccess: boolean; accountantServed: boolean }>>`
     SELECT o."ownerUserId", o."personalOwnerUserId", o."profileType", o."memberSyncAt", o."closedThroughMonth",
+      EXISTS (SELECT 1 FROM accountant_grants a WHERE a."organizationId" = o.id AND a.status = 'ACTIVE') AS "accountantServed",
       EXISTS (SELECT 1 FROM user_feature_grants g WHERE g."userId" = o."ownerUserId" AND g.feature = 'team_access' AND g."revokedAt" IS NULL) AS "ownerTeamAccess"
     FROM organizations o WHERE o.id = ${organizationId}::uuid`;
   if (!plain || !periodLockApplies(plain)) return;
@@ -9134,6 +9474,12 @@ async function handOverTx(tx: Tx, input: { organizationId: string; fromUserId: s
   return organization;
 }
 
+/** MUT-1452: a change to a posted Received is refused when its month, or the month it moves to, is closed. */
+async function lockPaymentPeriodTx(tx: Tx, organizationId: string, paymentId: string, movingTo?: string): Promise<void> {
+  const payment = await tx.payment.findFirst({ where: { id: paymentId, organizationId, status: 'POSTED' }, select: { receivedOn: true } });
+  if (payment) await lockOpenPeriod(tx, organizationId, [payment.receivedOn, movingTo]);
+}
+
 /** MUT-800: the close check for a write that already holds the organization row (`lockOrganization`): a plain read is enough. */
 async function assertOpenUnderOrgLock(tx: Tx, organizationId: string, dates: ReadonlyArray<string | null | undefined>): Promise<void> {
   const [row] = await tx.$queryRaw<Array<{ closedThroughMonth: string | null }>>`SELECT "closedThroughMonth" FROM organizations WHERE id = ${organizationId}::uuid`;
@@ -9163,6 +9509,11 @@ export async function lockOrganization(tx: Tx, organizationId: string): Promise<
 /** A profile `userId` owns, an unstamped MUT-120 one included (qa-reconcile D1; `profileOwnerOf` in SQL). */
 function ownedBy(userId: string): Prisma.OrganizationWhereInput {
   return { OR: [{ ownerUserId: userId }, { ownerUserId: null, personalOwnerUserId: userId }] };
+}
+
+/** MUT-2301: a Malafat firm `userId` owns as its Partner (`ownsProfile`'s `isMalafatFirm` branch in SQL): an OWNER member of a firm Malafat syncs. */
+function malafatFirmOwnedBy(userId: string): Prisma.OrganizationWhereInput {
+  return { memberSyncAt: { not: null }, memberships: { some: { userId, role: 'OWNER' } } };
 }
 
 /** MUT-373: a profile `userId` co-owns — `canCoOwn` and an OWNER membership (`ownsProfile`'s second branch in SQL). */
@@ -9223,8 +9574,15 @@ function toMalafatSignIn(row: Prisma.MalafatSignInGetPayload<object>): MalafatSi
 }
 
 function toExternalIdentity(row: Prisma.ExternalIdentityGetPayload<object>): ExternalIdentityRecord {
-  return { ...row, malafatRole: row.malafatRole as MalafatRole };
+  const { marketingEmailOn: on, marketingEmailAskedAt: askedAt, marketingEmailBySubject: bySubject, ...seat } = row;
+  return { ...seat, malafatRole: seat.malafatRole as MalafatRole, marketingEmail: on !== null && askedAt && bySubject ? { on, askedAt, bySubject } : null };
 }
+
+/** MUT-2375: the held marketing choice of a pending Malafat seat; absent = the columns are left alone. */
+function heldMarketingColumns(held: HeldMarketingEmail | undefined) {
+  return held ? { marketingEmailOn: held.on, marketingEmailAskedAt: held.askedAt, marketingEmailBySubject: held.bySubject } : {};
+}
+const NO_HELD_MARKETING = { marketingEmailOn: null, marketingEmailAskedAt: null, marketingEmailBySubject: null } as const;
 
 function oauthTokenRows(grantId: string, tokens: readonly OAuthTokenInput[], at: Date): Prisma.OAuthTokenCreateManyInput[] {
   return tokens.map((t) => ({ id: t.id, tokenDigest: t.digest, grantId, kind: t.kind, createdAt: at, expiresAt: t.expiresAt }));
@@ -9276,13 +9634,15 @@ async function createGrantTx(tx: Prisma.TransactionClient, input: CreateGrantInp
   const cohort = input.cohort ?? null;
   const referredByUserId = input.referredByUserId ?? null;
   const givenByUserId = input.givenByUserId ?? null;
+  const documentsPerMonth = input.documentsPerMonth ?? null;
+  if (documentsPerMonth !== null && cohort === null) throw new StateConflict('entitlement_grant', 'ALLOWANCE_NEEDS_PILOT');
   // MUT-565: the Accountant plan is a person's.
   if (tier === 'ACCOUNTANT' && userId === null) throw new StateConflict('entitlement_grant', 'ACCOUNTANT_PERSON_ONLY');
   // MUT-752: the two pilot CHECKs; MUT-1352: the trial CHECK.
   if (cohort !== null && expiresAt === null) throw new StateConflict('entitlement_grant', 'PILOT_NEEDS_EXPIRY');
   if (referredByUserId !== null && cohort === null) throw new StateConflict('entitlement_grant', 'REFERRAL_NEEDS_PILOT');
   if (givenByUserId !== null && expiresAt === null) throw new StateConflict('entitlement_grant', 'TRIAL_NEEDS_EXPIRY');
-  const grant = await tx.entitlementGrant.create({ data: { id, userId, organizationId, tier, reason, expiresAt, grantedBy, createdAt: at, cohort, referredByUserId, givenByUserId } });
+  const grant = await tx.entitlementGrant.create({ data: { id, userId, organizationId, tier, reason, expiresAt, grantedBy, createdAt: at, cohort, referredByUserId, givenByUserId, documentsPerMonth } });
   if (input.audit.length > 0) await tx.auditEvent.createMany({ data: auditRows(input.audit, at) });
   return grant;
 }
@@ -9369,6 +9729,7 @@ export function toExpenseReceipt(row: Prisma.ExpenseReceiptGetPayload<object>): 
     documentKindSource: row.documentKindSource as ReceiptDocumentKindSource | null,
     suggested: row.suggested as unknown as ReceiptSuggestion | null,
     approved: row.approved as unknown as ApprovedReceiptFields | null,
+    draft: row.draft as unknown as ReceiptDraft | null,
     readIdentifiers: row.readIdentifiers as unknown as ReadIdentifiers | null,
     aiRecheck: row.aiRecheck as unknown as AiRecheck | null,
   };
@@ -9391,7 +9752,7 @@ function toVendorName(row: Prisma.VendorNameGetPayload<object>): VendorNameRecor
 
 function createExpenseRow(tx: Tx | PrismaClient, input: CreateExpenseInput, at: Date): Promise<ExpenseRecord> {
   // MUT-2089: never an empty expense, whatever path writes it (a statement's money back may be negative).
-  assertExpenseRowWritable(input, { allowNegative: input.captureSource === STATEMENT_CAPTURE_SOURCE });
+  assertExpenseRowWritable(input, { allowNegative: input.captureSource === STATEMENT_CAPTURE_SOURCE || Boolean(input.statementConfirmId) });
   return translate(() => tx.expense.create({ data: { ...input, createdAt: at, updatedAt: at } }));
 }
 
@@ -9513,7 +9874,8 @@ function expenseWhere(f: ExpenseFilter): Prisma.ExpenseWhereInput {
     // MUT-305 (O7): a firm SUBMITTER's own rows.
     ...(f.createdByUserId ? { createdByUserId: f.createdByUserId } : {}),
     // MUT-307 (§5.2): money totals pass APPROVED; the To approve queue passes PENDING.
-    ...(f.approval ? { approval: f.approval } : {}),
+    // MUT-2236 (ADR-708): no state asked = every state but an agent's expense waiting To review, which only To review asks for.
+    ...(f.approval ? { approval: f.approval } : f.includeToReview ? {} : { approval: { not: 'TO_REVIEW' as const } }),
   };
 }
 
@@ -9808,6 +10170,7 @@ async function createCustomerTx(tx: Tx, input: CreateCustomerInput, at: Date, re
  * the receivable is a live one of the profile and not an issued document's (MUT-568).
  */
 async function creditTx(tx: Tx, organizationId: string, receivableId: string, input: CreditInput, at: Date): Promise<{ receivable: ReceivableRecord; credit: CreditRecord }> {
+  await lockOpenPeriod(tx, organizationId, [input.effectiveDate]);
   const r = await lockReceivable(tx, receivableId);
   if (r.status !== 'OPEN' || input.amountMinor > r.grossMinor - r.paidMinor - r.creditedMinor) throw new InsufficientCapacity(receivableId);
   const credit = await tx.receivableCredit.create({ data: { organizationId, receivableId, ...input, createdAt: at } });
@@ -9871,6 +10234,8 @@ async function settleReceivable(tx: Tx, receivableId: string, data: Prisma.Recei
  * increment with it, so numbers stay gap-free (as payment numbers do below).
  */
 async function nextReceivableNumberTx(tx: Tx, organizationId: string, postingDate: string): Promise<string> {
+  // MUT-1452: every new Owed takes its number here, so this is where one dated in a closed month is refused.
+  await lockOpenPeriod(tx, organizationId, [postingDate]);
   const year = ledgerYear(postingDate);
   const counter = await tx.receivableCounter.upsert({
     where: { organizationId_year: { organizationId, year } },
@@ -9903,6 +10268,8 @@ async function assertPaymentRefsTx(tx: Tx, input: CreatePaymentInput): Promise<v
  * out so `correct` takes it before the receivable locks, in the order `create` does.
  */
 async function nextPaymentNumberTx(tx: Tx, organizationId: string, receivedOn: string): Promise<string> {
+  // MUT-1452: every new Received takes its number here (corrections and document lines included).
+  await lockOpenPeriod(tx, organizationId, [receivedOn]);
   const year = Number(receivedOn.slice(0, 4));
   const counter = await tx.paymentCounter.upsert({
     where: { organizationId_year: { organizationId, year } },
@@ -9917,7 +10284,8 @@ async function insertPaymentTx(tx: Tx, input: CreatePaymentInput, number: string
   const { allocations: requested, cheque, ...rest } = input;
   const payment = await tx.payment.create({ data: { ...rest, number, allocatedMinor: 0n, status: 'POSTED', createdAt: at, updatedAt: at } });
   // MUT-1443: its cheque, in the same transaction.
-  if (cheque) await insertChequeTx(tx, { organizationId: payment.organizationId, direction: 'RECEIVED', owner: { paymentId: payment.id }, amountMinor: payment.amountMinor, currency: payment.currency, createdByUserId: payment.createdByUserId }, cheque, at);
+  // MUT-1322: a cheque is for the money handed over, never the part withheld at source.
+  if (cheque) await insertChequeTx(tx, { organizationId: payment.organizationId, direction: 'RECEIVED', owner: { paymentId: payment.id }, amountMinor: payment.amountMinor - payment.withheldMinor, currency: payment.currency, createdByUserId: payment.createdByUserId }, cheque, at);
   const allocations = await applyAllocations(tx, payment, requested, at, allowDocumentOwned);
   const fresh = await tx.payment.findUniqueOrThrow({ where: { id: payment.id } });
   return { payment: fresh, allocations };
@@ -10099,6 +10467,7 @@ async function correctAgreementTx(tx: Tx, organizationId: string, agreementId: s
     await releaseAllocationsTx(tx, input.releases);
   }
   // 7. The credits: each the remainder, with nothing paid left on it (D3), dated its own posting date (D5 B).
+  await lockOpenPeriod(tx, organizationId, input.credits.map((c) => c.effectiveDate));
   const credits: CreditRecord[] = [];
   for (const c of input.credits) {
     const r = await tx.receivable.findUniqueOrThrow({ where: { id: c.receivableId } });
@@ -10232,6 +10601,7 @@ function toApiKey(row: PrismaApiKey): ApiKeyRecord {
   return {
     id: row.id,
     organizationId: row.organizationId,
+    provider: row.provider,
     name: row.name,
     environment: row.environment,
     prefix: row.prefix,
@@ -10407,7 +10777,7 @@ function toPersonSetupLink(row: Prisma.AccountSetupTokenGetPayload<object>): Per
 
 function toSignupLink(row: Prisma.AccountSetupTokenGetPayload<object>): SignupLinkRecord {
   if (row.purpose !== 'SIGNUP' || row.email === null || row.locale === null) throw new Error(`account_setup_tokens ${row.id} is not a signup link`);
-  return { ...setupLinkFields(row), purpose: 'SIGNUP', userId: null, email: row.email, locale: row.locale as UserLocale, domainClass: row.domainClass, domainReasons: row.domainReasons ?? [], partnerLinkId: row.partnerLinkId, wantedPlan: wantedPlanOf(row) };
+  return { ...setupLinkFields(row), purpose: 'SIGNUP', userId: null, email: row.email, locale: row.locale as UserLocale, domainClass: row.domainClass, domainReasons: row.domainReasons ?? [], partnerLinkId: row.partnerLinkId, wantedPlan: wantedPlanOf(row), acquisition: sanitizeSiteAcquisition(row.acquisition), consent: signupConsentOf(row.consent) };
 }
 
 /** MUT-365: the CHECK keeps plan and period both set or both null, each from its list. */
@@ -10510,6 +10880,10 @@ function toMembership(row: Prisma.MembershipGetPayload<object>): MembershipRecor
   return { userId: row.userId, organizationId: row.organizationId, role: row.role, createdAt: row.createdAt };
 }
 
+function toBarmajiyatIdentity(row: { id: string; uid: string; userId: string; proof: string; linkedAt: Date }): BarmajiyatIdentityRecord {
+  return { id: row.id, uid: row.uid, userId: row.userId, proof: row.proof as IdentityProof, linkedAt: row.linkedAt };
+}
+
 function mapNullable<A, B>(value: A | null, fn: (a: A) => B): B | null {
   return value === null ? null : fn(value);
 }
@@ -10530,7 +10904,7 @@ function toPilotEndNotice(row: Prisma.PilotEndNoticeGetPayload<object>): PilotEn
 
 /** MUT-992 (ADR-396): the attachment kinds the API serves; payroll's kinds share the table and are never these. */
 // MUT-2012: business papers' files share the table too.
-const API_FILE = { kind: { notIn: [...PAYROLL_FILE_KINDS, 'BUSINESS_PAPER'] } } satisfies Prisma.AttachmentWhereInput;
+const API_FILE = { kind: { notIn: [...PAYROLL_FILE_KINDS, 'BUSINESS_PAPER', 'CASE_EVIDENCE'] } } satisfies Prisma.AttachmentWhereInput;
 
 type AttachmentRow = Omit<AttachmentRecord, 'kind'> & { kind: string; employeeId?: string | null };
 
@@ -10592,7 +10966,7 @@ function paymentLineData(documentId: string, organizationId: string, line: Issue
 }
 
 /** The rows as records, in the order given: their lines (chunked: a whole history can pass Postgres's bind-parameter limit in one IN list) and payment lines. */
-async function issuedRecordsOf(db: Pick<PrismaClient, 'issuedDocumentLine' | 'issuedDocumentPaymentLine'>, organizationId: string, rows: IssuedRow[]): Promise<IssuedDocumentRecord[]> {
+export async function issuedRecordsOf(db: Pick<PrismaClient, 'issuedDocumentLine' | 'issuedDocumentPaymentLine'>, organizationId: string, rows: IssuedRow[]): Promise<IssuedDocumentRecord[]> {
   const byDocument = new Map<string, IssuedLineRow[]>();
   for (let i = 0; i < rows.length; i += ISSUED_LINES_CHUNK) {
     const ids = rows.slice(i, i + ISSUED_LINES_CHUNK).map((r) => r.id);
@@ -10655,6 +11029,7 @@ function issuedRecord(row: IssuedRow, lines: IssuedLineRow[], paymentLines: Issu
     // MUT-667: the rates leave as canonical 8-decimal strings, never Decimal objects.
     fxRate: row.fxRate === null ? null : row.fxRate.toFixed(8),
     fxRateProposed: row.fxRateProposed === null ? null : row.fxRateProposed.toFixed(8),
+    device: row.deviceId !== null && row.deviceNumber !== null && row.deviceName !== null ? { id: row.deviceId, number: row.deviceNumber, name: row.deviceName } : null,
     lines: lines.map((l) => ({ index: l.index, description: l.description, kind: l.kind, quantityMilli: l.quantityMilli, unitPriceMinor: l.unitPriceMinor, discountMinor: l.discountMinor, netMinor: l.netMinor, pricesIncludeVat: l.pricesIncludeVat, vatRateBasisPoints: l.vatRateBasisPoints, vatMinor: l.vatMinor, netBaseMinor: l.netBaseMinor, unit: l.unit })),
   };
 }
@@ -10984,8 +11359,8 @@ async function preferencesOf(db: PrismaReader, organizationId: string): Promise<
   return new Map(rows.map((c) => [c.id, c.documentsPreference]));
 }
 
-type DuePaymentRow = Omit<DuePaymentInput, 'origin' | 'status' | 'documented' | 'allocations'> & { origin: string; status: string };
-type DueReceivableRow = Omit<DueReceivableInput, 'origin'> & { origin: string };
+type DuePaymentRow = Omit<DueInputsRecord['payments'][number], 'origin' | 'status' | 'documented' | 'allocations'> & { origin: string; status: string };
+type DueReceivableRow = Omit<DueInputsRecord['receivables'][number], 'origin'> & { origin: string };
 
 /**
  * MUT-643 (D8): a payment a refund drew on can't be reversed or corrected. Asked after the payment row is written (so
@@ -11058,6 +11433,7 @@ async function releasePaidPartTx(tx: Tx, input: IssueDocumentInput, target: Cred
   }
   const choice = input.paidPart;
   if (!choice) throw new Error('a paid part carries its choice (creditNoteRefusal checks this first)');
+  if (choice.mode === 'REFUND') await lockOpenPeriod(tx, input.organizationId, [choice.refundedOn]);
   for (const [paymentId, releasedMinor] of given) {
     const delta = choice.mode === 'REFUND' ? 0n : releasedMinor;
     await tx.payment.update({ where: { id: paymentId }, data: { allocatedMinor: { decrement: delta }, version: { increment: 1 }, updatedAt: at } });
@@ -11156,7 +11532,11 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
     allocationNumber = outcome.number;
     allocationSource = outcome.source;
   }
-  const plan: LedgerPlan = linked ? { receivable: null, payments: [], credit: null } : ledgerPlan(input, number);
+  // MUT-1177: a walk-in 320 posts its money to the profile's hidden walk-in client (made on first use; `skipDuplicates`
+  // is ON CONFLICT DO NOTHING on its derived id, so two first sales make one row). The document names none.
+  const walkInId = input.walkIn && input.docType === 'TAX_INVOICE_RECEIPT' ? walkInSalesCustomerIdOf(organizationId) : null;
+  if (walkInId) await tx.customer.createMany({ data: [walkInSalesCustomer(organizationId, at)], skipDuplicates: true });
+  const plan: LedgerPlan = linked ? { receivable: null, payments: [], credit: null } : ledgerPlan(walkInId ? { ...input, customerId: walkInId } : input, number);
   const documentId = randomUUID();
   let receivableId: string | null = null;
   let paymentId: string | null = null;
@@ -11247,6 +11627,7 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
   if (plan.credit && credited) {
     // MUT-643 (D2, D3): what the credit reaches past what is still owed comes back off the newest allocations first.
     const { paidPartMinor } = splitCredit(credited.owed, plan.credit.amountMinor);
+    await lockOpenPeriod(tx, organizationId, [plan.credit.effectiveDate]);
     if (paidPartMinor > 0n) refundId = await releasePaidPartTx(tx, input, credited, paidPartMinor, documentId, at);
     const credit = await tx.receivableCredit.create({ data: { organizationId, receivableId: credited.owed.id, ...plan.credit, requestId: input.requestId, createdAt: at } });
     await settleReceivable(tx, credited.owed.id, { creditedMinor: { increment: plan.credit.amountMinor }, paidMinor: { decrement: paidPartMinor } });
@@ -11279,6 +11660,9 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
       // Review fix 5: a receipt keeps the invoice it pays.
       originalId: input.originalId ?? input.appliesToDocumentId,
       paymentDetails: input.payment ? ({ ...input.payment } as unknown as Prisma.InputJsonObject) : Prisma.DbNull,
+      // MUT-1322 (ADR-705): a 320/400's withholding (CHECK issued_documents_withheld_money_docs).
+      withheldMinor: input.withheldMinor ?? 0n,
+      withholdingRateBp: (input.withheldMinor ?? 0n) > 0n ? (input.withholdingRateBp ?? null) : null,
       allocationNumber,
       allocationSource,
       receivableId,
@@ -11301,6 +11685,10 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
       customerOrderRef: input.customerOrderRef ?? null,
       // MUT-2017: the iQR decision, made at issue (the row is INSERT-only).
       hasIqr: input.hasIqr === true,
+      // MUT-1176: the partner device, as it is named now (CHECK: all three or none).
+      deviceId: input.device?.id ?? null,
+      deviceNumber: input.device?.number ?? null,
+      deviceName: input.device?.name ?? null,
       // MUT-667 (ADR-544): the shekel equivalent, now or never (the row is INSERT-only).
       ...fxColumnsOf(composed, input.vatTreatment),
     },
@@ -11394,16 +11782,9 @@ function toClearance(row: { id: string; organizationId: string; documentId: stri
 
 /** MUT-1456: the list's `kind` as a where clause (memory.ts projectKindMatches). */
 function projectKindWhere(kind: ProjectListKind): Prisma.ProjectWhereInput {
-  // Until the projects_v2 data migration every row has a customer and a currency: no row has none.
-  return kind === 'no-customer' ? { id: { in: [] } } : {};
-}
-
-/** MUT-1456: a project with no customer or currency needs the projects_v2 schema, still on branch feature/mut-1456-projects-full. */
-export class ProjectsV2SchemaMissing extends Error {
-  constructor() {
-    super('A project with no customer or currency needs the projects_v2 data migration');
-    this.name = 'ProjectsV2SchemaMissing';
-  }
+  if (kind === 'all') return {};
+  if (kind === 'no-customer') return { customerId: null };
+  return { customerId: { not: null }, currency: { not: null } };
 }
 
 export async function translate<T>(op: () => Promise<T>): Promise<T> {
@@ -11595,7 +11976,15 @@ function toStatementRead(row: Prisma.BankStatementReadGetPayload<object>): BankS
     confirmId: row.confirmId,
     confirmedAt: row.confirmedAt,
     paymentAccountId: row.paymentAccountId,
+    source: row.source === 'agent' ? 'agent' : 'upload',
+    openedAt: row.openedAt,
+    pushedAt: row.pushedAt,
   };
+}
+
+/** MUT-1391: which reads a call may find: uploaded statements, or the agent reviews of one sender. The one privacy wall. */
+function statementOwnedBy(agentOf?: string | null) {
+  return agentOf === undefined ? { source: 'upload' } : { source: 'agent', uploadedByUserId: agentOf };
 }
 
 /** MUT-1495 (ADR-510 d5): the summary columns of a finished read (bank-statements/summary.ts). */
@@ -11643,15 +12032,16 @@ class StatementUndoTooLate extends Error {
 }
 
 /** MUT-1135: locks the read (two Confirms, a Confirm and an Undo, or a Confirm and a choice save queue here). */
-async function lockStatementRead(tx: Tx, organizationId: string, readId: string) {
+async function lockStatementRead(tx: Tx, organizationId: string, readId: string, agentOf?: string) {
   await tx.$executeRaw`SELECT 1 FROM "bank_statement_reads" WHERE "id" = ${readId}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
-  return tx.bankStatementRead.findFirst({ where: { id: readId, organizationId } });
+  return tx.bankStatementRead.findFirst({ where: { id: readId, organizationId, ...statementOwnedBy(agentOf) } });
 }
 
 /** MUT-1135 (ports.ts `bankStatementReads.confirm`). */
 async function confirmStatementTx(tx: Tx, input: ConfirmStatementInput): Promise<ConfirmStatementResult> {
   const { organizationId, readId, confirmId, userId, at } = input;
-  const row = await lockStatementRead(tx, organizationId, readId);
+  const captureSource = input.agentOf ? MCP_CAPTURE_SOURCE : STATEMENT_CAPTURE_SOURCE;
+  const row = await lockStatementRead(tx, organizationId, readId, input.agentOf);
   if (!row) return { kind: 'not_found' };
   if (row.status === 'CONFIRMED') {
     const confirm = row.confirmId ? await tx.bankStatementConfirm.findFirst({ where: { id: row.confirmId, organizationId } }) : null;
@@ -11659,7 +12049,8 @@ async function confirmStatementTx(tx: Tx, input: ConfirmStatementInput): Promise
   }
   if ((row.status !== 'DONE' && row.status !== 'REVIEW') || !row.result) return { kind: 'not_ready', record: toStatementRead(row) };
   if (row.version !== input.expectedVersion) return { kind: 'stale', record: toStatementRead(row) };
-  // MUT-1200 (D2, D11): an expense row dated in a closed month refuses the whole Confirm (nothing is written); income, links and skips are never locked.
+  // MUT-1200, MUT-1452: an expense or income row dated in a closed month refuses the whole Confirm (nothing is written); links and skips are never locked.
+  // The expense rows are checked here, in profile order; an income row where it takes its number.
   // MUT-1358: checked in each row's own profile, in id order.
   const datesByProfile = new Map<string, string[]>();
   for (const e of input.entries) if (e.kind === 'expense') datesByProfile.set(e.targetProfileId ?? organizationId, [...(datesByProfile.get(e.targetProfileId ?? organizationId) ?? []), e.expense.occurredOn]);
@@ -11677,7 +12068,7 @@ async function confirmStatementTx(tx: Tx, input: ConfirmStatementInput): Promise
       // MUT-1831: the receipt it approves, locked as an approval locks it (after the period lock); filed by an earlier row
       // of this Confirm, or by anything else since, it is gone and nothing is written.
       if (entry.receipt && (await lockToReviewReceipt(tx, target, entry.receipt.id))) throw new StatementLinkGone(entry.receipt.id);
-      const expense = await createExpenseRow(tx, { ...entry.expense, organizationId: target, createdByUserId: userId, captureSource: STATEMENT_CAPTURE_SOURCE, statementConfirmId: confirmId }, at);
+      const expense = await createExpenseRow(tx, { ...entry.expense, organizationId: target, createdByUserId: userId, captureSource, statementConfirmId: confirmId }, at);
       made.expenseIds.push(expense.id);
       made.profileOf![expense.id] = target;
       if (entry.receipt) {
@@ -11691,7 +12082,7 @@ async function confirmStatementTx(tx: Tx, input: ConfirmStatementInput): Promise
     } else if (entry.kind === 'income') {
       const { payment } = await createPaymentTx(
         tx,
-        { ...entry.income, organizationId: target, createdByUserId: userId, captureSource: STATEMENT_CAPTURE_SOURCE, statementConfirmId: confirmId, reference: null, receiptNumber: null, replacesPaymentId: null, origin: 'CAPTURE', allocations: [], clientRequestKey: null },
+        { ...entry.income, organizationId: target, createdByUserId: userId, captureSource, statementConfirmId: confirmId, reference: null, receiptNumber: null, replacesPaymentId: null, origin: 'CAPTURE', allocations: [], clientRequestKey: null },
         at,
       );
       made.paymentIds.push(payment.id);
@@ -11713,7 +12104,7 @@ async function confirmStatementTx(tx: Tx, input: ConfirmStatementInput): Promise
     data: keys.map((k) => ({ organizationId: k.organizationId, rowKeySha256: k.rowKeySha256, statementMonth: input.statementMonth, entryKind: k.entryKind, entryId: k.entryId, confirmedAt: at, confirmId })),
     skipDuplicates: true,
   });
-  const updated = await tx.bankStatementRead.update({ where: { id: readId }, data: { status: 'CONFIRMED', confirmId, confirmedAt: at, expiresAt: null, windows: [], version: { increment: 1 }, updatedAt: at } });
+  const updated = await tx.bankStatementRead.update({ where: { id: readId }, data: { status: 'CONFIRMED', confirmId, confirmedAt: at, expiresAt: input.agentOf ? new Date(at.getTime() + STATEMENT_RETENTION_MS) : null, windows: [], version: { increment: 1 }, updatedAt: at } });
   const events = input.audit(made);
   if (events.length > 0) await tx.auditEvent.createMany({ data: auditRows(events, at) });
   return { kind: 'confirmed', record: toStatementRead(updated), confirm: toStatementConfirm(confirm), made };
@@ -11723,7 +12114,7 @@ async function confirmStatementTx(tx: Tx, input: ConfirmStatementInput): Promise
 async function undoStatementConfirmTx(tx: Tx, input: UndoStatementConfirmInput): Promise<UndoStatementConfirmResult> {
   const { organizationId, readId, at } = input;
   await tx.$executeRawUnsafe(`SET LOCAL lock_timeout = '${RECEIPT_LOCK_TIMEOUT}'`);
-  const row = await lockStatementRead(tx, organizationId, readId);
+  const row = await lockStatementRead(tx, organizationId, readId, input.agentOf);
   if (!row) return { kind: 'not_found' };
   if (row.status !== 'CONFIRMED' || !row.confirmId) return { kind: 'not_confirmed', record: toStatementRead(row) };
   const confirmId = row.confirmId;
@@ -12026,7 +12417,7 @@ async function inboxCustomerTx(tx: Tx, organizationId: string, customer: InboxAp
       if (byTaxId) return { customerId: byTaxId.id, created: false };
     }
     if (!customer.name) throw inboxRefusal('CUSTOMER_REQUIRED_FOR_OWED');
-    const active = await tx.customer.findMany({ where: { organizationId, status: 'ACTIVE' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: CLIENT_NAME_SCAN_MAX, select: { id: true, name: true, taxId: true } });
+    const active = await tx.customer.findMany({ where: { organizationId, status: 'ACTIVE', id: { not: walkInSalesCustomerIdOf(organizationId) } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: CLIENT_NAME_SCAN_MAX, select: { id: true, name: true, taxId: true } });
     const named = clientByName(active, customer.name, customer.taxId);
     if (named) return { customerId: named, created: false };
     if (customer.findOnly) throw inboxRefusal('CUSTOMER_NOT_FOUND');

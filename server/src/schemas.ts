@@ -1,4 +1,7 @@
+import { LIMIT_MAX } from './billing/plan-limits.js';
 import { BUSINESS_TYPES, INCOME_TAX_TRACKS, PROFILE_ACTIVITIES, REGISTRATION_FIELDS } from './tax-identity/business-type.js';
+import { CARD_ACQUIRERS, CARD_DEAL_TYPES } from './repositories/ports.js';
+import { MARKETING_ASK_STEPS } from './prompts/marketing-email-ask.js';
 import { BACKING_ROLES, INCOME_AWAITING, INCOME_BACKING_STATES } from './income/amount-backing.js';
 import { BILL_BACKING_STATES, EXPENSE_AWAITING } from './expenses/backing.js';
 import { WithoutBucketCurrencySchema } from './routes/without-bucket.js';
@@ -8,12 +11,15 @@ import { OPT_OUT_MAILS } from './email/unsubscribe.js';
 import { NEWS_BODY_MAX, NEWS_SUBJECT_MAX } from './email/product-news.js';
 import { FEATURE_PROMPT_IDS } from './prompts/feature-catalog.js';
 import { readPhone } from './phone.js';
+import { BrandPageLayoutInputSchema } from './business-brand/page-layout.js';
 import { z } from '@hono/zod-openapi';
 import { PASSKEY_PROMPT_MAX_OFFERS } from './auth/passkey-prompt.js';
 import { CANCELLATION_COMMENT_MAX, CANCELLATION_REASONS } from './billing/retention.js';
 import { NEW_PASSWORD_POLICY, SETUP_LINK_POLICY, SETUP_TOKEN_PATTERN } from './auth/account-setup.js';
+import { COMMON_PASSWORD_REASON, isCommonPassword } from './auth/common-passwords.js';
 import { SHARE_LINK_PERIODS } from './share-links/period.js';
 import { SCOPES } from './auth/scopes.js';
+import { INTEGRATION_PROVIDERS } from './platform/partner-apps.js';
 import { TURNSTILE_TOKEN_MAX_LENGTH } from './auth/turnstile.js';
 import { normalizeEmail } from './auth/users.js';
 import { isPlainAddress } from './email/ports.js';
@@ -44,6 +50,7 @@ import { OPERATOR_LIST_DEFAULT_LIMIT, OPERATOR_LIST_MAX_LIMIT } from './operator
 import { CATEGORY_GROUP_KEYS } from './expenses/category-groups.js';
 import { TEMPLATE_KEYS } from './expenses/templates.js';
 import { GET_STARTED_STEP_IDS } from './get-started/steps.js';
+import { SITE_AI_SOURCES, SITE_CAMPAIGNS, SITE_FROM, SITE_LANGS, SITE_REF_KINDS, SITE_TOOLS } from './analytics/site-acquisition.js';
 
 /**
  * Wire schemas. These are the OpenAPI components; every route references
@@ -112,6 +119,9 @@ export const UpdateOrganizationRequestSchema = z
 
 export const OrganizationResponseSchema = z.object({ organization: AdminOrganizationSchema }).openapi('OrganizationResponse');
 
+/** MUT-1881, MUT-1750: the partner apps this core hosts (platform/partner-apps.ts). External references carry any provider (ProviderSchema); only Malafat has entities to link today. */
+export const IntegrationProviderSchema = z.enum(INTEGRATION_PROVIDERS).openapi('IntegrationProvider', { description: 'The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off).' });
+
 /** Never includes the secret or its hash. */
 export const ApiKeySummarySchema = z
   .object({
@@ -128,8 +138,9 @@ export const ApiKeySummarySchema = z
   })
   .openapi('ApiKeySummary');
 
-/** MUT-1881: the partner apps this core hosts. External references carry either provider (ProviderSchema); only Malafat has entities to link today. */
-export const IntegrationProviderSchema = z.enum(['MALAFAT', 'MTHOOL']).openapi('IntegrationProvider', { description: 'The partner app: MALAFAT, or MTHOOL (HR; since MUT-1881).' });
+/** MUT-1750: the key as the operator sees it, with the partner app it belongs to. The app's own answers keep ApiKeySummary. */
+export const AdminApiKeySummarySchema = ApiKeySummarySchema.extend({ provider: IntegrationProviderSchema }).openapi('AdminApiKeySummary');
+
 
 export const IntegrationSchema = z
   .object({
@@ -245,6 +256,7 @@ export const CreateOrganizationRequestSchema = z
 export const CreateApiKeyRequestSchema = z
   .object({
     name: z.string().min(1).max(200),
+    provider: IntegrationProviderSchema.optional().openapi({ description: 'The partner app the key is for: name it. Left out = MALAFAT, as before 1.527.0-mut1750, and only then may the key also hold `people:*`. The key binds, reads and ends only this app’s connection, and holds only scopes of the app’s `apiKey` set (`x-partner-scopes`).' }),
     scopes: z.array(ScopeSchema).min(1),
     expiresAt: z.string().datetime().nullable().optional(),
   })
@@ -252,7 +264,7 @@ export const CreateApiKeyRequestSchema = z
 
 export const CreateApiKeyResponseSchema = z
   .object({
-    apiKey: ApiKeySummarySchema,
+    apiKey: AdminApiKeySummarySchema,
     /** Shown exactly once. The service cannot reproduce it. */
     secret: z.string(),
   })
@@ -265,7 +277,7 @@ export const RevokeApiKeyRequestSchema = z
 export const OrganizationDetailSchema = z
   .object({
     organization: AdminOrganizationSchema,
-    apiKeys: z.array(ApiKeySummarySchema),
+    apiKeys: z.array(AdminApiKeySummarySchema),
     integrations: z.array(IntegrationSchema),
     /** MUT-300: everyone with access, oldest membership first, with their firm role. Additive since 1.41.0-mut300. */
     members: z.array(OrganizationMemberSchema),
@@ -275,8 +287,9 @@ export const OrganizationDetailSchema = z
 export const AuditEventSchema = z
   .object({
     id: z.string().uuid(),
+    // MUT-1176: DEVICE, a partner app's paired device (actorId = the device id). Additive since 1.534.0-mut1176.
     // MUT-992/993: GUEST_LINK, an employee uploading through an upload link (actorId = the link id). Additive since 1.271.0-mut992.
-    actorType: z.enum(['API_KEY', 'ADMIN', 'SYSTEM', 'USER', 'GUEST_LINK']),
+    actorType: z.enum(['API_KEY', 'ADMIN', 'SYSTEM', 'USER', 'GUEST_LINK', 'DEVICE']),
     actorId: z.string().nullable(),
     action: z.string(),
     entityType: z.string(),
@@ -332,6 +345,8 @@ export const EntitlementGrantSchema = z
     referredByUserId: z.string().uuid().nullable(),
     /** MUT-1352 (ADR-469): the accountant who gave this trial at set-up; null otherwise. Additive since the MUT-1352 API version. */
     givenByUserId: z.string().uuid().nullable(),
+    /** MUT-1275: a pilot's monthly document cap when higher than the plan's; null = the plan's. Additive. */
+    documentsPerMonth: z.number().int().nullable(),
   })
   .openapi('EntitlementGrant');
 
@@ -361,10 +376,18 @@ export const CreateEntitlementGrantRequestSchema = z
     reason: z.string().trim().min(1).max(200),
     expiresAt: z.string().datetime().optional(),
     ...PilotGrantFields,
+    /** MUT-1275: only with `cohort`. */
+    documentsPerMonth: z.number().int().min(1).max(LIMIT_MAX).optional(),
   })
   .strict()
   .refine((b) => [b.userId, b.userEmail, b.organizationId].filter((v) => v !== undefined).length === 1, 'exactly one of userId, userEmail, organizationId')
   .openapi('CreateEntitlementGrantRequest');
+
+/** PATCH /admin/v1/billing/grants/{grantId} (MUT-1275): null returns the pilot to the plan's cap. */
+export const UpdateEntitlementGrantRequestSchema = z
+  .object({ documentsPerMonth: z.number().int().min(1).max(LIMIT_MAX).nullable() })
+  .strict()
+  .openapi('UpdateEntitlementGrantRequest');
 
 export const EntitlementGrantListSchema = z.object({ grants: z.array(EntitlementGrantSchema) }).openapi('EntitlementGrantList');
 export const RevokeEntitlementGrantResponseSchema = z
@@ -1396,12 +1419,50 @@ export const GetStartedSchema = z.object({ steps: z.array(GetStartedStepSchema),
 export const OfferMailSchema = z.object({ on: z.boolean() }).openapi('OfferMail');
 /** ADR-279: a mail client's one-click unsubscribe (RFC 8058): which mail, and the person's mail-off token, in the URL. */
 export const UnsubscribeQuerySchema = z.object({ mail: z.enum(OPT_OUT_MAILS), token: z.string().min(1).max(200) }).openapi('UnsubscribeQuery');
-const MailCategoryEnum = z.enum(['accountantNotices', 'periodNotices', 'dailyCheckin', 'pilotEnd', 'productNews', 'documentNotices']).openapi({ description: 'MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005.' });
-export const MailPrefsSchema = z.object({ accountantNotices: OfferMailSchema, periodNotices: OfferMailSchema, dailyCheckin: OfferMailSchema, pilotEnd: OfferMailSchema, productNews: OfferMailSchema, documentNotices: OfferMailSchema.optional().openapi({ description: 'MUT-2010: the documents notices (a quote accepted, a business paper expiring), mail and push. Since 1.477.0-mut2005.' }) }).openapi('MailPrefs');
+const MailCategoryEnum = z.enum(['accountantNotices', 'periodNotices', 'dailyCheckin', 'pilotEnd', 'productNews', 'documentNotices', 'weeklyGuide']).openapi({ description: 'MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053.' });
+export const MailPrefsSchema = z.object({ accountantNotices: OfferMailSchema, periodNotices: OfferMailSchema, dailyCheckin: OfferMailSchema, pilotEnd: OfferMailSchema, productNews: OfferMailSchema, documentNotices: OfferMailSchema.optional().openapi({ description: 'MUT-2010: the documents notices (a quote accepted, a business paper expiring), mail and push. Since 1.477.0-mut2005.' }), weeklyGuide: OfferMailSchema.nullable().optional().openapi({ description: 'MUT-2053: the weekly guide mail’s own switch; it reaches the person only while `productNews` (marketing email) is on too. Null = show no switch: the mail is off on this server, or never goes to this person (an accountant with no business of their own). Since 1.555.0-mut2053.' }) }).openapi('MailPrefs');
 export const MailPrefChangeSchema = z.object({ category: MailCategoryEnum, on: z.boolean() }).strict().openapi('MailPrefChange');
 export const MailCategoryOffRequestSchema = z.object({ token: z.string().min(1).max(200), category: MailCategoryEnum, on: z.boolean() }).strict().openapi('MailCategoryOffRequest');
-export const MailCategoryStateSchema = z.object({ category: MailCategoryEnum, on: z.boolean() }).openapi('MailCategoryState');
+export const MailCategoryStateSchema = z
+  .object({
+    category: MailCategoryEnum,
+    on: z.boolean(),
+    marketingEmail: OfferMailSchema.optional().openapi({ description: 'MUT-2053: only for `weeklyGuide` from a mail’s link: whether marketing email is on, so the page knows if “Stop all marketing mail” has anything to stop. Since 1.555.0-mut2053.' }),
+  })
+  .openapi('MailCategoryState');
+/** MUT-2053: the mail-off page's "Stop all marketing mail". */
+export const MarketingOffRequestSchema = z.object({ token: z.string().min(1).max(200) }).strict().openapi('MarketingOffRequest');
 export const UnsubscribedSchema = z.object({ unsubscribed: z.literal(true) }).openapi('Unsubscribed');
+
+/** MUT-2053 (ADR-745): one run of the weekly guide mail, in counts. */
+export const WeeklyGuideSummarySchema = z
+  .object({
+    week: z.string().openapi({ example: '2026-W52', description: 'The ISO week in Asia/Jerusalem' }),
+    dryRun: z.boolean(),
+    skipped: z.enum(['flag-off', 'order-not-approved', 'mailer-off']).nullable().openapi({ description: 'Why nobody is mailed; null when the mail is on' }),
+    checked: z.number().int().openapi({ description: 'Active accounts looked at' }),
+    due: z.number().int().openapi({ description: 'Mailed, or in a dry run would be' }),
+    sent: z.number().int(),
+    duplicate: z.number().int().openapi({ description: 'Already mailed this week by a run that stopped before recording it' }),
+    notSent: z.number().int().openapi({ description: 'Due but the mailer did not send it: capped, refused, suppressed or off' }),
+    failed: z.number().int(),
+    passedOver: z.number().int().openapi({ description: 'Not due; the operator’s run says why for each' }),
+    incomplete: z.boolean().openapi({ description: 'The time ran out, a mail cap was met or someone failed; the next run continues' }),
+  })
+  .openapi('WeeklyGuideSummary');
+export const WeeklyGuideRowSchema = z
+  .object({
+    userId: z.string().uuid(),
+    locale: z.enum(['en', 'ar', 'he']).openapi({ description: 'The language the mail is written in' }),
+    action: z.enum(['send', 'skip']),
+    skip: z
+      .enum(['closing', 'new-account', 'never-signed-in', 'no-consent', 'opted-out', 'not-an-owner', 'already-sent', 'recent-news', 'suppressed', 'nothing-left'])
+      .nullable(),
+    guideId: z.string().nullable(),
+    outcome: z.enum(['sent', 'duplicate', 'suppressed', 'refused', 'capped', 'disabled', 'failed']).nullable().openapi({ description: "The mailer's answer, or failed; null on a skip or a dry run" }),
+  })
+  .openapi('WeeklyGuideRow');
+export const WeeklyGuideRunSchema = z.object({ summary: WeeklyGuideSummarySchema, rows: z.array(WeeklyGuideRowSchema) }).openapi('WeeklyGuideRun');
 
 export const CardFailedMailRunSchema = z.object({ summary: CardFailedMailSummarySchema, rows: z.array(CardFailedMailRowSchema) }).openapi('CardFailedMailRun');
 
@@ -1479,6 +1540,8 @@ export const CreateUserRequestSchema = z
     timezone: z.string().min(1).refine(isValidTimezone, { message: 'must be an IANA timezone, e.g. Asia/Jerusalem' }).optional(),
     /** MUT-235: how long the setup link lasts; defaults to 72 hours. */
     setupLinkValidHours: z.number().int().min(SETUP_LINK_POLICY.minHours).max(SETUP_LINK_POLICY.maxHours).optional(),
+    /** MUT-2375 (ADR-728): true when the person told the operator they agree to marketing email. False or absent records nothing (off). */
+    marketingEmail: z.boolean().optional(),
   })
   .openapi('CreateUserRequest');
 
@@ -2060,6 +2123,10 @@ export const ConsentStateSchema = z
   })
   .openapi('ConsentState');
 
+/** MUT-2381 (ADR-724): one step of the marketing-email ask after sign-up. */
+export const MarketingEmailAskRequestSchema = z.object({ step: z.enum(MARKETING_ASK_STEPS) }).strict().openapi('MarketingEmailAskRequest');
+export const MarketingEmailAskResponseSchema = z.object({ marketingEmail: z.boolean().openapi({ description: 'Whether marketing email is on now' }) }).openapi('MarketingEmailAskResponse');
+
 export const ConsentListSchema = z.object({ consents: z.array(ConsentStateSchema) }).openapi('ConsentList');
 
 /** MUT-1112: a device-scope answer, taken in with no person kept: whether it was counted (a prompt answer is; Settings is not). */
@@ -2153,6 +2220,8 @@ export const MeSchema = z
       trialPrompt: TrialPromptSchema,
       /** MUT-370: whether to suggest adding a passkey; null on a server that offers no passkeys. Additive since 1.70.0-mut370. */
       passkeyPrompt: PasskeyPromptSchema.nullable(),
+      /** BAR-77: present only for a person with a Barmajiyat link on a server with the passkey service. `passkeys` null = unknown (the offer is hidden); `passkeyDoor` false = the service's kill switch is on. */
+      identity: z.object({ passkeys: z.number().int().min(0).nullable(), passkeyDoor: z.boolean() }).strict().optional(),
       /**
        * MUT-367 (D16): the account's status, for billing to read. Behind a session it is always ACTIVE: a
        * PENDING_REVIEW or DISABLED account can't sign in. Additive since 1.57.0-mut367.
@@ -2193,8 +2262,34 @@ export const MeSchema = z
     }),
     /** Firm profiles in membership order (oldest first), then profiles the caller created (oldest first), then their own personal profile last (MUT-120, MUT-182). */
     profiles: z.array(HostedProfileSchema),
-    /** MUT-182: how many profiles the caller owns (the personal one included) and how many they may. */
-    limits: z.object({ ownedProfiles: z.number().int().min(0), maxOwnedProfiles: z.number().int().min(1) }).openapi('ProfileLimits'),
+    /**
+     * BAR-69 (ADR-711, ux.md §3.2): businesses whose team the person is on in Barmajiyat Identity but where they hold no
+     * MTB3A role. Clients list them greyed, "No access in MTB3A", and never open them. Absent when there are none, and
+     * for a person not linked to Identity. Additive.
+     */
+    teamNoAccess: z
+      .array(z.object({ id: z.string(), name: z.string().nullable() }).openapi('TeamNoAccessProfile'))
+      .optional()
+      .openapi({ description: 'BAR-69: TEAM businesses the person is on without an MTB3A role; listed greyed, never opened. Absent when none.' }),
+    /**
+     * MUT-182: how many profiles the caller owns (the personal one included) and how many they may. BAR-76: where a plan
+     * caps the caller's businesses, `maxOwnedProfiles` is that plan's count plus the profiles that never count (the
+     * personal one, Malafat-covered businesses), and `businesses` says it as the portal writes it ("2 of 3 businesses").
+     */
+    limits: z
+      .object({
+        ownedProfiles: z.number().int().min(0),
+        maxOwnedProfiles: z.number().int().min(1),
+        businesses: z
+          .object({
+            owned: z.number().int().min(0).openapi({ description: 'The businesses the caller created that the plan counts: never a co-owned one, the personal profile or a Malafat-covered business. Past `cap` when the person already had more (kept, none added).' }),
+            cap: z.number().int().min(0).openapi({ description: 'The plan’s business count (PLAN_LIMITS.businesses).' }),
+            plan: z.string().openapi({ description: 'The plan whose count it is (starter, solo, business, firm).' }),
+          })
+          .optional()
+          .openapi({ description: 'BAR-76: present only where a plan caps the caller’s businesses (Starter; the paid plans with PAID_BUSINESS_CAPS on). Additive since 1.506.0-bar76.' }),
+      })
+      .openapi('ProfileLimits'),
     /**
      * MUT-280 (ADR-098): plain three-letter strings, not the Currency enum, so a client built against this spec
      * never rejects a code a newer server adds.
@@ -2321,6 +2416,12 @@ export const MeSchema = z
      * since 1.250.0-mut1112.
      */
     consents: z.array(ConsentStateSchema).optional(),
+    /**
+     * MUT-2381 (ADR-724): present only while the person is to be asked once more about marketing email: they left the box
+     * off on the self-service sign-up screen at most 7 days ago and were never asked again. A client shows the ask only
+     * inside the sign-up flow and reports to POST /v1/me/marketing-email-ask. Additive since 1.520.0-mut2381.
+     */
+    marketingEmailAsk: z.object({ due: z.literal(true) }).optional(),
     /**
      * MUT-1158: the person's own Claude switch: `on` = they may connect an agent now (AGENT_ACCESS_FOR_ALL or the operator's
      * grant, and not switched off in Settings). `features` names `agent_access` exactly when it is on. Absent under a
@@ -2531,7 +2632,9 @@ export const NewPasswordSchema = z
   .string()
   .min(NEW_PASSWORD_POLICY.minLength)
   .max(NEW_PASSWORD_POLICY.maxLength)
-  .openapi('NewPassword', { description: `${NEW_PASSWORD_POLICY.minLength} to ${NEW_PASSWORD_POLICY.maxLength} characters; no composition rules.` });
+  // MUT-2244: a password on the common-password list is refused (422 VALIDATION_FAILED, details.reason PASSWORD_COMMON); no composition rules.
+  .refine((password) => !isCommonPassword(password), { message: 'is a commonly used password', params: { reason: COMMON_PASSWORD_REASON } })
+  .openapi('NewPassword', { description: `${NEW_PASSWORD_POLICY.minLength} to ${NEW_PASSWORD_POLICY.maxLength} characters; no composition rules; a commonly used password (the breach lists' first guesses) is refused.` });
 
 const SetupTokenSchema = z.string().regex(SETUP_TOKEN_PATTERN, 'must be a setup-link token');
 
@@ -2556,6 +2659,48 @@ export const IssueSetupLinkResponseSchema = z
   .openapi('IssueSetupLinkResponse');
 
 export const SetupLinkCheckRequestSchema = z.object({ token: SetupTokenSchema }).openapi('SetupLinkCheckRequest');
+
+/**
+ * MUT-2266 (ADR-703): the site page that brought a sign-up, as the website's link handed it to the portal. Each value
+ * is a short string checked against its list by `sanitizeSiteAcquisition` (analytics/site-acquisition.ts): an unknown
+ * value is dropped (never stored, never a 422), unknown keys are stripped. Never a referrer, URL, path or free text.
+ */
+const acquisitionValue = z.string().max(64).optional();
+export const SiteAcquisitionInputSchema = z
+  .object({ from: acquisitionValue, tool: acquisitionValue, lang: acquisitionValue, ref_kind: acquisitionValue, ai_source: acquisitionValue, utm_campaign: acquisitionValue })
+  .openapi('SiteAcquisitionInput');
+
+/** MUT-2266: the stored shape (enums only), as the operator reads it. */
+export const SiteAcquisitionSchema = z
+  .object({
+    from: z.enum(SITE_FROM),
+    lang: z.enum(SITE_LANGS),
+    ref_kind: z.enum(SITE_REF_KINDS),
+    tool: z.enum(SITE_TOOLS).optional(),
+    ai_source: z.enum(SITE_AI_SOURCES).optional(),
+    utm_campaign: z.enum(SITE_CAMPAIGNS).optional(),
+  })
+  .openapi('SiteAcquisition');
+
+const SiteSignupBucketSchema = z.object({ value: z.string(), signups: z.number().int().min(0), documented: z.number().int().min(0), paying: z.number().int().min(0) }).openapi('SiteSignupBucket');
+
+/** MUT-2268: site-attributed sign-ups since a day, counts only (no id, name or address). */
+export const SiteSignupSummarySchema = z
+  .object({
+    since: z.string(),
+    signups: z.number().int().min(0),
+    documented: z.number().int().min(0),
+    paying: z.number().int().min(0),
+    by: z.object({ from: z.array(SiteSignupBucketSchema), tool: z.array(SiteSignupBucketSchema), lang: z.array(SiteSignupBucketSchema), ref_kind: z.array(SiteSignupBucketSchema), ai_source: z.array(SiteSignupBucketSchema) }),
+    pages: z.array(SiteSignupBucketSchema),
+    /** The weekly pulse line, e.g. "Site sign-ups this week: 3 (top: tool vat ar 2, chatgpt 1; first document 1, paying 0)". */
+    line: z.string(),
+  })
+  .openapi('SiteSignupSummary');
+
+export const SiteSignupSummaryQuerySchema = z.object({
+  since: z.string().optional().openapi({ param: { name: 'since', in: 'query' }, description: 'YYYY-MM-DD (UTC); accounts created on or after it. Default: 7 days ago.', example: '2026-12-14' }),
+});
 
 /** MUT-365: a paid plan and billing period a person chose before they had an account. */
 export const WantedPlanSchema = z
@@ -2583,6 +2728,12 @@ export const SetupLinkCheckResponseSchema = z
       claim: z.object({ accountantName: z.string().nullable(), businessName: z.string().nullable(), codeLocked: z.boolean() }).optional(),
       /** MUT-365: SIGNUP only: the plan chosen with the sign-up (null when none); absent on other links. Additive since 1.323.0-mut365. */
       wantedPlan: WantedPlanSchema.nullable().optional(),
+      /**
+       * MUT-2318 (ADR-724): SIGNUP only: true when the sign-up screen already took the current terms, so the page shows
+       * no terms box and the redeem needs no `acceptedTermsVersion`. False or absent: the page asks as before.
+       * Additive since 1.509.0-mut2318.
+       */
+      termsAccepted: z.boolean().optional(),
     }),
     z.object({
       state: z.enum(['expired', 'used', 'superseded', 'invalid']),
@@ -2632,12 +2783,27 @@ export const SetupLinkRedeemRequestSchema = z
     claimCode: z.string().regex(/^\s*\d{3}\s?\d{3}\s*$/).optional(),
     /** MUT-788, SIGNUP links only: "For a business" on the signup choice gives the new account the business role. MUT-787: false records the private choice (`roles.choiceMade`); absent records no choice. Ignored for other links. */
     business: z.boolean().optional(),
+    /**
+     * MUT-2377 (ADR-728): the person's own answer about marketing email, on the link of an account an accountant created
+     * (the check's `claim`): true or false replaces what the accountant recorded; absent keeps it. Ignored for other
+     * links. Additive since 1.519.0-mut2377.
+     */
+    marketingEmail: z.boolean().optional(),
   })
   .openapi('SetupLinkRedeemRequest');
 
 /** MUT-765: the claim code alone, checked before the password step. */
 export const SetupLinkClaimCodeRequestSchema = z.object({ token: SetupTokenSchema, claimCode: z.string().regex(/^\s*\d{3}\s?\d{3}\s*$/) }).openapi('SetupLinkClaimCodeRequest');
-export const SetupLinkClaimCodeResponseSchema = z.object({ ok: z.literal(true) }).openapi('SetupLinkClaimCodeResponse');
+export const SetupLinkClaimCodeResponseSchema = z
+  .object({
+    ok: z.literal(true),
+    /**
+     * MUT-2377 (ADR-728): the marketing-email choice on record for this person, which the setup page's box starts from;
+     * null when there is none. Given only after the right code, never by the check. Additive since 1.519.0-mut2377.
+     */
+    marketingEmail: z.boolean().nullable(),
+  })
+  .openapi('SetupLinkClaimCodeResponse');
 
 /** MUT-710 (D11): what a setup link's second step needs, from POST /v1/account-setup/two-factor (the TWO_FACTOR_REQUIRED details). */
 export const SetupLinkTwoFactorResponseSchema = z
@@ -2710,9 +2876,21 @@ export const ProvisionCustomerRequestSchema = z
      * Additive since 1.324.0-mut1352.
      */
     trial: z.object({ days: z.number().int().min(1).max(90), plan: z.enum(['SOLO', 'BUSINESS', 'FIRM']).optional() }).strict().optional(),
+    /**
+     * MUT-2375 (ADR-728): true when the customer told you they agree to marketing email; recorded as said through you,
+     * never as their own answer. False or absent records nothing (off). Ignored when the address already has an account.
+     * Additive since 1.518.0-mut2375.
+     */
+    marketingEmail: z.boolean().optional(),
   })
   .strict()
   .openapi('ProvisionCustomerRequest');
+
+/** MUT-2375 (ADR-728): the customer's marketing-email choice, as the accountant records it. */
+export const ProvisionedMarketingEmailRequestSchema = z.object({ on: z.boolean() }).strict().openapi('ProvisionedMarketingEmailRequest');
+export const ProvisionedMarketingEmailSchema = z
+  .object({ marketingEmail: z.boolean().nullable().openapi({ description: 'The choice on record now; null when the person has answered themselves (nothing was changed).' }) })
+  .openapi('ProvisionedMarketingEmail');
 
 /**
  * MUT-1352 (ADR-469): a trial an accountant gave. Days are Asia/Jerusalem calendar days: `startDay` is day 1, `lastDay`
@@ -2796,6 +2974,12 @@ export const ProvisionedCustomerRowSchema = z
     paid: z.boolean(),
     /** MUT-1352: the live trial you gave this customer; null without one (or once it ended). Additive since 1.324.0-mut1352. */
     trial: DeskTrialSchema.nullable(),
+    /**
+     * MUT-2375 (ADR-728): the marketing-email choice on record (false when none), changeable with
+     * PUT /v1/accountant/customers/{userId}/marketing-email; null once claimed or once the person has answered
+     * themselves. Additive since 1.518.0-mut2375.
+     */
+    marketingEmail: z.boolean().nullable(),
   })
   .openapi('ProvisionedCustomerRow');
 
@@ -3050,6 +3234,18 @@ const SelfServiceEmailSchema = z
 /** The Turnstile widget's token for this form. Empty fails the check (403 CHECK_FAILED); missing is a 422. */
 const TurnstileTokenSchema = z.string().max(TURNSTILE_TOKEN_MAX_LENGTH);
 
+/**
+ * MUT-2318 (epic MUT-2316, ADR-724): the sign-up screen's two boxes. `termsVersion` is the terms version the person
+ * ticked (the current one, else 409 TERMS_VERSION_STALE); `marketingEmail` is the unticked-by-default marketing box.
+ */
+export const SignupConsentSchema = z
+  .object({
+    termsVersion: TermsVersionSchema,
+    marketingEmail: z.boolean(),
+  })
+  .strict()
+  .openapi('SignupConsent');
+
 export const SignupRequestSchema = z
   .object({
     email: SelfServiceEmailSchema,
@@ -3068,6 +3264,19 @@ export const SignupRequestSchema = z
      * portal opens Billing › Subscribe on it after setup. A wish, never a price. Additive since 1.323.0-mut365.
      */
     wantedPlan: WantedPlanSchema.optional(),
+    /**
+     * MUT-2266 (ADR-703): the site page that brought the person (the website's link parameters, kept by the portal for
+     * the sign-up tab). Kept on the link; the account it creates records it and `site_signup_attributed` is sent once.
+     * Unknown values are dropped, never refused. Additive since 1.498.0-mut2266.
+     */
+    acquisition: SiteAcquisitionInputSchema.optional(),
+    /**
+     * MUT-2318 (ADR-724): the sign-up screen's answers. Kept on the link: its check then answers `termsAccepted: true`
+     * and the redeem records the terms without a second box, and marketing_email as ticked. A version that is not the
+     * current terms is 409 TERMS_VERSION_STALE (the address plays no part). An address that already has an account
+     * ignores it. Absent = the older screens: terms on the setup page, no marketing mail. Additive since 1.509.0-mut2318.
+     */
+    consent: SignupConsentSchema.optional(),
   })
   .openapi('SignupRequest');
 
@@ -3110,6 +3319,11 @@ export const DeviceSignInCodeRequestSchema = z
      * passing one); ignored otherwise, so a sign-in ask and phones that send none are unaffected. Additive since 1.243.0-mut1045.
      */
     turnstileToken: z.string().min(1).max(2048).optional(),
+    /**
+     * MUT-2318 (ADR-724): the phone's sign-up screen's answers, as on POST /v1/signups. A version that is not the
+     * current terms is 409 TERMS_VERSION_STALE. Accepted from 1.509.0-mut2318; MUT-2330 makes it a create ask.
+     */
+    consent: SignupConsentSchema.optional(),
   })
   .openapi('DeviceSignInCodeRequest');
 
@@ -3198,6 +3412,12 @@ export const SelfServiceDoorsSchema = z
     recovery: z.boolean(),
     /** MUT-595: Sign in with Malafat is open (MALAFAT_SIGN_IN), so the sign-in doors show it. */
     malafatSignIn: z.boolean(),
+    /** BAR-38: Sign in with Barmajiyat is open (IDENTITY_PROJECT_ID is set), so the sign-in door shows it. Additive. */
+    barmajiyatSignIn: z.boolean().optional(),
+    /** BAR-77: the passkey service's kill switch. Present only with Sign in with Barmajiyat and a passkey service; false hides the Passkey link. Additive. */
+    barmajiyatPasskeyDoor: z.boolean().optional(),
+    /** BAR-38/BAR-45: the email-code service is configured, so a link can be proved by a mailed code. Additive. */
+    barmajiyatLinkCode: z.boolean().optional(),
     /** MUT-618: "Email me a sign-in code" can mail a code (the same condition as `recovery`). Additive since 1.114.0-mut618. */
     signInCode: z.boolean(),
     /** MUT-731: the free Starter plan is on (STARTER_PLAN), so the landing describes it. Additive since 1.144.0-landing. */
@@ -3218,6 +3438,11 @@ export const SelfServiceDoorsSchema = z
      * DEVICE_SIGNUP_CAPTCHA are both on. Additive since 1.243.0-mut1045; a server without it means no captcha.
      */
     deviceSignupCaptcha: z.boolean(),
+    /**
+     * MUT-2318 (epic MUT-2316, ADR-724): EMAIL_FIRST_SIGN_IN: the portal and the phone show the email-first sign-in and
+     * the sign-up screen with its two boxes. Additive since 1.509.0-mut2318; absent = false.
+     */
+    emailFirstSignIn: z.boolean().optional(),
   })
   .openapi('SelfServiceDoors');
 
@@ -3365,6 +3590,8 @@ export const OperatorAccountSchema = UserSummarySchema.extend({
    * made another way. Additive since 1.155.0-mut737.
    */
   signupDomain: z.object({ domainClass: z.string().nullable(), reasons: z.array(z.string()) }).nullable(),
+  /** MUT-2266 (ADR-703): the site page that brought a self-service sign-up; null otherwise. The operator's only. Additive since 1.498.0-mut2266. */
+  acquisition: SiteAcquisitionSchema.nullable(),
   /** MUT-734 (ADR-291): the person's plan changes, newest first. Additive since 1.157.0-mut734. */
   planHistory: z.array(
     z.object({
@@ -3661,7 +3888,11 @@ export const PasskeySchema = z
   .openapi('Passkey');
 
 export const PasskeyListSchema = z
-  .object({ items: z.array(PasskeySchema), limit: z.number().int().openapi({ description: 'The most passkeys a person may hold (409 PASSKEY_LIMIT past it)' }) })
+  .object({
+    items: z.array(PasskeySchema),
+    limit: z.number().int().openapi({ description: 'The most passkeys a person may hold (409 PASSKEY_LIMIT past it)' }),
+    barmajiyatLinked: z.boolean().optional().openapi({ description: 'BAR-38: this account is linked to a Barmajiyat account (so these rows are the old, MTB3A ones). Additive.' }),
+  })
   .openapi('PasskeyList');
 
 export const RenamePasskeyRequestSchema = z
@@ -3671,7 +3902,7 @@ export const RenamePasskeyRequestSchema = z
 
 // ---- Milestone 2: customers, projects, import --------------------------------
 
-export const ProviderSchema = z.enum(['MALAFAT', 'MTHOOL']).openapi('Provider');
+export const ProviderSchema = z.enum(INTEGRATION_PROVIDERS).openapi('Provider');
 export const EntityStatusSchema = z.enum(['ACTIVE', 'ARCHIVED']).openapi('EntityStatus');
 
 export const ExternalReferenceSchema = z
@@ -3761,6 +3992,12 @@ export const CustomerSchema = z
     createdBy: OfficeWriterSchema.optional(),
     /** MUT-1726 (design §17.2): on an office's books, the client book this customer is billed for ("Client book ›"); present only then, while ACCOUNTANT_OFFICE is on. Additive since 1.389.0-mut1726. */
     clientBook: z.object({ profileId: uuid }).optional(),
+    /**
+     * MUT-1955 (S2): on GET /v1/customers/{customerId} for a person's session, the currency of this customer's newest issued
+     * document that carries money (a delivery note never counts), or null when it has none. The issue drawer offers it;
+     * nothing changes by itself. Absent from the list and for API keys. Additive since 1.502.0-mut1955.
+     */
+    lastCurrency: z.string().length(3).nullable().optional(),
   })
   .openapi('Customer');
 
@@ -4083,6 +4320,7 @@ export type ConflictReason = (typeof CONFLICT_REASONS)[number];
 
 /** Published `details.reason` values for 422 VALIDATION_FAILED responses raised by business rules (M3). */
 export const VALIDATION_REASONS = [
+  'PASSWORD_COMMON',
   'AMOUNT_INVALID',
   'VAT_RATE_MISSING',
   'INSTALLMENTS_DO_NOT_SUM',
@@ -4148,6 +4386,8 @@ export const VALIDATION_REASONS = [
   // MUT-61: Received on a Malafat-fed profile
   'CUSTOMER_REQUIRED',
   'CUSTOMER_NOT_LINKED',
+  // MUT-1956 (S4, ADR-705): a receipt or an invoice-receipt from a Received with no customer and no skipCustomer.
+  'CUSTOMER_OR_SKIP_REQUIRED',
   'REASON_RESERVED',
   'EXTERNAL_REFERENCE_NOT_ALLOWED',
   'PAYMENT_HAS_NO_CUSTOMER',
@@ -4670,6 +4910,7 @@ export const ReceivableSchema = z
     /** MUT-2006 (CUSTOMER_REMINDERS): when the customer was last reminded to pay; null when never. Absent while the flag is off. */
     lastRemindedAt: z.string().datetime().nullable().optional(),
     customerId: uuid,
+    walkIn: z.boolean().optional().openapi({ description: 'MUT-1177: true when its client is the profile’s hidden walk-in buyer (show the walk-in label; the client is in no list and its page is 404). Absent otherwise.' }),
     /** Null for an "Owed" capture with no matter (MUT-65); always set for INSTALLMENT/RETAINER_CHARGE. */
     projectId: uuid.nullable(),
     agreementId: uuid.nullable(),
@@ -5276,6 +5517,17 @@ export const ChequeReadResponseSchema = z
     description: `MUT-1478: what a cheque photo says, for the person to confirm. Nothing but the photo is saved. Since 1.399.0-mut1478, while CHEQUES is on.`,
   });
 
+/** MUT-1322 (ADR-705): withholding tax (ניכוי במקור) on a payment: a percent of its amount, or an amount. */
+export const WithholdingInputSchema = z
+  .union([
+    z.object({ percent: z.string().max(6).openapi({ description: 'Above 0 and below 100, at most two decimals ("5", "10", "7.5"); of the payment\'s amount, half up to the minor unit.' }) }).strict(),
+    z.object({ amount: AmountSchema.openapi({ description: 'The amount withheld, above 0 and below the payment\'s amount.' }) }).strict(),
+  ])
+  .openapi('WithholdingInput', {
+    description: `MUT-1322 (ADR-705): what the payer withheld at source and paid to the Tax Authority (ניכוי במקור). The payment's whole amount settles; the money that came in is amount − withheld. 422 WITHHOLDING_INVALID (bad percent, nothing, or all of it). While WITHHOLDING_TAX is off (/v1/me features does not name withholding_tax) any withholding is refused: 422 VALIDATION_FAILED, details.reason WITHHOLDING_UNAVAILABLE, field withholding. Since 1.501.0-mut1322; the flag since 1.504.0-mut1322.`,
+  });
+const withholdingInput = WithholdingInputSchema.optional();
+
 const chequeInput = ChequeInputSchema.optional().openapi({ description: `MUT-1443: method CHEQUE only: its details, saved with the payment in one write. ${CHEQUES_SINCE}` });
 const chequeOutput = ChequeObject.nullable().optional().openapi({ description: `MUT-1443: its cheque when the method is CHEQUE and the details were given; null otherwise. Absent where the answer does not carry it. ${CHEQUES_SINCE}` });
 
@@ -5315,6 +5567,7 @@ export const PaymentSchema = z
     number: z.string(),
     /** Null for "Received" captured with no client (MUT-65). */
     customerId: uuid.nullable(),
+    walkIn: z.boolean().optional().openapi({ description: 'MUT-1177: true when its client is the profile’s hidden walk-in buyer (show the walk-in label; the client is in no list and its page is 404). Absent otherwise.' }),
     /** MUT-61: the matter picked when the payment was captured — a hint until it is allocated, after which its allocations say where it went. Null for payments Malafat recorded. */
     projectId: uuid.nullable().openapi({ description: 'The matter picked when a person captured this payment — a hint until it is allocated; after that its allocations say where the money went. Null for payments recorded through the API key.' }),
     /** MUT-61: `capture` for money a person recorded (the phone, the portal); filter on it with `allocationState` to find what still needs allocating. */
@@ -5327,6 +5580,8 @@ export const PaymentSchema = z
     capturedBy: z.object({ userId: uuid, displayName: z.string() }).nullable().openapi({ description: 'Who captured it: null for payments recorded through the API key, and once that person\'s account is gone.' }),
     currency: CurrencySchema,
     amount: AmountSchema,
+    withheld: AmountSchema.openapi({ description: 'MUT-1322 (ADR-705): the part of `amount` the payer withheld at source; the money that came in is amount − withheld. "0.00" when none. Since 1.501.0-mut1322.' }),
+    withholdingPercent: z.string().nullable().openapi({ description: 'MUT-1322: the percent chosen ("5"); null when none, or an amount was given. Since 1.501.0-mut1322.' }),
     allocated: AmountSchema.openapi({ description: 'Applied to receivables, plus (MUT-643) what credit notes refunded from it' }),
     refunded: AmountSchema.openapi({ description: 'MUT-643: what credit notes gave back to the client from this payment (counted in allocated). Since 1.137.0-mut643.' }),
     unallocated: AmountSchema,
@@ -5536,7 +5791,7 @@ export const NextStepSchema = z
       .array(z.object({ docType: NextStepDocTypeSchema, appliesToDocumentId: uuid.nullable(), skipCustomer: z.boolean() }))
       .openapi({ description: 'OFFER: the document to issue; empty otherwise. skipCustomer: the offer is for a sale with no customer (send skipCustomer on the issue request).' }),
     place: z.enum(['TO_ISSUE', 'WITHOUT_DOCUMENT']).nullable().openapi({ description: 'WAITS: where the money waits.' }),
-    why: z.enum(['LATER', 'HELD', 'FAILED', 'SETUP_INCOMPLETE', 'OFFER_OFF', 'TAX_INVOICE_FIRST', 'NO_DOCUMENT', 'NOT_FOR_INVOICE', 'NOT_ISSUABLE', 'NO_CUSTOMER']).nullable(),
+    why: z.enum(['LATER', 'HELD', 'FAILED', 'SETUP_INCOMPLETE', 'OFFER_OFF', 'TAX_INVOICE_FIRST', 'NO_DOCUMENT', 'NOT_FOR_INVOICE', 'NOT_ISSUABLE', 'NO_CUSTOMER', 'PRIVATE_SALE']).nullable().openapi({ description: 'MUT-1956 (S3b, since 1.500.0-mut1956): PRIVATE_SALE = a Skip (private sale) not issued yet waits in To issue; NO_CUSTOMER is no longer answered (older clients still parse it).' }),
     reason: z.string().nullable().openapi({ description: 'WAITS with HELD, FAILED or NOT_ISSUABLE: the refusal code (ALLOCATION_HELD, ISSUING_SETUP_INCOMPLETE, a DueReason, ...).' }),
     canSkip: z.boolean().nullable().openapi({ description: 'NEEDS_CUSTOMER: whether Skip (a private sale) is allowed for the document that would be issued.' }),
   })
@@ -5648,6 +5903,7 @@ export const SettleReceivableRequestSchema = z
     paymentAccountId: paymentAccountIdInput.openapi({ description: 'MUT-1476: the bank account the money went into (BANK and CARD methods; card income settles into a bank account). Absent takes the BANK default for those methods; null names none. 422 ACCOUNT_KIND_MISMATCH, ACCOUNT_ARCHIVED, PAYMENT_ACCOUNT_NOT_FOUND. Since 1.338.0-mut1476.' }),
     cheque: chequeInput,
     offerAfterSaving: offerAfterSavingInput,
+    withholding: withholdingInput,
   })
   .strict()
   .openapi('SettleReceivableRequest');
@@ -6047,7 +6303,7 @@ export const ExpenseVatSchema = z
 export const OccurredTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'HH:MM, 24-hour').openapi({ example: '14:32' });
 
 /** MUT-307 (firm-books §5). */
-export const ExpenseApprovalSchema = z.enum(['APPROVED', 'PENDING', 'REJECTED']).openapi('ExpenseApproval');
+export const ExpenseApprovalSchema = z.enum(['APPROVED', 'PENDING', 'REJECTED', 'TO_REVIEW']).openapi('ExpenseApproval');
 
 /** MUT-2029: one supplier document filed to an expense or a bill (a READY receipt and its kind; null = not read). */
 const SupplierDocumentSchema = z.object({
@@ -6112,7 +6368,7 @@ export const ExpenseSchema = z
       description: 'MUT-557: worked out on every read, never stored. True on a firm profile\'s ILS expense with VAT recorded whose net is at or above the allocation threshold on its date (₪5,000 from 2026-06-01) and that has no allocation number. Since 1.106.0-mut557.',
     }),
     allocationCheck: ExpenseAllocationCheckSchema.nullable().optional().openapi({ description: 'MUT-574 phase 2 (ADR-629): the last Tax Authority check of `allocationNumber` (POST /v1/expenses/{expenseId}/allocation-check). Null = never checked, or cleared by an edit of the number, supplier, date, amount or VAT since. Clients show a line only for mismatch and couldnt_check. Since 1.454.0-mut574.' }),
-    approval: ExpenseApprovalSchema.openapi({ description: 'MUT-307: APPROVED counts in money totals; PENDING waits for an owner or bookkeeper; REJECTED stays with its submitter. Every row of a profile that never required approval is APPROVED. Since 1.290.0-mut307.' }),
+    approval: ExpenseApprovalSchema.openapi({ description: 'MUT-307: APPROVED counts in money totals; PENDING waits for an owner or bookkeeper; REJECTED stays with its submitter. Every row of a profile that never required approval is APPROVED. MUT-2236: TO_REVIEW is an expense an agent added, waiting To review for its person (never listed; read by id only, e.g. its drawer). Clients that do not know it read APPROVED. Since 1.290.0-mut307.' }),
     rejectionReason: z.string().nullable().openapi({ description: 'MUT-307: why it was rejected; set exactly when approval is REJECTED. Since 1.290.0-mut307.' }),
     decidedAt: z.string().datetime().nullable().openapi({ description: 'MUT-307: when it was approved or rejected; null when nobody decided it. Since 1.290.0-mut307.' }),
     postedBy: z
@@ -6192,6 +6448,31 @@ export const ReceiptDocumentKindSchema = z.enum(['RECEIPT', 'BILL', 'TAX_INVOICE
 
 export const SetReceiptDocumentKindRequestSchema = z.object({ documentKind: ReceiptDocumentKindSchema }).strict().openapi('SetReceiptDocumentKindRequest');
 
+const DRAFT_FILL_SINCE = 'Since 1.532.0-mut970.';
+export const MAX_RECEIPT_DRAFT_FILL = 50;
+export const ReceiptDraftFillRequestSchema = z
+  .object({
+    items: z.array(z.object({ id: uuid, version: z.number().int().positive() })).min(1).max(MAX_RECEIPT_DRAFT_FILL),
+    categoryId: uuid.optional(),
+    customerId: uuid.optional(),
+  })
+  .strict()
+  .refine((v) => v.categoryId !== undefined || v.customerId !== undefined, { message: 'Give a category or a customer' })
+  .openapi('ReceiptDraftFillRequest');
+export const ReceiptDraftFillSchema = z
+  .object({
+    results: z.array(
+      z.object({
+        id: uuid,
+        status: z.enum(['updated', 'refused']),
+        reason: z.enum(['NOT_FOUND', 'VERSION_CONFLICT', 'FILED']).nullable(),
+        version: z.number().int().nullable().openapi({ description: 'The receipt\u2019s version now; null when it was not found or is filed.' }),
+      }),
+    ),
+    updated: z.number().int(),
+  })
+  .openapi('ReceiptDraftFill');
+
 export const ExpenseReceiptSchema = z
   .object({
     id: uuid,
@@ -6220,6 +6501,7 @@ export const ExpenseReceiptSchema = z
     reading: ReceiptReadingSchema.nullable().openapi({
       description: "MUT-441: the server reading the receipt. 'pending' while it reads (poll the receipt); 'done' once what it read is merged into `suggested` (only fields that were absent); 'failed' when it gave up (type the fields). Null when it isn't reading this receipt. Since 1.84.0-mut441. MUT-1009: also 'pending' while the AI fallback reads it, for a person who turned AI reading on (since 1.233.0-mut1009).",
     }),
+    draft: z.object({ categoryId: uuid.optional(), customerId: uuid.optional() }).nullable().openapi({ description: `MUT-970: the category and customer a person set before reviewing a To-review receipt; they win over what was read. ${DRAFT_FILL_SINCE}` }),
   })
   .openapi('ExpenseReceipt');
 
@@ -6362,12 +6644,12 @@ export const VendorSuggestionListSchema = z
 /** MUT-303: one receipt as GET /v1/receipts/{id} returns it: the receipt and its vendor's defaults (D6). */
 // ---- MUT-1060 (epic MUT-1055, ADR-432): the books check ----
 
-export const BooksCheckRuleSchema = z.enum(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13', 'R14', 'R15', 'R16', 'R17', 'R18', 'R19', 'R20', 'R21']).openapi('BooksCheckRule', {
-  description: 'R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R8 the same file or purchase in two of the person’s own profiles (since 1.375.0-mut1364) · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422) · R14 owed item written off while a tax invoice stands for it (since 1.415.0-mut1662) · R15 an employee with no accepted Form 101 for the tax year (MUT-1903, since 1.422.0-mut1903; only while FORM_101 is on) · R16 a Salaries expense no payslip proves (MUT-1575; only while PAYROLL is on) · R17 VAT at risk: expenses on Needs receipt in the VAT period whose return is next due (MUT-1795; only while VAT_AT_RISK_ENABLED is on) · R13 a cheque with no photo (since MUT-1804) · R18 a money-out statement row no expense or cheque stands for · R19 a card or bank expense not on its account\u2019s statement · R20 an expense whose method or account disagrees with its statement row · R21 a cleared cheque with no bank row (R18-R21: MUT-1804, only while BOOKS_RECONCILE_ENABLED is on)',
+export const BooksCheckRuleSchema = z.enum(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'R13', 'R14', 'R15', 'R16', 'R17', 'R18', 'R19', 'R20', 'R21', 'R22', 'R23', 'R24', 'R25', 'R26']).openapi('BooksCheckRule', {
+  description: 'R1 copy of a file · R2 two documents of one payment · R3 receipt not filed · R4 expense with no receipt · R5 receipt ↔ expense match · R6 duplicate expenses · R7 data quality · R8 the same file or purchase in two of the person’s own profiles (since 1.375.0-mut1364) · R9 business type missing (since 1.340.0-mut1409) · R10 expense with no answer to How was it paid? · R11 bill past its due date · R12 paid bill with no קבלה · R13 cheque with no image (dark until the cheque model) (R10-R13 since 1.354.0-mut1422) · R14 owed item written off while a tax invoice stands for it (since 1.415.0-mut1662) · R15 an employee with no accepted Form 101 for the tax year (MUT-1903, since 1.422.0-mut1903; only while FORM_101 is on) · R16 a Salaries expense no payslip proves (MUT-1575; only while PAYROLL is on) · R17 VAT at risk: expenses on Needs receipt in the VAT period whose return is next due (MUT-1795; only while VAT_AT_RISK_ENABLED is on) · R13 a cheque with no photo (since MUT-1804) · R18 a money-out statement row no expense or cheque stands for · R19 a card or bank expense not on its account\u2019s statement · R20 an expense whose method or account disagrees with its statement row · R21 a cleared cheque with no bank row (R18-R21: MUT-1804, only while BOOKS_RECONCILE_ENABLED is on) · R22 a control account differs from the open balances · R23 a record is not what the books hold · R24 a journal entry whose record is gone · R25 partner events held · R26 a record posted at an old exchange rate or left out for lack of one (R22-R26: MUT-1284, only while GENERAL_LEDGER is on and the books are open)',
 });
 export const BooksCheckActionSchema = z
-  .enum(['DELETE_COPY', 'FILE_TOGETHER', 'REVIEW', 'ADD_RECEIPT', 'FILE_ONTO', 'DELETE_EXTRA', 'SET_FIELD', 'OPEN_EXPENSE', 'OPEN_BUSINESS_DETAILS', 'ANSWER_PAID_WITH', 'PAY_BILL', 'ADD_BILL_RECEIPT', 'ADD_CHEQUE_IMAGE', 'KEEP_ONE_OF_PAIR', 'OPEN_WRITTEN_OFF', 'OPEN_FORM_101', 'ADD_PAYSLIP', 'OPEN_NEEDS_RECEIPT', 'REVIEW_STATEMENT_ROW', 'REVIEW_EXPENSE_STATEMENT', 'REVIEW_CHEQUE'])
-  .openapi('BooksCheckAction', { description: 'KEEP_ONE_OF_PAIR (R8, since 1.375.0-mut1364): apply with `keepIn` here or other; the copy on the other side is deleted. OPEN_WRITTEN_OFF (R14, since 1.415.0-mut1662): nothing to apply; the client opens the written-off item (`receivableId`). OPEN_FORM_101 (R15, since 1.422.0-mut1903): nothing to apply; the client opens the employee’s Form 101 (`employeeId`, `taxYear`). ADD_PAYSLIP (R16, MUT-1575): nothing to apply; the client opens the payslip filing for the expense (`expenseId`, `month`). OPEN_NEEDS_RECEIPT (R17, MUT-1795): nothing to apply; the client opens Needs receipt narrowed to the VAT period (`periodKey`, `from`, `to`). REVIEW_STATEMENT_ROW (R18), REVIEW_EXPENSE_STATEMENT (R19), REVIEW_CHEQUE (R21), MUT-1804: nothing to apply; the client opens the statement read at the row (`readId`, `rowKey`), the expense (`expenseId`) or the cheque (`chequeId`). ADD_CHEQUE_IMAGE (R13) carries `chequeId`. R20 is SET_FIELD with `field` paidWith (`value` CARD or BANK, `paymentAccountId` the statement\u2019s account or null) or paymentAccountId.' });
+  .enum(['DELETE_COPY', 'FILE_TOGETHER', 'REVIEW', 'ADD_RECEIPT', 'FILE_ONTO', 'DELETE_EXTRA', 'SET_FIELD', 'OPEN_EXPENSE', 'OPEN_BUSINESS_DETAILS', 'ANSWER_PAID_WITH', 'PAY_BILL', 'ADD_BILL_RECEIPT', 'ADD_CHEQUE_IMAGE', 'KEEP_ONE_OF_PAIR', 'OPEN_WRITTEN_OFF', 'OPEN_FORM_101', 'ADD_PAYSLIP', 'OPEN_NEEDS_RECEIPT', 'REVIEW_STATEMENT_ROW', 'REVIEW_EXPENSE_STATEMENT', 'REVIEW_CHEQUE', 'RESYNC_SOURCE', 'OPEN_LEDGER'])
+  .openapi('BooksCheckAction', { description: 'KEEP_ONE_OF_PAIR (R8, since 1.375.0-mut1364): apply with `keepIn` here or other; the copy on the other side is deleted. OPEN_WRITTEN_OFF (R14, since 1.415.0-mut1662): nothing to apply; the client opens the written-off item (`receivableId`). OPEN_FORM_101 (R15, since 1.422.0-mut1903): nothing to apply; the client opens the employee’s Form 101 (`employeeId`, `taxYear`). ADD_PAYSLIP (R16, MUT-1575): nothing to apply; the client opens the payslip filing for the expense (`expenseId`, `month`). OPEN_NEEDS_RECEIPT (R17, MUT-1795): nothing to apply; the client opens Needs receipt narrowed to the VAT period (`periodKey`, `from`, `to`). REVIEW_STATEMENT_ROW (R18), REVIEW_EXPENSE_STATEMENT (R19), REVIEW_CHEQUE (R21), MUT-1804: nothing to apply; the client opens the statement read at the row (`readId`, `rowKey`), the expense (`expenseId`) or the cheque (`chequeId`). ADD_CHEQUE_IMAGE (R13) carries `chequeId`. R20 is SET_FIELD with `field` paidWith (`value` CARD or BANK, `paymentAccountId` the statement\u2019s account or null) or paymentAccountId. RESYNC_SOURCE (R23, MUT-1284): apply posts the record (`sourceType`, `sourceId`) to the books again; it cannot be undone; 409 PERIOD_CLOSED or CONFLICT reason NO_RATE. OPEN_LEDGER (R22, R24-R26): nothing to apply.' });
 export const BooksCheckCandidateSchema = z
   .object({ expenseId: z.string().uuid(), score: z.number(), amountMatch: z.enum(['exact', 'conversion', 'notes', 'slip', 'fx']) })
   .openapi('BooksCheckCandidate', { description: 'An expense a receipt may belong to, best first. `slip` and `fx` matches are never EXACT. With no vendor to compare, an `exact` match is EXACT only on the same or an adjacent day (since 1.313.0-mut1143).' });
@@ -6515,7 +6797,7 @@ export const ListExpensesQuerySchema = z.object({
   linked: z.enum(['none']).optional().openapi({ description: '`none`: only expenses linked to no client' }),
   groupId: uuid.optional().openapi({ description: 'MUT-267: only this group\'s members (or, with groupMembership=excluded, its left-out expenses dated inside its window). 404 for a group this profile does not have.' }),
   groupMembership: z.enum(['member', 'excluded']).optional().openapi({ description: 'Requires groupId (422 GROUP_ID_REQUIRED without it). Default `member`.' }),
-  approval: ExpenseApprovalSchema.optional().openapi({ description: 'MUT-307: only expenses in this approval state (PENDING = the To approve queue). Absent = every state. Since 1.290.0-mut307.' }),
+  approval: ExpenseApprovalSchema.exclude(['TO_REVIEW']).optional().openapi({ description: 'MUT-307: only expenses in this approval state (PENDING = the To approve queue). Absent = every state but an agent\'s expense waiting To review (MUT-2236), which only GET /v1/review lists. Since 1.290.0-mut307.' }),
   receipt: z.enum(['with']).optional().openapi({ description: 'MUT-1652 (MUT-1650 D1): `with` lists only expenses with a READY, live receipt or bill document on them: the document-first Expenses list of a business profile. Absent = every expense. Since 1.364.0-mut1652.' }),
 
   q: z.string().trim().min(1).max(100).optional().openapi({ description: 'MUT-1988: search the full history. Matches the title, notes, the vendor as typed, the linked supplier\'s name and aliases (case-insensitive, any script, diacritics ignored for suppliers), or an amount equal to the expense (typed with or without separators, Western or Arabic-Indic digits). `%` and `_` are literal. Combines with every other filter. Since 1.434.0-mut1988.' }),
@@ -6989,6 +7271,29 @@ export const PeriodSummaryQuerySchema = z.object({
   currency: CurrencySchema.optional().openapi({ description: 'One block for this currency, all zeros if it has nothing. Omitted: a block per currency with a line in the period or a balance at either end.' }),
 });
 
+/** MUT-1322 (ADR-705): the withholding tax report's range. */
+export const WithholdingSummaryQuerySchema = z.object({
+  from: IsoDateSchema.optional().openapi({ description: 'Inclusive; defaults to 1 January of this year (organization timezone). A real date (422 DATE_INVALID).' }),
+  to: IsoDateSchema.optional().openapi({ description: `Inclusive; defaults to 31 December of from's year. Not before from (422 END_BEFORE_START); within ${ACTIVITY_RANGE_MAX_MONTHS} calendar months of from's month (422 RANGE_TOO_LONG).` }),
+});
+
+export const WithholdingSummarySchema = z
+  .object({
+    from: IsoDateSchema,
+    to: IsoDateSchema,
+    rows: z.array(
+      z.object({
+        customerId: uuid.nullable(),
+        customerName: z.string().nullable().openapi({ description: 'The client\'s name now; null with no client.' }),
+        currency: CurrencySchema,
+        withheld: AmountSchema.openapi({ description: 'What the client withheld at source over the range.' }),
+        settled: AmountSchema.openapi({ description: 'The gross those payments settled (withheld included).' }),
+        payments: z.number().int(),
+      }),
+    ),
+  })
+  .openapi('WithholdingSummary', { description: 'MUT-1322 (ADR-705): withholding tax (ניכוי במקור) per client and currency, from the POSTED payments dated in the range; for the annual return. Since 1.501.0-mut1322.' });
+
 const signedAmount = (description: string) => AmountSchema.openapi({ description });
 
 export const PeriodCurrencyTotalsSchema = z
@@ -7209,7 +7514,7 @@ export const ReviewItemSchema = z
     rows: z.number().int().nonnegative().nullable().openapi({ description: 'A statement\'s or a batch\'s row count.' }),
     expiresOn: IsoDateSchema.nullable().openapi({ description: 'A statement read\'s last day; null for the rest.' }),
     arrivedAt: z.string().datetime(),
-    opens: z.object({ kind: z.enum(['RECEIPT', 'INVOICE_COPY', 'STATEMENT', 'INBOX_ENTRY']), id: uuid }).openapi({ description: 'The existing review the client opens for the row.' }),
+    opens: z.object({ kind: z.enum(['RECEIPT', 'INVOICE_COPY', 'STATEMENT', 'INBOX_ENTRY', 'EXPENSE']), id: uuid }).openapi({ description: 'The existing review the client opens for the row. EXPENSE (MUT-2236, since 1.503.0-mut2236): an expense an agent added, waiting for its person; it confirms through POST /v1/review/confirm and is deleted with DELETE /v1/expenses/{id}. A client that does not know EXPENSE can leave the row out.' }),
     documentKind: ReceiptDocumentKindSchema.nullable().openapi({ description: 'MUT-1421: what the reader or the person said a receipt is (null = not read: no kind chip). Correct it with PATCH /v1/receipts/{id}.' }),
     creditLeft: z.object({ amountMinor: z.string(), currency: z.string() }).nullable().optional().openapi({ description: 'MUT-1826: a credit note applied in part stays here with what is left on its credit (minor units of `currency`); absent for every other row. Since 1.407.0-mut1826.' }),
     account: z
@@ -7217,6 +7522,7 @@ export const ReviewItemSchema = z
       .nullable()
       .optional()
       .openapi({ description: 'MUT-2090: a statement\'s linked card or bank account (kind, its name, last four digits); null while none is linked; absent for every other row. Since 1.470.0-mut2090.' }),
+    categoryId: uuid.nullable().optional().openapi({ description: 'MUT-2236: an agent\'s waiting expense\'s category (null = none); absent for every other row. Since 1.503.0-mut2236.' }),
     version: z.number().int().positive().openapi({ description: 'The record\'s version, the If-Match of route and confirm.' }),
     findings: z
       .array(z.object({ id: z.string().uuid(), rule: BooksCheckRuleSchema, action: BooksCheckActionSchema, actionArgs: z.record(z.string(), z.unknown()) }))
@@ -7263,6 +7569,16 @@ export const ReviewCountsSchema = z
     total: z.number().int().nonnegative(),
     unknownDirection: z.number().int().nonnegative(),
     byDirection: z.object({ IN: z.number().int().nonnegative(), OUT: z.number().int().nonnegative() }),
+    fromAgent: z.number().int().nonnegative().optional().openapi({ description: 'MUT-2236: of `total`, the expenses an agent (MCP) added that wait for the caller to confirm (Home\'s Needs you line). Since 1.503.0-mut2236.' }),
+    fromClaude: z
+      .object({
+        reviewId: uuid.openapi({ description: 'The newest one: open it with GET /v1/bank-statements/reads/{readId}, on any profile.' }),
+        reviews: z.number().int().positive().openapi({ description: 'How many wait; each is one of `total` (a BATCH row, `claude:<id>`).' }),
+        rows: z.number().int().positive().openapi({ description: 'Their lines together.' }),
+        sentAt: z.string().datetime(),
+      })
+      .optional()
+      .openapi({ description: 'MUT-1391: the reviews the caller’s own agent sent (MCP send_for_review) that touch this profile: where one is stored and each line’s profile. The sender only; counts only. Absent when none, and once confirmed. Since 1.553.0-mut1391.' }),
   })
   .openapi('ReviewCounts');
 
@@ -7606,7 +7922,13 @@ export const OAuthAuthorizationRequestSchema = z
   })
   .openapi('OAuthAuthorizationRequest');
 
-export const OAuthDecisionRequestSchema = z.object({ decision: z.enum(['approve', 'deny']) }).openapi('OAuthDecisionRequest');
+export const OAuthDecisionRequestSchema = z
+  .object({
+    decision: z.enum(['approve', 'deny']),
+    scopes: z.array(z.string().max(32)).max(8).optional().openapi({ description: 'MUT-2237: narrows the grant to a subset of what the app asked for (["read"] = read-only); never widens. Absent = what the app asked for. Ignored on deny.' }),
+    acknowledgeUnverified: z.boolean().optional().openapi({ description: 'MUT-2237: required (true) to approve an UNVERIFIED, non-loopback app; the consent page sends it after its extra step.' }),
+  })
+  .openapi('OAuthDecisionRequest');
 
 export const AgentAccessRequestSchema = z.object({ on: z.boolean() }).openapi('AgentAccessRequest');
 
@@ -7630,6 +7952,15 @@ export const SyncMembersRequestSchema = z
           subject: z.string().trim().min(1).max(255).openapi({ description: 'The Malafat user id: stable, never the email' }),
           email: z.string().trim().email().max(320),
           role: z.enum(['PARTNER', 'BOOKKEEPER', 'OFFICE_ADMIN', 'ASSOCIATE', 'INTERN']).openapi({ description: 'PARTNER → OWNER, BOOKKEEPER → BOOKKEEPER (the money-only role, MUT-713), OFFICE_ADMIN, ASSOCIATE and INTERN → SUBMITTER (MUT-712: the office admin was a BOOKKEEPER)' }),
+          marketingEmail: z
+            .object({
+              on: z.boolean(),
+              askedAt: z.string().datetime({ offset: true }).openapi({ description: 'When the person was asked' }),
+              bySubject: z.string().trim().min(1).max(255).openapi({ description: 'The Malafat user who asked them' }),
+            })
+            .strict()
+            .optional()
+            .openapi({ description: 'MUT-2375 (ADR-728): what the person said about marketing email. Held on the pending seat and recorded when Sign in with Malafat creates their account; ignored for a linked member or a person whose account already exists. Absent leaves the held value as it is. Additive since 1.518.0-mut2375.' }),
         }),
       )
       .max(MEMBER_SYNC_MAX)
@@ -7793,6 +8124,7 @@ export const PeriodDownloadTicketSchema = z
       })
       .optional()
       .openapi({ description: 'Since 1.417.0 (MUT-1323): `type=vat-detailed` only, what the file holds.' }),
+    background: z.literal(true).optional().openapi({ description: 'Since 1.549.0-mut1640 (MUT-1640, DOCUMENTS_ZIP_JOB): `type=documents` only, the zip may not finish streaming in one request. Prepare it with POST /v1/period-downloads/documents-job instead.' }),
   })
   .openapi('PeriodDownloadTicket');
 
@@ -7943,6 +8275,7 @@ export const TaxAuthorityStatusSchema = z
 export const TaxAuthorityConnectRequestSchema = z
   .object({
     returnTo: z.string().max(2000).optional().openapi({ description: 'An https URL on an origin the operator allowed for this firm (422 RETURN_TO_NOT_ALLOWED otherwise); the callback sends the browser there with `taxAuthority=<outcome>`. Since 1.391.0-mut726.' }),
+    client: z.enum(['app']).optional().openapi({ description: 'MUT-2413: who asks. `app` (the phone) brings the browser back to `mutaba3a://auth/tax-authority?taxAuthority=<outcome>`; with `returnTo` it answers 422 RETURN_TO_NOT_ALLOWED. Since 1.551.0-mut2413.' }),
   })
   .openapi('TaxAuthorityConnectRequest');
 
@@ -8317,8 +8650,23 @@ export const LetterheadPreviewRequestSchema = z
     logo: z.enum(['current', 'none']).optional().openapi({ description: 'current (default) prints the saved logo' }),
     signature: z.enum(['current', 'none']).optional().openapi({ description: 'current (default) prints the saved signature image, under the signer name' }),
     stamp: z.enum(['current', 'none']).optional().openapi({ description: 'current (default) prints the saved stamp image' }),
+    pageLayout: BrandPageLayoutInputSchema.nullable()
+      .optional()
+      .openapi({ description: 'MUT-2106 (PAGE_LAYOUT; 422 PAGE_LAYOUT_OFF while it is off): an unsaved page layout to draw; null = the style’s own layout; absent = the profile’s saved one. The answer’s X-Page-Count is the sample’s page count. Since 1.496.0-mut2105.' }),
   })
   .openapi('LetterheadPreviewRequest');
+
+/** MUT-1273: the terminal slip's details. A card number is never taken: the approval code may not look like one. */
+const IssueCardSchema = z
+  .object({
+    last4: z.string().regex(/^\d{4}$/, 'the last 4 digits').optional(),
+    acquirer: z.enum(CARD_ACQUIRERS).optional(),
+    dealType: z.enum(CARD_DEAL_TYPES).optional(),
+    installments: z.number().int().min(2).max(36).optional(),
+    approvalCode: z.string().trim().min(1).max(20).refine((v) => !/\d{12}/.test(v.replace(/[\s-]/g, '')), 'not a card number').optional(),
+  })
+  .refine((c) => c.installments === undefined || c.dealType === 'INSTALLMENTS', { message: 'installments only with INSTALLMENTS', path: ['installments'] })
+  .openapi({ description: 'MUT-1273: only with method CARD (422 FIELD_NOT_ALLOWED_FOR_TYPE, field payment.card). Since 1.536.0-mut1273.' });
 
 /** MUT-1443: the cheque an issued payment line prints. */
 const IssueChequeSchema = z
@@ -8393,13 +8741,22 @@ export const IssueDocumentRequestSchema = z
       }),
     language: DocumentLanguageSchema,
     customerId: uuid.nullable().optional().openapi({ description: 'Required except for a receipt' }),
+    walkIn: z
+      .object({
+        name: z.string().trim().max(100).optional(),
+        phone: z.string().trim().max(20).optional(),
+        taxId: z.string().trim().max(32).optional().openapi({ description: 'The buyer’s VAT file, company or ID number (422 VAT_ID_INVALID, field walkIn.taxId). With one, a tax invoice/receipt at or over the allocation threshold needs its allocation number like a named client’s.' }),
+        address: z.string().trim().max(200).optional(),
+      })
+      .optional()
+      .openapi({ description: 'MUT-1177: a sale to a walk-in buyer, on an invoice-receipt or a receipt (all fields optional; `{}` is anonymous). No client record is made or listed: the document has `customerId: null` and `customer.walkIn: true`. Not with customerId, skipCustomer, fromEntry, fromQuote, fromRepeat, appliesToDocumentId or projectId (422 FIELD_NOT_ALLOWED_FOR_TYPE, field walkIn), and not on another type. Since 1.535.0-mut1177.' }),
     projectId: uuid.nullable().optional().openapi({ description: 'MUT-725 (ADR-513 d4): the matter (a project of this profile whose client is `customerId`) the document is for; printed on it. Required on a free-standing document on a Malafat firm (422 MATTER_REQUIRED); a project of another client is 422 PROJECT_CUSTOMER_MISMATCH. Ignored when issued from an entry or as a credit note (they take the entry\'s or the original\'s). Since 1.389.0-mut725.' }),
     dueDate: IsoDateSchema.optional().openapi({ description: 'A tax invoice: when its Owed falls due (default: the document date)' }),
     originalId: uuid.optional().openapi({ description: 'A credit note: the tax invoice or (MUT-643) invoice-receipt it credits' }),
     paidPart: z
       .discriminatedUnion('mode', [
         z.object({ mode: z.literal('KEEP') }),
-        z.object({ mode: z.literal('REFUND'), refundedOn: IsoDateSchema, method: z.enum(['CASH', 'BANK']), reference: z.string().max(100).nullable().optional() }),
+        z.object({ mode: z.literal('REFUND'), refundedOn: IsoDateSchema, method: z.enum(['CASH', 'BANK', 'CARD']).openapi({ description: 'CARD since 1.536.0-mut1273' }), reference: z.string().max(100).nullable().optional() }),
       ])
       .optional()
       .openapi({
@@ -8412,10 +8769,12 @@ export const IssueDocumentRequestSchema = z
         method: PaymentMethodSchema,
         reference: z.string().max(100).nullable().optional(),
         receivedOn: IsoDateSchema,
+        card: IssueCardSchema.optional(),
         cheque: IssueChequeSchema.optional().openapi({ description: 'MUT-1443: the cheque the receipt prints (and the uniform file writes, 1307–1311); checked as on recording. Only with method CHEQUE (422 CHEQUE_METHOD_MISMATCH); 422 FEATURE_OFF while CHEQUES is off. Since 1.353.0-mut1443.' }),
       })
       .optional()
       .openapi({ description: 'An invoice-receipt or a receipt: how the money came in, as one line for the whole amount. MUT-1448: CHEQUE is 422 VALIDATION_FAILED reason CHEQUE_DETAILS_REQUIRED without `cheque` (MUT-1443); issuing from a Received paid by cheque takes the cheque recorded with it. MUT-1481: send `payments` instead for several lines (not both: 422 PAYMENT_OR_PAYMENTS).' }),
+    withholding: withholdingInput.openapi({ description: `MUT-1322 (ADR-705): an invoice-receipt or receipt: the withholding tax the client kept, of the document's gross. The payment lines (or the one \`payment\`) then hold gross − withheld (422 PAYMENT_LINES_TOTAL). Only on 320/400, not with a \`fromEntry\` (the Received's own withholding is used) nor a cheque bundle: else 422 FIELD_NOT_ALLOWED_FOR_TYPE, field withholding. Since 1.501.0-mut1322.` }),
     payments: z
       .array(IssuePaymentLineRequestSchema)
       .min(1)
@@ -8442,7 +8801,7 @@ export const IssueDocumentRequestSchema = z
           }),
       ])
       .optional()
-      .openapi({ description: 'I1-a: the recorded Owed (tax invoice) or Received (invoice-receipt or receipt) this document is for. The document takes it over; no new Owed or Received is posted. Same customer, currency and amount (422 ENTRY_MISMATCH). MUT-1481: or a bundle of cheques (`kind: bundle`).' }),
+      .openapi({ description: 'I1-a: the recorded Owed (tax invoice) or Received (invoice-receipt or receipt) this document is for. The document takes it over; no new Owed or Received is posted. Same customer, currency and amount (422 ENTRY_MISMATCH, `details.mismatch` customer, currency or amount; MUT-1955: the apps show `currency` as the entry\'s locked currency, never a generic error). MUT-1481: or a bundle of cheques (`kind: bundle`).' }),
     notes: z.string().max(1000).nullable().optional(),
     transfer: z
       .object({
@@ -8499,10 +8858,20 @@ export const IssueDocumentRequestSchema = z
       .object({ scheduleId: uuid, date: IsoDateSchema })
       .optional()
       .openapi({ description: 'MUT-2008 (ADR-657): issue one date of a repeat schedule (GET /v1/repeat-schedules/{id}/issue-start gives the body). The type, customer and currency must be the schedule\'s (422 REPEAT_MISMATCH, `details.field`); the date one of its dates (422 REPEAT_DATE_INVALID); not with fromEntry, fromQuote or originalId. One document per date: a second is 409 REPEAT_ALREADY_ISSUED with `documentId`, and nothing is numbered. An ordinary issue otherwise (number, allocation and VAT of the issue date). 422 FEATURE_OFF while REPEAT_DOCUMENTS is off. Since 1.477.0-mut2005.' }),
-    skipCustomer: z.boolean().optional().openapi({ description: 'MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957.' }),
+    skipCustomer: z.boolean().optional().openapi({ description: 'MUT-1957 (ADR-558): the person pressed Skip (a private sale): the document has no customer. Allowed only where the type allows none (a receipt, or an invoice-receipt from a Received entry); with a customerId, or for any other type, 422 FIELD_NOT_ALLOWED_FOR_TYPE (field skipCustomer). Since 1.433.0-mut1957. MUT-1956 (S4, since 1.500.0-mut1956, only while the server flag CUSTOMER_FIRST_STRICT is on, ADR-712; off by default: the bare request issues): a receipt, or an invoice-receipt from a Received, with neither a customerId nor skipCustomer is 422 CUSTOMER_OR_SKIP_REQUIRED (field customerId); with skipCustomer on a Received the payment is remembered as a private sale (To issue lists it until a document is issued).' }),
     lines: z.array(IssueLineRequestSchema).min(1).max(200),
   })
   .openapi('IssueDocumentRequest');
+
+/**
+ * MUT-1176: what a paired device may ask for: a sale's document (320 or 400), and nothing that names an entry, another
+ * document, a quote or a schedule, or that carries an allocation number typed by hand. Derived, so a field added for a
+ * sale reaches the device route by itself; one this leaves out is refused, not ignored.
+ */
+export const DeviceIssueDocumentRequestSchema = IssueDocumentRequestSchema.omit({ fromEntry: true, manualAllocation: true, withoutAllocation: true, appliesToDocumentId: true, originalId: true, paidPart: true, fromQuote: true, fromRepeat: true, validUntil: true, exitTime: true })
+  .extend({ docType: z.enum(['TAX_INVOICE_RECEIPT', 'RECEIPT']) })
+  .strict()
+  .openapi('DeviceIssueDocumentRequest');
 
 const IssuedLineSchema = z.object({ index: z.number().int(), description: z.string(), kind: z.string(), quantity: z.string(), unitPrice: AmountSchema, discount: AmountSchema, net: AmountSchema, pricesIncludeVat: z.boolean(), vatRateBasisPoints: z.number().int(), vat: AmountSchema, unit: z.string().nullable().optional().openapi({ description: `MUT-2143: a delivery-note line's unit of measure; null on every other line. ${DELIVERY_NOTE_SINCE}` }) });
 
@@ -8675,9 +9044,15 @@ export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
       reference: z.string().nullable(),
       receivedOn: IsoDateSchema,
       cheque: z.object({ number: z.string(), bankCode: z.string(), branch: z.string(), account: z.string(), maturityOn: IsoDateSchema }).optional().openapi({ description: 'MUT-1443: the cheque the document prints (a CHEQUE line). Since 1.353.0-mut1443.' }),
+      card: z
+        .object({ last4: z.string().optional(), acquirer: z.enum(CARD_ACQUIRERS).optional(), dealType: z.enum(CARD_DEAL_TYPES).optional(), installments: z.number().int().optional(), approvalCode: z.string().optional() })
+        .optional()
+        .openapi({ description: 'MUT-1273: the card payment’s details as sent. Since 1.536.0-mut1273.' }),
     })
     .nullable()
     .openapi({ deprecated: true, description: 'Deprecated since 1.408.0-mut1481: the first of `paymentLines`, kept for older readers.' }),
+  withheld: AmountSchema.openapi({ description: 'MUT-1322 (ADR-705): a 320/400\'s withholding tax; its payment lines hold gross − withheld. "0.00" when none, and on other types. Since 1.501.0-mut1322.' }),
+  withholdingPercent: z.string().nullable().openapi({ description: 'MUT-1322: the percent chosen ("5"); null when none, or an amount was given. Since 1.501.0-mut1322.' }),
   paymentLines: z.array(IssuedPaymentLineSchema).openapi({ description: 'MUT-1481 (ADR-534): how an invoice-receipt or receipt was paid, one line per Received, adding up to the gross; empty on other types. Documents issued before read back one line. Since 1.408.0-mut1481.' }),
   allocationNumber: z.string().nullable(),
   allocationSource: z.enum(['API', 'MANUAL']).nullable().openapi({ description: 'MUT-711: where the allocation number came from: requested by MTB3A (API) or entered by the business (MANUAL). Null when there is none. Since 1.133.0-mut711.' }),
@@ -8700,6 +9075,7 @@ export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
   customerOrderRef: z.string().nullable().openapi({ description: `MUT-2056: the customer's own order number; null when none (and on every receipt). Since ${ORDER_REF_SINCE}.` }),
   exitTime: z.string().nullable().openapi({ description: `MUT-2143: when a delivery note's goods left (HH:mm); null when not given and on every other type. ${DELIVERY_NOTE_SINCE}` }),
   hasIqr: z.boolean().openapi({ description: 'MUT-2017 (ADR-673): the PDF carries an iQR (a QR with the document\'s own data for the buyer\'s expense app). Decided at issue; false on every document issued before it. Since 1.477.0-mut2005, contract 2.204.0.' }),
+  device: z.object({ id: uuid, number: z.number().int(), name: z.string() }).nullable().openapi({ description: 'MUT-1176: the partner device (a point of sale) that issued it, as it was named then; null for a document a person issued. Since 1.534.0-mut1176.' }),
   deliveryNote: DeliveryNoteFactsSchema.nullable().openapi({ description: `MUT-2143 (ADR-639): a delivery note's facts; null for other types. ${DELIVERY_NOTE_SINCE}` }),
   fromQuote: z
     .object({ id: uuid, number: z.number().int(), displayNumber: z.string(), mode: z.enum(['FULL', 'PERCENT', 'AMOUNT']), percent: z.string().nullable(), covers: AmountSchema, outcome: z.enum(['AS_QUOTED', 'NEGOTIATED', 'COUNTER_OFFER']), note: z.string().nullable() })
@@ -9067,8 +9443,8 @@ const IssueDueRefSchema = DueEntryRefSchema.extend({
 }).openapi('IssueDueRef');
 export const DueKindSchema = z.enum(['TAX_INVOICE', 'PAYMENT_REQUEST', 'RECEIPT', 'TAX_INVOICE_RECEIPT']).openapi('DueKind');
 export const DueReasonSchema = z
-  .enum(['PAYMENT_REQUEST_PENDING', 'CURRENCY_NOT_ILS', 'MIXED_ALLOCATION', 'RECORDED_ELSEWHERE'])
-  .openapi('DueReason', { description: 'Why it can’t be issued in MTB3A; it can still be attached (an invoice issued elsewhere) or marked not for invoice' });
+  .enum(['PAYMENT_REQUEST_PENDING', 'CURRENCY_NOT_ILS', 'MIXED_ALLOCATION', 'RECORDED_ELSEWHERE', 'NEEDS_CUSTOMER'])
+  .openapi('DueReason', { description: 'Why it can’t be issued in MTB3A as it stands; it can still be attached (an invoice issued elsewhere) or marked not for invoice. NEEDS_CUSTOMER (MUT-1956, ADR-558, since 1.500.0-mut1956): a Received the person recorded with no customer; its group has `customerId` null and Issue all never takes it: the issue form asks for a customer (or Skip, a private sale), and PUT /v1/payments/{id}/client writes the chosen one to the Received. A client that does not know a value reads it as not issuable.' });
 export const DueItemSchema = z
   .object({
     kind: DueKindSchema.nullable().openapi({ description: 'The document due; null in the not-for-invoice view' }),
@@ -9083,6 +9459,7 @@ export const DueItemSchema = z
     action: z.enum(['ISSUE', 'ATTACH']).openapi({ description: 'MUT-1651 (D9): ISSUE where the profile issues its documents here; ATTACH where it issues them in another system (the item is an invoice made there, still to attach: scan, photo, file, PDF or email). Attaching it clears the item. Additive since 1.361.0-mut1651.' }),
     reason: DueReasonSchema.nullable(),
     appliesToDocumentId: uuid.nullable().openapi({ description: 'A receipt: the tax invoice it pays' }),
+    privateSale: z.boolean().optional().openapi({ description: 'MUT-1956 (S3b, ADR-705): a Received the person pressed Skip for (a private sale): issuable with customerId null, issued with skipCustomer, Issue all included. Absent otherwise. Since 1.500.0-mut1956.' }),
     shareOf: uuid.nullable().openapi({ description: 'MUT-85 (ADR-372): one transfer that paid several Owed entries is due one document per entry; this is the Owed whose share of the Received the item is (null otherwise). A Received may then have several items. Since 1.234.0-mut85.' }),
     hold: z
       .object({ heldKey: z.string(), status: z.enum(['HELD', 'REVIEW_REQUESTED', 'CONTINUE_APPROVED']) })
@@ -9114,6 +9491,7 @@ export const DocumentsDueSchema = z
     groups: z.array(
       z.object({
         customerId: uuid.nullable(),
+        privateSale: z.boolean().optional().openapi({ description: 'MUT-1956 (S3b): with customerId null, true for the private sales group (issuable, Issue all included), false for No client (NEEDS_CUSTOMER items). Since 1.500.0-mut1956.' }),
         items: z.array(DueItemSchema),
         issueAll: z.number().int().optional().openapi({ description: 'MUT-2004: how many of the group’s items Issue all would issue as sent: issuable, with no open hold (`hold` null). An approved hold is sent with its `heldKey`. Since 1.438.0-mut2004.' }),
       }),
@@ -9123,7 +9501,11 @@ export const DocumentsDueSchema = z
   .openapi('DocumentsDue');
 export const DocumentsDueCountSchema = z.object({ total: z.number().int() }).openapi('DocumentsDueCount');
 export const IssueDueRequestSchema = z
-  .object({ customerId: uuid.nullable(), items: z.array(IssueDueRefSchema).min(1).max(25) })
+  .object({
+    customerId: uuid.nullable(),
+    privateSale: z.boolean().optional().openapi({ description: 'MUT-1956 (S3b, ADR-705): with customerId null, true for the private-sale group (Skip already pressed: issued with no customer), false for No client; an item of the other group answers refused OTHER_CLIENT. Omitted: both, as before. Since 1.500.0-mut1956.' }),
+    items: z.array(IssueDueRefSchema).min(1).max(25),
+  })
   .strict()
   .openapi('IssueDueRequest');
 /**
@@ -9385,7 +9767,7 @@ const NewsTextsSchema = (max: number) => z.object({ ar: z.string().max(max), en:
 export const ProductNewsMonthParamSchema = z.object({ month: NewsMonthSchema.openapi({ param: { name: 'month', in: 'path' } }) });
 export const ProductNewsDraftRequestSchema = z
   .object({
-    subject: NewsTextsSchema(NEWS_SUBJECT_MAX).openapi({ description: 'One plain line per language; the mail adds «פרסומת:» and the month.' }),
+    subject: NewsTextsSchema(NEWS_SUBJECT_MAX).openapi({ description: 'One plain line per language; the mail adds the month.' }),
     body: NewsTextsSchema(NEWS_BODY_MAX).openapi({ description: 'Markdown per language: headings, paragraphs, bullets, bold, links. Nothing else is rendered.' }),
     features: z.array(z.enum(FEATURE_PROMPT_IDS)).max(FEATURE_PROMPT_IDS.length).openapi({ description: 'Feature-ladder ids the issue covers: their discovery tips wait newsHoldDays after it is sent.' }),
   })
@@ -9431,6 +9813,36 @@ export const ProductNewsRunSchema = z
     failed: z.number().int(),
   })
   .openapi('ProductNewsRun');
+// ---- MUT-2052 (ADR-745): campaign mail, measured --------------------------------
+
+export const MailLinkTargetSchema = z.object({ path: z.string().openapi({ example: '/capture', description: 'A path of the portal, with its query and fragment. Always starts with one `/`.' }) }).openapi('MailLinkTarget');
+export const MailConversionRunSchema = z
+  .object({
+    enabled: z.boolean().openapi({ description: 'MAIL_LINK_TRACKING: false = nothing was checked.' }),
+    checked: z.number().int(),
+    converted: z.number().int(),
+    closed: z.number().int().openapi({ description: 'Their days ended without a use.' }),
+    failed: z.number().int().openapi({ description: 'Could not be read; tried again tomorrow.' }),
+  })
+  .openapi('MailConversionRun');
+export const OperatorMailListSchema = z
+  .object({
+    enabled: z.boolean().openapi({ description: 'MAIL_LINK_TRACKING: false = new mails are not measured.' }),
+    campaigns: z.array(
+      z.object({
+        mail: z.string().openapi({ example: 'product-news' }),
+        campaign: z.string().openapi({ example: '2026-12', description: 'A month, or an ISO week (`2026-W52`).' }),
+        sent: z.number().int(),
+        bounced: z.number().int(),
+        clicked: z.number().int().openapi({ description: 'People who opened at least one link.' }),
+        converted: z.number().int().openapi({ description: 'People who then used the feature the mail teaches.' }),
+        optedOut: z.number().int(),
+        lastSentAt: z.string(),
+      }),
+    ),
+  })
+  .openapi('OperatorMailList');
+
 export const ProductNewsJobRequestSchema = z.object({ month: NewsMonthSchema.optional() }).strict().openapi('ProductNewsJobRequest');
 
 export const MomentsLearnRunSchema = z

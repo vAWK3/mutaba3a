@@ -1,7 +1,11 @@
+import { chainsFor } from '../../doc-layout/fonts.js';
+import { NATIVE_LAYOUTS, type NativeLayout } from '../../doc-layout/native.js';
+import { resolveLayout } from '../../doc-layout/resolve.js';
 import type { DocumentLanguage } from '../labels.js';
 import { DOCUMENT_STYLES, type DocumentStyle } from '../types.js';
 import type { Node } from './layout.js';
 import {
+  BAND_TEXT,
   background,
   businessBlock,
   customerBlock,
@@ -41,6 +45,10 @@ export { DOCUMENT_STYLES, type DocumentStyle };
  */
 interface StyleDefinition {
   fonts: Record<DocumentLanguage, LookFonts>;
+  /** MUT-2106: today's margins, base size and line height (`doc-layout/native.ts`), what a document without a layout prints. */
+  native: NativeLayout;
+  /** How far above the top margin the running header sits on page 2 onwards (it moves with the margin). */
+  headerRise: number;
   layout: (k: LookKit) => Node;
 }
 
@@ -57,6 +65,10 @@ function spaced(nodes: Array<Node | null>, gap: number): Node[] {
 /** Notes longer than this print before the closing group, so the group still fits on one page. */
 const NOTES_IN_CLOSING_MAX = 600;
 const CLOSING_GAP = 11;
+/** look.ts keeps the node with this id whole on a custom layout when it fits a page. */
+const CLOSING_ID = 'closing';
+/** The closing group's panels and tables keep the look's own leading at any line height, so the group fits a page. */
+const CLOSING_LINE_HEIGHT = 1.3;
 
 /**
  * What every style prints after the parties: the table, then the closing (totals, payment, transfer, notes, signature)
@@ -66,11 +78,19 @@ function body(k: LookKit, look: { table: Parameters<typeof linesTable>[1]; total
   const notes = notesBlock(k);
   const longNotes = (k.vm.notes?.length ?? 0) > NOTES_IN_CLOSING_MAX;
   const closing = spaced([totalsPanel(k, look.totals), paymentPanel(k, look.panels), transferPanel(k, look.panels), longNotes ? null : notes, signatureArea(k, k.vm.signature)], CLOSING_GAP);
-  return [linesTable(k, look.table), longNotes ? notes : null, { unbreakable: true, stack: closing }];
+  // MUT-2106 (AC6): on a custom layout the group may be taller than a page, and pdfmake drops an unbreakable block that
+  // is: there it moves to a new page when it would split (lookFrame's pageBreakBefore), and splits only if it can't fit.
+  return [linesTable(k, look.table), longNotes ? notes : null, k.layout.native ? { unbreakable: true, stack: closing } : { id: CLOSING_ID, stack: closing, lineHeight: Math.min(k.layout.lineHeight, CLOSING_LINE_HEIGHT) }];
 }
 
-const SIDE = 40;
+
+/** The footer band's height at the foot of every page; a bottom margin is never less than the band plus its gap. */
 const BAND = 40;
+const BAND_GAP = 10;
+/** The hairline under Professional's letterhead runs the content's width (whole points, as it always has). */
+const hairlineWidth = (k: LookKit) => Math.floor(k.layout.contentWidth);
+/** A fixed column scaled with the text, never wider than `share` of the content. */
+const column = (k: LookKit, width: number, share: number) => (k.layout.native ? width : Math.min(k.wz(width), k.layout.contentWidth * share));
 
 const PROFESSIONAL: StyleDefinition = {
   fonts: {
@@ -78,71 +98,75 @@ const PROFESSIONAL: StyleDefinition = {
     ar: { head: ['ThmanyahSerif', 'FrankRuhl'], body: SANS.ar },
     en: { head: ['FrankRuhl', 'ThmanyahSerif'], body: SANS.en },
   },
+  native: NATIVE_LAYOUTS.PROFESSIONAL,
+  headerRise: 20,
   layout: (k) => {
     const { p } = k;
-    const margins: [number, number, number, number] = [SIDE, 34, SIDE, 50];
+    const { margins } = k.layout;
     const logo = imageNode(k.vm.logo, [110, 56], { alignment: k.end });
-    const letterhead = k.row([{ width: '*', ...businessBlock(k, { nameSize: 15, nameColor: p.accent }) }, ...(logo ? [{ width: 110, stack: [logo] }] : [])], 20);
-    const hairline = { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 595 - 2 * SIDE, y2: 0, lineWidth: 0.75, lineColor: p.hair }] };
-    const parties = k.row([{ width: '*', ...customerBlock(k) }, { width: 220, ...metaTable(k) }], 24);
+    const letterhead = k.row([{ width: '*', ...businessBlock(k, { nameSize: k.hz(15), nameColor: p.accent }) }, ...(logo ? [{ width: 110, stack: [logo] }] : [])], 20);
+    const hairline = { canvas: [{ type: 'line', x1: 0, y1: 0, x2: hairlineWidth(k), y2: 0, lineWidth: 0.75, lineColor: p.hair }] };
+    const parties = k.row([{ width: '*', ...customerBlock(k) }, { width: column(k, 220, 0.45), ...metaTable(k) }], 24);
     return lookFrame(k, {
-      font: PROFESSIONAL.fonts[k.vm.language].body[0]!,
+      font: k.bodyFont,
       margins,
-      content: spaced([letterhead, hairline, heading(k, { size: 20, tag: tag(k, { fill: p.tint, color: p.accent }) }), noticeBox(k), parties, ...body(k, { table: { header: 'tint', rows: 'lines' }, totals: 'tint', panels: 'tint' })], 11),
+      content: spaced([letterhead, hairline, heading(k, { size: k.hz(20), tag: tag(k, { fill: p.tint, color: p.accent }) }), noticeBox(k), parties, ...body(k, { table: { header: 'tint', rows: 'lines' }, totals: 'tint', panels: 'tint' })], 11),
       background: background({ topBand: { height: 8, color: p.accent }, footerBand: { height: BAND, color: p.accent } }),
-      header: runningHeader(k, { side: SIDE, top: 14, color: p.ink }),
-      footer: footerOverBand(k, { bottom: margins[3], band: BAND, side: SIDE, accentColor: p.white, lines: [k.text(registrationLine(k), { fontSize: 7, color: p.white })] }),
+      header: runningHeader(k, { left: margins[0], right: margins[2], top: margins[1] - PROFESSIONAL.headerRise, color: p.ink }),
+      footer: footerOverBand(k, { bottom: margins[3], band: BAND, left: margins[0], right: margins[2], accentColor: p.white, lines: [k.text(registrationLine(k), { fontSize: BAND_TEXT, color: p.white })] }),
     });
   },
 };
 
 const MODERN: StyleDefinition = {
   fonts: same(SANS),
+  native: NATIVE_LAYOUTS.MODERN,
+  headerRise: 25,
   layout: (k) => {
     const { p, vm } = k;
-    const margins: [number, number, number, number] = [SIDE, 34, SIDE, 50];
+    const { margins } = k.layout;
     const logo = imageNode(vm.logo, [92, 46], { alignment: 'center' });
-    const titleBlock = { width: '*', stack: [heading(k, { size: 24, color: p.white, legalColor: p.white, tag: tag(k, { fill: p.white, color: p.accent }) }), k.text(vm.issuer.name, { bold: true, color: p.white, margin: [0, 4, 0, 0] })] };
+    const titleBlock = { width: '*', stack: [heading(k, { size: k.hz(24), color: p.white, legalColor: p.white, tag: tag(k, { fill: p.white, color: p.accent }) }), k.text(vm.issuer.name, { bold: true, color: p.white, margin: [0, 4, 0, 0] })] };
     const plate = logo ? [{ width: 104, ...panel(k, [logo], { fill: p.white, padding: 6 }) }] : [];
     // The band is content (page 1 only), bled past the margins: it grows with the title instead of a fixed height.
     const band = {
       table: { widths: ['*'], body: [[k.row([titleBlock, ...plate], 16)]] },
       rtl: k.rtl,
-      layout: { hLineWidth: () => 0, vLineWidth: () => 0, fillColor: () => p.accent, paddingLeft: () => SIDE, paddingRight: () => SIDE, paddingTop: () => 22, paddingBottom: () => 18 },
-      margin: [-SIDE, -margins[1], -SIDE, 0],
+      layout: { hLineWidth: () => 0, vLineWidth: () => 0, fillColor: () => p.accent, paddingLeft: () => margins[0], paddingRight: () => margins[2], paddingTop: () => 22, paddingBottom: () => 18 },
+      margin: [-margins[0], -margins[1], -margins[2], 0],
     };
     const parties = k.row([{ width: '*', ...customerBlock(k) }, { width: '*', ...fromBlock(k) }], 24);
     return lookFrame(k, {
-      font: SANS[vm.language][0]!,
+      font: k.bodyFont,
       margins,
       content: spaced([band, noticeBox(k), parties, figuresStrip(k), ...body(k, { table: { header: 'solid', rows: 'zebra' }, totals: 'solid', panels: 'tint' })], 12),
       background: background({ topBand: { height: 28, color: p.accent, laterPagesOnly: true }, footerBand: { height: BAND, color: p.tint } }),
-      header: runningHeader(k, { side: SIDE, top: 9, color: p.white }),
-      footer: footerOverBand(k, { bottom: margins[3], band: BAND, side: SIDE, accentColor: p.accent, lines: [k.text(registrationLine(k), { fontSize: 7 })] }),
+      header: runningHeader(k, { left: margins[0], right: margins[2], top: margins[1] - MODERN.headerRise, color: p.white }),
+      footer: footerOverBand(k, { bottom: margins[3], band: BAND, left: margins[0], right: margins[2], accentColor: p.accent, lines: [k.text(registrationLine(k), { fontSize: BAND_TEXT })] }),
     });
   },
 };
 
-const MINIMAL_SIDE = 56;
-
 const MINIMAL: StyleDefinition = {
   fonts: same({ he: ['Assistant', 'ThmanyahSans'], ar: ['ThmanyahSans', 'Assistant'], en: ['Assistant', 'ThmanyahSans'] }),
+  native: NATIVE_LAYOUTS.MINIMAL,
+  headerRise: 26,
   layout: (k) => {
     const { p, vm } = k;
-    const margins: [number, number, number, number] = [MINIMAL_SIDE, 44, MINIMAL_SIDE, 56];
+    const { margins } = k.layout;
     const logo = imageNode(vm.logo, [72, 36], { alignment: k.end });
     // Spike gap 6: the logo has its own fixed column, so the title can never run into it.
-    const top = k.row([{ width: '*', stack: [heading(k, { size: 17, tag: tag(k, { fill: p.tint, color: p.accent }) }), k.text(vm.issuer.name, { color: p.muted, margin: [0, 4, 0, 0] })] }, ...(logo ? [{ width: 72, stack: [logo] }] : [])], 20);
-    const parties = k.row([{ width: '*', ...customerBlock(k) }, { width: 200, ...metaTable(k) }], 24);
+    const top = k.row([{ width: '*', stack: [heading(k, { size: k.hz(17), tag: tag(k, { fill: p.tint, color: p.accent }) }), k.text(vm.issuer.name, { color: p.muted, margin: [0, 4, 0, 0] })] }, ...(logo ? [{ width: 72, stack: [logo] }] : [])], 20);
+    const parties = k.row([{ width: '*', ...customerBlock(k) }, { width: column(k, 200, 0.45), ...metaTable(k) }], 24);
     // Spike gap 9: every business detail, complete, in the footer band.
-    const details = [k.text([vm.issuer.name, vm.issuer.idLine, vm.issuer.address].filter(Boolean).join(' · '), { fontSize: 7, color: p.white, bold: true }), ...(vm.issuer.contact.length ? [k.text(vm.issuer.contact.join(' · '), { fontSize: 7, color: p.white })] : [])];
+    const details = [k.text([vm.issuer.name, vm.issuer.idLine, vm.issuer.address].filter(Boolean).join(' · '), { fontSize: BAND_TEXT, color: p.white, bold: true }), ...(vm.issuer.contact.length ? [k.text(vm.issuer.contact.join(' · '), { fontSize: BAND_TEXT, color: p.white })] : [])];
     return lookFrame(k, {
-      font: MINIMAL.fonts[vm.language].body[0]!,
+      font: k.bodyFont,
       margins,
       content: spaced([top, noticeBox(k), parties, ...body(k, { table: { header: 'tint', rows: 'airy' }, totals: 'tint', panels: 'plain' })], 14),
       background: background({ topBand: { height: 5, color: p.accent }, footerBand: { height: BAND, color: p.accent } }),
-      header: runningHeader(k, { side: MINIMAL_SIDE, top: 18, color: p.ink }),
-      footer: footerOverBand(k, { bottom: margins[3], band: BAND, side: MINIMAL_SIDE, accentColor: p.white, lines: details }),
+      header: runningHeader(k, { left: margins[0], right: margins[2], top: margins[1] - MINIMAL.headerRise, color: p.ink }),
+      footer: footerOverBand(k, { bottom: margins[3], band: BAND, left: margins[0], right: margins[2], accentColor: p.white, lines: details }),
     });
   },
 };
@@ -157,10 +181,14 @@ export function styleOf(key: string): DocumentStyle {
 /** MUT-1614: which look a render uses. DOCUMENT_LOOK_V2, read at render time, so a document re-prints in the look that is on. */
 export interface LookOptions {
   lookV2?: boolean;
+  /** MUT-2106 (PAGE_LAYOUT): print the page layout the document was issued with (`vm.pageLayout`); off, every style's own. */
+  pageLayout?: boolean;
 }
 
 export function layoutDocument(vm: PdfViewModel, style: DocumentStyle, look: LookOptions = {}): Node {
   if (!look.lookV2) return layoutDocumentV1(vm, style);
   const definition = STYLES[style];
-  return definition.layout(lookKit(vm, vm.accent, definition.fonts[vm.language]));
+  const layout = resolveLayout({ layout: look.pageLayout ? vm.pageLayout : null, native: definition.native, floor: { top: definition.headerRise, bottom: BAND + BAND_GAP } });
+  const fonts = layout.families ? chainsFor(layout.families, vm.language) : definition.fonts[vm.language];
+  return definition.layout(lookKit(vm, vm.accent, fonts, layout));
 }

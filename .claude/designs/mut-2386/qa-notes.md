@@ -1,0 +1,3 @@
+# MUT-2386 QA notes (server only; recorded flows come with MUT-2387 / MUT-2388)
+Seed, business profile with invoicing on: an Owed with nothing paid; an Owed of 100 with a receipt for 40; an Owed paid fully by a payment with no document; a written-off Owed; one tax invoice; one expense without a receipt.
+Check on the switches: each amount once (40 receipt beside a 60 row); the written-off Owed absent; newest day first across pages; state, client, date and currency filters narrow both kinds; currencies never added together; with the switch off the lists and CSV are as before; with invoicing off there is no switch.

@@ -14,6 +14,8 @@ import { BooksCheckRunRtlScene } from './BooksCheckRunRtlScene';
 import { BooksCheckRunStillRtlScene } from './BooksCheckRunStillRtlScene';
 import { BooksCheckRunStillScene } from './BooksCheckRunStillScene';
 import { BooksCheckRunScene } from './BooksCheckRunScene';
+import { BooksNotOpenRtlScene } from './BooksNotOpenRtlScene';
+import { BooksNotOpenScene } from './BooksNotOpenScene';
 import { ChangeScheduledRtlScene } from './ChangeScheduledRtlScene';
 import { ChangeScheduledScene } from './ChangeScheduledScene';
 import { ClaimedSpotRtlScene } from './ClaimedSpotRtlScene';
@@ -251,6 +253,10 @@ import { LedgerEmptyScene } from './LedgerEmptyScene';
 import { LinkClosedScene } from './LinkClosedScene';
 import { LinkExpiredScene } from './LinkExpiredScene';
 import { LinkReadyScene } from './LinkReadyScene';
+import { MarketingAskRtlScene } from './MarketingAskRtlScene';
+import { MarketingAskTallRtlScene } from './MarketingAskTallRtlScene';
+import { MarketingAskTallScene } from './MarketingAskTallScene';
+import { MarketingAskScene } from './MarketingAskScene';
 import { MilestoneFirmScene } from './MilestoneFirmScene';
 import { MilestoneFirstInvoiceRtlScene } from './MilestoneFirstInvoiceRtlScene';
 import { MilestoneFirstInvoiceScene } from './MilestoneFirstInvoiceScene';
@@ -323,6 +329,8 @@ export const SCENE_ART = {
   'books-check-run-still-rtl': BooksCheckRunStillRtlScene,
   'books-check-run-still': BooksCheckRunStillScene,
   'books-check-run': BooksCheckRunScene,
+  'books-not-open-rtl': BooksNotOpenRtlScene,
+  'books-not-open': BooksNotOpenScene,
   'change-scheduled-rtl': ChangeScheduledRtlScene,
   'change-scheduled': ChangeScheduledScene,
   'claimed-spot-rtl': ClaimedSpotRtlScene,
@@ -560,6 +568,10 @@ export const SCENE_ART = {
   'link-closed': LinkClosedScene,
   'link-expired': LinkExpiredScene,
   'link-ready': LinkReadyScene,
+  'marketing-ask-rtl': MarketingAskRtlScene,
+  'marketing-ask-tall-rtl': MarketingAskTallRtlScene,
+  'marketing-ask-tall': MarketingAskTallScene,
+  'marketing-ask': MarketingAskScene,
   'milestone-firm': MilestoneFirmScene,
   'milestone-first-invoice-rtl': MilestoneFirstInvoiceRtlScene,
   'milestone-first-invoice': MilestoneFirstInvoiceScene,

@@ -125,10 +125,33 @@ export class LocalAttachmentStorage implements AttachmentStorage {
     await writeFile(target, bytes);
   }
 
+  async writeStream(key: string, chunks: AsyncIterable<Uint8Array>): Promise<void> {
+    const target = this.pathOf(key);
+    await mkdir(dirname(target), { recursive: true });
+    try {
+      await writeFile(target, chunks);
+    } catch (error) {
+      await rm(target, { force: true });
+      throw error;
+    }
+  }
+
   async read(key: string): Promise<ReadableStream<Uint8Array> | null> {
     const path = this.pathOf(key);
     if (!(await this.head(key))) return null;
     return Readable.toWeb(createReadStream(path)) as ReadableStream<Uint8Array>;
+  }
+
+  async readHead(key: string, _generation: string | null, length: number): Promise<Uint8Array | null> {
+    if (!(await this.head(key))) return null;
+    const handle = await open(this.pathOf(key), 'r');
+    try {
+      const buffer = Buffer.alloc(length);
+      const { bytesRead } = await handle.read(buffer, 0, length, 0);
+      return new Uint8Array(buffer.subarray(0, bytesRead));
+    } finally {
+      await handle.close();
+    }
   }
 
   /** PUT /dev/attachments/:token. Mirrors a GCS V4 signed PUT: wrong token 403, wrong type 403, over the cap 413. */

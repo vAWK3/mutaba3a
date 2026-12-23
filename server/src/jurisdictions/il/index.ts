@@ -1,5 +1,6 @@
 import type { JurisdictionPack } from '../pack.js';
 import { IL_CLIENT_NUMBERING_DEFAULTS } from './client-numbering.js';
+import { IL_COLLECTIONS } from './collections.js';
 import { IL_CHEQUE_RETURN_REASONS } from './cheque-return-reasons.js';
 import { IL_DEALER } from './dealers.js';
 import { aboveAllocationThreshold, ALLOCATION_THRESHOLDS, allocationNumberRequired, normalizeAllocationNumber } from './allocation-number.js';
@@ -66,6 +67,8 @@ export const IL_PACK: JurisdictionPack = {
   datedTables: [
     { name: 'vat.standardRate', starts: ISRAEL_STANDARD_VAT_RATES.map((step) => step.from) },
     { name: 'expense.allocationThreshold', starts: ALLOCATION_THRESHOLDS.map((step) => step.from) },
+    // MUT-2323: the small-claims ceiling a collection file shows.
+    { name: 'collections.smallClaimsCeiling', starts: IL_COLLECTIONS.case!.smallClaimsCeiling.map((step) => step.from) },
   ],
   expense: { allocationNumberRequired, aboveAllocationThreshold, normalizeAllocationNumber },
   cashLimits: IL_CASH_LIMITS,
@@ -73,4 +76,6 @@ export const IL_PACK: JurisdictionPack = {
   clearance: { kind: 'IL_ALLOCATION', needsAllocation, allocationAmountsQualify, allocationInvoiceId, approvalRequest, allocator, manualAllocator, DEFAULT_MANUAL_ALLOCATION_URL, statusOf },
   statutoryFile: IL_STATUTORY_FILE,
   vatDetailedReport: { availability: vatDetailedAvailability, build: buildPcn874 },
+  // MUT-2322: collection defaults (data; approval record MUT-2326).
+  collections: IL_COLLECTIONS,
 };

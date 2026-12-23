@@ -230,6 +230,7 @@ async function processInner(deps: InboundPipelineDeps, task: InboundTask): Promi
 
   let sender: ReceiptEmailSenderRecord;
   let mode: InboundEmailMode;
+  let note: { reason?: string; signed?: string[] | undefined } = {};
   if (task.trustFrom) {
     const trusted = await trustedSender(msg, task.envelope, liveSender);
     if (trusted.kind === 'none') return log(deps, 'UNKNOWN_SENDER', { reason: 'dev_inbound' });
@@ -237,12 +238,13 @@ async function processInner(deps: InboundPipelineDeps, task: InboundTask): Promi
     sender = trusted.sender;
     mode = trusted.mode;
   } else {
-    const who = await attribute(msg, task.envelope, { resolveTxt: deps.resolveTxt, liveSender, autoForward: deps.autoForward });
+    const who = await attribute(msg, task.envelope, { resolveTxt: deps.resolveTxt, liveSender, autoForward: deps.autoForward, now });
     if (who.outcome === 'GMAIL_CONFIRMATION') return keepGmailConfirmation(deps, task, msg, who.sender, who);
-    if (who.outcome === 'NOT_ADDRESSED') return log(deps, 'NOT_ADDRESSED');
+    if (who.outcome === 'NOT_ADDRESSED') return log(deps, 'NOT_ADDRESSED', { reason: who.reason, signed: who.signed });
     if (who.outcome !== 'FILE') return log(deps, who.outcome, { reason: who.reason });
     sender = who.sender;
     mode = who.mode;
+    if (who.toUnsigned) note = { reason: 'to_unsigned', signed: who.signed };
   }
 
   if (!(await doorOpen(deps, sender.userId))) return log(deps, 'UNKNOWN_SENDER', { mode, reason: 'door_closed' });
@@ -261,7 +263,7 @@ async function processInner(deps: InboundPipelineDeps, task: InboundTask): Promi
   const original = unwrapOriginal(msg, root);
   const { documents, split, body } = await documentsOf(deps, root, original);
   const ignoredCount = split.ignored + split.tooLarge;
-  const facts = { mode, attachments: split.attachments };
+  const facts = { mode, attachments: split.attachments, ...note };
   const base = {
     id: task.id,
     userId: sender.userId,

@@ -126,12 +126,24 @@ describe('STORE_ACCESS', () => {
       // MUT-2001: an account's erasure anonymises the requests addressed to it (operator, from the purge job).
       'accountantRequests.anonymiseForTarget',
       'apiKeys.create',
+      'backgroundJobs.claim',
+      'backgroundJobs.enqueue',
+      'backgroundJobs.find',
+      'backgroundJobs.latest',
+      'backgroundJobs.prune',
+      'backgroundJobs.save',
       'bankStatementReads.claim',
+      'bankStatementReads.claimAgentPush',
       'bankStatementReads.finish',
+      'bankStatementReads.listAgentPushDue',
       'bankStatementReads.listExpired',
       'bankStatementReads.listPendingForSweep',
       'bankStatementReads.release',
+      'bankStatementReads.releaseAgentPush',
       'bankStatementReads.saveWindow',
+      // BAR-38 (ADR-711 d5): the Identity link, read and written by the identity sign-in routes on the raw store.
+      'barmajiyatIdentities.findByUid',
+      'barmajiyatIdentities.link',
       // MUT-358: grants, links, trial starts and Stripe's mirror are the operator's (and, from MUT-360, the webhook's).
       // MUT-360: the Stripe webhook's event bookkeeping, also on the unguarded store.
       // MUT-1355: the daily accountant-trial end notices (a job, on the unguarded store).
@@ -161,6 +173,7 @@ describe('STORE_ACCESS', () => {
       'billing.revokeGrant',
       'billing.saveAccount',
       'billing.saveSubscription',
+      'billing.setGrantAllowance',
       'billing.setTrialStart',
       'billing.trialMailCandidates',
       // MUT-581: the paid-invoice mirror, written by the Stripe webhook and read by the operator report.
@@ -176,7 +189,20 @@ describe('STORE_ACCESS', () => {
       // MUT-1883: only the import script (on the raw store) removes a brand pack, once it moved it into the profile.
       'brandPacks.remove',
       // MUT-1483: the email intake files a cheque on the store beneath the guard.
+      // MUT-2012 (ADR-656): the expiry reminders' sweep, the purge, and the public paper link's lookup and open count; they run on the store beneath any guard.
+      'businessPapers.expiringBy',
+      'businessPapers.findLinkByDigest',
+      'businessPapers.markReminded',
+      'businessPapers.purgeOld',
+      'businessPapers.recordLinkOpen',
+      // MUT-2323: the daily collections run deletes removed evidence after its 30 days, unguarded.
+      'caseEvidence.purgeOld',
       'chequeIntakes.create',
+      // MUT-2322: the daily collections run reads every profile's open sequences and the auto-start profiles, unguarded.
+      'collectionPolicies.autoStartProfiles',
+      // MUT-2339: the daily collections push job's claim.
+      'collectionPushLog.claim',
+      'collectionSequences.listOpen',
       // MUT-1112: the operator's anonymous consent counts.
       'consents.counts',
       // MUT-1002: the daily check-in sweep (unguarded store).
@@ -194,6 +220,11 @@ describe('STORE_ACCESS', () => {
       'email.recentOutcomes',
       'email.sentKeys',
       'email.suppress',
+      // MUT-1751: the entitlements service reads beneath the guard, once the route has decided who may ask.
+      'entitlements.end',
+      'entitlements.grant',
+      'entitlements.liveRows',
+      'entitlements.observe',
       // MUT-441: the read job, its sweep and the grant backlog, across every profile.
       'expenseReceipts.claimAiRead',
       'expenseReceipts.claimRead',
@@ -249,6 +280,12 @@ describe('STORE_ACCESS', () => {
       'fxDaily.get',
       'fxDaily.put',
       // MUT-1232: the goals job's lookups of when people did things.
+      // MUT-1281: the ledger's replay and books check, beneath the guard.
+      // MUT-1284: books check's reading of the books, beneath the guard.
+      'generalLedger.audit',
+      'generalLedger.partner',
+      'generalLedger.replay',
+      'generalLedger.sync',
       'goalFacts.times',
       // MUT-593: the operator's per-firm Malafat switch.
       'inboundEmails.deleteExpiredGmailConfirmations',
@@ -312,6 +349,17 @@ describe('STORE_ACCESS', () => {
       'issuingRetention.listClosed',
       'issuingRetention.record',
       'issuingRetention.sweep',
+      // MUT-2052: campaign mail senders, the public /go link, the daily job and Operator › Mail run on the unguarded store.
+      'mailMeasurement.closeConversion',
+      'mailMeasurement.markConverted',
+      'mailMeasurement.markOptedOut',
+      'mailMeasurement.measurement',
+      'mailMeasurement.openConversions',
+      'mailMeasurement.prune',
+      'mailMeasurement.recordClick',
+      'mailMeasurement.recordSend',
+      'mailMeasurement.sendOf',
+      'mailMeasurement.sentFeatures',
       // MUT-595: Sign in with Malafat runs on public routes, unguarded.
       'malafatSignIns.claimCallback',
       'malafatSignIns.claimCompletion',
@@ -358,15 +406,30 @@ describe('STORE_ACCESS', () => {
       // MUT-1725: the office's writer-of-record rows, noted only by the guard after an office write.
       'officeEntries.note',
       'organizations.create',
+      // MUT-1899 (ADR-662 d7): the operator's per-profile switch that lets MTB3A own the money (operator console, raw store).
+      'organizations.setMoneyOwnerMtb3a',
       // MUT-300, MUT-960: the admin team switch.
       'organizations.setTeam',
       // MUT-1098: an owner invite's public decline and signup (token in the body); no principal reaches them through the guard.
       'ownerInvites.decline',
       'ownerInvites.signupAndAccept',
       // MUT-1970: the partner outbox, read by the partner door and the drift job on the store beneath the guard.
+      // MUT-1176: the pairing code and the device's token are looked up before anyone is authenticated.
+      'partnerDevices.activate',
+      'partnerDevices.findByCodeDigest',
+      'partnerDevices.findByPrefix',
+      'partnerDevices.touch',
       'partnerEvents.businessIdentityVersion',
+      'partnerEvents.claimDue',
+      'partnerEvents.connectedProfiles',
       'partnerEvents.feed',
       'partnerEvents.laggingConnections',
+      'partnerEvents.pushAgain',
+      'partnerEvents.pushFailed',
+      'partnerEvents.pushList',
+      'partnerEvents.pushed',
+      'partnerEvents.registerWebhook',
+      'partnerEvents.removeWebhook',
       // MUT-580: the partner program (referrals, links, report facts); reached from sessions-checked routes and jobs.
       'partners.activeLinkOf',
       'partners.expireDue',
@@ -399,6 +462,8 @@ describe('STORE_ACCESS', () => {
       // MUT-1233: the monthly product-news issues are the operator console's, run by its job route.
       'productNews.approve',
       'productNews.get',
+      'productNews.guidePeople',
+      'productNews.guidePersonOf',
       'productNews.list',
       'productNews.markSent',
       'productNews.recipientsPage',
@@ -416,6 +481,9 @@ describe('STORE_ACCESS', () => {
       'pushDevices.listLive',
       'pushDevices.removeByIds',
       // MUT-1072: the sender's public confirm and the intake's lookups (token or address in hand); no principal reaches them through the guard.
+      // MUT-2010: a customer's quote page finds its link by the token's digest and counts the open; the public page runs on the store beneath any guard.
+      'quoteLinks.findByTokenDigest',
+      'quoteLinks.recordOpen',
       'receiptEmailSenders.findByTokenDigest',
       'receiptEmailSenders.findVerifiedByKey',
       'receiptEmailSenders.verify',
@@ -518,6 +586,9 @@ describe('STORE_ACCESS', () => {
       'users.setOperator',
       'users.setPassword',
       'users.setStatus',
+      // MUT-2266/2268: the site page behind a sign-up, the operator's.
+      'users.siteAcquisitionOf',
+      'users.siteSignupsSince',
       // MUT-782 (ADR-343): the daily VAT period sweep and its follow-ups, on the unguarded store.
       'vatPeriods.announce',
       'vatPeriods.markFollowUpSent',
@@ -578,6 +649,11 @@ describe('the MCP agent guard (MUT-435)', () => {
     expect([...AGENT_STORE_METHODS].sort()).toEqual([
       'agentWriteLock.run',
       'audit.append',
+      'audit.countSince',
+      'bankStatementReads.choices',
+      'bankStatementReads.createAgentReview',
+      'bankStatementReads.listAgentReviews',
+      'bankStatementReads.priorRowKeys',
       'customers.getById',
       'customers.list',
       'expenseCategories.getById',
@@ -588,6 +664,7 @@ describe('the MCP agent guard (MUT-435)', () => {
       'expenseReceipts.countReadyByExpenseIds',
       'expenseReceipts.create',
       'expenseReceipts.getById',
+      'expenseReceipts.list',
       'expenseReceipts.listByExpense',
       'expenseReceipts.setKey',
       'expenses.create',
@@ -695,8 +772,8 @@ describe('the inbox (MUT-66)', () => {
 
   it('mints no new matrix domain for the inbox', () => {
     expect(WRITABILITY_MATRIX.map((r) => r.domain)).not.toContain('inbox');
-    // MUT-61 minted `capture` and MUT-568 (ADR-260) `issuing` and MUT-308 (ADR-360) `bills` and MUT-1882 (ADR-543) `people` on purpose; anything else appearing here is a new row nobody decided on.
-    expect(WRITABILITY_MATRIX.map((r) => r.domain)).toEqual(['integration', 'customers', 'projects', 'agreements', 'payments', 'attachments', 'summaries', 'audit', 'expenses', 'capture', 'identity', 'conversions', 'issuing', 'bills', 'people']);
+    // MUT-61 minted `capture` and MUT-568 (ADR-260) `issuing` and MUT-308 (ADR-360) `bills` and MUT-1882 (ADR-543) `people` and MUT-1280 (ADR-564) `ledger` and MUT-1751 (ADR-519) `entitlements` on purpose; anything else appearing here is a new row nobody decided on.
+    expect(WRITABILITY_MATRIX.map((r) => r.domain)).toEqual(['integration', 'customers', 'projects', 'agreements', 'payments', 'attachments', 'summaries', 'audit', 'expenses', 'capture', 'identity', 'conversions', 'issuing', 'bills', 'people', 'ledger', 'entitlements']);
   });
 });
 

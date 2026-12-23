@@ -10,6 +10,7 @@ import type {
   CustomerRecord,
   ExpenseCategoryRecord,
   ExpenseGroupOverrideRecord,
+  GroupProjectRecord,
   ExpenseGroupRecord,
   ExpenseReceiptRecord,
   ExpenseRecord,
@@ -79,10 +80,13 @@ const RETAINER_VERSION = cols<RetainerVersionRecord>()({
   grossMinor: true, pricingBasis: true, vatTreatment: true, rateBasisPoints: true, billingDay: true, paymentTerms: true, reason: true, requestId: true, createdAt: true,
 });
 // MUT-1135: the statement Confirm that recorded a payment stays on the server (the local records format is unchanged).
-const PAYMENT = cols<Omit<PaymentRecord, 'statementConfirmId'>>()({
+// MUT-1322: so does its withholding until the records format carries it (MUT-2307).
+const PAYMENT = cols<Omit<PaymentRecord, 'statementConfirmId' | 'withheldMinor' | 'withholdingRateBp'>>()({
   id: true, organizationId: true, customerId: true, projectId: true, number: true, currency: true, amountMinor: true, allocatedMinor: true, receivedOn: true,
   method: true, reference: true, receiptNumber: true, notes: true, origin: true, status: true, replacesPaymentId: true, reversedAt: true, reversalReason: true, reversalReasonCode: true, captureSource: true,
   notForInvoice: true, createdByUserId: true, requestId: true, version: true, createdAt: true, updatedAt: true, clientRequestKey: true,
+  // MUT-1956 (S3b): a private sale (Skip pressed); optional in the records file, absent reads false.
+  privateSale: true,
   // MUT-1484: the account the money went into (format 31).
   paymentAccountId: true,
 });
@@ -121,8 +125,9 @@ const EXPENSE_CATEGORY = cols<ExpenseCategoryRecord>()({ id: true, organizationI
 // MUT-441: the server's reading state and capture hint stay on the server too; the local records format is unchanged.
 // MUT-1332: the thumbnail is derived from the file, kept on the server only (the file itself exports).
 // MUT-1421: the document kind is the server's reading (and a person's correction of it); it stays on the server like the reading state.
+// MUT-970: the draft filled in before review is review bookkeeping; it stays on the server.
 // MUT-1831: the statement Confirm that approved a receipt is the server's Undo bookkeeping; it stays on the server too.
-const EXPENSE_RECEIPT = cols<Omit<ExpenseReceiptRecord, keyof ReceiptReadState | keyof ScanState | 'billId' | 'supplierCreditId' | 'thumbnailKey' | 'thumbnailStatus' | 'thumbnailAt' | 'documentKind' | 'documentKindSource' | 'statementConfirmId'>>()({
+const EXPENSE_RECEIPT = cols<Omit<ExpenseReceiptRecord, keyof ReceiptReadState | keyof ScanState | 'billId' | 'supplierCreditId' | 'thumbnailKey' | 'thumbnailStatus' | 'thumbnailAt' | 'documentKind' | 'documentKindSource' | 'statementConfirmId' | 'draft'>>()({
   id: true, organizationId: true, expenseId: true, filename: true, mimeType: true, sizeBytes: true, status: true, storageKey: true, uploadedByUserId: true,
   requestId: true, createdAt: true, completedAt: true, deletedAt: true,
   // MUT-255: the receipts library — To-review receipts (no expense) export too, with what was read and approved.
@@ -133,6 +138,7 @@ const CONVERSION = cols<ConversionRecord>()({
   deletedAt: true, version: true, createdAt: true, updatedAt: true,
 });
 const EXPENSE_GROUP = cols<ExpenseGroupRecord>()({ id: true, organizationId: true, name: true, startOn: true, endOn: true, notes: true, createdByUserId: true, deletedAt: true, version: true, createdAt: true, updatedAt: true });
+const GROUP_PROJECT = cols<GroupProjectRecord>()({ groupId: true, projectId: true, organizationId: true, migratedAt: true });
 const GROUP_MARK = cols<ExpenseGroupOverrideRecord>()({ groupId: true, expenseId: true, organizationId: true, mode: true, createdAt: true, updatedAt: true });
 // MUT-254: vendors and every name of theirs (registrationKey is an index column, derived from registrationNo).
 const VENDOR = cols<VendorRecord>()({
@@ -163,7 +169,7 @@ export const EXPORT_COLUMNS: ReadonlyArray<{ model: string; select: Record<strin
   { model: 'RetainerVersion', select: RETAINER_VERSION }, { model: 'Payment', select: PAYMENT }, { model: 'PaymentAllocation', select: ALLOCATION },
   { model: 'ReceivableCredit', select: CREDIT }, { model: 'FeeProposal', select: FEE_PROPOSAL }, { model: 'Expense', select: EXPENSE },
   { model: 'ExpenseCategory', select: EXPENSE_CATEGORY }, { model: 'ExpenseReceipt', select: EXPENSE_RECEIPT }, { model: 'Conversion', select: CONVERSION },
-  { model: 'ExpenseGroup', select: EXPENSE_GROUP }, { model: 'ExpenseGroupOverride', select: GROUP_MARK }, { model: 'InboxEntry', select: INBOX_ENTRY },
+  { model: 'ExpenseGroup', select: EXPENSE_GROUP }, { model: 'ExpenseGroupOverride', select: GROUP_MARK }, { model: 'GroupProjectMap', select: GROUP_PROJECT }, { model: 'InboxEntry', select: INBOX_ENTRY },
   { model: 'Vendor', select: VENDOR }, { model: 'VendorName', select: VENDOR_NAME }, { model: 'PaymentAccount', select: PAYMENT_ACCOUNT },
   { model: 'Cheque', select: CHEQUE },
 ];
@@ -173,7 +179,7 @@ interface IdKeyedDelegate {
   findMany(args: { where: Record<string, unknown>; select: Record<string, true>; orderBy: { id: 'asc' }; take: number }): Promise<Array<{ id: string }>>;
 }
 
-function idKeyed(prisma: PrismaClient): { [F in Exclude<ProfileExportField, 'counters' | 'groupMarks'>]: { delegate: IdKeyedDelegate; select: Record<string, true> } } {
+function idKeyed(prisma: PrismaClient): { [F in Exclude<ProfileExportField, 'counters' | 'groupMarks' | 'groupProjects'>]: { delegate: IdKeyedDelegate; select: Record<string, true> } } {
   const d = (delegate: unknown) => delegate as IdKeyedDelegate;
   return {
     custs: { delegate: d(prisma.customer), select: CUSTOMER },
@@ -235,13 +241,22 @@ export function prismaRecordsExport(client: () => PrismaClient): RecordsExportRe
     return pageOf(rows.map((row): [string, ExpenseGroupOverrideRecord] => [`${row.groupId}:${row.expenseId}`, row as ExpenseGroupOverrideRecord]), limit);
   }
 
+  async function groupProjectPage(organizationId: string, afterKey: string | null, limit: number): Promise<ExportPage<GroupProjectRecord>> {
+    const rows = await client().groupProjectMap.findMany({ where: { organizationId, ...(afterKey ? { groupId: { gt: afterKey } } : {}) }, select: GROUP_PROJECT, orderBy: { groupId: 'asc' }, take: limit + 1 });
+    return pageOf(rows.map((row): [string, GroupProjectRecord] => [row.groupId, row]), limit);
+  }
+
   return {
     snapshot: () => openExportSnapshot(client()),
     profilePage: async <F extends ProfileExportField>(organizationId: string, field: F, afterKey: string | null, limit: number): Promise<ExportPage<ProfileExportRecords[F]>> => {
       if (field === 'counters') return (await counterPage(organizationId, afterKey, limit)) as ExportPage<ProfileExportRecords[F]>;
       if (field === 'groupMarks') return (await groupMarkPage(organizationId, afterKey, limit)) as ExportPage<ProfileExportRecords[F]>;
-      const { delegate, select } = idKeyed(client())[field as Exclude<ProfileExportField, 'counters' | 'groupMarks'>];
-      return idPage(delegate, select, field === 'allocs' ? { organizationId, releasedAt: null } : { organizationId }, afterKey, limit);
+      if (field === 'groupProjects') return (await groupProjectPage(organizationId, afterKey, limit)) as ExportPage<ProfileExportRecords[F]>;
+      const { delegate, select } = idKeyed(client())[field as Exclude<ProfileExportField, 'counters' | 'groupMarks' | 'groupProjects'>];
+      const page = await idPage<ProfileExportRecords[F]>(delegate, select, field === 'allocs' ? { organizationId, releasedAt: null } : { organizationId }, afterKey, limit);
+      // MUT-1956: `privateSale` is in the file only when true (absent reads false), the same on both stores.
+      if (field === 'pays') for (const [, row] of page.entries) if (!(row as { privateSale?: boolean }).privateSale) delete (row as { privateSale?: boolean }).privateSale;
+      return page;
     },
     inboxPage: (userId, afterKey, limit) => idPage(client().inboxEntry as unknown as IdKeyedDelegate, INBOX_ENTRY, { userId }, afterKey, limit),
     findExportableReceipt: async (organizationId, id) => {

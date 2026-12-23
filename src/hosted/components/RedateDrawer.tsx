@@ -22,6 +22,9 @@ import { Empty, Unreachable } from './QueryView';
 import { useToast } from './Toast';
 import { OfficeWriterLine } from './OfficeWriterLine';
 import { DateInput } from '../../components/ui/DateInput';
+import { useRefusalText } from './pausedRefusal';
+import { ClosedMonthNotice } from './ClosedMonthNotice';
+import { closedMonthOf } from '../data/closeRules';
 
 /**
  * MUT-224: change the date of an Owed entry (`?income=`, PATCH /v1/income/{id}) or of a payment the person recorded
@@ -61,13 +64,15 @@ export interface RedateDrawerProps {
   onRecordPayment?: (receivableId: string) => void;
   /** Absent where the profile can't write off or WRITE_OFF is off. */
   onWriteOff?: (receivableId: string) => void;
+  /** MUT-2387: Issue or Attach for an entry no document stands for. */
+  documentAction?: React.ReactNode;
 }
 
 const FORM_ID = 'hosted-redate-form';
 /** Statuses with money applied: only then does the drawer look up the entry's payment lines (R4). */
 const PAID_STATUSES: ReadonlySet<string> = new Set(['PAID', 'PARTIALLY_PAID']);
 
-export function RedateDrawer({ kind, profile, id, userId, onClose, onOpenPayment, onSeePayments, officeView = false, onRecordPayment, onWriteOff }: RedateDrawerProps) {
+export function RedateDrawer({ kind, profile, id, userId, onClose, onOpenPayment, onSeePayments, officeView = false, onRecordPayment, onWriteOff, documentAction }: RedateDrawerProps) {
   const { t } = useLanguage();
   // Both are called every render (rules of hooks); `enabled` runs only the one this kind needs.
   const owed = useReceivable(profile.id, id, kind === 'owed');
@@ -119,6 +124,7 @@ export function RedateDrawer({ kind, profile, id, userId, onClose, onOpenPayment
       onSeePayments={onSeePayments}
       officeView={officeView}
       meUserId={userId}
+      documentAction={documentAction}
       onRecordPayment={onRecordPayment}
       onWriteOff={onWriteOff}
     />
@@ -140,9 +146,10 @@ function dateOf(kind: RedateKind, record: Receivable | Payment): string {
   return kind === 'owed' ? (record as Receivable).postingDate : (record as Payment).receivedOn;
 }
 
-function RedateForm({ kind, profile, record, title, dateEditable, corrections, onReread, onClose, onOpenPayment, onSeePayments, officeView = false, meUserId, onRecordPayment, onWriteOff }: RedateFormProps) {
+function RedateForm({ kind, profile, record, title, dateEditable, corrections, onReread, onClose, onOpenPayment, onSeePayments, officeView = false, meUserId, onRecordPayment, onWriteOff, documentAction }: RedateFormProps) {
   const { t, language } = useLanguage();
   const showToast = useToast();
+  const refusalText = useRefusalText();
   const queryClient = useQueryClient();
   const redateOwed = useRedateOwed(profile.id);
   const redatePayment = useRedatePayment(profile.id);
@@ -188,6 +195,7 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
   const money = (value: string) => isolateAmount(formatDecimal(value, record.currency, language));
   const amount = receivable ? receivable.gross : pay!.amount;
   const saving = redateOwed.isPending || redatePayment.isPending;
+  const [closedMonth, setClosedMonth] = useState<string | null>(null);
   // MUT-2077: the two facts (the amount's document, where its money stands), on a business profile with the business words.
   const businessTerms = useBusinessTerms(profile);
   const backing = businessTerms ? backingLine(receivable ? receivable.backing : pay!.backing, t) : null;
@@ -201,15 +209,18 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
     if (date === loadedDate) return onClose();
     if (date < floor) return setDateError(t('hosted.income.errors.dateTooOld'));
     setDateError(null);
+    setClosedMonth(null);
     try {
       if (kind === 'owed') await redateOwed.mutateAsync({ receivableId: record.id, occurredOn: date, version: record.version });
       else await redatePayment.mutateAsync({ paymentId: record.id, receivedOn: date, version: record.version });
       if (mounted.current) onClose();
     } catch (error) {
       if (!mounted.current) return;
+      const closed = closedMonthOf(error);
+      if (closed) return setClosedMonth(closed);
       const mapped = mapRedateError(error, kind);
       if (mapped.fields[0]) setDateError(t(mapped.fields[0].key));
-      if (mapped.toast) showToast(t(mapped.toast));
+      if (mapped.toast) showToast(refusalText(mapped.toast));
       if (mapped.reread) setRefillOnReread(true);
       if (mapped.reread) void queryClient.invalidateQueries({ queryKey: profileKey(profile.id, kind === 'owed' ? 'receivable' : 'payment', record.id) });
     }
@@ -299,6 +310,7 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
             {t(kind === 'owed' ? 'hosted.redate.date' : 'hosted.redate.receivedOn')}: {formatDay(loadedDate, language)}
           </p>
         )}
+        {closedMonth && <ClosedMonthNotice month={closedMonth} profile={profile} />}
         <div className="form-group" hidden={!dateEditable}>
           <label className="form-label" htmlFor="hosted-redate-date">
             {t(kind === 'owed' ? 'hosted.redate.date' : 'hosted.redate.receivedOn')}
@@ -322,6 +334,7 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
           <EntryPayments profile={profile} receivable={receivable} onOpenPayment={onOpenPayment} onSeePayments={onSeePayments} />
         )}
         {receivable && hasCredits(receivable) && <EntryCredits profile={profile} receivable={receivable} />}
+        {documentAction}
         {corrections.length > 0 && (
           <section className="hp-correct-actions" aria-label={t('hosted.correct.actions')}>
             {corrections.map((mode) => (

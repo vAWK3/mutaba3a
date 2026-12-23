@@ -48,6 +48,8 @@ enum IntegrationProvider {
   MALAFAT
   /// MUT-1881 (ADR-543, Mthool ADR 0001): Mthool, the HR product with its own server, is a partner app of this core.
   MTHOOL
+  /// MUT-1750 (ADR-518): Sondok, the points-of-sale product; connected only while PARTNER_APPS is on.
+  SONDOK
 }
 
 enum IntegrationStatus {
@@ -69,6 +71,8 @@ enum AuditActorType {
   USER
   /// MUT-992/993 (ADR-396): an employee uploading through an upload link; actorId = the link id.
   GUEST_LINK
+  /// MUT-1176: a partner app's paired device (a point of sale); actorId = the device id.
+  DEVICE
 }
 
 enum EntityStatus {
@@ -86,6 +90,8 @@ enum ExpenseApproval {
   APPROVED
   PENDING
   REJECTED
+  /// MUT-2236 (ADR-708): added by an agent (MCP); waits To review until the person confirms it. Counts nowhere.
+  TO_REVIEW
 }
 
 enum VatTreatment {
@@ -250,6 +256,8 @@ model Organization {
   createdAt               DateTime     @default(now())
   updatedAt               DateTime     @updatedAt
 
+  partnerDevices PartnerDevice[]
+  entitlements ProfileEntitlement[]
   apiKeys            ApiKey[]
   integrations       Integration[]
   externalIdentities ExternalIdentity[]
@@ -274,6 +282,9 @@ model Organization {
   /// MUT-2274: the ways the business's customers may pay it, and the set's version.
   payMethods            PayMethod[]
   payMethodSet          PayMethodSet?
+  /// MUT-2322: the profile's own collection policy (no row = the pack's defaults).
+  collectionPolicy      CollectionPolicy?
+  homeDismissals        HomeDismissal[]
   /// MUT-1443 (ADR-493): cheques received and paid with.
   cheques               Cheque[]
   chequeIntakes         ChequeIntake[]
@@ -324,6 +335,17 @@ model Organization {
   /// MUT-1406 (ADR-474): a business profile's tax identity (ON DELETE CASCADE); personal profiles have none.
   taxIdentity                ProfileTaxIdentity?
   accountingCardMap          AccountingCardMap?
+  glBooks GlBooks?
+  glAccounts GlAccount[]
+  glMappings GlMapping[]
+  glEntries GlEntry[]
+  glEntryAttachments GlEntryAttachment[]
+  glLines GlLine[]
+  glEntryCounters GlEntryCounter[]
+  glPartnerEvents GlPartnerEvent[]
+  glOpeningRecords GlOpeningRecord[]
+  glFiscalYears GlFiscalYear[]
+  backgroundJobs BackgroundJob[]
   accountingCards            AccountingCard[]
   /// MUT-1407: each accountant's number, notes and identity-seen stamp for this profile.
   accountantClientRecords    AccountantClientRecord[]    @relation("ClientRecordProfile")
@@ -374,10 +396,90 @@ model Organization {
   @@map("organizations")
 }
 
+/// MUT-1751 (ADR-519): something switched on for a profile beside its plan, by an item of the code catalog
+/// (platform/entitlements/catalog.ts). One unrevoked row per item, source and app (partial unique indexes in the migration).
+model ProfileEntitlement {
+  id             String               @id @default(uuid()) @db.Uuid
+  organizationId String               @db.Uuid
+  organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  key            String               @db.VarChar(96)
+  /// By the item's limit names; null or absent = no limit.
+  limits         Json?
+  /// OPERATOR | PARTNER | STRIPE | TRIAL
+  source         String               @db.VarChar(16)
+  /// The app that switched it on: set on PARTNER and only there (CHECK).
+  sourceProvider IntegrationProvider?
+  /// That app's own order or add-on id.
+  sourceRef      String?              @db.VarChar(255)
+  startsAt       DateTime
+  endsAt         DateTime?
+  revokedAt      DateTime?
+  grantedBy      String               @db.VarChar(64)
+  createdAt      DateTime
+
+  @@index([organizationId])
+  @@map("profile_entitlements")
+}
+
+/// MUT-1751: the version of a profile's whole entitlements answer, and the digest it was last read with. No foreign key;
+/// purged with the profile.
+model EntitlementVersion {
+  organizationId String   @id @db.Uuid
+  version        Int
+  digest         String   @db.VarChar(64)
+  changedAt      DateTime
+
+  @@map("entitlement_versions")
+}
+
+enum PartnerDeviceStatus {
+  /// The pairing code is out and unused.
+  PENDING
+  ACTIVE
+  REVOKED
+}
+
+/// MUT-1176 (ADR-514 d3, ADR-518): a partner app's device (a Sondok point of sale), paired to one profile by its owner. A
+/// machine credential: it reaches only the routes that accept a device, on this profile, and stops when the owner does.
+model PartnerDevice {
+  id              String              @id @default(uuid()) @db.Uuid
+  organizationId  String              @db.Uuid
+  organization    Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// Per profile, never reused: what documents and reports name the device by.
+  number          Int
+  app             IntegrationProvider
+  name            String              @db.VarChar(60)
+  scopes          String[]
+  status          PartnerDeviceStatus
+  environment     ApiKeyEnvironment
+  /// HMAC of the pairing code under the session pepper; null once used or revoked.
+  codeDigest      String?             @unique @db.VarChar(64)
+  codeExpiresAt   DateTime
+  /// The token's public 8 characters, and the HMAC of the whole token.
+  prefix          String?             @unique @db.VarChar(8)
+  tokenHash       String?             @db.VarChar(64)
+  platform        String?             @db.VarChar(40)
+  appVersion      String?             @db.VarChar(40)
+  /// The owner who paired it; no foreign key (it outlives the person).
+  pairedByUserId  String              @db.Uuid
+  createdAt       DateTime
+  activatedAt     DateTime?
+  lastUsedAt      DateTime?
+  expiresAt       DateTime?
+  revokedAt       DateTime?
+  revokedReason   String?             @db.VarChar(40)
+  revokedByUserId String?             @db.Uuid
+
+  @@unique([organizationId, number])
+  @@map("partner_devices")
+}
+
 model ApiKey {
   id             String            @id @default(uuid()) @db.Uuid
   organizationId String            @db.Uuid
   organization   Organization      @relation(fields: [organizationId], references: [id])
+  /// MUT-1750 (ADR-518): the partner app this key belongs to.
+  provider       IntegrationProvider
   name           String
   environment    ApiKeyEnvironment
   /// The public 8-character segment of the key, used for lookup and masking.
@@ -520,6 +622,9 @@ model User {
   /// MUT-762 (desk v2): the person's own phone number, as typed (digits, spaces, dashes, parentheses, a leading +); NULL = none.
   /// Shown only to an accountant with an active grant on one of their profiles. Never logged, never in analytics.
   phone                           String?    @db.VarChar(32)
+  /// MUT-2266 (ADR-707): the site page that brought a self-service sign-up (copied from its SIGNUP link at the redeem):
+  /// `{ from, lang, ref_kind, tool?, ai_source?, utm_campaign? }`, enums only. Read only by the operator. NULL = none.
+  acquisition                     Json?
   /// MUT-752 (ADR-296, eng review D2): when the pilot Welcome was closed; NULL = not yet. On the person, not the grant,
   /// so an extension (revoke + new grant) never shows it again.
   pilotWelcomeSeenAt              DateTime?
@@ -557,6 +662,8 @@ model User {
 
   memberships      Membership[]
   sessions         Session[]
+  /// BAR-38 (ADR-711 d5): this person's Barmajiyat Identity account, linked by proof of control; null until linked.
+  barmajiyatIdentity BarmajiyatIdentity?
   /// MUT-235: one-time setup links; at most one open at a time.
   setupLinks       AccountSetupToken[]
   /// MUT-324: every terms version this person accepted.
@@ -693,9 +800,17 @@ model User {
   billingInvoices              BillingInvoice[]
   /// MUT-1112 (ADR-386): the person's latest answer to each person-scope consent.
   consentAnswers               ConsentAnswer[]
+  /// MUT-2318 (ADR-724): every change of a consent that keeps a history (marketing_email), oldest first.
+  consentEvents                ConsentEvent[] @relation("ConsentOf")
+  /// MUT-2375: consents this person recorded for someone else.
+  recordedConsents ConsentEvent[] @relation("ConsentRecordedBy")
   /// MUT-1224 (ADR-441): the person's moments ledger (shown, answered, sent, opened, goal, suppressed).
   momentEvents                 MomentEvent[]
   notificationEvents           NotificationEvent[]
+  homeDismissals               HomeDismissal[]
+  /// MUT-2052: the campaign mails sent to the person.
+  mailSends                    MailSend[]
+  collectionPushLog            CollectionPushLog?
   /// MUT-1060 (ADR-432): who asked for a books-check run, dismissed or applied a finding (SET NULL when they go).
   booksCheckRunsRequested      BooksCheckRun[]           @relation("BooksCheckRunRequestedBy")
   booksCheckFindingsApplied    BooksCheckFinding[]       @relation("BooksCheckFindingAppliedBy")
@@ -916,6 +1031,12 @@ model AccountSetupToken {
   /// sign-up; both or neither (CHECK). The link's check returns them so the portal opens Billing › Subscribe on them.
   wantedPlan        String?           @db.VarChar(16)
   wantedPeriod      String?           @db.VarChar(8)
+  /// MUT-2266 (ADR-707): SIGNUP only: the site page that brought the sign-up, `{ from, lang, ref_kind, tool?, ai_source?,
+  /// utm_campaign? }`, enums only (analytics/site-acquisition.ts); never a referrer, URL or free text. NULL = none.
+  acquisition       Json?
+  /// MUT-2318 (ADR-724): SIGNUP only: the sign-up screen's answers, `{ termsVersion, marketingEmail }`; the redeem
+  /// records the terms (when still current) and marketing_email from it. NULL = an ask without them (the older screens).
+  consent           Json?
 
   @@index([userId])
   @@index([email])
@@ -1177,6 +1298,11 @@ model Integration {
   externalTenantId    String
   displayName         String
   status              IntegrationStatus
+  /// MUT-1783: where the app hears of changes, and what signs the notices, sealed (platform/webhooks). Both or neither (CHECK).
+  webhookUrl            String?   @db.VarChar(2048)
+  webhookSecret         String?   @db.VarChar(255)
+  webhookPreviousSecret String?   @db.VarChar(255)
+  webhookPreviousUntil  DateTime?
   connectedByApiKeyId String?                @db.Uuid
   connectedAt         DateTime
   disconnectedAt      DateTime?
@@ -1324,6 +1450,8 @@ model Customer {
   /// foreign number is free-form, never required and never sent to the Tax Authority.
   status              EntityStatus         @default(ACTIVE)
   archivedAt          DateTime?
+  /// MUT-2338: REMINDERS | ESCALATE (CHECK); null = the collection policy's default.
+  collectionLevel     String?              @db.VarChar(10)
   /// Optimistic concurrency: PATCH sends If-Match: <version>.
   version             Int                  @default(1)
   createdAt           DateTime             @default(now())
@@ -1342,6 +1470,11 @@ model Customer {
   /// MUT-2043: when they were last reminded to pay.
   reminder       CustomerReminder?
   reminderLog    CustomerReminderLog[]
+  /// MUT-2322: collection sequences for this customer.
+  collectionSequences CollectionSequence[]
+  /// MUT-2323: collection files and their evidence.
+  collectionCases     CollectionCase[]
+  caseEvidence        CaseEvidence[]
   /// MUT-2274: the ways to pay chosen for this customer (no row = the business's).
   payMethods     CustomerPayMethods?
 
@@ -1357,11 +1490,14 @@ model Project {
   id             String        @id @default(uuid()) @db.Uuid
   organizationId String        @db.Uuid
   organization   Organization  @relation(fields: [organizationId], references: [id])
-  /// MUT-1456 (ADR-475): becomes optional with the projects_v2 data migration (branch feature/mut-1456-projects-full).
-  customerId     String        @db.Uuid
-  customer       Customer      @relation(fields: [customerId], references: [id])
+  /// MUT-1456 (ADR-475): optional; a project with no customer holds expenses and Received only. Required on a
+  /// profile Malafat writes (the route checks).
+  customerId     String?       @db.Uuid
+  /// Restrict (Prisma's default for an optional relation is SetNull): a deleted customer never leaves a matter without one.
+  customer       Customer?     @relation(fields: [customerId], references: [id], onDelete: Restrict)
   name           String
-  currency       String        @db.VarChar(3)
+  /// MUT-1456 (ADR-475): the fee currency, set only when the project has a customer and fees; its figures are per currency.
+  currency       String?       @db.VarChar(3)
   /// Default VAT treatment for this project's items; null inherits the customer's.
   vatTreatment   VatTreatment?
   status         EntityStatus  @default(ACTIVE)
@@ -1381,7 +1517,8 @@ model Project {
 
   @@index([organizationId, customerId])
   @@index([organizationId, createdAt, id])
-  /// MUT-1456: the partial list index projects_active_list_idx is raw SQL in the migration (Prisma can't express a partial index).
+  /// MUT-1456: the partial unique index projects_no_customer_name_key (active no-customer names, case-insensitive) and
+  /// the partial list index projects_active_list_idx are raw SQL in the migration (Prisma can't express a partial index).
   @@map("projects")
 }
 
@@ -1700,6 +1837,9 @@ model Payment {
   captureSource      String?         @db.VarChar(20)
   /// MUT-660: marked "not for invoice": due no document, counted outside Invoice income.
   notForInvoice      Boolean         @default(false)
+  /// MUT-1956 (S3b, ADR-705): the person pressed Skip (a private sale) for this Received: To issue lists it as an issuable
+  /// private sale with no customer. Cleared when a client is linked to it.
+  privateSale        Boolean         @default(false)
   createdBy          User?           @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
   version            Int             @default(1)
   createdAt          DateTime        @default(now())
@@ -1713,6 +1853,11 @@ model Payment {
   /// MUT-1472 (ADR-482): the bank account the money went into (card income settles into one). RESTRICT: accounts are archived, never deleted.
   paymentAccountId   String?         @db.Uuid
   paymentAccount     PaymentAccount? @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)
+  /// MUT-1322 (ADR-705): the part of amountMinor the payer withheld at source (ניכוי במקור) and paid to the Tax
+  /// Authority. The whole amount settles; money in = amount − withheld. 0 = none (CHECK payments_withheld_range).
+  withheldMinor      BigInt          @default(0)
+  /// MUT-1322: the percent chosen, in basis points (500 = 5%); null when none, or an amount was typed.
+  withholdingRateBp  Int?
 
   allocations PaymentAllocation[]
   /// MUT-1443 (ADR-493): its cheque's details, when the method is CHEQUE and they were given.
@@ -1849,6 +1994,8 @@ enum AttachmentKind {
   PAYSLIP
   /// MUT-2012 (ADR-656): a business paper's file; never listed or served by /v1/attachments.
   BUSINESS_PAPER
+  /// MUT-2323 (ADR-725): a collection file's evidence; never listed or served by /v1/attachments.
+  CASE_EVIDENCE
 }
 
 enum AttachmentStatus {
@@ -2225,6 +2372,8 @@ model ExpenseReceipt {
   uploadedBy         User?               @relation("ReceiptUploadedBy", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
   /// What the device's reader suggested (firm-books brief §6.1 `ReceiptSuggestion`); null when nothing was read.
   suggested          Json?
+  /// MUT-970: the category and customer a person set on a To-review receipt before reviewing it ({categoryId?, customerId?}).
+  draft              Json?
   /// What approval wrote into the expense; kept after an unlink, for the edit-rate figure.
   approved           Json?
   approvedAt         DateTime?
@@ -2704,6 +2853,8 @@ model EntitlementGrant {
   /// deleted. A trial always ends (CHECK).
   givenByUserId    String?          @db.Uuid
   givenBy          User?            @relation("TrialsGiven", fields: [givenByUserId], references: [id], onDelete: SetNull)
+  /// MUT-1275: a pilot's monthly document cap when higher than the plan's; only with `cohort` (CHECK).
+  documentsPerMonth Int?
   /// `admin` for the admin API and CLI; `migration:mut358` for the pre-billing backfill.
   grantedBy        String           @db.VarChar(64)
   createdAt        DateTime         @default(now())
@@ -3496,6 +3647,10 @@ model ExternalIdentity {
   user           User?               @relation(fields: [userId], references: [id], onDelete: Cascade)
   linkedAt       DateTime?
   removedAt      DateTime?
+  /// MUT-2375 (ADR-728): the marketing_email choice Malafat's screen recorded, held while the seat is pending; cleared once it is linked or removed.
+  marketingEmailOn        Boolean?
+  marketingEmailAskedAt   DateTime?
+  marketingEmailBySubject String?   @db.VarChar(255)
   createdAt      DateTime
   updatedAt      DateTime
 
@@ -3637,6 +3792,331 @@ enum AccountingTemplate {
 /// MUT-1164: a business profile's accounting-export settings, one row per profile (created on the first write). `version`
 /// is the If-Match of PUT /v1/profiles/{profileId}/accounting-export/card-map. `movementTypes` is { expense, document,
 /// creditNote } as the accountant's own codes.
+/// MUT-1280 (epic MUT-1277, ADR-564): the books row. No row: the profile posts nothing.
+model GlBooks {
+  organizationId String        @id @db.Uuid
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  status         GlBooksStatus
+  homeCurrency   String        @db.VarChar(3)
+  /// The dealer type whose template seeded the chart.
+  template       String        @db.VarChar(16)
+  activatedAt    DateTime?
+  createdAt      DateTime
+  /// MUT-1283: the first day the books cover; earlier records are inside the opening entry. Null: opened with no history.
+  openingDate    String?       @db.VarChar(10)
+
+  @@map("gl_books")
+}
+
+/// MUT-1280: one account of the profile's chart. `systemRole` is unique per profile (partial index, migration SQL).
+model GlAccount {
+  id             String        @id @db.Uuid
+  organizationId String        @db.Uuid
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  code           String        @db.VarChar(12)
+  nameAr         String        @db.VarChar(120)
+  nameEn         String        @db.VarChar(120)
+  nameHe         String        @db.VarChar(120)
+  type           GlAccountType
+  parentId       String?       @db.Uuid
+  parent         GlAccount?    @relation("GlAccountParent", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  children       GlAccount[]   @relation("GlAccountParent")
+  form6111Code   String?       @db.VarChar(5)
+  systemRole     GlSystemRole?
+  allowManual    Boolean
+  archivedAt     DateTime?
+  version        Int           @default(1)
+  mappings       GlMapping[]
+  lines          GlLine[]
+
+  @@unique([organizationId, code])
+  @@map("gl_accounts")
+}
+
+/// MUT-1280: which account a record posts to (general-ledger.md T4). No foreign key to the source record.
+model GlMapping {
+  organizationId String        @db.Uuid
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  kind           GlMappingKind
+  key            String        @db.VarChar(128)
+  accountId      String        @db.Uuid
+  account        GlAccount     @relation(fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  version        Int           @default(1)
+
+  @@id([organizationId, kind, key])
+  @@map("gl_mappings")
+}
+
+/// MUT-1281 (epic MUT-1277, ADR-564): one journal entry. INSERT-only: triggers refuse UPDATE and DELETE unless the profile
+/// purge sets `app.gl_purge`; a deferred trigger refuses an entry whose debits and credits differ (migration SQL).
+model GlEntry {
+  id             String       @id @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// The calendar year of entryDate; `number` is gap-free within it (gl_entry_counters).
+  fiscalYear     Int
+  number         Int
+  entryDate      String       @db.VarChar(10)
+  kind           GlEntryKind
+  /// The record behind it (general-ledger/journal.ts SOURCE_TYPES); no foreign key: the entry outlives the record.
+  sourceType     String?      @db.VarChar(32)
+  sourceId       String?      @db.Uuid
+  sourceVersion  Int?
+  /// `<type>:<id>:<n>`, the record's nth posting.
+  sourceKey      String?      @db.VarChar(96)
+  /// Digest of what the posting rule proposed: the same proposal posts nothing.
+  fingerprint    String?      @db.VarChar(64)
+  reversalOfId   String?      @unique @db.Uuid
+  reversalOf     GlEntry?     @relation("GlEntryReversal", fields: [reversalOfId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reversedBy     GlEntry?     @relation("GlEntryReversal")
+  /// The issued document behind it, when there is one (no FK).
+  documentRef    String?      @db.Uuid
+  memo           String?      @db.VarChar(500)
+  actorType      GlActorType
+  /// The person who posted a manual entry; a plain id (PURGE_UNKEYED_USER_COLUMNS).
+  actorId        String?      @db.Uuid
+  partnerEventId String?      @db.Uuid
+  postedAt       DateTime
+  lines          GlLine[]
+  attachments    GlEntryAttachment[]
+
+  @@unique([organizationId, fiscalYear, number])
+  @@unique([organizationId, sourceKey])
+  @@index([organizationId, entryDate, number])
+  /// A record's entries (its live one: SOURCE with no reversal).
+  @@index([organizationId, sourceType, sourceId])
+  @@map("gl_entries")
+}
+
+/// MUT-1281: one line. Exactly one of debit and credit is above zero (CHECK), in the books' home currency; the original
+/// amount, currency and rate stay beside it. `entryDate` repeats the entry's for the reports' index.
+model GlLine {
+  id               String       @id @db.Uuid
+  entryId          String       @db.Uuid
+  entry            GlEntry      @relation(fields: [entryId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  organizationId   String       @db.Uuid
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  entryDate        String       @db.VarChar(10)
+  lineNo           Int
+  accountId        String       @db.Uuid
+  account          GlAccount    @relation(fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  debitMinor       BigInt
+  creditMinor      BigInt
+  originalMinor    BigInt
+  originalCurrency String       @db.VarChar(3)
+  rate             Decimal      @db.Decimal(18, 8)
+  /// ECB | BOI | document | record | stale; null in the home currency.
+  rateSource       String?      @db.VarChar(16)
+  rateDate         String?      @db.VarChar(10)
+  customerId       String?      @db.Uuid
+  vendorId         String?      @db.Uuid
+  projectId        String?      @db.Uuid
+  employeeId       String?      @db.Uuid
+  paymentAccountId String?      @db.Uuid
+  branchKey        String?      @db.VarChar(64)
+  deviceKey        String?      @db.VarChar(64)
+  memo             String?      @db.VarChar(500)
+
+  @@unique([entryId, lineNo])
+  @@index([organizationId, accountId, entryDate])
+  @@index([accountId])
+  @@map("gl_lines")
+}
+
+/// MUT-1286: a file linked to a hand-written entry. No FK to attachments: the entry outlives the file.
+model GlEntryAttachment {
+  entryId        String       @db.Uuid
+  entry          GlEntry      @relation(fields: [entryId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  attachmentId   String       @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@id([entryId, attachmentId])
+  @@index([organizationId])
+  @@map("gl_entry_attachments")
+}
+
+/// MUT-1285: a closed year of the books; reopening deletes the row. `closingEntryId` null: the year had no result.
+model GlFiscalYear {
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  year           Int
+  closedAt       DateTime
+  closingEntryId String?      @db.Uuid
+
+  @@id([organizationId, year])
+  @@map("gl_fiscal_years")
+}
+
+/// MUT-1283: what a record from before the books' opening day added to the opening entry: it stands for the record's own
+/// entry until the record changes (`retiredAt`), when its share is reversed and the record posts for itself.
+model GlOpeningRecord {
+  id             String       @id @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sourceType     String       @db.VarChar(32)
+  sourceId       String       @db.Uuid
+  /// The record's own date.
+  entryDate      String       @db.VarChar(10)
+  fingerprint    String       @db.VarChar(64)
+  sourceVersion  Int?
+  documentRef    String?      @db.Uuid
+  /// GlLine[] with amounts as text.
+  lines          Json
+  postedAt       DateTime
+  retiredAt      DateTime?
+
+  @@unique([organizationId, sourceType, sourceId])
+  @@map("gl_opening_records")
+}
+
+/// MUT-1640 (ADR-742): long work done in steps outside the request. `input`, `cursor` and `progress` hold ids and counts
+/// only. One live job per kind, profile and key: a partial unique index, in the migration.
+model BackgroundJob {
+  id             String              @id @db.Uuid
+  kind           String              @db.VarChar(40)
+  organizationId String              @db.Uuid
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  key            String              @db.VarChar(128)
+  status         BackgroundJobStatus
+  input          Json
+  cursor         Json?
+  progress       Json?
+  attempts       Int                 @default(0)
+  nextRunAt      DateTime
+  leaseId        String?             @db.Uuid
+  leaseUntil     DateTime?
+  lastError      String?             @db.VarChar(200)
+  createdAt      DateTime
+  startedAt      DateTime?
+  finishedAt     DateTime?
+
+  @@index([status, nextRunAt])
+  @@index([organizationId, kind, createdAt])
+  @@map("background_jobs")
+}
+
+enum BackgroundJobStatus {
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+}
+
+/// MUT-1290 (ADR-565): a business event a partner app posted, and what the books did with it. `entryId` and `supersedesId`
+/// are plain ids. An event is corrected at most once (unique supersedesId).
+model GlPartnerEvent {
+  id             String               @id @db.Uuid
+  organizationId String               @db.Uuid
+  organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  provider       IntegrationProvider
+  /// The app's own id of the event: its Idempotency-Key.
+  eventId        String               @db.VarChar(128)
+  type           String               @db.VarChar(40)
+  schemaVersion  Int
+  occurredOn     String               @db.VarChar(10)
+  currency       String               @db.VarChar(3)
+  externalId     String               @db.VarChar(80)
+  label          String?              @db.VarChar(120)
+  branchKey      String?              @db.VarChar(64)
+  deviceKey      String?              @db.VarChar(64)
+  payload        Json
+  fingerprint    String               @db.VarChar(64)
+  status         GlPartnerEventStatus
+  /// The mapping keys it waits for while HELD.
+  heldRoles      String[]
+  entryId        String?              @db.Uuid
+  supersedesId   String?              @unique @db.Uuid
+  /// What the first call answered: a replay answers the same.
+  answer         Json
+  version        Int
+  /// service | apiKey | device
+  credential     String               @db.VarChar(16)
+  credentialId   String?              @db.Uuid
+  receivedAt     DateTime
+  updatedAt      DateTime
+
+  @@unique([organizationId, provider, eventId])
+  @@index([organizationId, status, receivedAt])
+  @@map("gl_partner_events")
+}
+
+enum GlPartnerEventStatus {
+  POSTED
+  HELD
+  REVERSED
+}
+
+/// MUT-1281: the last entry number per profile and fiscal year; its row's lock keeps the numbers gap-free.
+model GlEntryCounter {
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  fiscalYear     Int
+  next           Int
+
+  @@id([organizationId, fiscalYear])
+  @@map("gl_entry_counters")
+}
+
+enum GlEntryKind {
+  SOURCE
+  REVERSAL
+  MANUAL
+  OPENING
+  YEAR_CLOSE
+  PARTNER
+}
+
+enum GlActorType {
+  USER
+  ACCOUNTANT
+  SYSTEM
+  PARTNER
+}
+
+enum GlBooksStatus {
+  REPLAYING
+  ACTIVE
+}
+
+enum GlAccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  INCOME
+  EXPENSE
+}
+
+enum GlSystemRole {
+  CUSTOMERS_CONTROL
+  SUPPLIERS_CONTROL
+  VAT_OUTPUT
+  VAT_INPUT
+  CASH
+  BANK_DEFAULT
+  CARD_CLEARING_DEFAULT
+  CHEQUES_IN_HAND
+  CHEQUES_ISSUED
+  WITHHOLDING_RECEIVABLE
+  INCOME_DEFAULT
+  INCOME_EXEMPT
+  EXPENSE_UNCATEGORISED
+  BAD_DEBTS
+  FX_DIFFERENCE
+  ROUNDING
+  RETAINED_EARNINGS
+  OPENING_BALANCES
+  SUSPENSE
+}
+
+enum GlMappingKind {
+  EXPENSE_CATEGORY
+  PAYMENT_ACCOUNT
+  INCOME_RATE
+  PAYMENT_METHOD
+  PARTNER_EVENT
+}
+
 model AccountingCardMap {
   organizationId   String              @id @db.Uuid
   organization     Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -3916,20 +4396,22 @@ model IssuerBrandLocale {
 /// profile, absent until the first save (the read answers the defaults). Every app reads it; only MTB3A writes it.
 /// Purged with the profile (prisma-purge-tables.ts); no foreign key, as the brand pack.
 model BusinessBrand {
-  organizationId    String   @id @db.Uuid
+  organizationId       String   @id @db.Uuid
   /// `#rrggbb`; null = the letterhead's accent.
-  brandColor        String?  @db.VarChar(7)
+  brandColor           String?  @db.VarChar(7)
   /// ar | he | en, in the owner's order.
-  documentLanguages String[]
+  documentLanguages    String[]
   /// {linkedin, instagram, facebook, x}: https URLs or null.
-  socialLinks       Json
-  replyToEmail      String?  @db.VarChar(254)
-  disclaimer        String?  @db.VarChar(5000)
-  /// D3: Malafat's page layout, stored and not shown (MTB3A's PDFs keep their fixed layout until MUT-2105).
-  pageLayout        Json
+  socialLinks          Json
+  replyToEmail         String?  @db.VarChar(254)
+  disclaimer           String?  @db.VarChar(5000)
+  /// D3: the page layout; Malafat's defaults until an owner saves one.
+  pageLayout           Json
+  /// MUT-2298 (ADR-700 d1): an owner saved the layout; false = MTB3A prints each style's own layout.
+  pageLayoutCustomised Boolean  @default(false)
   /// If-Match for PUT /v1/business-brand; 1 after the first save.
-  version           Int
-  updatedAt         DateTime
+  version              Int
+  updatedAt            DateTime
 
   @@map("business_brand")
 }
@@ -3987,6 +4469,36 @@ model IssuedDocumentCounter {
   @@map("issued_document_counters")
 }
 
+/// MUT-1274: a day close (Z). Written once; a trigger refuses a change (like issued documents, kept 7 years with them).
+model IssuedDayClose {
+  id                String   @id @default(uuid()) @db.Uuid
+  organizationId    String   @db.Uuid
+  number            Int
+  businessDate      String   @db.VarChar(10)
+  closedAt          DateTime
+  closedByUserId    String   @db.Uuid
+  closedByDeviceId  String?  @db.Uuid
+  ranges            Json
+  totals            Json
+  cashCurrency      String   @db.VarChar(3)
+  openingFloatMinor BigInt?
+  countedCashMinor  BigInt?
+  expectedCashMinor BigInt
+  requestKey        String
+
+  @@unique([organizationId, number])
+  @@unique([organizationId, businessDate])
+  @@unique([organizationId, requestKey])
+  @@map("issued_day_closes")
+}
+
+model IssuedDayCloseCounter {
+  organizationId String @id @db.Uuid
+  next           Int
+
+  @@map("issued_day_close_counters")
+}
+
 model IssuedDocument {
   id                      String        @id @default(uuid()) @db.Uuid
   organizationId          String        @db.Uuid
@@ -4018,6 +4530,10 @@ model IssuedDocument {
   originalId              String?       @db.Uuid
   /// 320/400: how the money came in.
   paymentDetails          Json?
+  /// MUT-1322 (ADR-705): a 320/400's withholding tax: gross − withheld is the money its payment lines hold. 0 = none.
+  withheldMinor           BigInt        @default(0)
+  /// MUT-1322: the percent chosen, in basis points; null when none or an amount was given.
+  withholdingRateBp       Int?
   /// MUT-572 fills it before the document is written.
   allocationNumber        String?       @db.VarChar(9)
   /// MUT-711 (ADR-273): API (requested by MTB3A) or MANUAL (requested by hand); null with no number.
@@ -4051,6 +4567,10 @@ model IssuedDocument {
   customerOrderRef        String?       @db.VarChar(40)
   /// MUT-2017 (ADR-673): the PDF carries an iQR (a QR with the document's own data). Decided at issue, never changed; false on every document before it, so a re-download prints as issued.
   hasIqr                  Boolean       @default(false)
+  /// MUT-1176: the partner device that issued it, as it was named then (no FK: the document outlives the device's row). All three or none.
+  deviceId                String?       @db.Uuid
+  deviceNumber            Int?
+  deviceName              String?       @db.VarChar(60)
   /// MUT-725 (ADR-513 d4): the matter (project) the document is for. No FK, like creditId (issued documents outlive nothing they name).
   projectId               String?       @db.Uuid
   /// MUT-667 (ADR-544): a document in a foreign currency carries its shekel equivalent, frozen at issue. All null on a
@@ -4077,6 +4597,8 @@ model IssuedDocument {
   papers                  Attachment[]
 
   @@index([organizationId, customerId, documentDate])
+  /// MUT-1176: a device's documents by time (MUT-1180's daily close).
+  @@index([organizationId, deviceId, issuedAt])
   @@index([organizationId, documentDate])
   @@index([originalId])
   /// MUT-660: what is due joins documents to their entries.
@@ -4289,10 +4811,123 @@ model CustomerReminderLog {
   /// A plain id, no foreign key: the row outlives the person's account.
   remindedByUserId String?   @db.Uuid
   undoneAt         DateTime?
+  /// MUT-2275: the live link's { linkId, payMethodIds, payDetailsUntil, language } before this send; Undo restores it. Null = the send left the link alone.
+  prevLinkState    Json?
+  /// MUT-2322: the collection sequence this send was a step of (a plain id, no foreign key: the log outlives it). Null = not a step.
+  sequenceId       String?   @db.Uuid
+  /// MUT-2322: friendly | firm | final | prelegal (CHECK), with sequenceId.
+  stage            String?   @db.VarChar(16)
+  /// MUT-2322: a LETTER sent by registered mail.
+  registered       Boolean?
 
   /// Named: the default name is 71 characters and Postgres keeps 63 (Prisma would report drift).
   @@index([organizationId, customerId, currency, remindedAt(sort: Desc)], map: "customer_reminder_log_org_customer_currency_at_idx")
+  @@index([sequenceId])
   @@map("customer_reminder_log")
+}
+
+/// MUT-2322 (epic MUT-2321): a profile's own collection policy. No row = the jurisdiction pack's defaults; a null field
+/// reads the pack. Stages are one JSON list ([{key, offsetDays, deadlineDays}]): few, and always read together.
+model CollectionPolicy {
+  organizationId      String       @id @db.Uuid
+  organization        Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  stages              Json?
+  autoStart           Boolean      @default(false)
+  minDaysBetweenSteps Int?
+  /// MUT-2323: the collection file's thresholds (null = the pack's).
+  caseMinDaysOverdue  Int?
+  /// MUT-2323: { "ILS": "<minor units>" }.
+  caseMinAmount       Json?
+  caseMinAttempts     Int?
+  /// MUT-2338: the level of a customer with none of their own (CHECK; null = the pack's).
+  defaultLevel        String?      @db.VarChar(10)
+  version             Int
+  updatedAt           DateTime
+  /// A plain id.
+  updatedByUserId     String?      @db.Uuid
+
+  @@map("collection_policies")
+}
+
+/// MUT-2322 (epic MUT-2321): a collection sequence for one customer in one currency: the owner's decisions only (the
+/// due step is computed from customer_reminder_log). One open (state <> 'ENDED') per customer and currency: a partial
+/// unique index in the migration, which Prisma cannot express (as for pay_methods).
+model CollectionSequence {
+  id              String    @id @default(uuid()) @db.Uuid
+  organizationId  String    @db.Uuid
+  customerId      String    @db.Uuid
+  customer        Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  currency        String    @db.VarChar(3)
+  /// ACTIVE | PAUSED | ENDED (CHECK).
+  state           String    @db.VarChar(8)
+  /// YYYY-MM-DD.
+  anchorOn        String    @db.VarChar(10)
+  startedAt       DateTime
+  /// A plain id; null when the daily sweep started it.
+  startedByUserId String?   @db.Uuid
+  pausedAt        DateTime?
+  /// DISPUTED | PROMISED | PAYMENT_PLAN | OTHER (CHECK).
+  pauseReason     String?   @db.VarChar(16)
+  promisedOn      String?   @db.VarChar(10)
+  endedAt         DateTime?
+  /// PAID | STOPPED | CASE | CUSTOMER_ARCHIVED (CHECK).
+  endReason       String?   @db.VarChar(20)
+  version         Int
+  createdAt       DateTime
+  updatedAt       DateTime
+
+  @@index([organizationId, state, createdAt, id])
+  @@index([organizationId, customerId, currency, createdAt], map: "collection_sequences_org_customer_currency_at_idx")
+  @@index([state, createdAt, id])
+  @@map("collection_sequences")
+}
+
+/// MUT-2323 (epic MUT-2321): a collection file's decisions for one customer in one currency (act, dismiss, exported,
+/// noted ready). Whether it is ready is computed, never stored.
+model CollectionCase {
+  id                String    @id @default(uuid()) @db.Uuid
+  organizationId    String    @db.Uuid
+  customerId        String    @db.Uuid
+  customer          Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  currency          String    @db.VarChar(3)
+  dismissedAt       DateTime?
+  /// YYYY-MM-DD: back on this day.
+  dismissedUntil    String?   @db.VarChar(10)
+  /// A plain id.
+  dismissedByUserId String?   @db.Uuid
+  actedAt           DateTime?
+  /// A plain id.
+  actedByUserId     String?   @db.Uuid
+  lastExportedAt    DateTime?
+  readyNotedAt      DateTime?
+  createdAt         DateTime
+  updatedAt         DateTime
+
+  @@unique([organizationId, customerId, currency])
+  @@map("collection_cases")
+}
+
+/// MUT-2323: a customer's evidence for a collection file: its file is an attachment of kind CASE_EVIDENCE (scanned,
+/// private, never shared by link). Removed rows are kept 30 days, then purged with their files.
+model CaseEvidence {
+  id              String    @id @default(uuid()) @db.Uuid
+  organizationId  String    @db.Uuid
+  customerId      String    @db.Uuid
+  customer        Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  /// Null: for every currency.
+  currency        String?   @db.VarChar(3)
+  /// AGREEMENT | SERVICE_PROOF | CORRESPONDENCE | POSTAL_RECEIPT | OTHER (CHECK).
+  kind            String    @db.VarChar(16)
+  /// A plain id (the attachment row).
+  attachmentId    String    @unique @db.Uuid
+  createdAt       DateTime
+  /// A plain id.
+  createdByUserId String?   @db.Uuid
+  deletedAt       DateTime?
+
+  @@index([organizationId, customerId])
+  @@index([deletedAt])
+  @@map("case_evidence")
 }
 
 /// MUT-2274 (epic MUT-2005): one way a business's customers may pay it, shown on the customer's statement link page. One
@@ -4495,13 +5130,21 @@ model PartnerEvent {
   provider       IntegrationProvider
   integrationId  String              @db.Uuid
   organizationId String              @db.Uuid
-  /// business_identity.changed | customer.changed | matter.created
+  /// business_identity.changed | customer.changed | matter.created | entitlements.changed | ledger_event.posted, held, reversed
   type           String              @db.VarChar(64)
   version        Int
   /// MUT-1899: the customer or project of customer.changed / matter.created
   entityId       String?             @db.Uuid
   createdAt      DateTime
   deliveredAt    DateTime?
+  /// MUT-1783: the sending to the app's registered address. `nextAttemptAt` null = nothing waits (never queued, sent, or given
+  /// up); a partial index on it is in the migration. `queuedAt` starts the 72 hours.
+  attempts       Int                 @default(0)
+  queuedAt       DateTime?
+  nextAttemptAt  DateTime?
+  deadAt         DateTime?
+  lastStatus     Int?
+  lastError      String?             @db.VarChar(200)
 
   @@index([provider, seq])
   @@index([organizationId])
@@ -4820,6 +5463,12 @@ model BankStatementRead {
   fileSha256       String                @db.Char(64)
   mimeType         String                @db.VarChar(64)
   sizeBytes        Int
+  /// MUT-1391: 'upload' (a person's file) | 'agent' (lines an agent sent through MCP: no file, seen by its sender only).
+  source           String                @default("upload") @db.VarChar(8)
+  /// MUT-1391 (agent only): the sender first opened the review; the push is skipped then.
+  openedAt         DateTime?
+  /// MUT-1391 (agent only): the one push was handled (sent, or skipped for good).
+  pushedAt         DateTime?
   /// 'PENDING' (being read) | 'DONE' | 'FAILED' | 'REVIEW' (MUT-792: a choice was saved) | 'CONFIRMED' (MUT-1135)
   status           String                @default("PENDING") @db.VarChar(16)
   /// A fixed code (unreadable, too_large, too_many_rows, exhausted, missing…), never text from the file.
@@ -5091,6 +5740,8 @@ model RepresentativeRate {
 /// MUT-1112 (ADR-386): a person's latest answer to one person-scope consent of the catalog (server/src/consent/catalog.json).
 /// One row per (person, consent): the version answered, yes or no, where it came from (prompt | settings | legacy) and on
 /// which surface (ios | android | portal), at the server's time. This row is the consent record; no history is kept.
+/// MUT-2318 (ADR-724): except for marketing_email, whose every change is also a `consent_events` row (sources signup,
+/// settings, unsubscribe, existing_account, pilot_offline; surface email or operator for a link or a grant).
 /// Deleted with the person (cascade, and the purge).
 model ConsentAnswer {
   userId     String        @db.Uuid
@@ -5104,6 +5755,29 @@ model ConsentAnswer {
 
   @@id([userId, consentId])
   @@map("consent_answers")
+}
+
+/// MUT-2318 (ADR-724): the append-only history of a consent that needs proof of opt-in and opt-out (marketing_email,
+/// Israel's Communications Law §30A): one row per change, written in the same transaction as the `consent_answers` row
+/// it produced. Never updated. Deleted with the person (cascade, and the purge).
+model ConsentEvent {
+  id               String        @id @default(uuid()) @db.Uuid
+  userId           String        @db.Uuid
+  user             User          @relation("ConsentOf", fields: [userId], references: [id], onDelete: Cascade)
+  consentId        String        @db.VarChar(48)
+  version          Int
+  choice           ConsentChoice
+  source           String        @db.VarChar(16)
+  surface          String        @db.VarChar(16)
+  at               DateTime
+  /// MUT-2375 (ADR-728): who recorded it for the person; null when they answered themselves (or the recorder's account is gone).
+  recordedByUserId String?       @db.Uuid
+  recordedBy       User?         @relation("ConsentRecordedBy", fields: [recordedByUserId], references: [id], onDelete: SetNull)
+  /// MUT-2375: who recorded it in another system (the Malafat subject).
+  recordedByRef    String?       @db.VarChar(255)
+
+  @@index([userId, consentId, at])
+  @@map("consent_events")
 }
 
 /// MUT-1112 (ADR-386): anonymous answer counts to the consent screens: no person, no time. Only prompt answers count,
@@ -6712,4 +7386,81 @@ model ReviewerProfile {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("reviewer_profiles")
+/// BAR-38 (ADR-711 d5): one MTB3A person's Barmajiyat Identity account (the Firebase uid). Linked by proof of control, a
+/// password of this account or a fresh verified mailbox, never by email alone. One uid per person, one person per uid.
+model BarmajiyatIdentity {
+  id       String   @id @default(uuid()) @db.Uuid
+  uid      String   @unique @db.VarChar(128)
+  userId   String   @unique @db.Uuid
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// 'PASSWORD' | 'EMAIL' | 'OPERATOR': what proved control.
+  proof    String   @db.VarChar(16)
+  linkedAt DateTime
+
+  @@map("barmajiyat_identities")
+}
+
+/// MUT-2341 (epic MUT-2321): a Home item a person put away until `until` (the profile's day), on every device.
+model HomeDismissal {
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String       @db.Uuid
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  item           String       @db.VarChar(40)
+  until          String       @db.VarChar(10)
+  updatedAt      DateTime
+
+  @@id([organizationId, userId, item])
+  @@index([userId])
+  @@map("home_dismissals")
+}
+
+/// MUT-2339 (epic MUT-2321): the day of a person's last collections push: one a day.
+model CollectionPushLog {
+  userId    String   @id @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sentOn    String   @db.VarChar(10)
+  updatedAt DateTime
+
+  @@map("collection_push_log")
+}
+
+/// MUT-2052 (epic MUT-2048, ADR-745): one campaign mail that reached one person. No address. Pruned after 13 months.
+model MailSend {
+  /// Derived from the mail, campaign and person, so a retried send carries the same links.
+  id                 String      @id @db.Uuid
+  userId             String      @db.Uuid
+  user               User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The mail's name (`product-news`, `weekly-guide`).
+  mail               String      @db.VarChar(40)
+  /// Which issue of it: a month (`2026-12`) or an ISO week (`2026-W52`).
+  campaign           String      @db.VarChar(60)
+  /// The feature it teaches (a `USED_FEATURES` id); null when a conversion means nothing for it.
+  feature            String?     @db.VarChar(40)
+  locale             String      @db.VarChar(5)
+  sentAt             DateTime
+  convertedAt        DateTime?
+  /// When the 7 days ended without a conversion.
+  conversionClosedAt DateTime?
+  /// MUT-2053: when the person turned this mail off from the mail (its own switch, not marketing email's), on the last one they got.
+  optedOutAt         DateTime?
+  clicks             MailClick[]
+
+  @@index([mail, campaign])
+  @@index([userId, mail])
+  @@index([conversionClosedAt, sentAt])
+  @@map("mail_sends")
+}
+
+/// MUT-2052: a link of a campaign mail its reader opened, once per link.
+model MailClick {
+  sendId   String   @db.Uuid
+  send     MailSend @relation(fields: [sendId], references: [id], onDelete: Cascade)
+  linkId   String   @db.VarChar(20)
+  firstAt  DateTime
+  /// Opened within a minute of the send: a scanner, not counted. A later real click clears it.
+  prefetch Boolean  @default(false)
+
+  @@id([sendId, linkId])
+  @@map("mail_clicks")
 }

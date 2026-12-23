@@ -52,7 +52,7 @@ test('The ✦ row opens Check an allocation number; a typed number answers and A
 });
 
 test('Upload the invoice reads the number, fills the field and runs the check with the scan', { tag: '@portal.expenses.allocation-check-scan' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [PROFILE], categories: [office_], invoicing: 'ready', taxAuthority: CONNECTED });
+  const api = new FakeApi({ profiles: [PROFILE], categories: [office_], invoicing: 'ready', taxAuthority: CONNECTED, receipts: [] }); // the scan is uploaded to the receipt library
   let drawer!: ReturnType<typeof page.getByRole>;
 
   await step('Open Check an allocation number', async () => {
@@ -68,7 +68,7 @@ test('Upload the invoice reads the number, fills the field and runs the check wi
 });
 
 test('A scan that differs shows what does not match and asks which amount to keep', { tag: '@portal.expenses.allocation-check-mismatch' }, async ({ page, step }) => {
-  const api = new FakeApi({ profiles: [PROFILE], categories: [office_], invoicing: 'ready', taxAuthority: CONNECTED });
+  const api = new FakeApi({ profiles: [PROFILE], categories: [office_], invoicing: 'ready', taxAuthority: CONNECTED, receipts: [] }); // the scan is uploaded to the receipt library
   let drawer!: ReturnType<typeof page.getByRole>;
 
   await step('Upload an invoice whose total is lower than the reported one', async () => {

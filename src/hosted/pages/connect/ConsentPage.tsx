@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
+import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { useT } from '../../../lib/i18n/core';
 import { api, ApiError, type Schemas } from '../../api/client';
@@ -9,14 +10,21 @@ import { useIsLocalMode } from '../../session/mode';
 import { settingsPath } from '../../shell/youRoutes';
 import { AuthLayout } from '../auth/AuthLayout';
 import { CheckingSession } from '../auth/BootScreens';
+import { RadioCards } from '../../components/RadioCards';
 import { consentNavigation, type ConsentSearch } from './consentSearch';
+import { decisionBody, defaultAccess, needsUnverifiedStep, offersAccessChoice, type ConsentAccess, type ConsentDecisionBody } from './consentRules';
 
 /** The errors /oauth/authorize can send here instead of to an untrusted redirect (structure B, D1), and this page's own `expired`. */
 const KNOWN_ERRORS = new Set(['invalid_client', 'invalid_redirect_uri', 'invalid_request', 'temporarily_unavailable', 'expired']);
+/** MUT-2237: an unverified app's flow is two cards (the question, then the consent). */
+const UNVERIFIED_STEPS = 2;
+/** A host name kept whole inside a right-to-left sentence (FSI … PDI). */
+const isolate = (text: string) => `\u2068${text}\u2069`;
 
 /**
  * `/connect/approve` (MUT-434): an agent such as Claude asks to connect. Shows who is asking — its own name with
- * dir="auto", how much we trust where the code goes, and what read and write allow — then Allow or Deny. Without
+ * dir="auto", how much we trust where the code goes, and what read and write allow — then Allow or Deny. MUT-2237
+ * (wireframe B): an unverified app first gets its own step, and the person picks Read only or Read and add. Without
  * agent_access it refuses plainly and offers "Back to Claude" (AC2). An answered or expired request says to start
  * again from the agent. Signed out on this device (local mode, MUT-286) there is no account to connect: sign in first,
  * and come back here with the request kept.
@@ -56,7 +64,6 @@ function ConsentError({ code }: { code: string }) {
 }
 
 function ConsentRequest({ requestId }: { requestId: string }) {
-  const t = useT();
   const request = useQuery({ queryKey: ['oauth', 'request', requestId], queryFn: ({ signal }) => api.oauthRequest(requestId, signal), retry: false });
   const [busy, setBusy] = useState<'approve' | 'deny' | null>(null);
   const [failed, setFailed] = useState(false);
@@ -67,12 +74,12 @@ function ConsentRequest({ requestId }: { requestId: string }) {
     return gone ? <ConsentError code="expired" /> : <ConsentError code="unknown" />;
   }
 
-  async function decide(decision: 'approve' | 'deny') {
+  async function decide(body: ConsentDecisionBody) {
     if (busy) return;
-    setBusy(decision);
+    setBusy(body.decision);
     setFailed(false);
     try {
-      const { redirectTo } = await api.decideOauthRequest(requestId, decision);
+      const { redirectTo } = await api.decideOauthRequest(requestId, body);
       consentNavigation.assign(redirectTo);
     } catch (error) {
       setBusy(null);
@@ -83,34 +90,92 @@ function ConsentRequest({ requestId }: { requestId: string }) {
   }
 
   const data = request.data;
-  if (!data.agentAccess) return <Refused data={data} busy={busy !== null} onBack={() => void decide('deny')} />;
+  if (!data.agentAccess) return <Refused data={data} busy={busy !== null} onBack={() => void decide({ decision: 'deny' })} />;
+  return <ConsentSteps data={data} busy={busy} failed={failed} decide={(body) => void decide(body)} />;
+}
+
+interface StepProps {
+  data: Schemas['OAuthAuthorizationRequest'];
+  busy: 'approve' | 'deny' | null;
+  failed: boolean;
+  decide: (body: ConsentDecisionBody) => void;
+}
+
+/** MUT-2237 (wireframe B): an unverified app first asks whether the person started this; Yes swaps the card to the consent. */
+function ConsentSteps(props: StepProps) {
+  const unverified = needsUnverifiedStep(props.data.client);
+  const [started, setStarted] = useState(false);
+  if (unverified && !started) return <UnverifiedStep {...props} onYes={() => setStarted(true)} />;
+  return <ConsentCard {...props} unverified={unverified} />;
+}
+
+function UnverifiedStep({ data, busy, failed, decide, onYes }: StepProps & { onYes: () => void }) {
+  const t = useT();
+  return (
+    <AuthLayout>
+      <section className="card hp-signin-card hp-consent" aria-labelledby="consent-unverified-title">
+        <StepCount step={1} />
+        <div className="hp-consent-warn">
+          <ErrorIcon className="hp-consent-warn-icon" aria-hidden="true" />
+          <h1 id="consent-unverified-title">{t('hosted.consent.unverified.title')}</h1>
+          <AppName name={data.client.name} />
+          <p className="hp-muted">{t('hosted.consent.unverified.line')}</p>
+          <p className="hp-muted">{t('hosted.consent.unverified.returnsTo', { host: isolate(data.client.redirectHost) })}</p>
+        </div>
+        <p className="hp-consent-ask">{t('hosted.consent.unverified.ask')}</p>
+        {failed && <Unreachable />}
+        <div className="hp-consent-actions hp-consent-actions-even">
+          <Button type="button" variant="secondary" disabled={busy !== null} aria-busy={busy === 'deny'} onClick={() => decide({ decision: 'deny' })}>
+            {t('hosted.consent.unverified.no')}
+          </Button>
+          <Button type="button" variant="tonal" disabled={busy !== null} onClick={onYes}>
+            {t('hosted.consent.unverified.yes')}
+          </Button>
+        </div>
+      </section>
+    </AuthLayout>
+  );
+}
+
+function ConsentCard({ data, busy, failed, decide, unverified }: StepProps & { unverified: boolean }) {
+  const t = useT();
+  const [access, setAccess] = useState<ConsentAccess>(() => defaultAccess(data.client));
+  const title = useRef<HTMLHeadingElement>(null);
+  // After step 1 the card swaps in place: move focus to its title so a screen reader hears the new step.
+  useEffect(() => {
+    if (unverified) title.current?.focus();
+  }, [unverified]);
+  const answer = (decision: 'approve' | 'deny') => decide(decisionBody({ decision, client: data.client, scopes: data.scopes, access }));
   return (
     <AuthLayout>
       <section className="card hp-signin-card hp-consent" aria-labelledby="consent-title">
-        <h1 id="consent-title">{t('hosted.consent.title')}</h1>
-        <p className="hp-consent-client">
-          <bdi className="hp-consent-name" dir="auto">
-            {data.client.name}
-          </bdi>{' '}
-          {t('hosted.consent.wants')}
-        </p>
-        <TrustLine client={data.client} />
-        <ul className="hp-consent-scopes">
-          {data.scopes.map((scope) => (
-            <li key={scope}>{t(`hosted.consent.scope.${scope}`)}</li>
-          ))}
-        </ul>
-        {failed && (
-          <div className="hp-banner hp-banner-error" role="alert">
-            <ErrorIcon className="hp-banner-icon" />
-            <span>{t('hosted.auth.unreachable')}</span>
-          </div>
+        {unverified && <StepCount step={2} />}
+        <h1 id="consent-title" ref={title} tabIndex={-1}>
+          {t('hosted.consent.title')}
+        </h1>
+        <div className="hp-consent-who">
+          <AppMark />
+          <p className="hp-consent-client">
+            <bdi className="hp-consent-name" dir="auto">
+              {data.client.name}
+            </bdi>{' '}
+            {t('hosted.consent.wants')}
+          </p>
+        </div>
+        {unverified ? (
+          <Badge variant="warning" className="hp-consent-badge">
+            {t('hosted.consent.unverified.title')}
+          </Badge>
+        ) : (
+          data.client.trust !== 'UNVERIFIED' && <p className="hp-muted">{t(`hosted.consent.trust.${data.client.trust}`)}</p>
         )}
+        <AccessChoice scopes={data.scopes} value={access} onChange={setAccess} />
+        {failed && <Unreachable />}
         <div className="hp-consent-actions">
-          <Button type="button" variant="secondary" disabled={busy !== null} aria-busy={busy === 'deny'} onClick={() => void decide('deny')}>
+          <Button type="button" variant="secondary" disabled={busy !== null} aria-busy={busy === 'deny'} onClick={() => answer('deny')}>
             {t('hosted.consent.deny')}
           </Button>
-          <Button type="button" disabled={busy !== null} aria-busy={busy === 'approve'} onClick={() => void decide('approve')}>
+          <Button type="button" disabled={busy !== null} aria-busy={busy === 'approve'} onClick={() => answer('approve')}>
             {t('hosted.consent.allow')}
           </Button>
         </div>
@@ -119,20 +184,64 @@ function ConsentRequest({ requestId }: { requestId: string }) {
   );
 }
 
-function TrustLine({ client }: { client: Schemas['OAuthAuthorizationRequest']['client'] }) {
+/** D3: «يقرأ فقط» / «يقرأ ويضيف» when the app asked for both; otherwise what it asked for, as lines. */
+function AccessChoice({ scopes, value, onChange }: { scopes: Schemas['OAuthAuthorizationRequest']['scopes']; value: ConsentAccess; onChange: (access: ConsentAccess) => void }) {
   const t = useT();
-  if (client.trust === 'UNVERIFIED') {
+  if (!offersAccessChoice(scopes)) {
     return (
-      <div className="hp-banner hp-banner-warning" role="note">
-        <ErrorIcon className="hp-banner-icon" />
-        <span>
-          {t('hosted.consent.trust.UNVERIFIED')}{' '}
-          <bdi dir="ltr">{client.redirectHost}</bdi>
-        </span>
-      </div>
+      <ul className="hp-consent-scopes">
+        {scopes.map((scope) => (
+          <li key={scope}>{t(scope === 'read' ? 'hosted.consent.choice.readLine' : 'hosted.consent.choice.writeLine')}</li>
+        ))}
+      </ul>
     );
   }
-  return <p className="hp-muted">{t(`hosted.consent.trust.${client.trust}`)}</p>;
+  const options = [
+    { value: 'read' as const, label: t('hosted.consent.choice.read'), note: t('hosted.consent.choice.readLine') },
+    { value: 'write' as const, label: t('hosted.consent.choice.write'), note: t('hosted.consent.choice.writeLine') },
+  ];
+  return (
+    <div className="hp-type-cards-stack">
+      <p id="consent-access" className="hp-consent-legend">
+        {t('hosted.consent.access')}
+      </p>
+      <RadioCards name="consent-access" options={options} value={value} onChange={onChange} labelledBy="consent-access" />
+    </div>
+  );
+}
+
+function StepCount({ step }: { step: 1 | 2 }) {
+  return (
+    <p className="hp-consent-step" dir="ltr">
+      {step} / {UNVERIFIED_STEPS}
+    </p>
+  );
+}
+
+/** The set has no app or Claude mark yet: a dashed placeholder, as in the wireframe (brief for Claude Design). */
+function AppMark() {
+  return <span className="hp-consent-app-mark" aria-hidden="true" />;
+}
+
+function AppName({ name }: { name: string }) {
+  return (
+    <p className="hp-consent-who">
+      <AppMark />
+      <bdi className="hp-consent-name" dir="auto">
+        {name}
+      </bdi>
+    </p>
+  );
+}
+
+function Unreachable() {
+  const t = useT();
+  return (
+    <div className="hp-banner hp-banner-error" role="alert">
+      <ErrorIcon className="hp-banner-icon" />
+      <span>{t('hosted.auth.unreachable')}</span>
+    </div>
+  );
 }
 
 function Refused({ data, busy, onBack }: { data: Schemas['OAuthAuthorizationRequest']; busy: boolean; onBack: () => void }) {

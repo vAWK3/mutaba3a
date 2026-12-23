@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { expect, type Page } from '@playwright/test';
 import { CURRENT_TERMS } from '../../server/src/legal';
 import { stepOf, totpAt } from '../../server/src/auth/totp';
+import { mailOffToken } from '../../server/src/email/mail-off-token';
+import { isoWeekOf } from '../../server/src/weekly-guide/week';
 
 /**
  * MUT-368 (D11): helpers for the `portal-selfservice` specs. The env is started by support/selfservice-live.mjs:
@@ -19,6 +21,8 @@ interface LiveState {
   adminToken: string;
   database: string;
   container: string;
+  /** MUT-2053: SESSION_TOKEN_PEPPER, to make the mail-off link a mail would carry. */
+  pepper: string;
   /** MUT-460: OPERATOR_ALERT_EMAIL, the digest's address. */
   operatorDigest: string;
   /** MUT-441: the receipt-ocr sidecar runs and the API reads receipts on it (false without Tesseract on PATH). */
@@ -80,12 +84,12 @@ export function setupLinkIn(mail: Mail): string {
  * An operator-created account (the pilot path): its setup link is NOT redeemed unless `password` is given.
  * MUT-527: `displayName` names the person (the account list's search matches it).
  */
-export async function operatorAccount(email: string, locale: 'en' | 'ar', password?: string, displayName = 'Nour Haddad'): Promise<{ id: string; setupUrl: string }> {
+export async function operatorAccount(email: string, locale: 'en' | 'ar', password?: string, displayName = 'Nour Haddad', options: { marketingEmail?: boolean } = {}): Promise<{ id: string; setupUrl: string }> {
   const { origin } = liveState();
   const res = await fetch(`${origin}/admin/v1/users`, {
     method: 'POST',
     headers: admin(),
-    body: JSON.stringify({ email, displayName, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', locale }),
+    body: JSON.stringify({ email, displayName, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', locale, ...(options.marketingEmail ? { marketingEmail: true } : {}) }),
   });
   expect(res.status, `create user ${await res.clone().text()}`).toBe(201);
   const created = (await res.json()) as { user: { id: string }; setupLink: { url: string } };
@@ -217,6 +221,13 @@ export async function liveSession(email: string, password: string): Promise<stri
   return cookie!;
 }
 
+/** MUT-2268: the site-attributed sign-ups since `since` (YYYY-MM-DD), as the weekly Pulse reads them (counts only). */
+export async function siteLeads(since: string): Promise<{ signups: number; pages: Array<{ value: string; signups: number }>; by: { ai_source: Array<{ value: string; signups: number }> }; line: string }> {
+  const res = await fetch(`${liveState().origin}/admin/v1/acquisition/summary?since=${since}`, { headers: admin() });
+  expect(res.status).toBe(200);
+  return (await res.json()) as { signups: number; pages: Array<{ value: string; signups: number }>; by: { ai_source: Array<{ value: string; signups: number }> }; line: string };
+}
+
 /** MUT-462: a person's grants, and whether a feature is on for them, as the admin token reads them (the CLI's view). */
 export async function adminGrants(userId: string): Promise<Array<{ id: string; reason: string; grantedBy: string; revokedAt: string | null; tier: string }>> {
   const res = await fetch(`${liveState().origin}/admin/v1/billing/grants?userId=${userId}`, { headers: admin() });
@@ -274,10 +285,30 @@ export async function requestSignupLink(email: string, locale: 'en' | 'ar' = 'en
 
 /** Sign a page's browser in through the portal's own form. */
 export async function signInThroughForm(page: Page, email: string, password: string, language: 'en' | 'ar' = 'en'): Promise<void> {
+  const label = language === 'ar' ? { email: 'البريد الإلكتروني', password: 'كلمة المرور', submit: 'تسجيل الدخول' } : { email: 'Email', password: 'Password', submit: 'Sign in' };
   await page.goto('/sign-in');
-  await page.getByLabel(language === 'ar' ? 'البريد الإلكتروني' : 'Email').fill(email);
-  await page.getByLabel(language === 'ar' ? 'كلمة المرور' : 'Password').fill(password);
-  await page.getByRole('button', { name: language === 'ar' ? 'تسجيل الدخول' : 'Sign in', exact: true }).click();
+  // MUT-2318 (EMAIL_FIRST_SIGN_IN): the first screen asks for the email only; the password is one of the ways in, chosen after it.
+  await page.getByLabel(label.email, { exact: true }).fill(email);
+  await page.getByRole('button', { name: label.password, exact: true }).click();
+  await page.getByLabel(label.password, { exact: true }).fill(password);
+  await page.getByRole('button', { name: label.submit, exact: true }).click();
+}
+
+/**
+ * MUT-2319 (EMAIL_FIRST_SIGN_IN): the /signup screen asks for the email and the Terms box; Next stays dimmed until the box is ticked.
+ * Ticks it and presses Next. The marketing box stays unticked unless `marketing` (a yes: Product news then reaches the account, and no second ask follows).
+ */
+export async function submitSignup(page: Page, language: 'en' | 'ar' = 'en', options: { marketing?: boolean } = {}): Promise<void> {
+  if (options.marketing) await page.getByRole('checkbox', { name: language === 'ar' ? /رسائل تسويقية/ : /marketing emails/ }).check();
+  await page.getByRole('checkbox', { name: language === 'ar' ? /شروط الخدمة/ : /Terms of service/ }).check();
+  await page.getByRole('button', { name: language === 'ar' ? 'التالي' : 'Next', exact: true }).click();
+}
+
+/** MUT-2378: the one more ask about marketing emails, after the passkey offer on a self-service sign-up that left the box unticked. Answers No thanks. */
+export async function declineMarketingAsk(page: Page, language: 'en' | 'ar' = 'en'): Promise<void> {
+  const copy = language === 'ar' ? { title: 'لا تفوّت جديد متابعة وعروضه', no: 'لا، شكرًا' } : { title: 'Don’t miss our news and offers', no: 'No thanks' };
+  await expect(page.getByRole('heading', { level: 1, name: copy.title })).toBeVisible();
+  await page.getByRole('button', { name: copy.no }).click();
 }
 
 /** Choose the page language before the app reads it (the portal's own key; Arabic is the default, ADR-077). */
@@ -615,6 +646,75 @@ export async function runNewsJob(month: string): Promise<{ status: string; reaso
   const res = await fetch(`${origin}/jobs/v1/product-news/send`, { method: 'POST', headers: { 'x-job-token': QA_JOB_TOKEN, 'content-type': 'application/json', origin, 'x-forwarded-for': randomIp() }, body: JSON.stringify({ month }) });
   expect(res.status, 'product-news job').toBe(200);
   return (await res.json()) as { status: string; reason: string | null; sent: number };
+}
+
+/** MUT-2052: sets a campaign's sends back five minutes, past the first minute in which an open is a link scanner's. */
+export function ageMailSends(campaign: string): void {
+  const { container, database } = liveState();
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', `UPDATE mail_sends SET "sentAt" = "sentAt" - interval '5 minutes' WHERE campaign = '${campaign}';`], { stdio: 'ignore' });
+}
+
+/** MUT-2052: a weekly guide on record for the person, whose feature they then used (MUT-2053 sends the real ones). */
+export function seedConvertedGuide(userId: string, campaign: string): void {
+  const { container, database } = liveState();
+  const sql = `INSERT INTO mail_sends (id, "userId", mail, campaign, feature, locale, "sentAt", "convertedAt")
+    VALUES (gen_random_uuid(), '${userId}', 'weekly-guide', '${campaign}', 'portal', 'ar', now() AT TIME ZONE 'UTC' - interval '3 days', now() AT TIME ZONE 'UTC');`;
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+}
+
+// ---- MUT-2053 (epic MUT-2048, ADR-745): the weekly guide mail ---------------------------------------------------------
+
+function sqlOnLive(sql: string): void {
+  const { container, database } = liveState();
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+}
+
+/** Sets when the account was made, `days` ago (the guide waits out an account's first 7 days). */
+export function setAccountAge(userId: string, days: number): void {
+  sqlOnLive(`UPDATE users SET "createdAt" = now() AT TIME ZONE 'UTC' - interval '${days} days' WHERE id = '${userId}';`);
+}
+
+export const isoWeekNow = () => isoWeekOf(new Date());
+
+/** A weekly guide the person already got, as the sender records it (in the ledger, which is what the next run reads too). */
+export function seedGuideSent(userId: string, week: string, feature: string): void {
+  sqlOnLive(`INSERT INTO moment_events (id, "userId", "momentId", class, kind, channel, interrupting, at, "clientEventId", meta)
+    VALUES (gen_random_uuid(), '${userId}', 'news.weekly_guide', 'commercial', 'sent', 'email', false, now() AT TIME ZONE 'UTC' - interval '1 hour', 'guide:${week}:${userId}', '${JSON.stringify({ week, guideId: 'scan-a-receipt', feature })}'::jsonb);`);
+}
+
+export interface WeeklyGuideRun {
+  summary: { week: string; skipped: string | null; due: number; sent: number };
+  rows: Array<{ userId: string; locale: string; action: string; skip: string | null; guideId: string | null; outcome: string | null }>;
+}
+
+/** POST /admin/v1/weekly-guide/send: the operator's run. `text` is the answer as sent, to look for what must not be in it. */
+export async function runWeeklyGuide(dryRun: boolean): Promise<{ text: string; run: WeeklyGuideRun }> {
+  const res = await fetch(`${liveState().origin}/admin/v1/weekly-guide/send`, { method: 'POST', headers: admin(), body: JSON.stringify({ dryRun }) });
+  const text = await res.text();
+  expect(res.status, `weekly guide ${text}`).toBe(200);
+  return { text, run: JSON.parse(text) as WeeklyGuideRun };
+}
+
+/** POST /jobs/v1/weekly-guide/send, as Cloud Scheduler calls it on Sundays. */
+export async function runWeeklyGuideJob(): Promise<WeeklyGuideRun['summary']> {
+  const res = await fetch(`${liveState().origin}/jobs/v1/weekly-guide/send`, { method: 'POST', headers: { 'x-job-token': QA_JOB_TOKEN } });
+  expect(res.status, 'weekly guide job').toBe(200);
+  return (await res.json()) as WeeklyGuideRun['summary'];
+}
+
+/** A mail category turned on or off by the signed-in person. */
+export async function putMailPref(cookie: string, category: string, on: boolean): Promise<void> {
+  const { origin } = liveState();
+  const res = await fetch(`${origin}/v1/me/mail-prefs`, { method: 'PUT', headers: { cookie, origin, 'content-type': 'application/json', 'x-forwarded-for': randomIp() }, body: JSON.stringify({ category, on }) });
+  expect(res.status, `mail pref ${category}`).toBe(200);
+}
+
+/** What a mail-off page's button sends, with the token of the person's own mail. */
+export async function mailOffPage(userId: string, door: 'marketing-off' | 'category', body: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
+  const { origin, pepper } = liveState();
+  const res = await fetch(`${origin}/v1/mail-preferences/${door}`, { method: 'POST', headers: { origin, 'content-type': 'application/json', 'x-forwarded-for': randomIp() }, body: JSON.stringify({ token: mailOffToken(pepper, userId), ...body }) });
+  expect(res.status, `mail-off ${door}`).toBe(200);
+  return (await res.json()) as Record<string, unknown>;
 }
 
 // ---- MUT-1374 (epic MUT-1238, ADR-476): the support desk's mail and reply-clock sweep ---------------------------------

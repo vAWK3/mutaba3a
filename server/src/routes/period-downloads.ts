@@ -10,7 +10,6 @@ import { todayIn } from '../dates.js';
 import { ApiError } from '../errors.js';
 import { pullStream } from '../http/pull-stream.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
-import { documentNumberLabel } from '../issuing/labels.js';
 import type { Logger } from '../logger.js';
 import {
   PERIOD_DOWNLOAD_POLICY,
@@ -57,7 +56,8 @@ import type { RateLimiter } from '../rate-limit.js';
 import type { IssuedDocumentRecord, LedgerStore, Organization } from '../repositories/ports.js';
 import { resolveIssuedFilter, type IssuedSelectionFilter } from '../issuing/selection.js';
 import { ErrorEnvelopeSchema, IssuedZipTicketRequestSchema, IssuedZipTicketSchema, PeriodDownloadStreamRequestSchema, PeriodDownloadTicketQuerySchema, PeriodDownloadTicketSchema } from '../schemas.js';
-import { issuingProfileOf, renderIssuedWithLogo, type IssuedPdf } from './issuing.js';
+import { issuingProfileOf, type IssuedPdf } from './issuing.js';
+import { SigningFailed, issuedCopier, needsBackgroundZip, registerDocumentsZipJob } from './documents-zip-job.js';
 import { PERSON_OR_MALAFAT } from './security.js';
 import { buildVatDetailed, vatDetailedOffer, vatDetailedProfileOf, vatPeriodOfMonths } from '../vat-periods/detailed-report.js';
 
@@ -115,6 +115,8 @@ export interface PeriodDownloadRouteOptions {
   /** MUT-1323 (VAT_DETAILED_REPORT): the detailed VAT report (PCN874) as `type=vat-detailed`. Absent = off: the type is refused. */
   vatDetailed?: boolean;
   logger: Pick<Logger, 'error' | 'info'>;
+  /** MUT-1640 (DOCUMENTS_ZIP_JOB): large documents zips are built by the background queue. Absent = off. */
+  documentsJob?: boolean;
 }
 
 /** A ticket for a period (not a selection). */
@@ -183,7 +185,8 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
         limits: services.limits,
         issuedReadable: await issuedReadable(c),
       });
-      return c.json(minted, 200);
+      const background = options.documentsJob && query.type === 'documents' && needsBackgroundZip(minted.estimate);
+      return c.json(background ? { ...minted, background: true as const } : minted, 200);
     },
   );
 
@@ -284,6 +287,18 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
       }
     },
   );
+
+  // MUT-1640: the large documents zip, built in the background.
+  // Always mounted: the app's gate answers 404 while DOCUMENTS_ZIP_JOB is off.
+  registerDocumentsZipJob(app, {
+    store,
+    baseStore,
+    storage: options.storage,
+    pepper: settings.pepper,
+    limits: services.limits,
+    checkBudget: (c, userId) => checkMintBudget(c, services.mintLimiter, `user:${userId}`),
+    issuedReadable,
+  });
 
   /**
    * MUT-1170: whether this session may read the profile's issued documents: the issuing routes' own gate (issuing on
@@ -394,31 +409,20 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
    * an original are listed missing. Without a signer, the same.
    */
   function issuedFiles(c: Context<AppEnv>, organization: Organization, issued: readonly IssuedLine[]): (line: IssuedLine) => Promise<IssuedPdfFile | null> {
-    const byId = new Map(issued.map((l) => [l.document.id, l.document]));
-    let signing = Boolean(options.issuedPdf?.sign);
-    let cancellations: Promise<Map<string, number | null>> | null = null;
-    const cancelledAs = async (doc: IssuedDocumentRecord): Promise<number | null> => {
-      if (doc.docType !== 'PAYMENT_REQUEST') return null;
-      cancellations ??= store.issuing
-        .paymentRequestFacts(
-          organization.id,
-          issued.filter((l) => l.document.docType === 'PAYMENT_REQUEST').map((l) => l.document.id),
-        )
-        .then((facts) => new Map([...facts].map(([id, f]) => [id, f.cancellation?.number ?? null] as const)));
-      return (await cancellations).get(doc.id) ?? null;
-    };
+    const pdf = options.issuedPdf;
+    const copy = pdf?.sign ? issuedCopier(store, { ...pdf, sign: pdf.sign }, organization.id, issued) : null;
+    let signing = copy !== null;
     return async ({ document: doc }) => {
       const original = await store.issuing.getOriginalPdf(organization.id, doc.id);
       if (original) return { bytes: original.bytes, print: 'original' };
-      const pdf = options.issuedPdf;
-      if (!signing || !pdf?.sign) return null;
-      const credited = doc.originalId ? (byId.get(doc.originalId) ?? (await store.issuing.getById(organization.id, doc.originalId))) : null;
-      const rendered = await renderIssuedWithLogo(store, pdf, pdf.render, doc, { mark: 'COPY', originalNumber: credited ? documentNumberLabel(credited.docType, credited.number) : null, cancelledAs: await cancelledAs(doc) });
+      if (!signing || !copy) return null;
       try {
-        return { bytes: await pdf.sign(doc, rendered, c.get('now')()), print: 'copy' };
+        return { bytes: await copy(doc, c.get('now')()), print: 'copy' };
       } catch (error) {
+        // A failure to render is this document's alone; only the signer's stops the others.
+        if (!(error instanceof SigningFailed)) throw error;
         signing = false;
-        pdf.signingFailed?.({ organizationId: organization.id, documentId: doc.id, error });
+        pdf?.signingFailed?.({ organizationId: organization.id, documentId: doc.id, error: error.cause });
         return null;
       }
     };

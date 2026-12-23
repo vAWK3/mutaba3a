@@ -62,10 +62,12 @@ export function prismaBooksCheck(db: () => PrismaClient): BooksCheckRepository {
             organizationId,
             deletedAt: null,
             status: 'READY',
+            // MUT-2236: a receipt on an agent's expense waiting To review is not in the books yet.
+            NOT: { expense: { is: { approval: 'TO_REVIEW' } } },
             OR: [{ filingStatus: 'TO_REVIEW' }, { createdAt: { gte: bounds.receiptsCreatedSince } }, { expense: { is: { occurredOn: { gte: bounds.expensesFrom } } } }],
           },
         }),
-        prisma.expense.findMany({ where: { organizationId, deletedAt: null, occurredOn: { gte: bounds.expensesFrom } } }),
+        prisma.expense.findMany({ where: { organizationId, deletedAt: null, approval: { not: 'TO_REVIEW' }, occurredOn: { gte: bounds.expensesFrom } } }),
         prisma.conversion.findMany({ where: { organizationId, deletedAt: null, occurredOn: { gte: bounds.conversionsFrom } } }),
         prisma.vendor.findMany({ where: { organizationId }, select: { id: true, registrationKey: true, lastCategoryId: true, names: { select: { nameKey: true } } } }),
         // MUT-1422: every OPEN bill, and every SETTLED one a posted payment paid inside the window (indexes: (organizationId, status, dueDate), (organizationId, billId)).
@@ -124,11 +126,12 @@ export function prismaBooksCheck(db: () => PrismaClient): BooksCheckRepository {
                 contentSha256: { in: [...filter.hashes] },
                 deletedAt: null,
                 status: 'READY',
+                NOT: { expense: { is: { approval: 'TO_REVIEW' } } },
                 OR: [{ filingStatus: 'TO_REVIEW' }, { createdAt: { gte: filter.bounds.receiptsCreatedSince } }, { expense: { is: { occurredOn: { gte: filter.bounds.expensesFrom } } } }],
               },
             })
           : [],
-        filter.amounts.length ? prisma.expense.findMany({ where: { organizationId: orgs, deletedAt: null, occurredOn: { gte: filter.bounds.expensesFrom }, amountMinor: { in: [...filter.amounts] } } }) : [],
+        filter.amounts.length ? prisma.expense.findMany({ where: { organizationId: orgs, deletedAt: null, approval: { not: 'TO_REVIEW' }, occurredOn: { gte: filter.bounds.expensesFrom }, amountMinor: { in: [...filter.amounts] } } }) : [],
       ]);
       const onExpenses = expenses.length
         ? await prisma.expenseReceipt.findMany({ where: { expenseId: { in: expenses.map((e) => e.id) }, deletedAt: null, status: 'READY' }, select: { id: true, expenseId: true, organizationId: true } })

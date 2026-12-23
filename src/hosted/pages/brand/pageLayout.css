@@ -1,0 +1,43 @@
+/* MUT-2107 (epic MUT-2105, layout A): the Page and font drawer, the PDF beside the controls. */
+.hp-pl { display: grid; gap: var(--space-4); min-inline-size: 0; }
+.hp-pl-preview { position: relative; display: grid; min-inline-size: 0; align-content: start; }
+.hp-pl-controls { display: grid; gap: var(--space-3); align-content: start; min-inline-size: 0; }
+@media (min-width: 760px) {
+  .hp-pl { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .hp-pl-preview { position: sticky; inset-block-start: 0; }
+}
+.hp-pl-pages { position: absolute; inset-block-start: calc(var(--space-12) + var(--space-3)); inset-inline-end: var(--space-4); padding: var(--space-1) var(--space-2-5); font-size: var(--text-label); color: var(--on-accent-subtle); background: var(--accent-subtle); border-radius: var(--radius-pill); animation: content-enter var(--duration-fade, 150ms) var(--ease-spring, ease-out); }
+.hp-pl-banner-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-2); }
+.hp-pl-banner-actions .btn, .hp-pl-banner-actions button { min-block-size: 44px; }
+.hp-pl-conflict { display: grid; animation: content-enter var(--duration-fade, 150ms) var(--ease-spring, ease-out); }
+
+/* The four margins at their physical sides of a page: right to left, the columns run the other way, so the areas are mirrored. */
+.hp-pl-diagram { display: grid; grid-template-columns: 1fr minmax(72px, 1.2fr) 1fr; grid-template-areas: '. top .' 'left page right' '. bottom .'; gap: var(--space-2); align-items: center; }
+[dir='rtl'] .hp-pl-diagram { grid-template-areas: '. top .' 'right page left' '. bottom .'; }
+.hp-pl-top { grid-area: top; }
+.hp-pl-bottom { grid-area: bottom; }
+.hp-pl-left { grid-area: left; }
+.hp-pl-right { grid-area: right; }
+.hp-pl-page { grid-area: page; aspect-ratio: 210 / 297; max-block-size: 120px; justify-self: center; inline-size: 100%; background: var(--surface); border: 1px solid var(--border-control); border-radius: var(--radius-sm); box-shadow: var(--shadow-1); }
+.hp-pl-side { min-inline-size: 0; }
+.hp-pl-number { display: grid; gap: var(--space-1); min-inline-size: 0; }
+.hp-pl-caption { font-size: var(--text-label); color: var(--muted); }
+.hp-pl-input { display: flex; align-items: center; gap: var(--space-1-5); }
+.hp-pl-input .input { min-block-size: 44px; min-inline-size: 0; inline-size: 100%; text-align: center; }
+.hp-pl-unit { font-size: var(--text-label); color: var(--muted); }
+.hp-pl-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+
+.hp-pl-fonts { display: grid; gap: var(--space-2); }
+.hp-pl-font { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); min-block-size: 44px; padding: var(--space-2) var(--space-3); text-align: start; color: var(--text); background: var(--surface); border: 1px solid var(--border-control); border-radius: var(--radius-sm); cursor: pointer; }
+.hp-pl-font[aria-checked='true'] { border-color: var(--accent); background: var(--accent-subtle); }
+.hp-pl-font:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-pl-font-name { font-weight: var(--weight-medium); }
+.hp-pl-font-sample { font-size: var(--text-label); color: var(--muted); }
+
+.hp-pl-values { display: grid; margin: 0; }
+.hp-pl-value { display: flex; justify-content: space-between; gap: var(--space-3); min-block-size: 44px; align-items: center; border-block-end: 1px solid var(--divider); }
+.hp-pl-value dt { color: var(--muted); }
+.hp-pl-value dd { margin: 0; }
+
+[dir='rtl'] .hp-pl-chevron { transform: scaleX(-1); }
+@media (prefers-reduced-motion: reduce) { .hp-pl-pages, .hp-pl-conflict { animation: none; } }

@@ -3,6 +3,7 @@ import { featureOn } from '../feature-grants.js';
 import { createRoute, z, type OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { requireScope, type AppEnv } from '../auth/middleware.js';
+import { assertWithholdingAvailable } from '../issuing/withholding.js';
 import { ApiError } from '../errors.js';
 import type { PlanLimitDetails } from '../billing/plan-limit.js';
 import { idempotent } from '../idempotency.js';
@@ -130,6 +131,8 @@ function serializeItem(i: ViewItem, action: 'ISSUE' | 'ATTACH' = 'ISSUE', hold: 
     reason: i.reason ?? null,
     appliesToDocumentId: i.appliesToDocumentId ?? null,
     shareOf: i.shareOf ?? null,
+    // MUT-1956 (S3b): a private sale (Skip already pressed), issued with no customer.
+    ...(i.privateSale ? { privateSale: true } : {}),
     hold: hold ? { heldKey: hold.requestKey, status: hold.status as 'HELD' | 'REVIEW_REQUESTED' | 'CONTINUE_APPROVED' } : null,
     ...(backing
       ? {
@@ -145,11 +148,18 @@ function serializeItem(i: ViewItem, action: 'ISSUE' | 'ATTACH' = 'ISSUE', hold: 
 
 /** MUT-2004: `holds` are the open holds of the listed entries (none in the not-for-invoice view); `issueAll` is what Issue all would issue as sent. */
 function grouped(items: readonly ViewItem[], action: 'ISSUE' | 'ATTACH' = 'ISSUE', holds: readonly AllocationHoldRecord[] = [], backings: ReadonlyMap<string, DueBacking> = new Map()) {
-  const groups = new Map<string | null, ViewItem[]>();
-  for (const i of items) groups.set(i.customerId, [...(groups.get(i.customerId) ?? []), i]);
-  return [...groups.entries()].map(([customerId, list]) => {
+  // MUT-1956 (S3b): private sales are their own group (customerId null, privateSale true), apart from No client.
+  const groups = new Map<string, { customerId: string | null; privateSale: boolean; list: ViewItem[] }>();
+  for (const i of items) {
+    const privateSale = i.customerId === null && i.privateSale === true;
+    const key = `${i.customerId ?? ''}|${privateSale ? 'private' : ''}`;
+    const group = groups.get(key) ?? { customerId: i.customerId, privateSale, list: [] };
+    group.list.push(i);
+    groups.set(key, group);
+  }
+  return [...groups.values()].map(({ customerId, privateSale, list }) => {
     const withHolds = list.map((item) => ({ item, hold: item.kind ? openHoldOf(holds, item) : null }));
-    return { customerId, items: withHolds.map(({ item, hold }) => serializeItem(item, action, hold, backings.get(item.entry.id) ?? null)), issueAll: withHolds.filter(({ item, hold }) => item.kind !== null && item.issuable && !hold).length };
+    return { customerId, privateSale, items: withHolds.map(({ item, hold }) => serializeItem(item, action, hold, backings.get(item.entry.id) ?? null)), issueAll: withHolds.filter(({ item, hold }) => item.kind !== null && item.issuable && !hold).length };
   });
 }
 
@@ -160,7 +170,7 @@ function withRepeats(groups: ReturnType<typeof grouped>, repeats: readonly Repea
   for (const r of repeats) {
     const group = out.find((g) => g.customerId === r.schedule.customerId);
     if (group) group.items.push(serializeRepeatDue(r));
-    else out.push({ customerId: r.schedule.customerId, items: [serializeRepeatDue(r)], issueAll: 0 });
+    else out.push({ customerId: r.schedule.customerId, privateSale: false, items: [serializeRepeatDue(r)], issueAll: 0 });
   }
   return out;
 }
@@ -205,7 +215,8 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
       // MUT-1957: the item's own currency (a USD payment is issued in USD, ADR-544), never the base's.
       currency: item.currency as Currency,
       language,
-      customerId: item.customerId,
+      // MUT-1956 (S3b): a private sale was skipped by the person already, so it goes with skipCustomer and no customer.
+      ...(item.customerId ? { customerId: item.customerId } : item.privateSale ? { skipCustomer: true } : {}),
       ...(owed && owed.dueDate >= today ? { dueDate: owed.dueDate } : {}),
       ...(item.appliesToDocumentId ? { appliesToDocumentId: item.appliesToDocumentId } : {}),
       fromEntry: { kind: apiKind(item.entry.kind), id: item.entry.id, ...(item.shareOf ? { shareOf: item.shareOf } : {}) },
@@ -304,7 +315,7 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
         const refused = (reason: string) => ({ entry: ref, status: 'refused' as const, reason, document: null, heldKey: null });
         if (limit) results.push(refused('PLAN_LIMIT'));
         else if (!item) results.push(refused('NOT_DUE'));
-        else if (item.customerId !== body.customerId) results.push(refused('OTHER_CLIENT'));
+        else if (item.customerId !== body.customerId || (body.privateSale !== undefined && (item.privateSale === true) !== body.privateSale)) results.push(refused('OTHER_CLIENT'));
         else if (!item.issuable) results.push(refused(item.reason ?? 'NOT_ISSUABLE'));
         // MUT-2004: held already (any open status): answered with its key, the Tax Authority not asked again.
         else if (open) results.push({ entry: ref, status: 'held' as const, reason: 'ALLOCATION_HELD', document: null, heldKey: open.requestKey });
@@ -343,6 +354,7 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
    * (issue false is 422 PAYMENT_NEEDS_DOCUMENT), and a refused issue records nothing (the error is the issue's own).
    */
   async function payTaxInvoice(c: Context<AppEnv>, organization: Organization, owed: ReceivableRecord, body: z.infer<typeof SettleReceivableRequestSchema>, issue: boolean | undefined, key: string) {
+    assertWithholdingAvailable(c.get('withholdingTax'), body.withholding);
     const document = owed.originId ? await store.issuing.getById(organization.id, owed.originId) : null;
     const base = (await issuerPackOf(store, organization.id)).currency.base as Currency;
     if (!document || document.docType !== 'TAX_INVOICE' || owed.currency !== base) throw new ApiError('NOT_FOUND', 'No such receivable');
@@ -364,6 +376,8 @@ export function registerDocumentsDueRoutes(app: OpenAPIHono<AppEnv>, deps: Docum
       // MUT-1443: a cheque prints on the receipt (and is recorded with the payment it posts).
       payment: { method: body.method ?? 'CASH', receivedOn: body.paidAt ? pastMoneyDate(body.paidAt, today, 'paidAt') : today, ...(body.cheque ? { cheque: { number: body.cheque.number, bankCode: body.cheque.bankCode, branch: body.cheque.branch, account: body.cheque.account, maturityOn: body.cheque.maturityOn } } : {}) },
       pricesIncludeVat: true,
+      // MUT-1322 (ADR-705): the receipt carries what the client withheld at source; its payment line is the rest.
+      ...(body.withholding ? { withholding: body.withholding } : {}),
       lines: [{ description: owed.title?.trim() || DEFAULT_LINE_DESCRIPTION[language], kind: 'SERVICE', quantity: '1', unitPrice: formatMoney({ minor: amountMinor, currency: base }), pricesIncludeVat: true }],
     } as IssueRequest;
     const { document: receipt } = await issueOne(c, organization, request, paymentDocumentKey(key, owed.id));

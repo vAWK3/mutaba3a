@@ -126,7 +126,8 @@ export function passkeyRoutes(options: PasskeyRouteOptions): OpenAPIHono<AppEnv>
     async (c) => {
       configured();
       const items = await store.passkeys.listByUser(c.get('identity').user.id);
-      return c.json({ items: items.map(passkeyJson), limit: PASSKEY_LIMIT }, 200);
+      const barmajiyatLinked = (await store.barmajiyatIdentities.findByUser(c.get('identity').user.id)) !== null;
+      return c.json({ items: items.map(passkeyJson), limit: PASSKEY_LIMIT, barmajiyatLinked }, 200);
     },
   );
 

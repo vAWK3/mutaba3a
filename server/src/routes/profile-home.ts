@@ -1,8 +1,14 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { featureOn } from '../feature-grants.js';
+import { collectionsOn } from '../collections/flag.js';
+import { dueStepsOf } from '../collections/due.js';
+import { effectivePolicyOf } from '../collections/policy.js';
+import { COLLECTION_LEVELS, COLLECTION_STAGES } from '../collections/records.js';
+import { HOME_DISMISSIBLE_ITEMS, isDismissed } from '../home/dismissals.js';
+import type { ServerEvents } from '../analytics/server-events.js';
 import type { Context } from 'hono';
 import type { AppEnv } from '../auth/middleware.js';
-import { todayIn } from '../dates.js';
+import { addDays, todayIn } from '../dates.js';
 import { ApiError } from '../errors.js';
 import { homeShared, type HomeContext } from '../home/context.js';
 import { StatementScheduleItemSchema } from '../bank-statements/schedule-load.js';
@@ -12,7 +18,7 @@ import { invoicingOn } from '../issuing/invoicing-on.js';
 import { ISSUED_DOC_TYPES } from '../issuing/types.js';
 import { canIssueOn, isBusinessProfile, ownsProfile } from '../personal-profile.js';
 import { RECEIPT_DOCUMENT_KINDS, type LedgerStore } from '../repositories/ports.js';
-import { ErrorEnvelopeSchema, ProfileIdParamSchema } from '../schemas.js';
+import { CurrencySchema, ErrorEnvelopeSchema, ProfileIdParamSchema } from '../schemas.js';
 
 /**
  * MUT-2043 (epic MUT-2041, ADR-630): the phone's business Home in one read, and the Remind mark its overdue card needs.
@@ -24,7 +30,7 @@ import { ErrorEnvelopeSchema, ProfileIdParamSchema } from '../schemas.js';
  * accountant without a membership are refused (the accountant desk stays on the web). Never an amount. Signed-out
  * local mode doesn't mount it (the keypad stays there, ADR-601).
  */
-export const PROFILE_HOME_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set(['GET /v1/profiles/:profileId/home', 'POST /v1/profiles/:profileId/home/reminded']);
+export const PROFILE_HOME_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set(['GET /v1/profiles/:profileId/home', 'POST /v1/profiles/:profileId/home/reminded', 'POST /v1/profiles/:profileId/home/dismissals', 'DELETE /v1/profiles/:profileId/home/dismissals/:item']);
 
 const SESSION_ONLY = [{ session: [] }, { deviceSession: [] }];
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
@@ -46,7 +52,24 @@ const HomeCardSchema = z
         direction: z.enum(['received', 'issued']).optional().openapi({ description: 'Cheque cards: received from a customer, or issued to a supplier.' }),
       })
       .optional(),
-    count: z.number().int().min(0).optional().openapi({ description: 'How many, where the object is plural (expenses needing a receipt, findings, items asked for, Owed late).' }),
+    count: z.number().int().min(0).optional().openapi({ description: 'How many, where the object is plural (expenses needing a receipt, findings, items asked for, Owed late, reminders to send).' }),
+    items: z
+      .array(
+        z
+          .object({
+            customerId: z.string().uuid(),
+            name: z.string(),
+            currency: CurrencySchema,
+            stage: z.enum(COLLECTION_STAGES),
+            dueOn: isoDate,
+            level: z.enum(COLLECTION_LEVELS),
+            stages: z.array(z.enum(COLLECTION_STAGES)).openapi({ description: 'The stages the level runs: the row’s track.' }),
+            sent: z.array(z.enum(COLLECTION_STAGES)).openapi({ description: 'Those already sent.' }),
+          })
+          .openapi('HomeCollectionStep'),
+      )
+      .optional()
+      .openapi({ description: 'MUT-2341: `collection_steps_due` only: one row per customer and currency, oldest due first, at most the policy’s daily cap. Never an amount.' }),
     target: z.object({ route: z.enum(HOME_TARGET_ROUTES), params: z.record(z.string(), z.string()) }),
   })
   .openapi('HomeCard');
@@ -103,7 +126,7 @@ export const HomePayloadSchema = z
     generatedAt: z.string().datetime(),
     needsYou: z.object({
       status: z.enum(['ok', 'partial']).openapi({ description: 'partial: a source failed or ran late; its cards are missing from this read.' }),
-      cards: z.array(HomeCardSchema).max(8),
+      cards: z.array(HomeCardSchema).openapi({ description: 'Ranked. Every late client (overdue_owed) is listed; the other types are at most 3 each and 8 in all. Since 1.524.0-mut2405.' }),
       overflow: z.record(z.string(), z.number().int().min(1)).openapi({ description: 'Per type, how many more there are than the cards show (the “All” link).' }),
     }),
     documents: z.object({ status: z.enum(['ok', 'error']), items: z.array(HomeDocumentSchema).max(5) }),
@@ -119,8 +142,11 @@ export const HomePayloadSchema = z
 
 const RemindedRequestSchema = z.object({ customerId: z.string().uuid() }).openapi('HomeRemindedRequest');
 
-export function profileHomeRoutes(options: { store: LedgerStore }): OpenAPIHono<AppEnv> {
-  const { store } = options;
+/** MUT-2341: how many due steps the person put away, bucketed for the event. */
+const countBucket = (n: number) => (n === 0 ? 'none' : n === 1 ? 'one' : n <= 5 ? 'two_to_five' : n <= 20 ? 'six_to_twenty' : 'over_twenty');
+
+export function profileHomeRoutes(options: { store: LedgerStore; events: ServerEvents }): OpenAPIHono<AppEnv> {
+  const { store, events } = options;
   const app = new OpenAPIHono<AppEnv>();
 
   /** The caller's Home on the profile, or the refusal: 404 off/unknown, 409 personal, 403 submitter or accountant only. */
@@ -141,6 +167,8 @@ export function profileHomeRoutes(options: { store: LedgerStore }): OpenAPIHono<
     const canIssue = canIssueOn(organization, user.id, membership.role) && (await invoicingOn(store, organization, c.get('invoicingForAll'), c.get('malafatFirmIssuing')));
     const base = { store, organization, canIssue, today };
     const repeatOn = await featureOn(c, store, 'repeat_documents');
+    // MUT-2322: collection steps on Home for the people who send them (owners, co-owners, bookkeepers).
+    const collectionsHome = (await collectionsOn(c, store)) && canIssueOn(organization, user.id, membership.role);
     return {
       ...base,
       userId: user.id,
@@ -155,8 +183,9 @@ export function profileHomeRoutes(options: { store: LedgerStore }): OpenAPIHono<
         accountantRequests: c.get('accountantRequests'),
         statements: c.get('statements'),
         repeatDocuments: repeatOn,
+        collections: collectionsHome,
       },
-      shared: homeShared({ ...base, repeat: repeatOn ? { now } : null }),
+      shared: homeShared({ ...base, userId: user.id, repeat: repeatOn ? { now } : null, collections: collectionsHome }),
     };
   }
 
@@ -167,7 +196,7 @@ export function profileHomeRoutes(options: { store: LedgerStore }): OpenAPIHono<
       tags: ['Home'],
       summary: 'The business Home: what needs the person, the newest documents and the accountant (MUT-2043)',
       description:
-        'BUSINESS_HOME only (404 off). Needs you: up to 8 cards, ranked overdue → due (within 7 days) → open → nudge, then by days late or soonest, then a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check), at most 3 of a type, the rest counted in `overflow`; nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. `statements` is null where statements are off. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`.',
+        'BUSINESS_HOME only (404 off). Needs you: ranked overdue vat_period_due → other deadlines (overdue, then due within 7 days) → late clients (overdue_owed and collection_steps_due, most days late first) → open → nudge; ties by a fixed type order (vat_period_due, accountant_request, business_details_missing, to_issue, overdue_owed, collection_steps_due (one card with a row per due reminder; it replaced collection_step_due, which is no longer sent; absent while the caller dismissed it, POST …/home/dismissals), collection_case_ready, needs_receipt, cheque_to_clear, cheque_received_to_clear, bill_due, books_check, then, since 1.550.0-mut2414, expenses_to_approve (`count`, up to 100; target approvals), month_not_closed (subject period YYYY-MM; target month_close `month`) and clients_no_tax_id (`count`; target customer `customerId`, `section: details`), the first two for owners and bookkeepers), at most 3 of a type and 8 in all, the rest counted in `overflow`, except overdue_owed (every late client is listed, and none for a customer already on a collection card); nudges only when nothing else is waiting. A card leaves when its source stops yielding it; an overdue customer hides 3 days after POST …/home/reminded. Each source runs under its own 1.5 s budget: one that fails or runs late drops its cards (`needsYou.status: partial`), and Documents and Accountant fail on their own (`status: error`); the answer is 200 unless access fails. Never an amount. `accountant` is null for staff. `statements` is null where statements are off. Owners, co-owners and staff; 403 ROLE_NOT_PERMITTED for a submitter or an accountant without a membership; 409 NOT_BUSINESS_PROFILE on a personal profile. `Cache-Control: private, no-store`.',
       security: SESSION_ONLY,
       request: { params: ProfileIdParamSchema },
       responses: {
@@ -220,6 +249,65 @@ export function profileHomeRoutes(options: { store: LedgerStore }): OpenAPIHono<
       }
       if (byCurrency.size === 0) done = await store.customerReminders.markReminded({ organizationId: ctx.organization.id, customerId, userId: ctx.userId, at: ctx.now });
       if (!done) throw new ApiError('NOT_FOUND', 'No such customer');
+      return c.body(null, 204);
+    },
+  );
+
+  /** MUT-2341: the dismissal routes are Home's, only while Collections is on. */
+  async function dismissalContext(c: Context<AppEnv>, profileId: string): Promise<HomeContext> {
+    const ctx = await homeContextOf(c, profileId);
+    if (!(await collectionsOn(c, store))) throw new ApiError('NOT_FOUND', 'Not found');
+    return ctx;
+  }
+
+  const dismissalResponses = {
+    403: errorResponse('ROLE_NOT_PERMITTED: a submitter, or an accountant without a membership'),
+    404: errorResponse('BUSINESS_HOME or COLLECTIONS off, or no such profile for you'),
+    409: errorResponse('CONFLICT, details.reason NOT_BUSINESS_PROFILE'),
+  };
+  const dismissedUntil = async (ctx: HomeContext) => (await ctx.shared.dismissals()).find((d) => d.item === 'collection_steps_due' && isDismissed(d.until, ctx.today))?.until ?? null;
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/profiles/{profileId}/home/dismissals',
+      tags: ['Home'],
+      summary: 'Put a Home item away until tomorrow (MUT-2341)',
+      description: 'For the caller on this profile, on every device: GET …/home leaves the item out until `until` (tomorrow in the profile’s zone), steps falling due meanwhile included. Others on the profile still see it. Idempotent. Same access as GET …/home.',
+      security: SESSION_ONLY,
+      request: { params: ProfileIdParamSchema, body: { content: { 'application/json': { schema: z.object({ item: z.enum(HOME_DISMISSIBLE_ITEMS) }).openapi('HomeDismissalRequest') } }, required: true } },
+      responses: { 200: { description: 'Dismissed', content: { 'application/json': { schema: z.object({ item: z.enum(HOME_DISMISSIBLE_ITEMS), until: isoDate }).openapi('HomeDismissal') } } }, ...dismissalResponses },
+    }),
+    async (c) => {
+      const ctx = await dismissalContext(c, c.req.valid('param').profileId);
+      const { item } = c.req.valid('json');
+      const until = addDays(ctx.today, 1);
+      if ((await dismissedUntil(ctx)) !== until) {
+        const open = await ctx.shared.openCollections();
+        const policy = await effectivePolicyOf(store, ctx.organization.id);
+        const count = policy ? Math.min((await dueStepsOf(store, ctx.organization, policy, open, ctx.now)).length, policy.rules.homeDailyCap) : 0;
+        await store.homeDismissals.put({ organizationId: ctx.organization.id, userId: ctx.userId, item, until, at: ctx.now });
+        events.emit('home_item_dismissed', { item, count_bucket: countBucket(count) });
+      }
+      return c.json({ item, until }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'delete',
+      path: '/v1/profiles/{profileId}/home/dismissals/{item}',
+      tags: ['Home'],
+      summary: 'Undo a Home dismissal (MUT-2341)',
+      description: 'The item is back on the next GET …/home. Idempotent. Same access as GET …/home.',
+      security: SESSION_ONLY,
+      request: { params: ProfileIdParamSchema.extend({ item: z.enum(HOME_DISMISSIBLE_ITEMS) }) },
+      responses: { 204: { description: 'Undone' }, ...dismissalResponses },
+    }),
+    async (c) => {
+      const { profileId, item } = c.req.valid('param');
+      const ctx = await dismissalContext(c, profileId);
+      if (await store.homeDismissals.remove(ctx.organization.id, ctx.userId, item)) events.emit('home_item_undismissed', { item });
       return c.body(null, 204);
     },
   );

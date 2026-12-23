@@ -17,7 +17,7 @@ export type DueKind = 'TAX_INVOICE' | 'PAYMENT_REQUEST' | 'RECEIPT' | 'TAX_INVOI
  * Why a due item can't be issued in MTB3A; it can still be attached (MUT-647) or marked not for invoice.
  * PAYMENT_REQUEST_PENDING is no longer produced (MUT-662 issues payment requests); old clients keep reading it.
  */
-export type DueReason = 'PAYMENT_REQUEST_PENDING' | 'CURRENCY_NOT_ILS' | 'MIXED_ALLOCATION' | 'RECORDED_ELSEWHERE';
+export type DueReason = 'PAYMENT_REQUEST_PENDING' | 'CURRENCY_NOT_ILS' | 'MIXED_ALLOCATION' | 'RECORDED_ELSEWHERE' | 'NEEDS_CUSTOMER';
 
 export interface DueReceivableInput {
   id: string;
@@ -53,6 +53,8 @@ export interface DuePaymentInput {
   notForInvoice: boolean;
   /** MUT-481: a receipt issued elsewhere; it settles a receipt only. */
   receiptNumber: string | null;
+  /** MUT-1956 (S3b, ADR-705): the person pressed Skip (a private sale) for this Received with no client. */
+  privateSale?: boolean;
   /**
    * A document for the whole payment is linked to it, or to the payment it corrected (`IssuedDocument.paymentId` with no
    * `shareReceivableId`).
@@ -95,6 +97,8 @@ export interface DueItem {
   linkOnly: boolean;
   /** MUT-85 (ADR-372): a lump sum's per-entry document: the Owed whose share of the Received this item is. */
   shareOf?: string;
+  /** MUT-1956 (S3b): a private sale (Skip already pressed): issuable with no customer, issued with `skipCustomer`. */
+  privateSale?: boolean;
 }
 
 /** The input plus the issuer's pack (MUT-741): only the currencies it issues in are asked. */
@@ -116,6 +120,7 @@ export function documentsDue(base: DocumentsDueInput, pack: Pick<JurisdictionPac
   const items = [
     ...(exempt ? [] : input.receivables.flatMap((r) => receivableDue(input, r))),
     ...input.payments.flatMap((p) => byEntry(p).flatMap(({ part, shareOf }) => (exempt ? exemptPaymentDue(input, part, byId) : paymentDue(input, part, byId)).map((item) => (shareOf ? { ...item, shareOf } : item)))),
+    ...input.payments.flatMap((p) => customerlessDue(input, p)),
   ];
   return items.sort(byClientThenDate);
 }
@@ -180,12 +185,30 @@ function receivableDue(input: DueContext, r: DueReceivableInput): DueItem[] {
 }
 
 /**
- * MUT-1957 (ADR-558, overrides MUT-660 N1): money received with no customer is due nothing. Recording it asks for the
- * customer first; a document with no customer happens only after an explicit Skip, on the request that issues it
- * (`skipCustomer`), never from this derived list.
+ * MUT-1957 (ADR-558, overrides MUT-660 N1): money received with no customer is never issued from this derived list. A
+ * document with no customer happens only after an explicit Skip, on the request that issues it (`skipCustomer`).
  */
+function openEntry(p: DuePaymentInput): boolean {
+  return p.status === 'POSTED' && p.origin !== 'ISSUED_DOCUMENT' && !p.notForInvoice && !p.documented && !p.externalInvoice;
+}
+
 function counted(p: DuePaymentInput): boolean {
-  return p.customerId !== null && p.status === 'POSTED' && p.origin !== 'ISSUED_DOCUMENT' && !p.notForInvoice && !p.documented && !p.externalInvoice;
+  return p.customerId !== null && openEntry(p);
+}
+
+/**
+ * MUT-1956 (S3a): an open Received the person recorded (CAPTURE) with no customer still waits in To issue, as one item
+ * that can't be issued as it stands (reason NEEDS_CUSTOMER): the person chooses a customer (or presses Skip) in the issue
+ * form, and Issue all never takes it. S3b (ADR-705, Basel 2026-12-19): once Skip was pressed (`privateSale`), it is a
+ * private sale: issuable with no customer, Issue all included, issued with `skipCustomer`. The kind is what a Received
+ * takes: an exempt dealer's receipt, else an invoice-receipt.
+ */
+function customerlessDue(input: DueContext, p: DuePaymentInput): DueItem[] {
+  if (p.customerId !== null || p.origin !== 'CAPTURE' || !openEntry(p) || p.receiptNumber || p.allocations.length > 0) return [];
+  const kind: DueKind = input.dealerType === 'EXEMPT' ? 'RECEIPT' : 'TAX_INVOICE_RECEIPT';
+  const currency = currencyReason(input, p.currency);
+  if (p.privateSale) return [{ ...paymentItem(p, kind, p.amountMinor, true, currency), privateSale: true }];
+  return [paymentItem(p, kind, p.amountMinor, true, currency ?? 'NEEDS_CUSTOMER')];
 }
 
 function exemptPaymentDue(input: DueContext, p: DuePaymentInput, byId: ReadonlyMap<string, DueReceivableInput>): DueItem[] {
@@ -265,13 +288,14 @@ function paymentItem(p: DuePaymentInput, kind: DueKind, amountMinor: bigint, lin
     amountMinor,
     currency: p.currency,
     date: p.receivedOn,
-    linkOnly,
+    // MUT-668: money an app recorded (INTEGRATION) is only ever linked to its document, never taken over.
+    linkOnly: linkOnly || p.origin === 'INTEGRATION',
     ...outcome(reason),
   };
 }
 
 function paymentReason(input: DueContext, p: DuePaymentInput): DueReason | null {
-  return currencyReason(input, p.currency) ?? (p.origin === 'CAPTURE' ? null : 'RECORDED_ELSEWHERE');
+  return currencyReason(input, p.currency) ?? (p.origin === 'CAPTURE' || p.origin === 'INTEGRATION' ? null : 'RECORDED_ELSEWHERE');
 }
 
 /**

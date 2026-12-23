@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { useT } from '../../../lib/i18n';
+import { useLanguage, useT } from '../../../lib/i18n';
 import { MOBILE_APP_LINKS, storeLinkUrl } from '../../../content/download-config';
+import { StoreBadge } from './StoreBadge';
 import { ChapterSection } from './ChapterSection';
 import { HostedDevicesMock } from './mocks';
 import { AndroidIcon, IosIcon } from './PlatformIcons';
@@ -20,18 +21,15 @@ const ICONS: Record<Platform, (props: { size?: number }) => ReactNode> = { ios: 
  * the app needs a hosted account.
  */
 function StoreEntry({ platform }: { platform: Platform }) {
-  const t = useT();
+  const { t, language } = useLanguage();
   const link = MOBILE_APP_LINKS[platform];
   const Icon = ICONS[platform];
   const name = t(`${T}.platform.${platform}`);
-  const url = storeLinkUrl(link, 'mutaba3a-landing');
+  const url = storeLinkUrl(link, 'mutaba3a-landing', 'home');
 
   if (url) {
     return (
-      <a href={url} className="landing-phone-store" target="_blank" rel="noopener noreferrer">
-        <Icon size={20} />
-        {t(`${T}.store.${platform}`)}
-      </a>
+      <StoreBadge store={platform} href={url} language={language} />
     );
   }
   if (link.available) {

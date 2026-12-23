@@ -5,6 +5,7 @@ import type { OfficeEntryType } from '../office-writes/entries.js';
 import { DELEGATED_AUDIT_VIA } from './delegation.js';
 import { ownRowsView, roleCell, roleStoreRefusal, type FirmRole } from './firm-roles.js';
 import type { AppEnv } from './middleware.js';
+import type { PartnerScope } from './scopes.js';
 import type { MembershipRole } from '../repositories/ports.js';
 import { accountantReadOnly, officeMayWrite, shareLinkReadOnly, mayRead, mayWriteFor, sessionAccessFor, writeRefusal, type Domain, type Principal, type ProfileWriter } from './writability.js';
 
@@ -125,6 +126,9 @@ export const STORE_ACCESS: StoreAccess = {
     listLatestTermsVersions: 'operator',
     // MUT-527: the operator console's account list (the console runs on the unguarded store, behind the operator gate).
     listForOperator: 'operator',
+    // MUT-2266/2268 (ADR-703): the site page behind a sign-up, read only by the operator console and the admin token.
+    siteAcquisitionOf: 'operator',
+    siteSignupsSince: 'operator',
   },
   // MUT-373: co-owners are added by the operator; a co-owner leaves, or the creator removes one, from their session (the
   // checks run inside removeOwner's transaction). The owners list is read on /v1/me.
@@ -199,7 +203,8 @@ export const STORE_ACCESS: StoreAccess = {
   billingInvoices: { recordPaid: 'operator', attachRefund: 'operator', attachDispute: 'operator', listByUser: 'operator', getByProviderId: 'operator' },
   // MUT-1112 (ADR-386): a person's own consent answers (no organization, so sessionOnly: never an API key); the
   // anonymous counters are read by the operator only, on the unguarded store behind operatorGate.
-  consents: { answersOf: 'sessionOnly', recordAnswer: 'sessionOnly', countAnswer: 'sessionOnly', counts: 'operator' },
+  // MUT-2318 (ADR-724): marketing_email's change and history, the same person-level rows.
+  consents: { answersOf: 'sessionOnly', recordAnswer: 'sessionOnly', countAnswer: 'sessionOnly', counts: 'operator', recordWithHistory: 'sessionOnly', historyOf: 'sessionOnly' },
   // MUT-1224 (ADR-441): a person's own ledger rows and aging stamps (no organization, so sessionOnly: never an API key);
   // the switches are read by the arbiter on every call, set and counted by the operator only (unguarded store behind
   // operatorGate); the prune is the daily job's.
@@ -307,7 +312,9 @@ export const STORE_ACCESS: StoreAccess = {
     unsentThreadFilesBefore: 'operator',
     deleteUnsentThreadFile: 'operator',
   },
-  productNews: { list: 'operator', get: 'operator', saveDraft: 'operator', approve: 'operator', markSent: 'operator', sentSince: 'sessionOnly', recipientsPage: 'operator' },
+  productNews: { list: 'operator', get: 'operator', saveDraft: 'operator', approve: 'operator', markSent: 'operator', sentSince: 'sessionOnly', recipientsPage: 'operator', guidePeople: 'operator', guidePersonOf: 'operator' },
+  // MUT-2052 (ADR-745): campaign mail senders, the public /go link and the daily job run on the store beneath the guard.
+  mailMeasurement: { recordSend: 'operator', sendOf: 'operator', recordClick: 'operator', openConversions: 'operator', markConverted: 'operator', closeConversion: 'operator', markOptedOut: 'operator', measurement: 'operator', sentFeatures: 'operator', prune: 'operator' },
   // MUT-1151 (ADR-420): the attack detector writes beneath the guard (like sign-in); the person reads and dismisses their
   // own alerts; incidents are the operator's.
   security: {
@@ -380,6 +387,8 @@ export const STORE_ACCESS: StoreAccess = {
     issuingOwnersWithoutTwoFactor: 'operator',
   },
   // MUT-595: Sign in with Malafat runs on public routes, unguarded, like sign-in.
+  // BAR-38: sign-in plumbing on the raw store, like malafatSignIns.
+  barmajiyatIdentities: { findByUid: 'operator', findByUser: 'sessionOnly', link: 'operator' },
   malafatSignIns: { create: 'operator', claimCallback: 'operator', recordResult: 'operator', claimResult: 'operator', issueTicket: 'operator', findByTicket: 'operator', proveLink: 'operator', claimCompletion: 'operator' },
   integrations: {
     findByOrganizationAndProvider: 'read',
@@ -408,17 +417,41 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-1970 (ADR-557): the partner outbox. Written only inside the identity writers' own transactions; read by the
   // partner door and the drift job, both on the store beneath the guard (no person).
   // MUT-1899: an entity event is bookkeeping of a write the route already allowed.
-  partnerEvents: { businessIdentityVersion: 'operator', feed: 'operator', laggingConnections: 'operator', entityChanged: 'control' },
-  audit: { append: 'control', listByOrganization: 'read', list: 'read' },
+  // MUT-1751, MUT-1782: read and written beneath the guard, once the route has decided who may.
+  entitlements: { liveRows: 'operator', observe: 'operator', grant: 'operator', end: 'operator' },
+  // MUT-1176: the owner lists, pairs and ends; the code and the token are looked up beneath the guard.
+  // MUT-1274: day closes; the close itself is kept to the owners (or a paired device) by its route.
+  dayCloses: { draft: { read: 'issuing' }, close: { write: 'issuing' }, list: { read: 'issuing' }, getById: { read: 'issuing' } },
+  // MUT-1640: a person's request starts or reads a job only through a route that checked them, beneath the guard.
+  backgroundJobs: { enqueue: 'operator', latest: 'operator', find: 'operator', claim: 'operator', save: 'operator', prune: 'operator' },
+  partnerDevices: { create: 'sessionOnly', list: 'sessionOnly', getById: 'sessionOnly', revoke: 'sessionOnly', findByCodeDigest: 'operator', findByPrefix: 'operator', activate: 'operator', touch: 'operator' },
+  partnerEvents: { businessIdentityVersion: 'operator', feed: 'operator', laggingConnections: 'operator', entityChanged: 'control', connectedProfiles: 'operator', registerWebhook: 'operator', removeWebhook: 'operator', claimDue: 'operator', pushed: 'operator', pushFailed: 'operator', pushList: 'operator', pushAgain: 'operator' },
+  audit: { append: 'control', listByOrganization: 'read', list: 'read', countSince: 'read' },
   idempotency: { claim: 'control', get: 'read', complete: 'control', fail: 'control' },
   // MUT-131: partitioned by user, not organization — an API key has no person behind it (MUT-66's rationale for inboxEntries, below).
   userIdempotency: { claim: 'sessionOnly', get: 'sessionOnly', complete: 'sessionOnly', fail: 'sessionOnly' },
   // MUT-507: findByTaxId is the invoice inbox's client lookup, a read like getById.
   // MUT-2043: the last reminder to pay, written by the business Home's Remind (a customers write, like editing one).
-  customerReminders: { markReminded: { write: 'customers' }, lastRemindedOf: 'read', record: { write: 'customers' }, undo: { write: 'customers' }, history: 'read', lastByCurrency: 'read' },
+  customerReminders: { markReminded: { write: 'customers' }, lastRemindedOf: 'read', record: { write: 'customers' }, undo: { write: 'customers' }, history: 'read', lastByCurrency: 'read', logOf: 'read', stepsOf: 'read' },
+  /**
+   * MUT-2322 (epic MUT-2321): Collections is customer data: the policy and the sequences are written by the people the
+   * routes allow (owners, co-owners, bookkeepers); accountants read. The daily sweep writes on the raw store.
+   */
+  // MUT-2341: the person's own dismissals on a profile's Home (a preference, not a record; the routes are session-only).
+  homeDismissals: { listOf: 'sessionOnly', put: 'sessionOnly', remove: 'sessionOnly' },
+  // MUT-2339: the daily push job's claim.
+  collectionPushLog: { claim: 'operator' },
+  collectionPolicies: { get: 'read', put: { write: 'customers' }, autoStartProfiles: 'operator' },
+  collectionSequences: { start: { write: 'customers' }, get: 'read', openOf: 'read', latestOf: 'read', update: { write: 'customers' }, list: 'read', listOpen: 'operator' },
+  /**
+   * MUT-2323: a collection file's decisions are customer data; its evidence is customer files (attachments): a person's
+   * session writes them (the routes allow owners and co-owners), accountants read. The sweep purges on the raw store.
+   */
+  collectionCases: { get: 'read', listOf: 'read', set: { write: 'customers' } },
+  caseEvidence: { start: 'sessionOnly', get: { read: 'attachments' }, completeFile: 'sessionOnly', listOf: { read: 'attachments' }, remove: 'sessionOnly', purgeOld: 'operator' },
   // MUT-2083: the bell is the person's own; the routes are session-only and /v1/me reads the flag for any principal that may read it.
   notifications: { record: 'sessionOnly', recentOf: 'sessionOnly', hasUnread: 'read', markRead: 'sessionOnly', markRequestRead: 'sessionOnly', readRequestKeys: 'sessionOnly' },
-  customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' }, findByTaxId: 'read', findByName: 'read', listRecent: 'read' },
+  customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' }, findByTaxId: 'read', findByName: 'read', listRecent: 'read', withoutTaxId: 'read', collectionLevelOf: 'read', setCollectionLevel: { write: 'customers' } },
   projects: {
     create: { write: 'projects' },
     getById: 'read',
@@ -515,6 +548,8 @@ export const STORE_ACCESS: StoreAccess = {
     setPaymentAccount: { write: 'capture' },
     setReceiptNumber: { write: 'payments' },
     linkCustomer: { write: 'payments' },
+    // MUT-1956 (S3b): Skip on a Received (at capture or at issue) remembered as a private sale; the same write as linking a client.
+    markPrivateSale: { write: 'payments' },
   },
   attachments: {
     create: { write: 'attachments' },
@@ -662,6 +697,8 @@ export const STORE_ACCESS: StoreAccess = {
     setSuggested: { write: 'expenses' },
     // MUT-1421: a person's correction of the document kind.
     setDocumentKind: { write: 'expenses' },
+    // MUT-970: the category and customer filled in before review.
+    setDraft: { write: 'expenses' },
     fileAsExpense: { write: 'expenses' },
     // MUT-1219: approve with the other documents of its payment (an open R2 finding) filed onto the new expense.
     fileAsExpenseWithPair: { write: 'expenses' },
@@ -896,6 +933,8 @@ export const STORE_ACCESS: StoreAccess = {
     pilotWelcomeSeenOf: 'sessionOnly',
     // MUT-752: the paid-cap rule asks it beside overCapGiftOf, for the payer of the write.
     hasLivePilot: 'sessionOnly',
+    // MUT-1275: read beside it for the payer of the write and of GET /v1/billing.
+    pilotDocumentsAllowanceOf: 'sessionOnly',
     markPilotWelcomeSeen: 'sessionOnly',
     // MUT-777: the tester's own yes (the route passes the session's user); the operator's grant records it on their behalf.
     // MUT-1215: the person's own first sight of the grace's end (the route passes the session's user).
@@ -937,6 +976,7 @@ export const STORE_ACCESS: StoreAccess = {
     createGrant: 'operator',
     revokeGrant: 'operator',
     getGrant: 'operator',
+    setGrantAllowance: 'operator',
     listGrants: 'operator',
     // MUT-1352: an accountant's Change length and desk read; replaceGrant replaces only a trial the same accountant gave.
     replaceGrant: 'provision',
@@ -966,7 +1006,7 @@ export const STORE_ACCESS: StoreAccess = {
    */
   // MUT-763: `create` and `approvalOf` are the approved accountant's own session (create re-checks the approval inside
   // its transaction); the operator stamps the approval, and the claim step reads the origin and the setup link, all below the guards.
-  provision: { create: 'provision', approvalOf: 'provision', countCreatedSince: 'provision', countLookupsSince: 'provision', setApproval: 'operator', originOf: 'operator', setupLinkOf: 'operator', listUnclaimed: 'operator', reissue: 'provision', failClaimCode: 'operator', claimOf: 'operator', setMailStatus: 'provision', countReissuesSince: 'provision', customersOf: 'provision', unclaimedCustomerOf: 'provision', sweepRows: 'operator', remindedStages: 'operator', expireUnclaimed: 'operator' },
+  provision: { create: 'provision', recordConsent: 'provision', approvalOf: 'provision', countCreatedSince: 'provision', countLookupsSince: 'provision', setApproval: 'operator', originOf: 'operator', setupLinkOf: 'operator', listUnclaimed: 'operator', reissue: 'provision', failClaimCode: 'operator', claimOf: 'operator', setMailStatus: 'provision', countReissuesSince: 'provision', customersOf: 'provision', unclaimedCustomerOf: 'provision', sweepRows: 'operator', remindedStages: 'operator', expireUnclaimed: 'operator' },
   /**
    * MUT-306: an owner invites, resends, revokes and lists from their session (the route checks they are the firm's
    * OWNER); the invitee lists theirs, accepts and declines from theirs. The public check and signup run on the store
@@ -1261,6 +1301,25 @@ export const STORE_ACCESS: StoreAccess = {
     getCardMap: 'sessionOnly',
     putCardMap: 'sessionOnly',
   },
+  // MUT-1280 (epic MUT-1277): the books, chart and mappings. A person's session only: the routes (general-ledger/access.ts)
+  // admit an accountant with an ACTIVE grant or a firm's Bookkeeper before any call.
+  generalLedger: {
+    read: 'sessionOnly',
+    change: 'sessionOnly',
+    listEntries: 'sessionOnly',
+    getEntry: 'sessionOnly',
+    // MUT-1281: the replay and books check only, on the store beneath the guard.
+    sync: 'operator',
+    // MUT-1284: books check only, on the store beneath the guard.
+    audit: 'operator',
+    manual: 'sessionOnly',
+    reportLines: 'sessionOnly',
+    // MUT-1290: the partner door (its own credential checks) and a saved mapping's release, both beneath the guard.
+    partner: 'operator',
+    // MUT-1283: the replay's job and the operator's dry run.
+    replay: 'operator',
+    heldPartnerEvents: 'sessionOnly',
+  },
   // MUT-1407 (epic MUT-1400, ADR-474): an accountant's client numbers, notes and ranges. Session only; the routes check the
   // ACTIVE grant (clientReadable) before any call. markIdentitySeen is MUT-1410's.
   // MUT-1725 (ADR-512 d5): the office writer of record. `note` runs only beneath the guard (the accountant guard's
@@ -1509,6 +1568,7 @@ export const STORE_ACCESS: StoreAccess = {
     userPromptsOf: 'sessionOnly',
     profilePromptsOf: 'sessionOnly',
     answerUserPrompt: 'sessionOnly',
+    takeMarketingAsk: 'sessionOnly',
     answerProfilePrompt: 'sessionOnly',
     prefsOf: 'sessionOnly',
     updatePrefs: 'sessionOnly',
@@ -1536,6 +1596,14 @@ export const STORE_ACCESS: StoreAccess = {
     remove: { write: 'customers' },
   },
   bankStatementReads: {
+    // MUT-1391: an agent's review, the sender's alone; the push and its claim are the sweep's.
+    createAgentReview: { write: 'expenses' },
+    getAgentReview: { read: 'expenses' },
+    listAgentReviews: { read: 'expenses' },
+    markAgentReviewOpened: { read: 'expenses' },
+    listAgentPushDue: 'operator',
+    claimAgentPush: 'operator',
+    releaseAgentPush: 'operator',
     create: { write: 'expenses' },
     get: { read: 'expenses' },
     listFor: { read: 'expenses' },
@@ -1736,6 +1804,8 @@ export const AGENT_STORE_METHODS: ReadonlySet<string> = new Set([
   'vendors.touch',
   'inboxEntries.create',
   'audit.append',
+  // MUT-2236: a grant's write count for the daily cap.
+  'audit.countSince',
   // MUT-436 receipt tools (expenses/receipts-compose.ts).
   'expenseReceipts.create',
   'expenseReceipts.setKey',
@@ -1750,6 +1820,12 @@ export const AGENT_STORE_METHODS: ReadonlySet<string> = new Set([
   'inboxEntries.getById',
   'inboxEntries.fileAsExpense',
   'expenseReceipts.countReadyByExpenseIds',
+  // MUT-1391: send_for_review and list_reviews: the person's own reviews and what their profiles' books say about the lines.
+  'bankStatementReads.createAgentReview',
+  'bankStatementReads.listAgentReviews',
+  'bankStatementReads.choices',
+  'bankStatementReads.priorRowKeys',
+  'expenseReceipts.list',
 ]);
 
 /**
@@ -1762,6 +1838,73 @@ export function agentStoreGuard(): StoreGuard {
       const access = (STORE_ACCESS as Record<string, Record<string, MethodAccess> | undefined>)[repo]?.[method];
       if (!access) throw new Error(`Unclassified store method ${repo}.${method}`);
       if (!AGENT_STORE_METHODS.has(`${repo}.${method}`)) throw principalNotAccepted();
+    },
+  };
+}
+
+/**
+ * MUT-1176: what a paired device's request may touch, by the scope it holds. Listed, never derived: a device runs as its
+ * owner, so everything the owner could reach below the routes is closed here unless issuing a document needs it.
+ */
+export const DEVICE_STORE_METHODS: Readonly<Partial<Record<PartnerScope, ReadonlySet<string>>>> = {
+  'issuing:device': new Set<string>([
+    'idempotency.claim',
+    'idempotency.complete',
+    'idempotency.fail',
+    'audit.append',
+    // The issue itself: the setup it needs, the customer and matter it names, a foreign currency's rate, the letterhead's layout.
+    'issuing.issue',
+    'taxIdentities.issuingFactsOf',
+    'customers.getById',
+    'projects.getById',
+    'cheques.forPayments',
+    'savedItems.touch',
+    'businessBrand.get',
+    'representativeRates.latestOnOrBefore',
+    'representativeRates.putMany',
+    // An allocation number, asked for with the owner's connection (a stale token is refreshed under the lock).
+    'issuing.counters',
+    'issuing.getTaxConnection',
+    'issuing.withTaxConnectionLock',
+    'issuing.allocationGrant',
+    'issuing.saveAllocationGrant',
+    'issuing.saveAllocationHold',
+    // Who pays and what the plan allows (the documents cap, MUT-735).
+    'features.activeFor',
+    'memberships.listByUser',
+    'organizations.getById',
+    'integrations.findByOrganizationAndProvider',
+    'billing.factsFor',
+    'billing.paidHardCaps',
+    'billing.overCapGiftOf',
+    'billing.hasLivePilot',
+    'billing.pilotDocumentsAllowanceOf',
+    'planLimits.rows',
+    // The document read back, with its state (issuing/derive-states.ts).
+    'issuing.getById',
+    'issuing.list',
+    'issuing.paymentRequestFacts',
+    'issuing.copiesOf',
+    'issuing.quoteRows',
+    'issuing.fromQuoteOf',
+    'issuing.cancellationsOf',
+    'receivables.getByIds',
+    // MUT-1274: the day close and its X, from the counter.
+    'dayCloses.draft',
+    'dayCloses.close',
+    'dayCloses.getById',
+  ]),
+};
+/** GET /v1/issuing-device/me, whatever the scopes. */
+const DEVICE_SELF_READS: ReadonlySet<string> = new Set(['issuing.getIssuer', 'issuing.getSetup']);
+
+export function deviceStoreGuard(scopes: readonly PartnerScope[]): StoreGuard {
+  return {
+    assertCanCall(repo, method) {
+      const access = (STORE_ACCESS as Record<string, Record<string, MethodAccess> | undefined>)[repo]?.[method];
+      if (!access) throw new Error(`Unclassified store method ${repo}.${method}`);
+      const name = `${repo}.${method}`;
+      if (!DEVICE_SELF_READS.has(name) && !scopes.some((s) => DEVICE_STORE_METHODS[s]?.has(name))) throw principalNotAccepted();
     },
   };
 }
@@ -1792,7 +1935,7 @@ export const PROFILE_FEED_READS: ReadonlySet<string> = new Set(['entries.list', 
  * but GET /v1/expenses/vat-period reads it for the one shared profile only, so an accountant with a grant sees the VAT
  * period preset on the client's Bills and Needs receipt. A read; every vatPeriods write stays refused.
  */
-export const ACCOUNTANT_EXTRA_READS: ReadonlySet<string> = new Set([...PROFILE_FEED_READS, 'features.activeFor', 'billing.factsFor', 'billing.ownedBusinessesOf', 'vatPeriods.viewsOf']);
+export const ACCOUNTANT_EXTRA_READS: ReadonlySet<string> = new Set([...PROFILE_FEED_READS, 'features.activeFor', 'billing.factsFor', 'billing.pilotDocumentsAllowanceOf', 'billing.ownedBusinessesOf', 'vatPeriods.viewsOf']);
 
 /**
  * MUT-1651 (ADR-258, D10): reads that return expense ROWS with no receipt behind them. An accountant never gets them:

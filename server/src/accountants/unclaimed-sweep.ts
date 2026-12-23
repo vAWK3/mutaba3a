@@ -1,7 +1,9 @@
 import { generateSetupToken, setupUrl } from '../auth/account-setup.js';
 import { sessionDigest } from '../auth/sessions.js';
 import { COVERING_STATUSES, profilePlanSubscriptions } from '../billing/entitlement.js';
+import { mailOffToken } from '../email/mail-off-token.js';
 import type { Mailer } from '../email/ports.js';
+import { mailWanted, unsubscribeHeaders } from '../email/unsubscribe.js';
 import type { Logger } from '../logger.js';
 import type { AuditEventInput, LedgerStore, UnclaimedSweepRow, UserLocale } from '../repositories/ports.js';
 import { PROVISION_LINK_TTL_MS } from '../routes/accountant-customers.js';
@@ -187,14 +189,16 @@ async function expiryAudit(store: LedgerStore, row: UnclaimedSweepRow): Promise<
 
 async function mailDigest(options: UnclaimedSweepOptions, accountantUserId: string, tally: AccountantTally): Promise<boolean> {
   const accountant = await options.store.users.getById(accountantUserId);
-  if (!accountant || accountant.status !== 'ACTIVE') return false;
+  if (!accountant || accountant.status !== 'ACTIVE' || !mailWanted(accountant.mailPrefs, 'accountantNotices')) return false;
+  const origin = options.origin.replace(/\/+$/, '');
   const day = options.now.toISOString().slice(0, 10);
   try {
     const outcome = await options.mailer.send({
       to: accountant.email,
       template: 'accountant-unclaimed-digest',
       locale: accountant.locale as UserLocale,
-      vars: { waiting: tally.waiting, removingSoon: tally.removingSoon, deskLink: `${options.origin.replace(/\/+$/, '')}/client-books` },
+      vars: { waiting: tally.waiting, removingSoon: tally.removingSoon, deskLink: `${origin}/client-books`, offLink: `${origin}/mail-off?mail=accountant-notices#${mailOffToken(options.pepper, accountantUserId)}` },
+      headers: unsubscribeHeaders(origin, 'accountant-notices', options.pepper, accountantUserId),
       idempotencyKey: `unclaimed-digest:${accountantUserId}:${day}`,
     });
     return outcome.status === 'sent';

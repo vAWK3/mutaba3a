@@ -1,4 +1,5 @@
 import { validationError } from '../agreements/compose.js';
+import { matchesDeclaredType, SNIFF_BYTES } from './magic-bytes.js';
 import type { AttachmentStorage } from './storage.js';
 
 /**
@@ -12,6 +13,12 @@ export async function verifyUploadedObject(storage: AttachmentStorage, declared:
   if (!object) throw validationError('UPLOAD_INCOMPLETE', 'No object has been uploaded for this receipt yet');
   if (object.sizeBytes !== declared.sizeBytes || (object.contentType && object.contentType !== declared.mimeType)) {
     throw validationError('UPLOAD_MISMATCH', 'The uploaded object does not match the declared size or type', { declared: { sizeBytes: declared.sizeBytes, mimeType: declared.mimeType }, uploaded: { sizeBytes: object.sizeBytes, contentType: object.contentType } });
+  }
+  // MUT-2239: the declared type is the uploader's word; the first bytes are the file's. A mismatch is quarantined, never READY.
+  const head = (await storage.readHead(declared.storageKey, object.generation ?? null, SNIFF_BYTES)) ?? new Uint8Array();
+  if (!matchesDeclaredType(head, declared.mimeType)) {
+    await storage.quarantine(declared.storageKey, object.generation ?? null).catch(() => storage.remove(declared.storageKey));
+    throw validationError('UPLOAD_MISMATCH', 'The uploaded object does not match the declared size or type', { declared: { sizeBytes: declared.sizeBytes, mimeType: declared.mimeType } });
   }
   return { generation: object.generation ?? null };
 }

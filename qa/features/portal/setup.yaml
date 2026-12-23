@@ -77,6 +77,19 @@ features:
       - The right code opens the password step (step 2 of 3) under the same context line, and the redeem carries the code
       - '"The account is yours" shows the hand-over moment, and Continue opens Subscribe on the business profile'
       - In Arabic the page reads right to left and the code boxes left to right, with no sideways scroll at 375 px
+  - id: claim-marketing
+    title: An accountant's customer sees the marketing box as the accountant set it, and what they save is their own answer (MUT-2337)
+    tier: secondary
+    tickets: [MUT-2337]
+    paths:
+      - src/hosted/pages/auth/ClaimCodeStep.tsx
+      - src/hosted/pages/auth/claimStep.ts
+    steps:
+      - Open the link of a customer whose accountant recorded a yes, and enter the code
+      - Untick the marketing box, set a password and save
+    expect:
+      - The box is optional and starts ticked; nothing about it shows before the code
+      - The redeem carries marketingEmail false
   - id: claim-refused
     title: A locked claim code or a dead accountant's link says to ask the accountant and offers no self-service link (MUT-769, B7)
     tier: secondary
@@ -91,3 +104,14 @@ features:
       - '"Too many tries" with the code-locked scene and "Ask your accountant for a new code."'
       - The already-locked link opens on the same screen
       - '"This link is no longer valid" with the link-expired scene, "Ask your accountant for a new one.", no Send a new link and no password field'
+  # MUT-2319 (epic MUT-2316, ADR-724): the sign-up screen already recorded the terms, so the link's page does not ask again.
+  - id: terms-carried
+    title: A sign-up link that carries the accepted terms opens /setup with no terms box, and the password alone creates the account (MUT-2319)
+    tier: core
+    tickets: [MUT-2319]
+    steps:
+      - Open a sign-up link whose check says the terms were accepted, choose For my own expenses
+      - Type a password and press Create account
+    expect:
+      - There is no terms checkbox on the page
+      - The redeem sends the token and the password and no acceptedTermsVersion, then signs in and the private path opens

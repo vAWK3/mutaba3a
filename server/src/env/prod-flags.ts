@@ -108,6 +108,7 @@ export const NOT_API_FLAGS: Record<string, string> = {
   comeback_mail_enabled: 'scheduler job only (main.tf comeback_mail); the route is always mounted',
   monthly_summary_mail_enabled: 'scheduler job only (main.tf monthly_summary_mail)',
   tax_authority_reminders_enabled: 'scheduler job only (main.tf tax_authority_reminders)',
+  team_reconciler_enabled: 'scheduler job only (team_reconciler.tf); sets TEAM_RECONCILER_ENABLED beside TEAM_SERVICE_URL and a secret that have no local stand-in, so a local run keeps it off (404)',
   sentry_enabled: 'telemetry: local runs never report (SENTRY_ENABLED=false), whatever production says',
   accountant_plan_enabled: 'retired in the API (MUT-1724): ACCOUNTANT_PLAN is no longer read',
   oauth_enabled: 'mounts the OAUTH_DERIVE_KEY secret; the local stand-in below supplies a throwaway key',
@@ -189,12 +190,13 @@ export const LOCAL_STAND_INS: StandIn[] = [
   { replaces: 'email_receipts: the inbound mail Worker secret', when: 'email_receipts', env: { INBOUND_HMAC_SECRET: 'local-dev-inbound-hmac-secret-not-a-secret-01' } },
 ];
 
-/** API flag -> the portal build's VITE_ flag that mirrors it for the signed-out portal (deploy.sh passes the same four). */
+/** API flag -> the portal build's VITE_ flag that mirrors it for the signed-out portal (deploy.sh passes them). */
 export const PORTAL_BUILD_FLAGS: Record<string, string> = {
   BUSINESS_DETAILS: 'VITE_BUSINESS_DETAILS',
   CHEQUES: 'VITE_CHEQUES',
   TAX_DETAILS_REQUIRED: 'VITE_TAX_DETAILS_REQUIRED',
   PAYMENT_LINES: 'VITE_PAYMENT_LINES',
+  PROJECTS_V2: 'VITE_PROJECTS_V2',
 };
 
 export const PORTAL_SECTION = '# --- portal build flags';

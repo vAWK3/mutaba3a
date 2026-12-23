@@ -3,6 +3,7 @@ import { personSession, type AppEnv } from '../auth/middleware.js';
 import { operatorStepUpUntil } from '../auth/step-up.js';
 import { setupLinkOrigin } from '../auth/account-setup.js';
 import { approvalProblems } from '../email/product-news.js';
+import type { ServerEvents } from '../analytics/server-events.js';
 import type { Mailer } from '../email/ports.js';
 import { ApiError } from '../errors.js';
 import type { Logger } from '../logger.js';
@@ -42,6 +43,8 @@ export interface OperatorProductNewsOptions {
   hebrew: boolean;
   portalOrigin: string | undefined;
   pepper: string;
+  /** MAIL_LINK_TRACKING: where the measured send is told; null = off. */
+  tracking: ServerEvents | null;
 }
 
 export function operatorProductNewsRoutes(options: OperatorProductNewsOptions): OpenAPIHono<AppEnv> {
@@ -158,6 +161,7 @@ export function operatorProductNewsRoutes(options: OperatorProductNewsOptions): 
         hebrew: options.hebrew,
         origin: setupLinkOrigin(options.portalOrigin, c.req.url),
         pepper: options.pepper,
+        tracking: options.tracking,
       });
       logger.info({ requestId: c.get('requestId'), month, event: 'product_news_send', by: byLabelOf({ kind: 'operator', userId: c.get('identity').user.id }, 'admin'), status: summary.status, reason: summary.reason }, 'product news send');
       return c.json(summary, 200);

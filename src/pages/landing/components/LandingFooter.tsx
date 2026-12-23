@@ -1,9 +1,10 @@
 import { useT } from '../../../lib/i18n';
-import { useSitePath } from '../useSitePath';
+import { useLegalPath } from '../useSitePath';
 
+/** The legal pages have no Hebrew (ADR-695): a Hebrew footer links their Arabic pages, as the help centre's does. */
 export function LandingFooter() {
   const t = useT();
-  const sitePath = useSitePath();
+  const sitePath = useLegalPath();
 
   return (
     <footer className="landing-footer">

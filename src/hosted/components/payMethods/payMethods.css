@@ -1,0 +1,36 @@
+/* MUT-2277: ways to pay on the owner's side (pane, customer choice, this send's chips). Tokens only; logical properties so ar/he mirror. */
+.hp-ways { display: grid; gap: var(--space-4); }
+.hp-ways-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.hp-ways-head h2 { margin: 0; font-size: var(--text-body); font-weight: var(--weight-bold); }
+.hp-ways-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.hp-way { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
+.hp-way + .hp-way { border-block-start: 1px solid var(--border-subtle); }
+.hp-way-row { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; }
+.hp-way-icon { display: inline-flex; inline-size: 24px; justify-content: center; color: var(--text-secondary); }
+.hp-way-main { flex: 1; min-width: 0; display: grid; gap: var(--space-0-5); }
+.hp-way-name { font-weight: var(--weight-medium); }
+.hp-way-sub { color: var(--muted); font-size: var(--text-label); overflow-wrap: anywhere; }
+.hp-way-moves { display: inline-flex; gap: var(--space-1); }
+.hp-way-moves .btn { min-inline-size: 44px; min-block-size: 44px; padding-inline: var(--space-2); }
+.hp-way-fields { display: grid; gap: var(--space-2); padding-inline-start: calc(var(--space-6) + var(--space-3)); }
+.hp-way-card { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); padding: var(--space-3); margin: 0; display: grid; gap: var(--space-1); }
+.hp-way-card div { display: flex; gap: var(--space-2); }
+.hp-way-card dt { color: var(--text-secondary); min-inline-size: 7rem; }
+.hp-way-card dd { margin: 0; font-family: var(--font-mono); overflow-wrap: anywhere; }
+.hp-ways-none { margin: 0; color: var(--muted); }
+.hp-ways-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 56px; padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); inline-size: 100%; text-align: start; font: inherit; color: var(--text); cursor: pointer; }
+.hp-ways-row small { color: var(--muted); }
+.hp-ways-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hp-ways-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.hp-ways-chip { display: inline-flex; align-items: center; gap: var(--space-1-5); min-block-size: 44px; padding-inline: var(--space-3); border-radius: var(--radius-pill); border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.hp-ways-chip[aria-pressed='true'] { background: var(--accent-subtle); border-color: var(--accent); color: var(--on-accent-subtle); font-weight: var(--weight-medium); }
+.hp-ways-chip:disabled { opacity: 0.5; cursor: default; }
+.hp-ways-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hp-ways-send { display: grid; gap: var(--space-2); }
+.hp-ways-send > span { color: var(--text-secondary); font-size: var(--text-label); }
+.hp-ways-readonly { color: var(--muted); font-size: var(--text-label); }
+.hp-ways-chevron { flex: none; }
+[dir='rtl'] .hp-ways-chevron { transform: scaleX(-1); }
+.hp-ways-customer { display: grid; gap: var(--space-3); }
+.hp-ways-ticks { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); }
+.hp-ways-ticks label { display: flex; align-items: center; gap: var(--space-3); min-block-size: 44px; }

@@ -159,14 +159,14 @@ function VatRows({ profile, window, currency, currencies, onCurrency, side, onSi
 
   const columns = useMemo<Column<VatRow>[]>(
     () => [
-      { key: 'date', header: t('hosted.vatSummary.date'), cell: (row) => formatDate(row.date) },
-      { key: 'party', header: t('hosted.vatSummary.party'), cell: (row) => <bdi dir="auto">{partyOf(row)}</bdi> },
+      { key: 'date', phone: 'detail', header: t('hosted.vatSummary.date'), cell: (row) => formatDate(row.date) },
+      { key: 'party', phone: 'title', header: t('hosted.vatSummary.party'), cell: (row) => <bdi dir="auto">{partyOf(row)}</bdi> },
       { key: 'matter', header: t('hosted.vatSummary.matter'), cell: (row) => (row.projectId ? <bdi dir="auto">{projects.data?.get(row.projectId)?.name ?? '—'}</bdi> : '—') },
       ...(side === 'unrecorded'
-        ? [{ key: 'amount', header: t('hosted.vatSummary.amount'), numeric: true, cell: (row: VatRow) => <DecimalAmount value={row.gross} currency={row.currency} /> }]
+        ? [{ key: 'amount', phone: 'amount' as const, header: t('hosted.vatSummary.amount'), numeric: true, cell: (row: VatRow) => <DecimalAmount value={row.gross} currency={row.currency} /> }]
         : [
             { key: 'net', header: t('hosted.vatSummary.net'), numeric: true, cell: (row: VatRow) => (row.net === null ? '—' : <DecimalAmount value={row.net} currency={row.currency} />) },
-            { key: 'vat', header: t('hosted.vatSummary.vat'), numeric: true, cell: (row: VatRow) => (row.vat === null ? '—' : <DecimalAmount value={row.vat} currency={row.currency} />) },
+            { key: 'vat', phone: 'amount' as const, header: t('hosted.vatSummary.vat'), numeric: true, cell: (row: VatRow) => (row.vat === null ? '—' : <DecimalAmount value={row.vat} currency={row.currency} />) },
           ]),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps

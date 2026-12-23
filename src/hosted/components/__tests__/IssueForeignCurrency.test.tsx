@@ -205,7 +205,7 @@ describe('the issue drawer for a USD entry (MUT-1868)', () => {
     await drawer.findByTestId('rate-change');
     await waitFor(() => expect(drawer.getByTestId('issue-submit')).toBeEnabled());
     await user.click(drawer.getByTestId('issue-submit'));
-    await waitFor(() => expect(trackPortal).toHaveBeenCalledWith('document_issued', { doc_type: 'tax_invoice', has_order_ref: false, allocation: 'none', allocation_skipped: 'none', currency_kind: 'foreign', vat_treatment: 'zero_rated_export', rate_source: 'official' }));
+    await waitFor(() => expect(trackPortal).toHaveBeenCalledWith('document_issued', { doc_type: 'tax_invoice', has_order_ref: false, allocation: 'none', allocation_skipped: 'none', buyer_step: 'preset', currency_kind: 'foreign', currency_chosen: false, vat_treatment: 'zero_rated_export', rate_source: 'official' }));
   });
 
   it('AC9: with the gate off (no foreign currencies in the rules) there is no chip and no country question', async () => {

@@ -20,8 +20,9 @@ import { HOSTED_OFFER_URL } from "./src/content/download-config";
 import { TERMS_MANIFEST_FILE, termsManifest } from "./src/content/legal/termsManifest";
 import { SITE_NAME, cardImageAlt, openGraph } from "./src/pages/landing/seo/head";
 import { sitePages } from "./src/pages/landing/seo/pages";
-import { LLMS_FILE, NOT_FOUND_FILE, ROBOTS_FILE, SITEMAP_FILE, llmsTxt, notFoundFile, notFoundHtml, robotsTxt, sitemapXml } from "./src/pages/landing/seo/seoFiles";
+import { LLMS_FILE, LLMS_FULL_FILE, NOT_FOUND_FILE, ROBOTS_FILE, SITEMAP_FILE, llmsFullTxt, llmsTxt, notFoundFile, notFoundHtml, robotsTxt, sitemapXml } from "./src/pages/landing/seo/seoFiles";
 import { HELP_DRAFTS_ENV, helpCatalog, type HelpCatalog } from "./src/content/help/catalog";
+import { answersCatalog, type AnswersCatalog } from "./src/content/answers/catalog";
 import type { HelpReview } from "./src/content/help/types";
 import { helpSeoPages } from "./src/pages/landing/help/helpSeo";
 import { siteSeoPages } from "./src/pages/landing/site/siteSeo";
@@ -587,16 +588,18 @@ export function seoFileSources(
   origin: string,
   termsVersions: readonly string[],
   help: Pick<HelpCatalog, "pages" | "languages" | "lastReviewed" | "firstReviewed"> = { pages: [], languages: [], lastReviewed: () => null, firstReviewed: () => null },
+  answers: Pick<AnswersCatalog, "built"> = { built: [] },
 ): Record<string, string> {
   const base = assertHttpsOrigin("MUTABA3A_PUBLIC_ORIGIN", origin);
-  const pages = sitePages({ termsVersions, help: helpSeoPages(help), site: siteSeoPages() });
+  const pages = sitePages({ termsVersions, help: helpSeoPages(help), site: siteSeoPages({ answers }), answers });
   const helpLink = (language: "ar" | "en" | "he") =>
     help.languages.includes(language) ? [{ href: language === "ar" ? "/help" : `/${language}/help`, label: HELP_COPY[language].toHelp }] : [];
   const contact = (language: "ar" | "en" | "he") => `${HELP_COPY[language].contact} ${SUPPORT_EMAIL}`;
   const files: Record<string, string> = {
     [ROBOTS_FILE]: robotsTxt(base),
     [SITEMAP_FILE]: sitemapXml(pages, base),
-    [LLMS_FILE]: llmsTxt(pages, base),
+    [LLMS_FILE]: llmsTxt(pages, base, { answers: answers.built.length > 0 }),
+    [LLMS_FULL_FILE]: llmsFullTxt(pages, answers, base),
     [NOT_FOUND_FILE]: notFoundHtml(
       [
         { language: "ar", dir: "rtl", title: ar.landing.seo.notFound.title, home: ar.landing.seo.notFound.home, links: helpLink("ar"), contact: contact("ar") },
@@ -609,16 +612,15 @@ export function seoFileSources(
       SITE_NAME.en,
     ),
   };
-  // Hebrew has no home page (MUT-689): its 404 leads to the Hebrew help centre once there is one, else home
-  const hebrewHelp = help.languages.includes("he");
+  // MUT-2262: Hebrew has a home (/he/), so its 404 leads home and, once there is one, to the Hebrew help centre
   files[notFoundFile("he")] = notFoundHtml(
     [
       {
         language: "he",
         dir: "rtl",
         title: HELP_COPY.he.notFound,
-        home: hebrewHelp ? HELP_COPY.he.toHelp : HELP_COPY.he.footer.home,
-        homeHref: hebrewHelp ? "/he/help" : "/",
+        home: HELP_COPY.he.footer.home,
+        links: helpLink("he"),
         contact: contact("he"),
       },
     ],
@@ -649,6 +651,20 @@ function readHelpContent(): HelpCatalog {
   return catalog;
 }
 
+/** The answers bank (MUT-2254); a file with a problem fails the build, a draft is simply not built. */
+function readAnswersContent(): AnswersCatalog {
+  const dir = fileURLToPath(new URL("./src/content/answers/", import.meta.url));
+  const files = existsSync(dir)
+    ? readdirSync(dir)
+        .filter((name) => name.endsWith(".json"))
+        .sort()
+        .map((name) => ({ name, json: JSON.parse(readFileSync(`${dir}${name}`, "utf8")) as unknown }))
+    : [];
+  const catalog = answersCatalog({ files });
+  if (catalog.problems.length > 0) throw new Error(`answers:\n  - ${catalog.problems.join("\n  - ")}`);
+  return catalog;
+}
+
 function seoFiles(): Plugin {
   const dir = fileURLToPath(new URL("./src/content/legal/terms/", import.meta.url));
   return {
@@ -659,7 +675,7 @@ function seoFiles(): Plugin {
         .filter((entry) => entry.isFile())
         .map(({ name }) => ({ name, bytes: readFileSync(`${dir}${name}`) }));
       const versions = termsManifest(files).versions.map(({ version }) => version);
-      const sources = seoFileSources(process.env.MUTABA3A_PUBLIC_ORIGIN ?? DEFAULT_PUBLIC_ORIGIN, versions, readHelpContent());
+      const sources = seoFileSources(process.env.MUTABA3A_PUBLIC_ORIGIN ?? DEFAULT_PUBLIC_ORIGIN, versions, readHelpContent(), readAnswersContent());
       for (const [fileName, source] of Object.entries(sources)) this.emitFile({ type: "asset", fileName, source });
     },
   };
@@ -743,6 +759,11 @@ function hostedConfig(command: "build" | "serve"): UserConfig {
       __APP_VERSION__: JSON.stringify(appVersion(process.env.MUTABA3A_APP_VERSION)),
       // The sign-in page's "No account? Request one" link (MUT-188): the landing's /hosted page
       __HOSTED_OFFER_URL__: JSON.stringify(hostedOfferUrl(process.env.MUTABA3A_PUBLIC_ORIGIN)),
+      // The Barmajiyat page the sign-in door sends people to (BAR-38, ADR-720); empty = id.brmajiyat.com
+      __IDENTITY_PAGE_ORIGIN__: JSON.stringify(process.env.MUTABA3A_IDENTITY_PAGE_ORIGIN ?? ''),
+      // The Barmajiyat passkey service and the Identity project's public API key (BAR-58); empty = the passkey runs on the Barmajiyat page
+      __PASSKEY_SERVICE_URL__: JSON.stringify(process.env.MUTABA3A_PASSKEY_URL ?? ''),
+      __IDENTITY_API_KEY__: JSON.stringify(process.env.MUTABA3A_IDENTITY_API_KEY ?? ''),
       // The terms the setup page, the Updated-terms step and the account menu link to (MUT-324)
       __TERMS_URL__: JSON.stringify(termsUrl(process.env.MUTABA3A_PUBLIC_ORIGIN)),
       // The get-the-app page the ways-to-log QR points to (MUT-1419); a define, so the bundle never carries config/hosts.json

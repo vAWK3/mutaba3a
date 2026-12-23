@@ -151,7 +151,10 @@ function invalidateAfterBooksChange(queryClient: ReturnType<typeof useQueryClien
   void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'payments') });
 }
 
-export function useConfirmStatement(profileId: string, readId: string) {
+/** MUT-1391: what Claude sent lands in several profiles at once and leaves To review and Home in each: every profile's reads are asked again. */
+const invalidateEveryProfile = (queryClient: ReturnType<typeof useQueryClient>) => void queryClient.invalidateQueries({ queryKey: ['p'] });
+
+export function useConfirmStatement(profileId: string, readId: string, fromClaude = false) {
   const queryClient = useQueryClient();
   const attempt = useAttemptKey();
   return useMutation({
@@ -160,17 +163,19 @@ export function useConfirmStatement(profileId: string, readId: string) {
       attempt.succeeded();
       invalidateAfterBooksChange(queryClient, profileId);
       void queryClient.invalidateQueries({ queryKey: statementsKey(profileId, 'one', readId) });
+      if (fromClaude) invalidateEveryProfile(queryClient);
     },
   });
 }
 
-export function useUndoStatement(profileId: string, readId: string) {
+export function useUndoStatement(profileId: string, readId: string, fromClaude = false) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => api.undoStatement(profileId, readId),
     onSuccess: (read) => {
       queryClient.setQueryData(statementsKey(profileId, 'one', readId), read);
       invalidateAfterBooksChange(queryClient, profileId);
+      if (fromClaude) invalidateEveryProfile(queryClient);
     },
   });
 }

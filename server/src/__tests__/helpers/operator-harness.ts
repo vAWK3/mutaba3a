@@ -37,7 +37,7 @@ export const read = (res: Response): Promise<Loose> => res.json() as Promise<Loo
 let seq = 0;
 
 export function harness(
-  options: { billingGate?: boolean; webauthn?: boolean; malafatDelegation?: boolean; receiptAi?: boolean; receiptAiRequester?: ReceiptAiRequester; partnerProgram?: PartnerProgramConfig; openSignup?: boolean; emailReceipts?: EmailReceiptsConfig; accountantAccess?: boolean; attachments?: AttachmentStorage; inboundEmail?: AppDependencies['inboundEmail']; moments?: AppDependencies['moments']; productNews?: AppDependencies['productNews']; receiptsLibrary?: boolean; supportDesk?: boolean; supportEvents?: AppDependencies['supportEvents']; supportPublicLimiter?: AppDependencies['supportPublicLimiter']; supportDraftModel?: AppDependencies['supportDraftModel']; supportDraftLimiter?: AppDependencies['supportDraftLimiter']; supportGuides?: AppDependencies['supportGuides']; supportLimits?: AppDependencies['supportLimits']; push?: AppDependencies['push']; partnerServiceTokens?: AppDependencies['partnerServiceTokens'] } = {},
+  options: { billingGate?: boolean; webauthn?: boolean; malafatDelegation?: boolean; receiptAi?: boolean; receiptAiRequester?: ReceiptAiRequester; partnerProgram?: PartnerProgramConfig; openSignup?: boolean; emailReceipts?: EmailReceiptsConfig; accountantAccess?: boolean; attachments?: AttachmentStorage; inboundEmail?: AppDependencies['inboundEmail']; moments?: AppDependencies['moments']; productNews?: AppDependencies['productNews']; mailLinkTracking?: boolean; weeklyGuideMail?: boolean; mailLinkLimiter?: AppDependencies['mailLinkLimiter']; receiptsLibrary?: boolean; supportDesk?: boolean; supportEvents?: AppDependencies['supportEvents']; supportPublicLimiter?: AppDependencies['supportPublicLimiter']; supportDraftModel?: AppDependencies['supportDraftModel']; supportDraftLimiter?: AppDependencies['supportDraftLimiter']; supportGuides?: AppDependencies['supportGuides']; supportLimits?: AppDependencies['supportLimits']; push?: AppDependencies['push']; partnerServiceTokens?: AppDependencies['partnerServiceTokens']; partnerApps?: boolean; serverEvents?: AppDependencies['serverEvents'] } = {},
 ) {
   const store = new MemoryLedgerStore(options.openSignup ? { starterPlan: true } : undefined);
   const logger = pino({ level: 'silent' });
@@ -78,12 +78,19 @@ export function harness(
     ...(options.moments ? { moments: options.moments } : {}),
     // MUT-1233: the monthly product-news mail, its flag, and the job token its job route needs.
     ...(options.productNews ? { productNews: options.productNews, jobToken: NEWS_JOB_TOKEN } : {}),
+    // MUT-2052: tagged links and what campaign mail did (its daily job needs the token too).
+    ...(options.mailLinkTracking !== undefined ? { mailLinkTracking: options.mailLinkTracking, jobToken: NEWS_JOB_TOKEN } : {}),
+    // MUT-2053: the weekly guide mail and its switch.
+    ...(options.weeklyGuideMail !== undefined ? { weeklyGuideMail: options.weeklyGuideMail, jobToken: NEWS_JOB_TOKEN } : {}),
+    ...(options.mailLinkLimiter ? { mailLinkLimiter: options.mailLinkLimiter } : {}),
     // MUT-1240: the support desk's switch, its event sink and the signed-out Ask's ip limit.
     // MUT-1374: the desk's sweep needs the job token too; `push` is the operators' (and a person's) phones.
     ...(options.supportDesk ? { supportDesk: true, jobToken: NEWS_JOB_TOKEN } : {}),
     ...(options.push ? { push: options.push } : {}),
     ...(options.partnerServiceTokens ? { partnerServiceTokens: options.partnerServiceTokens } : {}),
+    ...(options.partnerApps ? { partnerApps: true } : {}),
     ...(options.supportEvents ? { supportEvents: options.supportEvents } : {}),
+    ...(options.serverEvents ? { serverEvents: options.serverEvents } : {}),
     ...(options.supportPublicLimiter ? { supportPublicLimiter: options.supportPublicLimiter } : {}),
     // MUT-1244: the draft model (a fake), its limiter and the guides it reads.
     ...(options.supportDraftModel ? { supportDraftModel: options.supportDraftModel } : {}),
@@ -109,6 +116,17 @@ export async function person(h: Harness) {
   const email = `basel${++seq}@studio.example`;
   const created = await provisionUser(h.app, { email, displayName: 'Basel Sader', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
   return { id: created.user.id as string, email, password: created.password as string };
+}
+
+/**
+ * MUT-2318 (ADR-724): a yes to marketing_email on file, as the migration's backfill gave every account that existed
+ * before it (no answer means no marketing mail). `on: false` records a no from the person's own switch.
+ */
+export async function optIn(h: Pick<Harness, 'store' | 'clock'>, ...userIds: string[]) {
+  for (const userId of userIds) await h.store.consents.recordWithHistory({ userId, consentId: 'marketing_email', version: 1, choice: 'yes', source: 'existing_account', surface: 'portal', at: h.clock.now });
+}
+export async function optOut(h: Pick<Harness, 'store' | 'clock'>, userId: string) {
+  await h.store.consents.recordWithHistory({ userId, consentId: 'marketing_email', version: 1, choice: 'no', source: 'settings', surface: 'portal', at: h.clock.now });
 }
 
 export async function passwordSignIn(h: Harness, email: string, password: string) {

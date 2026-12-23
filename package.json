@@ -1,7 +1,7 @@
 {
   "name": "mutaba3a",
   "private": true,
-  "version": "0.19.1",
+  "version": "0.22.1",
   "type": "module",
   "scripts": {
     "dev": "SENTRY_ENABLED=${SENTRY_ENABLED:-false} POSTHOG_ENABLED=${POSTHOG_ENABLED:-false} vite",
@@ -10,6 +10,7 @@
     "build": "tsc -b && vite build",
     "build:web": "tsc -b && vite build --mode web && tsx scripts/prerender-web.mjs",
     "seo:report": "node scripts/search-console-report.mjs",
+    "seo:crawlers": "node scripts/check-crawler-access.mjs",
     "seo:test": "node --test scripts/prerender/__tests__/*.test.mjs",
     "build:hosted": "tsc -b && vite build --mode hosted",
     "lint": "eslint . && npm run i18n:glossary",

@@ -14,6 +14,8 @@ import type { CalendarDay, Mailer } from '../email/ports.js';
 import { ApiError } from '../errors.js';
 import type { Logger } from '../logger.js';
 import { ownedProfilesOf } from '../personal-profile.js';
+import { malafatBusinessesOf } from '../billing/owner-cap.js';
+import { planLimitError } from '../billing/plan-limit.js';
 import type { RateLimiter } from '../rate-limit.js';
 import { StateConflict } from '../repositories/memory.js';
 import type { BillingPlanChangeRecord, BillingSubscriptionRecord, LedgerStore, UserRecord } from '../repositories/ports.js';
@@ -124,7 +126,7 @@ const changeResponses = {
     description:
       'CONFLICT; `details.reason` is PLAN_CHECKOUT_OFF, NOT_SUBSCRIBED (use Checkout), SAME_PLAN, PAUSED, PAST_DUE, CANCELLING, SCHEDULE_PENDING (undo it first), ' +
       'LEGACY_PLAN (Freelancer and founder plans move with MUT-707), PRICES_NOT_SET, PREVIEW_EXPIRED (preview again), AMOUNT_CHANGED (nothing charged), ' +
-      'PAYMENT_FAILED (the plan stays as it was), or NOTHING_SCHEDULED (undo)',
+      'PAYMENT_FAILED (the plan stays as it was), or NOTHING_SCHEDULED (undo). BAR-76: PLAN_LIMIT (limit businesses, `used` the businesses owned, `cap` the target plan’s) when PAID_BUSINESS_CAPS is on and a change down would leave more businesses than the target includes',
     ...errorContent,
   },
   422: { description: 'VALIDATION_FAILED; `details.reason` ACTIVE_BUSINESSES_REQUIRED with `cap` and `businesses` (the person must pick which stay active)', ...errorContent },
@@ -151,10 +153,27 @@ export function billingPlanChangeRoutes(store: LedgerStore, options: BillingPlan
       store.billing.planChangesOf(user.id),
     ]);
     const owned = (await ownedProfilesOf(store, user.id)).filter((o) => o.personalOwnerUserId === null);
+    // BAR-76: the businesses a plan counts (MUT-1722: never a Malafat-covered one; a co-owned one is not `owned`).
+    const counted = owned.length - (await malafatBusinessesOf(store, user.id));
     const scheduled = changes.find((ch) => ch.state === 'SCHEDULED') ?? null;
     // MUT-950: what a plan includes now, and the high-water counts the business lock keeps against (a decrease never locks).
     const [limits, lock] = await Promise.all([limitsOf(store, now), highWaterLimitsOf(store, now)]);
-    return { plan, live, catalogs, customer, owned, scheduled, limits, lock, current: currentOf(shown, live, scheduled !== null) };
+    return { plan, live, catalogs, customer, owned, counted, scheduled, limits, lock, current: currentOf(shown, live, scheduled !== null) };
+  }
+
+  /**
+   * BAR-76 (Basel, edge rules A, 2026-12-21): with PAID_BUSINESS_CAPS on, a change down (or to Starter) to a plan whose
+   * business count is below the businesses owned is refused, with the count: 409 PLAN_LIMIT {limit businesses, plan the
+   * target, used the businesses owned, cap the target's}. Nothing turns read-only; an upgrade is never refused for it.
+   */
+  function assertRoomDown(ctx: Awaited<ReturnType<typeof contextOf>>, target: PlanChangeTarget) {
+    if (!store.billing.paidBusinessCaps) return;
+    // Only its kind is wanted here (up or down), so the pick is the preview's stand-in.
+    const all = ctx.owned.map((o) => o.id);
+    const kind = planChangeOf({ current: ctx.current, target, ownedBusinesses: all, chosenActive: all.slice(0, ctx.lock[target].businesses), limits: ctx.lock });
+    if ('refused' in kind || kind.kind === 'upgrade') return;
+    const cap = ctx.limits[target].businesses;
+    if (ctx.counted > cap) throw planLimitError({ limit: 'businesses', plan: target, nextPlan: null, canUpgrade: false, used: ctx.counted, cap });
   }
 
   function decide(ctx: Awaited<ReturnType<typeof contextOf>>, target: PlanChangeTarget, chosen: readonly string[] | null): Exclude<PlanChangeDecision, { refused: unknown }> {
@@ -220,6 +239,7 @@ export function billingPlanChangeRoutes(store: LedgerStore, options: BillingPlan
       const now = c.get('now')();
       await limit(c, options.limiter, user.id, now);
       const ctx = await contextOf(user, now);
+      assertRoomDown(ctx, target);
       // Previewing never needs the pick: a reducing change is shown with `mustChoose`, refused only on confirm.
       const decision = planChangeOf({ current: ctx.current, target, ownedBusinesses: ctx.owned.map((o) => o.id), chosenActive: ctx.owned.map((o) => o.id).slice(0, ctx.lock[target].businesses), limits: ctx.lock });
       if ('refused' in decision) throw refuse(decision.refused);
@@ -262,6 +282,7 @@ export function billingPlanChangeRoutes(store: LedgerStore, options: BillingPlan
       const now = c.get('now')();
       await limit(c, options.limiter, user.id, now);
       const ctx = await contextOf(user, now);
+      assertRoomDown(ctx, body.plan);
       const decision = decide(ctx, body.plan, body.activeBusinessIds ?? null);
       const fromTier = ctx.current.tier;
       const profiles = await ownedProfilesOf(store, user.id);

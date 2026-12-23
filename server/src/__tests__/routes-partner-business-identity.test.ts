@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MALAFAT_OPTIONAL_SCOPES, SCOPES, partnerHoldsScope, partnerScopeSet } from '../auth/scopes.js';
+import { MALAFAT_OPTIONAL_SCOPES, SCOPES } from '../auth/scopes.js';
+import { partnerMayHold, partnerScopeSet } from '../platform/partner-apps.js';
 import { profileIdVault } from '../pii/sealed-id.js';
 import { connectDelegated, delegatedHarness, lawyer, malafatFirm, type DelegatedHarness, type MalafatFirm } from './helpers/delegated.js';
 import { registerStepUpKey, stepUpFor, type StepUpKey } from './helpers/malafat-issuing.js';
@@ -56,10 +57,9 @@ describe('scopes', () => {
     expect(MALAFAT_OPTIONAL_SCOPES).toEqual(expect.arrayContaining(['business:read', 'business:write']));
     for (const provider of ['MALAFAT', 'MTHOOL'] as const) {
       expect(partnerScopeSet(provider).required).not.toContain('business:write');
-      expect(partnerHoldsScope(provider, 'business:read')).toBe(true);
-      expect(partnerHoldsScope(provider, 'business:write')).toBe(true);
+      for (const kind of ['service', 'delegated', 'apiKey'] as const) for (const scope of ['business:read', 'business:write'] as const) expect(partnerMayHold(provider, kind, scope)).toBe(true);
     }
-    expect(partnerHoldsScope('MTHOOL', 'payments:write')).toBe(false);
+    expect(partnerMayHold('MTHOOL', 'service', 'payments:write')).toBe(false);
   });
 });
 
@@ -119,6 +119,9 @@ describe('GET …/business-identity (business:read)', () => {
     const other = await malafatFirm(t);
     expect((await readIdentity(t, other.organizationId)).status).toBe(404);
     expect((await readIdentity(t, firm.organizationId, bearer(other.orgKey), 'MALAFAT')).status).toBe(404);
+    // MUT-1750: a key opens its own app's door only, though the profile is connected to both apps.
+    expect((await readIdentity(t, firm.organizationId, bearer(firm.orgKey), 'MALAFAT')).status).toBe(200);
+    expect((await readIdentity(t, firm.organizationId, bearer(firm.orgKey), 'MTHOOL')).status).toBe(404);
     expect((await readIdentity(t, firm.organizationId, { 'x-service-token': 'wrong-token-with-at-least-32-characters!!' })).status).toBe(401);
     expect((await readIdentity(t, firm.organizationId, {})).status).toBe(401);
   });
@@ -285,7 +288,7 @@ describe('business_identity.changed: every change, from every door, reaches each
     await feed(t, 'MALAFAT', lastSeq);
     const res = await t.app.request('/jobs/v1/business-identity/drift', { method: 'POST', headers: { 'x-job-token': 'test-job-token-with-at-least-32-characters!!' } });
     expect(res.status, await res.clone().text()).toBe(200);
-    expect((await read(res)).partnersLagging).toEqual({ MALAFAT: 0, MTHOOL: 1 });
+    expect((await read(res)).partnersLagging).toEqual({ MALAFAT: 0, MTHOOL: 1, SONDOK: 0 });
   });
 });
 
@@ -315,6 +318,7 @@ describe('the business identity’s brand block (MUT-1883)', () => {
       replyToEmail: null,
       disclaimer: null,
       pageLayout: { pageSize: 'A4', marginTop: 2.5, marginBottom: 2.5, marginLeft: 2, marginRight: 2, bodyFont: 'Noto Sans', headingFont: 'Noto Sans', baseFontSize: 11, lineHeight: 1.6, headingScale: 'STANDARD' },
+      pageLayoutCustomised: false,
       images: { logo: null, signature: null, stamp: null },
     });
   });

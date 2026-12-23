@@ -1,0 +1,45 @@
+app: portal
+area: withholding
+title: Withholding tax on a payment, and per client in Reports (MUT-1322, epic MUT-1401)
+tier: secondary
+# MUT-1322 (ADR-705): the client kept part of a payment (ניכוי במקור); the whole amount settles, the line says what was
+# collected, the receipt prints gross, withheld and collected, and Reports lists what each client withheld. Written with the
+# build in sprint mode (2026-12-19), not run yet: QA runs it before the release.
+paths:
+  - src/hosted/components/WithholdingField.tsx
+  - src/hosted/components/withholding.ts
+  - src/hosted/components/RecordPaymentDrawer.tsx
+  - src/hosted/pages/views/WithholdingCard.tsx
+  - src/hosted/pages/views/ReportsPage.tsx
+  - src/hosted/data/withholdingQueries.ts
+features:
+  - id: settle-owed
+    title: Record payment with 5% withheld settles a 10,000 Owed in full
+    tier: secondary
+    tickets: [MUT-1322]
+    steps:
+      - Open the Owed list on a business and choose Record payment on a 10,000 entry
+      - Choose 5% under Withholding tax
+      - Record the payment
+    expect:
+      - The line under Withholding tax says Collected 9,500
+      - The request sends the 10,000 with a 5% withholding, and the entry reads as paid
+  - id: report
+    title: Reports lists what each client withheld in the period
+    tier: secondary
+    tickets: [MUT-1322]
+    steps:
+      - Record a payment with 5% withheld from Client 1
+      - Open Reports for this year
+    expect:
+      - The Withholding tax card lists Client 1 with 500
+  - id: hidden-off
+    title: Withholding tax stays hidden while the API does not name it
+    tier: secondary
+    tickets: [MUT-1322]
+    steps:
+      - Open Record payment on a business 10,000 entry
+      - Open Reports for this year
+    expect:
+      - Record payment has no Withholding tax control
+      - Reports has no Withholding tax card
