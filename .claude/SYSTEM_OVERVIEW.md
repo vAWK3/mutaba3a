@@ -959,3 +959,6 @@ Agents file and read review items with `scripts/reviews/*.mjs` over the admin AP
 
 ## MUT-2270 — Reviews for the reviewer (2026-12-23, epic MUT-2250, layout B, dark)
 `/client-books/reviews`: the accountant's list and item pane, reachable only with `/v1/me.reviewer`.
+
+## MUT-2271 — Operator › Reviews (2026-12-23, epic MUT-2250)
+The operator files items, records meeting answers, sends new versions, closes, and keeps the reviewer roster.

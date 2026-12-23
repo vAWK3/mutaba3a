@@ -3235,3 +3235,6 @@ Server (MUT-2088, ADR-640): `server/src/bank-statements/statement-schedule.ts` `
 
 ## Reviews, reviewer (portal, MUT-2270)
 `src/hosted/reviews/`: `reviewsApi.ts` (typed client for `/v1/reviews` and the operator routes), `useReviews.ts` (queries, `useIsReviewer`, `reviewerOf`), `reviewRules.ts` (grouping, next item, drafts on the device, byline preview, status labels). `src/hosted/pages/client-books/reviews/`: `ReviewsPage` (layout B on the `.hp-settings` grid), `ReviewItemPane` (`NameStep` reusable for the name and title).
+
+## Reviews, operator (portal, MUT-2271)
+`src/hosted/pages/operator/OperatorReviewsPage.tsx` and `OperatorReviewDrawers.tsx` (item drawer with panes, New review); `src/hosted/reviews/useOperatorReviews.ts`.
