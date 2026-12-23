@@ -1,3 +1,8 @@
+## 2026-12-23 - MUT-1689: the payroll posting contract for an HR app (ADR-565 d12)
+- What: `docs/contracts/payroll-posting.md`: who posts what, the fields and errors of `payroll.run_summary`, what the accountant and owner see, and how the run and the Salaries expense (MUT-1575) count wages once. A test posts the page's own example, pays the Salaries expense and checks the books.
+- Why: Mthool (MTHOOL-38) builds against it.
+- No API change, no migration.
+
 ## 2026-12-23 - MUT-2406: partner apps read the books (ADR-565, epic MUT-1277), dark behind `GENERAL_LEDGER`
 - What: with `ledger:read` (an app's service token, or the profile's API key), `GET /partner/v1/{provider}/profiles/{profileId}/ledger/accounts` gives the chart and where this app's own events post, `…/balances` the trial balance for a period and basis, `…/account-card` one account's lines, paged. `GET …/events/{eventId}` carries the event's entries for a holder of `ledger:read`. API 1.543.0-mut2406.
 - Why: Mthool, Malafat and Sondok read the ledger as well as write to it.
