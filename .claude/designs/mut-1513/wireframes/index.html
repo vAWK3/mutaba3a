@@ -1,0 +1,1231 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MUT-1513 · Budget wireframes (A / B / C)</title>
+<meta name="claude:search" content="Interactive wireframes for a small-business budget and cash-flow planner, in three alternative layouts to choose between. Switch between alternatives A, B and C, Arabic, English and Hebrew, and light or dark, and click through the monthly budget, year targets, cash-flow forecast and project budget screens of a desktop web portal.">
+<style>
+/* Real MTB3A tokens (src/styles/brand/mutaba3a-theme.css), light and dark. */
+:root{--bg:#FCF6ED;--surface:#FFFCF7;--surface2:#F4F2FB;--line:#E6E2ED;--line2:#C9C3D3;--text:#392F4B;--muted:#564E68;
+--accent:#795DBA;--on-accent:#FDF8F0;--accent-subtle:#E0D7FF;--on-accent-subtle:#4D387E;--success:#00513E;--success-subtle:#BAEBD4;
+--warning:#67450A;--warning-subtle:#F6E8B3;--error:#742B35;--error-subtle:#FFCED5;--draft:#B4235A;--overlay:rgba(57,47,75,.28);--shadow:0 8px 30px rgba(57,47,75,.16);
+--ring-studio:#D9773F;--ring-personal:#8E78D6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#221B2D;--surface:#2E273C;--surface2:#3B334C;--line:#4B435A;--line2:#6A6279;--text:#F4EEE4;--muted:#BAB3C8;
+--accent:#BCA9F7;--on-accent:#2B1F3F;--accent-subtle:#453A64;--on-accent-subtle:#DBCEFF;--success:#A5E9CA;--success-subtle:#134E39;--warning:#F0DE99;--warning-subtle:#57451E;--error:#FFC2CB;--error-subtle:#62313A;--draft:#FF8FB5;--overlay:rgba(10,6,16,.55);--shadow:0 8px 30px rgba(0,0,0,.45)}}
+:root[data-theme="dark"]{--bg:#221B2D;--surface:#2E273C;--surface2:#3B334C;--line:#4B435A;--line2:#6A6279;--text:#F4EEE4;--muted:#BAB3C8;
+--accent:#BCA9F7;--on-accent:#2B1F3F;--accent-subtle:#453A64;--on-accent-subtle:#DBCEFF;--success:#A5E9CA;--success-subtle:#134E39;--warning:#F0DE99;--warning-subtle:#57451E;--error:#FFC2CB;--error-subtle:#62313A;--draft:#FF8FB5;--overlay:rgba(10,6,16,.55);--shadow:0 8px 30px rgba(0,0,0,.45)}
+*{box-sizing:border-box}
+html{font-size:16px}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Thmanyah Sans","IBM Plex Sans Hebrew",system-ui,"Segoe UI",Tahoma,sans-serif;line-height:1.5}
+:lang(he) body{font-family:"IBM Plex Sans Hebrew","Thmanyah Sans",system-ui,sans-serif}
+button{font:inherit;color:inherit}
+.num{font-family:"IBM Plex Mono","Thmanyah Sans",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+bdi{unicode-bidi:isolate}
+
+/* ---------- page frame (the wireframe document, not the product) ---------- */
+.doc{max-width:1300px;margin:0 auto;padding:20px 16px 80px}
+.doc h1{font-family:"Thmanyah Serif Display",serif;font-size:26px;margin:0 0 4px}
+.doc .sub{color:var(--muted);font-size:14px;margin:0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--muted);margin-top:8px}
+.legend b{color:var(--draft);font-weight:600}
+.ctrl{position:sticky;top:0;z-index:50;background:color-mix(in oklab,var(--bg) 88%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);margin:14px -16px 0;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.ctrl .grp{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.seg{display:inline-flex;background:var(--surface2);border-radius:999px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;border-radius:999px;padding:6px 12px;min-height:32px;font-size:13px;cursor:pointer;color:var(--muted)}
+.seg button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600}
+.seg button:active{transform:scale(.97)}
+.alts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0 8px}
+.alt{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 16px;cursor:pointer;text-align:start}
+.alt.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.alt h2{font-size:17px;margin:0 0 4px;display:flex;gap:8px;align-items:center}
+.alt p{margin:0 0 6px;font-size:13px;color:var(--muted)}
+.alt p b{color:var(--text);font-weight:600}
+.rec{font-size:11px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--accent-subtle);color:var(--on-accent-subtle)}
+.frame{margin-top:30px}
+.frame>h3{font-size:18px;margin:0 0 2px}
+.frame>.fnote{font-size:13px;color:var(--muted);margin:0 0 8px}
+.frame>.states{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px;font-size:12.5px;color:var(--muted)}
+.entry{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.entry span{font-size:12px;background:var(--surface2);border-radius:999px;padding:3px 10px;color:var(--muted)}
+
+/* ---------- product: portal window ---------- */
+.win{position:relative;height:800px;border:1px solid var(--line);border-radius:18px;background:var(--bg);overflow:hidden}
+.chrome{position:absolute;top:12px;inset-inline:16px;display:flex;align-items:center;gap:8px;z-index:5}
+.chip{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 14px;border-radius:999px;background:color-mix(in oklab,var(--surface) 80%,transparent);border:1px solid var(--line);font-size:15px;font-weight:500;white-space:nowrap}
+.chip .dot{width:10px;height:10px;border-radius:50%}
+.pill{display:inline-flex;gap:2px;padding:4px;border-radius:999px;background:color-mix(in oklab,var(--surface) 80%,transparent);border:1px solid var(--line);font-size:14px}
+.pill span{padding:8px 14px;border-radius:999px;color:var(--muted)}
+.pill span.on{background:var(--accent-subtle);color:var(--on-accent-subtle);font-weight:600}
+.corner{width:44px;height:44px;border-radius:999px;background:var(--warning-subtle);display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line)}
+.corner.on{box-shadow:inset 0 0 0 2px var(--warning)}
+.you{margin-inline-start:auto;width:40px;height:40px;border-radius:50%;background:var(--surface2);display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:600}
+.ico{display:inline-block;width:18px;height:18px;border:1.5px dashed var(--line2);border-radius:5px;flex:0 0 auto;vertical-align:middle}
+.ico.s{width:14px;height:14px;border-radius:4px}
+.corner .ico{border-color:var(--warning)}
+.ph{display:flex;align-items:center;justify-content:center;text-align:center;border:1.5px dashed var(--draft);color:var(--draft);border-radius:14px;font-size:12px;padding:10px}
+.pg{position:absolute;top:70px;bottom:0;inset-inline:0;padding:8px 24px 16px;overflow:auto}
+.ph1{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.ph1 h4{font-size:22px;font-weight:600;margin:0}
+.ph1 .end{margin-inline-start:auto;display:flex;gap:8px;align-items:center}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.tabs span{padding:8px 12px;font-size:14px;color:var(--muted);border-bottom:2px solid transparent}
+.tabs span.on{color:var(--text);border-color:var(--accent);font-weight:600}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 16px;border-radius:12px;font-size:14px;font-weight:600;border:1px solid transparent;white-space:nowrap}
+.btn.p{background:var(--accent);color:var(--on-accent)}
+.btn.s{background:var(--surface);border-color:var(--line2)}
+.btn.sm{min-height:32px;padding:0 10px;font-size:13px}
+.lnk{color:var(--accent);font-size:13px;font-weight:600;white-space:nowrap}
+.mseg{display:inline-flex;gap:2px;background:var(--surface2);border-radius:999px;padding:3px;font-size:12.5px}
+.mseg span{padding:4px 10px;border-radius:999px;color:var(--muted)}
+.mseg span.on{background:var(--surface);color:var(--text);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.mon{display:inline-flex;align-items:center;gap:6px;font-size:15px;font-weight:600}
+.mon i{font-style:normal;color:var(--muted);padding:0 6px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.gh{font-size:12.5px;color:var(--muted);font-weight:600;padding:8px 14px 4px;background:var(--surface2)}
+.muted{color:var(--muted)}
+.small{font-size:12.5px}
+.tiny{font-size:11.5px}
+.bad{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--error-subtle);color:var(--error);white-space:nowrap}
+.warn{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--warning-subtle);color:var(--warning);white-space:nowrap}
+.neu{display:inline-flex;font-size:11.5px;padding:2px 8px;border-radius:999px;background:var(--surface2);color:var(--muted);white-space:nowrap}
+.ok{display:inline-flex;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--success-subtle);color:var(--success);white-space:nowrap}
+.banner{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;font-size:13.5px;margin-bottom:10px}
+.banner.w{background:var(--warning-subtle);color:var(--warning)}
+.banner.i{background:var(--accent-subtle);color:var(--on-accent-subtle)}
+.banner .end{margin-inline-start:auto}
+.sw{width:34px;height:20px;border-radius:999px;background:var(--line2);position:relative;flex:0 0 auto;display:inline-block;cursor:pointer}
+.sw::after{content:"";position:absolute;top:2px;inset-inline-start:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:inset-inline-start .2s}
+.sw.on{background:var(--accent)}
+.sw.on::after{inset-inline-start:16px}
+.cb{width:18px;height:18px;border-radius:5px;border:1.5px solid var(--line2);display:inline-block;flex:0 0 auto}
+.cb.on{background:var(--accent);border-color:var(--accent)}
+.cb.dis{opacity:.4}
+.fld{height:30px;border:1px solid var(--line2);border-radius:10px;background:var(--surface);display:inline-flex;align-items:center;padding:0 10px;font-size:13px;min-width:96px}
+.fld.e{color:var(--muted)}
+.info{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;border:1px solid var(--line2);font-size:10px;color:var(--muted);font-style:normal}
+
+/* budget rows */
+.bl{display:grid;grid-template-columns:minmax(150px,1.3fr) 1.6fr 92px 92px 92px;align-items:center;gap:12px;padding:8px 14px;border-top:1px solid var(--line);font-size:13.5px}
+.bl.hd{border-top:0;font-size:12px;color:var(--muted);padding-top:6px;padding-bottom:6px}
+.bl .n{display:flex;align-items:center;gap:6px;min-width:0}
+.bl .n span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bl .r{text-align:end}
+.bar{position:relative;height:8px;border-radius:4px;background:var(--surface2);overflow:visible}
+.bar i{position:absolute;inset-block:0;inset-inline-start:0;border-radius:4px;background:var(--accent)}
+.bar.over i{background:var(--error)}
+.bar.in i{background:var(--success)}
+.bar b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--text);opacity:.35}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px}
+.sum .card .k{font-size:12px;color:var(--muted)}
+.sum .card .v{font-size:22px;font-weight:600}
+
+/* drawer */
+.scrim{position:absolute;inset:0;background:var(--overlay);z-index:8}
+.drw{position:absolute;top:0;bottom:0;inset-inline-end:0;width:480px;max-width:100%;background:var(--bg);border-inline-start:1px solid var(--line);box-shadow:var(--shadow);display:flex;flex-direction:column;z-index:9}
+.drw.doc{width:760px}
+.drw.panel{width:400px;box-shadow:none;top:70px;border-top:1px solid var(--line);border-start-start-radius:18px}
+.drw .dh{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.drw .dh h5{font-size:16px;margin:0;font-weight:600}
+.drw .dh .x{margin-inline-start:auto}
+.drw .db{flex:1;overflow:auto;padding:10px 18px}
+.drw .df{display:flex;align-items:center;gap:8px;padding:12px 18px;border-top:1px solid var(--line);background:var(--bg)}
+.drw .df .end{margin-inline-start:auto;display:flex;gap:8px}
+.sec{font-size:12.5px;font-weight:600;color:var(--muted);margin:10px 0 6px;display:flex;align-items:center;gap:6px}
+.sr{display:flex;align-items:center;gap:10px;padding:5px 0;border-top:1px solid var(--line);font-size:13.5px}
+.sr:first-child{border-top:0}
+.sr .grow{flex:1;min-width:0}
+.sr .meta{font-size:11.5px;color:var(--muted)}
+.sr.dis{opacity:.45}
+.qset{border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:var(--surface)}
+.qset .qh{display:flex;align-items:center;gap:10px;padding:8px 12px;font-size:13.5px;font-weight:600}
+.qset .qh .sw{margin-inline-start:auto}
+.qset .qq{padding:2px 12px 8px}
+.qset .qq .sr{font-weight:400}
+
+/* year */
+.ychart{display:flex;align-items:flex-end;gap:6px;height:150px;padding:8px 4px 0;border-bottom:1px solid var(--line)}
+.ycol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;position:relative}
+.ycol .t{width:70%;border:1.5px dashed var(--success);border-bottom:0;border-radius:6px 6px 0 0;position:relative}
+.ycol .t i{position:absolute;bottom:0;inset-inline:0;background:var(--success);opacity:.85;border-radius:5px 5px 0 0}
+.ycol.cur .t{border-style:solid}
+.ylab{display:flex;gap:6px;padding:4px 4px 0}
+.ylab span{flex:1;text-align:center;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden}
+.ylab span.cur{color:var(--text);font-weight:600}
+.grid{width:100%;border-collapse:collapse;font-size:11.5px}
+.grid th,.grid td{padding:5px 4px;text-align:end;border-top:1px solid var(--line);white-space:nowrap}
+.grid th:first-child,.grid td:first-child{text-align:start;font-family:inherit;font-size:12.5px;max-width:170px;overflow:hidden;text-overflow:ellipsis}
+.grid thead th{color:var(--muted);font-weight:500;border-top:0}
+.grid td.cur,.grid th.cur{background:var(--accent-subtle);color:var(--on-accent-subtle)}
+.grid tr.gr td{background:var(--surface2);color:var(--muted);font-weight:600;font-size:12px}
+.grid tr.tot td{font-weight:600}
+.grid .m{display:block;font-size:10.5px;color:var(--muted)}
+.split{display:flex;height:8px;border-radius:4px;overflow:hidden;width:220px}
+.split i{display:block}
+.kpis{display:flex;gap:22px;align-items:flex-end;flex-wrap:wrap;margin-bottom:8px}
+.kpi .k{font-size:12px;color:var(--muted)}
+.kpi .v{font-size:20px;font-weight:600}
+
+/* cash */
+.cgrid{display:grid;grid-template-columns:1fr 330px;gap:14px;height:100%}
+.chart{display:block;width:100%;height:auto}
+.chart .floor{stroke:var(--error);stroke-dasharray:4 4;stroke-width:1}
+.chart .ln{fill:none;stroke:var(--accent);stroke-width:2}
+.chart .ln2{fill:none;stroke:var(--warning);stroke-width:2;stroke-dasharray:6 4}
+.chart .ln3{fill:none;stroke:var(--muted);stroke-width:1.5;opacity:.6}
+.chart .axl{fill:var(--muted);font-size:10px}
+.chart .grd{stroke:var(--line);stroke-width:1}
+.chart .lo{fill:var(--error)}
+.chart .lot{fill:var(--error);font-size:11px;font-weight:600}
+.chart .lk{fill:var(--surface2)}
+.chart .today{stroke:var(--text);opacity:.35}
+.head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.head .big{font-size:26px;font-weight:600}
+.head .big.neg{color:var(--error)}
+.wi{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:13px}
+.wi:first-of-type{border-top:0}
+.wi .grow{flex:1}
+.toast{position:absolute;bottom:16px;inset-inline-end:16px;background:var(--text);color:var(--bg);border-radius:12px;padding:10px 14px;font-size:13.5px;display:flex;gap:14px;z-index:12}
+.toast b{color:var(--accent-subtle)}
+.lock{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);background:var(--surface2);border-radius:10px;padding:7px 12px;margin-bottom:10px}
+
+/* project */
+.gantt{position:relative;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:8px 10px}
+.gantt .gm{display:flex;font-size:11px;color:var(--muted)}
+.gantt .gm span{flex:1;text-align:center}
+.gantt .gr{position:relative;height:26px;margin-top:6px}
+.gantt .gr i{position:absolute;top:0;bottom:0;border-radius:8px;background:var(--accent-subtle);color:var(--on-accent-subtle);font-size:11.5px;font-style:normal;display:flex;align-items:center;padding:0 8px;white-space:nowrap;overflow:hidden}
+.hrs{width:100%;border-collapse:collapse;font-size:13px}
+.hrs td,.hrs th{padding:6px 4px;border-top:1px solid var(--line);text-align:end}
+.hrs th{font-weight:500;color:var(--muted);border-top:0;font-size:12px}
+.hrs td:first-child,.hrs th:first-child{text-align:start}
+.prow{display:grid;grid-template-columns:1.6fr 100px 120px 110px 90px;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid var(--line);font-size:13.5px}
+.prow.sel{background:var(--surface2)}
+.appr .sr{padding:10px 0}
+
+/* alt C: the year strip */
+.strip{position:relative;display:grid;grid-template-columns:repeat(12,1fr);gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 8px 6px}
+.sc{display:flex;flex-direction:column;align-items:stretch;gap:3px;border-radius:10px;padding:4px 3px;min-width:0}
+.sc.sel{background:var(--accent-subtle)}
+.sc .ml{font-size:11px;text-align:center;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc.sel .ml{color:var(--on-accent-subtle);font-weight:600}
+.sc .up,.sc .dn{height:64px;display:flex;justify-content:center}
+.sc .up{align-items:flex-end}
+.sc .dn{align-items:flex-start}
+.sc .bx{width:60%;border-radius:5px;position:relative;border:1.5px solid transparent}
+.sc .up .bx{border-color:var(--success);border-bottom:0;border-radius:5px 5px 0 0}
+.sc .dn .bx{border-color:var(--accent);border-top:0;border-radius:0 0 5px 5px}
+.sc .bx.dash{border-style:dashed}
+.sc .up .bx i{position:absolute;bottom:0;inset-inline:0;background:var(--success);opacity:.85}
+.sc .dn .bx i{position:absolute;top:0;inset-inline:0;background:var(--accent);opacity:.85}
+.sc .bx.over i{background:var(--error)}
+.sc .base{height:1px;background:var(--line2)}
+.sc .ev{font-size:11px;text-align:center;white-space:nowrap}
+.sc .ev.neg{color:var(--error);font-weight:600}
+.sc.lockd{opacity:.35}
+.layers{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.lay{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:5px 11px;border-radius:999px;border:1px solid var(--line2);background:var(--surface)}
+.lay.on{background:var(--accent-subtle);border-color:transparent;color:var(--on-accent-subtle);font-weight:600}
+.lay .k{width:10px;height:10px;border-radius:3px}
+.stripsvg{position:absolute;inset-inline:8px;top:26px;height:140px;pointer-events:none}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+
+@media (max-width:1100px){.alts{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="doc" id="app"></div>
+<script>
+(function () {
+  'use strict';
+
+  /* ------------------------------------------------------------------ state */
+  var KEY = 'mut1513-wf-v2';
+  var S = { alt: 'A', lang: 'ar', theme: '', f1: 'rich', f2: 'biz', f3: 'plan', f4: 'base', f5: 'study', fd: 'own', g1: 'biz', g2: 'invoices', g3: 'approved', sales: 'units',
+    cur: 'base', wi: { late: false, sales: false, cost: false, buy: false, quotes: false } };
+  try {
+    var saved = JSON.parse(window.localStorage.getItem(KEY) || 'null');
+    if (saved && typeof saved === 'object') { Object.keys(saved).forEach(function (k) { S[k] = saved[k]; }); }
+  } catch (e) { /* sandboxed viewer */ }
+  function save() { try { window.localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } }
+
+  function L(ar, en, he) { return S.lang === 'ar' ? ar : S.lang === 'he' ? he : en; }
+  function rtl() { return S.lang !== 'en'; }
+
+  /* ---------------------------------------------------------- formatting */
+  var MON = {
+    ar: ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'],
+    en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    he: ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר']
+  };
+  var MONS = { ar: MON.ar, en: MON.en, he: ['ינו׳', 'פבר׳', 'מרץ', 'אפר׳', 'מאי', 'יוני', 'יולי', 'אוג׳', 'ספט׳', 'אוק׳', 'נוב׳', 'דצמ׳'] };
+  function mon(i) { return MON[S.lang][i % 12]; }
+  function mons(i) { return MONS[S.lang][i % 12]; }
+  function dt(d, m) { return S.lang === 'he' ? d + ' ב' + MON.he[m] : d + ' ' + mon(m); }
+  function fmt(n) { return Math.round(Math.abs(n)).toLocaleString('en-US'); }
+  function money(n, cur) {
+    var sign = n < 0 ? '−' : '';
+    return '<bdi class="num" dir="ltr">' + sign + (cur === 'USD' ? '$' : '₪') + fmt(n) + '</bdi>';
+  }
+  function plain(n) { return '<bdi class="num">' + (n < 0 ? '−' : '') + fmt(n) + '</bdi>'; }
+  var USD = 3.65;
+  function rateLine() {
+    return '<span class="tiny muted"><bdi class="num" dir="ltr">$1 = ₪3.65</bdi> · ' + L('بنك إسرائيل', 'Bank of Israel', 'בנק ישראל') + ' · ' + dt(13, 2) + ' <bdi class="num">2027</bdi></span>';
+  }
+  function ico(label, small) { return '<span class="ico' + (small ? ' s' : '') + '" role="img" aria-label="' + label + '" title="' + label + '"></span>'; }
+  function ph(text, style) { return '<div class="ph" style="' + (style || '') + '">[D? ' + text + ']</div>'; }
+  function seg(items, on) {
+    return '<span class="mseg">' + items.map(function (t, i) { return '<span class="' + (i === on ? 'on' : '') + '">' + t + '</span>'; }).join('') + '</span>';
+  }
+  function tabs(items, on) {
+    return '<div class="tabs">' + items.map(function (t, i) { return '<span class="' + (i === on ? 'on' : '') + '">' + t + '</span>'; }).join('') + '</div>';
+  }
+  function info(t) { return '<i class="info" title="' + t + '" aria-label="' + t + '">i</i>'; }
+
+  /* ------------------------------------------------------------- words */
+  var W = {
+    budget: function () { return L('الموازنة', 'Budget', 'תקציב'); },
+    month: function () { return L('الشهر', 'Month', 'חודש'); },
+    year: function () { return L('السنة', 'Year', 'שנה'); },
+    cash: function () { return L('التدفق النقدي', 'Cash flow', 'תזרים מזומנים'); },
+    projects: function () { return L('المشاريع', 'Projects', 'פרויקטים'); },
+    studio: function () { return L('استوديو رنا', 'Rana Studio', 'סטודיו ראנה'); },
+    personal: function () { return L('شخصي', 'Personal', 'אישי'); },
+    budgetCol: function () { return L('الموازنة', 'Budget', 'תקציב'); },
+    spent: function () { return L('المصروف', 'Spent', 'הוצא'); },
+    remaining: function () { return L('المتبقي', 'Remaining', 'נותר'); },
+    collected: function () { return L('محصَّل', 'Collected', 'התקבל'); },
+    received: function () { return L('المستلَم', 'Received', 'התקבל'); },
+    every: function () { return L('كل شهر', 'Every month', 'כל חודש'); },
+    some: function () { return L('ليس كل شهر', 'Not every month', 'לא כל חודש'); },
+    between: function () { return L('بين ملفاتك', 'Between your profiles', 'בין הפרופילים שלך'); },
+    income: function () { return L('الدخل', 'Income', 'הכנסות'); },
+    expenses: function () { return L('المصاريف', 'Expenses', 'הוצאות'); },
+    target: function () { return L('الهدف', 'Target', 'יעד'); },
+    billed: function () { return L('المفوتَر', 'Billed', 'חויב'); },
+    lowest: function () { return L('أدنى رصيد', 'Lowest balance', 'היתרה הנמוכה ביותר'); },
+    below0: function () { return L('تحت الصفر في', 'Below 0 on', 'מתחת ל-0 ב-'); },
+    whatif: function () { return L('ماذا لو', 'What if', 'מה אם'); },
+    included: function () { return L('ما المحسوب', 'Included', 'מה נכלל'); },
+    balances: function () { return L('الأرصدة', 'Balances', 'יתרות'); },
+    update: function () { return L('تحديث', 'Update', 'עדכון'); },
+    reset: function () { return L('إعادة', 'Reset', 'איפוס'); },
+    study: function () { return L('دراسة', 'Study', 'בחינה'); },
+    approved: function () { return L('معتمد', 'Approved', 'מאושר'); },
+    approve: function () { return L('اعتماد', 'Approve', 'אישור'); },
+    readOnly: function () { return L('للقراءة فقط', 'Read only', 'לקריאה בלבד'); },
+    changePlan: function () { return L('تغيير برنامج الاشتراك', 'Change plan', 'שינוי מסלול'); },
+    cancel: function () { return L('إلغاء', 'Cancel', 'ביטול'); },
+    allBase: function () { return L('الكل بالشيكل', 'All in ₪', 'הכול בש״ח'); },
+    addLine: function () { return L('+ بند', '+ Line', '+ סעיף'); },
+    export: function () { return L('تصدير', 'Export', 'ייצוא'); },
+    draft: function () { return L('مسودة', 'Draft', 'טיוטה'); },
+    budgetLink: function () { return L('الموازنة ›', 'Budget ›', 'תקציב ›'); },
+    editInBudget: function () { return L('تعديل في الموازنة ›', 'Edit in Budget ›', 'עריכה בתקציב ›'); },
+    of: function () { return L('من', 'of', 'מתוך'); }
+  };
+
+  /* -------------------------------------------------------------- data */
+  // Monthly budget, Rana Studio (design studio, Nazareth), Adar/March 2027, 14 of 31 days gone.
+  var PACE = 45;
+  function bizLines() {
+    return [
+      { g: 'every', n: L('إيجار المكتب', 'Office rent', 'שכירות משרד'), b: 4200, s: 4200 },
+      { g: 'every', n: L('الرواتب', 'Payroll', 'שכר'), b: 14500, s: 14500, src: L('من الموظفين', 'From employees', 'מהעובדים') },
+      { g: 'every', n: L('برامج واشتراكات', 'Software', 'תוכנות ומנויים'), b: 310, s: 296, cur: 'USD' },
+      { g: 'every', n: L('إعلانات', 'Ads', 'פרסום'), b: 1500, s: 1820, acct: true },
+      { g: 'every', n: L('وقود', 'Fuel', 'דלק'), b: 1100, s: 640 },
+      { g: 'every', n: L('هاتف وإنترنت', 'Phone and internet', 'טלפון ואינטרנט'), b: 380, s: 380 },
+      { g: 'every', n: L('أتعاب المحاسب', 'Accountant fee', 'שכר רואה חשבון'), b: 900, s: 0 },
+      { g: 'every', n: L('مقدّمات ضريبة الدخل', 'Income-tax advances', 'מקדמות מס הכנסה'), b: 2800, s: 0 },
+      { g: 'every', n: L('التأمين الوطني', 'Bituah Leumi', 'ביטוח לאומי'), b: 1650, s: 0 },
+      { g: 'some', n: L('ضريبة القيمة المضافة', 'VAT', 'מע״מ'), b: 7900, s: 0, src: L('من فترة التقرير', 'From the VAT period', 'מתקופת המע״מ') },
+      { g: 'some', n: L('الأرنونا', 'Arnona', 'ארנונה'), b: 1240, s: 1240 },
+      { g: 'between', n: L('إلى: شخصي', 'To: Personal', 'אל: אישי'), b: 9000, s: 9000 }
+    ];
+  }
+  function bizIn() {
+    return [
+      { n: L('مطعم الديوان', 'Al-Diwan Restaurant', 'מסעדת אל-דיואן'), b: 3500, s: 3500 },
+      { n: 'Brightside Labs', b: 2500, s: 2500, cur: 'USD' },
+      { n: L('أعمال التصميم', 'Design work', 'עבודות עיצוב'), b: 30000, s: 12700 }
+    ];
+  }
+  function personalLines() {
+    return [
+      { g: 'every', n: L('إيجار البيت', 'Home rent', 'שכירות דירה'), b: 3800, s: 3800 },
+      { g: 'every', n: L('البقالة', 'Groceries', 'מכולת'), b: 2600, s: 1940 },
+      { g: 'every', n: L('الروضة', 'Kindergarten', 'גן ילדים'), b: 1450, s: 1450 },
+      { g: 'every', n: L('وقود', 'Fuel', 'דלק'), b: 900, s: 710 },
+      { g: 'every', n: L('مطاعم', 'Eating out', 'מסעדות'), b: 600, s: 690 },
+      { g: 'every', n: L('هاتف', 'Phone', 'טלפון'), b: 160, s: 160 },
+      { g: 'some', n: L('كهرباء', 'Electricity', 'חשמל'), b: 480, s: 0 },
+      { g: 'some', n: L('الأرنونا', 'Arnona', 'ארנונה'), b: 610, s: 610 },
+      { g: 'between', n: L('من: استوديو رنا', 'From: Rana Studio', 'מ: סטודיו ראנה'), b: 9000, s: 9000, inn: true }
+    ];
+  }
+
+  // Year plan 2027: five sales inputs (month index 0 = كانون الثاني; the profile's year starts in January).
+  function salesLines() {
+    return [
+      { n: L('أعمال التصميم', 'Design work', 'עבודות עיצוב'), k: L('شهري، نمو 2٪، آب أقل', 'Per month, +2%, August lower', 'חודשי, +2%, אוגוסט נמוך'), kind: 'month', m: function (i) { return Math.round(18000 * Math.pow(1.02, i) * (i === 7 ? 0.6 : 1) / 100) * 100; } },
+      { n: L('مطعم الديوان', 'Al-Diwan Restaurant', 'מסעדת אל-דיואן'), k: L('زبون', 'Customer', 'לקוח'), kind: 'customer', known: true, m: function () { return 3500; } },
+      { n: 'Brightside Labs', k: L('زبون', 'Customer', 'לקוח'), kind: 'customer', known: true, cur: 'USD', m: function () { return 2500; } },
+      { n: L('حزمة شعار', 'Logo package', 'חבילת לוגו'), k: '<bdi class="num">4 × ₪3,800</bdi>', kind: 'units', m: function (i) { return (i === 7 ? 2 : 4) * 3800; } },
+      { n: L('أعمال طباعة', 'Print jobs', 'עבודות דפוס'), k: L('من 2026، +10٪', 'From 2026, +10%', 'מ-2026, +10%'), kind: 'last', m: function (i) { return [2600, 2900, 3400, 3100, 3800, 3300, 2700, 1900, 3600, 4100, 3900, 4400][i]; } },
+      { n: L('زبائن جدد', 'New customers', 'לקוחות חדשים'), k: '<bdi class="num">3 × ₪2,400</bdi>', kind: 'new', isNew: true, m: function (i) { return (i === 7 ? 1 : 3) * 2400; } }
+    ];
+  }
+  function costLines() {
+    var vat = [7400, 0, 7900, 0, 8300, 0, 8600, 0, 6900, 0, 8800, 0];
+    var arn = [1240, 0, 1240, 0, 1240, 0, 1240, 0, 1240, 0, 1240, 0];
+    return [
+      { n: L('إيجار المكتب', 'Office rent', 'שכירות משרד'), m: function () { return 4200; } },
+      { n: L('الرواتب', 'Payroll', 'שכר'), m: function () { return 14500; } },
+      { n: L('برامج واشتراكات', 'Software', 'תוכנות ומנויים'), cur: 'USD', m: function () { return 310; } },
+      { n: L('إعلانات', 'Ads', 'פרסום'), m: function (i) { return i === 7 ? 500 : 1500; } },
+      { n: L('ضريبة القيمة المضافة', 'VAT', 'מע״מ'), m: function (i) { return vat[i]; } },
+      { n: L('مقدّمات ضريبة الدخل', 'Income-tax advances', 'מקדמות מס הכנסה'), m: function () { return 2800; } },
+      { n: L('التأمين الوطني', 'Bituah Leumi', 'ביטוח לאומי'), m: function () { return 1650; } },
+      { n: L('تأمين المكتب', 'Office insurance', 'ביטוח משרד'), m: function (i) { return i === 0 ? 3600 : 0; } },
+      { n: L('الأرنونا', 'Arnona', 'ארנונה'), m: function (i) { return arn[i]; } }
+    ];
+  }
+  var BILLED = [49300, 41200, 22600];
+  function sumMonth(lines, i, cur) {
+    return lines.reduce(function (a, l) { return a + ((l.cur || 'ILS') === cur ? l.m(i) : 0); }, 0);
+  }
+
+  // Cash flow, weekly points from 14 آذار 2027 (today) for 12 months, in base ₪.
+  var BASE = [53650, 46400, 50000, 52300, 46100, 48800, 44500, 48000, 40300, 34900, 38100, 39400, 32000, 9400, 15600, 22900,
+    28700, 24100, 27300, 31800, 25400, 21900, 19800, 23300, 26900, 22400, 28100, 33500, 36100, 31700, 37800, 41900,
+    39600, 34800, 41200, 45700, 43100, 47800, 44900, 49300, 38200, 41900, 46100, 50200, 47300, 52800, 49100, 55600, 58300];
+  var N = BASE.length;
+  function weekDate(i) { var d = new Date(2027, 2, 14 + 7 * i); return { d: d.getDate(), m: d.getMonth() }; }
+  function usdAt(i) { return 1150 + (i % 9) * 180; }
+  function projDelta(i) {
+    var cost = i < 3 ? 0 : i <= 7 ? (i - 2) * 1260 : i <= 14 ? 6300 + (i - 7) * 2700 : i <= 17 ? 25200 + Math.round((i - 14) * 2167) : 31700;
+    var inc = (i >= 15 ? 25800 : 0) + (i >= 22 ? 34400 : 0) + (i >= 27 ? 25800 : 0);
+    return cost - inc;
+  }
+  function series(opts) {
+    var wi = opts.wi || {};
+    return BASE.map(function (v, i) {
+      var x = v;
+      if (wi.late) x -= i <= 8 ? i * 1950 : i <= 30 ? 15600 : Math.max(0, 15600 - (i - 30) * 1300);
+      if (wi.sales) x -= i * 1150;
+      if (wi.cost) x -= i * 830;
+      if (wi.buy) x -= i >= 7 ? 18000 : 0;
+      if (wi.quotes) x += i >= 9 ? 24000 : 0;
+      if (opts.project) x -= projDelta(i);
+      if (opts.cur === 'USD') return usdAt(i);
+      if (opts.cur === 'ILS') return x - Math.round(usdAt(i) * USD);
+      return x;
+    });
+  }
+  function lowest(v, limit) {
+    var n = limit || v.length, lo = 0, first = -1;
+    for (var i = 0; i < n; i++) { if (v[i] < v[lo]) lo = i; if (first < 0 && v[i] < 0) first = i; }
+    return { i: lo, v: v[lo], first: first };
+  }
+  // Lowest balance per calendar month of 2027 (Jan and Feb are past: their real lows).
+  function monthLows(v) {
+    var out = [52800, 47100];
+    for (var m = 2; m < 12; m++) {
+      var lo = null;
+      for (var i = 0; i < N; i++) { var d = new Date(2027, 2, 14 + 7 * i); if (d.getFullYear() === 2027 && d.getMonth() === m && (lo === null || v[i] < lo)) lo = v[i]; }
+      out.push(lo === null ? v[0] : lo);
+    }
+    return out;
+  }
+  function anyWhatIf() { var w = S.wi; return w.late || w.sales || w.cost || w.buy || w.quotes; }
+
+  /* ------------------------------------------------------------- shell */
+  function shell(o) {
+    o = o || {};
+    var personal = o.profile === 'personal';
+    var nav = [['home', L('الرئيسية', 'Home', 'ראשי')], ['income', W.income()], ['expenses', W.expenses()], ['customers', L('الزبائن', 'Customers', 'לקוחות')]];
+    if (personal) nav = nav.filter(function (n) { return n[0] !== 'customers'; });
+    return '<div class="chrome">' +
+      '<span class="chip"><i class="dot" style="background:var(' + (personal ? '--ring-personal' : '--ring-studio') + ')"></i>' + (personal ? W.personal() : W.studio()) + ' ▾</span>' +
+      '<nav class="pill">' + nav.map(function (n) { return '<span class="' + (o.nav === n[0] ? 'on' : '') + '">' + n[1] + '</span>'; }).join('') + '</nav>' +
+      '<span class="corner' + (o.more ? ' on' : '') + '" title="' + L('المزيد', 'More', 'עוד') + '">' + ico('SpecialIcon') + '</span>' +
+      '<span class="you" title="' + L('أنت', 'You', 'את/ה') + '">' + L('ر', 'R', 'ר') + '</span>' +
+      '</div>';
+  }
+  function win(o, page, overlay) {
+    return '<div class="win">' + shell(o) + '<div class="pg">' + page + '</div>' + (overlay || '') + '</div>';
+  }
+  function drawer(title, body, foot, cls, noScrim) {
+    return (noScrim ? '' : '<div class="scrim"></div>') + '<aside class="drw ' + (cls || '') + '" role="dialog" aria-label="' + title.replace(/<[^>]+>/g, '') + '">' +
+      '<div class="dh"><h5>' + title + '</h5><span class="x">' + ico(L('إغلاق', 'Close', 'סגירה')) + '</span></div>' +
+      '<div class="db">' + body + '</div>' + (foot ? '<div class="df">' + foot + '</div>' : '') + '</aside>';
+  }
+  function yearSeg(on) { return seg(['<bdi class="num">2026</bdi>', '<bdi class="num">2027</bdi>'], on === undefined ? 1 : on); }
+  function viewTabs(on) { return tabs([W.month(), W.year(), W.cash(), W.projects()], on); }
+
+  /* ------------------------------------------------- shared: monthly table */
+  var NOACT = false; // a draft built in December for next year: no actuals yet
+  function act(lines) { return NOACT ? lines.map(function (l) { var c = {}; Object.keys(l).forEach(function (k) { c[k] = l[k]; }); c.s = 0; return c; }) : lines; }
+  function budgetRow(l, cur, inc) {
+    var c = l.cur || cur || 'ILS';
+    var over = !inc && !l.inn && l.s > l.b;
+    var pct = l.b ? Math.min(100, Math.round(l.s / l.b * 100)) : 0;
+    var rem = Math.max(0, l.b - l.s);
+    if (NOACT) {
+      return '<div class="bl" style="grid-template-columns:minmax(150px,1fr) 120px"><div class="n"><span>' + l.n + '</span>' + (l.src ? ico(l.src, true) : '') +
+        (l.acct ? ico(L('أضافه المحاسب سامر', 'Added by accountant Samer', 'נוסף ע״י רו״ח סאמר'), true) : '') + '</div><div class="r">' + money(l.b, c) + '</div></div>';
+    }
+    return '<div class="bl"><div class="n"><span>' + l.n + '</span>' +
+      (l.src ? ico(l.src, true) : '') + (l.acct ? ico(L('عدّله المحاسب سامر · 10 آذار', 'Changed by accountant Samer · Mar 10', 'שונה ע״י רו״ח סאמר · 10 במרץ'), true) : '') +
+      (over ? '<span class="bad">' + L('تجاوز ', 'Over by ', 'חריגה ') + money(l.s - l.b, c) + '</span>' : '') + '</div>' +
+      '<div class="bar' + (over ? ' over' : '') + (inc || l.inn ? ' in' : '') + '"><i style="width:' + pct + '%"></i>' + (!NOACT && l.g !== 'some' && l.g !== 'between' ? '<b style="inset-inline-start:' + PACE + '%"></b>' : '') + '</div>' +
+      '<div class="r">' + money(l.b, c) + '</div><div class="r">' + money(l.s, c) + '</div><div class="r">' + (over ? money(0, c) : money(rem, c)) + '</div></div>';
+  }
+  function budgetHead(inc, personal) {
+    if (NOACT) return '';
+    return '<div class="bl hd"><div></div><div></div><div class="r">' + W.budgetCol() + '</div><div class="r">' +
+      (inc ? (personal ? W.received() : W.collected()) : W.spent()) + '</div><div class="r">' + W.remaining() + '</div></div>';
+  }
+  function monthTable(kind, multi) {
+    var personal = kind === 'personal';
+    var lines = act(personal ? personalLines() : bizLines());
+    if (!multi && !personal) lines = lines.filter(function (l) { return !l.cur; });
+    var groups = [['every', W.every()], ['some', W.some()], ['between', W.between()]];
+    var h = '<div class="box">';
+    if (!personal) {
+      var ins = act(bizIn()).filter(function (l) { return multi || !l.cur; });
+      h += '<div class="gh">' + W.income() + '</div>' + budgetHead(true) + ins.map(function (l) { return budgetRow(l, 'ILS', true); }).join('');
+    }
+    groups.forEach(function (g) {
+      var ls = lines.filter(function (l) { return l.g === g[0]; });
+      if (!ls.length) return;
+      h += '<div class="gh">' + (personal && g[0] === 'every' ? W.expenses() + ' · ' + g[1] : g[1]) + '</div>' + (g[0] === 'every' ? budgetHead(false, personal) : '') + ls.map(function (l) { return budgetRow(l); }).join('');
+    });
+    return h + '</div>';
+  }
+  function monthSummary(kind, multi) {
+    var personal = kind === 'personal';
+    var lines = act(personal ? personalLines() : bizLines()).filter(function (l) { return l.g !== 'between'; });
+    var b = 0, s = 0, bu = 0, su = 0;
+    lines.forEach(function (l) { if (l.cur === 'USD') { bu += l.b; su += l.s; } else { b += l.b; s += l.s; } });
+    var card = function (k, v, extra) { return '<div class="card"><div class="k">' + k + '</div><div class="v">' + v + '</div>' + (extra || '') + '</div>'; };
+    if (multi) {
+      var tb = b + bu * USD, ts = s + su * USD;
+      return '<div class="sum">' + card(W.budgetCol() + ' · ' + W.expenses(), money(tb), '<div class="tiny muted">' + money(b) + ' + ' + money(bu, 'USD') + '</div>') +
+        card(W.spent(), money(ts), '<div class="tiny muted">' + money(s) + ' + ' + money(su, 'USD') + '</div>') +
+        card(W.remaining(), money(tb - ts), '<div>' + rateLine() + '</div>') + '</div>';
+    }
+    if (NOACT) {
+      var ib = personal ? 0 : bizIn().reduce(function (a, l) { return a + (l.cur ? 0 : l.b); }, 0);
+      return '<div class="sum" style="grid-template-columns:repeat(2,1fr)">' + card(W.budgetCol() + ' · ' + W.income(), money(ib)) + card(W.budgetCol() + ' · ' + W.expenses(), money(b)) + '</div>';
+    }
+    return '<div class="sum">' + card(W.budgetCol() + ' · ' + W.expenses(), money(b)) + card(W.spent(), money(s)) + card(W.remaining(), money(b - s)) + '</div>';
+  }
+  function curSeg(multi) { return seg([W.allBase(), '₪', '$'], multi ? 0 : 1); }
+
+  /* ------------------------------------------------------ shared: builder */
+  function builderBody(st) {
+    var thin = st === 'thin', none = st === 'none', starter = st === 'starter';
+    var h = '';
+    if (!none) {
+      var sug = [
+        [L('إيجار المكتب', 'Office rent', 'שכירות משרד'), money(4200), ''],
+        [L('الرواتب', 'Payroll', 'שכר'), money(14500), L('من الموظفين', 'From employees', 'מהעובדים')],
+        [L('برامج واشتراكات', 'Software', 'תוכנות ומנויים'), money(310, 'USD'), ''],
+        [L('إعلانات', 'Ads', 'פרסום'), money(1500), ''],
+        [L('وقود', 'Fuel', 'דלק'), money(1100), ''],
+        [L('هاتف وإنترنت', 'Phone and internet', 'טלפון ואינטרנט'), money(380), '']
+      ];
+      if (thin) sug = sug.slice(0, 3);
+      h += '<div class="sec">' + (thin ? L('من آخر شهرين', 'From the last 2 months', 'מחודשיים אחרונים') : L('من آخر 12 شهرًا', 'From the last 12 months', 'מ-12 החודשים האחרונים')) + '</div>';
+      h += sug.map(function (r) {
+        return '<div class="sr"><span class="cb on"></span><span class="grow">' + r[0] + (r[2] ? ' ' + ico(r[2], true) : '') + '</span><span class="fld num">' + r[1] + '</span><span class="tiny muted">' + L('شهريًا', '/ month', 'לחודש') + '</span></div>';
+      }).join('');
+      if (!thin) {
+        h += '<div class="sec">' + W.some() + '</div>' +
+          '<div class="sr"><span class="cb on"></span><span class="grow">' + L('ضريبة القيمة المضافة', 'VAT', 'מע״מ') + ' ' + ico(L('من فترة التقرير', 'From the VAT period', 'מתקופת המע״מ'), true) + '<div class="meta">' + L('كل شهرين', 'Every 2 months', 'כל חודשיים') + '</div></span><span class="fld num">' + money(7900) + '</span></div>' +
+          '<div class="sr"><span class="cb on"></span><span class="grow">' + L('تأمين المكتب', 'Office insurance', 'ביטוח משרד') + '<div class="meta">' + mon(0) + '</div></span><span class="fld num">' + money(3600) + '</span></div>' +
+          '<div class="sr' + (starter ? ' dis' : '') + '"><span class="cb ' + (starter ? 'dis' : 'on') + '"></span><span class="grow">' + L('الأرنونا', 'Arnona', 'ארנונה') + '<div class="meta">' + L('كل شهرين', 'Every 2 months', 'כל חודשיים') + '</div></span><span class="fld num">' + money(1240) + '</span></div>';
+        h += '<div class="sec">' + W.income() + '</div>' +
+          '<div class="sr' + (starter ? ' dis' : '') + '"><span class="cb ' + (starter ? 'dis' : 'on') + '"></span><span class="grow">' + L('مطعم الديوان', 'Al-Diwan Restaurant', 'מסעדת אל-דיואן') + ' ' + ico(L('من الاتفاق', 'From the agreement', 'מההסכם'), true) + '</span><span class="fld num">' + money(3500) + '</span></div>' +
+          '<div class="sr' + (starter ? ' dis' : '') + '"><span class="cb ' + (starter ? 'dis' : 'on') + '"></span><span class="grow">Brightside Labs</span><span class="fld num">' + money(2500, 'USD') + '</span></div>';
+      }
+    }
+    var sets = [
+      [L('الفريق والرواتب', 'Team and payroll', 'צוות ושכר'), [[L('الرواتب', 'Payroll', 'שכר'), money(14500), true], [L('مستقلون', 'Freelancers', 'פרילנסרים'), '', false]]],
+      [L('الضرائب والرسوم', 'Taxes and fees', 'מסים ועמלות'), [[L('مقدّمات ضريبة الدخل', 'Income-tax advances', 'מקדמות מס הכנסה'), money(2800), true], [L('التأمين الوطني', 'Bituah Leumi', 'ביטוח לאומי'), '', false], [L('أتعاب المحاسب', 'Accountant fee', 'שכר רואה חשבון'), '', false], [L('عمولات البنك', 'Bank fees', 'עמלות בנק'), '', false]]],
+      [L('أدوات العمل والبرامج', 'Work tools and software', 'כלי עבודה ותוכנות'), [[L('إيجار مكان العمل', 'Workspace rent', 'שכירות מקום עבודה'), '', false], [L('معدات', 'Equipment', 'ציוד'), '', false]]],
+      [L('التسويق', 'Marketing', 'שיווק'), []],
+      [L('المواصلات', 'Transport', 'תחבורה'), []],
+      [L('الدخل المتوقع', 'Expected income', 'הכנסה צפויה'), []]
+    ];
+    var openSets = thin || none;
+    h += '<div class="sec">' + L('أسئلة', 'Questions', 'שאלות') + ' ' + info(L('شغّل مجموعة لتجيب عن أسئلتها. الجواب يصبح بندًا شهريًا.', 'Turn a set on to answer its questions. Each answer becomes a monthly line.', 'הפעל קבוצה כדי לענות על השאלות שלה. כל תשובה הופכת לסעיף חודשי.')) + '</div>';
+    sets.forEach(function (s, idx) {
+      var on = openSets && idx < 2;
+      h += '<div class="qset"><div class="qh">' + s[0] + (s[1].length ? ' <span class="tiny muted"><bdi class="num">' + s[1].length + '</bdi></span>' : '') + '<span class="sw' + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '"></span></div>' +
+        (on ? '<div class="qq">' + s[1].map(function (q) {
+          return '<div class="sr"><span class="grow">' + q[0] + (q[2] && !none ? ' ' + ico(L('معروف من سجلاتك', 'Known from your records', 'ידוע מהרשומות שלך'), true) : '') + '</span><span class="fld num' + (q[1] && !none ? '' : ' e') + '">' + (q[1] && !none ? q[1] : L('كم شهريًا؟', 'About how much a month?', 'כמה בערך בחודש?')) + '</span><span class="tiny muted">₪ ▾</span></div>';
+        }).join('') + '</div>' : '') + '</div>';
+    });
+    return h;
+  }
+  function builderFoot(st) {
+    var n = st === 'none' ? 2 : st === 'thin' ? 5 : st === 'starter' ? 15 : 13;
+    var left = st === 'starter'
+      ? '<span class="warn"><bdi class="num">15/15</bdi> ' + L('بندًا', 'lines', 'סעיפים') + ' · ' + L('البداية', 'Starter', 'Starter') + '</span> <span class="lnk">' + W.changePlan() + '</span>'
+      : '';
+    return left + '<span class="end"><span class="btn s">' + W.cancel() + '</span><span class="btn p">' + L('إضافة ', 'Add ', 'הוספת ') + '<bdi class="num">' + n + '</bdi>' + L(' بندًا', ' lines', ' סעיפים') + '</span></span>';
+  }
+  function builderTitle() { return W.budget() + ' <bdi class="num">2027</bdi>'; }
+  function emptyGhost(st) {
+    var rows = '';
+    for (var i = 0; i < 6; i++) rows += '<div class="bl"><div><span class="neu" style="width:' + (90 + i * 13) + 'px;height:10px;display:block"></span></div><div class="bar"></div><div></div><div></div><div></div></div>';
+    return (st === 'none' ? ph('still: empty budget, profile with no history (Claude Design, after the pick)', 'height:90px;margin-bottom:10px') : '') + '<div class="box">' + rows + '</div>';
+  }
+
+  /* --------------------------------------------------------- shared: year */
+  function yearChart(heightPx) {
+    var sl = salesLines(), max = 0, t = [];
+    for (var i = 0; i < 12; i++) { t[i] = sumMonth(sl, i, 'ILS'); max = Math.max(max, t[i]); }
+    var cols = '', labs = '';
+    for (var j = 0; j < 12; j++) {
+      var th = Math.round(t[j] / max * 100), bh = j < 3 ? Math.round(Math.min(BILLED[j] / t[j], 1.15) * 100) : 0;
+      cols += '<div class="ycol' + (j === 2 ? ' cur' : '') + '"><div class="t" style="height:' + th + '%" title="' + W.target() + ' ₪' + fmt(t[j]) + '"><i style="height:' + Math.min(bh, 100) + '%"></i></div></div>';
+      labs += '<span class="' + (j === 2 ? 'cur' : '') + '">' + mons(j) + '</span>';
+    }
+    return '<div class="ychart" style="height:' + (heightPx || 150) + 'px">' + cols + '</div><div class="ylab">' + labs + '</div>';
+  }
+  function yearKpis() {
+    var sl = salesLines(), year = 0, ytdT = 0, known = 0, nw = 0;
+    for (var i = 0; i < 12; i++) {
+      year += sumMonth(sl, i, 'ILS');
+      sl.forEach(function (l) { if (!l.cur) { if (l.known) known += l.m(i); if (l.isNew) nw += l.m(i); } });
+      if (i < 3) ytdT += sumMonth(sl, i, 'ILS');
+    }
+    var ytdB = BILLED[0] + BILLED[1] + BILLED[2];
+    var kp = Math.round(known / year * 100), np = Math.round(nw / year * 100);
+    return '<div class="kpis">' +
+      '<div class="kpi"><div class="k">' + W.target() + ' <bdi class="num">2027</bdi></div><div class="v">' + money(year) + ' <span class="small muted">+ ' + money(30000, 'USD') + '</span></div></div>' +
+      '<div class="kpi"><div class="k">' + W.billed() + ' · ' + L('حتى اليوم', 'To date', 'עד היום') + '</div><div class="v">' + money(ytdB) + ' <span class="small muted">' + L('من ', 'of ', 'מתוך ') + money(ytdT) + ' · <bdi class="num">' + Math.round(ytdB / ytdT * 100) + '%</bdi></span></div></div>' +
+      '<div class="kpi"><div class="k">' + L('زبائن معروفون', 'Known customers', 'לקוחות קיימים') + ' <bdi class="num">' + kp + '%</bdi> · ' + L('زبائن جدد', 'New customers', 'לקוחות חדשים') + ' <bdi class="num">' + np + '%</bdi></div>' +
+      '<div class="split"><i style="width:' + kp + '%;background:var(--success)"></i><i style="width:' + np + '%;background:var(--warning)"></i><i style="flex:1;background:var(--surface2)"></i></div></div>' +
+      '</div>';
+  }
+  function yearGrid(compact) {
+    var sl = salesLines(), cl = costLines();
+    var mcount = compact ? 6 : 12;
+    var head = '<thead><tr><th></th>';
+    for (var i = 0; i < mcount; i++) head += '<th class="' + (i === 2 ? 'cur' : '') + '">' + mons(i) + '</th>';
+    head += '<th>' + L('السنة', 'Year', 'שנה') + '</th></tr></thead>';
+    var row = function (l) {
+      var c = l.cur || 'ILS', tot = 0, cells = '';
+      for (var i = 0; i < 12; i++) { var v = l.m(i); tot += v; if (i < mcount) cells += '<td class="num' + (i === 2 ? ' cur' : '') + '">' + (v ? (c === 'USD' ? '$' : '') + fmt(v) : '·') + '</td>'; }
+      return '<tr><td>' + l.n + (l.k ? '<span class="m">' + l.k + '</span>' : '') + '</td>' + cells + '<td class="num">' + money(tot, c) + '</td></tr>';
+    };
+    var tot = function (lines, label) {
+      var cells = '', t = 0;
+      for (var i = 0; i < 12; i++) { var v = sumMonth(lines, i, 'ILS'); t += v; if (i < mcount) cells += '<td class="num' + (i === 2 ? ' cur' : '') + '">' + fmt(v) + '</td>'; }
+      return '<tr class="tot"><td>' + label + ' ₪</td>' + cells + '<td class="num">' + money(t) + '</td></tr>';
+    };
+    var body = '<tbody><tr class="gr"><td colspan="' + (mcount + 2) + '">' + L('المبيعات', 'Sales', 'מכירות') + '</td></tr>' + sl.map(row).join('') + tot(sl, W.target()) +
+      '<tr class="gr"><td colspan="' + (mcount + 2) + '">' + W.expenses() + '</td></tr>' + cl.map(row).join('') + tot(cl, W.expenses()) + '</tbody>';
+    return '<table class="grid">' + head + body + '</table>';
+  }
+  function salesDrawer() {
+    var kinds = [['month', L('مبلغ شهري', 'Per month', 'סכום חודשי')], ['customer', L('لكل زبون', 'Per customer', 'לפי לקוח')], ['units', L('وحدات × سعر', 'Units × price', 'יחידות × מחיר')], ['last', L('من السنة الماضية', 'From last year', 'מהשנה שעברה')], ['new', L('زبائن جدد', 'New customers', 'לקוחות חדשים')]];
+    var segH = '<div class="seg" style="flex-wrap:wrap;margin-bottom:12px">' + kinds.map(function (k) { return '<button type="button" data-set="sales=' + k[0] + '" class="' + (S.sales === k[0] ? 'on' : '') + '">' + k[1] + '</button>'; }).join('') + '</div>';
+    var f = function (label, val, empty) { return '<div class="sr"><span class="grow">' + label + '</span><span class="fld num' + (empty ? ' e' : '') + '">' + val + '</span></div>'; };
+    var body = '';
+    var preview = function (vals, c) {
+      var max = Math.max.apply(null, vals) || 1;
+      return '<div class="sec">' + L('الأشهر', 'Months', 'חודשים') + '</div><div class="ychart" style="height:80px">' + vals.map(function (v, i) { return '<div class="ycol' + (i === 2 ? ' cur' : '') + '"><div class="t" style="height:' + Math.round(v / max * 100) + '%"></div></div>'; }).join('') + '</div><div class="ylab">' + vals.map(function (v, i) { return '<span>' + mons(i).slice(0, 3) + '</span>'; }).join('') + '</div>';
+    };
+    var arr = function (fn) { var a = []; for (var i = 0; i < 12; i++) a.push(fn(i)); return a; };
+    if (S.sales === 'month') {
+      body = f(L('الاسم', 'Name', 'שם'), L('أعمال التصميم', 'Design work', 'עבודות עיצוב')) + f(L('كل شهر', 'Each month', 'כל חודש'), money(18000)) + f(L('نمو شهري', 'Monthly growth', 'צמיחה חודשית'), '<bdi class="num">2%</bdi>') +
+        f(L('مواسم', 'Seasons', 'עונות'), mon(7) + ' <bdi class="num" dir="ltr">−40%</bdi>') + preview(arr(salesLines()[0].m));
+    } else if (S.sales === 'customer') {
+      body = f(L('الزبون', 'Customer', 'לקוח'), L('مطعم الديوان', 'Al-Diwan Restaurant', 'מסעדת אל-דיואן') + ' ▾') + f(L('كل شهر', 'Each month', 'כל חודש'), money(3500) + ' ' + ico(L('من الاتفاق', 'From the agreement', 'מההסכם'), true)) +
+        f(L('شروط الدفع', 'Payment terms', 'תנאי תשלום'), L('جاري + 30', 'EOM + 30', 'שוטף + 30')) + preview(arr(function () { return 3500; }));
+    } else if (S.sales === 'units') {
+      body = f(L('الاسم', 'Name', 'שם'), L('حزمة شعار', 'Logo package', 'חבילת לוגו')) + f(L('وحدات شهريًا', 'Units a month', 'יחידות בחודש'), '<bdi class="num">4</bdi>') + f(L('السعر', 'Price', 'מחיר'), money(3800)) +
+        f(L('العملة', 'Currency', 'מטבע'), '₪ ▾') + f(L('مواسم', 'Seasons', 'עונות'), mon(7) + ' <bdi class="num">2</bdi>') + preview(arr(salesLines()[3].m));
+    } else if (S.sales === 'last') {
+      body = f(L('من', 'From', 'מ-'), L('أعمال طباعة 2026', 'Print jobs 2026', 'עבודות דפוס 2026') + ' ▾') + f(L('تعديل', 'Adjust', 'התאמה'), '<bdi class="num" dir="ltr">+10%</bdi>') + preview(arr(salesLines()[4].m));
+    } else {
+      body = f(L('زبائن جدد شهريًا', 'New customers a month', 'לקוחות חדשים בחודש'), '<bdi class="num">3</bdi>') + f(L('متوسط أول بيع', 'Average first sale', 'ממוצע מכירה ראשונה'), money(2400) + ' ' + ico(L('متوسط 2026: ₪2,350', '2026 average: ₪2,350', 'ממוצע 2026: ₪2,350'), true)) +
+        f(L('مواسم', 'Seasons', 'עונות'), mon(7) + ' <bdi class="num">1</bdi>') + preview(arr(salesLines()[5].m));
+    }
+    return drawer(L('مبيعات متوقعة', 'Expected sales', 'מכירות צפויות'), segH + body,
+      '<span class="end"><span class="btn s">' + W.cancel() + '</span><span class="btn p">' + L('إضافة', 'Add', 'הוספה') + '</span></span>');
+  }
+
+  /* --------------------------------------------------------- shared: cash */
+  function monthLabels() {
+    var out = [], last = -1;
+    for (var i = 0; i < N; i++) { var w = weekDate(i); if (w.m !== last) { out.push([i, mons(w.m)]); last = w.m; } }
+    return out;
+  }
+  var svgId = 0;
+  function cashChart(o) {
+    svgId += 1;
+    var Wd = o.w || 720, H = o.h || 230, P = 26, lim = o.limit || N;
+    var all = [];
+    o.series.forEach(function (s) { all = all.concat(s.v); });
+    var mn = Math.min.apply(null, all.concat([0])), mx = Math.max.apply(null, all);
+    var pad = (mx - mn) * 0.1; mn -= pad; mx += pad;
+    var X = function (i) { var x = P + i * (Wd - 2 * P) / (N - 1); return rtl() ? Wd - x : x; };
+    var Y = function (v) { return (H - P - (v - mn) * (H - 2 * P) / (mx - mn)).toFixed(1); };
+    var g = '<defs><pattern id="hatch' + svgId + '" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" class="lk"/><line x1="0" y1="0" x2="0" y2="8" class="grd"/></pattern></defs>';
+    monthLabels().forEach(function (l) { g += '<line class="grd" x1="' + X(l[0]) + '" x2="' + X(l[0]) + '" y1="' + P / 2 + '" y2="' + (H - P) + '"/><text class="axl" x="' + X(l[0]) + '" y="' + (H - 8) + '" text-anchor="middle">' + l[1] + '</text>'; });
+    g += '<line class="floor" x1="' + X(0) + '" x2="' + X(N - 1) + '" y1="' + Y(o.floor || 0) + '" y2="' + Y(o.floor || 0) + '"/>';
+    g += '<line class="today" x1="' + X(0) + '" x2="' + X(0) + '" y1="' + P / 2 + '" y2="' + (H - P) + '"/>';
+    o.series.forEach(function (s) {
+      var pts = [];
+      for (var i = 0; i < lim; i++) pts.push(X(i).toFixed(1) + ',' + Y(s.v[i]));
+      g += '<polyline class="' + s.cls + '" points="' + pts.join(' ') + '"/>';
+    });
+    if (o.limit) {
+      var x1 = X(lim - 1), x2 = X(N - 1);
+      g += '<rect x="' + Math.min(x1, x2) + '" y="' + P / 2 + '" width="' + Math.abs(x2 - x1) + '" height="' + (H - P * 1.5) + '" fill="url(#hatch' + svgId + ')" opacity=".9"/>';
+    }
+    if (o.mark) {
+      var lo = lowest(o.mark, lim);
+      var lx = X(lo.i), ly = Y(lo.v);
+      g += '<circle class="lo" cx="' + lx + '" cy="' + ly + '" r="4.5"/><text class="lot" x="' + lx + '" y="' + (Number(ly) + 18) + '" text-anchor="middle">' + (lo.v < 0 ? '−' : '') + (o.cur === 'USD' ? '$' : '₪') + fmt(lo.v) + '</text>';
+    }
+    return '<svg class="chart" viewBox="0 0 ' + Wd + ' ' + H + '" role="img" aria-label="' + W.cash() + '">' + g + '</svg>';
+  }
+  function cashHead(v, lim, cur) {
+    var lo = lowest(v, lim), w = weekDate(lo.i);
+    var h = '<div class="head">';
+    if (lo.first >= 0) { var f = weekDate(lo.first); h += '<span class="bad" style="font-size:13px">' + W.below0() + ' ' + dt(f.d, f.m) + '</span>'; }
+    h += '<span class="small muted">' + W.lowest() + '</span><span class="big' + (lo.v < 0 ? ' neg' : '') + '">' + money(lo.v, cur) + '</span><span class="small muted">' + dt(w.d, w.m) + '</span>';
+    if (cur !== 'USD' && cur !== 'ILS') {
+      var il = lowest(series({ wi: S.wi, cur: 'ILS' }), lim), wil = weekDate(il.i);
+      h += '<span class="tiny muted">₪ ' + money(il.v) + ' · ' + dt(wil.d, wil.m) + ' &nbsp; $ ' + money(1150, 'USD') + ' · ' + dt(14, 2) + '</span>';
+    }
+    return h + '</div>';
+  }
+  function whatIfs() {
+    var w = S.wi;
+    var row = function (k, label, extra) {
+      return '<div class="wi"><span class="grow">' + label + '</span>' + (extra || '') + '<span class="sw' + (w[k] ? ' on' : '') + '" role="switch" aria-checked="' + !!w[k] + '" data-wi="' + k + '"></span></div>';
+    };
+    return '<div class="card"><div class="sec" style="margin-top:0">' + W.whatif() + (anyWhatIf() ? ' <span class="lnk" data-set="f4=base" style="margin-inline-start:auto">' + W.reset() + '</span>' : '') + '</div>' +
+      row('late', L('الزبائن يدفعون متأخرين', 'Customers pay late', 'לקוחות משלמים באיחור'), '<span class="fld num" style="min-width:70px">' + L('30 يومًا', '30 days', '30 יום') + '</span>' + info(L('متوسط تأخيرهم اليوم: 12 يومًا', 'Their average today: 12 days late', 'הממוצע שלהם היום: 12 ימי איחור'))) +
+      row('sales', L('المبيعات', 'Sales', 'מכירות'), '<span class="fld num" style="min-width:70px"><bdi dir="ltr">−10%</bdi></span>') +
+      row('cost', L('المصاريف', 'Expenses', 'הוצאות'), '<span class="fld num" style="min-width:70px"><bdi dir="ltr">+10%</bdi></span>') +
+      row('buy', L('شراء كبير', 'Big purchase', 'רכישה גדולה'), '<span class="fld num" style="min-width:70px">₪18,000</span>') +
+      row('quotes', L('عروض الأسعار المفتوحة', 'Open quotes', 'הצעות מחיר פתוחות'), '<span class="tiny muted"><bdi class="num">2</bdi> · ' + money(24000) + '</span>') + '</div>';
+  }
+  function includedList(withProject) {
+    var r = function (label, n, extra) { return '<div class="sr"><span class="grow">' + label + '</span>' + (extra || '') + '<span class="num small muted">' + n + '</span><span class="muted">›</span></div>'; };
+    return '<div class="card"><div class="sec" style="margin-top:0">' + W.included() + '</div>' +
+      r(L('للتحصيل', 'To collect', 'לגבייה'), 11) +
+      r(L('اتفاقات ودفعات متكررة', 'Retainers and repeat documents', 'ריטיינרים ומסמכים חוזרים'), 3) +
+      r(L('فواتير المورّدين', 'Supplier bills', 'חשבוניות ספקים'), 4) +
+      r(L('شيكات مؤجّلة', 'Post-dated cheques', 'שיקים דחויים'), 6) +
+      r(L('الرواتب', 'Payroll', 'שכר'), 2) +
+      r(L('الضريبة والمقدّمات', 'VAT and advances', 'מע״מ ומקדמות'), 30) +
+      r(L('بنود الموازنة', 'Budget lines', 'סעיפי תקציב'), 23) +
+      r(W.between(), 12) +
+      (withProject ? r(W.projects(), 1) : '') +
+      r(L('عروض الأسعار', 'Quotes', 'הצעות מחיר'), 2, '<span class="neu">' + L('غير محسوبة', 'Not counted', 'לא נספרות') + '</span>') + '</div>';
+  }
+  function balancesList(stale) {
+    var r = function (name, amt, asof, chip, on) {
+      return '<div class="sr"><span class="grow">' + name + '<div class="meta">' + asof + '</div></span>' + (chip || '') + '<span class="num small">' + amt + '</span><span class="lnk">' + W.update() + '</span><span class="sw' + (on === false ? '' : ' on') + '" role="switch" aria-checked="' + (on !== false) + '" title="' + L('محسوب', 'Counted', 'נספר') + '"></span></div>';
+    };
+    return '<div class="card"><div class="sec" style="margin-top:0">' + W.balances() + ' ' + info(L('اكتب رصيد كل حساب في يوم معيّن. نكمل من دفعاتك ومصاريفك.', 'Type each account’s balance on a date. Your payments and expenses carry it forward.', 'הזן את היתרה של כל חשבון בתאריך מסוים. התשלומים וההוצאות שלך ממשיכים אותה.')) + '</div>' +
+      r(L('بنك لئومي ‎•‎ 4821', 'Bank Leumi ‎•‎ 4821', 'בנק לאומי ‎•‎ 4821'), money(47600), dt(10, 2)) +
+      r(L('حساب الدولار ‎•‎ 7730', 'USD account ‎•‎ 7730', 'חשבון דולרי ‎•‎ 7730'), money(1150, 'USD'), dt(1, 2)) +
+      r(L('نقدي', 'Cash', 'מזומן'), money(1850), stale ? dt(3, 0) : dt(28, 1), stale ? '<span class="warn">' + L('قبل 70 يومًا', '70 days ago', 'לפני 70 יום') + '</span>' : '') +
+      r(L('بطاقة ‎•‎ 9012', 'Card ‎•‎ 9012', 'כרטיס ‎•‎ 9012'), money(-3240), L('الكشف القادم ', 'Next statement ', 'החיוב הבא ') + dt(2, 3)) +
+      '</div>';
+  }
+
+  /* ------------------------------------------------------ shared: project */
+  function projectBody(st) {
+    var approved = st === 'approved';
+    var p = series({ wi: {}, project: true }), base = series({ wi: {} });
+    var lo = lowest(p), lob = lowest(base), w = weekDate(lo.i), wb = weekDate(lob.i);
+    var maxNeed = 0, mi = 0;
+    for (var i = 0; i < N; i++) { if (projDelta(i) > maxNeed) { maxNeed = projDelta(i); mi = i; } }
+    var wn = weekDate(mi);
+    var h = '<div class="kpis">' +
+      '<div class="kpi"><div class="k">' + L('قيمة العقد', 'Contract value', 'שווי החוזה') + '</div><div class="v">' + money(86000) + '</div></div>' +
+      '<div class="kpi"><div class="k">' + L('التكاليف', 'Costs', 'עלויות') + '</div><div class="v">' + money(31700) + '</div></div>' +
+      '<div class="kpi"><div class="k">' + L('الربح', 'Profit', 'רווח') + '</div><div class="v">' + money(54300) + ' <span class="small muted"><bdi class="num">63%</bdi></span></div></div>' +
+      '<div class="kpi"><div class="k">' + L('أقصى نقد مطلوب', 'Most cash needed', 'מקסימום מזומן נדרש') + '</div><div class="v">' + money(maxNeed) + ' <span class="small muted">' + dt(wn.d, wn.m) + '</span></div></div></div>';
+    h += '<div class="sec">' + L('المراحل', 'Phases', 'שלבים') + '</div><div class="gantt"><div class="gm"><span>' + mon(3) + '</span><span>' + mon(4) + '</span><span>' + mon(5) + '</span><span>' + mon(6) + '</span></div>' +
+      '<div class="gr"><i style="inset-inline-start:0;width:25%">' + L('البحث', 'Research', 'מחקר') + ' · ' + money(25800) + '</i></div>' +
+      '<div class="gr"><i style="inset-inline-start:25%;width:42%">' + L('التصميم', 'Design', 'עיצוב') + ' · ' + money(34400) + '</i></div>' +
+      '<div class="gr"><i style="inset-inline-start:67%;width:33%">' + L('التسليم', 'Delivery', 'מסירה') + ' · ' + money(25800) + '</i></div></div>';
+    h += '<div class="cols2" style="margin-top:8px"><div><div class="sec">' + L('الساعات × السعر', 'Hours × rate', 'שעות × תעריף') + '</div><table class="hrs"><thead><tr><th></th><th>' + L('ساعات', 'Hours', 'שעות') + '</th><th>' + L('السعر', 'Rate', 'תעריף') + '</th><th>' + L('التكلفة', 'Cost', 'עלות') + '</th>' + (approved ? '<th>' + L('الفعلي', 'Actual', 'בפועל') + '</th>' : '') + '</tr></thead><tbody>' +
+      '<tr><td>' + L('سامي، مصمم', 'Sami, designer', 'סאמי, מעצב') + '</td><td class="num">160</td><td>' + money(95) + '</td><td>' + money(15200) + '</td>' + (approved ? '<td>' + money(4750) + '</td>' : '') + '</tr>' +
+      '<tr><td>' + L('ليان، رسّامة مستقلة', 'Layan, freelance illustrator', 'ליאן, מאיירת פרילנסרית') + '</td><td class="num">60</td><td>' + money(150) + '</td><td>' + money(9000) + '</td>' + (approved ? '<td>' + money(0) + '</td>' : '') + '</tr>' +
+      '</tbody></table></div><div><div class="sec">' + L('تكاليف أخرى', 'Other costs', 'עלויות נוספות') + '</div><table class="hrs"><tbody>' +
+      '<tr><td>' + L('طباعة عيّنات', 'Sample printing', 'הדפסת דוגמאות') + '</td><td>' + money(3500) + '</td>' + (approved ? '<td>' + money(1550) + '</td>' : '') + '</tr>' +
+      '<tr><td>' + L('تصوير منتجات', 'Product photos', 'צילומי מוצר') + '</td><td>' + money(4000) + '</td>' + (approved ? '<td>' + money(0) + '</td>' : '') + '</tr>' +
+      '</tbody></table></div></div>';
+    if (!approved) {
+      h += '<div class="card" style="margin-top:10px"><div class="sec" style="margin-top:0">' + L('مع هذا المشروع', 'With this project', 'עם הפרויקט') + ' · ' + W.cash() + '<span class="sw on" style="margin-inline-start:auto" role="switch" aria-checked="true"></span></div>' +
+        '<div class="head"><span class="small muted">' + W.lowest() + '</span><span class="big neg" style="font-size:20px">' + money(lo.v) + '</span><span class="small muted">' + dt(w.d, w.m) + '</span><span class="tiny muted">' + L('دونه: ', 'Without: ', 'בלעדיו: ') + money(lob.v) + ' · ' + dt(wb.d, wb.m) + '</span></div>' +
+        cashChart({ series: [{ v: base, cls: 'ln3' }, { v: p, cls: 'ln2' }], mark: p, w: 700, h: 130 }) + '</div>';
+    } else {
+      h += '<div class="banner i" style="margin-top:10px">' + ico(L('معتمد', 'Approved', 'מאושר'), true) + L('عرض سعر 0142 مقبول · ', 'Quote 0142 accepted · ', 'הצעת מחיר 0142 התקבלה · ') + dt(2, 3) + '<span class="end lnk">' + L('عرض السعر', 'Quote', 'הצעת המחיר') + '</span></div>';
+    }
+    return h;
+  }
+  function projectTitle(st) {
+    return L('هوية تعاونية زيت الجليل', 'Galilee Oil Co-op identity', 'מיתוג אגודת שמן הגליל') + ' ' + (st === 'approved' ? '<span class="ok">' + W.approved() + '</span>' : '<span class="neu">' + W.study() + '</span>');
+  }
+  function projectFoot(st) {
+    if (st === 'approved') return '<span class="lnk">' + W.export() + '</span><span class="end"><span class="btn s">' + L('إغلاق', 'Close', 'סגירה') + '</span></span>';
+    return '<span class="lnk">' + L('اقتراح عرض سعر', 'Draft a quote', 'טיוטת הצעת מחיר') + '</span><span class="end"><span class="btn s">' + L('إغلاق', 'Close', 'סגירה') + '</span><span class="btn p" data-set="f5=approve">' + W.approve() + '</span></span>';
+  }
+  function approveDrawer() {
+    var r = function (label, meta, on) { return '<div class="sr"><span class="cb' + (on ? ' on' : '') + '" style="border-radius:50%"></span><span class="grow">' + label + '<div class="meta">' + meta + '</div></span></div>'; };
+    return drawer(W.approve() + ': ' + L('هوية تعاونية زيت الجليل', 'Galilee Oil Co-op identity', 'מיתוג אגודת שמן הגליל'),
+      '<div class="appr">' + r(L('عرض سعر مقبول', 'Accepted quote', 'הצעת מחיר שהתקבלה'), L('عرض سعر 0142 · ', 'Quote 0142 · ', 'הצעת מחיר 0142 · ') + money(86000) + ' · ' + dt(2, 3), true) +
+      r(L('اتفاق موقَّع', 'Signed agreement', 'הסכם חתום'), L('اتفاقات تعاونية زيت الجليل', 'Galilee Oil Co-op agreements', 'הסכמי אגודת שמן הגליל')) +
+      r(L('رفع ملف موقَّع', 'Upload a signed file', 'העלאת קובץ חתום'), 'PDF · JPG') +
+      r(L('اعتماد يدوي', 'Approve manually', 'אישור ידני'), '') + '</div>' +
+      ph('motion: Study → Approved, the preview line becomes the plan line', 'height:70px;margin-top:12px'),
+      '<span class="end"><span class="btn s" data-set="f5=study">' + W.cancel() + '</span><span class="btn p" data-set="f5=approved">' + W.approve() + '</span></span>');
+  }
+
+  /* ============================================================ ALT A */
+  var A = {
+    f1: function (st) {
+      var page = '<div class="ph1"><h4>' + W.budget() + '</h4>' + yearSeg(1) + '</div>' + viewTabs(0) + emptyGhost(st);
+      return win({ nav: null, more: true }, page, drawer(builderTitle(), builderBody(st), builderFoot(st)));
+    },
+    f2: function (st) {
+      var personal = st === 'personal', reader = st === 'reader', multi = st === 'multi';
+      var page = '<div class="ph1"><h4>' + W.budget() + '</h4>' + (personal ? '' : yearSeg(1)) + '<span class="end">' + (personal ? '' : curSeg(multi)) + (reader ? '' : '<span class="btn s sm">' + W.addLine() + '</span>') + '</span></div>' +
+        (personal ? '' : viewTabs(0)) + (reader ? '<div class="lock">' + ico(W.readOnly(), true) + W.readOnly() + '</div>' : '') +
+        '<div class="ph1" style="margin-bottom:6px"><span class="mon"><i>‹</i>' + mon(2) + ' <bdi class="num">2027</bdi><i>›</i></span></div>' +
+        monthSummary(personal ? 'personal' : 'biz', multi) + monthTable(personal ? 'personal' : 'biz', multi);
+      return win({ nav: null, more: true, profile: personal ? 'personal' : 'studio' }, page,
+        st === 'biz' ? '<div class="toast">' + L('حُذف بند «مطبوعات»', 'Line “Printing” removed', 'הסעיף „דפוס” נמחק') + ' <b>' + L('تراجع', 'Undo', 'ביטול') + '</b></div>' : '');
+    },
+    f3: function (st) {
+      var page = '<div class="ph1"><h4>' + W.budget() + '</h4>' + yearSeg(1) + '<span class="end">' + curSeg(false) + '<span class="btn s sm">' + L('+ مبيعات', '+ Sales', '+ מכירות') + '</span></span></div>' +
+        viewTabs(1) + yearKpis() + yearChart(110) + '<div style="margin-top:10px">' + yearGrid(false) + '</div>';
+      return win({ nav: null, more: true }, page, st === 'add' ? salesDrawer() : '');
+    },
+    f4: function (st) {
+      var starter = st === 'starter', stale = st === 'stale';
+      var lim = starter ? 13 : 0;
+      var cur = S.cur;
+      var v = series({ wi: S.wi, cur: cur }), base = series({ wi: {}, cur: cur });
+      var ser = anyWhatIf() ? [{ v: base, cls: 'ln3' }, { v: v, cls: 'ln2' }] : [{ v: v, cls: 'ln' }];
+      var main = '<div>' + (stale ? '<div class="banner w">' + L('رصيد واحد أقدم من 30 يومًا', '1 balance older than 30 days', 'יתרה אחת ישנה מ-30 יום') + '<span class="end lnk">' + L('نقدي', 'Cash', 'מזומן') + '</span></div>' : '') +
+        cashHead(v, lim || N, cur) +
+        '<div style="margin:6px 0">' + curSegLive() + '</div>' +
+        cashChart({ series: ser, mark: v, limit: lim, cur: cur, h: starter ? 250 : 270 }) +
+        (starter ? '<div class="banner w" style="margin-top:6px"><bdi class="num">3</bdi> ' + L('أشهر · البداية', 'months · Starter', 'חודשים · Starter') + ' · Solo <bdi class="num">12</bdi>' + '<span class="end lnk">' + W.changePlan() + '</span></div>' : '<div>' + rateLine() + '</div>') + '</div>';
+      var side = '<div style="display:flex;flex-direction:column;gap:10px;overflow:hidden">' + whatIfs() + (st === 'stale' ? balancesList(true) + includedList() : includedList() + balancesList(false)) + '</div>';
+      var page = '<div class="ph1"><h4>' + W.budget() + '</h4>' + yearSeg(1) + '<span class="end"><span class="lnk">' + W.export() + '</span></span></div>' + viewTabs(2) + '<div class="cgrid">' + main + side + '</div>';
+      return win({ nav: null, more: true }, page);
+    },
+    f5: function (st) {
+      var rows = '<div class="box"><div class="prow hd small muted"><span></span><span>' + L('الحالة', 'State', 'מצב') + '</span><span>' + L('القيمة', 'Value', 'שווי') + '</span><span>' + L('الربح', 'Profit', 'רווח') + '</span><span>' + L('المراحل', 'Phases', 'שלבים') + '</span></div>' +
+        '<div class="gh">' + W.study() + '</div>' +
+        '<div class="prow sel"><span>' + L('هوية تعاونية زيت الجليل', 'Galilee Oil Co-op identity', 'מיתוג אגודת שמן הגליל') + '</span><span>' + (st === 'approved' ? '<span class="ok">' + W.approved() + '</span>' : '<span class="neu">' + W.study() + '</span>') + '</span><span>' + money(86000) + '</span><span><bdi class="num">63%</bdi></span><span class="small muted">' + mons(3) + '–' + mons(6) + '</span></div>' +
+        '<div class="prow"><span>' + L('عطاء: موقع بلدية', 'Bid: municipal website', 'מכרז: אתר עירוני') + '</span><span><span class="neu">' + W.study() + '</span></span><span>' + money(140000) + '</span><span><bdi class="num">22%</bdi></span><span class="small muted">' + mons(5) + '–' + mons(10) + '</span></div>' +
+        '<div class="gh">' + W.approved() + '</div>' +
+        '<div class="prow"><span>' + L('موقع جمعية الجليل للثقافة', 'Galilee Culture Association site', 'אתר עמותת הגליל לתרבות') + '</span><span><span class="ok">' + W.approved() + '</span></span><span>' + money(42000) + '</span><span><bdi class="num">48%</bdi></span><span class="small muted">' + mons(1) + '–' + mons(4) + '</span></div></div>';
+      var page = '<div class="ph1"><h4>' + W.budget() + '</h4>' + yearSeg(1) + '<span class="end"><span class="btn s sm">' + L('+ موازنة مشروع', '+ Project budget', '+ תקציב פרויקט') + '</span></span></div>' + viewTabs(3) + rows;
+      var ov = st === 'approve' ? approveDrawer() : drawer(projectTitle(st), projectBody(st), projectFoot(st), 'doc');
+      return win({ nav: null, more: true }, page, ov);
+    }
+  };
+  /* --- A, refined after Basel's pick (2026-12-19): Draft -> Approved, and read-only glimpses --- */
+  function lineDrawer() {
+    var f = function (label, val, extra) { return '<div class="sr"><span class="grow">' + label + '</span>' + val + (extra || '') + '</div>'; };
+    var body = f(L('الاسم', 'Name', 'שם'), '<span class="fld">' + L('وقود', 'Fuel', 'דלק') + '</span>') +
+      f(L('التصنيف', 'Category', 'קטגוריה'), '<span class="fld">' + L('وقود', 'Fuel', 'דלק') + ' ▾</span>') +
+      f(L('كل شهر', 'Each month', 'כל חודש'), '<span class="fld num">' + money(1300) + '</span>', '<span class="tiny muted">₪ ▾</span>') +
+      f(L('يُطبَّق من', 'Applies from', 'חל מ-'), '<span class="fld">' + mon(2) + ' <bdi class="num">2027</bdi> ▾</span>') +
+      '<div class="sec">' + L('الأشهر السابقة', 'Earlier months', 'חודשים קודמים') + '</div>' +
+      '<div class="sr"><span class="grow muted">' + mon(0) + ' · ' + mon(1) + '</span><span class="num small muted">' + money(1100) + '</span><span class="lnk">' + L('تعديل الأشهر السابقة', 'Change earlier months', 'שינוי חודשים קודמים') + '</span></div>' +
+      '<div class="sec">' + L('السجل', 'History', 'היסטוריה') + '</div>' +
+      '<div class="sr"><span class="grow small">' + L('اعتمدتها رنا', 'Approved by Rana', 'אושר ע״י ראנה') + '</span><span class="tiny muted">' + dt(22, 11) + '</span></div>';
+    return drawer(L('وقود', 'Fuel', 'דלק'), body,
+      '<span class="lnk" style="color:var(--error)">' + L('حذف', 'Delete', 'מחיקה') + '</span><span class="end"><span class="btn s">' + W.cancel() + '</span><span class="btn p">' + L('حفظ', 'Save', 'שמירה') + '</span></span>');
+  }
+  A.fd = function (st) {
+    var draft = st === 'own' || st === 'acct', approved = st === 'approved', edit = st === 'edit';
+    NOACT = draft;
+    var page = '<div class="ph1"><h4>' + W.budget() + '</h4>' + yearSeg(1) + (draft ? '<span class="warn">' + W.draft() + '</span>' : '') +
+      '<span class="end">' + (draft ? '<span class="lnk">' + W.export() + '</span><span class="btn p sm" data-set="fd=approved">' + W.approve() + '</span>' : '<span class="btn s sm">' + W.addLine() + '</span>') + '</span></div>' +
+      viewTabs(0) +
+      (st === 'acct' ? '<div class="banner i">' + ico(L('محاسب', 'Accountant', 'רו״ח'), true) + L('أعدّها المحاسب سامر · ', 'Prepared by accountant Samer · ', 'הוכן ע״י רו״ח סאמר · ') + dt(18, 11) + '</div>' : '') +
+      (approved ? ph('motion: Draft → Approved, the chip leaves and the budget settles (moments pass)', 'height:44px;margin-bottom:8px') : '') +
+      '<div class="ph1" style="margin-bottom:6px"><span class="mon"><i>‹</i>' + (draft ? mon(0) : mon(2)) + ' <bdi class="num">2027</bdi><i>›</i></span></div>' +
+      monthSummary('biz', false) + monthTable('biz', false);
+    NOACT = false;
+    var ov = approved ? '<div class="toast">' + L('الموازنة 2027 معتمدة', '2027 budget approved', 'תקציב 2027 אושר') + ' <b>' + L('تراجع', 'Undo', 'ביטול') + '</b></div>' : edit ? lineDrawer() : '';
+    return win({ nav: null, more: true }, page, ov);
+  };
+  // Glimpse 1 (MUT-1513): Expenses by category, read only, only categories that have a line in the approved budget.
+  function glimpseRow(name, spent, budget, cur) {
+    var c = cur || 'ILS', over = budget && spent > budget;
+    return '<div class="sr" style="padding:9px 14px"><span class="grow">' + name + '</span>' +
+      (budget ? (over ? '<span class="bad">' + L('تجاوز ', 'Over by ', 'חריגה ') + money(spent - budget, c) + '</span>' : '<span class="tiny muted">' + W.of() + ' ' + money(budget, c) + '</span>') : '') +
+      '<span class="num" style="min-width:92px;text-align:end">' + money(spent, c) + '</span><span class="muted">›</span></div>';
+  }
+  A.g1 = function (st) {
+    var personal = st === 'personal';
+    var rows = personal
+      ? [[L('إيجار البيت', 'Home rent', 'שכירות דירה'), 3800, 3800], [L('البقالة', 'Groceries', 'מכולת'), 1940, 2600], [L('الروضة', 'Kindergarten', 'גן ילדים'), 1450, 1450], [L('وقود', 'Fuel', 'דלק'), 710, 900], [L('مطاعم', 'Eating out', 'מסעדות'), 690, 600], [L('ملابس', 'Clothes', 'ביגוד'), 420, 0]]
+      : [[L('الرواتب', 'Payroll', 'שכר'), 14500, 14500], [L('إيجار المكتب', 'Office rent', 'שכירות משרד'), 4200, 4200], [L('إعلانات', 'Ads', 'פרסום'), 1820, 1500], [L('الأرنونا', 'Arnona', 'ארנונה'), 1240, 1240], [L('وقود', 'Fuel', 'דלק'), 640, 1100], [L('صيانة', 'Repairs', 'תיקונים'), 450, 0], [L('هاتف وإنترنت', 'Phone and internet', 'טלפון ואינטרנט'), 380, 380], [L('ضيافة', 'Hospitality', 'אירוח'), 260, 0]];
+    var page = '<div class="ph1"><h4>' + W.expenses() + '</h4><span class="mon" style="margin-inline-start:12px"><i>‹</i>' + mon(2) + ' <bdi class="num">2027</bdi><i>›</i></span><span class="end"><span class="lnk">' + W.budgetLink() + '</span><span class="btn p sm">' + L('+ مصروف', '+ Expense', '+ הוצאה') + '</span></span></div>' +
+      tabs([L('الكل', 'All', 'הכול'), L('حسب التصنيف', 'By category', 'לפי קטגוריה'), L('الإيصالات', 'Receipts', 'קבלות'), L('المجموعات', 'Groups', 'קבוצות')], 1) +
+      '<div class="box" style="max-width:760px">' + rows.map(function (r) { return glimpseRow(r[0], r[1], r[2]); }).join('') + '</div>';
+    return win({ nav: 'expenses', profile: personal ? 'personal' : 'studio' }, page);
+  };
+  // Glimpse 2 (MUT-2293): Income › Invoices, the month's target; and a customer page where a CUSTOMER line exists.
+  A.g2 = function (st) {
+    if (st === 'customer') {
+      var cp = '<div class="ph1"><h4>' + L('مطعم الديوان', 'Al-Diwan Restaurant', 'מסעדת אל-דיואן') + '</h4><span class="end"><span class="btn p sm">' + L('إصدار مستند', 'Issue a document', 'הפקת מסמך') + '</span></span></div>' +
+        tabs([L('نظرة', 'Overview', 'סקירה'), L('المستندات', 'Documents', 'מסמכים'), L('كشف حساب', 'Statement', 'דף חשבון')], 0) +
+        '<div class="cols2" style="max-width:900px"><div class="card"><div class="k small muted">' + L('للتحصيل', 'To collect', 'לגבייה') + '</div><div style="font-size:20px;font-weight:600">' + money(3500) + '</div></div>' +
+        '<div class="card"><div class="k small muted">' + L('متوقع 2027', 'Expected 2027', 'צפוי 2027') + '</div><div style="font-size:20px;font-weight:600">' + money(42000) + '</div><div class="small muted">' + W.billed() + ' ' + money(10500) + ' · <span class="lnk">' + L('السنة ›', 'Year ›', 'שנה ›') + '</span></div></div></div>' +
+        '<div class="box" style="max-width:900px;margin-top:12px"><div class="gh">' + L('المستندات', 'Documents', 'מסמכים') + '</div>' +
+        [['0318', dt(1, 2), 3500], ['0297', dt(1, 1), 3500], ['0276', dt(1, 0), 3500]].map(function (d) { return '<div class="sr" style="padding:8px 14px"><span class="grow">' + L('فاتورة ضريبية/إيصال ', 'Tax invoice/receipt ', 'חשבונית מס/קבלה ') + '<bdi class="num">' + d[0] + '</bdi></span><span class="small muted">' + d[1] + '</span><span class="num">' + money(d[2]) + '</span></div>'; }).join('') + '</div>';
+      return win({ nav: 'customers' }, cp);
+    }
+    var t = sumMonth(salesLines(), 2, 'ILS');
+    var page = '<div class="ph1"><h4>' + W.income() + '</h4><span class="end"><span class="btn p sm">' + L('إصدار مستند', 'Issue a document', 'הפקת מסמך') + '</span></span></div>' +
+      tabs([L('للتحصيل', 'To collect', 'לגבייה'), L('الفواتير', 'Invoices', 'חשבוניות'), W.collected(), L('للإصدار', 'To issue', 'להפקה'), L('المستندات', 'Documents', 'מסמכים')], 1) +
+      '<div class="sr" style="max-width:900px;padding:4px 2px 10px;border:0"><span class="small muted">' + W.target() + ' · ' + mon(2) + '</span><span class="num small">' + money(22600) + '</span><span class="tiny muted">' + W.of() + ' ' + money(t) + '</span><span class="lnk" style="margin-inline-start:auto">' + L('السنة ›', 'Year ›', 'שנה ›') + '</span></div>' +
+      '<div class="box" style="max-width:900px">' + [[L('مطعم الديوان', 'Al-Diwan Restaurant', 'מסעדת אל-דיואן'), '0318', 3500, dt(1, 2)], [L('جمعية الجليل للثقافة', 'Galilee Culture Association', 'עמותת הגליל לתרבות'), '0317', 12600, dt(4, 2)], [L('حزمة شعار · مخبز السلام', 'Logo package · Al-Salam Bakery', 'חבילת לוגו · מאפיית א-סלאם'), '0316', 3800, dt(9, 2)], [L('أعمال طباعة · صيدلية النور', 'Print jobs · Al-Nour Pharmacy', 'עבודות דפוס · בית מרקחת א-נור'), '0315', 2700, dt(11, 2)]].map(function (d) {
+        return '<div class="sr" style="padding:9px 14px"><span class="grow">' + d[0] + '<div class="meta">' + L('فاتورة ضريبية/إيصال ', 'Tax invoice/receipt ', 'חשבונית מס/קבלה ') + '<bdi class="num">' + d[1] + '</bdi></div></span><span class="small muted">' + d[3] + '</span><span class="num">' + money(d[2]) + '</span></div>';
+      }).join('') + '</div>';
+    return win({ nav: 'income' }, page);
+  };
+  // Glimpse 3 (MUT-2294): the project page, Approved projects only. A Study lives only in Budget › Projects.
+  A.g3 = function (st) {
+    var approved = st === 'approved';
+    var title = L('هوية تعاونية زيت الجليل', 'Galilee Oil Co-op identity', 'מיתוג אגודת שמן הגליל');
+    var page = '<div class="ph1"><h4>' + title + '</h4><span class="small muted">' + L('تعاونية زيت الجليل', 'Galilee Oil Co-op', 'אגודת שמן הגליל') + '</span><span class="end"><span class="btn p sm">' + L('إصدار مستند', 'Issue a document', 'הפקת מסמך') + '</span></span></div>' +
+      tabs([L('نظرة', 'Overview', 'סקירה'), L('المستندات', 'Documents', 'מסמכים'), L('المصاريف', 'Expenses', 'הוצאות')], 0) +
+      '<div class="cols2" style="max-width:900px">' +
+      '<div class="card"><div class="small muted">' + L('للتحصيل', 'To collect', 'לגבייה') + '</div><div style="font-size:20px;font-weight:600">' + (approved ? money(25800) : money(0)) + '</div></div>' +
+      (approved ? '<div class="card"><div class="small muted">' + W.budget() + '</div><div class="sr" style="border:0"><span class="grow small">' + L('التكاليف', 'Costs', 'עלויות') + '</span><span class="num">' + money(6300) + '</span><span class="tiny muted">' + W.of() + ' ' + money(31700) + '</span></div>' +
+        '<div class="sr"><span class="grow small">' + L('الربح المتوقع', 'Expected profit', 'רווח צפוי') + '</span><span class="num">' + money(54300) + '</span><span class="tiny muted"><bdi class="num">63%</bdi></span></div>' +
+        '<div class="sr"><span class="lnk">' + W.editInBudget() + '</span></div></div>' : '<div></div>') + '</div>' +
+      '<div class="box" style="max-width:900px;margin-top:12px"><div class="gh">' + L('المراحل', 'Phases', 'שלבים') + '</div>' +
+      [[L('البحث', 'Research', 'מחקר'), mon(3)], [L('التصميم', 'Design', 'עיצוב'), mon(4) + '–' + mon(5)], [L('التسليم', 'Delivery', 'מסירה'), mon(5) + '–' + mon(6)]].map(function (r) { return '<div class="sr" style="padding:8px 14px"><span class="grow">' + r[0] + '</span><span class="small muted">' + r[1] + '</span></div>'; }).join('') + '</div>';
+    return win({ nav: 'customers' }, page);
+  };
+
+  function curSegLive() {
+    var items = [['base', W.allBase()], ['ILS', '₪'], ['USD', '$']];
+    return '<span class="seg">' + items.map(function (it) { return '<button type="button" data-set="cur=' + it[0] + '" class="' + (S.cur === it[0] ? 'on' : '') + '">' + it[1] + '</button>'; }).join('') + '</span>';
+  }
+
+  /* ============================================================ ALT B */
+  function expTabs(on) { return tabs([L('الكل', 'All', 'הכול'), L('حسب التصنيف', 'By category', 'לפי קטגוריה'), L('الإيصالات', 'Receipts', 'קבלות'), L('المجموعات', 'Groups', 'קבוצות'), W.budget()], on); }
+  function incTabs(on) { return tabs([L('للتحصيل', 'To collect', 'לגבייה'), L('الفواتير', 'Invoices', 'חשבוניות'), W.collected(), L('للإصدار', 'To issue', 'להפקה'), L('المستندات', 'Documents', 'מסמכים'), L('الأهداف', 'Targets', 'יעדים')], on); }
+  function catRow(l, personal) {
+    var over = l.s > l.b, c = l.cur || 'ILS';
+    return '<div class="bl" style="grid-template-columns:minmax(150px,1.2fr) 110px 1.6fr 120px"><div class="n"><span>' + l.n + '</span>' + (l.acct ? ico(L('عدّله المحاسب سامر · 10 آذار', 'Changed by accountant Samer · Mar 10', 'שונה ע״י רו״ח סאמר · 10 במרץ'), true) : '') + '</div>' +
+      '<div class="r">' + money(l.s, c) + '</div>' +
+      (l.b ? '<div class="bar' + (over ? ' over' : '') + '"><i style="width:' + Math.min(100, Math.round(l.s / l.b * 100)) + '%"></i>' + (l.g === 'every' ? '<b style="inset-inline-start:' + PACE + '%"></b>' : '') + '</div><div class="r small muted">' + (over ? '<span class="bad">' + L('تجاوز ', 'Over by ', 'חריגה ') + money(l.s - l.b, c) + '</span>' : L('من ', 'of ', 'מתוך ') + money(l.b, c)) + '</div>' : '<div></div><div></div>') + '</div>';
+  }
+  var B = {
+    f1: function (st) {
+      var page = '<div class="ph1"><h4>' + W.expenses() + '</h4><span class="end"><span class="btn p sm">' + L('+ مصروف', '+ Expense', '+ הוצאה') + '</span></span></div>' + expTabs(4) + emptyGhost(st);
+      return win({ nav: 'expenses' }, page, drawer(builderTitle(), builderBody(st), builderFoot(st)));
+    },
+    f2: function (st) {
+      var personal = st === 'personal', reader = st === 'reader', multi = st === 'multi';
+      var lines = (personal ? personalLines() : bizLines()).filter(function (l) { return l.g !== 'between' && (multi || personal || !l.cur); });
+      var extra = [{ n: L('ضيافة', 'Hospitality', 'אירוח'), s: 260, b: 0 }, { n: L('صيانة', 'Repairs', 'תיקונים'), s: 450, b: 0 }];
+      var rows = '<div class="box"><div class="gh">' + L('في الموازنة', 'In the budget', 'בתקציב') + '</div>' + lines.map(function (l) { return catRow(l, personal); }).join('') +
+        '<div class="gh">' + L('بلا موازنة', 'Not in the budget', 'ללא תקציב') + '</div>' + extra.map(function (l) { return catRow(l, personal); }).join('') + '</div>';
+      var page = '<div class="ph1"><h4>' + W.expenses() + '</h4><span class="mon" style="margin-inline-start:12px"><i>‹</i>' + mon(2) + ' <bdi class="num">2027</bdi><i>›</i></span><span class="end">' + (personal ? '' : curSeg(multi)) + (reader ? '' : '<span class="btn p sm">' + L('+ مصروف', '+ Expense', '+ הוצאה') + '</span>') + '</span></div>' +
+        expTabs(1) + (reader ? '<div class="lock">' + ico(W.readOnly(), true) + W.readOnly() + '</div>' : '') + monthSummary(personal ? 'personal' : 'biz', multi) + rows +
+        (multi ? '<div style="margin-top:6px">' + rateLine() + '</div>' : '');
+      return win({ nav: 'expenses', profile: personal ? 'personal' : 'studio' }, page);
+    },
+    f3: function (st) {
+      var sl = salesLines();
+      var list = '<div class="box"><div class="gh">' + L('المبيعات المتوقعة', 'Expected sales', 'מכירות צפויות') + '</div>' + sl.map(function (l) {
+        var t = 0; for (var i = 0; i < 12; i++) t += l.m(i);
+        return '<div class="sr" style="padding:8px 14px"><span class="grow">' + l.n + '<div class="meta">' + l.k + '</div></span><span class="num small">' + money(l.m(2), l.cur) + ' · ' + mon(2) + '</span><span class="num small muted">' + money(t, l.cur) + '</span></div>';
+      }).join('') + '</div>';
+      var page = '<div class="ph1"><h4>' + W.income() + '</h4>' + yearSeg(1) + '<span class="end"><span class="btn s sm">' + L('+ مبيعات', '+ Sales', '+ מכירות') + '</span><span class="btn p sm">' + L('إصدار مستند', 'Issue a document', 'הפקת מסמך') + '</span></span></div>' +
+        incTabs(5) + yearKpis() + '<div class="cols2"><div>' + yearChart(170) + '</div><div>' + list + '</div></div>' +
+        '<div class="small muted" style="margin-top:8px">' + L('المصاريف حسب الشهر: المصاريف › الموازنة', 'Expenses by month: Expenses › Budget', 'הוצאות לפי חודש: הוצאות › תקציב') + '</div>';
+      return win({ nav: 'income' }, page, st === 'add' ? salesDrawer() : '');
+    },
+    f4: function (st) {
+      var starter = st === 'starter', stale = st === 'stale', lim = starter ? 13 : 0, cur = S.cur;
+      var v = series({ wi: S.wi, cur: cur }), base = series({ wi: {}, cur: cur });
+      var ser = anyWhatIf() ? [{ v: base, cls: 'ln3' }, { v: v, cls: 'ln2' }] : [{ v: v, cls: 'ln' }];
+      var page = '<div class="ph1"><h4>' + L('التقارير', 'Reports', 'דוחות') + '</h4><span class="end"><span class="lnk">' + W.export() + '</span></span></div>' +
+        tabs([L('الدخل والمصاريف', 'In and out', 'הכנסות והוצאות'), L('النقد القادم', 'Cash ahead', 'המזומן הצפוי')], 1) +
+        (stale ? '<div class="banner w">' + L('رصيد واحد أقدم من 30 يومًا', '1 balance older than 30 days', 'יתרה אחת ישנה מ-30 יום') + '<span class="end lnk">' + L('حسابات الدفع', 'Payment accounts', 'אמצעי תשלום') + '</span></div>' : '') +
+        '<div class="ph1">' + cashHead(v, lim || N, cur) + '<span class="end">' + curSegLive() + '</span></div>' +
+        cashChart({ series: ser, mark: v, limit: lim, cur: cur, w: 1100, h: 230 }) +
+        (starter ? '<div class="banner w"><bdi class="num">3</bdi> ' + L('أشهر · البداية', 'months · Starter', 'חודשים · Starter') + ' · Solo <bdi class="num">12</bdi><span class="end lnk">' + W.changePlan() + '</span></div>' : '') +
+        '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:8px">' + whatIfs() + includedList() +
+        '<div class="card"><div class="sec" style="margin-top:0">' + W.balances() + '</div><div class="sr"><span class="grow">' + L('بنك لئومي ‎•‎ 4821', 'Bank Leumi ‎•‎ 4821', 'בנק לאומי ‎•‎ 4821') + '</span><span class="num small">' + money(47600) + '</span></div>' +
+        '<div class="sr"><span class="grow">' + L('نقدي', 'Cash', 'מזומן') + '</span>' + (stale ? '<span class="warn">' + L('قبل 70 يومًا', '70 days ago', 'לפני 70 יום') + '</span>' : '') + '<span class="num small">' + money(1850) + '</span></div>' +
+        '<div class="sr"><span class="lnk">' + L('حسابات الدفع ›', 'Payment accounts ›', 'אמצעי תשלום ›') + '</span></div></div></div>';
+      return win({ nav: null, more: true }, page);
+    },
+    f5: function (st) {
+      var page = '<div class="ph1"><h4>' + projectTitle(st) + '</h4><span class="small muted">' + L('تعاونية زيت الجليل', 'Galilee Oil Co-op', 'אגודת שמן הגליל') + '</span><span class="end">' + (st === 'approved' ? '' : '<span class="btn p sm" data-set="f5=approve">' + W.approve() + '</span>') + '</span></div>' +
+        tabs([L('نظرة', 'Overview', 'סקירה'), W.budget(), L('المستندات', 'Documents', 'מסמכים')], 1) +
+        '<div style="max-width:880px">' + projectBody(st) + '</div>';
+      return win({ nav: 'customers' }, page, st === 'approve' ? approveDrawer() : '');
+    }
+  };
+
+  /* ============================================================ ALT C */
+  function strip(o) {
+    // o: {inn, out, cash, sug, project, sel, personal, lock}
+    var sl = salesLines(), cl = costLines();
+    var tin = [], tout = [], mx = 0;
+    for (var i = 0; i < 12; i++) {
+      tin[i] = o.personal ? 9000 : sumMonth(sl, i, 'ILS'); tout[i] = o.personal ? 10600 + (i % 2 ? 0 : 1090) : sumMonth(cl, i, 'ILS');
+      mx = Math.max(mx, tin[i], tout[i]);
+    }
+    var spentOut = [42100, 38900, 23860];
+    var cashEnd = monthLows(series({ wi: o.project ? {} : S.wi, cur: o.project ? 'base' : S.cur }));
+    var cashProj = o.project ? monthLows(series({ wi: {}, project: true })) : null;
+    var cells = '';
+    for (var j = 0; j < 12; j++) {
+      var up = '', dn = '';
+      if (o.inn) {
+        var bh = j < 3 && !o.sug ? Math.min(100, Math.round(BILLED[j] / tin[j] * 100)) : 0;
+        up = '<div class="bx' + (o.sug || j > 2 ? ' dash' : '') + '" style="height:' + Math.round(tin[j] / mx * 100) + '%"><i style="height:' + bh + '%"></i></div>';
+      }
+      if (o.out) {
+        var sp = j < 3 && !o.sug ? spentOut[j] : 0, over = sp > tout[j];
+        dn = '<div class="bx' + (o.sug || j > 2 ? ' dash' : '') + (over ? ' over' : '') + '" style="height:' + Math.round(tout[j] / mx * 100) + '%"><i style="height:' + Math.min(100, Math.round(sp / tout[j] * 100)) + '%"></i></div>';
+      }
+      var ev = '';
+      if (o.cash) { var ce = cashProj ? cashProj[j] : cashEnd[j]; ev = '<div class="ev num' + (ce < 0 ? ' neg' : '') + '" dir="ltr">' + (ce < 0 ? '−' : '') + fmt(ce / 1000) + 'k</div>'; }
+      cells += '<div class="sc' + (j === o.sel ? ' sel' : '') + (o.lock && j > 4 ? ' lockd' : '') + '"><div class="up">' + up + '</div><div class="base"></div><div class="dn">' + dn + '</div>' + ev + '<div class="ml">' + mons(j) + '</div></div>';
+    }
+    var svg = '';
+    if (o.cash || o.project) {
+      var Wd = 1000, H = 140, X = function (i) { var x = (i + 0.5) * Wd / 12; return rtl() ? Wd - x : x; };
+      var mnv = Math.min(-5000, Math.min.apply(null, cashEnd.concat(cashProj || [])) * 1.2), mxv = Math.max.apply(null, cashEnd.concat(cashProj || [])) * 1.1, Y = function (v) { return (H - (v - mnv) / (mxv - mnv) * H).toFixed(1); };
+      var line = function (arr, cls) { return '<polyline class="' + cls + '" points="' + arr.map(function (v, i) { return X(i).toFixed(1) + ',' + Y(v); }).join(' ') + '"/>'; };
+      var lo = 0; cashEnd.forEach(function (v, i) { if (v < cashEnd[lo]) lo = i; });
+      svg = '<svg class="chart stripsvg" viewBox="0 0 ' + Wd + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true"><line class="floor" x1="0" x2="' + Wd + '" y1="' + Y(0) + '" y2="' + Y(0) + '"/>' +
+        line(cashEnd, o.project ? 'ln3' : 'ln') + (cashProj ? line(cashProj, 'ln2') : '') +
+        '<circle class="lo" cx="' + X(lo) + '" cy="' + Y(cashEnd[lo]) + '" r="5"/></svg>';
+      if (cashProj) { var lp = 0; cashProj.forEach(function (v, i) { if (v < cashProj[lp]) lp = i; }); svg = svg.replace('</svg>', '<circle class="lo" cx="' + X(lp) + '" cy="' + Y(cashProj[lp]) + '" r="5"/></svg>'); }
+    }
+    return '<div class="strip">' + svg + cells + '</div>';
+  }
+  function layers(on) {
+    var l = [['out', W.expenses(), 'var(--accent)'], ['in', L('المبيعات', 'Sales', 'מכירות'), 'var(--success)'], ['cash', W.cash(), 'var(--text)'], ['proj', L('مشروع', 'Project', 'פרויקט'), 'var(--warning)']];
+    return '<div class="layers">' + l.map(function (x) { return '<span class="lay' + (on.indexOf(x[0]) >= 0 ? ' on' : '') + '"><i class="k" style="background:' + x[2] + '"></i>' + x[1] + '</span>'; }).join('') + '</div>';
+  }
+  function cHead(extra, personal) {
+    return '<div class="ph1"><h4>' + W.budget() + '</h4>' + (personal ? '' : yearSeg(1)) + '<span class="end">' + (extra || '') + '</span></div>';
+  }
+  var C = {
+    f1: function (st) {
+      var page = cHead('', false) + '<div style="margin-bottom:8px">' + layers(['out', 'in']) + '</div>' +
+        (st === 'none' ? '<div class="strip" style="height:200px;display:flex;align-items:center;justify-content:center">' + ph('still: empty year, no history', 'height:80px;width:320px') + '</div>' : strip({ inn: true, out: true, sug: true, sel: -1 })) +
+        '<div class="small muted" style="margin-top:8px;max-width:520px">' + L('مقترح · خط متقطع', 'Suggested · dashed', 'מוצע · קו מקווקו') + '</div>';
+      return win({ nav: null, more: true }, page, drawer(builderTitle(), builderBody(st), builderFoot(st), 'panel', true));
+    },
+    f2: function (st) {
+      var personal = st === 'personal', reader = st === 'reader', multi = st === 'multi';
+      var page = cHead((personal ? '' : curSeg(multi)) + (reader ? '' : '<span class="btn s sm">' + W.addLine() + '</span>'), personal) +
+        (reader ? '<div class="lock">' + ico(W.readOnly(), true) + W.readOnly() + '</div>' : '') +
+        (personal ? '' : '<div style="margin-bottom:8px">' + layers(['out']) + '</div>') +
+        strip({ out: true, sel: 2, personal: personal }) +
+        '<div class="ph1" style="margin:10px 0 6px"><span class="mon">' + mon(2) + ' <bdi class="num">2027</bdi></span></div>' +
+        '<div style="height:330px;overflow:hidden">' + monthTable(personal ? 'personal' : 'biz', multi) + '</div>';
+      return win({ nav: null, more: true, profile: personal ? 'personal' : 'studio' }, page);
+    },
+    f3: function (st) {
+      var sl = salesLines();
+      var side = '<div class="box">' + [['month', L('مبلغ شهري', 'Per month', 'סכום חודשי')], ['customer', L('لكل زبون', 'Per customer', 'לפי לקוח')], ['units', L('وحدات × سعر', 'Units × price', 'יחידות × מחיר')], ['last', L('من السنة الماضية', 'From last year', 'מהשנה שעברה')], ['new', L('زبائن جدد', 'New customers', 'לקוחות חדשים')]].map(function (k) {
+        var ls = sl.filter(function (l) { return l.kind === k[0]; });
+        return '<div class="gh">' + k[1] + '</div>' + ls.map(function (l) { var t = 0; for (var i = 0; i < 12; i++) t += l.m(i); return '<div class="sr" style="padding:6px 14px"><span class="grow">' + l.n + '</span><span class="num small">' + money(t, l.cur) + '</span></div>'; }).join('');
+      }).join('') + '</div>';
+      var page = cHead('<span class="btn s sm">' + L('+ مبيعات', '+ Sales', '+ מכירות') + '</span>') + yearKpis() + '<div style="margin-bottom:8px">' + layers(['in']) + '</div>' +
+        '<div style="display:grid;grid-template-columns:1fr 330px;gap:12px"><div>' + strip({ inn: true, sel: 2 }) + '<div class="small muted" style="margin-top:6px">' + W.target() + ' · ' + L('متقطع', 'dashed', 'מקווקו') + ' &nbsp; ' + W.billed() + ' · ' + L('ممتلئ', 'filled', 'מלא') + '</div></div>' + side + '</div>';
+      return win({ nav: null, more: true }, page, st === 'add' ? salesDrawer() : '');
+    },
+    f4: function (st) {
+      var starter = st === 'starter', stale = st === 'stale';
+      var v = series({ wi: S.wi, cur: S.cur });
+      var wiChips = '<div class="layers" style="margin-bottom:8px"><span class="small muted">' + W.whatif() + '</span>' +
+        [['late', L('الزبائن يدفعون متأخرين 30 يومًا', 'Customers pay 30 days late', 'לקוחות משלמים באיחור של 30 יום')], ['sales', L('المبيعات −10٪', 'Sales −10%', 'מכירות −10%')], ['cost', L('المصاريف +10٪', 'Expenses +10%', 'הוצאות +10%')], ['buy', L('شراء كبير', 'Big purchase', 'רכישה גדולה')], ['quotes', L('عروض الأسعار', 'Quotes', 'הצעות מחיר')]].map(function (w) {
+          return '<span class="lay' + (S.wi[w[0]] ? ' on' : '') + '" data-wi="' + w[0] + '" style="cursor:pointer">' + w[1] + '</span>';
+        }).join('') + (anyWhatIf() ? '<span class="lnk" data-set="f4=base">' + W.reset() + '</span>' : '') + '</div>';
+      var page = cHead(curSegLive() + '<span class="lnk">' + W.export() + '</span>') + '<div style="margin-bottom:8px">' + layers(['cash']) + '</div>' +
+        (stale ? '<div class="banner w">' + L('رصيد واحد أقدم من 30 يومًا', '1 balance older than 30 days', 'יתרה אחת ישנה מ-30 יום') + '<span class="end lnk">' + L('نقدي', 'Cash', 'מזומן') + '</span></div>' : '') +
+        cashHead(v, starter ? 13 : N, S.cur) + wiChips +
+        '<div style="display:grid;grid-template-columns:1fr 330px;gap:12px"><div>' + strip({ cash: true, sel: 5, lock: starter }) +
+        '<div class="small muted" style="margin-top:6px">' + L('أدنى رصيد في كل شهر', 'Lowest balance in each month', 'היתרה הנמוכה בכל חודש') + '</div>' + (starter ? '<div class="banner w" style="margin-top:6px"><bdi class="num">3</bdi> ' + L('أشهر · البداية', 'months · Starter', 'חודשים · Starter') + ' · Solo <bdi class="num">12</bdi><span class="end lnk">' + W.changePlan() + '</span></div>' : '') +
+        '<div class="card" style="margin-top:10px"><div class="sec" style="margin-top:0">' + mon(5) + ' · ' + L('أيام', 'Days', 'ימים') + '</div>' +
+        '<div class="sr"><span class="grow">' + dt(9, 5) + ' · ' + L('الرواتب', 'Payroll', 'שכר') + '</span><span class="num small">' + money(-14500) + '</span></div>' +
+        '<div class="sr"><span class="grow">' + dt(13, 5) + ' · ' + L('فاتورة مورّد: Mac Studio', 'Supplier bill: Mac Studio', 'חשבונית ספק: Mac Studio') + '</span><span class="num small">' + money(-18000) + '</span></div>' +
+        '<div class="sr"><span class="grow">' + dt(15, 5) + ' · ' + L('شيك مؤجّل من مطعم الديوان', 'Post-dated cheque, Al-Diwan', 'שיק דחוי, אל-דיואן') + '</span><span class="num small">' + money(3500) + '</span></div></div>' +
+        '</div><div style="display:flex;flex-direction:column;gap:10px">' + (stale ? balancesList(true) : includedList()) + (stale ? '' : balancesList(false)) + '</div></div>';
+      return win({ nav: null, more: true }, page);
+    },
+    f5: function (st) {
+      var approved = st === 'approved';
+      var page = cHead('') + '<div style="margin-bottom:8px">' + layers(approved ? ['cash'] : ['cash', 'proj']) + '</div>' +
+        (approved ? '' : '<div class="small" style="margin-bottom:6px"><span class="neu">' + W.study() + '</span> ' + L('هوية تعاونية زيت الجليل', 'Galilee Oil Co-op identity', 'מיתוג אגודת שמן הגליל') + ' · ' + L('مع هذا المشروع: خط متقطع', 'With this project: dashed', 'עם הפרויקט: מקווקו') + '</div>') +
+        strip({ cash: true, project: !approved, sel: 5 }) +
+        '<div class="card" style="margin-top:12px"><div class="ph1"><h4 style="font-size:17px">' + projectTitle(st) + '</h4><span class="end">' + (approved ? '<span class="lnk">' + W.export() + '</span>' : '<span class="lnk">' + L('اقتراح عرض سعر', 'Draft a quote', 'טיוטת הצעת מחיר') + '</span><span class="btn p sm" data-set="f5=approve">' + W.approve() + '</span>') + '</span></div>' +
+        projectBody(st).replace(/<div class="card" style="margin-top:10px">[\s\S]*$/, '') + '</div>';
+      return win({ nav: null, more: true }, page, st === 'approve' ? approveDrawer() : '');
+    }
+  };
+
+  /* ================================================== document & frames */
+  var ALTS = { A: A, B: B, C: C };
+  function altInfo() {
+    var cards = [
+      ['A', L('A · مكان واحد', 'A · One place', 'A · מקום אחד'),
+        L('الموازنة صفحة واحدة تحت ✦ المزيد للبناء والتعديل؛ بعد الاعتماد تظهر لمحات للقراءة فقط في المصاريف والدخل والمشروع.', 'Budget is one page under ✦ More for building and editing; once approved, read-only glimpses show on Expenses, Income and the project.', 'התקציב הוא עמוד אחד תחת ✦ עוד לבנייה ועריכה; אחרי אישור מופיעות הצצות לקריאה בלבד בהוצאות, בהכנסות ובפרויקט.'),
+        L('بيت واحد للموازنة، مرتّب، سهل للمحاسب والتصدير.', 'One home for the plan, organised, easy for accountants and export.', 'בית אחד לתקציב, מסודר, נוח לרו״ח ולייצוא.'),
+        L('مكان إضافي، ولا ترى الموازنة وأنت تسجّل مصروفًا.', 'One more place; the budget isn’t in view while logging an expense.', 'מקום נוסף; התקציב לא נראה בזמן רישום הוצאה.'),
+        'Xero Budget Manager, Rivhit, Float'],
+      ['B', L('B · داخل الصفحات', 'B · Woven in', 'B · בתוך העמודים'),
+        L('لا مكان جديد: كل منظر يعيش حيث ماله أصلًا.', 'No new place: each view lives where its money already is.', 'אין מקום חדש: כל תצוגה חיה איפה שהכסף שלה כבר נמצא.'),
+        L('تراها وأنت تعمل: الموازنة بجانب المصاريف، والأهداف بجانب الفواتير.', 'Seen while working: budget beside spending, targets beside invoices.', 'נראה תוך כדי עבודה: תקציב ליד ההוצאות, יעדים ליד החשבוניות.'),
+        L('الخطة بلا بيت واحد، أربعة مداخل، تبويبات الدخل تصبح 6.', 'The plan has no single home, four entry points, Income gets 6 tabs.', 'לתוכנית אין בית אחד, ארבע כניסות, להכנסות 6 לשוניות.'),
+        'Monarch, Copilot, QuickBooks'],
+      ['C', L('C · الزمن أولًا', 'C · Money ahead', 'C · הכסף קדימה'),
+        L('خط زمني واحد لـ 12 شهرًا؛ الموازنة والأهداف والنقد والمشاريع طبقات عليه.', 'One 12-month timeline; budget, targets, cash and projects are layers on it.', 'ציר זמן אחד של 12 חודשים; תקציב, יעדים, מזומן ופרויקטים הם שכבות עליו.'),
+        L('ترى كيف تترابط السنة: بيع آذار يصبح نقدًا في أيار.', 'Shows how the year connects: a March sale lands as cash in May.', 'מראה איך השנה מתחברת: מכירה במרץ נכנסת כמזומן במאי.'),
+        L('مزدحم، يحتاج قراءة الرسوم، صعب مع عدة عملات وللشخصي.', 'Dense, needs chart reading, hard with several currencies and for Personal.', 'צפוף, דורש קריאת גרפים, קשה עם כמה מטבעות ולאישי.'),
+        'Float, RiseUp, Pulse']
+    ];
+    return '<div class="alts">' + cards.map(function (c) {
+      return '<button type="button" class="alt' + (S.alt === c[0] ? ' on' : '') + '" data-set="alt=' + c[0] + '"><h2>' + c[1] + (c[0] === 'A' ? ' <span class="rec">' + L('اختيار باسل · 19 كانون الأول', 'Basel’s pick · Dec 19', 'הבחירה של באסל · 19 בדצמבר') + '</span>' : '') + '</h2>' +
+        '<p>' + c[2] + '</p><p><b>' + L('الأفضل في: ', 'Best at: ', 'הכי טוב ב: ') + '</b>' + c[3] + '</p><p><b>' + L('الكلفة: ', 'Costs: ', 'מחיר: ') + '</b>' + c[4] + '</p><p><b>' + L('يتعلّم من: ', 'Learns from: ', 'לומד מ: ') + '</b>' + c[5] + '</p></button>';
+    }).join('') + '</div>';
+  }
+  var FRAMES = [
+    { id: 'f1', t: function () { return L('1 · البداية: بناء الموازنة', '1 · First run: building the budget', '1 · פעם ראשונה: בניית התקציב'); },
+      states: function () { return [['rich', L('سجل 12 شهرًا', '12 months of history', 'היסטוריה של 12 חודשים')], ['thin', L('سجل قليل', 'Thin history', 'היסטוריה דלה')], ['none', L('بلا سجل', 'No history', 'ללא היסטוריה')], ['starter', L('البداية عند الحد', 'Starter at the cap', 'Starter במכסה')]]; },
+      note: function () { return L('19 كانون الأول 2026 · موازنة 2027. الاقتراحات من السجل، والأسئلة تملأ الفراغ.', 'Dec 19, 2026 · building 2027. Suggestions come from history; question sets fill the gaps.', '19 בדצמבר 2026 · תקציב 2027. הצעות מההיסטוריה, השאלות ממלאות פערים.'); },
+      entry: function () { return { A: [L('✦ المزيد › الموازنة', '✦ More › Budget', '✦ עוד › תקציב'), L('لحظة (Moment) › التدفق النقدي', 'Moment › Cash flow', 'רגע (Moment) › תזרים'), L('الملخص الشهري › الشهر', 'Monthly summary mail › Month', 'סיכום חודשי › חודש')], B: [L('المصاريف › الموازنة', 'Expenses › Budget', 'הוצאות › תקציב'), L('الدخل › الأهداف', 'Income › Targets', 'הכנסות › יעדים'), L('التقارير › النقد القادم', 'Reports › Cash ahead', 'דוחות › המזומן הצפוי'), L('إعدادات الملف › الموازنة', 'Profile settings › Budget', 'הגדרות פרופיל › תקציב')], C: [L('✦ المزيد › الموازنة', '✦ More › Budget', '✦ עוד › תקציב'), L('لحظة (Moment) › الشهر على الخط', 'Moment › the month on the strip', 'רגע (Moment) › החודש על הציר')] }; } },
+    { id: 'fd', aOnly: true, t: function () { return L('1ب · مسودة ثم اعتماد', '1b · Draft, then Approved', '1ב · טיוטה ואז אישור'); },
+      states: function () { return [['own', L('مسودة المالك', 'Owner’s draft', 'טיוטת הבעלים')], ['acct', L('مسودة أعدّها المحاسب', 'Draft by the accountant', 'טיוטה שהכין רו״ח')], ['approved', W.approved()], ['edit', L('تعديل بعد الاعتماد', 'Editing after approval', 'עריכה אחרי אישור')]]; },
+      note: function () { return L('المسودة تظهر في الموازنة فقط. «معتمد» يجعلها موازنة الملف. التعديل بعد الاعتماد يُطبَّق من الشهر الحالي.', 'A draft shows only in Budget. Approve makes it the profile’s budget. Edits after approval apply from the current month.', 'טיוטה מופיעה רק בתקציב. אישור הופך אותה לתקציב הפרופיל. עריכה אחרי אישור חלה מהחודש הנוכחי.'); } },
+    { id: 'f2', t: function () { return L('2 · الموازنة الشهرية مقابل الفعلي', '2 · Monthly budget vs actual', '2 · תקציב חודשי מול ביצוע'); },
+      states: function () { return [['biz', L('عمل', 'Business', 'עסק')], ['multi', L('عدة عملات', 'Several currencies', 'כמה מטבעות')], ['personal', L('ملف شخصي', 'Personal profile', 'פרופיל אישי')], ['reader', L('محاسب للقراءة', 'Accountant, read only', 'רו״ח, קריאה בלבד')]]; },
+      note: function () { return L('14 آذار 2027. الخط الرفيع = أين يجب أن تكون اليوم.', 'Mar 14, 2027. The thin tick = where you’d be today at an even pace.', '14 במרץ 2027. הקו הדק = איפה היית היום בקצב אחיד.'); } },
+    { id: 'f3', t: function () { return L('3 · السنة: الأهداف والمبيعات بخمس طرق', '3 · Year: targets and the five sales inputs', '3 · שנה: יעדים וחמש דרכי הזנת מכירות'); },
+      states: function () { return [['plan', L('الهدف مقابل المفوتَر', 'Target vs billed', 'יעד מול חויב')], ['add', L('إضافة مبيعات', 'Add sales', 'הוספת מכירות')]]; },
+      note: function () { return L('في «إضافة مبيعات» اضغط الطرق الخمس.', 'In “Add sales”, tap the five ways.', 'ב„הוספת מכירות” לחצו על חמש הדרכים.'); } },
+    { id: 'f4', t: function () { return L('4 · التدفق النقدي: 12 شهرًا قادمة', '4 · Cash flow: the next 12 months', '4 · תזרים מזומנים: 12 החודשים הבאים'); },
+      states: function () { return [['base', L('عادي', 'Normal', 'רגיל')], ['whatif', L('ماذا لو', 'What if', 'מה אם')], ['stale', L('رصيد قديم', 'Stale balance', 'יתרה ישנה')], ['starter', L('البداية: 3 أشهر', 'Starter: 3 months', 'Starter: 3 חודשים')]]; },
+      note: function () { return L('مفاتيح «ماذا لو» وأزرار العملة تعمل. لا شيء يُحفظ.', 'The what-if switches and currency buttons work. Nothing is saved.', 'מתגי „מה אם” וכפתורי המטבע עובדים. שום דבר לא נשמר.'); } },
+    { id: 'f5', t: function () { return L('5 · موازنة مشروع: دراسة ثم اعتماد', '5 · Project budget: Study, then Approved', '5 · תקציב פרויקט: בחינה ואז אישור'); },
+      states: function () { return [['study', W.study()], ['approve', W.approve()], ['approved', W.approved()]]; },
+      note: function () { return L('بعد المشاريع (MUT-1462). في الدراسة: معاينة داخل الملف فقط.', 'After Projects (MUT-1462). In Study it previews inside the profile only.', 'אחרי פרויקטים (MUT-1462). בבחינה: תצוגה מקדימה בתוך הפרופיל בלבד.'); } },
+    { id: 'g1', aOnly: true, t: function () { return L('6 · لمحة: المصاريف (MUT-1513)', '6 · Glimpse: Expenses (MUT-1513)', '6 · הצצה: הוצאות (MUT-1513)'); },
+      states: function () { return [['biz', L('عمل', 'Business', 'עסק')], ['personal', L('ملف شخصي', 'Personal profile', 'פרופיל אישי')]]; },
+      note: function () { return L('للقراءة فقط، من موازنة معتمدة، فقط للتصنيفات التي لها بند. رقم هادئ، والأحمر عند التجاوز فقط. الرابط الوحيد: الموازنة ›', 'Read only, from an approved budget, only on categories with a line. A quiet figure; red only when over. One link: Budget ›', 'לקריאה בלבד, מתקציב מאושר, רק בקטגוריות עם סעיף. מספר שקט; אדום רק בחריגה. קישור אחד: תקציב ›'); } },
+    { id: 'g2', aOnly: true, t: function () { return L('7 · لمحة: الدخل والزبون (MUT-2293)', '7 · Glimpse: Income and customer (MUT-2293)', '7 · הצצה: הכנסות ולקוח (MUT-2293)'); },
+      states: function () { return [['invoices', L('الدخل › الفواتير', 'Income › Invoices', 'הכנסות › חשבוניות')], ['customer', L('صفحة زبون', 'Customer page', 'עמוד לקוח')]]; },
+      note: function () { return L('سطر واحد فوق القائمة: هدف الشهر. صفحة الزبون: فقط إذا كان له بند في الموازنة.', 'One line above the list: the month’s target. Customer page: only when the customer has a line.', 'שורה אחת מעל הרשימה: יעד החודש. עמוד לקוח: רק אם יש לו סעיף.'); } },
+    { id: 'g3', aOnly: true, t: function () { return L('8 · لمحة: صفحة المشروع (MUT-2294)', '8 · Glimpse: project page (MUT-2294)', '8 · הצצה: עמוד הפרויקט (MUT-2294)'); },
+      states: function () { return [['approved', W.approved()], ['study', W.study()]]; },
+      note: function () { return L('مشروع معتمد فقط. الدراسة لا تظهر هنا؛ تبقى في الموازنة › المشاريع.', 'Approved projects only. A Study never shows here; it stays in Budget › Projects.', 'פרויקט מאושר בלבד. בחינה לא מופיעה כאן; היא נשארת בתקציב › פרויקטים.'); } }
+  ];
+  function frameNotes(alt, id) {
+    var n = {
+      A: { f1: L('الصفحة فارغة خلف الدرج؛ لا شبكة فارغة.', 'The page waits behind the drawer; never a blank grid.', 'העמוד מחכה מאחורי המגירה; אף פעם לא טבלה ריקה.'),
+        f2: L('تبويب الشهر. الشخصي: الشهر فقط، بلا تبويبات.', 'Month tab. Personal: month only, no tabs.', 'לשונית חודש. אישי: חודש בלבד, בלי לשוניות.'),
+        f3: L('تبويب السنة: الرسم ثم الشبكة.', 'Year tab: chart, then grid.', 'לשונית שנה: גרף ואז טבלה.'),
+        f4: L('تبويب التدفق: الرسم في الوسط، ماذا لو والمحسوب والأرصدة في العمود.', 'Cash tab: chart in the middle; what-ifs, included and balances in the column.', 'לשונית תזרים: הגרף במרכז; מה אם, מה נכלל ויתרות בעמודה.'),
+        f5: L('تبويب المشاريع: قائمة، والمشروع في لوح المستند.', 'Projects tab: a list; the project opens in the document panel.', 'לשונית פרויקטים: רשימה; הפרויקט נפתח בלוח המסמך.'), fd: '', g1: '', g2: '', g3: '' },
+      B: { f1: L('تبدأ من تبويب الموازنة في المصاريف.', 'Starts from Expenses › Budget.', 'מתחיל בהוצאות › תקציב.'),
+        f2: L('صفحة المصاريف نفسها، والموازنة شريط في كل صف.', 'The Expenses page itself; the budget is a bar on each row.', 'עמוד ההוצאות עצמו; התקציב הוא פס בכל שורה.'),
+        f3: L('الأهداف تبويب سادس في الدخل. المصاريف حسب الشهر في المصاريف.', 'Targets are a sixth Income tab. Monthly costs stay in Expenses.', 'יעדים הם לשונית שישית בהכנסות. הוצאות חודשיות נשארות בהוצאות.'),
+        f4: L('التقارير › النقد القادم. الأرصدة في إعدادات الملف › حسابات الدفع.', 'Reports › Cash ahead. Balances live in profile settings › Payment accounts.', 'דוחות › המזומן הצפוי. יתרות בהגדרות הפרופיל › אמצעי תשלום.'),
+        f5: L('تبويب الموازنة في صفحة المشروع.', 'A Budget tab on the project’s own page.', 'לשונית תקציב בעמוד הפרויקט.') },
+      C: { f1: L('اللوح جانبي بلا تعتيم: كل اختيار يعيد رسم الخط الزمني فورًا.', 'Side panel, no scrim: each choice redraws the timeline at once.', 'לוח צדדי בלי האפלה: כל בחירה מציירת מחדש את ציר הזמן.'),
+        f2: L('اختر شهرًا على الخط لترى بنوده تحته.', 'Pick a month on the strip to see its lines below.', 'בחרו חודש על הציר כדי לראות את הסעיפים שלו.'),
+        f3: L('طبقة المبيعات: الهدف متقطع، المفوتَر ممتلئ.', 'Sales layer: target dashed, billed filled.', 'שכבת מכירות: יעד מקווקו, חויב מלא.'),
+        f4: L('طبقة النقد: رصيد آخر كل شهر، وأيام الشهر المختار تحته.', 'Cash layer: each month’s closing balance; the picked month’s days below.', 'שכבת מזומן: יתרת סוף כל חודש; ימי החודש הנבחר מתחת.'),
+        f5: L('المشروع طبقة: خطه المتقطع فوق النقد.', 'The project is a layer: its dashed line over cash.', 'הפרויקט הוא שכבה: הקו המקווקו שלו מעל המזומן.') }
+    };
+    return n[alt][id] || '';
+  }
+  function controls() {
+    var g = function (label, key, items) {
+      return '<span class="grp">' + label + '<span class="seg">' + items.map(function (it) {
+        return '<button type="button" data-set="' + key + '=' + it[0] + '" class="' + (S[key] === it[0] ? 'on' : '') + '">' + it[1] + '</button>';
+      }).join('') + '</span></span>';
+    };
+    return '<div class="ctrl">' + g(L('البديل', 'Alternative', 'חלופה'), 'alt', [['A', 'A'], ['B', 'B'], ['C', 'C']]) +
+      g(L('اللغة', 'Language', 'שפה'), 'lang', [['ar', 'عربي'], ['en', 'English'], ['he', 'עברית']]) +
+      g(L('المظهر', 'Theme', 'מראה'), 'theme', [['', L('تلقائي', 'Auto', 'אוטומטי')], ['light', L('فاتح', 'Light', 'בהיר')], ['dark', L('داكن', 'Dark', 'כהה')]]) + '</div>';
+  }
+  function render() {
+    var root = document.documentElement;
+    root.lang = S.lang; root.dir = rtl() ? 'rtl' : 'ltr';
+    if (S.theme) root.setAttribute('data-theme', S.theme); else root.removeAttribute('data-theme');
+    var h = '<h1>MUT-1513 · ' + W.budget() + ' · ' + L('ثلاثة بدائل', 'three alternatives', 'שלוש חלופות') + '</h1>' +
+      '<p class="sub">' + L('البوابة على سطح المكتب فقط (الهاتف في MUT-2296). استوديو رنا للتصميم، الناصرة: شيكل ودولار.', 'Desktop portal only (phone is MUT-2296). Rana Studio, a design studio in Nazareth, ILS and USD.', 'פורטל דסקטופ בלבד (הטלפון ב-MUT-2296). סטודיו ראנה לעיצוב, נצרת: ש״ח ודולר.') + '</p>' +
+      '<div class="legend"><span><b>' + L('مسودة', 'DRAFT', 'טיוטה') + '</b> ' + L('كل النصوص بانتظار arabic-copy-pass', 'all copy waits for arabic-copy-pass', 'כל הטקסטים ממתינים ל-arabic-copy-pass') + '</span>' +
+      '<span>' + L('«الموازنة» بانتظار باسل', '“الموازنة” for budget is pending Basel', '„الموازنة” לתקציב ממתין לבאסל') + '</span>' +
+      '<span>' + L('المربع المتقطع = أيقونة من مجموعتنا', 'dashed square = an icon from our set', 'ריבוע מקווקו = אייקון מהסט שלנו') + '</span><span>[D? …] = Claude Design</span></div>' +
+      controls() + altInfo();
+    var alt = ALTS[S.alt];
+    FRAMES.forEach(function (f) {
+      var st = S[f.id];
+      var states = f.states();
+      if (!states.some(function (s) { return s[0] === st; })) { st = states[0][0]; S[f.id] = st; }
+      h += '<section class="frame" id="frame-' + f.id + '"><h3>' + f.t() + '</h3><p class="fnote">' + f.note() + ' ' + frameNotes(S.alt, f.id) + '</p>' +
+        (f.entry ? '<div class="entry">' + f.entry()[S.alt].map(function (e) { return '<span>' + e + '</span>'; }).join('') + '</div>' : '') +
+        '<div class="states">' + L('الحالة', 'State', 'מצב') + ' <span class="seg">' + states.map(function (s) { return '<button type="button" data-set="' + f.id + '=' + s[0] + '" class="' + (st === s[0] ? 'on' : '') + '">' + s[1] + '</button>'; }).join('') + '</span></div>' +
+        (alt[f.id] ? alt[f.id](st) : '<div class="card muted small">' + L('هذا الإطار جزء من تحسين A بعد اختيار باسل.', 'This frame is part of refining A after Basel’s pick.', 'המסגרת הזו היא חלק מליטוש A אחרי הבחירה של באסל.') + '</div>') + '</section>';
+    });
+    document.getElementById('app').innerHTML = h;
+  }
+
+  /* --------------------------------------------------------------- events */
+  document.addEventListener('click', function (ev) {
+    var t = ev.target;
+    var wiEl = t && t.closest ? t.closest('[data-wi]') : null;
+    if (wiEl) {
+      var k = wiEl.getAttribute('data-wi');
+      S.wi[k] = !S.wi[k];
+      S.f4 = anyWhatIf() ? 'whatif' : 'base';
+      save(); render(); return;
+    }
+    var el = t && t.closest ? t.closest('[data-set]') : null;
+    if (!el) return;
+    var kv = el.getAttribute('data-set').split('=');
+    S[kv[0]] = kv[1];
+    if (kv[0] === 'f4') { S.wi = { late: kv[1] === 'whatif', sales: false, cost: false, buy: false, quotes: false }; }
+    save(); render();
+  });
+
+  if (S.f4 === 'whatif' && !anyWhatIf()) S.wi.late = true;
+  render();
+})();
+</script>
+</body>
+</html>

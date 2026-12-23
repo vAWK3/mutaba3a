@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 352" width="1280" height="352" role="img" aria-label="Budget page header, approve at 420 ms">
+<rect width="1280" height="352" fill="#FCF6ED"/>
+<text x="32" y="58" font-family="'IBM Plex Sans Arabic','Noto Sans Arabic',system-ui,sans-serif" font-size="30" font-weight="700" fill="#392F4B" text-anchor="start">Budget</text>
+<rect x="168" y="30" width="92" height="36" rx="10" fill="#FFFCF7" stroke="#E6E2ED" stroke-width="1"/>
+<text x="184" y="54" font-family="'IBM Plex Sans Arabic','Noto Sans Arabic',system-ui,sans-serif" font-size="16" font-weight="600" fill="#392F4B" text-anchor="start">2027</text>
+<path d="M244 46l4 4 4-4" fill="none" stroke="#564E68" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(294 34) scale(1.17)" opacity="0.87" fill="none" stroke="#00513E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" stroke-dasharray="56.55" stroke-dashoffset="0"/><path d="M8 12l3 3 5-6" stroke-dasharray="12.05" stroke-dashoffset="0"/></g>
+<text x="1185.76" y="54" font-family="'IBM Plex Sans Arabic','Noto Sans Arabic',system-ui,sans-serif" font-size="16" font-weight="600" fill="#795DBA" text-anchor="start">Export</text>
+<rect x="32" y="104" width="1216" height="176" rx="18" fill="#FFFCF7" stroke="#E6E2ED" stroke-width="1"/>
+<rect x="56" y="122" width="90" height="8" rx="4" fill="#E6E2ED"/>
+<rect x="316" y="122" width="60" height="8" rx="4" fill="#E6E2ED"/>
+<rect x="496" y="122" width="60" height="8" rx="4" fill="#E6E2ED"/>
+<rect x="676" y="122" width="60" height="8" rx="4" fill="#E6E2ED"/>
+<rect x="56" y="152" width="140" height="10" rx="5" fill="#564E68" opacity="0.55"/>
+<rect x="316" y="152" width="64" height="10" rx="5" fill="#E6E2ED"/>
+<rect x="496" y="152" width="76" height="10" rx="5" fill="#E6E2ED"/>
+<rect x="676" y="152" width="52" height="10" rx="5" fill="#E6E2ED"/>
+<rect x="32" y="138" width="1216" height="1" rx="0" fill="#E6E2ED"/>
+<rect x="56" y="192" width="110" height="10" rx="5" fill="#564E68" opacity="0.55"/>
+<rect x="316" y="192" width="76" height="10" rx="5" fill="#E6E2ED"/>
+<rect x="496" y="192" width="52" height="10" rx="5" fill="#E6E2ED"/>
+<rect x="676" y="192" width="64" height="10" rx="5" fill="#E6E2ED"/>
+<rect x="32" y="178" width="1216" height="1" rx="0" fill="#E6E2ED"/>
+<rect x="56" y="232" width="170" height="10" rx="5" fill="#564E68" opacity="0.55"/>
+<rect x="316" y="232" width="52" height="10" rx="5" fill="#E6E2ED"/>
+<rect x="496" y="232" width="64" height="10" rx="5" fill="#E6E2ED"/>
+<rect x="676" y="232" width="76" height="10" rx="5" fill="#E6E2ED"/>
+<rect x="32" y="218" width="1216" height="1" rx="0" fill="#E6E2ED"/>
+<g opacity="1">
+<rect x="32" y="292.3" width="420" height="48" rx="16" fill="#392F4B"/>
+<text x="56" y="322.3" font-family="'IBM Plex Sans Arabic','Noto Sans Arabic',system-ui,sans-serif" font-size="15" font-weight="500" fill="#FCF6ED" text-anchor="start">Budget 2027 approved</text>
+<rect x="364" y="300.3" width="64" height="32" rx="16" fill="#E0D7FF"/>
+<text x="396" y="321.3" font-family="'IBM Plex Sans Arabic','Noto Sans Arabic',system-ui,sans-serif" font-size="14" font-weight="600" fill="#392F4B" text-anchor="middle">Undo</text>
+</g>
+</svg>
