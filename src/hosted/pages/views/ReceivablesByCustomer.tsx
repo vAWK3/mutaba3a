@@ -17,7 +17,7 @@ import { DecimalAmount } from '../../format/DecimalAmount';
 export function ReceivablesByCustomer({ profile, items, names, canRemind }: { profile: HostedProfile; items: readonly Receivable[]; names: ReadonlyMap<string, string>; canRemind: boolean }) {
   const { t } = useLanguage();
   const tp = useTp();
-  const rows = useMemo(() => groupOwed(items, names), [items, names]);
+  const rows = useMemo(() => groupOwed(items, names, t('hosted.common.walkInCustomer')), [items, names, t]);
   const columns = useMemo<Column<OwedGroup>[]>(
     () => [
       { key: 'client', phone: 'title', header: t('hosted.receivables.columns.client'), cell: (g) => <Link to={`/p/${profile.id}/clients/${g.customerId}` as never}>{g.client}</Link> },

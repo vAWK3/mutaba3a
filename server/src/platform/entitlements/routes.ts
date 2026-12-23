@@ -25,7 +25,7 @@ const Response = z
   .object({
     profileId: z.string().uuid(),
     entitlements: z.array(z.object({ key: z.string(), granted: z.boolean() })),
-    version: z.number().int().optional().openapi({ description: 'MUT-1751: as GET /v1/entitlements answers it, with `nextChangeAt` and `items`. Absent while ENTITLEMENTS_API is off. Since 1.535.0-mut1751.' }),
+    version: z.number().int().optional().openapi({ description: 'MUT-1751: as GET /v1/entitlements answers it, with `nextChangeAt` and `items`. Absent while ENTITLEMENTS_API is off. Since 1.536.0-mut1751.' }),
     nextChangeAt: z.string().datetime().nullable().optional(),
     items: z.array(EntitlementItemSchema).optional(),
   })

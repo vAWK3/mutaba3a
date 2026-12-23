@@ -1,3 +1,4 @@
+import { isWalkInSalesCustomer } from '../customers/walk-in.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import { spendCreditsBetween, withSpendCredits } from '../summaries/spend-credits.js';
 import { invoiceSplitOf, serializeInvoiceSplit } from '../income/invoice-split.js';
@@ -92,7 +93,7 @@ export function summaryRoutes(store: LedgerStore, fxRates: CachedFxRates | null 
         const props = proposals.filter((p) => p.currency === currency);
         // A session's clientless "Received" capture (MUT-65) has no customer to key a row by; it still counts in this
         // block's own totals above (`total`/`u`, computed over every receivable/payment regardless of customer).
-        const byCustomer = new Set([...recs.map((r) => r.customerId), ...pays.map((p) => p.customerId), ...props.map((p) => p.customerId)].filter((id): id is string => id !== null));
+        const byCustomer = new Set([...recs.map((r) => r.customerId), ...pays.map((p) => p.customerId), ...props.map((p) => p.customerId)].filter((id): id is string => id !== null && !isWalkInSalesCustomer(organization.id, id)));
         const fmt = (m: bigint) => formatMoney({ minor: m, currency: currency as Currency });
         const rows = [...byCustomer].sort().map((customerId) => {
           const ownRecs = recs.filter((r) => r.customerId === customerId);

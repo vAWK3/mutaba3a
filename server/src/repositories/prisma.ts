@@ -1,3 +1,4 @@
+import { isWalkInSalesCustomer, walkInSalesCustomer, walkInSalesCustomerIdOf } from '../customers/walk-in.js';
 import type { CollectionPushLogRepository } from '../collections/push.js';
 import type { HomeDismissalRepository } from '../home/dismissals.js';
 import { PAYING_SUBSCRIPTION_STATUSES, sanitizeSiteAcquisition } from '../analytics/site-acquisition.js';
@@ -4962,10 +4963,10 @@ export class PrismaLedgerStore implements LedgerStore {
 
   readonly customers: CustomerRepository = {
     create: (input, at, reference) => translate(() => this.prisma.$transaction((tx) => createCustomerTx(tx, input, at, reference))),
-    getById: (organizationId, id) => this.prisma.customer.findFirst({ where: { id, organizationId } }),
+    getById: (organizationId, id) => (isWalkInSalesCustomer(organizationId, id) ? Promise.resolve(null) : this.prisma.customer.findFirst({ where: { id, organizationId } })),
     findByTaxId: (organizationId, taxId) => this.prisma.customer.findFirst({ where: { organizationId, taxId, status: 'ACTIVE' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
-    findByName: (organizationId, name) => this.prisma.customer.findFirst({ where: { organizationId, name, status: 'ACTIVE' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
-    listRecent: (organizationId, limit) => this.prisma.customer.findMany({ where: { organizationId, status: 'ACTIVE' }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit }),
+    findByName: (organizationId, name) => this.prisma.customer.findFirst({ where: { organizationId, name, status: 'ACTIVE', id: { not: walkInSalesCustomerIdOf(organizationId) } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
+    listRecent: (organizationId, limit) => this.prisma.customer.findMany({ where: { organizationId, status: 'ACTIVE', id: { not: walkInSalesCustomerIdOf(organizationId) } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit }),
     collectionLevelOf: async (organizationId, id) => (await this.prisma.customer.findFirst({ where: { id, organizationId }, select: { collectionLevel: true } }))?.collectionLevel ?? null,
     // Raw, so Prisma's @updatedAt handling leaves the customer's own `updatedAt` alone.
     setCollectionLevel: async (organizationId, id, level) => (await this.prisma.$executeRaw`UPDATE "customers" SET "collectionLevel" = ${level} WHERE "id" = ${id}::uuid AND "organizationId" = ${organizationId}::uuid`) === 1,
@@ -4977,7 +4978,8 @@ export class PrismaLedgerStore implements LedgerStore {
           organizationId,
           ...(filter.status ? { status: filter.status } : {}),
           ...(filter.q ? { name: { contains: filter.q, mode: 'insensitive' as const } } : {}),
-          ...(ids ? { id: { in: ids } } : {}),
+          // MUT-1177: the hidden walk-in client is in no list. Under AND, so neither filter replaces the other or the cursor's OR.
+          AND: [{ id: { not: walkInSalesCustomerIdOf(organizationId) } }, ...(ids ? [{ id: { in: ids } }] : [])],
           ...cursorWhere(page),
         },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -4998,12 +5000,14 @@ export class PrismaLedgerStore implements LedgerStore {
       if (patch.documentsPreference !== undefined) data.documentsPreference = patch.documentsPreference;
       if (patch.kind !== undefined) data.kind = patch.kind;
       if (patch.contactName !== undefined) data.contactName = patch.contactName;
+      if (isWalkInSalesCustomer(organizationId, id)) return { kind: 'not_found' };
       const { count } = await this.prisma.customer.updateMany({ where: { id, organizationId, version: expectedVersion }, data });
       const record = await this.prisma.customer.findFirst({ where: { id, organizationId } });
       if (!record) return { kind: 'not_found' };
       return count === 1 ? { kind: 'updated', record } : { kind: 'stale', record };
     },
     archive: async (organizationId, id, at) => {
+      if (isWalkInSalesCustomer(organizationId, id)) return null;
       await this.prisma.customer.updateMany({
         where: { id, organizationId, status: 'ACTIVE' },
         data: { status: 'ARCHIVED', archivedAt: at, version: { increment: 1 }, updatedAt: at },
@@ -11460,7 +11464,11 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
     allocationNumber = outcome.number;
     allocationSource = outcome.source;
   }
-  const plan: LedgerPlan = linked ? { receivable: null, payments: [], credit: null } : ledgerPlan(input, number);
+  // MUT-1177: a walk-in 320 posts its money to the profile's hidden walk-in client (made on first use; `skipDuplicates`
+  // is ON CONFLICT DO NOTHING on its derived id, so two first sales make one row). The document names none.
+  const walkInId = input.walkIn && input.docType === 'TAX_INVOICE_RECEIPT' ? walkInSalesCustomerIdOf(organizationId) : null;
+  if (walkInId) await tx.customer.createMany({ data: [walkInSalesCustomer(organizationId, at)], skipDuplicates: true });
+  const plan: LedgerPlan = linked ? { receivable: null, payments: [], credit: null } : ledgerPlan(walkInId ? { ...input, customerId: walkInId } : input, number);
   const documentId = randomUUID();
   let receivableId: string | null = null;
   let paymentId: string | null = null;
@@ -12339,7 +12347,7 @@ async function inboxCustomerTx(tx: Tx, organizationId: string, customer: InboxAp
       if (byTaxId) return { customerId: byTaxId.id, created: false };
     }
     if (!customer.name) throw inboxRefusal('CUSTOMER_REQUIRED_FOR_OWED');
-    const active = await tx.customer.findMany({ where: { organizationId, status: 'ACTIVE' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: CLIENT_NAME_SCAN_MAX, select: { id: true, name: true, taxId: true } });
+    const active = await tx.customer.findMany({ where: { organizationId, status: 'ACTIVE', id: { not: walkInSalesCustomerIdOf(organizationId) } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: CLIENT_NAME_SCAN_MAX, select: { id: true, name: true, taxId: true } });
     const named = clientByName(active, customer.name, customer.taxId);
     if (named) return { customerId: named, created: false };
     if (customer.findOnly) throw inboxRefusal('CUSTOMER_NOT_FOUND');

@@ -1,3 +1,4 @@
+import { buyerName } from '../../data/buyerName';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ExportListButton } from '../../components/transfer/ExportListButton';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
@@ -64,7 +65,6 @@ export interface IssuedDocumentsTableProps {
 
 /** The older table's chip; layout C's segment values (to-collect, collected) are not chips. */
 const chipOf = (state: DocumentsListSearch['state']) => (state && (DOC_STATES as readonly string[]).includes(state) ? (state as (typeof DOC_STATES)[number]) : undefined);
-const customerName = (doc: IssuedDocumentListItem) => (typeof doc.customer.name === 'string' ? doc.customer.name : '');
 const FILTER_EVENT_DEBOUNCE_MS = 800;
 const SEARCH_DEBOUNCE_MS = 300;
 const monthName = (value: string, language: Parameters<typeof getLocale>[0]) => {
@@ -342,7 +342,7 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
                         </div>
                       )}
                     </td>
-                    {!customerId && <td dir="auto">{customerName(doc)}</td>}
+                    {!customerId && <td dir="auto">{buyerName(doc, t('hosted.common.walkInCustomer'))}</td>}
                     <td>{formatDay(doc.documentDate, language)}</td>
                     <td>
                       {/* MUT-2171: a delivery note owes nothing: only a cancelled one carries a chip. */}

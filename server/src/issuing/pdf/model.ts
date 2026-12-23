@@ -250,7 +250,8 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
   const issuer = doc.issuer;
   const dealer = str(issuer['dealerType']) as keyof PdfLabels['issuerId'] | null;
   const customer = doc.customer;
-  const customerName = str(customer['name']);
+  // MUT-1177: a walk-in buyer with no name is printed as the walk-in.
+  const customerName = str(customer['name']) ?? (customer['walkIn'] === true ? l.walkIn : null);
   // MUT-1853 (Q5): a business abroad's number is printed after its country code ("DE 123456789").
   const customerTaxId = str(customer['taxId']);
   const customerCountry = str(customer['country']);

@@ -1,3 +1,4 @@
+import { isWalkInSalesCustomer, walkInSalesCustomer, walkInSalesCustomerIdOf } from '../customers/walk-in.js';
 import type { CollectionPushLogRepository } from '../collections/push.js';
 import { takeMarketingAskStep } from '../prompts/marketing-email-ask.js';
 import { deskMarketingEmail, MARKETING_EMAIL_ID, marketingMailAllowed } from '../consent/marketing-email.js';
@@ -3658,7 +3659,10 @@ export class MemoryLedgerStore implements LedgerStore {
     const capped = this.documentCapRefusal(input, at);
     if (capped) return capped;
     // MUT-1452: nothing dated in a closed month, checked before the number is taken.
-    const dated = ledgerPlan(input, 0);
+    // MUT-1177: a walk-in 320 posts its money to the profile's hidden walk-in client; the document names none.
+    const walkInId = input.walkIn && input.docType === 'TAX_INVOICE_RECEIPT' ? walkInSalesCustomerIdOf(organizationId) : null;
+    const ledgerInput = walkInId ? { ...input, customerId: walkInId } : input;
+    const dated = ledgerPlan(ledgerInput, 0);
     this.assertOpenMonths(organizationId, [
       dated.receivable && !fromReceivable ? dated.receivable.postingDate : null,
       ...(fromPayment || input.fromBundle ? [] : dated.payments.map((p) => p.receivedOn)),
@@ -3667,8 +3671,9 @@ export class MemoryLedgerStore implements LedgerStore {
     ]);
     // Every check passed: from here on nothing refuses, so the number is never wasted.
     const number = this.takeIssuedNumber(input);
-    const plan = ledgerPlan(input, number);
+    const plan = ledgerPlan(ledgerInput, number);
     const id = randomUUID();
+    if (walkInId && !this.custs.has(walkInId)) this.custs.set(walkInId, walkInSalesCustomer(organizationId, at));
     let receivableId: string | null = null;
     let paymentId: string | null = documentsPaymentId;
     let creditId: string | null = null;
@@ -5824,17 +5829,17 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     getById: async (organizationId, id) => {
       const c = this.custs.get(id);
-      return c && c.organizationId === organizationId ? { ...c } : null;
+      return c && c.organizationId === organizationId && !isWalkInSalesCustomer(organizationId, id) ? { ...c } : null;
     },
     listRecent: async (organizationId, limit) =>
       [...this.custs.values()]
-        .filter((c) => c.organizationId === organizationId && c.status === 'ACTIVE')
+        .filter((c) => c.organizationId === organizationId && c.status === 'ACTIVE' && !isWalkInSalesCustomer(organizationId, c.id))
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1))
         .slice(0, limit)
         .map((c) => ({ ...c })),
     findByName: async (organizationId, name) => {
       const found = [...this.custs.values()]
-        .filter((c) => c.organizationId === organizationId && c.status === 'ACTIVE' && c.name === name)
+        .filter((c) => c.organizationId === organizationId && c.status === 'ACTIVE' && c.name === name && !isWalkInSalesCustomer(organizationId, c.id))
         .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1))[0];
       return found ? { ...found } : null;
     },
@@ -5847,7 +5852,7 @@ export class MemoryLedgerStore implements LedgerStore {
     list: async (organizationId, filter: CustomerFilter, page) => {
       const ids = await this.entityIdsForExternal(organizationId, 'CUSTOMER', filter);
       const rows = [...this.custs.values()].filter(
-        (c) => c.organizationId === organizationId && (!filter.status || c.status === filter.status) && (!filter.q || c.name.toLocaleLowerCase().includes(filter.q.toLocaleLowerCase())) && (ids === null || ids.has(c.id)),
+        (c) => c.organizationId === organizationId && !isWalkInSalesCustomer(organizationId, c.id) && (!filter.status || c.status === filter.status) && (!filter.q || c.name.toLocaleLowerCase().includes(filter.q.toLocaleLowerCase())) && (ids === null || ids.has(c.id)),
       );
       return paginate(rows, page);
     },
@@ -5859,7 +5864,7 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     update: async (organizationId, id, expectedVersion, patch: UpdateCustomerPatch, at) => {
       const c = this.custs.get(id);
-      if (!c || c.organizationId !== organizationId) return { kind: 'not_found' };
+      if (!c || c.organizationId !== organizationId || isWalkInSalesCustomer(organizationId, id)) return { kind: 'not_found' };
       if (c.version !== expectedVersion) return { kind: 'stale', record: { ...c } };
       if (patch.name !== undefined) c.name = patch.name;
       if (patch.email !== undefined) c.email = patch.email;
@@ -5878,7 +5883,7 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     archive: async (organizationId, id, at) => {
       const c = this.custs.get(id);
-      if (!c || c.organizationId !== organizationId) return null;
+      if (!c || c.organizationId !== organizationId || isWalkInSalesCustomer(organizationId, id)) return null;
       if (c.status === 'ACTIVE') {
         c.status = 'ARCHIVED';
         c.archivedAt = at;
@@ -9029,7 +9034,7 @@ export class MemoryLedgerStore implements LedgerStore {
         if (write.customer.kind === 'find_or_create') {
           // MUT-507 review: `inboxCustomerTx`'s lookup; a client it doesn't find is created with the writes below.
           const { taxId, name } = write.customer;
-          const active = [...this.custs.values()].filter((c) => c.organizationId === organizationId && c.status === 'ACTIVE').sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1));
+          const active = [...this.custs.values()].filter((c) => c.organizationId === organizationId && c.status === 'ACTIVE' && !isWalkInSalesCustomer(organizationId, c.id)).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1));
           customerId = (taxId ? active.find((c) => c.taxId === taxId)?.id : undefined) ?? null;
           if (!customerId && !name) return refused('CUSTOMER_REQUIRED_FOR_OWED');
           customerId ??= clientByName(active.slice(0, CLIENT_NAME_SCAN_MAX).map((c) => ({ id: c.id, name: c.name, taxId: c.taxId ?? null })), name, taxId);

@@ -524,6 +524,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-712 | The S4 refusal of a receipt with no customer and no Skip is hidden behind a server flag, CUSTOMER_FIRST_STRICT (MUT-2305, MUT-1956, 2026-12-19) | Accepted (Basel, 2026-12-19). Amends ADR-705 (customer first, MUT-1956) decision 6, "S4 on now, no flag". | 2026-12-19 |
 | ADR-713 | A receipt's withholding tax is its own D120 line (1306 9, other) in the uniform file, so the D120 lines add up to C100 1223 (MUT-2306, MUT-1322, 2026-12-19; amends ADR-705 d4) | Accepted (technical, MUT-2306, 2026-12-19, proven on the Tax Authority simulator, receipt 191220261904). Number re-checked at merge. | 2026-12-19 |
 | ADR-737 | A partner app's paired device acts as the owner who paired it, on one profile, through listed routes and store methods; it issues through the same path as a person (MUT-1176; implements ADR-514 d3 and ADR-518; ADR-565 d1 posts with it later), 2026-12-23 | Accepted (technical, RULES §3; built, dark behind `ISSUING_DEVICES`). | 2026-12-23 |
+| ADR-738 | The walk-in buyer is a hidden client of the profile with a derived id; the document names no client (MUT-1177) | Accepted (technical, RULES §3; ADR-A of the MUT-1175 plan, adapted to today's main). |  |
 <!-- index:end -->
 
 ---
@@ -12707,4 +12708,16 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 ### ADR-564 amendment (MUT-1284, 2026-12-23): books check reads the journal by a dry run
 - The audit runs the MUT-1282 rules over every record against its live entry and writes nothing. The control-account check adds up the records' open balances itself, not from the rules' lines.
 - It runs only on ACTIVE books. A check reads every record, one by one (MUT tech-debt ticket).
+
+## ADR-738: The walk-in buyer is a hidden client of the profile with a derived id; the document names no client (MUT-1177)
+
+**Status:** Accepted (technical, RULES §3; ADR-A of the MUT-1175 plan, adapted to today's main).
+
+**Context.** A 320 posts an Owed and a Received, output VAT is read from Owed rows and `Receivable.customerId` is NOT NULL. A walk-in sale has no client record. Since the plan, MUT-507 (ADR-448) gave a profile a *visible* walk-in client for daily totals, and `CustomerKind` became PERSON/BUSINESS (MUT-1621).
+
+**Decision.**
+1. A walk-in 320's Owed and Received post to one hidden client whose id is derived from the profile's (`customers/walk-in.ts`). No column, no migration: the primary key keeps it single, `ON CONFLICT DO NOTHING` makes concurrent first sales safe, and every reader can name it without a lookup. A walk-in 400 posts its Received with no client.
+2. The document keeps `customerId = null` and snapshots what was said about the buyer with `walkIn: true`; the uniform file and the journal keep writing account `0`.
+3. The stores leave the client out of every read a person picks, counts or edits from (`getById`, `list`, `listRecent`, `findByName`, update, archive) and the organization summary gives it no row. Receivables and payments on it serialize `walkIn: true`. Its stored name is «לקוח מזדמן», so anything that resolves it by id never shows a blank.
+4. It is not MUT-507's `walk_in_customers` client, which stays a normal, visible client.
 
