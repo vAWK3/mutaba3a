@@ -262,8 +262,8 @@
     },
     "privacyPolicy": {
       "title": "Privacy Policy",
-      "updated": "Last updated December 23, 2026",
-      "updatedIsrael": "Last updated December 23, 2026",
+      "updated": "Last updated December 24, 2026",
+      "updatedIsrael": "Last updated December 24, 2026",
       "intro": "This policy explains what personal information MTB3A collects, why we use it, who receives it, how long we keep it and what rights you have. It covers MTB3A's website, its web portal, whether you sign in or try it on your own device, and its iPhone and Android apps. It is part of our terms of service, and it does not cover any other product.",
       "backLink": "Back to the homepage",
       "scope": {
@@ -296,7 +296,7 @@
       },
       "whatYouEnter": {
         "title": "What you enter",
-        "body": "You control what goes into MTB3A: client names and contact details, projects, income records, optional expenses, notes, and any receipts you attach. It's sent to our servers so it can be stored with your account. On iPhone, you can share a photo or PDF of a receipt into MTB3A. It's uploaded to private cloud storage and attached to the expense. Receipts you upload may be read automatically on MTB3A's own servers, to suggest the amount, date, currency and vendor. By default the reading is done by software we run ourselves, and no other company sees your receipts. AI reading is off by default. It is an option on paid plans: before it turns on, you see that Anthropic reads your receipts, in whatever region Anthropic uses, and you agree. Then a receipt or invoice with missing fields is also read by Anthropic's AI model, as described under \"Who else handles your data\". We don't keep the text read from a receipt, only the suggested fields, and you review them before you save the expense."
+        "body": "You control what goes into MTB3A: client names and contact details, projects, income records, optional expenses, budgets, notes, and any receipts you attach. It's sent to our servers so it can be stored with your account. On iPhone, you can share a photo or PDF of a receipt into MTB3A. It's uploaded to private cloud storage and attached to the expense. Receipts you upload may be read automatically on MTB3A's own servers, to suggest the amount, date, currency and vendor. By default the reading is done by software we run ourselves, and no other company sees your receipts. AI reading is off by default. It is an option on paid plans: before it turns on, you see that Anthropic reads your receipts, in whatever region Anthropic uses, and you agree. Then a receipt or invoice with missing fields is also read by Anthropic's AI model, as described under \"Who else handles your data\". We don't keep the text read from a receipt, only the suggested fields, and you review them before you save the expense."
       },
       "receiptsByEmail": {
         "title": "Receipts by email",
