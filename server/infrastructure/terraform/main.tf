@@ -2661,6 +2661,63 @@ resource "google_cloud_scheduler_job" "partner_events_deliver" {
   depends_on = [google_project_service.apis]
 }
 
+# MUT-1640 (ADR-742): the background queue; its first work is the general ledger's replay. MUT-2407: the ECB's daily rate.
+resource "google_cloud_scheduler_job" "background_run" {
+  count = var.general_ledger ? 1 : 0
+
+  project          = var.project_id
+  name             = "mutaba3a-background-run${local.suffix}"
+  region           = var.region
+  description      = "Works the background jobs (MUT-1640)."
+  schedule         = "* * * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "300s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 0
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/background/run"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+resource "google_cloud_scheduler_job" "fx_rates_store" {
+  count = var.general_ledger ? 1 : 0
+
+  project          = var.project_id
+  name             = "mutaba3a-fx-rates-store${local.suffix}"
+  region           = var.region
+  description      = "Keeps the daily exchange rates (MUT-2407)."
+  schedule         = "15 6 * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "120s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 2
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/fx-rates/store"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
 resource "google_cloud_scheduler_job" "vat_period_sweep" {
   count = var.vat_period_reminders ? 1 : 0
 

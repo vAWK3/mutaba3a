@@ -60677,6 +60677,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/v1/background/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Work the background jobs (MUT-1640, every minute)
+         * @description Takes due jobs one step at a time until none is due or its time is up; a job goes on where the last run left it. Two runs at once share the queue. Finished jobs are forgotten after 30 days. Answers counts only.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What the run did */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BackgroundRunSummary"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/v1/fx-rates/store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep the ECB’s daily rates (MUT-2407, every morning)
+         * @description Stores the published rate of each of the last 14 days that has none, so a posting uses its own day’s rate. A run that was missed is made up by the next.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What the run stored */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FxRatesStoreSummary"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/v1/moments/goals": {
         parameters: {
             query?: never;
@@ -97509,6 +97605,18 @@ export interface components {
             booksCheckReceiptFiles?: number;
             momentEvents?: number;
             threadFiles?: number;
+        };
+        BackgroundRunSummary: {
+            steps: number;
+            finished: number;
+            retried: number;
+            failed: number;
+            pruned: number;
+        };
+        FxRatesStoreSummary: {
+            stored: number;
+            /** @description Business days with no rate: a bank holiday, or the provider did not answer. */
+            missing: number;
         };
         MomentsGoalsRun: {
             /** @description People followed: shown a moment, or held out of it, in the last 90 days (one per person, moment and group). */

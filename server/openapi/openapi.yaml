@@ -177,7 +177,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.543.0-mut2406
+  version: 1.544.0-mut1640
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -40991,6 +40991,36 @@ components:
         - deleted
         - before
         - retention
+    BackgroundRunSummary:
+      type: object
+      properties:
+        steps:
+          type: integer
+        finished:
+          type: integer
+        retried:
+          type: integer
+        failed:
+          type: integer
+        pruned:
+          type: integer
+      required:
+        - steps
+        - finished
+        - retried
+        - failed
+        - pruned
+    FxRatesStoreSummary:
+      type: object
+      properties:
+        stored:
+          type: integer
+        missing:
+          type: integer
+          description: "Business days with no rate: a bank holiday, or the provider did not answer."
+      required:
+        - stored
+        - missing
     MomentsGoalsRun:
       type: object
       properties:
@@ -92453,6 +92483,48 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "503":
           description: JOBS_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/background/run:
+    post:
+      tags:
+        - Jobs
+      security:
+        - jobToken: []
+      summary: Work the background jobs (MUT-1640, every minute)
+      description: Takes due jobs one step at a time until none is due or its time is up; a job goes on where the last run left it. Two runs at once share the queue. Finished jobs are forgotten after 30 days. Answers counts only.
+      responses:
+        "200":
+          description: What the run did
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackgroundRunSummary"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/fx-rates/store:
+    post:
+      tags:
+        - Jobs
+      security:
+        - jobToken: []
+      summary: Keep the ECB’s daily rates (MUT-2407, every morning)
+      description: Stores the published rate of each of the last 14 days that has none, so a posting uses its own day’s rate. A run that was missed is made up by the next.
+      responses:
+        "200":
+          description: What the run stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FxRatesStoreSummary"
+        "401":
+          description: JOB_UNAUTHORIZED
           content:
             application/json:
               schema:

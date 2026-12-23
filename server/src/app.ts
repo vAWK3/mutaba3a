@@ -1,6 +1,8 @@
 import { collectionsPushRoutes } from './routes/collections-push.js';
 import type { TeamProfilesView } from './identity/team-profiles.js';
 import { coverageEndingOf, warnCoOwners } from './billing/coverage-ending.js';
+import { backgroundRoutes } from './background/routes.js';
+import { JobRunner } from './background/runner.js';
 import { usagePruneRoutes } from './routes/usage-prune.js';
 import { momentsGoalsJobRoutes } from './routes/moments-goals-job.js';
 import { momentsLearnJobRoutes } from './routes/moments-learn-job.js';
@@ -321,6 +323,7 @@ import { loggedCardTrialMailEvents, loggedTrialEvents, type CardTrialMailEvents,
 import type { OcrClient } from './receipts/ocr-client.js';
 import { retainerRoutes } from './routes/retainers.js';
 import { vatRoutes } from './routes/vat.js';
+import type { FxHistoryDeps } from './fx-history.js';
 import { healthRoutes } from './routes/health.js';
 import { importRoutes } from './routes/import.js';
 import { integrationRoutes } from './routes/integration.js';
@@ -767,6 +770,8 @@ export interface AppDependencies {
   accountingExport?: boolean;
   /** MUT-1280 (GENERAL_LEDGER): the general ledger. Absent = off: `/v1/ledger/*` and `/v1/clients/{profileId}/ledger/*` answer 404 before authentication. */
   generalLedger?: GeneralLedgerOptions | undefined;
+  /** MUT-2407: the provider of past days' exchange rates (FX_RATES_URL), for the daily store and the ledger's replay. Absent = nothing is fetched. */
+  fxHistory?: Pick<FxHistoryDeps, 'url' | 'timeoutMs' | 'fetch'>;
   /** MUT-1975 (QUOTES, ADR-627): quotes. Absent = off: issuing or converting one is 422 FEATURE_OFF, /v1/me never names `quotes`. */
   quotes?: boolean;
   /** MUT-2152 (DOCUMENT_FLOW, ADR-637): each document's next steps and chain. Absent = off: the fields are absent, /v1/me never names `document_flow`. */
@@ -1038,7 +1043,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.543.0-mut2406';
+export const API_VERSION = '1.544.0-mut1640';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -2001,6 +2006,9 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', operatorPartnerRoutes({ store: deps.store, settings: sessions, config: partnerProgram, logger: deps.logger }));
   // MUT-735 (ADR-281 §12): the daily usage retention job (/jobs/*, the job token), on the unguarded store.
   app.route('/', usagePruneRoutes({ store: deps.store, logger: deps.logger, storage: deps.attachments ?? null }));
+  // MUT-1640 (ADR-742): long work outside the request, and MUT-2407's daily exchange rate (/jobs/*, the job token), on the unguarded store.
+  const jobRunner = new JobRunner({ store: deps.store, handlers: {}, now, logger: deps.logger, report: (error) => reporter.captureException(error) });
+  app.route('/', backgroundRoutes({ store: deps.store, runner: jobRunner, logger: deps.logger, fx: deps.fxHistory ?? null }));
   // MUT-1232 (ADR-444): the nightly moment goals (/jobs/*, the job token), on the unguarded store.
   app.route('/', momentsGoalsJobRoutes({ store: deps.store, logger: deps.logger }));
   // MUT-1230 (ADR-445): the nightly learning job; does nothing while MOMENTS_LEARNING is off.

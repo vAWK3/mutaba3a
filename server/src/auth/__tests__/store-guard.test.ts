@@ -126,6 +126,11 @@ describe('STORE_ACCESS', () => {
       // MUT-2001: an account's erasure anonymises the requests addressed to it (operator, from the purge job).
       'accountantRequests.anonymiseForTarget',
       'apiKeys.create',
+      'backgroundJobs.claim',
+      'backgroundJobs.enqueue',
+      'backgroundJobs.latest',
+      'backgroundJobs.prune',
+      'backgroundJobs.save',
       'bankStatementReads.claim',
       'bankStatementReads.finish',
       'bankStatementReads.listExpired',

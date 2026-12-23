@@ -57,6 +57,7 @@ import type { AccountantClientRequestRecord, AccountantRequestRepository } from 
 import type { SupplierCreditApplicationRecord, SupplierCreditOnTarget, SupplierCreditRecord, SupplierCreditRepository, SupplierCreditTarget, SupplierCreditView } from './ports.js';
 import { creditLeft, creditStatusFor, leavesReview, sameVendorName, validateApplication, type ApplicationTarget } from '../supplier-credits/state.js';
 import { MemoryAccountingExport } from './memory-accounting-export.js';
+import { MemoryBackgroundJobs } from './memory-background-jobs.js';
 import { MemoryGeneralLedger } from './memory-general-ledger.js';
 import { MemoryTaxIdentities } from './memory-tax-identities.js';
 import type { PartnerDeviceRepository } from '../platform/devices/records.js';
@@ -9261,6 +9262,8 @@ export class MemoryLedgerStore implements LedgerStore {
     grant: (input) => this.entitlementRows.grant(input),
     end: (input) => this.entitlementRows.end(input),
   };
+  /** MUT-1640: long work outside the request. */
+  readonly backgroundJobs: MemoryBackgroundJobs = new MemoryBackgroundJobs();
   /** MUT-1176: partner apps' paired devices. */
   private readonly partnerDeviceRows = new MemoryPartnerDevices((events, at) => this.pushEvents(events, at));
   readonly partnerDevices: PartnerDeviceRepository = {
@@ -10140,6 +10143,7 @@ export class MemoryLedgerStore implements LedgerStore {
     // MUT-1164: their accounting-export card maps (ON DELETE CASCADE).
     this.accountingExport.dropProfiles(deleted);
     this.generalLedger.dropProfiles(deleted);
+    this.backgroundJobs.dropProfiles(deleted);
     // MUT-1970: their business identity version and partner events.
     this.partnerEventRows.dropProfiles(deleted);
     this.partnerDeviceRows.dropProfiles(deleted);
