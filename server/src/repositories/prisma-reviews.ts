@@ -282,5 +282,16 @@ export function prismaReviews(db: () => PrismaClient): ReviewRepository {
         INSERT INTO "support_thread_reads" ("threadId", "userId", "seenAt") VALUES (${itemId}::uuid, ${userId}::uuid, ${at})
         ON CONFLICT ("threadId", "userId") DO UPDATE SET "seenAt" = GREATEST("support_thread_reads"."seenAt", EXCLUDED."seenAt")`;
     },
+
+    seenAt: async (userId, itemIds) => {
+      if (itemIds.length === 0) return new Map();
+      const rows = await db().supportThreadRead.findMany({ where: { userId, threadId: { in: [...itemIds] } } });
+      return new Map(rows.map((r) => [r.threadId, r.seenAt]));
+    },
+
+    lastNotice: async (reviewerUserId) => {
+      const row = await db().reviewEvent.findFirst({ where: { action: 'notice_sent', itemId: null, metadata: { path: ['reviewerUserId'], equals: reviewerUserId } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] });
+      return row ? toEvent(row) : null;
+    },
   };
 }

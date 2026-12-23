@@ -175,4 +175,22 @@ export class MemoryReviews implements ReviewRepository {
     const prev = this.#seen.get(key);
     if (!prev || prev < input.at) this.#seen.set(key, input.at);
   };
+
+  seenAt = async (userId: string, itemIds: readonly string[]): Promise<Map<string, Date>> => {
+    const out = new Map<string, Date>();
+    for (const itemId of itemIds) {
+      const at = this.#seen.get(`${itemId}:${userId}`);
+      if (at) out.set(itemId, at);
+    }
+    return out;
+  };
+
+  lastNotice = async (reviewerUserId: string): Promise<ReviewEventRecord | null> => {
+    let last: ReviewEventRecord | null = null;
+    for (const e of this.#events) {
+      if (e.action !== 'notice_sent' || (e.metadata as { reviewerUserId?: unknown } | null)?.reviewerUserId !== reviewerUserId) continue;
+      if (!last || e.createdAt >= last.createdAt) last = e;
+    }
+    return last ? clone(last) : null;
+  };
 }

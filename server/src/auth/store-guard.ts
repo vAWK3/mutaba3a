@@ -250,6 +250,9 @@ export const STORE_ACCESS: StoreAccess = {
     getProfile: 'sessionOnly',
     putProfile: 'sessionOnly',
     markSeen: 'sessionOnly',
+    // MUT-2259: the daily notice (support sweep, unguarded store) reads these.
+    seenAt: 'sessionOnly',
+    lastNotice: 'operator',
   },
   support: {
     createThread: 'sessionOnly',

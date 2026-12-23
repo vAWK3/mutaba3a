@@ -507,6 +507,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.250.0': '0d387a2a23713160623445ac0858fc72d8864950f82a4498ca5f07e278817eab',
   // MUT-2258 (epic MUT-2250, ADR-661): serverEvents review_item_created {kind, via} and review_decided {outcome, source, days_open}.
   '2.251.0': '05fdc97079146befedf65127abf8c259a0e1e77497439f5d91bea72136da449d',
+  // MUT-2259 (epic MUT-2250): serverEvents review_notice_sent {reason, open}.
+  '2.252.0': '64aaaa3ed781dc302865bfb57f9fc23c8568a02d753a59da20c7442e6630900f',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

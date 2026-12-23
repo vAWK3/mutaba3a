@@ -1,5 +1,5 @@
 {
-  "version": "2.251.0",
+  "version": "2.252.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -4110,6 +4110,13 @@
         "outcome": { "type": "enum", "values": ["answered", "approved", "changes_asked", "confirmed", "corrected"], "description": "What was decided." },
         "source": { "type": "enum", "values": ["reviewer", "meeting"], "description": "The reviewer himself, or the operator's record of what he said in a meeting." },
         "days_open": { "type": "integer", "description": "Whole days since the item was filed." }
+      }
+    },
+    "review_notice_sent": {
+      "description": "MUT-2259 (epic MUT-2250, contract 2.252.0): the reviewer's daily review-desk mail went out (08:00 Jerusalem, at most one a day, none on Saturday). Never a title or a name.",
+      "properties": {
+        "reason": { "type": "enum", "values": ["new_item", "new_version", "meeting_answer", "reminder"], "description": "What made it due: the newest item that opened since the last mail, or the one reminder after three days." },
+        "open": { "type": "integer", "description": "Items open for him when it was sent." }
       }
     }
   }

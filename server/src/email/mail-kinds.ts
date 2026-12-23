@@ -97,6 +97,7 @@ export const MAIL_KINDS = {
   'support-digest': internal,
   'support-call-booked': internal,
   'support-call-reminder': internal,
+  'review-open': optional('accountant-notices'),
   'issued-document': essential('own-action'),
   'card-trial-7-days': essential('billing'),
   'card-trial-3-days': essential('billing'),

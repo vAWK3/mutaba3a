@@ -220,4 +220,8 @@ export interface ReviewRepository {
   putProfile(input: { profile: ReviewerProfileRecord; event: NewReviewEvent }): Promise<ReviewerProfileRecord>;
   /** Moves this person's read of the item forward (never back). */
   markSeen(input: { itemId: string; userId: string; at: Date }): Promise<void>;
+  /** MUT-2259: when this person last opened each of these items (items never opened are absent). */
+  seenAt(userId: string, itemIds: readonly string[]): Promise<Map<string, Date>>;
+  /** MUT-2259: the latest `notice_sent` event for this reviewer (`metadata.reviewerUserId`), or null. */
+  lastNotice(reviewerUserId: string): Promise<ReviewEventRecord | null>;
 }

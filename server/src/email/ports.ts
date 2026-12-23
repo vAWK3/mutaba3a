@@ -120,6 +120,8 @@ export const TEMPLATE_IDS = [
   // MUT-1245 (ADR-500): to the operators: a person booked a callback; a booked call starts in 30 minutes.
   'support-call-booked',
   'support-call-reminder',
+  // MUT-2259 (epic MUT-2250): the reviewer's daily mail about open review items.
+  'review-open',
   // MUT-1435 (epic MUT-1400): an issued document sent to a customer, as a link to its PDF.
   'issued-document',
   // MUT-1356 (epic MUT-466, ADR-528): a card trial's reminders (7 and 3 days before, its last day) and the first charge.
@@ -336,6 +338,8 @@ export interface TemplateVars {
   /** MUT-1245 (ADR-500): to an operator: the call's kind, its time (the desk's clock) and the console link. Never the phone, never a text. */
   'support-call-booked': SupportCallMailVars;
   'support-call-reminder': SupportCallMailVars;
+  /** MUT-2259: the open count, the first titles (his language), the rest as a number, the first item's link and the accountant-notices way out. */
+  'review-open': { count: number; titles: string[]; more: number; link: string; offLink: string };
   /**
    * MUT-1233 (ADR-159 §5 exception, like `accountant-message`): the issue's words, written by an operator and approved for the
    * month: `subject` is the operator's line (the template adds the month), `headline` the Markdown's first heading
