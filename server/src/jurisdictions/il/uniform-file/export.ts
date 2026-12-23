@@ -1,4 +1,5 @@
-import type { IssuedDocumentRecord, PaymentMethod } from '../../../repositories/ports.js';
+import { CARD_DEAL_TYPES } from '../../../repositories/ports.js';
+import type { IssuedCardDetails, IssuedDocumentRecord, PaymentMethod } from '../../../repositories/ports.js';
 import { roundHalfUpDiv } from '../../../vat.js';
 import { STATUTORY_DOC_TYPES, type DealerType, type IssuedDocType } from '../../../issuing/types.js';
 import { HOME_COUNTRY } from '../../../issuing/export.js';
@@ -67,8 +68,8 @@ const CARD_COMPANY_CODES: ReadonlyArray<[RegExp, number]> = [
   [/amex|american express|אמריקן|أمريكان/i, 4],
   [/leumi|\bmax\b|לאומי|מקס|ماكس/i, 6],
 ];
-/** D120 1315: 1 a regular card transaction (instalments and credit are not taken yet). */
-const CARD_REGULAR = 1;
+/** D120 1315: 1 regular, 2 instalments, 3 credit, 4 deferred, 5 other (spec 1.31); a regular deal when none was said. */
+const cardDealCode = (dealType: IssuedCardDetails['dealType']): number => (dealType ? CARD_DEAL_TYPES.indexOf(dealType) + 1 : 1);
 
 export type UniformFileDocument = Pick<
   IssuedDocumentRecord,
@@ -515,7 +516,7 @@ export function writeDocument(out: RecordSink, doc: UniformFileDocument, input: 
         ...(line.cheque ? { 1307: line.cheque.bankCode, 1308: line.cheque.branch, 1309: line.cheque.account, 1310: line.cheque.number } : {}),
         1311: isoDate(line.cheque?.maturityOn ?? line.receivedOn), 1312: line.amountMinor,
         // MUT-1481 (MUT-1273): a card's clearing company (when its issuer is one the spec codes), its name, a regular deal.
-        ...(line.method === 'CARD' ? { 1313: cardCompanyCode(line.cardIssuer), 1314: line.cardIssuer ?? undefined, 1315: CARD_REGULAR } : {}),
+        ...(line.method === 'CARD' ? { 1313: cardCompanyCode(line.cardIssuer), 1314: line.cardIssuer ?? undefined, 1315: cardDealCode(doc.paymentDetails?.card?.dealType) } : {}),
         1322: date,
       },
       1301,

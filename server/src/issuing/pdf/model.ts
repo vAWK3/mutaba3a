@@ -385,10 +385,18 @@ function paymentRows(doc: IssuedDocumentRecord, l: PdfLabels, money: (minor: big
         ]
       : []),
     ...(line.cardLast4 ? [{ label: l.method.CARD, value: cardText(line) }] : []),
+    ...cardDealRows(doc, l),
     ...(line.reference ? [{ label: l.reference, value: line.reference }] : []),
     { label: l.receivedOn, value: formatDate(line.receivedOn) },
     ...cashRows,
   ];
+}
+
+/** MUT-1273: the deal type the slip said, with the number of instalments when there are any. */
+function cardDealRows(doc: IssuedDocumentRecord, l: PdfLabels): LabelValue[] {
+  const card = doc.paymentDetails?.card;
+  if (!card?.dealType) return [];
+  return [{ label: l.cardDeal.heading, value: card.installments ? l.cardDeal.installments(card.installments) : l.cardDeal.types[card.dealType] }];
 }
 
 /** One line's details on a multi-line document: the cheque (number, bank/branch/account, its date), the card, the reference. */

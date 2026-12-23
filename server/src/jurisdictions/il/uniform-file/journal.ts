@@ -2,7 +2,7 @@ import type { PaymentMethod } from '../../../repositories/ports.js';
 import { isNoMoneyDocType, type DealerType, type StatutoryDocType } from '../../../issuing/types.js';
 import { ilStatutoryCode as statutoryCode } from '../documents.js';
 import {
-  BANK, CASH, EXPENSE_PAYMENTS, UNCATEGORIZED_EXPENSE, VAT_IN, VAT_OUT, WITHHOLDING_RECEIVABLE, customerKeyOf, expenseAccount, incomeAccount,
+  BANK, CARDS, CASH, EXPENSE_PAYMENTS, UNCATEGORIZED_EXPENSE, VAT_IN, VAT_OUT, WITHHOLDING_RECEIVABLE, customerKeyOf, expenseAccount, incomeAccount,
   type BookAccount,
 } from './accounts.js';
 import type { UniformFileDocument } from './export.js';
@@ -98,8 +98,8 @@ const EXPENSE_LABEL = 'הוצאה';
 const DETAILS_WIDTH = 50;
 const BASE_CURRENCY = 'ILS';
 
-// MUT-1448: card and cheque money lands in the bank (until the ledger epic MUT-1277 gives them clearing accounts).
-const money = (method: PaymentMethod | undefined): BookAccount => (method === 'CASH' ? CASH : BANK);
+// MUT-1448: cheque money lands in the bank; MUT-1273: card money in its own account.
+const money = (method: PaymentMethod | undefined): BookAccount => (method === 'CASH' ? CASH : method === 'CARD' ? CARDS : BANK);
 
 /** `total` split in proportion to `weights` by largest remainder: the parts always add up to `total` (as compose's). */
 function spreadBy(total: bigint, weights: bigint[]): bigint[] {
