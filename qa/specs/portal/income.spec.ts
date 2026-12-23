@@ -1341,3 +1341,106 @@ test('a personal profile keeps Owed and Received on Income while business_terms 
     await expect(page.getByText('Collected', { exact: true })).toHaveCount(0);
   });
 });
+
+/**
+ * MUT-1652 (D9, D14) and MUT-1296: income with no document, on a business profile (business_terms, so Income is
+ * Documents). Invoice copies and the Without document read are stubbed; the FakeApi does the rest.
+ */
+const DOC_PROFILE = { ...office(OFFICE_A, 'Nour Studio'), business: true };
+const COPIES_ADDRESS = 'inv-7k2m9q4xwd3p@mtb3a.cloud';
+
+test('Money received on a profile that issues elsewhere waits in To attach', { tag: '@portal.income.to-attach' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [{ ...DOC_PROFILE, issuesInvoicesElsewhere: true }], clients: 2, invoicing: 'ready', extraFeatures: ['business_terms', 'invoice_inbox', 'invoice_copies'] });
+  let recorded = '';
+  // As the server (MUT-1296): each payment with no invoice attached is one item with action ATTACH.
+  await api.stub('**/v1/documents-due', (route) => {
+    const waiting = recorded && api.calls('POST', /^\/v1\/issuing\/external-invoices$/).length === 0 && !route.request().url().includes('not-for-invoice');
+    const item = { kind: 'RECEIPT', action: 'ATTACH', entry: { kind: 'received', id: recorded, number: 'PAY-2026-0001' }, customerId: C1, amount: '1200.00', currency: 'ILS', date: todayInJerusalem(), issuable: false, reason: null, appliesToDocumentId: null, hold: null };
+    return route.fulfill({ json: { view: 'to-issue', groups: waiting ? [{ customerId: C1, privateSale: false, items: [item] }] : [], counts: { total: waiting ? 1 : 0, byKind: {} } } });
+  });
+  await api.stub('**/v1/invoice-copies', (route) => route.fulfill({ json: { address: COPIES_ADDRESS, enabled: true, lastReceivedAt: null } }));
+  const drawer = page.getByRole('dialog', { name: 'New income' });
+  const attach = page.getByRole('dialog', { name: 'Attach an invoice issued elsewhere' });
+  const openToAttach = async () => {
+    await page.getByTestId('income-state-button').click();
+    await page.getByRole('menuitem', { name: 'To attach', exact: true }).click();
+  };
+
+  await step('On a profile that issues elsewhere, record money received from a client', async () => {
+    await api.open(page, `/p/${OFFICE_A}/owed`);
+    await page.locator('[data-income-add]').click();
+    await drawer.getByRole('radio', { name: 'Collected' }).click();
+    await drawer.getByLabel('Amount').fill('1,200');
+    await pickClient(page, /^Client/, 'Client 1');
+    const [response] = await Promise.all([page.waitForResponse((r) => r.request().method() === 'POST' && /\/v1\/income$/.test(r.url())), drawer.getByRole('button', { name: 'Save income' }).click()]);
+    recorded = ((await response.json()) as { id: string }).id;
+    // Polls, not web assertions: those would run the fixture’s save-moment handler on a confirm that is already leaving.
+    await expect.poll(() => page.getByTestId('save-moment').count(), { timeout: 15_000 }).toBe(0);
+    await expect.poll(() => drawer.count(), { timeout: 10_000 }).toBe(0);
+  });
+  await step('Open Income › To attach: the item offers Attach invoice, never Issue', async () => {
+    await openToAttach();
+    await expect(page.getByTestId('income-state-button')).toContainText('To attach');
+    await expect(page.getByTestId(`due-attach-${recorded}`)).toHaveText('Attach invoice');
+    await expect(page.getByRole('button', { name: 'Issue', exact: true })).toHaveCount(0);
+  });
+  await step('Choose Attach invoice, upload the PDF and confirm: the item is gone', async () => {
+    await page.getByTestId(`due-attach-${recorded}`).click();
+    await page.getByTestId('external-file').setInputFiles(new URL('../../fixtures/invoicing/external-invoice.pdf', import.meta.url).pathname);
+    await expect(attach.getByLabel('Invoice number')).toHaveValue('3381');
+    await page.getByTestId('external-attach').click();
+    await expect(attach).toHaveCount(0);
+    await expect(page.getByTestId(`due-row-${recorded}`)).toHaveCount(0);
+  });
+  await step('Open To attach again: nothing attached yet, with the ways to attach', async () => {
+    await api.open(page, `/p/${OFFICE_A}/owed`);
+    await openToAttach();
+    await expect(page.getByTestId('due-empty')).toContainText('Nothing attached yet');
+    const ways = page.getByTestId('ways-to-attach');
+    for (const way of ['Scan', 'Photo', 'File or PDF', 'Forward by email']) await expect(ways).toContainText(way);
+    await expect(ways.getByRole('textbox')).toHaveValue(COPIES_ADDRESS);
+  });
+});
+
+test('Received income marked not for invoice sits under Without document until it needs one', { tag: '@portal.income.without-document' }, async ({ page, step }) => {
+  const paid = payment(1, { customerId: C1, amount: '500.00', receivedOn: '2026-12-05', mine: true });
+  const api = new FakeApi({
+    profiles: [DOC_PROFILE], clients: 2, today: '2026-12-11', invoicing: 'ready', extraFeatures: ['business_terms'], payments: [paid],
+    documentsDue: [{ kind: 'RECEIPT', entry: { kind: 'received', id: paid.id, number: 'PAY-2026-0001' }, customerId: C1, amount: '500.00', date: '2026-12-05' }],
+  });
+  const marked = () => (api.last('POST', /^\/v1\/documents-due\/not-for-invoice$/)?.body as { value?: boolean } | undefined)?.value === true;
+  await api.stub('**/v1/income/without-document', (route) =>
+    route.fulfill({
+      json: {
+        currencies: marked() ? [{ currency: 'ILS', total: '500.00', count: 1, categories: [] }] : [],
+        items: marked() ? [{ id: paid.id, number: 'PAY-2026-0001', date: '2026-12-05', customerId: C1, amount: '500.00', currency: 'ILS' }] : [],
+        nextCursor: null,
+      },
+    }),
+  );
+  const drawer = page.getByRole('dialog', { name: 'Without document' });
+
+  await step('Mark a received payment Not for invoice', async () => {
+    await api.open(page, `/p/${OFFICE_A}/documents/to-issue`);
+    // An issuable row offers Issue; Not for invoice is on the selection bar (MUT-660).
+    await page.getByTestId(`due-row-${paid.id}`).getByRole('checkbox').click();
+    await page.getByTestId('due-bulk-action').click();
+    await page.getByRole('button', { name: 'Mark 1' }).click();
+    await expect(page.getByTestId(`due-row-${paid.id}`)).toHaveCount(0);
+  });
+  await step('Open Income › Documents: the Without document row shows its count and total', async () => {
+    await api.open(page, `/p/${OFFICE_A}/owed?view=documents`);
+    const row = page.getByTestId('bucket-row-income');
+    await expect(row).toContainText('1 payment');
+    await expect(row).toContainText('500.00');
+    await row.click();
+    await expect(page).toHaveURL(/withoutDocument=(1|true)/);
+    await expect(drawer.getByTestId(`bucket-income-${paid.id}`)).toContainText('500.00');
+  });
+  await step('Choose Needs a document: the mark is off and the payment is back in To issue', async () => {
+    await drawer.getByRole('button', { name: 'Needs a document' }).click();
+    await expect.poll(() => api.last('POST', /^\/v1\/documents-due\/not-for-invoice$/)?.body).toMatchObject({ value: false });
+    await api.open(page, `/p/${OFFICE_A}/documents/to-issue`);
+    await expect(page.getByTestId(`due-row-${paid.id}`)).toBeVisible();
+  });
+});

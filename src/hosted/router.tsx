@@ -25,7 +25,7 @@ import { CrashCard, Skeleton } from './components/QueryView';
 import { useIncomeViewFacts } from './pages/views/incomeViews';
 import { useBusinessTerms } from './i18n/BusinessTerms';
 import { reportBoundaryError } from './observability/errorReporting';
-import { type SearchWriteOptions, legacyOwedSearch, omitShellOverlay, type IncomeView, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseReviewPage, parseDeskSearch, parseDocuments, parseExpensesViewPage, parseGroupDetail, parseGroupsPage, parseProjectPage, parseProjectsPage, parseHome, parseIncomePage, parseInvoicesPage, parseReceiptReview, type ExpenseView, parseReports, pickShellOverlay } from './data/filters';
+import { type SearchWriteOptions, legacyOwedSearch, omitShellOverlay, type IncomeView, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseReviewPage, parseDeskSearch, parseDocuments, parseExpensesViewPage, parseGroupDetail, parseGroupsPage, parseProjectPage, parseProjectsPage, parseHome, parseIncomePage, parseInvoicesPage, parseReceiptReview, type ExpenseView, parseReports, pickShellOverlay, parseReviewsSearch, type ReviewsSearch } from './data/filters';
 import { IncomePage } from './pages/income/IncomePage';
 import { InvoicesPage } from './pages/views/InvoicesPage';
 import { InvoiceCopiesRow } from './components/invoices/InvoiceCopiesRow';
@@ -79,6 +79,7 @@ import { BusinessPaperLinkPage } from './pages/business-paper-link/BusinessPaper
 import { PriceListPage } from './pages/price-list/PriceListPage';
 import { priceListOn } from './data/priceList';
 import { ClientBooksPage } from './pages/client-books/ClientBooksPage';
+import { ReviewsPage } from './pages/client-books/reviews/ReviewsPage';
 import { ClientBookPage } from './pages/client-books/ClientBookPage';
 import { ClientDetailsPage } from './pages/client-books/ClientDetailsPage';
 import { DeskPill } from './pages/client-books/DeskPill';
@@ -103,6 +104,7 @@ import { OperatorPartnersPage } from './pages/operator/OperatorPartnersPage';
 import { OperatorPilotEndingPage } from './pages/operator/OperatorPilotEndingPage';
 import { OperatorMomentsPage } from './pages/operator/OperatorMomentsPage';
 import { OperatorMail } from './pages/operator/OperatorMail';
+import { OperatorReviewsPage, type OperatorReviewsSearch } from './pages/operator/OperatorReviewsPage';
 import { OperatorProductNews } from './pages/operator/OperatorProductNews';
 import { OperatorSupportPage } from './pages/operator/OperatorSupportPage';
 import type { SupportQueueFilter } from './data/operatorSupportQueries';
@@ -798,6 +800,27 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
+  /**
+   * MUT-2270 (epic MUT-2250, layout B): the reviewer's Reviews, a desk page with the item in the URL. The page itself sends
+   * anyone who isn't a reviewer with the desk on to `/`, as an unknown address does.
+   */
+  const reviewsRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/client-books/reviews',
+    validateSearch: (raw: Raw) => parseReviewsSearch(raw),
+    component: function Reviews() {
+      const navigate = useNavigate();
+      const search = parseReviewsSearch(reviewsRoute.useSearch());
+      const setSearch = (next: ReviewsSearch, push = false) => void navigate({ to: '.', search: parseReviewsSearch(next as Raw), replace: !push });
+      return (
+        <Desk>
+          <ReviewsPage search={search} setSearch={setSearch} />
+        </Desk>
+      );
+    },
+  });
+
   const clientBookRoute = createRoute({
     getParentRoute: () => authedRoute,
     ...PAGE_CRASH,
@@ -1100,6 +1123,26 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
   });
 
   /** MUT-2052 (epic MUT-2048): what each campaign mail did. */
+  /** MUT-2271 (epic MUT-2250): Operator › Reviews; `?status=`, `?item=` (the drawer) and `?newReview=1`. */
+  const REVIEW_STATUSES = ['open', 'to_confirm', 'answered', 'approved', 'changes_asked', 'closed'] as const;
+  const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const operatorReviewsSearch = (raw: Raw): OperatorReviewsSearch => ({
+    ...(REVIEW_STATUSES.includes(raw.status as (typeof REVIEW_STATUSES)[number]) ? { status: raw.status as (typeof REVIEW_STATUSES)[number] } : {}),
+    ...(typeof raw.item === 'string' && UUID_SHAPE.test(raw.item) ? { item: raw.item } : {}),
+    ...(raw.newReview === true || raw.newReview === '1' || raw.newReview === 1 || raw.newReview === 'true' ? { newReview: true as const } : {}),
+  });
+  const operatorReviewsRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/operator/reviews',
+    validateSearch: operatorReviewsSearch,
+    component: function OperatorReviews() {
+      const navigate = useNavigate();
+      const search = operatorReviewsSearch(operatorReviewsRoute.useSearch());
+      return <OperatorPage>{() => <OperatorReviewsPage search={search} setSearch={(next) => void navigate({ to: '.', search: operatorReviewsSearch(next as Raw), replace: true })} />}</OperatorPage>;
+    },
+  });
+
   const operatorMailRoute = createRoute({
     getParentRoute: () => authedRoute,
     ...PAGE_CRASH,
@@ -1140,6 +1183,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       connectApproveRoute,
       glanceRoute,
       clientBooksRoute,
+      reviewsRoute,
       clientBookRoute,
       clientBooksCheckRoute,
       clientDetailsRoute,
@@ -1153,6 +1197,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       operatorMomentsRoute,
       operatorProductNewsRoute,
       operatorMailRoute,
+      operatorReviewsRoute,
       operatorSupportRoute,
       operatorSupportThreadRoute,
       operatorSignupsRoute,

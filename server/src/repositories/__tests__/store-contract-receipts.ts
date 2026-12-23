@@ -548,6 +548,32 @@ export function describeLedgerStoreReceiptsContract(name: string, makeStore: () 
     });
   });
 
+  describe(`${name} LedgerStore receipts: unfinished uploads (MUT-818)`, () => {
+    it('lists pending uploads created before the cut-off, oldest first, and drops each once, only while it is still pending', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const old1 = await store.expenseReceipts.create(w.upload(), at(1));
+      const old2 = await store.expenseReceipts.create(w.upload(), at(2));
+      const fresh = await store.expenseReceipts.create(w.upload(), at(50));
+      const done = await store.expenseReceipts.create(w.upload(), at(3));
+      await store.expenseReceipts.complete(done.organizationId, done.id, at(4));
+      const deleted = await store.expenseReceipts.create(w.upload(), at(5));
+      await store.expenseReceipts.softDelete(deleted.organizationId, deleted.id, at(6));
+
+      const listed = await store.expenseReceipts.unfinishedUploadsBefore(at(10), 10);
+      expect(listed.filter((r) => r.organizationId === w.a.id).map((r) => r.id)).toEqual([old1.id, old2.id]);
+      expect((await store.expenseReceipts.unfinishedUploadsBefore(at(10), 1)).map((r) => r.id)).toEqual([old1.id]);
+      expect(listed.map((r) => r.id)).not.toContain(fresh.id);
+
+      expect(await store.expenseReceipts.dropUnfinishedUpload(w.a.id, old1.id, at(20))).toBe(true);
+      expect(await store.expenseReceipts.dropUnfinishedUpload(w.a.id, old1.id, at(21))).toBe(false);
+      expect(await store.expenseReceipts.dropUnfinishedUpload(w.b.id, old2.id, at(21))).toBe(false);
+      expect(await store.expenseReceipts.dropUnfinishedUpload(w.a.id, done.id, at(21))).toBe(false);
+      expect((await store.expenseReceipts.getById(w.a.id, done.id))?.deletedAt ?? null).toBeNull();
+      expect((await store.expenseReceipts.unfinishedUploadsBefore(at(10), 10)).map((r) => r.id)).not.toContain(old1.id);
+    });
+  });
+
   describe(`${name} LedgerStore receipts: thumbnails (MUT-1332)`, () => {
     const clean = async (store: LedgerStore, r: { id: string; organizationId: string; storageKey: string; filename: string }, scannedAt: Date) =>
       store.scans.applyVerdict({ kind: 'expense_receipt', id: r.id, organizationId: r.organizationId, storageKey: r.storageKey, objectGeneration: null, scanAttempts: 1, scanQueuedAt: scannedAt, filename: r.filename }, 'g1', { verdict: 'CLEAN', engine: 'test', signatures: [] }, scannedAt);

@@ -117,6 +117,8 @@ export interface PeriodDownloadRouteOptions {
   logger: Pick<Logger, 'error' | 'info'>;
   /** MUT-1640 (DOCUMENTS_ZIP_JOB): large documents zips are built by the background queue. Absent = off. */
   documentsJob?: boolean;
+  /** MUT-2434 (DOCUMENTS_ZIP_DIRECT_MAX_SECONDS): the estimate above which the documents zip is built in the background. Absent = 600. */
+  documentsDirectMaxSeconds?: number | undefined;
 }
 
 /** A ticket for a period (not a selection). */
@@ -185,7 +187,7 @@ export function periodDownloadRoutes(options: PeriodDownloadRouteOptions): OpenA
         limits: services.limits,
         issuedReadable: await issuedReadable(c),
       });
-      const background = options.documentsJob && query.type === 'documents' && needsBackgroundZip(minted.estimate);
+      const background = options.documentsJob && query.type === 'documents' && needsBackgroundZip(minted.estimate, options.documentsDirectMaxSeconds);
       return c.json(background ? { ...minted, background: true as const } : minted, 200);
     },
   );

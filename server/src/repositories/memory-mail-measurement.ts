@@ -21,7 +21,7 @@ export class MemoryMailMeasurement implements MailMeasurementRepository {
     this.#people = people;
   }
 
-  recordSend: MailMeasurementRepository['recordSend'] = async (input) => {
+  recordMailSend: MailMeasurementRepository['recordMailSend'] = async (input) => {
     if (this.#sends.has(input.id) || !this.#people.has(input.userId)) return false;
     this.#sends.set(input.id, { ...input, convertedAt: null, conversionClosedAt: null, optedOutAt: null });
     return true;

@@ -232,6 +232,28 @@ export const STORE_ACCESS: StoreAccess = {
   // for the discovery hold on a person's own request, so `sentSince` is open to a session (it names no one).
   // MUT-1240 (ADR-470): a person's own threads are `sessionOnly` (the routes check the thread is theirs: 404 otherwise);
   // the queue, audited reads, settings writes, saved replies and support names are the operator's (unguarded base store).
+  // MUT-2257 (ADR-661): the accountant review desk. The reviewer's reads and decisions come from his own session (the
+  // review routes check REVIEW_POLICY: 404 otherwise); filing, the roster and the export are the operator's and the
+  // agents' (operator console and admin token, on the unguarded base store). Never an API key's, an accountant view's or a share link's.
+  reviewDesk: {
+    createItem: 'operator',
+    getItem: 'sessionOnly',
+    listItems: 'sessionOnly',
+    countByStatus: 'sessionOnly',
+    transact: 'sessionOnly',
+    appendEvents: 'sessionOnly',
+    eventsOf: 'sessionOnly',
+    approvedSince: 'operator',
+    reviewerAt: 'sessionOnly',
+    listReviewers: 'operator',
+    setReviewer: 'operator',
+    getProfile: 'sessionOnly',
+    putProfile: 'sessionOnly',
+    markSeen: 'sessionOnly',
+    // MUT-2259: the daily notice (support sweep, unguarded store) reads these.
+    seenAt: 'sessionOnly',
+    lastNotice: 'operator',
+  },
   support: {
     createThread: 'sessionOnly',
     getThread: 'sessionOnly',
@@ -295,7 +317,7 @@ export const STORE_ACCESS: StoreAccess = {
   },
   productNews: { list: 'operator', get: 'operator', saveDraft: 'operator', approve: 'operator', markSent: 'operator', sentSince: 'sessionOnly', recipientsPage: 'operator', guidePeople: 'operator', guidePersonOf: 'operator' },
   // MUT-2052 (ADR-745): campaign mail senders, the public /go link and the daily job run on the store beneath the guard.
-  mailMeasurement: { recordSend: 'operator', sendOf: 'operator', recordClick: 'operator', openConversions: 'operator', markConverted: 'operator', closeConversion: 'operator', markOptedOut: 'operator', measurement: 'operator', sentFeatures: 'operator', prune: 'operator' },
+  mailMeasurement: { recordMailSend: 'operator', sendOf: 'operator', recordClick: 'operator', openConversions: 'operator', markConverted: 'operator', closeConversion: 'operator', markOptedOut: 'operator', measurement: 'operator', sentFeatures: 'operator', prune: 'operator' },
   // MUT-1151 (ADR-420): the attack detector writes beneath the guard (like sign-in); the person reads and dismisses their
   // own alerts; incidents are the operator's.
   security: {
@@ -675,6 +697,9 @@ export const STORE_ACCESS: StoreAccess = {
     list: { read: 'expenses' },
     countByFilingStatus: { read: 'expenses' },
     countPendingSince: { read: 'expenses' },
+    // MUT-818: the daily prune of uploads that never finished (a job, no session).
+    unfinishedUploadsBefore: 'operator',
+    dropUnfinishedUpload: 'operator',
     setSuggested: { write: 'expenses' },
     // MUT-1421: a person's correction of the document kind.
     setDocumentKind: { write: 'expenses' },

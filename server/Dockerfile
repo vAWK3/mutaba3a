@@ -21,8 +21,8 @@ COPY patches ./patches
 RUN npm ci --no-audit --no-fund
 COPY tsconfig.json tsconfig.build.json ./
 COPY src ./src
-# tsc needs more than Node's default 2 GB heap for this codebase (api 0.26.0 ran out at 2 GB).
-RUN NODE_OPTIONS=--max-old-space-size=4096 npm run build
+# tsc needs more than Node's default heap for this codebase (api 0.26.0 ran out at 2 GB, api 0.40.0 at 4 GB).
+RUN NODE_OPTIONS=--max-old-space-size=6144 npm run build
 # MUTABA3A-API-4: Debug IDs go into dist/ and its source maps go to Sentry, filed under the release the running API
 # reports (SENTRY_RELEASE = mutaba3a-api@<version>+<short sha>, set by scripts/deploy.sh), so a crash shows the
 # TypeScript source. The token comes from a BuildKit secret (docker build --secret id=sentry_auth_token), never an

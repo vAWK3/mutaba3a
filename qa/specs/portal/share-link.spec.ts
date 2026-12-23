@@ -133,30 +133,30 @@ test('The link page downloads its period with the viewer token', { tag: '@portal
     await typePin(page, PIN);
     await page.getByRole('button', { name: 'Open' }).click();
     await page.getByRole('button', { name: 'Download' }).click();
-    await expect(page.getByText('11 receipts · about 4 MB')).toBeVisible();
+    await expect(page.getByText('11 receipts · 0 issued documents · about 4 MB')).toBeVisible();
     const mints = api.calls('POST', '/v1/share-links/download-ticket');
-    expect(mints.map((m) => m.body?.type)).toEqual(['report', 'receipts']);
+    expect(mints.map((m) => m.body?.type)).toEqual(['report', 'documents']);
     expect(mints.every((m) => m.body?.viewerToken === 'v'.repeat(43))).toBe(true);
   });
 
-  await step('Download the receipts', async () => {
-    await page.getByRole('button', { name: 'Receipts (zip)' }).click();
+  await step('Download the Documents zip (streamed, never prepared in the background)', async () => {
+    await page.getByRole('button', { name: 'Documents (zip)' }).click();
     await expect.poll(() => api.streamed.length).toBe(1);
     expect(api.streamed[0]).toMatchObject({ viewerToken: 'v'.repeat(43) });
-    expect(api.streamed[0]!.ticket).toMatch(/^receipts-ticket/);
+    expect(api.streamed[0]!.ticket).toMatch(/^documents-ticket/);
   });
 });
 
 test('A refused download comes back to the unlocked link with the message, no PIN', { tag: '@portal.share-link.download-refused' }, async ({ page, step }) => {
   const api = visitor({ refuseStream: true });
 
-  await step('Open the link, enter the PIN, press Download and then Receipts (zip) while the stream refuses the post', async () => {
+  await step('Open the link, enter the PIN, press Download and then Documents (zip) while the stream refuses the post', async () => {
     await openLink(page, api);
     await typePin(page, PIN);
     await page.getByRole('button', { name: 'Open' }).click();
     await page.getByRole('button', { name: 'Download' }).click();
-    await expect(page.getByText('11 receipts · about 4 MB')).toBeVisible();
-    await page.getByRole('button', { name: 'Receipts (zip)' }).click();
+    await expect(page.getByText('11 receipts · 0 issued documents · about 4 MB')).toBeVisible();
+    await page.getByRole('button', { name: 'Documents (zip)' }).click();
     await expect.poll(() => api.streamed.length).toBe(1);
     await expect(page.getByRole('heading', { level: 1, name: 'Rana Haddad · Studio' })).toBeVisible();
     await expect(page.getByRole('alert').filter({ hasText: "Downloads aren't available right now." })).toBeVisible();

@@ -307,7 +307,9 @@ test('Disable an account and enable it again, in Arabic on a 375 px phone', { ta
     await page.goto('/sign-in');
     await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.getByRole('button', { name: 'تسجيل الدخول', exact: true })).toBeVisible();
+    // MUT-2319: email-first sign-in has no «تسجيل الدخول» button on its first screen, only the heading and the email.
+    await expect(page.getByRole('heading', { level: 1, name: 'تسجيل الدخول' })).toBeVisible();
+    await expect(page.getByLabel('البريد الإلكتروني', { exact: true })).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem('mutaba3a-portal-language'))).toBeNull();
   });
   await operator(page, 'ar');
@@ -1178,8 +1180,8 @@ test('Switching a moment off in its row acts at once: the row reads off, and GET
 
 /**
  * MUT-1230 (epic MUT-1222, ADR-445): the learned values for one person in Operator › Moments. The profile is stored as the
- * nightly job writes it (the QA API runs with MOMENTS_LEARNING off, so the job itself does nothing there, and the console
- * says the values are not applied). The budget and rhythm arithmetic is the server's unit and route tests.
+ * nightly job writes it. The QA API starts with production's flags (MUT-1950), so MOMENTS_LEARNING is on and the console
+ * does not say "Not applied" (the off case is OperatorMomentsPage's unit test). The budget and rhythm arithmetic is the server's unit and route tests.
  */
 test('Operator › Moments shows one person’s learned rhythm, multiplier, best push hour and last computed, and says No account for an unknown address', { tag: '@portal-selfservice.operator.moments-person' }, async ({ page, step }) => {
   await chooseLanguage(page, 'en');
@@ -1193,13 +1195,13 @@ test('Operator › Moments shows one person’s learned rhythm, multiplier, best
     await page.getByLabel('Email').fill(email);
     await page.getByRole('button', { name: 'Find' }).click();
   });
-  await step('The rhythm, multiplier, best push hour and last computed read as stored, and learning reads not applied', async () => {
+  await step('The rhythm, multiplier, best push hour and last computed read as stored, with no "Not applied" while learning is on', async () => {
     const person = page.locator('[data-person-lookup]');
     await expect(person).toContainText('Month-end');
     await expect(person).toContainText('0.8');
     await expect(person).toContainText('09:00');
     await expect(person.getByText('Computed')).toBeVisible();
-    await expect(person.getByText('Not applied')).toBeVisible();
+    await expect(person.getByText('Not applied')).toHaveCount(0);
   });
   await step('An address with no account reads No account', async () => {
     await page.getByLabel('Email').fill(address('moments-nobody'));

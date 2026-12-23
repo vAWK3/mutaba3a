@@ -28,7 +28,7 @@ const account = (): Me => {
   return { ...base, user: { ...base.user, features: ['accountant_access'] }, clients: [] };
 };
 
-const ticket = (type: 'report' | 'receipts', expiresAt = new Date(NOW.getTime() + 120_000).toISOString()): PeriodDownloadTicket => ({
+const ticket = (type: 'report' | 'documents', expiresAt = new Date(NOW.getTime() + 120_000).toISOString()): PeriodDownloadTicket => ({
   type,
   ticket: `ticket-${type}`,
   expiresAt,
@@ -37,15 +37,16 @@ const ticket = (type: 'report' | 'receipts', expiresAt = new Date(NOW.getTime() 
 });
 
 /** The probe (`type=none`) answers 422 while downloads are on, as the server's validation does. */
-const on = (answer: Handler = ({ url }) => ok(ticket(url.searchParams.get('type') as 'report' | 'receipts'))): Handler => (request) =>
+const on = (answer: Handler = ({ url }) => ok(ticket(url.searchParams.get('type') as 'report' | 'documents'))): Handler => (request) =>
   request.url.searchParams.get('type') === 'none' ? fail(422, 'VALIDATION_FAILED', [{ path: ['type'] }]) : answer(request);
 
-function portal(tickets?: Handler) {
+function portal(tickets?: Handler, extra: Record<string, Handler> = {}) {
   const stub = stubApi({
     ...emptyProfileRoutes(),
     'GET /v1/me': () => ok(account()),
     [`GET /v1/profiles/${ORG_B}/accountants`]: () => ok({ items: [], limit: 5 }),
     ...(tickets ? { 'GET /v1/period-downloads/ticket': tickets } : {}),
+    ...extra,
   });
   return { ...renderPortal(`/p/${ORG_B}/you/sharing`), stub };
 }
@@ -57,6 +58,7 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   track.mockClear();
   post.mockClear();
+  localStorage.clear();
 });
 
 afterEach(() => {
@@ -100,16 +102,63 @@ describe('Download a period (MUT-314 on the Sharing page)', () => {
     const { user, stub } = portal(on());
     const section = (await screen.findByRole('heading', { name: 'Download a period' })).closest('section') as HTMLElement;
     await user.selectOptions(within(section).getByLabelText('From'), '2026-09');
-    await user.click(within(section).getByRole('button', { name: 'Receipts (zip)' }));
-    expect(await within(section).findByText('Receipts for Sep – Oct 2026: 29 · about 12.3 MB')).toBeInTheDocument();
+    await user.click(within(section).getByRole('button', { name: 'Documents (zip)' }));
+    expect(await within(section).findByText('Documents for Sep – Oct 2026: 29 receipts · 0 issued documents · about 12.3 MB')).toBeInTheDocument();
     const asked = tickets(stub.calls)[0];
-    expect(Object.fromEntries(asked.url.searchParams)).toMatchObject({ type: 'receipts', from: '2026-09', to: '2026-10', lang: 'en', asOf: NOW.toISOString() });
+    expect(Object.fromEntries(asked.url.searchParams)).toMatchObject({ type: 'documents', from: '2026-09', to: '2026-10', lang: 'en', asOf: NOW.toISOString() });
     expect(asked.headers.get('X-Mutaba3a-Profile')).toBe(ORG_B);
 
     await user.click(within(section).getByRole('button', { name: 'Download' }));
-    expect(post).toHaveBeenCalledWith('ticket-receipts');
-    expect(track).toHaveBeenCalledWith('period_downloaded', { place: 'owner', file: 'receipts', months: 2 });
+    expect(post).toHaveBeenCalledWith('ticket-documents');
+    expect(track).toHaveBeenCalledWith('period_downloaded', { place: 'owner', file: 'documents', months: 2 });
     expect(within(section).getByText('Your download has started.')).toBeInTheDocument();
+  });
+
+  it('a period with nothing in it says so and Download is off', async () => {
+    const empty = ({ url }: StubRequest) => ok({ ...ticket(url.searchParams.get('type') as 'report' | 'documents'), estimate: { expenses: 0, income: 0, receipts: 0, receiptBytes: 0, issued: 0 } });
+    const { user } = portal(on(empty));
+    const section = (await screen.findByRole('heading', { name: 'Download a period' })).closest('section') as HTMLElement;
+    await user.click(within(section).getByRole('button', { name: 'Documents (zip)' }));
+    expect(await within(section).findByText('No documents in this period')).toBeInTheDocument();
+    expect(within(section).getByRole('button', { name: 'Download' })).toBeDisabled();
+  });
+
+  describe('a period too large to stream (MUT-1173: background: true)', () => {
+    beforeEach(() => localStorage.clear());
+    const big = ({ url }: StubRequest) => ok({ ...ticket(url.searchParams.get('type') as 'report' | 'documents'), background: true });
+
+    it('Download starts the job instead of the stream; the row shows Preparing with the issued documents done, never a toast', async () => {
+      const { user, stub } = portal(on(big), {
+        'POST /v1/period-downloads/documents-job': () => ok({ status: 'preparing' }),
+        'GET /v1/period-downloads/documents-job': () => ok({ status: 'preparing', progress: { done: 120, total: 480 } }),
+      });
+      const section = (await screen.findByRole('heading', { name: 'Download a period' })).closest('section') as HTMLElement;
+      await user.click(within(section).getByRole('button', { name: 'Documents (zip)' }));
+      await within(section).findByText(/^Documents for/);
+      await user.click(within(section).getByRole('button', { name: 'Download' }));
+      const posted = stub.calls.find((c) => c.method === 'POST' && c.url.pathname === '/v1/period-downloads/documents-job');
+      expect(posted?.body).toMatchObject({ lang: 'en' });
+      expect(post).not.toHaveBeenCalled();
+      expect(await within(section).findByText('120 of 480')).toBeInTheDocument();
+      expect(within(section).getByTestId('documents-job-preparing')).toBeInTheDocument();
+      expect(within(section).queryByText('Your download has started.')).toBeNull();
+    });
+
+    it('a job found after a reload shows Ready; Download asks for a fresh link and says it started', async () => {
+      const { from, to } = { from: '2026-09', to: '2026-10' };
+      localStorage.setItem(`mtb3a.documentsZip.${ORG_B}`, JSON.stringify({ from, to, lang: 'en', startedAt: NOW.getTime() - 60_000, estimate: { receipts: 29, issued: 5, receiptBytes: 12_900_000 } }));
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+      portal(on(big), { 'GET /v1/period-downloads/documents-job': () => ok({ status: 'ready', file: { url: 'https://files.example/z', expiresAt: '2099-01-01T00:00:00Z', filename: 'z.zip' } }) });
+      const section = (await screen.findByRole('heading', { name: 'Download a period' })).closest('section') as HTMLElement;
+      const ready = await within(section).findByTestId('documents-job-ready');
+      expect(ready).toHaveTextContent('Ready · Documents for Sep – Oct 2026: 29 receipts · 5 issued documents · about 12.3 MB');
+      const { userEvent } = await import('@testing-library/user-event');
+      await userEvent.setup().click(within(ready).getByRole('button', { name: 'Download' }));
+      await waitFor(() => expect(click).toHaveBeenCalled());
+      expect(track).toHaveBeenCalledWith('period_downloaded', { place: 'owner', file: 'documents', months: 2 });
+      expect(await within(section).findByText('Your download has started.')).toBeInTheDocument();
+      click.mockRestore();
+    });
   });
 
   it('the report and the receipts of one period share one asOf', async () => {
@@ -118,8 +167,8 @@ describe('Download a period (MUT-314 on the Sharing page)', () => {
     await user.click(within(section).getByRole('button', { name: 'Excel report' }));
     expect(await within(section).findByText('Excel report for Oct 2026: 84 expenses · 12 income')).toBeInTheDocument();
     vi.setSystemTime(new Date(NOW.getTime() + 60_000));
-    await user.click(within(section).getByRole('button', { name: 'Receipts (zip)' }));
-    await within(section).findByText(/^Receipts for Oct 2026/);
+    await user.click(within(section).getByRole('button', { name: 'Documents (zip)' }));
+    await within(section).findByText(/^Documents for Oct 2026/);
     const [report, receipts] = tickets(stub.calls);
     expect(receipts.url.searchParams.get('asOf')).toBe(report.url.searchParams.get('asOf'));
   });
@@ -138,12 +187,12 @@ describe('Download a period (MUT-314 on the Sharing page)', () => {
   });
 
   it.each([
-    ['PERIOD_TOO_LARGE', () => fail(422, 'VALIDATION_FAILED', { reason: 'PERIOD_TOO_LARGE', type: 'receipts', limit: 524288000, estimate: 600000000 }), 'This period is too large to download at once. Pick fewer months.'],
+    ['PERIOD_TOO_LARGE', () => fail(422, 'VALIDATION_FAILED', { reason: 'PERIOD_TOO_LARGE', type: 'documents', limit: 524288000, estimate: 600000000 }), 'This period is too large to download at once. Pick fewer months.'],
     ['RATE_LIMITED', () => fail(429, 'RATE_LIMITED'), 'Too many downloads in an hour. Try again later.'],
   ])('%s is said plainly, and nothing is posted', async (_code, answer, message) => {
     const { user } = portal(on(answer));
     const section = (await screen.findByRole('heading', { name: 'Download a period' })).closest('section') as HTMLElement;
-    await user.click(within(section).getByRole('button', { name: 'Receipts (zip)' }));
+    await user.click(within(section).getByRole('button', { name: 'Documents (zip)' }));
     expect(await within(section).findByRole('alert')).toHaveTextContent(message);
     expect(post).not.toHaveBeenCalled();
   });

@@ -8,6 +8,8 @@ import { useOwnerVatDetailed } from '../../data/periodStatusQueries';
 import { trackPortal } from '../../analytics/portalAnalytics';
 import { formatSize } from '../../format/dates';
 import { notePressed, postDownload, takeRefusedDownload, usePeriodDownloadsOn, type DownloadProblem } from '../../data/periodDownload';
+import { readStoredJob, useDocumentsZipJob } from '../../data/documentsZipJob';
+import { DocumentsJobStatus } from '../../components/DocumentsJobStatus';
 import { dayIn, downloadErrorOf, monthName, monthOptions, monthSpan, monthsLabel, type Line } from './sharingRules';
 
 /**
@@ -16,6 +18,9 @@ import { dayIn, downloadErrorOf, monthName, monthOptions, monthSpan, monthsLabel
  * for a ticket, which says what the period holds (its size), and Download posts the ticket so the browser saves the
  * file. Both files from one visit share one `asOf`, so their Refs agree. Hidden where the server has period downloads
  * off (404).
+ * MUT-1173 (Basel, 2026-12-23: replace): the Documents zip (receipts and issued documents) is offered in place of the
+ * receipts-only zip; the types the row offers are one constant (`OFFERED`). A period the ticket says is too large to
+ * stream (`background: true`) is prepared by the job and shown in the row (`DocumentsJobStatus`), surviving a reload.
  * MUT-1323: an Israeli licensed dealer or company issuing here also gets "Detailed VAT report (PCN874)" for its latest
  * ended VAT period (period status names it); that file is always that period's months, whatever the selects say.
  */
@@ -24,9 +29,12 @@ import { dayIn, downloadErrorOf, monthName, monthOptions, monthSpan, monthsLabel
 const AS_OF_MAX_AGE_MS = 23 * 60 * 60 * 1000;
 
 const OWNER_SLOT = 'owner';
+/** The files the row offers; adding `'receipts'` here brings the receipts-only zip back beside the Documents zip. */
+const OFFERED = ['report', 'documents'] as const;
 const BUTTON_LABELS: Record<ProfileDownloadType, string> = {
   report: 'hosted.sharing.download.report',
   receipts: 'hosted.sharing.download.receipts',
+  documents: 'hosted.sharing.download.documents',
   'vat-detailed': 'hosted.sharing.download.vatDetailed',
 };
 /** The stream's refusals, in the row's own words (existing keys). */
@@ -54,8 +62,13 @@ function DownloadPeriodBody({ profile }: { profile: HostedProfile }) {
   const vatOffer: VatDetailedPeriod | null = useOwnerVatDetailed(profile.id).data ?? null;
   const ids = useId();
   const months = monthOptions(dayIn(new Date(), profile.timezone));
-  const [from, setFrom] = useState(months[1] ?? months[0]);
-  const [to, setTo] = useState(months[1] ?? months[0]);
+  // A Documents zip being prepared (or ready) for some months is found again here, so the selects start on its months.
+  const [resumed] = useState(() => {
+    const stored = readStoredJob(profile.id);
+    return stored && months.includes(stored.from) && months.includes(stored.to) ? stored : null;
+  });
+  const [from, setFrom] = useState(resumed?.from ?? months[1] ?? months[0]);
+  const [to, setTo] = useState(resumed?.to ?? months[1] ?? months[0]);
   const [asOf, setAsOf] = useState<{ at: string; from: string; to: string } | null>(null);
   const [busy, setBusy] = useState<ProfileDownloadType | null>(null);
   const [prepared, setPrepared] = useState<Prepared | null>(null);
@@ -70,6 +83,8 @@ function DownloadPeriodBody({ profile }: { profile: HostedProfile }) {
     if (refused) setMessage({ line: { key: REFUSED_LINES[refused.problem.kind] ?? REFUSED_LINES.unreachable! }, error: true });
   }, []);
 
+  const job = useDocumentsZipJob(profile.id, { from, to }, language, 'owner');
+  const [jobBusy, setJobBusy] = useState(false);
   const span = monthSpan(from, to);
   const range = monthsLabel(`${from}-01`, `${to}-01`, language) ?? monthName(to, language);
 
@@ -101,7 +116,6 @@ function DownloadPeriodBody({ profile }: { profile: HostedProfile }) {
 
   const download = async () => {
     if (!prepared || busy) return;
-    // The portal mints the report, the receipts zip and the VAT report (MUT-1170's documents zip: MUT-1173).
     const type = prepared.ticket.type as ProfileDownloadType;
     let ticket = prepared.ticket;
     // A ticket lives 120 seconds: an older one is replaced with the same asOf, so the file still matches the estimate
@@ -116,11 +130,49 @@ function DownloadPeriodBody({ profile }: { profile: HostedProfile }) {
         setBusy(null);
       }
     }
+    if (type === 'documents' && ticket.background === true) {
+      // Too large to stream: the job prepares it and the row shows where it stands.
+      setPrepared(null);
+      try {
+        await job.start({ receipts: ticket.estimate.receipts, issued: ticket.estimate.issued, receiptBytes: ticket.estimate.receiptBytes });
+      } catch (error) {
+        setMessage({ line: downloadErrorOf(error), error: true });
+      }
+      return;
+    }
     notePressed(OWNER_SLOT);
     postDownload(ticket.ticket);
     void trackPortal('period_downloaded', { place: 'owner', file: type === 'vat-detailed' ? 'vat_detailed' : type, months: monthSpan(prepared.from, prepared.to) });
     setPrepared(null);
     setMessage({ line: { key: 'hosted.sharing.download.started' }, error: false });
+  };
+
+  /** Ready: a fresh link is asked for on the press (it lives 15 minutes), then the browser saves it. */
+  const downloadJob = async () => {
+    if (jobBusy) return;
+    setJobBusy(true);
+    setMessage(null);
+    try {
+      if (await job.download()) {
+        void trackPortal('period_downloaded', { place: 'owner', file: 'documents', months: monthSpan(from, to) });
+        setMessage({ line: { key: 'hosted.sharing.download.started' }, error: false });
+      }
+    } catch (error) {
+      setMessage({ line: downloadErrorOf(error), error: true });
+    } finally {
+      setJobBusy(false);
+    }
+  };
+  const retryJob = async () => {
+    if (jobBusy) return;
+    setJobBusy(true);
+    try {
+      await job.start();
+    } catch (error) {
+      setMessage({ line: downloadErrorOf(error), error: true });
+    } finally {
+      setJobBusy(false);
+    }
   };
 
   const changeFrom = (value: string) => {
@@ -144,7 +196,16 @@ function DownloadPeriodBody({ profile }: { profile: HostedProfile }) {
           .join(' · ')
       : ticket.type === 'report'
       ? t('hosted.sharing.download.reportEstimate', { months: range, expenses: String(ticket.estimate.expenses), income: String(ticket.estimate.income) })
+      : ticket.type === 'documents'
+      ? documentsLine(ticket.estimate, range)
       : t('hosted.sharing.download.receiptsEstimate', { months: range, count: String(ticket.estimate.receipts), size: formatSize(ticket.estimate.receiptBytes, language) });
+
+  /** What a Documents zip holds, or the one line saying it holds nothing. */
+  const documentsLine = (held: { receipts: number; issued: number; receiptBytes: number }, label: string) =>
+    held.receipts + held.issued === 0
+      ? t('hosted.sharing.download.noDocuments')
+      : t('hosted.sharing.download.documentsEstimate', { months: label, receipts: tp('hosted.clientBooks.table.receipts', held.receipts), issued: tp('hosted.clientBooks.download.issued', held.issued), size: formatSize(held.receiptBytes, language) });
+  const nothingToDownload = prepared?.ticket.type === 'documents' && prepared.ticket.estimate.receipts + prepared.ticket.estimate.issued === 0;
 
   return (
     <section className="hp-sharing-download" aria-labelledby={`${ids}-title`}>
@@ -176,7 +237,7 @@ function DownloadPeriodBody({ profile }: { profile: HostedProfile }) {
         </div>
       </div>
       <div className="hp-empty-actions hp-sharing-download-actions">
-        {(vatOffer ? (['report', 'receipts', 'vat-detailed'] as const) : (['report', 'receipts'] as const)).map((type) => (
+        {(vatOffer ? ([...OFFERED, 'vat-detailed'] as const) : OFFERED).map((type) => (
           <Button key={type} type="button" variant="secondary" isLoading={busy === type} keepLabelWhileLoading aria-busy={busy === type || undefined} onClick={() => void prepare(type)} data-testid={`download-${type}`}>
             {t(BUTTON_LABELS[type])}
           </Button>
@@ -189,12 +250,13 @@ function DownloadPeriodBody({ profile }: { profile: HostedProfile }) {
             <Button type="button" variant="secondary" onClick={() => setPrepared(null)}>
               {t('hosted.sharing.download.cancel')}
             </Button>
-            <Button type="button" onClick={() => void download()}>
+            <Button type="button" onClick={() => void download()} disabled={nothingToDownload}>
               {t('hosted.sharing.download.download')}
             </Button>
           </div>
         </div>
       )}
+      <DocumentsJobStatus view={job.view} estimate={job.view.phase === 'ready' && job.view.estimate ? documentsLine(job.view.estimate, range) : null} onDownload={() => void downloadJob()} onRetry={() => void retryJob()} busy={jobBusy} />
       {message && (
         <p className={message.error ? 'hp-banner hp-banner-error' : 'form-hint'} role={message.error ? 'alert' : 'status'}>
           {t(message.line.key, message.line.vars)}

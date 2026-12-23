@@ -280,7 +280,8 @@ test('Home says how many rows Claude sent; I choose the missing profile, confirm
   await step('Open its rows from Home', async () => {
     await page.getByRole('region', { name: 'From Claude' }).getByRole('link').first().click();
     await expect(page).toHaveURL(new RegExp(`/statements/${CLAUDE_ROWS}$`));
-    await expect(page.getByRole('region', { name: 'To decide' })).toContainText(CLAUDE_ROW_TO_DECIDE);
+    // The description is editable in the review table, so it reads as the field's value.
+    await expect(page.getByRole('region', { name: 'To decide' }).getByRole('textbox', { name: 'Description' })).toHaveValue(CLAUDE_ROW_TO_DECIDE);
     await expect(page.getByTestId('statement-confirm')).toBeDisabled();
   });
   await step('Choose a profile for the row that has none', async () => {

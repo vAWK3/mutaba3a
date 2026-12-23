@@ -860,3 +860,17 @@ export function legacyOwedSearch(raw: Raw): (OverviewFilters & Partial<ProfileDr
   const currency = oneOf(raw.currency, CURRENCIES);
   return currency ? { ...pickShellOverlay(raw), currency } : null;
 }
+
+/**
+ * MUT-2270 (epic MUT-2250, layout B): the reviewer's Reviews, `/client-books/reviews`. The open item is in the URL so Back
+ * and refresh keep it; `via` says where he came from (the daily mail writes `via=email`), read once for the event.
+ */
+export interface ReviewsSearch {
+  item?: string;
+  tab?: 'history';
+  via?: 'email' | 'pill' | 'account';
+  /** You › Account › Name on reviewed pages: the pane shows the name step. */
+  name?: true;
+}
+export const parseReviewsSearch = (raw: Raw): ReviewsSearch =>
+  compact({ item: id(raw.item), name: flag(raw.name), tab: raw.tab === 'history' ? ('history' as const) : undefined, via: oneOf(raw.via, ['email', 'pill', 'account'] as const) });

@@ -5,6 +5,7 @@ import { OFFICE_A, QA_TERMS_VERSION, QA_USER_ID, meBody, office, openSignedInPor
 import { STORAGE } from './portalApi';
 import type { MessagesStub } from './messagesStub';
 import type { ConversationsStub } from './conversationsStub';
+import type { ReviewsStub } from './reviewsStub';
 
 /**
  * MUT-562: an in-memory API for the accountant's side of sharing (MUT-559/560/575's routes): the Client books desk,
@@ -113,6 +114,9 @@ export interface StubClient {
   payables?: { currency: string; outstanding: string; overdue: string }[];
   /** MUT-2071: the books band as GET /v1/summaries/books answers (`business_terms` on); absent = 409 (not a business). */
   books?: { vatExempt?: boolean; currencies: { currency: string; receivables: string; billedWithoutTaxInvoice: string; payables: string; outputVat: string; inputVat: string; inputVatWithTaxInvoice: string }[] };
+  /** MUT-1652 (D10): the Without receipt totals per currency and the Needs receipt count the desk row carries; never rows. */
+  withoutReceipt?: Array<{ currency: string; total: string; count: number; categories: Array<{ categoryId: string | null; totalMinor: string; count: number; share: number }> }>;
+  needsReceiptCount?: number;
   /** MUT-1730 (ACCOUNTANT_OFFICE on): the office customer this client is billed as and what it owes the office, as the desk row carries them. */
   customerId?: string | null;
   officeOwed?: { currency: string; balance: string }[] | null;
@@ -214,8 +218,11 @@ export interface ClientBooksOptions {
   trialPolicy?: { phase: 'pilot' | 'after'; maxDays: number };
   /** MUT-565: the person already reads the three free client books (/v1/me carries `clientBooks`, billing is configured). */
   freeBooksUsed?: boolean;
-  /** MUT-314: the receipts zip ticket answers too large. */
+  /** MUT-314: the Documents zip ticket answers too large. */
   zipTooLarge?: boolean;
+  /** MUT-1173: the Documents zip ticket says `background: true`; the job answers preparing with numbers, then ready (set `documentsJobPolls` to ask for more preparing answers first). */
+  documentsBackground?: boolean;
+  documentsJobPolls?: number;
   /** MUT-578: the stream refuses every form post as the server does (303 to its returnTo with #download-error=UNAVAILABLE). */
   refuseStream?: boolean;
   /**
@@ -233,6 +240,10 @@ export interface ClientBooksOptions {
   businessProfile?: boolean;
   /** MUT-996 (epic MUT-989): the operator-granted features on /v1/me's `user.features` (`payroll` names the Payroll part and the desk's payslip column). */
   features?: string[];
+  /** MUT-2270 (epic MUT-2250): the review desk (qa/support/reviewsStub.ts); /v1/me then carries `reviewer` and the routes answer. Absent = not a reviewer (404). */
+  reviews?: ReviewsStub;
+  /** MUT-2271: the signed-in person is an operator (`user.operator`), for the console's Reviews tab. */
+  operator?: boolean;
   /** MUT-996: another stub's routes (qa/support/payrollApi.ts) answered before this one's; null = not theirs. */
   extend?: (method: string, path: string, url: URL, body: Record<string, unknown> | null) => { status: number; contentType?: string; body: string } | null;
 }
@@ -294,18 +305,21 @@ export class ClientBooksApi {
     const base = meBody(this.profiles(), language, undefined, undefined, this.roles);
     return {
       ...base,
-      user: { ...base.user, phone: this.ownPhone, ...(this.options.features ? { features: this.options.features } : {}) },
+      user: { ...base.user, phone: this.ownPhone, ...(this.options.features ? { features: this.options.features } : {}), ...(this.options.operator ? { operator: true } : {}) },
       ...(this.office ? { office: { profileId: OFFICE_PROFILE, role: this.office.role } } : this.options.officeSetup ? { office: null } : {}),
       clients: this.clients.map((c) => this.clientRow(c)),
       ...(this.options.conversations ? { accountantUnread: this.options.conversations.unreadByProfile() } : {}),
+      ...(this.options.reviews ? { reviewer: { open: this.options.reviews.openCount() } } : {}),
       ...(this.options.freeBooksUsed ? { clientBooks: { count: 3, freeLimit: 3, cap: this.planActive ? 50 : 3, readable: 3, plan } } : {}),
     };
   }
 
+  private jobReads = 0;
+
   private ticket(type: string) {
     // MUT-1323: the detailed VAT report's ticket says what the file holds.
     if (type === 'vat-detailed') return json({ type, ticket: `${type}-ticket-${this.log.length}`, expiresAt: new Date(Date.now() + 120_000).toISOString(), filename: 'PCN874-514713288-202610.txt', estimate: { expenses: 2, income: 0, receipts: 0, receiptBytes: 0, issued: 3 }, vatDetailed: { period: '2026-M10', sales: 3, inputs: 2, excluded: 1 } });
-    return json({ type, ticket: `${type}-ticket-${this.log.length}`, expiresAt: new Date(Date.now() + 120_000).toISOString(), filename: type === 'report' ? 'period.xlsx' : 'receipts.zip', estimate: { expenses: 9, income: 3, receipts: 11, receiptBytes: 4 * 1024 * 1024 }, issued: 0 });
+    return json({ type, ticket: `${type}-ticket-${this.log.length}`, expiresAt: new Date(Date.now() + 120_000).toISOString(), filename: type === 'report' ? 'period.xlsx' : 'documents.zip', estimate: { expenses: 9, income: 3, receipts: 11, receiptBytes: 4 * 1024 * 1024, issued: 0 }, ...(type === 'documents' && this.options.documentsBackground ? { background: true } : {}) });
   }
 
   /** GET /v1/clients: the book with its activity, contact, last filed period and the counts since it. */
@@ -323,6 +337,8 @@ export class ClientBooksApi {
       receiptsSince: ended ? null : (c.receiptsSince ?? 0),
       receiptsCantClaim: ended ? null : (c.receiptsCantClaim ?? 0),
       ...(c.customerId === undefined ? {} : { customerId: c.customerId, officeOwed: c.officeOwed ?? null }),
+      ...(c.withoutReceipt === undefined ? {} : { withoutReceipt: ended ? null : c.withoutReceipt }),
+      ...(c.needsReceiptCount === undefined ? {} : { needsReceiptCount: ended ? null : c.needsReceiptCount }),
       ...(c.identity === undefined ? {} : { clientNumber: c.clientNumber ?? null, identity: c.identity === null ? null : { changedByClient: [], ...c.identity } }),
     };
   }
@@ -334,6 +350,8 @@ export class ClientBooksApi {
 
   async open(page: Page, path: string, language: 'en' | 'ar' | 'he' = 'en') {
     await page.context().route(`${STORAGE}/**`, (route) => route.fulfill({ status: 200, headers: { 'Content-Type': 'image/png', 'Access-Control-Allow-Origin': '*' }, body: PNG_1PX }));
+    // MUT-1173: the ready Documents zip's signed link saves a file (registered after the generic one, so it wins).
+    await page.context().route(`${STORAGE}/documents/**`, (route) => route.fulfill({ status: 200, headers: { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="documents.zip"', 'Access-Control-Allow-Origin': '*' }, body: 'PK qa' }));
     return openSignedInPortal(page, { profiles: this.profiles(), language, path, mode: this.signedIn ? 'remote' : null, handle: (route, request, url) => this.handle(route, request, url, language) });
   }
 
@@ -393,6 +411,11 @@ export class ClientBooksApi {
     // MUT-2002: accountant client requests (the desk's Invites, the client's accept); 404 while no stub is mounted (ACCOUNTANT_REQUESTS off)
     if (path.startsWith('/v1/clients/requests') || path.startsWith('/v1/clients/invites/') || path.startsWith('/v1/me/accountant-requests') || (this.options.requests && /^\/v1\/profiles\/[\w-]+\/accountants$/.test(path))) {
       return this.options.requests?.answer(method, path, body) ?? error(404, 'NOT_FOUND');
+    }
+    if (key === 'GET /v1/operator/signup-reviews' && this.options.operator) return json({ data: [], nextCursor: null, stepUpUntil: null });
+    // MUT-2270/2271: the review desk; 404 while no stub is mounted (not a reviewer, or the desk off)
+    if (path.startsWith('/v1/reviews') || path.startsWith('/v1/operator/review')) {
+      return this.options.reviews?.answer(method, path, url, body) ?? error(404, 'NOT_FOUND');
     }
     // MUT-1712: accountant-client conversations; 404 while no stub is mounted (ACCOUNTANT_THREADS off)
     if (path.startsWith('/v1/threads') || path.startsWith('/v1/me/accountant-message-blocks') || path === '/v1/clients/threads' || /^\/v1\/clients\/[\w-]+\/threads/.test(path)) {
@@ -620,9 +643,19 @@ export class ClientBooksApi {
     if (key === 'GET /v1/summaries/activity') {
       return json({ from: url.searchParams.get('from'), to: url.searchParams.get('to'), bucket: 'month', asOf: thisMonthDay(28), dataSince: null, earlierData: false, buckets: [], currencies: [{ currency: 'ILS', spent: '350.00', received: '3200.00', byCategory: [], byCustomer: [] }, { currency: 'USD', spent: '20.00', received: '0.00', byCategory: [], byCustomer: [] }], history: [], daysToPaid: { overall: null, byCustomer: [], samples: [] } });
     }
+    // MUT-1173: the Documents zip's job: preparing with the issued documents done so far, then ready with a link.
+    if (key === 'POST /v1/period-downloads/documents-job') {
+      this.jobReads = 0;
+      return json({ status: 'preparing' });
+    }
+    if (key === 'GET /v1/period-downloads/documents-job') {
+      this.jobReads += 1;
+      if (this.jobReads <= (this.options.documentsJobPolls ?? 1)) return json({ status: 'preparing', progress: { done: 120 * this.jobReads, total: 480 } });
+      return json({ status: 'ready', file: { url: `${STORAGE}/documents/period.zip`, expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(), filename: 'documents.zip' } });
+    }
     if (key === 'GET /v1/period-downloads/ticket') {
       const type = url.searchParams.get('type')!;
-      if (type === 'receipts' && this.options.zipTooLarge) return error(422, 'VALIDATION_FAILED', { reason: 'PERIOD_TOO_LARGE', type, limit: 1, estimate: 2 });
+      if (type === 'documents' && this.options.zipTooLarge) return error(422, 'VALIDATION_FAILED', { reason: 'PERIOD_TOO_LARGE', type, limit: 1, estimate: 2 });
       return this.ticket(type);
     }
     if (key === 'GET /v1/expense-categories') return json({ items: [{ id: 'c0000001-0000-4000-8000-000000000000', name: 'Rent' }] });

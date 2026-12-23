@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import { Button } from '../../../components/ui/Button';
 import { DateField } from '../../../components/ui/DateField';
@@ -7,7 +7,7 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { api, type ExpenseReceipt } from '../../api/client';
 import { RECEIPT_MIME_TYPES, checkReceiptFile } from '../../data/receiptFileRules';
 import { uploadLibraryReceipt } from '../../data/receiptUpload';
-import { PAPER_KINDS, resolveOutcome, type PaperKind, type WaitingPayment } from '../../data/linkedPapers';
+import { PAPER_KINDS, linkRefusalOf, resolveOutcome, type LinkRefusal, type PaperKind, type WaitingPayment } from '../../data/linkedPapers';
 import { useLinkMatches, useReadKind, type LinkRequest, type LinkSource, type Target } from '../../data/linkedPapersQueries';
 import { profileKey } from '../../session/me';
 import { useOnline } from '../../data/useOnline';
@@ -59,7 +59,9 @@ export function LinkPane({ profileId, target, context, linkedFileIds, initialFil
   const [date, setDate] = useState('');
   const [paymentId, setPaymentId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [banner, setBanner] = useState(false);
+  const queryClient = useQueryClient();
+  // MUT-429: the banner names why an expense refused the link; `true` = the generic line.
+  const [banner, setBanner] = useState<LinkRefusal | false>(false);
   const [rank, setRank] = useState<number | null>(null);
   const [uploadedId, setUploadedId] = useState<string | null>(null);
   const [uploadFailed, setUploadFailed] = useState(false);
@@ -68,7 +70,7 @@ export function LinkPane({ profileId, target, context, linkedFileIds, initialFil
   const pickFile = (file: File) => {
     const problem = checkReceiptFile(file);
     if (problem) {
-      setBanner(true);
+      setBanner('other');
       return;
     }
     // A bill or an expense takes the file through the library, so the upload starts now and the reader can answer while the kind is chosen.
@@ -118,8 +120,11 @@ export function LinkPane({ profileId, target, context, linkedFileIds, initialFil
     const wait = !background;
     try {
       await onSubmit(request, wait);
-    } catch {
-      setBanner(true);
+    } catch (error) {
+      const refusal = linkRefusalOf(error, target.type);
+      // The expense is gone: the list of places to link to drops it.
+      if (refusal === 'expenseGone') void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'link-targets') });
+      setBanner(refusal);
       setBusy(false);
     }
   };
@@ -150,7 +155,7 @@ export function LinkPane({ profileId, target, context, linkedFileIds, initialFil
       {banner && (
         <div className="hp-banner hp-banner-error" role="alert">
           <ErrorIcon className="hp-banner-icon" />
-          <span>{t('hosted.linkedDocs.linkFailed')}</span>
+          <span>{t(banner === 'other' ? 'hosted.linkedDocs.linkFailed' : `hosted.linkedDocs.refused.${banner}`)}</span>
         </div>
       )}
       {!picked ? (

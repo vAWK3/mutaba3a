@@ -5,11 +5,95 @@
 - Deviations: bulk "Add to project" on the Income and Expenses lists is the project page's Add entries drawer (those lists are document-first and have no select mode); Settle and Redate have no Project field today, so none was added; the matter currency-lock error mapping stays for the switch-off state; `project_page_viewed` was not added (not in the design, and the contract is shared with the phone).
 - Files: src/hosted/{pages/views/Project*,ClientProjects,GroupsGone}.tsx, components/{ProjectDrawer,AddEntriesDrawer,ProjectPicker,useProjectActions,useMatterCascade}, data/{projects,projectEntries,projectQueries,filters,roleAccess}.ts, i18n/{ProjectsTerms.tsx,projects/*,en,ar,he}.json, shell/specialItems.ts, router.tsx, qa/features/portal/projects.yaml, qa/specs/portal/projects.spec.ts, qa/support/portalApi.ts.
 - Analytics: `project_created {has_buyer}`, `project_entry_added {source: drawer|bulk, count}` (contract unchanged, 2.250.0).
+## 2026-12-23 - Portal (MUT-2271, epic MUT-2250): Operator › Reviews
+- Why: Basel files and follows review items and keeps the reviewer roster.
+- Changed: `/operator/reviews` (tab with the Changes asked count): items by status with ticket, reviewer and age; the item drawer with versions, decisions (reviewer or meeting), byline once approved, notes, Record meeting answer, New version, Close; New review (title, text, 2–6 options, mtb3a.com link, ticket, files as facts and SHA-256, reviewer), a REVIEW_PERSONAL_DATA refusal shown on its field; reviewers with consented name, title and date, grant by person ID, remove. `operator_review_created {kind}` (contract 2.254.0). No step-up, as the support desk.
+- Files: `src/hosted/pages/operator/{OperatorReviewsPage,OperatorReviewDrawers,OperatorLayout}.tsx`, `src/hosted/reviews/useOperatorReviews.ts`, `src/hosted/router.tsx`, `qa/support/{reviewsStub,clientBooksApi}.ts`.
+- Tests: `src/hosted/pages/operator/__tests__/OperatorReviews.test.tsx`. QA: `portal.review-desk.operator-files-item`, `operator-records-meeting-answer`.
+
+## 2026-12-23 - Portal (MUT-2270, epic MUT-2250, layout B): the reviewer's Reviews, dark
+- Why: the accountant answers or approves in a few taps from his desk.
+- Changed: `/client-books/reviews` for a reviewer with the desk on (others are sent to `/`): Open grouped To confirm · To answer · To approve and History; the item in the pane (`?item=`), the next one after each decision, 6 s Undo; options, Other or text; Confirm or Correct a meeting answer; Approve (first time: name and professional title with the byline preview) or Ask for changes; newer-version and closed banners; offline keeps the draft on the device. Desk pill entry and You › Account › Name on reviewed pages, reviewers only. Portal events `review_list_opened`, `review_desk_item_opened` (To review owns `review_item_opened`), `review_answered`, `review_approved`, `review_changes_asked`, `review_confirmed`, `review_decision_undone` (contract 2.253.0). Copy is the ux.md deck, a draft until approved.
+- Files: `src/hosted/reviews/**`, `src/hosted/pages/client-books/reviews/**`, `src/hosted/pages/client-books/DeskPill.tsx`, `src/hosted/router.tsx`, `src/hosted/data/filters.ts`, `src/hosted/pages/settings/{SettingsPanes.tsx,settingsRows.ts}`, `src/hosted/i18n/*.json`.
+- Tests: `src/hosted/reviews/__tests__/reviewRules.test.ts`, `src/hosted/pages/client-books/reviews/__tests__/ReviewsPage.test.tsx`. QA: `portal.review-desk.*` (reviewer scenarios), `qa/support/reviewsStub.ts`.
+
+## 2026-12-23 - Scripts and website (MUT-2272, epic MUT-2250): file and read reviews from scripts; bylines only from an approval
+- Why: agents put questions to the accountant and read his answers through the API; a help page names him only when our record holds his approval.
+- Changed: `scripts/reviews/{file,answers,pull}.mjs` (+ `lib.mjs`): file a markdown batch (dry run by default, idempotent by ticket and title), print a ticket's answers as a comment body, and append approved help pages to `src/content/help/reviews.json` with the decision, the version hash and the consented name and title. `REVIEW_DECISION_CUTOFF` (2027-01-01 until the API release): an entry from that day without a `decisionId` fails the build. Help pages show "Reviewed by {name, title}, {date}" from such an entry; older entries render as before. First batch: `scripts/reviews/batches/mut-2247.md` (nine questions, he/ar/en). Blog bylines wait for MUT-2022's blog.
+- Files: `scripts/reviews/**`, `src/content/help/{types,reviewRules,catalog}.ts`, `src/pages/landing/help/{HelpArticlePage.tsx,copy.ts}`, `docs/operations/before-release.md`.
+- Tests: `scripts/reviews/__tests__/reviews.test.mjs` (`npm run reviews:test`), `scripts/help-review/__tests__/help-review.test.mjs` (cutoff, byline, failing fixture).
+
+## 2026-12-23 - Server (MUT-2259, epic MUT-2250): the reviewer's daily mail, dark
+- Why: the reviewer should hear about new items once a morning, not per item.
+- Changed: `server/src/reviews/notify.ts` (`planNotice`, `runReviewNotices`) on `/jobs/v1/support/sweep`: 08:00–09:00 Jerusalem, never Saturday, at most one a day, only when something opened since the last mail (new item, new version, meeting answer) or one reminder after 3 days; template `review-open` (he/ar/en, up to 8 titles, link to the first open item with `via=email`), under the accountant-notices mail category (its one-click off). `notice_sent` review event; server event `review_notice_sent {reason, open}` (contract 2.252.0). API 1.557.0-mut2259.
+- Files: `server/src/reviews/{notify,records}.ts`, `server/src/repositories/{memory,prisma}-reviews.ts`, `server/src/auth/store-guard.ts`, `server/src/email/{ports,mail-kinds}.ts`, `server/src/email/templates/{review-copy,copy,look}.ts`, `server/src/routes/support-sweep.ts`, `scripts/mail-preview.ts`.
+- Tests: `server/src/reviews/__tests__/notify.test.ts`.
+
+## 2026-12-23 - Server (MUT-2258, epic MUT-2250, ADR-661): the review desk's API, dark
+- Why: the reviewer, the operator and agents need routes over MUT-2257's rules.
+- Changed: `/v1/reviews` (list, item, decisions, withdraw within 10 s, notes, seen, `me/profile`), `/v1/operator/reviews` and `/admin/v1/reviews` (list, create, get, versions, send, meeting-answer, close, notes, `approved`), `/v1/operator/reviewers` (roster, grant, remove); `/v1/me.reviewer {open}`; errors REVIEW_CLOSED, REVIEW_VERSION_STALE, REVIEW_NOT_MEETING, REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED, REVIEW_PERSONAL_DATA, REVIEW_WITHDRAW_EXPIRED (409). Server events `review_item_created`, `review_decided` (contract 2.251.0). API 1.556.0-mut2258.
+- Files: `server/src/routes/reviews.ts`, `server/src/reviews/schemas.ts`, `server/src/routes/me.ts`, `server/src/app.ts`, `server/src/errors.ts`, `docs/analytics/events.json`.
+- Tests: `server/src/routes/__tests__/routes-reviews.test.ts`. QA: through MUT-2270/2271's scenarios.
+
+## 2026-12-18 - Server (MUT-2257, epic MUT-2250, ADR-661 accepted): the review desk's data, rules and policy, dark
+- Why: tax questions and content for the pilot accountant need a record in our database (who answered or approved which version, when) that agents, tickets and the website can build from. Basel picked option A, layout B and the byline name + professional title + date after consent.
+- Changed: migrations `20261223120000_mut2257_review_desk_kind` (enum `review`, `users.reviewerAt`) and `20261223120100_mut2257_review_desk` (tables `review_items`, `review_versions`, `review_decisions`, `review_events`, `reviewer_profiles`; the support_threads organization CHECK admits `review`; append-only triggers on decisions and events, frozen sent versions; `down.sql` beside it). `server/src/reviews/` (status, hash, personal-data guard, rules, service), `support/kinds/review.ts`, store `reviewDesk` (memory + Postgres), feature `review_desk` (REVIEW_DESK env OR grant, given with the reviewer role), purge catalog entries (review_bypass for nulling ids), store-guard classification, terraform/env `review_desk`.
+- Not built here: routes and OpenAPI (MUT-2258), mail (MUT-2259), scripts and bylines (MUT-2272), file uploads on a version (facts and hash only).
+- Files: `server/prisma/schema.prisma`, the two migrations, `server/src/reviews/**`, `server/src/support/{records.ts,kinds/review.ts,kinds/policy.ts}`, `server/src/repositories/{ports,memory,prisma,memory-reviews,prisma-reviews,prisma-support,prisma-purge-tables}.ts`, `server/src/{features,feature-grants,config,app-shell,app,index}.ts`, `server/src/auth/{middleware,store-guard}.ts`, terraform.
+- Tests: `reviews/__tests__/{personal-data,hash-status,service}.test.ts`, `repositories/__tests__/store-{memory,prisma}-reviews.test.ts` (contract, CHECK, triggers, desk isolation). QA: none (no UI).
+
+## 2026-12-23: sign-up boxes and connect-approval pages were drawn as the consent drawer
+
+- `.hp-consent` is the consent ask's fixed side drawer; the sign-up boxes (live since 2026-12-22) and the connect-approval and Malafat sign-in pages shared the class. They now use `hp-signup-consents` and `hp-grant`. Guard: `src/hosted/__tests__/consentClass.test.ts`.
+## 2026-12-23 - MUT-934: the Receipts gallery polls while a card is still being read (epic MUT-1371, TD-276)
+- What: the gallery's lists (`useReceiptsPage`, `useReceipts`) re-read every 3 s while any loaded card is `reading: 'pending'`, for two minutes from when one was first seen (wall clock, kept across remounts), stopping on a failed refetch or when nothing is pending; a new pending card starts a fresh window. A card that turns read refreshes that receipt's own query for an open review page. The review page's poll shares the same bounded helper (`boundedPoll`), behaviour unchanged.
+- Why: Reading… stayed on a card until a focus refetch or a new upload.
+- Files: src/hosted/data/{receiptQueries,queries}.ts, qa/{features,specs}/portal/receipts.*
+
+## 2026-12-23 - MUT-1343: a refused zip download keeps the Receipts selection (epic MUT-1371)
+- What: pressing Download zip saves the selection (ids or all matching) in sessionStorage; when the stream refuses and the page reloads with `#download-error=`, the same receipts are picked again with the bar and its failure line; receipts that left the list drop out of the count. Cancel, Esc, Clear, a tab or filter change, a fresh visit, ten minutes, or a minute without a reload let it go.
+- Why: a refused zip lost the selection, so nothing could be unpicked before trying again.
+- Files: src/hosted/data/{receiptSelection,receiptZip}.ts, src/hosted/pages/views/ReceiptsGallery.tsx, qa/{features,specs}/portal/receipts.*
+
+## 2026-12-23 - MUT-430: delete To-review files on the portal, with Undo (epic MUT-1371)
+- What: Delete (last header tool) on a To-review file's page, and in the gallery's selection bar on To review. The file leaves at once, a 6 s toast offers Undo, and the DELETE goes when the toast goes (keepalive on tab close). A second delete sends the first at once. Select all matching turns Delete off. Sends `receipt_deleted` when the DELETE answers.
+- Why: junk in To review should not count as work; the phone already deletes (MUT-1327).
+- Files: src/hosted/data/{heldReceiptDelete,useDeleteReceipts,receiptQueries}.ts, src/hosted/pages/views/{ReceiptReview,ReceiptsGallery}.tsx, src/hosted/components/ReceiptSelectionBar.tsx, src/hosted/i18n/*, qa/{features,specs}/portal/receipts.*
+
+## 2026-12-23 - MUT-1173: the portal's Documents zip, prepared in the background when it is large (epic MUT-1371)
+- What: the owner's Download a period and the client book offer Excel report, Documents (zip) and, where offered, VAT; the Documents zip replaces the receipts-only zip (the share-link page streams it too, no job). A period the ticket marks `background` starts a job: the row shows Preparing, then `{done} of {total}`, resumes after a reload, and offers Download when Ready (a fresh link each time); failed or past 30 minutes shows Try again. No documents in the period: "No documents in this period" and Download off. `period_downloaded` counts `file: documents`; `documents_zip_prepared` is sent once per job outcome.
+- Why: a large period's zip could not be made while the page waited; the job lets the person leave and come back.
+- Files: src/hosted/data/documentsZipJob.ts, src/hosted/components/{DocumentsJobStatus,PeriodDownloads}.tsx, src/hosted/pages/sharing/DownloadPeriodRow.tsx, src/hosted/pages/client-books/ClientBookPage.tsx, src/hosted/api/client.ts, src/hosted/analytics/portalAnalytics.ts, src/hosted/i18n/*, src/hosted/hosted.css, qa/{features,specs,support}. Arabic and Hebrew strings are drafts for review. Turning the server job on in production (`documents_zip_job = true`) waits for the phone ticket MUT-1194.
+## 2026-12-23 - MUT-2434: analytics contract 2.251.0 and a QA knob for the Documents zip (epic MUT-1371)
+- What: `receipt_deleted` (portal) and `documents_zip_prepared` (portal, ios, android) join the contract; `period_downloaded.file` gains `documents`. `DOCUMENTS_ZIP_DIRECT_MAX_SECONDS` (default 600) sets the estimate above which a Documents zip goes to the job; QA sets 1 to force `background: true`. Production and staging refuse any other value.
+- Why: events ship in the contract before their emitters; the portal and phone QA flows need the large-zip path with a small period.
+- Files: docs/analytics/events.json, src/hosted/analytics/portalAnalytics.ts, server/src/{config,app,index}.ts, server/src/routes/{documents-zip-job,period-downloads}.ts, server tests.
+## 2026-12-23 - MUT-429: a refused Link to… onto an expense says why (epic MUT-1371)
+- What: the Link pane's banner names the reason for an expense target: the expense holds the most files (422 TOO_MANY_RECEIPTS), was deleted (404 EXPENSE_NOT_FOUND, the target list refreshes), or the file was filed meanwhile (409: the drawer closes with the line and the review page moves on). Anything else keeps the generic line.
+- Why: "Couldn't link" left the person guessing. The original ask (file a To-review file on an expense) was built by MUT-2178.
+- Files: src/hosted/data/linkedPapers.ts (`linkRefusalOf`), src/hosted/components/linked/{LinkPane,LinkToDrawer}.tsx, src/hosted/i18n/*, qa/{features,specs}/portal/linked-papers.*
+## 2026-12-23 - MUT-1337: receipts started by the phone are `phone` (epic MUT-1371), API 1.556.0-mut1337
+- What: a receipt started by a device session (library start and expense-receipt start) is stored `PHONE` and serialised `source: "phone"` on the list item, the detail and the expense's receipts; portal, Malafat, MCP and agents stay `upload`, email stays `email`. Additive enum value, nothing backfilled, no migration (`VarChar(8)`); clients treat an unknown value as `upload`. The portal and the zip index treat `phone` as `upload` (no mark, no filter).
+- Why: MUT-2181 learns portal-or-phone habits from the source. No filter now (Basel, 2026-12-06).
+- Files: server/src/routes/receipt-source.ts, routes/{receipts,expenses}.ts, expenses/receipts-compose.ts, repositories/{ports,memory,prisma}.ts, serializers.ts, schemas.ts, app.ts, openapi/openapi.yaml, src/hosted/api/schema.d.ts, __tests__/routes-receipts-source.test.ts
+## 2026-12-23 - MUT-818 (sweep half): unfinished receipt uploads are removed after 24 h (epic MUT-1371, TD-261), API 1.557.0-mut818
+- What: the daily `POST /jobs/v1/usage/prune` also removes receipts still `PENDING_UPLOAD` created over 24 h ago, 500 a run. The row is soft-deleted first by a conditional update (`status = PENDING_UPLOAD AND deletedAt IS NULL`); only when it changed a row are the object and its thumbnail key removed, so an upload that completed in between is never touched. A failed removal is reported to Sentry with the receipt id only and not retried. The summary gains `unfinishedReceiptUploads` (count). New store methods `expenseReceipts.unfinishedUploadsBefore` / `dropUnfinishedUpload` (operator-only in the store guard), memory and Prisma. No migration: the query filters on status and createdAt without a dedicated partial index; not checked with EXPLAIN (no database here), add one if the table grows.
+- Why: the bucket lifecycle only aborts multipart uploads; an unfinished row and its bytes stayed forever.
+- Files: server/src/routes/usage-prune.ts, repositories/{ports,memory,prisma}.ts, auth/store-guard.ts, schemas.ts, app.ts, openapi/openapi.yaml, src/hosted/api/schema.d.ts, __tests__/routes-usage-prune-receipts.test.ts, repositories/__tests__/store-contract-receipts.ts
+## 2026-12-23: sign-up boxes and connect-approval pages were drawn as the consent drawer
+
+- `.hp-consent` is the consent ask's fixed side drawer; the sign-up boxes (live since 2026-12-22) and the connect-approval and Malafat sign-in pages shared the class. They now use `hp-signup-consents` and `hp-grant`. Guard: `src/hosted/__tests__/consentClass.test.ts`.
 
 ## 2026-12-23 - MUT-2054: the portal's Weekly guide switch and its mail-off page (epic MUT-2048)
 - What: You › Notifications nests Weekly guide under Marketing email where the server answers `weeklyGuide` (else the Product news row stays); `/mail-off?mail=weekly-guide` also offers "Stop all marketing mail". Analytics 2.250.0: `mail_prefs_changed` gains `weekly_guide`, `phone_settings` and the phone apps.
 - Why: the weekly guide must be stoppable without losing product news, and all marketing mail stoppable from the mail.
 - Files: src/hosted/{components/MailPrefsGroup,pages/mail-off/MailOffPage}.tsx, src/hosted/analytics/mailAnalytics.ts, src/hosted/api/client.ts, src/hosted/i18n/*, docs/analytics/events.json, qa/{features,specs}/portal/mailprefs.*.
+
+## 2026-12-23: fixes found by release QA (portal and website)
+
+- Why: release QA before the portal/API release.
+- What: the portal keeps its own `from`/`tool` parameters; the missing-tax-ID line opens Details; the delivery-note month line shows on the client's Documents tab; the To review count refreshes after an upload; a trial user can subscribe to Business (it was hidden as the current plan); on the website, answer source links are underlined, the header fits narrow phones, the FAQ heading no longer repeats the answers heading, store badges are 44px with press feedback. Outdated QA specs updated.
+- Files: `src/lib/analytics/siteAcquisition.ts`, `src/hosted/{pages,data}/**`, `src/pages/landing/**`, `src/lib/i18n/translations/{en,he}/landing.json`, `qa/**`.
 
 ## 2026-12-23 - MUT-2053: the weekly guide mail: one feature the person does not use yet, Sundays (ADR-745, epic MUT-2048), dark behind `WEEKLY_GUIDE_MAIL`
 - What: `POST /jobs/v1/weekly-guide/send` (Sundays 10:00 and 14:00 Jerusalem) mails each owner with a yes to marketing email the next guide about a feature that is on for them and they do not use, once a week and never the same twice. `POST /admin/v1/weekly-guide/send {dryRun}` answers a row per person with the guide or the reason. New mail category `weeklyGuide` with its own one-click, and `POST /v1/mail-preferences/marketing-off` ("Stop all marketing mail"). API 1.555.0-mut2053, analytics 2.249.0 (five more `feature` values, `weekly_guide` on the one-click event).

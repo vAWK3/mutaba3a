@@ -1,4 +1,20 @@
 {
+  "0.23.0": {
+    "en": [
+      "A closed month now locks income, payments and amounts owed too.",
+      "Home: new cards for expenses to approve, a month not closed and customers without a tax ID.",
+      "The customer statement PDF uses the invoice look.",
+      "You can subscribe to Business during the free trial.",
+      "Improvements and fixes."
+    ],
+    "ar": [
+      "الشهر المُغلق يقفل الدخل والدفعات والمستحقات أيضًا.",
+      "الرئيسية: بطاقات جديدة لمصاريف للموافقة، وشهر لم يُغلق، وزبائن بلا رقم ضريبي.",
+      "كشف حساب الزبون بصيغة PDF صار على شكل الفاتورة.",
+      "يمكنك الاشتراك في برنامج Business خلال الفترة التجريبية.",
+      "تحسينات وإصلاحات."
+    ]
+  },
   "0.22.1": {
     "en": [
       "Sign in starts with your email, then an email code, a passkey or a password.",

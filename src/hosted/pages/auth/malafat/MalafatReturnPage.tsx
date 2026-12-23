@@ -292,13 +292,13 @@ function MalafatConsent({ state, onDone, onFailed }: StepProps & { onDone: (stat
 
   return (
     <AuthLayout>
-      <form className="hp-card hp-signin-card hp-consent" noValidate onSubmit={(e) => void onSubmit(e)}>
+      <form className="hp-card hp-signin-card hp-grant" noValidate onSubmit={(e) => void onSubmit(e)}>
         <h1>{t('hosted.malafatSignIn.consent.title')}</h1>
         <p>{t(creates ? 'hosted.malafatSignIn.consent.createLead' : 'hosted.malafatSignIn.consent.linkLead', { email: state.email ?? '' })}</p>
-        <p className="hp-consent-name">
+        <p className="hp-grant-name">
           <bdi dir="auto">{state.office?.name ?? ''}</bdi>
         </p>
-        <ul className="hp-consent-scopes">
+        <ul className="hp-grant-scopes">
           <li>{t('hosted.malafatSignIn.consent.firmBooks')}</li>
           <li>{t('hosted.malafatSignIn.consent.ownProfile')}</li>
         </ul>
@@ -353,7 +353,7 @@ function MalafatConsent({ state, onDone, onFailed }: StepProps & { onDone: (stat
             )}
           </div>
         )}
-        <div className="hp-consent-actions">
+        <div className="hp-grant-actions">
           <button type="button" className="btn btn-secondary btn-md" disabled={pending} onClick={() => void navigate({ to: '/sign-in', replace: true })}>
             {t('hosted.malafatSignIn.consent.cancel')}
           </button>

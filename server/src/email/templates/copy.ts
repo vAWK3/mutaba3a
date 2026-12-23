@@ -6,6 +6,7 @@ import { guideTextOf } from '../../weekly-guide/catalog.js';
 import { pilotEndBody } from './pilot-end-copy.js';
 import { accountantTrialBody } from './accountant-trial-copy.js';
 import { cardTrialChargedBody, cardTrialDay, cardTrialReminderBody, planName } from './card-trial-copy.js';
+import { reviewOpenBody } from './review-copy.js';
 import { supportAlertBody, supportCallBody, supportDigestBody, supportReceivedBody, supportReplyBody, supportWeeklyBody } from './support-copy.js';
 import { formatMinor } from '../../billing/money.js';
 import { ARABIC_LOCALE, HEBREW_LOCALE } from '../../dates.js';
@@ -2804,6 +2805,8 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   // MUT-1245 (ADR-500): call alerts to operators.
   'support-call-booked': { en: (v) => supportCallBody('booked', v, 'en'), ar: (v) => supportCallBody('booked', v, 'ar'), he: (v) => supportCallBody('booked', v, 'he') },
   'support-call-reminder': { en: (v) => supportCallBody('reminder', v, 'en'), ar: (v) => supportCallBody('reminder', v, 'ar'), he: (v) => supportCallBody('reminder', v, 'he') },
+  // MUT-2259: the reviewer's daily mail (review-copy.ts).
+  'review-open': { en: (v) => reviewOpenBody(v, 'en'), ar: (v) => reviewOpenBody(v, 'ar'), he: (v) => reviewOpenBody(v, 'he') },
   'product-news': productNews,
   'weekly-guide': { en: (v) => weeklyGuideBody(v, 'en'), ar: (v) => weeklyGuideBody(v, 'ar'), he: (v) => weeklyGuideBody(v, 'he') },
   'tax-identity-changed': taxIdentityChanged,

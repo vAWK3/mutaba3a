@@ -34,7 +34,7 @@ features:
       - server/src/routes/sessions.ts
     steps:
       - Add a passkey, then sign out
-      - On sign-in press Sign in with a passkey
+      - On sign-in type your email and press Passkey
     expect:
       - You land on Home without typing a password
       - Passkeys shows it was last used today
@@ -43,7 +43,7 @@ features:
     steps:
       - Add a passkey
       - Press Remove on it and confirm
-      - Sign out and try Sign in with a passkey
+      - Sign out, type your email and press Passkey
     expect:
       - '"Passkey removed"'
       - The passkey sign-in is refused with "That passkey didn’t work"
@@ -113,7 +113,7 @@ features:
       - Add a passkey, then sign out
     expect:
       - The drawer reads right to left and fits the phone
-      - Sign-in offers تسجيل الدخول بمفتاح المرور
+      - After typing the email, sign-in offers مفتاح المرور
   # MUT-370 (ADR-191): Home suggests a passkey after a sign-in: "Sign in more securely with a passkey. Your
   # password still works." Not now hides it for 30 days; three offers in all; never with a passkey.
   # MUT-619: a signup now meets the setup page's passkey step first, and its Not now is one of these three offers.
@@ -153,7 +153,7 @@ features:
       - src/hosted/passkeys/addPasskey.ts
     steps:
       - Sign in and press Add a passkey on the card; the device confirms
-      - Sign out, then Sign in with a passkey
+      - Sign out, then sign in with Passkey
     expect:
       - '"Passkey added", and the card is gone'
       - The passkey signs in, and Home shows no card

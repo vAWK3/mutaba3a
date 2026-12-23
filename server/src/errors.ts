@@ -248,6 +248,20 @@ export const ERROR_CODES = {
   SUPPORT_OUTCOME_REQUIRED: 409,
   /** MUT-1711 (ADR-508): the accountant's access to this profile ended; its conversation is read-only for the client. */
   THREAD_ENDED: 409,
+  /** MUT-2258 (ADR-661): the review item is closed; its record stays readable. */
+  REVIEW_CLOSED: 409,
+  /** MUT-2258: the decision names a version that is not the item's latest sent one (a newer version came in). */
+  REVIEW_VERSION_STALE: 409,
+  /** MUT-2258: confirm or correct without a meeting answer to confirm. */
+  REVIEW_NOT_MEETING: 409,
+  /** MUT-2258: the latest version already has the reviewer's decision (`details.confirm` when a meeting answer waits for his Confirm or Correct). */
+  REVIEW_ALREADY_DECIDED: 409,
+  /** MUT-2258: an approval before the reviewer set the name shown on reviewed pages (PUT /v1/reviews/me/profile). */
+  REVIEWER_NAME_REQUIRED: 409,
+  /** MUT-2258 (ADR-661 §7): a review item may carry no customer data; `details.field`, `details.kind` (email, phone, israeli_id, iban, card). Never the value. */
+  REVIEW_PERSONAL_DATA: 409,
+  /** MUT-2258: Undo of a decision after its 10 seconds, or of one already withdrawn. */
+  REVIEW_WITHDRAW_EXPIRED: 409,
   /** MUT-1245 (ADR-500): the requester's plan has no call left this quarter (support settings' callAllowance); details { plan, allowance, used, reply }. */
   CALL_NOT_IN_PLAN: 409,
   /** MUT-1297: the profile has no copies address yet (GET /v1/invoice-copies makes it); nothing to switch or replace. */

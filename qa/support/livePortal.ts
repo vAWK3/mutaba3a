@@ -136,7 +136,7 @@ export async function untilSubscriptionMirrored(page: Page): Promise<void> {
 export async function createOfferCoupon(redeemBy = Math.floor(Date.now() / 1000) + 3 * 24 * 60 * 60): Promise<string> {
   const id = liveState().offerCouponId;
   await deleteOfferCoupon();
-  await stripeApi('POST', 'coupons', { id, name: 'Launch offer · عرض الإطلاق', percent_off: '50', duration: 'once', 'applies_to[products][0]': 'mutaba3a_qa_freelancer', redeem_by: String(redeemBy) });
+  await stripeApi('POST', 'coupons', { id, name: 'Launch offer · عرض الإطلاق', percent_off: '50', duration: 'once', 'applies_to[products][0]': 'mutaba3a_qa_solo', 'applies_to[products][1]': 'mutaba3a_qa_business', 'applies_to[products][2]': 'mutaba3a_qa_firm', redeem_by: String(redeemBy) });
   return id;
 }
 
@@ -193,7 +193,7 @@ export async function stripeFormFrame(page: Page) {
   while (Date.now() < deadline) {
     for (const frame of page.frames()) {
       if (frame === page.mainFrame()) continue;
-      if (await frame.getByRole('textbox', { name: 'Full name' }).count().catch(() => 0)) return frame;
+      if (await frame.getByRole('textbox', { name: /^(Full name|Name on card)$/ }).count().catch(() => 0)) return frame;
     }
     if (await page.locator('#cardNumber').count()) return null;
     await page.waitForTimeout(250);
@@ -215,8 +215,8 @@ export async function fillStripeCheckout(page: Page, opts: { name: string; count
   await field('cardNumber', 'Card number').fill('4242 4242 4242 4242');
   await field('cardExpiry', /^Expiration/).fill('12 / 34');
   await field('cardCvc', 'Security code').fill('123');
-  await field('billingName', 'Full name').fill(opts.name);
-  await (inFrame ? form.getByRole('combobox', { name: 'Country or region' }) : page.locator('#billingCountry')).selectOption(opts.country);
+  await field('billingName', /^(Full name|Name on card)$/).fill(opts.name);
+  await (inFrame ? form.getByRole('combobox', { name: /^Country( or region)?$/ }) : page.locator('#billingCountry')).selectOption(opts.country);
   const address = field('billingAddressLine1', 'Address line 1');
   if (await address.isVisible().catch(() => false)) await address.fill('1 Test Street');
   const city = field('billingLocality', 'City');
@@ -313,8 +313,8 @@ export async function finishSignupInPage(page: Page, signup: { email: string; se
   await page.getByRole('button', { name: copy.create }).click();
   // ...then the three receipt screens, the last of which opens capture (the first profile's Expenses)
   await page.getByRole('button', { name: copy.next }).click({ timeout: 30_000 });
-  // The first-run AI-reading ask (consentAsk.receiptAi) would take this visit's one moment and push the trial step to a later
-  // day (the arbiter's day cap), so it is answered "Not now" through the API, as its own button does; 409 = not due, fine.
+  // The first-run AI-reading ask (consentAsk.receiptAi) is answered "Not now" through the API, as its own button does, so
+  // the tour's next screen is the camera; 409 = not due, fine. The answer spends today's moment (see ageMomentLedger).
   const ownMe = await (await page.request.get('/v1/me')).json();
   if (ownMe.receiptAi?.ask) await page.request.post('/v1/me/prompts/receiptAi/answer', { data: { answer: 'later', approach: ownMe.receiptAi.ask }, headers: { origin: liveState().portalOrigin } });
   await page.getByRole('button', { name: copy.next }).click();
@@ -328,6 +328,12 @@ export async function finishSignupInPage(page: Page, signup: { email: string; se
 /** Moves the person's trial start in the QA database (no clock route exists): `daysAgo` days before now. */
 export function setTrialStartedDaysAgo(userId: string, daysAgo: number): void {
   const sql = `UPDATE users SET "trialStartedAt" = now() - interval '${Number(daysAgo)} days' WHERE id = '${userId.replace(/[^0-9a-f-]/g, '')}'`;
+  execFileSync('docker', ['exec', DB.container, 'psql', '-U', 'mutaba3a', '-d', DB.database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+}
+
+/** The sign-up's own asks spend the in-app moment budget (MUT-1224); moves the person's ledger 30 days back: a later visit. */
+export function ageMomentLedger(userId: string): void {
+  const sql = `UPDATE moment_events SET "at" = "at" - interval '30 days' WHERE "userId" = '${userId.replace(/[^0-9a-f-]/g, '')}'`;
   execFileSync('docker', ['exec', DB.container, 'psql', '-U', 'mutaba3a', '-d', DB.database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
 }
 

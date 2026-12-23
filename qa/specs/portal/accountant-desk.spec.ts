@@ -26,7 +26,7 @@ test('An approved accountant adds a client and gets the code to say out loud', {
     const dialog = page.getByRole('dialog', { name: 'Add client' });
     await dialog.getByLabel('Client name').fill('Samer Haddad');
     await dialog.getByLabel('Business name').fill('Café Nour');
-    await dialog.getByLabel('Email').fill('Samer@CafeNour.ps');
+    await dialog.getByLabel('Email', { exact: true }).fill('Samer@CafeNour.ps');
     await dialog.getByLabel('Language of the mail').selectOption('en');
     await expect(dialog.getByLabel('Country')).toHaveValue('PS');
     await dialog.getByRole('button', { name: 'Add', exact: true }).click();
@@ -149,7 +149,7 @@ test('After Add, the accountant takes the card in the same drawer', { tag: '@por
     await page.getByRole('button', { name: 'Add client' }).first().click();
     await dialog.getByLabel('Client name').fill('Samer Haddad');
     await dialog.getByLabel('Business name').fill('Café Nour');
-    await dialog.getByLabel('Email').fill('samer@cafenour.ps');
+    await dialog.getByLabel('Email', { exact: true }).fill('samer@cafenour.ps');
     await dialog.getByLabel('Country').selectOption('IL');
     await dialog.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(dialog.getByTestId('claim-code')).toBeVisible();
@@ -262,7 +262,7 @@ test('The desk reads and works by keyboard and screen reader: axe, pane focus, E
     const dialog = page.getByRole('dialog', { name: 'Add client' });
     await dialog.getByLabel('Client name').fill('Layla Mansour');
     await dialog.getByLabel('Business name').fill('Layla Studio');
-    await dialog.getByLabel('Email').fill('layla@studio.ps');
+    await dialog.getByLabel('Email', { exact: true }).fill('layla@studio.ps');
     await dialog.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(dialog.getByRole('heading', { name: 'Added', exact: true })).toBeFocused();
     const code = dialog.getByTestId('claim-code');
@@ -439,7 +439,7 @@ test('The accountant gives a free trial while adding a client (pilot, then after
     const dialog = page.getByRole('dialog', { name: 'Add client' });
     await dialog.getByLabel('Client name').fill('Samer Haddad');
     await dialog.getByLabel('Business name').fill('Café Nour');
-    await dialog.getByLabel('Email').fill('samer@cafenour.ps');
+    await dialog.getByLabel('Email', { exact: true }).fill('samer@cafenour.ps');
   });
 
   await step('Read the trial already on at 60 days, with its last day', async () => {
@@ -472,7 +472,7 @@ test('The accountant gives a free trial while adding a client (pilot, then after
     const dialog = page.getByRole('dialog', { name: 'Add client' });
     await dialog.getByLabel('Client name').fill('Layla Saeed');
     await dialog.getByLabel('Business name').fill('Bakery');
-    await dialog.getByLabel('Email').fill('layla@bakery.ps');
+    await dialog.getByLabel('Email', { exact: true }).fill('layla@bakery.ps');
     const plans = dialog.getByRole('radiogroup', { name: 'Plan' });
     await expect(plans.getByRole('radio', { checked: true })).toHaveCount(0);
     await expect(plans).toContainText('$12');

@@ -353,16 +353,30 @@ test('a client opens to its ledger card, then its documents and its details with
     await expect(table).not.toContainText('other.pdf');
   });
 
-  await step('Details tab: the last payment, the ILS figures and each matter', async () => {
+  await step('Details tab: the last payment and the ILS figures', async () => {
     await page.getByRole('tab', { name: 'Details' }).click();
     await expect(page).toHaveURL(/tab=details/);
     await expect(page.getByText('Last payment: Sep 20, 2026')).toBeVisible();
     const strip = page.getByRole('group', { name: 'ILS' });
     await expect(strip).toContainText('Outstanding');
     await expect(strip).toContainText('1,200.00');
+  });
+
+  // MUT-2253: matters moved from Details to their own tab; the state reads on the matter's entries.
+  await step('Matters tab: each matter with what is left and what was received; a late one reads Overdue', async () => {
+    await page.getByRole('tab', { name: 'Matters' }).click();
     const matters = page.getByRole('table', { name: 'Matters' });
-    await expect(matters.getByRole('row', { name: /Logo redesign/ })).toContainText('Overdue');
-    await expect(matters.getByRole('row', { name: /Website/ })).toContainText('Settled');
+    const logoRow = matters.getByRole('row', { name: /Logo redesign/ });
+    await expect(logoRow).toContainText('1,200.00');
+    await expect(logoRow).toContainText('1,800.00');
+    const siteRow = matters.getByRole('row', { name: /Website/ });
+    await expect(siteRow).toContainText('0.00');
+    await expect(siteRow).toContainText('2,000.00');
+    await logoRow.getByText('Logo redesign').click();
+    const drawer = page.getByRole('dialog', { name: 'Logo redesign' });
+    await expect(drawer.getByTestId('matter-entries')).toContainText('Overdue');
+    await page.keyboard.press('Escape');
+    await expect(drawer).toHaveCount(0);
   });
 
   await step('Back to All clients', async () => {

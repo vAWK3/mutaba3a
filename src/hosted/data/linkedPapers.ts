@@ -1,4 +1,4 @@
-import type { BillDetail, ExpenseDetail } from '../api/client';
+import { ApiError, apiErrorReason, type BillDetail, type ExpenseDetail } from '../api/client';
 
 /**
  * MUT-2178 (epic MUT-2175, ADR-643): the pure side of Linked papers. The kinds, the row of a paper, the primary
@@ -10,6 +10,17 @@ export type PaperKind = 'DELIVERY_NOTE' | 'ORDER' | 'TAX_INVOICE' | 'RECEIPT' | 
 export const PAPER_KINDS: readonly PaperKind[] = ['DELIVERY_NOTE', 'ORDER', 'TAX_INVOICE', 'RECEIPT', 'CREDIT_NOTE', 'OTHER'];
 export type TargetType = 'issued' | 'bill' | 'expense';
 export type LinkOutcome = 'linked' | 'attached_receipt' | 'attached_payment' | 'apply_credit';
+
+/** MUT-429: why the server refused a link onto an expense; anything else (and any other target) is `other`. */
+export type LinkRefusal = 'full' | 'expenseGone' | 'alreadyFiled' | 'other';
+
+export function linkRefusalOf(error: unknown, targetType: TargetType): LinkRefusal {
+  if (targetType !== 'expense' || !(error instanceof ApiError)) return 'other';
+  if (error.status === 422 && apiErrorReason(error) === 'TOO_MANY_RECEIPTS') return 'full';
+  if (error.status === 404 && apiErrorReason(error) === 'EXPENSE_NOT_FOUND') return 'expenseGone';
+  if (error.status === 409) return 'alreadyFiled';
+  return 'other';
+}
 
 /** A bill payment whose posted expense has no receipt yet. */
 export interface WaitingPayment {
