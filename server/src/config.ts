@@ -1330,6 +1330,7 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   const callsModel = config.RECEIPT_AI && !config.RECEIPT_AI_FAKE;
   const onVertex = config.RECEIPT_AI_PROVIDER === 'vertex';
   if (config.RECEIPT_AI && !config.SERVER_OCR) refuse('RECEIPT_AI', 'AI reading runs inside the receipt reads: turn SERVER_OCR on');
+  if (config.AGENT_REVIEWS && !config.BANK_STATEMENTS) refuse('AGENT_REVIEWS', 'what an agent sends is reviewed on the statements routes: turn BANK_STATEMENTS on');
   if (config.STATEMENT_AI && !(config.RECEIPT_AI && config.BANK_STATEMENTS)) refuse('STATEMENT_AI', 'the statement AI step needs RECEIPT_AI (its opt-in, plan and cap) and BANK_STATEMENTS');
   if (callsModel && !onVertex && !config.RECEIPT_AI_ANTHROPIC_API_KEY) refuse('RECEIPT_AI_ANTHROPIC_API_KEY', 'RECEIPT_AI_PROVIDER=anthropic needs the Anthropic API key (Secret Manager); or set RECEIPT_AI=false');
   if (callsModel && onVertex && !config.VERTEX_PROJECT) refuse('VERTEX_PROJECT', 'RECEIPT_AI needs the Vertex AI project to call');

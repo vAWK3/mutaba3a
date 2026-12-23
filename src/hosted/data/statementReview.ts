@@ -30,6 +30,8 @@ export interface ReviewRow {
   choice: Decided['choice'];
   /** MUT-1358: another of the person's profiles where this vendor was filed (their own history), or null. */
   suggestedProfileId: string | null;
+  /** MUT-1391: on what Claude sent, the profile the row goes to now; null: the person chooses one. Absent on an uploaded statement. */
+  profileId?: string | null;
 }
 
 export function rowsOf(read: StatementRead): ReviewRow[] {
@@ -49,6 +51,7 @@ export function rowsOf(read: StatementRead): ReviewRow[] {
     matches: t.matches,
     choice: t.choice,
     suggestedProfileId: t.suggestedProfileId ?? null,
+    ...(t.profileId !== undefined ? { profileId: t.profileId } : {}),
   }));
   const unsigned = reading.undecided.map((u): ReviewRow => ({
     rowKey: u.rowKey,
@@ -70,6 +73,8 @@ export function rowsOf(read: StatementRead): ReviewRow[] {
 
 export function sectionOf(row: ReviewRow): StatementSection {
   if (row.undecided) return 'decide';
+  // MUT-1391: no profile was suggested. It stays here once one is chosen, as every row stays in its section.
+  if (row.profileId !== undefined && row.suggestedProfileId === null && row.suggestion.choice === 'EXPENSE') return 'decide';
   if (row.suggestion.choice === 'LINK') return 'inBooks';
   if (row.suggestion.choice === 'SKIP') return 'skipped';
   return 'add';
@@ -99,8 +104,9 @@ export function linkTargetOf(row: ReviewRow, id: string | null = effectiveLink(r
   return link && (!id || link.id === id) ? { kind: link.kind, id: link.id } : null;
 }
 
-/** MUT-1358: the profile the row goes to: the person's choice, else the profile the statement was uploaded in. */
+/** MUT-1358: the profile the row goes to: the person's choice, else the profile the statement was uploaded in. MUT-1391: '' while a row Claude sent has none. */
 export function targetOf(row: ReviewRow, uploadProfileId: string): string {
+  if (row.profileId !== undefined) return row.profileId ?? '';
   return row.choice?.targetProfileId ?? uploadProfileId;
 }
 
@@ -126,9 +132,14 @@ export function isAiValue(row: ReviewRow, field: 'vendor' | 'category' | 'link')
   return effectiveLink(row) === (s.link?.id ?? null);
 }
 
-/** An undecided row without a stored choice still waits for the person. */
+/** MUT-1391: a row Claude sent that is to be written and has no profile yet: Confirm waits for it. */
+export function lacksProfile(row: ReviewRow): boolean {
+  return row.profileId === null && effectiveChoice(row) !== 'SKIP';
+}
+
+/** An undecided row without a stored choice, or one with no profile, still waits for the person. */
 export function waitsForDecision(row: ReviewRow): boolean {
-  return row.undecided && !row.choice?.choice;
+  return (row.undecided && !row.choice?.choice) || lacksProfile(row);
 }
 
 export interface ReviewCounts {
@@ -182,7 +193,8 @@ type ChoiceItem = StatementChoicesRequest['choices'][number];
 export function itemFor(row: ReviewRow, choice: StatementChoiceKind): ChoiceItem {
   const item: ChoiceItem = { rowKey: row.rowKey, choice };
   // MUT-1358: a choice replaces the stored one whole, so the row keeps its profile.
-  if (row.choice?.targetProfileId) item.targetProfileId = row.choice.targetProfileId;
+  const target = row.profileId ?? row.choice?.targetProfileId;
+  if (target) item.targetProfileId = target;
   if (row.undecided && choice === 'EXPENSE') item.sign = 'OUT';
   if (row.undecided && choice === 'INCOME') item.sign = 'IN';
   if (choice === 'LINK') {
@@ -248,16 +260,19 @@ export function applyOptimistic(read: StatementRead, items: readonly ChoiceItem[
     ...read,
     reading: {
       ...read.reading,
-      transactions: read.reading.transactions.map((t) => ({ ...t, choice: next(t) })),
+      transactions: read.reading.transactions.map((t) => {
+        const target = byKey.get(t.rowKey)?.targetProfileId;
+        return { ...t, choice: next(t), ...(t.profileId !== undefined && target ? { profileId: target } : {}) };
+      }),
       undecided: read.reading.undecided.map((u) => ({ ...u, choice: next(u) })),
     },
   };
 }
 
 /** What the statement says its section totals are, against the rows read: the first mismatch, or null. */
-export function totalMismatch(read: StatementRead): { read: string; printed: string } | null {
+export function totalMismatch(read: StatementRead): { read: string; printed: string; currency: StatementTransaction['currency'] } | null {
   const bad = read.reading?.checks.find((c) => !c.matches);
-  return bad ? { read: bad.readMinor, printed: bad.printedMinor } : null;
+  return bad ? { read: bad.readMinor, printed: bad.printedMinor, currency: bad.currency ?? read.reading?.currency ?? 'ILS' } : null;
 }
 
 export type FailureKey = 'unreadable' | 'too_large' | 'too_many_rows' | 'generic';

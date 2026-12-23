@@ -8,7 +8,7 @@ import { trackPortal } from '../../analytics/portalAnalytics';
 import type { ReviewItem } from '../../api/client';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
-import { REVIEW_VIEWS, afterConfirm, groupCounts, groupReview, isConfirmable, walkTo, type ReviewView } from '../../data/reviewRows';
+import { REVIEW_VIEWS, afterConfirm, groupCounts, groupReview, isClaudeBatch, isConfirmable, reviewPathOf, walkTo, type ReviewView } from '../../data/reviewRows';
 import { useConfirmItems, useDeleteAgentExpense, useFileEntry, useRemoveItem, useReview, useReviewCounts, useReviewInbox, useRouteItem, useSetDocumentKind } from '../../data/reviewQueries';
 import { useCheckAfterApprove } from '../../data/allocationCheckQueries';
 import { useOnline } from '../../data/useOnline';
@@ -183,6 +183,9 @@ function ReviewBody({ view, open, setView, setOpen, embedded }: { view: ReviewVi
       else next.delete(id);
       return next;
     });
+
+  // MUT-1391: the link Claude gives and its push name the set; it opens its rows, not the drawer.
+  if (openItem && isClaudeBatch(openItem)) return <Navigate to={reviewPathOf(profile.id, openItem)!.to} replace />;
 
   const chips = REVIEW_VIEWS.map((value) => ({
     value,

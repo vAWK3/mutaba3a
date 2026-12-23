@@ -147,3 +147,23 @@ features:
     expect:
       - The answer is the accountant-invite guide with its steps and its help page address when the website is configured
       - The unrelated question answers an empty list, not an error
+  - id: send-for-review
+    title: Claude sends a whole card statement; I confirm it once and each line lands in its profile, and Undo takes it back
+    tier: secondary
+    # MUT-1391 (ADR-741). Start the env with QA_AGENT_REVIEWS=true (To review, statements and AGENT_REVIEWS on; needs the OCR sidecar).
+    tickets: [MUT-1391]
+    paths:
+      - server/src/mcp/review-tools.ts
+      - server/src/bank-statements/agent-review.ts
+      - server/src/bank-statements/agent-push.ts
+      - server/src/review/sources/claude-batches.ts
+    steps:
+      - I have filed Carmel Print in Rana Studio and Aroma in Personal, and Bezeq is already recorded
+      - Claude sends 14 lines for review
+      - Open the link Claude gives
+      - Choose Rana Studio for the three lines with no profile, then Confirm
+      - Press Undo within 30 seconds
+    expect:
+      - Claude hears 9 suggested, 3 to decide, 1 already in my books and 1 skipped, and nothing is recorded
+      - After Confirm the rows are in Rana Studio and Personal, marked Added by Claude
+      - Undo removes all of them from both

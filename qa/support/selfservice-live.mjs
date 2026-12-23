@@ -234,6 +234,9 @@ async function main() {
       // The portal's QA runs against this API and the phone's QA reuses it; every other flow keeps both off.
       ...(process.env.QA_MALAFAT_FIRM_ISSUING === 'true' ? { MALAFAT_FIRM_ISSUING: 'true', INVOICING_FOR_ALL: 'true' } : {}),
       // MUT-2139: Your categories after Your business, and the Get started row, only when asked: QA_CATEGORY_SETUP=true (CATEGORY_SETUP is on in the release; the other flows keep the old path).
+      // MUT-1391: what Claude sends for review (mcp.spec.ts send-for-review), only when asked: QA_AGENT_REVIEWS=true. It needs the OCR sidecar
+      // (statements), and it turns To review and statements on, which the other flows are not written for.
+      ...(process.env.QA_AGENT_REVIEWS === 'true' ? { BANK_STATEMENTS: 'true', REVIEW_INBOX: 'true', AGENT_REVIEWS: 'true' } : {}),
       ...(process.env.QA_CATEGORY_SETUP === 'true' ? { CATEGORY_SETUP: 'true' } : {}),
       // Switch rollout (Basel 2026-11-27, docs/operations/before-release.md): the production target, on here too.
       // INVOICING_FOR_ALL and ACCOUNTANT_PLAN stay off. TD-371: STARTER_PLAN and OPEN_SIGNUP are on, the flows that

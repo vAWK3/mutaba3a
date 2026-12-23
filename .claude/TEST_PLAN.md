@@ -7183,3 +7183,8 @@ MUT-1752: `partner-scopes.test.ts` (the exact table; a scope of another app refu
 - `server/src/__tests__/routes-walk-in.test.ts`; the walk-in case in `store-contract-issuing.ts` (memory and Postgres); `src/hosted/data/buyerName.test.ts`.
 - Owed: release-QA `portal.invoicing.walk-in-labels`.
 
+## MUT-1391 (2026-12-23): Claude sends a statement for review (epic MUT-432, ADR-741)
+- Through the real /mcp and routes (`server/src/__tests__/mcp-agent-reviews.test.ts`): suggestions, look-alikes in another profile, credits; replay, same lines in any order; 500 and 501; the flag off; a printed total per currency; a co-owner's 404 on every route; To review and counts in each touched profile; TARGET_REQUIRED, Confirm across profiles, Undo; a closed month in one of three; a receipt that moves with its line; expiry; the push (15 minutes, once, opened, quiet hours, cap, reminders off).
+- Store contract (`store-contract-agent-reviews.ts`), memory and Postgres: invisible to every profile-scoped method, one per sender and set of lines, Confirm and Undo, the push's claim.
+- Portal (`ClaudeReview.test.tsx`): the row, the link, To decide and Confirm, the summary, Home's line, events.
+- Release-QA, written, not run: `portal.review.from-claude-rows`, `from-claude-closed-month`, `from-claude-gone`; `portal-selfservice.mcp.send-for-review` (needs `QA_AGENT_REVIEWS=true`).

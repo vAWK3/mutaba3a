@@ -526,6 +526,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-737 | A partner app's paired device acts as the owner who paired it, on one profile, through listed routes and store methods; it issues through the same path as a person (MUT-1176; implements ADR-514 d3 and ADR-518; ADR-565 d1 posts with it later), 2026-12-23 | Accepted (technical, RULES §3; built, dark behind `ISSUING_DEVICES`). | 2026-12-23 |
 | ADR-738 | The walk-in buyer is a hidden client of the profile with a derived id; the document names no client (MUT-1177) | Accepted (technical, RULES §3; ADR-A of the MUT-1175 plan, adapted to today's main). |  |
 | ADR-739 | A card sale keeps its slip details on the document; card money has its own account in the uniform file (MUT-1273) | Accepted (technical, RULES §3; ADR-B of the MUT-1175 plan, adapted to today's main). |  |
+| ADR-741 | What a person's Claude sends at once is a statement read with no file, seen by its sender only, and one group of To review (MUT-1391, epic MUT-432, 2026-12-23) | Accepted (Basel: pick B, 2026-12-07; "a group of rows in the one To review", 2026-12-10; the rest technical, RULES §3). Dark behind `AGENT_REVIEWS`. Amends ADR… | 2026-12-23 |
 <!-- index:end -->
 
 ---
@@ -12735,3 +12736,20 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 4. The uniform file's journal debits card money to `CARDS` instead of the bank (amends MUT-1448). The general ledger keeps mapping `CARD` to the bank until the business chooses its clearing account.
 5. Not taken from the ticket: bill payments keep every method MUT-1623 gave them.
 
+## ADR-741: What a person's Claude sends at once is a statement read with no file, seen by its sender only, and one group of To review (MUT-1391, epic MUT-432, 2026-12-23)
+
+**Status:** Accepted (Basel: pick B, 2026-12-07; "a group of rows in the one To review", 2026-12-10; the rest technical, RULES §3). Dark behind `AGENT_REVIEWS`. Amends ADR-362 and ADR-391 (a read may have no file and no upload profile), ADR-489 (a new To review source) and ADR-510 (these reads are not kept after Confirm); uses ADR-503, ADR-504, ADR-701 and ADR-708.
+
+**Context.** Claude reads a card statement in the chat and can only add its lines one by one (`add_expense`), each waiting To review as an expense (ADR-708). A month's statement needs one hand-over, a profile per line and one Confirm.
+
+**Decision.**
+1. MCP `send_for_review` (up to 500 lines, write scope) makes a `bank_statement_reads` row with `source = 'agent'`: no file, `fileSha256` = the lines in any order, DONE from the start. The same lines sent again are the same review while it lives. It counts as one write of ADR-701's daily cap, on the person's own profile. `list_reviews` (read scope) says what still waits. No MCP tool confirms. Neither is reachable through Malafat's connector.
+2. **The sender only, enforced in the store.** Every `bankStatementReads` method that takes a profile id finds `source = 'upload'` only; an agent's review is reached by `getAgentReview(userId, …)`, `listAgentReviews(userId, …)` or by passing `agentOf`. So Statements, the schedule, Books check, exports and a co-owner cannot meet one by accident. A delegated call never reaches one. The profile it is stored in is bookkeeping: where most lines were suggested, else the person's own (there is no record of the last opened profile, which the plan named).
+3. A row has its own profile and may have none. The suggested one is written in the row when it is sent: where the same purchase already is, else the vendor's one profile (ADR-503), else where its receipt waits. A row with none is `profileId: null`; Confirm answers 422 `TARGET_REQUIRED` until each has one or is skipped. Credits are SKIP. A purchase already in any profile the person writes in is a LINK there; the row names that profile, never an amount.
+4. The reading's kind is `unknown`, not the plan's `card`: the lines may be a pile of receipts, and `card` would write "paid by card" on every expense.
+5. Confirm and Undo are ADR-391/504's: one transaction across profiles, all or nothing. Entries carry `captureSource 'mcp'`. A receipt Claude uploaded for a line moves to the line's profile first (ADR-228's move, outside the transaction) and is approved with it. No scan is metered. The audit row in the profile it is stored in names no other profile.
+6. Kept 7 days whether confirmed or not: once confirmed its rows are in the books and there is no file to keep.
+7. To review source `claude:` (source CLAUDE, kind BATCH, `opens` STATEMENT): one row in every profile it touches, `missing: ['PROFILE']` while a row has none, never confirmed from the list. `GET /v1/review/counts` gains `fromClaude`; both Homes read the counts already (as ADR-708's `fromAgent`), so the home payload is unchanged.
+8. One push, `claude_review`, sent by the statements' five-minute sweep once a review is 15 minutes old and unopened. Quiet hours hold it; any other refusal ends it. It spends the whole reminder cap, the week's too, and Reminders › Receipts silences it.
+
+**Consequences.** Migration before the API; old code would show an agent's review as a statement, so the flag stays off until every instance runs this. `AGENT_REVIEWS` needs `BANK_STATEMENTS` (config refuses it otherwise) and `REVIEW_INBOX` to be seen. The phone needs MUT-1393 first: an older build would count the row among statements.

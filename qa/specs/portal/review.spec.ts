@@ -1,5 +1,5 @@
 import { test, expect } from '../../support/qa';
-import { AGENT_PARTIES, CLAUDE_PARTY, CREDIT_PARTY, PARTIES, PROFILE, REVIEW, ReviewApi } from '../../support/reviewApi';
+import { AGENT_PARTIES, CLAUDE_PARTY, CREDIT_PARTY, PARTIES, PROFILE, REVIEW, ReviewApi, CLAUDE_ROWS, CLAUDE_ROW_TO_DECIDE } from '../../support/reviewApi';
 
 /** To review (MUT-1491, MUT-1630, epic MUT-1402): the wide drawer and its walk, the route strip, the Home dot, the Invoices redirect. */
 
@@ -270,3 +270,54 @@ test('Home’s Needs you shows «Expenses from Claude» with its count and opens
   });
 });
 
+/** MUT-1391 (epic MUT-432): a card statement Claude sent, confirmed as one group with a profile per row. */
+test('Home says how many rows Claude sent; I choose the missing profile, confirm them all, and the line is gone', { tag: '@portal.review.from-claude-rows' }, async ({ page, step }) => {
+  const api = new ReviewApi({ claudeRows: 'open' });
+  await step('Open Home with a statement Claude sent', async () => {
+    await api.open(page, `/p/${PROFILE}`);
+    await expect(page.getByRole('region', { name: 'From Claude' })).toContainText('3 rows to review');
+  });
+  await step('Open its rows from Home', async () => {
+    await page.getByRole('region', { name: 'From Claude' }).getByRole('link').first().click();
+    await expect(page).toHaveURL(new RegExp(`/statements/${CLAUDE_ROWS}$`));
+    await expect(page.getByRole('region', { name: 'To decide' })).toContainText(CLAUDE_ROW_TO_DECIDE);
+    await expect(page.getByTestId('statement-confirm')).toBeDisabled();
+  });
+  await step('Choose a profile for the row that has none', async () => {
+    await page.getByRole('region', { name: 'To decide' }).getByRole('combobox', { name: 'Profile' }).selectOption({ label: 'Nour Studio' });
+    await expect(page.getByTestId('statement-confirm')).toBeEnabled();
+  });
+  await step('Press Confirm', async () => {
+    await page.getByTestId('statement-confirm').click();
+    await expect(page.getByTestId('statement-summary')).toContainText('Nour Studio');
+    await expect(page.getByTestId('statement-undo')).toBeVisible();
+  });
+  await step('Go back to Home', async () => {
+    await page.goto(`/p/${PROFILE}`);
+    await expect(page.getByRole('region', { name: 'Expenses to review' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'From Claude' })).toHaveCount(0);
+  });
+});
+
+test('Rows Claude sent into a closed month are refused, and nothing is added', { tag: '@portal.review.from-claude-closed-month' }, async ({ page, step }) => {
+  const api = new ReviewApi({ claudeRows: 'closed-month' });
+  await step('Open the rows from To review and choose the missing profile', async () => {
+    await api.open(page);
+    await page.getByRole('link', { name: 'From Claude · 3 rows' }).click();
+    await page.getByRole('region', { name: 'To decide' }).getByRole('combobox', { name: 'Profile' }).selectOption({ label: 'Nour Studio' });
+  });
+  await step('Press Confirm', async () => {
+    await page.getByTestId('statement-confirm').click();
+    await expect(page.getByText(/November/).first()).toBeVisible();
+    await expect(page.getByTestId('statement-summary')).toHaveCount(0);
+    await expect(page.getByTestId('statement-confirm')).toBeVisible();
+  });
+});
+
+test('Rows Claude sent that are gone say so', { tag: '@portal.review.from-claude-gone' }, async ({ page, step }) => {
+  const api = new ReviewApi({ claudeRows: 'gone' });
+  await step('Open the link of rows that were deleted after 7 days', async () => {
+    await api.open(page, `/p/${PROFILE}/expenses/statements/${CLAUDE_ROWS}`);
+    await expect(page.getByText("Statement not found")).toBeVisible();
+  });
+});

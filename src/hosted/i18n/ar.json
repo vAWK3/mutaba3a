@@ -10031,6 +10031,14 @@
           "many": "{count} سطرًا",
           "other": "{count} سطر"
         },
+        "rowsToReview": {
+          "zero": "لا أسطر للمراجعة",
+          "one": "سطر واحد للمراجعة",
+          "two": "سطران للمراجعة",
+          "few": "{count} أسطر للمراجعة",
+          "many": "{count} سطرًا للمراجعة",
+          "other": "{count} سطر للمراجعة"
+        },
         "expires": "حتى {date}",
         "action": {
           "confirm": "تأكيد",

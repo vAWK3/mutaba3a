@@ -1,5 +1,5 @@
 {
-  "version": "2.241.0",
+  "version": "2.243.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1728,7 +1728,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1226 / MUT-1225 (epic MUT-1222, ADR-441, ADR-443): a moment from the arbiter was fully on screen for 1 second. Once per showing; a moment closed sooner is not counted. Counts which moment, never who or what was behind it.",
       "properties": {
-        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_receipt_ai_start", "ask_receipt_ai_review", "ask_receipt_ai_home", "ask_marketing_email", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "push_receipts_ready", "push_accountant_accepted", "push_accountant_request", "push_accountant_request_accepted", "push_receipts_asked", "push_period_ready", "push_form101_sent", "push_business_paper_expiring", "push_quote_accepted", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "tip_voice", "tip_widgets", "tip_malafat", "tip_co_owners", "tip_tax_authority", "tip_claude", "tip_invoicing", "ask_invite_accountant", "ask_business_type", "notice_trial", "notice_pilot_recap", "notice_pilot_starter"], "description": "The catalog id (server/src/moments/catalog.json) with its dots as underscores." },
+        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_receipt_ai_start", "ask_receipt_ai_review", "ask_receipt_ai_home", "ask_marketing_email", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "push_receipts_ready", "push_accountant_accepted", "push_accountant_request", "push_accountant_request_accepted", "push_receipts_asked", "push_period_ready", "push_form101_sent", "push_business_paper_expiring", "push_quote_accepted", "push_claude_review", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "tip_voice", "tip_widgets", "tip_malafat", "tip_co_owners", "tip_tax_authority", "tip_claude", "tip_invoicing", "ask_invite_accountant", "ask_business_type", "notice_trial", "notice_pilot_recap", "notice_pilot_starter"], "description": "The catalog id (server/src/moments/catalog.json) with its dots as underscores." },
         "moment_class": { "type": "enum", "values": ["required", "consent", "service", "accountant", "celebration", "discovery", "commercial"], "description": "The moment's class." },
         "channel": { "type": "enum", "values": ["phone", "portal"], "description": "Where it was shown: the phone app or the portal (the shared surface says which app)." },
         "slot": { "type": "enum", "values": ["after_save", "idle", "launch"], "description": "The slot the client asked in." }
@@ -1738,7 +1738,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1226 / MUT-1225 (epic MUT-1222, ADR-443): the person answered a moment (the same answer the ledger records). A consent moment's Share is accept and Don't share is stop.",
       "properties": {
-        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_receipt_ai_start", "ask_receipt_ai_review", "ask_receipt_ai_home", "ask_marketing_email", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "push_receipts_ready", "push_accountant_accepted", "push_accountant_request", "push_accountant_request_accepted", "push_receipts_asked", "push_period_ready", "push_form101_sent", "push_business_paper_expiring", "push_quote_accepted", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "tip_voice", "tip_widgets", "tip_malafat", "tip_co_owners", "tip_tax_authority", "tip_claude", "tip_invoicing", "ask_invite_accountant", "ask_business_type", "notice_trial", "notice_pilot_recap", "notice_pilot_starter"], "description": "The catalog id with its dots as underscores." },
+        "moment": { "type": "enum", "values": ["gate_update_forced", "gate_terms", "gate_closing", "gate_app_lock_unlock", "consent_usage_analytics", "consent_notifications_desk", "ask_notifications", "ask_receipt_ai_start", "ask_receipt_ai_review", "ask_receipt_ai_home", "ask_marketing_email", "ask_rhythm", "ask_daily_checkin", "gate_update_soft", "notice_plan_limit", "service_backoff_line", "service_get_started", "push_daily_checkin", "push_reminder", "accountant_message", "push_accountant_message", "push_receipts_ready", "push_accountant_accepted", "push_accountant_request", "push_accountant_request_accepted", "push_receipts_asked", "push_period_ready", "push_form101_sent", "push_business_paper_expiring", "push_quote_accepted", "push_claude_review", "celebration_milestone", "celebration_streak", "celebration_pilot_milestone", "tip_scan", "tip_bank_texts", "tip_portal", "ask_app_lock", "ask_passkey", "ask_second_way_in", "tip_issue_offer", "tip_voice", "tip_widgets", "tip_malafat", "tip_co_owners", "tip_tax_authority", "tip_claude", "tip_invoicing", "ask_invite_accountant", "ask_business_type", "notice_trial", "notice_pilot_recap", "notice_pilot_starter"], "description": "The catalog id with its dots as underscores." },
         "answer": { "type": "enum", "values": ["later", "accept", "stop", "keep", "fewer", "turn_off", "ignored", "fewer_like_this", "undo"], "description": "The ledger's answer: the server's MomentEventInput answer list." }
       }
     },
@@ -2355,7 +2355,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-2135 (epic MUT-2085, contract 2.184.0): a review group on Home was opened, by its Show all or by one of its rows. Never a name, an amount or a row. MUT-2236 (contract 2.215.0): the phone sends it for its «Expenses from Claude» line (group agent) only.",
       "properties": {
-        "group": { "type": "enum", "values": ["expenses", "income", "unknown", "statements", "agent"], "description": "Which group: expenses to review, income to review, income or expense?, statements to review, expenses an agent added (MUT-2236)." }
+        "group": { "type": "enum", "values": ["expenses", "income", "unknown", "statements", "agent", "claude"], "description": "Which group: expenses to review, income to review, income or expense?, statements to review, expenses an agent added (MUT-2236), the rows Claude sent at once (MUT-1391)." }
       }
     },
     "paper_linked": {
@@ -2538,6 +2538,10 @@
         "action": { "type": "enum", "values": ["confirm", "confirm_all", "delete"], "description": "Confirm on one row, Confirm all on the group, or Delete on one row." },
         "count": { "type": "integer", "description": "How many expenses the action took into the books or deleted (1 for confirm and delete)." }
       }
+    },
+    "claude_review_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1391 (contract 2.243.0, epic MUT-432, ADR-741): the person opened the rows their Claude sent for review (MCP send_for_review) while they still waited, once per visit. Where is the shared `surface`. Never a count, a vendor, an amount or an id. The API sends what came of it: claude_review_confirmed, claude_review_undone, claude_review_expired."
     },
     "review_item_confirmed": {
       "emitters": ["portal", "ios", "android"],
@@ -3376,6 +3380,23 @@
     }
   },
   "serverEvents": {
+    "claude_review_confirmed": {
+      "description": "MUT-1391 (epic MUT-432, ADR-741, contract 2.243.0): a person confirmed the rows their Claude sent for review; sent by the API once they are in the books. Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never a vendor, an amount, a name or an id.",
+      "properties": {
+        "rows": { "type": "integer", "description": "Rows that reached the books: added, or linked to an expense already there." },
+        "profiles": { "type": "integer", "description": "How many profiles they went to." },
+        "changed_from_suggestion": { "type": "integer", "description": "Rows with a suggested profile that the person sent to another one or skipped." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "claude_review_undone": {
+      "description": "MUT-1391 (contract 2.243.0): the person undid that Confirm: every row left every profile. Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never a vendor, an amount, a name or an id.",
+      "properties": { "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." } }
+    },
+    "claude_review_expired": {
+      "description": "MUT-1391 (contract 2.243.0): rows Claude sent were deleted after 7 days, never confirmed. Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never a vendor, an amount, a name or an id.",
+      "properties": { "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." } }
+    },
     "gl_report_exported": {
       "description": "MUT-1287 (epic MUT-1277, contract 2.239.0): an accountant or bookkeeper took a ledger report as a CSV or PDF file; sent by the API when it answers the file (GENERAL_LEDGER). Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never an amount, a name, a period or an id.",
       "properties": {

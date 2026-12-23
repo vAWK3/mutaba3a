@@ -20,6 +20,7 @@ export function ReviewGroup({ profileId, counts, headingLevel = 2, bare = false 
   const agent = agentCount(counts);
   return (
     <>
+      {counts.fromClaude && <FromClaudeGroup profileId={profileId} sent={counts.fromClaude} headingLevel={headingLevel} bare={bare} />}
       {agent > 0 && <AgentGroup profileId={profileId} count={agent} headingLevel={headingLevel} bare={bare} />}
       {REVIEW_GROUPS.filter((group) => byGroup[group] > 0).map((group) => (
         <ReviewKindGroup key={group} profileId={profileId} group={group} count={byGroup[group]} headingLevel={headingLevel} bare={bare} />
@@ -28,7 +29,21 @@ export function ReviewGroup({ profileId, counts, headingLevel = 2, bare = false 
   );
 }
 
-const opened = (group: ReviewGroupKey | 'agent') => () => void trackPortal('home_review_group_opened', { group });
+const opened = (group: ReviewGroupKey | 'agent' | 'claude') => () => void trackPortal('home_review_group_opened', { group });
+
+/** MUT-1391: «From Claude · n rows to review», in every profile the rows touch: one set opens its rows, more open To review. */
+function FromClaudeGroup({ profileId, sent, headingLevel, bare }: { profileId: string; sent: NonNullable<ReviewCounts['fromClaude']>; headingLevel: 2 | 3; bare: boolean }) {
+  const { t } = useLanguage();
+  const tp = useTp();
+  const title = t('hosted.review.source.CLAUDE');
+  const rows = tp('hosted.review.rowsToReview', sent.rows);
+  const to = sent.reviews === 1 ? `/p/${profileId}/expenses/statements/${sent.reviewId}` : `/p/${profileId}/review`;
+  return (
+    <HomeGroup title={title} count={rows} countLabel={rows} headingLevel={headingLevel} bare={bare} seeAll={{ to, label: t('hosted.home.showAll'), name: title, onClick: opened('claude') }}>
+      {null}
+    </HomeGroup>
+  );
+}
 
 /** MUT-2236 (ADR-708): «Expenses from Claude · n»: the agent's expenses waiting for the person, opening To review where the group is. */
 function AgentGroup({ profileId, count, headingLevel, bare }: { profileId: string; count: number; headingLevel: 2 | 3; bare: boolean }) {

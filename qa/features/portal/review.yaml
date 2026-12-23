@@ -212,3 +212,46 @@ features:
     expect:
       - «Expenses from Claude» shows 3; Expenses to review does not count them
       - To review opens with the group at the top
+  - id: from-claude-rows
+    title: Home says how many rows Claude sent; choose the missing profile, confirm them all, and the line is gone (MUT-1391)
+    tier: secondary
+    tickets: [MUT-1391]
+    paths:
+      - src/hosted/pages/home/ReviewGroup.tsx
+      - src/hosted/pages/statements/StatementPage.tsx
+      - src/hosted/data/statementReview.ts
+      - src/hosted/data/reviewRows.ts
+      - server/src/bank-statements/agent-review.ts
+      - server/src/review/sources/claude-batches.ts
+    steps:
+      - Open Home with a statement Claude sent
+      - Open its rows from Home
+      - Choose a profile for the row that has none
+      - Press Confirm
+      - Go back to Home
+    expect:
+      - Home shows «From Claude» with 3 rows to review, never an amount
+      - The row with no suggested profile is in To decide and Confirm is off until it has one
+      - The summary names the profile and offers Undo; Home's line is gone
+  - id: from-claude-closed-month
+    title: Rows Claude sent into a closed month are refused, and nothing is added (MUT-1391)
+    tier: secondary
+    tickets: [MUT-1391]
+    paths:
+      - src/hosted/pages/statements/StatementPage.tsx
+      - server/src/routes/bank-statements.ts
+    steps:
+      - Open the rows from To review and choose the missing profile
+      - Press Confirm
+    expect:
+      - The closed month is named and the rows stay in review
+  - id: from-claude-gone
+    title: Rows Claude sent that are gone say so (MUT-1391)
+    tier: secondary
+    tickets: [MUT-1391]
+    paths:
+      - src/hosted/pages/statements/StatementPage.tsx
+    steps:
+      - Open the link of rows that were deleted after 7 days
+    expect:
+      - The page says the statement is not found, with the way back

@@ -30,6 +30,9 @@ export const AGENT_APP = 'Claude';
 /** MUT-2236: how many of the counts are an agent's expenses waiting (absent on an older server: none). */
 export const agentCount = (counts: { fromAgent?: number }): number => counts.fromAgent ?? 0;
 
+/** MUT-1391: what Claude sent at once (a statement's lines): one row, opening its lines; confirmed there as a group. */
+export const isClaudeBatch = (item: Pick<ReviewItem, 'kind'>): boolean => item.kind === 'BATCH';
+
 /** Statements and batches are one row that opens its own review; everything else with nothing missing confirms in the list. */
 export function actionOf(item: ReviewItem): ReviewAction {
   if (item.readState === 'READING') return 'wait';
@@ -102,16 +105,17 @@ export type ReviewGroupKey = (typeof REVIEW_GROUPS)[number];
  * The count of each group from `/v1/review/counts`. Statements count in `total` only (they hold both directions), so they
  * are what is left after the three direction groups (`review/sources/bank-statements.ts`). Never below 0.
  */
-export function groupCounts(counts: { total: number; unknownDirection: number; byDirection: { IN: number; OUT: number }; fromAgent?: number }): Record<ReviewGroupKey, number> {
+export function groupCounts(counts: { total: number; unknownDirection: number; byDirection: { IN: number; OUT: number }; fromAgent?: number; fromClaude?: { reviews: number } }): Record<ReviewGroupKey, number> {
   const { IN, OUT } = counts.byDirection;
-  // MUT-2236: an agent's expenses are money out with a group of their own on Home.
-  return { expenses: Math.max(0, OUT - agentCount(counts)), income: IN, unknown: counts.unknownDirection, statements: Math.max(0, counts.total - IN - OUT - counts.unknownDirection) };
+  // MUT-2236: an agent's expenses are money out with a group of their own on Home; MUT-1391: so are the sets Claude sent, in `total` only.
+  return { expenses: Math.max(0, OUT - agentCount(counts)), income: IN, unknown: counts.unknownDirection, statements: Math.max(0, counts.total - IN - OUT - counts.unknownDirection - (counts.fromClaude?.reviews ?? 0)) };
 }
 
 /** The list in the order the page shows it (the direction question first), which is the drawer's walk. An agent's expenses open their own drawer, outside it. */
 export const orderReview = (items: readonly ReviewItem[]): ReviewItem[] => {
   const { question, rest } = groupReview(items);
-  return [...question, ...rest];
+  // MUT-1391: what Claude sent opens its own lines, never the drawer.
+  return [...question, ...rest].filter((i) => !isClaudeBatch(i));
 };
 
 /** The item `step` places from `id` in the walk, or null at either end (or when `id` is not in the list). */

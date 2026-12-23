@@ -46,6 +46,10 @@ export const FINDING_R13 = uuid(3).replace(/^3/, 'b');
 export const FINDING_R21 = uuid(4).replace(/^4/, 'c');
 export const CARD_ACCOUNT = uuid(1);
 
+/** MUT-1391: the review Claude sent (the `claudeRows` option), and the row it suggested no profile for. */
+export const CLAUDE_ROWS = uuid(5).replace(/^5/, 'd');
+export const CLAUDE_ROW_TO_DECIDE = 'Office Depot';
+
 export interface Logged { method: string; path: string; body: Record<string, unknown> | null }
 
 export class ReviewApi {
@@ -56,7 +60,9 @@ export class ReviewApi {
   /** MUT-1809: `credits` turns on supplier credits (the server switch, bills on the profile) and adds the credit note with a bill it names. */
   private credit: { exists: boolean; applied: boolean; appliedMinor: number; liveApplication: boolean} = { exists: false, applied: false, appliedMinor: 0, liveApplication: false };
   /** MUT-1826: `askSupplier` makes the scan's read lack the supplier (the drawer asks for it first); `otherBill` adds a second open bill of the supplier. */
-  constructor(private readonly options: { off?: boolean; claude?: boolean; alsoIn?: boolean; creditNote?: boolean; credits?: boolean; askSupplier?: boolean; otherBill?: boolean; reconcile?: boolean; statement?: boolean; agent?: boolean } = {}) {
+  constructor(private readonly options: { off?: boolean; claude?: boolean; alsoIn?: boolean; creditNote?: boolean; credits?: boolean; askSupplier?: boolean; otherBill?: boolean; reconcile?: boolean; statement?: boolean; agent?: boolean; claudeRows?: 'open' | 'closed-month' | 'gone' } = {}) {
+    // MUT-1391: a card statement Claude sent: one row of To review, and its three rows behind it.
+    if (options.claudeRows) this.items.push({ id: `claude:${CLAUDE_ROWS}`, source: 'CLAUDE', kind: 'BATCH', direction: 'UNKNOWN', profileId: PROFILE, read: { party: null, amountMinor: null, currency: null, date: null }, readState: 'READ', missing: ['PROFILE'], alsoIn: null, rows: 3, expiresOn: '2026-12-10', arrivedAt: STAMP, opens: { kind: 'STATEMENT', id: CLAUDE_ROWS }, documentKind: null, version: 1 } as Item);
     if (options.credits) options = { ...options, creditNote: true };
     // MUT-1799: a supplier's credit note the reader recognised: its row opens, never confirms.
     if (options.creditNote) this.items.push(receipt(6, CREDIT_PARTY, { kind: 'CREDIT_NOTE', documentKind: 'CREDIT_NOTE', read: { party: CREDIT_PARTY, amountMinor: '23400', currency: 'ILS', date: '2026-12-03' } }));
@@ -118,9 +124,39 @@ export class ReviewApi {
   }
 
   private counts() {
-    const rows = this.items.filter((i) => i.kind !== 'STATEMENT');
+    const rows = this.items.filter((i) => i.kind !== 'STATEMENT' && i.kind !== 'BATCH');
+    const sent = this.items.filter((i) => i.kind === 'BATCH');
     const fromAgent = this.items.filter((i) => (i.opens as { kind: string }).kind === 'EXPENSE').length;
-    return { total: this.items.length, unknownDirection: rows.filter((i) => i.direction === 'UNKNOWN').length, byDirection: { IN: rows.filter((i) => i.direction === 'IN').length, OUT: rows.filter((i) => i.direction === 'OUT').length }, fromAgent };
+    return { total: this.items.length, unknownDirection: rows.filter((i) => i.direction === 'UNKNOWN').length, byDirection: { IN: rows.filter((i) => i.direction === 'IN').length, OUT: rows.filter((i) => i.direction === 'OUT').length }, fromAgent, ...(sent.length > 0 ? { fromClaude: { reviewId: CLAUDE_ROWS, reviews: sent.length, rows: 3, sentAt: STAMP } } : {}) };
+  }
+
+  /** MUT-1391: the rows as the statement routes answer them: two with a suggested profile, one the person decides. */
+  private decided: string | null = null;
+  private claudeRead() {
+    const row = (rowKey: string, description: string, minor: string, suggested: string | null) => ({
+      page: 1, date: '2026-11-0' + rowKey, description, category: null, amountMinor: minor, currency: 'ILS', original: null, installment: null, balanceMinor: null, rowKey,
+      suggestion: { choice: 'EXPENSE', reason: null }, matches: [], choice: null, suggestedProfileId: suggested, profileId: suggested ?? this.decided,
+    });
+    return {
+      id: CLAUDE_ROWS, source: 'agent', status: this.decided ? 'REVIEW' : 'DONE', version: this.decided ? 2 : 1, failReason: null, pagesTotal: 1, pagesDone: 1, expiresAt: '2026-12-10T09:00:00.000Z', createdAt: STAMP,
+      periodFrom: null, periodTo: null, total: null, currency: null, hasFile: false, paymentAccountId: null, paymentAccount: null, accountSuggestion: null, targets: [{ id: PROFILE, name: 'Nour Studio' }],
+      reading: { kind: 'unknown', accountTail: null, statementDate: null, currency: 'ILS', unreadable: [], undecided: [], checks: [], transactions: [row('1', 'Canva', '-5490', PROFILE), row('2', 'Bezeq', '-12990', PROFILE), row('3', CLAUDE_ROW_TO_DECIDE, '-8800', null)] },
+    };
+  }
+
+  private answerClaudeRows(method: string, url: URL, body: Record<string, unknown> | null) {
+    const base = `/v1/bank-statements/reads/${CLAUDE_ROWS}`;
+    if (!url.pathname.startsWith(base)) return null;
+    const refuse = (status: number, code: string, details: unknown = null) => json({ error: { code, message: code, details, requestId: 'qa' } }, status);
+    if (this.options.claudeRows === 'gone') return refuse(404, 'NOT_FOUND');
+    if (method === 'GET') return json(this.claudeRead());
+    if (method === 'PUT') {
+      this.decided = (body?.choices as Array<{ targetProfileId?: string }>)[0]?.targetProfileId ?? null;
+      return json(this.claudeRead());
+    }
+    if (this.options.claudeRows === 'closed-month') return refuse(409, 'PERIOD_CLOSED', { month: '2026-11', closedThrough: '2026-11' });
+    this.items = this.items.filter((i) => i.kind !== 'BATCH');
+    return json({ readId: CLAUDE_ROWS, confirmId: uuid(6), status: 'CONFIRMED', statementMonth: '2026-11', counts: { addedExpense: 3, addedIncome: 0, linked: 0, skipped: 0, duplicates: 0, profiles: [{ profileId: PROFILE, addedExpense: 3, addedIncome: 0, linked: 0, skipped: 0 }] } });
   }
 
   private creditBody() {
@@ -195,6 +231,10 @@ export class ReviewApi {
   }
 
   private answer(method: string, url: URL, body: Record<string, unknown> | null) {
+    if (this.options.claudeRows) {
+      const sent = this.answerClaudeRows(method, url, body);
+      if (sent) return sent;
+    }
     if (this.options.credits) {
       const credits = this.answerCredits(method, url, body);
       if (credits) return credits;
