@@ -2270,6 +2270,8 @@ model ExpenseReceipt {
   uploadedBy         User?               @relation("ReceiptUploadedBy", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
   /// What the device's reader suggested (firm-books brief §6.1 `ReceiptSuggestion`); null when nothing was read.
   suggested          Json?
+  /// MUT-970: the category and customer a person set on a To-review receipt before reviewing it ({categoryId?, customerId?}).
+  draft              Json?
   /// What approval wrote into the expense; kept after an unlink, for the edit-rate figure.
   approved           Json?
   approvedAt         DateTime?

@@ -77,6 +77,7 @@ const EXPENSE_OPERATIONS = [
   // MUT-1143: the original email behind a receipt from email.
   'GET /v1/receipts/{receiptId}/original-email',
   'PATCH /v1/receipts/{receiptId}/suggestion',
+  'POST /v1/receipts/draft-fill',
   // MUT-1421: what kind of document a To-review receipt is.
   'PATCH /v1/receipts/{receiptId}',
   'POST /v1/receipts/{receiptId}/approve',
