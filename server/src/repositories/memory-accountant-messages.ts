@@ -135,6 +135,11 @@ export class MemoryAccountantMessages implements AccountantMessageRepository {
     };
   }
 
+  /** MUT-1563: what this accountant's scheduled sends will take of the month. */
+  scheduledNow(accountantUserId: string, monthFrom: Date, monthTo: Date): number {
+    return this.#pending(accountantUserId, { monthFrom, monthTo, dayFrom: monthFrom, dayTo: monthFrom }).scheduledThisMonth;
+  }
+
   createSend: AccountantMessageRepository['createSend'] = async (input, limits) => {
     const existing = [...this.#sends.values()].find((s) => s.idempotencyKeyDigest === input.idempotencyKeyDigest);
     if (existing) return { kind: 'duplicate', send: copySend(existing) };

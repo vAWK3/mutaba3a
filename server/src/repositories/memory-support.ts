@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { defaultSupportSettings, type SupportSettingsRecord } from '../support/settings.js';
-import { ThreadFileUnavailable, type ConversationThreadRecord, type SupportCallRecord, type SupportMessageFileRecord, type SupportMessageRecord, type SupportRepository, type SupportSavedReplyRecord, type SupportThreadRecord, type UnreadThreadRow } from '../support/records.js';
+import { InquiryClosed, inquiryKey, ThreadFileUnavailable, type InquirySubject, type OpenInquiryInput, type ConversationThreadRecord, type SupportCallRecord, type SupportMessageFileRecord, type SupportMessageRecord, type SupportRepository, type SupportSavedReplyRecord, type SupportThreadRecord, type UnreadThreadRow } from '../support/records.js';
 import type { UserRecord } from './ports.js';
 
 const copyThread = (t: SupportThreadRecord): SupportThreadRecord => ({ ...t, context: t.context ? structuredClone(t.context) : null });
-const copyMessage = (m: SupportMessageRecord): SupportMessageRecord => ({ ...m });
-const copyConversation = (t: ConversationThreadRecord): ConversationThreadRecord => ({ ...t });
+const copyMessage = (m: SupportMessageRecord): SupportMessageRecord => ({ ...m, reasons: [...(m.reasons ?? [])], answerCode: m.answerCode ?? null, filedReceiptId: m.filedReceiptId ?? null });
+const copyConversation = (t: ConversationThreadRecord): ConversationThreadRecord => ({ ...t, reasons: [...t.reasons], subjectLabel: t.subjectLabel ? { ...t.subjectLabel } : null });
 const byNewest = (a: { createdAt: Date; id: string }, b: { createdAt: Date; id: string }) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
 const copyReply = (r: SupportSavedReplyRecord): SupportSavedReplyRecord => ({ ...r, body: { ...r.body } });
 const copySettings = (s: SupportSettingsRecord): SupportSettingsRecord => ({ ...s, workingDays: [...s.workingDays], holidays: [...s.holidays], callAllowance: { ...s.callAllowance } });
@@ -36,7 +36,11 @@ export class MemorySupport implements SupportRepository {
   /** MUT-1732: a profile's name (the accountant's inbox rows carry it, as Postgres joins it). */
   readonly #organizationName: (id: string) => string | undefined;
 
-  constructor(person: (id: string) => UserRecord | undefined, people: () => Iterable<UserRecord> = () => [], organizationName: (id: string) => string | undefined = () => undefined) {
+  /** MUT-1563: an inquiry's count on the month's ACCT_MESSAGES, all or nothing; the scheduled sends hold their part. */
+  readonly #countInquiry: (input: OpenInquiryInput, entityKey: string) => { used: number; cap: number } | null;
+
+  constructor(person: (id: string) => UserRecord | undefined, people: () => Iterable<UserRecord> = () => [], organizationName: (id: string) => string | undefined = () => undefined, countInquiry: (input: OpenInquiryInput, entityKey: string) => { used: number; cap: number } | null = () => null) {
+    this.#countInquiry = countInquiry;
     this.#person = person;
     this.#people = people;
     this.#organizationName = organizationName;
@@ -277,6 +281,10 @@ export class MemorySupport implements SupportRepository {
       subjectType: input.subjectType ?? null,
       subjectId: input.subjectId ?? null,
       parentThreadId: input.parentThreadId ?? null,
+      closedAt: null,
+      closedByUserId: null,
+      reasons: [],
+      subjectLabel: null,
       locale: input.locale,
       channel: input.channel,
       lastMessageAt: input.at,
@@ -286,6 +294,52 @@ export class MemorySupport implements SupportRepository {
     this.#conversations.set(row.id, row);
     this.#messages.set(row.id, []);
     return copyConversation(row);
+  };
+
+  #openInquiryOf(organizationId: string, subject: InquirySubject): ConversationThreadRecord | undefined {
+    return [...this.#conversations.values()].find((t) => t.kind === 'document_inquiry' && t.closedAt === null && t.organizationId === organizationId && t.subjectType === subject.type && t.subjectId === subject.id);
+  }
+
+  openInquiry: SupportRepository['openInquiry'] = async (input) => {
+    const found = this.#openInquiryOf(input.organizationId, input.subject);
+    if (found) return { kind: 'exists', thread: copyConversation(found) };
+    const id = randomUUID();
+    const capped = this.#countInquiry(input, `inquiry:${id}`);
+    if (capped) return { kind: 'over_cap', ...capped };
+    const thread: ConversationThreadRecord = { id, kind: 'document_inquiry', organizationId: input.organizationId, counterpartyUserId: input.accountantUserId, subjectType: input.subject.type, subjectId: input.subject.id, parentThreadId: null, closedAt: null, closedByUserId: null, reasons: [...input.reasons], subjectLabel: { ...input.label }, locale: input.locale, channel: input.channel, lastMessageAt: input.at, createdAt: input.at, updatedAt: input.at };
+    const message: SupportMessageRecord = { id: randomUUID(), threadId: id, authorKind: 'accountant', authorUserId: input.accountantUserId, kind: 'message', body: input.body, draftUsed: false, externalId: null, authorName: input.accountantName, sendId: null, reasons: [...input.reasons], createdAt: input.at };
+    this.#conversations.set(id, thread);
+    this.#messages.set(id, [message]);
+    await this.markRead({ threadId: id, userId: input.accountantUserId, at: input.at });
+    return { kind: 'opened', thread: copyConversation(thread), message: copyMessage(message) };
+  };
+
+  addInquiryReasons: SupportRepository['addInquiryReasons'] = async (threadId, reasons) => {
+    const thread = this.#conversations.get(threadId);
+    if (thread?.kind === 'document_inquiry') this.#conversations.set(threadId, { ...thread, reasons: [...new Set([...thread.reasons, ...reasons])] });
+  };
+
+  closeInquiry: SupportRepository['closeInquiry'] = async ({ threadId, userId, at }) => {
+    const thread = this.#conversations.get(threadId);
+    if (thread?.kind !== 'document_inquiry' || thread.closedAt !== null) return null;
+    const closed = { ...thread, closedAt: at, closedByUserId: userId, updatedAt: at };
+    this.#conversations.set(threadId, closed);
+    return copyConversation(closed);
+  };
+
+  inquiriesOf: SupportRepository['inquiriesOf'] = async (organizationId, subject) =>
+    [...this.#conversations.values()]
+      .filter((t) => t.kind === 'document_inquiry' && t.organizationId === organizationId && t.subjectType === subject.type && t.subjectId === subject.id)
+      .sort(byNewest)
+      .map(copyConversation);
+
+  openInquiriesFor: SupportRepository['openInquiriesFor'] = async (organizationId, subjects) => {
+    const out: Awaited<ReturnType<SupportRepository['openInquiriesFor']>> = new Map();
+    for (const subject of subjects) {
+      const thread = this.#openInquiryOf(organizationId, subject);
+      if (thread) out.set(inquiryKey(subject), { threadId: thread.id, state: (this.#messages.get(thread.id) ?? []).findLast((m) => m.authorKind !== 'system')?.authorKind === 'person' ? 'answered' : 'open' });
+    }
+    return out;
   };
 
   pairThread: SupportRepository['pairThread'] = async ({ organizationId, counterpartyUserId, locale, channel, at }) => {
@@ -299,9 +353,9 @@ export class MemorySupport implements SupportRepository {
     return row ? copyConversation(row) : null;
   };
 
-  listForProfile: SupportRepository['listForProfile'] = async ({ organizationId, limit, after }) =>
+  listForProfile: SupportRepository['listForProfile'] = async ({ organizationId, kinds, limit, after }) =>
     [...this.#conversations.values()]
-      .filter((t) => t.organizationId === organizationId)
+      .filter((t) => t.organizationId === organizationId && (!kinds || kinds.includes(t.kind)))
       .sort((a, b) => b.lastMessageAt.getTime() - a.lastMessageAt.getTime() || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
       .filter((t) => !after || t.lastMessageAt.getTime() < after.lastMessageAt.getTime() || (t.lastMessageAt.getTime() === after.lastMessageAt.getTime() && t.id < after.id))
       .slice(0, limit)
@@ -312,12 +366,12 @@ export class MemorySupport implements SupportRepository {
     return (this.#messages.get(threadId) ?? []).filter((m) => authorKinds.includes(m.authorKind) && (!seen || m.createdAt.getTime() > seen.getTime())).length;
   }
 
-  listForAccountant: SupportRepository['listForAccountant'] = async ({ accountantUserId, organizationIds, limit, after }) => {
+  listForAccountant: SupportRepository['listForAccountant'] = async ({ accountantUserId, organizationIds, kinds = ['accountant'], limit, after }) => {
     const key = (r: { unread: boolean; t: ConversationThreadRecord }) => [r.unread ? 1 : 0, r.t.lastMessageAt.getTime(), r.t.id] as const;
     const before = (a: readonly [number, number, string], b: readonly [number, number, string]) => a[0] < b[0] || (a[0] === b[0] && (a[1] < b[1] || (a[1] === b[1] && a[2] < b[2])));
     const anchor = after ? ([after.unread ? 1 : 0, after.lastMessageAt.getTime(), after.id] as const) : null;
     return [...this.#conversations.values()]
-      .filter((t) => t.kind === 'accountant' && t.counterpartyUserId === accountantUserId && organizationIds.includes(t.organizationId))
+      .filter((t) => kinds.includes(t.kind) && t.counterpartyUserId === accountantUserId && organizationIds.includes(t.organizationId))
       .map((t) => ({ t, unread: this.#unreadFor(t.id, accountantUserId, ['person']) > 0 }))
       .sort((a, b) => (before(key(a), key(b)) ? 1 : before(key(b), key(a)) ? -1 : 0))
       .filter((r) => !anchor || before(key(r), anchor))
@@ -332,6 +386,7 @@ export class MemorySupport implements SupportRepository {
   appendConversationMessage: SupportRepository['appendConversationMessage'] = async ({ threadId, message, writerUserId, fileId }) => {
     const thread = this.#conversations.get(threadId);
     if (!thread) return null;
+    if (thread.closedAt) throw new InquiryClosed();
     const list = this.#messages.get(threadId)!;
     if (message.id && list.some((m) => m.id === message.id)) throw new Error('duplicate message id');
     // MUT-1714: a READY file this person uploaded to this thread and left unsent; checked before anything is written.

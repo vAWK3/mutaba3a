@@ -293,6 +293,12 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-1711 (ADR-508): conversations. The client's and the accountant's own (the policy in support/kinds/ decides who
     // may read or write: 404 otherwise); /v1/me reads the per-profile unread for any principal that may read /v1/me.
     createConversation: 'sessionOnly',
+    // MUT-1563 (ADR-747): document inquiries. The list rows' open question is a read of the selected profile's own.
+    openInquiry: 'sessionOnly',
+    addInquiryReasons: 'sessionOnly',
+    closeInquiry: 'sessionOnly',
+    inquiriesOf: 'sessionOnly',
+    openInquiriesFor: 'read',
     pairThread: 'sessionOnly',
     getConversation: 'sessionOnly',
     listForProfile: 'sessionOnly',

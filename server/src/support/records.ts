@@ -1,5 +1,5 @@
 import type { AttachmentStatus } from '../attachments/rules.js';
-import type { JsonObject, ScanState, UserLocale } from '../repositories/ports.js';
+import type { JsonObject, ScanState, UsageStamp, UserLocale } from '../repositories/ports.js';
 import type { SupportPriorityLevel } from './clock.js';
 import type { SupportCategory } from './priority.js';
 import type { SupportSettingsRecord } from './settings.js';
@@ -65,6 +65,10 @@ export interface SupportMessageRecord {
   authorName: string | null;
   /** MUT-1711: the accountant's send (broadcast) that wrote it; null for a message written in the thread. */
   sendId: string | null;
+  /** MUT-1563 (ADR-747), in a document inquiry: the reasons it added, the client's one-tap answer, the receipt its file became. */
+  reasons?: InquiryReason[];
+  answerCode?: InquiryAnswer | null;
+  filedReceiptId?: string | null;
   createdAt: Date;
 }
 
@@ -81,12 +85,74 @@ export interface ConversationThreadRecord {
   subjectType: string | null;
   subjectId: string | null;
   parentThreadId: string | null;
+  /** MUT-1563 (ADR-747): a document inquiry's; null and empty on the other kinds. */
+  closedAt: Date | null;
+  closedByUserId: string | null;
+  reasons: InquiryReason[];
+  subjectLabel: InquiryLabel | null;
   locale: UserLocale;
   channel: SupportChannel;
   lastMessageAt: Date;
   createdAt: Date;
   updatedAt: Date;
 }
+
+/** MUT-1563 (ADR-747): what a document inquiry can be about; `income_entry` is a Received (a payment). */
+export const INQUIRY_SUBJECT_TYPES = ['expense', 'issued_document', 'external_invoice', 'income_entry'] as const;
+export type InquirySubjectType = (typeof INQUIRY_SUBJECT_TYPES)[number];
+/** The accountant's reason chips; the label follows the record's kind, in the apps. `wrong_category` is an expense's only. */
+export const INQUIRY_REASONS = ['missing_receipt', 'unclear_amount', 'wrong_category', 'unknown_counterparty'] as const;
+export type InquiryReason = (typeof INQUIRY_REASONS)[number];
+/** The client's one-tap answers. */
+export const INQUIRY_ANSWERS = ['no_receipt'] as const;
+export type InquiryAnswer = (typeof INQUIRY_ANSWERS)[number];
+/** Derived, never stored: closed, else answered (the client wrote last), else open. */
+export type InquiryState = 'open' | 'answered' | 'closed';
+
+export interface InquirySubject {
+  type: InquirySubjectType;
+  id: string;
+}
+
+/** The record as it was when first asked about, so the thread reads well once it changes or goes. Never an amount. */
+export interface InquiryLabel {
+  /** `expense`, `income`, or the document's type (`TAX_INVOICE`…). */
+  kind: string;
+  date: string;
+  party: string | null;
+  number: string | null;
+}
+
+export interface OpenInquiryInput {
+  organizationId: string;
+  accountantUserId: string;
+  accountantName: string;
+  subject: InquirySubject;
+  label: InquiryLabel;
+  reasons: readonly InquiryReason[];
+  body: string;
+  locale: UserLocale;
+  channel: SupportChannel;
+  /** The monthly budget it shares with the accountant's sends (ACCT_MESSAGES): counted in the same transaction. */
+  usage: { stamp: UsageStamp; cap: number | null; monthFrom: Date; monthTo: Date };
+  at: Date;
+}
+
+export type OpenInquiryResult =
+  | { kind: 'opened'; thread: ConversationThreadRecord; message: SupportMessageRecord }
+  /** One is open on this record already (found first, or a race lost): the caller writes in it instead. */
+  | { kind: 'exists'; thread: ConversationThreadRecord }
+  | { kind: 'over_cap'; used: number; cap: number };
+
+/** The inquiry was closed before this message: nothing was written. */
+export class InquiryClosed extends Error {
+  constructor() {
+    super('This question is closed');
+    this.name = 'InquiryClosed';
+  }
+}
+
+export const inquiryKey = (subject: InquirySubject): string => `${subject.type}:${subject.id}`;
 
 export interface NewConversationThread {
   kind: ConversationKind;
@@ -342,18 +408,31 @@ export interface SupportRepository {
 
   /** A new conversation of any non-support kind (an `accountant` one goes through `pairThread`). */
   createConversation(input: NewConversationThread): Promise<ConversationThreadRecord>;
+  /**
+   * MUT-1563 (ADR-747): a new inquiry with its first message, counted on ACCT_MESSAGES (used + the month's scheduled sends
+   * + 1 <= cap) in one transaction. One open per record: `exists` answers the open one, having written nothing.
+   */
+  openInquiry(input: OpenInquiryInput): Promise<OpenInquiryResult>;
+  /** Adds to an inquiry's reasons (a union); the message that adds them carries its own. */
+  addInquiryReasons(threadId: string, reasons: readonly InquiryReason[]): Promise<void>;
+  /** Null when it was closed already (or is not an inquiry). */
+  closeInquiry(input: { threadId: string; userId: string; at: Date }): Promise<ConversationThreadRecord | null>;
+  /** Every inquiry about one record, newest first. */
+  inquiriesOf(organizationId: string, subject: InquirySubject): Promise<ConversationThreadRecord[]>;
+  /** The open inquiry of each of these records, by `inquiryKey`, in one query; a record with none is absent. */
+  openInquiriesFor(organizationId: string, subjects: readonly InquirySubject[]): Promise<Map<string, { threadId: string; state: Exclude<InquiryState, 'closed'> }>>;
   /** The one `accountant` thread of a profile and an accountant: found, or made (a race on the unique index reads it again). */
   pairThread(input: { organizationId: string; counterpartyUserId: string; locale: UserLocale; channel: SupportChannel; at: Date }): Promise<{ thread: ConversationThreadRecord; created: boolean }>;
   /** A conversation by id; null for a support thread or none. */
   getConversation(id: string): Promise<ConversationThreadRecord | null>;
   /** A profile's conversations, latest message first; keyset after (lastMessageAt, id). */
-  listForProfile(input: { organizationId: string; limit: number; after: { lastMessageAt: Date; id: string } | null }): Promise<ConversationThreadRecord[]>;
+  listForProfile(input: { /** MUT-1563: absent = every conversation kind. */ kinds?: readonly ConversationKind[]; organizationId: string; limit: number; after: { lastMessageAt: Date; id: string } | null }): Promise<ConversationThreadRecord[]>;
   /**
    * The accountant's inbox: their `accountant` threads on these profiles (the caller passes the readable ones, from the
    * grants), unread first (a client message after the accountant's last read), then latest message, then id; keyset.
    * MUT-1732: each row carries the profile's name and who wrote last, so a page is a fixed number of queries.
    */
-  listForAccountant(input: { accountantUserId: string; organizationIds: readonly string[]; limit: number; after: { unread: boolean; lastMessageAt: Date; id: string } | null }): Promise<AccountantInboxRow[]>;
+  listForAccountant(input: { /** MUT-1563: absent = `accountant` only. */ kinds?: readonly ConversationKind[]; accountantUserId: string; organizationIds: readonly string[]; limit: number; after: { unread: boolean; lastMessageAt: Date; id: string } | null }): Promise<AccountantInboxRow[]>;
   /** One transaction: the message (with its id when given), the thread's last-message time, and the writer's read. Null when the thread is gone. */
   appendConversationMessage(input: { threadId: string; message: NewSupportMessage & { id?: string }; writerUserId: string | null; fileId?: string | undefined }): Promise<{ thread: ConversationThreadRecord; message: SupportMessageRecord } | null>;
   /** Moves this person's read of the thread forward to `at` (never back). */

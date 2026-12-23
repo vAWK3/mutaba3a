@@ -94,7 +94,7 @@ const SEND_SELECT = {
   cancelledAt: true,
 } as const;
 
-async function lockAccountant(tx: Tx, accountantUserId: string): Promise<void> {
+export async function lockAccountant(tx: Tx, accountantUserId: string): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`accountant_messages:${accountantUserId}`}))`;
 }
 
@@ -111,7 +111,7 @@ async function cadenceTx(tx: Tx, accountantUserId: string, organizationIds: read
   return new Map(rows.filter((r) => Number(r.day) > 0 || Number(r.week) > 0).map((r) => [r.id, { day: Number(r.day), week: Number(r.week) }]));
 }
 
-async function pendingTx(tx: Tx, accountantUserId: string, w: { monthFrom: Date; monthTo: Date; dayFrom: Date; dayTo: Date }): Promise<{ scheduledThisMonth: number; sendsToday: number }> {
+export async function pendingTx(tx: Tx, accountantUserId: string, w: { monthFrom: Date; monthTo: Date; dayFrom: Date; dayTo: Date }): Promise<{ scheduledThisMonth: number; sendsToday: number }> {
   const [row] = await tx.$queryRaw<Array<{ scheduled: bigint | null; today: bigint }>>`
     SELECT
       sum("recipientCount") FILTER (WHERE "status" = 'SCHEDULED' AND "scheduledFor" >= ${w.monthFrom} AND "scheduledFor" < ${w.monthTo}) AS scheduled,

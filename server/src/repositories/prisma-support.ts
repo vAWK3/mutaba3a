@@ -1,7 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import { Prisma, type PrismaClient, type SupportCall, type SupportMessageFile, type SupportMessage, type SupportSavedReply, type SupportSettings, type SupportThread } from '@prisma/client';
 import { DEFAULT_CALL_ALLOWANCE, defaultSupportSettings, type SUPPORT_CALL_PLANS, type SupportCallAllowance, type SupportReplyName, type SupportSettingsRecord } from '../support/settings.js';
-import { ThreadFileUnavailable, type ConversationKind, type ConversationThreadRecord, type SupportCallRecord, type SupportMessageFileRecord, type SupportMessageRecord, type SupportRepository, type SupportSavedReplyRecord, type SupportThreadPatch, type SupportThreadRecord } from '../support/records.js';
+import { InquiryClosed, ThreadFileUnavailable, type InquiryAnswer, type InquiryLabel, type InquiryReason, type ConversationKind, type ConversationThreadRecord, type SupportCallRecord, type SupportMessageFileRecord, type SupportMessageRecord, type SupportRepository, type SupportSavedReplyRecord, type SupportThreadPatch, type SupportThreadRecord } from '../support/records.js';
+import { usageEvent } from '../usage/event.js';
 import type { JsonObject, UserLocale } from './ports.js';
+import { lockAccountant, pendingTx } from './prisma-accountant-messages.js';
+import { recordUsageTx, UsageCapReached } from './prisma-usage.js';
 
 /**
  * MUT-1240 (epic MUT-1238, ADR-470): the support desk on Postgres. A message and its thread's patch are one
@@ -57,6 +61,9 @@ const toMessage = (row: SupportMessage): SupportMessageRecord => ({
   externalId: row.externalId,
   authorName: row.authorName,
   sendId: row.sendId,
+  reasons: row.reasons as InquiryReason[],
+  answerCode: row.answerCode as InquiryAnswer | null,
+  filedReceiptId: row.filedReceiptId,
   createdAt: row.createdAt,
 });
 
@@ -90,6 +97,10 @@ const toConversation = (row: SupportThread): ConversationThreadRecord => ({
   subjectType: row.subjectType,
   subjectId: row.subjectId,
   parentThreadId: row.parentThreadId,
+  closedAt: row.closedAt,
+  closedByUserId: row.closedByUserId,
+  reasons: row.reasons as InquiryReason[],
+  subjectLabel: row.subjectLabel as unknown as InquiryLabel | null,
   locale: row.locale as UserLocale,
   channel: row.channel,
   lastMessageAt: row.lastMessageAt,
@@ -355,6 +366,61 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
         }),
       ),
 
+    openInquiry: async (input) => {
+      const open = { kind: 'document_inquiry' as const, organizationId: input.organizationId, subjectType: input.subject.type, subjectId: input.subject.id, closedAt: null };
+      try {
+        return await db().$transaction(async (tx) => {
+          // The accountant's sends take the same lock, so the two never both take the month's last message.
+          await lockAccountant(tx, input.accountantUserId);
+          const found = await tx.supportThread.findFirst({ where: open });
+          if (found) return { kind: 'exists' as const, thread: toConversation(found) };
+          const threadId = randomUUID();
+          const { stamp, cap } = input.usage;
+          const scheduled = cap === null ? 0 : (await pendingTx(tx, input.accountantUserId, { monthFrom: input.usage.monthFrom, monthTo: input.usage.monthTo, dayFrom: input.at, dayTo: input.at })).scheduledThisMonth;
+          await recordUsageTx(tx, usageEvent(stamp, { kind: 'ACCOUNTANT_MESSAGE', detail: null, entityKey: `inquiry:${threadId}`, organizationId: input.organizationId }, input.at), cap === null ? null : cap - scheduled);
+          const thread = await tx.supportThread.create({
+            data: { ...open, id: threadId, counterpartyUserId: input.accountantUserId, reasons: [...input.reasons], subjectLabel: { ...input.label }, locale: input.locale, category: 'other', priority: 'P3', channel: input.channel, replyBy: null, lastMessageAt: input.at, createdAt: input.at, updatedAt: input.at },
+          });
+          const message = await tx.supportMessage.create({ data: { threadId, authorKind: 'accountant', authorUserId: input.accountantUserId, authorName: input.accountantName, kind: 'message', body: input.body, reasons: [...input.reasons], createdAt: input.at } });
+          await markReadTx(tx, threadId, input.accountantUserId, input.at);
+          return { kind: 'opened' as const, thread: toConversation(thread), message: toMessage(message) };
+        });
+      } catch (err) {
+        // The scheduled sends hold part of the month: they are counted as used in what the person is told.
+        if (err instanceof UsageCapReached) return { kind: 'over_cap', used: err.used + (input.usage.cap ?? 0) - err.cap, cap: input.usage.cap ?? 0 };
+        // Another accountant asked about the same record at once: the partial unique index kept theirs.
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') return { kind: 'exists', thread: toConversation(await db().supportThread.findFirstOrThrow({ where: open })) };
+        throw err;
+      }
+    },
+
+    addInquiryReasons: async (threadId, reasons) => {
+      if (reasons.length === 0) return;
+      await db().$executeRaw`
+        UPDATE "support_threads" SET "reasons" = "reasons" || ARRAY(SELECT r FROM unnest(${[...reasons]}::text[]) AS r WHERE r <> ALL ("reasons"))
+        WHERE "id" = ${threadId}::uuid AND "kind" = 'document_inquiry'`;
+    },
+
+    closeInquiry: async ({ threadId, userId, at }) => {
+      const { count } = await db().supportThread.updateMany({ where: { id: threadId, kind: 'document_inquiry', closedAt: null }, data: { closedAt: at, closedByUserId: userId, updatedAt: at } });
+      return count === 0 ? null : toConversation(await db().supportThread.findUniqueOrThrow({ where: { id: threadId } }));
+    },
+
+    inquiriesOf: async (organizationId, subject) =>
+      (await db().supportThread.findMany({ where: { kind: 'document_inquiry', organizationId, subjectType: subject.type, subjectId: subject.id }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] })).map(toConversation),
+
+    openInquiriesFor: async (organizationId, subjects) => {
+      if (subjects.length === 0) return new Map();
+      const rows = await db().$queryRaw<Array<{ id: string; type: string; subjectId: string; last: string | null }>>`
+        SELECT t."id"::text AS "id", t."subjectType" AS "type", t."subjectId"::text AS "subjectId", (
+          SELECT m."authorKind"::text FROM "support_messages" m WHERE m."threadId" = t."id" AND m."authorKind" <> 'system' ORDER BY m."createdAt" DESC, m."id" DESC LIMIT 1
+        ) AS "last"
+        FROM "support_threads" t
+        JOIN unnest(${subjects.map((s) => s.type)}::text[], ${subjects.map((s) => s.id)}::uuid[]) AS s(type, id) ON s.type = t."subjectType" AND s.id = t."subjectId"
+        WHERE t."kind" = 'document_inquiry' AND t."closedAt" IS NULL AND t."organizationId" = ${organizationId}::uuid`;
+      return new Map(rows.map((r) => [`${r.type}:${r.subjectId}`, { threadId: r.id, state: r.last === 'person' ? ('answered' as const) : ('open' as const) }]));
+    },
+
     pairThread: async ({ organizationId, counterpartyUserId, locale, channel, at }) => {
       const where = { kind: 'accountant' as const, organizationId, counterpartyUserId };
       const found = await db().supportThread.findFirst({ where });
@@ -373,10 +439,10 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
       return row ? toConversation(row) : null;
     },
 
-    listForProfile: async ({ organizationId, limit, after }) =>
+    listForProfile: async ({ organizationId, kinds, limit, after }) =>
       (
         await db().supportThread.findMany({
-          where: { organizationId, ...conversationWhere, ...(after ? { OR: [{ lastMessageAt: { lt: after.lastMessageAt } }, { lastMessageAt: after.lastMessageAt, id: { lt: after.id } }] } : {}) },
+          where: { organizationId, ...(kinds ? { kind: { in: [...kinds] } } : conversationWhere), ...(after ? { OR: [{ lastMessageAt: { lt: after.lastMessageAt } }, { lastMessageAt: after.lastMessageAt, id: { lt: after.id } }] } : {}) },
           orderBy: [{ lastMessageAt: 'desc' }, { id: 'desc' }],
           take: limit,
         })
@@ -385,7 +451,7 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
     // One query: the accountant's pair threads on the readable profiles, each with whether the client side wrote after
     // their read (support_threads_counterpartyUserId_kind_lastMessageAt_idx, then support_messages_threadId_createdAt_idx),
     // MUT-1732: the profile's name and the last message's author in the same query; then the page's threads in one more.
-    listForAccountant: async ({ accountantUserId, organizationIds, limit, after }) => {
+    listForAccountant: async ({ accountantUserId, organizationIds, kinds = ['accountant'], limit, after }) => {
       if (organizationIds.length === 0) return [];
       const rows = await db().$queryRaw<Array<{ id: string; unread: boolean; profileName: string | null; lastAuthor: string | null }>>`
         SELECT x."id"::text AS "id", x."unread", x."profileName", x."lastAuthor" FROM (
@@ -400,7 +466,7 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
           ) AS "lastAuthor"
           FROM "support_threads" t
           LEFT JOIN "organizations" o ON o."id" = t."organizationId"
-          WHERE t."counterpartyUserId" = ${accountantUserId}::uuid AND t."kind" = 'accountant' AND t."organizationId" = ANY (${[...organizationIds]}::uuid[])
+          WHERE t."counterpartyUserId" = ${accountantUserId}::uuid AND t."kind"::text = ANY (${[...kinds]}::text[]) AND t."organizationId" = ANY (${[...organizationIds]}::uuid[])
         ) x
         WHERE ${after === null} OR (x."unread"::int, x."lastMessageAt", x."id") < (${after ? (after.unread ? 1 : 0) : 0}::int, ${after?.lastMessageAt ?? new Date(0)}, ${after?.id ?? '00000000-0000-0000-0000-000000000000'}::uuid)
         ORDER BY x."unread" DESC, x."lastMessageAt" DESC, x."id" DESC
@@ -413,8 +479,13 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
 
     appendConversationMessage: async ({ threadId, message, writerUserId, fileId }) =>
       db().$transaction(async (tx) => {
-        const exists = await tx.supportThread.findFirst({ where: { id: threadId, ...conversationWhere }, select: { id: true } });
+        const exists = await tx.supportThread.findFirst({ where: { id: threadId, ...conversationWhere }, select: { id: true, kind: true } });
         if (!exists) return null;
+        // MUT-1563: held until commit, so a close racing this message lands wholly before or after it.
+        if (exists.kind === 'document_inquiry') {
+          const [held] = await tx.$queryRaw<Array<{ closedAt: Date | null }>>`SELECT "closedAt" FROM "support_threads" WHERE "id" = ${threadId}::uuid FOR UPDATE`;
+          if (held?.closedAt) throw new InquiryClosed();
+        }
         const created = await tx.supportMessage.create({ data: { ...message, threadId } });
         // MUT-1714: the file joins the message in this transaction; one that is not this person's READY, unsent file of this thread rolls it all back.
         if (fileId) {
