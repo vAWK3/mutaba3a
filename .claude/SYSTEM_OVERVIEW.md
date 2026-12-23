@@ -936,3 +936,4 @@ Every money record has a rule in `general-ledger/rules/`, over one record reader
 
 ## MUT-1751 — The suite's entitlements (2026-12-23, ADR-519, dark behind `ENTITLEMENTS_API`)
 `server/src/platform/entitlements/`: the code catalog, the pure resolver (`resolve.ts`), and `EntitlementService.of(profile)`, the one answer every app reads. `mtb3a.*` items ask the product's own rules (plan, limits, owner's grants); other apps' items come from `profile_entitlements`. `entitlement_versions` holds a digest of the last answer: a reading that differs moves the version. A new gate or plan feature gets its key in `catalog.ts`.
+ MUT-1783: `platform/webhooks/` sends the partner outbox (`partner_events`) to the addresses apps registered; a new event type needs only `recordPartnerEvents` in its writer's transaction.

@@ -526,10 +526,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-737 | A partner app's paired device acts as the owner who paired it, on one profile, through listed routes and store methods; it issues through the same path as a person (MUT-1176; implements ADR-514 d3 and ADR-518; ADR-565 d1 posts with it later), 2026-12-23 | Accepted (technical, RULES §3; built, dark behind `ISSUING_DEVICES`). | 2026-12-23 |
 | ADR-738 | The walk-in buyer is a hidden client of the profile with a derived id; the document names no client (MUT-1177) | Accepted (technical, RULES §3; ADR-A of the MUT-1175 plan, adapted to today's main). |  |
 | ADR-739 | A card sale keeps its slip details on the document; card money has its own account in the uniform file (MUT-1273) | Accepted (technical, RULES §3; ADR-B of the MUT-1175 plan, adapted to today's main). |  |
-
-| ADR-738 | The walk-in buyer is a hidden client of the profile with a derived id; the document names no client (MUT-1177) | Accepted | 2026-12-23 |
-| ADR-739 | A card sale keeps its slip details on the document; card money has its own account in the uniform file (MUT-1273) | Accepted | 2026-12-23 |
-| ADR-740 | A day close covers documents by number since the last close, under the issue counters’ locks, and is never changed (MUT-1274) | Accepted | 2026-12-23 |
+| ADR-740 | A day close covers documents by number since the last close, under the issue counters’ locks, and is never changed (MUT-1274) | Accepted (technical, RULES §3; ADR-C of the MUT-1175 plan). |  |
 <!-- index:end -->
 
 ---

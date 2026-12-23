@@ -1472,6 +1472,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1783 (ADR-519 d7): change notices to connected apps; off = nothing is registered or sent.
+        dynamic "env" {
+          for_each = var.partner_webhooks ? { PARTNER_WEBHOOKS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1751 (ADR-519): the suite's entitlements read; off = 404.
         dynamic "env" {
           for_each = var.entitlements_api ? { ENTITLEMENTS_API = "true" } : {}
@@ -2613,6 +2621,37 @@ resource "google_cloud_scheduler_job" "accountant_message_dispatch" {
   http_target {
     http_method = "POST"
     uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/accountant-messages/dispatch"
+    headers = {
+      "X-Job-Token"  = random_password.job_token.result
+      "Content-Type" = "application/json"
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+# MUT-1783 (ADR-519 d7): every minute, connected apps are told what changed: each connected profile's entitlements are read
+# (so a trial that simply ended is noticed) and due notices are sent. Events are leased, so overlapping runs send one once.
+# Only with partner_webhooks.
+resource "google_cloud_scheduler_job" "partner_events_deliver" {
+  count = var.partner_webhooks ? 1 : 0
+
+  project          = var.project_id
+  name             = "mutaba3a-partner-events-deliver${local.suffix}"
+  region           = var.region
+  description      = "Change notices to connected apps (MUT-1783)."
+  schedule         = "* * * * *"
+  time_zone        = "Asia/Jerusalem"
+  attempt_deadline = "55s"
+  paused           = local.scheduler_paused
+
+  retry_config {
+    retry_count = 0
+  }
+
+  http_target {
+    http_method = "POST"
+    uri         = "${google_cloud_run_v2_service.api.uri}/jobs/v1/partner-events/deliver"
     headers = {
       "X-Job-Token"  = random_password.job_token.result
       "Content-Type" = "application/json"

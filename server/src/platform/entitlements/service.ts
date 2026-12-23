@@ -28,6 +28,8 @@ export interface ProfileEntitlements {
   version: number;
   nextChangeAt: Date | null;
   items: EntitlementItem[];
+  /** MUT-1783: this reading differed from the last one, and the connected apps are being told. */
+  changed: boolean;
 }
 
 /**
@@ -47,8 +49,8 @@ export class EntitlementService {
   async of(organization: Organization, now: Date): Promise<ProfileEntitlements> {
     const [facts, rows] = await Promise.all([this.factsOf(organization, now), this.store.entitlements.liveRows(organization.id)]);
     const { items, nextChangeAt } = resolveEntitlements(facts, rows, now);
-    const { version } = await this.store.entitlements.observe({ organizationId: organization.id, digest: digestOf(items), at: now });
-    return { profileId: organization.id, version, nextChangeAt, items };
+    const { version, changed } = await this.store.entitlements.observe({ organizationId: organization.id, digest: digestOf(items), at: now });
+    return { profileId: organization.id, version, nextChangeAt, items, changed };
   }
 
   async factsOf(organization: Organization, now: Date): Promise<EntitlementFacts> {
