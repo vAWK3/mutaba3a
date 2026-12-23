@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { Prisma, type PrismaClient, type SupportCall, type SupportMessageFile, type SupportMessage, type SupportSavedReply, type SupportSettings, type SupportThread } from '@prisma/client';
 import { DEFAULT_CALL_ALLOWANCE, defaultSupportSettings, type SUPPORT_CALL_PLANS, type SupportCallAllowance, type SupportReplyName, type SupportSettingsRecord } from '../support/settings.js';
-import { InquiryClosed, ThreadFileUnavailable, type InquiryAnswer, type InquiryLabel, type InquiryReason, type ConversationKind, type ConversationThreadRecord, type SupportCallRecord, type SupportMessageFileRecord, type SupportMessageRecord, type SupportRepository, type SupportSavedReplyRecord, type SupportThreadPatch, type SupportThreadRecord } from '../support/records.js';
+import { InquiryClosed, ThreadFileUnavailable, type InquiryAnswer, type InquiryReason, type ConversationKind, type SupportCallRecord, type SupportMessageFileRecord, type SupportMessageRecord, type SupportRepository, type SupportSavedReplyRecord, type SupportThreadPatch, type SupportThreadRecord } from '../support/records.js';
 import { usageEvent } from '../usage/event.js';
 import type { JsonObject, UserLocale } from './ports.js';
+import { toConversation } from './prisma-conversation.js';
 import { lockAccountant, pendingTx } from './prisma-accountant-messages.js';
 import { recordUsageTx, UsageCapReached } from './prisma-usage.js';
 
@@ -89,24 +90,6 @@ const toFile = (row: SupportMessageFile): SupportMessageFileRecord => ({
   completedAt: row.completedAt,
 });
 
-const toConversation = (row: SupportThread): ConversationThreadRecord => ({
-  id: row.id,
-  kind: row.kind as ConversationKind,
-  organizationId: row.organizationId!,
-  counterpartyUserId: row.counterpartyUserId,
-  subjectType: row.subjectType,
-  subjectId: row.subjectId,
-  parentThreadId: row.parentThreadId,
-  closedAt: row.closedAt,
-  closedByUserId: row.closedByUserId,
-  reasons: row.reasons as InquiryReason[],
-  subjectLabel: row.subjectLabel as unknown as InquiryLabel | null,
-  locale: row.locale as UserLocale,
-  channel: row.channel,
-  lastMessageAt: row.lastMessageAt,
-  createdAt: row.createdAt,
-  updatedAt: row.updatedAt,
-});
 /** MUT-2257: a profile's conversations only: never the desk's `support` threads, never the review desk's `review` ones (no profile). */
 const conversationWhere = { kind: { notIn: ['support', 'review'] } } as const satisfies Prisma.SupportThreadWhereInput;
 
@@ -532,14 +515,14 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
       return new Map(rows.map((r) => [r.threadId, r.seenAt]));
     },
 
-    unreadByProfile: async ({ userId, organizationIds, authorKinds }) => {
+    unreadByProfile: async ({ userId, organizationIds, authorKinds, kinds = ['accountant'] }) => {
       if (organizationIds.length === 0 || authorKinds.length === 0) return [];
       const rows = await db().$queryRaw<Array<{ organizationId: string; n: bigint }>>`
         SELECT t."organizationId"::text AS "organizationId", count(m."id") AS n
         FROM "support_threads" t
         JOIN "support_messages" m ON m."threadId" = t."id" AND m."authorKind"::text = ANY (${[...authorKinds]}::text[])
         LEFT JOIN "support_thread_reads" r ON r."threadId" = t."id" AND r."userId" = ${userId}::uuid
-        WHERE t."kind" = 'accountant' AND t."organizationId" = ANY (${[...organizationIds]}::uuid[]) AND (r."seenAt" IS NULL OR m."createdAt" > r."seenAt")
+        WHERE t."kind"::text = ANY (${[...kinds]}::text[]) AND t."closedAt" IS NULL AND t."organizationId" = ANY (${[...organizationIds]}::uuid[]) AND (r."seenAt" IS NULL OR m."createdAt" > r."seenAt")
         GROUP BY t."organizationId"`;
       return rows.filter((r) => r.n > 0n).map((r) => ({ organizationId: r.organizationId, count: Number(r.n) }));
     },
@@ -555,6 +538,8 @@ export function prismaSupport(db: () => PrismaClient): SupportRepository {
           JOIN "support_messages" m ON m."threadId" = t."id" AND m."authorKind"::text = ANY (${[...authorKinds]}::text[])
           LEFT JOIN "support_thread_reads" r ON r."threadId" = t."id" AND r."userId" = ${userId}::uuid
           WHERE t."organizationId" = ${organizationId}::uuid AND t."kind"::text = ANY (${[...kinds]}::text[]) AND (r."seenAt" IS NULL OR m."createdAt" > r."seenAt")
+            -- MUT-1563: a question that was closed, or answered by a co-owner, waits for nobody.
+            AND (t."kind" <> 'document_inquiry' OR (t."closedAt" IS NULL AND NOT EXISTS (SELECT 1 FROM "support_messages" a WHERE a."threadId" = t."id" AND a."authorKind" = 'person' AND a."createdAt" > m."createdAt")))
           ORDER BY t."id", m."createdAt" DESC, m."id" DESC
         ) x
         ORDER BY x."latestAt" DESC, x."threadId" DESC`;

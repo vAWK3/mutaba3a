@@ -119,6 +119,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'review-open': { count: 3, titles: ['פיקדון שמוחזר', 'שיק שחזר', 'מספר הקצאה'], more: 0, link: 'https://portal.example.test/client-books/reviews?item=0b9f6d4e-1c2a-4f3b-9d8e-7a6b5c4d3e21&via=email', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#tok_ABC123def' },
   'issued-document': { businessName: 'קפה נור', docType: 'TAX_INVOICE', documentNumber: '1042', link: LINK, validDays: 30 },
   'accountant-message': { accountantName: 'Hadi Khatib', lines: ['שלום סאמר,', 'נא לשלוח את הקבלות של התקופה.'], link: LINK, offLink: LINK },
+  'document-inquiry': { senderName: 'Khoury Accounting', record: { kind: 'expense', date: '2026-12-12', party: 'Delek', number: null, hasFile: false }, reasons: ['missing_receipt'], link: LINK, offLink: LINK },
   'client-message': { profileName: 'Sader Studio', link: LINK, offLink: LINK },
   'tax-details-reminder': { bookkeeperName: 'Rana Haddad', profileName: 'Sader Studio', fields: ['businessType', 'companyNumber'], link: LINK, offLink: LINK },
   'office-write-notice': { link: LINK, offLink: LINK },

@@ -1,5 +1,5 @@
 {
-  "version": "2.255.0",
+  "version": "2.256.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -3162,6 +3162,47 @@
         "on": { "type": "boolean", "description": "true = blocked; false = unblocked." }
       }
     },
+    "document_inquiry_composer_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1563 (epic MUT-1561, ADR-747, contract 2.256.0): an accountant opened the composer to ask a client about one record. Never the record, the client or an amount.",
+      "properties": {
+        "place": { "type": "enum", "values": ["record", "gallery", "books_check", "list", "push", "bell", "home", "mail"], "description": "Where: record = the record's own pane or sheet; gallery = the documents gallery; books_check = a finding; list = Conversations or «From your accountant»; push, bell, home, mail = the notice that was opened." }
+      }
+    },
+    "document_inquiry_sent": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1563 (epic MUT-1561, ADR-747, contract 2.256.0): an accountant asked, or added a reason to the open question. Never the text.",
+      "properties": {
+        "reason": { "type": "enum", "values": ["missing_receipt", "unclear_amount", "wrong_category", "unknown_counterparty", "several", "none"], "description": "The reason chip; none = a line only." },
+        "has_line": { "type": "boolean", "description": "A line was written beside the reason." },
+        "place": { "type": "enum", "values": ["record", "gallery", "books_check", "list", "push", "bell", "home", "mail"], "description": "Where: record = the record's own pane or sheet; gallery = the documents gallery; books_check = a finding; list = Conversations or «From your accountant»; push, bell, home, mail = the notice that was opened." }
+      }
+    },
+    "document_inquiry_opened": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1563 (epic MUT-1561, ADR-747, contract 2.256.0): a question was opened. Never the text or the record.",
+      "properties": {
+        "side": { "type": "enum", "values": ["client", "accountant"], "description": "Which side of the question the person is on." },
+        "place": { "type": "enum", "values": ["record", "gallery", "books_check", "list", "push", "bell", "home", "mail"], "description": "Where: record = the record's own pane or sheet; gallery = the documents gallery; books_check = a finding; list = Conversations or «From your accountant»; push, bell, home, mail = the notice that was opened." }
+      }
+    },
+    "document_inquiry_replied": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1563 (epic MUT-1561, ADR-747, contract 2.256.0): someone replied in a question. Never the text or the file.",
+      "properties": {
+        "side": { "type": "enum", "values": ["client", "accountant"], "description": "Which side of the question the person is on." },
+        "has_file": { "type": "boolean", "description": "It carried a file." },
+        "filed_as_receipt": { "type": "boolean", "description": "The file was also added to the expense as a receipt." },
+        "quick": { "type": "enum", "values": ["none", "no_receipt"], "description": "The one-tap answer used; none = a written reply." }
+      }
+    },
+    "document_inquiry_closed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1563 (epic MUT-1561, ADR-747, contract 2.256.0): an accountant closed a question.",
+      "properties": {
+        "answered": { "type": "boolean", "description": "The client had answered." }
+      }
+    },
     "accountant_thread_started": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1732 (epic MUT-1403, contract 2.108.0): a client opened a conversation with one of their accountants before either side had written. Never the text, a name or the accountant.",
@@ -3925,6 +3966,20 @@
       "properties": {
         "from": { "type": "enum", "values": ["client", "accountant", "broadcast"], "description": "Who wrote it: client = an owner of the profile; accountant = the accountant in the conversation; broadcast = an accountant's send to many client books, landing in this conversation." },
         "deferred": { "type": "boolean", "description": "true when its push and email wait for the morning (quiet hours)." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "document_inquiry_created": {
+      "description": "MUT-1563 (epic MUT-1561, ADR-747, contract 2.256.0): a new question about a record was stored. Sent only from a production API (ADR-236; anywhere else it is a log line). Never the text, a name or an id.",
+      "properties": {
+        "reason": { "type": "enum", "values": ["missing_receipt", "unclear_amount", "wrong_category", "unknown_counterparty", "several", "none"], "description": "The reason chip; none = a line only." },
+        "subject_type": { "type": "enum", "values": ["expense", "issued_document", "external_invoice", "income_entry"], "description": "What the question is about." },
+        "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
+      }
+    },
+    "document_inquiry_capped": {
+      "description": "MUT-1563 (epic MUT-1561, ADR-747, contract 2.256.0): a new question was refused at the monthly message cap. Sent only from a production API (ADR-236; anywhere else it is a log line).",
+      "properties": {
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },

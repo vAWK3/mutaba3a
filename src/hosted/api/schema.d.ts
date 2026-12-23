@@ -9118,6 +9118,8 @@ export interface paths {
                     profileId: string;
                     cursor?: string;
                     limit?: number;
+                    /** @description Comma-separated: accountant, document_inquiry. Absent = accountant. Since 1.560.0-mut1563. */
+                    kinds?: string;
                 };
                 header?: never;
                 path?: never;
@@ -9969,6 +9971,8 @@ export interface paths {
                 query?: {
                     cursor?: string;
                     limit?: number;
+                    /** @description Comma-separated: accountant, document_inquiry. Absent = accountant. Since 1.560.0-mut1563. */
+                    kinds?: string;
                 };
                 header?: never;
                 path?: never;
@@ -10719,6 +10723,310 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/inquiries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One record's questions, for its accountant (MUT-1563)
+         * @description Newest first, each with its messages. 404 off the client's accountant side. Since 1.560.0-mut1563.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description income_entry = a Received (its payment id); external_invoice = an invoice issued elsewhere. */
+                    subjectType: components["schemas"]["InquirySubjectType"];
+                    subjectId: string;
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The questions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InquiryList"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Ask a client about one record (MUT-1563)
+         * @description An expense, an issued document, an invoice issued elsewhere or a Received the accountant can read; otherwise 404. At least one reason or a line. One open question per record: 201 when it was opened now, 200 when this was added to the open one (nothing counted). A new one counts 1 of the month's messages with the sends (409 PLAN_LIMIT) and is exempt from the starter cadence; 60 an hour (429 INQUIRY_RATE). Since 1.560.0-mut1563.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AskInquiryRequest"];
+                };
+            };
+            responses: {
+                /** @description Added to the open question */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThreadWriteResponse"];
+                    };
+                };
+                /** @description Asked */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThreadWriteResponse"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description THREAD_BLOCKED */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PLAN_LIMIT or INQUIRY_CLOSED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/inquiries/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a question (MUT-1563)
+         * @description The accountant side only; nothing is pushed. A write afterwards answers 409 INQUIRY_CLOSED, as closing it twice does; asking about the record again opens a new one. Since 1.560.0-mut1563.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Closed */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThreadDetail"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description INQUIRY_CLOSED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/inquiries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One record's questions, for its owner (MUT-1563)
+         * @description Newest first, each with its messages. An owner of the profile; anyone else gets 404. Since 1.560.0-mut1563.
+         */
+        get: {
+            parameters: {
+                query: {
+                    /** @description income_entry = a Received (its payment id); external_invoice = an invoice issued elsewhere. */
+                    subjectType: components["schemas"]["InquirySubjectType"];
+                    subjectId: string;
+                    profileId: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The questions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InquiryList"];
+                    };
+                };
+                /** @description No valid session */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -86344,8 +86652,12 @@ export interface components {
         ThreadSummary: {
             /** Format: uuid */
             id: string;
-            /** @enum {string} */
-            kind: "accountant";
+            /**
+             * @description document_inquiry (since 1.560.0-mut1563): a question about one record, listed only when asked for with `kinds`.
+             * @enum {string}
+             */
+            kind: "accountant" | "document_inquiry";
+            inquiry?: components["schemas"]["Inquiry"];
             /** Format: uuid */
             profileId: string;
             /**
@@ -86370,6 +86682,43 @@ export interface components {
             /** @description The client's view only, on the one conversation: the caller muted this accountant (no push or email; the app keeps every message). Since 1.382.0-mut1732. */
             muted?: boolean;
         };
+        /** @description MUT-1563: present on a document_inquiry. */
+        Inquiry: {
+            /**
+             * @description answered: the client wrote last. closed: a write answers 409 INQUIRY_CLOSED.
+             * @enum {string}
+             */
+            state: "open" | "answered" | "closed";
+            reasons: components["schemas"]["InquiryReason"][];
+            subject: {
+                type: components["schemas"]["InquirySubjectType"];
+                /** Format: uuid */
+                id: string;
+                /** @description false once the record was deleted; the label below keeps what it was. */
+                exists: boolean;
+                /** @description expense, income, or an issued document's type (TAX_INVOICE…), when asked. */
+                kind: string;
+                /** @description YYYY-MM-DD, when asked. */
+                date: string;
+                /** @description The supplier or the customer, when asked. */
+                party: string | null;
+                number: string | null;
+            };
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            closedAt: string | null;
+        };
+        /**
+         * @description wrong_category is an expense's only.
+         * @enum {string}
+         */
+        InquiryReason: "missing_receipt" | "unclear_amount" | "wrong_category" | "unknown_counterparty";
+        /**
+         * @description income_entry = a Received (its payment id); external_invoice = an invoice issued elsewhere.
+         * @enum {string}
+         */
+        InquirySubjectType: "expense" | "issued_document" | "external_invoice" | "income_entry";
         StartableAccountant: {
             /**
              * Format: uuid
@@ -86398,6 +86747,15 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             file: components["schemas"]["ThreadFile"];
+            /** @description MUT-1563, in a question: the reasons this message asked with. Absent when none. */
+            reasons?: components["schemas"]["InquiryReason"][];
+            /**
+             * @description MUT-1563: the client's one-tap answer; the apps word it.
+             * @enum {string}
+             */
+            answerCode?: "no_receipt";
+            /** @description MUT-1563: true when the file was also added to the expense as a receipt. */
+            filedAsReceipt?: boolean;
             /** @description The accountant's own message came from a send to several client books. Only on the accountant's side; absent for a client. */
             broadcast?: boolean;
         };
@@ -86427,6 +86785,7 @@ export interface components {
         };
         ThreadWriteResponse: {
             message: components["schemas"]["ThreadMessage"];
+            thread?: components["schemas"]["ThreadDetail"] & unknown;
             /**
              * Format: date-time
              * @description When the other side's push and email go (quiet hours, 21:00-08:30 Asia/Jerusalem); null when now. The app shows the message at once either way.
@@ -86445,6 +86804,13 @@ export interface components {
              */
             fileId?: string;
             help?: components["schemas"]["AskForHelp"];
+            /**
+             * @description MUT-1563: the one-tap answer to a missing_receipt question; `body` may then be empty. 422 anywhere else.
+             * @enum {string}
+             */
+            answerCode?: "no_receipt";
+            /** @description MUT-1563: also add the file to the expense as a receipt. Only on a missing_receipt question about an expense that is still there; ignored otherwise (the file stays in the thread). */
+            fileAsReceipt?: boolean;
         };
         /** @description Marks the message as an Ask for help on a refused or held issue: the accountant's push goes at once, even in quiet hours. Their mail still follows quiet hours. */
         AskForHelp: {
@@ -86513,6 +86879,12 @@ export interface components {
         AccountantInboxItem: {
             /** Format: uuid */
             id: string;
+            /**
+             * @description Since 1.560.0-mut1563.
+             * @enum {string}
+             */
+            kind?: "accountant" | "document_inquiry";
+            inquiry?: components["schemas"]["Inquiry"];
             /** Format: uuid */
             profileId: string;
             profileName: string;
@@ -86536,6 +86908,18 @@ export interface components {
              * @description MUT-1714: a READY file you uploaded to this conversation (POST …/files, then …/complete) and have not sent. One file per message. Since 1.436.0-mut1714.
              */
             fileId?: string;
+        };
+        AskInquiryRequest: {
+            subjectType: components["schemas"]["InquirySubjectType"];
+            /** Format: uuid */
+            subjectId: string;
+            /** @default [] */
+            reasons: components["schemas"]["InquiryReason"][];
+            /** @default  */
+            text: string;
+        };
+        InquiryList: {
+            inquiries: components["schemas"]["ThreadDetail"][];
         };
         ReportingRhythm: {
             kind: components["schemas"]["ReportingRhythmKind"];
@@ -88853,6 +89237,7 @@ export interface components {
         Entry: {
             /** @enum {string} */
             kind: "expense";
+            openInquiry?: components["schemas"]["OpenInquiry"];
             /** Format: uuid */
             profileId: string;
             /** Format: date-time */
@@ -88870,6 +89255,7 @@ export interface components {
         } | {
             /** @enum {string} */
             kind: "received";
+            openInquiry?: components["schemas"]["OpenInquiry"];
             /** Format: uuid */
             profileId: string;
             /** Format: date-time */
@@ -88890,6 +89276,7 @@ export interface components {
         } | {
             /** @enum {string} */
             kind: "owed";
+            openInquiry?: components["schemas"]["OpenInquiry"];
             /** Format: uuid */
             profileId: string;
             /** Format: date-time */
@@ -88902,6 +89289,7 @@ export interface components {
         } | {
             /** @enum {string} */
             kind: "conversion";
+            openInquiry?: components["schemas"]["OpenInquiry"];
             /** Format: uuid */
             profileId: string;
             /** Format: date-time */
@@ -88913,6 +89301,16 @@ export interface components {
              */
             createdByUserId: string | null;
             conversion: components["schemas"]["Conversion"];
+        };
+        /** @description The open question about this record (GET /v1/inquiries, GET /v1/clients/{profileId}/inquiries). Absent when none. Since 1.560.0-mut1563. */
+        OpenInquiry: {
+            /** Format: uuid */
+            threadId: string;
+            /**
+             * @description open: waiting for the client; answered: the client wrote last.
+             * @enum {string}
+             */
+            state: "open" | "answered";
         };
         Conversion: {
             /** Format: uuid */
@@ -88962,6 +89360,7 @@ export interface components {
             };
         };
         ExpenseRow: components["schemas"]["Expense"] & {
+            openInquiry?: components["schemas"]["OpenInquiry"];
             firstReceipt: components["schemas"]["ExpenseFirstReceipt"];
         };
         /** @description MUT-1664: the receipt the row shows, for its thumbnail and kind chip; null when it has no READY receipt. Since 1.371.0-mut1664. */
@@ -89389,6 +89788,7 @@ export interface components {
         };
         /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
         IssuedDocument: components["schemas"]["IssuedDocumentBase"] & {
+            openInquiry?: components["schemas"]["OpenInquiry"];
             /** @description MUT-2010 (ADR-655): a quote's acceptance, a fact beside `quote.status` (an accepted quote can be partly converted too); null when none. Absent on other types and while QUOTE_ACCEPT is off. Since 1.477.0-mut2005. */
             acceptance?: {
                 /** @description The name typed on the link, or given with Mark as accepted. Never called a signature. */
@@ -93973,6 +94373,7 @@ export interface components {
             amount: string | null;
         };
         ExternalInvoice: {
+            openInquiry?: components["schemas"]["OpenInquiry"];
             /** Format: uuid */
             id: string;
             entryKind: components["schemas"]["ExternalEntryKind"];
@@ -98667,6 +99068,7 @@ export interface components {
             hasThumbnail: boolean;
             /** @description MUT-1335: the invoice date: the filed expense's or bill's date, else the date read from the receipt, else null. Since 1.320.0-mut1335. */
             invoiceOn: string | null;
+            openInquiry?: components["schemas"]["OpenInquiry"];
         };
         /** @description MUT-1060: an OPEN finding of the latest books check that names this receipt. With counts access (a free or trial plan), `rule` only. */
         ReceiptCheck: {

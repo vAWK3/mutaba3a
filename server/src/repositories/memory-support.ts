@@ -414,10 +414,10 @@ export class MemorySupport implements SupportRepository {
       return seen ? [[id, seen] as const] : [];
     }));
 
-  unreadByProfile: SupportRepository['unreadByProfile'] = async ({ userId, organizationIds, authorKinds }) => {
+  unreadByProfile: SupportRepository['unreadByProfile'] = async ({ userId, organizationIds, authorKinds, kinds = ['accountant'] }) => {
     const counts = new Map<string, number>();
     for (const t of this.#conversations.values()) {
-      if (t.kind !== 'accountant' || !organizationIds.includes(t.organizationId)) continue;
+      if (!kinds.includes(t.kind) || t.closedAt || !organizationIds.includes(t.organizationId)) continue;
       const n = this.#unreadFor(t.id, userId, authorKinds);
       if (n > 0) counts.set(t.organizationId, (counts.get(t.organizationId) ?? 0) + n);
     }
@@ -428,8 +428,9 @@ export class MemorySupport implements SupportRepository {
     const rows: UnreadThreadRow[] = [];
     for (const t of this.#conversations.values()) {
       if (t.organizationId !== organizationId || !kinds.includes(t.kind)) continue;
+      const answeredAt = t.kind === 'document_inquiry' ? (t.closedAt ? Infinity : Math.max(0, ...(this.#messages.get(t.id) ?? []).filter((m) => m.authorKind === 'person').map((m) => m.createdAt.getTime()))) : 0;
       const seen = this.#reads.get(`${t.id}:${userId}`);
-      const unread = (this.#messages.get(t.id) ?? []).filter((m) => authorKinds.includes(m.authorKind) && (!seen || m.createdAt.getTime() > seen.getTime()));
+      const unread = (this.#messages.get(t.id) ?? []).filter((m) => authorKinds.includes(m.authorKind) && m.createdAt.getTime() >= answeredAt && (!seen || m.createdAt.getTime() > seen.getTime()));
       if (unread.length === 0) continue;
       const newest = unread.reduce((a, b) => (b.createdAt.getTime() > a.createdAt.getTime() || (b.createdAt.getTime() === a.createdAt.getTime() && b.id > a.id) ? b : a));
       rows.push({ threadId: t.id, kind: t.kind, unread: unread.length, latestAt: newest.createdAt, latestAuthorName: newest.authorName ?? null });

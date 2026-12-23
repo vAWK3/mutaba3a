@@ -1246,6 +1246,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1563 (ADR-747): the accountant's questions about one record; off = every inquiry route is 404.
+        dynamic "env" {
+          for_each = var.document_inquiries ? { DOCUMENT_INQUIRIES = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1456 (ADR-475): projects replace expense groups for the clients; off = the group routes answer as before.
         dynamic "env" {
           for_each = var.projects_v2 ? { PROJECTS_V2 = "true" } : {}

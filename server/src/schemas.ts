@@ -6340,6 +6340,11 @@ export const ExpenseAllocationCheckSchema = z
   })
   .openapi('ExpenseAllocationCheck');
 
+/** MUT-1563 (ADR-747): the open question about this record; absent when there is none and while DOCUMENT_INQUIRIES is off. */
+export const OpenInquirySchema = z
+  .object({ threadId: uuid, state: z.enum(['open', 'answered']).openapi({ description: 'open: waiting for the client; answered: the client wrote last.' }) })
+  .openapi('OpenInquiry', { description: 'The open question about this record (GET /v1/inquiries, GET /v1/clients/{profileId}/inquiries). Absent when none. Since 1.560.0-mut1563.' });
+
 export const ExpenseSchema = z
   .object({
     id: uuid,
@@ -6538,7 +6543,7 @@ export const FirstReceiptSchema = z
   .openapi('ExpenseFirstReceipt', { description: 'MUT-1664: the READY receipt a list row shows: proof of payment (RECEIPT, TAX_INVOICE_RECEIPT, CARD_SLIP) first, then any other, a BILL last. `kind` is null when not read. Since 1.371.0-mut1664.' });
 
 /** MUT-1664: an expense as a list row: with the receipt it shows (the Expenses list and Needs receipt). */
-export const ExpenseRowSchema = ExpenseSchema.extend({ firstReceipt: FirstReceiptSchema.nullable().openapi({ description: 'MUT-1664: the receipt the row shows, for its thumbnail and kind chip; null when it has no READY receipt. Since 1.371.0-mut1664.' }) }).openapi('ExpenseRow');
+export const ExpenseRowSchema = ExpenseSchema.extend({ openInquiry: OpenInquirySchema.optional(), firstReceipt: FirstReceiptSchema.nullable().openapi({ description: 'MUT-1664: the receipt the row shows, for its thumbnail and kind chip; null when it has no READY receipt. Since 1.371.0-mut1664.' }) }).openapi('ExpenseRow');
 export const ExpensePageSchema = z.object({ items: z.array(ExpenseRowSchema), nextCursor: z.string().nullable(), count: countOnlyField }).openapi('ExpensePage');
 
 /** MUT-1990: GET /v1/suppliers, the Suppliers list of a profile. */
@@ -6979,6 +6984,7 @@ export const ReceiptListItemSchema = ExpenseReceiptSchema.extend({
   expense: LinkedExpenseSummarySchema.nullable().openapi({ description: "MUT-258: a FILED receipt's live expense; null To review, and null when that expense was deleted" }),
   hasThumbnail: z.boolean().openapi({ description: 'MUT-1332: a server-made preview exists (GET …/download?variant=thumbnail). Since 1.321.0-mut1332.' }),
   invoiceOn: IsoDateSchema.nullable().openapi({ description: "MUT-1335: the invoice date: the filed expense's or bill's date, else the date read from the receipt, else null. Since 1.320.0-mut1335." }),
+  openInquiry: OpenInquirySchema.optional(),
 }).openapi('ReceiptListItem');
 
 export const ReceiptPageSchema = z
@@ -7675,6 +7681,7 @@ export const ProfileEntriesQuerySchema = z.object({
 
 /** What every feed item says about itself, whatever it is. */
 const entryEnvelope = {
+  openInquiry: OpenInquirySchema.optional(),
   /** The profile (organization) the entry is on. */
   profileId: uuid,
   /** When it was logged: the default order, newest first. Not the money date (`occurredOn`). */
@@ -8372,6 +8379,7 @@ export const IssuingStylesSchema = z
 export const ExternalEntryKindSchema = z.enum(['OWED', 'RECEIVED']).openapi('ExternalEntryKind');
 export const ExternalInvoiceSchema = z
   .object({
+    openInquiry: OpenInquirySchema.optional(),
     id: z.string().uuid(),
     entryKind: ExternalEntryKindSchema,
     entryId: z.string().uuid(),
@@ -9190,6 +9198,7 @@ export const QuoteAcceptanceSchema = z
   .openapi('QuoteAcceptance', { description: `MUT-2010 (ADR-655): a quote's acceptance, a recorded fact beside its derived status (never a status of its own). Since 1.477.0-mut2005.` });
 
 export const IssuedDocumentSchema = IssuedDocumentBaseSchema.extend({
+  openInquiry: OpenInquirySchema.optional(),
   acceptance: QuoteAcceptanceSchema.nullable().optional().openapi({ description: 'MUT-2010 (ADR-655): a quote\'s acceptance, a fact beside `quote.status` (an accepted quote can be partly converted too); null when none. Absent on other types and while QUOTE_ACCEPT is off. Since 1.477.0-mut2005.' }),
   papers: IssuedPaperSchema.array().max(50).optional().openapi({ description: `MUT-2176 (ADR-643): the papers linked to this document, in link order, at most 50; absent while LINKED_PAPERS is off. Never part of \`chain\`. ${ISSUED_PAPERS_SINCE}` }),
   settled: AmountSchema.nullable().openapi({ description: 'Paid + credited on its Owed, at most its gross; null on a credit note' }),

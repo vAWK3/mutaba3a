@@ -157,7 +157,7 @@ describe('GET /v1/profiles/{id}/home: the Accountant section', () => {
     const { h, owner, profileId } = await setup();
     const accountant = await shared(h, owner, profileId);
     const thread = await h.store.support.createConversation({ kind: 'accountant', organizationId: profileId, counterpartyUserId: accountant.userId, locale: 'en', channel: 'web', at: h.now() });
-    const inquiry = await h.store.support.createConversation({ kind: 'document_inquiry', organizationId: profileId, counterpartyUserId: accountant.userId, locale: 'en', channel: 'web', at: h.now() });
+    const inquiry = await h.store.support.createConversation({ kind: 'document_inquiry', organizationId: profileId, counterpartyUserId: accountant.userId, subjectType: 'expense', subjectId: '00000000-0000-4000-8000-000000000001', locale: 'en', channel: 'web', at: h.now() });
     const say = (threadId: string, at: Date) => h.store.support.appendConversationMessage({ threadId, message: { authorKind: 'accountant', authorUserId: accountant.userId, authorName: 'Abeer', kind: 'message', body: 'Hello', draftUsed: false, createdAt: at }, writerUserId: accountant.userId });
     await say(thread.id, new Date('2026-11-06T07:00:00Z'));
     await say(thread.id, new Date('2026-11-06T07:30:00Z'));

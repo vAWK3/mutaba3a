@@ -1,5 +1,5 @@
 import type { AttachmentStatus } from '../attachments/rules.js';
-import type { JsonObject, ScanState, UsageStamp, UserLocale } from '../repositories/ports.js';
+import type { ClaimedInquiry, JsonObject, ScanState, UsageStamp, UserLocale } from '../repositories/ports.js';
 import type { SupportPriorityLevel } from './clock.js';
 import type { SupportCategory } from './priority.js';
 import type { SupportSettingsRecord } from './settings.js';
@@ -121,6 +121,8 @@ export interface InquiryLabel {
   date: string;
   party: string | null;
   number: string | null;
+  /** It had a file then: `missing_receipt` reads «unclear» instead of «missing». */
+  hasFile: boolean;
 }
 
 export interface OpenInquiryInput {
@@ -143,6 +145,13 @@ export type OpenInquiryResult =
   /** One is open on this record already (found first, or a race lost): the caller writes in it instead. */
   | { kind: 'exists'; thread: ConversationThreadRecord }
   | { kind: 'over_cap'; used: number; cap: number };
+
+/** MUT-1563: the question a message is in, for its push and mail; null for any other thread. */
+export function claimedInquiryOf(thread: Pick<ConversationThreadRecord, 'kind' | 'subjectType' | 'subjectId' | 'subjectLabel' | 'reasons' | 'closedAt' | 'createdAt'>, message: Pick<SupportMessageRecord, 'reasons' | 'createdAt'>): ClaimedInquiry | null {
+  if (thread.kind !== 'document_inquiry' || !thread.subjectType || !thread.subjectId || !thread.subjectLabel) return null;
+  const own = message.reasons ?? [];
+  return { subjectType: thread.subjectType, subjectId: thread.subjectId, label: thread.subjectLabel, reasons: own.length ? own : thread.reasons, asks: own.length > 0 || message.createdAt.getTime() === thread.createdAt.getTime(), closed: thread.closedAt !== null };
+}
 
 /** The inquiry was closed before this message: nothing was written. */
 export class InquiryClosed extends Error {
@@ -440,7 +449,7 @@ export interface SupportRepository {
   /** This person's reads of these threads. */
   readsOf(userId: string, threadIds: readonly string[]): Promise<Map<string, Date>>;
   /** Per profile, the messages by `authorKinds` in its `accountant` threads after this person's read (0s left out). */
-  unreadByProfile(input: { userId: string; organizationIds: readonly string[]; authorKinds: readonly SupportAuthorKind[] }): Promise<Array<{ organizationId: string; count: number }>>;
+  unreadByProfile(input: { /** MUT-1563: absent = `accountant` only. */ kinds?: readonly ConversationKind[]; userId: string; organizationIds: readonly string[]; authorKinds: readonly SupportAuthorKind[] }): Promise<Array<{ organizationId: string; count: number }>>;
   /**
    * MUT-2043 (ADR-630): the threads of `kinds` on one profile with messages by `authorKinds` after this person's read,
    * newest unread first: how many, when the newest came and who wrote it. The business Home's Accountant section.

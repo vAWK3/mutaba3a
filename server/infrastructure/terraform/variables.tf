@@ -1036,6 +1036,12 @@ variable "document_look_v2" {
   default     = false
 }
 
+variable "document_inquiries" {
+  description = "MUT-1563 (epic MUT-1561, ADR-747): sets DOCUMENT_INQUIRIES=true: the accountant asks a client about one record. Needs accountant messages. On only once the portal (MUT-1564, MUT-2439) is live; off, every inquiry route is 404."
+  type        = bool
+  default     = false
+}
+
 variable "projects_v2" {
   description = "MUT-1456 (epic MUT-1404, ADR-475): sets PROJECTS_V2=true: `projects_v2` in /v1/me features (the portal and the phone show projects instead of expense groups) and /v1/expense-groups* answers 410 GONE_USE_PROJECTS. false (default) = groups answer as before. Turn on only with the portal (MUT-1457) and the phone (MUT-1458), then run projects:migrate-groups at once (before-release.md)."
   type        = bool

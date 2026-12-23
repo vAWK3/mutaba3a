@@ -105,6 +105,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'review-open': { count: 3, titles: ['פיקדון שמוחזר', 'שיק שחזר', 'מספר הקצאה'], more: 0, link: 'https://portal.example.test/client-books/reviews?item=0b9f6d4e-1c2a-4f3b-9d8e-7a6b5c4d3e21&via=email', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#tok_ABC123def' },
   'issued-document': { businessName: 'Café Nour', docType: 'TAX_INVOICE', documentNumber: '1042', link: 'https://portal.example.test/v1/document-links/abc', validDays: 30 },
   'accountant-message': { accountantName: 'Hadi Khatib', lines: ['Hello Samer,', 'Please send this period’s receipts.'], link: 'https://portal.example.test/messages/abc', offLink: 'https://portal.example.test/mail-off?mail=accountant-messages#tok_ABC123def' },
+  'document-inquiry': { senderName: 'Khoury Accounting', record: { kind: 'expense', date: '2026-12-12', party: 'Delek', number: null, hasFile: false }, reasons: ['missing_receipt'], link: 'https://portal.example.test/p/abc?inquiry=t1', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#tok' },
   'client-message': { profileName: 'Sader Studio', link: 'https://portal.example.test/client-books?talk=abc', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#tok_ABC123def' },
   'office-write-notice': { link: 'https://portal.example.test/p/x/profiles/x/accountant', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#tok_ABC123def' },
   'tax-identity-changed': { accountantName: 'Hadi Khatib', profileName: 'Sader Studio', fields: ['incomeTaxTrack', 'withholdingFileNumber'], link: 'https://portal.example.test/p/x?editProfile=x', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#tok_ABC123def' },
@@ -136,6 +137,8 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
 const OFFER = { percentOff: 50, endsOn: { year: 2027, month: 2, day: 1 } };
 /** Numbers a template may print, from its own count vars; anything else numeric is a defect. */
 const NUMERIC_VARS: Partial<Record<MailTemplateId, string[]>> = {
+  // MUT-1563: the day of the record the accountant asks about (copy deck, Basel 2026-12-23); never its amount.
+  'document-inquiry': ['12'],
   // MUT-469: the welcome's three step numbers, written as text so the order survives images off; no other digit.
   welcome: ['1', '2', '3'],
   // MUT-2259: the number of review items waiting (a count, not an amount).
@@ -525,6 +528,7 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'card-trial-charged': { en: 'Your MTB3A Solo plan has started', ar: 'بدأ اشتراكك في برنامج «مستقل» في متابعة' },
   'review-open': { en: '3 to review from MTB3A', ar: '3 للمراجعة من متابعة' },
   'accountant-message': { en: 'A message from Hadi Khatib', ar: 'رسالة من \u2068Hadi Khatib\u2069' },
+  'document-inquiry': { en: 'A question from Khoury Accounting about an expense', ar: 'سؤال من \u2068Khoury Accounting\u2069 عن مصروف' },
   'client-message': { en: 'New message from Sader Studio', ar: 'رسالة جديدة من \u2068Sader Studio\u2069' },
   'office-write-notice': { en: 'Your accountant can now add and edit in your books', ar: 'أصبح بإمكان محاسبك الإضافة والتعديل في دفاترك' },
   'tax-identity-changed': { en: 'Hadi Khatib changed your business details', ar: 'غيّر Hadi Khatib تفاصيل مصلحتك' },

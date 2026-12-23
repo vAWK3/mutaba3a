@@ -1,3 +1,4 @@
+import { withOpenInquiries } from './inquiries.js';
 import { grantedAllocator } from '../issuing/allocation-grant.js';
 import { assertWithholdingAvailable, withholdingAllowedOn, withholdingFields, withholdingFromBody, withholdingInvalid, type Withholding } from '../issuing/withholding.js';
 import { featureOn, requireFeature } from '../feature-grants.js';
@@ -2182,7 +2183,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         return c.json({ items: [], nextCursor: null, count: cappedCount(q.state ? counts[q.state] : counts.all) }, 200);
       }
       const page = await store.issuing.list(organization.id, { ...filter, sort: q.sort }, { limit: q.limit, cursor: q.cursor ? decodeSortedCursor(q.cursor, q.sort) : null });
-      const items = await issuedListItems(store, c, organization, page.items, { customerId: q.customerId, flow: q.include === 'flow', billing: q.billing === 'true' });
+      const items = await withOpenInquiries(c, store, organization.id, await issuedListItems(store, c, organization, page.items, { customerId: q.customerId, flow: q.include === 'flow', billing: q.billing === 'true' }), (d) => ({ type: 'issued_document', id: d.id }));
       return c.json({ items, nextCursor: page.nextCursor ? encodeSortedCursor(q.sort, page.nextCursor) : null }, 200);
     },
   );

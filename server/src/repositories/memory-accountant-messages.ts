@@ -1,3 +1,4 @@
+import { claimedInquiryOf } from '../support/records.js';
 import { usageEvent } from '../usage/event.js';
 import type { MemoryUsage } from './memory-usage.js';
 import type {
@@ -317,7 +318,7 @@ export class MemoryAccountantMessages implements AccountantMessageRepository {
       const row = d.legacyMessageId ? null : await this.deps.support().getConversationMessage(d.messageId);
       if (row) {
         const locale = this.deps.personLocale?.(d.recipientUserId);
-        claimed.push({ ...base, contentId: row.message.id, sendId: row.message.sendId, organizationId: row.thread.organizationId, accountantUserId: row.message.authorUserId, accountantName: row.message.authorName ?? '', locale: locale === 'en' || locale === 'he' ? locale : 'ar', body: row.message.body, fromClient: row.message.authorKind === 'person', threadId: row.thread.id });
+        claimed.push({ ...base, contentId: row.message.id, sendId: row.message.sendId, organizationId: row.thread.organizationId, accountantUserId: row.message.authorUserId, accountantName: row.message.authorName ?? '', locale: locale === 'en' || locale === 'he' ? locale : 'ar', body: row.message.body, fromClient: row.message.authorKind === 'person', threadId: row.thread.id, inquiry: claimedInquiryOf(row.thread, row.message) });
         continue;
       }
       Object.assign(d, { status: 'SKIPPED', reason: 'INACTIVE', leaseUntil: null, updatedAt: now });
