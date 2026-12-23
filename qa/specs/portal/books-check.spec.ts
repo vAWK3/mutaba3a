@@ -1,7 +1,7 @@
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, office, type StubProfile } from '../../support/portal';
-import { FakeApi, category, libraryReceipt } from '../../support/portalApi';
-import { BC, booksCheckR8World, booksCheckReviewWorld, booksCheckWorld } from '../../support/booksCheckStub';
+import { FakeApi, category, expense, libraryReceipt, type FakeApiSeed } from '../../support/portalApi';
+import { BC, booksCheckR8World, booksCheckReviewWorld, booksCheckWorld, type BooksCheckSeed, type StubFinding } from '../../support/booksCheckStub';
 
 /**
  * Books check on the portal (MUT-1062, layout A): the report, the batch banner, Fix all, one-tap fixes with Undo, Not a
@@ -412,5 +412,308 @@ test('VAT at risk is one Books check row; Open lands on Needs receipt for the pe
     await expect(page).toHaveURL(/view=needs/);
     await expect(page).toHaveURL(/from=2026-11-01/);
     await expect(page).toHaveURL(/to=2026-12-31/);
+  });
+});
+
+/**
+ * MUT-2089/2091/2093/2206/2207: records opened, changed and deleted from a finding. The findings name the FakeApi's own
+ * expenses, so what a drawer saves is what the report reads next. A record that is deleted leaves the report as the
+ * server leaves it (the finding goes with it), so the spec takes it out of the seed.
+ */
+type Spent = ReturnType<typeof expense>;
+const spent = (n: number, vendor: string, amount: string, extra: Partial<Spent> = {}): Spent => ({ ...expense(n, { amount, vendor, title: vendor, categoryId: groceries.id, occurredOn: '2026-11-06' }), ...extra });
+const subjectOf = (x: Spent) => ({
+  id: x.id,
+  vendorName: x.vendor,
+  get amountMinor() {
+    return String(Math.round(Number(x.amount) * 100));
+  },
+  currency: 'ILS',
+  occurredOn: x.occurredOn,
+  occurredTime: null,
+  categoryId: x.categoryId,
+  hasReceipt: false,
+  postedByBill: false,
+});
+const noReceipt = (n: number, x: Spent): StubFinding => ({ id: BC.r(500 + n), rule: 'R4', confidence: 'SUGGESTED', action: 'ADD_RECEIPT', actionArgs: { expenseId: x.id }, receiptIds: [], expenseIds: [x.id], candidates: [], subjectOn: x.occurredOn });
+const recordsWorld = (rows: Spent[], findings: StubFinding[] = rows.map((x, i) => noReceipt(i, x)), receipts: Record<string, Record<string, unknown>> = {}): BooksCheckSeed => ({
+  findings,
+  subjects: { receipts, expenses: Object.fromEntries(rows.map((x) => [x.id, subjectOf(x)])) },
+});
+const recordsApi = (seed: BooksCheckSeed, expenses: Spent[], extra: Partial<FakeApiSeed> = {}) =>
+  new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], categories: [groceries], receipts: [], expenses, booksCheck: seed, ...extra });
+const forget = (seed: BooksCheckSeed, ids: string[]) => {
+  seed.findings.splice(0, seed.findings.length, ...seed.findings.filter((f) => ![...f.expenseIds, ...f.receiptIds].some((id) => ids.includes(id))));
+};
+const runs = (api: FakeApi) => api.calls('POST', /^\/v1\/books-check\/runs$/);
+/** MUT-361: the gate is on only while /v1/me sends `billingStanding`; without it the portal ignores the profile's state. */
+const lapsed: Partial<FakeApiSeed> = { profiles: [{ ...office(OFFICE_A, 'Nour Studio'), billing: { state: 'READ_ONLY', source: 'NONE', tier: null, until: null } }], billingStanding: 'read-only' };
+/** The «{n} of one payment» group: three receipts of one amount with an expense to file them onto. */
+const groupWorld = () => {
+  const target = spent(1, 'Netlify', '19.00');
+  const receipts = [1, 2, 3].map((n) => libraryReceipt(0, { id: BC.r(n), filename: `r${n}.pdf`, mimeType: 'application/pdf' }));
+  const vendors = ['Netlify Invoice', 'Netlify Receipt', 'Netlify Slip'];
+  const subjects = Object.fromEntries(receipts.map((r, i) => [r.id, { id: r.id, vendorName: vendors[i], totalMinor: '1900', currency: 'ILS', date: '2026-11-06', time: null, documentNumber: 'UESWCH-00020', filingStatus: 'TO_REVIEW', expenseId: null, kind: i === 0 ? 'invoice' : 'receipt', mimeType: 'application/pdf', hasPreview: false }]));
+  const finding: StubFinding = { id: BC.pair, rule: 'R2', confidence: 'EXACT', action: 'FILE_TOGETHER', actionArgs: { receiptIds: receipts.map((r) => r.id), expenseId: target.id }, receiptIds: receipts.map((r) => r.id), expenseIds: [target.id], candidates: [], subjectOn: '2026-11-06' };
+  return { target, receipts, seed: recordsWorld([target], [finding], subjects) };
+};
+
+test('A record deleted since the check never leaves an empty row', { tag: '@portal.books-check.gone-record' }, async ({ page, step }) => {
+  const aws = spent(1, 'AWS', '111.52');
+  const netlify = spent(2, 'Netlify', '70.68');
+  const match: StubFinding = { id: BC.aws, rule: 'R5', confidence: 'EXACT', action: 'FILE_ONTO', actionArgs: { receiptId: BC.r(1), expenseId: aws.id }, receiptIds: [BC.r(1)], expenseIds: [aws.id], candidates: [{ expenseId: aws.id, score: 1, amountMatch: 'exact' }], subjectOn: '2026-11-05' };
+  const seed = recordsWorld([aws, netlify], [match, noReceipt(0, aws), noReceipt(1, netlify)], { [BC.r(1)]: { id: BC.r(1), vendorName: 'AWS', totalMinor: '11152', currency: 'ILS', date: '2026-11-05', time: null, documentNumber: null, filingStatus: 'TO_REVIEW', expenseId: null, kind: 'invoice', mimeType: 'application/pdf', hasPreview: false } });
+  seed.changed = [BC.aws];
+  const api = recordsApi(seed, [aws, netlify]);
+  const group = page.getByRole('region', { name: /Expense with no receipt/ });
+
+  await step('Open Books check with two expenses without a receipt', async () => {
+    await api.open(page, `${BASE}/check`);
+    await expect(group).toContainText('· 2');
+  });
+  await step('Delete the AWS expense from Spent in another tab', async () => {
+    const other = await page.context().newPage();
+    await api.open(other, `${BASE}/expenses?expense=${aws.id}`);
+    const drawer = other.getByRole('dialog', { name: 'Edit expense' });
+    await drawer.getByRole('button', { name: 'Delete', exact: true }).click();
+    await drawer.getByRole('group', { name: /^Delete/ }).getByRole('button', { name: 'Delete' }).click();
+    await expect.poll(() => api.calls('DELETE', /^\/v1\/expenses\//)).toHaveLength(1);
+    await other.close();
+  });
+  await step('Come back to Books check: the row still open reads Changed since the check', async () => {
+    await page.bringToFront();
+    await page.locator(`button[data-finding-id="${BC.aws}"]`).click();
+    const pane = page.getByRole('complementary');
+    await pane.getByRole('button', { name: 'File onto expense' }).click();
+    await expect(pane.getByText('Changed since the check')).toBeVisible();
+  });
+  await step('Press Check again: the deleted expense’s rows are gone and the count is one lower', async () => {
+    forget(seed, [aws.id]);
+    await page.getByRole('complementary').getByRole('button', { name: 'Check again' }).click();
+    await expect(group).toContainText('· 1');
+    await expect(group.getByRole('button', { name: /AWS/ })).toHaveCount(0);
+    await expect(group.getByRole('button', { name: /Netlify/ })).toBeVisible();
+    await expect(page.getByText('— — —')).toHaveCount(0);
+  });
+});
+
+test('A record a row names opens over the page, and a save re-checks the row', { tag: '@portal.books-check.open-record' }, async ({ page, step }) => {
+  const aws = spent(1, 'AWS', '111.52');
+  const seed = recordsWorld([aws]);
+  const api = recordsApi(seed, [aws]);
+  const row = page.locator(`button[data-finding-id="${seed.findings[0]!.id}"]`);
+  const drawer = page.getByRole('dialog', { name: 'Edit expense' });
+
+  await step('Open Books check and pick the Expense with no receipt row', async () => {
+    await api.open(page, `${BASE}/check`);
+    await row.click();
+  });
+  await step('Press the expense in the pane: its drawer opens over the page', async () => {
+    await page.getByRole('complementary').getByRole('button', { name: /^Open Expense: AWS/ }).click();
+    await expect(drawer.getByLabel('Amount')).toHaveValue('111.52');
+    await expect(row).toBeVisible();
+  });
+  const release = api.hold('POST', /^\/v1\/books-check\/runs$/);
+  await step('Change its amount and press Save: Saved, and the row says Checking…', async () => {
+    await drawer.getByLabel('Amount').fill('200.00');
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByTestId('toast-live')).toHaveText(/Saved/);
+    await expect(row).toContainText('Checking…');
+  });
+  await step('The row shows the new amount', async () => {
+    release();
+    await expect(row).not.toContainText('Checking…');
+    await expect(row).toContainText('200.00');
+  });
+});
+
+test('An expense or a receipt can be deleted from Books check, after its confirm', { tag: '@portal.books-check.delete-record' }, async ({ page, step }) => {
+  const aws = spent(1, 'AWS', '111.52');
+  const group = groupWorld();
+  const receipts = group.receipts.slice(0, 2);
+  const pair: StubFinding = { ...group.seed.findings[0]!, actionArgs: { receiptIds: receipts.map((r) => r.id), expenseId: null }, receiptIds: receipts.map((r) => r.id), expenseIds: [] };
+  const seed = recordsWorld([aws], [noReceipt(0, aws), pair], group.seed.subjects.receipts);
+  const api = recordsApi(seed, [aws], { receipts });
+  const pane = page.getByRole('complementary');
+
+  await step('Open the expense from its row and press Delete, then Delete in the confirm', async () => {
+    await api.open(page, `${BASE}/check`);
+    await page.locator(`button[data-finding-id="${seed.findings[0]!.id}"]`).click();
+    await pane.getByRole('button', { name: /^Open Expense: AWS/ }).click();
+    const drawer = page.getByRole('dialog', { name: 'Edit expense' });
+    await drawer.getByRole('button', { name: 'Delete', exact: true }).click();
+    await drawer.getByRole('group', { name: /^Delete/ }).getByRole('button', { name: 'Delete' }).click();
+    await expect(page.getByTestId('toast-live')).toHaveText(/Expense deleted/);
+    // A pointer resting on the toast would hold it; the delete goes when it goes.
+    await page.mouse.move(0, 0);
+  });
+  await step('The row re-checks and leaves', async () => {
+    const before = runs(api).length;
+    forget(seed, [aws.id]);
+    await expect.poll(() => api.calls('DELETE', new RegExp(`^/v1/expenses/${aws.id}$`)), { timeout: 15_000 }).toHaveLength(1);
+    await expect.poll(() => runs(api).length).toBeGreaterThan(before);
+    await expect(page.locator('button[data-rule="R4"]')).toHaveCount(0);
+  });
+  await step('Open a receipt from the same-number group and press Delete, then Delete in the confirm', async () => {
+    await page.locator(`button[data-finding-id="${BC.pair}"]`).click();
+    await pane.getByRole('button', { name: /^Open Invoice: Netlify Invoice/ }).click();
+    const drawer = page.getByRole('dialog');
+    await drawer.getByRole('button', { name: 'Delete', exact: true }).click();
+    const before = runs(api).length;
+    forget(seed, [receipts[0]!.id]);
+    await drawer.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(page.getByTestId('toast-live')).toHaveText(/Receipt deleted/);
+    await expect.poll(() => runs(api).length).toBeGreaterThan(before);
+  });
+  await step('Nothing is left to fix', async () => {
+    await expect(page.getByRole('heading', { name: 'Nothing to fix' })).toBeVisible();
+  });
+});
+
+test('Remove takes a receipt out of a same-number group before filing it', { tag: '@portal.books-check.remove-from-group' }, async ({ page, step }) => {
+  const group = groupWorld();
+  const api = recordsApi(group.seed, [group.target], { receipts: group.receipts });
+  const pane = page.getByRole('complementary');
+
+  await step('Open the same-number group of three receipts with an expense', async () => {
+    await api.open(page, `${BASE}/check`);
+    await page.locator(`button[data-finding-id="${BC.pair}"]`).click();
+    await expect(pane.getByRole('button', { name: /^Remove / })).toHaveCount(3);
+  });
+  await step('Press Remove on one receipt: it leaves the pane, with Undo', async () => {
+    await pane.getByRole('button', { name: 'Remove Netlify Slip from the group' }).click();
+    await expect(pane.getByText('Netlify Slip')).toHaveCount(0);
+    await expect(page.getByTestId('toast-live')).toHaveText(/Removed from the group/);
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+  });
+  await step('Press File onto expense: the other two are filed', async () => {
+    await pane.getByRole('button', { name: 'File onto expense' }).click();
+    await expect.poll(() => api.calls('POST', new RegExp(`^/v1/books-check/findings/${BC.pair}/apply$`))).toHaveLength(1);
+    expect(api.last('POST', new RegExp(`^/v1/books-check/findings/${BC.pair}/apply$`))?.body).toMatchObject({ excludeReceiptIds: [BC.r(3)] });
+  });
+  await step('The removed one is still in Receipts To review', async () => {
+    await page.goto(`${BASE}/expenses?view=review`);
+    await expect(page.locator(`[data-receipt-id="${BC.r(3)}"]`)).toBeVisible();
+    await expect(page.locator(`[data-receipt-id="${BC.r(1)}"]`)).toHaveCount(0);
+    await expect(page.locator(`[data-receipt-id="${BC.r(2)}"]`)).toHaveCount(0);
+  });
+});
+
+test('A read-only profile opens records to read, with nothing to change', { tag: '@portal.books-check.read-only-records' }, async ({ page, step }) => {
+  const group = groupWorld();
+  const api = recordsApi(group.seed, [group.target], { receipts: group.receipts, ...lapsed });
+  const pane = page.getByRole('complementary');
+
+  await step('On a lapsed profile, open Books check', async () => {
+    await api.open(page, `${BASE}/check`);
+    await page.locator(`button[data-finding-id="${BC.pair}"]`).click();
+    await expect(pane.getByRole('button', { name: /^Remove |^File onto expense$|^Ignore$/ })).toHaveCount(0);
+  });
+  await step('Press a record in the pane: it opens with no Save and no Delete', async () => {
+    await pane.getByRole('button', { name: /^Open Expense: Netlify/ }).click();
+    const drawer = page.getByRole('dialog');
+    await expect(drawer.getByLabel('Amount')).toHaveValue('19.00');
+    await expect(drawer.getByRole('button', { name: 'Save' })).toHaveCount(0);
+    await expect(drawer.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+  });
+});
+
+test('The open record is in the page address; Back closes it, a reload opens it again', { tag: '@portal.books-check.record-address' }, async ({ page, step }) => {
+  const aws = spent(1, 'AWS', '111.52');
+  const seed = recordsWorld([aws]);
+  const api = recordsApi(seed, [aws]);
+  const row = page.locator(`button[data-finding-id="${seed.findings[0]!.id}"]`);
+  const open = page.getByRole('complementary').getByRole('button', { name: /^Open Expense: AWS/ });
+  const drawer = page.getByRole('dialog', { name: 'Edit expense' });
+  const inAddress = new RegExp(`record=expense(%3A|:)${aws.id}`);
+
+  await step('Open Books check from Expenses, pick the row and press the expense', async () => {
+    await api.open(page, `${BASE}/expenses`);
+    await page.getByRole('navigation', { name: 'Expenses pages' }).getByRole('link', { name: /Books check/ }).click();
+    await row.click();
+    await open.click();
+    await expect(drawer).toBeVisible();
+    await expect(page).toHaveURL(inAddress);
+  });
+  await step('Reload the page: the same expense drawer is open', async () => {
+    await page.reload();
+    await expect(drawer.getByLabel('Amount')).toHaveValue('111.52');
+  });
+  await step('Press the browser’s Back: the drawer closes, the findings as they were', async () => {
+    await page.goBack();
+    await expect(drawer).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`${BASE}/check$`));
+    await expect(row).toBeVisible();
+  });
+  await step('Open the expense again and close it with its own Close', async () => {
+    await open.click();
+    await expect(drawer).toBeVisible();
+    await drawer.getByRole('button', { name: 'Close' }).click();
+    await expect(drawer).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`${BASE}/check$`));
+  });
+  await step('Back then leaves Books check', async () => {
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`${BASE}/expenses`));
+  });
+  await step('Load an address naming an expense that does not exist: nothing opens and the record leaves the address', async () => {
+    await page.goto(`${BASE}/check?record=expense:${expense(99, { amount: '1.00' }).id}`);
+    await expect(row).toBeVisible();
+    await expect(page).not.toHaveURL(/record=/);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+});
+
+test('Undo after an edit or a delete from a finding', { tag: '@portal.books-check.undo-record' }, async ({ page, step }) => {
+  const aws = spent(1, 'AWS', '111.52');
+  const seed = recordsWorld([aws]);
+  const api = recordsApi(seed, [aws]);
+  const row = page.locator(`button[data-finding-id="${seed.findings[0]!.id}"]`);
+  const open = page.getByRole('complementary').getByRole('button', { name: /^Open Expense: AWS/ });
+  const drawer = page.getByRole('dialog', { name: 'Edit expense' });
+  const deletes = () => api.calls('DELETE', /^\/v1\/expenses\//);
+  const remove = async () => {
+    await open.click();
+    await drawer.getByRole('button', { name: 'Delete', exact: true }).click();
+    await drawer.getByRole('group', { name: /^Delete/ }).getByRole('button', { name: 'Delete' }).click();
+    await expect(page.getByTestId('toast-live')).toHaveText(/Expense deleted/);
+  };
+
+  await step('Open the expense from its row, change its amount and press Save', async () => {
+    await api.open(page, `${BASE}/check`);
+    await row.click();
+    await open.click();
+    await drawer.getByLabel('Amount').fill('200.00');
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(row).toContainText('200.00');
+  });
+  await step('Press Undo on the toast: Undone, the old amount and the row are back', async () => {
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByTestId('toast-live')).toHaveText(/Undone/);
+    await expect(row).toContainText('111.52');
+  });
+  await step('Delete it, then Undo on the toast: the row is back and nothing was deleted', async () => {
+    await remove();
+    await expect(row).toHaveCount(0);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(row).toBeVisible();
+    await open.click();
+    await expect(drawer.getByLabel('Amount')).toHaveValue('111.52');
+    await drawer.getByRole('button', { name: 'Close' }).click();
+    expect(deletes()).toHaveLength(0);
+  });
+  await step('Delete it again and leave the toast: it is deleted when the toast goes', async () => {
+    await remove();
+    await page.mouse.move(0, 0);
+    await expect.poll(() => deletes(), { timeout: 15_000 }).toHaveLength(1);
+  });
+  await step('On a lapsed profile, open the same expense: no Save and no Delete', async () => {
+    const readOnly = recordsApi(recordsWorld([aws]), [aws], lapsed);
+    await readOnly.open(page, `${BASE}/check`);
+    await row.click();
+    await open.click();
+    await expect(drawer.getByLabel('Amount')).toHaveValue('111.52');
+    await expect(drawer.getByRole('button', { name: 'Save' })).toHaveCount(0);
+    await expect(drawer.getByRole('button', { name: 'Delete' })).toHaveCount(0);
   });
 });

@@ -1567,6 +1567,9 @@ export class FakeApi {
             const r = library.find((x) => x.id === f.receiptIds[0]);
             if (r) Object.assign(r, { filingStatus: 'FILED', expenseId: expenseId ?? f.candidates[0]?.expenseId ?? null });
           }
+          if (f.rule === 'R2' && typeof f.actionArgs.expenseId === 'string') {
+            for (const r of library.filter((x) => f.receiptIds.includes(x.id))) Object.assign(r, { filingStatus: 'FILED', expenseId: f.actionArgs.expenseId });
+          }
           if (f.rule === 'R1') {
             const copy = library.find((x) => x.id === f.receiptIds.find((id) => id !== f.actionArgs.keepReceiptId));
             if (copy) {
@@ -2790,7 +2793,7 @@ export class FakeApi {
       const answered = this.chequesFake.answer(method, path, query, e.body, e.headers['if-match']);
       if (answered) return answered;
     }
-    if (resource === 'income' && method === 'POST') return this.income(e.body ?? {});
+    if (resource === 'income' && method === 'POST') return this.income(e.body ?? {}, this.profiles.find((x) => x.stub.id === e.headers['x-mutaba3a-profile'])?.stub.issuesInvoicesElsewhere === true);
     if (resource === 'income' && method === 'PATCH' && id) return this.redateIncome(e, id);
     if (resource === 'attachments' && method === 'GET') {
       if (!id) return page(this.attachments.filter((a) => (!q('kind') || a.kind === q('kind')) && (!q('customerId') || a.customerId === q('customerId'))));
@@ -4578,7 +4581,7 @@ export class FakeApi {
     return { ...none, state: 'OFFER', offers: [{ docType: 'TAX_INVOICE_RECEIPT', appliesToDocumentId: null, skipCustomer: false }] };
   }
 
-  private income(body: Json) {
+  private income(body: Json, elsewhere = false) {
     const b = body as { kind: 'received' | 'owed'; amount: string; currency: Currency; occurredOn: string; customerId?: string; projectId?: string; title?: string; dueDate?: string; method?: 'CASH' | 'BANK'; notes?: string };
     const n = this.serial++;
     if (b.kind === 'owed') {
@@ -4591,7 +4594,8 @@ export class FakeApi {
     const made = payment(n, { customerId: b.customerId ?? null, amount: b.amount, currency: b.currency, receivedOn: b.occurredOn, method: b.method, mine: true });
     this.payments.unshift(made);
     if ((body as { cheque?: Json }).cheque) this.chequesFake?.record((body as { cheque: Json }).cheque, { id: made.id, amount: b.amount, currency: b.currency, customerId: b.customerId ?? null });
-    const next = this.nextAfter(b.customerId ?? null, { issued: null, notAsked: false, offerAfterSaving: (body as { offerAfterSaving?: boolean }).offerAfterSaving });
+    // As the server (issuing/next-step-store.ts): no next step where the profile issues its invoices elsewhere.
+    const next = elsewhere ? null : this.nextAfter(b.customerId ?? null, { issued: null, notAsked: false, offerAfterSaving: (body as { offerAfterSaving?: boolean }).offerAfterSaving });
     this.queueDue(next, made.id, b.customerId ?? null, b.amount, b.currency, b.occurredOn);
     return json({ id: made.id, kind: 'received', amount: b.amount, currency: b.currency, occurredOn: b.occurredOn, customerId: b.customerId ?? null, projectId: null, title: null, notes: b.notes ?? null, dueDate: null, status: 'unallocated', ...(next ? { next } : {}) }, 201);
   }

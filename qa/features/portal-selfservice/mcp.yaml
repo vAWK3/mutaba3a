@@ -39,6 +39,7 @@ features:
     steps:
       - Claude tries to add an expense without saying where it goes
       - Claude adds a 45.90 ILS expense at Carrefour to my personal profile, then retries the same call
+      - Confirm what Claude added in To review (MUT-2236)
       - Open that expense in Expenses
     expect:
       - Claude is told to ask me whether it goes to the inbox or which profile, and nothing is recorded
@@ -53,6 +54,7 @@ features:
     steps:
       - Claude adds an expense and starts a receipt upload for it
       - Claude sends the file to the upload address and finishes the upload
+      - Confirm what Claude added in To review (MUT-2236)
       - Open that expense in Expenses
     expect:
       - The upload finishes as ready and attached to the expense
@@ -69,6 +71,7 @@ features:
       - Claude adds a 45.90 ILS expense at Carrefour from its receipt
       - Claude adds the card statement line for the same purchase, two days later
       - I say it is a different purchase, and Claude retries with the same key
+      - Confirm what Claude added in To review (MUT-2236)
       - Open Expenses
     expect:
       - The statement line answers "matched" with the receipt's expense and records nothing
@@ -84,6 +87,7 @@ features:
       - I capture 33.20 ILS on the phone; it waits in my inbox
       - Claude finds it as the look-alike of my receipt and files it to my personal profile
       - Claude uploads the receipt to the filed expense
+      - Confirm what Claude added in To review (MUT-2236)
       - Open that expense in Expenses
     expect:
       - The inbox entry is offered as a look-alike that must be filed before a receipt can attach
@@ -101,6 +105,7 @@ features:
       - Claude records the card statement line, 61.40 ILS at CARREFOUR MKT 0231
       - Claude reads my Arabic receipt from two days earlier and looks for its match
       - Claude attaches the receipt to the expense it found
+      - Confirm what Claude added in To review (MUT-2236)
       - Open that expense in Expenses
     expect:
       - The statement-line expense comes back as the receipt's match, able to take a receipt and with none yet

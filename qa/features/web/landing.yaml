@@ -151,15 +151,15 @@ features:
       - Every marketing page is in Arabic, right to left, and no language is stored
       - Pressing EN switches to English, stores it, and it stays English after a reload
   - id: arabic-day-counts
-    title: "The landing page's Clients and client-profile mocks word their overdue ages correctly in Arabic (MUT-179)"
+    title: "The landing page's client-profile mock words its overdue age correctly in Arabic (MUT-179)"
     tier: secondary
     legacy: [MUT-179]
     paths:
       - src/pages/landing/components/mocks/**
     steps:
-      - Open the landing page in Arabic, its default, and scroll to the Clients and client-profile pictures
+      - Open the landing page in Arabic, its default, and scroll to the client-profile picture
     expect:
-      - 'The ages read "الأقدم 3 أيام", "الأقدم 227 يومًا", "الأقدم 158 يومًا" and "متأخر 34 يومًا"; no count above 2 is followed by a bare "يوم"'
+      - 'The age reads "متأخر 34 يومًا"; no count above 2 is followed by a bare "يوم"'
   - id: currencies
     title: The FAQ lists the four currencies, ILS, USD, EUR and JOD, and no Gulf currency, in English and Arabic (MUT-388)
     tier: secondary
@@ -210,7 +210,7 @@ features:
     expect:
       - The hero says «برنامج البداية مجاني.», then "Starter is free." and its button says Start free
       - The invoices chapter sits right after receipts; Get it leads with "Start on Starter, free…" and a Start free option; the free-plan answer starts "Yes, Starter: one business" and the invoicing answer lists the documents
-      - No price, checkout or trial appears; with the free plan off nothing names Starter or invoicing and there is no invoices chapter
+      - No price, checkout or trial appears; with the free plan off nothing names Starter, the answers and FAQ say nothing about invoicing and there is no invoices chapter
   - id: just-forward
     title: '"Just forward." with its address and art shows right after receipts only while the portal says receipts by email is open to every paid account (MUT-1080, epic MUT-1067)'
     tier: secondary
@@ -247,7 +247,7 @@ features:
       - src/pages/landing/landingCopy.ts
       - src/pages/landing/components/FAQSection.tsx
     steps:
-      - Open the landing page in English and scroll to Questions
+      - Open the landing page in English and scroll to Common questions
       - Open "Can it read my receipts?", "Can I track what I owe my suppliers?", "Can my accountant see my books?" and "How do I protect my account?"
       - Switch to Arabic and open «كيف أحمي حسابي؟»
     expect:

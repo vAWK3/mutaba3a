@@ -147,20 +147,21 @@ features:
   - id: client-detail
     title: A client opens to its ledger card (newest first, running balance, Client in credit), then its documents and its details
     tier: secondary
-    tickets: [MUT-664]
+    tickets: [MUT-664, MUT-2253]
     paths:
       - src/hosted/pages/views/ClientDetailPage.tsx
       - src/hosted/pages/views/ClientsPage.tsx
+      - src/hosted/pages/views/ClientMatters.tsx
       - src/hosted/components/ledger/LedgerCard.tsx
       - src/hosted/data/statementQueries.ts
       - src/hosted/format/ledger.ts
     steps:
       - Open Clients and choose a client
       - Read the ledger card
-      - Open the Documents and Details tabs, then All clients
+      - Open the Documents, Details and Matters tabs, open a matter, then All clients
     expect:
       - The ledger card lists only this client's movements, newest first, asks the statement with order=desc in ILS, and a balance below zero reads "Client in credit" without a minus (D15)
-      - Documents lists only this client's files; Details shows Last payment, the ILS strip and each matter with its status
+      - Documents lists only this client's files; Details shows Last payment and the ILS strip; Matters lists each matter with what is left and what was received, and a late matter's entry reads Overdue
       - All clients returns to the list
   - id: client-balances
     title: The clients list shows each client's balance per currency, stacked and never summed; in credit and settled say so (MUT-774)

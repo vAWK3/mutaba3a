@@ -113,6 +113,9 @@ export interface StubClient {
   payables?: { currency: string; outstanding: string; overdue: string }[];
   /** MUT-2071: the books band as GET /v1/summaries/books answers (`business_terms` on); absent = 409 (not a business). */
   books?: { vatExempt?: boolean; currencies: { currency: string; receivables: string; billedWithoutTaxInvoice: string; payables: string; outputVat: string; inputVat: string; inputVatWithTaxInvoice: string }[] };
+  /** MUT-1652 (D10): the Without receipt totals per currency and the Needs receipt count the desk row carries; never rows. */
+  withoutReceipt?: Array<{ currency: string; total: string; count: number; categories: Array<{ categoryId: string | null; totalMinor: string; count: number; share: number }> }>;
+  needsReceiptCount?: number;
   /** MUT-1730 (ACCOUNTANT_OFFICE on): the office customer this client is billed as and what it owes the office, as the desk row carries them. */
   customerId?: string | null;
   officeOwed?: { currency: string; balance: string }[] | null;
@@ -323,6 +326,8 @@ export class ClientBooksApi {
       receiptsSince: ended ? null : (c.receiptsSince ?? 0),
       receiptsCantClaim: ended ? null : (c.receiptsCantClaim ?? 0),
       ...(c.customerId === undefined ? {} : { customerId: c.customerId, officeOwed: c.officeOwed ?? null }),
+      ...(c.withoutReceipt === undefined ? {} : { withoutReceipt: ended ? null : c.withoutReceipt }),
+      ...(c.needsReceiptCount === undefined ? {} : { needsReceiptCount: ended ? null : c.needsReceiptCount }),
       ...(c.identity === undefined ? {} : { clientNumber: c.clientNumber ?? null, identity: c.identity === null ? null : { changedByClient: [], ...c.identity } }),
     };
   }

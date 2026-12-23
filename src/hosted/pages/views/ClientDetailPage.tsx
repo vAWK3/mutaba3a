@@ -13,6 +13,7 @@ import { ClientBusinessDetails } from '../../components/ClientBusinessDetails';
 import { IssuedDocumentsPage } from './IssuedDocuments';
 import { IncomeDocumentsList, type IncomeListSearch } from './IncomeDocumentsList';
 import { useIncomeViewFacts } from './incomeViews';
+import { DeliveryNoteMonthLine } from './issued/DeliveryNoteMonthLine';
 import { useUnappliedReceived } from '../../data/incomeQueries';
 import { useCustomer, useCustomerSummary, useProjectDirectory } from '../../data/queries';
 import { DecimalAmount, isZeroDecimal } from '../../format/DecimalAmount';
@@ -181,6 +182,9 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
             <>
               {/* MUT-570 / MUT-664: what was issued to the client (with what is settled), then the client's files */}
               {layoutC ? (
+                <>
+                {/* MUT-2171: IssuedDocumentsPage draws this line itself; this list has to ask for it */}
+                <DeliveryNoteMonthLine profile={profile} customerId={client.id} />
                 <IncomeDocumentsList
                   profile={profile}
                   customerId={client.id}
@@ -188,6 +192,7 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
                   search={search as IncomeListSearch}
                   onChange={(patch) => setSearch({ tab, ...(search.kind ? { kind: search.kind } : {}), ...(search.state ? { state: search.state } : {}), ...(search.doc ? { doc: search.doc } : {}), ...patch } as ClientDetailSearch)}
                 />
+                </>
               ) : (
                 profile.type !== 'PERSONAL' && <IssuedDocumentsPage profile={profile} customerId={client.id} search={search as DocumentsListSearch} setSearch={(next) => setSearch({ tab, ...(search.kind ? { kind: search.kind } : {}), ...next })} />
               )}
