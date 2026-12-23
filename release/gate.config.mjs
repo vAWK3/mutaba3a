@@ -30,8 +30,10 @@ const apiService = `projects/${gcp.project}/locations/${gcp.region}/services/mut
 const rollback = ['make', '_rollback-server', 'SHA={version}'];
 // The incident fast path (MUT-542 review S4): `make rollback-server-fast` → `release-gate rollback mini-crm api --fast`
 // moves traffic to the revision the switch saved, by name, and checks it serves. Terraform still names the bad image:
-// `make rollback-server SHA=<version>` reconciles it after, and no plain terraform apply may run until then.
+// a plain `make rollback-server` reconciles it after, and no plain terraform apply may run until then.
 const fastRollback = ['gcloud', 'run', 'services', 'update-traffic', 'mutaba3a-api', '--to-revisions={revision}=100', `--project=${gcp.project}`, `--region=${gcp.region}`];
+// What the gate's refusals tell the operator to type (review 21378 N2): this repo's make targets.
+const operator = { rollback: 'make rollback-server SHA={version}', fast: 'make rollback-server-fast REVISION={revision}' };
 
 // What a Netlify page answers with: the app's root, prerendered with the page's text (MUT-691).
 const SHELL = '<div id="root"';
@@ -87,6 +89,7 @@ export default {
         site: apiService,
         rollback,
         fastRollback,
+        operator,
         domain: appHost,
         version: 'server/package.json',
         wrappers: ['server/scripts/deploy.sh'],
@@ -102,6 +105,7 @@ export default {
         site: apiService,
         rollback,
         fastRollback,
+        operator,
         domain: appHost,
         version: 'server/package.json',
         openapi: 'server/openapi/openapi.yaml',

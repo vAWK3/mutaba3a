@@ -194,8 +194,8 @@ help:
 	@printf '  $(C_GREEN)make release full$(C_OFF)      web, then server — each gated and confirmed on its own\n'
 	@printf '  $(C_DIM)  after a terms bump: make release web, then make release server$(C_OFF)\n'
 	@printf '  $(C_GREEN)make rollback-server [SHA=<sha|api-vX.Y.Z>]$(C_OFF)   roll the API + portal back to the last release'"'"'s previous revision, or that commit'"'"'s image (no build, no migration)\n'
-	@printf '                                       without SHA it refuses when the service serves something else than the release it saved; run twice, it goes forward again\n'
-	@printf '  $(C_GREEN)make rollback-server-fast$(C_OFF)   incident: traffic back on the saved revision in seconds; then make rollback-server SHA=<version> (no plain terraform apply until then)\n'
+	@printf '                                       without SHA it refuses when the service serves something else than the release it saved, or after a rollback\n'
+	@printf '  $(C_GREEN)make rollback-server-fast [REVISION=<name>]$(C_OFF)   incident: traffic back on the saved (or named) revision in seconds; then make rollback-server (no plain terraform apply until then)\n'
 	@printf '  $(C_GREEN)make rollback-web [DEPLOY=<id>]$(C_OFF)   publish the website deploy the last release replaced\n'
 	@printf '\n$(C_BOLD)Accounts$(C_OFF) $(C_DIM)(live admin API of $(ENVIRONMENT); prompts, then confirms)$(C_OFF)\n'
 	@printf '  $(C_GREEN)make create user$(C_OFF)       a person with their personal profile (optionally joining an existing firm)\n'
@@ -538,15 +538,18 @@ release-full: release-web release-server
 # only when the gate itself can't run. DRY_RUN=1 prints what it would do.
 # Without SHA the gate reads what serves first and refuses when it isn't the release it saved (a release from the
 # other Mac, a change outside the gate) or when the service is half-rolled (rc at 0%): pass SHA then.
-# A second rollback-server goes forward again, to the release the first one rolled back from (the gate says so).
+# After a rollback it refuses a second one without SHA (that would go forward to the release rolled back from);
+# after rollback-server-fast it reconciles Terraform to the version that serves (MUT-542 review 21378, N1/N3).
 rollback-server:
 	@$(RELEASE_GATE) rollback mini-crm api $(if $(SHA),--to '$(SHA)') $(if $(DRY_RUN),--dry-run)
 
 # rollback-server-fast (incidents, MUT-542 review S4): traffic to the saved previous revision by name (the gate runs
 # release/gate.config.mjs's fastRollback), no apply. Terraform still names the bad image: reconcile right after with
-# make rollback-server SHA=<the version it prints>, and run no plain terraform apply until then.
+# make rollback-server (it targets the version that serves), and run no plain terraform apply until then.
+# REVISION=<name> moves traffic to that revision instead, without the saved-state checks (stale state on this Mac,
+# review 21378 N2). It refuses a second run after a rollback: that would send users back to the release rolled back from.
 rollback-server-fast:
-	@$(RELEASE_GATE) rollback mini-crm api --fast $(if $(DRY_RUN),--dry-run)
+	@$(RELEASE_GATE) rollback mini-crm api --fast $(if $(REVISION),--revision '$(REVISION)') $(if $(DRY_RUN),--dry-run)
 
 _rollback-server:
 	@if [ -z '$(SHA)' ]; then printf 'usage: make _rollback-server SHA=<sha|api-vX.Y.Z>\n' >&2; exit 2; fi
