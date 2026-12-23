@@ -204,6 +204,7 @@ An API key still implies its organization, and no API-key request accepts an org
 | bills | bills:read, bills:write | /v1/bills*, /v1/bill-payments*, /v1/summaries/payables | none | read-write | USER | device |
 | people | people:read, people:write | /v1/people/* | read-write | none | — | device |
 | ledger | ledger:read, ledger:write | /v1/ledger/* | none | none | — | device |
+| entitlements | entitlements:read, entitlements:grant | /v1/entitlements* | read-write | read | — | device |
 <!-- writability-matrix:end -->
 
 > **MUT-61 (2026-10-12):** the `capture` row lets a person record Received on *any* hosted profile, a Malafat-fed one included, without widening `payments`. What each profile then accepts on `POST /v1/income` is `incomeCaptureRulesFor(writerOfRecord)`, published per profile as `income` on `GET /v1/me`. On a Malafat-fed profile that is Received only, for a Malafat-linked client, stored unallocated (`origin: capture`) for Malafat to allocate. See ADR-037's MUT-61 amendment.

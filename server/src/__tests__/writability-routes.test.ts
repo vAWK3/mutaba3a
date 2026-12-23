@@ -67,6 +67,8 @@ function harness() {
   const { store, calls } = recording(base);
   const clock = { now: new Date('2026-10-20T09:00:00Z') };
   const app = createApp({
+    // MUT-1751: the entitlements read mounted, so it is walked too.
+    entitlementsApi: true,
     // MUT-1443: cheques mounted, so their routes are walked too.
     cheques: true,
     // Supplier credits mounted, so their routes are walked too.
@@ -213,7 +215,8 @@ describe('every route sits inside the matrix', () => {
     // MUT-2322: the collections reads (policy, the list; dark here, 404) and a customer's collections make 132.
     // MUT-2323: an evidence file (GET /v1/customers/{customerId}/collections/{currency}/case/evidence/{evidenceId}/file) makes 133.
     // MUT-2386: the income amounts read.
-    expect(SESSION_READS.length).toBe(134);
+    // MUT-1751: the profile's entitlements (GET /v1/entitlements) make 135.
+    expect(SESSION_READS.length).toBe(135);
   });
 
   it.each(SCOPED.map((op) => [op.key, op] as const))('%s: each scope is a matrix row, granted by every principal it declares', (_key, op) => {

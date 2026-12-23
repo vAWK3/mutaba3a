@@ -9,9 +9,9 @@ import { DAY_CLOSE_METHODS, type ByMethod, type DayCloseFigures } from '../issui
 import type { DayCloseRecord } from '../issuing/day-close-records.js';
 import { issuerPackOf } from '../issuing/issuer-pack.js';
 import { formatMoney, type Currency } from '../money.js';
-import { csvDocument, type CsvCell } from '../period-pack/csv.js';
+import { csvDocument, type CsvCell } from '../period-pack/index.js';
 import type { JsonObject, LedgerStore, Organization } from '../repositories/ports.js';
-import { AmountSchema, CurrencySchema, ErrorEnvelopeSchema, IsoDateSchema } from '../schemas.js';
+import { AmountSchema, CurrencySchema, IsoDateSchema, type ErrorEnvelopeSchema } from '../schemas.js';
 import { DEVICE_ONLY, PERSON_OR_MALAFAT } from './security.js';
 import { conflictResponse, errorResponses, IdempotencyHeaderSchema, notFoundResponse, validationResponse } from './shared.js';
 
@@ -174,7 +174,7 @@ export function registerDayCloseRoutes(app: OpenAPIHono<AppEnv>, { store, issuin
   };
 
   const CLOSE_DESCRIPTION =
-    'Covers every invoice-receipt, receipt and credit note numbered since the previous close. Once a business day (409 DAY_ALREADY_CLOSED with `details.number` and `details.closedAt`); the same Idempotency-Key returns the same close. An empty day still closes. A saved close is never changed or removed. 409 CONFLICT `details.reason` ISSUING_SETUP_INCOMPLETE until the invoicing setup is in. Since 1.537.0-mut1274.';
+    'Covers every invoice-receipt, receipt and credit note numbered since the previous close. Once a business day (409 DAY_ALREADY_CLOSED with `details.number` and `details.closedAt`); the same Idempotency-Key returns the same close. An empty day still closes. A saved close is never changed or removed. 409 CONFLICT `details.reason` ISSUING_SETUP_INCOMPLETE until the invoicing setup is in. Since 1.538.0-mut1274.';
 
   // `current` before `{id}`.
   app.openapi(

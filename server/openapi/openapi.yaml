@@ -103,7 +103,7 @@ x-partner-scopes:
       - ledger:post
 info:
   title: MTB3A Financial API
-  version: 1.537.0-mut1274
+  version: 1.538.0-mut1274
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -37303,6 +37303,78 @@ components:
             - description: The business address (the profile’s). Not cleared here.
       additionalProperties: false
       description: "The business details the owner entered in the app. Used only when this call creates the profile, through Business details’ validation (a refusal creates nothing); a tenant that already has a profile keeps its details (`businessIdentityApplied` false): read them instead. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970. 422 FEATURE_OFF while it is off."
+    ProfileEntitlements:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          description: Moves by one whenever an answer changes, for whatever reason. The `ETag` is this.
+        nextChangeAt:
+          type: string
+          nullable: true
+          format: date-time
+          description: "When an answer changes by itself next (a trial or a period ends, an item runs out): read again then. Null: nothing known."
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/EntitlementItem"
+          description: The whole catalog. A key that is not here grants nothing.
+      required:
+        - profileId
+        - version
+        - nextChangeAt
+        - items
+      description: Since 1.537.0-mut1751.
+    EntitlementItem:
+      type: object
+      properties:
+        key:
+          type: string
+          example: hr.work_hours
+          description: "`mtb3a.*` this product’s own, `legal.*` Malafat’s, `hr.*` Mthool’s, `pos.*` Sondok’s."
+        on:
+          type: boolean
+        limits:
+          type: object
+          additionalProperties:
+            type: number
+            nullable: true
+          description: By name (`max`, `employees`, …); null = no limit. Empty while the item is off, or has none.
+        sources:
+          type: array
+          items:
+            type: object
+            properties:
+              source:
+                type: string
+                enum:
+                  - OPERATOR
+                  - PARTNER
+                  - STRIPE
+                  - TRIAL
+                  - MALAFAT
+                  - STARTER
+                  - EVERYONE
+                description: "PARTNER: a connected app switched it on (`provider`). MALAFAT, STRIPE, TRIAL, STARTER, OPERATOR: what covers the profile. EVERYONE: open to all."
+              provider:
+                $ref: "#/components/schemas/IntegrationProvider"
+              until:
+                type: string
+                nullable: true
+                format: date-time
+                description: When this source ends, if it is known to
+            required:
+              - source
+              - until
+          description: Everything that turns it on now; empty while off.
+      required:
+        - key
+        - on
+        - limits
+        - sources
     PartnerEntitlements:
       type: object
       properties:
@@ -37321,6 +37393,17 @@ components:
             required:
               - key
               - granted
+        version:
+          type: integer
+          description: "MUT-1751: as GET /v1/entitlements answers it, with `nextChangeAt` and `items`. Absent while ENTITLEMENTS_API is off. Since 1.537.0-mut1751."
+        nextChangeAt:
+          type: string
+          nullable: true
+          format: date-time
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/EntitlementItem"
       required:
         - profileId
         - entitlements
@@ -73703,7 +73786,7 @@ paths:
       tags:
         - Issuing
       summary: Close the day (Z)
-      description: Covers every invoice-receipt, receipt and credit note numbered since the previous close. Once a business day (409 DAY_ALREADY_CLOSED with `details.number` and `details.closedAt`); the same Idempotency-Key returns the same close. An empty day still closes. A saved close is never changed or removed. 409 CONFLICT `details.reason` ISSUING_SETUP_INCOMPLETE until the invoicing setup is in. Since 1.537.0-mut1274. Owner or co-owner.
+      description: Covers every invoice-receipt, receipt and credit note numbered since the previous close. Once a business day (409 DAY_ALREADY_CLOSED with `details.number` and `details.closedAt`); the same Idempotency-Key returns the same close. An empty day still closes. A saved close is never changed or removed. 409 CONFLICT `details.reason` ISSUING_SETUP_INCOMPLETE until the invoicing setup is in. Since 1.538.0-mut1274. Owner or co-owner.
       security:
         - session: []
         - deviceSession: []
@@ -73953,7 +74036,7 @@ paths:
       tags:
         - Partner devices
       summary: Close the day from a paired device (MUT-1274)
-      description: Covers every invoice-receipt, receipt and credit note numbered since the previous close. Once a business day (409 DAY_ALREADY_CLOSED with `details.number` and `details.closedAt`); the same Idempotency-Key returns the same close. An empty day still closes. A saved close is never changed or removed. 409 CONFLICT `details.reason` ISSUING_SETUP_INCOMPLETE until the invoicing setup is in. Since 1.537.0-mut1274.
+      description: Covers every invoice-receipt, receipt and credit note numbered since the previous close. Once a business day (409 DAY_ALREADY_CLOSED with `details.number` and `details.closedAt`); the same Idempotency-Key returns the same close. An empty day still closes. A saved close is never changed or removed. 409 CONFLICT `details.reason` ISSUING_SETUP_INCOMPLETE until the invoicing setup is in. Since 1.538.0-mut1274.
       security:
         - issuingDevice: []
       parameters:
@@ -87488,6 +87571,51 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/entitlements:
+    get:
+      tags:
+        - Entitlements
+      summary: "What a profile has: the suite’s catalog, on or off, with its limits (MUT-1751)"
+      description: "A session names the profile with X-Mutaba3a-Profile; an API key, a delegated token and a paired device answer for their own, and need `entitlements:read` (a delegated token must have asked for it). An API key’s app must be connected to the profile. The answer is the same for all of them. Keep it, and ask again with `If-None-Match`: 304 while nothing changed. A partner app’s backend reads it at GET /partner/v1/{provider}/entitlements."
+      security:
+        - session: []
+        - deviceSession: []
+        - delegated: []
+        - apiKey: []
+        - issuingDevice: []
+      responses:
+        "200":
+          description: The whole catalog
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileEntitlements"
+        "304":
+          description: Unchanged since the `ETag` sent in `If-None-Match`
+        "401":
+          description: No valid credential
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: INSUFFICIENT_SCOPE; READ_ONLY_PROFILE for an accountant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not a profile of the caller’s, or ENTITLEMENTS_API is off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT reason NOT_CONNECTED: the key’s app is not connected to the profile"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /partner/v1/{provider}/entitlements:
     get:
       tags:
@@ -87527,6 +87655,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PartnerEntitlements"
+        "304":
+          description: Unchanged since the `ETag` sent in `If-None-Match`
         "401":
           description: SERVICE_UNAUTHORIZED
           content:

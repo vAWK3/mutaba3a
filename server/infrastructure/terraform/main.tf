@@ -1472,6 +1472,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1751 (ADR-519): the suite's entitlements read; off = 404.
+        dynamic "env" {
+          for_each = var.entitlements_api ? { ENTITLEMENTS_API = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1176 (ADR-518): partner apps' paired devices; off = their routes answer 404 and no device token works.
         dynamic "env" {
           for_each = var.issuing_devices ? { ISSUING_DEVICES = "true" } : {}

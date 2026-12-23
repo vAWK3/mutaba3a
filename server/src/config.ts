@@ -591,6 +591,8 @@ const envSchema = z.object({
   ACCOUNTING_EXPORT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-1750 (ADR-518): apps that joined after Malafat and Mthool (Sondok) may be connected. Off: 404 wherever one is named. */
   PARTNER_APPS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1751 (ADR-519): GET /v1/entitlements, and the partner read's version and items. Off: 404, and the partner read answers as before it. */
+  ENTITLEMENTS_API: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-1176: a partner app's devices (Sondok's points of sale) pair to a profile and issue. Off: their routes answer 404 and no device token works. Needs PARTNER_APPS. */
   ISSUING_DEVICES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-1176: the origins whose pages may call /v1/issuing-device/* (Sondok's web app), comma-separated. Empty: none (a native app needs none). */
