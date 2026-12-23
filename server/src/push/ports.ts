@@ -32,8 +32,10 @@ import type { PushPlatform } from '../repositories/ports.js';
  * only (`vars.kind` = its index in the pack, `vars.days`), never a number or a file name. `data`: `profileId`, `kind`.
  * MUT-2339: `collections_due` = collection reminders are due, the daily push: a count (`vars.count`), never a name or an
  * amount. `data`: `profileId`, `route` (Home with the item open).
+ * MUT-1391: `claude_review` = what the person's own agent sent waits for them, unopened for 15 minutes: how many lines
+ * (`vars.count`), never a vendor or an amount. `data`: `reviewId`, `profileId`, `route` (To review with the item open).
  */
-export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'accountant_thread_reply' | 'pilot_end' | 'accountant_trial' | 'support_alert' | 'support_reply' | 'receipts_ready' | 'accountant_accepted' | 'accountant_request' | 'accountant_request_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent' | 'tax_details_reminder' | 'quote_accepted' | 'business_paper_expiring' | 'collections_due' | 'test';
+export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'accountant_thread_reply' | 'pilot_end' | 'accountant_trial' | 'support_alert' | 'support_reply' | 'receipts_ready' | 'accountant_accepted' | 'accountant_request' | 'accountant_request_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent' | 'tax_details_reminder' | 'quote_accepted' | 'business_paper_expiring' | 'collections_due' | 'claude_review' | 'test';
 
 /** What a feature asks for; the words are chosen per person's locale by push/messages.ts. */
 export interface PushRequest {

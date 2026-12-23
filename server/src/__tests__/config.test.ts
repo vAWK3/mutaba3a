@@ -194,6 +194,12 @@ describe('loadConfig — the server reads receipts (MUT-441)', () => {
     expect(() => loadConfig({ ...base, SERVER_OCR: 'true', OCR_URL: 'http://ocr.example.test' })).toThrow(/OCR_URL/);
   });
 
+  it('AGENT_REVIEWS (MUT-1391): off by default; on needs BANK_STATEMENTS', () => {
+    const statements = { ...base, SERVER_OCR: 'true', OCR_URL: 'http://localhost:8790', BANK_STATEMENTS: 'true' };
+    expect(loadConfig(statements).AGENT_REVIEWS).toBe(false);
+    expect(() => loadConfig({ ...base, AGENT_REVIEWS: 'true' })).toThrow(/BANK_STATEMENTS/);
+    expect(loadConfig({ ...statements, AGENT_REVIEWS: 'true' }).AGENT_REVIEWS).toBe(true);
+  });
   it('INVOICE_COPIES (MUT-1297): off by default; on needs INVOICE_INBOX', () => {
     const inbox = { ...base, SERVER_OCR: 'true', OCR_URL: 'http://localhost:8790', INVOICE_INBOX: 'true' };
     expect(loadConfig(base).INVOICE_COPIES).toBe(false);

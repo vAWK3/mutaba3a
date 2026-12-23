@@ -1575,6 +1575,14 @@ export const STORE_ACCESS: StoreAccess = {
     remove: { write: 'customers' },
   },
   bankStatementReads: {
+    // MUT-1391: an agent's review, the sender's alone; the push and its claim are the sweep's.
+    createAgentReview: { write: 'expenses' },
+    getAgentReview: { read: 'expenses' },
+    listAgentReviews: { read: 'expenses' },
+    markAgentReviewOpened: { read: 'expenses' },
+    listAgentPushDue: 'operator',
+    claimAgentPush: 'operator',
+    releaseAgentPush: 'operator',
     create: { write: 'expenses' },
     get: { read: 'expenses' },
     listFor: { read: 'expenses' },
@@ -1791,6 +1799,12 @@ export const AGENT_STORE_METHODS: ReadonlySet<string> = new Set([
   'inboxEntries.getById',
   'inboxEntries.fileAsExpense',
   'expenseReceipts.countReadyByExpenseIds',
+  // MUT-1391: send_for_review and list_reviews: the person's own reviews and what their profiles' books say about the lines.
+  'bankStatementReads.createAgentReview',
+  'bankStatementReads.listAgentReviews',
+  'bankStatementReads.choices',
+  'bankStatementReads.priorRowKeys',
+  'expenseReceipts.list',
 ]);
 
 /**

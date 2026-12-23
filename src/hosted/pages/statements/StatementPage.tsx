@@ -7,7 +7,7 @@ import { Select } from '../../../components/ui/Input';
 import { BrandLoader } from '../../../components/brand/BrandLoader';
 import { getLocale, useLanguage } from '../../../lib/i18n/core';
 import { ApiError, apiErrorReason, type StatementConfirmResult, type StatementRead } from '../../api/client';
-import { trackStatementEvent } from '../../analytics/portalAnalytics';
+import { trackPortal, trackStatementEvent } from '../../analytics/portalAnalytics';
 import { StatementAccountLine } from './StatementAccountLine';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
@@ -41,6 +41,7 @@ import {
   groupRows,
   isAiValue,
   itemFor,
+  lacksProfile,
   moveItem,
   optionsOf,
   patchItem,
@@ -68,14 +69,32 @@ import './statements.css';
  * one Confirm), then the summary with Undo. Choices save per row as they are made; nothing reaches the books until Confirm.
  */
 
+/** MUT-1391 (epic MUT-432): the rows Claude sent, reviewed here as a statement's are: a profile per row, one Confirm. No file, account or Statements list. */
+const isFromClaude = (read: StatementRead | undefined): boolean => read?.source === 'agent';
+
 export function StatementPage({ readId }: { readId: string }) {
   const profile = useProfile();
   const { t } = useLanguage();
   const read = useStatement(profile.id, readId);
+  const fromClaude = isFromClaude(read.data);
+  // MUT-1391: counted once per visit, while it still waits.
+  const waits = fromClaude && read.data?.status !== 'CONFIRMED';
+  const counted = useRef(false);
+  useEffect(() => {
+    if (!waits || counted.current) return;
+    counted.current = true;
+    void trackPortal('claude_review_opened', {});
+  }, [waits]);
   return (
     <>
-      <PageHeader help="statements" title={t('hosted.destinations.expenses')} back={{ to: `/p/${profile.id}/expenses/statements`, label: t('hosted.statements.back') }} />
-      <ExpensesNav active={null} />
+      {fromClaude ? (
+        <PageHeader title={t('hosted.review.title')} back={{ to: `/p/${profile.id}/review`, label: t('hosted.review.title') }} />
+      ) : (
+        <>
+          <PageHeader help="statements" title={t('hosted.destinations.expenses')} back={{ to: `/p/${profile.id}/expenses/statements`, label: t('hosted.statements.back') }} />
+          <ExpensesNav active={null} />
+        </>
+      )}
       <QueryView
         queries={[read]}
         data={read.data}
@@ -100,6 +119,7 @@ function StatementBody({ read }: { read: StatementRead }) {
 }
 
 function titleOf(read: StatementRead, t: ReturnType<typeof useLanguage>['t']): string {
+  if (isFromClaude(read)) return t('hosted.review.source.CLAUDE');
   const kind = read.reading?.kind;
   const tail = read.reading?.accountTail;
   if (kind === 'card' && tail) return t('hosted.statements.kindCard', { last4: tail });
@@ -182,7 +202,7 @@ function Summary({ read, result, at, onUndone }: { read: StatementRead; result: 
   const { t } = useLanguage();
   const profile = useProfile();
   const showToast = useToast();
-  const undo = useUndoStatement(profile.id, read.id);
+  const undo = useUndoStatement(profile.id, read.id, isFromClaude(read));
   const [open, setOpen] = useState(() => Date.now() - at < UNDO_WINDOW_MS);
   useEffect(() => {
     const left = UNDO_WINDOW_MS - (Date.now() - at);
@@ -196,7 +216,8 @@ function Summary({ read, result, at, onUndone }: { read: StatementRead; result: 
   const doUndo = () =>
     undo.mutate(undefined, {
       onSuccess: () => {
-        trackStatementEvent('statement_confirm_undone');
+        // What Claude sent is counted by the API (claude_review_undone).
+        if (!isFromClaude(read)) trackStatementEvent('statement_confirm_undone');
         onUndone();
       },
       onError: (error) => {
@@ -217,7 +238,7 @@ function Summary({ read, result, at, onUndone }: { read: StatementRead; result: 
       ) : (
         <span>{t('hosted.statements.counts', { e: counts.addedExpense, i: counts.addedIncome, l: counts.linked, s: counts.skipped })}</span>
       )}
-      <span className="hp-stmt-sub">{t('hosted.statements.fileDeleted')}</span>
+      {!isFromClaude(read) && <span className="hp-stmt-sub">{t('hosted.statements.fileDeleted')}</span>}
       {/* MUT-1358: Needs receipt per profile that received expenses; one profile looks as before. */}
       {perProfile.length > 0 ? (
         perProfile.filter((p) => p.addedExpense > 0).map((p) => <NeedsReceiptLink key={p.profileId} profileId={p.profileId} />)
@@ -230,9 +251,15 @@ function Summary({ read, result, at, onUndone }: { read: StatementRead; result: 
             {t('hosted.statements.undo')}
           </Button>
         )}
-        <Link to={`/p/${profile.id}/expenses/statements`} className="hp-stmt-needs-link">
-          {t('hosted.statements.back')}
-        </Link>
+        {isFromClaude(read) ? (
+          <Link to={`/p/${profile.id}/review`} className="hp-stmt-needs-link">
+            {t('hosted.review.title')}
+          </Link>
+        ) : (
+          <Link to={`/p/${profile.id}/expenses/statements`} className="hp-stmt-needs-link">
+            {t('hosted.statements.back')}
+          </Link>
+        )}
       </div>
     </div>
   );
@@ -252,20 +279,21 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
   const { writable: gateOpen } = useWriteGate();
   const canWrite = canWriteStatements(profile, gateOpen);
   const editable = canWrite && online;
+  const fromClaude = isFromClaude(read);
   const save = useSaveChoices(profile.id, read.id);
-  const confirm = useConfirmStatement(profile.id, read.id);
+  const confirm = useConfirmStatement(profile.id, read.id, fromClaude);
   const categories = useExpenseCategories(profile.id);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   // MUT-1358: the profiles a row may go to; the picker shows only with two or more (with one the review is as before).
   const targets = useMemo(() => read.targets ?? [], [read.targets]);
-  const showPicker = targets.length >= 2;
+  const showPicker = fromClaude || targets.length >= 2;
   const nameOf = (id: string) => targets.find((x) => x.id === id)?.name ?? '';
   const rows = useMemo(() => rowsOf(read), [read]);
   const groups = useMemo(() => groupRows(rows), [rows]);
   const counts = useMemo(() => countsOf(rows), [rows]);
   const perProfile = useMemo(
-    () => (showPicker && rows.some((r) => targetOf(r, profile.id) !== profile.id) ? countsByProfile(rows, profile.id, targets.map((x) => x.id)) : []),
-    [rows, showPicker, profile.id, targets],
+    () => (showPicker && (fromClaude || rows.some((r) => targetOf(r, profile.id) !== profile.id)) ? countsByProfile(rows, profile.id, targets.map((x) => x.id)) : []),
+    [rows, showPicker, fromClaude, profile.id, targets],
   );
   const mismatch = totalMismatch(read);
   const unreadable = read.reading?.unreadable ?? [];
@@ -280,7 +308,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
   const doConfirm = () =>
     confirm.mutate(undefined, {
       onSuccess: (result) => {
-        trackStatementEvent('statement_confirmed', {
+        if (!fromClaude) trackStatementEvent('statement_confirmed', {
           added_expense: result.counts.addedExpense,
           added_income: result.counts.addedIncome,
           linked: result.counts.linked,
@@ -471,7 +499,8 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
               const suggested = row.suggestedProfileId && row.suggestedProfileId !== here ? row.suggestedProfileId : null;
               return (
                 <div className="hp-stmt-profile">
-                  <Select aria-label={t('hosted.statements.profileLabel')} value={here} disabled={!editable} onChange={(e) => moveRows([row.rowKey], e.target.value, 'picker')}>
+                  <Select aria-label={t('hosted.statements.profileLabel')} value={here} disabled={!editable} onChange={(e) => e.target.value && moveRows([row.rowKey], e.target.value, 'picker')}>
+                    {!here && <option value="">{t('hosted.review.chip.PROFILE')}</option>}
                     {targets.map((x) => (
                       <option key={x.id} value={x.id}>
                         {x.name}
@@ -505,13 +534,13 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
           <bdi>{titleOf(read, t)}</bdi>
         </h2>
         {read.expiresAt && <span className="hp-stmt-sub">{t('hosted.statements.deletesOn', { date: formatDay(read.expiresAt.slice(0, 10), language) })}</span>}
-        <StatementAccountLine read={read} editable={editable} />
+        {!fromClaude && <StatementAccountLine read={read} editable={editable} />}
       </div>
       {mismatch && (
         <p className="hp-stmt-mismatch" role="note">
           {t('hosted.statements.totalMismatch', {
-            read: formatDecimal(minorStringToDecimal(mismatch.read, read.reading?.currency ?? 'ILS'), read.reading?.currency ?? 'ILS', language),
-            printed: formatDecimal(minorStringToDecimal(mismatch.printed, read.reading?.currency ?? 'ILS'), read.reading?.currency ?? 'ILS', language),
+            read: formatDecimal(minorStringToDecimal(mismatch.read, mismatch.currency), mismatch.currency, language),
+            printed: formatDecimal(minorStringToDecimal(mismatch.printed, mismatch.currency), mismatch.currency, language),
           })}
         </p>
       )}
@@ -590,7 +619,7 @@ function Review({ read, onConfirmed }: { read: StatementRead; onConfirmed: (resu
             : t('hosted.statements.counts', { e: counts.expenses, i: counts.income, l: counts.linked, s: counts.skipped })}
         </span>
         {canWrite && (
-          <Button variant="primary" onClick={doConfirm} disabled={!online || confirm.isPending} aria-busy={confirm.isPending} data-testid="statement-confirm">
+          <Button variant="primary" onClick={doConfirm} disabled={!online || confirm.isPending || rows.some(lacksProfile)} aria-busy={confirm.isPending} data-testid="statement-confirm">
             {confirmLabel}
           </Button>
         )}

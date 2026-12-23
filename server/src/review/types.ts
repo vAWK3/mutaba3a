@@ -72,6 +72,11 @@ export interface ReviewCounts {
   byDirection: { IN: number; OUT: number };
   /** MUT-2236: of `total`, the expenses an agent added that wait for the caller (Home's «مصاريف من Claude» line). Absent = 0. */
   fromAgent?: number;
+  /**
+   * MUT-1391: the caller's waiting agent reviews that touch this profile (Home's «From Claude · n rows to review»): the newest
+   * one's id and time, how many there are (each one of `total`) and their lines together. Absent: none.
+   */
+  fromClaude?: { reviewId: string; reviews: number; rows: number; sentAt: string };
 }
 
 /** Who asks, and for which profile: everything an adapter's gate and query need, resolved once per request. */
@@ -89,6 +94,8 @@ export interface ReviewScope {
   statementsOpen: boolean;
   /** The receipts library is on (RECEIPTS_LIBRARY): receipts wait To review in it. */
   receiptsOpen: boolean;
+  /** MUT-1391 (AGENT_REVIEWS): what the caller's agent sent at once waits here; never on a delegated call. */
+  agentReviewsOpen?: boolean;
 }
 
 /** Where a page starts: strictly after this (arrivedAt, id) in the merged order (arrivedAt desc, id desc). */
@@ -104,7 +111,7 @@ export interface ReviewFilter {
 }
 
 /**
- * The adapter interface (MUT-1444 decision 1). A new intake source (MUT-1391 Claude batches, MUT-1483 cheques) adds one
+ * The adapter interface (MUT-1444 decision 1). A new intake source (MUT-1483 cheques) adds one
  * file under `sources/` and registers it in `sources/index.ts`; nothing else changes.
  *
  * Contract: `list` answers the source's items strictly after `cursor`, newest first by (arrivedAt, id), at most `limit`,

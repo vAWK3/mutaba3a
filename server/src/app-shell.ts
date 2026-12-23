@@ -62,6 +62,8 @@ export interface ApiShellDependencies {
   documentSms?: boolean;
   /** MUT-1489 (REVIEW_INBOX): whether /v1/me names `review_inbox` in features. Absent = off (the portal's local mode). */
   reviewInbox?: boolean;
+  /** MUT-1391 (AGENT_REVIEWS): whether /v1/me names `agent_reviews` in features. Absent = off (the portal's local mode). */
+  agentReviews?: boolean;
   /** MUT-1606 (BUSINESS_DETAILS, ADR-488): the printed account's transfer details and the transfer answer. Absent = off. */
   businessDetails?: boolean;
   /** MUT-1853 (TAX_DETAILS_REQUIRED, ADR-541): a business customer carries its number for tax documents and a business profile's tax identity gates issuing. Absent = off. */
@@ -229,6 +231,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('documentSend', deps.documentSend ?? false);
     c.set('documentSms', deps.documentSms ?? false);
     c.set('reviewInbox', deps.reviewInbox ?? false);
+    c.set('agentReviews', deps.agentReviews ?? false);
     c.set('businessDetails', deps.businessDetails ?? false);
     c.set('taxDetailsRequired', deps.taxDetailsRequired ?? false);
     c.set('sectionTools', deps.sectionTools ?? false);

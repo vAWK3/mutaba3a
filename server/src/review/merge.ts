@@ -32,6 +32,7 @@ export async function countReview(scope: ReviewScope, sources: readonly ReviewSo
       unknownDirection: sum.unknownDirection + c.unknownDirection,
       byDirection: { IN: sum.byDirection.IN + c.byDirection.IN, OUT: sum.byDirection.OUT + c.byDirection.OUT },
       fromAgent: sum.fromAgent + (c.fromAgent ?? 0),
+      ...(c.fromClaude ?? sum.fromClaude ? { fromClaude: (c.fromClaude ?? sum.fromClaude)! } : {}),
     }),
     { ...NO_COUNTS, fromAgent: 0 },
   );

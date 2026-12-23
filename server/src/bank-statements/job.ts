@@ -57,6 +57,8 @@ export interface StatementReaderOptions {
   logger: Logger;
   now: () => Date;
   /** MUT-1361 (ADR-536): the AI step, once the rows are read. Absent or off: rules only. */
+  /** MUT-1391: an agent's review nobody confirmed was deleted at 7 days (`claude_review_expired`). */
+  onAgentReviewExpired?: () => void;
   ai?: { model: StatementAiModel | null; flagOn: boolean; events?: StatementAiEvents; limitEvents?: AiLimitEvents };
 }
 
@@ -182,7 +184,11 @@ export function createStatementReader(options: StatementReaderOptions): Statemen
         await storage.remove(record.storageKey);
         await storage.remove(statementThumbnailKey(record.storageKey));
       }
-      if (await reads.remove(record.organizationId, record.id)) summary.expired += 1;
+      const sender = record.source === 'agent' ? (record.uploadedByUserId ?? null) : undefined;
+      if (await reads.remove(record.organizationId, record.id, sender)) {
+        summary.expired += 1;
+        if (record.source === 'agent' && record.status !== 'CONFIRMED') options.onAgentReviewExpired?.();
+      }
     }
     logger.info({ ...summary }, 'statement read sweep');
     return summary;

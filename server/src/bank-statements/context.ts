@@ -58,17 +58,26 @@ export interface ProfileStatementContext {
  * The profile's candidates for `reading`. Expenses are read AI_LINK_MAX_DAYS either side of the statement's dates: the
  * rules only match within 3 (similarity.ts), the AI's wider candidates reach 7.
  */
-export async function loadProfileContext(store: LedgerStore, profile: Organization, readId: string, reading: StatementReading): Promise<ProfileStatementContext> {
+/**
+ * MUT-1391: an agent's lines name no account, so own accounts are not read; the sender's expenses their agent already
+ * added and that wait To review count as the same purchase (another person's never show).
+ */
+export interface StatementContextOptions {
+  agentSenderId?: string;
+}
+
+export async function loadProfileContext(store: LedgerStore, profile: Organization, readId: string, reading: StatementReading, options: StatementContextOptions = {}): Promise<ProfileStatementContext> {
+  const sender = options.agentSenderId;
   const range = dateRangeOf(reading);
   const hasMoneyIn = reading.transactions.some((t) => !t.amountMinor.startsWith('-'));
   const hashes = [...reading.transactions, ...(reading.undecided ?? [])].map((r) => rowKeyHash(r.rowKey));
   const window = range ? { from: addDays(range.from, -AI_LINK_MAX_DAYS) as IsoDate, to: addDays(range.to, AI_LINK_MAX_DAYS) as IsoDate } : null;
   const [prior, ownTails, accounts, expenses, receipts, categories, vendorSuggestions, customers, payments] = await Promise.all([
     store.bankStatementReads.priorRowKeys(profile.id, hashes),
-    store.bankStatementReads.accountTails(profile.id, readId),
+    sender ? Promise.resolve([]) : store.bankStatementReads.accountTails(profile.id, readId),
     // MUT-1472: the profile's own cards and accounts are own tails too (a transfer to one is an own transfer).
-    store.paymentAccounts.list(profile.id, { includeArchived: false }),
-    window ? capped<ExpenseRecord, ExpenseCursor>((cursor) => store.expenses.list(profile.id, window, { limit: CANDIDATE_PAGE, cursor }), CANDIDATE_MAX) : Promise.resolve([]),
+    sender ? Promise.resolve([]) : store.paymentAccounts.list(profile.id, { includeArchived: false }),
+    window ? capped<ExpenseRecord, ExpenseCursor>((cursor) => store.expenses.list(profile.id, sender ? { ...window, includeToReview: true } : window, { limit: CANDIDATE_PAGE, cursor }), CANDIDATE_MAX) : Promise.resolve([]),
     // MUT-1831: To-review receipts whose read date falls in the same window.
     window
       ? capped<ReceiptLibraryItem, ReceiptCursor>(
@@ -83,7 +92,7 @@ export async function loadProfileContext(store: LedgerStore, profile: Organizati
   ]);
   const liveCategories = new Set(categories.map((x) => x.id));
   const candidates: SuggestCandidate[] = [
-    ...expenses.map((e) => ({ id: e.id, amountMinor: e.amountMinor, currency: e.currency, occurredOn: e.occurredOn, vendor: e.vendor, categoryId: e.categoryId })),
+    ...expenses.filter((e) => e.approval !== 'TO_REVIEW' || e.createdByUserId === sender).map((e) => ({ id: e.id, amountMinor: e.amountMinor, currency: e.currency, occurredOn: e.occurredOn, vendor: e.vendor, categoryId: e.categoryId })),
     ...receipts.flatMap((r) => receiptCandidate(r) ?? []),
   ];
   const liveCategoryOf = (id: string | null) => (id && liveCategories.has(id) ? id : null);

@@ -5456,6 +5456,12 @@ model BankStatementRead {
   fileSha256       String                @db.Char(64)
   mimeType         String                @db.VarChar(64)
   sizeBytes        Int
+  /// MUT-1391: 'upload' (a person's file) | 'agent' (lines an agent sent through MCP: no file, seen by its sender only).
+  source           String                @default("upload") @db.VarChar(8)
+  /// MUT-1391 (agent only): the sender first opened the review; the push is skipped then.
+  openedAt         DateTime?
+  /// MUT-1391 (agent only): the one push was handled (sent, or skipped for good).
+  pushedAt         DateTime?
   /// 'PENDING' (being read) | 'DONE' | 'FAILED' | 'REVIEW' (MUT-792: a choice was saved) | 'CONFIRMED' (MUT-1135)
   status           String                @default("PENDING") @db.VarChar(16)
   /// A fixed code (unreadable, too_large, too_many_rows, exhausted, missing…), never text from the file.

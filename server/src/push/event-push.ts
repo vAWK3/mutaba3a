@@ -10,6 +10,8 @@ import { DEFAULT_CHECKIN_TIMEZONE, resolveDailyCheckin } from '../reminders/dail
 import { localClock } from '../reminders/local-time.js';
 import { resolveReminderPrefs, type ReminderPrefs } from '../reminders/prefs.js';
 import { isQuietMinutes } from '../reminders/quiet-hours.js';
+import { REMINDERS_OFF } from '../reminders/settings.js';
+import type { ReminderKind } from '../prompts/policy.js';
 import { NOTIFICATION_REMINDER_KINDS, type LedgerStore, type MailCategory, type MomentEventRecord, type NotificationReminderKind } from '../repositories/ports.js';
 import type { PushKind } from './ports.js';
 import type { PushService } from './service.js';
@@ -34,7 +36,7 @@ import type { PushService } from './service.js';
  * MUT-2083 (ADR-631): before the decision, the four reminder kinds (`NOTIFICATION_REMINDER_KINDS`) are also stored as the
  * person's bell events, whatever the push's outcome: the bell lists what happened, and a skipped or dark push is still news.
  */
-export type EventPushKind = Extract<PushKind, 'receipts_ready' | 'accountant_accepted' | 'accountant_request' | 'accountant_request_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent' | 'quote_accepted' | 'business_paper_expiring'>;
+export type EventPushKind = Extract<PushKind, 'receipts_ready' | 'accountant_accepted' | 'accountant_request' | 'accountant_request_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent' | 'quote_accepted' | 'business_paper_expiring' | 'claude_review'>;
 
 export type EventPushSkip = 'off' | 'moment_off' | 'no_person' | 'switch_off' | 'quiet_hours' | 'day_off' | 'outside_slot' | 'budget' | 'no_device';
 export type EventPushResult = { status: 'sent' } | { status: 'failed' } | { status: 'skipped'; reason: EventPushSkip };
@@ -47,10 +49,14 @@ interface EventSpec {
   nudge: boolean;
   /** MUT-2010: the person's switch for this push; absent = the accountant-notices category (the receipts kind has its own). */
   mail?: MailCategory;
+  /** MUT-1391: the reminder kind whose switch silences this push, instead of a mail category. */
+  reminder?: ReminderKind;
+  /** MUT-1391: counted under the whole reminder cap, the week's too (REMINDER_CAP_PER_*, or MOMENTS_PUSH_PER_* with the engine on). */
+  capped?: true;
 }
 
 export const EVENT_PUSH: Readonly<Record<EventPushKind, EventSpec>> = {
-  receipts_ready: { momentId: 'push.receipts_ready', replaces: 'receipts_read', nudge: true },
+  receipts_ready: { momentId: 'push.receipts_ready', replaces: 'receipts_read', nudge: true, reminder: 'receipts' },
   accountant_accepted: { momentId: 'push.accountant_accepted', replaces: null, nudge: false },
   accountant_request: { momentId: 'push.accountant_request', replaces: null, nudge: false },
   accountant_request_accepted: { momentId: 'push.accountant_request_accepted', replaces: null, nudge: false },
@@ -59,6 +65,7 @@ export const EVENT_PUSH: Readonly<Record<EventPushKind, EventSpec>> = {
   form101_sent: { momentId: 'push.form101_sent', replaces: null, nudge: false },
   quote_accepted: { momentId: 'push.quote_accepted', replaces: null, nudge: false, mail: 'documentNotices' },
   business_paper_expiring: { momentId: 'push.business_paper_expiring', replaces: null, nudge: false, mail: 'documentNotices' },
+  claude_review: { momentId: 'push.claude_review', replaces: null, nudge: false, reminder: 'receipts', capped: true },
 };
 
 export interface EventPushInput {
@@ -84,6 +91,8 @@ export interface EventPushDeps {
   settings: MomentsServerSettings;
   switches: MomentSwitchCache;
   logger: Pick<Logger, 'info' | 'warn'>;
+  /** MUT-1391: the caps while the moments engine is off (MUT-601: 1 a day, 2 a week). */
+  reminderCaps?: { perDay: number; perWeek: number };
 }
 
 /** The phone's three slots (MUT-606), minutes since local midnight; `days` null = any day. */
@@ -113,7 +122,7 @@ export function createEventPush(deps: EventPushDeps): EventPush {
     const [user, storedPrefs] = await Promise.all([store.users.getById(userId), store.reminders.prefsOf(userId)]);
     if (!user || user.status !== 'ACTIVE') return 'no_person';
     const prefs = resolveReminderPrefs(storedPrefs);
-    if (kind === 'receipts_ready' ? !prefs.kinds.receipts : !mailWanted(user.mailPrefs, spec.mail ?? 'accountantNotices')) return 'switch_off';
+    if (spec.reminder ? !prefs.kinds[spec.reminder] : !mailWanted(user.mailPrefs, spec.mail ?? 'accountantNotices')) return 'switch_off';
     const clock = localClock(resolveDailyCheckin(storedPrefs, DEFAULT_CHECKIN_TIMEZONE).timezone, now);
     if (isQuietMinutes(clock.minutes)) return 'quiet_hours';
     const learned = await learnedOf(store, settings, userId, now);
@@ -125,6 +134,10 @@ export function createEventPush(deps: EventPushDeps): EventPush {
     }
     const rows = await store.moments.eventsOf(userId, new Date(now.getTime() - LEDGER_LOOKBACK_DAYS * 86_400_000));
     const budget = budgetLeft(rows.map(toBudgetEvent), settings.budget, now, learned.multiplier);
+    if (spec.capped) {
+      const caps = settings.engine ? budget.push : (deps.reminderCaps ?? REMINDERS_OFF.caps);
+      return budget.push.day >= caps.perDay || budget.push.week >= caps.perWeek ? 'budget' : null;
+    }
     return budget.push.day >= budget.push.perDay ? 'budget' : null;
   }
 

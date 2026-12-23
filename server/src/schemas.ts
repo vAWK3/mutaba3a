@@ -7530,6 +7530,15 @@ export const ReviewCountsSchema = z
     unknownDirection: z.number().int().nonnegative(),
     byDirection: z.object({ IN: z.number().int().nonnegative(), OUT: z.number().int().nonnegative() }),
     fromAgent: z.number().int().nonnegative().optional().openapi({ description: 'MUT-2236: of `total`, the expenses an agent (MCP) added that wait for the caller to confirm (Home\'s Needs you line). Since 1.503.0-mut2236.' }),
+    fromClaude: z
+      .object({
+        reviewId: uuid.openapi({ description: 'The newest one: open it with GET /v1/bank-statements/reads/{readId}, on any profile.' }),
+        reviews: z.number().int().positive().openapi({ description: 'How many wait; each is one of `total` (a BATCH row, `claude:<id>`).' }),
+        rows: z.number().int().positive().openapi({ description: 'Their lines together.' }),
+        sentAt: z.string().datetime(),
+      })
+      .optional()
+      .openapi({ description: 'MUT-1391: the reviews the caller’s own agent sent (MCP send_for_review) that touch this profile: where one is stored and each line’s profile. The sender only; counts only. Absent when none, and once confirmed. Since 1.553.0-mut1391.' }),
   })
   .openapi('ReviewCounts');
 

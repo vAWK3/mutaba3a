@@ -9528,6 +9528,10 @@
           "one": "{count} row",
           "other": "{count} rows"
         },
+        "rowsToReview": {
+          "one": "{count} row to review",
+          "other": "{count} rows to review"
+        },
         "expires": "Until {date}",
         "action": {
           "confirm": "Confirm",

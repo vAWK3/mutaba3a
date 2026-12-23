@@ -170,6 +170,8 @@ export const SUBMITTER_REFUSED_WRITES: ReadonlySet<string> = new Set([
   'expenseReceipts.moveToProfile',
   /** MUT-791: a statement lists the firm's whole account, not one person's expenses. */
   'bankStatementReads.create',
+  /** MUT-1391: an agent sends lines for the person's own profiles, never as a firm's submitter. */
+  'bankStatementReads.createAgentReview',
   'bankStatementReads.remove',
   'bankStatementReads.saveChoices',
   'bankStatementReads.recordRowKeys',

@@ -67,6 +67,12 @@
 - Migration mut1290_gl_partner_events (one table).
 - Files: server/src/general-ledger/partner-events/, server/src/platform/partner-door.ts, server/src/routes/partner-ledger.ts, server/src/repositories/{prisma,memory}-gl-journal.ts.
 
+## 2026-12-23 - MUT-1391: Claude sends a statement in one call; it waits in To review as one group (ADR-746, epic MUT-432), dark behind `AGENT_REVIEWS`
+- What: MCP `send_for_review` (500 lines, a printed total per currency, a receipt per line) and `list_reviews`. The lines wait as a statement read with no file (`source` `agent`), for their sender only, with a profile suggested per line. Confirm lands each in its profile (`captureSource` `mcp`), Undo takes all of it back; 7 days, then deleted. To review source `claude:`, `fromClaude` on `GET /v1/review/counts`, `agent_reviews` in /v1/me features, one push after 15 minutes unopened. API 1.553.0-mut1391, analytics 2.247.0, moments catalog 1.16.0.
+- Portal: To review's row «From Claude · n rows», Home's «From Claude · n rows to review», and the rows on the statement review with a profile each (To decide first, Confirm off until none lacks one). `claude_review_opened`.
+- Why: a month's card statement was one tool call and one question per line.
+- ⚠️ MIGRATION, additive: `20261223080000_mut1391_agent_reviews` (three columns and a partial index on `bank_statement_reads`).
+- Files: server/src/{mcp/review-tools.ts,bank-statements/{agent-review,agent-push,confirm,context,job}.ts,review/sources/claude-batches.ts,routes/bank-statements.ts,push/,repositories/,auth/store-guard.ts}, src/hosted/{data/{statementReview,reviewRows,bankStatementQueries}.ts,pages/{home/ReviewGroup,review/,statements/StatementPage}.tsx,i18n/}, docs/analytics/events.json, qa/.
 ## 2026-12-23 - MUT-1275: a pilot grant can carry a monthly document allowance (ADR-741), API 1.541.0
 - What: `documentsPerMonth` on a pilot grant (create, `PATCH /admin/v1/billing/grants/{grantId}`, `billing:grant --documents-per-month`, `billing:allowance`). While the grant is live the payer's document cap is the greater of the plan's and the allowance.
 - Why: a Sondok pilot restaurant issues hundreds of documents a day and read "at cap" from day 2.

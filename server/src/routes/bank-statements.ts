@@ -12,6 +12,10 @@ import type { RenderInWorker } from '../receipts/thumbnails/sandbox.js';
 import { suggest, type RowResult } from '../bank-statements/suggest.js';
 import { applyAi } from '../bank-statements/ai.js';
 import { loadProfileContext } from '../bank-statements/context.js';
+import { decideAgentRows, storedTargetOf } from '../bank-statements/agent-review.js';
+import type { AgentReviewPush } from '../bank-statements/agent-push.js';
+import type { ServerEvents } from '../analytics/server-events.js';
+import { moveLibraryReceipt, receiptAudit } from '../expenses/receipts-compose.js';
 import { planConfirm, statementMonthOf, type ConfirmPlan, type LinkedReceipt } from '../bank-statements/confirm.js';
 import { loadStatementSchedule, StatementScheduleItemSchema } from '../bank-statements/schedule-load.js';
 import { claimKeyFor, IDEMPOTENCY_HEADER, idempotent } from '../idempotency.js';
@@ -25,6 +29,7 @@ import { writableExpenseProfiles } from '../expenses/writable-profiles.js';
 import { giftDetail, nextPlanFor, planLimitError } from '../billing/plan-limit.js';
 import { ApiError } from '../errors.js';
 import type { ReadJobVerifier } from '../receipts/reading/oidc.js';
+import { MCP_CAPTURE_SOURCE, STATEMENT_CAPTURE_SOURCE } from '../repositories/ports.js';
 import type { AuditEventInput, BankStatementReadRecord, PaymentAccountSummary, LedgerStore, StatementChoiceChange, StatementChoiceRecord, StatementConfirmCounts, StatementConfirmMade, UsageStamp, Organization } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, PaymentAccountKindSchema, PaymentAccountSummarySchema } from '../schemas.js';
 import { checkedBankCode, checkedLabel, checkedTail, statementAccountKind } from '../payment-accounts/rules.js';
@@ -69,6 +74,11 @@ export interface BankStatementRouteOptions {
   logger?: Logger;
   /** MUT-1495: renders a statement's first page as a thumbnail (the receipts' worker sandbox). Null or absent: no thumbnails. */
   render?: RenderInWorker | null;
+  /**
+   * MUT-1391 (AGENT_REVIEWS): an agent's review is read, chosen, confirmed, undone and deleted here by its sender, whatever
+   * profile the request is on. Null or absent: off, their ids answer 404. Expiry does not depend on it.
+   */
+  agentReviews?: { events: ServerEvents; push: AgentReviewPush } | null;
 }
 
 /** MUT-1495: how long a signed link to a statement's file or thumbnail lives. */
@@ -163,7 +173,10 @@ const RowDecisionSchema = {
   matches: z.array(RowMatchSchema).openapi({ description: 'Entries that look like the same purchase (MUT-437’s matcher): expenses first, then To-review receipts no earlier row was given (MUT-1831), best first, at most 5.' }),
   choice: StatementChoiceSchema.nullable().openapi({ description: 'What the person chose; it wins over the suggestion. Null: they have not.' }),
   suggestedProfileId: z.string().uuid().nullable().openapi({
-    description: 'MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358.',
+    description: 'MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358. On an agent’s review (MUT-1391): the profile suggested when the line was sent, whichever it is.',
+  }),
+  profileId: z.string().uuid().nullable().optional().openapi({
+    description: 'MUT-1391, an agent’s review only (`source` `agent`): the profile the row goes to now, chosen or suggested, or where the same purchase already is. Null: the person must choose one (`targetProfileId` on the choice) or skip the row before Confirm. Absent on an uploaded statement. Since 1.553.0-mut1391.',
   }),
 };
 
@@ -190,6 +203,8 @@ const StatementTransactionSchema = z
     original: MoneySchema.nullable().openapi({ description: 'What was spent before it was charged: a purchase in another currency, or an instalment purchase’s full price.' }),
     installment: z.object({ number: z.number().int(), of: z.number().int() }).nullable(),
     balanceMinor: z.string().regex(/^-?\d+$/).nullable(),
+    receiptId: z.string().uuid().nullable().optional().openapi({ description: 'MUT-1391, an agent’s review only: the To-review receipt that came with the line; Confirm attaches it to the row’s expense. Since 1.553.0-mut1391.' }),
+    note: z.string().nullable().optional().openapi({ description: 'MUT-1391, an agent’s review only: what the agent wrote beside the vendor; Confirm keeps it as the entry’s note.' }),
     rowKey: z.string().openapi({ description: 'The same for the same row when the same statement is uploaded again (MUT-792 dedupes on it).' }),
     ...RowDecisionSchema,
   })
@@ -216,6 +231,7 @@ const StatementReadSchema = z
   .object({
     id: z.string().uuid(),
     status: z.enum(['PENDING', 'DONE', 'FAILED', 'REVIEW', 'CONFIRMED']).openapi({ description: 'REVIEW: a choice was saved. CONFIRMED: written to the books (MUT-1135).' }),
+    source: z.enum(['upload', 'agent']).openapi({ description: 'MUT-1391: `upload` = a file the person uploaded. `agent` = lines their connected agent sent (MCP): no file, only its sender finds it, on any of their profiles; it is in To review (`claude:<id>`), never in this list. Since 1.553.0-mut1391.' }),
     version: z.number().int().openapi({ description: 'Send it in If-Match with PUT …/choices.' }),
     failReason: z.string().nullable(),
     pagesTotal: z.number().int().nullable(),
@@ -232,7 +248,7 @@ const StatementReadSchema = z
         transactions: z.array(StatementTransactionSchema),
         unreadable: z.array(UnreadableRowSchema),
         undecided: z.array(UndecidedRowSchema).openapi({ description: 'MUT-792: rows whose date and amount were read but whose sign was not (amends ADR-362 d5). Suggested SKIP `sign`; a choice must carry `sign` to become an Expense or an Income.' }),
-        checks: z.array(z.object({ page: z.number().int(), printedMinor: z.string(), readMinor: z.string(), matches: z.boolean() })).openapi({
+        checks: z.array(z.object({ page: z.number().int(), printedMinor: z.string(), readMinor: z.string(), matches: z.boolean(), currency: z.enum(['ILS', 'USD', 'EUR', 'JOD']).optional().openapi({ description: 'MUT-1391: the total’s currency when it is not the reading’s own.' }) })).openapi({
           description: 'Each section total the statement prints, against the rows read in it. A mismatch means a row was missed or misread.',
         }),
       })
@@ -353,6 +369,7 @@ export function serializeStatementRead(r: BankStatementReadRecord, reading: Retu
   return {
     id: r.id,
     status: r.status,
+    source: r.source ?? ('upload' as const),
     version: r.version,
     failReason: r.failReason,
     pagesTotal: r.pagesTotal,
@@ -365,16 +382,16 @@ export function serializeStatementRead(r: BankStatementReadRecord, reading: Retu
     paymentAccountId: linked,
     paymentAccount: linked ? account : null,
     // MUT-1472: what to offer while no account is linked (Basel's rule 5: no digits read → ask which).
-    accountSuggestion: !linked && r.result ? { kind: statementAccountKind(r.result.kind), tail: r.result.accountTail } : null,
+    accountSuggestion: !linked && r.result && r.source !== 'agent' ? { kind: statementAccountKind(r.result.kind), tail: r.result.accountTail } : null,
   };
 }
 
 /** Each row with its suggestion, its matches and the person's choice; `undecided` always present. */
-function decorate(reading: StatementReading, results: ReadonlyMap<string, RowResult>, choices: ReadonlyMap<string, StatementChoiceRecord>, suggestedProfiles: ReadonlyMap<string, string> = new Map()) {
+function decorate(reading: StatementReading, results: ReadonlyMap<string, RowResult>, choices: ReadonlyMap<string, StatementChoiceRecord>, suggestedProfiles: ReadonlyMap<string, string> = new Map(), profileOf?: ReadonlyMap<string, string | null>) {
   const decision = (rowKey: string) => {
     const result = results.get(rowKey)!;
     const choice = choices.get(rowKey);
-    return { suggestion: result.suggestion, matches: result.matches, choice: choice ? serializeChoice(choice) : null, suggestedProfileId: suggestedProfiles.get(rowKey) ?? null };
+    return { suggestion: result.suggestion, matches: result.matches, choice: choice ? serializeChoice(choice) : null, suggestedProfileId: suggestedProfiles.get(rowKey) ?? null, ...(profileOf ? { profileId: profileOf.get(rowKey) ?? null } : {}) };
   };
   return {
     ...reading,
@@ -420,14 +437,29 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
     if (firmRole === 'SUBMITTER') throw roleNotPermitted(firmRole, { action: 'bank-statements' });
   }
 
+  /**
+   * MUT-1391: the read a request names: the profile's uploaded statement, else the person's own agent review (from any of
+   * their profiles). `home` is the profile it is stored in; `agentOf` the sender, passed to every write on it. A delegated
+   * call (Malafat acting as the person) never reaches an agent's review: only the person confirms what their agent sent.
+   */
+  async function findRead(c: Context<AppEnv>, readId: string): Promise<{ read: BankStatementReadRecord; home: Organization; agentOf?: string }> {
+    const { organization, user, via } = sessionAuth(c);
+    const uploaded = await store.bankStatementReads.get(organization.id, readId);
+    if (uploaded) return { read: uploaded, home: organization };
+    const sent = options.agentReviews && !via ? await store.bankStatementReads.getAgentReview(user.id, readId) : null;
+    const home = sent ? await store.organizations.getById(sent.organizationId) : null;
+    if (!sent || !home || (sent.expiresAt !== null && sent.expiresAt <= c.get('now')())) throw new ApiError('NOT_FOUND', 'No such statement read');
+    return { read: sent, home, agentOf: user.id };
+  }
+
   /** The read as the API returns it: once its rows exist, each with its suggestion, matches and the person's choice. */
   async function present(c: Context<AppEnv>, record: BankStatementReadRecord) {
     const reading = record.result;
     const linked = record.paymentAccountId ? await store.paymentAccounts.getById(record.organizationId, record.paymentAccountId) : null;
     const account = linked ? paymentAccountSummaryOf(linked) : null;
     if (!reading || (record.status !== 'DONE' && record.status !== 'REVIEW' && record.status !== 'CONFIRMED')) return serializeStatementRead(record, null, account, (await targetsOf(c)).targets);
-    const { results, choices, suggestedProfiles, targets } = await decisions(c, record, reading);
-    return serializeStatementRead(record, decorate(reading, results, choices, suggestedProfiles), account, targets);
+    const { results, choices, suggestedProfiles, targets, profileOf } = await decisions(c, record, reading);
+    return serializeStatementRead(record, decorate(reading, results, choices, suggestedProfiles, profileOf), account, targets);
   }
 
   /**
@@ -456,7 +488,16 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
    * it goes to (MUT-1358): the person's choice of profile, else the upload's. A stored target the person may no longer
    * write to is read against the upload's profile and listed in `invalidTargets` (Confirm refuses it).
    */
-  async function decisions(c: Context<AppEnv>, record: BankStatementReadRecord, reading: StatementReading) {
+  async function decisions(c: Context<AppEnv>, record: BankStatementReadRecord, reading: StatementReading): Promise<{
+    results: ReadonlyMap<string, RowResult>;
+    choices: ReadonlyMap<string, StatementChoiceRecord>;
+    suggestedProfiles: ReadonlyMap<string, string>;
+    targets: Organization[];
+    invalidTargets: string[];
+    /** MUT-1391: an agent's review only. */
+    profileOf?: ReadonlyMap<string, string | null>;
+  }> {
+    if (record.source === 'agent') return agentDecisions(c, record, reading);
     const { organization, user } = sessionAuth(c);
     const [stored, { targets, writableIds }] = await Promise.all([store.bankStatementReads.choices(record.id), targetsOf(c)]);
     const choices = new Map(stored.map((x) => [x.rowKey, x] as const)) as ReadonlyMap<string, StatementChoiceRecord>;
@@ -493,10 +534,20 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
     return { results: byKey as ReadonlyMap<string, RowResult>, choices, suggestedProfiles: suggestedProfiles as ReadonlyMap<string, string>, targets, invalidTargets };
   }
 
-  function audit(c: Context<AppEnv>, action: string, readId: string) {
-    const { organization, user } = sessionAuth(c);
+  /** MUT-1391: the same for an agent's review: its rows go only to profiles the person writes expenses in, or wait for one. */
+  async function agentDecisions(c: Context<AppEnv>, record: BankStatementReadRecord, reading: StatementReading) {
+    const { user } = sessionAuth(c);
+    const [stored, targets] = await Promise.all([store.bankStatementReads.choices(record.id), writableExpenseProfiles(store, user)]);
+    const choices: ReadonlyMap<string, StatementChoiceRecord> = new Map(stored.map((x) => [x.rowKey, x] as const));
+    const { results, profileOf } = await decideAgentRows(store, { userId: user.id, readId: record.id, reading, choices, targets });
+    const suggestedProfiles: ReadonlyMap<string, string> = new Map(reading.transactions.flatMap((t) => (t.suggestedProfileId ? [[t.rowKey, t.suggestedProfileId] as const] : [])));
+    return { results, choices, suggestedProfiles, targets, invalidTargets: [], profileOf };
+  }
+
+  function audit(c: Context<AppEnv>, action: string, readId: string, home: Pick<Organization, 'id'> = sessionAuth(c).organization) {
+    const { user } = sessionAuth(c);
     // Ids and counts only: nothing the statement says.
-    return store.audit.append({ organizationId: organization.id, actorType: 'USER', actorId: user.id, action, entityType: 'bank_statement_read', entityId: readId, requestId: c.get('requestId') });
+    return store.audit.append({ organizationId: home.id, actorType: 'USER', actorId: user.id, action, entityType: 'bank_statement_read', entityId: readId, requestId: c.get('requestId') });
   }
 
   /** One scan on the payer's monthly meter, refused at a hard cap (Starter's). Checked before the file is stored. */
@@ -654,10 +705,10 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       responses: { 200: json('The read', StatementReadSchema), ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization } = sessionAuth(c);
       assertStatementRole(c);
-      const read = await store.bankStatementReads.get(organization.id, c.req.valid('param').readId);
-      if (!read) throw new ApiError('NOT_FOUND', 'No such statement read');
+      const { read, agentOf } = await findRead(c, c.req.valid('param').readId);
+      // MUT-1391: opened on any device: its push is not needed any more.
+      if (agentOf && !read.openedAt) await store.bankStatementReads.markAgentReviewOpened(agentOf, read.id, c.get('now')());
       return c.json(await present(c, read), 200);
     },
   );
@@ -737,8 +788,9 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
   async function checkedChange(
     c: Context<AppEnv>,
     item: z.infer<typeof ChoiceItemSchema>,
-    rows: ReadonlyMap<string, { direction: 1 | -1 | null }>,
+    rows: ReadonlyMap<string, { direction: 1 | -1 | null; suggestedProfileId?: string | null }>,
     targets: ReadonlyMap<string, Organization>,
+    fromAgent = false,
   ): Promise<StatementChoiceChange> {
     const { organization: uploadProfile } = sessionAuth(c);
     const row = rows.get(item.rowKey);
@@ -748,7 +800,9 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       return { rowKey: item.rowKey, value: null };
     }
     // MUT-1358: the profile the row goes to (null: the upload's); everything below is checked against it.
-    const targetProfileId = item.targetProfileId && item.targetProfileId !== uploadProfile.id ? item.targetProfileId : null;
+    // MUT-1391: an agent's row has no upload profile: its own is always stored, and only a skipped row may have none.
+    const targetProfileId = fromAgent ? storedTargetOf(row, item.targetProfileId ? { targetProfileId: item.targetProfileId } : undefined) : item.targetProfileId && item.targetProfileId !== uploadProfile.id ? item.targetProfileId : null;
+    if (fromAgent && targetProfileId === null && item.choice !== 'SKIP') throw invalid('targetProfileId', 'TARGET_REQUIRED', 'Choose a profile for this row');
     const organization = targetProfileId ? targets.get(targetProfileId) : uploadProfile;
     if (!organization) throw invalid('targetProfileId', 'TARGET_NOT_ALLOWED', 'You do not write expenses in that profile');
     if (item.choice === undefined) {
@@ -844,31 +898,30 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
     }),
     async (c) => {
       assertStatementRole(c);
-      const { organization, user } = sessionAuth(c);
+      const { user } = sessionAuth(c);
       const readId = c.req.valid('param').readId;
       const expected = c.get('expectedVersion');
-      const read = await store.bankStatementReads.get(organization.id, readId);
-      if (!read) throw new ApiError('NOT_FOUND', 'No such statement read');
+      const { read, home, agentOf } = await findRead(c, readId);
       if ((read.status !== 'DONE' && read.status !== 'REVIEW') || !read.result) throw new ApiError('CONFLICT', 'The statement is not open for choices', { reason: 'STATEMENT_NOT_READY' });
       const items = c.req.valid('json').choices;
       if (new Set(items.map((i) => i.rowKey)).size !== items.length) throw invalid('choices', 'ROW_REPEATED', 'A row appears twice in the batch');
-      const rows = new Map<string, { direction: 1 | -1 | null }>([
-        ...read.result.transactions.map((t) => [t.rowKey, { direction: t.amountMinor.startsWith('-') ? (-1 as const) : (1 as const) }] as const),
+      const rows = new Map<string, { direction: 1 | -1 | null; suggestedProfileId?: string | null }>([
+        ...read.result.transactions.map((t) => [t.rowKey, { direction: t.amountMinor.startsWith('-') ? (-1 as const) : (1 as const), suggestedProfileId: t.suggestedProfileId ?? null }] as const),
         ...(read.result.undecided ?? []).map((u) => [u.rowKey, { direction: null }] as const),
       ]);
       const changes: StatementChoiceChange[] = [];
-      const targets = new Map((await targetsOf(c)).targets.map((o) => [o.id, o] as const));
-      for (const item of items) changes.push(await checkedChange(c, item, rows, targets));
+      const targets = new Map((agentOf ? await writableExpenseProfiles(store, user) : (await targetsOf(c)).targets).map((o) => [o.id, o] as const));
+      for (const item of items) changes.push(await checkedChange(c, item, rows, targets, agentOf !== undefined));
       const moved = async (current: BankStatementReadRecord) => {
         if (alreadyStored(changes, await store.bankStatementReads.choices(readId))) return c.json(await present(c, current), 200);
         throw versionMismatch(current.version);
       };
       if (read.version !== expected) return moved(read);
-      const saved = await store.bankStatementReads.saveChoices(organization.id, readId, expected, changes, user.id, c.get('now')());
+      const saved = await store.bankStatementReads.saveChoices(home.id, readId, expected, changes, user.id, c.get('now')(), agentOf);
       if (saved.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such statement read');
       if (saved.kind === 'not_ready') throw new ApiError('CONFLICT', 'The statement is not open for choices', { reason: 'STATEMENT_NOT_READY' });
       if (saved.kind === 'stale') return moved(saved.record);
-      await audit(c, 'bank_statement.choices_saved', readId);
+      await audit(c, 'bank_statement.choices_saved', readId, home);
       return c.json(await present(c, saved.record), 200);
     },
   );
@@ -876,19 +929,22 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
   // ---- MUT-1135: Confirm and Undo ----------------------------------------------------------------------------------
 
   /** Audit rows: who did it and what it made, by id and count; nothing the statement says. */
-  function confirmAudit(c: Context<AppEnv>, readId: string, made: StatementConfirmMade, counts: StatementConfirmCounts | null): AuditEventInput[] {
-    const { organization, user } = sessionAuth(c);
+  function confirmAudit(c: Context<AppEnv>, readId: string, made: StatementConfirmMade, counts: StatementConfirmCounts | null, organization: Pick<Organization, 'id'>, fromAgent: boolean): AuditEventInput[] {
+    const { user } = sessionAuth(c);
+    const captureSource = fromAgent ? MCP_CAPTURE_SOURCE : STATEMENT_CAPTURE_SOURCE;
     const base = { organizationId: organization.id, actorType: 'USER' as const, actorId: user.id, requestId: c.get('requestId') };
     // MUT-1358: an entry's own audit row is in the profile it went to; the Confirm's stays the upload's. Ids and counts only.
     const inProfile = (id: string) => ({ ...base, organizationId: made.profileOf?.[id] ?? organization.id });
     const ref = { confirmId: made.confirmId };
     if (counts) {
+      // MUT-1391: a co-owner of the profile it is stored in may read its log: never which other profiles the rows went to.
+      const { profiles, ...own } = counts;
       return [
-        { ...base, action: 'bank_statement.confirmed', entityType: 'bank_statement_read', entityId: readId, metadata: { ...ref, ...counts, linkedExpenseIds: made.linkedExpenseIds } },
-        ...made.expenseIds.map((id) => ({ ...inProfile(id), action: 'expense.created', entityType: 'expense', entityId: id, metadata: { ...ref, captureSource: 'statement' } })),
+        { ...base, action: 'bank_statement.confirmed', entityType: 'bank_statement_read', entityId: readId, metadata: fromAgent ? { ...ref, source: 'agent' } : { ...ref, ...own, ...(profiles ? { profiles } : {}), linkedExpenseIds: made.linkedExpenseIds } },
+        ...made.expenseIds.map((id) => ({ ...inProfile(id), action: 'expense.created', entityType: 'expense', entityId: id, metadata: { ...ref, captureSource } })),
         // MUT-1831: a To-review receipt approved as a row's expense.
         ...(made.receiptIds ?? []).map((id) => ({ ...inProfile(id), action: 'expense_receipt.filed', entityType: 'expense_receipt', entityId: id, metadata: { ...ref, mode: 'statement' } })),
-        ...made.paymentIds.map((id) => ({ ...inProfile(id), action: 'income.received', entityType: 'payment', entityId: id, metadata: { ...ref, origin: 'CAPTURE', captureSource: 'statement' } })),
+        ...made.paymentIds.map((id) => ({ ...inProfile(id), action: 'income.received', entityType: 'payment', entityId: id, metadata: { ...ref, origin: 'CAPTURE', captureSource } })),
       ];
     }
     return [
@@ -903,13 +959,13 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
    * MUT-1831: the To-review receipts rows link to (as chosen, else as suggested), each read in its row's profile: its date
    * and vendor as read, and its AI category only while it is live there. One that is gone is left out; the store refuses it.
    */
-  async function linkedReceipts(uploadProfileId: string, reading: StatementReading, results: ReadonlyMap<string, RowResult>, choices: ReadonlyMap<string, StatementChoiceRecord>) {
+  async function linkedReceipts(uploadProfileId: string, reading: StatementReading, results: ReadonlyMap<string, RowResult>, choices: ReadonlyMap<string, StatementChoiceRecord>, profileOf?: ReadonlyMap<string, string | null>) {
     const out = new Map<string, LinkedReceipt>();
     for (const row of [...reading.transactions, ...(reading.undecided ?? [])]) {
       const choice = choices.get(row.rowKey);
       const link = choice?.choice ? (choice.choice === 'LINK' ? choice.link : null) : results.get(row.rowKey)?.suggestion.link;
       if (link?.kind !== 'receipt' || out.has(link.id)) continue;
-      const profileId = choice?.targetProfileId ?? uploadProfileId;
+      const profileId = profileOf?.get(row.rowKey) ?? choice?.targetProfileId ?? uploadProfileId;
       const receipt = await store.expenseReceipts.getById(profileId, link.id);
       if (!receipt) continue;
       const read = receipt.suggested;
@@ -921,6 +977,53 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       });
     }
     return out;
+  }
+
+  /** MUT-1391: the receipts that came with an agent's lines and still wait To review, by row, with the profile each is in now. */
+  async function ownReceipts(reading: StatementReading, targets: readonly Organization[]): Promise<Map<string, { id: string; profile: Organization }>> {
+    const out = new Map<string, { id: string; profile: Organization }>();
+    for (const row of reading.transactions) {
+      if (!row.receiptId) continue;
+      for (const profile of targets) {
+        const receipt = await store.expenseReceipts.getById(profile.id, row.receiptId);
+        if (!receipt) continue;
+        if (receipt.status === 'READY' && receipt.filingStatus === 'TO_REVIEW') out.set(row.rowKey, { id: receipt.id, profile });
+        break;
+      }
+    }
+    return out;
+  }
+
+  /**
+   * MUT-1391: a receipt sits in the profile it was uploaded to; one whose line goes to another moves there first (MUT-503's
+   * move, the file copied outside any transaction). If Confirm then refuses, it waits To review where its line is headed.
+   */
+  async function bringReceipts(c: Context<AppEnv>, plan: ConfirmPlan, own: ReadonlyMap<string, { id: string; profile: Organization }>, targets: readonly Organization[]): Promise<void> {
+    const { user } = sessionAuth(c);
+    const from = new Map([...own.values()].map((r) => [r.id, r.profile] as const));
+    for (const entry of plan.entries) {
+      if (entry.kind !== 'expense' || !entry.receipt || !entry.targetProfileId) continue;
+      const profile = from.get(entry.receipt.id);
+      if (!profile || profile.id === entry.targetProfileId || !targets.some((o) => o.id === entry.targetProfileId)) continue;
+      await moveLibraryReceipt(
+        { store, storage: storage(), urlTtlSeconds: STATEMENT_FILE_URL_TTL_SECONDS },
+        { organization: profile, userId: user.id, requestId: c.get('requestId'), now: c.get('now')(), audit: receiptAudit(store, { organizationId: profile.id, userId: user.id, requestId: c.get('requestId') }) },
+        entry.receipt.id,
+        entry.targetProfileId,
+        { billingGate: c.get('billingGate') === true, reportError: c.get('reportError') },
+      );
+    }
+  }
+
+  /** MUT-1391: `claude_review_confirmed`: how many rows reached the books, in how many profiles, and how many the person moved or skipped. */
+  function reviewConfirmed(reading: StatementReading, results: ReadonlyMap<string, RowResult>, choices: ReadonlyMap<string, StatementChoiceRecord>, profileOf: ReadonlyMap<string, string | null>, counts: StatementConfirmCounts): void {
+    const changed = reading.transactions.filter((t) => {
+      const choice = choices.get(t.rowKey);
+      if (!choice || !t.suggestedProfileId) return false;
+      return profileOf.get(t.rowKey) !== t.suggestedProfileId || (choice.choice === 'SKIP' && results.get(t.rowKey)?.suggestion.choice !== 'SKIP');
+    }).length;
+    const profiles = (counts.profiles ?? []).filter((p) => p.addedExpense + p.addedIncome + p.linked > 0).length;
+    options.agentReviews?.events.emit('claude_review_confirmed', { rows: counts.addedExpense + counts.addedIncome + counts.linked, profiles, changed_from_suggestion: changed });
   }
 
   /** The categories and clients the entries name are still this profile's (they may have gone since the choice). */
@@ -940,8 +1043,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
 
   /** A read already confirmed: the same request again (a retry after a 5xx) answers its counts; anything else is 409. */
   async function confirmedAlready(c: Context<AppEnv>, read: BankStatementReadRecord, requestKey: string | null) {
-    const { organization } = sessionAuth(c);
-    const confirm = read.confirmId ? await store.bankStatementReads.confirmOf(organization.id, read.confirmId) : null;
+    const confirm = read.confirmId ? await store.bankStatementReads.confirmOf(read.organizationId, read.confirmId) : null;
     if (confirm && requestKey && confirm.requestKey === requestKey) {
       return c.json({ readId: read.id, confirmId: confirm.id, status: 'CONFIRMED' as const, statementMonth: confirm.statementMonth, counts: confirm.counts }, 200);
     }
@@ -956,7 +1058,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       summary: 'Write a reviewed statement to the books, in one transaction (MUT-1135)',
       description:
         'Every row as chosen (else as suggested): EXPENSE and INCOME rows become entries made from the statement (`captureSource` `statement`), each in its own currency and amount, never converted; ' +
-        'LINK rows mark the chosen expense and attach nothing; SKIP rows write nothing but their row key. Every row’s key is stored hashed, so next month’s statement flags it as a duplicate. ' +
+        'LINK rows mark the chosen expense and attach nothing; SKIP rows write nothing but their row key. An agent’s review (`source` `agent`, MUT-1391) writes each row to its own profile with `captureSource` `mcp` and its receipt attached; 422 TARGET_REQUIRED while a row has no profile, and only the person themself confirms it. Every row’s key is stored hashed, so next month’s statement flags it as a duplicate. ' +
         'A failure anywhere writes nothing. The read, its rows and its file are then kept until you delete them (ADR-510; the file used to go at Confirm), and Undo can still bring the review back. Answers counts only. ' +
         'Needs Idempotency-Key: the same key again answers the same counts and writes nothing. 409 ALREADY_CONFIRMED (another Confirm), STATEMENT_NOT_READY, VERSION_MISMATCH (a choice was saved meanwhile), PERIOD_CLOSED (an expense or income row is dated in a closed month, MUT-1200, MUT-1452: nothing is written; links and skips are never locked); ' +
         '422 with a `reason` when a row can’t be written as chosen. Entries made here count against no plan cap (the read was counted at upload). ' +
@@ -968,17 +1070,17 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
     }),
     async (c) => {
       assertStatementRole(c);
-      const { organization, user } = sessionAuth(c);
+      const { user } = sessionAuth(c);
       const readId = c.req.valid('param').readId;
       const requestKey = confirmRequestKey(c);
       // One more pass when a choice is saved between working out the entries and taking the read's lock.
       for (let attempt = 0; ; attempt += 1) {
-        const read = await store.bankStatementReads.get(organization.id, readId);
-        if (!read) throw new ApiError('NOT_FOUND', 'No such statement read');
+        // `organization` is the upload's profile; for an agent's review (MUT-1391) the one it is stored in, and every row names its own.
+        const { read, home: organization, agentOf } = await findRead(c, readId);
         if (read.status === 'CONFIRMED') return confirmedAlready(c, read, requestKey);
         if ((read.status !== 'DONE' && read.status !== 'REVIEW') || !read.result) throw new ApiError('CONFLICT', 'The statement is not ready to confirm', { reason: 'STATEMENT_NOT_READY' });
         const reading = read.result;
-        const { results, choices, invalidTargets, targets } = await decisions(c, read, reading);
+        const { results, choices, invalidTargets, targets, profileOf } = await decisions(c, read, reading);
         // MUT-1358: a profile chosen for a row that the person may no longer write expenses in refuses the whole Confirm.
         if (invalidTargets.length > 0) throw invalid('targetProfileId', 'TARGET_NOT_ALLOWED', 'You do not write expenses in a profile chosen for a row');
         // MUT-1472: the account the statement is from: linked, else a live account of its kind with its last 4 digits.
@@ -991,19 +1093,23 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
             otherProfiles.map(async (profileId) => [profileId, { kind: accountKind, id: accountKind && reading.accountTail ? ((await store.paymentAccounts.findByTail(profileId, accountKind, reading.accountTail))?.id ?? null) : null }] as const),
           ),
         );
+        const own = agentOf ? await ownReceipts(reading, targets) : null;
         const planned = planConfirm(reading, results, choices, {
           malafat: malafatBlocksMoney(organization), requestId: c.get('requestId'), account: { kind: accountKind, id: accountId },
           profileId: organization.id, accounts, malafatProfiles: new Set(targets.filter(malafatBlocksMoney).map((o) => o.id)),
-          receipts: await linkedReceipts(organization.id, reading, results, choices),
+          receipts: await linkedReceipts(organization.id, reading, results, choices, profileOf),
+          ...(profileOf ? { profileOf } : {}),
+          ...(own ? { ownReceipts: new Map([...own].map(([rowKey, r]) => [rowKey, r.id])) } : {}),
         });
         if (planned.kind === 'refused') throw invalid('choices', planned.refusal.reason, 'A row can’t be written as chosen');
         const { plan } = planned;
         await assertStillOurs(c, plan.refs);
+        if (own) await bringReceipts(c, plan, own, targets);
         const now = c.get('now')();
         const statementMonth = statementMonthOf(reading) ?? usageMonthOf(now);
         const result = await store.bankStatementReads.confirm({
           organizationId: organization.id, readId, expectedVersion: read.version, confirmId: randomUUID(), statementMonth, requestKey, userId: user.id, at: now,
-          entries: plan.entries, counts: plan.counts, paymentAccountId: accountId, audit: (made) => confirmAudit(c, readId, made, plan.counts),
+          entries: plan.entries, counts: plan.counts, paymentAccountId: accountId, audit: (made) => confirmAudit(c, readId, made, plan.counts, organization, agentOf !== undefined), ...(agentOf ? { agentOf } : {}),
         });
         if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such statement read');
         if (result.kind === 'already_confirmed') return confirmedAlready(c, result.record, requestKey);
@@ -1013,6 +1119,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
           if (attempt === 0) continue;
           throw versionMismatch(result.record.version);
         }
+        if (agentOf && profileOf) reviewConfirmed(reading, results, choices, profileOf, plan.counts);
         return c.json({ readId, confirmId: result.confirm.id, status: 'CONFIRMED' as const, statementMonth: result.confirm.statementMonth, counts: result.confirm.counts }, 200);
       }
     },
@@ -1035,12 +1142,13 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
     }),
     async (c) => {
       assertStatementRole(c);
-      const { organization } = sessionAuth(c);
       const readId = c.req.valid('param').readId;
-      const result = await store.bankStatementReads.undoConfirm({ organizationId: organization.id, readId, at: c.get('now')(), audit: (made) => confirmAudit(c, readId, made, null) });
+      const { home, agentOf } = await findRead(c, readId);
+      const result = await store.bankStatementReads.undoConfirm({ organizationId: home.id, readId, at: c.get('now')(), audit: (made) => confirmAudit(c, readId, made, null, home, agentOf !== undefined), ...(agentOf ? { agentOf } : {}) });
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such statement read');
       if (result.kind === 'not_confirmed') throw new ApiError('CONFLICT', 'This statement is not confirmed', { reason: 'STATEMENT_NOT_CONFIRMED' });
       if (result.kind === 'too_late') throw new ApiError('CONFLICT', 'An entry from this statement was changed since', { reason: 'UNDO_TOO_LATE' });
+      if (agentOf) options.agentReviews?.events.emit('claude_review_undone', {});
       return c.json(await present(c, result.record), 200);
     },
   );
@@ -1130,16 +1238,16 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       responses: { 204: { description: 'Deleted' }, ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization } = sessionAuth(c);
       const readId = c.req.valid('param').readId;
-      const removed = await store.bankStatementReads.remove(organization.id, readId);
+      const { home, agentOf } = await findRead(c, readId);
+      const removed = await store.bankStatementReads.remove(home.id, readId, agentOf);
       if (!removed) throw new ApiError('NOT_FOUND', 'No such statement read');
       if (removed.storageKey) {
         const files = storage();
         await files.remove(removed.storageKey);
         await files.remove(statementThumbnailKey(removed.storageKey)).catch(() => undefined);
       }
-      await audit(c, 'bank_statement.deleted', readId);
+      await audit(c, 'bank_statement.deleted', readId, home);
       return c.body(null, 204);
     },
   );
@@ -1165,7 +1273,12 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
     }),
     async (c) => {
       const raw = (await c.req.text()).trim();
-      if (raw === '') return c.json({ status: 'swept' as const, ...(await options.reader.sweep()) }, 200);
+      if (raw === '') {
+        const swept = await options.reader.sweep();
+        // MUT-1391: the sweep's five minutes also carry the one push of an agent's review nobody opened. Never fails the sweep.
+        await options.agentReviews?.push.run(c.get('now')());
+        return c.json({ status: 'swept' as const, ...swept }, 200);
+      }
       let parsed: unknown;
       try {
         parsed = JSON.parse(raw);

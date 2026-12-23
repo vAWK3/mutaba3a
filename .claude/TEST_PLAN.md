@@ -7234,3 +7234,8 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 
 ## MUT-2413 Tax Authority connect from the phone (2026-12-23)
 - `routes-tax-authority.test.ts` (each outcome's address, `returnTo` and unknown client refused, late state, unchanged without `client`), `-attack` (forged app state), `-plan` (`PLAN_LIMIT`, `plan`), `service.test.ts` (the flag is signed). The stub is recorded by MUT-2346's phone flow.
+## MUT-1391 (2026-12-23): Claude sends a statement for review (epic MUT-432, ADR-746)
+- Through the real /mcp and routes (`server/src/__tests__/mcp-agent-reviews.test.ts`): suggestions, look-alikes in another profile, credits; replay, same lines in any order; 500 and 501; the flag off; a printed total per currency; a co-owner's 404 on every route; To review and counts in each touched profile; TARGET_REQUIRED, Confirm across profiles, Undo; a closed month in one of three; a receipt that moves with its line; expiry; the push (15 minutes, once, opened, quiet hours, cap, reminders off).
+- Store contract (`store-contract-agent-reviews.ts`), memory and Postgres: invisible to every profile-scoped method, one per sender and set of lines, Confirm and Undo, the push's claim.
+- Portal (`ClaudeReview.test.tsx`): the row, the link, To decide and Confirm, the summary, Home's line, events.
+- Release-QA, written, not run: `portal.review.from-claude-rows`, `from-claude-closed-month`, `from-claude-gone`; `portal-selfservice.mcp.send-for-review` (needs `QA_AGENT_REVIEWS=true`).

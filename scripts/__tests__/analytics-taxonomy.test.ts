@@ -496,6 +496,9 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.245.0': 'bcc56decb6147e2385a12caf5c18b7a11e7d31ca9bfc6596fd8e57fd2c9fef97',
   // MUT-1456 (epic MUT-1462, ADR-475): project_created (has_buyer: `customer` and `client` are banned tokens), project_entry_added (source, count), project_suggestion_tapped (phone). The phone's fixture must carry the same bytes.
   '2.246.0': '4dfd90b7f0195286278ebdf5d7c951f2b3ad4b8baeb66a563ca66505f12a977d',
+  // MUT-1391 (epic MUT-432, ADR-746): claude_review_opened (portal, ios, android); home_review_group_opened.group gains claude; moment_shown and moment_answered list push_claude_review (catalog 1.16.0);
+  // `serverEvents` documents claude_review_confirmed (rows, profiles, changed_from_suggestion), claude_review_undone and claude_review_expired. The phone's fixture must carry the same bytes (MUT-1393). 2.242.0 is MUT-1456's.
+  '2.247.0': '08625e1496605e0bffe75a0e972bc2346899960f756675b11305e069703a3e47',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -752,6 +755,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       review_item_opened: ['portal', 'ios', 'android'],
       review_also_in_opened: ['portal', 'ios', 'android'],
       agent_expense_reviewed: ['portal', 'ios', 'android'],
+      claude_review_opened: ['portal', 'ios', 'android'],
       review_item_confirmed: ['portal', 'ios', 'android'],
       review_item_rerouted: ['portal', 'ios', 'android'],
       review_item_dismissed: ['portal', 'ios', 'android'],

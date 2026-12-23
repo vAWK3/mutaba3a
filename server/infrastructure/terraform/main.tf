@@ -1110,6 +1110,14 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
+        # MUT-1391 (epic MUT-432): what a person's own Claude sends for review; off = no send_for_review or list_reviews tool.
+        dynamic "env" {
+          for_each = var.agent_reviews ? { AGENT_REVIEWS = "true" } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
         # MUT-1422: R10's start day; unset = the rule is off.
         dynamic "env" {
           for_each = var.books_check && var.books_check_paid_with_since != null ? { BOOKS_CHECK_PAID_WITH_SINCE = var.books_check_paid_with_since } : {}
