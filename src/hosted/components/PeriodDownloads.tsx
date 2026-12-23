@@ -3,6 +3,8 @@ import { useLanguage } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
 import { Button } from '../../components/ui/Button';
 import type { PeriodDownloadTicket, ProfileDownloadType } from '../api/client';
+import type { DocumentsZipDriver } from '../data/documentsZipJob';
+import { DocumentsJobStatus } from './DocumentsJobStatus';
 import { AS_OF_REFRESH_MS, aboutSize, downloadProblem, notePressed, submitDownload, takeRefusedDownload, type DownloadProblem, type Mint } from '../data/periodDownload';
 
 /**
@@ -15,6 +17,9 @@ import { AS_OF_REFRESH_MS, aboutSize, downloadProblem, notePressed, submitDownlo
  * Used by the client book (a profile mint) and a share link's page (the link's mint).
  * MUT-578: a post the stream refused comes back to this page with `#download-error=…`; the panel opens with that problem
  * in the slot of the file that was pressed (the report when unknown), as the alert it already uses for a refused mint.
+ * MUT-1173 (Basel, 2026-12-23: replace): the second file is the Documents zip (receipts and issued documents), not the
+ * receipts-only zip. Given a `documentsJob` (a client book; a share link has none and always streams), a period the ticket
+ * says is too large to stream (`background: true`) is prepared by the job and the row shows where it stands.
  * MUT-1323: a client book also offers the detailed VAT report (PCN874) of the client's latest ended VAT period, as a
  * third row named with its own months (`vatDetailed`); a share link never has it.
  */
@@ -30,7 +35,7 @@ function isStale(window: { openedAt: number }): boolean {
 }
 
 type Slot = { kind: 'loading' } | { kind: 'ready'; ticket: PeriodDownloadTicket; mintedAt: number; spent: boolean } | { kind: 'problem'; problem: DownloadProblem };
-const PERIOD_TYPES = ['report', 'receipts'] as const;
+const PERIOD_TYPES = ['report', 'documents'] as const;
 
 /** MUT-1323: the detailed VAT report's row: its period in words, and its own mint (the period's months, not the panel's). */
 export interface VatDetailedDownload {
@@ -42,14 +47,17 @@ interface PeriodDownloadsProps {
   mint: Mint;
   viewerToken?: string;
   vatDetailed?: VatDetailedDownload | null;
+  /** MUT-1173: the Documents zip's job for this period (a client book); absent on a share link's page, which streams only. */
+  documentsJob?: DocumentsZipDriver;
   /** Called once a file's form went to the stream (the period_downloaded count). */
   onDownloaded: (type: ProfileDownloadType) => void;
 }
 
-const loadingSlots = (): Record<ProfileDownloadType, Slot> => ({ report: { kind: 'loading' }, receipts: { kind: 'loading' }, 'vat-detailed': { kind: 'loading' } });
+const loadingSlots = (): Record<ProfileDownloadType, Slot> => ({ report: { kind: 'loading' }, receipts: { kind: 'loading' }, documents: { kind: 'loading' }, 'vat-detailed': { kind: 'loading' } });
 
-export function PeriodDownloads({ mint, viewerToken, vatDetailed, onDownloaded }: PeriodDownloadsProps) {
+export function PeriodDownloads({ mint, viewerToken, vatDetailed, documentsJob, onDownloaded }: PeriodDownloadsProps) {
   const { t } = useLanguage();
+  const [jobBusy, setJobBusy] = useState(false);
   const types: readonly ProfileDownloadType[] = vatDetailed ? [...PERIOD_TYPES, 'vat-detailed'] : PERIOD_TYPES;
   // MUT-578: read once on the first render (the address is stripped as it is read), so the panel opens already showing it.
   const [refusal] = useState(() => takeRefusedDownload(types, 'report'));
@@ -105,10 +113,43 @@ export function PeriodDownloads({ mint, viewerToken, vatDetailed, onDownloaded }
     }
     const fresh = await mintInto(type, asOf);
     if (!fresh) return;
+    if (type === 'documents' && fresh.background === true && documentsJob) {
+      // Too large to stream: the job prepares it; the row shows where it stands.
+      try {
+        await documentsJob.start({ receipts: fresh.estimate.receipts, issued: fresh.estimate.issued, receiptBytes: fresh.estimate.receiptBytes });
+      } catch (error) {
+        setSlots((current) => ({ ...current, [type]: { kind: 'problem', problem: downloadProblem(error) } }));
+      }
+      return;
+    }
     notePressed(type);
     submitDownload(fresh.ticket, viewerToken);
     setSlots((current) => ({ ...current, [type]: { kind: 'ready', ticket: fresh, mintedAt: Date.now(), spent: true } }));
     onDownloaded(type);
+  }
+
+  /** Ready: a fresh link is asked for on the press, then the browser saves it. */
+  async function downloadJob() {
+    if (!documentsJob || jobBusy) return;
+    setJobBusy(true);
+    try {
+      if (await documentsJob.download()) onDownloaded('documents');
+    } catch (error) {
+      setSlots((current) => ({ ...current, documents: { kind: 'problem', problem: downloadProblem(error) } }));
+    } finally {
+      setJobBusy(false);
+    }
+  }
+  async function retryJob() {
+    if (!documentsJob || jobBusy) return;
+    setJobBusy(true);
+    try {
+      await documentsJob.start();
+    } catch (error) {
+      setSlots((current) => ({ ...current, documents: { kind: 'problem', problem: downloadProblem(error) } }));
+    } finally {
+      setJobBusy(false);
+    }
   }
 
   if (!open) {
@@ -123,7 +164,7 @@ export function PeriodDownloads({ mint, viewerToken, vatDetailed, onDownloaded }
   return (
     <section className="hp-downloads hp-downloads-open" aria-label={t('hosted.clientBooks.download.label')}>
       {types.map((type) => (
-        <DownloadRow key={type} type={type} slot={slots[type]} vatLabel={vatDetailed?.label} onDownload={() => void download(type)} />
+        <DownloadRow key={type} type={type} slot={slots[type]} vatLabel={vatDetailed?.label} onDownload={() => void download(type)} job={type === 'documents' ? documentsJob : undefined} jobBusy={jobBusy} onJobDownload={() => void downloadJob()} onJobRetry={() => void retryJob()} />
       ))}
     </section>
   );
@@ -132,13 +173,30 @@ export function PeriodDownloads({ mint, viewerToken, vatDetailed, onDownloaded }
 const ROW_LABELS: Record<ProfileDownloadType, string> = {
   report: 'hosted.clientBooks.download.report',
   receipts: 'hosted.clientBooks.download.receipts',
+  documents: 'hosted.clientBooks.download.documents',
   'vat-detailed': 'hosted.clientBooks.download.vatDetailed',
 };
 
-function DownloadRow({ type, slot, vatLabel, onDownload }: { type: ProfileDownloadType; slot: Slot; vatLabel: string | undefined; onDownload: () => void }) {
+interface DownloadRowProps {
+  type: ProfileDownloadType;
+  slot: Slot;
+  vatLabel: string | undefined;
+  onDownload: () => void;
+  job?: DocumentsZipDriver | undefined;
+  jobBusy?: boolean;
+  onJobDownload?: () => void;
+  onJobRetry?: () => void;
+}
+
+function DownloadRow({ type, slot, vatLabel, onDownload, job, jobBusy, onJobDownload, onJobRetry }: DownloadRowProps) {
   const { t, language } = useLanguage();
   const tp = useTp();
   const label = t(ROW_LABELS[type]);
+  /** What a Documents zip holds, or the one line saying it holds nothing. */
+  const documentsDetail = (held: { receipts: number; issued: number; receiptBytes: number }) =>
+    held.receipts + held.issued === 0
+      ? t('hosted.clientBooks.download.noDocuments')
+      : [tp('hosted.clientBooks.table.receipts', held.receipts), tp('hosted.clientBooks.download.issued', held.issued), t('hosted.clientBooks.download.about', { size: aboutSize(held.receiptBytes, language) })].join(' · ');
   const estimate = slot.kind === 'ready' ? slot.ticket.estimate : null;
   const excluded = slot.kind === 'ready' ? (slot.ticket.vatDetailed?.excluded ?? 0) : 0;
   const detail = !estimate
@@ -147,18 +205,25 @@ function DownloadRow({ type, slot, vatLabel, onDownload }: { type: ProfileDownlo
       ? [vatLabel, excluded > 0 ? tp('hosted.clientBooks.download.vatExcluded', excluded) : null].filter(Boolean).join(' · ')
       : type === 'report'
       ? tp('hosted.clientBooks.download.entries', estimate.expenses + estimate.income)
-      : estimate.receipts === 0
-        ? t('hosted.clientBooks.download.noReceipts')
-        : `${tp('hosted.clientBooks.table.receipts', estimate.receipts)} · ${t('hosted.clientBooks.download.about', { size: aboutSize(estimate.receiptBytes, language) })}`;
-  const off = slot.kind !== 'ready' || (type === 'receipts' && estimate?.receipts === 0);
+      : type === 'documents'
+        ? documentsDetail(estimate)
+        : estimate.receipts === 0
+          ? t('hosted.clientBooks.download.noReceipts')
+          : `${tp('hosted.clientBooks.table.receipts', estimate.receipts)} · ${t('hosted.clientBooks.download.about', { size: aboutSize(estimate.receiptBytes, language) })}`;
+  const off = slot.kind !== 'ready' || (type === 'receipts' && estimate?.receipts === 0) || (type === 'documents' && estimate !== null && estimate.receipts + estimate.issued === 0);
+  const jobShown = job !== undefined && job.view.phase !== 'idle';
   return (
     <div className="hp-download-row">
       <Button variant="primary" size="sm" onClick={onDownload} disabled={off} aria-describedby={`dl-${type}`}>
         {label}
       </Button>
-      <span className={slot.kind === 'problem' ? 'hp-field-error' : 'hp-field-hint'} id={`dl-${type}`} role={slot.kind === 'problem' ? 'alert' : undefined}>
-        {slot.kind === 'loading' ? t('hosted.clientBooks.table.loading') : slot.kind === 'problem' ? <ProblemText problem={slot.problem} /> : detail}
-      </span>
+      {jobShown && job ? (
+        <DocumentsJobStatus view={job.view} estimate={job.view.phase === 'ready' && job.view.estimate ? documentsDetail(job.view.estimate) : null} onDownload={() => onJobDownload?.()} onRetry={() => onJobRetry?.()} busy={jobBusy === true} />
+      ) : (
+        <span className={slot.kind === 'problem' ? 'hp-field-error' : 'hp-field-hint'} id={`dl-${type}`} role={slot.kind === 'problem' ? 'alert' : undefined}>
+          {slot.kind === 'loading' ? t('hosted.clientBooks.table.loading') : slot.kind === 'problem' ? <ProblemText problem={slot.problem} /> : detail}
+        </span>
+      )}
     </div>
   );
 }

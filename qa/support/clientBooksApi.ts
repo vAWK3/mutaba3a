@@ -217,8 +217,11 @@ export interface ClientBooksOptions {
   trialPolicy?: { phase: 'pilot' | 'after'; maxDays: number };
   /** MUT-565: the person already reads the three free client books (/v1/me carries `clientBooks`, billing is configured). */
   freeBooksUsed?: boolean;
-  /** MUT-314: the receipts zip ticket answers too large. */
+  /** MUT-314: the Documents zip ticket answers too large. */
   zipTooLarge?: boolean;
+  /** MUT-1173: the Documents zip ticket says `background: true`; the job answers preparing with numbers, then ready (set `documentsJobPolls` to ask for more preparing answers first). */
+  documentsBackground?: boolean;
+  documentsJobPolls?: number;
   /** MUT-578: the stream refuses every form post as the server does (303 to its returnTo with #download-error=UNAVAILABLE). */
   refuseStream?: boolean;
   /**
@@ -305,10 +308,12 @@ export class ClientBooksApi {
     };
   }
 
+  private jobReads = 0;
+
   private ticket(type: string) {
     // MUT-1323: the detailed VAT report's ticket says what the file holds.
     if (type === 'vat-detailed') return json({ type, ticket: `${type}-ticket-${this.log.length}`, expiresAt: new Date(Date.now() + 120_000).toISOString(), filename: 'PCN874-514713288-202610.txt', estimate: { expenses: 2, income: 0, receipts: 0, receiptBytes: 0, issued: 3 }, vatDetailed: { period: '2026-M10', sales: 3, inputs: 2, excluded: 1 } });
-    return json({ type, ticket: `${type}-ticket-${this.log.length}`, expiresAt: new Date(Date.now() + 120_000).toISOString(), filename: type === 'report' ? 'period.xlsx' : 'receipts.zip', estimate: { expenses: 9, income: 3, receipts: 11, receiptBytes: 4 * 1024 * 1024 }, issued: 0 });
+    return json({ type, ticket: `${type}-ticket-${this.log.length}`, expiresAt: new Date(Date.now() + 120_000).toISOString(), filename: type === 'report' ? 'period.xlsx' : 'documents.zip', estimate: { expenses: 9, income: 3, receipts: 11, receiptBytes: 4 * 1024 * 1024, issued: 0 }, ...(type === 'documents' && this.options.documentsBackground ? { background: true } : {}) });
   }
 
   /** GET /v1/clients: the book with its activity, contact, last filed period and the counts since it. */
@@ -339,6 +344,8 @@ export class ClientBooksApi {
 
   async open(page: Page, path: string, language: 'en' | 'ar' | 'he' = 'en') {
     await page.context().route(`${STORAGE}/**`, (route) => route.fulfill({ status: 200, headers: { 'Content-Type': 'image/png', 'Access-Control-Allow-Origin': '*' }, body: PNG_1PX }));
+    // MUT-1173: the ready Documents zip's signed link saves a file (registered after the generic one, so it wins).
+    await page.context().route(`${STORAGE}/documents/**`, (route) => route.fulfill({ status: 200, headers: { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="documents.zip"', 'Access-Control-Allow-Origin': '*' }, body: 'PK qa' }));
     return openSignedInPortal(page, { profiles: this.profiles(), language, path, mode: this.signedIn ? 'remote' : null, handle: (route, request, url) => this.handle(route, request, url, language) });
   }
 
@@ -625,9 +632,19 @@ export class ClientBooksApi {
     if (key === 'GET /v1/summaries/activity') {
       return json({ from: url.searchParams.get('from'), to: url.searchParams.get('to'), bucket: 'month', asOf: thisMonthDay(28), dataSince: null, earlierData: false, buckets: [], currencies: [{ currency: 'ILS', spent: '350.00', received: '3200.00', byCategory: [], byCustomer: [] }, { currency: 'USD', spent: '20.00', received: '0.00', byCategory: [], byCustomer: [] }], history: [], daysToPaid: { overall: null, byCustomer: [], samples: [] } });
     }
+    // MUT-1173: the Documents zip's job: preparing with the issued documents done so far, then ready with a link.
+    if (key === 'POST /v1/period-downloads/documents-job') {
+      this.jobReads = 0;
+      return json({ status: 'preparing' });
+    }
+    if (key === 'GET /v1/period-downloads/documents-job') {
+      this.jobReads += 1;
+      if (this.jobReads <= (this.options.documentsJobPolls ?? 1)) return json({ status: 'preparing', progress: { done: 120 * this.jobReads, total: 480 } });
+      return json({ status: 'ready', file: { url: `${STORAGE}/documents/period.zip`, expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(), filename: 'documents.zip' } });
+    }
     if (key === 'GET /v1/period-downloads/ticket') {
       const type = url.searchParams.get('type')!;
-      if (type === 'receipts' && this.options.zipTooLarge) return error(422, 'VALIDATION_FAILED', { reason: 'PERIOD_TOO_LARGE', type, limit: 1, estimate: 2 });
+      if (type === 'documents' && this.options.zipTooLarge) return error(422, 'VALIDATION_FAILED', { reason: 'PERIOD_TOO_LARGE', type, limit: 1, estimate: 2 });
       return this.ticket(type);
     }
     if (key === 'GET /v1/expense-categories') return json({ items: [{ id: 'c0000001-0000-4000-8000-000000000000', name: 'Rent' }] });

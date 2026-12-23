@@ -194,7 +194,7 @@ describe('the open link', () => {
       routes({
         'POST /v1/share-links/download-ticket': (request) => {
           const type = (request.body as { type: string }).type;
-          return ok({ type, ticket: `${type}-t`, expiresAt: '2099-01-01T00:00:00.000Z', filename: 'f', estimate: { expenses: 9, income: 3, receipts: 2, receiptBytes: 300 * 1024 }, issued: 0 });
+          return ok({ type, ticket: `${type}-t`, expiresAt: '2099-01-01T00:00:00.000Z', filename: 'f', estimate: { expenses: 9, income: 3, receipts: 2, receiptBytes: 300 * 1024, issued: 0 } });
         },
       }),
     );
@@ -202,9 +202,9 @@ describe('the open link', () => {
     await typePin(user, '4821');
     await user.click(screen.getByRole('button', { name: 'Open' }));
     await user.click(await screen.findByRole('button', { name: 'Download' }));
-    expect(await screen.findByText('2 receipts · about 300 KB')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Receipts (zip)' }));
-    expect(sent).toEqual([{ ticket: 'receipts-t', viewerToken: VIEWER, returnTo: '/' }]);
+    expect(await screen.findByText('2 receipts · 0 issued documents · about 300 KB')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Documents (zip)' }));
+    expect(sent).toEqual([{ ticket: 'documents-t', viewerToken: VIEWER, returnTo: '/' }]);
     const mints = api.calls.filter((c) => c.url.pathname === '/v1/share-links/download-ticket').map((c) => c.body as { viewerToken: string; asOf: string });
     // Both files on opening, and a fresh ticket for the press (never an old one posted); one asOf throughout
     expect(mints).toHaveLength(3);
@@ -223,7 +223,7 @@ describe('a download the stream refused (MUT-578)', () => {
   const ticketRoutes = {
     'POST /v1/share-links/download-ticket': (request: { body: unknown }) => {
       const type = (request.body as { type: string }).type;
-      return ok({ type, ticket: `${type}-t`, expiresAt: '2099-01-01T00:00:00.000Z', filename: 'f', estimate: { expenses: 9, income: 3, receipts: 2, receiptBytes: 300 * 1024 }, issued: 0 });
+      return ok({ type, ticket: `${type}-t`, expiresAt: '2099-01-01T00:00:00.000Z', filename: 'f', estimate: { expenses: 9, income: 3, receipts: 2, receiptBytes: 300 * 1024, issued: 0 } });
     },
   };
 
@@ -234,7 +234,7 @@ describe('a download the stream refused (MUT-578)', () => {
     await user.click(screen.getByRole('button', { name: 'Open' }));
     await screen.findByRole('button', { name: 'Download' });
     expect(sessionStorage.getItem('mtb3a-share-link')).toBe(TOKEN);
-    notePressed('receipts');
+    notePressed('documents');
     // The browser comes back from the refused post: a new page load with the fragment
     renderPortalFresh(`/share#download-error=UNAVAILABLE`);
     expect(await screen.findByRole('alert')).toHaveTextContent("Downloads aren't available right now.");

@@ -406,7 +406,7 @@ export type PublicPageEvent =
   // MUT-2214 (contract 2.204.0): a quote's public page opened (the state it showed), and Accept pressed with a name long enough. Never the name, the quote or an amount.
   | { event: 'quote_page_viewed'; properties: { state: 'open' | 'accepted' | 'expired' | 'closed' } }
   | { event: 'quote_accept_clicked'; properties: Record<string, never> }
-  | { event: 'period_downloaded'; properties: { place: 'link_page'; file: 'report' | 'receipts'; months?: number } }
+  | { event: 'period_downloaded'; properties: { place: 'link_page'; file: 'report' | 'receipts' | 'documents'; months?: number } }
   // MUT-565 (contract 2.8.0): the accept-invite page's 4th-client card, and the Accountant plan's Checkout started from it
   | { event: 'accountant_plan_offer_shown'; properties: { place: 'invite' } }
   | { event: 'billing_checkout_started'; properties: { plan: 'accountant'; interval: 'month'; currency: 'ILS' | 'USD' } }

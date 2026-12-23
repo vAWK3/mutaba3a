@@ -2824,6 +2824,20 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 @media (prefers-reduced-motion: reduce) {
   .hp-statement-making-bar i { animation: none; inset-inline-start: 0; }
 }
+/* MUT-1173 (moments P4/P5): the Documents zip row reuses the statement-making bar. Before the first batch the stripe
+   travels (it shows only after 400 ms, so a job that is ready or numbered sooner never flashes it); from the first batch
+   it is a fill from inline-start at done/total, tabular digits, width eased (350 ms spring), never backward (the hook
+   keeps the maximum). Ready turns in with a 150 ms fade only when it was Preparing a moment ago. Reduced motion: the
+   stripe is hidden (the static words stay) and the fill jumps. */
+.hp-documents-job { margin: var(--space-2) 0 0; }
+.hp-documents-job-count { font-variant-numeric: tabular-nums; }
+.hp-documents-job-indeterminate { animation: hp-making-in var(--duration-fade) linear 400ms both; }
+.hp-statement-making-bar--fill i { inset-inline-start: 0; animation: none; inline-size: 0; transition: inline-size var(--duration-toggle) var(--ease-spring); }
+.hp-documents-job-turned .hp-statement-making-line { animation: hp-making-in var(--duration-fade) linear both; }
+@media (prefers-reduced-motion: reduce) {
+  .hp-documents-job-indeterminate { display: none; }
+  .hp-statement-making-bar--fill i { transition: none; }
+}
 .hp-statement-link { border-top: 1px solid var(--border); margin-top: var(--space-4); padding-top: var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); }
 .hp-statement-link-title { margin: 0; font-size: var(--text-body); font-weight: var(--weight-semibold); }
 .hp-statement-link-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }

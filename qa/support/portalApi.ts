@@ -725,6 +725,8 @@ export interface FakeApiSeed {
   shareLinks?: Record<string, StubShareLink[]>;
   /** MUT-561 + MUT-314: period downloads on (the ticket and the stream answer); absent = off, every call 404. */
   periodDownloads?: boolean;
+  /** MUT-1173: the Documents zip ticket says `background: true`; the job answers preparing with numbers for `documentsJobPolls` reads (default 2), then ready. */
+  documentsBackground?: { polls?: number };
   /** MUT-1323: period status names this latest ended VAT period for the detailed VAT report (PCN874); the ticket mints `vat-detailed` for its months. */
   vatDetailed?: { key: string; from: string; to: string };
   /** MUT-1585: issued documents already on a profile's Documents list (by profile id), newest first, as the server would hold them. */
@@ -1433,6 +1435,8 @@ export class FakeApi {
   readonly shareLinks: Map<string, StubShareLink[]> | null;
   /** MUT-561 + MUT-314: period downloads on or off. */
   readonly periodDownloads: boolean;
+  readonly documentsBackground: { polls: number } | null;
+  private documentsJobReads = 0;
   /** MUT-1323: the VAT period the detailed VAT report is offered for; null = not offered. */
   readonly vatDetailed: { key: string; from: string; to: string } | null;
   /** MUT-646: per profile; null = issuing off. */
@@ -1666,6 +1670,7 @@ export class FakeApi {
     this.accountantAccess = seed.accountantAccess ?? true;
     this.accountants = seed.accountants ? new Map(Object.entries(seed.accountants).map(([id, grants]) => [id, [...grants]])) : null;
     this.periodDownloads = seed.periodDownloads ?? false;
+    this.documentsBackground = seed.documentsBackground ? { polls: seed.documentsBackground.polls ?? 2 } : null;
     this.vatDetailed = seed.vatDetailed ?? null;
     this.issuing = seed.invoicing ? new Map() : null;
     this.issuedSeeds = seed.issuedDocs ?? {};
@@ -4250,6 +4255,16 @@ export class FakeApi {
       if (zipTicket.startsWith('qa-zip-')) return this.zipStreamAnswer(zipTicket);
     }
     if (!this.periodDownloads) return notFound();
+    // MUT-1173: the Documents zip prepared in the background: preparing with the issued documents done so far, then ready with a signed link.
+    if (e.method === 'POST' && id === 'documents-job') {
+      this.documentsJobReads = 0;
+      return json({ status: 'preparing' });
+    }
+    if (e.method === 'GET' && id === 'documents-job') {
+      this.documentsJobReads += 1;
+      if (this.documentsJobReads <= (this.documentsBackground?.polls ?? 2)) return json({ status: 'preparing', progress: { done: 120 * this.documentsJobReads, total: 480 } });
+      return json({ status: 'ready', file: { url: `${STORAGE}/documents/period.zip`, expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(), filename: 'mtb3a-documents.zip' } });
+    }
     if (e.method === 'GET' && id === 'ticket') {
       const type = q('type');
       if (type === 'vat-detailed' && this.vatDetailed && q('from') === this.vatDetailed.from && q('to') === this.vatDetailed.to) {
@@ -4257,10 +4272,10 @@ export class FakeApi {
         const month = this.vatDetailed.from.replace('-', '');
         return json({ type, ticket: `qa-ticket-vat-detailed-${month}`, expiresAt: new Date(Date.now() + 120_000).toISOString(), filename: `PCN874-${vatId}-${month}.txt`, estimate: { expenses: 2, income: 0, receipts: 0, receiptBytes: 0, issued: 3 }, vatDetailed: { period: this.vatDetailed.key, sales: 3, inputs: 2, excluded: 1 } });
       }
-      if (type !== 'report' && type !== 'receipts') return json({ error: { code: 'VALIDATION_FAILED', message: 'type', details: [{ path: ['type'] }] } }, 422);
+      if (type !== 'report' && type !== 'receipts' && type !== 'documents') return json({ error: { code: 'VALIDATION_FAILED', message: 'type', details: [{ path: ['type'] }] } }, 422);
       const ticket = `qa-ticket-${type}-${q('from')}-${q('to')}`;
-      const filename = type === 'report' ? `mtb3a-${q('from')}-${q('to')}.xlsx` : `mtb3a-receipts-${q('from')}-${q('to')}.zip`;
-      return json({ type, ticket, expiresAt: new Date(Date.now() + 120_000).toISOString(), filename, estimate: { expenses: 84, income: 12, receipts: 29, receiptBytes: 12_900_000 }, issued: 0 });
+      const filename = type === 'report' ? `mtb3a-${q('from')}-${q('to')}.xlsx` : `mtb3a-${type}-${q('from')}-${q('to')}.zip`;
+      return json({ type, ticket, expiresAt: new Date(Date.now() + 120_000).toISOString(), filename, estimate: { expenses: 84, income: 12, receipts: 29, receiptBytes: 12_900_000, issued: 0 }, ...(type === 'documents' && this.documentsBackground ? { background: true } : {}) });
     }
     if (e.method === 'POST' && id === 'stream') {
       const ticket = new URLSearchParams(String(e.body ?? '')).get('ticket') ?? (e.body as { ticket?: string } | null)?.ticket ?? '';
@@ -4269,7 +4284,7 @@ export class FakeApi {
         const month = ticket.slice('qa-ticket-vat-detailed-'.length);
         return { status: 200, contentType: 'text/plain; charset=us-ascii', headers: { 'Content-Disposition': `attachment; filename="PCN874-514713288-${month}.txt"`, 'X-Excluded-Expenses': '1' }, body: `O514713288${month}\r\nX514713288\r\n` };
       }
-      const filename = report ? 'mtb3a-report.xlsx' : 'mtb3a-receipts.zip';
+      const filename = report ? 'mtb3a-report.xlsx' : 'mtb3a-documents.zip';
       return { status: 200, contentType: report ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : 'application/zip', headers: { 'Content-Disposition': `attachment; filename="${filename}"` }, body: 'PK qa' };
     }
     return notFound();
