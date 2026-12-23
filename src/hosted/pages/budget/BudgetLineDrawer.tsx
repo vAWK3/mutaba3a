@@ -168,7 +168,7 @@ export function BudgetLineDrawer({ profile, budget, baseCurrency, today, line, d
               {others.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </Select>
           )}
-          <Input label={t('hosted.budget.name')} id="hp-budget-name" value={name} maxLength={80} dir={name ? 'auto' : undefined} placeholder={t('hosted.budget.nameOptional')} onChange={(e) => setName(e.target.value)} />
+          <Input label={t('hosted.budget.name')} id="hp-budget-name" value={name} maxLength={80} placeholder={t('hosted.budget.nameOptional')} onChange={(e) => setName(e.target.value)} />
           <Select label={t('hosted.budget.timing.label')} id="hp-budget-timing" value={when.timing} onChange={(e) => setWhen({ ...when, timing: e.target.value as Timing })}>
             {TIMINGS.map((value) => <option key={value} value={value}>{t(`hosted.budget.timing.${value}`)}</option>)}
           </Select>
