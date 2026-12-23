@@ -7212,3 +7212,7 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 - Server: `email/__tests__/mail-links.test.ts` (round trip, tampering, every off-site spelling), `__tests__/mail-measurement.test.ts` (the link door, scanner's first minute, limits, flag off, day 3 / day 9 conversions, Operator › Mail, product news tagged and plain), `store-contract-mail-measurement.ts` (memory and Postgres: once per id and link, prefetch replaced, window counts, prune, erasure).
 - Portal: `MailLinkPage.test.tsx`, `OperatorMail.test.tsx`, `client-mode.test.ts` (the link always asks the server). Terraform: `mail_link_tracking.tftest.hcl`.
 - Release QA: `portal-selfservice.operator.mail-measurement` (written, not run by the builder).
+
+## MUT-2053: the weekly guide mail (2026-12-23)
+- Server: `weekly-guide/__tests__/catalog.test.ts` (the order against the guide files, the pick, the ISO week at Israel's midnight and at the year's end), `__tests__/weekly-guide.test.ts` (which guide over four Sundays, once a week, lost records, features that are off, the consent and switch matrix, every reason to pass someone over, flag and approval, caps, language, ledger and send rows, no address in the logs, tip hold, one-click, Stop all and its undo), contract tests on memory and Postgres (dated opt-out, the people read, the new ladder counts). Terraform: `weekly_guide_mail.tftest.hcl`.
+- Release QA: `portal-selfservice.weekly-guide.job` (written, not run by the builder). The mail that is really sent is recorded with MUT-2055, once the order is approved.

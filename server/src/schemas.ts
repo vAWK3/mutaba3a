@@ -1419,12 +1419,50 @@ export const GetStartedSchema = z.object({ steps: z.array(GetStartedStepSchema),
 export const OfferMailSchema = z.object({ on: z.boolean() }).openapi('OfferMail');
 /** ADR-279: a mail client's one-click unsubscribe (RFC 8058): which mail, and the person's mail-off token, in the URL. */
 export const UnsubscribeQuerySchema = z.object({ mail: z.enum(OPT_OUT_MAILS), token: z.string().min(1).max(200) }).openapi('UnsubscribeQuery');
-const MailCategoryEnum = z.enum(['accountantNotices', 'periodNotices', 'dailyCheckin', 'pilotEnd', 'productNews', 'documentNotices']).openapi({ description: 'MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005.' });
-export const MailPrefsSchema = z.object({ accountantNotices: OfferMailSchema, periodNotices: OfferMailSchema, dailyCheckin: OfferMailSchema, pilotEnd: OfferMailSchema, productNews: OfferMailSchema, documentNotices: OfferMailSchema.optional().openapi({ description: 'MUT-2010: the documents notices (a quote accepted, a business paper expiring), mail and push. Since 1.477.0-mut2005.' }) }).openapi('MailPrefs');
+const MailCategoryEnum = z.enum(['accountantNotices', 'periodNotices', 'dailyCheckin', 'pilotEnd', 'productNews', 'documentNotices', 'weeklyGuide']).openapi({ description: 'MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.546.0-mut2053.' });
+export const MailPrefsSchema = z.object({ accountantNotices: OfferMailSchema, periodNotices: OfferMailSchema, dailyCheckin: OfferMailSchema, pilotEnd: OfferMailSchema, productNews: OfferMailSchema, documentNotices: OfferMailSchema.optional().openapi({ description: 'MUT-2010: the documents notices (a quote accepted, a business paper expiring), mail and push. Since 1.477.0-mut2005.' }), weeklyGuide: OfferMailSchema.nullable().optional().openapi({ description: 'MUT-2053: the weekly guide mail’s own switch; it reaches the person only while `productNews` (marketing email) is on too. Null = show no switch: the mail is off on this server, or never goes to this person (an accountant with no business of their own). Since 1.546.0-mut2053.' }) }).openapi('MailPrefs');
 export const MailPrefChangeSchema = z.object({ category: MailCategoryEnum, on: z.boolean() }).strict().openapi('MailPrefChange');
 export const MailCategoryOffRequestSchema = z.object({ token: z.string().min(1).max(200), category: MailCategoryEnum, on: z.boolean() }).strict().openapi('MailCategoryOffRequest');
-export const MailCategoryStateSchema = z.object({ category: MailCategoryEnum, on: z.boolean() }).openapi('MailCategoryState');
+export const MailCategoryStateSchema = z
+  .object({
+    category: MailCategoryEnum,
+    on: z.boolean(),
+    marketingEmail: OfferMailSchema.optional().openapi({ description: 'MUT-2053: only for `weeklyGuide` from a mail’s link: whether marketing email is on, so the page knows if “Stop all marketing mail” has anything to stop. Since 1.546.0-mut2053.' }),
+  })
+  .openapi('MailCategoryState');
+/** MUT-2053: the mail-off page's "Stop all marketing mail". */
+export const MarketingOffRequestSchema = z.object({ token: z.string().min(1).max(200) }).strict().openapi('MarketingOffRequest');
 export const UnsubscribedSchema = z.object({ unsubscribed: z.literal(true) }).openapi('Unsubscribed');
+
+/** MUT-2053 (ADR-745): one run of the weekly guide mail, in counts. */
+export const WeeklyGuideSummarySchema = z
+  .object({
+    week: z.string().openapi({ example: '2026-W52', description: 'The ISO week in Asia/Jerusalem' }),
+    dryRun: z.boolean(),
+    skipped: z.enum(['flag-off', 'order-not-approved', 'mailer-off']).nullable().openapi({ description: 'Why nobody is mailed; null when the mail is on' }),
+    checked: z.number().int().openapi({ description: 'Active accounts looked at' }),
+    due: z.number().int().openapi({ description: 'Mailed, or in a dry run would be' }),
+    sent: z.number().int(),
+    duplicate: z.number().int().openapi({ description: 'Already mailed this week by a run that stopped before recording it' }),
+    notSent: z.number().int().openapi({ description: 'Due but the mailer did not send it: capped, refused, suppressed or off' }),
+    failed: z.number().int(),
+    passedOver: z.number().int().openapi({ description: 'Not due; the operator’s run says why for each' }),
+    incomplete: z.boolean().openapi({ description: 'The time ran out, a mail cap was met or someone failed; the next run continues' }),
+  })
+  .openapi('WeeklyGuideSummary');
+export const WeeklyGuideRowSchema = z
+  .object({
+    userId: z.string().uuid(),
+    locale: z.enum(['en', 'ar', 'he']).openapi({ description: 'The language the mail is written in' }),
+    action: z.enum(['send', 'skip']),
+    skip: z
+      .enum(['closing', 'new-account', 'never-signed-in', 'no-consent', 'opted-out', 'not-an-owner', 'already-sent', 'recent-news', 'suppressed', 'nothing-left'])
+      .nullable(),
+    guideId: z.string().nullable(),
+    outcome: z.enum(['sent', 'duplicate', 'suppressed', 'refused', 'capped', 'disabled', 'failed']).nullable().openapi({ description: "The mailer's answer, or failed; null on a skip or a dry run" }),
+  })
+  .openapi('WeeklyGuideRow');
+export const WeeklyGuideRunSchema = z.object({ summary: WeeklyGuideSummarySchema, rows: z.array(WeeklyGuideRowSchema) }).openapi('WeeklyGuideRun');
 
 export const CardFailedMailRunSchema = z.object({ summary: CardFailedMailSummarySchema, rows: z.array(CardFailedMailRowSchema) }).openapi('CardFailedMailRun');
 

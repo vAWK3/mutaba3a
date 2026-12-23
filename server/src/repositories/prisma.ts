@@ -2117,8 +2117,14 @@ export class PrismaLedgerStore implements LedgerStore {
         this.prisma.taxAuthorityConnection.count({ where: { organizationId } }),
         this.prisma.oAuthGrant.count({ where: { userId, tenantId: null } }),
         this.prisma.issuedDocument.count({ where: { organizationId } }),
+        // MUT-2053: the features the weekly guide teaches that no tip offers.
+        this.prisma.expenseReceipt.count({ where: { organizationId, inboundEmailId: { not: null }, deletedAt: null } }),
+        this.prisma.customer.count({ where: { organizationId, walkInOf: null, id: { notIn: organizationIds.map(walkInSalesCustomerIdOf) } } }),
+        this.prisma.paymentAllocation.count({ where: { organizationId, releasedAt: null, payment: { origin: 'CAPTURE' } } }),
+        this.prisma.bill.count({ where: { organizationId, deletedAt: null } }),
+        this.prisma.conversion.count({ where: { organizationId, deletedAt: null } }),
       ]);
-      const [bindings, identities, otherMembers, coOwnerInvites, taxAuthorityConnections, agentGrants, issuedDocuments] = used as [number, number, number, number, number, number, number];
+      const [bindings, identities, otherMembers, coOwnerInvites, taxAuthorityConnections, agentGrants, issuedDocuments, emailReceipts, clients, payments, bills, conversions] = used as [number, number, number, number, number, number, number, number, number, number, number, number];
       return {
         phoneEntries: expPhone + payPhone,
         widgetEntries: expWidget + payWidget,
@@ -2131,6 +2137,11 @@ export class PrismaLedgerStore implements LedgerStore {
         taxAuthorityConnections,
         agentGrants,
         issuedDocuments,
+        emailReceipts,
+        clients,
+        payments,
+        bills,
+        conversions,
       };
     },
     unsortedCount: (userId) => this.prisma.inboxEntry.count({ where: { userId } }),

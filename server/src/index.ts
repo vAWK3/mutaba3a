@@ -455,6 +455,7 @@ const app = createApp({
   moments: momentsSettingsFrom(config, (message) => logger.warn(message)),
   productNews: { enabled: config.PRODUCT_NEWS_MAIL, hebrew: config.PRODUCT_NEWS_HEBREW },
   mailLinkTracking: config.MAIL_LINK_TRACKING,
+  weeklyGuideMail: config.WEEKLY_GUIDE_MAIL,
   // MUT-1240 (ADR-470): the support desk's person-facing routes, dark unless SUPPORT_DESK_ENABLED.
   supportDesk: config.SUPPORT_DESK_ENABLED,
   // MUT-469: the welcome mail, and the store listings its badges link to.

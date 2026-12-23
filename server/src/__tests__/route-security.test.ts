@@ -1026,7 +1026,7 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
   // MUT-535 (D8): the monthly summary's opt-out page; the signed token in the body is its credential and it changes one switch.
   'POST /v1/mail-preferences/monthly-summary',
   // ADR-279: promotional mail's opt-out page, and a mail client's one-click unsubscribe (its own one-mail token).
-  'POST /v1/mail-preferences/offers', 'POST /v1/mail-preferences/unsubscribe', 'POST /v1/mail-preferences/category',
+  'POST /v1/mail-preferences/offers', 'POST /v1/mail-preferences/unsubscribe', 'POST /v1/mail-preferences/category', 'POST /v1/mail-preferences/marketing-off',
   // MUT-2052: where a campaign mail's link leads; the signed token in the path, the answer is a portal path.
   'POST /v1/mail-links/{token}',
   // MUT-580: whether a /join code opens; answers {valid} only.

@@ -46,7 +46,7 @@ export function describeLedgerStoreMailMeasurementContract(name: string, makeSto
       const send = sendTo(user.id, unique(), { feature: 'scan' });
       expect(await store.mailMeasurement.recordSend(send)).toBe(true);
       expect(await store.mailMeasurement.recordSend({ ...send, campaign: 'other' })).toBe(false);
-      expect(await store.mailMeasurement.sendOf(send.id)).toEqual({ ...send, convertedAt: null, conversionClosedAt: null });
+      expect(await store.mailMeasurement.sendOf(send.id)).toEqual({ ...send, convertedAt: null, conversionClosedAt: null, optedOutAt: null });
       expect(await store.mailMeasurement.recordSend(sendTo(crypto.randomUUID(), unique()))).toBe(false);
       expect(await store.mailMeasurement.sendOf(crypto.randomUUID())).toBeNull();
     });
@@ -103,6 +103,22 @@ export function describeLedgerStoreMailMeasurementContract(name: string, makeSto
         { mail, campaign: '2033-02', sent: 1, bounced: 0, clicked: 0, converted: 0, optedOut: 0, lastSentAt: later(30 * DAY) },
         { mail, campaign: '2033-01', sent: 4, bounced: 1, clicked: 0, converted: 0, optedOut: 1, lastSentAt: T0 },
       ]);
+    });
+
+    it('MUT-2053: a mail turned off from the mail is dated once, on the person’s last send of it, and counts within the days', async () => {
+      const store = await makeStore();
+      const mail = unique();
+      const [stopped, tooLate] = [await personIn(store), await personIn(store)];
+      const first = sendTo(stopped.id, mail, { campaign: '2033-W01' });
+      const last = sendTo(stopped.id, mail, { campaign: '2033-W02', sentAt: later(7 * DAY) });
+      for (const send of [first, last, sendTo(stopped.id, unique(), { sentAt: later(8 * DAY) }), sendTo(tooLate.id, mail, { campaign: '2033-W01' })]) await store.mailMeasurement.recordSend(send);
+      await store.mailMeasurement.markOptedOut({ userId: stopped.id, mail, at: later(9 * DAY) });
+      await store.mailMeasurement.markOptedOut({ userId: stopped.id, mail, at: later(10 * DAY) });
+      await store.mailMeasurement.markOptedOut({ userId: tooLate.id, mail, at: later(8 * DAY) });
+      await store.mailMeasurement.markOptedOut({ userId: crypto.randomUUID(), mail, at: later(8 * DAY) });
+      expect(await store.mailMeasurement.sendOf(last.id)).toMatchObject({ optedOutAt: later(9 * DAY) });
+      expect(await store.mailMeasurement.sendOf(first.id)).toMatchObject({ optedOutAt: null });
+      expect(await rowsOf(store, mail)).toMatchObject([{ campaign: '2033-W02', sent: 1, optedOut: 1 }, { campaign: '2033-W01', sent: 2, optedOut: 0 }]);
     });
 
     it('prunes sends before a day with their clicks, and keeps the rest', async () => {

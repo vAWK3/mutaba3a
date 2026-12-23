@@ -35,6 +35,11 @@ export function prismaMailMeasurement(db: () => PrismaClient): MailMeasurementRe
       await db().mailSend.updateMany({ where: { id, convertedAt: null, conversionClosedAt: null }, data: { conversionClosedAt: at } });
     },
 
+    markOptedOut: async ({ userId, mail, at }) => {
+      const last = await db().mailSend.findFirst({ where: { userId, mail }, orderBy: [{ sentAt: 'desc' }, { id: 'desc' }], select: { id: true } });
+      if (last) await db().mailSend.updateMany({ where: { id: last.id, optedOutAt: null }, data: { optedOutAt: at } });
+    },
+
     measurement: (windowDays) =>
       db().$queryRaw<MailCampaignRecord[]>`
         SELECT s."mail", s."campaign",
@@ -43,7 +48,7 @@ export function prismaMailMeasurement(db: () => PrismaClient): MailMeasurementRe
             SELECT 1 FROM "email_suppressions" x WHERE x."email" = u."email" AND x."createdAt" BETWEEN s."sentAt" AND s."sentAt" + make_interval(days => ${windowDays}::int)))::int AS "bounced",
           count(*) FILTER (WHERE EXISTS (SELECT 1 FROM "mail_clicks" c WHERE c."sendId" = s."id" AND NOT c."prefetch"))::int AS "clicked",
           count(s."convertedAt")::int AS "converted",
-          count(*) FILTER (WHERE EXISTS (
+          count(*) FILTER (WHERE s."optedOutAt" <= s."sentAt" + make_interval(days => ${windowDays}::int) OR EXISTS (
             SELECT 1 FROM "consent_events" e WHERE e."userId" = s."userId" AND e."consentId" = ${MARKETING_EMAIL_ID} AND e."choice" = 'NO' AND e."source" = 'unsubscribe'
               AND e."at" BETWEEN s."sentAt" AND s."sentAt" + make_interval(days => ${windowDays}::int)))::int AS "optedOut",
           max(s."sentAt") AS "lastSentAt"

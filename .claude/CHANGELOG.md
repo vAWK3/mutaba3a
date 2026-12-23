@@ -1,3 +1,13 @@
+## 2026-12-23 - MUT-2053: the weekly guide mail: one feature the person does not use yet, Sundays (ADR-745, epic MUT-2048), dark behind `WEEKLY_GUIDE_MAIL`
+- What: `POST /jobs/v1/weekly-guide/send` (Sundays 10:00 and 14:00 Jerusalem) mails each owner with a yes to marketing email the next guide about a feature that is on for them and they do not use, once a week and never the same twice. `POST /admin/v1/weekly-guide/send {dryRun}` answers a row per person with the guide or the reason. New mail category `weeklyGuide` with its own one-click, and `POST /v1/mail-preferences/marketing-off` ("Stop all marketing mail"). API 1.546.0-mut2053, analytics 2.245.0 (five more `feature` values, `weekly_guide` on the one-click event).
+- Why: people sign up and never find the features that save them time.
+- Nothing is sent: the switch is off, `WEEKLY_GUIDE_APPROVED` is false until MUT-2055, and the privacy policy does not name the mail yet.
+- The guide's sends are recorded whatever `MAIL_LINK_TRACKING` says; "never twice" reads them, and the moments ledger as well.
+- The guide's opt-outs are dated on the person's last send (`mail_sends.optedOutAt`), for Operator › Mail.
+- Undoing "Stop all marketing mail" (or Product news) from a mail's page now records source `settings`, not `unsubscribe`: a yes is not an unsubscribe.
+- Migration: mut2053_mail_send_opted_out (one nullable column).
+- Files: server/src/weekly-guide/, server/src/routes/{weekly-guide,monthly-summary-mail}.ts, server/src/moments/{ladder,ledger,news-hold}.ts, server/src/email/templates/{copy,layout,look}.ts, server/infrastructure/terraform/{main,moments,variables}.tf.
+
 ## 2026-12-23 - MUT-2052: campaign mail measured: tagged links, sends, clicks, conversions (ADR-745, epic MUT-2048), dark behind `MAIL_LINK_TRACKING`
 - What: product news' links to the portal become `<portal>/go/<token>`; the page asks `POST /v1/mail-links/{token}`, which records a person's first open of each link and answers the page to go to. `mail_sends` and `mail_clicks` keep 13 months, no address. `POST /jobs/v1/mail/conversions` (daily, 06:00) converts a send whose feature was used within 7 days. Operator › Mail (`/operator/mail`, `GET /v1/operator/mail`) shows sent, bounced, clicked, used, unsubscribed per campaign. `/go/*` joins the app's universal links (the phone's half is MUT-2385). API 1.544.0-mut2052, analytics 2.244.0 (`mail_sent`, `mail_link_clicked`, `mail_converted`).
 - Why: nobody could tell whether any mail changed anything. Overrides ADR-446 d2's "no click tracking" for campaign mail only.

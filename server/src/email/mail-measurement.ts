@@ -7,7 +7,8 @@ import type { LedgerStore, MailSendRecord, UserLocale } from '../repositories/po
 /**
  * MUT-2052 (epic MUT-2048, ADR-745): what a campaign mail did. A sender records each mail that was sent, the reader's
  * clicks come in through `routes/mail-measurement.ts`, and a daily job looks whether the person then used the feature the
- * mail teaches. All of it runs only with MAIL_LINK_TRACKING on (the callers check it).
+ * mail teaches. All of it runs only with MAIL_LINK_TRACKING on (the callers check it), but for one thing: the weekly guide
+ * records its sends either way, since "never the same guide twice" reads them (MUT-2053).
  */
 const DAY_MS = 86_400_000;
 /** How long after a mail a first use of its feature counts for it. Bounces and opt-outs are counted over the same days. */
@@ -44,11 +45,11 @@ export interface MailSendInput {
   at: Date;
 }
 
-/** Call once the mailer answered `sent`. Once per id. A failure is logged, never thrown: the mail has already gone. */
-export async function recordMailSend(deps: { store: Pick<LedgerStore, 'mailMeasurement'>; events: ServerEvents; logger: Pick<Logger, 'warn'> }, input: MailSendInput): Promise<void> {
+/** Call once the mailer answered `sent`. Once per id. A failure is logged, never thrown: the mail has already gone. `events` null (MAIL_LINK_TRACKING off) = no event. */
+export async function recordMailSend(deps: { store: Pick<LedgerStore, 'mailMeasurement'>; events: ServerEvents | null; logger: Pick<Logger, 'warn'> }, input: MailSendInput): Promise<void> {
   const send = { id: input.id, userId: input.userId, mail: input.mail, campaign: input.campaign, feature: input.feature ?? null, locale: input.locale, sentAt: input.at };
   try {
-    if (await deps.store.mailMeasurement.recordSend(send)) deps.events.emit('mail_sent', eventOf(send));
+    if (await deps.store.mailMeasurement.recordSend(send)) deps.events?.emit('mail_sent', eventOf(send));
   } catch (err) {
     deps.logger.warn({ err, mail: input.mail, campaign: input.campaign }, 'mail send not recorded');
   }

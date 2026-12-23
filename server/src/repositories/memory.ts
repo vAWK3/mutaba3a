@@ -2353,6 +2353,11 @@ export class MemoryLedgerStore implements LedgerStore {
         taxAuthorityConnections: [...this.taxConnectionMap.values()].filter((t) => orgs.has(t.organizationId)).length,
         agentGrants: [...this.oauthGrants.values()].filter((g) => g.userId === userId && g.tenantId === null).length,
         issuedDocuments: [...this.issuedDocMap.values()].filter((d) => orgs.has(d.organizationId)).length,
+        emailReceipts: [...this.expReceipts.values()].filter((r) => orgs.has(r.organizationId) && r.inboundEmailId && !r.deletedAt).length,
+        clients: [...this.custs.values()].filter((c) => orgs.has(c.organizationId) && !isWalkInSalesCustomer(c.organizationId, c.id) && this.walkInCustomers.get(c.organizationId) !== c.id).length,
+        payments: [...this.allocs.values()].filter((a) => orgs.has(a.organizationId) && !a.releasedAt && this.pays.get(a.paymentId)?.origin === 'CAPTURE').length,
+        bills: [...this.billMap.values()].filter((b) => orgs.has(b.organizationId) && !b.deletedAt).length,
+        conversions: [...this.convs.values()].filter((c) => orgs.has(c.organizationId) && !c.deletedAt).length,
       };
     },
     unsortedCount: async (userId) => [...this.inbox.values()].filter((e) => e.userId === userId).length,
@@ -9382,6 +9387,7 @@ export class MemoryLedgerStore implements LedgerStore {
     () => new Set([...this.accountantGrantMap.values()].flatMap((g) => (g.accountantUserId ? [g.accountantUserId] : [])).concat([...this.provisionApprovals].filter(([, a]) => a.enabled).map(([id]) => id))),
     // MUT-2318 (ADR-724): Product news goes only to a yes to marketing_email.
     (person) => marketingMailAllowed(this.consents.answerNow(person.id, MARKETING_EMAIL_ID), person.passwordHash !== null),
+    (userId) => [...this.sessionsById.values()].some((s) => s.userId === userId),
   );
   /** MUT-2052 (ADR-745): the campaign mails' sends and clicks. */
   readonly mailMeasurement = new MemoryMailMeasurement({

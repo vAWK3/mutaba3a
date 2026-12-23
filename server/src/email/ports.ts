@@ -1,3 +1,4 @@
+import type { GuideId } from '../weekly-guide/catalog.js';
 import type { IssuedDocType } from '../issuing/types.js';
 import type { UserLocale } from '../repositories/ports.js';
 import type { RegistrationField } from '../tax-identity/business-type.js';
@@ -99,6 +100,8 @@ export const TEMPLATE_IDS = [
   'earlier-welcome',
   // MUT-1233 (epic MUT-1222): the monthly product-news email, approved per month by an operator; an advertisement (s.30A).
   'product-news',
+  // MUT-2053 (epic MUT-2048): the Sunday mail about one feature the person does not use yet.
+  'weekly-guide',
   // MUT-1410 (epic MUT-1400, ADR-474 d5): the accountant changed the owner's business details (field names only).
   'tax-identity-changed',
   // MUT-1853 (epic MUT-1401, ADR-541, Q4): a bookkeeper reminded the owners to complete the business details (field names only).
@@ -340,6 +343,8 @@ export interface TemplateVars {
    * issue's month (named in the subject, Levantine in Arabic). `offLink` is the mail-off page, `{portal}/mail-off?mail=product-news#token`.
    */
   'product-news': { month: { year: number; month: number }; subject: string; headline: string | null; paragraphs: NewsInline[][]; offLink: string };
+  /** MUT-2053: the guide (its own title and lead, in the mail's language, are the words), the link that opens it, and the mail-off page `{portal}/mail-off?mail=weekly-guide#token`. MUT-2055 draws the picked layout. */
+  'weekly-guide': { guideId: GuideId; link: string; offLink: string };
   'pilot-end-d30': PilotEndMailVars;
   'pilot-end-d14': PilotEndMailVars;
   'pilot-end-d7': PilotEndMailVars;

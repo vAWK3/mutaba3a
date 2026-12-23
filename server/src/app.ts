@@ -20,6 +20,7 @@ import { OPERATOR_SUPPORT_METRICS_ROUTES, operatorSupportMetricsRoutes } from '.
 import { adminAcquisitionRoutes, OPERATOR_ACQUISITION_ROUTES, operatorAcquisitionRoutes } from './routes/acquisition-summary.js';
 import { MAIL_LINKS_PER_MINUTE, mailMeasurementRoutes, OPERATOR_MAIL_ROUTES } from './routes/mail-measurement.js';
 import { productNewsSendRoutes } from './routes/product-news-send.js';
+import { weeklyGuideRoutes } from './routes/weekly-guide.js';
 import { accountantSweepRoutes } from './routes/accountant-sweep.js';
 import { PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, pushDeviceRoutes } from './routes/push-devices.js';
 import { DISABLED_PUSH, type PushService } from './push/service.js';
@@ -703,6 +704,8 @@ export interface AppDependencies {
   productNews?: { enabled: boolean; hebrew: boolean };
   /** MUT-2052 (MAIL_LINK_TRACKING, ADR-745): campaign mail carries tagged links and is measured. Absent = off: plain links, nothing recorded. */
   mailLinkTracking?: boolean;
+  /** MUT-2053 (WEEKLY_GUIDE_MAIL, ADR-745): the Sunday guide mail and its switch in mail-prefs. Absent = off: nobody is mailed, `weeklyGuide` is null. */
+  weeklyGuideMail?: boolean;
   /** MUT-2052: recorded link opens per client address per minute. Defaults to MAIL_LINKS_PER_MINUTE. */
   mailLinkLimiter?: RateLimiter;
   /** MUT-1240 (SUPPORT_DESK_ENABLED, ADR-470): the support desk's person-facing routes. Absent = off (404); the operator's desk is always on. */
@@ -2024,6 +2027,22 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', momentsLearnJobRoutes({ store: deps.store, logger: deps.logger, settings: momentSettings }));
   // MUT-1233: the monthly product-news send as a job route (the job token); the operator's Send runs the same code. Dark while PRODUCT_NEWS_MAIL is off.
   app.route('/', productNewsSendRoutes({ store: deps.store, mailer, logger: deps.logger, enabled: deps.productNews?.enabled ?? false, hebrew: deps.productNews?.hebrew ?? false, portalOrigin: sessions.portalOrigin, pepper: sessions.pepper, tracking: mailTracking }));
+  // MUT-2053 (ADR-745): the weekly guide mail (job + operator), on the unguarded store. Dark while WEEKLY_GUIDE_MAIL is off.
+  app.route(
+    '/',
+    weeklyGuideRoutes({
+      store: deps.store,
+      mailer,
+      logger: deps.logger,
+      enabled: deps.weeklyGuideMail ?? false,
+      hebrew: deps.productNews?.hebrew ?? false,
+      portalOrigin: sessions.portalOrigin,
+      pepper: sessions.pepper,
+      tracking: mailTracking,
+      features: { taxEnvironment: deps.taxAuthority?.client.environment ?? null, ownerInvites: deps.ownerInvites ?? false, emailReceipts },
+      refuseLoopbackLinks: deps.trialMail?.refuseLoopbackLinks ?? false,
+    }),
+  );
   // MUT-767 (ADR-300): the daily sweep of unclaimed provisioned accounts, on the unguarded store.
   app.route('/', accountantSweepRoutes({ store: deps.store, mailer, logger: deps.logger, settings: sessions, enabled: deps.accountantProvisioning ?? false, push: deps.push ?? DISABLED_PUSH }));
   // MUT-780 (ADR-351): a signed-in phone's push token.
@@ -2201,6 +2220,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       ...(deps.monthlySummaryDailySends ? { sendBudget: deps.monthlySummaryDailySends } : {}),
       refuseLoopbackLinks: deps.trialMail?.refuseLoopbackLinks ?? false,
       serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger),
+      weeklyGuide: deps.weeklyGuideMail ?? false,
     }),
   );
   // MUT-675 (ADR-344): the Get started card's state, person-level, on the guarded store like billing's person reads.

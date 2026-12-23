@@ -48,6 +48,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'card-failed': { updateLink: 'https://portal.example.test/?billing=true' },
   'card-failed-reminder': { daysLeft: 6, readOnlyAfter: true, updateLink: 'https://portal.example.test/?billing=true' },
   'product-news': { month: { year: 2026, month: 12 }, subject: 'Receipts now read themselves', headline: 'This month', paragraphs: [['Scan a receipt and the amount, date and shop fill in.'], ['\u2022 Plans: ', { ltr: 'https://example.test/news' }]], offLink: 'https://portal.example.test/mail-off?mail=product-news#tok_ABC123def' },
+  'weekly-guide': { guideId: 'receipts-by-email', link: 'https://portal.example.test/?guide=receipts-by-email', offLink: 'https://portal.example.test/mail-off?mail=weekly-guide#tok_ABC123def' },
   'comeback-offer': { stage: 'day-90', firstMonth: 900, listMonth: 2900, firstYear: 27000, listYear: 29000, currency: 'ILS', subscribeLink: 'https://portal.example.test/?billing=true&step=subscribe', offLink: 'https://portal.example.test/mail-off?mail=offers#tok_ABC123def' },
   'tax-authority-reconnect': { stage: 'soon', daysLeft: 6, profileName: 'Sader Studio', link: 'https://portal.example.test/p/sample-profile/you/invoicing' },
   'form101-decision': { employerName: 'Studio Haddad', taxYear: 2027, decision: 'accepted' },
@@ -458,6 +459,8 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'card-failed': { en: "Your card didn't go through", ar: 'لم تنجح عملية الدفع ببطاقتك' },
   'card-failed-reminder': { en: 'Your card still isn’t going through', ar: 'ما زالت عملية الدفع ببطاقتك لا تنجح' },
   'product-news': { en: 'Receipts now read themselves · December 2026', ar: 'Receipts now read themselves · كانون الأول 2026' },
+  // MUT-2053: the guide's own title until MUT-2055's approved subjects.
+  'weekly-guide': { en: 'Receipts by email', ar: 'الإيصالات بالبريد' },
   'comeback-offer': { en: 'Come back to MTB3A for ₪9 your first month', ar: 'عُد إلى متابعة بـ \u2068₪9\u2069 لشهرك الأول' },
   'accountant-invite': { en: 'Basel Sader shared “Sader Studio” with you on MTB3A', ar: 'Basel Sader يشاركك ملف «Sader Studio» في متابعة' },
   'firm-invite': { en: 'Rana Saleh invited you to “Saleh & Co” on MTB3A', ar: 'Rana Saleh يدعوك إلى «Saleh & Co» في متابعة' },
@@ -581,6 +584,8 @@ describe.each(CUSTOMER_IDS)('MUT-468 frame: %s', (id) => {
   it('names the recipient left-to-right and keeps the password line in the footer', () => {
     for (const { locale, mail } of mails) {
       expect(mail.html).toContain(`<bdi dir="ltr">${RECIPIENT}</bdi>`);
+      // MUT-2053 (Basel's M1 mail layout): the weekly guide's footer is the recipient, Privacy and the way out, nothing else.
+      if (id === 'weekly-guide') continue;
       expect(mail.html).toContain(locale === 'ar' ? 'تطلب منك متابعة كلمة المرور' : 'never asks for your password');
     }
   });

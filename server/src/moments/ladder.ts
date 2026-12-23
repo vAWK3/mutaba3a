@@ -25,8 +25,8 @@ export interface LadderFacts {
   vatPeriodDueInDays: number | null;
 }
 
-/** Features a person can already be using (`usedWhen`). */
-export const USED_FEATURES = ['scan', 'bankTexts', 'portal', 'accountantAccess', 'widgets', 'malafat', 'coOwners', 'taxAuthority', 'claude', 'invoicing'] as const;
+/** Features a person can already be using (`usedWhen`). MUT-2053: the last five are taught by the weekly guide mail only; no tip sits on them. */
+export const USED_FEATURES = ['scan', 'bankTexts', 'portal', 'accountantAccess', 'widgets', 'malafat', 'coOwners', 'taxAuthority', 'claude', 'invoicing', 'emailReceipts', 'clients', 'payments', 'bills', 'conversions'] as const;
 export type UsedFeature = (typeof USED_FEATURES)[number];
 
 export interface LadderCondition {

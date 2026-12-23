@@ -135,3 +135,37 @@ export async function recordProductNewsSent(store: Pick<LedgerStore, 'moments'>,
   }));
   await recordQuietly(store, rows, logger);
 }
+
+/**
+ * MUT-2053 (ADR-745): a weekly guide mail went to this person: one `sent` row, channel `email`, for the record only, as product
+ * news' is. `meta` names the guide and its feature: the feature's tip waits after it (`news-hold.ts`) and the guide is never sent again.
+ */
+export const WEEKLY_GUIDE_MOMENT_ID = 'news.weekly_guide';
+export async function recordWeeklyGuideSent(store: Pick<LedgerStore, 'moments'>, send: { userId: string; week: string; guideId: string; feature: string; at: Date }, logger: Reporter | null = null): Promise<void> {
+  await recordQuietly(
+    store,
+    [
+      {
+        userId: send.userId,
+        profileId: null,
+        momentId: WEEKLY_GUIDE_MOMENT_ID,
+        class: 'commercial',
+        kind: 'sent',
+        channel: 'email',
+        answer: null,
+        interrupting: false,
+        at: send.at,
+        clientEventId: `guide:${send.week}:${send.userId}`,
+        meta: { week: send.week, guideId: send.guideId, feature: send.feature },
+      },
+    ],
+    logger,
+  );
+}
+
+/** The feature and the week of a ledger row that is a weekly guide sent, or null for any other row. */
+export function weeklyGuideFeature(row: Pick<MomentEventRecord, 'momentId' | 'kind' | 'meta'>): { feature: string; week: string } | null {
+  if (row.momentId !== WEEKLY_GUIDE_MOMENT_ID || row.kind !== 'sent') return null;
+  const { feature, week } = (row.meta ?? {}) as Record<string, unknown>;
+  return typeof feature === 'string' && typeof week === 'string' ? { feature, week } : null;
+}

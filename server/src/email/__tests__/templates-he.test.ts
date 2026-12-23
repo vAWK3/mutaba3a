@@ -51,6 +51,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'card-failed': { updateLink: 'https://portal.example.test/?billing=true', accountantFreeClients: 0 },
   'card-failed-reminder': { daysLeft: 5, readOnlyAfter: true, starterAfter: false, updateLink: 'https://portal.example.test/?billing=true', accountantFreeClients: 0 },
   'product-news': { month: { year: 2026, month: 12 }, subject: 'Receipts now read themselves', headline: 'החודש', paragraphs: [['Scan a receipt and the amount, date and shop fill in.'], ['\u2022 Plans: ', { ltr: 'https://example.test/news' }]], offLink: 'https://portal.example.test/mail-off?mail=product-news#tok' },
+  'weekly-guide': { guideId: 'receipts-by-email', link: 'https://portal.example.test/?guide=receipts-by-email', offLink: 'https://portal.example.test/mail-off?mail=weekly-guide#tok_ABC123def' },
   'comeback-offer': {
     stage: 'day-30', firstMonth: 1900, listMonth: 2900, firstYear: null, listYear: null, currency: 'ILS',
     subscribeLink: SUBSCRIBE, offLink: 'https://portal.example.test/off#t',

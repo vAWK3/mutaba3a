@@ -7264,6 +7264,8 @@ model MailSend {
   convertedAt        DateTime?
   /// When the 7 days ended without a conversion.
   conversionClosedAt DateTime?
+  /// MUT-2053: when the person turned this mail off from the mail (its own switch, not marketing email's), on the last one they got.
+  optedOutAt         DateTime?
   clicks             MailClick[]
 
   @@index([mail, campaign])

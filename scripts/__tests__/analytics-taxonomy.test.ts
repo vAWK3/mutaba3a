@@ -491,6 +491,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.242.0': 'e8fdcd12677c23c25c9872389b55c7995e54c73328b6bcd91ca9b7373d019839',
   // MUT-2052 (epic MUT-2048): serverEvents mail_sent, mail_link_clicked (link) and mail_converted (days), each with mail, campaign and feature. The phone's fixture must carry the same bytes.
   '2.244.0': '31091fa22c0ab78fa2e71edff6a175bb979e7c8310cdd4d6a7304257e4ea2f5e',
+  // MUT-2053 (epic MUT-2048): five more features on mail_sent, mail_link_clicked and mail_converted, `weekly_guide` on mail_one_click_unsubscribed. The phone's fixture must carry the same bytes.
+  '2.245.0': '4d67666614f91853ccb553e56692d83d23a59b983fe1b04eda526360e43fa136',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

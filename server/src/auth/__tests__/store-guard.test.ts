@@ -347,6 +347,7 @@ describe('STORE_ACCESS', () => {
       // MUT-2052: campaign mail senders, the public /go link, the daily job and Operator › Mail run on the unguarded store.
       'mailMeasurement.closeConversion',
       'mailMeasurement.markConverted',
+      'mailMeasurement.markOptedOut',
       'mailMeasurement.measurement',
       'mailMeasurement.openConversions',
       'mailMeasurement.prune',
@@ -456,6 +457,8 @@ describe('STORE_ACCESS', () => {
       // MUT-1233: the monthly product-news issues are the operator console's, run by its job route.
       'productNews.approve',
       'productNews.get',
+      'productNews.guidePeople',
+      'productNews.guidePersonOf',
       'productNews.list',
       'productNews.markSent',
       'productNews.recipientsPage',

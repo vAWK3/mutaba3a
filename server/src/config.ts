@@ -866,7 +866,13 @@ const envSchema = z.object({
    * links are plain and nothing is recorded.
    */
   MAIL_LINK_TRACKING: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
-  /** MUT-1233: Hebrew readers get the Hebrew issue text only while this is on (the server's copy of the portal's Hebrew flag); off, they get English. */
+  /**
+   * MUT-2053 (epic MUT-2048, ADR-745): the Sunday mail that teaches one feature the person does not use yet. Off (the
+   * default): it mails nobody, and /v1/me/mail-prefs answers `weeklyGuide: null`, so no app shows its switch. On it also
+   * needs the approved order (`WEEKLY_GUIDE_APPROVED`, MUT-2055) and the privacy policy naming the mail.
+   */
+  WEEKLY_GUIDE_MAIL: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-1233: Hebrew readers get the Hebrew issue text only while this is on (the server's copy of the portal's Hebrew flag); off, they get English. MUT-2053: the weekly guide reads it too. */
   PRODUCT_NEWS_HEBREW: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-1614 (epic MUT-1611): issued-document PDFs in the second look (direction B, colour band: the accent, the

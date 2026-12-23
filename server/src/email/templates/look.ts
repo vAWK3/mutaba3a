@@ -175,6 +175,8 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   'accountant-trial-ended': { mood: 'trial', header: 'spot-schedule', chip: 'schedule' },
   // MUT-1233: the monthly product news; the existing email art only (no new picture).
   'product-news': { mood: 'hello', header: 'spot-email', chip: 'email' },
+  // MUT-2053: the same existing art until MUT-2055's guide card.
+  'weekly-guide': { mood: 'hello', header: 'spot-email', chip: 'email' },
   // MUT-1374: the support desk's mail; the existing art only (acknowledgement and reply: email; the operators' alerts: the clock).
   'support-received': { mood: 'hello', header: 'spot-email', chip: 'email' },
   'support-reply': { mood: 'hello', header: 'spot-email', chip: 'email' },

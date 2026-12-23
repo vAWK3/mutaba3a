@@ -1,5 +1,5 @@
 {
-  "version": "2.244.0",
+  "version": "2.245.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -3439,7 +3439,7 @@
       "properties": {
         "mail": { "type": "enum", "values": ["product_news", "weekly_guide"], "description": "Which campaign mail." },
         "campaign": { "type": "integer", "description": "Which issue of it: the month as yyyymm (product_news) or the ISO week as yyyyww (weekly_guide)." },
-        "feature": { "type": "enum", "values": ["scan", "bank_texts", "portal", "accountant_access", "widgets", "malafat", "co_owners", "tax_authority", "claude", "invoicing"], "description": "The feature the mail teaches; absent when it teaches none (product news)." },
+        "feature": { "type": "enum", "values": ["scan", "bank_texts", "portal", "accountant_access", "widgets", "malafat", "co_owners", "tax_authority", "claude", "invoicing", "email_receipts", "clients", "payments", "bills", "conversions"], "description": "The feature the mail teaches; absent when it teaches none (product news)." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },
@@ -3449,7 +3449,7 @@
         "mail": { "type": "enum", "values": ["product_news", "weekly_guide"], "description": "Which campaign mail." },
         "campaign": { "type": "integer", "description": "Which issue of it: the month as yyyymm (product_news) or the ISO week as yyyyww (weekly_guide)." },
         "link": { "type": "integer", "description": "The link's place in the mail, from 1." },
-        "feature": { "type": "enum", "values": ["scan", "bank_texts", "portal", "accountant_access", "widgets", "malafat", "co_owners", "tax_authority", "claude", "invoicing"], "description": "The feature the mail teaches; absent when it teaches none (product news)." },
+        "feature": { "type": "enum", "values": ["scan", "bank_texts", "portal", "accountant_access", "widgets", "malafat", "co_owners", "tax_authority", "claude", "invoicing", "email_receipts", "clients", "payments", "bills", "conversions"], "description": "The feature the mail teaches; absent when it teaches none (product news)." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },
@@ -3458,7 +3458,7 @@
       "properties": {
         "mail": { "type": "enum", "values": ["product_news", "weekly_guide"], "description": "Which campaign mail." },
         "campaign": { "type": "integer", "description": "Which issue of it: the month as yyyymm (product_news) or the ISO week as yyyyww (weekly_guide)." },
-        "feature": { "type": "enum", "values": ["scan", "bank_texts", "portal", "accountant_access", "widgets", "malafat", "co_owners", "tax_authority", "claude", "invoicing"], "description": "The feature the mail teaches." },
+        "feature": { "type": "enum", "values": ["scan", "bank_texts", "portal", "accountant_access", "widgets", "malafat", "co_owners", "tax_authority", "claude", "invoicing", "email_receipts", "clients", "payments", "bills", "conversions"], "description": "The feature the mail teaches." },
         "days": { "type": "integer", "description": "Whole days from the mail to the check that found it, 0 to 7." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
@@ -3466,7 +3466,7 @@
     "mail_one_click_unsubscribed": {
       "description": "MUT-2051 (epic MUT-2048, ADR-729): a mail client's one-click unsubscribe (RFC 8058, the List-Unsubscribe header) was accepted for one mail. Sent by the API from a production API only (ADR-236); the mail-off page's own opt-out is the portal's `mail_prefs_changed`. No person, address or token.",
       "properties": {
-        "mail": { "type": "enum", "values": ["offers", "monthly_summary", "accountant_notices", "period_notices", "daily_checkin", "pilot_end", "product_news", "document_notices"], "description": "Which mail the header belonged to (the mail-off page's name, with underscores)." },
+        "mail": { "type": "enum", "values": ["offers", "monthly_summary", "accountant_notices", "period_notices", "daily_checkin", "pilot_end", "product_news", "document_notices", "weekly_guide"], "description": "Which mail the header belonged to (the mail-off page's name, with underscores)." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },

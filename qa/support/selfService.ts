@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { expect, type Page } from '@playwright/test';
 import { CURRENT_TERMS } from '../../server/src/legal';
 import { stepOf, totpAt } from '../../server/src/auth/totp';
+import { mailOffToken } from '../../server/src/email/mail-off-token';
+import { isoWeekOf } from '../../server/src/weekly-guide/week';
 
 /**
  * MUT-368 (D11): helpers for the `portal-selfservice` specs. The env is started by support/selfservice-live.mjs:
@@ -19,6 +21,8 @@ interface LiveState {
   adminToken: string;
   database: string;
   container: string;
+  /** MUT-2053: SESSION_TOKEN_PEPPER, to make the mail-off link a mail would carry. */
+  pepper: string;
   /** MUT-460: OPERATOR_ALERT_EMAIL, the digest's address. */
   operatorDigest: string;
   /** MUT-441: the receipt-ocr sidecar runs and the API reads receipts on it (false without Tesseract on PATH). */
@@ -656,6 +660,61 @@ export function seedConvertedGuide(userId: string, campaign: string): void {
   const sql = `INSERT INTO mail_sends (id, "userId", mail, campaign, feature, locale, "sentAt", "convertedAt")
     VALUES (gen_random_uuid(), '${userId}', 'weekly-guide', '${campaign}', 'portal', 'ar', now() AT TIME ZONE 'UTC' - interval '3 days', now() AT TIME ZONE 'UTC');`;
   execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+}
+
+// ---- MUT-2053 (epic MUT-2048, ADR-745): the weekly guide mail ---------------------------------------------------------
+
+function sqlOnLive(sql: string): void {
+  const { container, database } = liveState();
+  execFileSync('docker', ['exec', container, 'psql', '-U', 'mutaba3a', '-d', database, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'ignore' });
+}
+
+/** Sets when the account was made, `days` ago (the guide waits out an account's first 7 days). */
+export function setAccountAge(userId: string, days: number): void {
+  sqlOnLive(`UPDATE users SET "createdAt" = now() AT TIME ZONE 'UTC' - interval '${days} days' WHERE id = '${userId}';`);
+}
+
+export const isoWeekNow = () => isoWeekOf(new Date());
+
+/** A weekly guide the person already got, as the sender records it (in the ledger, which is what the next run reads too). */
+export function seedGuideSent(userId: string, week: string, feature: string): void {
+  sqlOnLive(`INSERT INTO moment_events (id, "userId", "momentId", class, kind, channel, interrupting, at, "clientEventId", meta)
+    VALUES (gen_random_uuid(), '${userId}', 'news.weekly_guide', 'commercial', 'sent', 'email', false, now() AT TIME ZONE 'UTC' - interval '1 hour', 'guide:${week}:${userId}', '${JSON.stringify({ week, guideId: 'scan-a-receipt', feature })}'::jsonb);`);
+}
+
+export interface WeeklyGuideRun {
+  summary: { week: string; skipped: string | null; due: number; sent: number };
+  rows: Array<{ userId: string; locale: string; action: string; skip: string | null; guideId: string | null; outcome: string | null }>;
+}
+
+/** POST /admin/v1/weekly-guide/send: the operator's run. `text` is the answer as sent, to look for what must not be in it. */
+export async function runWeeklyGuide(dryRun: boolean): Promise<{ text: string; run: WeeklyGuideRun }> {
+  const res = await fetch(`${liveState().origin}/admin/v1/weekly-guide/send`, { method: 'POST', headers: admin(), body: JSON.stringify({ dryRun }) });
+  const text = await res.text();
+  expect(res.status, `weekly guide ${text}`).toBe(200);
+  return { text, run: JSON.parse(text) as WeeklyGuideRun };
+}
+
+/** POST /jobs/v1/weekly-guide/send, as Cloud Scheduler calls it on Sundays. */
+export async function runWeeklyGuideJob(): Promise<WeeklyGuideRun['summary']> {
+  const res = await fetch(`${liveState().origin}/jobs/v1/weekly-guide/send`, { method: 'POST', headers: { 'x-job-token': QA_JOB_TOKEN } });
+  expect(res.status, 'weekly guide job').toBe(200);
+  return (await res.json()) as WeeklyGuideRun['summary'];
+}
+
+/** A mail category turned on or off by the signed-in person. */
+export async function putMailPref(cookie: string, category: string, on: boolean): Promise<void> {
+  const { origin } = liveState();
+  const res = await fetch(`${origin}/v1/me/mail-prefs`, { method: 'PUT', headers: { cookie, origin, 'content-type': 'application/json', 'x-forwarded-for': randomIp() }, body: JSON.stringify({ category, on }) });
+  expect(res.status, `mail pref ${category}`).toBe(200);
+}
+
+/** What a mail-off page's button sends, with the token of the person's own mail. */
+export async function mailOffPage(userId: string, door: 'marketing-off' | 'category', body: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
+  const { origin, pepper } = liveState();
+  const res = await fetch(`${origin}/v1/mail-preferences/${door}`, { method: 'POST', headers: { origin, 'content-type': 'application/json', 'x-forwarded-for': randomIp() }, body: JSON.stringify({ token: mailOffToken(pepper, userId), ...body }) });
+  expect(res.status, `mail-off ${door}`).toBe(200);
+  return (await res.json()) as Record<string, unknown>;
 }
 
 // ---- MUT-1374 (epic MUT-1238, ADR-476): the support desk's mail and reply-clock sweep ---------------------------------

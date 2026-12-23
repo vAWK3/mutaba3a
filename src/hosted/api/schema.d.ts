@@ -61109,6 +61109,133 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/v1/weekly-guide/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The weekly guide mail (Cloud Scheduler, Sundays, MUT-2053)
+         * @description Mails each owner who said yes to marketing email, and did not turn the weekly guide off, the next guide about a feature they do not use yet. Once per person and ISO week (Asia/Jerusalem), never the same feature twice. Not in the account’s first 7 days, to someone who never signed in, or within 7 days of a product-news mail. Mails nobody while WEEKLY_GUIDE_MAIL is off or the order is not approved; `skipped` says why. `incomplete` means the next run continues. Counts only.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The run’s counts */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WeeklyGuideSummary"];
+                    };
+                };
+                /** @description JOB_UNAUTHORIZED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description JOBS_NOT_CONFIGURED */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/v1/weekly-guide/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the weekly guide mail now, or see who it would mail (MUT-2053)
+         * @description The same run as the job, with one row per active account: the guide it gets, or why none. No address. `dryRun` mails and writes nothing, and looks at everyone also while the mail is off. In production a real run whose links would point at a local address is refused (409 LINK_ORIGIN_LOOPBACK).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TrialMailRequest"];
+                };
+            };
+            responses: {
+                /** @description The run */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WeeklyGuideRun"];
+                    };
+                };
+                /** @description Missing or invalid admin token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LINK_ORIGIN_LOOPBACK */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description VALIDATION_FAILED */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/v1/accountants/unclaimed-sweep": {
         parameters: {
             query?: never;
@@ -64318,6 +64445,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/mail-preferences/marketing-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop all marketing mail from a mail’s link (MUT-2053)
+         * @description Since 1.546.0-mut2053. The weekly guide’s opt-out page, “Stop all marketing mail”: the token from the link’s fragment, as the other pages’. Records a no to marketing email, which stops the weekly guide, product news and offers. Turning it back on is POST /v1/mail-preferences/category with `productNews`. An unknown or voided token answers 404.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MarketingOffRequest"];
+                };
+            };
+            responses: {
+                /** @description Marketing mail now */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OfferMail"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND: the link no longer works */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Too many attempts from this address */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/mail-preferences/unsubscribe": {
         parameters: {
             query?: never;
@@ -64334,7 +64540,7 @@ export interface paths {
         post: {
             parameters: {
                 query: {
-                    mail: "offers" | "monthly-summary" | "accountant-notices" | "period-notices" | "daily-checkin" | "pilot-end" | "product-news" | "document-notices";
+                    mail: "offers" | "monthly-summary" | "accountant-notices" | "period-notices" | "daily-checkin" | "pilot-end" | "product-news" | "document-notices" | "weekly-guide";
                     token: string;
                 };
                 header?: never;
@@ -97830,6 +98036,59 @@ export interface components {
             /** @description People were still due when the run reached its ceiling; the next run carries on. */
             more: boolean;
         };
+        WeeklyGuideSummary: {
+            /**
+             * @description The ISO week in Asia/Jerusalem
+             * @example 2026-W52
+             */
+            week: string;
+            dryRun: boolean;
+            /**
+             * @description Why nobody is mailed; null when the mail is on
+             * @enum {string|null}
+             */
+            skipped: "flag-off" | "order-not-approved" | "mailer-off" | null;
+            /** @description Active accounts looked at */
+            checked: number;
+            /** @description Mailed, or in a dry run would be */
+            due: number;
+            sent: number;
+            /** @description Already mailed this week by a run that stopped before recording it */
+            duplicate: number;
+            /** @description Due but the mailer did not send it: capped, refused, suppressed or off */
+            notSent: number;
+            failed: number;
+            /** @description Not due; the operator’s run says why for each */
+            passedOver: number;
+            /** @description The time ran out, a mail cap was met or someone failed; the next run continues */
+            incomplete: boolean;
+        };
+        WeeklyGuideRun: {
+            summary: components["schemas"]["WeeklyGuideSummary"];
+            rows: components["schemas"]["WeeklyGuideRow"][];
+        };
+        WeeklyGuideRow: {
+            /** Format: uuid */
+            userId: string;
+            /**
+             * @description The language the mail is written in
+             * @enum {string}
+             */
+            locale: "en" | "ar" | "he";
+            /** @enum {string} */
+            action: "send" | "skip";
+            /** @enum {string|null} */
+            skip: "closing" | "new-account" | "never-signed-in" | "no-consent" | "opted-out" | "not-an-owner" | "already-sent" | "recent-news" | "suppressed" | "nothing-left" | null;
+            guideId: string | null;
+            /**
+             * @description The mailer's answer, or failed; null on a skip or a dry run
+             * @enum {string|null}
+             */
+            outcome: "sent" | "duplicate" | "suppressed" | "refused" | "capped" | "disabled" | "failed" | null;
+        };
+        TrialMailRequest: {
+            dryRun: boolean;
+        };
         UnclaimedSweepSummary: {
             looked: number;
             reminded: number;
@@ -98401,9 +98660,6 @@ export interface components {
              */
             outcome: "sent" | "duplicate" | "suppressed" | "refused" | "capped" | "disabled" | "failed" | null;
         };
-        TrialMailRequest: {
-            dryRun: boolean;
-        };
         AccountantTrialMailSummary: {
             dryRun: boolean;
             checked: number;
@@ -98707,31 +98963,39 @@ export interface components {
             pilotEnd: components["schemas"]["OfferMail"];
             productNews: components["schemas"]["OfferMail"];
             documentNotices?: components["schemas"]["OfferMail"] & unknown;
+            /** @description MUT-2053: the weekly guide mail’s own switch; it reaches the person only while `productNews` (marketing email) is on too. Null = show no switch: the mail is off on this server, or never goes to this person (an accountant with no business of their own). Since 1.546.0-mut2053. */
+            weeklyGuide?: {
+                on: boolean;
+            } | null;
         };
         MailCategoryState: {
             /**
-             * @description MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005.
+             * @description MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.546.0-mut2053.
              * @enum {string}
              */
-            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews" | "documentNotices";
+            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews" | "documentNotices" | "weeklyGuide";
             on: boolean;
+            marketingEmail?: components["schemas"]["OfferMail"] & unknown;
         };
         MailPrefChange: {
             /**
-             * @description MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005.
+             * @description MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.546.0-mut2053.
              * @enum {string}
              */
-            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews" | "documentNotices";
+            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews" | "documentNotices" | "weeklyGuide";
             on: boolean;
         };
         MailCategoryOffRequest: {
             token: string;
             /**
-             * @description MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005.
+             * @description MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.546.0-mut2053.
              * @enum {string}
              */
-            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews" | "documentNotices";
+            category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews" | "documentNotices" | "weeklyGuide";
             on: boolean;
+        };
+        MarketingOffRequest: {
+            token: string;
         };
         Unsubscribed: {
             /** @enum {boolean} */

@@ -85,6 +85,7 @@ export const MAIL_KINDS = {
   'earlier-setup': essential('account'),
   'earlier-welcome': optional('product-news'),
   'product-news': optional('product-news'),
+  'weekly-guide': optional('weekly-guide'),
   'tax-identity-changed': optional('accountant-notices'),
   'tax-details-reminder': optional('accountant-notices'),
   'office-write-notice': optional('accountant-notices'),

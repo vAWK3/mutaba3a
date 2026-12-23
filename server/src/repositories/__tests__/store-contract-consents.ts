@@ -203,6 +203,30 @@ export function describeLedgerStoreConsentsContract(name: string, makeStore: () 
       expect(await optedOut(held)).toBe(false);
     });
 
+    it('MUT-2053: the weekly guide sees each active person’s sign-in, marketing answer and own switch', async () => {
+      const store = await makeStore();
+      const { user } = await store.users.create(userInput());
+      const of = () => store.productNews.guidePersonOf(user.id);
+      expect(await of()).toEqual({ userId: user.id, email: user.email, locale: user.locale, createdAt: user.createdAt, signedIn: false, closing: false, accountant: false, marketing: false, optedOut: false });
+      await store.consents.recordWithHistory(change(user.id, 'marketing_email', 'yes', T0));
+      await store.users.setMailCategory(user.id, 'weeklyGuide', true, plus(1));
+      await store.users.recordSignIn(user.id, plus(1));
+      expect(await of()).toMatchObject({ signedIn: true, marketing: true, optedOut: true });
+      await store.users.setMailCategory(user.id, 'weeklyGuide', false, plus(2));
+      expect(await of()).toMatchObject({ optedOut: false });
+      const seen: string[] = [];
+      let after: string | null = null;
+      for (;;) {
+        const page = await store.productNews.guidePeople({ after, limit: 50 });
+        if (page.length === 0) break;
+        seen.push(...page.map((p) => p.userId));
+        after = page[page.length - 1]!.userId;
+      }
+      expect(seen.filter((id) => id === user.id)).toHaveLength(1);
+      await store.users.setStatus(user.id, 'DISABLED', plus(3));
+      expect(await of()).toBeNull();
+    });
+
     it('MUT-2375: Malafat’s value is held on a pending seat, kept when absent, and dropped when the seat is removed or linked', async () => {
       const store = await makeStore();
       const org = await store.organizations.create({ name: 'Firm', slug: `firm-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });

@@ -67,7 +67,7 @@ feature the person has not used**. A discovery moment with a `ladder` in the cat
 | Field | Meaning |
 |---|---|
 | `after` | prerequisites, all must hold: `<fact>>=<n>` or `<fact><=<n>` over `entries` (manual expenses, ever), `phoneEntries` (money entries from the phone's capture surfaces, ever), `periodsClosed` (closed months and done VAT periods; the phone's `periodReviewedOnPhone` counts as one), `vatPeriodDueInDays` (days to the nearest records-due date; no VAT period = never holds) |
-| `usedWhen` | the feature that means they already use it, so it is never tipped: `scan` (a receipt is filed), `bankTexts` (an expense was shared in), `portal` (a browser session exists), `accountantAccess` (an invite or grant exists), `widgets` (a widget, quick action or Siri entry exists), `malafat` (a Malafat binding on their profile, or a Malafat identity linked to them), `coOwners` (another member on a profile of theirs, or a co-owner invite sent on it), `taxAuthority` (a Tax Authority connection on their profile), `claude` (an OAuth grant of their own agent, live or revoked), `invoicing` (a document issued on their profile) |
+| `usedWhen` | the feature that means they already use it, so it is never tipped: `scan` (a receipt is filed), `bankTexts` (an expense was shared in), `portal` (a browser session exists), `accountantAccess` (an invite or grant exists), `widgets` (a widget, quick action or Siri entry exists), `malafat` (a Malafat binding on their profile, or a Malafat identity linked to them), `coOwners` (another member on a profile of theirs, or a co-owner invite sent on it), `taxAuthority` (a Tax Authority connection on their profile), `claude` (an OAuth grant of their own agent, live or revoked), `invoicing` (a document issued on their profile). MUT-2053, read by the weekly guide mail and on no tip: `emailReceipts` (a receipt came in by email), `clients` (a client on their profile), `payments` (a payment applied to an Owed entry), `bills`, `conversions` |
 
 Rungs are in catalog order. The ladder only picks which feature tip is next (at most one is eligible); the budget, the
 Tips level and the discovery spacing still decide whether any shows. Under `MOMENTS_ENGINE` both `GET /v1/me/moments/next`
@@ -155,8 +155,11 @@ that waits for Home never blocks the passkey card behind it.
 
 - **Catalog 1.4.0.** `newsHoldDays` (1 to 30; only a feature tip may carry it) is 5 on `tip.scan`, `tip.bank_texts` and `tip.portal`: after an issue that lists the feature (`features` on the issue, set in Operator > Product news) was sent, that feature's tip waits that many days (`moments/news-hold.ts`, read in `eligibility.ts`). The phone's copy `assets/moments/catalog.json` must be re-synced with the same file in the same release (`scripts/__tests__/moments-catalog.test.ts` pins the sha).
 - **Ledger.** The send writes one `sent` row per person, channel `email`, class `commercial`, moment `news.product` (not in the catalog), `clientEventId` `news:<month>:<userId>`. The budget counts only in-app shown and push sent, so email spends nothing.
+- **The weekly guide (MUT-2053, ADR-745).** Each send writes one `sent` row, channel `email`, class `commercial`, moment `news.weekly_guide` (not in the catalog), `clientEventId` `guide:<week>:<userId>`, `meta` `{ week, guideId, feature }`. The tip whose `usedWhen` is that feature waits `newsHoldDays` for that person, as after a product-news issue.
 
 ## Flags
+
+`WEEKLY_GUIDE_MAIL` (MUT-2053, default off): off = the Sunday job mails nobody and `/v1/me/mail-prefs` answers `weeklyGuide: null`.
 
 `MAIL_LINK_TRACKING` (MUT-2052, ADR-745, default off): on, the issue's links to the portal are tagged and measured (Operator › Mail).
 `PRODUCT_NEWS_MAIL` (default off): off = Send mails nothing. `PRODUCT_NEWS_HEBREW` (default off): Hebrew readers get English until on. Neither is in Terraform yet.
