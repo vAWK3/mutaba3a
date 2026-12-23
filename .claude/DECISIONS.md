@@ -9732,6 +9732,8 @@ Basel, 2026-12-08 09:51: model A (one Project; matters and groups merge; the cus
 
 **Consequences:** API 1.329.0-mut1456 (the Project wire's `customerId` and `currency` became nullable; only `kind=all` or `kind=no-customer` lists show such rows). Old phone builds see 410 on groups once the switch is on; raising the minimum build is a release decision. The Prisma migration restarts the main dev server.
 
+**As built on the portal (MUT-1457, 2026-12-23):** behind `projects_v2` (`/v1/me` features; signed out `VITE_PROJECTS_V2`), the ✦ row Groups is Projects; matter words are project words through an overlay (`i18n/ProjectsTerms.tsx`), so the switch-off state reads the base dictionary unchanged. The Groups pages stay in the code until MUT-1460 (AC9 asked for removal; deviation). A firm submitter can put an expense on any project (Basel, 2026-12-08, AC11) but has no Projects row and no bulk Add entries (the server refuses a submitter moving entries onto a customer's project). Bulk add is the project page's Add entries drawer, not a select mode on the document-first Income and Expenses lists.
+
 ## ADR-480: Bills on every business profile; CARD and CHEQUE are payment methods; paying a bill asks for its receipt and Needs receipt holds every paid expense without proof (MUT-1448, epic MUT-1404; amends ADR-360 d1 and d3, ADR-461), 2026-12-08
 **Status:** Active (Basel, 2026-12-08, pick 1 option A); amends ADR-360 d1/d3 and ADR-461 (inline). (Cleanup 2026-12-15.)
 

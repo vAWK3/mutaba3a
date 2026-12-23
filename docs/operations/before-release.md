@@ -146,6 +146,10 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
       It changes no row: `projects.customerId` and `projects.currency` become nullable, and one partial unique index is
       added. Keep `projects_v2` (Terraform, default false) off. No env var, nothing to run with this release.
       **Rolling back the API after it is safe** while `projects_v2` was never on.
+- [ ] **MUT-1457 (portal, ADR-475): Projects on the portal, dark behind `projects_v2` (the server's `PROJECTS_V2`) and `VITE_PROJECTS_V2` (signed-out local mode).**
+      No migration and nothing to run. With both off the portal is as before (Groups, matters, the same words). The Groups
+      pages stay in the code behind the switch until MUT-1460; with the switch on, `/expenses/groups` and a group's address
+      open Projects and the project the group became (the 410 answer carries the map).
 - [ ] **MUT-1456, the day projects go live (with MUT-1457 and MUT-1458 released, not before): expense groups become projects. LIVE DATA.**
       From `mini-crm/server`, in this order:
       1. Back up: `gcloud sql backups create --instance=<instance> --project=<project>`.
