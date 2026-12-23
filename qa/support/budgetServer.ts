@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { accountantHarness, businessOf, idem, json, person, read, shared, type AccountantHarness, type Loose, type Person } from '../../server/src/__tests__/helpers/accountants';
+import { consentEntry } from '../../server/src/consent/catalog';
 import { CachedFxRates } from '../../server/src/fx-rates';
 import { MemoryLedgerStore } from '../../server/src/repositories/memory';
 import { MODE_KEY, PORTAL_LANGUAGE_KEY } from './portal';
@@ -82,6 +83,9 @@ export const accountantOf = (w: World, name = 'Samer Accounting') => person(w.h,
 /** The portal signed in as `who`, every /v1 call answered by this world's server. */
 export async function openAs(page: Page, w: World, path: string, options: { who?: Person; language?: 'en' | 'ar' | 'he' } = {}): Promise<void> {
   const who = options.who ?? w.owner;
+  // The usage question is answered already: it opens over Home and covers the bell's list.
+  const usage = consentEntry('usage_analytics')!;
+  await w.h.store.consents.recordAnswer({ userId: who.userId, consentId: 'usage_analytics', version: usage.version, choice: 'no', source: 'prompt', surface: 'portal', answeredAt: NOW });
   // Set, not frozen: the drawer reads its drag speed from the clock, and a stopped one turns a press into a flick.
   await page.clock.install({ time: NOW });
   await page.addInitScript(([languageKey, language, modeKey]) => {
