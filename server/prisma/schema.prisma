@@ -339,6 +339,7 @@ model Organization {
   glAccounts GlAccount[]
   glMappings GlMapping[]
   glEntries GlEntry[]
+  glEntryAttachments GlEntryAttachment[]
   glLines GlLine[]
   glEntryCounters GlEntryCounter[]
   accountingCards            AccountingCard[]
@@ -2351,6 +2352,8 @@ model ExpenseReceipt {
   uploadedBy         User?               @relation("ReceiptUploadedBy", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
   /// What the device's reader suggested (firm-books brief §6.1 `ReceiptSuggestion`); null when nothing was read.
   suggested          Json?
+  /// MUT-970: the category and customer a person set on a To-review receipt before reviewing it ({categoryId?, customerId?}).
+  draft              Json?
   /// What approval wrote into the expense; kept after an unlink, for the edit-rate figure.
   approved           Json?
   approvedAt         DateTime?
@@ -3851,6 +3854,7 @@ model GlEntry {
   partnerEventId String?      @db.Uuid
   postedAt       DateTime
   lines          GlLine[]
+  attachments    GlEntryAttachment[]
 
   @@unique([organizationId, fiscalYear, number])
   @@unique([organizationId, sourceKey])
@@ -3893,6 +3897,19 @@ model GlLine {
   @@index([organizationId, accountId, entryDate])
   @@index([accountId])
   @@map("gl_lines")
+}
+
+/// MUT-1286: a file linked to a hand-written entry. No FK to attachments: the entry outlives the file.
+model GlEntryAttachment {
+  entryId        String       @db.Uuid
+  entry          GlEntry      @relation(fields: [entryId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  attachmentId   String       @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@id([entryId, attachmentId])
+  @@index([organizationId])
+  @@map("gl_entry_attachments")
 }
 
 /// MUT-1281: the last entry number per profile and fiscal year; its row's lock keeps the numbers gap-free.

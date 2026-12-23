@@ -3,7 +3,7 @@ import { IntegrationProviderSchema } from '../../schemas.js';
 import { ITEM_SOURCES } from './resolve.js';
 import type { ProfileEntitlements } from './service.js';
 
-const SINCE = 'Since 1.531.0-mut1751.';
+const SINCE = 'Since 1.535.0-mut1751.';
 const LimitsSchema = z.record(z.string(), z.number().nullable()).openapi({ description: 'By name (`max`, `employees`, …); null = no limit. Empty while the item is off, or has none.' });
 
 export const EntitlementItemSchema = z

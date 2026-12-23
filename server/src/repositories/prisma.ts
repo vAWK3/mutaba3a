@@ -378,6 +378,7 @@ import type {
   ReceiptCursor,
   ReceiptSort,
   ReceiptDocumentKind,
+  ReceiptDraft,
   ReceiptDocumentKindSource,
   ReceiptThumbnailStatus,
   ReceiptSuggestion,
@@ -7548,6 +7549,20 @@ export class PrismaLedgerStore implements LedgerStore {
       if (count === 0 && record.filingStatus === 'FILED') return { kind: 'filed' };
       return count === 1 ? { kind: 'updated', record: toExpenseReceipt(record) } : { kind: 'stale', record: toExpenseReceipt(record) };
     },
+    setDraft: async (organizationId, id, expectedVersion, draft) => {
+      const existing = await this.prisma.expenseReceipt.findFirst({ where: { id, organizationId, deletedAt: null } });
+      if (!existing) return { kind: 'not_found' };
+      if (existing.filingStatus === 'FILED') return { kind: 'filed' };
+      const { count } = await this.prisma.expenseReceipt.updateMany({
+        where: { id, organizationId, deletedAt: null, filingStatus: 'TO_REVIEW', version: expectedVersion },
+        // Merged over what the guarded version read: a stale version updates nothing.
+        data: { draft: { ...toExpenseReceipt(existing).draft, ...draft } as Prisma.InputJsonValue, version: { increment: 1 } },
+      });
+      const record = await this.prisma.expenseReceipt.findFirst({ where: { id, organizationId, deletedAt: null } });
+      if (!record) return { kind: 'not_found' };
+      if (count === 0 && record.filingStatus === 'FILED') return { kind: 'filed' };
+      return count === 1 ? { kind: 'updated', record: toExpenseReceipt(record) } : { kind: 'stale', record: toExpenseReceipt(record) };
+    },
     setDocumentKind: async (organizationId, id, expectedVersion, kind) => {
       const existing = await this.prisma.expenseReceipt.findFirst({ where: { id, organizationId, deletedAt: null } });
       if (!existing) return { kind: 'not_found' };
@@ -7671,7 +7686,7 @@ export class PrismaLedgerStore implements LedgerStore {
         const { storageKey: previousStorageKey } = await tx.expenseReceipt.findUniqueOrThrow({ where: { id: params.receiptId }, select: { storageKey: true } });
         const { count } = await tx.expenseReceipt.updateMany({
           where: { id: params.receiptId, organizationId: params.organizationId, filingStatus: 'TO_REVIEW', status: 'READY', deletedAt: null },
-          data: { organizationId: params.targetOrganizationId, storageKey: params.storageKey, ...RESCAN_AFTER_COPY(), approved: Prisma.DbNull, approvedAt: null, approvedByUserId: null, version: { increment: 1 } },
+          data: { organizationId: params.targetOrganizationId, storageKey: params.storageKey, ...RESCAN_AFTER_COPY(), approved: Prisma.DbNull, approvedAt: null, approvedByUserId: null, draft: Prisma.DbNull, version: { increment: 1 } },
         });
         // The row is locked, so this can't happen short of a bug; throwing rolls the move back.
         if (count !== 1) throw new Error(`receipt ${params.receiptId} changed under its lock`);
@@ -9642,6 +9657,7 @@ export function toExpenseReceipt(row: Prisma.ExpenseReceiptGetPayload<object>): 
     documentKindSource: row.documentKindSource as ReceiptDocumentKindSource | null,
     suggested: row.suggested as unknown as ReceiptSuggestion | null,
     approved: row.approved as unknown as ApprovedReceiptFields | null,
+    draft: row.draft as unknown as ReceiptDraft | null,
     readIdentifiers: row.readIdentifiers as unknown as ReadIdentifiers | null,
     aiRecheck: row.aiRecheck as unknown as AiRecheck | null,
   };

@@ -3,11 +3,13 @@ import type { Context } from 'hono';
 import type { AppEnv } from '../auth/middleware.js';
 import { ACCOUNTANT_PLAN_OFF, type AccountantPlanConfig } from '../billing/accountant-plan.js';
 import { ApiError } from '../errors.js';
+import { idempotent, identityIdempotent } from '../idempotency.js';
+import { postManualEntry, reverseManualEntry } from '../general-ledger/manual.js';
 import { accountantDoor, bookkeeperDoor, type LedgerActor } from '../general-ledger/access.js';
 import { MAPPING_KINDS, type GlAccount, type GlBooks, type MappingKind } from '../general-ledger/records.js';
 import {
   LedgerAccountCreateSchema, LedgerAccountListSchema, LedgerAccountParamSchema, LedgerAccountPatchSchema, LedgerAccountSchema, LedgerBooksSchema, LedgerBooksStateSchema,
-  LedgerEntriesQuerySchema, LedgerEntryListSchema, LedgerEntryParamSchema, LedgerEntrySchema, LedgerMappingListSchema, LedgerMappingParamSchema, LedgerMappingPutSchema, LedgerMappingSchema,
+  LedgerEntriesQuerySchema, LedgerEntryListSchema, LedgerEntryParamSchema, LedgerEntrySchema, LedgerManualEntrySchema, LedgerReversalSchema, LedgerMappingListSchema, LedgerMappingParamSchema, LedgerMappingPutSchema, LedgerMappingSchema,
 } from '../general-ledger/schemas.js';
 import { booksNotOpen } from '../general-ledger/chart.js';
 import { addAccount, archiveAccount, deleteAccount, openBooks, putMapping, readChart, updateAccount } from '../general-ledger/service.js';
@@ -17,6 +19,7 @@ import { decodeEntryCursor, encodeEntryCursor, parseLimit } from '../pagination.
 import { ifMatch } from '../if-match.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, IfMatchHeaderSchema, ProfileIdParamSchema } from '../schemas.js';
+import { LEDGER_REPORT_PATHS, mountLedgerReports } from './general-ledger-reports.js';
 import { expectedVersionOf } from './tax-identity.js';
 
 /**
@@ -35,7 +38,7 @@ const PROFILE_BASE = '/v1/ledger';
 const PATHS = [
   ['get', '/books'], ['post', '/books'], ['get', '/accounts'], ['post', '/accounts'], ['patch', '/accounts/{accountId}'],
   ['delete', '/accounts/{accountId}'], ['post', '/accounts/{accountId}/archive'], ['get', '/mappings'], ['put', '/mappings/{kind}/{key}'],
-  ['get', '/entries'], ['get', '/entries/{entryId}'],
+  ['get', '/entries'], ['get', '/entries/{entryId}'], ['post', '/entries'], ['post', '/entries/{entryId}/reversal'], ...LEDGER_REPORT_PATHS,
 ] as const;
 
 const keysOf = (base: string) => PATHS.map(([method, path]) => `${method.toUpperCase()} ${`${base}${path}`.replace(/\{([^}]+)\}/g, ':$1')}`);
@@ -74,6 +77,7 @@ export interface GeneralLedgerRouteOptions extends GeneralLedgerOptions {
 const booksView = (books: GlBooks) => ({ status: books.status, homeCurrency: books.homeCurrency, template: books.template, activatedAt: books.activatedAt?.toISOString() ?? null });
 const accountView = ({ id, code, nameAr, nameEn, nameHe, type, parentId, form6111Code, systemRole, allowManual, archivedAt, version }: GlAccount) => ({ id, code, nameAr, nameEn, nameHe, type, parentId, form6111Code, systemRole, allowManual, archivedAt: archivedAt?.toISOString() ?? null, version });
 
+const SINCE_MANUAL = ' MUT-1286 (epic MUT-1277). Additive since 1.530.0-mut1286.';
 const SINCE_JOURNAL = ' MUT-1281 (epic MUT-1277). Additive since 1.525.0-mut1281.';
 function entrySummaryView(entry: GlEntryView, homeCurrency: string) {
   const { id, fiscalYear, number, entryDate, kind, reversalOfId, reversedById, memo, actorType } = entry;
@@ -84,6 +88,7 @@ function entrySummaryView(entry: GlEntryView, homeCurrency: string) {
 const money = (minor: bigint, currency: string) => formatMoney({ minor, currency: currency as Currency });
 const entryView = (entry: GlEntryView, homeCurrency: string) => ({
   ...entrySummaryView(entry, homeCurrency),
+  attachmentIds: entry.attachmentIds,
   lines: entry.lines.map(({ lineNo, accountId, debitMinor, creditMinor, originalMinor, originalCurrency, rate, rateSource, rateDate, customerId, vendorId, projectId, employeeId, paymentAccountId, memo }) => ({
     lineNo, accountId, debit: debitMinor > 0n ? money(debitMinor, homeCurrency) : null, credit: creditMinor > 0n ? money(creditMinor, homeCurrency) : null,
     originalAmount: money(originalMinor, originalCurrency), originalCurrency, rate, rateSource, rateDate, customerId, vendorId, projectId, employeeId, paymentAccountId, memo,
@@ -135,7 +140,7 @@ export function generalLedgerRoutes(options: GeneralLedgerRouteOptions): OpenAPI
         const who = await actor(c, 'write');
         const books = await openBooks(store, who.organization, { at: c.get('now')(), status: options.activateWithoutReplay ? 'ACTIVE' : 'REPLAYING' });
         await audit(c, who, 'general_ledger.books_opened', 'gl_books', who.organization.id, { template: books.template, homeCurrency: books.homeCurrency });
-        c.get('serverEventSink').emit('gl_books_opened', { template: books.template, as: who.as });
+        c.get('serverEventSink').emit('gl_books_opened', { template: books.template.toLowerCase(), as: who.as });
         return c.json(booksView(books), 201);
       },
     );
@@ -307,6 +312,66 @@ export function generalLedgerRoutes(options: GeneralLedgerRouteOptions): OpenAPI
         const entry = await store.generalLedger.getEntry(who.organization.id, LedgerEntryParamSchema.parse({ entryId: c.req.param('entryId') }).entryId);
         if (!entry) throw new ApiError('NOT_FOUND', 'Entry not found');
         return c.json(entryView(entry, homeCurrency), 200);
+      },
+    );
+
+    mountLedgerReports(router, { store, base, tags, security: SECURITY, actor: (c) => actor(c, 'read'), request: (query) => ({ ...request({}), query }) });
+
+    // MUT-1286. A retry replays by its Idempotency-Key: the accountant's keys are their own, the Bookkeeper's the profile's.
+    const keyed = (operation: string) => (byClient ? identityIdempotent(store, operation) : idempotent(store, operation));
+    const author = (who: LedgerActor) => ({ actorType: who.as === 'accountant' ? ('ACCOUNTANT' as const) : ('USER' as const), actorId: who.userId });
+    const POST_ERRORS = {
+      ...DOOR_ERRORS,
+      409: errorResponse('PERIOD_CLOSED (details.month), ALREADY_REVERSED, LEDGER_BUSINESS_ONLY, OPERATION_IN_PROGRESS, or CONFLICT with details.reason BOOKS_NOT_OPEN | NOT_MANUAL'),
+      422: errorResponse('ENTRY_UNBALANCED (details.difference), CONTROL_ACCOUNT, ACCOUNT_ARCHIVED, ACCOUNT_NOT_POSTABLE, IDEMPOTENCY_KEY_REUSED or VALIDATION_FAILED; details.line is the line’s index'),
+    };
+    const written = async (c: Context<AppEnv>, who: LedgerActor, action: string, id: string) => {
+      const homeCurrency = await homeCurrencyOf(who);
+      const entry = (await store.generalLedger.getEntry(who.organization.id, id))!;
+      await audit(c, who, action, 'gl_entry', id, { number: `${entry.fiscalYear}/${entry.number}`, entryDate: entry.entryDate });
+      return c.json(entryView(entry, homeCurrency), 201);
+    };
+
+    router.openapi(
+      createRoute({
+        method: 'post',
+        path: `${base}/entries`,
+        tags,
+        summary: 'Post a hand-written journal entry',
+        description: `Debits must equal credits in the home currency. Control accounts (customers, suppliers, cheques and the like) take no hand-written lines. No edit and no delete: reverse it. Audited general_ledger.entry_posted.${SINCE_MANUAL}`,
+        security: SECURITY,
+        middleware: [keyed('generalLedger.postEntry')],
+        request: { ...request({}), body: jsonBody(LedgerManualEntrySchema) },
+        responses: { 201: jsonResponse('Posted', LedgerEntrySchema), ...POST_ERRORS },
+      }),
+      async (c) => {
+        const who = await actor(c, 'write');
+        const input = c.req.valid('json' as never) as z.infer<typeof LedgerManualEntrySchema>;
+        const entry = await store.generalLedger.manual(who.organization.id, (tx) => postManualEntry(tx, who.organization.id, input, author(who), c.get('now')()));
+        c.get('serverEventSink').emit('gl_manual_entry_posted', { kind: 'manual', lines: entry.lines.length, has_attachment: (input.attachmentIds?.length ?? 0) > 0, as: who.as });
+        return written(c, who, 'general_ledger.entry_posted', entry.id);
+      },
+    );
+
+    router.openapi(
+      createRoute({
+        method: 'post',
+        path: `${base}/entries/{entryId}/reversal`,
+        tags,
+        summary: 'Reverse a hand-written journal entry',
+        description: `Posts the same lines with the sides swapped. Only a MANUAL entry: a record’s own entry follows the record. Audited general_ledger.entry_reversed.${SINCE_MANUAL}`,
+        security: SECURITY,
+        middleware: [keyed('generalLedger.reverseEntry')],
+        request: { ...request(LedgerEntryParamSchema.shape), body: jsonBody(LedgerReversalSchema) },
+        responses: { 201: jsonResponse('The reversal', LedgerEntrySchema), ...POST_ERRORS },
+      }),
+      async (c) => {
+        const who = await actor(c, 'write');
+        const { entryId } = LedgerEntryParamSchema.parse({ entryId: c.req.param('entryId') });
+        const { date } = c.req.valid('json' as never) as z.infer<typeof LedgerReversalSchema>;
+        const entry = await store.generalLedger.manual(who.organization.id, (tx) => reverseManualEntry(tx, who.organization.id, entryId, date, author(who), c.get('now')()));
+        c.get('serverEventSink').emit('gl_manual_entry_posted', { kind: 'reversal', lines: entry.lines.length, has_attachment: false, as: who.as });
+        return written(c, who, 'general_ledger.entry_reversed', entry.id);
       },
     );
   }

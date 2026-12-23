@@ -397,7 +397,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-516 | The monthly hours cycle: the month closes on the 1st at 09:00 Israel time, the supervisor approves, approval locks it (later changes are audited amendments), the owner sends it to the accountant office or by XLSX/PDF email, a reminder on the 5th (next working day on Shabbat or a holiday), and the month ends Paid with a payslip and proof of payment (MUT-1756, MUT-1757, MUT-1758), 2026-12-12 | Amended by ADR-543: built in Mthool; the timings and rules stand. (Cleanup 2026-12-15.) Earlier: Amended 2026-12-13 (Basel, ADR-543): the monthly cycle is buil… | 2026-12-12 |
 | ADR-517 | Payroll phase A: pay is calculated in the accountant's payroll software and imported (or the accountant files payslips); salary figures may be stored on the payroll month, never on the employee (MUT-1761; amends ADR-396), 2026-12-12 | Accepted (Basel, 2026-12-12); amends ADR-396 d1. (Cleanup 2026-12-15.) | 2026-12-12 |
 | ADR-518 | One partner registry: every connected app is a provider value with capabilities and a scope set per credential kind; a credential's scopes are requested ∩ the app's set for that kind ∩ what the owner approved (MUT-1750, MUT-1752; implements ADR-514 items 1–3), 2026-12-12 | Accepted; items 1–3 built by MUT-1750, items 4–7 by MUT-1752 (2026-12-23; the final table is below). As built: the registry is `server/src/platform/partner-app… | 2026-12-12 |
-| ADR-519 | One add-on catalog and per-profile entitlements in MTB3A; existing plans and grants are derived, not migrated; connected apps read `GET /v1/entitlements`, may grant only what they sell, and are poked by signed webhooks (MUT-1751, MUT-1782, MUT-1783; implements ADR-514 item 4; amends ADR-160 rule 1 and ADR-281 by extension), 2026-12-12 | Proposed (epic-ops planner, MUT-1747). Renumber at merge if taken. | 2026-12-12 |
+| ADR-519 | One add-on catalog and per-profile entitlements in MTB3A; existing plans and grants are derived, not migrated; connected apps read `GET /v1/entitlements`, may grant only what they sell, and are poked by signed webhooks (MUT-1751, MUT-1782, MUT-1783; implements ADR-514 item 4; amends ADR-160 rule 1 and ADR-281 by extension), 2026-12-12 | Accepted; items 1 to 5 built by MUT-1751 (2026-12-23). As built: the catalog is `server/src/platform/entitlements/catalog.ts`; the version is a counter in `ent… | 2026-12-12 |
 | ADR-520 | MTB3A is an OpenID Provider on its existing OAuth server: first-party clients only, ES256 id_tokens audience-bound per app, no consent screen for first-party apps, the business chosen on MTB3A and carried as `profile_id` (MUT-1753, MUT-1784; implements ADR-514 item 5; ADR-254 mechanics kept), 2026-12-12 | Proposed (epic-ops planner, MUT-1747); items 6–7 decided by Basel 2026-12-12. Renumber at merge if taken. | 2026-12-12 |
 | ADR-525 | Vendor suggestions rank a profile's own vendors by recency-weighted frequency, weekday, hour and amount closeness; a pick fills only empty fields (MUT-1027, MUT-1028, MUT-1029), 2026-12-12 | Accepted (MUT-1028, 2026-12-12). The replay on the synthetic set (`.claude/designs/mut-1027/replay.md`) kept every constant in §3-§4: tau 45, w_wd = w_h = w_a … | 2026-12-12 |
 | ADR-526 | A cheque photo is read by the receipts' OCR sidecar (CMC-7 line first) with the AI reader as fallback; the read saves only the photo and is metered as a scan (MUT-1478), 2026-12-12 | Active. (Cleanup 2026-12-15.) | 2026-12-12 |
@@ -12693,3 +12693,18 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 **Not built.** The owner's screen (MUT-1291; the operator pairs with `npm run partner:device` until then), telling the owner of a pairing beyond the auth log, and devices on the ledger door (MUT-1290 adds `ledger:post`'s store methods to the guard).
 
 **Reversible:** flag off closes every route and token. The enum value and the document columns stay.
+### ADR-564 amendment (MUT-1286, 2026-12-23): hand-written entries
+- Only a `MANUAL` entry is reversed by hand. A record's entry follows the record: reversing it by hand would make the next write post it again.
+- A foreign line takes the given rate (`rateSource` `manual`) or the day's published rate; with neither it is refused. A converting leftover is posted to Rounding only when the lines are in one currency at one rate and balance in it.
+- No `sourceKey`: the Idempotency-Key replays a retry.
+- Files are linked in `gl_entry_attachments` (no foreign key to attachments). No ledger upload path exists yet: a line links a file the profile already holds.
+
+### ADR-564 amendment (MUT-1287, 2026-12-23): reports
+- One adding-up (`general-ledger/reports.ts`) over two inputs: the journal (accrual) and the derived cash journal (`reader.ts`, which calls ADR-422's `buildJournal`). The rules were not moved to `cash-view.ts`: the reader already is the one port, and it is the file allowed to import Israel's pack.
+- The cash view is shekel books only and takes no dimension (its lines carry none). Accounts are named by the derived key.
+- Lines are read and added up in the API, not by SQL aggregates.
+
+### ADR-564 amendment (MUT-1284, 2026-12-23): books check reads the journal by a dry run
+- The audit runs the MUT-1282 rules over every record against its live entry and writes nothing. The control-account check adds up the records' open balances itself, not from the rules' lines.
+- It runs only on ACTIVE books. A check reads every record, one by one (MUT tech-debt ticket).
+

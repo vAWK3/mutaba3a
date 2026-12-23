@@ -7826,6 +7826,8 @@ export interface ExpenseReceiptRecord extends ReceiptReadState, ScanState {
   documentKind?: ReceiptDocumentKind | null;
   /** MUT-1421: who set `documentKind`. A PERSON value is never overwritten by a read. */
   documentKindSource?: ReceiptDocumentKindSource | null;
+  /** MUT-970. */
+  draft?: ReceiptDraft | null;
   /** MUT-1831: the statement Confirm that approved it as a row's expense (its Undo puts it back To review). Never on the wire. */
   statementConfirmId?: string | null;
 }
@@ -7838,6 +7840,12 @@ export interface ExpenseReceiptRecord extends ReceiptReadState, ScanState {
  */
 export const RECEIPT_DOCUMENT_KINDS = ['RECEIPT', 'BILL', 'TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CARD_SLIP', 'CREDIT_NOTE', 'DELIVERY_NOTE', 'ORDER', 'OTHER'] as const;
 export type ReceiptDocumentKind = (typeof RECEIPT_DOCUMENT_KINDS)[number];
+
+/** MUT-970: what a person filled in on a To-review receipt before reviewing it. */
+export interface ReceiptDraft {
+  categoryId?: string | undefined;
+  customerId?: string | undefined;
+}
 
 /** MUT-2029: one READY live receipt's owner and kind (`kindsOf`). */
 export interface ReceiptKindRow {
@@ -8186,6 +8194,8 @@ export interface ExpenseReceiptRepository {
    * answers `filed`.
    */
   setSuggested(organizationId: string, id: string, expectedVersion: number, suggested: ReceiptSuggestion): Promise<UpdateResult<ExpenseReceiptRecord> | { kind: 'filed' }>;
+  /** MUT-970: merge into the person's draft of a To-review receipt, at `expectedVersion`. */
+  setDraft(organizationId: string, id: string, expectedVersion: number, draft: ReceiptDraft): Promise<UpdateResult<ExpenseReceiptRecord> | { kind: 'filed' }>;
   /**
    * MUT-1421: the person says what kind of document it is: `documentKindSource` becomes PERSON, the version moves. Only while
    * it is To review and live, at `expectedVersion`; a read never overwrites it afterwards.

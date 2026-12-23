@@ -85,6 +85,8 @@ export type GlEntryDraft = Omit<GlEntry, 'number' | 'fiscalYear'>;
 /** An entry as read back: with the reversal that undid it, if any. */
 export interface GlEntryView extends GlEntry {
   reversedById: string | null;
+  /** MUT-1286: the files linked to a hand-written entry. */
+  attachmentIds: string[];
 }
 
 export interface EntryCursor {
@@ -150,6 +152,8 @@ export interface SourceRule<S> {
 
 /** Loads records for the rules, inside the write's own transaction. */
 export interface SourceReader {
+  /** MUT-1284: every record of the profile that could post, for books check's dry run. */
+  refs?(organizationId: string): Promise<SourceRef[]>;
   /** Null: the record is gone. */
   load(organizationId: string, ref: SourceRef): Promise<unknown>;
   /** Records whose lines read this one's entry: they sync again when it changes. */

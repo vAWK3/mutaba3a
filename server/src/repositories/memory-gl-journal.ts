@@ -1,5 +1,8 @@
+import { auditLedger, type LedgerFacts } from '../general-ledger/audit.js';
 import { assertBalanced, syncSources, type JournalTx, type SyncOptions, type SyncResult } from '../general-ledger/engine.js';
 import { rateFor } from '../general-ledger/fx.js';
+import type { ManualJournalTx } from '../general-ledger/manual.js';
+import type { ReportFilter, ReportLine } from '../general-ledger/reports.js';
 import type { EntryCursor, EntryFilter, EntryPage, GlEntry, GlEntryView, Posting, SourceRef } from '../general-ledger/journal.js';
 import type { MemoryGeneralLedger, MemoryJournalPort } from './memory-general-ledger.js';
 
@@ -12,6 +15,8 @@ const newestFirst = (a: EntryCursor, b: EntryCursor) => b.entryDate.localeCompar
  */
 export class MemoryJournal implements MemoryJournalPort {
   readonly #entries = new Map<string, GlEntry[]>();
+
+  readonly #attachments = new Map<string, string[]>();
 
   constructor(
     private readonly ledger: MemoryGeneralLedger,
@@ -32,6 +37,28 @@ export class MemoryJournal implements MemoryJournalPort {
     }
   }
 
+  audit(organizationId: string): Promise<LedgerFacts | null> {
+    return auditLedger(this.#tx(), this.posting, organizationId);
+  }
+
+  /** MUT-1286: all or nothing, like `sync`. */
+  async manual<T>(organizationId: string, work: (tx: ManualJournalTx) => Promise<T>): Promise<T> {
+    const kept = [...this.#of(organizationId)];
+    const { facts } = this.ledger;
+    try {
+      return await work({
+        ...this.#tx(),
+        entry: async (org, id) => this.get(org, id),
+        ownIds: async (org, dimension, ids) => new Set(ids.filter((id) => facts.owns(org, dimension, id))),
+        linkableAttachments: async (org, ids) => new Set(ids.filter((id) => facts.linkable(org, id))),
+        linkAttachments: async (_org, entryId, ids) => void this.#attachments.set(entryId, [...ids].sort()),
+      });
+    } catch (error) {
+      this.#entries.set(organizationId, kept);
+      throw error;
+    }
+  }
+
   #of(organizationId: string): GlEntry[] {
     const entries = this.#entries.get(organizationId) ?? [];
     this.#entries.set(organizationId, entries);
@@ -45,6 +72,11 @@ export class MemoryJournal implements MemoryJournalPort {
       lock: async (organizationId) => this.ledger.facts.closeOf(organizationId),
       chart: (organizationId) => this.ledger.read(organizationId),
       liveEntry: async (organizationId, ref) => sourced(organizationId, ref).find((e) => !this.#reversalOf(organizationId, e.id)) ?? null,
+      liveEntries: async (organizationId) => this.#of(organizationId).filter((e) => e.kind === 'SOURCE' && e.sourceType !== null && !this.#reversalOf(organizationId, e.id)),
+      originalTotals: async (organizationId, accountIds) =>
+        this.#of(organizationId).flatMap((e) => e.lines).filter((l) => accountIds.includes(l.accountId)).map((l) => ({
+          accountId: l.accountId, currency: l.originalCurrency, debitMinorOriginal: l.debitMinor > 0n ? l.originalMinor : 0n, creditMinorOriginal: l.creditMinor > 0n ? l.originalMinor : 0n,
+        })),
       postings: async (organizationId, ref) => sourced(organizationId, ref).length,
       insert: async (draft) => {
         assertBalanced(draft.lines);
@@ -95,8 +127,21 @@ export class MemoryJournal implements MemoryJournalPort {
     return entry ? this.#view(organizationId, entry) : null;
   }
 
+  reportLines(organizationId: string, { to, dimension }: ReportFilter): ReportLine[] {
+    return this.#of(organizationId)
+      .filter((e) => e.entryDate <= to)
+      .flatMap((e) =>
+        e.lines
+          .filter((l) => !dimension || l[dimension.key] === dimension.value)
+          .map((l) => ({
+            entryId: e.id, entryDate: e.entryDate, number: e.number, lineNo: l.lineNo, accountId: l.accountId, debitMinor: l.debitMinor, creditMinor: l.creditMinor,
+            kind: e.kind, memo: l.memo ?? e.memo, source: e.sourceType && e.sourceId ? { type: e.sourceType, id: e.sourceId } : null,
+          })),
+      );
+  }
+
   #view(organizationId: string, entry: GlEntry): GlEntryView {
-    return { ...entry, lines: entry.lines.map((l) => ({ ...l })), reversedById: this.#reversalOf(organizationId, entry.id) };
+    return { ...entry, lines: entry.lines.map((l) => ({ ...l })), reversedById: this.#reversalOf(organizationId, entry.id), attachmentIds: [...(this.#attachments.get(entry.id) ?? [])] };
   }
 
   drop(organizationId: string): void {
