@@ -1,3 +1,7 @@
+## 2026-12-23 - MUT-1286: general ledger, hand-written journal entries (ADR-564, epic MUT-1277), dark behind `GENERAL_LEDGER`
+- What: `POST …/ledger/entries` and `…/entries/{entryId}/reversal` (Idempotency-Key), for a writing accountant or the Bookkeeper. Refused: `ENTRY_UNBALANCED`, `CONTROL_ACCOUNT`, `ACCOUNT_ARCHIVED`, `PERIOD_CLOSED`, `ALREADY_REVERSED`. Only a MANUAL entry is reversed by hand. Files can be linked. Server event `gl_manual_entry_posted` (contract 2.238.0). API 1.530.0-mut1286. Migration mut1286_gl_entry_attachments (additive).
+- Files: server/src/general-ledger/manual.ts, routes/general-ledger.ts, repositories/{prisma,memory}-gl-journal.ts, server/prisma/.
+
 ## 2026-12-23 - MUT-1452: a closed month locks income, payments and receivables (overrides D11)
 - What: Owed and Received writes dated in a closed month answer 409 `PERIOD_CLOSED` (create, re-date, delete, reversal, credit, write-off, refund, cheque bounce, statement Confirm). Money received today still pays an old Owed. The close also opens for a business an accountant serves. Portal: Closed pill on Owed and Received rows, the closed-month notice in the income drawers. No flag: live behaviour. No migration.
 - Why: a filed month must stay as filed (Basel, 2026-12-10).

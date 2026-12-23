@@ -1,5 +1,6 @@
 import { assertBalanced, syncSources, type JournalTx, type SyncOptions, type SyncResult } from '../general-ledger/engine.js';
 import { rateFor } from '../general-ledger/fx.js';
+import type { ManualJournalTx } from '../general-ledger/manual.js';
 import type { EntryCursor, EntryFilter, EntryPage, GlEntry, GlEntryView, Posting, SourceRef } from '../general-ledger/journal.js';
 import type { MemoryGeneralLedger, MemoryJournalPort } from './memory-general-ledger.js';
 
@@ -12,6 +13,8 @@ const newestFirst = (a: EntryCursor, b: EntryCursor) => b.entryDate.localeCompar
  */
 export class MemoryJournal implements MemoryJournalPort {
   readonly #entries = new Map<string, GlEntry[]>();
+
+  readonly #attachments = new Map<string, string[]>();
 
   constructor(
     private readonly ledger: MemoryGeneralLedger,
@@ -26,6 +29,24 @@ export class MemoryJournal implements MemoryJournalPort {
     const kept = [...(this.#entries.get(organizationId) ?? [])];
     try {
       return await syncSources(this.#tx(), this.posting, organizationId, refs, options);
+    } catch (error) {
+      this.#entries.set(organizationId, kept);
+      throw error;
+    }
+  }
+
+  /** MUT-1286: all or nothing, like `sync`. */
+  async manual<T>(organizationId: string, work: (tx: ManualJournalTx) => Promise<T>): Promise<T> {
+    const kept = [...this.#of(organizationId)];
+    const { facts } = this.ledger;
+    try {
+      return await work({
+        ...this.#tx(),
+        entry: async (org, id) => this.get(org, id),
+        ownIds: async (org, dimension, ids) => new Set(ids.filter((id) => facts.owns(org, dimension, id))),
+        linkableAttachments: async (org, ids) => new Set(ids.filter((id) => facts.linkable(org, id))),
+        linkAttachments: async (_org, entryId, ids) => void this.#attachments.set(entryId, [...ids].sort()),
+      });
     } catch (error) {
       this.#entries.set(organizationId, kept);
       throw error;
@@ -96,7 +117,7 @@ export class MemoryJournal implements MemoryJournalPort {
   }
 
   #view(organizationId: string, entry: GlEntry): GlEntryView {
-    return { ...entry, lines: entry.lines.map((l) => ({ ...l })), reversedById: this.#reversalOf(organizationId, entry.id) };
+    return { ...entry, lines: entry.lines.map((l) => ({ ...l })), reversedById: this.#reversalOf(organizationId, entry.id), attachmentIds: [...(this.#attachments.get(entry.id) ?? [])] };
   }
 
   drop(organizationId: string): void {

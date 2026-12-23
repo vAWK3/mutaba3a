@@ -1,5 +1,6 @@
 import type { ChartChange, ChartSnapshot, GeneralLedgerRepository, GlAccount, GlBooks, GlMapping } from '../general-ledger/records.js';
 import type { SyncOptions, SyncResult } from '../general-ledger/engine.js';
+import type { ManualDimension, ManualJournalTx } from '../general-ledger/manual.js';
 import type { EntryCursor, EntryFilter, EntryPage, GlEntryView, SourceRef } from '../general-ledger/journal.js';
 import type { FxDailyRateRecord, RepresentativeRateRecord } from './ports.js';
 import { KeyedQueue } from './keyed-queue.js';
@@ -10,6 +11,9 @@ export interface MemoryLedgerFacts {
   closeOf(organizationId: string): { closedThroughMonth: string | null; timezone: string };
   fxDaily(): Iterable<FxDailyRateRecord>;
   representativeRates(): Iterable<RepresentativeRateRecord>;
+  /** MUT-1286: whether a line's id is this profile's, and whether a file may be linked. */
+  owns(organizationId: string, dimension: ManualDimension, id: string): boolean;
+  linkable(organizationId: string, attachmentId: string): boolean;
 }
 
 /** MUT-1281: the journal (memory-gl-journal.ts), named by its shape only so local mode's chunk never pulls it in. */
@@ -17,6 +21,7 @@ export interface MemoryJournalPort {
   sync(organizationId: string, refs: readonly SourceRef[], options: SyncOptions): Promise<SyncResult>;
   list(organizationId: string, filter: EntryFilter, page: { limit: number; cursor: EntryCursor | null }): EntryPage;
   get(organizationId: string, id: string): GlEntryView | null;
+  manual<T>(organizationId: string, work: (tx: ManualJournalTx) => Promise<T>): Promise<T>;
   usedAccountIds(organizationId: string): string[];
   drop(organizationId: string): void;
 }
@@ -74,6 +79,12 @@ export class MemoryGeneralLedger implements GeneralLedgerRepository {
   sync: GeneralLedgerRepository['sync'] = (organizationId, refs, options) => {
     const { journal } = this;
     return journal ? this.#queue.run(organizationId, () => journal.sync(organizationId, refs, options)) : Promise.resolve({ posted: [], withoutRate: [] });
+  };
+
+  manual: GeneralLedgerRepository['manual'] = (organizationId, work) => {
+    const { journal } = this;
+    if (!journal) return Promise.reject(new Error('general ledger: no journal'));
+    return this.#queue.run(organizationId, () => journal.manual(organizationId, work));
   };
 
   #apply(organizationId: string, change: ChartChange): void {
