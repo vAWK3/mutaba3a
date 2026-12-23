@@ -28,6 +28,10 @@ export interface HelpCopy {
   inTopic: string;
   /** `{date}` */
   reviewed: string;
+  /** MUT-2272: from a review desk approval only: the consented name (and title) and the day. */
+  reviewedBy: string;
+  /** Between the name and the professional title. */
+  nameTitleSep: string;
   /** `{date}` */
   asOf: string;
   prevails: string;
@@ -63,6 +67,8 @@ export const HELP_COPY: Readonly<Record<HelpLanguage, HelpCopy>> = {
     newTab: '(يُفتح في علامة تبويب جديدة)',
     inTopic: 'في هذا الموضوع',
     reviewed: 'آخر مراجعة: {date}',
+    reviewedBy: 'المراجعة: {who}، {date}',
+    nameTitleSep: '، ',
     asOf: 'كما في {date}، وفق سلطة الضرائب:',
     prevails: 'النص الرسمي لسلطة الضرائب هو المرجع.',
     source: 'المصدر',
@@ -91,6 +97,8 @@ export const HELP_COPY: Readonly<Record<HelpLanguage, HelpCopy>> = {
     newTab: '(opens in a new tab)',
     inTopic: 'In this topic',
     reviewed: 'Last reviewed: {date}',
+    reviewedBy: 'Reviewed by {who}, {date}',
+    nameTitleSep: ', ',
     asOf: 'As of {date}, per the Tax Authority:',
     prevails: "The Tax Authority's own text prevails.",
     source: 'Source',
@@ -119,6 +127,8 @@ export const HELP_COPY: Readonly<Record<HelpLanguage, HelpCopy>> = {
     newTab: '(נפתח בכרטיסייה חדשה)',
     inTopic: 'בנושא הזה',
     reviewed: 'נבדק לאחרונה: {date}',
+    reviewedBy: 'נבדק על ידי {who}, {date}',
+    nameTitleSep: ', ',
     asOf: 'נכון ל-{date}, לפי רשות המסים:',
     prevails: 'הנוסח של רשות המסים הוא הקובע.',
     source: 'מקור',

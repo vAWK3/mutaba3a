@@ -1,6 +1,6 @@
 import { guideToHelpPage } from './guidePages.ts';
 import { parseHelpPage } from './helpPageSchema.ts';
-import { fmt, lastReviewed } from './reviewRules.ts';
+import { bylineOf, fmt, lastReviewed, type ReviewByline } from './reviewRules.ts';
 import type { HelpCluster, HelpLanguage, HelpPage, HelpReview } from './types.ts';
 
 /**
@@ -55,6 +55,8 @@ export interface HelpCatalog {
   lastReviewed(page: HelpPage): string | null;
   /** The earliest recorded review of the page in any language (MUT-693: Article datePublished), or null. */
   firstReviewed(page: HelpPage): string | null;
+  /** MUT-2272: who reviewed it (the desk's consented name and title) and when, or null. */
+  byline(page: HelpPage): ReviewByline | null;
 }
 
 const TYPE_RANK: Readonly<Record<HelpPage['type'], number>> = { explainer: 0, howto: 1, qa: 2 };
@@ -120,5 +122,6 @@ export function helpCatalog({ files, guides = [], reviews, includeDrafts = false
       page.related.map((slug) => bySlug.get(slug)).filter((other): other is HelpPage => other !== undefined && has(other, language)),
     lastReviewed: (page) => lastReviewedOf(page, reviews),
     firstReviewed: (page) => firstReviewedOf(page.slug, reviews),
+    byline: (page) => bylineOf(page.slug, reviews),
   };
 }
