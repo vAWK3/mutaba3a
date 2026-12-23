@@ -1,5 +1,5 @@
 {
-  "version": "2.240.0",
+  "version": "2.241.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2015,7 +2015,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1094: one finding's fix was applied (the server answered 200). Never the receipt, the expense, an amount or a vendor.",
       "properties": {
-        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "r16", "r17", "r18", "r19", "r20", "r21", "r22", "r23", "r24", "r25", "r26"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality, r8 the same file or purchase in two of the person's own profiles (MUT-1364, 2.94.0), r9 business type missing, r10 How was it paid? left open, r11 bill past due, r12 paid bill with no receipt, r13 cheque with no image, r14 owed item written off with a tax invoice standing, r15 employee with no Form 101, r16 Salaries expense no payslip proves, r17 VAT at risk (MUT-1796, 2.179.0), r18 statement row with no books record, r19 card or bank expense not on its statement, r20 method or account disagrees with its statement row, r21 cheque cleared with no bank row (MUT-2117, 2.180.0); r22 control account differs from the open balances, r23 record not what the books hold, r24 entry whose record is gone, r25 partner events held, r26 old or missing exchange rate (MUT-1284, 2.240.0)." },
+        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "r16", "r17", "r18", "r19", "r20", "r21", "r22", "r23", "r24", "r25", "r26"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality, r8 the same file or purchase in two of the person's own profiles (MUT-1364, 2.94.0), r9 business type missing, r10 How was it paid? left open, r11 bill past due, r12 paid bill with no receipt, r13 cheque with no image, r14 owed item written off with a tax invoice standing, r15 employee with no Form 101, r16 Salaries expense no payslip proves, r17 VAT at risk (MUT-1796, 2.179.0), r18 statement row with no books record, r19 card or bank expense not on its statement, r20 method or account disagrees with its statement row, r21 cheque cleared with no bank row (MUT-2117, 2.180.0); r22 control account differs from the open balances, r23 record not what the books hold, r24 entry whose record is gone, r25 partner events held, r26 old or missing exchange rate (MUT-1284, 2.241.0)." },
         "confidence": { "type": "enum", "values": ["exact", "suggested"], "description": "How sure the check was." },
         "keep_side": { "type": "enum", "values": ["here", "other"], "description": "MUT-1364 (2.94.0): r8 only, the profile the person kept: here = the profile the report is in (the other profile's copy was deleted), other = the other profile. Never the profile's name." },
         "place": { "type": "enum", "values": ["review"], "description": "MUT-1053/1054 (2.41.0): where on the portal it happened when not in the report: review = the receipt review's question, or (MUT-2117, 2.180.0) a suggestion line on a To review item. Absent from the report. Named place because surface is a shared property." }
@@ -2036,7 +2036,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1094: a finding was dismissed (the server answered 200).",
       "properties": {
-        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "r16", "r17", "r18", "r19", "r20", "r21", "r22", "r23", "r24", "r25", "r26"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality, r8 the same file or purchase in two of the person's own profiles (MUT-1364, 2.94.0), r9 business type missing, r10 How was it paid? left open, r11 bill past due, r12 paid bill with no receipt, r13 cheque with no image, r14 owed item written off with a tax invoice standing, r15 employee with no Form 101, r16 Salaries expense no payslip proves, r17 VAT at risk (MUT-1796, 2.179.0), r18 statement row with no books record, r19 card or bank expense not on its statement, r20 method or account disagrees with its statement row, r21 cheque cleared with no bank row (MUT-2117, 2.180.0); r22 control account differs from the open balances, r23 record not what the books hold, r24 entry whose record is gone, r25 partner events held, r26 old or missing exchange rate (MUT-1284, 2.240.0)." },
+        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "r16", "r17", "r18", "r19", "r20", "r21", "r22", "r23", "r24", "r25", "r26"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality, r8 the same file or purchase in two of the person's own profiles (MUT-1364, 2.94.0), r9 business type missing, r10 How was it paid? left open, r11 bill past due, r12 paid bill with no receipt, r13 cheque with no image, r14 owed item written off with a tax invoice standing, r15 employee with no Form 101, r16 Salaries expense no payslip proves, r17 VAT at risk (MUT-1796, 2.179.0), r18 statement row with no books record, r19 card or bank expense not on its statement, r20 method or account disagrees with its statement row, r21 cheque cleared with no bank row (MUT-2117, 2.180.0); r22 control account differs from the open balances, r23 record not what the books hold, r24 entry whose record is gone, r25 partner events held, r26 old or missing exchange rate (MUT-1284, 2.241.0)." },
         "place": { "type": "enum", "values": ["review"], "description": "MUT-1053/1054 (2.41.0): where on the portal it happened when not in the report: review = the receipt review's question. Absent from the report. Named place because surface is a shared property." }
       }
     },
@@ -3013,6 +3013,15 @@
     "brand_page_layout_reset": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-2298 (epic MUT-2105, contract 2.209.0): the owner reset the page layout to the defaults (each document style prints its own layout again)."
+    },
+    "brand_logo_changed": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2423 (epic MUT-2343, contract 2.240.0): the owner added, replaced or removed the business's logo on the phone and the server accepted it. Never the image, its size or a name.",
+      "properties": {
+        "action": { "type": "enum", "values": ["added", "replaced", "removed", "restored"], "description": "What changed. restored = Undo after a removal." },
+        "place": { "type": "enum", "values": ["branding", "invoicing_setup"], "description": "Where: the Branding page of the profile's settings, or the logo step of Invoicing setup." },
+        "shrunk": { "type": "boolean", "description": "The phone re-encoded the picked image to fit the size limit or to drop its metadata. Absent on removed and restored." }
+      }
     },
     "accountant_thread_opened": {
       "emitters": ["portal", "ios", "android"],
