@@ -69,7 +69,7 @@ describe('GET /v1/income/amounts (MUT-2386)', () => {
   });
 
   it('rows carry the accountant’s open question (MUT-1563): a document and a Received, never an Owed', async () => {
-    const w = await setup({ documentInquiries: true });
+    const w = await setup({ documentInquiries: true, accountantMessages: true });
     const b = await book(w);
     w.h.store.support.openInquiriesFor = async (_org, subjects) => new Map(subjects.map((x) => [inquiryKey(x), { threadId: b.owed, state: 'open' as const }]));
     const items = (await w.get()).items as Loose[];
