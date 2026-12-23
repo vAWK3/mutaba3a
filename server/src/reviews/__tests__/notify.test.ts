@@ -69,6 +69,15 @@ describe('review-open mail (MUT-2259 AC1, AC2)', () => {
     expect(mail.html).toContain(vars.link);
     expect(mail.text).toContain('mail-off?mail=accountant-notices');
   });
+
+  it('says questions when every open item is one, with the Arabic counted noun', () => {
+    const q = (count: number, locale: 'he' | 'ar' | 'en') => renderMail('review-open', locale, { ...vars, count, allQuestions: true }).subject;
+    expect(q(3, 'en')).toBe('3 questions from MTB3A');
+    expect(q(1, 'en')).toBe('1 question from MTB3A');
+    expect(q(4, 'he')).toBe('4 שאלות מ-MTB3A');
+    expect([1, 2, 3, 10, 11].map((n) => q(n, 'ar'))).toEqual(['1 سؤال من متابعة', '2 سؤالان من متابعة', '3 أسئلة من متابعة', '10 أسئلة من متابعة', '11 سؤالًا من متابعة']);
+    expect(renderMail('review-open', 'en', vars).subject).toBe('10 to review from MTB3A');
+  });
 });
 
 function recordingMailer(): Mailer & { sent: SendInput<MailTemplateId>[] } {
@@ -118,7 +127,7 @@ describe('runReviewNotices (MUT-2259)', () => {
     expect((await run('2026-12-22T06:05:00Z')).sent).toBe(1);
     expect((await run('2026-12-22T06:15:00Z')).sent).toBe(0);
     expect(mailer.sent).toHaveLength(1);
-    expect(mailer.sent[0]).toMatchObject({ template: 'review-open', locale: 'he', idempotencyKey: `review_open:${reviewer}:2026-12-22`, vars: { count: 1, titles: ['פיקדון'], more: 0, link: reviewItemLink('https://portal.test', q.item.id) } });
+    expect(mailer.sent[0]).toMatchObject({ template: 'review-open', locale: 'he', idempotencyKey: `review_open:${reviewer}:2026-12-22`, vars: { count: 1, allQuestions: true, titles: ['פיקדון'], more: 0, link: reviewItemLink('https://portal.test', q.item.id) } });
     expect(mailer.sent[0]!.headers).toHaveProperty('List-Unsubscribe');
     expect(events).toEqual([{ event: 'review_notice_sent', reason: 'new_item', open: 1 }]);
   });

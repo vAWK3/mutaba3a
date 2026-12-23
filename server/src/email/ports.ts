@@ -339,7 +339,8 @@ export interface TemplateVars {
   'support-call-booked': SupportCallMailVars;
   'support-call-reminder': SupportCallMailVars;
   /** MUT-2259: the open count, the first titles (his language), the rest as a number, the first item's link and the accountant-notices way out. */
-  'review-open': { count: number; titles: string[]; more: number; link: string; offLink: string };
+  /** MUT-2259: `allQuestions` when every open item is a question (the subject then says questions). */
+  'review-open': { count: number; titles: string[]; more: number; link: string; offLink: string; allQuestions?: boolean };
   /**
    * MUT-1233 (ADR-159 §5 exception, like `accountant-message`): the issue's words, written by an operator and approved for the
    * month: `subject` is the operator's line (the template adds the month), `headline` the Markdown's first heading
