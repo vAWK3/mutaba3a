@@ -1276,7 +1276,7 @@ export function serializeIssuedDocument(d: IssuedDocumentRecord, facts: PaymentR
     issuer: d.issuer as Record<string, unknown>,
     notes: d.notes,
     originalId: d.originalId,
-    paymentDetails: d.paymentDetails ? { method: d.paymentDetails.method, reference: d.paymentDetails.reference, receivedOn: d.paymentDetails.receivedOn, ...(d.paymentDetails.cheque ? { cheque: { ...d.paymentDetails.cheque } } : {}) } : null,
+    paymentDetails: d.paymentDetails ? { method: d.paymentDetails.method, reference: d.paymentDetails.reference, receivedOn: d.paymentDetails.receivedOn, ...(d.paymentDetails.cheque ? { cheque: { ...d.paymentDetails.cheque } } : {}), ...(d.paymentDetails.card ? { card: { ...d.paymentDetails.card } } : {}) } : null,
     // MUT-1322 (ADR-705): what the client withheld at source; the lines hold the rest.
     withheld: amt(d.withheldMinor ?? 0n, d.currency),
     withholdingPercent: percentText(d.withholdingRateBp),

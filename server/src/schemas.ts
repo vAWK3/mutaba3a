@@ -1,4 +1,5 @@
 import { BUSINESS_TYPES, INCOME_TAX_TRACKS, PROFILE_ACTIVITIES, REGISTRATION_FIELDS } from './tax-identity/business-type.js';
+import { CARD_ACQUIRERS, CARD_DEAL_TYPES } from './repositories/ports.js';
 import { MARKETING_ASK_STEPS } from './prompts/marketing-email-ask.js';
 import { BACKING_ROLES, INCOME_AWAITING, INCOME_BACKING_STATES } from './income/amount-backing.js';
 import { BILL_BACKING_STATES, EXPENSE_AWAITING } from './expenses/backing.js';
@@ -8593,6 +8594,18 @@ export const LetterheadPreviewRequestSchema = z
   })
   .openapi('LetterheadPreviewRequest');
 
+/** MUT-1273: the terminal slip's details. A card number is never taken: the approval code may not look like one. */
+const IssueCardSchema = z
+  .object({
+    last4: z.string().regex(/^\d{4}$/, 'the last 4 digits').optional(),
+    acquirer: z.enum(CARD_ACQUIRERS).optional(),
+    dealType: z.enum(CARD_DEAL_TYPES).optional(),
+    installments: z.number().int().min(2).max(36).optional(),
+    approvalCode: z.string().trim().min(1).max(20).refine((v) => !/\d{12}/.test(v.replace(/[\s-]/g, '')), 'not a card number').optional(),
+  })
+  .refine((c) => c.installments === undefined || c.dealType === 'INSTALLMENTS', { message: 'installments only with INSTALLMENTS', path: ['installments'] })
+  .openapi({ description: 'MUT-1273: only with method CARD (422 FIELD_NOT_ALLOWED_FOR_TYPE, field payment.card). Since 1.536.0-mut1273.' });
+
 /** MUT-1443: the cheque an issued payment line prints. */
 const IssueChequeSchema = z
   .object({ number: ChequeInputSchema.shape.number, bankCode: ChequeInputSchema.shape.bankCode, branch: ChequeInputSchema.shape.branch, account: ChequeInputSchema.shape.account, maturityOn: IsoDateSchema })
@@ -8681,7 +8694,7 @@ export const IssueDocumentRequestSchema = z
     paidPart: z
       .discriminatedUnion('mode', [
         z.object({ mode: z.literal('KEEP') }),
-        z.object({ mode: z.literal('REFUND'), refundedOn: IsoDateSchema, method: z.enum(['CASH', 'BANK']), reference: z.string().max(100).nullable().optional() }),
+        z.object({ mode: z.literal('REFUND'), refundedOn: IsoDateSchema, method: z.enum(['CASH', 'BANK', 'CARD']).openapi({ description: 'CARD since 1.536.0-mut1273' }), reference: z.string().max(100).nullable().optional() }),
       ])
       .optional()
       .openapi({
@@ -8694,6 +8707,7 @@ export const IssueDocumentRequestSchema = z
         method: PaymentMethodSchema,
         reference: z.string().max(100).nullable().optional(),
         receivedOn: IsoDateSchema,
+        card: IssueCardSchema.optional(),
         cheque: IssueChequeSchema.optional().openapi({ description: 'MUT-1443: the cheque the receipt prints (and the uniform file writes, 1307–1311); checked as on recording. Only with method CHEQUE (422 CHEQUE_METHOD_MISMATCH); 422 FEATURE_OFF while CHEQUES is off. Since 1.353.0-mut1443.' }),
       })
       .optional()
@@ -8968,6 +8982,10 @@ export const IssuedDocumentBaseSchema = IssuedTotalsSchema.extend({
       reference: z.string().nullable(),
       receivedOn: IsoDateSchema,
       cheque: z.object({ number: z.string(), bankCode: z.string(), branch: z.string(), account: z.string(), maturityOn: IsoDateSchema }).optional().openapi({ description: 'MUT-1443: the cheque the document prints (a CHEQUE line). Since 1.353.0-mut1443.' }),
+      card: z
+        .object({ last4: z.string().optional(), acquirer: z.enum(CARD_ACQUIRERS).optional(), dealType: z.enum(CARD_DEAL_TYPES).optional(), installments: z.number().int().optional(), approvalCode: z.string().optional() })
+        .optional()
+        .openapi({ description: 'MUT-1273: the card payment’s details as sent. Since 1.536.0-mut1273.' }),
     })
     .nullable()
     .openapi({ deprecated: true, description: 'Deprecated since 1.408.0-mut1481: the first of `paymentLines`, kept for older readers.' }),

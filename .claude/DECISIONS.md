@@ -525,6 +525,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-713 | A receipt's withholding tax is its own D120 line (1306 9, other) in the uniform file, so the D120 lines add up to C100 1223 (MUT-2306, MUT-1322, 2026-12-19; amends ADR-705 d4) | Accepted (technical, MUT-2306, 2026-12-19, proven on the Tax Authority simulator, receipt 191220261904). Number re-checked at merge. | 2026-12-19 |
 | ADR-737 | A partner app's paired device acts as the owner who paired it, on one profile, through listed routes and store methods; it issues through the same path as a person (MUT-1176; implements ADR-514 d3 and ADR-518; ADR-565 d1 posts with it later), 2026-12-23 | Accepted (technical, RULES §3; built, dark behind `ISSUING_DEVICES`). | 2026-12-23 |
 | ADR-738 | The walk-in buyer is a hidden client of the profile with a derived id; the document names no client (MUT-1177) | Accepted | 2026-12-23 |
+| ADR-739 | A card sale keeps its slip details on the document; card money has its own account in the uniform file (MUT-1273) | Accepted | 2026-12-23 |
 <!-- index:end -->
 
 ---
@@ -12720,4 +12721,17 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 2. The document keeps `customerId = null` and snapshots what was said about the buyer with `walkIn: true`; the uniform file and the journal keep writing account `0`.
 3. The stores leave the client out of every read a person picks, counts or edits from (`getById`, `list`, `listRecent`, `findByName`, update, archive) and the organization summary gives it no row. Receivables and payments on it serialize `walkIn: true`. Its stored name is «לקוח מזדמן», so anything that resolves it by id never shows a blank.
 4. It is not MUT-507's `walk_in_customers` client, which stays a normal, visible client.
+
+## ADR-739: A card sale keeps its slip details on the document; card money has its own account in the uniform file (MUT-1273)
+
+**Status:** Accepted (technical, RULES §3; ADR-B of the MUT-1175 plan, adapted to today's main).
+
+**Context.** `CARD` became a payment method with MUT-1448 and payment lines carry `cardLast4`/`cardIssuer` since MUT-1481, so most of the plan already existed.
+
+**Decision.**
+1. `payment.card` is taken only with `CARD`. No card number: `last4` is four digits and an approval code that looks like a card number is refused.
+2. It is stored in `paymentDetails`; its `last4` and clearing company also fill the line. No column, no migration.
+3. D120 1315 follows the deal type (1 regular, 2 instalments, 3 credit, 4 deferred, 5 other; spec 1.31). The spec has cancelled the instalment-count fields, so the count is printed on the PDF only.
+4. The uniform file's journal debits card money to `CARDS` instead of the bank (amends MUT-1448). The general ledger keeps mapping `CARD` to the bank until the business chooses its clearing account.
+5. Not taken from the ticket: bill payments keep every method MUT-1623 gave them.
 

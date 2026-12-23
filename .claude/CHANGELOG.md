@@ -1,3 +1,10 @@
+## 2026-12-23 - MUT-1273: card as a recorded payment method on 320 and 400 (ADR-739), API 1.536.0
+- What: `payment.card { last4, acquirer, dealType, installments, approvalCode }`; a credit note refunds by CARD; the uniform file writes the deal type (1315) and debits a new `CARDS` account; the PDF prints the transaction type.
+- Why: a Sondok counter takes cards on its own terminal.
+- Files: server/src/{issuing,jurisdictions/il/uniform-file,general-ledger/reader.ts,schemas.ts,routes/issuing.ts}.
+
+## 2026-12-23 - MUT-1177: walk-in buyer on a tax invoice/receipt and a receipt (ADR-738, epic MUT-1175), API 1.534.0
+
 ## 2026-12-23 - MUT-1177: walk-in buyer on a tax invoice/receipt and a receipt (ADR-738, epic MUT-1175), API 1.535.0
 - What: `walkIn: { name?, phone?, taxId?, address? }` on `POST /v1/issued-documents` and the device route. No client record; a 320's Owed and Received go to a hidden walk-in client so its VAT stays in the summary; Owed and Received carry `walkIn: true`; the PDF and the portal print the walk-in label.
 - Why: a restaurant counter sells to people it doesn't know.
@@ -10,6 +17,7 @@
 - Owner routes `/v1/profiles/{profileId}/devices`; no screen yet (MUT-1291), so the operator pairs with `npm run partner:device`.
 - Migrations: mut1176_device_actor (enum value, can't be rolled back), mut1176_partner_devices.
 - Files: server/src/platform/devices/, server/src/routes/issuing.ts, server/src/auth/{middleware,store-guard}.ts, server/src/repositories/{prisma,memory}-partner-devices.ts, server/src/scripts/partner-device.ts, server/infrastructure/terraform/.
+
 ## 2026-12-23 - MUT-1284: books check against the books (epic MUT-1277), dark behind `GENERAL_LEDGER`
 - What: Books check R22–R26 (`books-check/rules/ledger-rules.ts`, reading `general-ledger/audit.ts`), engine version 10. R23 "Books out of date" has a fix that posts the record again (`RESYNC_SOURCE`, not undoable). Actions `RESYNC_SOURCE`, `OPEN_LEDGER`. Portal rows under "Books". Contract 2.241.0, API 1.533.0-mut1284. No migration.
 - Why: find gaps in the books before a month is closed.

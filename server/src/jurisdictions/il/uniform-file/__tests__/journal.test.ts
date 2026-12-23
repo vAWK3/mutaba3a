@@ -37,6 +37,12 @@ describe('buildJournal (cash basis, double entry)', () => {
     expect(shape(buildJournal(input({ documents: [legacy] })).entries[0]!)).toEqual(['D BANK 112100', 'D WHTREC 5900', 'C INC1800 100000', 'C VATOUT 18000']);
   });
 
+  it('MUT-1273: card money is debited to the card account, not the bank', () => {
+    const { entries, accounts } = buildJournal(input({ documents: [doc('TAX_INVOICE_RECEIPT', 1, { method: 'CARD' as 'BANK' })] }));
+    expect(shape(entries[0]!)[0]).toMatch(/^D CARDS /);
+    expect([...accounts.keys()]).toContain('CARDS');
+  });
+
   it('cash goes to the cash account', () => {
     const { entries } = buildJournal(input({ documents: [doc('TAX_INVOICE_RECEIPT', 1, { method: 'CASH' })] }));
     expect(entries[0]!.lines[0]).toMatchObject({ account: 'CASH', side: 'D' });

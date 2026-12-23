@@ -44,6 +44,8 @@ const fixed = (key: string, name: string, group: AccountGroup, pnl = false): Boo
 
 export const CASH = fixed('CASH', 'קופה', GROUPS.money);
 export const BANK = fixed('BANK', 'בנק', GROUPS.money);
+/** MUT-1273: card money, on its way to the bank through the clearing company. */
+export const CARDS = fixed('CARDS', 'כרטיסי אשראי', GROUPS.money);
 export const VAT_OUT = fixed('VATOUT', 'מע״מ עסקאות', GROUPS.vatOut);
 export const VAT_IN = fixed('VATIN', 'מע״מ תשומות', GROUPS.vatIn);
 export const EXPENSE_PAYMENTS = fixed('EXPPAY', 'תשלומי הוצאות', GROUPS.expensePayments);
