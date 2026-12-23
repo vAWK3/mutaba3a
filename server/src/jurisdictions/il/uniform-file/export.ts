@@ -574,7 +574,7 @@ export function writeAccountRow(out: RecordSink, vat: string, row: AccountRow): 
     'B110',
     {
       1400: 'B110', 1402: vat, 1403: row.account.key, 1404: row.account.name, 1405: row.account.group.code, 1406: row.account.group.name,
-      1407: row.address, 1414: row.opening, 1415: row.debit, 1416: row.credit, 1419: row.taxId,
+      1407: row.address, 1414: row.opening, 1415: row.debit, 1416: row.credit, 1417: row.account.form6111, 1419: row.taxId,
     },
     1401,
   );

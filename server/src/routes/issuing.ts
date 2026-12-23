@@ -29,7 +29,7 @@ import { taxAuthorityPlanOf } from '../issuing/tax-authority-plan.js';
 import { suggestDue } from '../issuing/due-suggestion.js';
 import { suggestType } from '../issuing/type-suggestion.js';
 import { resolveTransfer } from '../issuing/transfer.js';
-import { defaultPack, packFor, WALK_IN_NAME, type JurisdictionPack, type StatutoryFileBuild, type TaxAuthorityDeps, type UniformFileHouse } from '../jurisdictions/index.js';
+import { type UniformFileLedger, defaultPack, packFor, WALK_IN_NAME, type JurisdictionPack, type StatutoryFileBuild, type TaxAuthorityDeps, type UniformFileHouse } from '../jurisdictions/index.js';
 import { collectBytes } from '../http/collect-bytes.js';
 import { pullStream } from '../http/pull-stream.js';
 import { uniformFileBooksOf } from '../issuing/uniform-file-books.js';
@@ -252,6 +252,9 @@ const quantityText = (milli: bigint) => {
   return fraction ? `${whole}.${fraction}` : String(whole);
 };
 
+/** MUT-1289: a profile's stored books for the file, or null when they don't answer for the range (general-ledger/reader.ts). */
+export type StoredBooksOf = (organizationId: string, range: { from: string; to: string }) => Promise<UniformFileLedger | null>;
+
 /**
  * MUT-569: the uniform file for the documents of a range. MUT-644: also the operator's archive of a closed profile.
  * MUT-741: built by the issuer's jurisdiction pack (Israel's uniform file); a country without one has nothing to download.
@@ -261,13 +264,15 @@ const quantityText = (milli: bigint) => {
 export async function uniformFileOf(
   store: LedgerStore,
   house: UniformFileHouse,
-  input: { organizationId: string; issuer: IssuerDetailsRecord; range: { from: string; to: string }; now: Date; lang: 'ar' | 'en' | 'he'; books?: boolean },
+  input: { organizationId: string; issuer: IssuerDetailsRecord; range: { from: string; to: string }; now: Date; lang: 'ar' | 'en' | 'he'; books?: boolean; ledger?: StoredBooksOf | null },
 ): Promise<StatutoryFileBuild> {
   const { organizationId, issuer, range, now, lang } = input;
   const statutoryFile = packFor(issuer.country).statutoryFile;
   if (!statutoryFile) throw new ApiError('NOT_FOUND', 'This country has no uniform file');
-  const books = input.books ? await uniformFileBooksOf(store, organizationId, range) : null;
-  return statutoryFile.build({ house, coreVersion: ISSUING_CORE_VERSION, issuer, source: storeUniformFileSource(store, organizationId, range), range, now, lang, books });
+  // MUT-1289: a profile that keeps books exports them; any other, the journal derived from its records, as before.
+  const ledger = input.books && input.ledger ? await input.ledger(organizationId, range) : null;
+  const books = input.books && !ledger ? await uniformFileBooksOf(store, organizationId, range) : null;
+  return statutoryFile.build({ house, coreVersion: ISSUING_CORE_VERSION, issuer, source: storeUniformFileSource(store, organizationId, range), range, now, lang, books, ledger });
 }
 
 /** A real calendar day (the regex lets 2026-02-31 through). */
@@ -582,7 +587,7 @@ export interface IssuingFx {
   logger?: Pick<Logger, 'warn'>;
 }
 
-export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = null, tax: IssuingTaxAuthority = { deps: null, portalOrigin: null }, external: IssuingExternalInvoices = { storage: null, ocr: null, urlTtlSeconds: 900 }, uniformFileHouse: UniformFileHouse = defaultPack().statutoryFile!.housePlaceholder, metering = false, send: DocumentSendDeps | null = null, events: IssuingEvents = SILENT_ISSUING_EVENTS, fx: IssuingFx | null = null, identityVault: SealedIdVault | null = null, devices = false): OpenAPIHono<AppEnv> {
+export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = null, tax: IssuingTaxAuthority = { deps: null, portalOrigin: null }, external: IssuingExternalInvoices = { storage: null, ocr: null, urlTtlSeconds: 900 }, uniformFileHouse: UniformFileHouse = defaultPack().statutoryFile!.housePlaceholder, metering = false, send: DocumentSendDeps | null = null, events: IssuingEvents = SILENT_ISSUING_EVENTS, fx: IssuingFx | null = null, identityVault: SealedIdVault | null = null, devices = false, storedBooks: StoredBooksOf | null = null): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
   // MUT-667 (ADR-544): the official rates a foreign-currency document is issued at; no `fx` = the stored rates only.
   const rateDeps: RepresentativeRateDeps = { store, url: fx?.url ?? null, timeoutMs: fx?.timeoutMs ?? 5000, attempts: new Map(), ...(fx?.fetch ? { fetch: fx.fetch } : {}), ...(fx?.logger ? { logger: fx.logger } : {}), ...(fx?.now ? { now: fx.now } : {}) };
@@ -2893,7 +2898,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     const issuer = await mustIssuer(organization.id);
     const caseNumber = Number(issuer.vatId);
     if (!Number.isInteger(caseNumber)) throw new ApiError('VALIDATION_FAILED', 'Add the business details printed on documents first', { reason: 'ISSUER_DETAILS_REQUIRED' });
-    const file = await uniformFileOf(store, uniformFileHouse, { organizationId: organization.id, issuer, range, now, lang: 'he', books: true });
+    const file = await uniformFileOf(store, uniformFileHouse, { organizationId: organization.id, issuer, range, now, lang: 'he', books: true, ledger: storedBooks });
     // The upload takes the file whole: BKMVDATA is held once, as bytes, never with the documents beside it.
     return { caseNumber, ini: file.ini, bkm: await collectBytes(file.bkmv()) };
   } });
@@ -2922,7 +2927,7 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       const now = c.get('now')();
       assertUniformRange(organization, now, from, to);
       const issuer = await mustIssuer(organization.id);
-      const file = await uniformFileOf(store, uniformFileHouse, { organizationId: organization.id, issuer, range: { from, to }, now, lang, books: true });
+      const file = await uniformFileOf(store, uniformFileHouse, { organizationId: organization.id, issuer, range: { from, to }, now, lang, books: true, ledger: storedBooks });
       // A member's export is recorded; an accountant reads under a read-only store, like every issuing read (no audit).
       if (sessionAuth(c).access === 'member') await audit(c, 'issuing.uniform_file_exported', 'issuer_details', organization.id, { from, to, documents: file.documents, records: file.totalRecords });
       // MUT-875: streamed; the counts in the headers come from the first pass over the documents.

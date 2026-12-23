@@ -14,6 +14,8 @@ export interface BookAccount {
   key: string;
   name: string;
   group: AccountGroup;
+  /** MUT-1289: 1417, the account's line in form 6111 (stored books only). */
+  form6111?: string | null;
   /** Income and expense accounts: carried into the retained-earnings account at the turn of the year. */
   pnl: boolean;
 }

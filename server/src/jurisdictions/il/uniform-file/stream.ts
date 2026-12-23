@@ -52,10 +52,27 @@ export interface UniformFileStreamBooks {
   refunds: ReadonlyMap<string, JournalRefund>;
 }
 
+/**
+ * MUT-1289 (ADR-564 d11): the profile's own books, stored: the journal as it was posted, on an accrual basis, in place of the
+ * one derived from the records. What is in it is decided by the ledger (general-ledger/reader.ts); this only writes it.
+ */
+export interface UniformFileLedger {
+  /** The range's entries in pages, by date then number; read twice, the same both times. */
+  entries(): AsyncIterable<readonly JournalEntry[]>;
+  /** Every account an entry or an opening balance names, except the customers' own. */
+  accounts: ReadonlyMap<string, BookAccount>;
+  /** By account key, debits less credits, before the range. */
+  opening: ReadonlyMap<string, bigint>;
+  /** Customer key → name: a customer with no document in the range has it from here. */
+  customers: ReadonlyMap<string, CustomerAccount>;
+}
+
 export interface UniformFileStreamInput extends Pick<UniformFileInput, 'issuer' | 'range' | 'producedAt' | 'primaryId' | 'software'> {
   source: UniformFileSource;
   /** Set = the bookkeeping module (B100); absent = documents only. */
   books?: UniformFileStreamBooks | null | undefined;
+  /** Set = the bookkeeping module from the stored books; `books` is then not read. */
+  ledger?: UniformFileLedger | null | undefined;
 }
 
 export interface PreparedUniformFile {
@@ -144,7 +161,8 @@ async function* shekelPages(pages: AsyncIterable<UniformFilePage>): AsyncGenerat
 export async function prepareUniformFile(input: UniformFileStreamInput): Promise<PreparedUniformFile> {
   const { issuer, source, range, primaryId, software } = input;
   const vat = issuer.vatId;
-  const books = input.books ?? null;
+  const ledger = input.ledger ?? null;
+  const books = ledger ? null : (input.books ?? null);
   const produced = israelTime(input.producedAt);
   const folder = folderOf(vat, produced);
   const shared = { dealerType: issuer.dealerType, categories: books?.categories ?? new Map<string, string>(), refunds: books?.refunds ?? new Map<string, JournalRefund>() };
@@ -175,7 +193,7 @@ export async function prepareUniformFile(input: UniformFileStreamInput): Promise
     return key;
   };
   /** What the range's journal moves, and (to check the file can hold it) its lines written to the counting sink. */
-  const foldRangeEntries = (journal: Journal, expensesOnly: boolean) => {
+  const foldRangeEntries = (journal: Pick<Journal, 'accounts' | 'entries'>, expensesOnly: boolean) => {
     for (const [key, account] of journal.accounts) accounts.set(key, account);
     for (const entry of journal.entries) {
       entries += 1;
@@ -221,7 +239,16 @@ export async function prepareUniformFile(input: UniformFileStreamInput): Promise
   }
   if (booksError) throw booksError;
 
-  const opening = new Map<string, bigint>();
+  if (ledger) {
+    for (const [key, account] of ledger.accounts) accounts.set(key, account);
+    try {
+      for await (const page of ledger.entries()) foldRangeEntries({ accounts: new Map(), entries: [...page] }, false);
+    } catch (err) {
+      throw err instanceof FieldOverflowError ? new BooksTooLargeError(err.message) : err;
+    }
+  }
+
+  const opening = new Map<string, bigint>(ledger?.opening);
   const historyAccounts = new Map<string, BookAccount>();
   if (books) {
     try {
@@ -255,9 +282,9 @@ export async function prepareUniformFile(input: UniformFileStreamInput): Promise
     rangeCustomers,
     moved,
     opening,
-    fixed: new Map<string, BookAccount>([...historyAccounts, ...accounts, [RETAINED.key, RETAINED]]),
-    customers: new Map([...latest].map(([key, entry]) => [key, entry.account])),
-    trialOf: books ? { entries, foreignExpenses } : null,
+    fixed: new Map<string, BookAccount>([...historyAccounts, ...accounts, ...(ledger ? [] : [[RETAINED.key, RETAINED] as const])]),
+    customers: new Map([...(ledger?.customers ?? []), ...[...latest].map(([key, entry]) => [key, entry.account] as const)]),
+    trialOf: books || ledger ? { entries, foreignExpenses } : null,
   });
   for (const row of rows) writeAccountRow(tailSink, vat, row);
   for (const item of catalog.items.values()) writeCatalogItem(tailSink, vat, item);
@@ -270,7 +297,7 @@ export async function prepareUniformFile(input: UniformFileStreamInput): Promise
   counts.set('Z900', 1);
 
   const byType = STATUTORY_DOC_TYPES.map((docType) => ({ docType, count: totals.get(docType)?.count ?? 0, grossMinor: totals.get(docType)?.grossMinor ?? 0n })).sort((a, b) => compareCodes(a.docType, b.docType));
-  const ini = crlf(iniRecords({ input: { issuer, software, primaryId, range, books }, folder, produced, totalRecords, counts }));
+  const ini = crlf(iniRecords({ input: { issuer, software, primaryId, range, books: books ?? ledger }, folder, produced, totalRecords, counts }));
 
   async function* bkmv(): AsyncGenerator<Uint8Array, void, undefined> {
     const out = new ChunkSink();
@@ -303,6 +330,17 @@ export async function prepareUniformFile(input: UniformFileStreamInput): Promise
         }
       }
       expensesBefore(null);
+    }
+    if (ledger) {
+      let index = 0;
+      for await (const page of ledger.entries()) {
+        for (const entry of page) {
+          index += 1;
+          writeJournalEntry(out, entry, index, vat);
+        }
+        const chunk = out.take();
+        if (chunk) yield chunk;
+      }
     }
     for (const row of rows) writeAccountRow(out, vat, row);
     for (const item of catalog.items.values()) writeCatalogItem(out, vat, item);

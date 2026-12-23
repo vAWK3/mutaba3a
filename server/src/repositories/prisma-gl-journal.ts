@@ -9,7 +9,7 @@ import type { Posting } from '../general-ledger/journal.js';
 import { OPENING_KEY, type ReplayTx } from '../general-ledger/replay/records.js';
 import { recordPartnerEvents } from './prisma-partner-events.js';
 import { rateFor } from '../general-ledger/fx.js';
-import { DIMENSION_KEYS, type EntryCursor, type EntryFilter, type EntryPage, type GlEntry, type GlEntryView, type GlLine } from '../general-ledger/journal.js';
+import { DIMENSION_KEYS, type EntryCursor, type EntryFilter, type EntryPage, type EntryPaging, type GlEntry, type GlEntryView, type GlLine } from '../general-ledger/journal.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -120,9 +120,14 @@ export function prismaJournalTx(tx: Tx): JournalTx {
   };
 }
 
-const beforeCursor = (cursor: EntryCursor): Prisma.GlEntryWhereInput => ({ OR: [{ entryDate: { lt: cursor.entryDate } }, { entryDate: cursor.entryDate, number: { lt: cursor.number } }] });
+const pastCursor = (cursor: EntryCursor, oldestFirst: boolean): Prisma.GlEntryWhereInput => {
+  const past = <T>(value: T) => (oldestFirst ? { gt: value } : { lt: value });
+  return { OR: [{ entryDate: past(cursor.entryDate) }, { entryDate: cursor.entryDate, number: past(cursor.number) }] };
+};
 
-export async function listGlEntries(db: PrismaClient, organizationId: string, filter: EntryFilter, page: { limit: number; cursor: EntryCursor | null }): Promise<EntryPage> {
+export async function listGlEntries(db: PrismaClient, organizationId: string, filter: EntryFilter, page: EntryPaging): Promise<EntryPage> {
+  const oldestFirst = page.oldestFirst === true;
+  const order = oldestFirst ? 'asc' : 'desc';
   const rows = await db.glEntry.findMany({
     where: {
       organizationId,
@@ -130,9 +135,9 @@ export async function listGlEntries(db: PrismaClient, organizationId: string, fi
       ...(filter.kind ? { kind: filter.kind } : {}),
       ...(filter.sourceType ? { sourceType: filter.sourceType } : {}),
       ...(filter.accountId ? { lines: { some: { accountId: filter.accountId } } } : {}),
-      ...(page.cursor ? { AND: [beforeCursor(page.cursor)] } : {}),
+      ...(page.cursor ? { AND: [pastCursor(page.cursor, oldestFirst)] } : {}),
     },
-    orderBy: [{ entryDate: 'desc' }, { number: 'desc' }],
+    orderBy: [{ entryDate: order }, { number: order }],
     take: page.limit + 1,
     include: VIEW,
   });
