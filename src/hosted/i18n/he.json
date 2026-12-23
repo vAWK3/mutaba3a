@@ -2782,7 +2782,7 @@
           "preparing": "בהכנה…",
           "overCount": "עד 200 מסמכים בקובץ",
           "overSize": "מעל 500MB. בחרו פחות.",
-          "failed": "הכנת הקובץ נכשל.",
+          "failed": "הכנת הקובץ נכשלה.",
           "retry": "נסו שוב"
         }
       }
@@ -5024,12 +5024,15 @@
         "label": "הורדה",
         "report": "דוח Excel",
         "receipts": "קבלות (zip)",
+        "documents": "מסמכים (zip)",
         "entries": {
           "one": "{count} רשומה",
           "other": "{count} רשומות",
           "two": "{count} רשומות"
         },
         "noReceipts": "אין קבלות בתקופה הזו",
+        "noDocuments": "אין מסמכים בתקופה הזו",
+        "issued": {"one": "מסמך מונפק אחד", "two": "{count} מסמכים מונפקים", "other": "{count} מסמכים מונפקים"},
         "vatDetailed": "דוח מע״מ מפורט (PCN874)",
         "vatExcluded": {"one": "הוצאה אחת לא נכללה: אין מספר ספק", "two": "{count} הוצאות לא נכללו: אין מספר ספק", "other": "{count} הוצאות לא נכללו: אין מספר ספק"},
         "about": "בערך {size}",
@@ -5423,12 +5426,17 @@
         "receipts": "קבלות (zip)",
         "reportEstimate": "דוח Excel לתקופה {months}: {expenses} הוצאות · {income} הכנסות",
         "receiptsEstimate": "קבלות לתקופה {months}: {count} · בערך {size}",
+        "documents": "מסמכים (zip)",
+        "documentsEstimate": "מסמכים לתקופה {months}: {receipts} · {issued} · בערך {size}",
+        "noDocuments": "אין מסמכים בתקופה הזו",
         "vatDetailed": "דוח מע״מ מפורט (PCN874)",
         "vatEstimate": "דוח מע״מ מפורט לתקופה {months}: {sales} מכירות · {inputs} רכישות",
         "download": "הורדה",
         "cancel": "ביטול",
         "started": "ההורדה החלה.",
-        "preparing": "בהכנה…",
+        "progress": "{done} מתוך {total}",
+        "ready": "מוכן",
+        "offline": "נדרש חיבור.",
         "errors": {
           "tooLarge": "התקופה גדולה מדי להורדה בבת אחת. בחרו פחות חודשים.",
           "range": "בחרו חודשים שלמים, עד 24, ללא חודשים עתידיים.",
