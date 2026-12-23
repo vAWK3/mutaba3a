@@ -12688,3 +12688,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - The cash view is shekel books only and takes no dimension (its lines carry none). Accounts are named by the derived key.
 - Lines are read and added up in the API, not by SQL aggregates.
 
+### ADR-564 amendment (MUT-1284, 2026-12-23): books check reads the journal by a dry run
+- The audit runs the MUT-1282 rules over every record against its live entry and writes nothing. The control-account check adds up the records' open balances itself, not from the rules' lines.
+- It runs only on ACTIVE books. A check reads every record, one by one (MUT tech-debt ticket).
+

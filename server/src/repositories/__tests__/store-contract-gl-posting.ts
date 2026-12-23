@@ -397,6 +397,9 @@ export function describePostingStoreContract(name: string, makeStore: () => Prom
         const payable = bills.filter((b) => b.currency === currency).reduce((sum, b) => sum + b.grossMinor - b.paidMinor - b.creditedMinor, 0n);
         expect(balances[`2100 ${currency}`] ?? 0n, `suppliers ${currency}`).toBe(-payable);
       }
+      // MUT-1284: books check reads the same journal and finds nothing wrong with it.
+      // The rates in this world are weeks old, so R26 alone has something to say.
+      expect(await w.store.generalLedger.audit(w.organizationId)).toMatchObject({ outOfSync: [], orphans: [], controls: [], partnerEventsHeld: 0 });
     });
   });
 }

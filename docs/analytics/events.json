@@ -1,5 +1,5 @@
 {
-  "version": "2.239.0",
+  "version": "2.240.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2015,7 +2015,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1094: one finding's fix was applied (the server answered 200). Never the receipt, the expense, an amount or a vendor.",
       "properties": {
-        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "r16", "r17", "r18", "r19", "r20", "r21"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality, r8 the same file or purchase in two of the person's own profiles (MUT-1364, 2.94.0), r9 business type missing, r10 How was it paid? left open, r11 bill past due, r12 paid bill with no receipt, r13 cheque with no image, r14 owed item written off with a tax invoice standing, r15 employee with no Form 101, r16 Salaries expense no payslip proves, r17 VAT at risk (MUT-1796, 2.179.0), r18 statement row with no books record, r19 card or bank expense not on its statement, r20 method or account disagrees with its statement row, r21 cheque cleared with no bank row (MUT-2117, 2.180.0)." },
+        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "r16", "r17", "r18", "r19", "r20", "r21", "r22", "r23", "r24", "r25", "r26"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality, r8 the same file or purchase in two of the person's own profiles (MUT-1364, 2.94.0), r9 business type missing, r10 How was it paid? left open, r11 bill past due, r12 paid bill with no receipt, r13 cheque with no image, r14 owed item written off with a tax invoice standing, r15 employee with no Form 101, r16 Salaries expense no payslip proves, r17 VAT at risk (MUT-1796, 2.179.0), r18 statement row with no books record, r19 card or bank expense not on its statement, r20 method or account disagrees with its statement row, r21 cheque cleared with no bank row (MUT-2117, 2.180.0); r22 control account differs from the open balances, r23 record not what the books hold, r24 entry whose record is gone, r25 partner events held, r26 old or missing exchange rate (MUT-1284, 2.240.0)." },
         "confidence": { "type": "enum", "values": ["exact", "suggested"], "description": "How sure the check was." },
         "keep_side": { "type": "enum", "values": ["here", "other"], "description": "MUT-1364 (2.94.0): r8 only, the profile the person kept: here = the profile the report is in (the other profile's copy was deleted), other = the other profile. Never the profile's name." },
         "place": { "type": "enum", "values": ["review"], "description": "MUT-1053/1054 (2.41.0): where on the portal it happened when not in the report: review = the receipt review's question, or (MUT-2117, 2.180.0) a suggestion line on a To review item. Absent from the report. Named place because surface is a shared property." }
@@ -2036,7 +2036,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1094: a finding was dismissed (the server answered 200).",
       "properties": {
-        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "r16", "r17", "r18", "r19", "r20", "r21"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality, r8 the same file or purchase in two of the person's own profiles (MUT-1364, 2.94.0), r9 business type missing, r10 How was it paid? left open, r11 bill past due, r12 paid bill with no receipt, r13 cheque with no image, r14 owed item written off with a tax invoice standing, r15 employee with no Form 101, r16 Salaries expense no payslip proves, r17 VAT at risk (MUT-1796, 2.179.0), r18 statement row with no books record, r19 card or bank expense not on its statement, r20 method or account disagrees with its statement row, r21 cheque cleared with no bank row (MUT-2117, 2.180.0)." },
+        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "r16", "r17", "r18", "r19", "r20", "r21", "r22", "r23", "r24", "r25", "r26"], "description": "The rule: r1 copy, r2 two documents of one payment, r3 receipt not filed, r4 expense with no receipt, r5 receipt and expense match, r6 duplicate expenses, r7 data quality, r8 the same file or purchase in two of the person's own profiles (MUT-1364, 2.94.0), r9 business type missing, r10 How was it paid? left open, r11 bill past due, r12 paid bill with no receipt, r13 cheque with no image, r14 owed item written off with a tax invoice standing, r15 employee with no Form 101, r16 Salaries expense no payslip proves, r17 VAT at risk (MUT-1796, 2.179.0), r18 statement row with no books record, r19 card or bank expense not on its statement, r20 method or account disagrees with its statement row, r21 cheque cleared with no bank row (MUT-2117, 2.180.0); r22 control account differs from the open balances, r23 record not what the books hold, r24 entry whose record is gone, r25 partner events held, r26 old or missing exchange rate (MUT-1284, 2.240.0)." },
         "place": { "type": "enum", "values": ["review"], "description": "MUT-1053/1054 (2.41.0): where on the portal it happened when not in the report: review = the receipt review's question. Absent from the report. Named place because surface is a shared property." }
       }
     },
@@ -2065,7 +2065,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-2091/MUT-2094 (epic MUT-2086): a record a Books check row names (an expense or a receipt) was opened in its drawer or sheet over the page.",
       "properties": {
-        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "r16", "r17", "r18", "r19", "r20", "r21"], "description": "The finding's rule." },
+        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "r16", "r17", "r18", "r19", "r20", "r21", "r22", "r23", "r24", "r25", "r26"], "description": "The finding's rule." },
         "record_kind": { "type": "enum", "values": ["expense", "receipt"], "description": "Which record opened." },
         "read_only": { "type": "enum", "values": ["true", "false"], "description": "It opened to be read only (a lapsed profile or an accountant)." }
       }
@@ -2074,7 +2074,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-2091/MUT-2094: Save in an expense drawer or sheet opened from the Books check (the server answered 200); the row then re-checks itself.",
       "properties": {
-        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "r16", "r17", "r18", "r19", "r20", "r21"], "description": "The finding's rule." },
+        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "r16", "r17", "r18", "r19", "r20", "r21", "r22", "r23", "r24", "r25", "r26"], "description": "The finding's rule." },
         "record_kind": { "type": "enum", "values": ["expense"], "description": "The record that was saved." },
         "changed": { "type": "enum", "values": ["amount", "currency", "date", "supplier", "category", "paid_how", "other", "several", "none"], "description": "What the save changed: one kind of field, several, or none (currency covers a currency changed with its amount)." }
       }
@@ -2083,7 +2083,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-2091/MUT-2094: a record opened from the Books check was deleted after its confirm (the server answered 204). MUT-2206 (2.196.0): an expense delete is held behind its Undo toast and sent when the toast goes; this is sent then, never for a delete undone.",
       "properties": {
-        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "r16", "r17", "r18", "r19", "r20", "r21"], "description": "The finding's rule." },
+        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "r16", "r17", "r18", "r19", "r20", "r21", "r22", "r23", "r24", "r25", "r26"], "description": "The finding's rule." },
         "record_kind": { "type": "enum", "values": ["expense", "receipt"], "description": "Which record was deleted." }
       }
     },
@@ -2099,7 +2099,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-2206 (2.196.0): Undo on the toast after an expense opened from the Books check was edited (the previous values are back, the server answered 200) or deleted (the held delete was never sent).",
       "properties": {
-        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "r16", "r17", "r18", "r19", "r20", "r21"], "description": "The finding's rule." },
+        "rule": { "type": "enum", "values": ["r1", "r2", "r3", "r4", "r5", "r6", "r7", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "r16", "r17", "r18", "r19", "r20", "r21", "r22", "r23", "r24", "r25", "r26"], "description": "The finding's rule." },
         "record_kind": { "type": "enum", "values": ["expense"], "description": "The record put back." },
         "undid": { "type": "enum", "values": ["edit", "delete"], "description": "What the Undo took back." }
       }
@@ -2513,7 +2513,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-2117 / MUT-2118 (epic MUT-1402, contract 2.180.0): a To review item showed a Books check suggestion line under a field. Once per item open and rule. Never the account, the amount, the vendor or the month.",
       "properties": {
-        "rule": { "type": "enum", "values": ["r13", "r18", "r19", "r20", "r21"], "description": "The rule behind the line: r13 cheque with no photo, r18 statement row with no expense, r19 expense not on its statement, r20 method or account disagrees, r21 cheque cleared with no bank row." }
+        "rule": { "type": "enum", "values": ["r13", "r18", "r19", "r20", "r21", "r22", "r23", "r24", "r25", "r26"], "description": "The rule behind the line: r13 cheque with no photo, r18 statement row with no expense, r19 expense not on its statement, r20 method or account disagrees, r21 cheque cleared with no bank row." }
       }
     },
     "review_also_in_opened": {

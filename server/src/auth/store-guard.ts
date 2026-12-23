@@ -1275,6 +1275,8 @@ export const STORE_ACCESS: StoreAccess = {
     getEntry: 'sessionOnly',
     // MUT-1281: the replay and books check only, on the store beneath the guard.
     sync: 'operator',
+    // MUT-1284: books check only, on the store beneath the guard.
+    audit: 'operator',
     manual: 'sessionOnly',
     reportLines: 'sessionOnly',
   },

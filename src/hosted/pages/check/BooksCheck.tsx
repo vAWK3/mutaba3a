@@ -228,7 +228,9 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
         onSuccess: () => {
           trackBooksCheck('books_check_finding_applied', { rule: ruleEvent(row.finding.rule), confidence: row.exact ? 'exact' : 'suggested' });
           setPickedId(null);
-          undoToast(t(`hosted.booksCheck.toast.${row.finding.rule}`), () => onUndoOne(row.finding.id));
+          // MUT-1284: an entry in the books is never taken back, so R23 offers no Undo.
+          if (row.finding.action === 'RESYNC_SOURCE') showToast(t('hosted.booksCheck.toast.R23'), { tone: 'info' });
+          else undoToast(t(`hosted.booksCheck.toast.${row.finding.rule}`), () => onUndoOne(row.finding.id));
         },
         onError: (error) => onRefused(row, error),
       },

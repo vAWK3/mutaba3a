@@ -485,6 +485,7 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.235.0': '828ae24ae7983cb30a361bac5c7e54115fb0d74fcebaffa03385aaccfc48b329',
   '2.238.0': '418a5465f35d79f687d8cb3b857668ad290ae3be32f86ad7f2977dad39730f61',
   '2.239.0': '8b32d3c42afba03cfa7523640549e60e2d350c4201fb77c4b16937705f03d784',
+  '2.240.0': 'c7035bb15614c1f17e0a325d35762e05a826a44a1a407b2a6cf74d197d6da918',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
