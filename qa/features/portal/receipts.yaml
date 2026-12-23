@@ -508,6 +508,22 @@ features:
       - Select the loaded receipts, then Select all 201
     expect:
       - The count line says "Up to 200 per zip" instead of Download these; the bar says "All 201 selected" with Download zip off and the limit shown; no ticket is requested; unpicking under the cap turns Download on
+  - id: zip-refused-keeps-selection
+    title: A zip the stream refuses sends the page back with the same receipts still selected (MUT-1343)
+    tier: secondary
+    tickets: [MUT-1343]
+    paths:
+      - src/hosted/data/receiptSelection.ts
+      - src/hosted/data/receiptZip.ts
+      - src/hosted/pages/views/ReceiptsGallery.tsx
+    steps:
+      - Pick three receipts and press Download zip; the stream refuses and the page reloads
+      - Unpick one and press Download zip again
+    expect:
+      - After the reload the same three receipts are picked, the bar says "3 selected" and shows the failure line
+      - One that left the list in between is not counted
+      - Unpicking one leaves two; the second press posts a ticket for those two
+      - Cancel, Esc or a tab change lets the saved selection go
   - id: select-read-only
     title: "A read-only viewer selects and downloads, with no write action (MUT-1333 AC7)"
     tier: secondary

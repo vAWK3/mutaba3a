@@ -1441,3 +1441,31 @@ test('Delete several To-review files from the selection bar, with one Undo; Sele
     await expect.poll(() => api.calls('DELETE', /^\/v1\/receipts\//).length, { timeout: UNDO_WINDOW_MS + 3_000 }).toBe(3);
   });
 });
+
+test('A zip the stream refuses sends the page back with the same receipts still selected', { tag: '@portal.receipts.zip-refused-keeps-selection' }, async ({ page, step }) => {
+  const api = datedWorld();
+  await page.clock.setFixedTime(FILTER_DAY);
+  await api.open(page, `${BASE}/receipts`);
+  const names = ['sep-cafe.jpg', 'oct-taxi.jpg', 'nov-bezeq.jpg'];
+
+  await step('pick three and press Download zip: the stream refuses and the page comes back', async () => {
+    // The refusal: the stream answers with the page and #download-error=FAILED, as the server does.
+    await page.route(/\/v1\/period-downloads\/stream$/, (route) => route.fulfill({ status: 303, headers: { location: `${BASE}/receipts#download-error=FAILED` } }));
+    for (const name of names) await checkbox(page, name).click();
+    await bar(page).getByRole('button', { name: 'Download zip' }).click();
+    await expect(bar(page).getByRole('alert')).toContainText('Couldn’t prepare the zip.');
+  });
+
+  await step('the same receipts are still picked, with the count', async () => {
+    await expect(bar(page)).toBeVisible();
+    await expect(bar(page).getByRole('status')).toHaveText('3 selected');
+    for (const name of names) await expect(checkbox(page, name)).toBeChecked();
+  });
+
+  await step('unpick one and try again: the ticket is for the other two', async () => {
+    await checkbox(page, names[0]!).click();
+    await expect(bar(page).getByRole('status')).toHaveText('2 selected');
+    await bar(page).getByRole('button', { name: 'Download zip' }).click();
+    await expect.poll(() => (api.last('POST', /^\/v1\/receipts\/zip-ticket$/)?.body as { ids?: string[] })?.ids?.length).toBe(2);
+  });
+});

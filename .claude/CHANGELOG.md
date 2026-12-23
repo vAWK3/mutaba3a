@@ -1,6 +1,11 @@
 ## 2026-12-23: sign-up boxes and connect-approval pages were drawn as the consent drawer
 
 - `.hp-consent` is the consent ask's fixed side drawer; the sign-up boxes (live since 2026-12-22) and the connect-approval and Malafat sign-in pages shared the class. They now use `hp-signup-consents` and `hp-grant`. Guard: `src/hosted/__tests__/consentClass.test.ts`.
+## 2026-12-23 - MUT-1343: a refused zip download keeps the Receipts selection (epic MUT-1371)
+- What: pressing Download zip saves the selection (ids or all matching) in sessionStorage; when the stream refuses and the page reloads with `#download-error=`, the same receipts are picked again with the bar and its failure line; receipts that left the list drop out of the count. Cancel, Esc, Clear, a tab or filter change, a fresh visit, ten minutes, or a minute without a reload let it go.
+- Why: a refused zip lost the selection, so nothing could be unpicked before trying again.
+- Files: src/hosted/data/{receiptSelection,receiptZip}.ts, src/hosted/pages/views/ReceiptsGallery.tsx, qa/{features,specs}/portal/receipts.*
+
 ## 2026-12-23 - MUT-430: delete To-review files on the portal, with Undo (epic MUT-1371)
 - What: Delete (last header tool) on a To-review file's page, and in the gallery's selection bar on To review. The file leaves at once, a 6 s toast offers Undo, and the DELETE goes when the toast goes (keepalive on tab close). A second delete sends the first at once. Select all matching turns Delete off. Sends `receipt_deleted` when the DELETE answers.
 - Why: junk in To review should not count as work; the phone already deletes (MUT-1327).
