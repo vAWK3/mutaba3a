@@ -1,4 +1,3 @@
-import { WALK_IN_NAME } from '../jurisdictions/il/uniform-file/accounts.js';
 import { grantedAllocator } from '../issuing/allocation-grant.js';
 import { assertWithholdingAvailable, withholdingAllowedOn, withholdingFields, withholdingFromBody, withholdingInvalid, type Withholding } from '../issuing/withholding.js';
 import { featureOn, requireFeature } from '../feature-grants.js';
@@ -30,7 +29,7 @@ import { taxAuthorityPlanOf } from '../issuing/tax-authority-plan.js';
 import { suggestDue } from '../issuing/due-suggestion.js';
 import { suggestType } from '../issuing/type-suggestion.js';
 import { resolveTransfer } from '../issuing/transfer.js';
-import { defaultPack, packFor, type JurisdictionPack, type StatutoryFileBuild, type TaxAuthorityDeps, type UniformFileHouse } from '../jurisdictions/index.js';
+import { defaultPack, packFor, WALK_IN_NAME, type JurisdictionPack, type StatutoryFileBuild, type TaxAuthorityDeps, type UniformFileHouse } from '../jurisdictions/index.js';
 import { collectBytes } from '../http/collect-bytes.js';
 import { pullStream } from '../http/pull-stream.js';
 import { uniformFileBooksOf } from '../issuing/uniform-file-books.js';
