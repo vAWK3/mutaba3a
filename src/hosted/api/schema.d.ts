@@ -72819,7 +72819,81 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        /**
+         * Post a hand-written journal entry
+         * @description Debits must equal credits in the home currency. Control accounts (customers, suppliers, cheques and the like) take no hand-written lines. No edit and no delete: reverse it. Audited general_ledger.entry_posted. MUT-1286 (epic MUT-1277). Additive since 1.530.0-mut1286.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LedgerManualEntry"];
+                };
+            };
+            responses: {
+                /** @description Posted */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerEntry"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, or this is off on this server (GENERAL_LEDGER) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PERIOD_CLOSED (details.month), ALREADY_REVERSED, LEDGER_BUSINESS_ONLY, OPERATION_IN_PROGRESS, or CONFLICT with details.reason BOOKS_NOT_OPEN | NOT_MANUAL */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ENTRY_UNBALANCED (details.difference), CONTROL_ACCOUNT, ACCOUNT_ARCHIVED, ACCOUNT_NOT_POSTABLE, IDEMPOTENCY_KEY_REUSED or VALIDATION_FAILED; details.line is the line’s index */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -72907,6 +72981,97 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/{profileId}/ledger/entries/{entryId}/reversal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reverse a hand-written journal entry
+         * @description Posts the same lines with the sides swapped. Only a MANUAL entry: a record’s own entry follows the record. Audited general_ledger.entry_reversed. MUT-1286 (epic MUT-1277). Additive since 1.530.0-mut1286.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    profileId: string;
+                    entryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LedgerReversal"];
+                };
+            };
+            responses: {
+                /** @description The reversal */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerEntry"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, or this is off on this server (GENERAL_LEDGER) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PERIOD_CLOSED (details.month), ALREADY_REVERSED, LEDGER_BUSINESS_ONLY, OPERATION_IN_PROGRESS, or CONFLICT with details.reason BOOKS_NOT_OPEN | NOT_MANUAL */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ENTRY_UNBALANCED (details.difference), CONTROL_ACCOUNT, ACCOUNT_ARCHIVED, ACCOUNT_NOT_POSTABLE, IDEMPOTENCY_KEY_REUSED or VALIDATION_FAILED; details.line is the line’s index */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -73739,7 +73904,79 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        /**
+         * Post a hand-written journal entry
+         * @description Debits must equal credits in the home currency. Control accounts (customers, suppliers, cheques and the like) take no hand-written lines. No edit and no delete: reverse it. Audited general_ledger.entry_posted. MUT-1286 (epic MUT-1277). Additive since 1.530.0-mut1286.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LedgerManualEntry"];
+                };
+            };
+            responses: {
+                /** @description Posted */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerEntry"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, or this is off on this server (GENERAL_LEDGER) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PERIOD_CLOSED (details.month), ALREADY_REVERSED, LEDGER_BUSINESS_ONLY, OPERATION_IN_PROGRESS, or CONFLICT with details.reason BOOKS_NOT_OPEN | NOT_MANUAL */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ENTRY_UNBALANCED (details.difference), CONTROL_ACCOUNT, ACCOUNT_ARCHIVED, ACCOUNT_NOT_POSTABLE, IDEMPOTENCY_KEY_REUSED or VALIDATION_FAILED; details.line is the line’s index */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -73826,6 +74063,96 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ledger/entries/{entryId}/reversal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reverse a hand-written journal entry
+         * @description Posts the same lines with the sides swapped. Only a MANUAL entry: a record’s own entry follows the record. Audited general_ledger.entry_reversed. MUT-1286 (epic MUT-1277). Additive since 1.530.0-mut1286.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    entryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LedgerReversal"];
+                };
+            };
+            responses: {
+                /** @description The reversal */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerEntry"];
+                    };
+                };
+                /** @description ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not one of your clients, or this is off on this server (GENERAL_LEDGER) */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description PERIOD_CLOSED (details.month), ALREADY_REVERSED, LEDGER_BUSINESS_ONLY, OPERATION_IN_PROGRESS, or CONFLICT with details.reason BOOKS_NOT_OPEN | NOT_MANUAL */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description ENTRY_UNBALANCED (details.difference), CONTROL_ACCOUNT, ACCOUNT_ARCHIVED, ACCOUNT_NOT_POSTABLE, IDEMPOTENCY_KEY_REUSED or VALIDATION_FAILED; details.line is the line’s index */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -95942,6 +96269,8 @@ export interface components {
         };
         LedgerEntry: components["schemas"]["LedgerEntrySummary"] & {
             lines: components["schemas"]["LedgerEntryLine"][];
+            /** @description MUT-1286: files linked to a hand-written entry. */
+            attachmentIds: string[];
         };
         LedgerEntryLine: {
             lineNo: number;
@@ -95955,7 +96284,7 @@ export interface components {
             originalCurrency: string;
             /** @description Home currency per 1 of the original currency, 8 decimals. */
             rate: string;
-            /** @description ECB, BOI, document (the issued document’s own rate), record (the value of the record it settles) or stale (no rate near the date). Null in the home currency. */
+            /** @description ECB, BOI, manual (given on a hand-written line), document (the issued document’s own rate), record (the value of the record it settles) or stale (no rate near the date). Null in the home currency. */
             rateSource: string | null;
             rateDate: string | null;
             /** Format: uuid */
@@ -95969,6 +96298,36 @@ export interface components {
             /** Format: uuid */
             paymentAccountId: string | null;
             memo: string | null;
+        };
+        LedgerManualEntry: {
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            entryDate: string;
+            memo?: string | null;
+            lines: {
+                /** Format: uuid */
+                accountId: string;
+                /** @description In `currency`. A line has `debit` or `credit`. */
+                debit?: string;
+                credit?: string;
+                /** @enum {string} */
+                currency: "ILS" | "USD" | "EUR" | "JOD";
+                /** @description Home currency per 1 of `currency`; absent: the day’s published rate. Ignored in the home currency. */
+                rate?: string;
+                /** Format: uuid */
+                customerId?: string | null;
+                /** Format: uuid */
+                vendorId?: string | null;
+                /** Format: uuid */
+                projectId?: string | null;
+                /** Format: uuid */
+                paymentAccountId?: string | null;
+                memo?: string | null;
+            }[];
+            attachmentIds?: string[];
+        };
+        LedgerReversal: {
+            /** @description Default: today. Must be in an open month. */
+            date?: string;
         };
         ClientTaxIdentity: components["schemas"]["TaxIdentity"] & {
             /** @description Registration fields the client changed since you last opened this client (POST …/seen clears them), else since you took the client on. The trade name never marks; your own edits never do. */

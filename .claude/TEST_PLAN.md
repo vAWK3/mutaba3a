@@ -7163,3 +7163,6 @@ Unit: `card-trial-mail.test.ts` (Jerusalem-day stage math at 09:00 and 23:00 and
 ## Partner apps: registry and a key's own app (MUT-1750)
 `routes-partner-apps.test.ts` (registry, golden Malafat status, key of another app refused, three apps on one profile, capabilities, PARTNER_APPS off), `migration-mut1750.test.ts` (backfill, NOT NULL; Postgres), `routes-partner-business-identity.test.ts` (a key opens its own app's door only).
 MUT-1752: `partner-scopes.test.ts` (the exact table; a scope of another app refused per kind; Malafat's OAuth requests unchanged; an agent never gets a partner scope).
+
+## MUT-1286 hand-written journal entries (2026-12-23)
+- `routes-gl-manual.test.ts`: post, replay, reverse once, every refusal, foreign rate, closed month, read-only and owner refused.

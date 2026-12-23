@@ -1,5 +1,5 @@
 {
-  "version": "2.237.0",
+  "version": "2.238.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -3367,18 +3367,27 @@
     }
   },
   "serverEvents": {
+    "gl_manual_entry_posted": {
+      "description": "MUT-1286 (epic MUT-1277, contract 2.238.0): an accountant or bookkeeper posted or reversed a hand-written journal entry; sent by the API after the write (GENERAL_LEDGER). Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never an amount, a currency, a name, a memo or an id.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["manual", "reversal"], "description": "A new entry, or the reversal of one." },
+        "lines": { "type": "integer", "description": "How many lines it has." },
+        "has_attachment": { "type": "boolean", "description": "A file was linked." },
+        "as": { "type": "enum", "values": ["accountant", "bookkeeper"], "description": "Who wrote it." }
+      }
+    },
     "gl_entry_posted": {
       "description": "MUT-1282 (epic MUT-1277, contract 2.237.0): a money write posted to a business profile's books, once per kind and source type in the write; sent by the API after the commit (GENERAL_LEDGER, books open). Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never an amount, a currency, a name or an id.",
       "properties": {
-        "kind": { "type": "enum", "values": ["SOURCE", "REVERSAL"], "description": "A new entry, or one that undoes an earlier entry." },
-        "sourceType": { "type": "enum", "values": ["receivable", "receivable_write_off", "receivable_credit", "bill", "expense", "supplier_credit", "conversion", "payment", "receipt_invoice", "bill_payment", "refund", "cheque"], "description": "The kind of record behind it." },
+        "kind": { "type": "enum", "values": ["source", "reversal"], "description": "A new entry, or one that undoes an earlier entry." },
+        "source_type": { "type": "enum", "values": ["receivable", "receivable_write_off", "receivable_credit", "bill", "expense", "supplier_credit", "conversion", "payment", "receipt_invoice", "bill_payment", "refund", "cheque"], "description": "The kind of record behind it." },
         "entries": { "type": "integer", "description": "How many such entries the write posted." }
       }
     },
     "gl_books_opened": {
       "description": "MUT-1280 (epic MUT-1277, contract 2.236.0): a business profile's books were opened by its accountant or bookkeeper, once per profile; sent by the API (GENERAL_LEDGER). The operator's CLI sends none. Sent only from a production API (ADR-236); anywhere else it is a log line. No person profile; never a name, a code, an amount or an id.",
       "properties": {
-        "template": { "type": "enum", "values": ["LICENSED", "EXEMPT", "COMPANY", "NONPROFIT"], "description": "The dealer type whose chart template seeded the books." },
+        "template": { "type": "enum", "values": ["licensed", "exempt", "company", "nonprofit"], "description": "The dealer type whose chart template seeded the books." },
         "as": { "type": "enum", "values": ["accountant", "bookkeeper"], "description": "Who opened them." }
       }
     },

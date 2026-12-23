@@ -1,3 +1,4 @@
+import type { ManualJournalTx } from './manual.js';
 import type { EntryCursor, EntryFilter, EntryPage, GlEntryView, SourceRef } from './journal.js';
 import type { SyncOptions, SyncResult } from './engine.js';
 
@@ -96,4 +97,6 @@ export interface GeneralLedgerRepository {
    * GENERAL_LEDGER off) posts nothing.
    */
   sync(organizationId: string, refs: readonly SourceRef[], options: SyncOptions): Promise<SyncResult>;
+  /** MUT-1286: one transaction on the journal for a hand-written entry or its reversal (manual.ts). All or nothing. */
+  manual<T>(organizationId: string, work: (tx: ManualJournalTx) => Promise<T>): Promise<T>;
 }

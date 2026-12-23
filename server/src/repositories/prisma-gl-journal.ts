@@ -1,20 +1,21 @@
 import { randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { JournalTx } from '../general-ledger/engine.js';
+import { isLinkableFileKind, type ManualJournalTx } from '../general-ledger/manual.js';
 import { rateFor } from '../general-ledger/fx.js';
 import { DIMENSION_KEYS, type EntryCursor, type EntryFilter, type EntryPage, type GlEntry, type GlEntryView, type GlLine } from '../general-ledger/journal.js';
 
 type Tx = Prisma.TransactionClient;
 
 const WITH_LINES = { lines: { orderBy: { lineNo: 'asc' } } } as const satisfies Prisma.GlEntryInclude;
-const VIEW = { ...WITH_LINES, reversedBy: { select: { id: true } } } as const satisfies Prisma.GlEntryInclude;
+const VIEW = { ...WITH_LINES, reversedBy: { select: { id: true } }, attachments: { select: { attachmentId: true }, orderBy: { attachmentId: 'asc' } } } as const satisfies Prisma.GlEntryInclude;
 
 type EntryRow = Prisma.GlEntryGetPayload<{ include: typeof WITH_LINES }>;
 
 const LINE_KEYS = ['lineNo', 'accountId', 'debitMinor', 'creditMinor', 'originalMinor', 'originalCurrency', 'rateSource', 'rateDate', ...DIMENSION_KEYS, 'memo'] as const satisfies readonly (keyof GlLine)[];
 const toLine = (row: EntryRow['lines'][number]): GlLine => ({ ...(Object.fromEntries(LINE_KEYS.map((key) => [key, row[key]])) as Omit<GlLine, 'rate'>), rate: row.rate.toFixed(8) });
 const toEntry = ({ lines, ...row }: EntryRow): GlEntry => ({ ...row, lines: lines.map(toLine) });
-const toView = ({ reversedBy, ...row }: Prisma.GlEntryGetPayload<{ include: typeof VIEW }>): GlEntryView => ({ ...toEntry(row), reversedById: reversedBy?.id ?? null });
+const toView = ({ reversedBy, attachments, ...row }: Prisma.GlEntryGetPayload<{ include: typeof VIEW }>): GlEntryView => ({ ...toEntry(row), reversedById: reversedBy?.id ?? null, attachmentIds: attachments.map((a) => a.attachmentId) });
 
 /** The books row: a posting's lock, and a month close's (after the organization's). Nothing to lock on a profile with no books. */
 export async function lockBooks(tx: Tx, organizationId: string): Promise<void> {
@@ -101,4 +102,27 @@ export async function listGlEntries(db: PrismaClient, organizationId: string, fi
 export async function getGlEntry(db: PrismaClient, organizationId: string, id: string): Promise<GlEntryView | null> {
   const row = await db.glEntry.findFirst({ where: { id, organizationId }, include: VIEW });
   return row ? toView(row) : null;
+}
+
+/** MUT-1286: what a hand-written entry reads and writes on the same transaction. */
+export function prismaManualTx(tx: Tx): ManualJournalTx {
+  return {
+    ...prismaJournalTx(tx),
+    async entry(organizationId, id) {
+      const row = await tx.glEntry.findFirst({ where: { id, organizationId }, include: VIEW });
+      return row ? toView(row) : null;
+    },
+    async ownIds(organizationId, dimension, ids) {
+      const args = { where: { organizationId, id: { in: [...ids] } }, select: { id: true } };
+      const rows = await { customerId: () => tx.customer.findMany(args), vendorId: () => tx.vendor.findMany(args), projectId: () => tx.project.findMany(args), paymentAccountId: () => tx.paymentAccount.findMany(args) }[dimension]();
+      return new Set(rows.map((r) => r.id));
+    },
+    async linkableAttachments(organizationId, ids) {
+      const rows = await tx.attachment.findMany({ where: { organizationId, id: { in: [...ids] }, status: 'READY', deletedAt: null }, select: { id: true, kind: true } });
+      return new Set(rows.filter((r) => isLinkableFileKind(r.kind)).map((r) => r.id));
+    },
+    async linkAttachments(organizationId, entryId, ids) {
+      await tx.glEntryAttachment.createMany({ data: ids.map((attachmentId) => ({ entryId, attachmentId, organizationId })) });
+    },
+  };
 }
