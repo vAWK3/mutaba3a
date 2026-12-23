@@ -337,6 +337,8 @@ export async function buildMe(
   oneProfileOn = false,
   /** MUT-2381: the request's time, for the marketing-email ask; null (a caller with no request) leaves the ask out. */
   askAt: Date | null = null,
+  /** MUT-1288 (GENERAL_LEDGER): `general_ledger` in features, for an accountant with an active client or a firm's Bookkeeper; never for an owner. */
+  generalLedgerOn = false,
 ) {
   // MUT-361 (review R7): one loader with the lapse gate's standing, its reads batched per tick.
   const loaded = await memberProfilesForBilling(store, user.id);
@@ -424,6 +426,8 @@ export async function buildMe(
   if (payrollOn && !features.includes('payroll') && (loaded.some(({ organization, membership }) => organization.personalOwnerUserId === null && ownsProfile(organization, user.id, membership.role)) || clients?.rows.some((row) => row.status === 'active'))) {
     features.push('payroll');
   }
+  // MUT-1288 (ADR-564 G3): the books are the accountant's and the Bookkeeper's; an owner is never told they exist.
+  if (generalLedgerOn && !features.includes('general_ledger') && (loaded.some(({ membership }) => membership.role === 'BOOKKEEPER') || clients?.rows.some((row) => row.status === 'active'))) features.push('general_ledger');
   // MUT-1901: electronic Form 101 lives inside payroll: the same people, only while FORM_101 is on.
   if (form101On && features.includes('payroll') && !features.includes('form_101')) features.push('form_101');
   if (form101SignInAppOn && features.includes('form_101') && !features.includes('form_101_sign_in_app')) features.push('form_101_sign_in_app');
@@ -623,7 +627,7 @@ export async function buildMe(
  * `billingAt` is the caller's own: GET /v1/me reads it only on a billing server.
  */
 const buildMeBase = (c: Context<AppEnv>, store: LedgerStore, user: UserRecord, terms: CurrentTerms | null, billingAt: Date | null) =>
-  buildMe(store, user, terms, billingAt, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'), c.get('accountantWrite'), c.get('supplierCredits'), c.get('paymentLines'), c.get('writeOff'), c.get('agentAccessForAll'), c.get('taxDetailsRequired'), c.get('form101'), c.get('form101SignInApp'), c.get('oneBusinessIdentity'), c.get('sectionTools'), c.get('businessTerms'), c.get('accountantRequests'), c.get('quotes'), c.get('businessHome'), c.get('issueFirst'), c.get('documentFlow'), c.get('deliveryNotes'), c.get('linkedPapers'), c.get('categorySetup'), c.get('savedItems'), c.get('customerReminders'), c.get('quoteAccept'), c.get('businessPapers'), c.get('repeatDocuments'), c.get('contactImport'), c.get('listExport'), c.get('howToPay'), c.get('pageLayout'), c.get('withholdingTax'), c.get('collections'), c.get('oneProfile'), c.get('now')());
+  buildMe(store, user, terms, billingAt, c.get('billingGate'), passkeysClockOf(c), ownedProfileCap(c), c.get('accountantAccess'), c.get('accountantPlan'), c.get('twoFactorIssuingGate'), c.get('invoicingForAll'), c.get('soloTrialOfferSince'), c.get('receiptAi'), c.get('partnerProgram'), c.get('ownerInvites'), c.get('payroll'), c.get('booksCheck'), c.get('moments'), c.get('invoiceInbox'), c.get('invoiceCopies'), c.get('supportDesk'), c.get('projectsV2'), c.get('clientIdentity'), c.get('documentActions'), c.get('businessDetails'), c.get('documentSend'), c.get('reviewInbox'), c.get('documentSms'), c.get('cheques'), c.get('documentLook'), c.get('accountantThreads'), c.get('accountantOffice'), c.get('accountantWrite'), c.get('supplierCredits'), c.get('paymentLines'), c.get('writeOff'), c.get('agentAccessForAll'), c.get('taxDetailsRequired'), c.get('form101'), c.get('form101SignInApp'), c.get('oneBusinessIdentity'), c.get('sectionTools'), c.get('businessTerms'), c.get('accountantRequests'), c.get('quotes'), c.get('businessHome'), c.get('issueFirst'), c.get('documentFlow'), c.get('deliveryNotes'), c.get('linkedPapers'), c.get('categorySetup'), c.get('savedItems'), c.get('customerReminders'), c.get('quoteAccept'), c.get('businessPapers'), c.get('repeatDocuments'), c.get('contactImport'), c.get('listExport'), c.get('howToPay'), c.get('pageLayout'), c.get('withholdingTax'), c.get('collections'), c.get('oneProfile'), c.get('now')(), c.get('generalLedger'));
 
 /**
  * BAR-77 (ADR-720, ADR-721): for a person with a Barmajiyat link, `identity` says how many Barmajiyat passkeys they hold

@@ -37,6 +37,8 @@ import { ClientsPage } from './pages/views/ClientsPage';
 import { ClientDetailPage } from './pages/views/ClientDetailPage';
 import { DocumentsPage } from './pages/views/DocumentsList';
 import { ExpensesPage } from './pages/expenses/ExpensesPage';
+import { LedgerPage } from './pages/ledger/LedgerPage';
+import { parseLedgerPageSearch } from './pages/ledger/ledgerRules';
 import { ConversionsPage } from './pages/views/ConversionsList';
 import { ExpenseGroupsPage } from './pages/views/ExpenseGroupsList';
 import { ExpenseGroupDetail } from './pages/views/ExpenseGroupDetail';
@@ -354,6 +356,19 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     validateSearch: parseReports,
     component: function Reports() {
       return <ReportsPage search={omitShellOverlay(reportsRoute.useSearch())} setSearch={useReplaceSearch()} />;
+    },
+  });
+
+  /** MUT-1288 (epic MUT-1277): the firm's own books, for its Bookkeeper; an accountant reads them in the client's book. */
+  const ledgerRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/ledger',
+    validateSearch: (raw: Raw) => parseLedgerPageSearch(raw),
+    component: function Ledger() {
+      const navigate = useNavigate();
+      const setSearch = (period: Raw) => void navigate({ to: '.', search: ((prev: Raw) => ({ ...prev, preset: undefined, from: undefined, to: undefined, ...period })) as never, replace: true });
+      return <LedgerPage profile={useProfile()} search={ledgerRoute.useSearch()} setSearch={(next) => setSearch(next as Raw)} />;
     },
   });
 
@@ -1103,6 +1118,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         incomeRoute,
         invoicesRoute,
         reportsRoute,
+        ledgerRoute,
         clientsRoute,
         clientRoute,
         vendorRoute,

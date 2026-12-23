@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Keyb
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { AllocationCheckIcon, ChequeIcon, ConvertIcon, InsightsIcon, ReceiptIcon, SpecialIcon, StatementIcon, TaxInvoiceIcon, TripIcon } from '../../components/icons/generated';
 import { useT } from '../../lib/i18n/core';
-import { IssueDocumentGlyph } from '../components/DirectionalIcons';
+import { GeneralLedgerGlyph, IssueDocumentGlyph } from '../components/DirectionalIcons';
 import type { HostedProfile } from '../api/client';
 import { trackMoreItemOpened, type MoreItem } from '../analytics/profileSettingsAnalytics';
 import { startQuickEntry, useQuickEntryCompletion } from '../analytics/quickEntryAnalytics';
+import { useMe } from '../session/me';
 import { useProfileDrawers } from './ProfileDrawers';
 import { backOf, sectionOf } from './youRoutes';
 import { useTaxAuthorityConnected } from '../data/allocationCheckQueries';
@@ -26,7 +27,7 @@ import { useQuickEntryFacts } from './useQuickEntryFacts';
 export const SPECIAL_CORNER_ID = 'hp-special';
 export const SPECIAL_MENU_ID = 'hp-special-menu';
 
-const ICONS = { insights: InsightsIcon, convert: ConvertIcon, trip: TripIcon } as const;
+const ICONS = { insights: InsightsIcon, ledger: GeneralLedgerGlyph, convert: ConvertIcon, trip: TripIcon } as const;
 
 /** The phone's tile icons (`quick_entry_block.dart`), from the generated set. */
 const ENTRY_ICONS: Record<QuickEntryId, typeof ReceiptIcon> = {
@@ -40,7 +41,7 @@ const ENTRY_ICONS: Record<QuickEntryId, typeof ReceiptIcon> = {
 };
 
 /** The contract's name for each row (`more_item_opened.item`). */
-const EVENT_ITEM: Record<SpecialItemId, MoreItem> = { reports: 'reports', exchange: 'exchange', groups: 'groups' };
+const EVENT_ITEM: Record<SpecialItemId, MoreItem> = { reports: 'reports', ledger: 'ledger', exchange: 'exchange', groups: 'groups' };
 
 /** The Glance's address; a second press on its row returns to the page it was opened from (MUT-448). */
 const GLANCE_PATH = '/reports';
@@ -57,7 +58,7 @@ function cornerAnchor(): CSSProperties | undefined {
 export function SpecialCorner({ profile, first }: { profile: HostedProfile; first?: boolean }) {
   const t = useT();
   const drawers = useProfileDrawers();
-  const items = specialItems(profile);
+  const items = specialItems(profile, useMe().user.features);
   useQuickEntryCompletion();
   if (items.length === 0) return null;
   const open = drawers.state.special === true;
@@ -169,7 +170,7 @@ function SpecialMenu({ profile, items }: { profile: HostedProfile; items: Specia
               <span className="hp-special-row-icon" aria-hidden="true">
                 <Icon size={20} />
               </span>
-              <span className="hp-you-row-label">{reports ? t('hosted.reports.title') : t(`hosted.special.${item.id}.name`)}</span>
+              <span className="hp-you-row-label">{reports ? t('hosted.reports.title') : item.id === 'ledger' ? t('hosted.ledgerBooks.tab') : t(`hosted.special.${item.id}.name`)}</span>
             </Link>
           );
         })}

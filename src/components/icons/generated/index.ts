@@ -48,6 +48,8 @@ export { FeesRtlIcon } from './FeesRtlIcon';
 export { FileIcon } from './FileIcon';
 export { FilterIcon } from './FilterIcon';
 export { ForwardIcon } from './ForwardIcon';
+export { GeneralLedgerIcon } from './GeneralLedgerIcon';
+export { GeneralLedgerRtlIcon } from './GeneralLedgerRtlIcon';
 export { GetStartedIcon } from './GetStartedIcon';
 export { GridIcon } from './GridIcon';
 export { GuideIcon } from './GuideIcon';

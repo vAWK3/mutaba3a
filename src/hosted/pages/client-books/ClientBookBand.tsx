@@ -3,6 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import '../../components/officeBook.css';
 import { ChevronIcon } from '../../../components/icons/generated';
 import { useLanguage } from '../../../lib/i18n/core';
+import { withoutOpen } from '../ledger/ledgerRules';
 import { travelSide, type ClientStep } from './clientBookWriteRules';
 import { setBookTravel, setLastBook } from './travel';
 
@@ -36,7 +37,7 @@ export function ClientBookBand({ profileId, name, ownerName, step, nameOf, readO
     if (!target) return;
     setBookTravel(travelSide(arrow, direction));
     setLastBook(target);
-    void navigate({ to: '/client-books/$profileId', params: { profileId: target }, search: search as never });
+    void navigate({ to: '/client-books/$profileId', params: { profileId: target }, search: withoutOpen(search) as never });
   };
 
   useEffect(() => {

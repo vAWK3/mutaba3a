@@ -1,6 +1,7 @@
 import { getLocale } from '../../../lib/i18n/core';
 import { foldText } from '../../../lib/text/searchFold';
 import type { Language } from '../../../lib/i18n/types';
+import { parseLedgerSearch, type LedgerSearch } from '../ledger/ledgerRules';
 import { parseDocumentKey } from './clientDocumentsRules';
 import type { AccountantClient, AccountantClientWithStats, ActivitySummary, Currency, Entry } from '../../api/client';
 
@@ -76,7 +77,7 @@ export type Preset = 'month' | 'quarter' | 'year' | 'custom';
 export type KindFilter = 'expense' | 'income';
 
 /** `/client-books/$profileId`'s search: the period, the type filter, "only with a receipt" and the open receipt pane. */
-export interface ClientBookSearch {
+export interface ClientBookSearch extends LedgerSearch {
   preset?: Preset;
   from?: Month;
   to?: Month;
@@ -84,7 +85,7 @@ export interface ClientBookSearch {
   receipts?: 'only';
   entry?: string;
   /** MUT-762: the client book's Invoices part (absent: Entries) and the open invoice's id. */
-  view?: 'invoices' | 'payroll' | 'customers';
+  view?: 'invoices' | 'payroll' | 'customers' | 'ledger';
   invoice?: string;
   /** MUT-996: the Payroll part's month (`YYYY-MM`) and open employee (a uuid, or `new`). */
   month?: string;
@@ -117,6 +118,8 @@ export function parseClientBookSearch(raw: Record<string, unknown>): ClientBookS
     ...(raw.layout === 'gallery' && raw.view === undefined && doc ? { doc } : {}),
     ...(raw.view === 'payroll' ? { view: 'payroll' as const } : {}),
     ...(raw.view === 'customers' ? { view: 'customers' as const } : {}),
+    // MUT-1288: the ledger's own keys, only while it is open.
+    ...(raw.view === 'ledger' ? { view: 'ledger' as const, ...parseLedgerSearch(raw) } : {}),
     ...(raw.view === 'payroll' && typeof raw.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(raw.month) ? { month: raw.month } : {}),
     ...(raw.view === 'payroll' && typeof raw.employee === 'string' && (raw.employee === 'new' || ENTRY_ID.test(raw.employee)) ? { employee: raw.employee } : {}),
   };

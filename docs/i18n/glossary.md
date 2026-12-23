@@ -38,14 +38,14 @@ Sources: planner settlements (`.claude/designs/mut-2025/settlements.md`), offici
 | Documents (official names: S1 to S5) | 27 |
 | VAT and tax | 21 |
 | Business types | 6 |
-| Accountant register (accountant surfaces only: S9) | 13 |
+| Accountant register (accountant surfaces only: S9) | 19 |
 | Accountant desk and sharing | 14 |
 | Cheques | 12 |
 | Payroll | 8 |
 | Plans and billing | 13 |
 | Notifications and help | 10 |
 | Actions (buttons) | 42 |
-| **Total** | **267** |
+| **Total** | **273** |
 
 ## Settlements
 
@@ -329,7 +329,7 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | nonprofit | Nonprofit | جمعية | עמותה | common | - | Associations Law | - | - |  |
 | line-of-business | Line of business | مجال العمل | תחום פעילות | common | - | none: product word | - | - | Activity (services, retail). Not shipped. Never "business type" (MUT-1416). |
 
-### Accountant register (accountant surfaces only: S9) (13)
+### Accountant register (accountant surfaces only: S9) (19)
 
 | id | en | ar | he | register | ar source | official source | replaces (ships today) | avoid | note |
 |---|---|---|---|---|---|---|---|---|---|
@@ -346,6 +346,12 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | bank-statement (P) | Bank statement | كشف حساب بنكي | דף חשבון בנק | common | - | none: market word | en: Bank text | - | No term shipped before. |
 | client-books | Client books | دفاتر العملاء | ספרי לקוחות | accountant | - | none: product word | he: כרטסות לקוחות | - | כרטסת is the ledger card. The phone and store already say ספרי לקוחות. |
 | close-month | Close month | إغلاق الشهر | סגירת חודש | accountant | - | none: market word | ar: مقفل | - | Owner or accountant with a grant (MUT-1452). |
+| general-ledger | Ledger | دفتر الأستاذ | ספר ראשי | accountant | - | none: accounting term | - | - | The books' view on the accountant's desk (MUT-1288). A customer's card stays Ledger card. Draft until Basel approves. |
+| trial-balance | Trial balance | ميزان المراجعة | מאזן בוחן | accountant | - | none: accounting term | - | - | MUT-1288. Draft until Basel approves. |
+| journal-entry | Journal entry | قيد يومية | פקודת יומן | accountant | - | none: accounting term | - | - | MUT-1288. The book of them: Journal / دفتر اليومية / יומן כללי. Never a bare entry: Entries are the owner's records. Draft until Basel approves. |
+| chart-of-accounts | Chart of accounts | دليل الحسابات | מפתח חשבונות | accountant | - | none: accounting term | - | - | MUT-1288. Where a record goes: Posts to / يُرحَّل إلى / נרשם לחשבון. Draft until Basel approves. |
+| account-card | Account card | بطاقة الحساب | כרטסת חשבון | accountant | - | none: accounting term | - | - | MUT-1288. A ledger account's movements; the customer's is ledger-card. Draft until Basel approves. |
+| close-year | Close {year} | إغلاق السنة {year} | סגירת שנת {year} | accountant | - | none: accounting term | - | - | MUT-1288. As close-month: إغلاق, never إقفال. Draft until Basel approves. |
 
 ### Accountant desk and sharing (14)
 

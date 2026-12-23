@@ -95,6 +95,8 @@ export const MOMENTS = [
   // MUT-2378 (epic MUT-2316, Claude Design D1, the open letter): the one marketing-email ask after sign-up, the wide crop (346x220) and the desktop half's tall one (344x360); both have a -rtl drawing.
   { name: 'marketing-ask', pair: false, tier: 'minimal', rtl: true },
   { name: 'marketing-ask-tall', pair: false, tier: 'minimal', rtl: true },
+  // MUT-1288 (epic MUT-1277, pick A, 2026-12-22): the accountant's ledger before its books are open.
+  { name: 'books-not-open', pair: false, tier: 'minimal', rtl: true },
 ];
 
 // Mirrors the `color` block in this repo's src/styles/brand/mutaba3a.tokens.json.

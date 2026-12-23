@@ -14,6 +14,13 @@ export interface ReplayTx extends JournalTx {
   activate(organizationId: string, at: Date): Promise<boolean>;
 }
 
+/** What opening the books would bring in, before anyone opens them. */
+export interface ReplayPreview {
+  records: number;
+  since: string | null;
+  openingDate: string;
+}
+
 /** Counts only: kept on the job's row and shown to whoever waits. */
 export interface ReplayProgress {
   /** Records looked at, and how many there are. */

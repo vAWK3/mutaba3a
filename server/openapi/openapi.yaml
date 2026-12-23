@@ -177,7 +177,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.547.0-mut1289
+  version: 1.548.0-mut1288
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -49164,6 +49164,23 @@ components:
         - withoutRate
         - refused
       description: While the books are REPLAYING. Since 1.545.0-mut1283.
+    LedgerBooksPreview:
+      type: object
+      properties:
+        records:
+          type: integer
+          description: Records that would be brought in.
+        since:
+          type: string
+          nullable: true
+          description: The oldest one’s date; null with no records.
+        openingDate:
+          type: string
+          description: The first day the books would cover.
+      required:
+        - records
+        - since
+        - openingDate
     LedgerAccountList:
       type: object
       properties:
@@ -101621,6 +101638,59 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/ledger/books/preview:
+    get:
+      tags:
+        - General ledger
+      summary: What opening the books would bring in
+      description: Counts only; nothing is written. 409 CONFLICT reason BOOKS_OPEN once they are open, OPERATOR_OPENS while only the operator opens them. MUT-1288 (epic MUT-1277). Additive since 1.548.0-mut1288.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerBooksPreview"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this is off on this server (GENERAL_LEDGER)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: LEDGER_BUSINESS_ONLY, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, or CONFLICT with details.reason BOOKS_NOT_OPEN | BOOKS_OPEN | OPERATOR_OPENS | VERSION_MISMATCH | ACCOUNT_MAPPED | ACCOUNT_HAS_CHILDREN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN | CONTROL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/clients/{profileId}/ledger/accounts:
     get:
       tags:
@@ -103187,6 +103257,52 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LedgerBooks"
+        "402":
+          description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: "LEDGER_ACCOUNTANT_ONLY (owners, co-owners, submitters, API keys, delegated tokens), or READ_ONLY_PROFILE: the accountant’s access does not write"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your clients, or this is off on this server (GENERAL_LEDGER)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: LEDGER_BUSINESS_ONLY, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, or CONFLICT with details.reason BOOKS_NOT_OPEN | BOOKS_OPEN | OPERATOR_OPENS | VERSION_MISMATCH | ACCOUNT_MAPPED | ACCOUNT_HAS_CHILDREN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED or ACCOUNT_NOT_POSTABLE (details.reason ARCHIVED | GROUP | UNKNOWN | CONTROL)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/ledger/books/preview:
+    get:
+      tags:
+        - General ledger
+      summary: What opening the books would bring in
+      description: Counts only; nothing is written. 409 CONFLICT reason BOOKS_OPEN once they are open, OPERATOR_OPENS while only the operator opens them. MUT-1288 (epic MUT-1277). Additive since 1.548.0-mut1288.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LedgerBooksPreview"
         "402":
           description: "ACCOUNTANT_PLAN_REQUIRED: this client is past the free client books"
           content:

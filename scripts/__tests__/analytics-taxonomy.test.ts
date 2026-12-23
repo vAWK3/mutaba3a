@@ -490,6 +490,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.241.0': 'ee27670f87d219481c2490c777651e143cf637133eb849f9d9b6374219047806',
   '2.242.0': 'e8fdcd12677c23c25c9872389b55c7995e54c73328b6bcd91ca9b7373d019839',
   '2.243.0': 'efa50fda18ad1fb2f8ccee5bb0dadc2daccbc4128b30b00ae793087a695836ae',
+  // MUT-1288 (epic MUT-1277): the ledger views' seven events (portal); more_item_opened.item gains ledger.
+  '2.244.0': '917b4948b5b81ff3973e5d2248760dacc8ad73c85712abe950ea47f085369202',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -1000,6 +1002,13 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       daily_checkin_setting_changed: ['portal', 'ios', 'android'],
       mail_prefs_changed: ['portal'],
       receipt_preview_opened: ['portal'],
+      ledger_books_open_started: ['portal'],
+      ledger_drilled: ['portal'],
+      ledger_exported: ['portal'],
+      ledger_manual_entry_posted: ['portal'],
+      ledger_mapping_changed: ['portal'],
+      ledger_view_opened: ['portal'],
+      ledger_year_closed: ['portal'],
       client_documents_opened: ['portal'],
       client_document_previewed: ['portal'],
       client_documents_filtered: ['portal'],

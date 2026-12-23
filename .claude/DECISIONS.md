@@ -12715,6 +12715,14 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - No `sourceKey`: the Idempotency-Key replays a retry.
 - Files are linked in `gl_entry_attachments` (no foreign key to attachments). No ledger upload path exists yet: a line links a file the profile already holds.
 
+### ADR-564 amendment (MUT-1288, 2026-12-23): the views
+1. **Layout B** (Basel, 2026-12-15): the trial balance first, everything drills. One drawer at a time; a record's own drawer takes the ledger drawer's place and gives it back.
+2. **Each drill is one history entry,** counted on the entry itself (`ledgerDepth` in the location's state), so the browser's Back, the drawer's arrow and Escape go up the same one level, after a reload too.
+3. **The figures are the server's.** The portal sums only a draft being typed, in minor units.
+4. **The period** is the book's own control; with none chosen, the last ended VAT period, else the month before.
+5. **Opening books** shows its counts before the act (`GET …/ledger/books/preview`, whoever may open them).
+6. **The feature name** `general_ledger` in `/v1/me` goes to accountants with an active client and to Bookkeepers. Hiding is not the guard: the routes refuse everyone else.
+
 ### ADR-564 amendment (MUT-1289, 2026-12-23): the uniform file reads the books
 1. **When:** the books are ACTIVE, in shekels, and the range starts on their opening day or later. Any other range or profile keeps the ADR-422 file, byte for byte. A range that starts earlier is never mixed.
 2. **B100** is the journal as posted, accrual (accountant question 2 is still open), by date then entry number; 1357 to 1360 from the document behind the entry; an entry with none carries `<year>-<number>`, type 0. The opening entry and a year's close are balances, not movements, as on the trial balance.

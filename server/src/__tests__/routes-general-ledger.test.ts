@@ -94,6 +94,25 @@ describe('who may', () => {
     expect(audit.filter((a) => a.action === 'general_ledger.replayed')).toMatchObject([{ actorType: 'SYSTEM', metadata: { entries: 2, withoutRate: 0, refused: 0 } }]);
   });
 
+  it('says what opening would bring in, to whoever may open them; and names the ledger to accountants and bookkeepers only (MUT-1288)', async () => {
+    const { h, owner, profileId, accountant } = await writingAccountant({ generalLedger: { accountantOpens: true } });
+    h.store.generalLedger.journal = memoryJournalOf(h.store);
+    const customerId = ((await h.store.customers.create({ organizationId: profileId, name: 'Acme', email: null, phone: null, notes: null }, h.now())) as { id: string }).id;
+    for (const occurredOn of ['2025-06-01', '2026-10-01']) expect((await h.app.request('/v1/income', json({ kind: 'owed', amount: '40.00', currency: 'ILS', occurredOn, customerId }, { ...owner.on(profileId), ...idem() }))).status).toBe(201);
+    const preview = () => call(h, accountant.auth, 'GET', `${client(profileId)}/books/preview`);
+    expect(await read(await preview())).toEqual({ records: 2, since: '2025-06-01', openingDate: '2026-01-01' });
+    expect((await h.store.generalLedger.read(profileId)).books).toBeNull();
+    expect(await codeOf(await call(h, owner.auth, 'GET', `${client(profileId)}/books/preview`))).toBe('LEDGER_ACCOUNTANT_ONLY');
+    await open(h, accountant, profileId);
+    expect(await reasonOf(await preview())).toBe('BOOKS_OPEN');
+
+    const features = async (who: { auth: Record<string, string> }) => (await read(await h.app.request('/v1/me', { headers: who.auth }))).user.features as string[];
+    const bookkeeper = await memberAs(h as never, profileId, 'BOOKKEEPER');
+    expect([await features(accountant), await features(bookkeeper as never), await features(owner)].map((f) => f.includes('general_ledger'))).toEqual([true, true, false]);
+    const off = await writingAccountant({ generalLedger: undefined });
+    expect((await read(await off.h.app.request('/v1/me', { headers: off.accountant.auth }))).user.features).not.toContain('general_ledger');
+  });
+
   it('the operator’s replay: a dry run, the run, and again with nothing to do; the days it lacks a rate for are fetched first', async () => {
     const { h, owner, profileId } = await writingAccountant({ generalLedger: {} });
     h.store.generalLedger.journal = memoryJournalOf(h.store);

@@ -4308,6 +4308,144 @@
     "note": "Owner or accountant with a grant (MUT-1452)."
   },
   {
+    "id": "general-ledger",
+    "en": "Ledger",
+    "ar": "دفتر الأستاذ",
+    "he": "ספר ראשי",
+    "register": "accountant",
+    "official": "none: accounting term",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Accountant register (accountant surfaces only: S9)",
+    "note": "The books' view on the accountant's desk (MUT-1288). A customer's card stays Ledger card. Draft until Basel approves."
+  },
+  {
+    "id": "trial-balance",
+    "en": "Trial balance",
+    "ar": "ميزان المراجعة",
+    "he": "מאזן בוחן",
+    "register": "accountant",
+    "official": "none: accounting term",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Accountant register (accountant surfaces only: S9)",
+    "note": "MUT-1288. Draft until Basel approves."
+  },
+  {
+    "id": "journal-entry",
+    "en": "Journal entry",
+    "ar": "قيد يومية",
+    "he": "פקודת יומן",
+    "register": "accountant",
+    "official": "none: accounting term",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Accountant register (accountant surfaces only: S9)",
+    "note": "MUT-1288. The book of them: Journal / دفتر اليومية / יומן כללי. Never a bare entry: Entries are the owner's records. Draft until Basel approves."
+  },
+  {
+    "id": "chart-of-accounts",
+    "en": "Chart of accounts",
+    "ar": "دليل الحسابات",
+    "he": "מפתח חשבונות",
+    "register": "accountant",
+    "official": "none: accounting term",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Accountant register (accountant surfaces only: S9)",
+    "note": "MUT-1288. Where a record goes: Posts to / يُرحَّل إلى / נרשם לחשבון. Draft until Basel approves."
+  },
+  {
+    "id": "account-card",
+    "en": "Account card",
+    "ar": "بطاقة الحساب",
+    "he": "כרטסת חשבון",
+    "register": "accountant",
+    "official": "none: accounting term",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Accountant register (accountant surfaces only: S9)",
+    "note": "MUT-1288. A ledger account's movements; the customer's is ledger-card. Draft until Basel approves."
+  },
+  {
+    "id": "close-year",
+    "en": "Close {year}",
+    "ar": "إغلاق السنة {year}",
+    "he": "סגירת שנת {year}",
+    "register": "accountant",
+    "official": "none: accounting term",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "surfaces": [
+      "accountant"
+    ],
+    "section": "Accountant register (accountant surfaces only: S9)",
+    "note": "MUT-1288. As close-month: إغلاق, never إقفال. Draft until Basel approves."
+  },
+  {
     "id": "add-client",
     "en": "Add client",
     "ar": "إضافة عميل",
