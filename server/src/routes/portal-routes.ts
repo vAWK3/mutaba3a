@@ -9,6 +9,7 @@ import type { OpenAPIHono } from '@hono/zod-openapi';
 import type { AppEnv } from '../auth/middleware.js';
 import type { LedgerClose } from '../general-ledger/close-gate.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
+import type { RateLimiter } from '../rate-limit.js';
 import type { CachedFxRates } from '../fx-rates.js';
 import type { Logger } from '../logger.js';
 import type { LedgerStore } from '../repositories/ports.js';
@@ -67,6 +68,8 @@ export interface PortalRouteDependencies {
   ocr?: OcrClient | null;
   /** MUT-569: the uniform file's software fields (config); absent = the placeholders. */
   uniformFileSoftware?: UniformFileHouse | null;
+  /** MUT-818: the per-person budget for starting a receipt upload on an expense; absent signed out (the device has no server to budget). */
+  receiptUploadLimiter?: RateLimiter;
   attachments: { storage: AttachmentStorage | null; urlTtlSeconds: number; /** MUT-56: false only in the signed-out portal (no scanner; files never leave the device). */ scanning?: boolean };
   fxRates: CachedFxRates | null;
   /** MUT-324: the terms /v1/me reports; null where none apply (the portal's signed-out mode). */
@@ -115,7 +118,7 @@ export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => Ope
   (deps) => paymentRoutes(deps.store),
   (deps) => summaryRoutes(deps.store, deps.fxRates, deps.logger ?? null),
   (deps) => attachmentRoutes(deps.store, deps.attachments),
-  (deps) => expenseRoutes(deps.store, { ...deps.attachments, receiptsLibrary: deps.receiptsLibrary, metering: deps.metering ?? false }),
+  (deps) => expenseRoutes(deps.store, { ...deps.attachments, receiptsLibrary: deps.receiptsLibrary, metering: deps.metering ?? false, ...(deps.receiptUploadLimiter ? { uploadLimiter: deps.receiptUploadLimiter } : {}) }),
   (deps) => expenseCategoryRoutes(deps.store),
   (deps) => vendorRoutes(deps.store),
   // MUT-1990: the Suppliers list (vendors with their expense counts).

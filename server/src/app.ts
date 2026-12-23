@@ -1601,8 +1601,11 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', entriesRoutes(store));
   // MUT-575 (ADR-249): one profile's feed, profile-scoped (an accountant's client feed goes through selectProfile).
   app.route('/', profileEntriesRoutes(store));
+  // MUT-436: one budget for starting receipt uploads, whether a person's session or their agent starts them (MUT-818: and the session's expense route).
+  const receiptUploadLimiter = deps.receiptUploadLimiter ?? limiterFor('receiptUpload', RECEIPT_UPLOAD_POLICY.perMinute);
   const portalRouteDeps: PortalRouteDependencies = {
     store,
+    receiptUploadLimiter,
     identityVault: clientIdentityVault,
     // MUT-2322: archiving a customer ends its collections, with their events.
     serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger),
@@ -1939,8 +1942,6 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     if (deps.bankStatements.dispatcher instanceof InlineDispatcher) deps.bankStatements.dispatcher.bind((id) => statementReader.readOne(id));
     app.route('/', bankStatementRoutes(store, { storage: deps.attachments, reader: statementReader, verifier: deps.receiptReadVerifier ?? null, logger: deps.logger, render: deps.receiptThumbnails?.render ?? null, agentReviews: agentReviewsOn ? { events: agentReviewEvents, push: createAgentReviewPush({ store: deps.store, eventPush, logger: deps.logger }) } : null }));
   }
-  // MUT-436: one budget for starting receipt uploads, whether a person's session or their agent starts them.
-  const receiptUploadLimiter = deps.receiptUploadLimiter ?? limiterFor('receiptUpload', RECEIPT_UPLOAD_POLICY.perMinute);
   // MUT-507: the invoice inbox, read on the same OCR service; hosted only (outside PORTAL_ROUTES), and only where turned on.
   if (deps.invoiceInbox && deps.receiptReading && deps.attachments) {
     // Slice 6 (ADR-371): the AI fallback's phase of the same job, where RECEIPT_AI is on and a model is configured, as for receipts.
