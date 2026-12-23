@@ -1,6 +1,7 @@
 import { collectionsPushRoutes } from './routes/collections-push.js';
 import type { TeamProfilesView } from './identity/team-profiles.js';
 import { coverageEndingOf, warnCoOwners } from './billing/coverage-ending.js';
+import { uniformFileLedgerOf } from './general-ledger/reader.js';
 import { ledgerClose } from './general-ledger/close-gate.js';
 import { replayHandler } from './general-ledger/replay/job.js';
 import { backgroundRoutes } from './background/routes.js';
@@ -1053,7 +1054,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.547.0-mut2053';
+export const API_VERSION = '1.548.0-mut2053';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1593,6 +1594,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     // MUT-735 (ADR-281): the hosted server meters issued documents and scans.
     metering: true,
     receiptsLibrary: deps.receiptsLibrary ?? false,
+    storedBooks: deps.generalLedger ? (organizationId, range) => uniformFileLedgerOf(deps.store, organizationId, range) : null,
     ledgerClose: deps.generalLedger ? ledgerClose(deps.store, deps.logger) : null,
     logger: deps.logger,
     // MUT-507: where the invoice inbox is mounted (below, under the same condition).

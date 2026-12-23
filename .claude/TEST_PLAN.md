@@ -7173,6 +7173,10 @@ MUT-1752: `partner-scopes.test.ts` (the exact table; a scope of another app refu
 
 ## The suite's entitlements (MUT-1751)
 `resolve.test.ts` (golden: every tier, state and cover against today's gates; stored rows; next change), `routes-entitlements.test.ts` (who may ask, ETag, versions that move with time, the partner read), `store-contract-entitlements.ts` (memory and Postgres).
+## MUT-1289 uniform file from the books (2026-12-23)
+- `uniform-file-ledger.test.ts`: every transaction balances, B110 equals its B100 lines and the trial balance report, 1417, document references; a closed month exported again after a late payment is the same; a range before the opening day and a replay still running keep the old file; the simulator fixture. The golden and fixture tests of the old file are unchanged.
+- QA owed: `portal.uniform-file.from-ledger`, and the simulator run by hand.
+
 ## MUT-1285 month and year close (2026-12-23)
 - Store contract (`store-contract-gl-posting.ts`): the closing entry, the next year at zero, reopen and close again with the trial balance unchanged; order and open months; a year with no result; every kind of write refused in a closed month; twelve writes racing a close (Postgres).
 - Routes (`routes-gl-close.test.ts`): the gate per caller and per month, a held event, who closes a year, audit and events.

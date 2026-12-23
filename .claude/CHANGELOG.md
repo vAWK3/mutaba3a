@@ -21,6 +21,13 @@
 - Migration: mut2052_mail_measurement (two new tables).
 - Files: server/src/{email/mail-links.ts,email/mail-measurement.ts,routes/mail-measurement.ts,product-news/run.ts,repositories/{prisma,memory}-mail-measurement.ts}, src/hosted/pages/{mail-link/MailLinkPage,operator/OperatorMail}.tsx, server/infrastructure/terraform/{main,moments,variables}.tf.
 
+## 2026-12-23 - MUT-1289: the uniform file carries the stored books (ADR-564, epic MUT-1277), dark behind `GENERAL_LEDGER`
+- What: on a business with open books, `GET /v1/issuing/uniform-file` and the upload to the Tax Authority write B100 from the journal and B110 from the chart of accounts with form 6111 lines; the report's trial balance is the books' own. Every other business gets the same file as before. The journal reader for the accounting exports (MUT-1162, MUT-1629) switches the same way. API 1.547.0-mut1289.
+- Why: the file and the books must say the same.
+- A simulator fixture is in `docs/operations/tax-authority/uniform-file/fixture-ledger/`; the simulator run is owed.
+- No migration.
+- Files: server/src/general-ledger/reader.ts, server/src/jurisdictions/il/uniform-file/stream.ts, server/src/routes/issuing.ts.
+
 ## 2026-12-23 - MUT-1285: month and year close on the books (ADR-564, epic MUT-1277), dark behind `GENERAL_LEDGER`
 - What: an accountant or bookkeeper can't close a month while the books and the records disagree in it, or a connected app's event waits (409 `LEDGER_FINDINGS_OPEN`); an owner still can. `GET …/ledger/years`, `POST …/ledger/years/{year}/close` and `/reopen`: the year's result goes to retained earnings and the next year starts at zero. A month of a closed year reopens only after its year (409 `YEAR_CLOSED`). API 1.546.0-mut1285, analytics 2.243.0 (`gl_period_closed`, `gl_year_closed`).
 - Why: closed books must stay what the accountant filed.

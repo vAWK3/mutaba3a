@@ -12715,6 +12715,13 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - No `sourceKey`: the Idempotency-Key replays a retry.
 - Files are linked in `gl_entry_attachments` (no foreign key to attachments). No ledger upload path exists yet: a line links a file the profile already holds.
 
+### ADR-564 amendment (MUT-1289, 2026-12-23): the uniform file reads the books
+1. **When:** the books are ACTIVE, in shekels, and the range starts on their opening day or later. Any other range or profile keeps the ADR-422 file, byte for byte. A range that starts earlier is never mixed.
+2. **B100** is the journal as posted, accrual (accountant question 2 is still open), by date then entry number; 1357 to 1360 from the document behind the entry; an entry with none carries `<year>-<number>`, type 0. The opening entry and a year's close are balances, not movements, as on the trial balance.
+3. **B110** is the chart with the trial balance's figures, form 6111 line in 1417 (four digits at most). The customers control account is one row per customer, because C100 1225 names the customer's account; together they equal the control account.
+4. **The journal reader** (`general-ledger/reader.ts`) has the stored implementation and the switch; the accounting export (MUT-1162, MUT-1629) builds on `readerFor`. With open books its account keys are the chart's codes, so a card map filled in before the books opened has to be filled in again.
+5. The Hebrew entry labels (1356) are drafts for the accountant.
+
 ### ADR-564 amendment (MUT-1285, 2026-12-23): closing
 1. **A month,** by an accountant or bookkeeper, is refused (`LEDGER_FINDINGS_OPEN`) while books check's ledger rules (R22 to R26) find something in the months being closed, or a connected app's event waits there. A control account's difference has no day and always blocks. A finding dismissed in books check does not block. The owner is never asked (G3).
 2. **A year** (`gl_fiscal_years`) closes in order, once its December is closed: one `YEAR_CLOSE` entry on 31 December takes every income and expense account to zero against retained earnings. Only the latest reopens, with a reason; its entry is reversed on the same day. A month of a closed year reopens after its year (`YEAR_CLOSED`), checked in the reopen's own transaction.

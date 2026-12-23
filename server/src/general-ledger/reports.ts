@@ -45,9 +45,9 @@ export interface TrialRow {
 }
 
 /** MUT-1285: a year's closing entry or its reversal. A period's report shows the year as it was before it closed; the next year opens after it. */
-const isYearClose = (l: ReportLine) => l.kind === 'YEAR_CLOSE' || l.source?.type === YEAR_CLOSE_SOURCE;
+export const isYearClose = (l: Pick<ReportLine, 'kind' | 'source'>) => l.kind === 'YEAR_CLOSE' || l.source?.type === YEAR_CLOSE_SOURCE;
 /** Before the period, or brought into it by the opening entry (MUT-1283). */
-const isOpening = (l: ReportLine, from: string) => l.entryDate < from || (l.kind === 'OPENING' && l.entryDate === from);
+export const isOpening = (l: Pick<ReportLine, 'entryDate' | 'kind'>, from: string) => l.entryDate < from || (l.kind === 'OPENING' && l.entryDate === from);
 const balanceOf = (l: ReportLine) => l.debitMinor - l.creditMinor;
 const byCode = (a: ReportAccount, b: ReportAccount) => (a.code ?? a.id).localeCompare(b.code ?? b.id);
 

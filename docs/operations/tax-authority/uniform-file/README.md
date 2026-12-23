@@ -48,6 +48,16 @@ Add `UNIFORM_FILE_REGISTRATION_NUMBER=<8 digits>` once MUT-567 issues the certif
 - **Simulator run, 2026-12-04 01:10 (receipt 041220260110), on the B100 fixture:** every record count matches (B100 1,650, B110 16, M100 1,293; 5,538 records), completeness and totals checks pass; the only error is A000 1006, the registration number. Screens: `simulator-report-2026-12-04-*.png`.
 - **Open questions for the accountant** are in the MUT-567 and MUT-1156 tickets: account codes (1405), form 6111 codes (1417), opening balances and the 1 January reset, foreign-currency expenses, undocumented income, one expense-payments account or one per supplier, what 1419 carries for a customer with no tax number, and whether Arabic written in Hebrew letters is acceptable (D2).
 
+## From the stored books (MUT-1289)
+
+`fixture-ledger/` is a year of the same kind of business with its books open: B100 is the journal as posted (accrual basis), B110 the
+chart of accounts with form 6111 codes in 1417, one row per customer. **Not yet checked in the simulator.** Check it before
+`general_ledger` goes on in production: same steps as above, with the two files of that folder. To make it again:
+
+```bash
+cd server && UNIFORM_FILE_FIXTURE_OUT="$PWD/../docs/operations/tax-authority/uniform-file/fixture-ledger" SOFTWARE_HOUSE_VAT_ID=517108775 SOFTWARE_HOUSE_NAME='נאראבנד סטודיו בע"מ' npx vitest run src/__tests__/uniform-file-ledger.test.ts
+```
+
 ## Foreign currency and export (MUT-1867, MUT-667/MUT-1866)
 
 `fixture-fx/` holds a small month (2026-11) of the same sample business with: an ILS tax invoice, a USD tax invoice to an

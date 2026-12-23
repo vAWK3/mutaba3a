@@ -5,7 +5,7 @@ import type { ManualDimension, ManualJournalTx } from '../general-ledger/manual.
 import type { ReplayTx } from '../general-ledger/replay/records.js';
 import type { PartnerJournalTx, PartnerLedgerEvent } from '../general-ledger/partner-events/records.js';
 import type { ReportFilter, ReportLine } from '../general-ledger/reports.js';
-import type { EntryCursor, EntryFilter, EntryPage, GlEntryView, SourceRef } from '../general-ledger/journal.js';
+import type { EntryFilter, EntryPage, EntryPaging, GlEntryView, SourceRef } from '../general-ledger/journal.js';
 import type { FxDailyRateRecord, RepresentativeRateRecord } from './ports.js';
 import { KeyedQueue } from './keyed-queue.js';
 
@@ -25,7 +25,7 @@ export interface MemoryLedgerFacts {
 /** MUT-1281: the journal (memory-gl-journal.ts), named by its shape only so local mode's chunk never pulls it in. */
 export interface MemoryJournalPort {
   sync(organizationId: string, refs: readonly SourceRef[], options: SyncOptions): Promise<SyncResult>;
-  list(organizationId: string, filter: EntryFilter, page: { limit: number; cursor: EntryCursor | null }): EntryPage;
+  list(organizationId: string, filter: EntryFilter, page: EntryPaging): EntryPage;
   get(organizationId: string, id: string): GlEntryView | null;
   manual<T>(organizationId: string, work: (tx: ManualJournalTx) => Promise<T>): Promise<T>;
   replay<T>(organizationId: string, work: (tx: Omit<ReplayTx, 'activate'>) => Promise<T>): Promise<T>;

@@ -101638,7 +101638,7 @@ export interface components {
             key: string;
             names: components["schemas"]["AccountNames"];
             /** @enum {string} */
-            group: "income" | "vat" | "money" | "customers" | "suppliers" | "expenses";
+            group: "income" | "vat" | "money" | "customers" | "suppliers" | "expenses" | "other";
             /** @description The accountant’s card for this account; null = unmapped. */
             cardCode: string | null;
         };

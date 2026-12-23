@@ -1,7 +1,7 @@
 import type { LedgerFacts } from './audit.js';
 import type { ReportFilter, ReportLine } from './reports.js';
 import type { ManualJournalTx } from './manual.js';
-import type { EntryCursor, EntryFilter, EntryPage, GlEntryView, SourceRef } from './journal.js';
+import type { EntryFilter, EntryPaging, EntryPage, GlEntryView, SourceRef } from './journal.js';
 import type { SyncOptions, SyncResult } from './engine.js';
 import type { ReplayTx } from './replay/records.js';
 import type { PartnerJournalTx, PartnerLedgerEvent } from './partner-events/records.js';
@@ -105,8 +105,8 @@ export interface ChartChange {
 export interface GeneralLedgerRepository {
   read(organizationId: string): Promise<ChartSnapshot>;
   change<T>(organizationId: string, decide: (snapshot: ChartSnapshot) => { change: ChartChange; result: T }): Promise<T>;
-  /** MUT-1281: the journal, newest first. */
-  listEntries(organizationId: string, filter: EntryFilter, page: { limit: number; cursor: EntryCursor | null }): Promise<EntryPage>;
+  /** MUT-1281: the journal, newest first; MUT-1289: or oldest first, for a file. */
+  listEntries(organizationId: string, filter: EntryFilter, page: EntryPaging): Promise<EntryPage>;
   getEntry(organizationId: string, id: string): Promise<GlEntryView | null>;
   /**
    * MUT-1281: posts these records in a transaction of its own (engine.ts `syncSources`). Money writes post inside their own
