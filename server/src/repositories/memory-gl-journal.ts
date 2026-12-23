@@ -6,7 +6,7 @@ import { OPENING_KEY, type ReplayTx } from '../general-ledger/replay/records.js'
 import type { PartnerJournalTx, PartnerLedgerEvent } from '../general-ledger/partner-events/records.js';
 import type { GlFiscalYear } from '../general-ledger/records.js';
 import type { ReportFilter, ReportLine } from '../general-ledger/reports.js';
-import { refKey, type EntryCursor, type EntryFilter, type EntryPage, type GlEntry, type GlEntryView, type Posting, type SourceRef } from '../general-ledger/journal.js';
+import { refKey, type EntryCursor, type EntryFilter, type EntryPage, type EntryPaging, type GlEntry, type GlEntryView, type Posting, type SourceRef } from '../general-ledger/journal.js';
 import type { MemoryGeneralLedger, MemoryJournalPort } from './memory-general-ledger.js';
 
 interface OpeningRow {
@@ -215,11 +215,12 @@ export class MemoryJournal implements MemoryJournalPort {
     return this.#of(organizationId).flatMap((e) => e.lines.map((l) => l.accountId));
   }
 
-  list(organizationId: string, filter: EntryFilter, page: { limit: number; cursor: EntryCursor | null }): EntryPage {
+  list(organizationId: string, filter: EntryFilter, page: EntryPaging): EntryPage {
+    const order = page.oldestFirst ? (a: EntryCursor, b: EntryCursor) => newestFirst(b, a) : newestFirst;
     const rows = this.#of(organizationId)
       .filter((e) => (!filter.from || e.entryDate >= filter.from) && (!filter.to || e.entryDate <= filter.to) && (!filter.kind || e.kind === filter.kind) && (!filter.sourceType || e.sourceType === filter.sourceType) && (!filter.accountId || e.lines.some((l) => l.accountId === filter.accountId)))
-      .sort(newestFirst)
-      .filter((e) => !page.cursor || newestFirst(page.cursor, e) < 0);
+      .sort(order)
+      .filter((e) => !page.cursor || order(page.cursor, e) < 0);
     const items = rows.slice(0, page.limit).map((e) => this.#view(organizationId, e));
     const last = items.at(-1);
     return { items, nextCursor: rows.length > page.limit && last ? { entryDate: last.entryDate, number: last.number } : null };

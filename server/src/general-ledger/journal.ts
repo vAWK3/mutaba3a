@@ -105,8 +105,13 @@ export interface EntryFilter {
   sourceType?: SourceType | undefined;
   kind?: EntryKind | undefined;
 }
+export interface EntryPaging {
+  limit: number;
+  cursor: EntryCursor | null;
+  oldestFirst?: boolean;
+}
 export interface EntryPage {
-  /** Newest first, by date then number. */
+  /** By date then number, newest first unless asked otherwise. */
   items: GlEntryView[];
   nextCursor: EntryCursor | null;
 }
