@@ -257,6 +257,7 @@ model Organization {
   updatedAt               DateTime     @updatedAt
 
   partnerDevices PartnerDevice[]
+  entitlements ProfileEntitlement[]
   apiKeys            ApiKey[]
   integrations       Integration[]
   externalIdentities ExternalIdentity[]
@@ -389,6 +390,42 @@ model Organization {
 
   @@index([ownerUserId])
   @@map("organizations")
+}
+
+/// MUT-1751 (ADR-519): something switched on for a profile beside its plan, by an item of the code catalog
+/// (platform/entitlements/catalog.ts). One unrevoked row per item, source and app (partial unique indexes in the migration).
+model ProfileEntitlement {
+  id             String               @id @default(uuid()) @db.Uuid
+  organizationId String               @db.Uuid
+  organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  key            String               @db.VarChar(96)
+  /// By the item's limit names; null or absent = no limit.
+  limits         Json?
+  /// OPERATOR | PARTNER | STRIPE | TRIAL
+  source         String               @db.VarChar(16)
+  /// The app that switched it on: set on PARTNER and only there (CHECK).
+  sourceProvider IntegrationProvider?
+  /// That app's own order or add-on id.
+  sourceRef      String?              @db.VarChar(255)
+  startsAt       DateTime
+  endsAt         DateTime?
+  revokedAt      DateTime?
+  grantedBy      String               @db.VarChar(64)
+  createdAt      DateTime
+
+  @@index([organizationId])
+  @@map("profile_entitlements")
+}
+
+/// MUT-1751: the version of a profile's whole entitlements answer, and the digest it was last read with. No foreign key;
+/// purged with the profile.
+model EntitlementVersion {
+  organizationId String   @id @db.Uuid
+  version        Int
+  digest         String   @db.VarChar(64)
+  changedAt      DateTime
+
+  @@map("entitlement_versions")
 }
 
 enum PartnerDeviceStatus {

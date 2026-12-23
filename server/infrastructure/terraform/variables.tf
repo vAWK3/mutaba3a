@@ -832,6 +832,12 @@ variable "partner_apps" {
   default     = false
 }
 
+variable "entitlements_api" {
+  description = "MUT-1751 (ADR-519): sets ENTITLEMENTS_API=true: GET /v1/entitlements, and the version and items of GET /partner/v1/{provider}/entitlements. Needs the mut1751 migration. false (default) = 404, and the partner read answers as before it."
+  type        = bool
+  default     = false
+}
+
 variable "issuing_devices" {
   description = "MUT-1176 (ADR-518): sets ISSUING_DEVICES=true: a partner app's paired devices (Sondok's points of sale) issue documents for the profile they are paired to. Needs partner_apps and the mut1176 migrations. false (default) = their routes answer 404 and no device token works."
   type        = bool

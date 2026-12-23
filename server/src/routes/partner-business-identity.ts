@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { bodyLimit } from 'hono/body-limit';
+import type { DelegatedVia } from '../auth/delegation.js';
 import type { Context } from 'hono';
 import { assertPartnerStepUp } from '../auth/malafat-step-up-gate.js';
 import { partnerBearer, type AppEnv, type PartnerBearerOptions } from '../auth/middleware.js';
@@ -55,7 +56,7 @@ const digest = (value: string) => createHash('sha256').update(value, 'utf8').dig
 const notFound = () => new ApiError('NOT_FOUND', 'Not found');
 
 /** Who is calling, once checked: the app itself, a profile's org key, or a person through the app. */
-type Caller = { kind: 'service' } | { kind: 'apiKey'; organizationId: string; scopes: readonly string[] } | { kind: 'delegated'; userId: string; via: { clientId: string; grantId: string; tenantId: string; organizationId: string } };
+type Caller = { kind: 'service' } | { kind: 'apiKey'; organizationId: string; scopes: readonly string[] } | { kind: 'delegated'; userId: string; via: DelegatedVia };
 
 export interface PartnerBusinessIdentityOptions {
   store: LedgerStore;

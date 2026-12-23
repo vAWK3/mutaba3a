@@ -17,7 +17,7 @@ import { ownsProfile } from '../personal-profile.js';
  * authenticate() and requireScope(), and drives the store guard
  * (store-guard.ts) from the same rows.
  */
-export type Domain = 'integration' | 'customers' | 'projects' | 'agreements' | 'payments' | 'attachments' | 'summaries' | 'audit' | 'expenses' | 'capture' | 'identity' | 'conversions' | 'issuing' | 'bills' | 'people' | 'ledger';
+export type Domain = 'integration' | 'customers' | 'projects' | 'agreements' | 'payments' | 'attachments' | 'summaries' | 'audit' | 'expenses' | 'capture' | 'identity' | 'conversions' | 'issuing' | 'bills' | 'people' | 'ledger' | 'entitlements';
 export type Access = 'read-write' | 'read' | 'none';
 export type WriterOfRecord = 'MALAFAT' | 'USER' | null;
 /** The two columns of the matrix that are enforced on the server. */
@@ -68,6 +68,8 @@ export const WRITABILITY_MATRIX: readonly MatrixRow[] = [
   // MUT-1280 (ADR-564 d7): the books. No session holds it by default: a firm's Bookkeeper does (LEDGER_ROLE), and a writing
   // accountant through /v1/clients. Owners never (G3).
   { domain: 'ledger', scopes: ['ledger:read', 'ledger:write'], routes: '/v1/ledger/*', apiKey: 'none', session: 'none', writerOfRecord: null },
+  // MUT-1751 (ADR-519): what the profile has switched on. Every member reads it; only an app grants (MUT-1782), never a session.
+  { domain: 'entitlements', scopes: ['entitlements:read', 'entitlements:grant'], routes: '/v1/entitlements*', apiKey: 'read-write', session: 'read', writerOfRecord: null },
 ];
 
 function granted(access: Access, scope: string): boolean {

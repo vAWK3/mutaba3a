@@ -1,3 +1,9 @@
+## 2026-12-23 - MUT-1751: one catalog and per-profile entitlements every app reads (ADR-519, epic MUT-1747), dark behind `ENTITLEMENTS_API`
+- What: `server/src/platform/entitlements/catalog.ts` lists what a profile may have: `mtb3a.*` (this product's own, derived from plans, limits and grants as their own gates answer), `hr.work_hours`, `pos.issuing`, `legal.case_management` (on only by a stored row). `GET /v1/entitlements` answers the whole catalog with a version (ETag, 304) and `nextChangeAt`, the same to a member's session, a key, a delegated token and a device holding `entitlements:read`. The partner read (`GET /partner/v1/{provider}/entitlements`) gains `version`, `nextChangeAt`, `items`; its `granted` now comes from the catalog. API 1.537.0-mut1751.
+- The version counts changes of the answer, not of rows: each reading is compared with the last one kept, so a trial that just ends moves it too, and no billing code had to learn about it (the plan had a call in every writer).
+- Flag off: 404, and the partner read is as it was.
+- Migration mut1751_profile_entitlements (two tables). Nothing writes a row yet (MUT-1782).
+- Files: server/src/platform/entitlements/, server/src/repositories/{prisma,memory}-entitlements.ts, server/src/auth/{middleware,writability,delegation}.ts.
 ## 2026-12-23 - MUT-1273: card as a recorded payment method on 320 and 400 (ADR-739), API 1.536.0
 - What: `payment.card { last4, acquirer, dealType, installments, approvalCode }`; a credit note refunds by CARD; the uniform file writes the deal type (1315) and debits a new `CARDS` account; the PDF prints the transaction type.
 - Why: a Sondok counter takes cards on its own terminal.

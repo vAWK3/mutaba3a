@@ -218,7 +218,7 @@ describe('what a device reaches (AC 3)', () => {
         if (!item[method] || security?.length === 0) continue;
         if (security?.some((s) => 'issuingDevice' in s)) {
           opened.push(`${method.toUpperCase()} ${path}`);
-          expect(security).toEqual([{ issuingDevice: [] }]);
+          if (path !== '/v1/entitlements') expect(security).toEqual([{ issuingDevice: [] }]);
           continue;
         }
         walked += 1;
@@ -228,7 +228,7 @@ describe('what a device reaches (AC 3)', () => {
         if (res.status === 403) expect(['PRINCIPAL_NOT_ACCEPTED', 'LEDGER_ACCOUNTANT_ONLY'], `${method} ${path}`).toContain((await codeOf(res)).code);
       }
     }
-    expect(opened.sort()).toEqual(['GET /v1/issuing-device/issued-documents/{documentId}', 'GET /v1/issuing-device/me', 'POST /v1/issuing-device/issued-documents']);
+    expect(opened.sort()).toEqual(['GET /v1/entitlements', 'GET /v1/issuing-device/issued-documents/{documentId}', 'GET /v1/issuing-device/me', 'POST /v1/issuing-device/issued-documents']);
     expect(walked).toBeGreaterThan(300);
     for (const path of ['/admin/v1/organizations', '/partner/v1/SONDOK/events', '/mcp']) expect((await h.app.request(path, { headers: d.auth })).status, path).not.toBe(200);
   });
@@ -253,6 +253,15 @@ describe('what a device reaches (AC 3)', () => {
     const res = await issue(h, d.auth, sale(h));
     expect(res.status).toBe(403);
     expect((await read(await h.app.request('/v1/issued-documents', { headers: w.on }))).items).toEqual([]);
+  });
+
+  it('reads what the profile has with entitlements:read, and not without it', async () => {
+    const h = make({ entitlementsApi: true });
+    const w = await shop(h);
+    const [d, books] = [await device(h, w), await device(h, w, { scopes: ['ledger:post'] })];
+    const own = await read(await h.app.request('/v1/entitlements', { headers: w.on }));
+    expect(await read(await h.app.request('/v1/entitlements', { headers: d.auth }))).toEqual(own);
+    expect((await h.app.request('/v1/entitlements', { headers: books.auth })).status).toBe(403);
   });
 
   it('reads only its own documents', async () => {

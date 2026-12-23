@@ -546,7 +546,7 @@ async function authenticateDelegated(c: Context<AppEnv>, bearer: string, options
   if (!firm) throw delegationEnded();
   await enforceRateLimit(c, options.rateLimiter, `delegated:${grant.id}`, now, 'Too many requests for this connection');
   if (!grant.lastUsedAt || now.getTime() - grant.lastUsedAt.getTime() >= TOUCH_INTERVAL_MS) await store.oauth.touchGrant(grant.id, now);
-  return { user, session: null, via: { clientId: client.id, grantId: grant.id, tenantId: grant.tenantId, organizationId: firm.organizationId } };
+  return { user, session: null, via: { clientId: client.id, grantId: grant.id, tenantId: grant.tenantId, organizationId: firm.organizationId, scopes: grant.scopes } };
 }
 
 function delegationEnded(): ApiError {
@@ -883,6 +883,17 @@ export function requireFirmRecordsWriter(domain: 'customers' | 'projects'): Midd
 
 const REQUIRED_SCOPE = Symbol('requiredScope');
 
+/**
+ * What the caller holds toward `scope`. A device holds its own scopes, never its owner's (MUT-1176). An app acting for a
+ * person holds the person's, except the suite's own (`entitlements:*`), which the person must have granted by name (MUT-1752).
+ */
+function grantedScopesOf(auth: AuthContext, scope: Scope): readonly string[] {
+  if (auth.kind === 'apiKey') return auth.apiKey.scopes;
+  if (auth.device) return auth.device.scopes;
+  if (auth.via && scope.startsWith('entitlements:')) return auth.via.scopes;
+  return auth.scopes;
+}
+
 /** The scope a `requireScope` middleware enforces, or undefined for any other handler. */
 export function requiredScopeOf(handler: unknown): Scope | undefined {
   const scope: unknown = typeof handler === 'function' ? (handler as unknown as Record<symbol, unknown>)[REQUIRED_SCOPE] : undefined;
@@ -898,9 +909,11 @@ export function requiredScopeOf(handler: unknown): Scope | undefined {
 export function requireScope(scope: Scope): MiddlewareHandler<AppEnv> {
   const middleware: MiddlewareHandler<AppEnv> = async (c, next) => {
     const auth = c.get('auth');
-    const granted = auth.kind === 'apiKey' ? auth.apiKey.scopes : auth.scopes;
+    const granted = grantedScopesOf(auth, scope);
     if (!hasScope(granted, scope)) {
       const domain = domainOfScope(scope);
+      // MUT-1176, MUT-1752: a scope the credential itself lacks; nobody's role or profile took it away.
+      if (auth.kind === 'session' && granted !== auth.scopes) throw new ApiError('INSUFFICIENT_SCOPE', `This operation requires the "${scope}" scope`, { required: scope, granted });
       // MUT-712: money on a Malafat firm is refused by role, and says which.
       if (auth.kind === 'session' && scope.endsWith(':write') && domain && auth.writerOfRecord === 'MALAFAT' && ROLE_GATED_DOMAINS.has(domain)) {
         throw writeRefusal(domain, auth.writerOfRecord, auth.membershipRole);

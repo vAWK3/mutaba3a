@@ -54395,6 +54395,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/entitlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a profile has: the suite’s catalog, on or off, with its limits (MUT-1751)
+         * @description A session names the profile with X-Mutaba3a-Profile; an API key, a delegated token and a paired device answer for their own, and need `entitlements:read` (a delegated token must have asked for it). An API key’s app must be connected to the profile. The answer is the same for all of them. Keep it, and ask again with `If-None-Match`: 304 while nothing changed. A partner app’s backend reads it at GET /partner/v1/{provider}/entitlements.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The whole catalog */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProfileEntitlements"];
+                    };
+                };
+                /** @description Unchanged since the `ETag` sent in `If-None-Match` */
+                304: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description No valid credential */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description INSUFFICIENT_SCOPE; READ_ONLY_PROFILE for an accountant */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Not a profile of the caller’s, or ENTITLEMENTS_API is off */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT reason NOT_CONNECTED: the key’s app is not connected to the profile */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/partner/v1/{provider}/entitlements": {
         parameters: {
             query?: never;
@@ -54431,6 +54513,13 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["PartnerEntitlements"];
                     };
+                };
+                /** @description Unchanged since the `ETag` sent in `If-None-Match` */
+                304: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
                 /** @description SERVICE_UNAUTHORIZED */
                 401: {
@@ -93795,6 +93884,46 @@ export interface components {
             vatFileNumber?: string | null;
             address?: components["schemas"]["OrganizationAddress"] & unknown;
         };
+        /** @description Since 1.537.0-mut1751. */
+        ProfileEntitlements: {
+            /** Format: uuid */
+            profileId: string;
+            /** @description Moves by one whenever an answer changes, for whatever reason. The `ETag` is this. */
+            version: number;
+            /**
+             * Format: date-time
+             * @description When an answer changes by itself next (a trial or a period ends, an item runs out): read again then. Null: nothing known.
+             */
+            nextChangeAt: string | null;
+            /** @description The whole catalog. A key that is not here grants nothing. */
+            items: components["schemas"]["EntitlementItem"][];
+        };
+        EntitlementItem: {
+            /**
+             * @description `mtb3a.*` this product’s own, `legal.*` Malafat’s, `hr.*` Mthool’s, `pos.*` Sondok’s.
+             * @example hr.work_hours
+             */
+            key: string;
+            on: boolean;
+            /** @description By name (`max`, `employees`, …); null = no limit. Empty while the item is off, or has none. */
+            limits: {
+                [key: string]: number | null;
+            };
+            /** @description Everything that turns it on now; empty while off. */
+            sources: {
+                /**
+                 * @description PARTNER: a connected app switched it on (`provider`). MALAFAT, STRIPE, TRIAL, STARTER, OPERATOR: what covers the profile. EVERYONE: open to all.
+                 * @enum {string}
+                 */
+                source: "OPERATOR" | "PARTNER" | "STRIPE" | "TRIAL" | "MALAFAT" | "STARTER" | "EVERYONE";
+                provider?: components["schemas"]["IntegrationProvider"];
+                /**
+                 * Format: date-time
+                 * @description When this source ends, if it is known to
+                 */
+                until: string | null;
+            }[];
+        };
         PartnerEntitlements: {
             /** Format: uuid */
             profileId: string;
@@ -93802,6 +93931,11 @@ export interface components {
                 key: string;
                 granted: boolean;
             }[];
+            /** @description MUT-1751: as GET /v1/entitlements answers it, with `nextChangeAt` and `items`. Absent while ENTITLEMENTS_API is off. Since 1.537.0-mut1751. */
+            version?: number;
+            /** Format: date-time */
+            nextChangeAt?: string | null;
+            items?: components["schemas"]["EntitlementItem"][];
         };
         /** @description A profile’s business identity as every app shows it: the setup read’s `identity` block, its version, and the rest of Business details an app prints. MUT-1970 (ADR-557), with `one_business_identity`. Since 1.430.0-mut1970. */
         PartnerBusinessIdentity: components["schemas"]["IssuingIdentity"] & {

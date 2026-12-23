@@ -396,6 +396,8 @@ export const STORE_ACCESS: StoreAccess = {
   // MUT-1970 (ADR-557): the partner outbox. Written only inside the identity writers' own transactions; read by the
   // partner door and the drift job, both on the store beneath the guard (no person).
   // MUT-1899: an entity event is bookkeeping of a write the route already allowed.
+  // MUT-1751: read by the entitlements service beneath the guard, once the route has decided who may ask.
+  entitlements: { liveRows: 'operator', observe: 'operator' },
   // MUT-1176: the owner lists, pairs and ends; the code and the token are looked up beneath the guard.
   partnerDevices: { create: 'sessionOnly', list: 'sessionOnly', getById: 'sessionOnly', revoke: 'sessionOnly', findByCodeDigest: 'operator', findByPrefix: 'operator', activate: 'operator', touch: 'operator' },
   partnerEvents: { businessIdentityVersion: 'operator', feed: 'operator', laggingConnections: 'operator', entityChanged: 'control' },

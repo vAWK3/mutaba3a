@@ -53,6 +53,8 @@ export const FIRM_ROLE_MATRIX: readonly FirmRoleRow[] = [
   { domain: 'issuing', OWNER: 'as session', BOOKKEEPER: 'as session', SUBMITTER: 'none' },
   // MUT-1280 (ADR-564 d7): the books are the Bookkeeper's; owners never see debits or credits (Basel, 2026-12-05).
   { domain: 'ledger', OWNER: 'none', BOOKKEEPER: 'read-write', SUBMITTER: 'none' },
+  // MUT-1751 (ADR-519): what the business has switched on; every member reads it, no session writes it.
+  { domain: 'entitlements', OWNER: 'read', BOOKKEEPER: 'read', SUBMITTER: 'read' },
 ];
 
 /**

@@ -1,4 +1,5 @@
 import type { CollectionPushLogRepository } from '../collections/push.js';
+import type { EntitlementRepository } from '../platform/entitlements/records.js';
 import type { PartnerDeviceRepository } from '../platform/devices/records.js';
 import type { HomeDismissalRepository } from '../home/dismissals.js';
 import type { SiteAcquisition } from '../analytics/site-acquisition.js';
@@ -4334,6 +4335,8 @@ export interface LedgerStore {
    * Read on the store beneath the guard (the partner door has no person).
    */
   partnerEvents: PartnerEventRepository;
+  /** MUT-1751 (ADR-519): what was switched on for a profile, and its answer's version. */
+  entitlements: EntitlementRepository;
   /** MUT-1176: partner apps' paired devices. */
   partnerDevices: PartnerDeviceRepository;
   /** MUT-644 (ADR-277): closed profiles' issued documents: the retention sweep and the operator's archive. Operator only. */
