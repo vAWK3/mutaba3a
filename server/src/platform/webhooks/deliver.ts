@@ -1,6 +1,6 @@
 import type { Logger } from '../../logger.js';
 import type { LedgerStore } from '../../repositories/ports.js';
-import { TokenBox } from '../../jurisdictions/il/tax-authority/token-box.js';
+import { TokenBox } from '../../jurisdictions/index.js';
 import { postToPublicHost, type OutboundResult } from '../../security/outbound.js';
 import type { DueWebhook } from './records.js';
 import { signatureOf, SIGNATURE_HEADER } from './sign.js';
