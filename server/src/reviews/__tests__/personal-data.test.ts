@@ -28,7 +28,7 @@ describe('personal-data guard (MUT-2257)', () => {
     ['an invoice number', 'Invoice 20261218 and receipt 300045'],
     ['an allocation number of 9 digits that fails the check', 'מספר הקצאה 123456789'],
     ['a year range', '2024-2025'],
-    ['a plain help-page URL', 'See https://mtb3a.com/help/allocation-number'],
+    ['a plain help-page URL', 'See https://site.example/help/allocation-number'],
   ])('lets through %s', (_name, text) => {
     expect(personalDataIn(text)).toBeNull();
   });

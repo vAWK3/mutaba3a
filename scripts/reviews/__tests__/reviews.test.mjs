@@ -4,13 +4,16 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { api, formatAnswers, mergeApproved, newReviewBody, parseBatch, sameItem, slugOf } from '../lib.mjs';
 
+/** A stand-in for the website's apex (the real one is config/hosts.json's). */
+const SITE = { domain: 'site.example' };
+
 /** MUT-2272: the review desk scripts' pure parts. */
 const BATCH = `# A batch
 
 ## Deposit
 kind: question
 ticket: MUT-2247
-link: https://mtb3a.com/he/help/credit-note
+link: https://site.example/he/help/credit-note
 
 ### title he
 פיקדון
@@ -36,7 +39,7 @@ Version one text.
 `;
 
 test('parses items, locales and options in order', () => {
-  const { items, errors } = parseBatch(BATCH);
+  const { items, errors } = parseBatch(BATCH, SITE);
   assert.deepEqual(errors, []);
   assert.equal(items.length, 2);
   assert.deepEqual(items[0].title, { he: 'פיקדון', en: 'Deposit' });
@@ -45,9 +48,9 @@ test('parses items, locales and options in order', () => {
 });
 
 test('refuses a malformed item', () => {
-  const { errors } = parseBatch('## X\nkind: question\nticket: nope\nlink: https://example.com/a\n### title en\nX\n### body en\nY\n### option en only\nOnly');
+  const { errors } = parseBatch('## X\nkind: question\nticket: nope\nlink: https://example.com/a\n### title en\nX\n### body en\nY\n### option en only\nOnly', SITE);
   assert.ok(errors.some((e) => e.includes('ticket')));
-  assert.ok(errors.some((e) => e.includes('mtb3a.com')));
+  assert.ok(errors.some((e) => e.includes('site.example')));
   assert.ok(errors.some((e) => e.includes('0 or 2 to 6 options')));
 });
 
@@ -64,37 +67,37 @@ test('the MUT-2247 batch parses clean', () => {
 });
 
 test('the same ticket and title is the same item', () => {
-  const [item] = parseBatch(BATCH).items;
+  const [item] = parseBatch(BATCH, SITE).items;
   assert.equal(sameItem(item, { ticketKey: 'MUT-2247', title: { he: 'פיקדון' } }), true);
   assert.equal(sameItem(item, { ticketKey: 'MUT-2248', title: { he: 'פיקדון' } }), false);
   assert.equal(sameItem(item, { ticketKey: 'MUT-2247', title: { en: 'Other' } }), false);
 });
 
 test('maps public links to help and blog slugs only', () => {
-  const known = { helpSlugs: ['credit-note'], blogSlugs: ['end-of-month-60'] };
-  assert.deepEqual(slugOf('https://mtb3a.com/he/help/credit-note', known), { kind: 'help', slug: 'credit-note' });
-  assert.deepEqual(slugOf('https://www.mtb3a.com/blog/end-of-month-60', known), { kind: 'blog', slug: 'end-of-month-60' });
-  assert.equal(slugOf('https://mtb3a.com/help/unknown', known), null);
+  const known = { domain: 'site.example', helpSlugs: ['credit-note'], blogSlugs: ['end-of-month-60'] };
+  assert.deepEqual(slugOf('https://site.example/he/help/credit-note', known), { kind: 'help', slug: 'credit-note' });
+  assert.deepEqual(slugOf('https://www.site.example/blog/end-of-month-60', known), { kind: 'blog', slug: 'end-of-month-60' });
+  assert.equal(slugOf('https://site.example/help/unknown', known), null);
   assert.equal(slugOf('https://evil.test/help/credit-note', known), null);
 });
 
 const approved = (over = {}) => ({
-  itemId: 'i1', kind: 'content', contentKind: 'help_page', title: { en: 'Credit note' }, contextUrl: 'https://mtb3a.com/help/credit-note', ticketKey: 'MUT-2247', versionN: 2,
+  itemId: 'i1', kind: 'content', contentKind: 'help_page', title: { en: 'Credit note' }, contextUrl: 'https://site.example/help/credit-note', ticketKey: 'MUT-2247', versionN: 2,
   versionHash: 'b'.repeat(64), decisionId: 'd-1', approvedAt: '2027-01-05T08:44:00.000Z', reviewer: { names: { he: 'סמיר', en: 'Samer' }, titles: { en: 'CPA' } }, ...over,
 });
 
 test('appends approvals once, with the consented name, never rewriting the record', () => {
   const record = [{ page: 'credit-note', languages: ['ar'], date: '2026-12-11', reviewer: 'accountant', ticket: 'MUT-695', note: '' }];
-  const r = mergeApproved(record, [approved()], { helpSlugs: ['credit-note'], languagesOf: () => ['ar', 'en', 'he'] });
+  const r = mergeApproved(record, [approved()], { helpSlugs: ['credit-note'], languagesOf: () => ['ar', 'en', 'he'], ...SITE });
   assert.equal(r.added.length, 1);
   assert.deepEqual(r.reviews[0], record[0]);
   assert.deepEqual(r.added[0], { page: 'credit-note', languages: ['ar', 'en', 'he'], date: '2027-01-05', reviewer: 'review-desk', ticket: 'MUT-2247', note: 'Review desk approval of version 2', decisionId: 'd-1', versionHash: 'b'.repeat(64), reviewerName: { he: 'סמיר', en: 'Samer' }, reviewerTitle: { en: 'CPA' } });
-  const again = mergeApproved(r.reviews, [approved()], { helpSlugs: ['credit-note'] });
+  const again = mergeApproved(r.reviews, [approved()], { helpSlugs: ['credit-note'], ...SITE });
   assert.equal(again.added.length, 0);
 });
 
 test('an approval without a consented name or with an unknown link is reported, not written', () => {
-  const r = mergeApproved([], [approved({ reviewer: null }), approved({ decisionId: 'd-2', contextUrl: 'https://mtb3a.com/help/gone' })], { helpSlugs: ['credit-note'] });
+  const r = mergeApproved([], [approved({ reviewer: null }), approved({ decisionId: 'd-2', contextUrl: 'https://site.example/help/gone' })], { helpSlugs: ['credit-note'], ...SITE });
   assert.equal(r.added.length, 0);
   assert.deepEqual(r.skipped.map((s) => s.reason), ['no_consented_name', 'unknown_link']);
 });

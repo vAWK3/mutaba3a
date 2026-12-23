@@ -11,7 +11,7 @@
 .hp-review-meta { color: var(--muted); font-size: var(--text-label); margin: 0; }
 .hp-review-body { display: grid; gap: var(--space-3); }
 .hp-review-question, .hp-review-page { white-space: pre-wrap; overflow-wrap: anywhere; }
-.hp-review-page { padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-1); }
+.hp-review-page { padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
 .hp-review-prev { display: grid; gap: var(--space-2); opacity: 0.85; }
 .hp-review-link { display: inline-flex; align-items: center; gap: var(--space-1); justify-self: start; }
 .hp-review-files { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }

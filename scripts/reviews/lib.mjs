@@ -3,6 +3,11 @@
 // The API is MTB3A_API_URL; the admin token comes from the macOS Keychain (service release-kit, account
 // mtb3a-admin-token) or MTB3A_ADMIN_TOKEN, never from the repo or a .env file.
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+
+/** The website's apex (config/hosts.json, ADR-155): a review's public link must be on it or its www. */
+export const SITE_DOMAIN = JSON.parse(readFileSync(new URL('../../config/hosts.json', import.meta.url), 'utf8')).production.domain;
+const onSite = (hostname, domain) => hostname === domain || hostname === `www.${domain}`;
 
 export const LOCALES = ['he', 'ar', 'en'];
 const ITEM_KINDS = ['question', 'content'];
@@ -10,7 +15,7 @@ const CONTENT_KINDS = ['help_page', 'post', 'calculator'];
 const TICKET = /^[A-Z][A-Z0-9]{1,9}-\d{1,7}$/;
 
 /** `## <heading>` starts an item; `key: value` lines and `### <field> <locale>` blocks fill it. */
-export function parseBatch(markdown) {
+export function parseBatch(markdown, { domain = SITE_DOMAIN } = {}) {
   const items = [];
   const errors = [];
   let item = null;
@@ -68,7 +73,7 @@ export function parseBatch(markdown) {
     if (it.kind === 'content' && !CONTENT_KINDS.includes(it.contentKind)) errors.push(`${at}: content must be help_page, post or calculator`);
     if (it.kind === 'question' && it.contentKind) errors.push(`${at}: a question has no content kind`);
     if (it.ticketKey !== null && !TICKET.test(it.ticketKey)) errors.push(`${at}: ticket must look like MUT-2247`);
-    if (it.contextUrl !== null && !/^https:\/\/(www\.)?mtb3a\.com\//.test(it.contextUrl)) errors.push(`${at}: link must be on https://mtb3a.com`);
+    if (it.contextUrl !== null && !siteLink(it.contextUrl, domain)) errors.push(`${at}: link must be on https://${domain}`);
     if (Object.keys(it.title).length === 0) errors.push(`${at}: needs a title`);
     if (Object.keys(it.body).length === 0) errors.push(`${at}: needs a body`);
     if (it.options.length === 1 || it.options.length > 6) errors.push(`${at}: 0 or 2 to 6 options`);
@@ -96,15 +101,25 @@ export function sameItem(item, existing) {
   return LOCALES.some((l) => item.title[l] && existing.title?.[l] === item.title[l]);
 }
 
+/** An https link on the site (apex or www), nothing else. */
+function siteLink(url, domain) {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' && onSite(u.hostname, domain);
+  } catch {
+    return false;
+  }
+}
+
 /** The help page or blog slug of a public link, or null for a link that is neither. */
-export function slugOf(url, { helpSlugs = [], blogSlugs = [] } = {}) {
+export function slugOf(url, { helpSlugs = [], blogSlugs = [], domain = SITE_DOMAIN } = {}) {
   let u;
   try {
     u = new URL(url);
   } catch {
     return null;
   }
-  if (!/^(www\.)?mtb3a\.com$/.test(u.hostname)) return null;
+  if (!onSite(u.hostname, domain)) return null;
   const parts = u.pathname.split('/').filter(Boolean);
   if (['ar', 'en', 'he'].includes(parts[0])) parts.shift();
   if (parts[0] === 'help' && parts[1] && helpSlugs.includes(parts[1])) return { kind: 'help', slug: parts[1] };
@@ -117,14 +132,14 @@ export function slugOf(url, { helpSlugs = [], blogSlugs = [] } = {}) {
  * entry. Only consented names reach the record (the export sends `reviewer` null otherwise); an approval without one is
  * reported, not written, since a byline needs a name. Unknown links are reported too.
  */
-export function mergeApproved(reviews, approved, { helpSlugs = [], blogSlugs = [], languagesOf = () => ['ar', 'en', 'he'] } = {}) {
+export function mergeApproved(reviews, approved, { helpSlugs = [], blogSlugs = [], languagesOf = () => ['ar', 'en', 'he'], domain = SITE_DOMAIN } = {}) {
   const known = new Set(reviews.map((r) => r.decisionId).filter(Boolean));
   const added = [];
   const skipped = [];
   const lastDate = reviews.reduce((d, r) => (r.date > d ? r.date : d), '');
   for (const a of [...approved].sort((x, y) => x.approvedAt.localeCompare(y.approvedAt))) {
     if (known.has(a.decisionId)) continue;
-    const target = a.contextUrl ? slugOf(a.contextUrl, { helpSlugs, blogSlugs }) : null;
+    const target = a.contextUrl ? slugOf(a.contextUrl, { helpSlugs, blogSlugs, domain }) : null;
     if (!target) {
       skipped.push({ decisionId: a.decisionId, reason: 'unknown_link', contextUrl: a.contextUrl });
       continue;
