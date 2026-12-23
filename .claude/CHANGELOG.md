@@ -1,3 +1,8 @@
+## 2026-12-24 - MUT-1513: the privacy policy names budgets
+- What: "What you enter" lists budgets, in Arabic and English; the policy is dated 24 December 2026. The What's new line for the budget release is in before-release.md.
+- Why: the budget goes on in the next release.
+- Files: src/lib/i18n/translations/{en,ar}/landing.json, docs/operations/before-release.md.
+
 ## 2026-12-23 - MUT-1513: the budget goes on in the next release
 - What: `BUDGET=true` in `server/.env.next-release-flags`. `deploy.sh` builds the signed-out portal with the budget when the tfvars it applies have `budget = true`, so the two cannot differ. One live flow, `portal-selfservice.budget.owner-follows`, on Postgres with the release's own switches.
 - Why: Basel wants it on in the next release (2026-12-23).
