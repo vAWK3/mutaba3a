@@ -2519,6 +2519,11 @@
       },
       "uploadFailed": "Didn't upload",
       "linkFailed": "Couldn't link. Try again.",
+      "refused": {
+        "full": "This expense has the most files it can hold.",
+        "expenseGone": "This expense was deleted.",
+        "alreadyFiled": "This file is no longer in To review."
+      },
       "search": "Search by name, number or amount",
       "noResults": "No results",
       "more": "Show more",
