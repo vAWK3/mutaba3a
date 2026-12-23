@@ -1,3 +1,4 @@
+import { withOpenInquiries } from './inquiries.js';
 import { approveReceipt } from '../receipts/approve-core.js';
 import { reviewSuggestionOf } from '../expenses/backing.js';
 import { isBusinessProfile } from '../personal-profile.js';
@@ -267,7 +268,7 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       const checks = await checksFor(c, page.items.map((r) => r.id));
       return c.json(
         {
-          items: page.items.map((r) => ({ ...serializeReceiptLibraryItem(r), ...reviewSuggestField(organization, r), ...(checks ? { checks: checks(r.id) } : {}) })),
+          items: await withOpenInquiries(c, store, organization.id, page.items.map((r) => ({ ...serializeReceiptLibraryItem(r), ...reviewSuggestField(organization, r), ...(checks ? { checks: checks(r.id) } : {}) })), (r) => (r.expenseId ? { type: 'expense', id: r.expenseId } : null)),
           nextCursor: page.nextCursor ? encodeReceiptCursor(page.nextCursor) : null,
           ...(page.matchingCount !== undefined ? { matchingCount: page.matchingCount } : {}),
         },

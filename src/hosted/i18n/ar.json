@@ -9675,6 +9675,39 @@
       "plans": "برامج الاشتراك",
       "profileLimit": "لديك أكبر عدد من الملفات يمكن لشخص واحد امتلاكه."
     },
+    "inquiry": {
+      "toClient": "سؤال للعميل",
+      "fromAccountant": "سؤال من محاسبك",
+      "line": "سطر إضافي",
+      "reasonButton": "سبب",
+      "close": "إغلاق السؤال",
+      "closedLine": "سؤال · مغلق · {date}",
+      "answeredLine": "سؤال · تم الرد · {time}",
+      "show": "عرض",
+      "hide": "إخفاء",
+      "replied": "وصل ردّ العميل",
+      "asksYou": "سؤال من محاسبك",
+      "noReceipt": "ليس عندي إيصال",
+      "noDocument": "ليس عندي مستند",
+      "attach": "إرفاق",
+      "asReceipt": "إرفاق كإيصال",
+      "filed": "أُرفقت كإيصال",
+      "closedNow": "السؤال مغلق",
+      "deleted": "حُذف",
+      "kind": {
+        "expense": "مصروف",
+        "income": "دخل"
+      },
+      "reason": {
+        "missingReceipt": "الإيصال ناقص",
+        "unclearReceipt": "الإيصال غير واضح",
+        "missingDocument": "المستند ناقص",
+        "unclearAmount": "المبلغ غير واضح",
+        "category": "التصنيف صحيح؟",
+        "whoSupplier": "مَن هذا المورّد؟",
+        "whoCustomer": "مَن هذا الزبون؟"
+      }
+    },
     "conv": {
       "write": "اكتب رسالة",
       "quiet": "يصل الإشعار والبريد الساعة {time}",

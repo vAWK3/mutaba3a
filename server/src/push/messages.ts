@@ -1,3 +1,4 @@
+import { inquiryRecord, shortDate } from '../support/inquiry-words.js';
 import type { UserLocale } from '../repositories/ports.js';
 import { SUPPORT_CATEGORIES } from '../support/priority.js';
 import { SUPPORT_CATEGORY_LABEL } from '../email/templates/support-copy.js';
@@ -103,6 +104,20 @@ const rtlSender = (n: Names) => (senderOf(n) ? `\u2068${senderOf(n)}\u2069` : ''
 /** A bare name in a bidi isolate. */
 const rtlName = (name: string) => `\u2068${name.trim()}\u2069`;
 
+/** MUT-1563: «سؤال عن مصروف 12 كانون الأول», «… عن فاتورة ضريبية 1043»: the record as a push or a subject names it. */
+const inquiryBody = (locale: UserLocale, n: Names, lead: { ar: string; en: string; he: string }, withDate = true): string => {
+  const record = inquiryRecord(locale, { kind: n.kind ?? 'expense', number: n.number || null });
+  const date = withDate && !n.number && n.date ? shortDate(locale, n.date) : '';
+  return `${lead[locale]}${record}${date ? (locale === 'ar' ? ` ${date}` : `, ${date}`) : ''}`;
+};
+const inquiriesCount = (locale: UserLocale, count: number): string => (locale === 'ar' ? `${count === 2 ? 'سؤالان' : count <= 10 ? `${count} أسئلة` : `${count} سؤالًا`} عن دفاترك` : locale === 'he' ? `${count} שאלות על הספרים שלכם` : `${count} questions about your books`);
+const inquiryCopy = (locale: UserLocale) => (v: Vars, n: Names): PushCopy => ({
+  title: senderOr(n, locale === 'ar' ? AR_TITLE : locale === 'he' ? HE_TITLE : EN_TITLE),
+  body: v.reply ? inquiryBody(locale, n, { ar: 'ردّ جديد على سؤال عن ', en: 'New reply about ', he: 'תשובה חדשה על ' }, false) : (v.count ?? 1) > 1 ? inquiriesCount(locale, Math.trunc(v.count!)) : inquiryBody(locale, n, { ar: 'سؤال عن ', en: 'A question about ', he: 'שאלה על ' }),
+});
+/** The client answered on a record (MUT-1563): the business, and which record. */
+const inquiryReplyCopy = (locale: UserLocale, n: Names): PushCopy | null => (n.kind && senderOf(n) ? { title: senderOf(n), body: inquiryBody(locale, n, { ar: 'ردّ على سؤال: ', en: 'Reply about ', he: 'תשובה על ' }) } : null);
+
 const COPY: Record<PushKind, Record<UserLocale, (v: Vars, n: Names) => PushCopy>> = {
   daily_checkin: { ar: (v) => checkinCopy('ar')(v), en: (v) => checkinCopy('en')(v), he: (v) => checkinCopy('he')(v) },
   // MUT-981 (epic MUT-977, copy deck MUT-979); MUT-1815 (Basel, 2026-12-12, overrides ADR-352): the office or accountant
@@ -114,10 +129,11 @@ const COPY: Record<PushKind, Record<UserLocale, (v: Vars, n: Names) => PushCopy>
   },
   // MUT-1732; MUT-1815: the client's business name (or the client's own), `names.sender`; never the text or an amount.
   accountant_thread_reply: {
-    ar: (_v, n) => ({ title: AR_TITLE, body: `رسالة جديدة من ${rtlSender(n) || 'عميل'}` }),
-    en: (_v, n) => ({ title: EN_TITLE, body: `New message from ${senderOr(n, 'a client')}` }),
-    he: (_v, n) => ({ title: HE_TITLE, body: senderOf(n) ? `הודעה חדשה מ-${rtlSender(n)}` : 'הודעה חדשה מלקוח' }),
+    ar: (_v, n) => inquiryReplyCopy('ar', n) ?? { title: AR_TITLE, body: `رسالة جديدة من ${rtlSender(n) || 'عميل'}` },
+    en: (_v, n) => inquiryReplyCopy('en', n) ?? { title: EN_TITLE, body: `New message from ${senderOr(n, 'a client')}` },
+    he: (_v, n) => inquiryReplyCopy('he', n) ?? { title: HE_TITLE, body: senderOf(n) ? `הודעה חדשה מ-${rtlSender(n)}` : 'הודעה חדשה מלקוח' },
   },
+  document_inquiry: { ar: inquiryCopy('ar'), en: inquiryCopy('en'), he: inquiryCopy('he') },
   pilot_end: { ar: (v) => pilotEndCopy('ar', v.days ?? 1), en: (v) => pilotEndCopy('en', v.days ?? 1), he: (v) => pilotEndCopy('he', v.days ?? 1) },
   accountant_trial: { ar: (v) => accountantTrialCopy('ar', v.days ?? 0), en: (v) => accountantTrialCopy('en', v.days ?? 0), he: (v) => accountantTrialCopy('he', v.days ?? 0) },
   // MUT-1374 (ADR-476): the category and the stage only, never a message's text.

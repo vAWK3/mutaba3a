@@ -348,6 +348,8 @@ export const PURGE_USER_COLUMNS: Readonly<Record<string, 'delete' | 'anonymize' 
   'support_thread_reads.userId': 'delete',
   'support_calls.offeredByUserId': 'anonymize',
   'support_threads.counterpartyUserId': 'anonymize',
+  // MUT-1563: who closed a document inquiry; the thread stays, naming no one (SET NULL).
+  'support_threads.closedByUserId': 'anonymize',
   // MUT-2257 (ADR-661): a review item assigned to the person stays, with no reviewer (SET NULL); their public name and
   // title on reviewed pages go with them (also ON DELETE CASCADE).
   'review_items.reviewerUserId': 'anonymize',

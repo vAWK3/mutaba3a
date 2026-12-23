@@ -1,3 +1,4 @@
+import { QuestionMark } from '../../inquiries/QuestionMark';
 import { Badge } from '../../../components/ui/Badge';
 import { useLanguage } from '../../../lib/i18n/core';
 import { DecimalAmount } from '../../format/DecimalAmount';
@@ -55,7 +56,10 @@ export function ExpenseDocumentRow({ row, showVat, onOpen }: ExpenseDocumentRowP
   return (
     <li className="hp-xdoc-item">
       <button type="button" className="hp-xdoc-row press" onClick={() => onOpen(row)} data-testid="expense-document-row" data-source={row.source}>
-        <span className="hp-xdoc-doc">{documentTitle(row, t)}</span>
+        <span className="hp-xdoc-doc">
+          {documentTitle(row, t)}
+          <QuestionMark inquiry={row.question} side="client" />
+        </span>
         <span className="hp-xdoc-supplier">
           <bdi dir="auto">{row.supplier}</bdi>
           {row.whatFor && (

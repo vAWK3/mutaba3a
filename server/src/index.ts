@@ -471,6 +471,8 @@ const app = createApp({
   },
   // MUT-1456 (ADR-475): projects replace expense groups for the clients, dark unless PROJECTS_V2.
   projectsV2: config.PROJECTS_V2,
+  // MUT-1563 (ADR-747): the accountant's questions about a record, dark unless DOCUMENT_INQUIRIES.
+  documentInquiries: config.DOCUMENT_INQUIRIES,
   // MUT-1589 (epic MUT-1584): the issued document's new page, dark unless DOCUMENT_ACTIONS.
   documentActions: config.DOCUMENT_ACTIONS,
   // MUT-1435 (epic MUT-1400): sending an issued document to a customer by email, dark unless DOCUMENT_SEND.

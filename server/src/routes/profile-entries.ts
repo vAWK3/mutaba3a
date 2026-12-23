@@ -1,3 +1,5 @@
+import { withOpenInquiries } from './inquiries.js';
+import type { InquirySubject } from '../support/records.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { feedPage } from '../entries/feed-page.js';
@@ -19,6 +21,9 @@ import { PERSON_OR_MALAFAT } from './security.js';
  * Always by money date, newest first: the shape of `/v1/entries?order=occurredOn`, built by the same `feedPage`.
  * Never lazy-posts.
  */
+/** MUT-1563: an expense or a Received can be asked about; an Owed and a conversion cannot. */
+const entrySubject = (e: Awaited<ReturnType<typeof feedPage>>['items'][number]): InquirySubject | null => (e.kind === 'expense' ? { type: 'expense', id: e.expense.id } : e.kind === 'received' ? { type: 'income_entry', id: e.income.id } : null);
+
 export function profileEntriesRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
 
@@ -48,7 +53,7 @@ export function profileEntriesRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         ...(q.occurredFrom !== undefined && { occurredFrom: q.occurredFrom }),
         ...(q.occurredBefore !== undefined && { occurredBefore: q.occurredBefore }),
       }, c.get('now')());
-      return c.json(page, 200);
+      return c.json({ ...page, items: await withOpenInquiries(c, store, organization.id, page.items, entrySubject) }, 200);
     },
   );
 

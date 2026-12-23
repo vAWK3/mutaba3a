@@ -54,6 +54,8 @@ export interface ApiShellDependencies {
   supportDesk?: boolean;
   /** MUT-1456 (PROJECTS_V2): projects replace expense groups for the clients. */
   projectsV2?: boolean;
+  /** MUT-1563 (DOCUMENT_INQUIRIES, ADR-747): questions about a record; list rows carry `openInquiry`. */
+  documentInquiries?: boolean;
   /** MUT-1589 (DOCUMENT_ACTIONS): whether /v1/me names `document_actions` in features. Absent = off (the portal's local mode). */
   documentActions?: boolean;
   /** MUT-1435 (DOCUMENT_SEND): whether /v1/me names `document_send` in features. Absent = off. */
@@ -231,6 +233,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('invoiceCopies', deps.invoiceCopies ?? false);
     c.set('supportDesk', deps.supportDesk ?? false);
     c.set('projectsV2', deps.projectsV2 ?? false);
+    c.set('documentInquiries', deps.documentInquiries ?? false);
     c.set('documentActions', deps.documentActions ?? false);
     c.set('documentSend', deps.documentSend ?? false);
     c.set('documentSms', deps.documentSms ?? false);

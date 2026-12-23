@@ -1,3 +1,4 @@
+import { RecordQuestionSection } from '../inquiries/RecordQuestionSection';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui/Button';
@@ -272,6 +273,8 @@ function RedateForm({ kind, profile, record, title, dateEditable, corrections, o
         )
       }
     >
+      {/* MUT-2439, MUT-1564: the question about a Received: the owner's on top, as on an expense. */}
+      {pay && <RecordQuestionSection side={officeView ? 'accountant' : 'client'} profileId={profile.id} subject={{ type: 'income_entry', id: pay.id }} facts={{ expense: false, hasFile: false }} place="record" />}
       <form id={FORM_ID} onSubmit={onSubmit} noValidate>
         {openItem && receivable ? (
           <div className="hp-owed-item" data-testid="owed-item-summary">

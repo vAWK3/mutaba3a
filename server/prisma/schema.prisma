@@ -834,6 +834,7 @@ model User {
   /// MUT-1711 (ADR-508): the conversations this person is the accountant side of (SET NULL: the thread stays with the
   /// client, read-only), and what they last read in each non-support thread.
   supportThreadsAsCounterparty SupportThread[]           @relation("SupportThreadCounterparty")
+  supportThreadsClosed SupportThread[] @relation("SupportThreadCloser")
   /// MUT-2257 (ADR-661): the review items assigned to this person, and their public name on reviewed pages.
   reviewItems                  ReviewItem[]
   reviewerProfile              ReviewerProfile?
@@ -6761,6 +6762,11 @@ model SupportThread {
   unverifiedSender   Boolean           @default(false)
   incidentLink       String?           @db.VarChar(300)
   closedAt           DateTime?
+  /// MUT-1563 (ADR-747), kind document_inquiry: who closed it, the reason chips asked so far, and the record as it was when asked
+  /// (kind, date, party, number; never an amount). One open inquiry per record (partial unique index in the migration).
+  closedByUserId     String?           @db.Uuid
+  reasons            String[]          @default([])
+  subjectLabel       Json?
   createdAt          DateTime
   updatedAt          DateTime
 
@@ -6775,6 +6781,7 @@ model SupportThread {
   /// MUT-2257: the review item this thread is (kind review only).
   reviewItem   ReviewItem?
   counterparty User?                @relation("SupportThreadCounterparty", fields: [counterpartyUserId], references: [id], onDelete: SetNull)
+  closedBy     User?                @relation("SupportThreadCloser", fields: [closedByUserId], references: [id], onDelete: SetNull)
   parent       SupportThread?       @relation("SupportThreadParent", fields: [parentThreadId], references: [id], onDelete: SetNull)
   children     SupportThread[]      @relation("SupportThreadParent")
   reads        SupportThreadRead[]
@@ -6802,6 +6809,10 @@ model SupportMessage {
   authorName   String?            @db.VarChar(120)
   /// MUT-1711: the accountant's send (broadcast) that wrote it; SET NULL when the send is pruned.
   sendId       String?            @db.Uuid
+  /// MUT-1563 (ADR-747): the reasons this message added, the client's one-tap answer (`no_receipt`), and the receipt its file was also filed as.
+  reasons        String[] @default([])
+  answerCode     String?  @db.VarChar(24)
+  filedReceiptId String?  @db.Uuid
   createdAt    DateTime
 
   thread SupportThread          @relation(fields: [threadId], references: [id], onDelete: Cascade)

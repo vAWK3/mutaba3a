@@ -418,7 +418,7 @@ export class ClientBooksApi {
       return this.options.reviews?.answer(method, path, url, body) ?? error(404, 'NOT_FOUND');
     }
     // MUT-1712: accountant-client conversations; 404 while no stub is mounted (ACCOUNTANT_THREADS off)
-    if (path.startsWith('/v1/threads') || path.startsWith('/v1/me/accountant-message-blocks') || path === '/v1/clients/threads' || /^\/v1\/clients\/[\w-]+\/threads/.test(path)) {
+    if (path.startsWith('/v1/threads') || path.startsWith('/v1/me/accountant-message-blocks') || path === '/v1/clients/threads' || path === '/v1/inquiries' || /^\/v1\/clients\/[\w-]+\/(threads|inquiries)/.test(path)) {
       return this.options.conversations?.answer(method, path, url, body) ?? error(404, 'NOT_FOUND');
     }
     // MUT-984: the email's mute page (public); 404 while no stub is mounted

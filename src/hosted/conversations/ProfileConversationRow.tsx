@@ -14,7 +14,7 @@ export function ProfileConversationRow({ profile }: { profile: HostedProfile }) 
   const t = useT();
   const drawers = useConversationDrawers();
   const listed = useProfileConversations(profile.id).data;
-  const door = doorTarget(listed?.threads ?? [], listed?.startable ?? []);
+  const door = doorTarget((listed?.threads ?? []).filter((thread) => !thread.inquiry), listed?.startable ?? []);
   const start = useStartConversation();
   if (door.kind === 'none') return null;
   const open = () => {

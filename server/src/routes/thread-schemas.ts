@@ -1,11 +1,33 @@
 import { z } from '@hono/zod-openapi';
 import { CONVERSATION_BODY_MAX } from '../support/threads.js';
+import { INQUIRY_ANSWERS, INQUIRY_REASONS, INQUIRY_SUBJECT_TYPES } from '../support/records.js';
 import { FILE_SOURCE_KINDS } from '../support/file-sources.js';
 import { AttachmentDownloadSchema, AttachmentMimeTypeSchema, ReceiptDownloadQuerySchema, SignedUploadSchema } from '../schemas.js';
 
 /** MUT-1711 (MUT-1427 S1, ADR-508): the request and response shapes of accountant-client conversations. Since 1.381.0-mut1711. */
 const Iso = z.string().datetime();
 const Uuid = z.string().uuid();
+
+/** MUT-1563 (ADR-747): a question about one record. */
+export const InquirySubjectTypeSchema = z.enum(INQUIRY_SUBJECT_TYPES).openapi('InquirySubjectType', { description: 'income_entry = a Received (its payment id); external_invoice = an invoice issued elsewhere.' });
+export const InquiryReasonSchema = z.enum(INQUIRY_REASONS).openapi('InquiryReason', { description: 'wrong_category is an expense\'s only.' });
+export const InquirySchema = z
+  .object({
+    state: z.enum(['open', 'answered', 'closed']).openapi({ description: 'answered: the client wrote last. closed: a write answers 409 INQUIRY_CLOSED.' }),
+    reasons: z.array(InquiryReasonSchema),
+    subject: z.object({
+      type: InquirySubjectTypeSchema,
+      id: Uuid,
+      exists: z.boolean().openapi({ description: 'false once the record was deleted; the label below keeps what it was.' }),
+      kind: z.string().openapi({ description: 'expense, income, or an issued document\'s type (TAX_INVOICE…), when asked.' }),
+      date: z.string().openapi({ description: 'YYYY-MM-DD, when asked.' }),
+      party: z.string().nullable().openapi({ description: 'The supplier or the customer, when asked.' }),
+      number: z.string().nullable(),
+    }),
+    createdAt: Iso,
+    closedAt: Iso.nullable(),
+  })
+  .openapi('Inquiry');
 
 /** MUT-1714 (S4a, ADR-508 amendment): the file on a message. `checking` until the scan says clean; `blocked` when it did not. */
 export const ThreadFileSchema = z
@@ -27,6 +49,9 @@ export const ThreadMessageSchema = z
     body: z.string().openapi({ description: 'May be empty when the message carries a file.' }),
     createdAt: Iso,
     file: ThreadFileSchema.nullable().openapi({ description: 'MUT-1714: the one file on the message, or null. Since 1.436.0-mut1714.' }),
+    reasons: z.array(InquiryReasonSchema).optional().openapi({ description: 'MUT-1563, in a question: the reasons this message asked with. Absent when none.' }),
+    answerCode: z.enum(INQUIRY_ANSWERS).optional().openapi({ description: "MUT-1563: the client's one-tap answer; the apps word it." }),
+    filedAsReceipt: z.boolean().optional().openapi({ description: "MUT-1563: true when the file was also added to the expense as a receipt." }),
     broadcast: z.boolean().optional().openapi({ description: "The accountant's own message came from a send to several client books. Only on the accountant's side; absent for a client." }),
   })
   .openapi('ThreadMessage');
@@ -34,7 +59,8 @@ export const ThreadMessageSchema = z
 export const ThreadSummarySchema = z
   .object({
     id: Uuid,
-    kind: z.literal('accountant'),
+    kind: z.enum(['accountant', 'document_inquiry']).openapi({ description: 'document_inquiry (since 1.562.0-mut1563): a question about one record, listed only when asked for with `kinds`.' }),
+    inquiry: InquirySchema.optional().openapi({ description: 'MUT-1563: present on a document_inquiry.' }),
     profileId: Uuid,
     accountantUserId: Uuid.nullable().openapi({ description: "Null once the accountant's account is gone." }),
     accountantName: z.string().nullable(),
@@ -68,14 +94,24 @@ export const StartThreadRequestSchema = z
   .object({ profileId: Uuid, grantId: Uuid.openapi({ description: 'An ACTIVE accountant grant on the profile (`startable[].grantId`).' }) })
   .openapi('StartThreadRequest');
 
+const THREAD_KINDS = ['accountant', 'document_inquiry'] as const;
+/** MUT-1563: `kinds=accountant,document_inquiry`. Absent = conversations only, so an app from before it never lists a question as one. */
+const kindsField = z
+  .string()
+  .optional()
+  .transform((v) => (v === undefined ? undefined : v.split(',')))
+  .pipe(z.array(z.enum(THREAD_KINDS)).min(1).optional())
+  .openapi({ param: { name: 'kinds', in: 'query' }, type: 'string', description: 'Comma-separated: accountant, document_inquiry. Absent = accountant. Since 1.562.0-mut1563.' });
+
 export const ThreadListQuerySchema = z.object({
   profileId: Uuid.openapi({ param: { name: 'profileId', in: 'query' } }),
   cursor: z.string().optional().openapi({ param: { name: 'cursor', in: 'query' } }),
   limit: z.coerce.number().int().min(1).max(100).optional().openapi({ param: { name: 'limit', in: 'query' } }),
+  kinds: kindsField,
 });
 
 export const AccountantInboxItemSchema = z
-  .object({ id: Uuid, profileId: Uuid, profileName: z.string(), lastMessageAt: Iso, unread: z.boolean(), lastFrom: z.enum(['client', 'accountant']).openapi({ description: 'Who wrote last; accountant means waiting on the client.' }) })
+  .object({ id: Uuid, kind: z.enum(['accountant', 'document_inquiry']).optional().openapi({ description: 'Since 1.562.0-mut1563.' }), inquiry: InquirySchema.optional(), profileId: Uuid, profileName: z.string(), lastMessageAt: Iso, unread: z.boolean(), lastFrom: z.enum(['client', 'accountant']).openapi({ description: 'Who wrote last; accountant means waiting on the client.' }) })
   .openapi('AccountantInboxItem');
 
 export const AccountantInboxSchema = z.object({ threads: z.array(AccountantInboxItemSchema), nextCursor: z.string().nullable() }).openapi('AccountantInbox');
@@ -83,7 +119,17 @@ export const AccountantInboxSchema = z.object({ threads: z.array(AccountantInbox
 export const AccountantInboxQuerySchema = z.object({
   cursor: z.string().optional().openapi({ param: { name: 'cursor', in: 'query' } }),
   limit: z.coerce.number().int().min(1).max(100).optional().openapi({ param: { name: 'limit', in: 'query' } }),
+  kinds: kindsField,
 });
+
+export const AskInquiryRequestSchema = z
+  .object({ subjectType: InquirySubjectTypeSchema, subjectId: Uuid, reasons: z.array(InquiryReasonSchema).max(INQUIRY_REASONS.length).default([]), text: z.string().trim().max(CONVERSATION_BODY_MAX).default('') })
+  .strict()
+  .refine((q) => q.reasons.length > 0 || q.text.length > 0, { message: 'A question needs a reason or a line', path: ['reasons'] })
+  .openapi('AskInquiryRequest');
+export const InquirySubjectQuerySchema = z.object({ subjectType: InquirySubjectTypeSchema.openapi({ param: { name: 'subjectType', in: 'query' } }), subjectId: Uuid.openapi({ param: { name: 'subjectId', in: 'query' } }) });
+export const ProfileInquiryQuerySchema = InquirySubjectQuerySchema.extend({ profileId: Uuid.openapi({ param: { name: 'profileId', in: 'query' } }) });
+export const InquiryListSchema = z.object({ inquiries: z.array(ThreadDetailSchema) }).openapi('InquiryList');
 
 export const ThreadIdParamSchema = z.object({ id: Uuid.openapi({ param: { name: 'id', in: 'path' } }) });
 export const ClientThreadParamSchema = z.object({ profileId: Uuid.openapi({ param: { name: 'profileId', in: 'path' } }) });
@@ -114,13 +160,16 @@ export const ClientThreadMessageRequestSchema = z
   .object({
     ...MESSAGE_FIELDS,
     help: AskForHelpSchema.optional().openapi({ description: 'Marks the message as an Ask for help on a refused or held issue: the accountant\'s push goes at once, even in quiet hours. Their mail still follows quiet hours.' }),
+    answerCode: z.enum(INQUIRY_ANSWERS).optional().openapi({ description: 'MUT-1563: the one-tap answer to a missing_receipt question; `body` may then be empty. 422 anywhere else.' }),
+    fileAsReceipt: z.boolean().optional().openapi({ description: 'MUT-1563: also add the file to the expense as a receipt. Only on a missing_receipt question about an expense that is still there; ignored otherwise (the file stays in the thread).' }),
   })
-  .refine(NEEDS_TEXT_OR_FILE, NEEDS_TEXT_OR_FILE_MESSAGE)
+  .refine((m) => NEEDS_TEXT_OR_FILE(m) || m.answerCode !== undefined, NEEDS_TEXT_OR_FILE_MESSAGE)
   .openapi('ClientThreadMessageRequest');
 
 export const ThreadWriteResponseSchema = z
   .object({
     message: ThreadMessageSchema,
+    thread: ThreadDetailSchema.optional().openapi({ description: 'MUT-1563: the question with its messages; only when asking.' }),
     deferredUntil: Iso.nullable().openapi({ description: "When the other side's push and email go (quiet hours, 21:00-08:30 Asia/Jerusalem); null when now. The app shows the message at once either way." }),
   })
   .openapi('ThreadWriteResponse');
