@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { JournalTx } from '../general-ledger/engine.js';
 import { isLinkableFileKind, type ManualJournalTx } from '../general-ledger/manual.js';
+import type { ReportFilter, ReportLine } from '../general-ledger/reports.js';
 import { rateFor } from '../general-ledger/fx.js';
 import { DIMENSION_KEYS, type EntryCursor, type EntryFilter, type EntryPage, type GlEntry, type GlEntryView, type GlLine } from '../general-ledger/journal.js';
 
@@ -125,4 +126,13 @@ export function prismaManualTx(tx: Tx): ManualJournalTx {
       await tx.glEntryAttachment.createMany({ data: ids.map((attachmentId) => ({ entryId, attachmentId, organizationId })) });
     },
   };
+}
+
+/** MUT-1287: read through (organizationId, accountId, entryDate); the reports add the lines up. */
+export async function glReportLines(db: PrismaClient, organizationId: string, { to, dimension }: ReportFilter): Promise<ReportLine[]> {
+  const rows = await db.glLine.findMany({
+    where: { organizationId, entryDate: { lte: to }, ...(dimension ? { [dimension.key]: dimension.value } : {}) },
+    select: { entryId: true, entryDate: true, lineNo: true, accountId: true, debitMinor: true, creditMinor: true, memo: true, entry: { select: { number: true, kind: true, memo: true, sourceType: true, sourceId: true } } },
+  });
+  return rows.map(({ entry, memo, ...line }) => ({ ...line, number: entry.number, kind: entry.kind, memo: memo ?? entry.memo, source: entry.sourceType && entry.sourceId ? { type: entry.sourceType, id: entry.sourceId } : null }));
 }
