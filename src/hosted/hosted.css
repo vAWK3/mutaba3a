@@ -847,6 +847,16 @@ button.hp-profile-row[aria-disabled="true"] .hp-profile-row-name { color: var(--
 .hp-receipt-back { display: inline-flex; align-items: center; gap: var(--space-1); margin-block-end: var(--space-2); font-size: var(--text-label); }
 [dir="rtl"] .hp-receipt-back-arrow, [dir="rtl"] .hp-receipt-next-arrow { display: inline-block; transform: scaleX(-1); }
 .hp-receipt-review { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-6); align-items: start; }
+/* MUT-430 (P1): after a delete the next file arrives from inline-end (Next's side); after Undo the restored one from inline-start. Reduced motion: a cross-fade. */
+.hp-receipt-review[data-arrive] { --hp-arrive-from: 24px; animation: hp-review-arrive 350ms var(--ease-spring) both; }
+.hp-receipt-review[data-arrive="back"] { --hp-arrive-from: -24px; }
+[dir="rtl"] .hp-receipt-review[data-arrive] { --hp-arrive-from: -24px; }
+[dir="rtl"] .hp-receipt-review[data-arrive="back"] { --hp-arrive-from: 24px; }
+@keyframes hp-review-arrive { from { opacity: 0; transform: translateX(var(--hp-arrive-from)); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .hp-receipt-review[data-arrive] { animation: hp-review-fade 150ms linear both; }
+  @keyframes hp-review-fade { from { opacity: 0; } to { opacity: 1; } }
+}
 .hp-receipt-preview { margin: 0; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); overflow: hidden; }
 .hp-receipt-preview-toolbar { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-block-end: 1px solid var(--border); font-size: var(--text-label); }
 .hp-receipt-preview-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
@@ -2814,6 +2824,20 @@ p.hp-offer-line { color: var(--text); font-size: var(--text-body); }
 @media (prefers-reduced-motion: reduce) {
   .hp-statement-making-bar i { animation: none; inset-inline-start: 0; }
 }
+/* MUT-1173 (moments P4/P5): the Documents zip row reuses the statement-making bar. Before the first batch the stripe
+   travels (it shows only after 400 ms, so a job that is ready or numbered sooner never flashes it); from the first batch
+   it is a fill from inline-start at done/total, tabular digits, width eased (350 ms spring), never backward (the hook
+   keeps the maximum). Ready turns in with a 150 ms fade only when it was Preparing a moment ago. Reduced motion: the
+   stripe is hidden (the static words stay) and the fill jumps. */
+.hp-documents-job { margin: var(--space-2) 0 0; }
+.hp-documents-job-count { font-variant-numeric: tabular-nums; }
+.hp-documents-job-indeterminate { animation: hp-making-in var(--duration-fade) linear 400ms both; }
+.hp-statement-making-bar--fill i { inset-inline-start: 0; animation: none; inline-size: 0; transition: inline-size var(--duration-toggle) var(--ease-spring); }
+.hp-documents-job-turned .hp-statement-making-line { animation: hp-making-in var(--duration-fade) linear both; }
+@media (prefers-reduced-motion: reduce) {
+  .hp-documents-job-indeterminate { display: none; }
+  .hp-statement-making-bar--fill i { transition: none; }
+}
 .hp-statement-link { border-top: 1px solid var(--border); margin-top: var(--space-4); padding-top: var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); }
 .hp-statement-link-title { margin: 0; font-size: var(--text-body); font-weight: var(--weight-semibold); }
 .hp-statement-link-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
@@ -4368,3 +4392,24 @@ button.hp-conv-file-open { cursor: pointer; }
 
 /* MUT-2319: the email-first sign-in's three equal method buttons, stacked under the email */
 .hp-signin-methods { display: flex; flex-direction: column; gap: var(--space-2); margin: 0 0 var(--space-3); }
+
+/* MUT-1457: Projects (ADR-475). The row collapses in place when archived or brought back: height and opacity, 200 ms. */
+.hp-project-row { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 200ms ease-out, opacity 200ms ease-out; }
+.hp-project-row-inner { display: flex; align-items: center; gap: var(--space-2); min-height: 0; overflow: hidden; padding-inline-end: var(--space-3); }
+.hp-project-row-inner .hp-group-link { flex: 1 1 auto; min-width: 0; }
+.hp-project-row--leaving { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }
+.hp-projects-archived { margin-block-start: var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); }
+@media (prefers-reduced-motion: reduce) { .hp-project-row { transition: none; } }
+.hp-project-figures { display: grid; gap: var(--space-4); margin: 0 0 var(--space-5); }
+.hp-project-block { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); padding: var(--space-3) var(--space-4); display: grid; gap: var(--space-1); }
+.hp-project-block-head { font-size: var(--text-label); color: var(--muted); font-weight: var(--weight-medium); }
+.hp-project-figure { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
+.hp-project-figure--owed { padding-inline-start: var(--space-4); font-size: var(--text-label); color: var(--muted); }
+.hp-project-crumb { font-size: var(--text-label); color: var(--muted); margin: 0 0 var(--space-2); }
+.hp-project-sub { font-size: var(--text-label); color: var(--muted); margin: 0 0 var(--space-4); }
+.hp-project-actions { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
+.hp-project-entries { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); overflow: hidden; }
+.hp-project-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--space-3); align-items: center; padding: var(--space-3) var(--space-4); }
+.hp-project-entry + .hp-project-entry { border-top: 1px solid var(--border); }
+.hp-project-entry-meta { font-size: var(--text-label); color: var(--muted); }
+.hp-project-pick { display: flex; gap: var(--space-3); align-items: center; padding: var(--space-2) 0; }

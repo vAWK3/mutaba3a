@@ -22,6 +22,7 @@ import { useMe } from '../../session/me';
 import { clientIdentityOn } from '../../data/taxIdentityRules';
 import { isAccountantRole } from '../client-books/clientBooksRules';
 import { useIsLocalMode } from '../../session/mode';
+import { useIsReviewer } from '../../reviews/useReviews';
 import { useSelfServiceDoors } from '../../session/selfServiceDoors';
 import { useAccountDrawers } from '../../shell/AccountDrawers';
 import { termsHref } from '../../terms';
@@ -42,6 +43,7 @@ export function SecurityPane() {
   const me = useMe();
   const local = useIsLocalMode();
   const agentAccess = useAgentAccess();
+  const reviewer = useIsReviewer();
   // MUT-596: the row shows only where the server has Malafat access on (the list answers 404 elsewhere).
   const connectedApps = useQuery({ queryKey: CONNECTED_APPS_KEY, queryFn: ({ signal }) => api.listConnectedApps(signal), enabled: !local, retry: false });
   return (
@@ -58,6 +60,8 @@ export function SecurityPane() {
       {connectedApps.data && <RowButton label={t('hosted.connectedApps.title')} onClick={drawers.openConnectedApps} />}
       {/* MUT-1631: an accountant's client number ranges (the desk's own button opens the same drawer) */}
       {!local && clientIdentityOn(me) && isAccountantRole(me) && <RowNavLink label={t('hosted.desk.identity.ranges.title')} to="/client-books" search={{ ranges: true }} />}
+      {/* MUT-2270 (ux.md R4.5): reviewers only; a change applies to later approvals, a published byline never changes */}
+      {reviewer && <RowNavLink label={t('hosted.account.reviewerName')} to="/client-books/reviews" search={{ name: true, via: 'account' }} />}
     </RowGroup>
   );
 }

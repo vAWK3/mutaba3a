@@ -242,6 +242,7 @@ export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddCl
             canCreate={canAddClient}
             currency={selectedCurrency}
             onCreatingChange={picks.track}
+            onUseCustomer={(id) => setValue('clientId', id, { shouldDirty: true })}
           />
         )}
       />

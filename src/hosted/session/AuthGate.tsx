@@ -13,6 +13,7 @@ import { isProfilePagePath, isYouPath } from '../shell/youRoutes';
 import { useProfileDrawers } from '../shell/ProfileDrawers';
 import { MeProvider, ProfileProvider, meQuery, useMe } from './me';
 import { BusinessTermsOverlay } from '../i18n/BusinessTerms';
+import { ProjectsTermsOverlay } from '../i18n/ProjectsTerms';
 import { isAccountantRole } from '../pages/client-books/clientBooksRules';
 import { officeOf } from '../pages/client-books/managerRules';
 import { useLostAccess } from './lostAccess';
@@ -264,6 +265,7 @@ export function ProfileLayout({ profileId }: { profileId: string }) {
   return (
     <ProfileProvider profile={profile}>
       <BusinessTermsOverlay profile={profile}>
+       <ProjectsTermsOverlay>
         <HostedShell profile={profile}>
           {/* Keyed so a switch remounts the views: no state or figure carries across profiles. */}
           <Fragment key={profile.id}>
@@ -279,6 +281,7 @@ export function ProfileLayout({ profileId }: { profileId: string }) {
             )}
           </Fragment>
         </HostedShell>
+       </ProjectsTermsOverlay>
       </BusinessTermsOverlay>
     </ProfileProvider>
   );

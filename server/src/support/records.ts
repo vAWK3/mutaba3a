@@ -11,9 +11,12 @@ export type SupportChannel = 'web' | 'ios' | 'android' | 'email';
 /** MUT-1711 (ADR-508): `accountant` writes in an `accountant` thread; `card` is reserved for MUT-1426 (never written yet). */
 export type SupportAuthorKind = 'person' | 'staff' | 'system' | 'accountant';
 export type SupportMessageKind = 'message' | 'reply' | 'note' | 'card';
-/** MUT-1711 (ADR-508): what a thread is. The desk is `support` only; the others are a profile's conversations. */
-export type SupportThreadKind = 'support' | 'accountant' | 'document_inquiry' | 'access_request';
-export type ConversationKind = Exclude<SupportThreadKind, 'support'>;
+/**
+ * MUT-1711 (ADR-508): what a thread is. The desk is `support` only; `review` (MUT-2257, ADR-661) is the review desk's
+ * (reviews/records.ts, no profile); the others are a profile's conversations.
+ */
+export type SupportThreadKind = 'support' | 'accountant' | 'document_inquiry' | 'access_request' | 'review';
+export type ConversationKind = Exclude<SupportThreadKind, 'support' | 'review'>;
 
 export const SUPPORT_STATUSES = ['open', 'waiting_on_person', 'closed'] as const satisfies readonly SupportStatus[];
 export const SUPPORT_OUTCOMES = ['product_fix', 'guide', 'answer'] as const satisfies readonly SupportOutcome[];

@@ -40,6 +40,7 @@ import { INCOME_INVOICE_LIVE_STATUSES, matchesExpected, MemoryIncomeInvoices } f
 import { CLIENT_NAME_SCAN_MAX, clientByName } from '../income-invoices/match.js';
 import { isPayrollKind, MemoryPayroll } from './memory-payroll.js';
 import { MemoryBusinessPapers } from './memory-business-papers.js';
+import { MemoryReviews } from './memory-reviews.js';
 
 /** MUT-992, MUT-2012: payroll's files and business papers share the files map and are never an attachment's. */
 const notApiFile = (kind: string) => isPayrollKind(kind) || kind === 'BUSINESS_PAPER' || kind === 'CASE_EVIDENCE';
@@ -8459,6 +8460,7 @@ export class MemoryLedgerStore implements LedgerStore {
         // MUT-441: server-only, so only when sent: a local-mode record keeps the local records format (MUT-436's pattern).
         ...(input.captureHint ? { captureHint: input.captureHint } : {}),
         ...(input.uploadBatchId ? { uploadBatchId: input.uploadBatchId } : {}),
+        ...(input.source ? { source: input.source } : {}),
       };
       this.expReceipts.set(record.id, record);
       return { ...record };
@@ -8760,6 +8762,18 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     countPendingSince: async (organizationId, since) =>
       [...this.expReceipts.values()].filter((r) => r.organizationId === organizationId && r.status === 'PENDING_UPLOAD' && !r.deletedAt && r.createdAt >= since).length,
+    unfinishedUploadsBefore: async (before, limit) =>
+      [...this.expReceipts.values()]
+        .filter((r) => r.status === 'PENDING_UPLOAD' && !r.deletedAt && r.createdAt < before)
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id))
+        .slice(0, limit)
+        .map((r) => ({ id: r.id, organizationId: r.organizationId, storageKey: r.storageKey })),
+    dropUnfinishedUpload: async (organizationId, id, at) => {
+      const r = this.expReceipts.get(id);
+      if (!r || r.organizationId !== organizationId || r.status !== 'PENDING_UPLOAD' || r.deletedAt) return false;
+      r.deletedAt = at;
+      return true;
+    },
     setSuggested: async (organizationId, id, expectedVersion, suggested) => {
       const r = this.expReceipts.get(id);
       if (!r || r.organizationId !== organizationId || r.deletedAt) return { kind: 'not_found' };
@@ -9409,6 +9423,8 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly momentProfileMap = new Map<string, { profile: Record<string, unknown>; computedAt: Date }>();
   /** MUT-1240: the support desk. */
   readonly support = new MemorySupport((id) => this.people.get(id), () => this.people.values(), (id) => this.orgs.get(id)?.name);
+  /** MUT-2257: the review desk (server only; not in snapshot()/restore()). */
+  readonly reviewDesk: MemoryReviews = new MemoryReviews((id) => this.people.has(id));
   /** MUT-1233: the monthly product-news issues. */
   readonly productNews = new MemoryProductNews(
     () => this.people.values(),
@@ -10365,6 +10381,7 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const link of this.quoteLinkMap.values()) if (link.createdByUserId === id) link.createdByUserId = null;
     for (const acceptance of this.quoteAcceptanceMap.values()) if (acceptance.recordedByUserId === id) acceptance.recordedByUserId = null;
     this.businessPapers.forgetUser(id);
+    this.reviewDesk.forgetUser(id);
     this.repeatSchedules.forgetUser(id);
     // MUT-763: customers this accountant provisioned stay, with no accountant on record (SET NULL).
     for (const origin of this.provisionOrigins.values()) if (origin.accountantUserId === id) origin.accountantUserId = null;

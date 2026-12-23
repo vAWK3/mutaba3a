@@ -7,7 +7,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { useLanguage } from '../../../lib/i18n/core';
 import type { Allocation, ChequeRow, Currency, Customer, Payment, Project } from '../../api/client';
-import { ClientFilter, DateFilter, FilterBar } from '../../components/FilterControls';
+import { ClientFilter, DateFilter, FilterBar, MatterFilter } from '../../components/FilterControls';
 import { HostedTable, type Column } from '../../components/HostedTable';
 import { Empty, QueryView } from '../../components/QueryView';
 import { ReadOnlyNotice } from '../../components/ReadOnlyNotice';
@@ -18,6 +18,7 @@ import { IssueDocumentDrawer, type IssueStart } from '../../components/IssueDocu
 import { useCanIssue } from '../../data/issuingAccess';
 import { useDocumentsDue } from '../../data/documentsDueQueries';
 import { useCustomerDirectory, usePayments, useProjectDirectory } from '../../data/queries';
+import { useProjectsV2 } from '../../session/features';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay, todayInZone } from '../../format/dates';
 import { OfficeWroteMark } from '../../components/OfficeWroteMark';
@@ -111,7 +112,8 @@ export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, 
   const { t, language } = useLanguage();
   const list = usePayments(profile.id, fixedCustomerId ? { ...filters, customerId: fixedCustomerId } : filters);
   const customers = useCustomerDirectory(profile.id);
-  const projects = useProjectDirectory(profile.id);
+  const projectsOn = useProjectsV2();
+  const projects = useProjectDirectory(profile.id, undefined, projectsOn ? 'all' : undefined);
   const [open, setOpen] = useState<Set<string>>(() => new Set());
 
   const rows = useMemo(
@@ -290,6 +292,7 @@ export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, 
           onChange={(next) => patch({ status: next === 'ALL' ? undefined : next })}
         />
         {!fixedCustomerId && <ClientFilter value={filters.customerId} options={customers.data} onChange={(customerId) => patch({ customerId })} />}
+        {projectsOn && <MatterFilter value={filters.projectId} options={projects.data} onChange={(projectId) => patch({ projectId })} />}
         <DateFilter label={t('hosted.payments.receivedFrom')} value={filters.receivedFrom} onChange={(receivedFrom) => patch({ receivedFrom })} />
         <DateFilter label={t('hosted.payments.receivedTo')} value={filters.receivedTo} onChange={(receivedTo) => patch({ receivedTo })} />
       </FilterBar>

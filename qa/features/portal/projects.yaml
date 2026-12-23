@@ -1,0 +1,92 @@
+app: portal
+area: projects
+title: Projects in the portal (one object for a job, a trip or a batch, with or without a customer)
+tier: secondary
+paths:
+  - src/hosted/pages/views/ProjectsList.tsx
+  - src/hosted/pages/views/ProjectPage.tsx
+  - src/hosted/pages/views/ClientProjects.tsx
+  - src/hosted/pages/views/GroupsGone.tsx
+  - src/hosted/components/ProjectDrawer.tsx
+  - src/hosted/components/AddEntriesDrawer.tsx
+  - src/hosted/components/ProjectPicker.tsx
+  - src/hosted/components/useProjectActions.ts
+  - src/hosted/components/useMatterCascade.ts
+  - src/hosted/data/projects.ts
+  - src/hosted/data/projectEntries.ts
+  - src/hosted/data/projectQueries.ts
+  - src/hosted/i18n/ProjectsTerms.tsx
+  - src/hosted/i18n/projects/**
+  - src/hosted/shell/specialItems.ts
+features:
+  - id: create-no-customer
+    title: Create a project with no customer from Projects and land on its page
+    tier: secondary
+    steps:
+      - Open Projects from the ✦ menu
+      - Choose New project, save it empty
+      - Name it Jordan trip, pick its dates, and save
+    expect:
+      - The ✦ menu reads Projects where Groups was, and the empty list invites the first project
+      - Empty Save says "Give the project a name"; no customer is asked for
+      - POST /v1/projects gets the name and dates, no customer and no currency, with an Idempotency-Key
+      - The project's page opens with the name and "No customer"
+  - id: add-from-drawer
+    title: Log an expense from a project's page; it arrives with the project filled and counts on the project
+    tier: secondary
+    steps:
+      - Open the Jordan trip
+      - Choose Log expense
+      - Enter an amount and save
+    expect:
+      - The Record expense drawer opens with Project set to Jordan trip
+      - POST /v1/expenses carries the project's id
+      - Back on the project, Expenses shows the amount and the entry is listed
+  - id: add-many-undo
+    title: Add several entries to a project at once; one already on another project moves, and Undo puts everything back
+    tier: secondary
+    steps:
+      - Open the Jordan trip and choose Add entries
+      - Tick three expenses, one of them on Old batch
+      - Choose Add to Jordan trip
+      - Undo
+    expect:
+      - The footer says one of the picked is in Old batch
+      - POST /v1/projects/{id}/entries sends the three ids, and the toast reads "added" and "moved from Old batch" with Undo
+      - Undo sends the entries back, the moved one to Old batch again
+  - id: page-figures-per-currency
+    title: A project's figures stay per currency, never summed; a currency with no income shows Expenses only
+    tier: secondary
+    steps:
+      - Open a project with income and expenses in shekels and an expense in dollars
+    expect:
+      - ILS shows Income, Owed, Expenses and Left; USD shows Expenses only, with no Left
+      - No line adds the two currencies
+  - id: customer-section
+    title: A customer's page lists their projects with what is owed and collected, and New project starts with the customer filled
+    tier: secondary
+    steps:
+      - Open a customer and choose the Projects tab
+      - Choose New project and save it
+    expect:
+      - The tab lists the customer's projects with owed and collected per currency
+      - A row opens the project, its crumb leading back to the customer
+      - POST /v1/projects carries the customer's id
+  - id: archive-bring-back
+    title: Archive a project from its row; it collapses into Archived (n) and Bring back restores it
+    tier: secondary
+    steps:
+      - Open Projects and archive the Jordan trip from its row menu
+      - Open Archived (1) and choose Bring back
+    expect:
+      - POST archive leaves the active list, "Archived (1)" appears and the toast reads "Jordan trip archived"
+      - POST unarchive puts it back in the list
+  - id: groups-redirect
+    title: An old Groups address opens the project the group became
+    tier: secondary
+    steps:
+      - Open an old Groups list address
+      - Open an old group's address
+    expect:
+      - The list address opens Projects
+      - The group's address opens its project's page

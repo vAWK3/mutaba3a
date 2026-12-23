@@ -166,7 +166,7 @@ test('The owner downloads the detailed VAT report of the VAT period that ended',
     await expect.poll(() => analytics.events().some((e) => e.event === 'analytics_opted_in'), { timeout: 15_000 }).toBe(true);
     await page.goto(`/p/${OFFICE_B}/profiles/${OFFICE_B}/accountant`);
     await expect(section).toBeVisible();
-    for (const name of ['Excel report', 'Receipts (zip)', 'Detailed VAT report (PCN874)']) await expect(section.getByRole('button', { name, exact: true })).toBeVisible();
+    for (const name of ['Excel report', 'Documents (zip)', 'Detailed VAT report (PCN874)']) await expect(section.getByRole('button', { name, exact: true })).toBeVisible();
   });
 
   await step('Press Detailed VAT report (PCN874)', async () => {

@@ -1,3 +1,4 @@
+import guideCopy from '../../weekly-guide/guide-copy.json' with { type: 'json' };
 import { describe, expect, it } from 'vitest';
 import { TEMPLATE_IDS, type MailTemplateId, type TemplateVars } from '../ports.js';
 import { renderMail } from '../templates/index.js';
@@ -102,6 +103,7 @@ const SAMPLE: { [T in MailTemplateId]: TemplateVars[T] } = {
   'earlier-setup': { link: LINK, validDays: 7 },
   'earlier-welcome': { featureLink: 'https://portal.example.test/help/scan-a-receipt', receipts: { address: 'receipts@example.test', guideLink: 'https://portal.example.test/help/receipts-by-email' }, stores: { ios: 'https://apps.apple.com/app/id1', android: 'https://play.google.com/store/apps/details?id=com.example' }, offLink: 'https://portal.example.test/mail-off?mail=product-news#tok_ABC123def' },
   'card-trial-charged': { plan: 'solo', amount: 3393, currency: 'ILS', chargeDate: { year: 2026, month: 12, day: 22 }, card4: '4242', nextDate: { year: 2027, month: 1, day: 22 }, manageLink: 'https://portal.example.test/?billing=true', invoiceLink: 'https://invoice.stripe.com/i/acct_1/test_inv' },
+  'review-open': { count: 3, titles: ['פיקדון שמוחזר', 'שיק שחזר', 'מספר הקצאה'], more: 0, link: 'https://portal.example.test/client-books/reviews?item=0b9f6d4e-1c2a-4f3b-9d8e-7a6b5c4d3e21&via=email', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#tok_ABC123def' },
   'issued-document': { businessName: 'Café Nour', docType: 'TAX_INVOICE', documentNumber: '1042', link: 'https://portal.example.test/v1/document-links/abc', validDays: 30 },
   'accountant-message': { accountantName: 'Hadi Khatib', lines: ['Hello Samer,', 'Please send this period’s receipts.'], link: 'https://portal.example.test/messages/abc', offLink: 'https://portal.example.test/mail-off?mail=accountant-messages#tok_ABC123def' },
   'client-message': { profileName: 'Sader Studio', link: 'https://portal.example.test/client-books?talk=abc', offLink: 'https://portal.example.test/mail-off?mail=accountant-notices#tok_ABC123def' },
@@ -137,6 +139,10 @@ const OFFER = { percentOff: 50, endsOn: { year: 2027, month: 2, day: 1 } };
 const NUMERIC_VARS: Partial<Record<MailTemplateId, string[]>> = {
   // MUT-469: the welcome's three step numbers, written as text so the order survives images off; no other digit.
   welcome: ['1', '2', '3'],
+  // MUT-2055: the weekly guide's sender line (registered office number and the product's own address).
+  'weekly-guide': ['65', 'info@mtb3a.com'],
+  // MUT-2259: the number of review items waiting (a count, not an amount).
+  'review-open': ['3'],
   // MUT-2010: the quote's printed number (a document number, not an amount).
   'quote-accepted': ['QT-0012'],
   // MUT-1144: the receipts address is the one product address with a digit (the product's own name, not an amount).
@@ -240,7 +246,7 @@ const LINKS_OF = (vars: object): string[] =>
 /** MUT-469: links a mail shows only as a picture (the store badges, whose alt text names them), so no raw URL is printed for them. */
 const PICTURE_LINKS = (vars: object): string[] => ('stores' in vars ? Object.values(vars.stores as Record<string, string | null>).filter((v): v is string => typeof v === 'string') : []);
 /** The pictures a customer mail draws: its header and chip, and the welcome's three step chips and its store badges. */
-const IMAGE_COUNT = (id: MailTemplateId, vars: object): number => (id === 'welcome' ? 2 + 3 + PICTURE_LINKS(vars).length : id === 'earlier-welcome' ? 2 + 4 + PICTURE_LINKS(vars).length : 2);
+const IMAGE_COUNT = (id: MailTemplateId, vars: object): number => (id === 'welcome' ? 2 + 3 + PICTURE_LINKS(vars).length : id === 'earlier-welcome' ? 2 + 4 + PICTURE_LINKS(vars).length : id === 'weekly-guide' ? 3 : 2);
 /** MUT-1852: the receipts button of the earlier-welcome opens a new mail to the receipts address. */
 const MAILTO_LINKS = (vars: object): string[] => ('receipts' in vars && vars.receipts ? [`mailto:${(vars.receipts as { address: string }).address}`] : []);
 const CURRENCY = /\b(USD|ILS|NIS|EUR|GBP|JOD|AED|SAR|QAR|KWD|BHD|OMR|EGP)\b|[₪$€£]|شيكل|دولار|دينار|درهم|ريال/;
@@ -436,7 +442,9 @@ const WEBSITE = 'https://site.example.test';
 const RECIPIENT = 'person@example.test';
 const FRAME = { to: RECIPIENT, artOrigin: ART_ORIGIN, websiteOrigin: WEBSITE };
 const CUSTOMER_IDS = TEMPLATE_IDS.filter((id): id is CustomerTemplateId => id !== 'review-digest');
-const ART_URLS = ART_FILES.map((file) => `${ART_ORIGIN}${MAIL_ART_PATH}${file}`);
+// MUT-2055: the weekly guide's pictures are the guides' own heroes, named in guide-copy.json, not in look.ts.
+const GUIDE_ART_FILES = (guideCopy as { hero: string }[]).flatMap(({ hero }) => [`${hero}-2x.png`, `${hero}-rtl-2x.png`]);
+const ART_URLS = [...ART_FILES, ...GUIDE_ART_FILES].map((file) => `${ART_ORIGIN}${MAIL_ART_PATH}${file}`);
 const LOCALES = ['en', 'ar'] as const;
 /** Today's subjects (captured before the rewrite); the frame must not change a word. */
 const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
@@ -460,7 +468,7 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   'card-failed-reminder': { en: 'Your card still isn’t going through', ar: 'ما زالت عملية الدفع ببطاقتك لا تنجح' },
   'product-news': { en: 'Receipts now read themselves · December 2026', ar: 'Receipts now read themselves · كانون الأول 2026' },
   // MUT-2053: the guide's own title until MUT-2055's approved subjects.
-  'weekly-guide': { en: 'Receipts by email', ar: 'الإيصالات بالبريد' },
+  'weekly-guide': { en: 'Forward receipts instead of typing them', ar: 'أعِد توجيه الإيصالات بدل كتابتها' },
   'comeback-offer': { en: 'Come back to MTB3A for ₪9 your first month', ar: 'عُد إلى متابعة بـ \u2068₪9\u2069 لشهرك الأول' },
   'accountant-invite': { en: 'Basel Sader shared “Sader Studio” with you on MTB3A', ar: 'Basel Sader يشاركك ملف «Sader Studio» في متابعة' },
   'firm-invite': { en: 'Rana Saleh invited you to “Saleh & Co” on MTB3A', ar: 'Rana Saleh يدعوك إلى «Saleh & Co» في متابعة' },
@@ -520,6 +528,7 @@ const SUBJECTS: Record<CustomerTemplateId, Record<'en' | 'ar', string>> = {
   // MUT-1852: the welcome carries a feature, so it is an advertisement (s.30A): the label opens its subject, like the product news.
   'earlier-welcome': { en: 'Welcome to MTB3A', ar: 'أهلًا بك في متابعة' },
   'card-trial-charged': { en: 'Your MTB3A Solo plan has started', ar: 'بدأ اشتراكك في برنامج «مستقل» في متابعة' },
+  'review-open': { en: '3 to review from MTB3A', ar: '3 للمراجعة من متابعة' },
   'accountant-message': { en: 'A message from Hadi Khatib', ar: 'رسالة من \u2068Hadi Khatib\u2069' },
   'client-message': { en: 'New message from Sader Studio', ar: 'رسالة جديدة من \u2068Sader Studio\u2069' },
   'office-write-notice': { en: 'Your accountant can now add and edit in your books', ar: 'أصبح بإمكان محاسبك الإضافة والتعديل في دفاترك' },
@@ -807,7 +816,7 @@ describe('the come-back offer is an advertisement (Communications Law s.30A)', (
   }
 
   it('no other mail carries a sender block', () => {
-    for (const id of CUSTOMER_IDS.filter((t) => t !== 'comeback-offer' && t !== 'product-news' && t !== 'earlier-welcome')) {
+    for (const id of CUSTOMER_IDS.filter((t) => t !== 'comeback-offer' && t !== 'product-news' && t !== 'earlier-welcome' && t !== 'weekly-guide')) {
       const mail = renderMail(id, 'en', SAMPLE[id] as never, FRAME);
       expect(mail.subject).not.toContain('פרסומת');
       expect(mail.html).not.toContain('data-sender');

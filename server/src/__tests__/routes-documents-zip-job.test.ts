@@ -108,5 +108,15 @@ describe('MUT-1640: the documents zip in the background', () => {
     expect(needsBackgroundZip({ issued: 400, receiptBytes: 0 })).toBe(false);
     expect(needsBackgroundZip({ issued: 401, receiptBytes: 0 })).toBe(true);
     expect(needsBackgroundZip({ issued: 200, receiptBytes: 300 * 1024 * 1024 })).toBe(true);
+    expect(needsBackgroundZip({ issued: 1, receiptBytes: 0 }, 1)).toBe(true);
+    expect(needsBackgroundZip({ issued: 0, receiptBytes: 0 }, 1)).toBe(false);
+  });
+
+  it('DOCUMENTS_ZIP_DIRECT_MAX_SECONDS = 1: a one-document period asks for the job (MUT-2434)', async () => {
+    const small = harness({ documentsZipDirectMaxSeconds: 1 });
+    const w = await world(small);
+    await w.issue();
+    const ask = async (h: DownloadHarness) => read(await h.app.request(`/v1/period-downloads/ticket?${new URLSearchParams({ type: 'documents', ...PERIOD })}`, { headers: w.on }));
+    expect(await ask(small)).toMatchObject({ background: true });
   });
 });

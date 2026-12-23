@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { between, emptySelection, selectionReducer as reduce, type SelectionAction, type SelectionState } from '../receiptSelection';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { between, clearSelectionForRetry, emptySelection, saveSelectionForRetry, selectionReducer as reduce, takeSelectionForRetry, type SelectionAction, type SelectionState } from '../receiptSelection';
 
 /** MUT-1333: the Receipts page's selection. */
 const run = (actions: SelectionAction[], loaded: string[] = ['a', 'b', 'c', 'd', 'e']): SelectionState => actions.reduce((state, action) => reduce(state, action, loaded), emptySelection('k'));
@@ -55,5 +55,53 @@ describe('selectionReducer', () => {
 
   it('clear empties it and keeps its key', () => {
     expect(run([{ type: 'selectLoaded', ids: ordered }, { type: 'clear' }])).toEqual(emptySelection('k'));
+  });
+});
+
+describe('MUT-1343: the selection a refused download takes the page away from', () => {
+  afterEach(() => {
+    sessionStorage.clear();
+    vi.restoreAllMocks();
+  });
+  const state = (over: Partial<SelectionState> = {}): SelectionState => ({ ...emptySelection('to_review|{}'), ids: ['a', 'b', 'c'], ...over });
+
+  it('restore enters selecting with the same receipts, or with every match', () => {
+    expect(run([{ type: 'restore', ids: ['b', 'd'], allMatching: false }])).toMatchObject({ mode: true, ids: ['b', 'd'], allMatching: false });
+    expect(run([{ type: 'restore', ids: ['b'], allMatching: true }])).toMatchObject({ mode: true, ids: [], allMatching: true });
+  });
+
+  it('is handed back once, for the same result, while fresh', () => {
+    saveSelectionForRetry('p1', state(), 1_000);
+    expect(takeSelectionForRetry('p1', 'to_review|{}', 2_000)).toMatchObject({ ids: ['a', 'b', 'c'], allMatching: false });
+    expect(takeSelectionForRetry('p1', 'to_review|{}', 2_000)).toBeNull();
+  });
+
+  it('is not handed to another tab or filter, another profile, or after ten minutes; it is let go either way', () => {
+    saveSelectionForRetry('p1', state(), 1_000);
+    expect(takeSelectionForRetry('p1', 'filed|{}', 2_000)).toBeNull();
+    expect(takeSelectionForRetry('p1', 'to_review|{}', 2_000)).toBeNull();
+    saveSelectionForRetry('p1', state(), 1_000);
+    expect(takeSelectionForRetry('p2', 'to_review|{}', 2_000)).toBeNull();
+    expect(takeSelectionForRetry('p1', 'to_review|{}', 2_000)).toMatchObject({ ids: ['a', 'b', 'c'] });
+    saveSelectionForRetry('p1', state(), 1_000);
+    expect(takeSelectionForRetry('p1', 'to_review|{}', 1_000 + 10 * 60_000 + 1)).toBeNull();
+  });
+
+  it('clear lets it go; every access survives storage that throws', () => {
+    saveSelectionForRetry('p1', state(), 1_000);
+    clearSelectionForRetry('p1');
+    expect(takeSelectionForRetry('p1', 'to_review|{}', 2_000)).toBeNull();
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('denied');
+    });
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('denied');
+    });
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new Error('denied');
+    });
+    expect(() => saveSelectionForRetry('p1', state())).not.toThrow();
+    expect(() => clearSelectionForRetry('p1')).not.toThrow();
+    expect(takeSelectionForRetry('p1', 'to_review|{}')).toBeNull();
   });
 });

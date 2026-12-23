@@ -26,6 +26,7 @@ export type SelectionAction =
   | { type: 'selectLoaded'; ids: readonly string[] }
   | { type: 'selectAllMatching' }
   | { type: 'drop'; ids: readonly string[] }
+  | { type: 'restore'; ids: readonly string[]; allMatching: boolean }
   | { type: 'clear' };
 
 export const emptySelection = (key: string): SelectionState => ({ key, mode: false, ids: [], allMatching: false, anchor: null });
@@ -64,6 +65,8 @@ export function selectionReducer(state: SelectionState, action: SelectionAction,
       const gone = new Set(action.ids);
       return { ...state, ids: state.ids.filter((id) => !gone.has(id)) };
     }
+    case 'restore':
+      return { ...state, mode: true, allMatching: action.allMatching, ids: action.allMatching ? [] : [...action.ids], anchor: null };
     case 'clear':
       return emptySelection(state.key);
   }
@@ -80,6 +83,8 @@ export interface ReceiptSelection {
   selectLoaded: (ids: readonly string[]) => void;
   selectAllMatching: () => void;
   drop: (ids: readonly string[]) => void;
+  /** MUT-1343: the selection a refused zip download took the page away from. */
+  restore: (ids: readonly string[], allMatching: boolean) => void;
   clear: () => void;
 }
 
@@ -106,7 +111,55 @@ export function useReceiptSelection(key: string, loaded: readonly string[]): Rec
       selectLoaded: (ids) => send({ type: 'selectLoaded', ids }),
       selectAllMatching: () => send({ type: 'selectAllMatching' }),
       drop: (ids) => send({ type: 'drop', ids }),
+      restore: (ids, allMatching) => send({ type: 'restore', ids, allMatching }),
       clear: () => send({ type: 'clear' }),
     };
   }, [state, key, loaded]);
+}
+
+/**
+ * MUT-1343: a refused zip download (the stream answers with the page and `#download-error=`) reloads the Receipts page.
+ * The selection is kept in sessionStorage as the ticket is posted and handed back once on that page, so the person can
+ * drop a few receipts and try again. It belongs to one result (`key`: tab, filters, sort) and is stale after ten
+ * minutes. Every storage access is guarded: with no storage the selection is simply lost, as before.
+ */
+export interface SavedSelection {
+  key: string;
+  ids: string[];
+  allMatching: boolean;
+  savedAt: number;
+}
+
+const SAVED_TTL_MS = 10 * 60_000;
+const savedKey = (profileId: string): string => `mtb3a.receipts.selection.${profileId}`;
+
+export function saveSelectionForRetry(profileId: string, state: Pick<SelectionState, 'key' | 'ids' | 'allMatching'>, now: number = Date.now()): void {
+  try {
+    const saved: SavedSelection = { key: state.key, ids: [...state.ids], allMatching: state.allMatching, savedAt: now };
+    sessionStorage.setItem(savedKey(profileId), JSON.stringify(saved));
+  } catch {
+    // No storage: a refused download then loses the selection, as it did.
+  }
+}
+
+export function clearSelectionForRetry(profileId: string): void {
+  try {
+    sessionStorage.removeItem(savedKey(profileId));
+  } catch {
+    // Nothing to clear.
+  }
+}
+
+/** The saved selection when it is this result's and fresh; removed either way, so it is handed back once. */
+export function takeSelectionForRetry(profileId: string, key: string, now: number = Date.now()): SavedSelection | null {
+  try {
+    const raw = sessionStorage.getItem(savedKey(profileId));
+    sessionStorage.removeItem(savedKey(profileId));
+    if (!raw) return null;
+    const saved = JSON.parse(raw) as SavedSelection;
+    const valid = saved.key === key && Array.isArray(saved.ids) && typeof saved.allMatching === 'boolean' && now - saved.savedAt < SAVED_TTL_MS;
+    return valid ? saved : null;
+  } catch {
+    return null;
+  }
 }

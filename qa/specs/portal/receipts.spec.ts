@@ -1375,3 +1375,122 @@ test('The receipt review follows the supplier-first order with the customer behi
     await expect(page.getByLabel('Customer')).toHaveCount(0);
   });
 });
+
+/** MUT-430: To-review files deleted with an Undo. The window is 6 s; the specs wait it out before reading the server. */
+const UNDO_WINDOW_MS = 6_500;
+
+test('Delete a To-review file from its review page: it leaves toward the next, and the DELETE goes after the Undo window', { tag: '@portal.receipts.review-delete' }, async ({ page, step }) => {
+  const api = world();
+  const first = libraryReceipt(1).id;
+  const second = libraryReceipt(2).id;
+
+  await step('open a To-review file and press Delete: no confirm', async () => {
+    await api.open(page, `${BASE}/receipts/${first}`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Review document' })).toBeVisible();
+    await page.getByRole('button', { name: 'Delete' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  await step('the next file opens with "Document deleted" and Undo; nothing is sent yet', async () => {
+    await expect(page).toHaveURL(new RegExp(`/receipts/${second}$`));
+    await expect(page.getByText('Document deleted')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+    expect(api.calls('DELETE', `/v1/receipts/${first}`)).toHaveLength(0);
+  });
+
+  await step('the window ends: the DELETE is sent', async () => {
+    await expect.poll(() => api.calls('DELETE', `/v1/receipts/${first}`).length, { timeout: UNDO_WINDOW_MS + 3_000 }).toBe(1);
+  });
+});
+
+test('Undo after Delete returns to the file and sends nothing', { tag: '@portal.receipts.review-delete-undo' }, async ({ page, step }) => {
+  const api = world();
+  const first = libraryReceipt(1).id;
+
+  await step('Delete, then Undo inside the window', async () => {
+    await api.open(page, `${BASE}/receipts/${first}`);
+    await page.getByRole('button', { name: 'Delete' }).click();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page).toHaveURL(new RegExp(`/receipts/${first}$`));
+    await expect(page.getByRole('button', { name: 'Delete' })).toBeFocused();
+  });
+
+  await step('nothing is ever sent for it', async () => {
+    await page.waitForTimeout(UNDO_WINDOW_MS);
+    expect(api.calls('DELETE', `/v1/receipts/${first}`)).toHaveLength(0);
+  });
+});
+
+test('Delete several To-review files from the selection bar, with one Undo; Select all matching turns Delete off', { tag: '@portal.receipts.selection-delete' }, async ({ page, step }) => {
+  const api = new FakeApi({
+    profiles: [office(OFFICE_A, 'Nour Studio')],
+    categories: [groceries],
+    receipts: [1, 2, 3, 4].map((n) => libraryReceipt(n, { filename: `scan-${n}.jpg`, mimeType: 'image/jpeg' })),
+  });
+
+  await step('select three and Delete: one toast with the count and Undo', async () => {
+    await api.open(page, `${BASE}/receipts`);
+    for (const n of [1, 2, 3]) await checkbox(page, `scan-${n}.jpg`).click();
+    await bar(page).getByRole('button', { name: 'Delete' }).click();
+    await expect(page.getByText('3 deleted')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+    expect(api.calls('DELETE', /^\/v1\/receipts\//)).toHaveLength(0);
+  });
+
+  await step('the window ends: one DELETE per file', async () => {
+    await expect.poll(() => api.calls('DELETE', /^\/v1\/receipts\//).length, { timeout: UNDO_WINDOW_MS + 3_000 }).toBe(3);
+  });
+});
+
+test('A zip the stream refuses sends the page back with the same receipts still selected', { tag: '@portal.receipts.zip-refused-keeps-selection' }, async ({ page, step }) => {
+  const api = datedWorld();
+  await page.clock.setFixedTime(FILTER_DAY);
+  await api.open(page, `${BASE}/receipts`);
+  const names = ['sep-cafe.jpg', 'oct-taxi.jpg', 'nov-bezeq.jpg'];
+
+  await step('pick three and press Download zip: the stream refuses and the page comes back', async () => {
+    // The refusal: the stream answers with the page and #download-error=FAILED, as the server does.
+    await page.route(/\/v1\/period-downloads\/stream$/, (route) => route.fulfill({ status: 303, headers: { location: `${BASE}/receipts#download-error=FAILED` } }));
+    for (const name of names) await checkbox(page, name).click();
+    await bar(page).getByRole('button', { name: 'Download zip' }).click();
+    await expect(bar(page).getByRole('alert')).toContainText('Couldn’t prepare the zip.');
+  });
+
+  await step('the same receipts are still picked, with the count', async () => {
+    await expect(bar(page)).toBeVisible();
+    await expect(bar(page).getByRole('status')).toHaveText('3 selected');
+    for (const name of names) await expect(checkbox(page, name)).toBeChecked();
+  });
+
+  await step('unpick one and try again: the ticket is for the other two', async () => {
+    await checkbox(page, names[0]!).click();
+    await expect(bar(page).getByRole('status')).toHaveText('2 selected');
+    await bar(page).getByRole('button', { name: 'Download zip' }).click();
+    await expect.poll(() => (api.last('POST', /^\/v1\/receipts\/zip-ticket$/)?.body as { ids?: string[] })?.ids?.length).toBe(2);
+  });
+});
+
+test('A card still being read turns from Reading… to its read on the gallery with no reload', { tag: '@portal.receipts.gallery-reading' }, async ({ page, step }) => {
+  const api = world();
+  let lists = 0;
+  const reading = async () => {
+    // The first two answers say the first card is being read; then the read is done (the fake API has no reader).
+    await page.route(/\/v1\/receipts(\?.*)?$/, async (route) => {
+      const res = await route.fetch();
+      const body = (await res.json()) as { items: Array<Record<string, unknown>> };
+      lists += 1;
+      if (lists <= 2 && body.items[0]) body.items[0] = { ...body.items[0], reading: 'pending', suggested: null };
+      await route.fulfill({ response: res, json: body });
+    });
+  };
+
+  await step('open the gallery: the card says Reading…', async () => {
+    await api.open(page, `${BASE}/receipts`, 'en', { beforeGoto: reading });
+    await expect(page.getByText('Reading…').first()).toBeVisible();
+  });
+
+  await step('without a reload the card turns to its read', async () => {
+    await expect(page.getByText('Reading…')).toHaveCount(0, { timeout: 15_000 });
+    expect(lists).toBeGreaterThanOrEqual(3);
+  });
+});

@@ -122,6 +122,8 @@ export interface ApiShellDependencies {
   issuedIqr?: boolean;
   /** MUT-2274 (HOW_TO_PAY): ways to pay for everyone; off, only where the owner holds the `how_to_pay` grant. Absent = off. */
   howToPay?: boolean;
+  /** MUT-2257 (REVIEW_DESK): the accountant review desk for every reviewer; off, only where the person holds the `review_desk` grant. Absent = off. */
+  reviewDesk?: boolean;
   /** MUT-2322 (COLLECTIONS): Collections, for people with customer reminders on. Absent = off. */
   collections?: boolean;
   /** MUT-2314 (ONE_PROFILE, epic MUT-2310, ADR-726): `one_profile` in /v1/me features; the phone keeps one app-wide current profile. Absent = off. */
@@ -263,6 +265,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('listExport', deps.listExport ?? false);
     c.set('issuedIqr', deps.issuedIqr ?? false);
     c.set('howToPay', deps.howToPay ?? false);
+    c.set('reviewDesk', deps.reviewDesk ?? false);
     c.set('collections', deps.collections ?? false);
     c.set('oneProfile', deps.oneProfile ?? false);
     c.set('generalLedger', deps.generalLedger ?? false);

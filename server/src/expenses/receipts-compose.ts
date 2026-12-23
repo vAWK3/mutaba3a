@@ -53,6 +53,8 @@ export interface ReceiptActor {
   usage?: (() => Promise<UsageStamp>) | undefined;
   /** MUT-731: a paid plan can be bought on this server now (PLAN_LIMIT's `canUpgrade`). Absent = false. */
   canUpgrade?: boolean | undefined;
+  /** MUT-1337: how the receipt a start creates arrived (`PHONE` for a device session); absent = UPLOAD. */
+  source?: 'UPLOAD' | 'PHONE' | undefined;
 }
 
 /**
@@ -178,7 +180,7 @@ export async function startExpenseReceipt(
   await assertScanRoom(deps, actor);
   const receipt = await createKeyed(
     deps,
-    { organizationId: organization.id, expenseId: expense.id, filename: file.filename, mimeType: file.mimeType, sizeBytes: file.sizeBytes, receivedOn: todayFor(organization, actor.now), uploadedByUserId: actor.userId, requestId: actor.requestId },
+    { organizationId: organization.id, expenseId: expense.id, filename: file.filename, mimeType: file.mimeType, sizeBytes: file.sizeBytes, receivedOn: todayFor(organization, actor.now), uploadedByUserId: actor.userId, requestId: actor.requestId, ...(actor.source ? { source: actor.source } : {}) },
     actor.now,
   );
   return { receipt, upload: await signReceiptUpload(deps, receipt, actor.now) };
@@ -297,6 +299,7 @@ export async function startLibraryReceipt(
       requestId: actor.requestId,
       ...(file.capture ? { captureHint: CAPTURE_HINT[file.capture] } : {}),
       ...(file.batchId ? { uploadBatchId: file.batchId } : {}),
+      ...(actor.source ? { source: actor.source } : {}),
     },
     now,
   );

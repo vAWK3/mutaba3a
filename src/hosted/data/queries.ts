@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, type InfiniteData } from '@tanstack/react-query';
 import { api, type Attachment, type Customer, type Payment, type Project, type Receivable } from '../api/client';
 import { profileKey } from '../session/me';
 import { DEFAULT_RECEIVABLE_STATUS, type DocumentFilters, type PaymentFilters, type ReceivableFilters } from './filters';
@@ -70,10 +70,11 @@ export function useCustomerDirectory(profileId: string) {
 }
 
 /** Every matter of the profile (or of one client), by id. */
-export function useProjectDirectory(profileId: string, customerId?: string) {
+export function useProjectDirectory(profileId: string, customerId?: string, kind?: 'all') {
   return useQuery({
-    queryKey: profileKey(profileId, 'directory', 'projects', customerId ?? 'all'),
-    queryFn: () => everyPage((cursor) => api.projects(profileId, { limit: DIRECTORY_LIMIT, cursor, customerId })),
+    queryKey: profileKey(profileId, 'directory', 'projects', customerId ?? 'all', kind ?? 'matters'),
+    // MUT-1457: with projects_v2 on, `kind: 'all'` brings projects with no customer too (the default is the old matters)
+    queryFn: () => everyPage((cursor) => api.projects(profileId, { limit: DIRECTORY_LIMIT, cursor, customerId, ...(kind ? { kind } : {}) })),
     select: byId<Project>,
     staleTime: STALE_MS,
   });
@@ -83,7 +84,14 @@ export function useProjectDirectory(profileId: string, customerId?: string) {
 /** MUT-56: how often a list looks again while a file is still being checked for malware. */
 export const SCAN_POLL_MS = 10_000;
 
-export function useCursorList<T>(key: readonly unknown[], load: (cursor: string | undefined) => Promise<Page<T>>, pollWhile?: (item: T) => boolean, enabled = true) {
+export function useCursorList<T>(
+  key: readonly unknown[],
+  load: (cursor: string | undefined) => Promise<Page<T>>,
+  pollWhile?: (item: T) => boolean,
+  enabled = true,
+  /** MUT-934: a bounded poll of the caller's own (it replaces `pollWhile`'s fixed one). */
+  refetchInterval?: (query: { state: { data?: InfiniteData<Page<T>> | undefined; status: string } }) => number | false,
+) {
   return useInfiniteQuery({
     queryKey: key,
     enabled,
@@ -92,7 +100,7 @@ export function useCursorList<T>(key: readonly unknown[], load: (cursor: string 
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     select: (data) => data.pages.flatMap((page) => page.items),
     staleTime: STALE_MS,
-    ...(pollWhile ? { refetchInterval: (query: { state: { data?: { pages: Array<{ items: T[] }> } } }) => (query.state.data?.pages.some((page) => page.items.some(pollWhile)) ? SCAN_POLL_MS : false) } : {}),
+    ...(refetchInterval ? { refetchInterval } : pollWhile ? { refetchInterval: (query: { state: { data?: { pages: Array<{ items: T[] }> } } }) => (query.state.data?.pages.some((page) => page.items.some(pollWhile)) ? SCAN_POLL_MS : false) } : {}),
   });
 }
 
@@ -118,6 +126,7 @@ export function usePayments(profileId: string, filters: PaymentFilters) {
       limit: PAGE_LIMIT,
       cursor,
       customerId: filters.customerId,
+      projectId: filters.projectId,
       status: filters.status === 'ALL' ? undefined : filters.status,
       receivedAfter: filters.receivedFrom,
       receivedBefore: filters.receivedTo,

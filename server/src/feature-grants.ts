@@ -28,6 +28,8 @@ export const GRANTABLE_FLAGS = {
   issued_iqr: 'issuedIqr',
   // MUT-2274: ways to pay on the statement link (HOW_TO_PAY). Resolved on the profile's owner (`grantedOnProfile`), as the public page is.
   how_to_pay: 'howToPay',
+  // MUT-2257 (epic MUT-2250): the accountant review desk (REVIEW_DESK), granted with the reviewer role.
+  review_desk: 'reviewDesk',
   // MUT-1515 (epic MUT-1513): budgets (BUDGET).
   budget: 'budget',
 } as const satisfies Partial<Record<Feature, keyof AppEnv['Variables']>>;
@@ -36,8 +38,11 @@ export type GrantableFeature = keyof typeof GRANTABLE_FLAGS;
 
 export const GRANTABLE_FEATURES = Object.keys(GRANTABLE_FLAGS) as GrantableFeature[];
 
-/** The grants that change only what the server does (no client reads them), kept out of /v1/me's features. */
-export const SERVER_ONLY_GRANTS = ['issued_iqr', 'iqr_reader'] as const;
+/**
+ * The grants that change only what the server does (no client reads them), kept out of /v1/me's features. `review_desk`:
+ * the clients read `/v1/me.reviewer` instead (MUT-2258).
+ */
+export const SERVER_ONLY_GRANTS = ['issued_iqr', 'iqr_reader', 'review_desk'] as const;
 
 /** The grants a reader without a request resolves on the profile owner: MUT-2018's iQR reading runs in the read job. */
 export type ProfileGrant = GrantableFeature | 'iqr_reader';

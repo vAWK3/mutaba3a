@@ -29,6 +29,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertPortFree } from './port-check.mjs';
+import { ensureServerDeps } from './server-deps.mjs';
 
 /** QA_SELFSERVICE_API_PORT / QA_SELFSERVICE_OCR_PORT move them off another session's ports (qa.config.mjs reads the same). */
 export const API_PORT = Number(process.env.QA_SELFSERVICE_API_PORT ?? 8791);
@@ -93,6 +94,7 @@ function createDatabase() {
     throw new Error(`The test Postgres container ${PG_CONTAINER} isn't running: start Docker and the container (server/README.md, test:db), then retry.`);
   }
   psql(`CREATE DATABASE ${DB_NAME}`);
+  ensureServerDeps(ROOT); // MUT-498: a fresh worktree has no server/ install and a stale Prisma client
   execFileSync('npx', ['prisma', 'migrate', 'deploy'], { cwd: path.join(ROOT, 'server'), env: { ...process.env, DATABASE_URL }, stdio: 'inherit' });
 }
 

@@ -7,6 +7,7 @@ import { api, type AccountantClientWithStats, type ClientRowWithPlan } from '../
 import { AccountantPlanOffer } from '../../components/AccountantPlanOffer';
 import { Scene } from '../../components/Scene';
 import { trackPortal } from '../../analytics/portalAnalytics';
+import { useDocumentsZipJob } from '../../data/documentsZipJob';
 import { PeriodDownloads } from '../../components/PeriodDownloads';
 import { useBusinessTerms } from '../../i18n/BusinessTerms';
 import { ClientBooksBalance } from './ClientBooksBalance';
@@ -160,6 +161,8 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
   // MUT-1288: the books open on the last ended VAT period until a period is chosen; the rest of the book on this month.
   const periodChosen = Boolean(search.preset || search.from || search.to);
   const period = showLedger && !periodChosen ? ledgerPeriod(vatOffer, current) : periodOf(search, current);
+  // MUT-1173: the Documents zip of a period too large to stream is prepared in the background, per client and period.
+  const documentsJob = useDocumentsZipJob(profileId, { from: period.from, to: period.to }, language, 'client_books');
   const canWriteEntries = useCanWriteEntries(ledgerDoor, writes, showLedger);
   const [drawer, setDrawer] = useState<{ mode: 'create' } | { mode: 'edit'; id: string } | null>(null);
   const closeDrawer = () => {
@@ -307,6 +310,7 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
           {/* AW3/SL3 + Basel 13244: the downloads follow the period only (both sheets whatever the type filter) */}
           <PeriodDownloads
             key={`${period.from}…${period.to}…${vatOffer?.key ?? ''}`}
+            documentsJob={documentsJob}
             mint={(type, asOf) => api.periodDownloadTicket(profileId, { type, from: period.from, to: period.to, lang: language, asOf })}
             vatDetailed={vatOffer ? { label: periodLabel(vatOffer.from, vatOffer.to, language), mint: (asOf) => api.periodDownloadTicket(profileId, { type: 'vat-detailed', from: vatOffer.from, to: vatOffer.to, lang: language, asOf }) } : null}
             onDownloaded={(file) => void trackPortal('period_downloaded', { place: 'client_books', file: file === 'vat-detailed' ? 'vat_detailed' : file, months: file === 'vat-detailed' && vatOffer ? monthsBetween(vatOffer.from, vatOffer.to) : monthsBetween(period.from, period.to) })}

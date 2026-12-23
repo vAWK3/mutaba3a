@@ -70,7 +70,7 @@ describe('STORE_ACCESS', () => {
     const expenseRepos = ['expenses', 'expenseCategories', 'expenseReceipts'];
     // MUT-255: the operator's cross-profile edit-rate figure is an exception, kept to /admin; so are MUT-441's read-job
     // methods, which only /jobs and the operator's grant reach, on the unguarded store.
-    const crossProfile = new Set(['expenseReceipts.editRates', 'expenseReceipts.claimRead', 'expenseReceipts.releaseRead', 'expenseReceipts.releaseMovedRead', 'expenseReceipts.setContentHash', 'expenseReceipts.setThumbnail', 'expenseReceipts.listThumbnailBacklog', 'expenseReceipts.listUnhashed', 'expenseReceipts.getForJob', 'expenseReceipts.existingContentHashes', 'expenseReceipts.setFingerprint', 'expenseReceipts.findApprovedByFingerprint', 'expenseReceipts.finishRead', 'expenseReceipts.listPendingForSweep', 'expenseReceipts.markBacklogPending', 'expenseReceipts.listServerReadToReview', 'expenseReceipts.resetForReread', 'expenseReceipts.getUploadedBy', 'expenseReceipts.listAiBackfillCandidates', 'expenseReceipts.markAiPending', 'expenseReceipts.claimAiRead', 'expenseReceipts.releaseAiRead', 'expenseReceipts.finishAiRead', 'expenseReceipts.listAiPendingForSweep',
+    const crossProfile = new Set(['expenseReceipts.editRates', 'expenseReceipts.unfinishedUploadsBefore', 'expenseReceipts.dropUnfinishedUpload', 'expenseReceipts.claimRead', 'expenseReceipts.releaseRead', 'expenseReceipts.releaseMovedRead', 'expenseReceipts.setContentHash', 'expenseReceipts.setThumbnail', 'expenseReceipts.listThumbnailBacklog', 'expenseReceipts.listUnhashed', 'expenseReceipts.getForJob', 'expenseReceipts.existingContentHashes', 'expenseReceipts.setFingerprint', 'expenseReceipts.findApprovedByFingerprint', 'expenseReceipts.finishRead', 'expenseReceipts.listPendingForSweep', 'expenseReceipts.markBacklogPending', 'expenseReceipts.listServerReadToReview', 'expenseReceipts.resetForReread', 'expenseReceipts.getUploadedBy', 'expenseReceipts.listAiBackfillCandidates', 'expenseReceipts.markAiPending', 'expenseReceipts.claimAiRead', 'expenseReceipts.releaseAiRead', 'expenseReceipts.finishAiRead', 'expenseReceipts.listAiPendingForSweep',
       // MUT-1647: the Home ask's count reads the person's own uploads across their profiles (sessionOnly, the session's own id).
       'expenseReceipts.uploadedSuggestionsSince']);
     const methods = entries.filter(([repo, method]) => expenseRepos.includes(repo) && !crossProfile.has(`${repo}.${method}`));
@@ -228,6 +228,8 @@ describe('STORE_ACCESS', () => {
       // MUT-441: the read job, its sweep and the grant backlog, across every profile.
       'expenseReceipts.claimAiRead',
       'expenseReceipts.claimRead',
+      // MUT-818: the daily prune of uploads that never finished, across every profile (a job).
+      'expenseReceipts.dropUnfinishedUpload',
       // MUT-255: the receipt-scanning success measure, across every profile (counts only).
       'expenseReceipts.editRates',
       // MUT-1073: the email intake's duplicate check and its inbound-email rows run on the unguarded store (jobs, not people).
@@ -256,6 +258,7 @@ describe('STORE_ACCESS', () => {
       'expenseReceipts.setContentHash',
       'expenseReceipts.setFingerprint',
       'expenseReceipts.setThumbnail',
+      'expenseReceipts.unfinishedUploadsBefore',
       // MUT-594/595: a seat's claim and lookup run in Sign in with Malafat, unguarded.
       'externalIdentities.claim',
       'externalIdentities.findBySubject',
@@ -487,6 +490,13 @@ describe('STORE_ACCESS', () => {
       'receiptEmailSenders.findByTokenDigest',
       'receiptEmailSenders.findVerifiedByKey',
       'receiptEmailSenders.verify',
+      // MUT-2257 (ADR-661): filing a review, the reviewer roster and the approved-reviews export (operator console and admin token).
+      'reviewDesk.approvedSince',
+      'reviewDesk.createItem',
+      // MUT-2259: the daily reviewer mail (support sweep) reads the last notice.
+      'reviewDesk.lastNotice',
+      'reviewDesk.listReviewers',
+      'reviewDesk.setReviewer',
       // MUT-56: the malware scan sweep and the operator's rescan run on the unguarded store.
       'scans.applyVerdict',
       'scans.claimNext',

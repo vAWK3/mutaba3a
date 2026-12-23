@@ -322,7 +322,7 @@ describe('PrivacyPolicyPage accountant access and share links (MUT-382)', () => 
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     const sharing = headings.indexOf('Who else handles your data');
     expect(headings.slice(sharing + 1, sharing + 3)).toEqual(['Sharing with your accountant', 'Share links']);
-    expect(document.querySelector('main')?.textContent).toContain('Last updated December 17, 2026');
+    expect(document.querySelector('main')?.textContent).toContain('Last updated December 23, 2026');
   });
 
   it('says what an accountant reads, for how long an invite works, that they change nothing, and who ends it', () => {
@@ -374,7 +374,7 @@ describe('PrivacyPolicyPage accountant access and share links (MUT-382)', () => 
     expect(links).toContain('بعد مرور 30 يومًا على انتهاء الرابط، نحذف سجلات أجهزته');
     expect(sectionOf('من يتعامل مع بياناتك أيضًا')).toContain('رابط مشاركة ورمزه');
     expect(sectionOf('إحصاءات استخدام مجهولة')).toContain('صفحتا روابط المشاركة ودعوات المحاسبين');
-    expect(document.querySelector('main')?.textContent).toContain('آخر تحديث: 17 كانون الأول 2026');
+    expect(document.querySelector('main')?.textContent).toContain('آخر تحديث: 23 كانون الأول 2026');
   });
 });
 
@@ -413,7 +413,10 @@ describe('PrivacyPolicyPage self-service signup (MUT-369)', () => {
     expect(email).toContain('EU (Ireland)');
     expect(email).toContain('in the United States, under its data processing agreement');
     expect(email).toMatch(/never include amounts or your records/);
-    expect(email).toMatch(/don't track whether you open any of them or click their links/);
+    // MUT-2052 (approved by Basel 2026-12-23): promotional links are measured, other mail is not.
+    expect(email).toContain("In our promotional emails, a link to MTB3A tells us which link you opened");
+    expect(email).toContain("We don't track whether you open any email, or which links you click in our other emails.");
+    expect(email).not.toContain("don't track whether you open any of them");
     // MUT-535 (ADR-259): the one mail that carries amounts, named, with how to turn it off.
     expect(email).toMatch(/Once a month, while you pay, try or use the free Starter plan, we email you a summary of the month before/);
     expect(email).toMatch(/turn it off with the link in it or in You › Notifications/);
@@ -433,6 +436,21 @@ describe('PrivacyPolicyPage self-service signup (MUT-369)', () => {
     renderPage('en');
     const usage = sectionOf(/Anonymous usage counts/);
     expect(usage).toMatch(/an income, an expense or a payment received, and when it shows the free trial's reminder to add a card and whether you chose to add one or not/);
+  });
+
+  it('names the weekly guide as the third promotional email, with its record kept 13 months (MUT-2053, approved by Basel 2026-12-23)', () => {
+    renderPage('en');
+    const email = sectionOf(/Emails we send/);
+    expect(email).toContain('That offer, the monthly product-news email and the weekly guide, both described below, are the only promotional emails we send.');
+    expect(email).toContain("at most one email a week about a feature you haven't used yet");
+    expect(email).toContain('stops only the guide. We keep a record of the guides we sent you for 13 months');
+    cleanup();
+    renderPage('ar');
+    const ar = sectionOf('الرسائل التي نرسلها');
+    expect(ar).toContain('ولا نرسل من الرسائل الترويجية إلا هذا العرض ورسالة أخبار المنتج الشهرية والدليل الأسبوعي');
+    expect(ar).toContain('ولا يوقف إيقافها الرسائلَ');
+    expect(ar).toContain('رسالة واحدة في الأسبوع على الأكثر عن ميزة لم تستخدمها بعد');
+    expect(ar).toContain('نحتفظ بذلك 13 شهرًا ونحذفه مع حسابك');
   });
 
   it('says the come-back offer is a promotional email with the sender and an unsubscribe, and no longer a «פרסומת» label (ADR-602, MUT-2050)', () => {
@@ -601,7 +619,7 @@ describe('PrivacyPolicyPage moments and product news (MUT-1234)', () => {
       expect(hostedOf()).toContain('europe-west1 region (Belgium)');
       expect(hostedOf()).not.toContain('me-west1');
       expect(hostedOf()).not.toContain('il-central-1');
-      expect(document.querySelector('main')?.textContent).toContain('Last updated December 17, 2026');
+      expect(document.querySelector('main')?.textContent).toContain('Last updated December 23, 2026');
     });
 
     it('names me-west1, the weekly AWS copy in Tel Aviv and receipt AI by Anthropic (off by default), and never europe-west1, once staged (en)', () => {

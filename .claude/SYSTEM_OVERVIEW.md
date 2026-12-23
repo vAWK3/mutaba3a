@@ -918,6 +918,8 @@ A business profile keeps one current file per standard paper (the pack's kinds: 
 ## MUT-2008 — Repeat a document on a schedule (2026-12-18, ADR-657, epic MUT-2005, dark behind `REPEAT_DOCUMENTS`)
 A schedule keeps a document's lines (from an issued document or a draft) and repeats every 1, 2 or 12 months. It only proposes: each date is a To issue item (`origin: REPEAT`, counted on Home), issued by a person through issue-start and `fromRepeat` (one document per date, recorded in the issue's transaction) or skipped. Nothing is issued, numbered or sent by the schedule. `server/src/issuing/repeat.ts`, `server/src/routes/repeat-schedules.ts`.
 
+## MUT-2257 — Accountant review desk, server data and rules (2026-12-18, ADR-661, epic MUT-2250, dark behind `REVIEW_DESK` or the `review_desk` grant)
+An item is a `support_threads` row of kind `review` (no profile) plus `review_items`; versions freeze once sent (SHA-256 over body + files), decisions and events are append-only (DB triggers), status derives from the latest live decision on the latest sent version. The reviewer (`users.reviewerAt`, granted with the `review_desk` feature) sets his own public name and title (`reviewer_profiles`, consent stamped); an approval snapshots them. Meeting answers are `to_confirm` until he confirms or corrects. A guard refuses e-mails, phones, Israeli IDs, IBANs and card numbers in items. Code: `server/src/reviews/`, `support/kinds/review.ts`, store `reviewDesk`. Routes come with MUT-2258, mail MUT-2259, scripts and bylines MUT-2272.
 ## MUT-1322 — Withholding tax (2026-12-19, ADR-705)
 - A payment may carry what the client withheld at source (`withheldMinor`, `withholdingRateBp`): the whole amount settles the Owed, money in is the rest. A 320/400 keeps it too; its payment lines are the money. PDF prints gross, withheld, collected; the uniform file writes C100 1224 and B100 WHTREC. `GET /v1/summaries/withholding` lists it per client. Portal and phone: Record payment (business profiles) and Reports.
 
@@ -948,3 +950,18 @@ A campaign sender (product news today, the weekly guide with MUT-2053) takes `ma
 
 ## MUT-2053 — The weekly guide mail (2026-12-23, ADR-745, dark behind `WEEKLY_GUIDE_MAIL`)
 `server/src/weekly-guide/`: `catalog.ts` (the order, `WEEKLY_GUIDE_APPROVED`, the guides' words), `audience.ts` (who, and which features are on for them), `pick.ts` (the choice, pure), `week.ts` (the ISO week in Israel), `run.ts` (the run). The Sunday job and the operator's run share it; a dry run says per person which guide or why none. "Already uses it" is `ladderOf().used`. To add a guide: an entry in the order with its `usedWhen`, a count in both stores' `ladderUsage` if the signal is new, then `npx vitest run src/weekly-guide -u`. `GET /v1/me/mail-prefs` answers `weeklyGuide: null` while the mail is off or never goes to the person, and the apps hide the switch.
+
+## MUT-2259 — The reviewer's daily mail (2026-12-23, epic MUT-2250, dark)
+The support sweep mails each reviewer once a morning (08:00–09:00 Jerusalem, not Saturday) when something opened since the last mail, or one reminder after 3 days; accountant-notices category.
+
+## MUT-2272 — Review desk scripts and bylines (2026-12-23, epic MUT-2250)
+Agents file and read review items with `scripts/reviews/*.mjs` over the admin API. A help page names its reviewer only from a review-desk approval pulled into `src/content/help/reviews.json`; from `REVIEW_DECISION_CUTOFF` every new entry must carry one.
+
+## MUT-2270 — Reviews for the reviewer (2026-12-23, epic MUT-2250, layout B, dark)
+`/client-books/reviews`: the accountant's list and item pane, reachable only with `/v1/me.reviewer`.
+
+## MUT-2271 — Operator › Reviews (2026-12-23, epic MUT-2250)
+The operator files items, records meeting answers, sends new versions, closes, and keeps the reviewer roster.
+
+## MUT-1513 — The budget (2026-12-23, ADR-748, ADR-743), dark behind `BUDGET` / `VITE_BUDGET`
+One budget per profile per financial year (`organizations.fiscalYearStartMonth`), Draft then Approved. Lines hold twelve monthly amounts in their own currency; spent and received are counted from the books on each read. Owners and co-owners approve; an accountant with write access and a bookkeeper prepare drafts. Portal: ✦ More › Budget, Expenses › By category, a client's books. Limits are plan data. The year view (MUT-2293), cash flow (MUT-2292), project budgets (MUT-2294), export (MUT-2295) and the phone (MUT-2296) are separate.

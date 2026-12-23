@@ -1,5 +1,7 @@
 # MUT-1513 · Planning family: design brief (approved 2026-12-19)
 
+**Built 2026-12-23:** the month view, building and approving (MUT-1514 to MUT-1520, ADR-748), dark behind `BUDGET`.
+
 Basel approved the design on 2026-12-19 ("A: one place", then "Approve the frames"). The detail lives in `.claude/designs/mut-1513/`:
 
 | File | What |

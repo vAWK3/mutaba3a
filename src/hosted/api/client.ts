@@ -196,8 +196,10 @@ export type ShareLinkReceiptList = Schemas['ShareLinkReceiptList'];
 export type ShareLinkEntriesRequest = Schemas['ShareLinkEntriesRequest'];
 /** MUT-562 (MUT-314's routes): a period download's ticket, minted per file, posted to the stream by a form. */
 export type PeriodDownloadTicket = Schemas['PeriodDownloadTicket'];
-/** The downloads the portal offers; MUT-1170's `documents` zip comes to the portal with MUT-1173. */
-export type PeriodDownloadType = Exclude<PeriodDownloadTicket['type'], 'documents' | 'vat-detailed'>;
+/** The downloads the portal mints: the report and the Documents zip (MUT-1173; the receipts-only zip is no longer offered). */
+export type PeriodDownloadType = Exclude<PeriodDownloadTicket['type'], 'vat-detailed'>;
+/** MUT-1173 (MUT-1640): the Documents zip prepared in the background: `preparing` (with `progress` once a batch is done), `ready` (with a 15-minute link) or `failed`. */
+export type DocumentsZipJob = Schemas['DocumentsZipJob'];
 /** MUT-1323: a profile's downloads: the period's files, and the detailed VAT report (PCN874) of one VAT period (never a link's). */
 export type ProfileDownloadType = PeriodDownloadType | 'vat-detailed';
 /** MUT-1323: the latest ended VAT period whose detailed VAT report may be downloaded (period status, the desk). */
@@ -375,6 +377,12 @@ export type ActivitySummary = Schemas['ActivitySummary'];
 /** MUT-1322 (ADR-705): withholding tax per client over a range. */
 export type WithholdingSummary = Schemas['WithholdingSummary'];
 export type ProjectSummary = Schemas['ProjectSummary'];
+export type ProjectSummaryResponse = Schemas['ProjectSummaryResponse'];
+export type ProjectCurrencyFigures = Schemas['ProjectCurrencyFigures'];
+export type UpdateProjectRequest = Schemas['UpdateProjectRequest'];
+export type ProjectEntriesRequest = Schemas['ProjectEntriesRequest'];
+export type ProjectEntriesAdded = Schemas['ProjectEntriesAdded'];
+export type ProjectEntryChange = Schemas['ProjectEntryChange'];
 export type ItemStatus = Schemas['ItemStatus'];
 export type CustomerSummaryStatus = Schemas['CustomerSummaryStatus'];
 /** MUT-309 (ADR-360): a firm's vendor bills, their payments and what it owes. */
@@ -1683,6 +1691,20 @@ export const api = {
   /** MUT-318: the matter picker's Add «name», on a profile the person owns (session `projects:write`, MUT-65). */
   createProject: (profileId: string, body: CreateProjectRequest, idempotencyKey: string) =>
     request<Project>('POST', '/v1/projects', { profileId, body, idempotencyKey }),
+  /** MUT-1457 (ADR-475): the projects page and the project page. */
+  project: (profileId: string, projectId: string) => request<Project>('GET', `/v1/projects/${encodeURIComponent(projectId)}`, { profileId }),
+  updateProject: (profileId: string, projectId: string, body: UpdateProjectRequest, version: number) =>
+    request<Project>('PATCH', `/v1/projects/${encodeURIComponent(projectId)}`, { profileId, body, ifMatchVersion: String(version) }),
+  archiveProject: (profileId: string, projectId: string) => request<Project>('POST', `/v1/projects/${encodeURIComponent(projectId)}/archive`, { profileId }),
+  unarchiveProject: (profileId: string, projectId: string) => request<Project>('POST', `/v1/projects/${encodeURIComponent(projectId)}/unarchive`, { profileId }),
+  deleteProject: (profileId: string, projectId: string) => request<void>('DELETE', `/v1/projects/${encodeURIComponent(projectId)}`, { profileId }),
+  projectSummary: (profileId: string, projectId: string) =>
+    request<ProjectSummaryResponse>('GET', `/v1/summaries/projects/${encodeURIComponent(projectId)}`, { profileId }),
+  /** Put entries on a project (moves them from another); `moved` is what Undo needs. */
+  addProjectEntries: (profileId: string, projectId: string, body: ProjectEntriesRequest) =>
+    request<ProjectEntriesAdded>('POST', `/v1/projects/${encodeURIComponent(projectId)}/entries`, { profileId, body }),
+  removeProjectEntries: (profileId: string, projectId: string, body: ProjectEntriesRequest) =>
+    request<unknown>('DELETE', `/v1/projects/${encodeURIComponent(projectId)}/entries`, { profileId, body }),
   receivables: (profileId: string, query: Query<'/v1/receivables'> = {}) =>
     request<Get<'/v1/receivables'>>('GET', '/v1/receivables', { profileId, query }),
   receivable: (profileId: string, receivableId: string) =>
@@ -1910,8 +1932,8 @@ export const api = {
   completeLibraryReceipt: (profileId: string, receiptId: string) =>
     request<ExpenseReceipt>('POST', `/v1/receipts/${encodeURIComponent(receiptId)}/complete`, { profileId }),
   /** A4: the best-effort cleanup after a failed PUT or complete, so a PENDING row doesn't hold the pending cap. */
-  deleteLibraryReceipt: (profileId: string, receiptId: string) =>
-    request<void>('DELETE', `/v1/receipts/${encodeURIComponent(receiptId)}`, { profileId }),
+  deleteLibraryReceipt: (profileId: string, receiptId: string, keepalive = false) =>
+    request<void>('DELETE', `/v1/receipts/${encodeURIComponent(receiptId)}`, { profileId, keepalive }),
   /** MUT-389: a To-review receipt onto an expense that already exists (nothing is approved, no field changes). */
   fileReceipt: (profileId: string, receiptId: string, expenseId: string, idempotencyKey: string) =>
     request<Schemas['FileReceiptResponse']>('POST', `/v1/receipts/${encodeURIComponent(receiptId)}/file`, { profileId, body: { expenseId }, idempotencyKey }),
@@ -2342,6 +2364,16 @@ export const api = {
   // POST to the stream is data/periodDownload.ts's.
   periodDownloadTicket: (profileId: string, query: { type: ProfileDownloadType; from: string; to: string; lang?: Language; asOf?: string }) =>
     request<PeriodDownloadTicket>('GET', '/v1/period-downloads/ticket', { profileId, query }),
+  // MUT-1173 (MUT-1640): the Documents zip of a period too large to stream. 404 = none started, or its file is gone: null.
+  startDocumentsJob: (profileId: string, body: { from: string; to: string; lang?: Language }) => request<DocumentsZipJob>('POST', '/v1/period-downloads/documents-job', { profileId, body }),
+  documentsJob: async (profileId: string, query: { from: string; to: string; lang?: Language }, signal?: AbortSignal): Promise<DocumentsZipJob | null> => {
+    try {
+      return await request<DocumentsZipJob>('GET', '/v1/period-downloads/documents-job', { profileId, query, signal });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    }
+  },
   shareLinkDownloadTicket: (body: { viewerToken: string; type: PeriodDownloadType; lang?: Language; asOf?: string }) =>
     request<PeriodDownloadTicket>('POST', '/v1/share-links/download-ticket', { body }),
   // MUT-562 (MUT-565, ADR-251): the Accountant plan's Checkout; `plan` is MUT-565's additive field (not generated here yet).

@@ -1,3 +1,9 @@
+## MUT-1513 (2026-12-23): the budget (server and portal)
+- Pure (`server/src/budgets/__tests__`): financial-year months, amounts and line keys, budget against actual, suggestions.
+- Store contract (`store-contract-budgets.ts`), memory and Postgres. Routes (`routes-budgets.test.ts`): roles, approval, limits, transfers between two profiles, earlier months, history.
+- Portal: `budgetRules.test.ts`, `BudgetPage.test.tsx`; signed out: `src/hosted/local/__tests__/budgets.test.ts`.
+- Release-QA: twelve flows `portal.budget.*`, run against the server's own app in process (`qa/support/budgetServer.ts`).
+
 ## MUT-2054 (2026-12-23): the Weekly guide switch and its mail-off page (epic MUT-2048)
 - `MailPrefsGroup.test.tsx`: nesting, fold with Marketing email, failed save, (i), Product news kept on null. `MailOffPage.test.tsx`: guide only, stop-all, undo, already off, unreachable.
 - Release-QA `portal.mailprefs.weekly-guide-switch`, `portal.mailprefs.weekly-guide-mail-off`: written, not run.
@@ -7252,3 +7258,8 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 ## MUT-2053: the weekly guide mail (2026-12-23)
 - Server: `weekly-guide/__tests__/catalog.test.ts` (the order against the guide files, the pick, the ISO week at Israel's midnight and at the year's end), `__tests__/weekly-guide.test.ts` (which guide over four Sundays, once a week, lost records, features that are off, the consent and switch matrix, every reason to pass someone over, flag and approval, caps, language, ledger and send rows, no address in the logs, tip hold, one-click, Stop all and its undo), contract tests on memory and Postgres (dated opt-out, the people read, the new ladder counts). Terraform: `weekly_guide_mail.tftest.hcl`.
 - Release QA: `portal-selfservice.weekly-guide.job` (written, not run by the builder). The mail that is really sent is recorded with MUT-2055, once the order is approved.
+
+## MUT-1457: Projects on the portal (2026-12-23)
+- Unit: `data/__tests__/projects.test.ts` (picker order and mismatch, submitter sees all, checkProject, figureRows per currency, undoPlan, customerProjectRows), `shell/__tests__/specialItems.test.ts` (Projects row on, Groups off, none for a firm submitter).
+- Portal integration: `pages/views/__tests__/Projects.test.tsx` (list and Archived (n), Bring back, page figures per currency, Log expense first without a customer, Groups addresses open Projects, ✦ row on and off).
+- Release QA: `portal.projects.*` (7 flows, written with the build, not run by the builder); the FakeApi answers the project routes when the world's features name `projects_v2`.
