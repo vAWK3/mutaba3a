@@ -6,7 +6,7 @@ import { useCreateProject } from '../data/projectQueries';
 import { pickerRows } from '../data/projects';
 import { isSubmitter } from '../data/roleAccess';
 import { useProjectsV2 } from '../session/features';
-import { useProfile } from '../session/me';
+import { useOptionalProfile } from '../session/me';
 import { useToast } from './Toast';
 import { addFailureKey, NAME_MAX_LENGTH } from './addPickerErrors';
 import type { Currency, Project } from '../api/client';
@@ -48,7 +48,8 @@ const NEW_OPTION_ID = 'new';
 export function ProjectPicker({ profileId, customerId, value, onChange, placeholder, disabled, id, canCreate = false, currency, onCreatingChange, onUseCustomer }: ProjectPickerProps) {
   const t = useT();
   const v2 = useProjectsV2();
-  const submitter = isSubmitter(useProfile());
+  const openProfile = useOptionalProfile();
+  const submitter = openProfile !== null && isSubmitter(openProfile);
   const toast = useToast();
   const hintId = useId();
   // projects_v2: every project (those with no customer too), narrowed here by pickerRows; before it, the customer's matters

@@ -1251,16 +1251,16 @@
       "moreActions": "פעולות נוספות",
       "noCustomer": "ללא לקוח",
       "income": "הכנסות",
-      "owed": "חוב פתוח",
-      "seeOwed": "הצגת החוב",
+      "owed": "לגבייה",
+      "seeOwed": "הצגת הסכומים לגבייה",
       "expenses": "הוצאות",
       "left": "נשאר",
       "fees": "שכר טרחה",
       "all": "הכול",
       "entries": "רשומות",
       "noEntries": "אין רשומות עדיין",
-      "recordIncome": "תיעוד הכנסה",
-      "logExpense": "תיעוד הוצאה",
+      "recordIncome": "רישום הכנסה",
+      "logExpense": "רישום הוצאה",
       "addEntries": "הוספת רשומות",
       "addTo": "הוספה אל",
       "edit": "עריכה",
@@ -1274,26 +1274,28 @@
       "noEntriesToAdd": "אין מה להוסיף בתאריכים האלה",
       "added": "נוספו {n} · הועברו {m} מ־{project}",
       "addedPlain": {
-        "one": "נוספה {count}",
-        "other": "נוספו {count}"
+        "one": "נוספה רשומה אחת",
+        "two": "נוספו שתי רשומות",
+        "other": "נוספו {count} רשומות"
       },
       "inOther": {
-        "one": "{count} מהן ב־{project}",
-        "other": "{count} מהן ב־{project}"
+        "one": "רשומה אחת ב־{project}",
+        "two": "שתי רשומות ב־{project}",
+        "other": "{count} רשומות ב־{project}"
       },
       "kind": {
         "expense": "הוצאה",
-        "receivable": "חוב פתוח",
+        "receivable": "לגבייה",
         "payment": "התקבל"
       },
       "err": {
         "nameRequired": "יש לתת לפרויקט שם",
         "nameTaken": "כבר יש פרויקט בשם הזה",
-        "endBeforeStart": "הסיום לא יכול להיות לפני ההתחלה",
+        "endBeforeStart": "הסיום לא יכול להקדים את הפתיחה",
         "cap": "המגבלה היא 200 פרויקטים. העבירו אחד לארכיון כדי להוסיף.",
         "generic": "השמירה נכשלה. נסו שוב.",
         "customerRequired": "בחירת לקוח",
-        "hasOutstanding": "עדיין יש חוב פתוח בפרויקט הזה",
+        "hasOutstanding": "עדיין נשאר סכום לגבייה בפרויקט הזה",
         "notEmpty": "בפרויקט הזה יש רשומות. העבירו אותו לארכיון.",
         "archived": "הפרויקט הזה בארכיון",
         "customerMismatch": "חלק מהרשומות שייכות ללקוח אחר"

@@ -1272,7 +1272,7 @@
         "cap": "200 projects is the limit. Archive one to add another.",
         "generic": "Couldn't save. Try again.",
         "customerRequired": "Choose a customer",
-        "hasOutstanding": "Something is still owed on this project",
+        "hasOutstanding": "An amount is still remaining on this project",
         "notEmpty": "This project has entries. Archive it instead.",
         "archived": "This project is archived",
         "customerMismatch": "Some entries belong to another customer"

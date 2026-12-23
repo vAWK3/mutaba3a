@@ -538,8 +538,8 @@ export function parseIncomePage(raw: Raw): IncomePageSearch {
 
 /** Splits a page's search into the list's filters and the drawer state, so the list never sees the latter. */
 export function splitIncomeDrawer<T extends IncomeDrawerSearch>(search: T): { filters: Omit<T, keyof IncomeDrawerSearch>; drawer: IncomeDrawerSearch } {
-  const { newIncome, settle, settleClient, applyPayment, income, payment, writeOff, by, ...filters } = search;
-  return { filters, drawer: compact({ newIncome, settle, settleClient, applyPayment, income, payment, writeOff, by }) };
+  const { newIncome, settle, settleClient, applyPayment, income, payment, writeOff, by, forProject, ...filters } = search;
+  return { filters, drawer: compact({ newIncome, settle, settleClient, applyPayment, income, payment, writeOff, by, forProject }) };
 }
 
 export const DOCUMENT_KINDS = ['INVOICE', 'RECEIPT', 'OTHER'] as const;

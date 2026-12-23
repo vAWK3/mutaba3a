@@ -66,8 +66,8 @@ export function ProjectDrawer({ profileId, project, customerId, initialName, onC
     }
   }
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+  async function submit(event?: FormEvent) {
+    event?.preventDefault();
     const found = checkProject({ name, startOn, endOn });
     const next: Errors = {};
     if (found.name) next.name = e(found.name);

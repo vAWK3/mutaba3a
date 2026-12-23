@@ -1322,13 +1322,13 @@
       "all": "الكل",
       "entries": "القيود",
       "noEntries": "لا قيود بعد",
-      "recordIncome": "سجّل دخلاً",
-      "logExpense": "سجّل مصروفاً",
-      "addEntries": "أضف قيوداً",
-      "addTo": "أضف إلى",
+      "recordIncome": "تسجيل دخل",
+      "logExpense": "تسجيل مصروف",
+      "addEntries": "إضافة قيود",
+      "addTo": "إضافة إلى",
       "edit": "تعديل",
       "delete": "حذف",
-      "remove": "أزل من المشروع",
+      "remove": "إزالة من المشروع",
       "removedToast": "أُزيل من المشروع",
       "seeAll": "عرض الكل",
       "notFound": "هذا المشروع لم يعد متاحاً",
@@ -1337,12 +1337,20 @@
       "noEntriesToAdd": "لا شيء للإضافة في هذه التواريخ",
       "added": "أُضيف {n} · نُقل {m} من {project}",
       "addedPlain": {
-        "one": "أُضيف {count}",
-        "other": "أُضيف {count}"
+        "zero": "لم يُضف شيء",
+        "one": "أُضيف قيد واحد",
+        "two": "أُضيف قيدان",
+        "few": "أُضيفت {count} قيود",
+        "many": "أُضيف {count} قيداً",
+        "other": "أُضيف {count} قيد"
       },
       "inOther": {
-        "one": "{count} منها في {project}",
-        "other": "{count} منها في {project}"
+        "zero": "لا شيء في {project}",
+        "one": "قيد واحد في {project}",
+        "two": "قيدان في {project}",
+        "few": "{count} قيود في {project}",
+        "many": "{count} قيداً في {project}",
+        "other": "{count} قيد في {project}"
       },
       "kind": {
         "expense": "مصروف",
@@ -1354,7 +1362,7 @@
         "nameTaken": "يوجد مشروع بهذا الاسم",
         "endBeforeStart": "لا يمكن أن تسبق النهاية البداية",
         "cap": "الحد ٢٠٠ مشروع. أرشف واحداً لتضيف آخر.",
-        "generic": "تعذّر الحفظ. حاول مرة أخرى.",
+        "generic": "تعذّر الحفظ. حاول مجددًا.",
         "customerRequired": "اختر زبوناً",
         "hasOutstanding": "لا يزال هناك مستحق على هذا المشروع",
         "notEmpty": "لهذا المشروع قيود. أرشفه بدلاً من ذلك.",
