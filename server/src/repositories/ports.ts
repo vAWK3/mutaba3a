@@ -7051,6 +7051,14 @@ export interface NeedsReceiptItem {
 
 // ---- MUT-267: expense groups (ADR-094) --------------------------------------
 
+/** MUT-1456 (ADR-475): which project an expense group became (mut1456_group_project_map). */
+export interface GroupProjectRecord {
+  groupId: string;
+  projectId: string;
+  organizationId: string;
+  migratedAt: Date;
+}
+
 /** A named date range on one profile; membership is computed when read (D4). */
 export interface ExpenseGroupRecord {
   id: string;
@@ -8420,6 +8428,8 @@ export interface ProfileExportRecords {
   expGroups: ExpenseGroupRecord;
   /** Keyed `${groupId}:${expenseId}`. */
   groupMarks: ExpenseGroupOverrideRecord;
+  /** MUT-1456 (format 46): which project each group became; keyed by group id. */
+  groupProjects: GroupProjectRecord;
   /** MUT-254: vendors and their names (both, so a restored store keeps one vendor per name). */
   vendors: VendorRecord;
   vendorNames: VendorNameRecord;

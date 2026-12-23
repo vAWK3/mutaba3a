@@ -142,10 +142,20 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
       enum, `customers.kind` default PERSON, `customers.contactName`, `issuer_details.offerSendAfterIssue` default false) and
       a backfill UPDATE: customers whose tax number starts 51, 52 or 58 become BUSINESS. Nothing to run by hand; merging it
       restarts the main dev server. No flag: the setting is exposed only with `DOCUMENT_SEND`.
-- [ ] **MUT-1456 (API 1.329.0-mut1456, ADR-475), partial and dark: migration `20261208120000_mut1456_project_fields`.**
-      Additive only (project dates and notes, an empty map table, a list index); nothing to run. Keep `PROJECTS_V2`
-      (Terraform `projects_v2`, default false) off: the data migration it needs (nullable customer, groups → projects)
-      is on branch `feature/mut-1456-projects-full`, not released.
+- [ ] **MUT-1456 (API 1.552.0-mut1456, analytics 2.246.0, ADR-475): ⚠️ MIGRATION `20261223060000_mut1456_projects_optional_customer`.**
+      It changes no row: `projects.customerId` and `projects.currency` become nullable, and one partial unique index is
+      added. Keep `projects_v2` (Terraform, default false) off. No env var, nothing to run with this release.
+      **Rolling back the API after it is safe** while `projects_v2` was never on.
+- [ ] **MUT-1456, the day projects go live (with MUT-1457 and MUT-1458 released, not before): expense groups become projects. LIVE DATA.**
+      From `mini-crm/server`, in this order:
+      1. Back up: `gcloud sql backups create --instance=<instance> --project=<project>`.
+      2. `npm run db:run -- npm run projects:migrate-groups -- --dry` prints how many groups and expenses would move and writes
+         nothing. Compare the groups with `SELECT count(*) FROM expense_groups WHERE "deletedAt" IS NULL`.
+      3. Set `projects_v2 = true` in `production.tfvars` and release, the portal built with `VITE_PROJECTS_V2=true`.
+         From here the group routes answer 410.
+      4. At once: `npm run db:run -- npm run projects:migrate-groups`. Until it has run, people see no projects from their
+         groups. Run it again: it must say `0 groups … 0 expenses`.
+      It deletes nothing (the group tables stay until MUT-1460) and touches only expenses that had no project.
 - [x] 2026-11-28: **Stripe › Developers › API keys › the API's restricted live key, in one edit.** Write on Products, Prices,
       Tax Rates, Coupons, Subscription Schedules, Invoices and Invoice items; Write on Subscriptions, Customers (with
       search), Checkout Sessions and Customer portal kept. (MUT-702 B, 703, 734, 532, 531, 764.)

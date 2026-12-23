@@ -10,6 +10,7 @@ import type {
   CustomerRecord,
   ExpenseCategoryRecord,
   ExpenseGroupOverrideRecord,
+  GroupProjectRecord,
   ExpenseGroupRecord,
   ExpenseReceiptRecord,
   ExpenseRecord,
@@ -137,6 +138,7 @@ const CONVERSION = cols<ConversionRecord>()({
   deletedAt: true, version: true, createdAt: true, updatedAt: true,
 });
 const EXPENSE_GROUP = cols<ExpenseGroupRecord>()({ id: true, organizationId: true, name: true, startOn: true, endOn: true, notes: true, createdByUserId: true, deletedAt: true, version: true, createdAt: true, updatedAt: true });
+const GROUP_PROJECT = cols<GroupProjectRecord>()({ groupId: true, projectId: true, organizationId: true, migratedAt: true });
 const GROUP_MARK = cols<ExpenseGroupOverrideRecord>()({ groupId: true, expenseId: true, organizationId: true, mode: true, createdAt: true, updatedAt: true });
 // MUT-254: vendors and every name of theirs (registrationKey is an index column, derived from registrationNo).
 const VENDOR = cols<VendorRecord>()({
@@ -167,7 +169,7 @@ export const EXPORT_COLUMNS: ReadonlyArray<{ model: string; select: Record<strin
   { model: 'RetainerVersion', select: RETAINER_VERSION }, { model: 'Payment', select: PAYMENT }, { model: 'PaymentAllocation', select: ALLOCATION },
   { model: 'ReceivableCredit', select: CREDIT }, { model: 'FeeProposal', select: FEE_PROPOSAL }, { model: 'Expense', select: EXPENSE },
   { model: 'ExpenseCategory', select: EXPENSE_CATEGORY }, { model: 'ExpenseReceipt', select: EXPENSE_RECEIPT }, { model: 'Conversion', select: CONVERSION },
-  { model: 'ExpenseGroup', select: EXPENSE_GROUP }, { model: 'ExpenseGroupOverride', select: GROUP_MARK }, { model: 'InboxEntry', select: INBOX_ENTRY },
+  { model: 'ExpenseGroup', select: EXPENSE_GROUP }, { model: 'ExpenseGroupOverride', select: GROUP_MARK }, { model: 'GroupProjectMap', select: GROUP_PROJECT }, { model: 'InboxEntry', select: INBOX_ENTRY },
   { model: 'Vendor', select: VENDOR }, { model: 'VendorName', select: VENDOR_NAME }, { model: 'PaymentAccount', select: PAYMENT_ACCOUNT },
   { model: 'Cheque', select: CHEQUE },
 ];
@@ -177,7 +179,7 @@ interface IdKeyedDelegate {
   findMany(args: { where: Record<string, unknown>; select: Record<string, true>; orderBy: { id: 'asc' }; take: number }): Promise<Array<{ id: string }>>;
 }
 
-function idKeyed(prisma: PrismaClient): { [F in Exclude<ProfileExportField, 'counters' | 'groupMarks'>]: { delegate: IdKeyedDelegate; select: Record<string, true> } } {
+function idKeyed(prisma: PrismaClient): { [F in Exclude<ProfileExportField, 'counters' | 'groupMarks' | 'groupProjects'>]: { delegate: IdKeyedDelegate; select: Record<string, true> } } {
   const d = (delegate: unknown) => delegate as IdKeyedDelegate;
   return {
     custs: { delegate: d(prisma.customer), select: CUSTOMER },
@@ -239,12 +241,18 @@ export function prismaRecordsExport(client: () => PrismaClient): RecordsExportRe
     return pageOf(rows.map((row): [string, ExpenseGroupOverrideRecord] => [`${row.groupId}:${row.expenseId}`, row as ExpenseGroupOverrideRecord]), limit);
   }
 
+  async function groupProjectPage(organizationId: string, afterKey: string | null, limit: number): Promise<ExportPage<GroupProjectRecord>> {
+    const rows = await client().groupProjectMap.findMany({ where: { organizationId, ...(afterKey ? { groupId: { gt: afterKey } } : {}) }, select: GROUP_PROJECT, orderBy: { groupId: 'asc' }, take: limit + 1 });
+    return pageOf(rows.map((row): [string, GroupProjectRecord] => [row.groupId, row]), limit);
+  }
+
   return {
     snapshot: () => openExportSnapshot(client()),
     profilePage: async <F extends ProfileExportField>(organizationId: string, field: F, afterKey: string | null, limit: number): Promise<ExportPage<ProfileExportRecords[F]>> => {
       if (field === 'counters') return (await counterPage(organizationId, afterKey, limit)) as ExportPage<ProfileExportRecords[F]>;
       if (field === 'groupMarks') return (await groupMarkPage(organizationId, afterKey, limit)) as ExportPage<ProfileExportRecords[F]>;
-      const { delegate, select } = idKeyed(client())[field as Exclude<ProfileExportField, 'counters' | 'groupMarks'>];
+      if (field === 'groupProjects') return (await groupProjectPage(organizationId, afterKey, limit)) as ExportPage<ProfileExportRecords[F]>;
+      const { delegate, select } = idKeyed(client())[field as Exclude<ProfileExportField, 'counters' | 'groupMarks' | 'groupProjects'>];
       const page = await idPage<ProfileExportRecords[F]>(delegate, select, field === 'allocs' ? { organizationId, releasedAt: null } : { organizationId }, afterKey, limit);
       // MUT-1956: `privateSale` is in the file only when true (absent reads false), the same on both stores.
       if (field === 'pays') for (const [, row] of page.entries) if (!(row as { privateSale?: boolean }).privateSale) delete (row as { privateSale?: boolean }).privateSale;

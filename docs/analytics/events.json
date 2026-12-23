@@ -1,5 +1,5 @@
 {
-  "version": "2.245.0",
+  "version": "2.246.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2259,6 +2259,25 @@
     "expense_group_created": {
       "emitters": ["portal"],
       "description": "MUT-1256: an expense group was created. Sent when the server confirms the create."
+    },
+    "project_created": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1456 (epic MUT-1462, ADR-475, contract 2.246.0): a person created a project and the server confirmed it. Never its name, dates or notes.",
+      "properties": {
+        "has_buyer": { "type": "boolean", "description": "Whether the project is for a customer; false = a trip, a batch or another job with none." }
+      }
+    },
+    "project_entry_added": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1456 (contract 2.246.0): entries were put on a project, once per save, when the server confirmed it. Never which project, an amount or a name.",
+      "properties": {
+        "source": { "type": "enum", "values": ["capture", "drawer", "bulk"], "description": "How: capture = the phone's Capture with a project set; drawer = the Project field of a portal drawer; bulk = Add to project over picked entries." },
+        "count": { "type": "integer", "description": "How many entries joined, the ones moved from another project included. 1 for capture and drawer." }
+      }
+    },
+    "project_suggestion_tapped": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-1458 (contract 2.246.0): on Capture, the person took the suggested project, offered when today is inside its dates. Never which one."
     },
     "bill_created": {
       "emitters": ["portal", "ios", "android"],

@@ -17,7 +17,7 @@ import { harness as operatorHarness, json as opJson, operator, post, read as opR
 
 const idem = () => ({ 'idempotency-key': `key-${Math.random().toString(36).slice(2, 12)}-${Date.now()}` });
 
-async function firmWithInbox() {
+async function firmWithInbox(extra: Partial<AppDependencies> = {}) {
   const app: Partial<AppDependencies> = {
     attachments: new MemoryAttachmentStorage(),
     attachmentUrlTtlSeconds: 600,
@@ -27,6 +27,7 @@ async function firmWithInbox() {
     receiptUploadLimiter: new SlidingWindowRateLimiter(1_000),
     planCheckout: true,
     invoiceInbox: { dispatcher: new InlineDispatcher(), forAll: true },
+    ...extra,
   };
   const h = await delegatedHarness({ app });
   const firm = await malafatFirm(h);
@@ -241,6 +242,14 @@ describe('MUT-1899 (ADR-662 d3, d5): the two-way link on a switched profile', ()
     const adopted = await h.app.request('/v1/projects', json({ name: 'M-12 — Retainer 2027', customerId: client.id, currency: 'ILS', externalReference: ref(), linkTo: project.id }, { ...keyOf(firm), ...idem() }));
     expect(adopted.status, await adopted.clone().text()).toBe(200);
     expect((await read(adopted)).id).toBe(project.id);
+  });
+
+  it('a project with no customer is not announced: Malafat has no client to put it under (MUT-1456)', async () => {
+    const { h, firm, as } = await firmWithInbox({ projectsV2: true });
+    await switchOn(h, firm);
+    const made = await h.app.request('/v1/projects', json({ name: 'Office move' }, { ...as, ...idem() }));
+    expect(made.status, await made.clone().text()).toBe(201);
+    expect((await feed(h)).filter((e) => e.type === 'matter.created')).toEqual([]);
   });
 });
 

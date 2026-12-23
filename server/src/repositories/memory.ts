@@ -385,6 +385,7 @@ import type {
   ProjectFilter,
   ProjectListKind,
   ProjectRecord,
+  GroupProjectRecord,
   ProjectRepository,
   UpdateCustomerPatch,
   UpdateProjectPatch,
@@ -514,8 +515,9 @@ import { pickOffice } from '../accountants/office.js';
  * 44 (MUT-1899, ADR-662 d7): `orgs` gained `moneyOwnerMtb3aAt` (null on every profile a device holds).
  * 45 (MUT-2057, ADR-670): `cheques` gained `returnedOn`, `returnReasonCode`, `returnReasonNote`, `bankFeeMinor`,
  *    `bankFeeCurrency` and `feeExpenseId` (null on every cheque a device holds).
+ * 46 (MUT-1456, ADR-475): a new `groupProjects` map, which project each expense group became (empty until projects are on).
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 45;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 46;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
@@ -553,6 +555,8 @@ export interface LocalSnapshotMaps {
   convs: Map<string, ConversionRecord>;
   expGroups: Map<string, ExpenseGroupRecord>;
   groupMarks: Map<string, ExpenseGroupOverrideRecord>;
+  /** MUT-1456 (format 46): which project each group became, keyed by group id. */
+  groupProjects: Map<string, GroupProjectRecord>;
   inbox: Map<string, InboxEntryRecord>;
   vendors: Map<string, VendorRecord>;
   vendorNames: Map<string, VendorNameRecord>;
@@ -716,6 +720,8 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly expGroups = new Map<string, ExpenseGroupRecord>();
   /** Keyed `${groupId}:${expenseId}` — the Postgres primary key. */
   private readonly groupMarks = new Map<string, ExpenseGroupOverrideRecord>();
+  /** MUT-1456 (ADR-475): which project each group became, keyed by group id (local mode's groups step writes it, src/hosted/local/migrations). */
+  private readonly groupProjects = new Map<string, GroupProjectRecord>();
   private readonly inbox = new Map<string, InboxEntryRecord>();
   /** MUT-254: vendors by id, and their names (canonical + aliases) by id; one name key per organization. */
   private readonly vendorMap = new Map<string, VendorRecord>();
@@ -7804,8 +7810,8 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     overridesForExpense: async (organizationId, expenseId) =>
       [...this.groupMarks.values()].filter((m) => m.expenseId === expenseId && m.organizationId === organizationId).map((m) => ({ ...m })),
-    // MUT-1456: a device's groups become projects only with the projects_v2 data step (branch feature/mut-1456-projects-full).
-    projectMap: async () => ({}),
+    projectMap: async (organizationId) =>
+      Object.fromEntries([...this.groupProjects.values()].filter((m) => m.organizationId === organizationId).map((m) => [m.groupId, m.projectId])),
   };
 
   // ---- MUT-161: conversions; MUT-194: versioned update and soft delete ------
@@ -10136,7 +10142,7 @@ export class MemoryLedgerStore implements LedgerStore {
     const maps: Array<Map<string, { organizationId: string }>> = [
       this.keys, this.ints, this.idem, this.custs, this.projs, this.refs, this.rates, this.agrs, this.insts, this.charges, this.recs, this.supps,
       this.versions, this.files, this.pays, this.allocs, this.credits, this.props, this.members, this.exps, this.expCats, this.expReceipts,
-      this.convs, this.expGroups, this.groupMarks, this.vendorMap, this.vendorNames, this.refundMap, this.paymentAccountMap, this.chequeMap,
+      this.convs, this.expGroups, this.groupMarks, this.groupProjects, this.vendorMap, this.vendorNames, this.refundMap, this.paymentAccountMap, this.chequeMap,
       // MUT-308: a firm's bills, their payments and allocations.
       this.billMap, this.billPaymentMap, this.billAllocMap,
       this.contactImportMap,
@@ -10382,7 +10388,7 @@ export class MemoryLedgerStore implements LedgerStore {
     if ([...this.inbox.values()].some((e) => e.userId === userId)) return true;
     if ([...this.userIdem.values()].some((r) => (r as { userId?: string }).userId === userId)) return true;
     if (personalOrganizationId === null) return false;
-    const scoped: Map<string, { organizationId: string }>[] = [this.idem, this.keys, this.ints, this.custs, this.projs, this.refs, this.rates, this.agrs, this.insts, this.charges, this.recs, this.supps, this.versions, this.files, this.pays, this.allocs, this.credits, this.props, this.exps, this.expCats, this.expReceipts, this.convs, this.expGroups, this.groupMarks];
+    const scoped: Map<string, { organizationId: string }>[] = [this.idem, this.keys, this.ints, this.custs, this.projs, this.refs, this.rates, this.agrs, this.insts, this.charges, this.recs, this.supps, this.versions, this.files, this.pays, this.allocs, this.credits, this.props, this.exps, this.expCats, this.expReceipts, this.convs, this.expGroups, this.groupMarks, this.groupProjects];
     return scoped.some((map) => [...map.values()].some((row) => row.organizationId === personalOrganizationId));
   }
 
@@ -10852,7 +10858,7 @@ export class MemoryLedgerStore implements LedgerStore {
     return {
       custs: m.custs, projs: m.projs, refs: m.refs, rates: m.rates, agrs: m.agrs, insts: m.insts, charges: m.charges, recs: m.recs, supps: m.supps, versions: m.versions,
       pays: m.pays, allocs: liveAllocations(m.allocs), credits: m.credits, counters: m.counters, props: m.props, exps: m.exps, expCats: m.expCats, expReceipts: m.expReceipts,
-      convs: m.convs, expGroups: m.expGroups, groupMarks: m.groupMarks, vendors: m.vendors, vendorNames: m.vendorNames, refunds: m.refunds,
+      convs: m.convs, expGroups: m.expGroups, groupMarks: m.groupMarks, groupProjects: m.groupProjects, vendors: m.vendors, vendorNames: m.vendorNames, refunds: m.refunds,
       paymentAccounts: m.paymentAccounts, cheques: m.cheques,
     };
   }
@@ -11202,6 +11208,7 @@ export class MemoryLedgerStore implements LedgerStore {
         convs: this.convs,
         expGroups: this.expGroups,
         groupMarks: this.groupMarks,
+        groupProjects: this.groupProjects,
         inbox: this.inbox,
         vendors: this.vendorMap,
         vendorNames: this.vendorNames,
@@ -11249,6 +11256,7 @@ export class MemoryLedgerStore implements LedgerStore {
     replaceMap(this.convs, maps.convs);
     replaceMap(this.expGroups, maps.expGroups);
     replaceMap(this.groupMarks, maps.groupMarks);
+    replaceMap(this.groupProjects, maps.groupProjects);
     replaceMap(this.inbox, maps.inbox);
     replaceMap(this.vendorMap, maps.vendors);
     replaceMap(this.vendorNames, maps.vendorNames);

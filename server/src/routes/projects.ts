@@ -140,7 +140,8 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
 
       await audit(c, 'project.created', project.id, { customerId: project.customerId, currency: project.currency, ...(v2 ? { hasCustomer: project.customerId !== null } : {}), ...(reference ? { externalReference: reference } : {}) });
       const ref = reference ? await store.externalReferences.findByExternalId(organization.id, reference.provider, 'PROJECT', reference.externalId) : null;
-      if (!reference) await announce(store, organization, 'matter.created', project, now);
+      // Malafat adds a matter under its client: a project with no customer is not one (MUT-1456).
+      if (!reference && project.customerId !== null) await announce(store, organization, 'matter.created', project, now);
       return c.json(serializeProject(project, ref), 201);
     },
   );
@@ -163,8 +164,9 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const page = await store.projects.list(
         organization.id,
         {
-          // MUT-1456: until PROJECTS_V2 the list is every project, as before (all of them have a customer and a currency).
-          kind: c.get('projectsV2') ? q.kind : 'all',
+          // MUT-1456: with PROJECTS_V2 off the list is the matters, as before projects: after a switch back, a project with
+          // no customer never reaches Malafat or a client that reads customerId as always set.
+          kind: c.get('projectsV2') ? q.kind : 'matters',
           ...(q.status ? { status: q.status } : {}),
           ...(q.customerId ? { customerId: q.customerId } : {}),
           ...(q.currency ? { currency: q.currency } : {}),

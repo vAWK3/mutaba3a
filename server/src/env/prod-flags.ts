@@ -190,12 +190,13 @@ export const LOCAL_STAND_INS: StandIn[] = [
   { replaces: 'email_receipts: the inbound mail Worker secret', when: 'email_receipts', env: { INBOUND_HMAC_SECRET: 'local-dev-inbound-hmac-secret-not-a-secret-01' } },
 ];
 
-/** API flag -> the portal build's VITE_ flag that mirrors it for the signed-out portal (deploy.sh passes the same four). */
+/** API flag -> the portal build's VITE_ flag that mirrors it for the signed-out portal (deploy.sh passes them). */
 export const PORTAL_BUILD_FLAGS: Record<string, string> = {
   BUSINESS_DETAILS: 'VITE_BUSINESS_DETAILS',
   CHEQUES: 'VITE_CHEQUES',
   TAX_DETAILS_REQUIRED: 'VITE_TAX_DETAILS_REQUIRED',
   PAYMENT_LINES: 'VITE_PAYMENT_LINES',
+  PROJECTS_V2: 'VITE_PROJECTS_V2',
 };
 
 export const PORTAL_SECTION = '# --- portal build flags';

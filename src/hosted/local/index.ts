@@ -11,6 +11,7 @@ import { LocalLock } from './locks.js';
 import { mintLocalSession, type LocalSession } from './mintLocalSession.js';
 import { LOCAL_FORMAT_VERSION } from './migrations/index.js';
 import { IndexedDbPersistence } from './persistence.js';
+import { projectsSignedOut } from './projectsSwitch.js';
 import { collectRecordsArchive, decodeRecordsArchive, zipRecordsArchive } from './recordsArchive.js';
 import { countRecords } from './recordsFile.js';
 import { applyRestore } from './restore.js';
@@ -62,7 +63,7 @@ async function boot(): Promise<LocalBackend> {
   const fxRates = new CachedFxRates({ source: new PublicFxRateSource(), ttlMs: LOCAL_FX_TTL_MS, now });
   // MUT-1853: tax details required signed out follow VITE_TAX_DETAILS_REQUIRED (set with the server's TAX_DETAILS_REQUIRED).
   // MUT-1578: the business's details signed out follow the build's flag (VITE_BUSINESS_DETAILS, set with the server's BUSINESS_DETAILS).
-  const app = createLocalApp({ store, now, attachments, fxRates, businessDetails: (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_BUSINESS_DETAILS === 'true', cheques: (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_CHEQUES === 'true', paymentLines: (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_PAYMENT_LINES === 'true', taxDetailsRequired: (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_TAX_DETAILS_REQUIRED === 'true' });
+  const app = createLocalApp({ store, now, attachments, fxRates, businessDetails: (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_BUSINESS_DETAILS === 'true', cheques: (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_CHEQUES === 'true', paymentLines: (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_PAYMENT_LINES === 'true', taxDetailsRequired: (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_TAX_DETAILS_REQUIRED === 'true', projectsV2: projectsSignedOut() });
   const transport = createLocalTransport({ app, store, persistence, lock, now, removals: attachments });
   let persistRequested = false;
 
