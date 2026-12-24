@@ -965,3 +965,7 @@ The operator files items, records meeting answers, sends new versions, closes, a
 
 ## MUT-1513 — The budget (2026-12-23, ADR-748, ADR-743), behind `BUDGET` / `VITE_BUDGET`, on from the next release
 One budget per profile per financial year (`organizations.fiscalYearStartMonth`), Draft then Approved. Lines hold twelve monthly amounts in their own currency; spent and received are counted from the books on each read. Owners and co-owners approve; an accountant with write access and a bookkeeper prepare drafts. Portal: ✦ More › Budget, Expenses › By category, a client's books. Limits are plan data. The year view (MUT-2293), cash flow (MUT-2292), project budgets (MUT-2294), export (MUT-2295) and the phone (MUT-2296) are separate.
+
+## You and savings goals (epics MUT-2445, MUT-2446, ADR-750), dark
+
+`PERSONAL_YOU`: `/v1/me` names the built-in Personal profile as You (`you.profileId`) and no new accountant can be given access to it. `SAVINGS_GOALS`: a person's goals and the money set aside, `/v1/savings-goals`, on their own You and visible to them alone (404 to everyone else). The maths is `server/src/savings-goals/plan.ts`; saved is the opening amount plus the entries. Setting money aside is never spending or income. No screens yet (MUT-2457, MUT-2458, MUT-2461).

@@ -1,3 +1,6 @@
+import { savingsGoalRoutes } from './savings-goals.js';
+/** The goals' routes name no profile, so the signed-out app lists them beside the other person-level ones. */
+export { SAVINGS_GOAL_ENDPOINTS } from '../savings-goals/access.js';
 import { budgetRoutes, type BudgetRouteDeps } from './budgets.js';
 import type { SealedIdVault } from '../pii/sealed-id.js';
 import type { ServerEvents } from '../analytics/server-events.js';
@@ -148,6 +151,8 @@ export const PORTAL_ROUTES: ReadonlyArray<(deps: PortalRouteDependencies) => Ope
   (deps) => fxRateRoutes(deps.fxRates),
   // MUT-1515 (epic MUT-1513, ADR-743): budgets, behind BUDGET.
   (deps) => budgetRoutes(deps.store, { fxRates: deps.fxRates, budgetReady: deps.budgetReady, officeName: deps.budgetOfficeName }),
+  // MUT-2456 (epic MUT-2446, ADR-750): a person's goals, behind SAVINGS_GOALS.
+  (deps) => savingsGoalRoutes(deps.store, { fxRates: deps.fxRates }),
   (deps) => profileRoutes(deps.store),
   // MUT-596: who is on the profile, read-only (a Malafat firm's seats).
   (deps) => memberRoutes(deps.store),

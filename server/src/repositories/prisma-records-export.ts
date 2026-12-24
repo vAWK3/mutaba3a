@@ -1,5 +1,6 @@
-import type { Prisma, PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient, SavingsGoal, SavingsGoalEntry } from '@prisma/client';
 import { amountsIn } from './prisma-budgets.js';
+import { toSavingsGoal, toSavingsGoalEntry } from './prisma-savings-goals.js';
 import { RECEIVABLE_NUMBER_PREFIX, receivableCounterKey } from '../payments/numbering.js';
 import type {
   AgreementRecord,
@@ -169,6 +170,14 @@ const BUDGET_LINE = cols<BudgetLineRecord>()({
   createdByUserId: true, createdByOffice: true, changedByUserId: true, changedByOffice: true, changedAt: true, endedFrom: true, version: true, createdAt: true, updatedAt: true, deletedAt: true,
 });
 const BUDGET_LINE_CHANGE = cols<BudgetLineChangeRecord>()({ id: true, lineId: true, organizationId: true, userId: true, byOffice: true, before: true, after: true, at: true });
+// MUT-2456 (ADR-750): the rows as stored; `toSavingsGoal` and `toSavingsGoalEntry` make the records of them.
+const SAVINGS_GOAL: Record<keyof SavingsGoal, true> = {
+  id: true, organizationId: true, name: true, kind: true, currency: true, targetMinor: true, openingMinor: true, targetDate: true, monthlyMinor: true, planFrom: true, status: true, position: true,
+  boughtExpenseId: true, boughtRate: true, boughtRateDate: true, closedAt: true, version: true, createdAt: true, updatedAt: true,
+};
+const SAVINGS_GOAL_ENTRY: Record<keyof SavingsGoalEntry, true> = {
+  id: true, goalId: true, organizationId: true, kind: true, amountMinor: true, occurredOn: true, originalCurrency: true, originalMinor: true, rate: true, rateDate: true, createdAt: true,
+};
 const VENDOR_NAME = cols<VendorNameRecord>()({ id: true, organizationId: true, vendorId: true, name: true, nameKey: true, createdAt: true });
 const INBOX_ENTRY = cols<InboxEntryRecord>()({ id: true, userId: true, kind: true, amountMinor: true, currency: true, occurredOn: true, note: true, captureSource: true, version: true, createdAt: true, updatedAt: true });
 
@@ -184,6 +193,7 @@ export const EXPORT_COLUMNS: ReadonlyArray<{ model: string; select: Record<strin
   { model: 'Vendor', select: VENDOR }, { model: 'VendorName', select: VENDOR_NAME }, { model: 'PaymentAccount', select: PAYMENT_ACCOUNT },
   { model: 'Cheque', select: CHEQUE },
   { model: 'Budget', select: BUDGET }, { model: 'BudgetLine', select: BUDGET_LINE }, { model: 'BudgetLineChange', select: BUDGET_LINE_CHANGE },
+  { model: 'SavingsGoal', select: SAVINGS_GOAL }, { model: 'SavingsGoalEntry', select: SAVINGS_GOAL_ENTRY },
 ];
 
 /** The rows one Prisma delegate returns for `findMany`: what every id-keyed export read needs from it. */
@@ -221,6 +231,8 @@ function idKeyed(prisma: PrismaClient): { [F in Exclude<ProfileExportField, 'cou
     budgets: { delegate: d(prisma.budget), select: BUDGET },
     budgetLines: { delegate: d(prisma.budgetLine), select: BUDGET_LINE },
     budgetLineChanges: { delegate: d(prisma.budgetLineChange), select: BUDGET_LINE_CHANGE },
+    savingsGoals: { delegate: d(prisma.savingsGoal), select: SAVINGS_GOAL },
+    savingsGoalEntries: { delegate: d(prisma.savingsGoalEntry), select: SAVINGS_GOAL_ENTRY },
   };
 }
 
@@ -282,6 +294,9 @@ export function prismaRecordsExport(client: () => PrismaClient): RecordsExportRe
       if (field === 'budgetLines' || field === 'budgetLineChanges') {
         for (const [, row] of page.entries) for (const key of ['amounts', 'before', 'after'] as const) if (key in (row as object)) (row as Record<string, unknown>)[key] = amountsIn((row as Record<string, Prisma.JsonValue>)[key]!);
       }
+      // MUT-2456: a rate is flat columns in Postgres and one value in a record.
+      if (field === 'savingsGoals') return { ...page, entries: (page.entries as unknown as Array<[string, SavingsGoal]>).map(([id, row]) => [id, toSavingsGoal(row)]) } as unknown as ExportPage<ProfileExportRecords[F]>;
+      if (field === 'savingsGoalEntries') return { ...page, entries: (page.entries as unknown as Array<[string, SavingsGoalEntry]>).map(([id, row]) => [id, toSavingsGoalEntry(row)]) } as unknown as ExportPage<ProfileExportRecords[F]>;
       return page;
     },
     inboxPage: (userId, afterKey, limit) => idPage(client().inboxEntry as unknown as IdKeyedDelegate, INBOX_ENTRY, { userId }, afterKey, limit),

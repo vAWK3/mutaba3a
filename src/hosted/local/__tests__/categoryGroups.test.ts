@@ -46,7 +46,7 @@ describe('MUT-2136 signed out (local mode)', () => {
     const current = store.snapshot();
     const older = new Map([...current.maps.expCats].map(([id, c]) => [id, Object.fromEntries(Object.entries(c).filter(([field]) => field !== 'groupKey'))]));
     const migrated = migrate({ formatVersion: 42, maps: { ...current.maps, expCats: older } as unknown as typeof current.maps });
-    expect(migrated.formatVersion).toBe(47);
+    expect(migrated.formatVersion).toBe(48);
     expect([...migrated.maps.expCats.values()].every((c) => c.groupKey === null)).toBe(true);
   });
 

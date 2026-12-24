@@ -973,6 +973,12 @@ variable "personal_you" {
   default     = false
 }
 
+variable "savings_goals" {
+  description = "MUT-2456 (epic MUT-2446, ADR-750): sets SAVINGS_GOALS=true: `savings_goals` in /v1/me and /v1/savings-goals, a person's goals on their own You. Needs migration mut2456. false (default) = the routes answer 404. The signed-out portal follows this line (deploy.sh). Turn on only after the legal check and the privacy policy that names goals (MUT-2460), with the phone build that has MUT-2457 and MUT-2458."
+  type        = bool
+  default     = false
+}
+
 variable "how_to_pay" {
   description = "MUT-2274 (epic MUT-2005): sets HOW_TO_PAY=true: ways to pay for everyone (`how_to_pay` in /v1/me, /v1/pay-methods, a customer's choice, `pay` on the public statement page and its beacon). false (default) = only profiles whose owner holds the operator's `how_to_pay` grant."
   type        = bool

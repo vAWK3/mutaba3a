@@ -862,5 +862,6 @@ describe('tfvars_true: a portal build switch read from the tfvars the release ap
 
   it('is what deploy.sh builds the signed-out portal with', () => {
     expect(readFileSync(DEPLOY, 'utf8')).toContain('VITE_BUDGET="${VITE_BUDGET:-$(tfvars_true "${TF_DIR}/${TFVARS_FILE}" budget)}"');
+    expect(readFileSync(DEPLOY, 'utf8')).toContain('VITE_SAVINGS_GOALS="${VITE_SAVINGS_GOALS:-$(tfvars_true "${TF_DIR}/${TFVARS_FILE}" savings_goals)}"');
   });
 });

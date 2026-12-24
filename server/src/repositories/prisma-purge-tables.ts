@@ -188,6 +188,9 @@ export const PURGE_PROFILE_TABLES = [
   'budget_line_changes',
   'budget_lines',
   'budgets',
+  // MUT-2456: goals and the money set aside (also ON DELETE CASCADE).
+  'savings_goal_entries',
+  'savings_goals',
   // MUT-1072: receipts-by-email senders pointing to the deleted profile, whoever's (also ON DELETE CASCADE).
   'receipt_email_senders',
   // MUT-1073: forwarded emails (after expense_receipts, which point at them; also ON DELETE CASCADE; their .eml files

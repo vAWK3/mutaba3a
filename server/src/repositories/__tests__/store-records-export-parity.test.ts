@@ -18,7 +18,7 @@ const url = process.env.MUTABA3A_TEST_DATABASE_URL;
 const AT = new Date('2026-10-01T08:00:00.000Z');
 const LATER = new Date('2026-10-05T08:00:00.000Z');
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
-const FIELDS: readonly ProfileExportField[] = ['custs', 'projs', 'refs', 'rates', 'agrs', 'insts', 'charges', 'recs', 'supps', 'versions', 'pays', 'allocs', 'credits', 'counters', 'props', 'exps', 'expCats', 'expReceipts', 'convs', 'expGroups', 'groupMarks', 'groupProjects', 'budgets', 'budgetLines', 'budgetLineChanges', 'budgetSettings', 'vendors', 'vendorNames', 'paymentAccounts'];
+const FIELDS: readonly ProfileExportField[] = ['custs', 'projs', 'refs', 'rates', 'agrs', 'insts', 'charges', 'recs', 'supps', 'versions', 'pays', 'allocs', 'credits', 'counters', 'props', 'exps', 'expCats', 'expReceipts', 'convs', 'expGroups', 'groupMarks', 'groupProjects', 'budgets', 'budgetLines', 'budgetLineChanges', 'budgetSettings', 'vendors', 'vendorNames', 'paymentAccounts', 'savingsGoals', 'savingsGoalEntries'];
 
 async function seed(store: LedgerStore) {
   const tag = randomUUID().slice(0, 8);
@@ -84,6 +84,14 @@ async function seed(store: LedgerStore) {
   await store.budgets.setStatus(org, budgeted.budget.id, 1, 'APPROVED', user.id, LATER);
   await store.budgets.removeLines(org, [incomeLine!.id], '2026-11', budgetActor, LATER);
   await store.budgets.removeLines(org, [usdLine!.id], null, budgetActor, LATER);
+  // goals (MUT-2456, format 48): one saving, with an amount typed in dollars, and one bought in dollars
+  const goal = { name: 'Istanbul', kind: 'TRIP' as const, currency: 'ILS', targetMinor: 700_000n, openingMinor: 340_000n, targetDate: '2027-08-15', monthlyMinor: null, planFrom: '2026-10' };
+  const rate = { rate: '0.27000000', rateSource: 'ECB' as const, rateDate: '2026-10-01' };
+  const saving = await store.savingsGoals.create(org, goal, AT);
+  await store.savingsGoals.addEntry(org, saving.id, { kind: 'MONTH', amountMinor: 45_000n, occurredOn: '2026-10-02', original: null }, AT);
+  await store.savingsGoals.addEntry(org, saving.id, { kind: 'ADD', amountMinor: 37_037n, occurredOn: '2026-10-03', original: { currency: 'USD', amountMinor: 10_000n, ...rate } }, LATER);
+  const boughtGoal = await store.savingsGoals.create(org, { ...goal, targetDate: null, monthlyMinor: 5_000n }, LATER);
+  await store.savingsGoals.buy(org, boughtGoal.id, 1, { expenseId: expenses[0]!.id, rate }, LATER);
   const receipt = await store.expenseReceipts.create({ organizationId: org, expenseId: expenses[0]!.id, filename: 'taxi.pdf', mimeType: 'application/pdf', sizeBytes: 512, receivedOn: '2026-10-11', uploadedByUserId: user.id, requestId: null }, AT);
   await store.expenseReceipts.setKey(org, receipt.id, `org/${org}/expense-receipts/${receipt.id}`);
   await store.expenseReceipts.complete(org, receipt.id, AT);

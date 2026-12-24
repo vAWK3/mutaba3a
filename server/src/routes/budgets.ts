@@ -15,7 +15,8 @@ import { ApiError } from '../errors.js';
 import { displayCategoryNames, presetKeyForName } from '../expenses/presets.js';
 import { seedCategoriesIfEmpty } from '../expenses/seed.js';
 import { requireFeature } from '../feature-grants.js';
-import { convertToBase, crossRates, type CachedFxRates, type FxRate } from '../fx-rates.js';
+import { convertToBase, type CachedFxRates, type FxRate } from '../fx-rates.js';
+import { readRates } from '../fx-reading.js';
 import { idempotent } from '../idempotency.js';
 import { ifMatch } from '../if-match.js';
 import { formatMoney, MoneyParseError, parseMoney, type Currency } from '../money.js';
@@ -119,7 +120,7 @@ const PatchLineSchema = z
 const LimitSchema = z.object({ used: z.number().int(), cap: z.number().int().nullable() });
 const BudgetWithLinesSchema = z.object({ budget: BudgetSchema, lines: z.array(BudgetLineSchema), lineLimit: LimitSchema }).openapi('BudgetWithLines');
 const RateSchema = z.object({ currency: CurrencySchema, rate: z.number().openapi({ description: 'Units of the currency per 1 of the base currency.' }) });
-const RatesSchema = z.object({ date: IsoDateSchema, source: z.literal('ECB'), stale: z.boolean(), rates: z.array(RateSchema) }).openapi('BudgetRates');
+export const BudgetRatesSchema = z.object({ date: IsoDateSchema, source: z.literal('ECB'), stale: z.boolean(), rates: z.array(RateSchema) }).openapi('BudgetRates');
 const TotalsShape = { incomeBudgeted: AmountSchema, incomeActual: AmountSchema, expenseBudgeted: AmountSchema, expenseActual: AmountSchema, expenseRemaining: AmountSchema, leftOver: AmountSchema.openapi({ description: 'Income budgeted minus expenses budgeted.' }) };
 
 const MonthSchema = z
@@ -139,7 +140,7 @@ const MonthSchema = z
     notBudgeted: z.array(z.object({ direction: z.enum(['IN', 'OUT']), currency: CurrencySchema, categoryId: z.string().uuid().nullable(), customerId: z.string().uuid().nullable(), total: AmountSchema, count: z.number().int() })),
     totals: z.array(z.object({ currency: CurrencySchema, ...TotalsShape })),
     base: z.object({ currency: CurrencySchema, ...TotalsShape }).nullable().openapi({ description: 'Every currency in the profile’s own, at `rates`. Null when a rate is missing.' }),
-    rates: RatesSchema.nullable().openapi({ description: 'The rates behind `base`; null when everything is already in one currency, or no rate could be read.' }),
+    rates: BudgetRatesSchema.nullable().openapi({ description: 'The rates behind `base`; null when everything is already in one currency, or no rate could be read.' }),
   })
   .openapi('BudgetMonth');
 
@@ -721,7 +722,7 @@ export function budgetRoutes(store: LedgerStore, deps: BudgetRouteDeps): OpenAPI
       const [lines, money] = await Promise.all([store.budgets.linesOf(budget), readMoney(store, organization.id, from, to)]);
       const view = monthVsActual({ lines, month, months, ...money });
       const base = organization.defaultCurrency as Currency;
-      const reading = view.totals.some((t) => t.currency !== base) ? await ratesFor(base, c.get('reportError')) : null;
+      const reading = view.totals.some((t) => t.currency !== base) ? await readRates(deps.fxRates, base, c.get('reportError')) : null;
       return c.json({
         month,
         started: month <= currentMonth(c),
@@ -740,18 +741,6 @@ export function budgetRoutes(store: LedgerStore, deps: BudgetRouteDeps): OpenAPI
       }, 200);
     },
   );
-
-  /** As the verdict (summaries.ts, X3): the rates when they can be read, else null, never an error for the whole month. */
-  async function ratesFor(base: Currency, reportError: (err: unknown) => void): Promise<{ rates: FxRate[]; date: string; stale: boolean } | null> {
-    if (!deps.fxRates) return null;
-    try {
-      const reading = await deps.fxRates.get();
-      return { rates: crossRates(reading.snapshot, base), date: reading.snapshot.rateDate, stale: reading.source === 'stale' };
-    } catch (err) {
-      if (!(err instanceof ApiError && err.code === 'FX_RATES_UNAVAILABLE')) reportError(err);
-      return null;
-    }
-  }
 
   return app;
 }

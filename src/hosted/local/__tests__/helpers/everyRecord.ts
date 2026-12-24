@@ -227,6 +227,16 @@ export async function storeWithEveryRecord(): Promise<MemoryLedgerStore> {
   const next = await store.budgets.create({ organizationId: org, fiscalYear: 2027, startMonth: 4, preparedByUserId: null, actor, cap: null, lines: [] }, AT);
   if (next.kind !== 'created') throw new Error('the fixture draft was not created');
 
+  // savingsGoals, savingsGoalEntries (MUT-2456, format 48): a goal by a date with an amount typed in dollars, and one by a
+  // monthly amount that bought the expense, at a rate.
+  const goal = { name: 'Istanbul', kind: 'TRIP' as const, currency: 'ILS', targetMinor: 700_000n, openingMinor: 340_000n, targetDate: '2027-08-15', monthlyMinor: null, planFrom: '2026-10' };
+  const goalRate = { rate: '0.27000000', rateSource: 'ECB' as const, rateDate: '2026-10-01' };
+  const saving = await store.savingsGoals.create(org, goal, AT);
+  await store.savingsGoals.addEntry(org, saving.id, { kind: 'MONTH', amountMinor: 45_000n, occurredOn: '2026-10-02', original: null }, AT);
+  await store.savingsGoals.addEntry(org, saving.id, { kind: 'ADD', amountMinor: 37_037n, occurredOn: '2026-10-03', original: { currency: 'USD', amountMinor: 10_000n, ...goalRate } }, LATER);
+  const boughtGoal = await store.savingsGoals.create(org, { ...goal, targetDate: null, monthlyMinor: 5_000n }, LATER);
+  await store.savingsGoals.buy(org, boughtGoal.id, 1, { expenseId: expense.id, rate: goalRate }, LATER);
+
   // convs: a conversion
   await store.conversions.create({ organizationId: org, occurredOn: '2026-10-03', amountMinor: 10_000n, currency: 'USD', toAmountMinor: 36_500n, toCurrency: 'ILS', notes: null, createdByUserId: user.id }, AT);
 

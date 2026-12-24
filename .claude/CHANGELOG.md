@@ -1,3 +1,14 @@
+## 2026-12-24 - Server and local store (MUT-2456, epic MUT-2446, ADR-750): goals and the money set aside, dark
+- Why: nothing could hold a goal or money set aside.
+- Added: `/v1/savings-goals` (list, set, read, change, delete; `/entries` add and undo; `/bought` and its undo), behind `SAVINGS_GOALS` (Terraform `savings_goals`, off by default; `VITE_SAVINGS_GOALS` signed out). API 1.565.0-mut2456, `savings_goals` in `/v1/me`. ⚠️ Migration `20261224120000_mut2456_savings_goals`: two new tables.
+- Rules in one pure module, `server/src/savings-goals/plan.ts`: monthly amount, finish, expected by now, behind, what remains of the month, and the split across goals. Saved is always the opening amount plus the entries.
+- Goals are the person's alone: the routes act on the caller's own You, and answer 404 to a co-owner, staff, an accountant, an API key, an agent or a delegated token.
+- Set-aside money writes no expense and no income. A purchase stays in the expense totals; what its goal covered is not taken from what remains again.
+- In the records export (format 48) and erased with the account. The signed-out portal keeps goals on the device.
+- `ratesFor` moved from routes/budgets.ts to fx-reading.ts, unchanged, so both read rates the same way.
+- Files: server/src/savings-goals/**, server/src/routes/{savings-goals,portal-routes,budgets,me}.ts, server/src/fx-reading.ts, server/src/repositories/{ports,memory,memory-savings-goals,prisma,prisma-savings-goals,prisma-records-export,prisma-purge-tables}.ts, server/src/records-file/codec.ts, server/src/auth/{middleware,store-guard}.ts, server/src/billing/gate.ts, server/src/{app,app-shell,config,index}.ts, server/src/env/prod-flags.ts, server/prisma/**, server/infrastructure/terraform/**, server/scripts/deploy.sh, src/hosted/local/{createLocalApp,index,migrations/index}.ts.
+- Tests: savings-goals/plan, the store contract on memory and Postgres (account deletion included), routes-savings-goals, tenant isolation, export parity, local savingsGoals.
+
 ## 2026-12-24 - Server (MUT-2449, epic MUT-2445, ADR-750): You in the API, dark
 - Why: `/v1/me` lists the built-in Personal profile like a business, so no client can tell the person from a profile.
 - Added: `PERSONAL_YOU` (Terraform `personal_you`, off by default): `/v1/me` names `personal_you` in features and `you: { profileId }`, the profile with `personalOwnerUserId`. A profile someone typed PERSONAL is not You. API 1.564.0-mut2449, additive.

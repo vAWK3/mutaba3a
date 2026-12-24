@@ -297,6 +297,8 @@ model Organization {
   budgetLines           BudgetLine[]        @relation("budgetLineProfile")
   budgetTransfersIn     BudgetLine[]        @relation("budgetLineTransfer")
   budgetLineChanges     BudgetLineChange[]
+  savingsGoals          SavingsGoal[]
+  savingsGoalEntries    SavingsGoalEntry[]
   expenseReceipts       ExpenseReceipt[]
   conversions           Conversion[]
   /// MUT-267: expense groups (trips) and their keep/leave-out marks.
@@ -2211,6 +2213,9 @@ model Expense {
   payslips                   Payslip[]
 
   /// The ledger and the summary: newest first by date within an organization.
+  /// MUT-2456: the goal it bought.
+  savingsGoal            SavingsGoal?
+
   @@index([organizationId, occurredOn(sort: Desc), id(sort: Desc)])
   /// A client's and a matter's expenses.
   @@index([organizationId, customerId, occurredOn])
@@ -7482,6 +7487,67 @@ model MailClick {
 
   @@id([sendId, linkId])
   @@map("mail_clicks")
+}
+
+/// MUT-2456 (epic MUT-2446, ADR-750): one thing a person saves for, on their You profile. What is saved is openingMinor plus the entries.
+model SavingsGoal {
+  id              String             @id @default(uuid()) @db.Uuid
+  organizationId  String             @db.Uuid
+  organization    Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name            String             @db.VarChar(80)
+  /// SAVINGS_GOAL_KINDS.
+  kind            String             @db.VarChar(16)
+  currency        String             @db.VarChar(3)
+  targetMinor     BigInt
+  /// Saved before the goal was made.
+  openingMinor    BigInt
+  /// At most one of targetDate (YYYY-MM-DD) and monthlyMinor; the other is computed.
+  targetDate      String?            @db.VarChar(10)
+  monthlyMinor    BigInt?
+  /// YYYY-MM, the month the current plan was made in.
+  planFrom        String             @db.VarChar(7)
+  /// ACTIVE, PAUSED or CLOSED; "reached" is what the entries say.
+  status          String             @db.VarChar(8)
+  /// Among the goals not closed, 0 = the main goal.
+  position        Int
+  boughtExpenseId String?            @unique @db.Uuid
+  boughtExpense   Expense?           @relation(fields: [boughtExpenseId], references: [id], onDelete: SetNull)
+  /// Units of the expense's currency per 1 of the goal's (ECB); null when they are the same.
+  boughtRate      Decimal?           @db.Decimal(18, 8)
+  boughtRateDate  String?            @db.VarChar(10)
+  closedAt        DateTime?
+  version         Int                @default(1)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  entries         SavingsGoalEntry[]
+
+  @@index([organizationId])
+  @@map("savings_goals")
+}
+
+/// MUT-2456: money set aside for a goal, or taken back (negative). Never spending or income. Undoing one deletes it.
+model SavingsGoalEntry {
+  id               String       @id @default(uuid()) @db.Uuid
+  goalId           String       @db.Uuid
+  goal             SavingsGoal  @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  organizationId   String       @db.Uuid
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// GOAL_ENTRY_KINDS.
+  kind             String       @db.VarChar(8)
+  /// In the goal's currency.
+  amountMinor      BigInt
+  /// YYYY-MM-DD.
+  occurredOn       String       @db.VarChar(10)
+  /// All four or none: what was typed in another currency, and units of it per 1 of the goal's (ECB).
+  originalCurrency String?      @db.VarChar(3)
+  originalMinor    BigInt?
+  rate             Decimal?     @db.Decimal(18, 8)
+  rateDate         String?      @db.VarChar(10)
+  createdAt        DateTime     @default(now())
+
+  @@index([organizationId, occurredOn(sort: Desc)])
+  @@index([goalId])
+  @@map("savings_goal_entries")
 }
 
 /// MUT-1515 (epic MUT-1513, ADR-743): one budget per profile and financial year.

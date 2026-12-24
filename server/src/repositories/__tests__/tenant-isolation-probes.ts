@@ -280,6 +280,18 @@ write('budgets.removeLines', ({ s, org, user, w }) => s.budgets.removeLines(org,
 write('budgets.restoreLines', ({ s, org, w }) => s.budgets.restoreLines(org, [w.lines[1]!.id], null, at(20)));
 read('budgets.changesOf', ({ s, org, w }) => s.budgets.changesOf(org, w.lines[0]!.id));
 
+// Savings goals
+read('savingsGoals.list', ({ s, org }) => s.savingsGoals.list(org));
+read('savingsGoals.getById', ({ s, org, w }) => s.savingsGoals.getById(org, w.goal.id));
+read('savingsGoals.entriesOf', ({ s, org }) => s.savingsGoals.entriesOf(org));
+write('savingsGoals.create', ({ s, org }) => s.savingsGoals.create(org, { name: 'New', kind: 'CAR', currency: 'ILS', targetMinor: 1n, openingMinor: 0n, targetDate: null, monthlyMinor: null, planFrom: '2026-12' }, at(20)));
+write('savingsGoals.update', ({ s, org, w }) => s.savingsGoals.update(org, w.goal.id, w.goal.version, { name: 'Changed' }, at(20)));
+write('savingsGoals.remove', ({ s, org, w }) => s.savingsGoals.remove(org, w.goal.id, w.goal.version));
+write('savingsGoals.addEntry', ({ s, org, w }) => s.savingsGoals.addEntry(org, w.goal.id, { kind: 'ADD', amountMinor: 1n, occurredOn: TODAY, original: null }, at(20)));
+write('savingsGoals.removeEntry', ({ s, org, w }) => s.savingsGoals.removeEntry(org, w.goal.id, w.goalEntry.id));
+write('savingsGoals.buy', ({ s, org, w }) => s.savingsGoals.buy(org, w.goal.id, w.goal.version, { expenseId: w.bareExpense.id, rate: null }, at(20)));
+write('savingsGoals.unbuy', ({ s, org, w }) => s.savingsGoals.unbuy(org, w.boughtGoal.id, w.boughtGoal.version, at(20)));
+
 // Bank statements
 const entries = (w: World): StatementConfirmEntry[] => [{ kind: 'link', rowKeySha256: 'c'.repeat(64), expenseId: w.bareExpense.id }];
 write('bankStatementReads.create', ({ s, org, user, w }) => {

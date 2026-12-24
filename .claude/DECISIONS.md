@@ -13022,6 +13022,19 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - d6 closes every door that would give an accountant new access to You: 409, reason `PERSONAL_PROFILE` (the reason the other doors on the built-in profile already use). An invite sent before the flag and not yet accepted counts as new, so accepting it is refused; the invite row is left as it is. An accountant's request answered with You among the profiles grants nothing at all.
 - Grants already active are not touched, and the owner can still end them.
 
+**Build notes, MUT-2456 (2026-12-24).**
+- **The routes take no profile.** They act on the caller's own You, so nobody can name another person's. A header that names any other profile is 404. The flag is `SAVINGS_GOALS`, apart from `PERSONAL_YOU`.
+- **A lapsed subscription never closes goals** (d7: You is free): the endpoints are `open` in the lapse gate.
+- **Months left** counts the current month and not the month the goal is due in: December to an August trip is 8, as in the wireframe. The month's amount is worked out from what was saved when the month began, so it doesn't move once the money is set aside.
+- **A date or a monthly amount, never both.** The one given is stored; the other is computed. Changing the plan, or resuming a paused goal, starts the expected line again from that month.
+- **"Reached" is not stored.** It is what the entries say, so undoing an entry undoes it. Active, paused and closed are stored.
+- **The main goal is the first in the order.** There is no second marker that could disagree with it.
+- **An entry is never edited, only undone.** MONTH is the month's amount, one per goal and calendar month (409 `MONTH_DONE`); ADD and TAKE_OUT are besides it.
+- **What remains** is the approved budget's month (transfers from the person's own business count as income), else the median of up to six full months of income less spending; then less what is set aside. Under three full months, or with income or spending missing from half of them or more, or with no rate for a currency, the answer is a reason and each goal's own amount.
+- **Several goals:** the main one is filled first. A goal that gets less is rounded down to 10, so the sum never passes what remains.
+- **Bought it** links one expense of You, once. What the goal covers is the smaller of the saved amount and the expense, worked out on each read; it is taken off the person's usual spending and off nothing else.
+- **Another currency** is converted at the day's ECB reference rate and kept with the typed amount, the rate, its source and date. With no rate it is refused (503), never guessed.
+
 ## ADR-751: The sign-in lockout is counted in Upstash, so it holds across instances; an outage falls back to each instance's own count (MUT-1898, epic MUT-804; replaces ADR-697 "not built" point 1, builds on ADR-550), 2026-12-24
 
 **Status:** Accepted (technical, MUT-1898). The number is re-checked at merge.

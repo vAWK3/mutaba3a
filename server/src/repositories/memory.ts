@@ -13,7 +13,9 @@ import { assertExpenseRowWritable, assertExpensePatchWritable } from '../expense
 import { copyChanges, type IssuerIdentityCopy } from '../business-identity/compose.js';
 import { isProofKind } from '../expenses/backing.js';
 import { MemoryOfficeEntries } from './memory-office-entries.js';
+import { memorySavingsGoals, type SavingsGoalMaps } from './memory-savings-goals.js';
 import { memoryBudgets, type BudgetMaps, type BudgetSettingsRecord } from './memory-budgets.js';
+import type { SavingsGoalEntryRecord, SavingsGoalRecord, SavingsGoalRepository } from './ports.js';
 import type { BudgetLineChangeRecord, BudgetLineRecord, BudgetRecord, BudgetRepository } from './ports.js';
 import { MemoryDocumentNotes } from './memory-document-notes.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
@@ -521,8 +523,9 @@ import { pickOffice } from '../accountants/office.js';
  *    `bankFeeCurrency` and `feeExpenseId` (null on every cheque a device holds).
  * 46 (MUT-1456, ADR-475): a new `groupProjects` map, which project each expense group became (empty until projects are on).
  * 47 (MUT-1515, ADR-743): new `budgets`, `budgetLines`, `budgetLineChanges` and `budgetSettings` maps.
+ * 48 (MUT-2456, ADR-750): new `savingsGoals` and `savingsGoalEntries` maps.
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 47;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 48;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
@@ -576,6 +579,9 @@ export interface LocalSnapshotMaps {
   budgetLines: Map<string, BudgetLineRecord>;
   budgetLineChanges: Map<string, BudgetLineChangeRecord>;
   budgetSettings: Map<string, BudgetSettingsRecord>;
+  /** MUT-2456 (format 48): what the person saves for, and the money set aside. */
+  savingsGoals: Map<string, SavingsGoalRecord>;
+  savingsGoalEntries: Map<string, SavingsGoalEntryRecord>;
 }
 
 export interface LocalSnapshot {
@@ -5624,6 +5630,12 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-1515 (ADR-743): budgets; the snapshot holds these maps. */
   private readonly budgetMaps: BudgetMaps = { budgets: new Map(), budgetLines: new Map(), budgetLineChanges: new Map(), budgetSettings: new Map() };
   readonly budgets: BudgetRepository = memoryBudgets(this.budgetMaps);
+  /** MUT-2456 (ADR-750): goals; the snapshot holds these maps. */
+  private readonly savingsGoalMaps: SavingsGoalMaps = { savingsGoals: new Map(), savingsGoalEntries: new Map() };
+  readonly savingsGoals: SavingsGoalRepository = memorySavingsGoals(this.savingsGoalMaps, (organizationId, id) => {
+    const expense = this.exps.get(id);
+    return expense?.organizationId === organizationId && expense.deletedAt === null;
+  });
   /** MUT-2007: saved items, newest-used first. */
   private readonly savedItemRows = new Map<string, SavedItemRecord>();
   readonly savedItems: SavedItemRepository = {
@@ -10238,6 +10250,7 @@ export class MemoryLedgerStore implements LedgerStore {
       this.billMap, this.billPaymentMap, this.billAllocMap,
       this.contactImportMap,
       this.budgetMaps.budgets, this.budgetMaps.budgetLines, this.budgetMaps.budgetLineChanges, this.budgetMaps.budgetSettings,
+      this.savingsGoalMaps.savingsGoals, this.savingsGoalMaps.savingsGoalEntries,
     ];
     // MUT-1515: a transfer to a deleted profile goes with it (ON DELETE CASCADE).
     for (const [id, l] of this.budgetMaps.budgetLines) if (l.transferProfileId && deleted.has(l.transferProfileId)) this.budgetMaps.budgetLines.delete(id);
@@ -10965,6 +10978,7 @@ export class MemoryLedgerStore implements LedgerStore {
       pays: m.pays, allocs: liveAllocations(m.allocs), credits: m.credits, counters: m.counters, props: m.props, exps: m.exps, expCats: m.expCats, expReceipts: m.expReceipts,
       convs: m.convs, expGroups: m.expGroups, groupMarks: m.groupMarks, groupProjects: m.groupProjects, vendors: m.vendors, vendorNames: m.vendorNames, refunds: m.refunds,
       paymentAccounts: m.paymentAccounts, cheques: m.cheques, budgets: m.budgets, budgetLines: m.budgetLines, budgetLineChanges: m.budgetLineChanges, budgetSettings: m.budgetSettings,
+      savingsGoals: m.savingsGoals, savingsGoalEntries: m.savingsGoalEntries,
     };
   }
 
@@ -11315,6 +11329,7 @@ export class MemoryLedgerStore implements LedgerStore {
         groupMarks: this.groupMarks,
         groupProjects: this.groupProjects,
         ...this.budgetMaps,
+        ...this.savingsGoalMaps,
         inbox: this.inbox,
         vendors: this.vendorMap,
         vendorNames: this.vendorNames,
@@ -11367,6 +11382,8 @@ export class MemoryLedgerStore implements LedgerStore {
     replaceMap(this.budgetMaps.budgetLines, maps.budgetLines);
     replaceMap(this.budgetMaps.budgetLineChanges, maps.budgetLineChanges);
     replaceMap(this.budgetMaps.budgetSettings, maps.budgetSettings);
+    replaceMap(this.savingsGoalMaps.savingsGoals, maps.savingsGoals);
+    replaceMap(this.savingsGoalMaps.savingsGoalEntries, maps.savingsGoalEntries);
     replaceMap(this.inbox, maps.inbox);
     replaceMap(this.vendorMap, maps.vendors);
     replaceMap(this.vendorNames, maps.vendorNames);

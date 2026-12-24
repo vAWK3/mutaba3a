@@ -177,7 +177,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.564.0-mut2449
+  version: 1.565.0-mut2456
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -27416,6 +27416,490 @@ components:
         - stale
         - rates
       description: The rates behind `base`; null when everything is already in one currency, or no rate could be read.
+    SavingsGoalList:
+      type: object
+      properties:
+        goals:
+          type: array
+          items:
+            $ref: "#/components/schemas/SavingsGoal"
+        month:
+          $ref: "#/components/schemas/SavingsMonth"
+      required:
+        - goals
+        - month
+    SavingsGoal:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        kind:
+          type: string
+          enum:
+            - TRIP
+            - CAR
+            - HOME
+            - CUSHION
+            - WEDDING
+            - OTHER
+        main:
+          type: boolean
+          description: The first goal in the order that is not closed.
+        position:
+          type: integer
+          nullable: true
+          description: Among the goals not closed, 0 first; null once closed.
+        state:
+          type: string
+          enum:
+            - ACTIVE
+            - PAUSED
+            - REACHED
+            - CLOSED
+          description: "REACHED is what the entries say: everything is saved. The other three are the person’s."
+        currency:
+          $ref: "#/components/schemas/Currency"
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        opening:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Saved before the goal was made.
+        saved:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: "`opening` plus the entries."
+        remaining:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        percent:
+          type: integer
+          description: 0 to 100; 100 only when reached.
+        targetDate:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: The date the person gave; null when they gave a monthly amount, or neither.
+        monthly:
+          type: string
+          nullable: true
+          pattern: ^-?\d+(\.\d+)?$
+          description: The monthly amount the person gave; null when they gave a date, or neither.
+        plan:
+          type: object
+          nullable: true
+          properties:
+            monthly:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: "From the date: remaining ÷ months left, rounded up to 10 units of the currency; the last month takes the difference."
+            monthsLeft:
+              type: integer
+              description: "Months that still save: this one counts, the month it is due in doesn’t."
+            finishMonth:
+              type: string
+              pattern: ^\d{4}-\d{2}$
+              description: The date’s month; computed when the person gave a monthly amount.
+            expected:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: "Expected by now: what the plan had set aside by the end of the last full month."
+            behind:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Below `expected` after a month that closed with nothing set aside; else 0.
+          required:
+            - monthly
+            - monthsLeft
+            - finishMonth
+            - expected
+            - behind
+          description: Null without a date or a monthly amount, and while the goal is paused, reached or closed.
+        thisMonth:
+          type: object
+          properties:
+            setAside:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Net, this month.
+            done:
+              type: boolean
+              description: The month’s amount was confirmed (a MONTH entry).
+            suggested:
+              type: string
+              nullable: true
+              pattern: ^-?\d+(\.\d+)?$
+              description: What to set aside now. Over all the goals it never passes `month.left`; the main goal comes first. Null without a plan.
+            limited:
+              type: boolean
+              description: "`suggested` is less than the goal asks for, because no more remains."
+            basis:
+              type: string
+              enum:
+                - budget
+                - history
+                - goal
+              description: "`goal`: what remains is not known (`month.reason`), so the amount is the goal’s own and says nothing about what the person can afford."
+          required:
+            - setAside
+            - done
+            - suggested
+            - limited
+            - basis
+        bought:
+          type: object
+          nullable: true
+          properties:
+            expenseId:
+              type: string
+              format: uuid
+            covered:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: What the goal paid of it, in the expense’s currency; 0 when the expense was since deleted or moved.
+            currency:
+              allOf:
+                - $ref: "#/components/schemas/Currency"
+                - nullable: true
+            rate:
+              $ref: "#/components/schemas/SavingsGoalRate"
+          required:
+            - expenseId
+            - covered
+            - currency
+            - rate
+          description: The purchase. It stays in the expense totals; `covered` was set aside before, so it is not taken from what remains a second time.
+        createdAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+      required:
+        - id
+        - name
+        - kind
+        - main
+        - position
+        - state
+        - currency
+        - amount
+        - opening
+        - saved
+        - remaining
+        - percent
+        - targetDate
+        - monthly
+        - plan
+        - thisMonth
+        - bought
+        - createdAt
+        - version
+    SavingsGoalRate:
+      type: object
+      nullable: true
+      properties:
+        rate:
+          type: number
+        source:
+          type: string
+          enum:
+            - ECB
+        date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+      required:
+        - rate
+        - source
+        - date
+      description: "The rate an amount in another currency was read at: units of that currency per 1 of the goal’s."
+    SavingsMonth:
+      type: object
+      properties:
+        month:
+          type: string
+          pattern: ^\d{4}-\d{2}$
+          description: Calendar month, YYYY-MM
+        currency:
+          allOf:
+            - $ref: "#/components/schemas/Currency"
+            - description: You’s own currency; every figure here is in it, at `rates`.
+        basis:
+          type: string
+          nullable: true
+          enum:
+            - budget
+            - history
+            - null
+          description: "The approved budget’s month, else the usual month: the median of up to the last six full ones. Null when not known."
+        reason:
+          type: string
+          nullable: true
+          enum:
+            - NO_HISTORY
+            - THIN_HISTORY
+            - NO_INCOME
+            - NO_SPENDING
+            - NO_RATE
+            - null
+          description: "Why what remains is not known. NO_HISTORY and THIN_HISTORY: under three full months. NO_INCOME, NO_SPENDING: too little of it is logged. NO_RATE: a currency could not be converted."
+        monthsUsed:
+          type: integer
+        income:
+          type: string
+          nullable: true
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        spending:
+          type: string
+          nullable: true
+          pattern: ^-?\d+(\.\d+)?$
+          description: Without what goals paid for.
+        setAside:
+          type: string
+          nullable: true
+          pattern: ^-?\d+(\.\d+)?$
+          description: Over every goal, this month. Never spending and never income.
+        left:
+          type: string
+          nullable: true
+          pattern: ^-?\d+(\.\d+)?$
+          description: income − spending − setAside; may be negative. Null when not known.
+        paidFromGoals:
+          type: string
+          nullable: true
+          pattern: ^-?\d+(\.\d+)?$
+          description: What this month’s purchases took from goals.
+        rates:
+          $ref: "#/components/schemas/BudgetRates"
+      required:
+        - month
+        - currency
+        - basis
+        - reason
+        - monthsUsed
+        - income
+        - spending
+        - setAside
+        - left
+        - paidFromGoals
+        - rates
+    SavingsGoalAnswer:
+      type: object
+      properties:
+        goal:
+          $ref: "#/components/schemas/SavingsGoal"
+        month:
+          $ref: "#/components/schemas/SavingsMonth"
+      required:
+        - goal
+        - month
+    NewSavingsGoal:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        kind:
+          type: string
+          enum:
+            - TRIP
+            - CAR
+            - HOME
+            - CUSHION
+            - WEDDING
+            - OTHER
+        currency:
+          $ref: "#/components/schemas/Currency"
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        opening:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        targetDate:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        monthly:
+          type: string
+          nullable: true
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+      required:
+        - name
+        - kind
+        - currency
+        - amount
+      additionalProperties: false
+      description: "A `targetDate` or a `monthly` amount, or neither: the other is computed. The currency can’t change later."
+    SavingsGoalDetail:
+      allOf:
+        - $ref: "#/components/schemas/SavingsGoalAnswer"
+        - type: object
+          properties:
+            entries:
+              type: array
+              items:
+                $ref: "#/components/schemas/SavingsGoalEntry"
+              description: Newest first.
+          required:
+            - entries
+    SavingsGoalEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - MONTH
+            - ADD
+            - TAKE_OUT
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: In the goal’s currency; negative on a TAKE_OUT.
+        occurredOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        original:
+          type: object
+          nullable: true
+          properties:
+            amount:
+              type: string
+              pattern: ^-?\d+(\.\d+)?$
+              description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+            currency:
+              $ref: "#/components/schemas/Currency"
+            rate:
+              $ref: "#/components/schemas/SavingsGoalRate"
+          required:
+            - amount
+            - currency
+            - rate
+          description: What was typed, when it was in another currency.
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - kind
+        - amount
+        - occurredOn
+        - original
+        - createdAt
+    SavingsGoalPatch:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        kind:
+          type: string
+          enum:
+            - TRIP
+            - CAR
+            - HOME
+            - CUSHION
+            - WEDDING
+            - OTHER
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        opening:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        targetDate:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        monthly:
+          type: string
+          nullable: true
+          pattern: ^-?\d+(\.\d+)?$
+          description: Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID
+        state:
+          type: string
+          enum:
+            - ACTIVE
+            - PAUSED
+            - CLOSED
+        position:
+          type: integer
+          minimum: 0
+          description: 0 makes it the main goal.
+      additionalProperties: false
+      description: Giving a `targetDate` clears `monthly`, and the reverse. A new plan starts the expected line again from what is saved.
+    SavingsGoalRemoved:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+      required:
+        - id
+    SavingsGoalEntryAnswer:
+      allOf:
+        - $ref: "#/components/schemas/SavingsGoalAnswer"
+        - type: object
+          properties:
+            entry:
+              $ref: "#/components/schemas/SavingsGoalEntry"
+          required:
+            - entry
+    NewSavingsGoalEntry:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - MONTH
+            - ADD
+            - TAKE_OUT
+          description: "MONTH: the month’s amount, once a month (409 MONTH_DONE). ADD: money besides it. TAKE_OUT: money taken back."
+        amount:
+          type: string
+          pattern: ^-?\d+(\.\d+)?$
+          description: Above 0, whatever the kind.
+        currency:
+          allOf:
+            - $ref: "#/components/schemas/Currency"
+            - description: Default the goal’s. Another one is converted at the reference rate, and kept as typed beside it.
+        occurredOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Default today.
+      required:
+        - kind
+        - amount
+      additionalProperties: false
+    BuySavingsGoalRequest:
+      type: object
+      properties:
+        expenseId:
+          type: string
+          format: uuid
+      required:
+        - expenseId
+      additionalProperties: false
     CreateProfileRequest:
       type: object
       properties:
@@ -79067,6 +79551,616 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "404":
           description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/savings-goals:
+    get:
+      tags:
+        - Savings goals
+      summary: Your goals, and what remains of the month (MUT-2456)
+      description: Yours alone, on your own You profile (the built-in Personal); no profile header is needed, and one that names another profile is 404. The goals not closed in their order, the main one first, then the closed ones.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The goals
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavingsGoalList"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Savings goals
+      summary: Set a goal (MUT-2456)
+      description: Last in the order, so the first goal is the main one. No limit on how many, whatever the plan.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewSavingsGoal"
+      responses:
+        "201":
+          description: The goal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavingsGoalAnswer"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/savings-goals/{goalId}:
+    get:
+      tags:
+        - Savings goals
+      summary: A goal and the money set aside for it (MUT-2456)
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: goalId
+          in: path
+      responses:
+        "200":
+          description: The goal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavingsGoalDetail"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags:
+        - Savings goals
+      summary: Change, pause, close or move a goal (MUT-2456, If-Match)
+      description: "A goal that was bought is not reopened here: 409 GOAL_BOUGHT. Lowering `opening` below what was taken out is 422 SAVED_BELOW_ZERO."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: goalId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavingsGoalPatch"
+      responses:
+        "200":
+          description: The goal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavingsGoalAnswer"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Savings goals
+      summary: Delete a goal and its entries, for good (MUT-2456, If-Match)
+      description: An expense it was linked to stays as it is.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: goalId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavingsGoalRemoved"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/savings-goals/{goalId}/entries:
+    post:
+      tags:
+        - Savings goals
+      summary: Set money aside, or take it back (MUT-2456)
+      description: "Never an expense and never income. An entry is not edited: undo it with DELETE. 409: MONTH_DONE (`details.entryId`), GOAL_CLOSED. 422: SAVED_BELOW_ZERO when more would be out than in. In another currency: 503 FX_RATES_UNAVAILABLE when no reference rate can be read."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: goalId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewSavingsGoalEntry"
+      responses:
+        "201":
+          description: The entry, and the goal after it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavingsGoalEntryAnswer"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/savings-goals/{goalId}/entries/{entryId}:
+    delete:
+      tags:
+        - Savings goals
+      summary: Undo an entry (MUT-2456)
+      description: 409 GOAL_CLOSED. 422 SAVED_BELOW_ZERO when the money was taken out since.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: goalId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: entryId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      responses:
+        "200":
+          description: The goal without it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavingsGoalAnswer"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/savings-goals/{goalId}/bought:
+    post:
+      tags:
+        - Savings goals
+      summary: "Bought it: link the real expense and close the goal (MUT-2456, If-Match)"
+      description: An expense on You (422 NOT_FOUND otherwise), for one goal at most (409 EXPENSE_LINKED). The expense stays in every expense total; what the goal covers of it is not taken from what remains again. 409 GOAL_BOUGHT when the goal already has one.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: goalId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BuySavingsGoalRequest"
+      responses:
+        "200":
+          description: The goal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavingsGoalAnswer"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Savings goals
+      summary: Undo Bought it (MUT-2456, If-Match)
+      description: The link goes, the expense stays, and the goal is active again, last in the order.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: goalId
+          in: path
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+        - schema:
+            type: string
+            description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          required: true
+          description: The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH.
+          name: if-match
+          in: header
+      responses:
+        "200":
+          description: The goal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavingsGoalAnswer"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
           content:
             application/json:
               schema:
