@@ -8,6 +8,10 @@
 - Added: `receivableId` on `GET /v1/payments` (live allocations only). The drawer pages through it.
 - Removed: "See this client's payments" and `hosted.redate.seePayments` (en, ar, he).
 - Files: server/src/{schemas,app}.ts, routes/payments.ts, repositories/{ports,memory,prisma}.ts, src/hosted/{data/incomeQueries.ts,components/{RedateDrawer,IncomeDrawerHost}.tsx,pages/*,i18n/*.json}.
+## 2026-12-24 - Production refuses the Android debug key (MUT-2379)
+- Why: `assetlinks.json` once vouched for a developer's debug key and not for Google Play's signing keys (fixed live on the same day).
+- Changed: the API refuses to boot in production with that debug fingerprint; DEPLOYMENT.md §4d and the variable description name the Play keys.
+- Files: server/src/config.ts and its test, server/DEPLOYMENT.md, server/infrastructure/terraform/variables.tf.
 
 ## 2026-12-24 - On-demand database backups are deleted within 14 days (MUT-2476, ADR-753)
 - Why: every production release now takes one (MUT-543), Google never expires them, and the terms promise 14 days.

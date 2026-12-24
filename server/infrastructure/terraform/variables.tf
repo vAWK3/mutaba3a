@@ -422,7 +422,7 @@ variable "android_package_name" {
 }
 
 variable "android_sha256_fingerprints" {
-  description = "Comma-separated SHA-256 signing certificate fingerprints — debug and upload-key at minimum (MUT-114 adds the Play App Signing one later). See apple_team_id."
+  description = "Comma-separated SHA-256 signing certificate fingerprints: in production, the Play app signing keys and the upload key, from Play Console's App signing page. Never a debug key (the API refuses to boot with it). See apple_team_id."
   type        = string
   default     = ""
 }

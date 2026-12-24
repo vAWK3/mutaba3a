@@ -1182,6 +1182,8 @@ const envSchema = z.object({
 });
 
 const APP_ASSOCIATION_KEYS = ['APPLE_TEAM_ID', 'APPLE_BUNDLE_ID', 'ANDROID_PACKAGE_NAME', 'ANDROID_SHA256_FINGERPRINTS'] as const;
+/** MUT-2379: a developer's Android debug key. Production never vouches for it: an app signed with it would get the domain's links and saved credentials. */
+const ANDROID_DEBUG_FINGERPRINT = 'B1:21:BC:06:04:1F:71:00:CD:E0:9E:48:AB:89:E9:74:3B:74:79:10:58:48:EC:32:BB:62:E4:A2:40:23:46:5E';
 const MIN_BUILD_PLATFORMS = [
   { min: 'IOS_MIN_BUILD', recommended: 'IOS_RECOMMENDED_BUILD' },
   { min: 'ANDROID_MIN_BUILD', recommended: 'ANDROID_RECOMMENDED_BUILD' },
@@ -1235,6 +1237,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   // silently serving assetlinks.json with an empty fingerprint list.
   if (config.ANDROID_SHA256_FINGERPRINTS && !config.ANDROID_SHA256_FINGERPRINTS.split(',').some((fp) => fp.trim().length > 0)) {
     throw new ConfigError('Invalid configuration:\n  ANDROID_SHA256_FINGERPRINTS: must contain at least one non-blank fingerprint');
+  }
+  if (config.NODE_ENV === 'production' && config.ANDROID_SHA256_FINGERPRINTS?.toUpperCase().includes(ANDROID_DEBUG_FINGERPRINT)) {
+    throw new ConfigError('Invalid configuration:\n  ANDROID_SHA256_FINGERPRINTS: the Android debug key is not allowed in production');
   }
   // MUT-2243 (pen-test hardening, MUT-2232): without PORTAL_ORIGIN every link, CSRF check and OAuth issuer falls back to the
   // request's own Host header, which a caller chooses. Deployed servers must name their origin, over https.
