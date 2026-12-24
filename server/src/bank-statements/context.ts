@@ -6,7 +6,8 @@ import type { CustomerRecord, ExpenseCursor, ExpenseReceiptRecord, ExpenseRecord
 import { isAutomaticOtherCategory } from '../vendors/keys.js';
 import type { AiProfileContext } from './ai.js';
 import { AI_LINK_MAX_DAYS } from './ai.js';
-import { dateRangeOf, paymentText, rowKeyHash, type SuggestCandidate, type SuggestContext } from './suggest.js';
+import { CHEQUE_EARLY_DAYS, RECEIVED_CHEQUE_WINDOW_DAYS } from '../books-check/reconcile-config.js';
+import { dateRangeOf, PAYMENT_WINDOW_DAYS, paymentText, rowKeyHash, type SuggestCandidate, type SuggestContext } from './suggest.js';
 import type { StatementReading } from './types.js';
 
 /**
@@ -64,6 +65,8 @@ export interface ProfileStatementContext {
  */
 export interface StatementContextOptions {
   agentSenderId?: string;
+  /** MUT-2558: the caller may read this profile's payments; without it no recorded payment is loaded or offered. */
+  canReadPayments?: boolean;
 }
 
 export async function loadProfileContext(store: LedgerStore, profile: Organization, readId: string, reading: StatementReading, options: StatementContextOptions = {}): Promise<ProfileStatementContext> {
@@ -72,7 +75,9 @@ export async function loadProfileContext(store: LedgerStore, profile: Organizati
   const hasMoneyIn = reading.transactions.some((t) => !t.amountMinor.startsWith('-'));
   const hashes = [...reading.transactions, ...(reading.undecided ?? [])].map((r) => rowKeyHash(r.rowKey));
   const window = range ? { from: addDays(range.from, -AI_LINK_MAX_DAYS) as IsoDate, to: addDays(range.to, AI_LINK_MAX_DAYS) as IsoDate } : null;
-  const [prior, ownTails, accounts, expenses, receipts, categories, vendorSuggestions, customers, payments] = await Promise.all([
+  // MUT-2558: money in, or a row that may be; an agent's credits are always skipped, so nothing is loaded for them.
+  const mayBeMoneyIn = !sender && options.canReadPayments === true && (hasMoneyIn || (reading.undecided ?? []).length > 0) && !malafatBlocksMoney(profile);
+  const [prior, ownTails, accounts, expenses, receipts, categories, vendorSuggestions, customers, payments, recorded, confirmedRows] = await Promise.all([
     store.bankStatementReads.priorRowKeys(profile.id, hashes),
     sender ? Promise.resolve([]) : store.bankStatementReads.accountTails(profile.id, readId),
     // MUT-1472: the profile's own cards and accounts are own tails too (a transfer to one is an own transfer).
@@ -89,6 +94,16 @@ export async function loadProfileContext(store: LedgerStore, profile: Organizati
     store.vendors.search(profile.id, '', VENDOR_MAX),
     hasMoneyIn ? capped<CustomerRecord, PageCursor>((cursor) => store.customers.list(profile.id, { status: 'ACTIVE' }, { limit: CANDIDATE_PAGE, cursor }), CANDIDATE_MAX) : Promise.resolve([]),
     hasMoneyIn ? capped<PaymentRecord, PageCursor>((cursor) => store.payments.list(profile.id, { status: 'POSTED' }, { limit: CANDIDATE_PAGE, cursor }), CANDIDATE_MAX) : Promise.resolve([]),
+    mayBeMoneyIn && range
+      ? store.payments.listNotOnStatement(profile.id, {
+          receivedFrom: addDays(range.from, -PAYMENT_WINDOW_DAYS) as IsoDate,
+          receivedTo: addDays(range.to, PAYMENT_WINDOW_DAYS) as IsoDate,
+          chequeFrom: addDays(range.from, -RECEIVED_CHEQUE_WINDOW_DAYS) as IsoDate,
+          chequeTo: addDays(range.to, CHEQUE_EARLY_DAYS) as IsoDate,
+          limit: CANDIDATE_MAX,
+        })
+      : Promise.resolve([]),
+    range && !sender ? store.bankStatementReads.confirmedRows(profile.id, range, readId) : Promise.resolve([]),
   ]);
   const liveCategories = new Set(categories.map((x) => x.id));
   const candidates: SuggestCandidate[] = [
@@ -108,6 +123,18 @@ export async function loadProfileContext(store: LedgerStore, profile: Organizati
       customers: customers.map((x) => ({ id: x.id, name: x.name })),
       payments: payments.flatMap((p) => (p.customerId ? paymentText(p.reference, p.notes).map((text) => ({ customerId: p.customerId as string, text })) : [])),
       malafat: malafatBlocksMoney(profile),
+      recorded: recorded.map(({ payment, customerName, cheque }) => ({
+        id: payment.id,
+        amountMinor: payment.amountMinor - (payment.withheldMinor ?? 0n),
+        currency: payment.currency,
+        receivedOn: payment.receivedOn,
+        customerId: payment.customerId,
+        customerName,
+        texts: paymentText(payment.reference, payment.notes),
+        cheque,
+        createdAt: payment.createdAt,
+      })),
+      confirmedRows,
     },
     ai: {
       profileId: profile.id,

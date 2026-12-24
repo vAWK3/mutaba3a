@@ -9397,6 +9397,8 @@
         "own": "בין החשבונות שלך",
         "cardTotal": "סך הכרטיס",
         "dup": "נוסף מדף {month}",
+        "probableDup": "כנראה נוסף מדף {month}",
+        "choose": "איזה תשלום?",
         "refund": "זיכוי",
         "malafat": "ההכנסה מגיעה מ-Malafat",
         "match": "אותה קנייה"

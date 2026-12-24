@@ -165,6 +165,12 @@ export function useConfirmStatement(profileId: string, readId: string, fromClaud
       void queryClient.invalidateQueries({ queryKey: statementsKey(profileId, 'one', readId) });
       if (fromClaude) invalidateEveryProfile(queryClient);
     },
+    onError: (error) => {
+      // MUT-2558: a refusal is final for its key (the server answers it again): the next Confirm is a new attempt, on the rows as they are now.
+      if (!(error instanceof ApiError) || error.status < 400 || error.status >= 500) return;
+      attempt.succeeded();
+      void queryClient.invalidateQueries({ queryKey: statementsKey(profileId, 'one', readId) });
+    },
   });
 }
 

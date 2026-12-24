@@ -127,3 +127,16 @@ features:
       - The Entry list shows the receipt as "Receipt · 1 Nov 2026" beside the expense
       - Picking it saves the row with a receipt link
       - Confirm goes through and the summary counts the row as linked
+  - id: payment-link
+    title: Money in that was already recorded is linked to its payment and never added again; refunds and rows from another statement say so (MUT-2558)
+    tier: secondary
+    tickets: [MUT-2558]
+    steps:
+      - Open a statement with a deposit already recorded, a deposit two payments fit, a refund and a row from another statement
+      - Choose the payment of the second deposit from its Entry list
+      - Confirm the statement
+    expect:
+      - The recorded deposit is under Already in your books, linked to its client's payment
+      - The deposit two payments fit is under To decide with both listed and none chosen; the row from another statement says "Probably added from October's statement"
+      - The refund names the expense it is for
+      - Confirm adds no income, the summary counts 2 linked, and each deposit shows its payment

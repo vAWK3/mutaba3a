@@ -1,5 +1,5 @@
 import { test, expect } from '../../support/qa';
-import { ARCHIVED_ID, OTHER_PROFILE, PROFILE, READ_ID, RECEIPT_ID, StatementsApi } from '../../support/statementsApi';
+import { ARCHIVED_ID, OTHER_PROFILE, PAYMENT_B, PROFILE, READ_ID, RECEIPT_ID, StatementsApi } from '../../support/statementsApi';
 
 /**
  * Spent › Statements (MUT-793, layout A "Review table in Spent, one Confirm") and Needs receipt (MUT-794), over MUT-791,
@@ -265,5 +265,31 @@ test('A statement row links to a To-review receipt: "Receipt · date" in the Ent
   await step('Confirm: it goes through once and the row counts as linked', async () => {
     await page.getByRole('button', { name: 'Confirm' }).first().click();
     await expect.poll(() => api.calls('POST', /\/confirm$/).length).toBe(1);
+  });
+});
+
+test('Money in that was already recorded is linked, not added again: one clear match, one the person chooses', { tag: '@portal.statements.payment-link' }, async ({ page, step }) => {
+  const api = new StatementsApi({ payments: true });
+  const decide = () => page.getByRole('region', { name: 'To decide' });
+
+  await step('Open the statement: the deposit already recorded is in the books, and the rows with a question lead', async () => {
+    await api.open(page, `${SPENT}/statements/${READ_ID}`);
+    await expect(page.getByRole('region', { name: 'Already in your books' }).getByRole('combobox', { name: 'Entry' }).locator('option:checked')).toHaveText(/^Cedar Studio · /);
+    await expect(decide().getByText('Which payment?')).toBeVisible();
+    await expect(decide().getByText("Probably added from October's statement")).toBeVisible();
+    await expect(page.getByTestId('statement-refunded-expense')).toContainText('Lamps & More');
+    await expect(page.getByTestId('statement-counts')).toHaveText('1 expenses · 0 income · 1 linked · 2 skipped');
+  });
+
+  await step('Choose which payment the second deposit is: it is saved as a link', async () => {
+    await decide().getByRole('combobox', { name: 'Entry' }).selectOption(PAYMENT_B);
+    await expect.poll(() => api.calls('PUT', /\/choices$/).at(-1)?.body).toMatchObject({ choices: [{ rowKey: 'row2', choice: 'LINK', linkTo: { kind: 'payment', id: PAYMENT_B } }] });
+    await expect(page.getByTestId('statement-counts')).toHaveText('1 expenses · 0 income · 2 linked · 1 skipped');
+  });
+
+  await step('Confirm: no income is added, and the statement names the payment of each deposit', async () => {
+    await page.getByTestId('statement-confirm').click();
+    await expect(page.getByTestId('statement-summary')).toContainText('1 expenses · 0 income · 2 linked · 1 skipped');
+    await expect(page.getByTestId('statement-row-payment')).toHaveText([/^Cedar Studio · /, /^Olive House · /]);
   });
 });

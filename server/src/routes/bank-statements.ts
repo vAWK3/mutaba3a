@@ -4,12 +4,13 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { roleNotPermitted } from '../auth/firm-roles.js';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
+import { hasScope } from '../auth/scopes.js';
 import { MAX_ATTACHMENT_BYTES } from '../attachments/rules.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import { statementStorageKey, type StatementReader } from '../bank-statements/job.js';
 import { STATEMENT_RETENTION_MS, statementThumbnailKey } from '../bank-statements/retention.js';
 import type { RenderInWorker } from '../receipts/thumbnails/sandbox.js';
-import { suggest, type RowResult } from '../bank-statements/suggest.js';
+import { rowKeyHash, suggest, type RowResult } from '../bank-statements/suggest.js';
 import { applyAi } from '../bank-statements/ai.js';
 import { loadProfileContext } from '../bank-statements/context.js';
 import { decideAgentRows, storedTargetOf } from '../bank-statements/agent-review.js';
@@ -30,7 +31,7 @@ import { giftDetail, nextPlanFor, planLimitError } from '../billing/plan-limit.j
 import { ApiError } from '../errors.js';
 import type { ReadJobVerifier } from '../receipts/reading/oidc.js';
 import { MCP_CAPTURE_SOURCE, STATEMENT_CAPTURE_SOURCE } from '../repositories/ports.js';
-import type { AuditEventInput, BankStatementReadRecord, PaymentAccountSummary, LedgerStore, StatementChoiceChange, StatementChoiceRecord, StatementConfirmCounts, StatementConfirmMade, UsageStamp, Organization } from '../repositories/ports.js';
+import type { AuditEventInput, BankStatementReadRecord, PaymentAccountSummary, LedgerStore, StatementChoiceChange, StatementChoiceRecord, StatementConfirmCounts, StatementConfirmMade, StatementRowPayment, UsageStamp, Organization } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, PaymentAccountKindSchema, PaymentAccountSummarySchema } from '../schemas.js';
 import { checkedBankCode, checkedLabel, checkedTail, statementAccountKind } from '../payment-accounts/rules.js';
 import { UniqueViolation } from '../repositories/memory.js';
@@ -89,7 +90,7 @@ const ConfirmCountsSchema = z
   .object({
     addedExpense: z.number().int(),
     addedIncome: z.number().int(),
-    linked: z.number().int().openapi({ description: 'Rows linked to an entry: an expense already there, or a To-review receipt approved as the row’s expense (MUT-1831).' }),
+    linked: z.number().int().openapi({ description: 'Rows linked to an entry: an expense already there, or a To-review receipt approved as the row’s expense (MUT-1831), or, for money in, a payment already recorded (MUT-2558).' }),
     linkedReceipts: z.number().int().optional().openapi({ description: 'MUT-1831: of `linked`, the rows whose To-review receipt was approved as their expense. Absent: none. Since 1.414.0-mut1831.' }),
     skipped: z.number().int().openapi({ description: 'Every row skipped, duplicates included.' }),
     duplicates: z.number().int().openapi({ description: 'Rows skipped because an earlier statement already took them.' }),
@@ -121,20 +122,22 @@ const MoneySchema = z.object({ amountMinor: z.string().regex(/^\d+$/), currency:
 const CHOICES = ['EXPENSE', 'INCOME', 'LINK', 'SKIP'] as const;
 const EntryLinkSchema = z
   .object({
-    kind: z.enum(['expense', 'receipt']).openapi({ description: 'expense: an expense already there. receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review.' }),
+    kind: z.enum(['expense', 'receipt', 'payment']).openapi({ description: 'expense: an expense already there. receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review. payment (MUT-2558, since 1.590.0-mut2558), money in only: a payment already recorded; Confirm marks it and writes no income. On money in, `expense` is read as `payment` (apps published before it).' }),
     id: z.string().uuid(),
   });
 
 const SuggestionSchema = z
   .object({
     choice: z.enum(CHOICES),
-    reason: z.enum(['dup', 'cardTotal', 'own', 'sign', 'refund', 'malafat', 'match']).nullable().openapi({
-      description: 'Why, when the suggestion is not the plain Expense (money out) or Income (money in). dup: already taken from an earlier statement. cardTotal: the card’s monthly payment. own: a transfer between your accounts. sign: money in or out is not readable. refund: money back for an expense. malafat: income comes from Malafat. match: the same purchase as an entry.',
+    reason: z.enum(['dup', 'cardTotal', 'own', 'sign', 'refund', 'malafat', 'match', 'choose']).nullable().openapi({
+      description: 'Why, when the suggestion is not the plain Expense (money out) or Income (money in). dup: already taken from an earlier statement. cardTotal: the card’s monthly payment. own: a transfer between your accounts. sign: money in or out is not readable. refund: money back for an expense. malafat: income comes from Malafat. match: the same purchase as an entry, or money in already recorded as a payment. choose (MUT-2558, since 1.590.0-mut2558): SKIP until the person says which of `matches` the money in is, or that it is new income.',
     }),
     categoryId: z.string().uuid().optional(),
     customerId: z.string().uuid().optional(),
     link: EntryLinkSchema.optional(),
     statementMonth: z.string().optional().openapi({ description: 'For `dup`: YYYY-MM of the statement the row was taken from.' }),
+    probable: z.literal(true).optional().openapi({ description: 'MUT-2558, for `dup`: another confirmed statement has a row of the same day, amount, currency and direction, printed differently. Ask the person. Absent: the same row. Since 1.590.0-mut2558.' }),
+    refundOf: z.object({ kind: z.literal('expense'), id: z.string().uuid() }).optional().openapi({ description: 'MUT-2558, for `refund`: the expense the money came back for (listed in `matches`). Absent: no one expense fits; ask the person. Since 1.590.0-mut2558.' }),
     vendor: z.string().optional().openapi({ description: 'MUT-1361 (ADR-536): the vendor’s clean name, read by AI from the bank text; Confirm writes it as the expense’s vendor unless the person wrote their own text. Since 1.412.0-mut1361.' }),
     ai: z.array(z.enum(['vendor', 'category', 'link'])).optional().openapi({ description: 'MUT-1361 (ADR-536): the fields of this suggestion AI chose (show them marked for checking). Absent: none. Since 1.412.0-mut1361.' }),
   })
@@ -142,7 +145,7 @@ const SuggestionSchema = z
 
 const RowMatchSchema = z
   .object({
-    kind: z.enum(['expense', 'receipt']).openapi({ description: 'receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt, its date and vendor as read.' }),
+    kind: z.enum(['expense', 'receipt', 'payment']).openapi({ description: 'receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt, its date and vendor as read. payment (MUT-2558, since 1.590.0-mut2558): a recorded payment, `vendor` its client. On money in only payments can be linked; an expense there is the one a refund may be for.' }),
     id: z.string().uuid(),
     score: z.number(),
     daysApart: z.number().int(),
@@ -170,8 +173,20 @@ const StatementChoiceSchema = z
 /** What MUT-792 adds to every row, decided or not. */
 const RowDecisionSchema = {
   suggestion: SuggestionSchema,
-  matches: z.array(RowMatchSchema).openapi({ description: 'Entries that look like the same purchase (MUT-437’s matcher): expenses first, then To-review receipts no earlier row was given (MUT-1831), best first, at most 5.' }),
+  matches: z.array(RowMatchSchema).openapi({ description: 'Entries that look like the same purchase (MUT-437’s matcher): expenses first, then To-review receipts no earlier row was given (MUT-1831), best first, at most 5. Money in (MUT-2558): the payments it may already be, left out when another row was linked to them; on a refund, the expenses it may be for first.' }),
   choice: StatementChoiceSchema.nullable().openapi({ description: 'What the person chose; it wins over the suggestion. Null: they have not.' }),
+  payment: z
+    .object({
+      id: z.string().uuid(),
+      linked: z.boolean().openapi({ description: 'True: recorded before, and the row was linked to it. False: Confirm recorded it.' }),
+      receivedOn: z.string().openapi({ format: 'date' }),
+      customerName: z.string().nullable(),
+      reversed: z.boolean().openapi({ description: 'Deleted or reversed since, with nothing in its place.' }),
+    })
+    .openapi('StatementRowPayment')
+    .nullable()
+    .optional()
+    .openapi({ description: 'MUT-2558, a CONFIRMED statement’s money in only: the payment the row is, as it stands now (a corrected one is its replacement). Null: the row is no payment. Absent: not confirmed, or the caller can’t read payments. Since 1.590.0-mut2558.' }),
   suggestedProfileId: z.string().uuid().nullable().openapi({
     description: 'MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358. On an agent’s review (MUT-1391): the profile suggested when the line was sent, whichever it is.',
   }),
@@ -387,16 +402,17 @@ export function serializeStatementRead(r: BankStatementReadRecord, reading: Retu
 }
 
 /** Each row with its suggestion, its matches and the person's choice; `undecided` always present. */
-function decorate(reading: StatementReading, results: ReadonlyMap<string, RowResult>, choices: ReadonlyMap<string, StatementChoiceRecord>, suggestedProfiles: ReadonlyMap<string, string> = new Map(), profileOf?: ReadonlyMap<string, string | null>) {
-  const decision = (rowKey: string) => {
+function decorate(reading: StatementReading, results: ReadonlyMap<string, RowResult>, choices: ReadonlyMap<string, StatementChoiceRecord>, suggestedProfiles: ReadonlyMap<string, string> = new Map(), profileOf?: ReadonlyMap<string, string | null>, payments?: ReadonlyMap<string, StatementRowPayment>) {
+  const decision = (rowKey: string, moneyOut: boolean) => {
+    const payment = payments?.get(rowKeyHash(rowKey));
     const result = results.get(rowKey)!;
     const choice = choices.get(rowKey);
-    return { suggestion: result.suggestion, matches: result.matches, choice: choice ? serializeChoice(choice) : null, suggestedProfileId: suggestedProfiles.get(rowKey) ?? null, ...(profileOf ? { profileId: profileOf.get(rowKey) ?? null } : {}) };
+    return { suggestion: result.suggestion, matches: result.matches, choice: choice ? serializeChoice(choice) : null, suggestedProfileId: suggestedProfiles.get(rowKey) ?? null, ...(profileOf ? { profileId: profileOf.get(rowKey) ?? null } : {}), ...(payments && !moneyOut ? { payment: payment ? { id: payment.paymentId, linked: payment.linked, receivedOn: payment.receivedOn, customerName: payment.customerName, reversed: payment.reversed } : null } : {}) };
   };
   return {
     ...reading,
-    transactions: reading.transactions.map((t) => ({ ...t, ...decision(t.rowKey) })),
-    undecided: (reading.undecided ?? []).map((u) => ({ ...u, ...decision(u.rowKey) })),
+    transactions: reading.transactions.map((t) => ({ ...t, ...decision(t.rowKey, t.amountMinor.startsWith('-')) })),
+    undecided: (reading.undecided ?? []).map((u) => ({ ...u, ...decision(u.rowKey, false) })),
   };
 }
 
@@ -410,6 +426,12 @@ function oidcAuth(verifier: ReadJobVerifier | null): MiddlewareHandler<AppEnv> {
     if (!(await verifier.verify(c.req.header('authorization')))) throw new ApiError('JOB_UNAUTHORIZED', 'Missing or invalid Google OIDC token');
     await next();
   };
+}
+
+/** A row's money, unsigned. */
+interface RowMoney {
+  amountMinor: bigint;
+  currency: string;
 }
 
 export function bankStatementRoutes(store: LedgerStore, options: BankStatementRouteOptions): OpenAPIHono<AppEnv> {
@@ -459,7 +481,20 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
     const account = linked ? paymentAccountSummaryOf(linked) : null;
     if (!reading || (record.status !== 'DONE' && record.status !== 'REVIEW' && record.status !== 'CONFIRMED')) return serializeStatementRead(record, null, account, (await targetsOf(c)).targets);
     const { results, choices, suggestedProfiles, targets, profileOf } = await decisions(c, record, reading);
-    return serializeStatementRead(record, decorate(reading, results, choices, suggestedProfiles, profileOf), account, targets);
+    return serializeStatementRead(record, decorate(reading, results, choices, suggestedProfiles, profileOf, await rowPayments(c, record, targets)), account, targets);
+  }
+
+  /** MUT-2558: whether the caller's role, and a linked app's own scopes, read payments here: without it no payment is suggested, linked or shown. */
+  const readsPayments = (c: Context<AppEnv>) => {
+    const { scopes, device } = sessionAuth(c);
+    return hasScope(scopes, 'payments:read') && (!device || hasScope(device.scopes, 'payments:read'));
+  };
+
+  /** MUT-2558: on a confirmed statement, the payment each money-in row is, in the profiles this person can open from here. */
+  async function rowPayments(c: Context<AppEnv>, record: BankStatementReadRecord, targets: readonly Organization[]): Promise<ReadonlyMap<string, StatementRowPayment> | undefined> {
+    if (record.status !== 'CONFIRMED' || !record.confirmId || !readsPayments(c)) return undefined;
+    const rows = await store.bankStatementReads.confirmPayments([...new Set([sessionAuth(c).organization.id, ...targets.map((o) => o.id)])], record.confirmId);
+    return new Map(rows.map((r) => [r.rowKeySha256, r] as const));
   }
 
   /**
@@ -476,11 +511,18 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
    * What one profile's records say about a set of rows: the suggestions of MUT-792, computed against that profile, then
    * the stored AI answer where the rules left a gap (MUT-1361, ADR-536: only ids of this profile, rules win).
    */
-  async function suggestIn(profile: Organization, record: BankStatementReadRecord, reading: StatementReading) {
-    const context = await loadProfileContext(store, profile, record.id, reading);
-    const found = suggest(reading, context.suggest);
+  async function suggestIn(c: Context<AppEnv>, profile: Organization, record: BankStatementReadRecord, reading: StatementReading, choices: ReadonlyMap<string, StatementChoiceRecord>) {
+    const context = await loadProfileContext(store, profile, record.id, reading, { canReadPayments: readsPayments(c) });
+    const found = suggest(await withAccountKind(record, reading), context.suggest, choices);
     const ai = record.aiSuggestions ?? null;
-    return { transactions: applyAi(reading.transactions, found.transactions, ai, profile.id, context), undecided: found.undecided };
+    return { transactions: applyAi(reading.transactions, found.transactions, ai, profile.id, context), undecided: found.undecided, outdated: found.outdated };
+  }
+
+  /** MUT-2558: a statement whose kind was not read is what the account the person linked it to is (a card's money in is never income). */
+  async function withAccountKind(record: BankStatementReadRecord, reading: StatementReading): Promise<StatementReading> {
+    if (reading.kind !== 'unknown' || !record.paymentAccountId) return reading;
+    const account = await store.paymentAccounts.getById(record.organizationId, record.paymentAccountId);
+    return account ? { ...reading, kind: account.kind === 'CARD' ? 'card' : 'bank' } : reading;
   }
 
   /**
@@ -500,7 +542,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
     if (record.source === 'agent') return agentDecisions(c, record, reading);
     const { organization, user } = sessionAuth(c);
     const [stored, { targets, writableIds }] = await Promise.all([store.bankStatementReads.choices(record.id), targetsOf(c)]);
-    const choices = new Map(stored.map((x) => [x.rowKey, x] as const)) as ReadonlyMap<string, StatementChoiceRecord>;
+    const choices = new Map(stored.map((x) => [x.rowKey, x] as const));
     const allowed = new Map(targets.map((o) => [o.id, o] as const));
     const invalidTargets: string[] = [];
     const targetOf = (rowKey: string): string => {
@@ -517,8 +559,14 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
     if (groups.size === 0) groupOf(organization.id);
     const byKey = new Map<string, RowResult>();
     for (const [profileId, sub] of groups) {
-      const found = await suggestIn(allowed.get(profileId)!, record, sub);
+      const found = await suggestIn(c, allowed.get(profileId)!, record, sub, choices);
       for (const r of [...found.transactions, ...found.undecided]) byKey.set(r.rowKey, r);
+      // MUT-2558: Income chosen before a payment that fits was recorded: the row is back on its suggestion (its profile stays).
+      for (const rowKey of found.outdated) {
+        const old = choices.get(rowKey)!;
+        choices.delete(rowKey);
+        if (old.targetProfileId) choices.set(rowKey, { ...old, choice: null, customerId: null, description: null, occurredOn: null, sign: null });
+      }
     }
     // MUT-1358 (ADR-503): another profile where this vendor was filed, from the person's own history; only with somewhere else to go.
     const suggestedProfiles = new Map<string, string>();
@@ -784,11 +832,46 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
     },
   );
 
+  /** The entry a LINK names, checked on the profile the row goes to. */
+  async function checkedLink(c: Context<AppEnv>, item: z.infer<typeof ChoiceItemSchema>, direction: 1 | -1 | null, organization: Organization, row: RowMoney): Promise<StatementChoiceRecord['link']> {
+    if (item.choice !== 'LINK' || !item.linkTo) return null;
+    if (direction === 1) {
+      if (item.linkTo.kind === 'receipt') throw invalid('choice', 'CHOICE_NOT_ALLOWED', 'Money in is linked to a payment');
+      if (malafatBlocksMoney(organization)) throw invalid('choice', 'INCOME_NOT_ALLOWED', 'Income on this profile comes from Malafat');
+      // MUT-2558: `expense` too: the phone apps published before payments could be linked send every match so.
+      const payment = readsPayments(c) ? await store.payments.getById(organization.id, item.linkTo.id) : null;
+      const same = payment && payment.status === 'POSTED' && payment.currency === row.currency && payment.amountMinor - (payment.withheldMinor ?? 0n) === row.amountMinor;
+      if (!same) throw invalid('linkTo', 'LINK_TARGET_NOT_FOUND', 'No such payment of this amount on this profile');
+      if (payment.statementConfirmId || payment.statementLinkConfirmId) throw invalid('linkTo', 'LINK_TAKEN', 'The payment is already on a statement');
+      return { kind: 'payment', id: payment.id };
+    }
+    if (item.linkTo.kind === 'payment') throw invalid('choice', 'CHOICE_NOT_ALLOWED', 'Only money in can be linked to a payment');
+    if (item.linkTo.kind === 'expense') {
+      const expense = await store.expenses.getById(organization.id, item.linkTo.id);
+      if (!expense) throw invalid('linkTo', 'LINK_TARGET_NOT_FOUND', 'No such expense on this profile');
+    } else {
+      // MUT-1831: a To-review receipt of the row's profile that can become an expense (never a credit note).
+      const receipt = await store.expenseReceipts.getById(organization.id, item.linkTo.id);
+      if (!receipt || receipt.status !== 'READY' || receipt.filingStatus !== 'TO_REVIEW' || receipt.documentKind === 'CREDIT_NOTE') {
+        throw invalid('linkTo', 'LINK_TARGET_NOT_FOUND', 'No such receipt To review on this profile');
+      }
+    }
+    return item.linkTo;
+  }
+
+  /** MUT-2558: one payment is one row's: a batch that would leave two rows of the statement on the same one is refused. */
+  function assertOneRowPerPayment(stored: readonly StatementChoiceRecord[], changes: readonly StatementChoiceChange[]): void {
+    const links = new Map(stored.map((x) => [x.rowKey, x.link] as const));
+    for (const change of changes) links.set(change.rowKey, change.value?.link ?? null);
+    const ids = [...links.values()].flatMap((l) => (l?.kind === 'payment' ? [l.id] : []));
+    if (new Set(ids).size !== ids.length) throw invalid('linkTo', 'LINK_TAKEN', 'Another row is already linked to that payment');
+  }
+
   /** MUT-792: one item of a batch checked against the read's rows and the profile's records; the change to store. */
   async function checkedChange(
     c: Context<AppEnv>,
     item: z.infer<typeof ChoiceItemSchema>,
-    rows: ReadonlyMap<string, { direction: 1 | -1 | null; suggestedProfileId?: string | null }>,
+    rows: ReadonlyMap<string, RowMoney & { direction: 1 | -1 | null; suggestedProfileId?: string | null }>,
     targets: ReadonlyMap<string, Organization>,
     fromAgent = false,
   ): Promise<StatementChoiceChange> {
@@ -824,11 +907,11 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
     if (choice === 'SKIP' && item.sign !== undefined) throw invalid('sign', 'FIELD_NOT_ALLOWED', 'A skipped row has no sign');
     if (choice === 'INCOME' && direction !== 1) throw invalid('choice', 'CHOICE_NOT_ALLOWED', 'Only money in can be an income');
     if (choice === 'INCOME' && malafatBlocksMoney(organization)) throw invalid('choice', 'INCOME_NOT_ALLOWED', 'Income on this profile comes from Malafat');
-    if (choice === 'LINK' && direction !== -1) throw invalid('choice', 'CHOICE_NOT_ALLOWED', 'Only money out can be linked to an expense');
     if (item.categoryId !== undefined && choice !== 'EXPENSE') throw invalid('categoryId', 'FIELD_NOT_ALLOWED', 'A category goes with an expense');
     if (item.customerId !== undefined && choice !== 'INCOME') throw invalid('customerId', 'FIELD_NOT_ALLOWED', 'A client goes with an income');
     if (item.linkTo !== undefined && choice !== 'LINK') throw invalid('linkTo', 'FIELD_NOT_ALLOWED', 'A link goes with the Link choice');
-    if (choice === 'LINK' && item.linkTo === undefined) throw invalid('linkTo', 'LINK_REQUIRED', 'Say which expense');
+    if (choice === 'LINK' && item.linkTo === undefined) throw invalid('linkTo', 'LINK_REQUIRED', 'Say which entry');
+    const link = await checkedLink(c, item, direction, organization, row);
     if ((item.description !== undefined || item.occurredOn !== undefined) && choice !== 'EXPENSE' && choice !== 'INCOME') {
       throw invalid(item.description !== undefined ? 'description' : 'occurredOn', 'FIELD_NOT_ALLOWED', 'A description and a date go with an expense or an income');
     }
@@ -841,23 +924,13 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       const customer = await store.customers.getById(organization.id, item.customerId);
       if (!customer || customer.status !== 'ACTIVE') throw invalid('customerId', 'CUSTOMER_NOT_FOUND', 'No such client on this profile');
     }
-    if (item.linkTo?.kind === 'expense') {
-      const expense = await store.expenses.getById(organization.id, item.linkTo.id);
-      if (!expense) throw invalid('linkTo', 'LINK_TARGET_NOT_FOUND', 'No such expense on this profile');
-    } else if (item.linkTo?.kind === 'receipt') {
-      // MUT-1831: a To-review receipt of the row's profile that can become an expense (never a credit note).
-      const receipt = await store.expenseReceipts.getById(organization.id, item.linkTo.id);
-      if (!receipt || receipt.status !== 'READY' || receipt.filingStatus !== 'TO_REVIEW' || receipt.documentKind === 'CREDIT_NOTE') {
-        throw invalid('linkTo', 'LINK_TARGET_NOT_FOUND', 'No such receipt To review on this profile');
-      }
-    }
     return {
       rowKey: item.rowKey,
       value: {
         choice,
         categoryId: item.categoryId ?? null,
         customerId: item.customerId ?? null,
-        link: item.linkTo ?? null,
+        link,
         description: item.description ?? null,
         occurredOn: (item.occurredOn as IsoDate | undefined) ?? null,
         sign: row.direction === null ? (item.sign ?? null) : null,
@@ -890,6 +963,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
         'A batch of `{rowKey, choice, categoryId?, customerId?, linkTo?, description?, occurredOn?, sign?}`; `choice: null` puts a row back on its suggestion. ' +
         'The read’s `version` goes in If-Match (409 VERSION_MISMATCH when it moved; the same batch sent again answers 200). Amount and currency are the bank’s and cannot be changed. ' +
         'A row whose sign was not read (`undecided`) needs `sign` to become an Expense or an Income. The first save moves DONE to REVIEW. Nothing is written to the books. ' +
+        'A payment is linked to one row only (422 LINK_TAKEN). An Income chosen before a payment that fits the row was recorded no longer counts: the row comes back with no `choice` (MUT-2558). ' +
         '409 STATEMENT_NOT_READY while reading, failed or confirmed. 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.',
       security: PERSON,
       middleware: [requireScope('expenses:write'), ifMatch()] as const,
@@ -905,9 +979,9 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       if ((read.status !== 'DONE' && read.status !== 'REVIEW') || !read.result) throw new ApiError('CONFLICT', 'The statement is not open for choices', { reason: 'STATEMENT_NOT_READY' });
       const items = c.req.valid('json').choices;
       if (new Set(items.map((i) => i.rowKey)).size !== items.length) throw invalid('choices', 'ROW_REPEATED', 'A row appears twice in the batch');
-      const rows = new Map<string, { direction: 1 | -1 | null; suggestedProfileId?: string | null }>([
-        ...read.result.transactions.map((t) => [t.rowKey, { direction: t.amountMinor.startsWith('-') ? (-1 as const) : (1 as const), suggestedProfileId: t.suggestedProfileId ?? null }] as const),
-        ...(read.result.undecided ?? []).map((u) => [u.rowKey, { direction: null }] as const),
+      const rows = new Map<string, RowMoney & { direction: 1 | -1 | null; suggestedProfileId?: string | null }>([
+        ...read.result.transactions.map((t) => [t.rowKey, { amountMinor: BigInt(t.amountMinor.replace(/^-/, '')), currency: t.currency, direction: t.amountMinor.startsWith('-') ? (-1 as const) : (1 as const), suggestedProfileId: t.suggestedProfileId ?? null }] as const),
+        ...(read.result.undecided ?? []).map((u) => [u.rowKey, { amountMinor: BigInt(u.amountMinor), currency: u.currency, direction: null }] as const),
       ]);
       const changes: StatementChoiceChange[] = [];
       const targets = new Map((agentOf ? await writableExpenseProfiles(store, user) : (await targetsOf(c)).targets).map((o) => [o.id, o] as const));
@@ -917,6 +991,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
         throw versionMismatch(current.version);
       };
       if (read.version !== expected) return moved(read);
+      assertOneRowPerPayment(await store.bankStatementReads.choices(readId), changes);
       const saved = await store.bankStatementReads.saveChoices(home.id, readId, expected, changes, user.id, c.get('now')(), agentOf);
       if (saved.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such statement read');
       if (saved.kind === 'not_ready') throw new ApiError('CONFLICT', 'The statement is not open for choices', { reason: 'STATEMENT_NOT_READY' });
@@ -940,7 +1015,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       // MUT-1391: a co-owner of the profile it is stored in may read its log: never which other profiles the rows went to.
       const { profiles, ...own } = counts;
       return [
-        { ...base, action: 'bank_statement.confirmed', entityType: 'bank_statement_read', entityId: readId, metadata: fromAgent ? { ...ref, source: 'agent' } : { ...ref, ...own, ...(profiles ? { profiles } : {}), linkedExpenseIds: made.linkedExpenseIds } },
+        { ...base, action: 'bank_statement.confirmed', entityType: 'bank_statement_read', entityId: readId, metadata: fromAgent ? { ...ref, source: 'agent' } : { ...ref, ...own, ...(profiles ? { profiles } : {}), linkedExpenseIds: made.linkedExpenseIds, ...(made.linkedPaymentIds ? { linkedPaymentIds: made.linkedPaymentIds } : {}) } },
         ...made.expenseIds.map((id) => ({ ...inProfile(id), action: 'expense.created', entityType: 'expense', entityId: id, metadata: { ...ref, captureSource } })),
         // MUT-1831: a To-review receipt approved as a row's expense.
         ...(made.receiptIds ?? []).map((id) => ({ ...inProfile(id), action: 'expense_receipt.filed', entityType: 'expense_receipt', entityId: id, metadata: { ...ref, mode: 'statement' } })),
@@ -948,7 +1023,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       ];
     }
     return [
-      { ...base, action: 'bank_statement.confirm_undone', entityType: 'bank_statement_read', entityId: readId, metadata: { ...ref, expenses: made.expenseIds.length, incomes: made.paymentIds.length, linked: made.linkedExpenseIds.length } },
+      { ...base, action: 'bank_statement.confirm_undone', entityType: 'bank_statement_read', entityId: readId, metadata: { ...ref, expenses: made.expenseIds.length, incomes: made.paymentIds.length, linked: made.linkedExpenseIds.length + (made.linkedPaymentIds?.length ?? 0) } },
       ...made.expenseIds.map((id) => ({ ...inProfile(id), action: 'expense.deleted', entityType: 'expense', entityId: id, metadata: { ...ref, reason: 'statement_undo' } })),
       ...made.paymentIds.map((id) => ({ ...inProfile(id), action: 'payment.reversed', entityType: 'payment', entityId: id, metadata: { ...ref, reason: 'statement_undo', allocationsUndone: 0 } })),
       ...(made.receiptIds ?? []).map((id) => ({ ...inProfile(id), action: 'expense_receipt.refiled', entityType: 'expense_receipt', entityId: id, metadata: { ...ref, toExpenseId: null, reason: 'statement_undo' } })),
@@ -1058,10 +1133,10 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       summary: 'Write a reviewed statement to the books, in one transaction (MUT-1135)',
       description:
         'Every row as chosen (else as suggested): EXPENSE and INCOME rows become entries made from the statement (`captureSource` `statement`), each in its own currency and amount, never converted; ' +
-        'LINK rows mark the chosen expense and attach nothing; SKIP rows write nothing but their row key. An agent’s review (`source` `agent`, MUT-1391) writes each row to its own profile with `captureSource` `mcp` and its receipt attached; 422 TARGET_REQUIRED while a row has no profile, and only the person themself confirms it. Every row’s key is stored hashed, so next month’s statement flags it as a duplicate. ' +
+        'LINK rows mark the chosen expense, or for money in the payment already recorded (MUT-2558: no income is written and nothing about the payment changes; one row per payment), and attach nothing; SKIP rows write nothing but their row key. An agent’s review (`source` `agent`, MUT-1391) writes each row to its own profile with `captureSource` `mcp` and its receipt attached; 422 TARGET_REQUIRED while a row has no profile, and only the person themself confirms it. Every row’s key is stored hashed, so next month’s statement flags it as a duplicate. ' +
         'A failure anywhere writes nothing. The read, its rows and its file are then kept until you delete them (ADR-510; the file used to go at Confirm), and Undo can still bring the review back. Answers counts only. ' +
         'Needs Idempotency-Key: the same key again answers the same counts and writes nothing. 409 ALREADY_CONFIRMED (another Confirm), STATEMENT_NOT_READY, VERSION_MISMATCH (a choice was saved meanwhile), PERIOD_CLOSED (an expense or income row is dated in a closed month, MUT-1200, MUT-1452: nothing is written; links and skips are never locked); ' +
-        '422 with a `reason` when a row can’t be written as chosen. Entries made here count against no plan cap (the read was counted at upload). ' +
+        '422 with a `reason` when a row can’t be written as chosen, LINK_TARGET_NOT_FOUND when an entry a row links to is gone, changed or taken by another statement meanwhile (nothing is written; read the statement again). Entries made here count against no plan cap (the read was counted at upload). ' +
         '403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.',
       security: PERSON,
       middleware: [requireScope('expenses:write'), idempotent(store, 'bank-statements.confirm')] as const,
@@ -1114,7 +1189,7 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
         if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such statement read');
         if (result.kind === 'already_confirmed') return confirmedAlready(c, result.record, requestKey);
         if (result.kind === 'not_ready') throw new ApiError('CONFLICT', 'The statement is not ready to confirm', { reason: 'STATEMENT_NOT_READY' });
-        if (result.kind === 'link_gone') throw invalid('linkTo', 'LINK_TARGET_NOT_FOUND', 'An expense or receipt a row links to is gone');
+        if (result.kind === 'link_gone') throw invalid('linkTo', 'LINK_TARGET_NOT_FOUND', 'An entry a row links to is gone or already on a statement');
         if (result.kind === 'stale') {
           if (attempt === 0) continue;
           throw versionMismatch(result.record.version);
