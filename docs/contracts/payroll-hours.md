@@ -57,7 +57,7 @@ Every filing names one `accountantId`, and only people working through that acce
 | `employees` | 1 to 300, each once. Employees left out are untouched, so a larger business sends several calls |
 | `employeeId` | The directory's id |
 | `version` | 1 or more, per employee and month |
-| `minutes`, `perDay` | Whole minutes; at most 31 days, each once, inside the month, 0 to 1440; `perDay` adds up to `minutes` |
+| `minutes`, `perDay` | Whole minutes; at most 31 days, each once, inside the month, 0 to 2880 (a session counts whole on the day it started, so a day can pass 24 hours); `perDay` adds up to `minutes` |
 | Days | 0 to 31 (balances −999 to 999), at most two decimals |
 | `overtimeMinutes`, `vacationLeft`, `sickLeft`, `paidHolidayDays` | null = not known |
 | `sickPeriods` | `from` may be in an earlier month; `to` null = goes on after the month; `days` are this month's |
@@ -90,6 +90,7 @@ A higher version is taken in any state. A payslip filed before it stays filed, i
 | 409 `CONFLICT`, `VERSION_REUSED` | Same version, other figures (`details.employeeIds`, never which figure) | Raise the version |
 | 422 `VALIDATION_FAILED`, `EMPLOYEE_UNKNOWN` | Not in this business's directory, or deleted (`details.employeeIds`) | List them; file the others without them |
 | 422 `VALIDATION_FAILED`, `EMPLOYEE_NOT_ACTIVE_IN_MONTH` | Employment doesn't touch the month (`details.employeeIds`) | Same |
+| 422 `VALIDATION_FAILED`, `DAY_TOO_LONG` | A day over 2880 minutes (`details.employeeIds`, never the day or the figure) | Same |
 | 422 `VALIDATION_FAILED`, `MONTH_IN_FUTURE`, or a field | Doesn't fit | Fix |
 | 401, 403 `INSUFFICIENT_SCOPE`, 503 `PARTNER_SERVICE_NOT_CONFIGURED` | The app's credential | Operator |
 | 429, 5xx | Try later | Retry with the same body |
@@ -160,5 +161,5 @@ There is no route that shows them to the business: the owner's door says nothing
 3. Refusals are `CONFLICT` or `VALIDATION_FAILED` with a `details.reason`. `ACCOUNTANT_CHANGED` is new.
 4. `outcome` gains `moved`.
 5. Read answer: `state`, `stateVersion`, `paidOn` (a day, not `paidAt`), `payslipOutdated`, `accountantCurrent`. Reading a whole month is new.
-6. At most 300 employees a call.
+6. At most 300 employees a call. A day over 2880 minutes is refused with the employees' ids (`DAY_TOO_LONG`), so the app can file the others.
 7. The owner reads no figures at all in MTB3A, not only no sick fields.
