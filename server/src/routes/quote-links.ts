@@ -371,7 +371,7 @@ export function quoteLinkRoutes(options: QuoteLinkRouteOptions): OpenAPIHono<App
           to: owner.email,
           template: 'quote-accepted',
           locale: owner.locale,
-          vars: { quoteNumber, acceptedName: acceptance.name, profileName: organization.name, link: `${origin}/p/${organization.id}/documents?open=${doc.id}`, offLink: `${origin}/mail-off?mail=document-notices#${mailOffToken(settings.pepper, owner.id)}` },
+          vars: { quoteNumber, acceptedName: acceptance.name, profileName: organization.name, link: `${origin}/p/${organization.id}/documents/issued/${doc.id}`, offLink: `${origin}/mail-off?mail=document-notices#${mailOffToken(settings.pepper, owner.id)}` },
           headers: unsubscribeHeaders(origin, 'document-notices', settings.pepper, owner.id),
           idempotencyKey: `quote-accepted:${doc.id}:${owner.id}`,
         });

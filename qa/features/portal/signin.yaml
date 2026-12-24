@@ -136,3 +136,24 @@ features:
       - The refusal reads "That email and password don't match." like every sign-in refusal
       - The right password lands on Home
 
+  - id: mail-buttons
+    title: Buttons in mails open what they name, signed in and after signing in (MUT-2552)
+    tier: core
+    tickets: [MUT-2552]
+    paths:
+      - src/hosted/session/AuthGate.tsx
+      - src/hosted/pages/auth/RecoverPage.tsx
+      - src/hosted/pages/auth/SignedOutOnly.tsx
+      - server/src/email/inbound/pipeline.ts
+      - server/src/routes/quote-links.ts
+    steps:
+      - Signed in, open /plans (the monthly receipt limit mail)
+      - Open /expenses/receipts (the Gmail forwarding mail)
+      - Open /capture (the daily reminder's Log an expense)
+      - Open /recover (a security alert's Set a new password)
+      - Open an accepted quote's old mail link
+      - Signed out, open /plans
+    expect:
+      - Billing, Receipts by email, the new-expense form and Change password open, each on the person's business
+      - The old quote link opens the quote's own page
+      - Signed out, the page asks to sign in and keeps the address to return to

@@ -20,8 +20,9 @@ import { DoorsUnreachable, HaveAnAccount } from './SignupPage';
 type Phase = { kind: 'form'; email: string } | { kind: 'sent'; email: string; sentAt: number };
 
 export function RecoverPage() {
+  // MUT-2552: a security alert's "Set a new password" is usually pressed signed in; that person changes it.
   return (
-    <SignedOutOnly>
+    <SignedOutOnly signedIn={{ changePassword: true }}>
       <Recover />
     </SignedOutOnly>
   );
