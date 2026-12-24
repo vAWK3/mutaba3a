@@ -1,5 +1,5 @@
 {
-  "version": "2.264.0",
+  "version": "2.265.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2909,7 +2909,7 @@
       "description": "MUT-1443: the To clear list was opened.",
       "properties": {
         "direction": { "type": "enum", "values": ["received", "issued"], "description": "A cheque handed to the business, or one it paid with." },
-        "from": { "type": "enum", "values": ["in", "out", "home", "client", "more"], "description": "Where it was opened from. `more` (MUT-1937, contract 2.150.0): the Open block of the phone's ✦ More sheet." }
+        "from": { "type": "enum", "values": ["in", "out", "home", "client", "more", "cheques"], "description": "Where it was opened from. `cheques` (MUT-2549, contract 2.265.0): the portal's Cheques page, one of its two lists. `more` (MUT-1937, contract 2.150.0): the Open block of the phone's ✦ More sheet." }
       }
     },
     "receipt_kind_corrected": {

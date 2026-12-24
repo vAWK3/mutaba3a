@@ -1381,6 +1381,32 @@
         "title": "אין כרגע סכומים לגבייה בפרופיל הזה"
       }
     },
+    "chequesPage": {
+      "title": "שיקים",
+      "add": "הוספת שיק",
+      "fromCustomers": "מלקוחות",
+      "toSuppliers": "לספקים",
+      "search": "חיפוש שיקים",
+      "state": {
+        "in-hand": "בידיים",
+        "deposited": "הופקד",
+        "cleared": "נפרע",
+        "returned": "חזר"
+      },
+      "inHandTotal": "בידיים",
+      "dueThisWeek": "לפירעון השבוע",
+      "from": "מאת",
+      "to": "אל",
+      "markDeposited": "סימון כהופקד",
+      "markCleared": "סימון כנפרע",
+      "returned": "חזר",
+      "opens": {
+        "BILL": "חשבונית ספק",
+        "EXPENSE": "הוצאה",
+        "PAYMENT": "הכנסה"
+      },
+      "empty": "אין שיקים עדיין."
+    },
     "cheques": {
       "toConfirm": {
         "title": "לאישור",

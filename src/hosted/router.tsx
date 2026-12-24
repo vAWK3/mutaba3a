@@ -71,6 +71,9 @@ import { StatementLinkPage } from './pages/statement-link/StatementLinkPage';
 import { QuoteLinkPage } from './pages/quote-link/QuoteLinkPage';
 import { BusinessPaperLinkPage } from './pages/business-paper-link/BusinessPaperLinkPage';
 import { isSubmitter } from './data/roleAccess';
+import { ChequesPage } from './pages/cheques/ChequesPage';
+import { parseCheques, type ChequesSearch } from './pages/cheques/chequesRules';
+import { useChequesPlace } from './pages/cheques/chequesPlace';
 import { BudgetPage } from './pages/budget/BudgetPage';
 import { BUDGET_FEATURE, parseBudgetSearch } from './pages/budget/budgetRules';
 import { PriceListPage } from './pages/price-list/PriceListPage';
@@ -430,6 +433,24 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
     component: function Documents() {
       return <DocumentsPage filters={omitShellOverlay(documentsRoute.useSearch())} setFilters={useReplaceSearch()} />;
+    },
+  });
+
+  /** MUT-2549: Cheques, behind portal_nav; where it isn't the profile's, the address opens its home. */
+  const chequesRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/cheques',
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseCheques(raw) }),
+    component: function Cheques() {
+      const profile = useProfile();
+      const me = useMeOrNull();
+      const place = useChequesPlace(profile);
+      const setSearch = useReplaceSearch<ChequesSearch>();
+      const raw = chequesRoute.useSearch() as Raw;
+      if (!me) return null;
+      if (!place) return <Navigate to={`/p/${profile.id}`} replace />;
+      return <ChequesPage key={profile.id} profile={profile} search={parseCheques(raw)} setSearch={setSearch} />;
     },
   });
 
@@ -1266,6 +1287,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         conversionsRoute,
         priceListRoute,
     budgetRoute,
+    chequesRoute,
         ...youRoutes.map((route) => route.inProfile),
         ...settingsRoutes.map((route) => route.inProfile),
         ...youProfilesRedirects.map((route) => route.inProfile),

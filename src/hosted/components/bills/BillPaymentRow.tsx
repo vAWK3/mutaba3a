@@ -4,6 +4,7 @@ import type { BillDetail, BillPayment, Currency, HostedProfile } from '../../api
 import { Badge } from '../../../components/ui/Badge';
 import { ChequeDetailsAdder } from '../cheques/ChequeDetailsAdder';
 import { ChequeThumb } from '../cheques/ChequeThumb';
+import { ChequeLink } from '../../pages/cheques/ChequeLink';
 import { useAttachBillPaymentCheque } from '../../data/chequeQueries';
 import { useAttemptKey } from '../../data/attemptKey';
 import { useReverseBillPayment } from '../../data/billQueries';
@@ -138,6 +139,7 @@ export function BillPaymentRow({ profile, payment, currency, canWrite, onReverse
             </Badge>
           )}
           <ChequeThumb profileId={profile.id} imageFileId={cheque.imageFileId} />
+          <ChequeLink profile={profile} cheque={cheque} />
         </span>
       )}
       {canAddCheque && cheques?.ready && (

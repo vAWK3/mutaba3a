@@ -531,6 +531,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.263.0': '5f651d501d757ace2d252fddd7e7aecc2de4b962ed89f7d412d178a3e7888b3d',
   // MUT-2548: portal_welcome_choice and local_marker_clicked are retired (no welcome, no signed-out portal); a description only. The phone's fixture must carry the same bytes.
   '2.264.0': 'eebce27a9ba505d44ad28dd31fdb42d51172b9f4094b3bb7b2a092a00c080d24',
+  // MUT-2549, MUT-2551 (epic MUT-2445): cheques_to_clear_opened.from gains cheques (the portal's Cheques page).
+  '2.265.0': '317718549ede090371747ec8e254796a18a18c82ad68b8329c3aefde53b4a316',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

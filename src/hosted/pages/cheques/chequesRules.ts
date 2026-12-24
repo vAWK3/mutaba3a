@@ -1,0 +1,90 @@
+import type { ChequeRow, Currency } from '../../api/client';
+import { addDays } from '../../data/billRules';
+import { sumsByCurrency } from '../../components/cheques/toClear';
+
+/** MUT-2549: the Cheques page's address, filters and totals. Pure; the server's states are only grouped, never re-decided. */
+
+export const CHEQUE_LISTS = ['from', 'to'] as const;
+export type ChequeList = (typeof CHEQUE_LISTS)[number];
+
+export const CHEQUE_FILTER_STATES = ['in-hand', 'deposited', 'cleared', 'returned'] as const;
+export type ChequeFilterState = (typeof CHEQUE_FILTER_STATES)[number];
+
+export interface ChequesSearch {
+  /** `to`: the cheques to suppliers; absent: from customers. */
+  list?: 'to';
+  state?: ChequeFilterState;
+  q?: string;
+  dueFrom?: string;
+  dueTo?: string;
+  /** The open record. */
+  cheque?: string;
+  /** Add cheque is open. */
+  add?: true;
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function parseCheques(raw: Record<string, unknown>): ChequesSearch {
+  const text = (v: unknown) => (typeof v === 'string' && v !== '' ? v : typeof v === 'number' ? String(v) : undefined);
+  const day = (v: unknown) => (typeof v === 'string' && DAY.test(v) ? v : undefined);
+  const state = CHEQUE_FILTER_STATES.find((s) => s === raw.state);
+  const q = text(raw.q);
+  const dueFrom = day(raw.dueFrom);
+  const dueTo = day(raw.dueTo);
+  const cheque = typeof raw.cheque === 'string' && UUID.test(raw.cheque) ? raw.cheque : undefined;
+  return {
+    ...(raw.list === 'to' ? { list: 'to' as const } : {}),
+    ...(state ? { state } : {}),
+    ...(q ? { q } : {}),
+    ...(dueFrom ? { dueFrom } : {}),
+    ...(dueTo ? { dueTo } : {}),
+    ...(cheque ? { cheque } : {}),
+    ...(raw.add === true || raw.add === 1 || raw.add === '1' ? { add: true as const } : {}),
+  };
+}
+
+export function filterStateOf(row: Pick<ChequeRow, 'state'>): ChequeFilterState {
+  switch (row.state) {
+    case 'DEPOSITED':
+      return 'deposited';
+    case 'CLEARED':
+      return 'cleared';
+    case 'BOUNCED':
+    case 'RETURNED':
+      return 'returned';
+    default:
+      return 'in-hand';
+  }
+}
+
+/** The other side's name as the lists show it. */
+export const chequeName = (row: ChequeRow): string => row.counterparty?.name ?? row.drawerName ?? row.payeeName ?? '—';
+
+export function filterCheques(rows: readonly ChequeRow[], search: ChequesSearch): ChequeRow[] {
+  const needle = search.q?.trim().toLocaleLowerCase();
+  return rows.filter(
+    (r) =>
+      (!search.state || filterStateOf(r) === search.state) &&
+      (!search.dueFrom || r.maturityOn >= search.dueFrom) &&
+      (!search.dueTo || r.maturityOn <= search.dueTo) &&
+      (!needle || [chequeName(r), r.drawerName, r.payeeName, r.number, r.amount].some((v) => v?.toLocaleLowerCase().includes(needle))),
+  );
+}
+
+/** Still to clear first, soonest due first; then the settled ones, latest due first. */
+export function orderCheques(rows: readonly ChequeRow[]): ChequeRow[] {
+  return [...rows].sort((a, b) => Number(b.toClear) - Number(a.toClear) || (a.toClear ? a.maturityOn.localeCompare(b.maturityOn) : b.maturityOn.localeCompare(a.maturityOn)));
+}
+
+const DUE_WEEK_DAYS = 7;
+
+/** Per currency, never summed across: what is still in hand, and what is to clear and dated up to a week from today. */
+export function chequeTotals(rows: readonly ChequeRow[], today: string): { inHand: { currency: Currency; amount: string }[]; dueThisWeek: { currency: Currency; amount: string }[] } {
+  const week = addDays(today, DUE_WEEK_DAYS);
+  return {
+    inHand: sumsByCurrency(rows.filter((r) => r.state === 'IN_HAND')),
+    dueThisWeek: sumsByCurrency(rows.filter((r) => r.toClear && r.maturityOn <= week)),
+  };
+}

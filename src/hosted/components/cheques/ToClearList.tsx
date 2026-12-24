@@ -1,22 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useChequeActions } from './useChequeActions';
 import { ClosedMonthNotice } from '../ClosedMonthNotice';
-import { closedMonthOf } from '../../data/closeRules';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
-import { isolate, isolateAmount } from '../../../lib/utils';
-import { ApiError, apiErrorReason, type ChequeRow, type HostedProfile } from '../../api/client';
+import { isolateAmount } from '../../../lib/utils';
+import type { ChequeRow, HostedProfile } from '../../api/client';
 import { trackPortal } from '../../analytics/portalAnalytics';
-import { useChequeChange, useToClear, useToConfirm } from '../../data/chequeQueries';
+import { useToClear, useToConfirm } from '../../data/chequeQueries';
 import { DecimalAmount, formatDecimal } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
 import { BounceDrawer } from './BounceDrawer';
 import { bankNameOfCode } from './chequeForm';
 import { HostedTable, type Column } from '../HostedTable';
 import { Empty, QueryView } from '../QueryView';
-import { useToast } from '../Toast';
 import { ToConfirmGroup } from './ToConfirmGroup';
-import { accountTail, dueStanding, groupToClear, rowActions, sumsByCurrency, undoOf, type RowAction } from './toClear';
+import { accountTail, dueStanding, groupToClear, rowActions, sumsByCurrency } from './toClear';
 import './cheques.css';
 
 export interface ToClearListProps {
@@ -46,14 +45,10 @@ export interface ToClearListProps {
  */
 export function ToClearList({ profileId, direction, today, writable, from, onOpen, onOpenAfter, profile }: ToClearListProps) {
   const { t, language } = useLanguage();
-  const showToast = useToast();
   const list = useToClear(profileId, direction);
-  const change = useChequeChange(profileId);
   // Emailed cheques wait To confirm above the rest; with some there, "Nothing to clear" is not said.
   const confirmOn = direction === 'RECEIVED' && !!profile && writable;
   const waiting = (useToConfirm(profileId, confirmOn).data ?? []).filter((i) => i.classifiedAs !== 'CHEQUE_ISSUED').length > 0;
-  const [busy, setBusy] = useState<string | null>(null);
-  const [closedMonth, setClosedMonth] = useState<string | null>(null);
   // MUT-2216: Bounced on a received cheque asks for the bank's reason, day and fee first.
   const [bouncing, setBouncing] = useState<ChequeRow | null>(null);
   const opened = useRef(false);
@@ -66,58 +61,7 @@ export function ToClearList({ profileId, direction, today, writable, from, onOpe
 
   const groups = useMemo(() => groupToClear(list.data ?? [], today), [list.data, today]);
   const sums = useMemo(() => sumsByCurrency(list.data ?? []), [list.data]);
-  const side = direction === 'RECEIVED' ? 'received' : 'issued';
-
-  const failure = (error: unknown): string => {
-    if (error instanceof ApiError) {
-      const reason = apiErrorReason(error);
-      if (error.code === 'PERIOD_CLOSED') return 'hosted.cheques.errors.periodClosed';
-      if (reason === 'VERSION_MISMATCH' || reason === 'CHEQUE_STATE') return 'hosted.cheques.errors.changed';
-      if (reason === 'OWED_ALREADY_PAID') return 'hosted.cheques.errors.owedPaid';
-      if (error.code === 'NETWORK') return 'hosted.cheques.errors.network';
-    }
-    return 'hosted.cheques.errors.failed';
-  };
-
-  const run = async (row: ChequeRow, action: RowAction['action']) => {
-    if (busy) return;
-    setBusy(row.id);
-    setClosedMonth(null);
-    try {
-      const result = await change.mutateAsync({ chequeId: row.id, action, version: row.version });
-      void trackPortal('cheque_state_changed', { direction: side, to: result.cheque.state.toLowerCase() });
-      const amount = isolateAmount(formatDecimal(row.amount, row.currency, language));
-      const undo = undoOf(action);
-      const open = (action === 'bounce' || action === 'return') && onOpenAfter ? { secondaryAction: { label: t('hosted.cheques.open'), onAction: onOpenAfter } } : {};
-      // A returned cheque of a direct expense makes a bill due today (ADR-481); of a bill payment, reopens the bill.
-      const toastKey = action === 'return' && row.opens?.kind === 'EXPENSE' ? 'returnExpense' : action;
-      showToast(t(`hosted.cheques.toast.${toastKey}`, { amount, number: isolate(row.number), date: formatDay(today, language) }), {
-        tone: 'info',
-        ...(undo
-          ? {
-              motion: 'undo' as const,
-              action: {
-                label: t('hosted.cheques.undo'),
-                onAction: () => {
-                  void change
-                    .mutateAsync({ chequeId: row.id, action: undo, version: result.cheque.version })
-                    .then((back) => void trackPortal('cheque_state_changed', { direction: side, to: back.cheque.state.toLowerCase(), undo: true }))
-                    .catch((error: unknown) => showToast(t(failure(error)), { tone: 'error' }));
-                },
-              },
-            }
-          : {}),
-        ...open,
-      });
-    } catch (error) {
-      const closed = closedMonthOf(error);
-      if (closed && profile) setClosedMonth(closed);
-      else showToast(t(failure(error)), { tone: 'error' });
-      void list.refetch();
-    } finally {
-      setBusy(null);
-    }
-  };
+  const { busy, closedMonth, run } = useChequeActions({ profileId, direction, today, profile, onOpenAfter, onFailed: () => void list.refetch() });
 
   const columns = useMemo<Column<ChequeRow>[]>(
     () => [
