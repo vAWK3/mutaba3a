@@ -121,6 +121,14 @@ describe('home, Receipts & to-dos (MUT-657)', () => {
     expect(within(group).queryByRole('button', { name: /Remind/ })).toBeNull();
   });
 
+  it('with the sidebar, Show all customers overdue opens Income on what is late (MUT-2539)', async () => {
+    const person = me([OWN]);
+    person.user.features = ['portal_nav'];
+    portal(HOME, { summary: BUSY, account: person });
+    const group = await screen.findByRole('region', { name: 'Customers overdue' });
+    expect(within(group).getByRole('link', { name: 'Show all customers overdue' })).toHaveAttribute('href', `/p/${ORG_A}/owed?view=owed&late=true`);
+  });
+
   it('lists each late client once: the weekly card names them, the overdue group does not repeat them (MUT-2405)', async () => {
     const person = me([OWN]);
     person.user.features = ['customer_reminders'];

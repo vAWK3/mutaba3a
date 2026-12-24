@@ -582,6 +582,7 @@
       }
     },
     "profilePage": {
+      "noAccess": "You can't open this page",
       "sections": {
         "details": "Details",
         "business": "Business details",
@@ -1367,6 +1368,74 @@
       "errors": {
         "name": "Enter the name",
         "email": "The email is not valid"
+      }
+    },
+    "moneyPages": {
+      "copies": "Copies from another program",
+      "totals": "Totals",
+      "toCollectState": "To collect",
+      "collected": "Collected",
+      "toIssue": "To issue",
+      "writtenOff": "Written off",
+      "toPayState": "To pay",
+      "paid": "Paid",
+      "all": "All",
+      "searchIncome": "Search income",
+      "searchExpenses": "Search expenses",
+      "customer": "Customer",
+      "supplier": "Supplier",
+      "category": "Category",
+      "type": "Type",
+      "project": "Project",
+      "external": "From another program",
+      "toCollect": "to collect",
+      "late": "late",
+      "lateFilter": "Late",
+      "collectedIn": "collected in {month}",
+      "toPay": "to pay",
+      "spentIn": "spent in {month}",
+      "notInvoiced": "not invoiced yet",
+      "makeInvoice": "Make the invoice",
+      "undo": "Undo",
+      "issue": "Issue document",
+      "addExpense": "Add expense",
+      "noIncome": "No income yet.",
+      "noExpenses": "No expenses yet.",
+      "uploadReceipt": "Upload a receipt",
+      "nothing": "Nothing here.",
+      "openFailed": "Couldn't open it. Try again."
+    },
+    "quotesPage": {
+      "new": "New quote",
+      "search": "Search quotes",
+      "draft": "Draft",
+      "expired": "Expired",
+      "round": "Round {round}",
+      "rounds": "Rounds",
+      "now": "now",
+      "empty": "No quotes yet.",
+      "newRound": "Send a new round",
+      "markConfirmed": "Mark as confirmed",
+      "close": "Close, no deal",
+      "firstInvoice": "Make the first invoice",
+      "deliverFirst": "Deliver first",
+      "added": "Added: {items}",
+      "removed": "Removed: {items}",
+      "replaced": "Replaced by a newer round.",
+      "openLatest": "Open it",
+      "saveDraft": "Save draft",
+      "draftSaved": "Draft saved",
+      "draftChanged": "This draft was changed elsewhere. Open it again.",
+      "state": {
+        "draft": "Drafts",
+        "with_customer": "With the customer",
+        "changes_asked": "Changes asked",
+        "confirmed": "Confirmed",
+        "closed": "Closed"
+      },
+      "confirmedBy": {
+        "CUSTOMER": "Confirmed on the link by {name}",
+        "OWNER": "Confirmed by {name}"
       }
     },
     "chequesPage": {
@@ -6227,6 +6296,9 @@
         "QUOTE_FULLY_CONVERTED": "Fully issued.",
         "REPEAT_ALREADY_ISSUED": "Already issued for that date.",
         "QUOTE_CANCELLED": "This quote is cancelled.",
+        "QUOTE_REPLACED": "A newer round of this quote was sent.",
+        "QUOTE_ACCEPTED": "The customer already confirmed this quote.",
+        "QUOTE_INVOICED": "Part of this quote is already invoiced.",
         "QUOTE_TARGET_NOT_ALLOWED": "This type can't be issued from a quote.",
         "QUOTE_MISMATCH": "The quote changed. Open it again.",
         "QUOTE_CHANGED": "The quote changed. The lines are updated.",
@@ -10239,6 +10311,38 @@
           "check": "Check"
         }
       }
+    },
+    "unassigned": {
+      "unknown": "I don’t know this one",
+      "marked": "Moved to Unassigned.",
+      "empty": "No unassigned files.",
+      "acceptAll": "Accept all suggestions",
+      "search": "Search files",
+      "cameFrom": "Came from",
+      "none": "No suggestion",
+      "noneFile": "No suggestion for this one.",
+      "tie": "More than one fits.",
+      "total": "Total {amount}",
+      "reason": {
+        "TAX_NUMBER": "Same tax number as {name}",
+        "PHONE": "Same phone number as {name}",
+        "NAME": "Same name as {name}",
+        "FILED_THERE": "You filed this sender under {name}",
+        "ASSIGNED_BEFORE": {
+          "one": "You filed this sender under {name} once",
+          "other": "You filed this sender under {name} {count} times"
+        }
+      },
+      "assignTo": "Assign to {name}",
+      "choose": "Choose a customer or supplier",
+      "newSupplier": "Add as a new supplier",
+      "newCustomer": "Add as a new customer",
+      "move": "Move to another business",
+      "assigned": {
+        "one": "{count} assigned.",
+        "other": "{count} assigned."
+      },
+      "failed": "Not done: {count}"
     },
     "waiting": {
       "filter": {

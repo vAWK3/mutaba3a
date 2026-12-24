@@ -6,7 +6,7 @@ import type { AttachmentStorage } from '../attachments/storage.js';
 import { sessionAuth, type AppEnv, type SessionSettings } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
 import { buildCsv, buildXlsx, CSV_MIME } from '../list-exports/file.js';
-import { LIST_SOURCES, UNDOCUMENTED_SOURCES, type ListName, type Lookups } from '../list-exports/sources.js';
+import { LIST_SOURCES, FULL_INCOME_SOURCE, UNDOCUMENTED_SOURCES, type ListName, type Lookups } from '../list-exports/sources.js';
 import { mintListExportTicket, verifyListExportTicket } from '../list-exports/ticket.js';
 import { XLSX_MIME, type Lang } from '../period-pack/index.js';
 import type { LedgerStore } from '../repositories/ports.js';
@@ -25,7 +25,7 @@ export const EXPORT_MAX_ROWS = 20_000;
 /** Headers a sub-request carries so the list route sees the same person, profile and origin. */
 const FORWARD = ['cookie', 'authorization', 'x-mutaba3a-profile', 'origin', 'user-agent', 'x-forwarded-for', 'accept-language'] as const;
 const EXPORT_KEY_PREFIX = 'list-exports';
-const DROPPED_FILTERS = new Set(['limit', 'cursor', 'count', 'undocumented']);
+const DROPPED_FILTERS = new Set(['limit', 'cursor', 'count', 'undocumented', 'totals']);
 /** MUT-2386: the documents list's filters `/v1/income/amounts` does not take; a file must never hold more than the screen. */
 const NOT_ON_AMOUNTS = ['docType', 'projectId', 'externalProjectId', 'externalCustomerId', 'notSent', 'quoteState', 'accepted'];
 
@@ -119,8 +119,10 @@ export function listExportRoutes(store: LedgerStore, options: ListExportOptions)
       const { organization } = sessionAuth(c);
       const body = c.req.valid('json');
       const list = body.list as ListName;
-      const on = body.filters?.['undocumented'] === 'with' ? UNDOCUMENTED_SOURCES[list] : undefined;
-      const source = on ?? LIST_SOURCES[list];
+      // MUT-2539: the whole Income list, read as the page reads it (its route takes every filter the page has).
+      const full = list === 'documents' && body.filters?.['list'] === 'full' ? FULL_INCOME_SOURCE : undefined;
+      const on = full ? undefined : body.filters?.['undocumented'] === 'with' ? UNDOCUMENTED_SOURCES[list] : undefined;
+      const source = full ?? on ?? LIST_SOURCES[list];
       if (on && list === 'documents') {
         const refused = NOT_ON_AMOUNTS.find((key) => body.filters?.[key] !== undefined) ?? (body.filters?.['sort'] !== undefined && body.filters['sort'] !== 'date_desc' ? 'sort' : undefined);
         if (refused) throw new ApiError('VALIDATION_FAILED', `${refused} does not go with undocumented`, { field: refused });

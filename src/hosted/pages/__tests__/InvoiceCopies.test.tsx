@@ -230,3 +230,36 @@ describe('the parts', () => {
     expect(copyEmailToneOf('not_added')).toBe('neutral');
   });
 });
+
+/** MUT-2539: with the sidebar the copies address has its card on Business; every old way in opens it there. */
+describe('Copies from another program, on Business', () => {
+  const NAV = ['invoice_inbox', 'invoice_copies', 'portal_nav'];
+  const BUSINESS = `/p/${ORG_A}/business`;
+
+  it('is a card with the address, which opens the drawer', async () => {
+    const { user, router } = portal(BUSINESS, { features: NAV });
+    const card = await screen.findByRole('link', { name: /Copies from another program/ });
+    expect(card).toHaveTextContent(ADDRESS);
+    await user.click(card);
+    expect(await screen.findByRole('dialog', { name: 'Copies address' })).toBeInTheDocument();
+    expect(locationOf(router)).toBe(`${BUSINESS}?copies=1`);
+  });
+
+  it('is where the old address lands', async () => {
+    const { router } = portal(`${INVOICES}?copies=1`, { features: NAV });
+    await waitFor(() => expect(locationOf(router)).toBe(`${BUSINESS}?copies=1`));
+    expect(await screen.findByRole('dialog', { name: 'Copies address' })).toBeInTheDocument();
+  });
+
+  it('is not there without an address or without invoice_copies', async () => {
+    const none = portal(BUSINESS, { features: NAV, copies: () => ok({ address: null, enabled: false, lastReceivedAt: null }) });
+    await screen.findByTestId('business-page');
+    await waitFor(() => expect(none.api.count('GET /v1/invoice-copies')).toBe(1));
+    expect(screen.queryByRole('link', { name: /Copies from another program/ })).toBeNull();
+    none.unmount();
+    const off = portal(`${BUSINESS}?copies=1`, { features: ['invoice_inbox', 'portal_nav'] });
+    await screen.findByTestId('business-page');
+    expect(off.api.count('GET /v1/invoice-copies')).toBe(0);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});

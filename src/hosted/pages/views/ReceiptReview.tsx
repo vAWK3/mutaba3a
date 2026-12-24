@@ -45,6 +45,7 @@ import { ReceiptsUnavailable } from './ReceiptsGallery';
 import { ReviewMatchGate, type ReviewPair } from '../check/ReviewMatch';
 import { booksCheckKey, useUndoFinding } from '../../data/booksCheckQueries';
 import { PageHeader } from './shared';
+import { useHistoryBack } from '../../components/useHistoryBack';
 import { ReceiptReviewHost, useReviewEmbedded, useReviewOnward } from './receiptReviewHost';
 import { ReceiptBillForm } from '../../components/bills/ReceiptBillForm';
 import { billsVisible, billsWritable } from '../../data/billRules';
@@ -77,13 +78,14 @@ export function ReceiptReviewPage({ receiptId, search = {}, setSearch = () => {}
   const { t } = useLanguage();
   const { availability } = useReceiptsAvailability(profile.id);
   const galleryPath = `/p/${profile.id}/expenses/receipts`;
+  const historyBack = useHistoryBack();
 
   const back = (
-    <Link to={galleryPath} className="hp-link hp-receipt-back">
+    <Link to={galleryPath} className="hp-link hp-receipt-back" {...(historyBack ? { onClick: historyBack } : {})}>
       <span aria-hidden="true" className="hp-receipt-back-arrow">
         ←
       </span>{' '}
-      {t('hosted.receipts.review.back')}
+      {t(historyBack ? 'common.back' : 'hosted.receipts.review.back')}
     </Link>
   );
 

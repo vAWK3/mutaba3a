@@ -16,6 +16,7 @@ import { formatDecimal } from '../format/DecimalAmount';
 import { formatDay, formatInstant, moneyDateCeiling, moneyDateFloor, owedDefaultDueDate, todayInZone } from '../format/dates';
 import { backingLine } from '../data/incomeBacking';
 import { useBusinessTerms } from '../i18n/BusinessTerms';
+import { usePortalNav } from '../session/features';
 import { profileKey } from '../session/me';
 import { CorrectionPane, type CorrectionMode } from './CorrectionPane';
 import { Drawer } from './Drawer';
@@ -79,6 +80,7 @@ export function RedateDrawer({ kind, profile, id, userId, onClose, onOpenPayment
   const owed = useReceivable(profile.id, id, kind === 'owed');
   const paid = usePayment(profile.id, id, kind === 'payment');
   const loaded = kind === 'owed' ? owed : paid;
+  const nav = usePortalNav();
   const title = t(kind === 'owed' ? 'hosted.redate.owedTitle' : 'hosted.redate.paymentTitle');
 
   const goneDrawer = (
@@ -106,7 +108,9 @@ export function RedateDrawer({ kind, profile, id, userId, onClose, onOpenPayment
     );
   }
   const record = loaded.data;
-  const opens = kind === 'owed' ? canOpenOwed(profile, record as Receivable, userId) : canOpenPayment(profile, record as Payment, userId);
+  // MUT-2553: with the sidebar on, an invoice's own Owed opens too (Record payment, Won't be paid); its date and amount stay the document's.
+  const invoiced = nav && kind === 'owed' && (record as Receivable).origin === 'ISSUED_DOCUMENT' && (record as Receivable).status !== 'VOID';
+  const opens = invoiced || (kind === 'owed' ? canOpenOwed(profile, record as Receivable, userId) : canOpenPayment(profile, record as Payment, userId));
   if (!opens) return goneDrawer;
   const dateEditable = kind === 'owed' ? canRedateOwed(profile, record as Receivable, userId) : canRedatePayment(profile, record as Payment, userId);
   const corrections: CorrectionMode[] =

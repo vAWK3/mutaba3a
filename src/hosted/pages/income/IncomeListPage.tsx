@@ -1,0 +1,302 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from '@tanstack/react-router';
+import { SearchInput } from '../../../components/filters/SearchInput';
+import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
+import { Button } from '../../../components/ui/Button';
+import { useLanguage } from '../../../lib/i18n/core';
+import { useIncomeListViewed, usePortalListFiltered } from '../../analytics/moneyLists';
+import { trackWriteOffUndone } from '../../analytics/writeOff';
+import { BulkSendDrawer } from '../../components/BulkSendDrawer';
+import { CollectionRowActions } from '../../components/collections/CollectionRowActions';
+import { Drawer } from '../../components/Drawer';
+import { CurrencyFilter, DateFilter, FilterBar, PickFilter, SelectFilter } from '../../components/FilterControls';
+import { FilterToggle } from '../../components/FilterToggle';
+import { IncomeDrawerHost } from '../../components/IncomeDrawerHost';
+import { IssueDocumentDrawer } from '../../components/IssueDocumentDrawer';
+import { IssuedSelectionBar } from '../../components/IssuedSelectionBar';
+import { MoneyTotals } from '../../components/MoneyTotals';
+import { Empty, QueryView, Skeleton } from '../../components/QueryView';
+import { ReadOnlyNotice } from '../../components/ReadOnlyNotice';
+import { useToast } from '../../components/Toast';
+import { ExportListButton } from '../../components/transfer/ExportListButton';
+import { INCOME_DOC_TYPES, splitIncomeDrawer, type IncomePageSearch } from '../../data/filters';
+import { incomeAffordancesFor, redateAffordancesFor } from '../../data/incomeAffordances';
+import { BULK_SEND_MAX } from '../../data/issuedBulkSend';
+import { useIncomeList, useIncomeTotals } from '../../data/issuedQueries';
+import { ISSUED_ZIP_MAX_FILES, useIssuedZip } from '../../data/issuedZip';
+import { useCanIssue } from '../../data/issuingAccess';
+import { useCustomerDirectory, useProjectDirectory } from '../../data/queries';
+import { useReceiptSelection } from '../../data/receiptSelection';
+import { useIssuedBulkSend } from '../../data/useIssuedBulkSend';
+import { useOnline } from '../../data/useOnline';
+import { useUndoWriteOff, useWriteOffOn } from '../../data/writeOffQueries';
+import { formatMonthName, todayInZone } from '../../format/dates';
+import { useMe, useProfile, useWriteGate } from '../../session/me';
+import { DocumentsDuePage } from '../views/DocumentsDuePage';
+import { IssuedDocumentPage } from '../views/IssuedDocuments';
+import { useIncomeViewFacts } from '../views/incomeViews';
+import { NoMatch, PageHeader, ShowMore } from '../views/shared';
+import '../views/incomeDocuments.css';
+import './incomeList.css';
+import { IncomeHeaderActions } from './IncomeHeaderActions';
+import { IncomeListRowItem } from './IncomeListRows';
+import { INCOME_STATES, incomeFiltersOf, incomeListRow, incomeNarrowed, incomeQueryOf, incomeSearchOf, type IncomeFilters, type IncomeState } from './incomePlace';
+import { useNoteInvoice } from './useNoteInvoice';
+
+const STATE_WORD: Record<IncomeState, string> = { all: 'all', 'to-collect': 'toCollectState', collected: 'collected', 'to-issue': 'toIssue', 'written-off': 'writtenOff' };
+
+/**
+ * MUT-2539 (epic MUT-2445, ADR-763): Income of the new navigation. Every document that stands for money, the entries with
+ * none, another program's invoices, delivery notes still to invoice and what was written off, in one list with its states,
+ * search and filters in the address. The totals and the filters are the server's, over the whole list. Picking documents
+ * brings the bar of the issued list (send, ZIP). To issue adds what is due a document (DocumentsDuePage) under the notes.
+ */
+export function IncomeListPage({ search, setSearch }: { search: IncomePageSearch; setSearch: (next: IncomePageSearch) => void }) {
+  const profile = useProfile();
+  const { user } = useMe();
+  const { t, language } = useLanguage();
+  const toast = useToast();
+  const online = useOnline();
+  const navigate = useNavigate();
+  const facts = useIncomeViewFacts();
+  const { writable } = useWriteGate();
+  const today = useMemo(() => todayInZone(profile.timezone), [profile.timezone]);
+  const { drawer } = splitIncomeDrawer(search);
+  const filters = incomeFiltersOf(search);
+  const { state } = filters;
+  const toIssue = state === 'to-issue';
+
+  const { kinds } = incomeAffordancesFor(profile, writable);
+  const redate = redateAffordancesFor(profile, writable);
+  const mayIssue = useCanIssue(profile);
+  const canIssue = mayIssue && facts.issuing && !facts.issuesElsewhere;
+  const canSend = mayIssue && user.features.includes('document_send');
+  const writeOffOn = useWriteOffOn();
+  const undo = useUndoWriteOff(profile.id);
+
+  const customers = useCustomerDirectory(profile.id);
+  const projects = useProjectDirectory(profile.id, undefined, 'all');
+  const query = incomeQueryOf(filters);
+  const list = useIncomeList(profile.id, query);
+  const totals = useIncomeTotals(profile.id, { ...(filters.customerId ? { customerId: filters.customerId } : {}), ...(filters.projectId ? { projectId: filters.projectId } : {}), ...(filters.currency ? { currency: filters.currency } : {}) });
+  const items = useMemo(() => list.data?.pages.flatMap((page) => page.items), [list.data]);
+  const words = useMemo(() => ({ today, walkIn: t('common.walkInCustomer'), noClient: t('hosted.documentsDue.noClient') }), [today, t]);
+  const rows = useMemo(() => items?.map((item) => incomeListRow(item, words)), [items, words]);
+  const narrowed = incomeNarrowed(filters);
+
+  useIncomeListViewed(state, true);
+  usePortalListFiltered('income', { period: !!(filters.from || filters.to), payer: !!filters.customerId, search: !!filters.q, category: false, supplier: false }, rows?.length ?? null);
+
+  // The address is the filters and the open drawer or document; a filter change closes neither by accident, it starts clean.
+  const change = (patch: Partial<IncomeFilters>) => setSearch(incomeSearchOf({ ...filters, ...patch }));
+  const openOver = (patch: Partial<IncomePageSearch>) => setSearch({ ...incomeSearchOf(filters), ...patch });
+  const closeOver = () => setSearch(incomeSearchOf(filters));
+
+  // The picked documents belong to this result: another state or filter starts them over.
+  const loadedIds = useMemo(() => (rows ?? []).filter((r) => r.kind === 'document').map((r) => r.id), [rows]);
+  const selection = useReceiptSelection(JSON.stringify(query), loadedIds);
+  const pickedIds = useMemo(() => selection.state.ids.filter((id) => loadedIds.includes(id)), [selection.state.ids, loadedIds]);
+  const zip = useIssuedZip(profile.id, JSON.stringify(query) + pickedIds.length);
+  const bulk = useIssuedBulkSend(profile.id, { body: () => ({ ids: pickedIds.slice(0, BULK_SEND_MAX) }), selectedCount: pickedIds.length, onSent: selection.drop });
+  const allPicked = loadedIds.length > 0 && loadedIds.every((id) => selection.isSelected(id));
+  useEffect(() => {
+    if (!selection.active) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.querySelector('.drawer')) selection.clear();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [selection]);
+  const titleOf = (id: string, docType: string, number: number) => `${t(`hosted.issue.types.${docType}`)} ${rows?.find((r) => r.id === id)?.number ?? number}`;
+
+  const [issuing, setIssuing] = useState(false);
+  const note = useNoteInvoice(profile, canIssue);
+  const openRecord = kinds.length > 0 ? () => openOver({ newIncome: state === 'collected' && kinds.includes('received') ? 'received' : kinds.includes('owed') ? 'owed' : kinds[0] }) : undefined;
+  const undoWriteOff = (receivableId: string) =>
+    undo.mutate({ receivableId, idempotencyKey: crypto.randomUUID() }, { onSuccess: () => trackWriteOffUndone('undo'), onError: () => toast(t('hosted.writeOff.failed')) });
+
+  // MUT-2324: each customer's first late row in a currency carries their collection steps.
+  const chase = useMemo(() => {
+    const byRow = new Map<string, string>();
+    if (state !== 'to-collect') return byRow;
+    const seen = new Set<string>();
+    for (const row of rows ?? []) {
+      const at = `${row.customerId}:${row.currency}`;
+      if (!row.customerId || row.chip?.kind !== 'overdue' || seen.has(at)) continue;
+      seen.add(at);
+      byRow.set(row.key, row.customerId);
+    }
+    return byRow;
+  }, [state, rows]);
+
+  const openedId = drawer.income ?? drawer.payment;
+  const opened = openedId ? items?.find((item) => item.source !== 'document' && item.id === openedId && item.mark !== 'ISSUED_ELSEWHERE' && item.state !== 'WRITTEN_OFF') : undefined;
+  const month = totals.data?.collectedMonth;
+  const lines = (totals.data?.totals ?? []).map((line) => ({
+    currency: line.currency,
+    parts: [
+      { key: 'to-collect', amount: line.toCollect, word: t('hosted.moneyPages.toCollect') },
+      { key: 'late', amount: line.late, word: t('hosted.moneyPages.late') },
+      { key: 'collected', amount: line.collected, word: t('hosted.moneyPages.collectedIn', { month: month ? formatMonthName(month, language) : '' }) },
+    ],
+  }));
+
+  return (
+    <>
+      <PageHeader help="income" title={t('hosted.destinations.income')}>
+        <IncomeHeaderActions canIssue={canIssue} onIssue={() => setIssuing(true)} onRecord={openRecord} />
+      </PageHeader>
+      <ReadOnlyNotice profile={profile} />
+      <SegmentedTabs<IncomeState>
+        className="hp-tabs"
+        label={t('hosted.destinations.income')}
+        options={INCOME_STATES.filter((s) => s !== 'written-off' || writeOffOn).map((value) => ({ value, label: value === 'to-issue' && facts.issuesElsewhere ? t('hosted.invoices.tabs.toAttach') : t(`hosted.moneyPages.${STATE_WORD[value]}`) }))}
+        value={state}
+        onChange={(next) => change({ state: next, late: undefined })}
+      />
+      <FilterBar className="hp-money-filters">
+        <div className="hp-search">
+          <SearchInput value={filters.q ?? ''} onChange={(q) => change({ q: q.trim() || undefined })} placeholder={t('hosted.moneyPages.searchIncome')} debounceMs={300} />
+        </div>
+        <PickFilter label={t('hosted.moneyPages.customer')} value={filters.customerId} options={customers.data} onChange={(customerId) => change({ customerId })} />
+        <DateFilter label={t('hosted.filters.from')} value={filters.from} onChange={(from) => change({ from })} />
+        <DateFilter label={t('hosted.filters.to')} value={filters.to} onChange={(to) => change({ to })} />
+        {!toIssue && (
+          <>
+            <SelectFilter label={t('hosted.moneyPages.type')} value={filters.docType} options={INCOME_DOC_TYPES.map((value) => ({ value, label: t(`hosted.issue.types.${value}`) }))} onChange={(docType) => change({ docType })} />
+            {((projects.data?.size ?? 0) > 0 || filters.projectId) && <PickFilter label={t('hosted.moneyPages.project')} value={filters.projectId} options={projects.data} onChange={(projectId) => change({ projectId })} />}
+            {filters.currency && <CurrencyFilter value={filters.currency} onChange={(currency) => change({ currency })} />}
+            {state === 'to-collect' && <FilterToggle label={t('hosted.moneyPages.lateFilter')} on={filters.late === true} onChange={(on) => change({ late: on ? true : undefined })} testId="income-filter-late" />}
+            <FilterToggle label={t('hosted.moneyPages.external')} on={filters.external === true} onChange={(on) => change({ external: on ? true : undefined, notSent: undefined })} testId="income-filter-external" />
+            {canSend && !filters.external && state !== 'written-off' && <FilterToggle label={t('hosted.issue.list.chip.notSent')} on={filters.notSent === true} onChange={(on) => change({ notSent: on ? true : undefined })} testId="income-filter-not-sent" />}
+          </>
+        )}
+        <ExportListButton profile={profile} list="documents" filters={{ ...query, list: 'full' }} />
+      </FilterBar>
+      <MoneyTotals lines={lines} testId="income-totals" />
+      <QueryView
+        queries={[list]}
+        data={rows}
+        loading={<Skeleton rows={4} />}
+        isEmpty={(r) => r.length === 0}
+        empty={
+          toIssue ? null : narrowed ? (
+            <NoMatch onClear={() => setSearch(incomeSearchOf({ state }))} />
+          ) : (
+            <Empty
+              title={t(state === 'all' ? 'hosted.moneyPages.noIncome' : 'hosted.moneyPages.nothing')}
+              action={
+                state === 'all' && canIssue ? (
+                  <Button variant="primary" size="sm" onClick={() => setIssuing(true)} data-testid="income-empty-issue">
+                    {t('hosted.moneyPages.issue')}
+                  </Button>
+                ) : undefined
+              }
+            />
+          )
+        }
+      >
+        {(r) => (
+          <>
+            <section className="hp-idoc-section" aria-label={t('hosted.destinations.income')}>
+              <div className="hp-income-head">
+                <span className="hp-income-pick">
+                  {loadedIds.length > 0 && (
+                    <input type="checkbox" aria-label={t('hosted.issue.list.sel.all')} checked={allPicked} disabled={!online} onChange={() => (allPicked ? selection.clear() : selection.selectLoaded(loadedIds))} data-testid="income-pick-all" />
+                  )}
+                </span>
+                <div className="hp-idoc-head" aria-hidden="true">
+                  <span>{t('hosted.issue.colDocument')}</span>
+                  <span>{t('hosted.moneyPages.customer')}</span>
+                  <span>{t('hosted.issue.colDate')}</span>
+                  <span>{t('hosted.incomeDocuments.columns.state')}</span>
+                  <span>{t('hosted.issue.colAmount')}</span>
+                </div>
+              </div>
+              <ul className="hp-idoc-list">
+                {r.map((row) => (
+                  <IncomeListRowItem
+                    key={row.key}
+                    row={row}
+                    onOpen={row.kind === 'document' ? () => openOver({ doc: row.id }) : row.kind === 'owed' ? (redate.owed ? () => openOver({ income: row.id }) : undefined) : redate.payments ? () => openOver({ payment: row.id }) : undefined}
+                    onOpenCreditNote={(id) => openOver({ doc: id })}
+                    pick={row.kind === 'document' ? { checked: selection.isSelected(row.id), disabled: !online, onPick: (shift) => (shift ? selection.range(row.id, loadedIds) : selection.toggle(row.id)) } : undefined}
+                    action={
+                      row.toInvoice && canIssue ? (
+                        <Button variant="secondary" size="sm" disabled={note.busy !== null} onClick={() => void note.open(row.id)} data-testid="income-make-invoice">
+                          {t('hosted.moneyPages.makeInvoice')}
+                        </Button>
+                      ) : row.writtenOff && writeOffOn && redate.owed ? (
+                        <Button variant="secondary" size="sm" disabled={undo.isPending} onClick={() => undoWriteOff(row.writtenOff!)} data-testid="income-undo-write-off">
+                          {t('hosted.moneyPages.undo')}
+                        </Button>
+                      ) : undefined
+                    }
+                  >
+                    {chase.has(row.key) && <CollectionRowActions profile={profile} customerId={chase.get(row.key)!} customerName={row.client} currency={row.currency} late />}
+                  </IncomeListRowItem>
+                ))}
+              </ul>
+            </section>
+            <ShowMore hasMore={list.hasNextPage} loading={list.isFetchingNextPage} onMore={() => void list.fetchNextPage()} />
+          </>
+        )}
+      </QueryView>
+      {toIssue && <DocumentsDuePage profile={profile} filter={{ q: filters.q, customerId: filters.customerId, from: filters.from, to: filters.to }} quietEmpty={(rows?.length ?? 0) > 0} />}
+
+      <IssuedSelectionBar
+        open={selection.active}
+        count={pickedIds.length}
+        allMatching={false}
+        selectAllCount={null}
+        overCount={pickedIds.length > ISSUED_ZIP_MAX_FILES}
+        canSend={canSend}
+        sendFirst={state === 'to-collect' || filters.notSent === true}
+        offline={!online}
+        phase={zip.phase}
+        onClear={selection.clear}
+        onSelectAll={() => undefined}
+        onDownload={() => void zip.download({ ids: pickedIds, locale: language }, pickedIds.length, false)}
+        onSend={() => void bulk.start()}
+      />
+      {bulk.phase && (
+        <BulkSendDrawer
+          phase={bulk.phase}
+          selected={pickedIds.length}
+          titleOf={titleOf}
+          onConfirm={() => void bulk.confirm()}
+          onCancel={bulk.close}
+          onShowSkipped={(ids) => {
+            // What was left out stays picked, so it is what the list shows as chosen.
+            bulk.close();
+            selection.selectLoaded(ids.filter((id) => loadedIds.includes(id)));
+          }}
+          onRetry={(ids) => void bulk.start(ids)}
+        />
+      )}
+      {search.doc && (
+        <Drawer title={t('hosted.issue.listTitle')} onClose={closeOver} closeLabel={t('hosted.issue.list.panel.close')} size="document">
+          <div data-testid="issued-panel">
+            <IssuedDocumentPage key={search.doc} profile={profile} documentId={search.doc} justIssued={false} embedded />
+          </div>
+        </Drawer>
+      )}
+      <IncomeDrawerHost profile={profile} drawer={drawer} documentFor={opened && opened.source !== 'document' ? opened : undefined} onClose={closeOver} onOpen={(next) => openOver(next)} />
+      {(issuing || note.start) && (
+        <IssueDocumentDrawer
+          profile={profile}
+          {...(note.start ? { start: note.start } : {})}
+          onClose={() => {
+            setIssuing(false);
+            note.close();
+          }}
+          onIssued={(doc) => {
+            setIssuing(false);
+            note.close();
+            void navigate({ to: `/p/${profile.id}/documents/issued/${doc.id}`, search: { issued: true } } as never);
+          }}
+        />
+      )}
+    </>
+  );
+}

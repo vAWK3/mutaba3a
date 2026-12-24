@@ -16,6 +16,7 @@ import { DayBars } from '../../components/groups/DayBars';
 import { GroupDrawer } from '../../components/groups/GroupDrawer';
 import { GroupMembers, type RowMotion } from '../../components/groups/GroupMembers';
 import { MoreActionsMenu } from '../../components/MoreActionsMenu';
+import { PageExpenseDrawer } from '../../components/PageExpenseDrawer';
 import {
   INVERSE_VERB,
   barMode,
@@ -43,6 +44,7 @@ import type { GroupDetailSearch } from '../../data/filters';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay, todayInZone } from '../../format/dates';
 import { rateLines } from '../../format/rateLines';
+import { usePortalNav } from '../../session/features';
 import { useProfile, useWriteGate } from '../../session/me';
 import { PageHeader } from './shared';
 import { useGroupRange } from './ExpenseGroupsList';
@@ -173,6 +175,8 @@ function GroupBody({ group, summary: served, members: servedMembers, today, sear
   // MUT-361: a read-only profile shows the group, with nothing to add, edit, leave out or put back.
   const { writable } = useWriteGate();
   const { t, language } = useLanguage();
+  // MUT-2553: with the sidebar on, a member opens over the event.
+  const nav = usePortalNav();
   const tp = useTp();
   const showToast = useToast();
   const queryClient = useQueryClient();
@@ -425,6 +429,7 @@ function GroupBody({ group, summary: served, members: servedMembers, today, sear
         motion={motion}
         fallbackFocus={headingRef}
         readOnly={!writable}
+        onOpen={nav ? (row) => setSearch({ ...search, expense: row.id }) : undefined}
         excludedOpen={nothing}
         excludedError={
           excludedQuery.isError ? (
@@ -464,6 +469,7 @@ function GroupBody({ group, summary: served, members: servedMembers, today, sear
           },
         }}
       />
+      {nav && search.expense && <PageExpenseDrawer profile={profile} expenseId={search.expense} onClose={() => setSearch({ ...search, expense: undefined })} />}
       {search.addToGroup && writable && (
         <AddToGroupDrawer profileId={profile.id} group={group} memberIds={memberIds} onClose={() => setSearch({ ...search, addToGroup: undefined })} onAdd={addRows} />
       )}

@@ -30,13 +30,16 @@ export interface BillListFilters {
   vendorId?: string;
   from?: string;
   to?: string;
+  /** MUT-2539. */
+  q?: string;
+  categoryId?: string;
 }
 
 /** The Bills list. useCursorList always asks, so only a page that shows bills mounts it (BillsPage gates). */
 export function useBills(profileId: string, filters: BillListFilters, enabled = true) {
-  const key = { status: filters.status, currency: filters.currency, vendorId: filters.vendorId, from: filters.from, to: filters.to };
+  const key = { status: filters.status, currency: filters.currency, vendorId: filters.vendorId, from: filters.from, to: filters.to, ...(filters.q ? { q: filters.q } : {}), ...(filters.categoryId ? { categoryId: filters.categoryId } : {}) };
   return useCursorList<Bill>(billsKey(profileId, 'list', key), (cursor) =>
-    api.bills(profileId, { limit: PAGE_LIMIT, ...billListQuery(filters.status), ...(filters.currency ? { currency: filters.currency } : {}), ...(filters.vendorId ? { vendorId: filters.vendorId } : {}), ...(filters.from ? { from: filters.from } : {}), ...(filters.to ? { to: filters.to } : {}), ...(cursor ? { cursor } : {}) }),
+    api.bills(profileId, { limit: PAGE_LIMIT, ...billListQuery(filters.status), ...(filters.currency ? { currency: filters.currency } : {}), ...(filters.vendorId ? { vendorId: filters.vendorId } : {}), ...(filters.from ? { from: filters.from } : {}), ...(filters.to ? { to: filters.to } : {}), ...(filters.q ? { q: filters.q } : {}), ...(filters.categoryId ? { categoryId: filters.categoryId } : {}), ...(cursor ? { cursor } : {}) }),
     undefined,
     enabled,
   );
@@ -62,8 +65,9 @@ export function useBill(profileId: string, billId: string | undefined) {
   });
 }
 
-export function usePayablesSummary(profileId: string, enabled: boolean) {
-  return useQuery({ queryKey: payablesKey(profileId), queryFn: () => api.payablesSummary(profileId), enabled, staleTime: STALE_MS });
+export function usePayablesSummary(profileId: string, enabled: boolean, only: { vendorId?: string; categoryId?: string } = {}) {
+  const narrowed = only.vendorId !== undefined || only.categoryId !== undefined;
+  return useQuery({ queryKey: narrowed ? [...payablesKey(profileId), only] : payablesKey(profileId), queryFn: () => api.payablesSummary(profileId, only), enabled, staleTime: STALE_MS });
 }
 
 /** After any bill write: the lists, Home's due list, the bill itself and what we owe. */

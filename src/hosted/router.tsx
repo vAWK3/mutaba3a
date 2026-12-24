@@ -12,7 +12,7 @@ import { ChoosePlanPage } from './pages/auth/ChoosePlanPage';
 import { parseChoosePlan } from './pages/auth/choosePlan';
 import { JoinPage } from './pages/join/JoinPage';
 import { RecoverPage } from './pages/auth/RecoverPage';
-import { AuthGate, CaptureRedirect, EmailReceiptsRedirect, HomeRedirect, PlansRedirect, ProfileLayout, StartRedirect } from './session/AuthGate';
+import { AuthGate, CaptureRedirect, DeskGate, EmailReceiptsRedirect, HomeRedirect, PlansRedirect, ProfileLayout, StartRedirect } from './session/AuthGate';
 import { SupportLinkRedirect } from './support/SupportLinkRedirect';
 import { SessionBridge } from './session/SessionBridge';
 import { useLeaving } from './session/landingUrl';
@@ -59,6 +59,9 @@ import { ProfilePage } from './pages/profile/ProfilePage';
 import { VendorPage } from './pages/expenses/VendorPage';
 import { parseVendorSearch, type VendorSearch } from './pages/suppliers/vendorSearch';
 import { SuppliersPage } from './pages/suppliers/SuppliersPage';
+import { UnassignedPage } from './pages/unassigned/UnassignedPage';
+import { parseUnassigned, type UnassignedSearch } from './pages/unassigned/unassignedRules';
+import { useUnassignedPlace } from './data/unassignedQueries';
 import { parseSuppliers, useSuppliersPlace, type SuppliersSearch } from './pages/suppliers/suppliersRules';
 import { parseProfilePageSearch } from './pages/profile/profileSections';
 import { IssuedDocumentPage } from './pages/views/IssuedDocuments';
@@ -80,6 +83,9 @@ import { StatementLinkPage } from './pages/statement-link/StatementLinkPage';
 import { QuoteLinkPage } from './pages/quote-link/QuoteLinkPage';
 import { BusinessPaperLinkPage } from './pages/business-paper-link/BusinessPaperLinkPage';
 import { isSubmitter, mayApproveExpenses } from './data/roleAccess';
+import { useQuotesPlace } from './data/quotePlaceQueries';
+import { QuotesPage } from './pages/quotes/QuotesPage';
+import { parseQuotes, type QuotesSearch } from './pages/quotes/quotesRules';
 import { ChequesPage } from './pages/cheques/ChequesPage';
 import { parseCheques, type ChequesSearch } from './pages/cheques/chequesRules';
 import { useChequesPlace } from './pages/cheques/chequesPlace';
@@ -113,6 +119,7 @@ import { OperatorAccountPage } from './pages/operator/OperatorAccountPage';
 import { OperatorYouPage } from './pages/operator/OperatorYouPage';
 import { OperatorUsagePage } from './pages/operator/OperatorUsagePage';
 import { OperatorPartnersPage } from './pages/operator/OperatorPartnersPage';
+import { parsePartnersSearch, parseUsageSearch, type PartnersSearch, type UsageSearch } from './operator/reportSearch';
 import { OperatorPilotEndingPage } from './pages/operator/OperatorPilotEndingPage';
 import { OperatorMomentsPage } from './pages/operator/OperatorMomentsPage';
 import { OperatorMail } from './pages/operator/OperatorMail';
@@ -359,7 +366,11 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       const reviewOn = useReviewInbox();
       // MUT-2227 (ADR-603): on a business profile whose Income is Documents, the inbox is its State filter's To review, in place.
       const facts = useIncomeViewFacts();
-      if (useBusinessTerms(profile) && !facts.ready) return <Skeleton />;
+      const businessTerms = useBusinessTerms(profile);
+      const onBusiness = usePortalNav() && navKindOf(profile) === 'business';
+      // MUT-2539: the copies address has its place on Business; its old address opens it there.
+      if (onBusiness && search.copies) return <Navigate to={`/p/${profile.id}/business`} search={{ copies: 1 } as never} replace />;
+      if (businessTerms && !facts.ready) return <Skeleton />;
       if (facts.documents) {
         const { view: registered, ...inbox } = search;
         return <Navigate to={`/p/${profile.id}/owed`} search={{ view: 'documents', ...(registered ? {} : { state: 'to-review', ...inbox }) } as never} replace />;
@@ -466,6 +477,24 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
+  /** MUT-2545 (ADR-764): Quotes, behind portal_nav; where it isn't the profile's, the address opens its home. */
+  const quotesRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/quotes',
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseQuotes(raw) }),
+    component: function Quotes() {
+      const profile = useProfile();
+      const me = useMeOrNull();
+      const place = useQuotesPlace(profile);
+      const setSearch = useReplaceSearch<QuotesSearch>();
+      const raw = quotesRoute.useSearch() as Raw;
+      if (!me) return null;
+      if (!place) return <Navigate to={`/p/${profile.id}`} replace />;
+      return <QuotesPage key={profile.id} profile={profile} search={parseQuotes(raw)} setSearch={setSearch} />;
+    },
+  });
+
   /** MUT-1518 (ADR-743): the Budget page, from ✦ More. */
   const budgetRoute = createRoute({
     getParentRoute: () => profileRoute,
@@ -528,6 +557,21 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     component: function Vendor() {
       const { vendorId } = vendorRoute.useParams();
       return <VendorPage key={vendorId} vendorId={vendorId} search={parseVendorSearch(vendorRoute.useSearch() as Raw)} setSearch={useReplaceSearch<VendorSearch>()} />;
+    },
+  });
+  /** MUT-2547: Unassigned, behind portal_nav; where it isn't the person's, the address opens the profile's home. */
+  const unassignedRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/unassigned',
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseUnassigned(raw) }),
+    component: function Unassigned() {
+      const profile = useProfile();
+      const place = useUnassignedPlace(profile);
+      const setSearch = useReplaceSearch<UnassignedSearch>();
+      const raw = unassignedRoute.useSearch() as Raw;
+      if (!place) return <Navigate to={`/p/${profile.id}`} replace />;
+      return <UnassignedPage key={profile.id} profile={profile} search={parseUnassigned(raw)} setSearch={setSearch} />;
     },
   });
   /** MUT-2551: the Suppliers list, behind portal_nav; where it isn't the profile's, the address opens its home. */
@@ -906,9 +950,11 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     path: '/client-books',
     validateSearch: parseDeskSearch,
     component: () => (
-      <Desk>
-        <ClientBooksPage />
-      </Desk>
+      <DeskGate>
+        <Desk>
+          <ClientBooksPage />
+        </Desk>
+      </DeskGate>
     ),
   });
 
@@ -1084,10 +1130,14 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     getParentRoute: () => profileRoute,
     ...PAGE_CRASH,
     path: '/business',
+    // MUT-2539: Copies from another program opens here (`?copies=1`)
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...(parseInvoicesPage(raw).copies ? { copies: 1 as const } : {}) }),
     component: function Business() {
+      const setSearch = useReplaceSearch<{ copies?: 1 }>();
+      const { copies } = businessRoute.useSearch();
       const profile = useProfile();
       if (!usePortalNav() || navKindOf(profile) !== 'business') return <Navigate to={`/p/${profile.id}`} replace />;
-      return <BusinessPage profile={profile} />;
+      return <BusinessPage profile={profile} copiesOpen={copies === 1} setCopiesOpen={(open) => setSearch(open ? { copies: 1 } : {})} />;
     },
   });
 
@@ -1211,7 +1261,12 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     getParentRoute: () => authedRoute,
     ...PAGE_CRASH,
     path: '/operator/usage',
-    component: () => <OperatorPage>{() => <OperatorUsagePage />}</OperatorPage>,
+    validateSearch: parseUsageSearch,
+    component: function Usage() {
+      const setSearch = useReplaceSearch<UsageSearch>();
+      const search = parseUsageSearch(operatorUsageRoute.useSearch() as Raw);
+      return <OperatorPage>{() => <OperatorUsagePage search={search} setSearch={setSearch} />}</OperatorPage>;
+    },
   });
 
   /** MUT-1020 (epic MUT-579): the partner funnel, after Usage; the server answers 404 while PARTNER_PROGRAM is off. */
@@ -1219,7 +1274,12 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     getParentRoute: () => authedRoute,
     ...PAGE_CRASH,
     path: '/operator/partners',
-    component: () => <OperatorPage>{() => <OperatorPartnersPage />}</OperatorPage>,
+    validateSearch: parsePartnersSearch,
+    component: function Partners() {
+      const setSearch = useReplaceSearch<PartnersSearch>();
+      const search = parsePartnersSearch(operatorPartnersRoute.useSearch() as Raw);
+      return <OperatorPage>{() => <OperatorPartnersPage search={search} setSearch={setSearch} />}</OperatorPage>;
+    },
   });
 
   /** MUT-1108 (epic MUT-1101): the testers whose pilot ends within 30 days or is in its grace, with the recap and a WhatsApp draft. */
@@ -1421,7 +1481,9 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         priceListRoute,
     budgetRoute,
     chequesRoute,
+    quotesRoute,
     suppliersRoute,
+    unassignedRoute,
     statementsPlaceRoute,
     statementPlaceRoute,
         ...youRoutes.map((route) => route.inProfile),

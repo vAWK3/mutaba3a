@@ -577,6 +577,11 @@ export const STORE_ACCESS: StoreAccess = {
     countPapers: 'read',
     linkPaper: { write: 'issuing' },
     unlinkPaper: { write: 'issuing' },
+    // MUT-2547 (ADR-762): Unassigned's files on nothing, for the people of the profile.
+    listUnplaced: 'read',
+    countUnplaced: 'read',
+    placeOnCustomer: { write: 'issuing' },
+    removeUnplaced: { write: 'issuing' },
   },
   // MUT-56: the scan sweep's and the operator's: jobs run on the unguarded store, so no key or session ever reaches these.
   scans: { claimNext: 'operator', failExhausted: 'operator', pinGeneration: 'operator', applyVerdict: 'operator', markFailed: 'operator', rescan: 'operator', report: 'operator' },
@@ -724,6 +729,8 @@ export const STORE_ACCESS: StoreAccess = {
     history: { read: 'expenses' },
     listByIds: { read: 'expenses' },
     listWithNames: { read: 'expenses' },
+    // MUT-2547: a name a person put on a vendor is that vendor's from then on.
+    learnName: { write: 'expenses' },
     // MUT-441: the read job fills a receipt's vendor by registration no. (it runs unguarded; a session may read it too).
     findByRegistration: { read: 'expenses' }, findByName: { read: 'expenses' },
     // MUT-589 TD-308: a failed move takes back the vendor it just made.
@@ -754,6 +761,10 @@ export const STORE_ACCESS: StoreAccess = {
     setSuggested: { write: 'expenses' },
     // MUT-1421: a person's correction of the document kind.
     setDocumentKind: { write: 'expenses' },
+    // MUT-2547 (ADR-762): Unassigned.
+    countUnknown: { read: 'expenses' },
+    setUnknown: { write: 'expenses' },
+    setParty: { write: 'expenses' },
     // MUT-970: the category and customer filled in before review.
     setDraft: { write: 'expenses' },
     fileAsExpense: { write: 'expenses' },
@@ -871,6 +882,10 @@ export const STORE_ACCESS: StoreAccess = {
     paymentRequestFacts: { read: 'issuing' },
     quoteRows: { read: 'issuing' },
     fromQuoteOf: { read: 'issuing' },
+    // MUT-2545: a quote's rounds and the quotes page.
+    quoteRoundsOf: { read: 'issuing' },
+    quotePlace: { read: 'issuing' },
+    quotePlaceCounts: { read: 'issuing' },
     // MUT-1641: the list's chip counts and a document's log.
     counts: { read: 'issuing' },
     months: { read: 'issuing' },
@@ -1541,6 +1556,8 @@ export const STORE_ACCESS: StoreAccess = {
     setPay: 'sessionOnly',
   },
   /** MUT-2008: repeat schedules are issuing data: who may issue writes them (the route checks the role); accountants read. */
+  /** MUT-2545: quotes not sent yet, from the session of who may issue (the route checks); an accountant never reads them. */
+  quoteDrafts: { create: 'sessionOnly', get: 'sessionOnly', list: 'sessionOnly', update: 'sessionOnly', remove: 'sessionOnly' },
   repeatSchedules: {
     create: { write: 'issuing' },
     get: { read: 'issuing' },
@@ -1588,6 +1605,9 @@ export const STORE_ACCESS: StoreAccess = {
     acceptancesOf: { read: 'issuing' },
     accept: { write: 'issuing' },
     removeOwnerAcceptance: { write: 'issuing' },
+    changeRequestsOf: { read: 'issuing' },
+    // MUT-2545: only the customer's page asks for changes, on the store beneath the guard.
+    requestChanges: 'operator',
     findByTokenDigest: 'operator',
     recordOpen: 'operator',
   },
@@ -1706,6 +1726,9 @@ export const STORE_ACCESS: StoreAccess = {
     list: { read: 'payments' },
     counts: { read: 'payments' },
     directionCounts: { read: 'payments' },
+    // MUT-2547 (ADR-762): Unassigned.
+    countUnknown: { read: 'payments' },
+    setUnknown: { write: 'payments' },
     saveEdited: { write: 'payments' },
     discard: { write: 'payments' },
     markMoved: { write: 'payments' },
@@ -1796,6 +1819,12 @@ export function accountantExpenseView(repo: string, method: string, args: readon
       return withArg(1, { expensesWithReceipt: true });
     case 'booksCheck.subjects':
       return [args[0], args[1], args[2], { ...(args[3] as object | undefined), expensesWithReceipt: true }];
+    // MUT-2547 (ADR-762): a file nobody recognised is no document of the books until it is assigned.
+    case 'expenseReceipts.list':
+    case 'expenseReceipts.countByFilingStatus':
+      return [args[0], { ...(args[1] as object | undefined), unknown: false }, ...args.slice(2)];
+    case 'expenseReceipts.getById':
+      return [args[0], args[1], { ...(args[2] as object | undefined), unknown: false }];
     default:
       return [...args];
   }
@@ -1956,6 +1985,7 @@ export const DEVICE_STORE_METHODS: Readonly<Partial<Record<PartnerScope, Readonl
     'issuing.copiesOf',
     'issuing.quoteRows',
     'issuing.fromQuoteOf',
+    'issuing.quoteRoundsOf',
     'issuing.cancellationsOf',
     'receivables.getByIds',
     // MUT-1274: the day close and its X, from the counter.

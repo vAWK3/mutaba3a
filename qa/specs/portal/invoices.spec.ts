@@ -394,3 +394,20 @@ test('Emailed invoice copies arrive To review with the email mark, and Recent em
     await expect(drawer(page).getByLabel('Invoice number')).toHaveValue('3390');
   });
 });
+
+/** MUT-2539 (written with the build, not run yet). */
+test('With the new navigation the copies address is a card of Business, and its old address opens it there', { tag: '@portal.invoices.copies-on-business' }, async ({ page, step }) => {
+  const api = new IncomeInvoicesApi({ copies: 'on', nav: true });
+  await step('Open Business and press Copies from another program', async () => {
+    await api.open(page, INVOICES.replace(/\/owed\/invoices$/, '/business'));
+    const card = page.getByRole('link', { name: /Copies from another program/ });
+    await expect(card).toContainText(COPIES_ADDRESS);
+    await card.click();
+    await expect(copiesDrawer(page).getByRole('textbox', { name: 'Copies address' })).toHaveValue(COPIES_ADDRESS);
+  });
+  await step('Open the old copies address', async () => {
+    await api.open(page, `${INVOICES}?copies=1`);
+    await expect(page).toHaveURL(/\/business\?copies=1$/);
+    await expect(copiesDrawer(page)).toBeVisible();
+  });
+});

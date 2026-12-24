@@ -67,6 +67,6 @@ Confirming a VAT period inside the client's book is MUT-2543; D2 opens today's p
 
 ## How Unassigned (MUT-2547) takes over
 
-A file nobody placed is a `review` item whose `missing` starts with `DIRECTION` or `PARTY`. When MUT-2547 stores "looked at,
-still unknown", it filters those out in the review registry's sources. Row, count and badge here follow, since all three come
-from the same read; nothing on this page needs to change except adding its link.
+"I don't know this one" sets `unknownAt` on the receipt or the invoice copy. The review registry's sources leave those out, so
+the row, the count and the badge here follow from the same read. A file that is assigned but lacks a detail comes back here with
+its customer or supplier filled in (ADR-762).

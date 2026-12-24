@@ -185,13 +185,14 @@ const dueEntries = (id: 'to_issue' | 'to_attach', wanted: 'ISSUE' | 'ATTACH'): W
   },
 });
 
-/** A quote the customer said yes to and no document was issued from: still OPEN, with an acceptance. */
+/** A quote the customer said yes to and no document was issued from. MUT-2545: past its date too, since a yes doesn't expire; it leaves when it is invoiced or closed. */
 const quoteAccepted: WaitingSource<Ctx> = {
   id: 'quote_accepted',
   filter: 'DOCUMENTS',
   open: (ctx) => ctx.business && ctx.canIssue && ctx.on.quoteAccept && ctx.organization.issuesInvoicesElsewhere !== true,
   async find(ctx) {
-    const { items } = await ctx.store.issuing.list(ctx.organization.id, { docType: 'QUOTE', status: { quoteState: 'open', accepted: true, today: ctx.today } }, all);
+    const pages = await Promise.all((['open', 'expired'] as const).map((quoteState) => ctx.store.issuing.list(ctx.organization.id, { docType: 'QUOTE', status: { quoteState, accepted: true, today: ctx.today } }, all)));
+    const items = pages.flatMap((p) => p.items);
     if (items.length === 0) return EMPTY;
     const accepted = await ctx.store.quoteLinks.acceptancesOf(ctx.organization.id, items.map((q) => q.id));
     return found(items.map((q) => item({ id: `quote_accepted:${q.id}`, action: 'INVOICE', opens: { kind: 'DOCUMENT', id: q.id }, party: typeof q.customer.name === 'string' ? q.customer.name : null, number: documentNumberLabel(q.docType, q.number), amountMinor: q.grossMinor.toString(), currency: q.currency, at: accepted.get(q.id)?.acceptedAt.toISOString() ?? null })));

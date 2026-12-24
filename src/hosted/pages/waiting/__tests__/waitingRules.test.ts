@@ -56,6 +56,8 @@ describe('where a row opens', () => {
     expect(at('conversation')).toEqual({ at: 'overlay', search: { thread: 'x' } });
     expect(at('inquiry')).toEqual({ at: 'overlay', search: { inquiry: 'x' } });
     expect(at('accountant_request')).toEqual({ at: 'overlay', search: { request: 'x' } });
+    // MUT-2553: a takeover offer is answered in the profile's Owners section
+    expect(at('handover')).toEqual({ at: 'page', to: `/p/${ORG_A}/profiles/${ORG_A}/owners` });
     expect(at('quote_accepted')).toEqual({ at: 'page', to: `/p/${ORG_A}/documents/issued/x` });
     expect(at('needs_receipt', { opens: { kind: 'EXPENSE', id: 'x' } })).toEqual({ at: 'here' });
     expect(at('needs_receipt', { opens: { kind: 'INCOME', id: 'x' } })).toEqual({ at: 'page', to: `/p/${ORG_A}/expenses/needs-receipt` });

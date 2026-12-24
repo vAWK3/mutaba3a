@@ -89,7 +89,7 @@ describe('STORE_ACCESS', () => {
     expect(methods.length).toBeGreaterThan(jobs.size);
     for (const [, method, access] of methods) {
       if (jobs.has(method)) expect(access, method).toBe('operator');
-      else expect(access, method).toEqual(['getById', 'list', 'counts', 'matchFacts', 'approvalClients', 'directionCounts'].includes(method) ? { read: 'payments' } : { write: 'payments' });
+      else expect(access, method).toEqual(['getById', 'list', 'counts', 'matchFacts', 'approvalClients', 'directionCounts', 'countUnknown'].includes(method) ? { read: 'payments' } : { write: 'payments' });
     }
   });
 
@@ -487,6 +487,7 @@ describe('STORE_ACCESS', () => {
       // MUT-2010: a customer's quote page finds its link by the token's digest and counts the open; the public page runs on the store beneath any guard.
       'quoteLinks.findByTokenDigest',
       'quoteLinks.recordOpen',
+      'quoteLinks.requestChanges',
       'receiptEmailSenders.findByTokenDigest',
       'receiptEmailSenders.findVerifiedByKey',
       'receiptEmailSenders.verify',

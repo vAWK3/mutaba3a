@@ -1,8 +1,42 @@
 ## 2026-12-24 - Phone navigation: the `phone_nav` flag, the epic's analytics contract and words (MUT-2510, epic MUT-2509, ADR-759), off
 - Added: `PHONE_NAV` / terraform `phone_nav` (default false) puts `phone_nav` in `/v1/me` features; never in a delegated Me. No route, no migration, no API version change.
-- Analytics contract 2.272.0: every event of the epic. `waiting_opened` reaches the phone (with `opened_from`); 16 new phone events; nothing removed. The phone's fixture needs the same bytes.
+- Analytics contract 2.276.0: every event of the epic. `waiting_opened` reaches the phone (with `opened_from`); 16 new phone events; nothing removed. The phone's fixture needs the same bytes.
 - Glossary: draft rows for the bars, + menu and Business page; Needs you becomes Waiting for you (draft); مناسبة approved. Surface parity: the phone's way in with the flag on.
 - Files: server config, app, routes/me, terraform, `docs/analytics/events.json`, `docs/i18n/glossary.{md,json}`, `docs/surface-parity.md`, `docs/operations/before-release.md`.
+
+## 2026-12-24 - Portal: Quotes have their own page, with rounds until confirmed (MUT-2545, ADR-764), behind `portal_nav`, off
+- Why: a quote sat among Income's documents, and changing an offer meant a copy and a cancel, with nothing joining the two.
+- Added: `/p/:id/quotes` (Drafts, With the customer, Changes asked, Confirmed, Closed; search, customer, date, valid until; counts from the server); Save draft in the issue drawer; Send a new round, Deliver first and the rounds on a quote's page.
+- The customer's link opens the latest round and takes "Ask for changes" with a note, when the business has the new portal or the quote already has a second round. An older round can't be accepted.
+- API 1.596.0-mut2545, additive: `GET /v1/quotes`, `GET /v1/issued-documents/{id}/rounds`, `/v1/quote-drafts`, `POST /v1/quote-links/request-changes`; `replacesQuoteId` and `quoteDraftId` on issue; `quoteRound` on a quote; `seen` on accept.
+- Migration `20261224190000_mut2545_quote_rounds`, additive. Existing quotes are round 1; no row is changed.
+- Changed: an accepted quote waits in Waiting for you after its valid-until date too, until it is invoiced or closed.
+- Analytics contract 2.273.0: `quotes_viewed`, `quote_draft_saved`, `quote_round_sent`, server `quote_changes_asked`; `issued_document_action` gains `new_round`, `deliver_first`; issue refusals gain `quote_replaced`, `quote_accepted`, `quote_invoiced`. The phone's fixture needs the same bytes.
+- QA `portal.quotes-place.*` written, not run.
+
+## 2026-12-24 - Portal: Income and Expenses are one list each, and links open the right one (MUT-2539, ADR-763), behind `portal_nav`, off
+- Why: links from Home, a budget line, a project and Books check opened a list that ignored their filter; written-off amounts, delivery notes and another program's invoices sat elsewhere.
+- Income: All, To collect, Collected, To issue, Written off (with Undo); search, customer, dates, type, project, late, not sent and from another program, in the address; totals per currency from the server; credit notes under their invoice; Make the invoice on a delivery note; pick, send and download.
+- Expenses: All, To pay, Paid; search, supplier, category, dates, project; to pay and spent this month; Export; move to another business; the allocation number check and a project's Record expense open on it.
+- Copies from another program is a card of Business; the old `/owed/invoices?copies=1` opens it.
+- API 1.594.0-mut2539, additive, no migration: `GET /v1/income/amounts?list=full`, `fromDeliveryNote` on issue, `list=full` on the documents export, `vendorId` and `categoryId` on `GET /v1/summaries/{expenses,payables}`.
+- Analytics contract 2.271.0: `money_list_viewed` states `to_issue` and `written_off`; `list_filtered` from the portal. The phone's fixture needs the same bytes.
+- Files: server/src/income/, server/src/issuing/delivery-note-invoice.ts, src/hosted/pages/income/{IncomeListPage,incomePlace}, src/hosted/pages/expenses/{ExpensesListPage,expensesPlace}, pages/business, router.tsx, i18n `hosted.moneyPages`. QA `portal.income-documents.income-*`, `portal.expenses-documents.expenses-*`, `portal.invoices.copies-on-business` written, not run.
+
+## 2026-12-24 - Portal: Unassigned, one inbox for files nobody recognised (MUT-2547, ADR-762), behind `portal_nav`, off
+- Why: a file nobody knew stayed in Waiting for you for good, and a file taken off its document was on no list at all.
+- Added: "I don't know this one" in the review drawer; `/p/:id/unassigned` with its count; a suggested customer, supplier or business with the reason, or that there is none; assign, choose, add as new, move, delete (each with Undo), for many at once with what failed.
+- Added: `server/src/unassigned/`, `GET /v1/unassigned`, `GET /v1/unassigned/count`, `POST /v1/unassigned/{mark,assign,move,delete}` (API 1.593.0-mut2547).
+- Migration `20261224180000_mut2547_unassigned`: a nullable `unknownAt` on `expense_receipts` and `income_invoices`, and two partial indexes. No row is changed.
+- Changed: a file marked unknown leaves To review's list and counts, and an accountant's receipts. It stays To review, so no total, report or export has it.
+- Analytics contract 2.270.0: `unassigned_opened`, `unassigned_marked`, `unassigned_files_assigned`, `unassigned_files_moved`, `unassigned_files_deleted`. The phone's fixture needs the same bytes.
+- QA `portal.unassigned.*` written, not run.
+
+## 2026-12-24 — MUT-2553 (three items, portal_nav on)
+- Books check: "Business type not set" opens Business details over the list (`?fix=business`), and a save checks again.
+- Office staff who only submit expenses (no accountant role, no client book) no longer land on, or see, the accountant desk.
+- The co-owner takeover offer already waits in Waiting for you (MUT-2542); only tests added.
+- Files: `pages/check/{BooksCheck.tsx,recordSearch.ts}`, `session/AuthGate.tsx`, `shell/nav/useNavSections.ts`, `pages/client-books/managerRules.ts`, `router.tsx`.
 
 ## 2026-12-24 - Portal: the accountant confirms VAT in the client's book, and the desk keeps its place (MUT-2543, ADR-761), behind `portal_nav`, off
 - Why: a round over the clients went list, book, back, drawer, close for each one, and every return dropped the filter.

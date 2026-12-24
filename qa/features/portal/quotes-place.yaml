@@ -1,0 +1,68 @@
+app: portal
+area: quotes-place
+title: Quotes — a page of their own, with rounds until confirmed (portal_nav on)
+tier: secondary
+# MUT-2545 (epic MUT-2445, ADR-764). Off, the address opens Home and a quote's page is as before.
+paths:
+  - src/hosted/pages/quotes/**
+  - src/hosted/data/quotePlaceQueries.ts
+  - src/hosted/analytics/quoteRounds.ts
+  - server/src/routes/quotes.ts
+  - server/src/routes/quotes-schemas.ts
+  - server/src/issuing/quote-rounds.ts
+features:
+  - id: list
+    title: "Quotes shows drafts, with the customer, changes asked, confirmed and closed, with search (MUT-2545)"
+    tier: secondary
+    tickets: [MUT-2545]
+    steps:
+      - Open Quotes
+      - Choose Confirmed
+      - Search a customer's name
+      - Open the page with no quotes, in Arabic on a phone width
+    expect:
+      - Each negotiation is one row with its latest round, its state and its amount, and each tab has its count
+      - Only the quotes of that state, or that customer, are listed
+      - The page says there are no quotes, and nothing runs off the side
+  - id: draft
+    title: "A quote is saved without sending it, opens as it was left, and can be deleted (MUT-2545)"
+    tier: secondary
+    tickets: [MUT-2545]
+    paths:
+      - src/hosted/components/IssueDocumentDrawer.tsx
+    steps:
+      - Press New quote, write a line and press Save draft
+      - Open it from Drafts
+      - Press Delete
+    expect:
+      - The draft is in the list under Drafts and nothing was issued
+      - What was written is there
+      - The draft leaves the list
+  - id: rounds
+    title: "A quote shows its rounds with what changed, and a new round starts from the last one (MUT-2545)"
+    tier: secondary
+    tickets: [MUT-2545]
+    paths:
+      - src/hosted/pages/views/IssuedDocuments.tsx
+      - src/hosted/pages/views/issuedActions.ts
+    steps:
+      - Open a quote that has two rounds
+      - Press Send a new round
+      - Issue it
+    expect:
+      - The rounds are newest first, with the difference in price and the customer's note
+      - The lines are filled and the customer can't be changed
+      - The new quote is sent as the round after this one
+  - id: ask-changes
+    title: "The customer asks for changes from the quote's link (MUT-2545)"
+    tier: secondary
+    tickets: [MUT-2545]
+    paths:
+      - src/hosted/pages/quote-link/QuoteLinkPage.tsx
+      - server/src/routes/quote-links.ts
+    steps:
+      - Open the link on a phone width
+      - Press Ask for changes, write a note and press Send
+    expect:
+      - The page names the quote this one replaces
+      - The note is shown with its time, and the quote can still be accepted

@@ -669,13 +669,13 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       let cursor = null;
       do {
         // MUT-307 (§5.2): a money total counts approved rows only.
-        const page = await store.expenses.list(organization.id, { from, to, ...COUNTED, ...(q.customerId ? { customerId: q.customerId } : {}), ...(q.projectId ? { projectId: q.projectId } : {}) }, { limit: 200, cursor });
+        const page = await store.expenses.list(organization.id, { from, to, ...COUNTED, ...(q.customerId ? { customerId: q.customerId } : {}), ...(q.projectId ? { projectId: q.projectId } : {}), ...(q.vendorId ? { vendorId: q.vendorId } : {}), ...(q.categoryId ? { categoryId: q.categoryId } : {}) }, { limit: 200, cursor });
         expenses.push(...page.items);
         cursor = page.nextCursor;
       } while (cursor);
       // MUT-1810: supplier credits applied to expenses come off spend on the credit note's date.
       const credits = await spendCreditsBetween(store, organization.id, from, to);
-      return c.json({ from, to, currencies: summarizeExpenses(withSpendCredits(expenses, credits, { customerId: q.customerId, projectId: q.projectId })) }, 200);
+      return c.json({ from, to, currencies: summarizeExpenses(withSpendCredits(expenses, credits, { customerId: q.customerId, projectId: q.projectId, vendorId: q.vendorId, categoryId: q.categoryId })) }, 200);
     },
   );
 

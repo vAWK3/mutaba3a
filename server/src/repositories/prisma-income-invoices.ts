@@ -118,6 +118,7 @@ export function prismaIncomeInvoices(client: () => PrismaClient): IncomeInvoiceR
         where: {
           organizationId,
           status: typeof filter.status === 'string' ? filter.status : { in: [...(filter.status ?? ['TO_REVIEW'])] },
+          ...(filter.unknown === undefined ? {} : { unknownAt: filter.unknown ? { not: null } : null }),
           ...(cursor ? { OR: [{ createdAt: { lt: cursor.createdAt } }, { createdAt: cursor.createdAt, id: { lt: cursor.id } }] } : {}),
         },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -138,8 +139,12 @@ export function prismaIncomeInvoices(client: () => PrismaClient): IncomeInvoiceR
 
     directionCounts: async (organizationId) =>
       directionCountsOf(
-        (await db().incomeInvoice.findMany({ where: { organizationId, status: 'TO_REVIEW' }, select: { billToYou: true, docType: true, read: true, edited: true } })).map((r) => ({ billToYou: r.billToYou, docType: r.docType as IncomeInvoiceDocType | null, read: r.read as JsonObject | null, edited: r.edited as JsonObject | null })),
+        (await db().incomeInvoice.findMany({ where: { organizationId, status: 'TO_REVIEW', unknownAt: null }, select: { billToYou: true, docType: true, read: true, edited: true } })).map((r) => ({ billToYou: r.billToYou, docType: r.docType as IncomeInvoiceDocType | null, read: r.read as JsonObject | null, edited: r.edited as JsonObject | null })),
       ),
+
+    countUnknown: (organizationId) => db().incomeInvoice.count({ where: { organizationId, status: 'TO_REVIEW', unknownAt: { not: null } } }),
+    setUnknown: (organizationId, id, expectedVersion, at) =>
+      personWrite(db(), organizationId, id, async () => (await db().incomeInvoice.updateMany({ where: { id, organizationId, status: 'TO_REVIEW', version: expectedVersion }, data: { unknownAt: at, version: { increment: 1 } } })).count, true),
 
     saveEdited: (organizationId, id, expectedVersion, edited) =>
       personWrite(

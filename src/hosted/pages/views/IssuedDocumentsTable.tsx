@@ -1,7 +1,7 @@
 import { buyerName } from '../../data/buyerName';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ExportListButton } from '../../components/transfer/ExportListButton';
-import { useQueries, useQueryClient } from '@tanstack/react-query';
+import { useQueries } from '@tanstack/react-query';
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { Drawer } from '../../components/Drawer';
@@ -9,13 +9,13 @@ import { rememberDocumentsList } from '../../data/documentsListMemory';
 import { useLanguage } from '../../../lib/i18n/core';
 import { ApiError, api, type Schemas, type Currency, type HostedProfile, type IssuedDocumentListItem, type IssuedDocumentsQuery } from '../../api/client';
 import { trackDocumentsList } from '../../analytics/portalAnalytics';
-import { BulkSendDrawer, type BulkPhase } from '../../components/BulkSendDrawer';
+import { BulkSendDrawer } from '../../components/BulkSendDrawer';
 import { IssuedDocumentChips } from '../../components/IssuedDocumentChips';
 import { IssuedSelectionBar } from '../../components/IssuedSelectionBar';
-import { bulkSentProps, BULK_SEND_MAX, type BulkPlan, type BulkResult } from '../../data/issuedBulkSend';
+import { BULK_SEND_MAX } from '../../data/issuedBulkSend';
+import { useIssuedBulkSend } from '../../data/useIssuedBulkSend';
 import { ISSUED_ZIP_MAX_FILES, useIssuedZip } from '../../data/issuedZip';
 import { useReceiptSelection } from '../../data/receiptSelection';
-import { createAttemptKey } from '../../data/attemptKey';
 import { profileKey } from '../../session/me';
 import { stateLabel } from '../../components/stateLabel';
 import { StateChip } from '../../components/StateChip';
@@ -175,34 +175,12 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
     return () => document.removeEventListener('keydown', onKey);
   }, [selection]);
 
-  const queryClient = useQueryClient();
-  const [bulk, setBulk] = useState<BulkPhase | null>(null);
-  const sendBody = useRef<{ ids: string[] } | { filter: Schemas['IssuedSelectionFilter'] }>({ ids: [] });
-  const attempt = useRef(createAttemptKey());
-  const startSend = async (ids?: string[]) => {
-    sendBody.current = ids ? { ids: ids.slice(0, BULK_SEND_MAX) } : selection.state.allMatching ? { filter: filterBody() } : { ids: pickedIds.slice(0, BULK_SEND_MAX) };
-    setBulk({ kind: 'planning' });
-    try {
-      setBulk({ kind: 'confirm', plan: (await api.sendIssuedBatch(profile.id, { ...sendBody.current, dryRun: true }, null)) as BulkPlan });
-    } catch {
-      setBulk({ kind: 'error' });
-    }
-  };
-  const confirmSend = async () => {
-    if (bulk?.kind !== 'confirm') return;
-    const { plan } = bulk;
-    setBulk({ kind: 'sending', plan });
-    try {
-      const result = (await api.sendIssuedBatch(profile.id, sendBody.current, attempt.current.keyFor(sendBody.current))) as BulkResult;
-      trackDocumentsList('documents_bulk_sent', bulkSentProps(result, plan.alreadySent.length > 0, plan.capped || selectedCount > BULK_SEND_MAX));
-      if (selection.state.allMatching) selection.clear();
-      else selection.drop(result.sent.map((x) => x.id));
-      void queryClient.invalidateQueries({ queryKey: profileKey(profile.id, 'issued') });
-      setBulk({ kind: 'result', plan, result });
-    } catch {
-      setBulk({ kind: 'error' });
-    }
-  };
+  const bulkSend = useIssuedBulkSend(profile.id, {
+    body: () => (selection.state.allMatching ? { filter: filterBody() } : { ids: pickedIds.slice(0, BULK_SEND_MAX) }),
+    selectedCount,
+    onSent: (ids) => (selection.state.allMatching ? selection.clear() : selection.drop(ids)),
+  });
+  const bulk = bulkSend.phase;
   const titleOf = (id: string, docType: string, number: number) => {
     const row = rows.find((r) => r.id === id);
     return `${t(`hosted.issue.types.${docType}`)} ${row?.displayNumber ?? number}`;
@@ -396,22 +374,22 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
         onClear={selection.clear}
         onSelectAll={selection.selectAllMatching}
         onDownload={download}
-        onSend={() => void startSend()}
+        onSend={() => void bulkSend.start()}
       />
       {bulk && (
         <BulkSendDrawer
           phase={bulk}
           selected={selectedCount}
           titleOf={titleOf}
-          onConfirm={() => void confirmSend()}
-          onCancel={() => setBulk(null)}
+          onConfirm={() => void bulkSend.confirm()}
+          onCancel={bulkSend.close}
           onShowSkipped={(ids) => {
             const all = bulk.kind === 'result' ? bulk.result.skipped : bulk.kind === 'confirm' ? bulk.plan.skipped : [];
             setSkipped(all.filter((x) => ids.includes(x.id)));
-            setBulk(null);
+            bulkSend.close();
             selection.clear();
           }}
-          onRetry={(ids) => void startSend(ids)}
+          onRetry={(ids) => void bulkSend.start(ids)}
         />
       )}
       {docId && renderDocument && (

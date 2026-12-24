@@ -7,6 +7,8 @@ tier: secondary
 # Not paid yet. Seeds: /v1/me naming `business_terms`, a business profile, bills and expenses carrying the server's `backing`.
 paths:
   - src/hosted/pages/expenses/ExpensesPage.tsx
+  - src/hosted/pages/expenses/ExpensesListPage.tsx
+  - src/hosted/pages/expenses/expensesPlace.ts
   - src/hosted/pages/expenses/expensesViews.ts
   - src/hosted/pages/expenses/useExpenseViewFacts.ts
   - src/hosted/pages/expenses/expenseDocumentRows.ts
@@ -82,4 +84,25 @@ features:
       - The switch is off and only documented records are listed
       - On, the expense with no receipt is marked Needs receipt, the bill keeps its place and the Without receipt row goes
       - The choice is remembered, and off shows the list as before
-
+  - id: expenses-page
+    title: With the new navigation, Expenses has its states, search, filters and totals
+    tier: secondary
+    tickets: [MUT-2539]
+    steps:
+      - Open Expenses with the new navigation on
+      - Choose To pay, then Paid
+      - Search for a supplier
+    expect:
+      - Bills and expenses are one list, with what is to pay and what was spent this month above it
+      - To pay lists the bill, Paid the expenses
+      - Only that supplier's rows stay, and the address keeps the words
+  - id: expenses-links
+    title: A budget line and the allocation number check open where they should
+    tier: secondary
+    tickets: [MUT-2539]
+    steps:
+      - Open a budget line's address
+      - Open the allocation number check from its address
+    expect:
+      - Paid shows with the category, currency and month chosen, and only what was spent on it
+      - The check opens over the list

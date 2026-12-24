@@ -2,11 +2,16 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import { todayFor } from '../agreements/compose.js';
 import { requireScope, type AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
-import { compareAmounts, matchesAmount, UNDOCUMENTED_MARKS, UNDOCUMENTED_STATES, type AmountFilter, type AmountKey, type UndocumentedAmount } from '../income/undocumented-amounts.js';
-import { undocumentedAmountsOf } from '../income/undocumented-load.js';
+import { endOfMonth, monthOf } from '../dates.js';
+import { compareRows, matchesRow, type IncomeRow, type IncomeRowFilter, type IncomeRowKey } from '../income/income-list.js';
+import { incomeTotalsOf, type IncomeTotals } from '../income/income-totals.js';
+import { UNDOCUMENTED_MARKS, UNDOCUMENTED_STATES } from '../income/undocumented-amounts.js';
+import { incomeRowsOf, undocumentedAmountsOf } from '../income/undocumented-load.js';
+import { isLiveNoteInvoice } from '../issuing/delivery-note-invoice.js';
+import { documentNumberLabel } from '../issuing/labels.js';
 import { parseSearch } from '../issuing/list-filter.js';
 import { formatMoney, type Currency } from '../money.js';
-import type { IssuedDocumentFilter, IssuedDocumentRecord, LedgerStore, PageCursor } from '../repositories/ports.js';
+import type { IssuedDocumentFilter, IssuedDocumentRecord, LedgerStore, Organization, PageCursor, ReceivableRecord } from '../repositories/ports.js';
 import { AmountSchema, CurrencySchema, IsoDateSchema, IssuedDocumentListItemSchema, ListIssuedDocumentsQuerySchema, OpenInquirySchema } from '../schemas.js';
 import { amountRangeOf, cappedCount } from '../search/list-search.js';
 import { withOpenInquiries } from './inquiries.js';
@@ -22,11 +27,22 @@ import { assertProfileMatches } from './without-bucket.js';
  * invoicing is on; an accountant reads it under the grant. Nothing is summed (ADR-004).
  */
 const SINCE = 'Since 1.521.0-mut2386.';
+/** MUT-2539 (ADR-763): what `list=full` adds; without it the answer is what it always was. */
+const FULL_SINCE = 'Since 1.594.0-mut2539.';
+const FULL_ONLY = ['docType', 'projectId', 'source', 'notSent', 'totals'] as const;
+/** The types that stand for no amount, or whose money another row shows: listed as documents when asked for by type. */
+const LISTED_BY_TYPE: ReadonlySet<string> = new Set(['CREDIT_NOTE', 'RECEIPT', 'DELIVERY_NOTE']);
 
 const issued = ListIssuedDocumentsQuerySchema.shape;
 const QuerySchema = z.object({
   profileId: z.string().uuid().optional().openapi({ description: 'The profile the request is on; 422 PROFILE_MISMATCH when it names another.' }),
-  state: z.enum(['unpaid', 'overdue', 'paid']).optional().openapi({ description: 'As on the documents list: unpaid (to collect, partly or wholly, overdue or not), overdue, paid.' }),
+  state: z.enum(['unpaid', 'overdue', 'paid', 'to-issue', 'written-off']).optional().openapi({ description: `As on the documents list: unpaid (to collect, partly or wholly, overdue or not), overdue, paid. Only with \`list=full\`: to-issue (the delivery notes with no invoice) and written-off (what the person marked "Won't be paid"). ${FULL_SINCE}` }),
+  list: z.enum(['full']).optional().openapi({ description: `MUT-2539: the whole Income list: also the entries whose invoice another program issued (\`external\`), the delivery notes with no invoice yet (\`toInvoice\`), the written-off amounts (\`writtenOff\`), and each invoice's credit notes (\`creditNotes\`). An invoice whose amount was written off is no longer unpaid or overdue. ${FULL_SINCE}` }),
+  docType: z.enum(['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'CREDIT_NOTE', 'RECEIPT', 'PAYMENT_REQUEST', 'DELIVERY_NOTE']).optional().openapi({ description: `Only with \`list=full\`: one type, another program's documents of it included. ${FULL_SINCE}` }),
+  projectId: issued.projectId.openapi({ description: `Only with \`list=full\`: the matter (project) the document or entry is for. ${FULL_SINCE}` }),
+  source: z.enum(['external']).optional().openapi({ description: `Only with \`list=full\`: external keeps what was issued in another program. ${FULL_SINCE}` }),
+  notSent: issued.notSent.openapi({ description: `Only with \`list=full\`: true keeps the documents neither sent nor shared. ${FULL_SINCE}` }),
+  totals: z.enum(['true']).optional().openapi({ description: `Only with \`list=full\`: adds \`totals\`. ${FULL_SINCE}` }),
   customerId: issued.customerId,
   currency: issued.currency,
   from: issued.from.openapi({ description: 'Dated on or after: a document’s date, an Owed’s posting day, the day money was received.' }),
@@ -39,6 +55,23 @@ const QuerySchema = z.object({
   limit: issued.limit,
   cursor: z.string().max(1024).optional(),
 });
+
+const WrittenOffSchema = z
+  .object({ receivableId: z.string().uuid(), amount: AmountSchema, on: IsoDateSchema.nullable(), reason: z.string().nullable() })
+  .openapi('IncomeWrittenOff', { description: `MUT-2539: what the person will not collect, and the Owed to undo it on. Only with \`list=full\`. ${FULL_SINCE}` });
+
+const CreditNoteRefSchema = z
+  .object({ id: z.string().uuid(), number: z.number().int(), displayNumber: z.string(), documentDate: IsoDateSchema, amount: AmountSchema.openapi({ description: 'Positive: what it takes off the invoice.' }) })
+  .openapi('IncomeCreditNote');
+
+const TotalsSchema = z
+  .object({
+    currency: CurrencySchema,
+    toCollect: AmountSchema.openapi({ description: 'As `outstanding` on the organization summary: net of credit notes and written-off money; a delivery note never counts.' }),
+    late: AmountSchema.openapi({ description: 'The part past its due date.' }),
+    collected: AmountSchema.openapi({ description: 'Received in `collectedMonth`.' }),
+  })
+  .openapi('IncomeTotals');
 
 const EntrySchema = z
   .object({
@@ -54,14 +87,25 @@ const EntrySchema = z
     amount: AmountSchema.openapi({ description: 'What no document stands for: an Owed’s open rest plus what undocumented payments paid of it; a Received’s unallocated money. Written-off and credited money is never in it.' }),
     left: AmountSchema.openapi({ description: 'Still to collect.' }),
     currency: CurrencySchema,
-    state: z.enum(UNDOCUMENTED_STATES),
-    mark: z.enum(UNDOCUMENTED_MARKS).openapi({ description: 'TO_ISSUE (TO_ATTACH while the profile issues its invoices elsewhere) when the entry, or a payment on it, has a document due; else WITHOUT_DOCUMENT.' }),
+    state: z.enum([...UNDOCUMENTED_STATES, 'WRITTEN_OFF']),
+    mark: z.enum([...UNDOCUMENTED_MARKS, 'ISSUED_ELSEWHERE']).openapi({ description: 'TO_ISSUE (TO_ATTACH while the profile issues its invoices elsewhere) when the entry, or a payment on it, has a document due; else WITHOUT_DOCUMENT. ISSUED_ELSEWHERE (only with `list=full`): its invoice was issued in another program.' }),
+    external: z.object({ number: z.string(), documentDate: IsoDateSchema, docType: z.string().nullable() }).optional().openapi({ description: `The other program's invoice. Only with \`list=full\`. ${FULL_SINCE}` }),
+    writtenOff: WrittenOffSchema.optional(),
     openInquiry: OpenInquirySchema.optional(),
   })
   .openapi('UndocumentedAmount');
 
 const ItemSchema = z
-  .union([z.object({ source: z.literal('document'), document: IssuedDocumentListItemSchema }), EntrySchema])
+  .union([
+    z.object({
+      source: z.literal('document'),
+      document: IssuedDocumentListItemSchema,
+      creditNotes: z.array(CreditNoteRefSchema).optional().openapi({ description: `The credit notes on it, oldest first; absent when none. Only with \`list=full\`. ${FULL_SINCE}` }),
+      writtenOff: WrittenOffSchema.optional(),
+      toInvoice: z.boolean().optional().openapi({ description: `On a delivery note with \`list=full\`: no live invoice bills it. ${FULL_SINCE}` }),
+    }),
+    EntrySchema,
+  ])
   .openapi('IncomeAmountItem');
 
 const ResponseSchema = z
@@ -69,6 +113,8 @@ const ResponseSchema = z
     items: z.array(ItemSchema).openapi({ description: 'Newest day first; on one day the documents, then the Owed, then the Received.' }),
     nextCursor: z.string().nullable(),
     count: z.number().int().min(0).max(9999).optional().openapi({ description: 'Only with `count=only`: how many rows the filters keep, capped at 9999.' }),
+    totals: z.array(TotalsSchema).optional().openapi({ description: `Only with \`totals=true\`: one block per currency over the whole business, narrowed by \`customerId\`, \`projectId\` and \`currency\` alone. ${FULL_SINCE}` }),
+    collectedMonth: z.string().optional().openapi({ description: 'YYYY-MM, with `totals`.' }),
   })
   .openapi('IncomeAmounts');
 
@@ -91,47 +137,66 @@ export function incomeAmountRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const organization = await issuingProfileOf(store, c, 'read');
       const q = c.req.valid('query');
       assertProfileMatches(q.profileId, organization.id);
+      const full = q.list === 'full';
+      if (!full) {
+        const extra = FULL_ONLY.find((key) => q[key] !== undefined) ?? (q.state === 'to-issue' || q.state === 'written-off' ? 'state' : undefined);
+        if (extra) throw new ApiError('VALIDATION_FAILED', `${extra} needs list=full`, { field: extra });
+      }
       const today = todayFor(organization, c.get('now')());
       const range = q.amountMin !== undefined || q.amountMax !== undefined ? amountRangeOf(q) : undefined;
-      const shared = { ...(q.customerId ? { customerId: q.customerId } : {}), ...(q.currency ? { currency: q.currency } : {}), ...(q.from ? { from: q.from } : {}), ...(q.to ? { to: q.to } : {}), ...(range ? { amountRange: range } : {}) };
-      const documentFilter: IssuedDocumentFilter = { ...shared, ...(q.q ? { q: q.q } : {}), billing: true };
-      const entryFilter: AmountFilter = { ...shared, ...(q.state ? { state: q.state } : {}), search: parseSearch(q.q) };
-      const entries = (await undocumentedAmountsOf(store, organization, today)).filter((row) => matchesAmount(row, entryFilter));
+      const shared = { ...(q.customerId ? { customerId: q.customerId } : {}), ...(q.projectId ? { projectId: q.projectId } : {}), ...(q.docType ? { docType: q.docType } : {}), ...(q.currency ? { currency: q.currency } : {}), ...(q.from ? { from: q.from } : {}), ...(q.to ? { to: q.to } : {}), ...(range ? { amountRange: range } : {}) };
+      const writtenOff = new Map(full ? (await store.receivables.listWrittenOff(organization.id)).map((r) => [r.id, r]) : []);
+      const notSent = q.notSent === 'true' && c.get('documentSend');
+      const documentFilter: IssuedDocumentFilter = { ...shared, ...(q.q ? { q: q.q } : {}), ...keptDocuments(q, full, [...writtenOff.keys()]) };
+      const documentState = q.state === 'to-issue' || q.state === 'written-off' ? undefined : q.state;
+      const rows = full ? await incomeRowsOf(store, organization, today) : (await undocumentedAmountsOf(store, organization, today)).map((row): IncomeRow => ({ ...row, kind: row.source, projectId: null, external: null }));
+      const { state } = q;
+      // To issue is the notes here (To issue's own list has the entries), and only a document is sent.
+      const entries = state === 'to-issue' || notSent ? [] : rows.filter((row) => matchesRow(row, { ...shared, ...(state ? { state } : {}), ...(q.source ? { external: true } : {}), search: parseSearch(q.q) } satisfies IncomeRowFilter));
+      const withDocuments = q.source !== 'external';
+
+      const month = monthOf(today);
+      const totals =
+        q.totals === 'true'
+          ? { totals: (await incomeTotalsOf(store, organization.id, { ...(q.customerId ? { customerId: q.customerId } : {}), ...(q.projectId ? { projectId: q.projectId } : {}), ...(q.currency ? { currency: q.currency } : {}) }, { from: `${month}-01`, to: endOfMonth(today) }, today)).map(serializeTotals), collectedMonth: month }
+          : {};
 
       if (q.count === 'only') {
-        const counts = await store.issuing.counts(organization.id, documentFilter, { today, notSent: false, withNotSent: false });
-        return c.json({ items: [], nextCursor: null, count: cappedCount((q.state ? counts[q.state] : counts.all) + entries.length) }, 200);
+        const counts = withDocuments ? await store.issuing.counts(organization.id, documentFilter, { today, notSent, withNotSent: false }) : null;
+        return c.json({ items: [], nextCursor: null, count: cappedCount((counts ? (documentState ? counts[documentState] : counts.all) : 0) + entries.length), ...totals }, 200);
       }
 
       const at = q.cursor ? decodeCursor(q.cursor) : { document: null, entry: null };
-      const documents = await store.issuing.list(organization.id, { ...documentFilter, sort: 'date_desc', ...(q.state ? { status: { today, state: q.state } } : {}) }, { limit: q.limit + 1, cursor: at.document });
-      const after = at.entry ? entries.filter((row) => compareAmounts(row, at.entry!) > 0) : entries;
+      const documents = !withDocuments ? { items: [] } : await store.issuing.list(organization.id, { ...documentFilter, sort: 'date_desc', ...(documentState || notSent ? { status: { today, ...(documentState ? { state: documentState } : {}), ...(notSent ? { notSent: true } : {}) } } : {}) }, { limit: q.limit + 1, cursor: at.document });
+      const after = at.entry ? entries.filter((row) => compareRows(row, at.entry!) > 0) : entries;
       const { kept, more } = merge(documents.items, after.slice(0, q.limit + 1), q.limit);
 
-      const keptDocuments = kept.flatMap((k) => (k.document ? [k.document] : []));
+      const pageDocuments = kept.flatMap((k) => (k.document ? [k.document] : []));
       const items = await withOpenInquiries(
         c, store, organization.id,
-        await issuedListItems(store, c, organization, keptDocuments, { customerId: q.customerId, flow: q.include === 'flow', billing: true }),
+        await issuedListItems(store, c, organization, pageDocuments, { customerId: q.customerId, flow: q.include === 'flow', billing: true }),
         (d) => ({ type: 'issued_document', id: d.id }),
       );
       // A question about income is about the money received (ADR-747): an Owed has none.
       const entryRows = await withOpenInquiries(
         c, store, organization.id,
-        kept.flatMap((k) => (k.entry ? [serialize(k.entry)] : [])),
+        kept.flatMap((k) => (k.entry ? [{ kind: k.entry.kind, ...serialize(k.entry, full, writtenOff.get(k.entry.id)) }] : [])),
         (e) => (e.source === 'received' ? { type: 'income_entry', id: e.id } : null),
       );
-      const entryOf = new Map(entryRows.map((e) => [`${e.source}:${e.id}`, e]));
+      const entryOf = new Map(entryRows.map(({ kind, ...e }) => [`${kind}:${e.id}`, e]));
       const itemOf = new Map(items.map((item) => [item.id, item]));
-      const lastDocument = keptDocuments[keptDocuments.length - 1];
+      const extras = full ? await documentExtras(store, organization, pageDocuments, writtenOff) : null;
+      const lastDocument = pageDocuments[pageDocuments.length - 1];
       const lastEntry = [...kept].reverse().find((k) => k.entry)?.entry;
       const next: Cursor = {
         document: lastDocument ? { createdAt: lastDocument.issuedAt, id: lastDocument.id, key: lastDocument.documentDate } : at.document,
-        entry: lastEntry ? { date: lastEntry.date, source: lastEntry.source, id: lastEntry.id } : at.entry,
+        entry: lastEntry ? { date: lastEntry.date, kind: lastEntry.kind, id: lastEntry.id } : at.entry,
       };
       return c.json(
         {
-          items: kept.map((k) => (k.document ? { source: 'document' as const, document: itemOf.get(k.document.id)! } : entryOf.get(`${k.entry!.source}:${k.entry!.id}`)!)),
+          items: kept.map((k) => (k.document ? { source: 'document' as const, document: itemOf.get(k.document.id)!, ...extras?.get(k.document.id) } : entryOf.get(`${k.entry!.kind}:${k.entry!.id}`)!)),
           nextCursor: more ? encodeCursor(next) : null,
+          ...totals,
         },
         200,
       );
@@ -141,10 +206,10 @@ export function incomeAmountRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   return app;
 }
 
-type Kept = { document: IssuedDocumentRecord; entry?: undefined } | { entry: UndocumentedAmount; document?: undefined };
+type Kept = { document: IssuedDocumentRecord; entry?: undefined } | { entry: IncomeRow; document?: undefined };
 
 /** Both sources are newest first: the later day goes first, and on one day the documents do. */
-function merge(documents: readonly IssuedDocumentRecord[], entries: readonly UndocumentedAmount[], limit: number): { kept: Kept[]; more: boolean } {
+function merge(documents: readonly IssuedDocumentRecord[], entries: readonly IncomeRow[], limit: number): { kept: Kept[]; more: boolean } {
   const kept: Kept[] = [];
   let d = 0;
   let e = 0;
@@ -162,29 +227,86 @@ function merge(documents: readonly IssuedDocumentRecord[], entries: readonly Und
   return { kept, more: d < documents.length || e < entries.length };
 }
 
-function serialize(row: UndocumentedAmount) {
+type Query = z.infer<typeof QuerySchema>;
+
+/** Which documents the list keeps: those that stand for an amount, and with `list=full` the notes to invoice and the written-off bills. */
+function keptDocuments(q: Pick<Query, 'state' | 'docType' | 'notSent'>, full: boolean, writtenOffOwed: readonly string[]): Pick<IssuedDocumentFilter, 'billing' | 'notesToInvoice' | 'onOwed'> {
+  if (!full) return { billing: true };
+  if (q.state === 'to-issue') return { notesToInvoice: 'only' };
+  if (q.state === 'written-off') return { billing: true, onOwed: { ids: writtenOffOwed, mode: 'only' } };
+  // A written-off invoice still reads open (its document never changes), so it is taken out of the money to collect here.
+  const collectable = (q.state === 'unpaid' || q.state === 'overdue') && writtenOffOwed.length > 0 ? { onOwed: { ids: writtenOffOwed, mode: 'without' as const } } : {};
+  if (q.docType && LISTED_BY_TYPE.has(q.docType)) return collectable;
+  return { billing: true, ...(q.state || q.notSent ? {} : { notesToInvoice: 'with' as const }), ...collectable };
+}
+
+/** What `list=full` says of each document on the page: its credit notes, its written-off amount, whether a note waits for its invoice. */
+async function documentExtras(store: LedgerStore, organization: Organization, documents: readonly IssuedDocumentRecord[], writtenOff: ReadonlyMap<string, ReceivableRecord>) {
+  if (documents.length === 0) return new Map<string, never>();
+  const linked = await store.issuing.linkedDocuments(organization.id, { receivableIds: [], paymentIds: [], documentIds: documents.map((d) => d.id) });
+  const notes = new Set(documents.filter((d) => d.docType === 'DELIVERY_NOTE').map((d) => d.id));
+  const noteInvoices = linked.filter((d) => d.originalId !== null && notes.has(d.originalId));
+  const ids = noteInvoices.map((d) => d.id);
+  const [credits, cancelled] = await Promise.all([
+    ids.length ? store.issuing.linkedDocuments(organization.id, { receivableIds: [], paymentIds: [], documentIds: ids }) : [],
+    store.issuing.cancellationsOf(organization.id, [...ids, ...notes]),
+  ]);
+  const creditsOn = (rows: typeof linked, id: string) => rows.filter((d) => d.docType === 'CREDIT_NOTE' && d.originalId === id);
+  return new Map(
+    documents.map((d) => {
+      const currency = d.currency as Currency;
+      const creditNotes = creditsOn(linked, d.id)
+        .sort((a, b) => (a.documentDate !== b.documentDate ? (a.documentDate < b.documentDate ? -1 : 1) : a.number - b.number))
+        .map((n) => ({ id: n.id, number: n.number, displayNumber: documentNumberLabel(n.docType, n.number), documentDate: n.documentDate, amount: formatMoney({ minor: n.grossMinor, currency }) }));
+      const owed = d.docType === 'TAX_INVOICE' || d.docType === 'PAYMENT_REQUEST' ? writtenOff.get(d.receivableId ?? d.shareReceivableId ?? '') : undefined;
+      const invoices = noteInvoices.filter((i) => i.originalId === d.id);
+      const invoiced = invoices.some((i) => isLiveNoteInvoice({ docType: i.docType, grossMinor: i.grossMinor, creditedMinor: creditsOn(credits, i.id).reduce((sum, n) => sum + n.grossMinor, 0n), cancelled: cancelled.has(i.id) }));
+      return [
+        d.id,
+        {
+          ...(creditNotes.length > 0 ? { creditNotes } : {}),
+          ...(owed ? { writtenOff: serializeWrittenOff(owed) } : {}),
+          ...(notes.has(d.id) ? { toInvoice: !cancelled.has(d.id) && !invoiced } : {}),
+        },
+      ] as const;
+    }),
+  );
+}
+
+function serializeWrittenOff(r: ReceivableRecord) {
+  return { receivableId: r.id, amount: formatMoney({ minor: r.writtenOffMinor ?? 0n, currency: r.currency as Currency }), on: r.writtenOffOn ?? null, reason: r.writeOffReason ?? null };
+}
+
+function serializeTotals(t: IncomeTotals) {
+  const money = (minor: bigint) => formatMoney({ minor, currency: t.currency as Currency });
+  return { currency: t.currency as Currency, toCollect: money(t.toCollectMinor), late: money(t.lateMinor), collected: money(t.collectedMinor) };
+}
+
+function serialize(row: IncomeRow, full: boolean, owed: ReceivableRecord | undefined) {
   const money = (minor: bigint) => formatMoney({ minor, currency: row.currency as Currency });
   return {
     source: row.source, id: row.id, number: row.number, title: row.title, customerId: row.customerId, client: row.customerName,
     date: row.date, dueDate: row.dueDate, overdue: row.overdue, amount: money(row.amountMinor), left: money(row.leftMinor),
     currency: row.currency as Currency, state: row.state, mark: row.mark,
+    ...(full && row.external ? { external: row.external } : {}),
+    ...(full && row.state === 'WRITTEN_OFF' && owed ? { writtenOff: serializeWrittenOff(owed) } : {}),
   };
 }
 
 /** Where each source continues. */
 interface Cursor {
   document: PageCursor | null;
-  entry: AmountKey | null;
+  entry: IncomeRowKey | null;
 }
 
 const CursorSchema = z.object({
   d: z.object({ t: z.number().int().min(0).max(8_640_000_000_000_000), id: z.string().uuid(), k: IsoDateSchema }).nullable(),
-  e: z.object({ date: IsoDateSchema, source: z.enum(['owed', 'received']), id: z.string().uuid() }).nullable(),
+  e: z.object({ date: IsoDateSchema, source: z.enum(['owed', 'received', 'written_off']), id: z.string().uuid() }).nullable(),
 });
 
 function encodeCursor({ document, entry }: Cursor): string {
   const d = document ? { t: document.createdAt.getTime(), id: document.id, k: document.key } : null;
-  return Buffer.from(JSON.stringify({ d, e: entry }), 'utf8').toString('base64url');
+  return Buffer.from(JSON.stringify({ d, e: entry ? { date: entry.date, source: entry.kind, id: entry.id } : null }), 'utf8').toString('base64url');
 }
 
 function decodeCursor(raw: string): Cursor {
@@ -197,5 +319,5 @@ function decodeCursor(raw: string): Cursor {
   const parsed = CursorSchema.safeParse(json);
   if (!parsed.success) throw new ApiError('VALIDATION_FAILED', 'cursor is not a cursor this API issued', { field: 'cursor' });
   const { d, e } = parsed.data;
-  return { document: d ? { createdAt: new Date(d.t), id: d.id, key: d.k } : null, entry: e };
+  return { document: d ? { createdAt: new Date(d.t), id: d.id, key: d.k } : null, entry: e ? { date: e.date, kind: e.source, id: e.id } : null };
 }

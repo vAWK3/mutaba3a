@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { composeDocument } from '../../issuing/compose.js';
 import { deriveStates } from '../../issuing/derive-states.js';
 import { IL_PACK } from '../../jurisdictions/il/index.js';
-import type { IssueDocumentInput, IssuerDetailsInput, LedgerStore } from '../ports.js';
+import type { IssueDocumentInput, IssuedDocumentFilter, IssuerDetailsInput, LedgerStore } from '../ports.js';
 import { MemoryLedgerStore } from '../memory.js';
 import { PrismaLedgerStore } from '../prisma.js';
 
@@ -96,6 +96,43 @@ function describeDeliveryNoteStore(name: string, makeStore: () => Promise<Ledger
       expect((await store.issuing.cancellationsOf(w.org.id, [note.id])).get(note.id)).toMatchObject({ documentId: note.id });
       const [d] = await deriveStates(store, w.org.id, [note], '2026-12-16');
       expect(d!.cancellation).not.toBeNull();
+    });
+
+    // MUT-2539 (ADR-763): the note an invoice bills, the lists that keep or leave it, and the written-off bills.
+    it('is to invoice until a live invoice names it, and lists apart from the bills on given Owed', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const list = async (filter: IssuedDocumentFilter) => (await store.issuing.list(w.org.id, filter, { limit: 50, cursor: null })).items.map((d) => d.id).sort();
+      const note = await w.issued();
+      const cancelled = await w.issued();
+      await store.issuing.cancelPaymentRequest(w.org.id, cancelled.id, { reason: null, requestKey: `c-${unique()}`, userId: w.user.id }, at(40));
+      const other = await w.issued({ docType: 'TAX_INVOICE', price: 50_00n });
+      expect(await list({ notesToInvoice: 'only' })).toEqual([note.id]);
+      expect(await list({ billing: true })).toEqual([other.id]);
+      expect(await list({ billing: true, notesToInvoice: 'with' })).toEqual([note.id, other.id].sort());
+
+      const refused = async (over: Partial<IssueDocumentInput>) => (await store.issuing.issue(w.input({ docType: 'TAX_INVOICE', price: 10_00n, ...over }), at(45))) as { kind: string; reason?: string };
+      expect(await refused({ deliveryNoteId: cancelled.id })).toMatchObject({ kind: 'delivery_note_refused', reason: 'DELIVERY_NOTE_CANCELLED' });
+      expect(await refused({ deliveryNoteId: other.id })).toMatchObject({ kind: 'delivery_note_refused', reason: 'DELIVERY_NOTE_NOT_FOUND' });
+      const request = await w.issued({ docType: 'PAYMENT_REQUEST', price: 100_00n, deliveryNoteId: note.id });
+      expect(request.originalId).toBe(note.id);
+      expect(await list({ notesToInvoice: 'only' })).toEqual([]);
+      expect(await refused({ deliveryNoteId: note.id })).toMatchObject({ kind: 'delivery_note_refused', reason: 'DELIVERY_NOTE_INVOICED' });
+      await store.issuing.cancelPaymentRequest(w.org.id, request.id, { reason: null, requestKey: `c-${unique()}`, userId: w.user.id }, at(41));
+      expect(await list({ notesToInvoice: 'only' })).toEqual([note.id]);
+      const invoice = await w.issued({ docType: 'TAX_INVOICE', price: 100_00n, deliveryNoteId: note.id });
+      expect(await list({ notesToInvoice: 'only' })).toEqual([]);
+      await w.issued({ docType: 'CREDIT_NOTE', price: 40_00n, originalId: invoice.id });
+      expect(await list({ notesToInvoice: 'only' })).toEqual([]);
+      await w.issued({ docType: 'CREDIT_NOTE', price: 60_00n, originalId: invoice.id });
+      expect(await list({ notesToInvoice: 'only' })).toEqual([note.id]);
+
+      const onOwed = (mode: 'only' | 'without') => ({ billing: true, onOwed: { ids: [other.receivableId!], mode } });
+      expect(await list(onOwed('only'))).toEqual([other.id]);
+      expect(await list(onOwed('without'))).toEqual([invoice.id]);
+      expect(await list({ billing: true, onOwed: { ids: [], mode: 'only' } })).toEqual([]);
+      const due = await store.issuing.dueInputs(w.org.id);
+      expect(due.receivables.every((r) => r.projectId === null)).toBe(true);
     });
 
     it('keeps the switches on the issuer details and learns from the documents', async () => {

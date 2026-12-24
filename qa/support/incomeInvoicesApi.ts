@@ -48,6 +48,8 @@ export interface InvoicesOptions {
   issuesElsewhere?: boolean;
   /** MUT-1297: the copies address (`invoice_copies` in /v1/me and /v1/invoice-copies); `emailed` adds two emailed copies. */
   copies?: 'on' | 'emailed';
+  /** MUT-2539: the new navigation (`portal_nav`), where the copies address is a card of Business. */
+  nav?: boolean;
 }
 
 export const COPIES_ADDRESS = 'inv-7k2m9q4xwd3p@mtb3a.cloud';
@@ -125,6 +127,7 @@ export class IncomeInvoicesApi {
       handle: (route, request, url) => this.handle(route, request, url, () => {
         const me = meBody(profiles, language);
         me.user.features = this.options.off ? [] : this.options.copies ? ['invoice_inbox', 'invoice_copies'] : ['invoice_inbox'];
+        if (this.options.nav) me.user.features.push('portal_nav');
         return me;
       }),
     });

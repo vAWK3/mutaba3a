@@ -16,7 +16,7 @@ const AMOUNT_MARK = '‹amount›';
 const GROSS_MARK = '‹gross›';
 const SPLIT = /(‹amount›|‹gross›)/;
 
-const MARK_KEY = { TO_ISSUE: 'hosted.invoices.tabs.toIssue', TO_ATTACH: 'hosted.invoices.tabs.toAttach', WITHOUT_DOCUMENT: 'hosted.documentFirst.withoutDocument' } as const;
+const MARK_KEY = { TO_ISSUE: 'hosted.invoices.tabs.toIssue', TO_ATTACH: 'hosted.invoices.tabs.toAttach', WITHOUT_DOCUMENT: 'hosted.documentFirst.withoutDocument', ISSUED_ELSEWHERE: 'hosted.moneyPages.external' } as const;
 
 export interface IncomeDocumentRowProps {
   row: Row;
@@ -47,7 +47,7 @@ export function IncomeDocumentRow({ row, showClient, onOpen, children }: IncomeD
       </Badge>
     ) : (
       mark ?? <span className="hp-idoc-state" data-testid="income-document-state" data-state={row.word}>
-        {t(`hosted.issue.state.${row.word}`)}
+        {t(row.word === 'WRITTEN_OFF' ? 'hosted.moneyPages.writtenOff' : `hosted.issue.state.${row.word}`)}
       </span>
     );
   const amount =

@@ -1,68 +1,16 @@
 import { PrismaClient } from '@prisma/client';
 import { afterAll, describe, expect, it } from 'vitest';
-import { composeDocument } from '../../issuing/compose.js';
 import { deriveStates } from '../../issuing/derive-states.js';
-import { IL_PACK } from '../../jurisdictions/il/index.js';
-import type { IssueDocumentInput, LedgerStore, QuoteConversionInput } from '../ports.js';
+import type { LedgerStore } from '../ports.js';
 import { MemoryLedgerStore } from '../memory.js';
 import { PrismaLedgerStore } from '../prisma.js';
+import { at, quoteWorld as world, unique } from './quote-store-world.js';
 
 /**
  * MUT-1975 (ADR-627): quotes and their conversions on both stores, and on Postgres: the view's quote columns against
  * `quoteFacts`, two racing conversions, the insert-only triggers and the CHECKs.
  */
 const url = process.env.MUTABA3A_TEST_DATABASE_URL;
-const unique = () => Math.random().toString(36).slice(2, 10);
-const at = (ms: number) => new Date(Date.UTC(2026, 11, 14, 10, 0, 0, ms));
-
-async function world(store: LedgerStore) {
-  const org = await store.organizations.create({ name: 'Quotes', slug: `quotes-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' });
-  const { user } = await store.users.create({ email: `q-${unique()}@firm.ps`, displayName: 'Basel', passwordHash: 'x', locale: 'en', organizationId: org.id, personal: { name: 'Personal', slug: `personal-${unique()}`, defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, at: at(0) });
-  const customer = await store.customers.create({ organizationId: org.id, name: 'Acme', email: null, phone: null, notes: null }, at(0));
-  let clock = 1;
-  const input = (over: Partial<IssueDocumentInput> & { amount?: number } = {}): IssueDocumentInput => {
-    const { amount = 10_000, ...rest } = over;
-    const docType = over.docType ?? 'QUOTE';
-    return {
-      organizationId: org.id,
-      docType,
-      documentDate: '2026-12-14',
-      currency: 'ILS',
-      composed: composeDocument({ pack: IL_PACK, docType, currency: 'ILS', documentDate: '2026-12-14', dealerType: 'COMPANY', documentDiscountMinor: 0n, pricesIncludeVat: true, lines: [{ description: 'Job', kind: 'SERVICE', quantityMilli: 1_000n, unitPriceMinor: BigInt(amount * 100), discountMinor: 0n }] }),
-      issuer: { legalName: 'Barmajiyat Ltd.', vatId: '123456789', dealerType: 'COMPANY' },
-      customerId: customer.id,
-      customer: { name: 'Acme' },
-      language: 'he',
-      style: 'PROFESSIONAL',
-      ink: 'BLACK',
-      notes: null,
-      dueDate: null,
-      validUntil: docType === 'QUOTE' ? '2027-01-13' : null,
-      originalId: null,
-      payment: null,
-      appliesToDocumentId: null,
-      fromEntry: null,
-      allocationNumber: null,
-      titlePrefix: 'מסמך',
-      coreVersion: '1.0.0',
-      jurisdiction: 'IL',
-      jurisdictionPackVersion: '1.3.0',
-      createdByUserId: user.id,
-      requestKey: `key-${unique()}`,
-      requestId: null,
-      ...rest,
-    };
-  };
-  const issue = async (over: Partial<IssueDocumentInput> & { amount?: number } = {}) => store.issuing.issue(input(over), at((clock += 1)));
-  const issued = async (over: Partial<IssueDocumentInput> & { amount?: number } = {}) => {
-    const r = await issue(over);
-    if (r.kind !== 'issued') throw new Error(`expected issued, got ${r.kind}`);
-    return r.document;
-  };
-  const share = (quoteId: string, over: Partial<QuoteConversionInput> = {}): QuoteConversionInput => ({ quoteId, mode: 'PERCENT', percentBasisPoints: 6000, amountMinor: null, expectedConvertedMinor: 0n, amended: false, outcome: 'AS_QUOTED', note: null, ...over });
-  return { org, userId: user.id, issue, issued, share };
-}
-
 function describeQuoteStore(name: string, makeStore: () => Promise<LedgerStore>) {
   describe(`${name} LedgerStore quote conversions (MUT-1975)`, () => {
     it('writes one record per conversion; a share over what remains, a cancelled quote and a moved FULL are refused with nothing written', async () => {

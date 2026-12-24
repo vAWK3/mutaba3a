@@ -5,6 +5,7 @@ import { useTp } from '../../../../lib/i18n/plural';
 import type { HomeCard, HostedProfile } from '../../../api/client';
 import { CollectionsNeeds } from '../../../components/collections/CollectionsNeeds';
 import { collectionsFor, dueCardOf, readyFilesOf } from '../../../data/collectionRules';
+import { usePortalNav } from '../../../session/features';
 import { useMe } from '../../../session/me';
 import { Skeleton, Unreachable } from '../../../components/QueryView';
 import { useNeedsCountLabels } from '../../../data/needsReceiptCounts';
@@ -14,7 +15,7 @@ import { PeriodCard } from '../PeriodCard';
 import { ReviewGroup } from '../ReviewGroup';
 import { RhythmCard } from '../RhythmCard';
 import { VatPeriodGroup } from '../VatPeriodGroup';
-import { useWaitingDoor } from '../../waiting/useWaitingDoor';
+import { useWaitingDoor, type LinkTarget } from '../../waiting/useWaitingDoor';
 import { otherLines, useFilingLate, type Waiting } from '../useWaiting';
 
 /**
@@ -74,6 +75,8 @@ function OtherLines({ profile, w, filing }: { profile: HostedProfile; w: Waiting
   const { t, language } = useLanguage();
   const tp = useTp();
   const id = profile.id;
+  // MUT-2539: with the new Income, Customers overdue opens on what is late
+  const nav = usePortalNav();
   const needsLabels = useNeedsCountLabels(w.needs.data);
   const rows = w.statements.toReview.reduce((n, r) => n + (r.rows ?? 0), 0);
   const onlyStatement = w.statements.toReview.length === 1 ? w.statements.toReview[0] : null;
@@ -98,7 +101,7 @@ function OtherLines({ profile, w, filing }: { profile: HostedProfile; w: Waiting
       )}
       {w.booksCheckCount > 0 && <NeedsLine to={`/p/${id}/check`} title={t('hosted.booksCheck.title')} count={w.booksCheckCount} label={t('hosted.booksCheck.toFix', { n: w.booksCheckCount })} />}
       {w.needsCount > 0 && <NeedsLine to={`/p/${id}/expenses/needs-receipt`} title={t('hosted.statements.needs.title')} count={needsLabels.text} label={needsLabels.label} />}
-      {w.overdue > 0 && <NeedsLine to={`/p/${id}/owed`} title={t('hosted.home.overdue.title')} count={w.overdue} label={tp('hosted.home.overdue.count', w.overdue)} />}
+      {w.overdue > 0 && <NeedsLine to={`/p/${id}/owed`} {...(nav ? { search: { view: 'owed', late: true as const } } : {})} title={t('hosted.home.overdue.title')} count={w.overdue} label={tp('hosted.home.overdue.count', w.overdue)} />}
       {w.billsShown && <NeedsLine to={`/p/${id}/expenses/bills`} title={t('hosted.bills.home.title')} count={w.billsDueCount} label={tp('hosted.bills.home.count', w.billsDueCount)} />}
       {w.toIssue > 0 && <NeedsLine to={`/p/${id}/documents/to-issue`} title={t('hosted.documentsDue.title')} count={w.toIssue} label={tp('hosted.documentsDue.count', w.toIssue)} />}
       {w.invoicesToReview > 0 && (
@@ -114,7 +117,7 @@ function OtherLines({ profile, w, filing }: { profile: HostedProfile; w: Waiting
 }
 
 /** One kind that waits: its name, how many and where it opens. The count is a number to the eye and a sentence to a screen reader. */
-function NeedsLine({ to, search, title, count, label }: { to: string; search?: Record<string, string>; title: string; count?: number | string; label?: string }): ReactNode {
+function NeedsLine({ to, search, title, count, label }: { to: string; search?: LinkTarget['search']; title: string; count?: number | string; label?: string }): ReactNode {
   const door = useWaitingDoor()({ to, search });
   return (
     <Link to={door.to} {...(door.search ? { search: door.search } : {})} className="hp-home-line">

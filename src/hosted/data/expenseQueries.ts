@@ -45,6 +45,8 @@ export function useExpenses(profileId: string, filters: ExpenseFilters, document
     to: filters.to,
     anchor: filters.anchor,
     ...(documentsOnly ? { receipt: 'with' as const } : {}),
+    ...(filters.q ? { q: filters.q } : {}),
+    ...(filters.vendorId ? { vendorId: filters.vendorId } : {}),
   };
   // The anchor starts the first page only (MUT-91); later pages follow its nextCursor.
   const { anchor, ...listFilters } = key;
@@ -243,6 +245,8 @@ export function invalidateExpenses(queryClient: ReturnType<typeof useQueryClient
   queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'summary', 'activity') });
   // MUT-268: an expense's date, amount, category or very existence moves it in or out of groups (membership is computed when read).
   void invalidateGroups(queryClient, profileId);
+  // MUT-2553: an entry saved over a project's page moves its figures and rows.
+  void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'projects-v2') });
 }
 
 export function useCreateExpense(profileId: string) {

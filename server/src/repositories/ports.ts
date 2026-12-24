@@ -1,3 +1,4 @@
+import type { DeliveryNoteRefusal } from '../issuing/delivery-note-invoice.js';
 import type { DocumentSearch } from '../accountants/document-search.js';
 import type { GoalEntryKind } from '../savings-goals/plan.js';
 import type { CollectionPushLogRepository } from '../collections/push.js';
@@ -47,6 +48,7 @@ import type { DealerType, IssuedDocType, SignImageKind } from '../issuing/types.
 import type { DocumentTypeSwitches, LearnedSignals, SwitchableDocType } from '../issuing/document-switches.js';
 import type { ConsentContactKind, ConsentState } from '../issuing/consent.js';
 import type { DeliveryCopy } from '../issuing/delivery.js';
+import type { AcceptRefusal, ChangeRequestRefusal, QuoteRoundRow, RoundRefusal, SentQuoteState } from '../issuing/quote-rounds.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
 import type { MarketingAskStep } from '../prompts/marketing-email-ask.js';
 import type { PromptAnswer, PromptPolicy, PromptState } from '../prompts/policy.js';
@@ -1024,6 +1026,16 @@ export interface AttachmentRepository {
   linkPaper(organizationId: string, id: string, link: { issuedDocumentId: string; paperKind: string; number: string | null; date: IsoDate | null; userId: string; at: Date }): Promise<{ kind: 'linked'; paper: AttachmentRecord } | { kind: 'not_found' }>;
   /** MUT-2176: take a paper off an issued document; the file and its row stay, unlinked. `not_found` when it was not linked to that document. */
   unlinkPaper(organizationId: string, id: string, issuedDocumentId: string): Promise<{ kind: 'unlinked'; paper: AttachmentRecord } | { kind: 'not_found' }>;
+  /**
+   * MUT-2547: READY live files on nothing: no customer, project, payment or issued document (a paper someone unlinked).
+   * Newest first, at most `limit`. No list showed them before.
+   */
+  listUnplaced(organizationId: string, limit: number): Promise<AttachmentRecord[]>;
+  countUnplaced(organizationId: string): Promise<number>;
+  /** MUT-2547: such a file becomes the customer's document (`paperKind` cleared, so the customer's list shows it); null when it is no longer on nothing. */
+  placeOnCustomer(organizationId: string, id: string, customerId: string): Promise<AttachmentRecord | null>;
+  /** MUT-2547: soft-deletes such a file; null when it is no longer on nothing. The caller removes the object. */
+  removeUnplaced(organizationId: string, id: string, at: Date): Promise<AttachmentRecord | null>;
 }
 
 /** MUT-56: which table a scan row lives in. */
@@ -4385,6 +4397,8 @@ export interface LedgerStore {
   statementLinks: StatementLinkRepository;
   /** MUT-2010: a quote's public link and its acceptance. Owner routes from a session; the public page on the base store. */
   quoteLinks: QuoteLinkRepository;
+  /** MUT-2545: quotes not sent yet (who may issue; no accountant reads them). */
+  quoteDrafts: QuoteDraftRepository;
   /** MUT-2012: standard business papers, their versions and share links. Owner routes from a session, accountants read; the public page and the sweep on the base store. */
   businessPapers: BusinessPaperRepository;
   /** MUT-2008: documents repeated on a schedule (who may issue writes; accountants read). The issue of an occurrence rides `issuing.issue`. */
@@ -4810,18 +4824,68 @@ export interface QuoteAcceptanceRecord {
 export interface QuoteLinkRepository {
   /** One live link per quote: answers the live one when it exists (`existing`), else creates. Race-safe as statement links. */
   create(input: { id: string; organizationId: string; quoteId: string; tokenDigest: string; createdByUserId: string; at: Date }): Promise<{ kind: 'created' | 'existing'; link: QuoteLinkRecord }>;
-  findLive(organizationId: string, quoteId: string): Promise<QuoteLinkRecord | null>;
+  /** MUT-2545: the newest live link among a chain's rounds (one address follows the whole negotiation). */
+  findLive(organizationId: string, quoteIds: readonly string[]): Promise<QuoteLinkRecord | null>;
   findByTokenDigest(tokenDigest: string): Promise<QuoteLinkRecord | null>;
-  /** Turns the quote's live link off; null when there is none. */
-  revokeLive(input: { organizationId: string; quoteId: string; at: Date }): Promise<QuoteLinkRecord | null>;
+  /** Turns off every live link of these quotes (a chain's rounds); how many there were. */
+  revokeLive(input: { organizationId: string; quoteIds: readonly string[]; at: Date }): Promise<number>;
   /** One more open by a visitor. */
   recordOpen(input: { id: string; at: Date }): Promise<void>;
   /** The acceptances of these quotes, by quote id. */
   acceptancesOf(organizationId: string, quoteIds: readonly string[]): Promise<Map<string, QuoteAcceptanceRecord>>;
-  /** Records the acceptance once: a second call answers the first (`existing`), whatever it carries. */
-  accept(input: QuoteAcceptanceRecord): Promise<{ kind: 'created' | 'existing'; acceptance: QuoteAcceptanceRecord }>;
+  /**
+   * Records the acceptance once: a second call answers the first (`existing`), whatever it carries. MUT-2545: decided
+   * under the quote's lock, the one a new round takes, so a replaced (or cancelled) quote is `refused`.
+   */
+  accept(input: QuoteAcceptanceRecord): Promise<{ kind: 'created' | 'existing'; acceptance: QuoteAcceptanceRecord } | { kind: 'refused'; reason: AcceptRefusal }>;
   /** Removes an OWNER acceptance (the owner's undo); a CUSTOMER acceptance is never removed. False when there is none to remove. */
   removeOwnerAcceptance(organizationId: string, quoteId: string): Promise<boolean>;
+  /** MUT-2545: a customer asks for changes on a round, under the quote's lock. The same note again answers the first (`existing`). */
+  requestChanges(input: QuoteChangeRequestRecord): Promise<{ kind: 'created' | 'existing'; request: QuoteChangeRequestRecord } | { kind: 'refused'; reason: ChangeRequestRefusal }>;
+  /** MUT-2545: what customers asked to change on these quotes, by quote id, oldest first. Quotes with none are left out. */
+  changeRequestsOf(organizationId: string, quoteIds: readonly string[]): Promise<Map<string, QuoteChangeRequestRecord[]>>;
+}
+
+/** MUT-2545 (ADR-764): a customer's request to change a quote, from its link. Never changed. */
+export interface QuoteChangeRequestRecord {
+  id: string;
+  organizationId: string;
+  quoteId: string;
+  note: string;
+  /** The link it was written on. */
+  linkId: string | null;
+  createdAt: Date;
+}
+
+/** MUT-2545 (ADR-764): a quote not sent yet. It has no number; it is deleted when it is sent. */
+export interface QuoteDraftRecord {
+  id: string;
+  organizationId: string;
+  customerId: string | null;
+  /** The quote a new round would replace; null for a first offer. */
+  replacesQuoteId: string | null;
+  currency: string;
+  /** The first line's words; '' while there are none. */
+  title: string;
+  /** The total as composed when saved; null while the lines don't add up to a document. */
+  grossMinor: bigint | null;
+  validUntil: IsoDate | null;
+  /** What the form held (`QuoteDraftBodySchema`). */
+  body: JsonObject;
+  version: number;
+  createdByUserId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+export type QuoteDraftPatch = Pick<QuoteDraftRecord, 'customerId' | 'replacesQuoteId' | 'currency' | 'title' | 'grossMinor' | 'validUntil' | 'body'>;
+
+export interface QuoteDraftRepository {
+  create(record: Omit<QuoteDraftRecord, 'version' | 'updatedAt'>): Promise<QuoteDraftRecord>;
+  get(organizationId: string, id: string): Promise<QuoteDraftRecord | null>;
+  /** The profile's drafts, last saved first (at most QUOTE_DRAFTS_MAX, which the route enforces). */
+  list(organizationId: string): Promise<QuoteDraftRecord[]>;
+  update(organizationId: string, id: string, patch: QuoteDraftPatch, at: Date, expectedVersion: number): Promise<{ kind: 'updated' | 'version_mismatch'; draft: QuoteDraftRecord } | { kind: 'not_found' }>;
+  remove(organizationId: string, id: string): Promise<boolean>;
 }
 
 // ---- MUT-2012 (epic MUT-2005, ADR-656): business papers and their links ------------------------------------------
@@ -6914,6 +6978,8 @@ export interface VendorRepository {
    * statement, so an expense linked meanwhile keeps it. True when it was deleted. For a vendor a failed write just made.
    */
   removeIfUnused(organizationId: string, id: string): Promise<boolean>;
+  /** MUT-2547: this name means this vendor from now on: an alias, unless a vendor of the profile already has the name (or it normalises to nothing). True when it was added. */
+  learnName(organizationId: string, vendorId: string, name: string, at: Date): Promise<boolean>;
 }
 
 
@@ -6971,6 +7037,8 @@ export interface OwnRows {
 /** MUT-305 (O7): a receipt read limited to the receipts this person uploaded; absent = any receipt of the profile. */
 export interface UploadedRows {
   uploadedByUserId?: string;
+  /** MUT-2547: false leaves out the files a person said they don't know (an accountant's view of the profile). */
+  unknown?: boolean;
 }
 
 /** What `withReceipt` reads as a receipted expense: one READY receipt on it, not deleted. */
@@ -8012,6 +8080,8 @@ export interface ExpenseReceiptRecord extends ReceiptReadState, ScanState {
   documentKind?: ReceiptDocumentKind | null;
   /** MUT-1421: who set `documentKind`. A PERSON value is never overwritten by a read. */
   documentKindSource?: ReceiptDocumentKindSource | null;
+  /** MUT-2547 (ADR-762): when a person said they don't know this file; still To review, listed in Unassigned. Optional: a local-mode record never carries it. */
+  unknownAt?: Date | null;
   /** MUT-970. */
   draft?: ReceiptDraft | null;
   /** MUT-1831: the statement Confirm that approved it as a row's expense (its Undo puts it back To review). Never on the wire. */
@@ -8031,6 +8101,13 @@ export type ReceiptDocumentKind = (typeof RECEIPT_DOCUMENT_KINDS)[number];
 export interface ReceiptDraft {
   categoryId?: string | undefined;
   customerId?: string | undefined;
+}
+
+/** MUT-2547: who a receipt is from, as a person said (`setParty`). */
+export interface ReceiptParty {
+  name: string;
+  registrationNo?: string | null;
+  phone?: string | null;
 }
 
 /** MUT-2029: one READY live receipt's owner and kind (`kindsOf`). */
@@ -8083,6 +8160,8 @@ export interface CreateExpenseReceiptInput {
 
 export interface ReceiptLibraryFilter {
   filingStatus?: ReceiptFilingStatus;
+  /** MUT-2547: true = only the files a person said they don't know, false = without them; absent = both. */
+  unknown?: boolean;
   /** MUT-305 (O7): only receipts this person uploaded (a firm SUBMITTER's library). */
   uploadedByUserId?: string;
   /** Inclusive, on `receivedOn`. */
@@ -8374,6 +8453,12 @@ export interface ExpenseReceiptRepository {
   listThumbnailBacklog(limit: number): Promise<ExpenseReceiptRecord[]>;
   /** MUT-255: READY, live receipts per filing status (one grouped count). */
   countByFilingStatus(organizationId: string, scope?: UploadedRows): Promise<{ toReview: number; filed: number }>;
+  /** MUT-2547: READY, live, To-review receipts a person said they don't know. */
+  countUnknown(organizationId: string): Promise<number>;
+  /** MUT-2547: "I don't know this one" (`at`), or back to Waiting for you (null). To review and live only, at `expectedVersion`; the version moves. */
+  setUnknown(organizationId: string, id: string, expectedVersion: number, at: Date | null): Promise<UpdateResult<ExpenseReceiptRecord> | { kind: 'filed' }>;
+  /** MUT-2547: the person said who a To-review receipt is from: the party of its suggestion is replaced (a number or phone only when given) and it is no longer unknown. */
+  setParty(organizationId: string, id: string, expectedVersion: number, party: ReceiptParty): Promise<UpdateResult<ExpenseReceiptRecord> | { kind: 'filed' }>;
   /** MUT-255: live PENDING_UPLOAD receipts created at or after `since` (the per-profile upload cap). */
   countPendingSince(organizationId: string, since: Date): Promise<number>;
   /** MUT-818: live receipts still PENDING_UPLOAD created before `before`, oldest first (the daily prune). */
@@ -9212,6 +9297,10 @@ export interface IssuedDocumentRecord {
   dueDate: IsoDate | null;
   /** MUT-1975 (ADR-627): until when a quote stands; set on a quote and only on a quote (absent on records from before). */
   validUntil?: IsoDate | null;
+  /** MUT-2545 (ADR-764): the quote this round replaces, the first of its chain, and its place (2, 3, …); absent or null = round 1, or not a quote. */
+  quoteReplacesId?: string | null;
+  quoteRootId?: string | null;
+  quoteRound?: number | null;
   /** MUT-2143 (ADR-639): HH:mm, when a delivery note's goods left; null (or absent) otherwise. */
   exitTime?: string | null;
   /** MUT-2056: the customer's own order (PO) number; null (or absent) when none. */
@@ -9310,6 +9399,11 @@ export interface IssueDocumentInput {
   dueDate: IsoDate | null;
   /** MUT-1975 (ADR-627): a quote's valid-until date (the route defaults it); absent or null on every other type. */
   validUntil?: IsoDate | null;
+  /**
+   * MUT-2545 (ADR-764): a quote sent as a new round of this one. The store locks that quote, refuses as `roundRefusal`
+   * says (`round_refused`) and writes the chain's columns on the new one. Absent: round 1.
+   */
+  replacesQuoteId?: string | null;
   /** MUT-2143 (ADR-639): a delivery note's exit time (HH:mm); absent or null on every other type. */
   exitTime?: string | null;
   /** MUT-2056: the customer's own order (PO) number; null (or absent) when none. */
@@ -9329,6 +9423,8 @@ export interface IssueDocumentInput {
    * (unique per schedule and date) and refuses a second (`repeat_issued`); a skipped date becomes issued.
    */
   fromRepeat?: { scheduleId: string; date: IsoDate } | null;
+  /** MUT-2539 (ADR-763): the delivery note this invoice bills (`NOTE_INVOICE_TYPES`); stored as the document's `originalId`. */
+  deliveryNoteId?: string | null;
   /** 330: the tax invoice or invoice-receipt it credits. */
   originalId: string | null;
   /**
@@ -9508,7 +9604,9 @@ export type IssueResult =
   /** MUT-731 (ADR-284): the payer's plan has no documents left this month; nothing written, no number taken. */
   | { kind: 'plan_limit'; used: number; cap: number }
   /** MUT-1975: the quote is missing (or another profile's, or not a quote), cancelled, has nothing left, or moved since it was read (a FULL share). */
-  | { kind: 'quote_refused'; reason: 'QUOTE_NOT_FOUND' | 'QUOTE_CANCELLED' | 'QUOTE_FULLY_CONVERTED' | 'QUOTE_CHANGED' }
+  | { kind: 'quote_refused'; reason: 'QUOTE_NOT_FOUND' | 'QUOTE_REPLACED' | 'QUOTE_CANCELLED' | 'QUOTE_FULLY_CONVERTED' | 'QUOTE_CHANGED' }
+  /** MUT-2545: the quote can't take a new round; nothing written, no number taken. */
+  | { kind: 'round_refused'; reason: RoundRefusal }
   /** MUT-1975: the share covers more than remains (a conversion that landed first took it). */
   | { kind: 'quote_share_exceeds'; remainingMinor: bigint }
   /** MUT-2008: this schedule date already has its document. */
@@ -9517,7 +9615,9 @@ export type IssueResult =
    * MUT-2167 (ADR-642): a tax invoice (305) for a receipt was refused: the receipt pays an invoice or Owed already, its
    * money was reversed, a tax invoice documents it already, or the 305's currency or amount is not the receipt's.
    */
-  | { kind: 'original_refused'; reason: OriginalRefusal };
+  | { kind: 'original_refused'; reason: OriginalRefusal }
+  /** MUT-2539 (ADR-763): the delivery note is missing (or another customer's), cancelled, or a live invoice bills it already. */
+  | { kind: 'delivery_note_refused'; reason: DeliveryNoteRefusal };
 
 /** MUT-2167 (ADR-642): why a tax invoice can't document (or, MUT-2168, bill) the document it names. */
 export type OriginalRefusal = 'RECEIPT_PAYS_INVOICE' | 'RECEIPT_REVERSED' | 'RECEIPT_ALREADY_DOCUMENTED' | 'CURRENCY_MISMATCH' | 'AMOUNT_MISMATCH' | 'REQUEST_SETTLED';
@@ -9609,6 +9709,8 @@ export type CancelPaymentRequestResult =
   | { kind: 'already_cancelled'; cancellation: IssuedDocumentCancellationRecord }
   /** MUT-1975: a quote with nothing left to convert has nothing to cancel. */
   | { kind: 'quote_converted' }
+  /** MUT-2545: a newer round took this quote's place: the latest round is the one to close. */
+  | { kind: 'quote_replaced' }
   /** D18: a live invoice-receipt or receipt refers to it. */
   | { kind: 'has_documents' };
 
@@ -9617,8 +9719,8 @@ export type CancelPaymentRequestResult =
  * rest, the due date, the title, what a payment no longer holds (allocations and refunds) and the client's name.
  */
 export interface DueInputsRecord extends DocumentsDueInput {
-  receivables: ReadonlyArray<DueReceivableInput & { writtenOffMinor: bigint; dueDate: IsoDate; title: string | null; customerName: string | null }>;
-  payments: ReadonlyArray<DuePaymentInput & { allocatedMinor: bigint; customerName: string | null }>;
+  receivables: ReadonlyArray<DueReceivableInput & { writtenOffMinor: bigint; projectId: string | null; dueDate: IsoDate; title: string | null; customerName: string | null }>;
+  payments: ReadonlyArray<DuePaymentInput & { allocatedMinor: bigint; projectId: string | null; customerName: string | null }>;
 }
 
 export interface IssuedDocumentFilter {
@@ -9645,6 +9747,13 @@ export interface IssuedDocumentFilter {
   amountRange?: AmountRange;
   /** MUT-2069 (layout C): only the documents that each stand for one amount (`standsForAmount`, issuing/billing-documents.ts). */
   billing?: boolean;
+  /**
+   * MUT-2539 (ADR-763): the delivery notes still to invoice (`delivery-note-invoice.ts`): `with` adds them to what `billing`
+   * keeps, `only` keeps nothing else.
+   */
+  notesToInvoice?: 'with' | 'only';
+  /** MUT-2539: the bills on these Owed (the written-off ones), kept alone or left out. */
+  onOwed?: { ids: readonly string[]; mode: 'only' | 'without' };
 }
 
 export interface IssuedNumberGap {
@@ -9688,6 +9797,20 @@ export interface IdentityReconcileWrite {
   address: OrganizationAddressColumns | null;
   /** The owners' copy onto the issuer details (the fields that differ). */
   copy: IssuerIdentityCopy;
+}
+
+/** MUT-2545: the quotes page's filters, read on each chain's latest round (a number finds any of its rounds). */
+export interface QuotePlaceFilter {
+  /** The profile's day (expired compares it). */
+  today: IsoDate;
+  state?: SentQuoteState;
+  customerId?: string;
+  from?: IsoDate;
+  to?: IsoDate;
+  validFrom?: IsoDate;
+  validTo?: IsoDate;
+  /** Customer, line words, order number, a round's number or an amount. */
+  q?: string;
 }
 
 export interface IssuingRepository {
@@ -9919,6 +10042,12 @@ export interface IssuingRepository {
   quoteRows(organizationId: string, documentIds: readonly string[]): Promise<Map<string, QuoteRows>>;
   /** MUT-1975: for each document issued from a quote, its conversion and the quote's number. Other ids are left out. */
   fromQuoteOf(organizationId: string, documentIds: readonly string[]): Promise<Map<string, FromQuoteView>>;
+  /** MUT-2545 (ADR-764): each quote's whole chain, oldest round first (a quote alone is its own chain). Other ids are left out. */
+  quoteRoundsOf(organizationId: string, quoteIds: readonly string[]): Promise<Map<string, QuoteRoundRow[]>>;
+  /** MUT-2545: the quotes page: one row per chain, its latest round, newest first (document date, issue time, id). */
+  quotePlace(organizationId: string, filter: QuotePlaceFilter, page: PageRequest): Promise<Page<IssuedDocumentRecord>>;
+  /** MUT-2545: how many chains in each state under the page's other filters. */
+  quotePlaceCounts(organizationId: string, filter: Omit<QuotePlaceFilter, 'state'>): Promise<Record<SentQuoteState, number>>;
   /**
    * MUT-1641 (M3): the list's chip counts for `filter` (its `status` is ignored), numbers only. `notSent` narrows every
    * chip; `withNotSent` false (sending off) leaves the toggle out and the count null. Equal to the list's totals.
@@ -12672,6 +12801,8 @@ export interface IncomeInvoiceRecord {
   readNumber: string | null;
   /** MUT-1297: DUPLICATE when the read job closed an emailed copy as a duplicate; null for a person's discard. */
   discardReason: string | null;
+  /** MUT-2547 (ADR-762): when a person said they don't know this file; still To review, listed in Unassigned. */
+  unknownAt: Date | null;
 }
 
 /** One file of an upload: the caller mints both ids and derives `storageKey` from the attachment id. */
@@ -12839,9 +12970,13 @@ export interface IncomeInvoiceRepository extends IncomeInvoiceAiReadRepository {
    * The profile's items in one status (absent: To review), or in any of a set of them (MUT-509's "All"), newest first,
    * keyset-paged. Never PENDING_UPLOAD unless asked.
    */
-  list(organizationId: string, filter: { status?: IncomeInvoiceStatus | readonly IncomeInvoiceStatus[] }, page: { cursor: IncomeInvoiceCursor | null; limit: number }): Promise<IncomeInvoicePage>;
+  list(organizationId: string, filter: { status?: IncomeInvoiceStatus | readonly IncomeInvoiceStatus[]; unknown?: boolean }, page: { cursor: IncomeInvoiceCursor | null; limit: number }): Promise<IncomeInvoicePage>;
   counts(organizationId: string): Promise<IncomeInvoiceCounts>;
-  /** MUT-1489: To-review items by direction, from the effective document type (`edited ?? read`), in one read of three columns. */
+  /** MUT-2547: To-review items a person said they don't know. */
+  countUnknown(organizationId: string): Promise<number>;
+  /** MUT-2547: "I don't know this one" (`at`), or back to Waiting for you (null). Only while TO_REVIEW, at `expectedVersion`; the version moves. */
+  setUnknown(organizationId: string, id: string, expectedVersion: number, at: Date | null): Promise<IncomeInvoiceWriteResult>;
+  /** MUT-1489: To-review items by direction (MUT-2547: without the ones a person said they don't know), from the effective document type (`edited ?? read`), in one read of three columns. */
   directionCounts(organizationId: string): Promise<IncomeInvoiceDirectionCounts>;
   /** A person's corrections replace `edited`, only at `expectedVersion` and while TO_REVIEW; the version moves. */
   saveEdited(organizationId: string, id: string, expectedVersion: number, edited: JsonObject, at: Date): Promise<IncomeInvoiceWriteResult>;

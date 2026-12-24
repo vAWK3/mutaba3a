@@ -229,6 +229,19 @@ features:
       - The drawer shows the address with Copy, the On switch and Replace address
       - Each turn sends one change and the switch follows it
       - Replace asks «The current address stops accepting mail.» first; Cancel sends nothing; Replace shows the new address
+  - id: copies-on-business
+    title: With the new navigation the copies address is a card of Business, and its old address opens it there
+    tier: secondary
+    tickets: [MUT-2539]
+    paths:
+      - src/hosted/pages/business/BusinessPage.tsx
+      - src/hosted/pages/business/businessCards.ts
+    steps:
+      - Open Business and press Copies from another program
+      - Open the old copies address
+    expect:
+      - The card shows the address and opens its drawer
+      - The old address opens Business with the drawer
   - id: copies-arrive
     title: Emailed invoice copies arrive To review with the email mark, and Recent emails says what each became (MUT-1297)
     tier: secondary

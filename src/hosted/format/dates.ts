@@ -37,6 +37,11 @@ export function formatDayMonth(value: string | null | undefined, language: Langu
   return new Intl.DateTimeFormat(getLocale(language), { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`));
 }
 
+/** MUT-2539: a month's name alone ("December"; «كانون الأول» through getLocale, ADR-253), from `YYYY-MM` or any day in it. */
+export function formatMonthName(value: string, language: Language): string {
+  return new Intl.DateTimeFormat(getLocale(language), { month: 'long', timeZone: 'UTC' }).format(new Date(`${value.slice(0, 7)}-01T00:00:00Z`));
+}
+
 /** An instant as a day in the viewer's local time zone (Basel, 2026-11-29: never the profile's zone). */
 export function formatInstant(value: string | null | undefined, language: Language): string {
   if (!value) return MISSING;

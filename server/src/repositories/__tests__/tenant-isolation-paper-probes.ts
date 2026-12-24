@@ -3,7 +3,7 @@ import { ENGINE_VERSION } from '../../books-check/types.js';
 import { Form101Sealer } from '../../payroll/form101/seal.js';
 import { FORM_101_RULES_VERSION } from '../../payroll/form101/types.js';
 import { FROM, PAGE, TO, TODAY, at, noAudit } from './tenant-isolation-values.js';
-import { DAY_START, allocationGrant, allocationHold, auditRow, checklist, digest, employee, consent, device, image, importFile, paperFile, payMethod, payrollFile, policy, schedule, stamp, taxConnection, taxIdentity, uniformFile, upload } from './tenant-isolation-papers.js';
+import { DAY_START, allocationGrant, allocationHold, auditRow, checklist, digest, employee, consent, device, image, importFile, paperFile, payMethod, payrollFile, policy, quoteDraft, schedule, stamp, taxConnection, taxIdentity, uniformFile, upload } from './tenant-isolation-papers.js';
 import { collector, type Call } from './tenant-isolation-probe.js';
 import { TAX_ID } from './tenant-isolation-world.js';
 
@@ -81,12 +81,19 @@ write('statementLinks.restore', ({ s, org, w }) => s.statementLinks.restore({ or
 write('shareLinks.create', ({ s, org, user }) => s.shareLinks.create({ id: randomUUID(), organizationId: org, createdByUserId: user, tokenDigest: digest(), pinHash: 'x', period: 'WHOLE_PROFILE', periodFrom: null, periodTo: TODAY, expiresAt: at(9_999), at: at(20), max: 10, auditFor: noAudit }));
 read('shareLinks.listRecentByOrganization', ({ s, org }) => s.shareLinks.listRecentByOrganization(org, at(-60)));
 write('shareLinks.revoke', ({ s, org, w }) => s.shareLinks.revoke({ organizationId: org, linkId: w.papers.shareLink.id, at: at(20), auditFor: noAudit }));
-read('quoteLinks.findLive', ({ s, org, w }) => s.quoteLinks.findLive(org, w.quote.id));
+read('quoteLinks.findLive', ({ s, org, w }) => s.quoteLinks.findLive(org, [w.quote.id]));
 read('quoteLinks.acceptancesOf', ({ s, org, w }) => s.quoteLinks.acceptancesOf(org, [w.quote.id]));
+write('quoteLinks.requestChanges', ({ s, org, w }) => s.quoteLinks.requestChanges({ id: randomUUID(), organizationId: org, quoteId: w.spareQuote.id, note: 'x1', linkId: null, createdAt: at(19) }));
+read('quoteLinks.changeRequestsOf', ({ s, org, w }) => s.quoteLinks.changeRequestsOf(org, [w.quote.id]));
+read('quoteDrafts.get', ({ s, org, w }) => s.quoteDrafts.get(org, w.papers.quoteDraft.id));
+read('quoteDrafts.list', ({ s, org }) => s.quoteDrafts.list(org));
+write('quoteDrafts.create', ({ s, org, user, w }) => s.quoteDrafts.create({ ...quoteDraft(org, w.customer.id, user), id: randomUUID() }), 'for A’s customer');
+write('quoteDrafts.update', ({ s, org, w }) => s.quoteDrafts.update(org, w.papers.quoteDraft.id, { customerId: null, replacesQuoteId: null, currency: 'ILS', title: 'x', grossMinor: null, validUntil: null, body: {} }, at(20), 1));
+write('quoteDrafts.remove', ({ s, org, w }) => s.quoteDrafts.remove(org, w.papers.quoteDraft.id));
 write('quoteLinks.create', ({ s, org, user, w }) => s.quoteLinks.create({ id: randomUUID(), organizationId: org, quoteId: w.spareQuote.id, tokenDigest: digest(), createdByUserId: user, at: at(20) }), 'for A’s quote');
 write('quoteLinks.accept', ({ s, org, user, w }) => s.quoteLinks.accept({ quoteId: w.spareQuote.id, organizationId: org, source: 'OWNER', name: 'x', acceptedAt: at(20), acceptedOn: TODAY, contentHash: digest(), uaFamily: null, linkId: null, recordedByUserId: user }), 'A’s quote');
 write('quoteLinks.removeOwnerAcceptance', ({ s, org, w }) => s.quoteLinks.removeOwnerAcceptance(org, w.quote.id));
-write('quoteLinks.revokeLive', ({ s, org, w }) => s.quoteLinks.revokeLive({ organizationId: org, quoteId: w.quote.id, at: at(20) }));
+write('quoteLinks.revokeLive', ({ s, org, w }) => s.quoteLinks.revokeLive({ organizationId: org, quoteIds: [w.quote.id], at: at(20) }));
 write('repeatSchedules.create', ({ s, org, user, w }) => s.repeatSchedules.create(schedule(org, w.customer.id, user)), 'for A’s customer');
 read('repeatSchedules.get', ({ s, org, w }) => s.repeatSchedules.get(org, w.papers.repeat.id));
 read('repeatSchedules.list', ({ s, org }) => s.repeatSchedules.list(org, {}));
@@ -159,6 +166,8 @@ write('incomeInvoices.complete', ({ s, org, user, w }) => s.incomeInvoices.compl
 read('incomeInvoices.getById', ({ s, org, w }) => s.incomeInvoices.getById(org, w.papers.incomeInvoice.id));
 read('incomeInvoices.list', ({ s, org }) => s.incomeInvoices.list(org, {}, PAGE));
 read('incomeInvoices.counts', ({ s, org }) => s.incomeInvoices.counts(org));
+write('incomeInvoices.setUnknown', ({ s, org, w }) => s.incomeInvoices.setUnknown(org, w.papers.incomeInvoice.id, w.papers.incomeInvoice.version, at(20)));
+write('incomeInvoices.countUnknown', async ({ s, org, w }) => (await s.incomeInvoices.setUnknown(org, w.papers.incomeInvoice.id, w.papers.incomeInvoice.version, at(20)), s.incomeInvoices.countUnknown(org)));
 write('incomeInvoices.saveEdited', ({ s, org, w }) => s.incomeInvoices.saveEdited(org, w.papers.incomeInvoice.id, w.papers.incomeInvoice.version, { number: '1' }, at(20)));
 write('incomeInvoices.discard', ({ s, org, w }) => s.incomeInvoices.discard(org, w.papers.incomeInvoice.id, at(21), at(9_999)));
 read('incomeInvoices.approvalClients', ({ s, org }) => s.incomeInvoices.approvalClients(org, { taxIds: [TAX_ID], byName: true }));
@@ -228,6 +237,16 @@ write('attachments.completePaper', ({ s, org, w }) => s.attachments.completePape
 read('attachments.papersOf', ({ s, org, w }) => s.attachments.papersOf(org, w.invoice.id, 50));
 read('attachments.countPapers', ({ s, org, w }) => s.attachments.countPapers(org, w.invoice.id));
 write('attachments.unlinkPaper', ({ s, org, w }) => s.attachments.unlinkPaper(org, w.papers.linked.id, w.invoice.id));
+// MUT-2547: Unassigned's files on nothing. Each needs A's paper taken off its document first, which B is refused.
+const unplaced = async ({ s, org, w }: Call) => {
+  await s.attachments.completePaper(org, w.papers.linked.id, at(20), null);
+  await s.attachments.unlinkPaper(org, w.papers.linked.id, w.invoice.id);
+  return w.papers.linked.id;
+};
+write('attachments.listUnplaced', async (c) => (await unplaced(c), c.s.attachments.listUnplaced(c.org, 50)));
+write('attachments.countUnplaced', async (c) => (await unplaced(c), c.s.attachments.countUnplaced(c.org)));
+write('attachments.placeOnCustomer', async (c) => c.s.attachments.placeOnCustomer(c.org, await unplaced(c), c.w.customer.id));
+write('attachments.removeUnplaced', async (c) => c.s.attachments.removeUnplaced(c.org, await unplaced(c), at(21)));
 
 // Reports and runs over the ledger
 read('expenses.spentByVendor', ({ s, org }) => s.expenses.spentByVendor(org, {}));

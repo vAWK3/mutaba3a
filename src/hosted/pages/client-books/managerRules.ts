@@ -1,4 +1,5 @@
 import type { ProfileMember } from '../../api/client';
+import { isAccountantRole } from './clientBooksRules';
 
 /**
  * MUT-1552 (epic MUT-1368, ADR-512 d4): the desk's account-manager rules. Present only while the server sends
@@ -16,6 +17,15 @@ export interface DeskOffice {
 export function officeOf(me: unknown): DeskOffice | null {
   const office = (me as { office?: DeskOffice | null } | undefined)?.office;
   return office ?? null;
+}
+
+/**
+ * MUT-2553: office staff who only submit expenses have nothing on the desk (the server scopes a SUBMITTER to no client).
+ * The accountant role, or a client book of their own, still opens it. Acted on with the sidebar on only.
+ */
+export function onlySubmitsToOffice(me: unknown): boolean {
+  const clients = (me as { clients?: unknown[] } | undefined)?.clients;
+  return officeOf(me)?.role === 'SUBMITTER' && !isAccountantRole(me) && !clients?.length;
 }
 
 /** Whether the desk shows manager controls: a client row carries `managerUserId`. */

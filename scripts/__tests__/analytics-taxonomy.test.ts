@@ -541,8 +541,13 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.268.0': 'bbd38b88d1fcf99186fffc1eacdb06c0ab5970fa33916accb8dd43f7db7059a3',
   // MUT-2543 (epic MUT-2445): client_period_reviewed, client_book_panel_opened, portal only. The phone's fixture must carry the same bytes.
   '2.269.0': '27dd8912ae45f65eef151704abffc9bbd7b3d6280ac5d85cc64ed912652ac1d9',
-  // MUT-2510 (epic MUT-2509): the phone's new navigation, every event of the epic (nav_bar_opened and app_opened gain the places; add_menu_*, waiting_*, notification_opened and the flows'; waiting_opened reaches the phone). The phone's fixture must carry the same bytes. 2.270.0 and 2.271.0 are the portal's (MUT-2547, MUT-2539).
-  '2.272.0': 'ba15d51598b79a7f53d5a8a2573e70bc61ca0c58a02d0d5f6570542d2602c992',
+  // MUT-2547 (epic MUT-2445): Unassigned (unassigned_opened, _marked, _files_assigned, _files_moved, _files_deleted), portal only. The phone's fixture must carry the same bytes.
+  '2.270.0': '0d8ece3f48b7ce71ba8cab0e505b28c6211f7bd18670b914341bebe77677e0cf',
+  '2.271.0': 'e37737a114fb86ee4d9f7d502952652b54843c5329430af6357cc58b6ca0f1fa',
+  // MUT-2545 (epic MUT-2445): Quotes and its rounds (quotes_viewed, quote_draft_saved, quote_round_sent; server quote_changes_asked; issued_document_action gains new_round and deliver_first), portal only. The phone's fixture must carry the same bytes.
+  '2.273.0': 'a3be3129350ddb9021da46c0419b3072efd3a071776968bcc197c20a20743ae4',
+  // MUT-2510 (epic MUT-2509): the phone's new navigation, every event of the epic (nav_bar_opened and app_opened gain the places; add_menu_*, waiting_*, notification_opened and the flows'; waiting_opened reaches the phone). The phone's fixture must carry the same bytes. Numbered 2.276.0: 2.274.0 is MUT-2546's and 2.275.0 is kept free.
+  '2.276.0': '58129fe292c5353cac80b8288dedd6c4a41e35336096cf1c6f8c875055adf28a',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -756,15 +761,25 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       nav_place_opened: ['portal'],
       create_menu_opened: ['portal'],
       // MUT-2542 (contract 2.268.0): Waiting for you.
-      // MUT-2510 (contract 2.272.0): the phone sends it too.
+      // MUT-2510 (contract 2.276.0): the phone sends it too.
       waiting_opened: ['portal', 'ios', 'android'],
       waiting_item_opened: ['portal'],
       waiting_next_taken: ['portal'],
-      // MUT-2510 (epic MUT-2509, contract 2.272.0): the phone's new navigation.
+      // MUT-2510 (epic MUT-2509, contract 2.276.0): the phone's new navigation.
       ...Object.fromEntries(['add_menu_opened', 'add_menu_item_opened', 'waiting_filter_changed', 'waiting_item_finished', 'notification_opened', 'income_tab_opened', 'business_row_opened', 'books_year_opened', 'month_handed_over', 'people_opened', 'person_add_opened', 'own_withdrawal_recorded', 'own_withdrawal_changed', 'invoice_run_finished', 'expense_sent_for_approval', 'invitation_accepted_on_phone'].map((e) => [e, ['ios', 'android']])),
       // MUT-2543 (contract 2.269.0): the accountant's round.
       client_period_reviewed: ['portal'],
       client_book_panel_opened: ['portal'],
+      // MUT-2545: Quotes.
+      quotes_viewed: ['portal'],
+      quote_draft_saved: ['portal'],
+      quote_round_sent: ['portal'],
+      // MUT-2547: Unassigned.
+      unassigned_opened: ['portal'],
+      unassigned_marked: ['portal'],
+      unassigned_files_assigned: ['portal'],
+      unassigned_files_moved: ['portal'],
+      unassigned_files_deleted: ['portal'],
       special_sheet_opened: ['ios', 'android'],
       // MUT-1537 (contract 2.60.0): the MUT-1530 navigation round.
       page_profile_switched: ['ios', 'android'],
@@ -1004,7 +1019,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       bill_suggestion_acted: ['portal', 'ios', 'android'],
       // MUT-1988 (contract 2.156.0): the phone's Expenses and Income section tools.
       section_add_opened: ['ios', 'android'],
-      list_filtered: ['ios', 'android'],
+      list_filtered: ['portal', 'ios', 'android'],
       expenses_tab_opened: ['ios', 'android'],
       language_changed: ['portal', 'ios', 'android'],
       home_view_changed: ['portal'],
@@ -1453,7 +1468,7 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
       has_order_ref: 'boolean',
       lines_from_saved: ['none', 'one', 'two_to_three', 'four_plus'],
       from_repeat: 'boolean',
-      // MUT-2510 (2.272.0): issue and send (MUT-2522).
+      // MUT-2510 (2.276.0): issue and send (MUT-2522).
       sent_with_issue: 'boolean',
       same_as_last: 'boolean',
       from_chip: 'boolean',

@@ -256,7 +256,8 @@ export const ACCOUNTANT_READ_POSTS: ReadonlySet<string> = new Set(['POST /v1/cus
  */
 const INVOICE_INBOX_READS = ['GET /v1/income-invoices', 'GET /v1/income-invoices/counts', 'GET /v1/income-invoices/:invoiceId', 'GET /v1/income-invoices/:invoiceId/file', 'GET /v1/invoice-copies', 'GET /v1/invoice-copies/emails'];
 
-export const ACCOUNTANT_EXCLUDED_ROUTES: ReadonlySet<string> = new Set(['GET /v1/retainers/:agreementId/charges', 'GET /v1/expenses/:expenseId/move-preview', 'GET /v1/expenses/without-receipt', 'GET /v1/business-lookup', ...INVOICE_INBOX_READS, 'GET /v1/review', 'GET /v1/review/counts', 'GET /v1/waiting']);
+// MUT-2545: a quote not sent yet is the business's own draft, never its accountant's.
+export const ACCOUNTANT_EXCLUDED_ROUTES: ReadonlySet<string> = new Set(['GET /v1/quote-drafts/:draftId', 'GET /v1/retainers/:agreementId/charges', 'GET /v1/expenses/:expenseId/move-preview', 'GET /v1/expenses/without-receipt', 'GET /v1/business-lookup', ...INVOICE_INBOX_READS, 'GET /v1/review', 'GET /v1/review/counts', 'GET /v1/waiting', 'GET /v1/unassigned', 'GET /v1/unassigned/count']);
 
 /**
  * MUT-559 (D1): whether an accountant may call the GET `endpoint` (`METHOD /hono/:path`) whose `requireScope` tags are

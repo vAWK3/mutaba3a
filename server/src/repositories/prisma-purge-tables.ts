@@ -63,6 +63,9 @@ export const PURGE_PROFILE_TABLES = [
   // MUT-2010: a quote's public links and its acceptance go with the profile (also ON DELETE CASCADE); the quote itself is retained.
   'quote_links',
   'quote_acceptances',
+  // MUT-2545: what a customer asked to change on it, and the quotes not sent yet.
+  'quote_change_requests',
+  'quote_drafts',
   // MUT-2012: business papers and their links go with the profile (also ON DELETE CASCADE); the files with the bucket prefix.
   'business_paper_links',
   'business_papers',
@@ -449,6 +452,8 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   // MUT-2010: who made a quote link, and who marked a quote accepted; plain ids, no foreign key.
   'quote_links.createdByUserId',
   'quote_acceptances.recordedByUserId',
+  // MUT-2545: who saved a quote not sent yet.
+  'quote_drafts.createdByUserId',
   // MUT-2012: who saved a business paper or shared it; plain ids.
   'business_papers.createdByUserId',
   'business_paper_links.createdByUserId',

@@ -11,11 +11,13 @@ import { useToast } from '../../components/Toast';
 import { REVIEW_VIEWS, afterConfirm, groupCounts, groupReview, isClaudeBatch, isConfirmable, reviewPathOf, walkTo, type ReviewView } from '../../data/reviewRows';
 import { useConfirmItems, useDeleteAgentExpense, useFileEntry, useRemoveItem, useReview, useReviewCounts, useReviewInbox, useRouteItem, useSetDocumentKind } from '../../data/reviewQueries';
 import { useCheckAfterApprove } from '../../data/allocationCheckQueries';
+import { useMarkUnknown, useUnassignedPlace } from '../../data/unassignedQueries';
 import { useWaitingOn } from '../../data/waitingQueries';
+import { trackUnassignedMarked } from '../../analytics/unassignedAnalytics';
 import { useOnline } from '../../data/useOnline';
 import { useProfile, useWriteGate } from '../../session/me';
 import { PageHeader } from '../views/shared';
-import { ExpenseDrawer } from '../../components/ExpenseDrawer';
+import { PageExpenseDrawer } from '../../components/PageExpenseDrawer';
 import { AgentExpenses } from './AgentExpenses';
 import { ReviewDrawer } from './ReviewDrawer';
 import { ReviewRow } from './ReviewRow';
@@ -70,10 +72,12 @@ function ReviewBody({ view, open, setView, setOpen, embedded, part }: { view: Re
   const setKind = useSetDocumentKind(profile.id);
   const remove = useRemoveItem(profile.id);
   const deleteAgent = useDeleteAgentExpense(profile.id);
+  const markUnknown = useMarkUnknown(profile.id);
+  const hasUnassigned = useUnassignedPlace(profile);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   // MUT-2236: the agent expense open in the usual expense drawer, to edit before Confirm.
   const [editing, setEditing] = useState<string | null>(null);
-  const busy = !writable || !online || confirm.isPending || route.isPending || file.isPending || setKind.isPending || remove.isPending || deleteAgent.isPending;
+  const busy = !writable || !online || confirm.isPending || route.isPending || file.isPending || setKind.isPending || remove.isPending || deleteAgent.isPending || markUnknown.isPending;
 
   // MUT-2150: the door the person came through (Expenses' or Income's line) rides in the link's state; none is the list itself.
   const doorState = useRouterState({ select: (s) => (s.location.state as { reviewPlace?: string } | undefined)?.reviewPlace });
@@ -209,6 +213,24 @@ function ReviewBody({ view, open, setView, setOpen, embedded, part }: { view: Re
       },
     });
   };
+  // MUT-2547: the file waits in Unassigned from now; Undo brings it back here
+  const unknownItem = async (item: ReviewItem) => {
+    const next = open === item.id ? afterConfirm(items, item.id) : null;
+    const kind = item.opens.kind === 'INVOICE_COPY' ? 'invoice_copy' : 'receipt';
+    try {
+      const marked = await markUnknown.mutateAsync({ file: item, unknown: true });
+      if (open === item.id) setOpen(next?.id);
+      trackUnassignedMarked(kind, false);
+      const undo = () =>
+        markUnknown.mutateAsync({ file: { id: item.id, version: marked.version ?? item.version + 1 }, unknown: false }).then(
+          () => trackUnassignedMarked(kind, true),
+          () => showToast(t('hosted.review.failed')),
+        );
+      showToast(t('hosted.unassigned.marked'), { tone: 'info', motion: 'undo', action: { label: t('hosted.waiting.undo'), onAction: () => void undo() } });
+    } catch {
+      showToast(t('hosted.review.failed'));
+    }
+  };
   const changeKind = (item: ReviewItem, documentKind: NonNullable<ReviewItem['documentKind']>) =>
     setKind.mutate(
       { item, documentKind },
@@ -254,10 +276,11 @@ function ReviewBody({ view, open, setView, setOpen, embedded, part }: { view: Re
           onRoute={(change) => routeItem(openItem, change)}
           onKind={(next) => changeKind(openItem, next)}
           {...(mayDelete ? { onDelete: () => deleteItem(openItem) } : {})}
+          {...(hasUnassigned ? { onUnknown: () => void unknownItem(openItem) } : {})}
           onCreditDone={() => setOpen(afterConfirm(items, openItem.id)?.id)}
         />
       )}
-      {editing && <ExpenseDrawer profileId={profile.id} timezone={profile.timezone} mode="edit" expenseId={editing} onClose={() => setEditing(null)} onDeleted={() => setEditing(null)} readOnly={!writable} />}
+      {editing && <PageExpenseDrawer profile={profile} expenseId={editing} onClose={() => setEditing(null)} />}
       {!embedded && <SegmentedTabs<ReviewView> label={t('hosted.review.views.label')} options={chips} value={view} onChange={setView} />}
       {chosen.length > 0 && (
         <div className="hp-review-bulk">

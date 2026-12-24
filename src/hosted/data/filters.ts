@@ -141,6 +141,9 @@ export interface ExpenseFilters {
   to?: string;
   /** Start the list at this expense (MUT-91): set by Show after a save the list didn't show. */
   anchor?: string;
+  /** MUT-2539: the words typed and one supplier (Expenses with `portal_nav`). */
+  q?: string;
+  vendorId?: string;
 }
 export const parseExpenses = (raw: Raw): ExpenseFilters =>
   compact({
@@ -152,6 +155,8 @@ export const parseExpenses = (raw: Raw): ExpenseFilters =>
     to: day(raw.to),
     // Lowercased: the saved-flash store compares ids exactly, and the server's are lowercase (MUT-901).
     anchor: id(raw.anchor)?.toLowerCase(),
+    q: text(raw.q),
+    vendorId: id(raw.vendorId),
   });
 
 /** MUT-1942: the one value of `by` (income drawer) and `paidBy` (expense drawer): the drawer opens on the Cheque method. */
@@ -301,8 +306,18 @@ export const parseGroupsPage = (raw: Raw): GroupsPageSearch => compact({ newGrou
 
 /** MUT-1457 (ADR-475): Projects. `?newProject=1` opens New project; on a project's page `?edit=1` and `?add=1` open its drawers, `from=customer` says the crumb. */
 export const parseProjectsPage = (raw: Raw): { newProject?: true } => compact({ newProject: one(raw.newProject) });
-export const parseProjectPage = (raw: Raw): { from?: 'customer'; edit?: true; add?: true; show?: 'income' | 'expenses' } =>
-  compact({ from: oneOf(raw.from, ['customer'] as const), edit: one(raw.edit), add: one(raw.add), show: oneOf(raw.show, ['income', 'expenses'] as const) });
+// MUT-2553: an entry opens, and a new one is recorded, over the project's page.
+export const parseProjectPage = (raw: Raw): { from?: 'customer'; edit?: true; add?: true; show?: 'income' | 'expenses' } & ExpenseDrawerSearch & IncomeDrawerSearch => {
+  const expense = parseExpenseDrawer(raw);
+  const income = parseIncomeDrawer(raw);
+  return {
+    ...expense,
+    ...income,
+    // Either drawer may carry the project; each parser drops it without its own "new" key.
+    ...compact({ forProject: expense.forProject ?? income.forProject }),
+    ...compact({ from: oneOf(raw.from, ['customer'] as const), edit: one(raw.edit), add: one(raw.add), show: oneOf(raw.show, ['income', 'expenses'] as const) }),
+  };
+};
 
 /**
  * One group's page: the currency tab (5A), the category filter (13A; `none` is
@@ -313,6 +328,8 @@ export interface GroupDetailSearch {
   category?: string;
   editGroup?: true;
   addToGroup?: true;
+  /** MUT-2553: a member open over the event. */
+  expense?: string;
 }
 export const parseGroupDetail = (raw: Raw): GroupDetailSearch =>
   compact({
@@ -320,6 +337,7 @@ export const parseGroupDetail = (raw: Raw): GroupDetailSearch =>
     category: raw.category === 'none' ? 'none' : id(raw.category),
     editGroup: one(raw.editGroup),
     addToGroup: one(raw.addToGroup),
+    expense: id(raw.expense),
   });
 
 /**
@@ -500,7 +518,7 @@ export type QuoteState = (typeof QUOTE_STATES)[number];
 
 export interface DocumentsListSearch {
   /** The older table's chip (unpaid, overdue, paid, cancelled), or layout C's segment (to-collect, collected). */
-  state?: DocState | Exclude<IncomeDocState, 'all'> | 'to-review';
+  state?: DocState | Exclude<IncomeDocState, 'all'> | 'to-review' | 'to-issue' | 'written-off';
   /** MUT-1975: the Quotes chip (quotes only; the payment chips don't apply), and a quote state within it. */
   quotes?: true;
   quoteState?: QuoteState;
@@ -519,7 +537,7 @@ export interface DocumentsListSearch {
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 export const parseDocumentsList = (raw: Raw): DocumentsListSearch =>
   compact({
-    state: oneOf(raw.state, DOC_STATES) ?? oneOf(raw.state, ['to-collect', 'collected'] as const),
+    state: oneOf(raw.state, DOC_STATES) ?? oneOf(raw.state, ['to-collect', 'collected', 'to-issue', 'written-off'] as const),
     quotes: flag(raw.quotes),
     quoteState: flag(raw.quotes) ? oneOf(raw.quoteState, QUOTE_STATES) : undefined,
     accepted: flag(raw.quotes) ? flag(raw.accepted) : undefined,
@@ -546,6 +564,34 @@ export const INCOME_VIEWS = ['owed', 'received', 'to-issue', 'documents'] as con
 export type IncomeView = (typeof INCOME_VIEWS)[number];
 export const DEFAULT_INCOME_VIEW: IncomeView = 'owed';
 
+/** MUT-2539: the types Income's Type filter offers. A quote is never income (its page is MUT-2545). */
+export const INCOME_DOC_TYPES = ['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'PAYMENT_REQUEST', 'RECEIPT', 'CREDIT_NOTE', 'DELIVERY_NOTE'] as const;
+export type IncomeDocType = (typeof INCOME_DOC_TYPES)[number];
+/** MUT-2539: the filters of Income's list with `portal_nav`, beside the documents list's own (state, q, notSent, doc). */
+export interface IncomeListFilters {
+  customerId?: string;
+  projectId?: string;
+  currency?: Currency;
+  from?: string;
+  to?: string;
+  docType?: IncomeDocType;
+  /** Issued in another program. */
+  external?: true;
+  /** Past its due date. */
+  late?: true;
+}
+export const parseIncomeList = (raw: Raw): IncomeListFilters =>
+  compact({
+    customerId: id(raw.customerId),
+    projectId: id(raw.projectId),
+    currency: oneOf(raw.currency, CURRENCIES),
+    from: day(raw.from),
+    to: day(raw.to),
+    docType: oneOf(raw.docType, INCOME_DOC_TYPES),
+    external: flag(raw.external),
+    late: flag(raw.late),
+  });
+
 /** MUT-2227: `?state=to-review` is the State filter's To review, in place: the inbox's keys (invoice, filter, copies) or the review list's `item`. */
 export type IncomeToReviewSearch = Omit<InvoicesPageSearch, 'view'> & { item?: string };
 export type IncomePageSearch = IncomeDrawerSearch & IncomeToReviewSearch & { view?: IncomeView } & Omit<ReceivableFilters, 'status'> &
@@ -554,7 +600,7 @@ export type IncomePageSearch = IncomeDrawerSearch & IncomeToReviewSearch & { vie
     withoutDocument?: true;
     /** MUT-1662: `?writtenOff=1` opens the Written off drawer over Owed. */
     writtenOff?: true;
-  } & DocumentsListSearch;
+  } & DocumentsListSearch & IncomeListFilters;
 export const parseIncomeView = (raw: Raw): IncomeView => oneOf(raw.view, INCOME_VIEWS) ?? DEFAULT_INCOME_VIEW;
 export function parseIncomePage(raw: Raw): IncomePageSearch {
   const view = parseIncomeView(raw);
@@ -562,7 +608,7 @@ export function parseIncomePage(raw: Raw): IncomePageSearch {
     const { view: _inboxView, ...inbox } = parseInvoicesPage(raw); // eslint-disable-line @typescript-eslint/no-unused-vars
     return compact({ view, state: 'to-review', ...inbox, item: id(raw.item), ...parseIncomeDrawer(raw) }) as IncomePageSearch;
   }
-  const own = view === 'owed' ? { ...parseReceivables(raw), writtenOff: raw.writtenOff === '1' || raw.writtenOff === true ? (true as const) : undefined } : view === 'received' ? parsePayments(raw) : view === 'documents' ? { ...parseDocumentsList(raw), withoutDocument: raw.withoutDocument === '1' || raw.withoutDocument === true ? (true as const) : undefined } : {};
+  const own = view === 'owed' ? { ...parseReceivables(raw), late: flag(raw.late), writtenOff: raw.writtenOff === '1' || raw.writtenOff === true ? (true as const) : undefined } : view === 'received' ? parsePayments(raw) : view === 'documents' ? { ...parseIncomeList(raw), ...parseDocumentsList(raw), withoutDocument: raw.withoutDocument === '1' || raw.withoutDocument === true ? (true as const) : undefined } : {};
   // MUT-2073: a bare address is Income's own opening view (Documents on a business profile); `?view=owed` is kept, it is what an old Receivables link names.
   return compact({ view: view === DEFAULT_INCOME_VIEW && raw.view !== DEFAULT_INCOME_VIEW ? undefined : view, ...own, ...parseIncomeDrawer(raw) }) as IncomePageSearch;
 }

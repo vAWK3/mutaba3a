@@ -3,15 +3,13 @@ import { Navigate, useNavigate } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
 import { Skeleton } from '../../components/QueryView';
-import { ADD_BUTTON_ATTR, IncomeDrawerHost } from '../../components/IncomeDrawerHost';
+import { IncomeDrawerHost } from '../../components/IncomeDrawerHost';
 import { IssueDocumentDrawer } from '../../components/IssueDocumentDrawer';
-import { IssueFirstActions, IssueFirstActionsSkeleton } from '../../components/IssueFirstActions';
 import { ShowUndocumentedSwitch } from '../../components/documentFirst/ShowUndocumentedSwitch';
 import { useIncomeAmounts } from '../../data/issuedQueries';
 import { isSubmitter } from '../../data/roleAccess';
 import { useShowUndocumented } from '../../data/showUndocumented';
 import { serverStateOf } from '../views/incomeDocumentRows';
-import { useIssueFirstLead } from '../../data/useIssueFirstLead';
 import { INCOME_DOC_STATES, splitIncomeDrawer, type DocumentFilters, type DocumentsListSearch, type IncomePageSearch, type IncomeView, type PaymentFilters, type ReceivableFilters } from '../../data/filters';
 import { incomeAffordancesFor, redateAffordancesFor } from '../../data/incomeAffordances';
 import { useWaitingOn } from '../../data/waitingQueries';
@@ -35,6 +33,9 @@ import { ReviewInline } from '../review/ReviewPage';
 import { InvoiceCopiesRow } from '../../components/invoices/InvoiceCopiesRow';
 import { InvoicesBody } from '../views/InvoicesPage';
 import { useIncomeListViewed } from '../../analytics/moneyLists';
+import { IncomeHeaderActions } from './IncomeHeaderActions';
+import { IncomeListPage } from './IncomeListPage';
+import { useIncomePlace } from './incomePlace';
 import { IncomeStateFilter } from './IncomeStateFilter';
 import { IncomeViewSwitch } from './IncomeViewSwitch';
 import { OwedStrip } from './OwedStrip';
@@ -49,7 +50,13 @@ interface IncomePageProps {
   setSearch: (next: IncomePageSearch) => void;
 }
 
-export function IncomePage({ search, setSearch }: IncomePageProps) {
+/** MUT-2539: with `portal_nav`, a business that issues here has one list with states and filters; To review's old address keeps its own way. */
+export function IncomePage(props: IncomePageProps) {
+  const place = useIncomePlace(useIncomeViewFacts());
+  return place && props.search.state !== 'to-review' ? <IncomeListPage {...props} /> : <IncomeViewsPage {...props} />;
+}
+
+function IncomeViewsPage({ search, setSearch }: IncomePageProps) {
   const profile = useProfile();
   const { t } = useLanguage();
   const navigate = useNavigate();
@@ -62,7 +69,7 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
   const businessTerms = useBusinessTerms(profile);
   const docState = incomeDocumentState(requested, (INCOME_DOC_STATES as readonly string[]).includes(search.state ?? '') ? (search.state as (typeof INCOME_DOC_STATES)[number]) : undefined);
   const { filters: listSearch, drawer } = splitIncomeDrawer(search);
-  const { view: _view, ...filters } = listSearch; // eslint-disable-line @typescript-eslint/no-unused-vars
+  const { view: _view, late: _late, ...filters } = listSearch; // eslint-disable-line @typescript-eslint/no-unused-vars
   // Every write to the URL keeps the view; the shell's keys travel with `setSearch` itself.
   const go = (next: IncomePageSearch) => setSearch({ ...(view === 'owed' ? {} : { view }), ...next });
   // MUT-361: nothing to add, settle or re-date on a read-only profile.
@@ -72,8 +79,6 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
   const redate = redateAffordancesFor(profile, writable);
   const canIssue = useCanIssue(profile) && facts.issuing && !facts.issuesElsewhere;
   const [issuing, setIssuing] = useState(false);
-  // MUT-2141: with issue first on, Issue document leads the header and Record without document is the text button beside it.
-  const first = useIssueFirstLead();
   useIncomeViewOpened(view);
   // MUT-2227: the State filter's To review, in place: the inbox's list (or To review's income view) under the same button.
   const toReview = layoutC && view === 'documents' && search.state === 'to-review';
@@ -91,10 +96,10 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
     : undefined;
 
   const openAdd = () => go({ ...filters, newIncome: (view === 'received' || (layoutC && view === 'documents' && docState === 'collected')) && kinds.includes('received') ? 'received' : kinds.includes('owed') ? 'owed' : kinds[0] } as IncomePageSearch);
-  // The header copy carries ADD_BUTTON_ATTR (focus returns there after a save); an empty state reuses it without.
-  const addButton = (header: boolean) =>
+  // An empty state's Add income; the header's own is IncomeHeaderActions.
+  const addButton = () =>
     kinds.length > 0 ? (
-      <Button variant="primary" size="sm" onClick={openAdd} {...(header ? { [ADD_BUTTON_ATTR]: '' } : {})}>
+      <Button variant="primary" size="sm" onClick={openAdd}>
         {t('hosted.income.add')}
       </Button>
     ) : undefined;
@@ -105,23 +110,7 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
   return (
     <>
       <PageHeader help={view === 'owed' ? 'owed' : 'income'} title={t('hosted.destinations.income')}>
-        <span className="hp-page-header-actions">
-          {first.loading && <IssueFirstActionsSkeleton />}
-          {first.lead && canIssue ? (
-            <IssueFirstActions from="income_header" onRecord={() => { if (kinds.length > 0) openAdd(); }} />
-          ) : (
-            !first.loading && (
-              <>
-                {canIssue && (
-                  <Button variant="secondary" size="sm" onClick={() => setIssuing(true)} data-testid="issue-open">
-                    {t('hosted.issue.open')}
-                  </Button>
-                )}
-                {addButton(true)}
-              </>
-            )
-          )}
-        </span>
+        <IncomeHeaderActions canIssue={canIssue} onIssue={() => setIssuing(true)} onRecord={kinds.length > 0 ? openAdd : undefined} />
       </PageHeader>
       {layoutC ? (
         <IncomeStateFilter active={view === 'to-issue' ? 'to-issue' : toReview ? 'to-review' : docState} setSearch={setSearch}>
@@ -150,7 +139,7 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
           <ReceivablesList
             filters={filters as ReceivableFilters}
             setFilters={go}
-            addAction={addButton(false)}
+            addAction={addButton()}
             onRecordPayment={canSettle ? (receivableId) => go({ ...filters, settle: receivableId } as IncomePageSearch) : undefined}
             onRedate={redate.owed ? (receivableId) => go({ ...filters, income: receivableId } as IncomePageSearch) : undefined}
           />
@@ -169,7 +158,7 @@ export function IncomePage({ search, setSearch }: IncomePageProps) {
         <PaymentsList
           filters={filters as PaymentFilters}
           setFilters={go}
-          addAction={addButton(false)}
+          addAction={addButton()}
           onRedate={redate.payments ? (paymentId) => go({ ...filters, payment: paymentId } as IncomePageSearch) : undefined}
         />
       ) : view === 'to-issue' ? (

@@ -335,6 +335,8 @@ model Organization {
   statementLinks             StatementLink[]
   quoteLinks                 QuoteLink[]
   quoteAcceptances           QuoteAcceptance[]
+  quoteChangeRequests        QuoteChangeRequest[]
+  quoteDrafts                QuoteDraft[]
   /// MUT-2012: standard business papers and their share links.
   businessPapers             BusinessPaper[]
   businessPaperLinks         BusinessPaperLink[]
@@ -2449,6 +2451,9 @@ model ExpenseReceipt {
   /// closed in code, CHECKed in the migration); null = not read. `documentKindSource` READER | PERSON: a person's value is never overwritten by a read.
   documentKind       String?             @db.VarChar(20)
   documentKindSource String?             @db.VarChar(8)
+  /// MUT-2547 (ADR-762): when a person said they don't know this file: still TO_REVIEW, shown in Unassigned instead of
+  /// Waiting for you. The partial index WHERE "unknownAt" IS NOT NULL is raw SQL in the migration.
+  unknownAt          DateTime?
   /// MUT-1094 (epic MUT-1055, ADR-422): a receipt the books check deleted keeps its file until then, so Undo can bring it
   /// back; the daily prune removes the file after it and clears this. Null on every other row (a person's delete removes
   /// the file at once). The partial index WHERE "purgeAfter" IS NOT NULL is raw SQL in the migration.
@@ -3529,6 +3534,45 @@ model QuoteAcceptance {
 
   @@index([organizationId])
   @@map("quote_acceptances")
+}
+
+/// MUT-2545 (ADR-764): what a customer asked to change on a quote's link: a short note on the round they read. Never changed.
+model QuoteChangeRequest {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  quoteId        String       @db.Uuid
+  note           String       @db.VarChar(500)
+  linkId         String?      @db.Uuid
+  createdAt      DateTime
+
+  @@index([organizationId, quoteId])
+  @@map("quote_change_requests")
+}
+
+/// MUT-2545 (ADR-764): a quote not sent yet: what was typed, without a number. Deleted when it is sent.
+model QuoteDraft {
+  id              String       @id @default(uuid()) @db.Uuid
+  organizationId  String       @db.Uuid
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// Plain ids: the customer it is for, and the quote a new round would replace.
+  customerId      String?      @db.Uuid
+  replacesQuoteId String?      @db.Uuid
+  currency        String       @db.VarChar(3)
+  /// The first line's words, and the total as composed when saved (null while the lines don't add up).
+  title           String       @db.VarChar(500)
+  grossMinor      BigInt?
+  validUntil      String?      @db.VarChar(10)
+  /// What the form held (QuoteDraftBody in the API), checked again when it is sent.
+  body            Json
+  version         Int          @default(1)
+  /// Who saved it first; a plain id (PURGE_UNKEYED_USER_COLUMNS).
+  createdByUserId String?      @db.Uuid
+  createdAt       DateTime
+  updatedAt       DateTime
+
+  @@index([organizationId, updatedAt])
+  @@map("quote_drafts")
 }
 
 /// MUT-2012 (epic MUT-2005, ADR-656): one version of a standard business paper. The current one per kind has neither
@@ -4612,6 +4656,12 @@ model IssuedDocument {
   grossBaseMinor          BigInt?
   /// MUT-667/MUT-1866: STANDARD | ZERO_RATED_EXPORT (the pack's vocabulary); null = standard (documents before).
   vatTreatment            String?       @db.VarChar(24)
+  /// MUT-2545 (ADR-764): a quote's round: the quote it replaces, the first of its chain and its place (2, 3, …). All three
+  /// on a quote sent as a new round (CHECK issued_documents_quote_round); all null on round 1 and every other type. A quote
+  /// is replaced once: a partial unique index on quoteReplacesId in the migration.
+  quoteReplacesId         String?       @db.Uuid
+  quoteRootId             String?       @db.Uuid
+  quoteRound              Int?
 
   @@unique([organizationId, docType, number])
   @@unique([organizationId, requestKey])
@@ -4623,6 +4673,8 @@ model IssuedDocument {
   @@index([organizationId, deviceId, issuedAt])
   @@index([organizationId, documentDate])
   @@index([originalId])
+  /// MUT-2545: a quote's rounds.
+  @@index([quoteRootId])
   /// MUT-660: what is due joins documents to their entries.
   @@index([organizationId, receivableId])
   @@index([organizationId, paymentId])
@@ -6585,6 +6637,9 @@ model IncomeInvoice {
   readNumber         String?           @db.VarChar(64)
   /// MUT-1297: DUPLICATE when the read job closed an emailed copy; null for a person's discard.
   discardReason      String?           @db.VarChar(16)
+  /// MUT-2547 (ADR-762): when a person said they don't know this file: still TO_REVIEW, shown in Unassigned instead of
+  /// Waiting for you. The partial index WHERE "unknownAt" IS NOT NULL is raw SQL in the migration.
+  unknownAt          DateTime?
 
   /// The inbox list and its counts, newest first.
   @@index([organizationId, status, createdAt(sort: Desc)])

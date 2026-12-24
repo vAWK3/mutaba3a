@@ -23,6 +23,7 @@ import { countIssuingRefusals, logIssuingRefusals, SILENT_ISSUING_EVENTS, surfac
 import { PDFDocument } from 'pdf-lib';
 import { familyOf } from '../business-brand/page-layout.js';
 import { ISSUER_LOGO_MAX_BYTES, logoTypeOf, saveBusinessLogo } from '../business-brand/logo.js';
+import { billsDeliveryNote } from '../issuing/delivery-note-invoice.js';
 import { ApiError, signingFailureCause } from '../errors.js';
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { assertLive, DEFAULT_COUNTRY } from '../issuing/jurisdictions.js';
@@ -40,6 +41,7 @@ import { pastMoneyDate } from '../income/compose.js';
 import { composeDocument, parseQuantity, type ComposeInput } from '../issuing/compose.js';
 import { DOC_TYPE_TITLES, documentNumberLabel } from '../issuing/labels.js';
 import { amendmentOf, convertRefusal, convertStartOf, defaultValidUntil, isExpired, QUOTE_VALIDITY_MAX_DAYS, quoteFacts, shareOf, validUntilRefusal, type ConvertStart, type QuoteFacts, type ShareChoice } from '../issuing/quote.js';
+import { positionOf, type RoundRefusal } from '../issuing/quote-rounds.js';
 import { todayIn } from '../dates.js';
 import { sampleDocument } from '../issuing/sample.js';
 import { DOCUMENT_STYLES, ISSUED_DOC_TYPES, ORDER_REF_TYPES, issueAccent, isNoMoneyDocType, SIGN_IMAGE_SLOT, type DealerType, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
@@ -528,6 +530,29 @@ export async function issuingProfileOf(store: LedgerStore, c: Context<AppEnv>, a
   return organization;
 }
 
+/** MUT-2545 (ADR-764): a newer round took this quote's place. */
+const quoteReplaced = () => new ApiError('CONFLICT', 'A newer round of this quote was sent', { reason: 'QUOTE_REPLACED' });
+
+/** MUT-2545: why a quote can't take a new round. */
+function roundRefusedError(reason: RoundRefusal): ApiError {
+  switch (reason) {
+    case 'QUOTE_NOT_FOUND':
+      return new ApiError('NOT_FOUND', 'No such quote', { field: 'replacesQuoteId' });
+    case 'ROUND_CUSTOMER':
+      return validationError('ROUND_MISMATCH', 'A new round is for the same customer', { field: 'customerId' });
+    case 'ROUND_CURRENCY':
+      return validationError('ROUND_MISMATCH', 'A new round is in the same currency', { field: 'currency' });
+    case 'QUOTE_REPLACED':
+      return quoteReplaced();
+    case 'QUOTE_ACCEPTED':
+      return new ApiError('CONFLICT', 'The customer already confirmed this quote', { reason });
+    case 'QUOTE_INVOICED':
+      return new ApiError('CONFLICT', 'Part of this quote is already invoiced', { reason });
+    case 'QUOTE_CANCELLED':
+      return new ApiError('CONFLICT', 'This quote is closed', { reason });
+  }
+}
+
 /** MUT-1176: the device as the document keeps it. */
 function deviceSnapshotOf(c: Context<AppEnv>): { id: string; number: number; name: string } {
   const { id, number, name } = deviceOf(c);
@@ -661,6 +686,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     const rows = (await store.issuing.quoteRows(organization.id, [quote.id])).get(quote.id)!;
     const facts = quoteFacts({ grossMinor: quote.grossMinor, validUntil: quote.validUntil ?? quote.documentDate }, rows.conversions, rows.cancellation, todayFor(organization, c.get('now')()));
     const targets = packFor(issuer.country).dealer.types.find((d) => d.value === issuer.dealerType)?.quoteTargets ?? [];
+    // MUT-2545: only the latest round is invoiced (the store re-checks under the quote's lock).
+    if (positionOf(quote.id, (await store.issuing.quoteRoundsOf(organization.id, [quote.id])).get(quote.id) ?? []).replacedById) throw quoteReplaced();
     switch (convertRefusal(facts, target, targets)) {
       case 'QUOTE_CANCELLED':
         throw new ApiError('CONFLICT', 'This quote is cancelled', { reason: 'QUOTE_CANCELLED' });
@@ -827,7 +854,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         // MUT-2017 (ADR-673): the iQR on the PDF, decided now (ISSUED_IQR, or the person's `issued_iqr` grant; dark for this ship, epic MUT-2005).
         ...((await featureOn(c, store, 'issued_iqr')) ? { hasIqr: true } : {}),
         ...(conversion ? { fromQuote: conversion.input } : {}),
+        ...(body.replacesQuoteId ? { replacesQuoteId: body.replacesQuoteId } : {}),
         ...(body.fromRepeat ? { fromRepeat: { scheduleId: body.fromRepeat.scheduleId, date: body.fromRepeat.date } } : {}),
+        ...(body.fromDeliveryNote ? { deliveryNoteId: body.fromDeliveryNote } : {}),
         originalId: body.originalId ?? null,
         paidPart: paidPartOf(body, documentDate, todayFor(organization, now)),
         payment,
@@ -928,8 +957,11 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           throw allocationError(result.outcome, requestKey);
         case 'entry_mismatch':
           throw new ApiError('VALIDATION_FAILED', `The document's ${result.field} must match the entry's`, { field: 'fromEntry', reason: 'ENTRY_MISMATCH', mismatch: result.field });
+        case 'round_refused':
+          throw roundRefusedError(result.reason);
         case 'quote_refused':
           if (result.reason === 'QUOTE_NOT_FOUND') throw new ApiError('NOT_FOUND', 'No such quote', { field: 'fromQuote.id' });
+          if (result.reason === 'QUOTE_REPLACED') throw quoteReplaced();
           throw new ApiError('CONFLICT', result.reason === 'QUOTE_CHANGED' ? 'The quote changed meanwhile; open it again' : result.reason === 'QUOTE_CANCELLED' ? 'This quote is cancelled' : 'This quote is fully converted', { reason: result.reason });
         case 'quote_share_exceeds':
           throw validationError('SHARE_EXCEEDS_REMAINING', 'This covers more than remains of the quote', { field: 'fromQuote.share', remaining: formatMoney({ minor: result.remainingMinor, currency: body.currency as Currency }) });
@@ -937,6 +969,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           // MUT-2194 (ADR-642): a part of a tax invoice that bills a transaction invoice can't be credited.
           if (body.docType === 'CREDIT_NOTE') throw validationError(result.reason, 'A credit note on a tax invoice for a transaction invoice is for all of it', { field: 'lines' });
           throw originalRefusedError(result.reason);
+        case 'delivery_note_refused':
+          if (result.reason === 'DELIVERY_NOTE_NOT_FOUND') throw new ApiError('NOT_FOUND', 'No such delivery note for this customer', { field: 'fromDeliveryNote' });
+          throw new ApiError('CONFLICT', result.reason === 'DELIVERY_NOTE_CANCELLED' ? 'This delivery note is cancelled' : 'This delivery note already has its invoice', { field: 'fromDeliveryNote', reason: result.reason });
         case 'repeat_issued':
           throw new ApiError('CONFLICT', 'This date was already issued', { reason: 'REPEAT_ALREADY_ISSUED', documentId: result.documentId });
         case 'plan_limit': {
@@ -950,6 +985,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           // MUT-2007: the saved items the lines were filled from count their use (the lines are copies; best effort, never refuses an issue).
           if (result.created && (await featureOn(c, store, 'saved_items'))) await store.savedItems.touch(organization.id, body.lines.flatMap((l) => (l.savedItemId ? [l.savedItemId] : [])), now).catch(() => undefined);
           if (result.created) await audit(c, 'issued_document.issued', 'issued_document', result.document.id, { docType: result.document.docType, number: result.document.number, ...(walkIn ? { walkIn: true } : {}), ...versionStamp(pack) });
+          // MUT-2545: the draft it was written from is sent; a replay clears one a first try left behind.
+          if (body.quoteDraftId) await store.quoteDrafts.remove(organization.id, body.quoteDraftId);
           if (result.created && body.fromRepeat) await afterRepeatIssue(store, organization, body.fromRepeat.scheduleId, now);
           // MUT-725: the server's own record of an issue on a Malafat firm (Malafat sends no app events).
           if (result.created && isMalafatFirm(organization)) events.issued({ doc_type: result.document.docType.toLowerCase() as Lowercase<IssuedDocType>, surface: surfaceOf(sessionAuth(c)), managed_by: 'malafat' });
@@ -1363,6 +1400,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     // MUT-1975 (ADR-627): a quote is an offer: it stands on no entry and is the only type with a valid-until date.
     needs(!body.fromEntry || body.docType !== 'QUOTE', 'fromEntry', 'a quote is not issued for an entry');
     needs(body.docType === 'QUOTE' || body.validUntil === undefined, 'validUntil', 'only a quote has a valid-until date');
+    // MUT-2545 (ADR-764): a new round, and the draft it was written from.
+    needs(body.docType === 'QUOTE' || !body.replacesQuoteId, 'replacesQuoteId', 'only a quote is sent as a new round');
+    needs(body.docType === 'QUOTE' || !body.quoteDraftId, 'quoteDraftId', 'only a quote is written from a draft');
     const validUntil = body.docType === 'QUOTE' ? (body.validUntil ?? defaultValidUntil(documentDate)) : null;
     // MUT-2143 (ADR-639): a delivery note stands on no entry; only it carries an exit time and units, and its prices are optional.
     const facts = packFor(issuer.country).documentTypes[body.docType];
@@ -1370,6 +1410,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     needs(facts.hasExitTime || body.exitTime === undefined, 'exitTime', 'only a delivery note has an exit time');
     needs(facts.hasUnit || body.lines.every((l) => l.unit === undefined), 'unit', 'only a delivery note\'s lines carry a unit');
     needs(facts.pricesOptional || body.lines.every((l) => l.unitPrice !== undefined), 'unitPrice', 'every line of this document needs a price');
+    // MUT-2539 (ADR-763): the invoice made from a delivery note stands on nothing else.
+    needs(!body.fromDeliveryNote || (billsDeliveryNote(body.docType) && !body.fromEntry && !body.fromQuote && !body.fromRepeat && !body.appliesToDocumentId), 'fromDeliveryNote', 'an invoice, a payment request or an invoice-receipt bills a delivery note, on its own');
     const exitTime = facts.hasExitTime ? (body.exitTime ?? null) : null;
     // MUT-2056: the customer's order number goes on the types that take it; a credit note carries its tax invoice's.
     needs(ORDER_REF_TYPES.has(body.docType) || !body.customerOrderRef, 'customerOrderRef', 'this document has no customer order number');
@@ -2351,6 +2393,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           throw new ApiError('VALIDATION_FAILED', 'Only a payment request or a quote is cancelled this way; a tax invoice is corrected by a credit note', { reason: 'NOT_A_PAYMENT_REQUEST', reasons: ['NOT_CANCELLABLE', 'NOT_A_PAYMENT_REQUEST'] });
         case 'already_cancelled':
           throw new ApiError('CONFLICT', 'This document is already cancelled', { reason: 'ALREADY_CANCELLED' });
+        case 'quote_replaced':
+          throw quoteReplaced();
         case 'quote_converted':
           throw new ApiError('CONFLICT', 'This quote is fully converted: nothing is left to cancel', { reason: 'QUOTE_CONVERTED' });
         case 'has_documents':
@@ -2563,8 +2607,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           ...fxColumnsOf(composed, vatTreatment),
           lines: composed.lines.map((l, i) => ({ index: l.index, description: l.description.trim(), kind: l.kind, quantityMilli: l.quantityMilli, unitPriceMinor: l.unitPriceMinor, discountMinor: l.discountMinor, netMinor: l.netMinor, pricesIncludeVat: l.pricesIncludeVat, vatRateBasisPoints: l.vatRateBasisPoints, vatMinor: l.vatMinor, netBaseMinor: lineBaseOf(composed, i) })),
         };
-        const paid = body.appliesToDocumentId ? await store.issuing.getById(organization.id, body.appliesToDocumentId) : null;
-        const bytes = await renderPdf(renderIssuedDocumentPdf, draft, { mark: 'DRAFT', originalNumber: original?.number ?? paid?.number ?? null });
+        const refersTo = body.appliesToDocumentId ?? body.fromDeliveryNote;
+        const referred = refersTo ? await store.issuing.getById(organization.id, refersTo) : null;
+        const bytes = await renderPdf(renderIssuedDocumentPdf, draft, { mark: 'DRAFT', originalNumber: original?.number ?? (referred ? documentNumberLabel(referred.docType, referred.number) : null) });
         return pdf(c, bytes, 'draft.pdf');
       },
     );

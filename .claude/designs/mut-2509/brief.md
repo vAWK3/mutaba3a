@@ -63,7 +63,7 @@ The bar is on two pages only. Everything else is stacked over the first page, so
 
 `PHONE_NAV` → `phone_nav` in `/v1/me` features, Terraform `phone_nav`, default false. The phone uses it only together with `one_profile` and `business_home` (both on in production). Off: today's routes and bar, unchanged. Turned on with the phone build that holds the whole epic, not before. All tickets of the epic sit behind it; the old pages go in MUT-2516.
 
-## Analytics (contract 2.272.0)
+## Analytics (contract 2.276.0)
 
 Ships whole in MUT-2510, so no builder waits for a contract change. No names, ids or amounts.
 

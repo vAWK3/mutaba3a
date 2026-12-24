@@ -5,6 +5,8 @@ tier: secondary
 paths:
   - src/hosted/pages/views/ProjectsList.tsx
   - src/hosted/pages/views/ProjectPage.tsx
+  - src/hosted/components/PageExpenseDrawer.tsx
+  - src/hosted/components/useHistoryBack.ts
   - src/hosted/pages/views/ClientProjects.tsx
   - src/hosted/components/ProjectDrawer.tsx
   - src/hosted/components/AddEntriesDrawer.tsx
@@ -80,3 +82,13 @@ features:
     expect:
       - POST archive leaves the active list, "Archived (1)" appears and the toast reads "Jordan trip archived"
       - POST unarchive puts it back in the list
+  - id: nav-rows-open
+    title: "A row on a project opens over the project, and Log expense stays there (MUT-2553, portal_nav on)"
+    tier: secondary
+    tickets: [MUT-2553]
+    steps:
+      - Open the Jordan trip and choose the Taxi row
+      - Close it and choose Log expense
+    expect:
+      - The expense opens over the project and the address stays on the project
+      - Record expense opens on the project with the project filled

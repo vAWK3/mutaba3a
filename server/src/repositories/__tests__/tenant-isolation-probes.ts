@@ -184,6 +184,7 @@ read('vendors.listWithNames', ({ s, org }) => s.vendors.listWithNames(org));
 read('vendors.listByIds', ({ s, org, w }) => s.vendors.listByIds(org, [w.vendor.id]));
 read('vendors.findByRegistration', ({ s, org }) => s.vendors.findByRegistration(org, TAX_ID));
 read('vendors.findByName', ({ s, org }) => s.vendors.findByName(org, MARK));
+write('vendors.learnName', ({ s, org, w }) => s.vendors.learnName(org, w.vendor.id, 'Another name', at(20)));
 write('vendors.removeIfUnused', ({ s, org, w }) => s.vendors.removeIfUnused(org, w.unusedVendor.id));
 
 // Expense receipts
@@ -203,6 +204,9 @@ read('expenseReceipts.list', ({ s, org }) => s.expenseReceipts.list(org, {}, PAG
 read('expenseReceipts.countByFilingStatus', ({ s, org }) => s.expenseReceipts.countByFilingStatus(org));
 write('expenseReceipts.setSuggested', ({ s, org, w }) => s.expenseReceipts.setSuggested(org, w.looseReceipt.id, w.looseReceipt.version, { readerVersion: 'x' }));
 write('expenseReceipts.setDraft', ({ s, org, w }) => s.expenseReceipts.setDraft(org, w.looseReceipt.id, w.looseReceipt.version, { categoryId: w.category.id }));
+write('expenseReceipts.setUnknown', ({ s, org, w }) => s.expenseReceipts.setUnknown(org, w.looseReceipt.id, w.looseReceipt.version, at(20)));
+write('expenseReceipts.countUnknown', async ({ s, org, w }) => (await s.expenseReceipts.setUnknown(org, w.looseReceipt.id, w.looseReceipt.version, at(20)), s.expenseReceipts.countUnknown(org)));
+write('expenseReceipts.setParty', ({ s, org, w }) => s.expenseReceipts.setParty(org, w.looseReceipt.id, w.looseReceipt.version, { name: 'Stolen' }));
 write('expenseReceipts.setDocumentKind', ({ s, org, w }) => s.expenseReceipts.setDocumentKind(org, w.looseReceipt.id, w.looseReceipt.version, 'BILL'));
 write('expenseReceipts.fileAsExpense', ({ s, org, user, make, w }) => s.expenseReceipts.fileAsExpense({ organizationId: org, receiptId: w.looseReceipt.id, userId: user, expense: make.expense(), approved }, at(20)));
 write('expenseReceipts.fileOntoExpense', ({ s, org, w }) => s.expenseReceipts.fileOntoExpense({ organizationId: org, receiptId: w.looseReceipt.id, expenseId: w.expense.id, maxReceipts: 10 }), 'A’s receipt onto A’s expense');
@@ -383,6 +387,9 @@ write('issuing.setNotForInvoice', ({ s, org, w }) => s.issuing.setNotForInvoice(
 write('issuing.cancelPaymentRequest', ({ s, org, user, w }) => s.issuing.cancelPaymentRequest(org, w.paymentRequest.id, { reason: null, requestKey: 'k', userId: user }, at(20)));
 read('issuing.paymentRequestFacts', ({ s, org, w }) => s.issuing.paymentRequestFacts(org, [w.paymentRequest.id]));
 read('issuing.quoteRows', ({ s, org, w }) => s.issuing.quoteRows(org, [w.quote.id]));
+read('issuing.quoteRoundsOf', ({ s, org, w }) => s.issuing.quoteRoundsOf(org, [w.quote.id]));
+read('issuing.quotePlace', ({ s, org }) => s.issuing.quotePlace(org, { today: TODAY }, PAGE));
+read('issuing.quotePlaceCounts', ({ s, org }) => s.issuing.quotePlaceCounts(org, { today: TODAY }));
 read('issuing.counts', ({ s, org }) => s.issuing.counts(org, {}, { today: TODAY, withNotSent: true }));
 read('issuing.months', ({ s, org }) => s.issuing.months(org, {}, { today: TODAY, notSent: false }));
 read('issuing.documentEvents', async ({ s, org, w }) => ({ events: await s.issuing.documentEvents(org, w.invoice.id), own: await s.issuing.getById(org, w.invoice.id) }));

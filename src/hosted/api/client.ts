@@ -1464,8 +1464,17 @@ export const api = {
   markQuoteAccepted: (profileId: string, documentId: string, body: Schemas['QuoteMarkAcceptedRequest']) =>
     request<Schemas['QuoteAcceptance']>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/acceptance`, { profileId, body }),
   removeQuoteAcceptance: (profileId: string, documentId: string) => request<void>('DELETE', `/v1/issued-documents/${encodeURIComponent(documentId)}/acceptance`, { profileId }),
+  /** MUT-2545 (ADR-764): the Quotes page, a quote's rounds, and quotes not sent yet; 404 while QUOTES is off. */
+  quotes: (profileId: string, query: Query<'/v1/quotes'> = {}, signal?: AbortSignal) => request<Schemas['QuotePlace']>('GET', '/v1/quotes', { profileId, query: { limit: 50, ...query }, signal }),
+  quoteRounds: (profileId: string, documentId: string, signal?: AbortSignal) => request<Schemas['QuoteRounds']>('GET', `/v1/issued-documents/${encodeURIComponent(documentId)}/rounds`, { profileId, signal }),
+  quoteDraft: (profileId: string, draftId: string, signal?: AbortSignal) => request<Schemas['QuoteDraft']>('GET', `/v1/quote-drafts/${encodeURIComponent(draftId)}`, { profileId, signal }),
+  createQuoteDraft: (profileId: string, body: Schemas['QuoteDraftBody'], idempotencyKey: string) => request<Schemas['QuoteDraft']>('POST', '/v1/quote-drafts', { profileId, body, idempotencyKey }),
+  updateQuoteDraft: (profileId: string, draftId: string, version: number, body: Schemas['QuoteDraftBody']) => request<Schemas['QuoteDraft']>('PUT', `/v1/quote-drafts/${encodeURIComponent(draftId)}`, { profileId, body: { version, body } }),
+  deleteQuoteDraft: (profileId: string, draftId: string) => request<{ deleted: true }>('DELETE', `/v1/quote-drafts/${encodeURIComponent(draftId)}`, { profileId }),
   viewQuoteLink: (token: string, signal?: AbortSignal) => request<Schemas['PublicQuote']>('POST', '/v1/quote-links/view', { body: { token }, signal }),
-  acceptQuoteLink: (token: string, name: string) => request<Schemas['PublicQuote']>('POST', '/v1/quote-links/accept', { body: { token, name } }),
+  /** `seen`: the number the page showed, so a round sent meanwhile is never accepted unread. */
+  acceptQuoteLink: (token: string, name: string, seen: string) => request<Schemas['PublicQuote']>('POST', '/v1/quote-links/accept', { body: { token, name, seen } }),
+  requestQuoteChanges: (token: string, note: string, seen: string) => request<Schemas['PublicQuote']>('POST', '/v1/quote-links/request-changes', { body: { token, note, seen } }),
   quoteLinkPdf: async (token: string) => (await send('POST', '/v1/quote-links/pdf', { body: { token }, accept: 'application/pdf' })).blob(),
   /** MUT-2217 (MUT-2007): the profile's price list (saved items). */
   /** MUT-1515..1517 (ADR-743): budgets, behind BUDGET (404 off). */
@@ -1890,6 +1899,14 @@ export const api = {
   reviewCounts: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/review/counts'>>('GET', '/v1/review/counts', { profileId, signal }),
   /** MUT-2542: everything that waits on the person on this profile, by filter and source; each group's first rows. */
   waiting: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/waiting'>>('GET', '/v1/waiting', { profileId, signal }),
+  /** MUT-2547: the files nobody recognised, each with a suggestion or why there is none, and the number of them. */
+  unassigned: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/unassigned'>>('GET', '/v1/unassigned', { profileId, signal }),
+  unassignedCount: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/unassigned/count'>>('GET', '/v1/unassigned/count', { profileId, signal }),
+  /** MUT-2547: every write takes many files and answers for each; at most 50 in one call. */
+  markUnassigned: (profileId: string, body: Schemas['UnassignedMarkRequest'], idempotencyKey: string) => request<Schemas['UnassignedResults']>('POST', '/v1/unassigned/mark', { profileId, body, idempotencyKey }),
+  assignFiles: (profileId: string, body: Schemas['UnassignedAssignRequest'], idempotencyKey: string) => request<Schemas['UnassignedResults']>('POST', '/v1/unassigned/assign', { profileId, body, idempotencyKey }),
+  moveFiles: (profileId: string, body: Schemas['UnassignedMoveRequest'], idempotencyKey: string) => request<Schemas['UnassignedResults']>('POST', '/v1/unassigned/move', { profileId, body, idempotencyKey }),
+  deleteFiles: (profileId: string, body: Schemas['UnassignedDeleteRequest'], idempotencyKey: string) => request<Schemas['UnassignedResults']>('POST', '/v1/unassigned/delete', { profileId, body, idempotencyKey }),
   /** MUT-2542: the same across the accountant's clients (no profile header). 404 while accountant access is off. */
   clientsWaiting: (signal?: AbortSignal) => request<Get<'/v1/clients/waiting'>>('GET', '/v1/clients/waiting', { signal }),
   reviewRoute: (profileId: string, itemId: string, version: number, body: Schemas['ReviewRouteRequest'], idempotencyKey: string) =>
@@ -1936,7 +1953,7 @@ export const api = {
   /** MUT-1827 (G6): cheque details for a CHEQUE expense saved without them; If-Match is that expense's version. */
   attachChequeToExpense: (profileId: string, body: ChequeInput, expenseId: string, version: number) =>
     request<Cheque>('POST', '/v1/cheques', { profileId, body: { ...body, expenseId }, ifMatchVersion: String(version) }),
-  payablesSummary: (profileId: string) => request<PayablesSummary>('GET', '/v1/summaries/payables', { profileId }),
+  payablesSummary: (profileId: string, query: Query<'/v1/summaries/payables'> = {}) => request<PayablesSummary>('GET', '/v1/summaries/payables', { profileId, query }),
 
   // Linked papers (MUT-2175, ADR-643): papers from outside MTB3A beside an issued document, a bill or an expense; 404 while LINKED_PAPERS is off.
   linkBillPaper: (profileId: string, billId: string, receiptId: string) =>

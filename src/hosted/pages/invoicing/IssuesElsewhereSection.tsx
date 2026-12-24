@@ -6,6 +6,7 @@ import { RowGroup, RowNavLink } from '../../components/YouRows';
 import { useCopiesMayShow } from '../../data/invoiceCopiesQueries';
 import { issuesElsewhere } from '../../data/issuingQueries';
 import { useUpdateProfile } from '../../data/profileQueries';
+import { usePortalNav } from '../../session/features';
 import { ME_KEY, useWritableFor } from '../../session/me';
 
 /**
@@ -22,13 +23,15 @@ export function IssuesElsewhereSection({ profile }: { profile: HostedProfile }) 
   const update = useUpdateProfile(profile.id);
   const saved = issuesElsewhere(profile);
   const copies = useCopiesMayShow(profile);
+  // MUT-2539: with the sidebar the address lives on Business
+  const nav = usePortalNav();
   const on = update.isPending && update.variables ? update.variables.body.issuesInvoicesElsewhere === true : saved;
   const toggle = () => update.mutate({ body: { issuesInvoicesElsewhere: !saved }, version: profile.version }, { onError: () => void queryClient.invalidateQueries({ queryKey: ME_KEY }) });
   return (
     <RowGroup label={t('hosted.invoicing.elsewhere.section')}>
       <ElsewhereSwitchRow source="settings" on={on} busy={update.isPending} inert={!writable} onToggle={toggle} />
       {/* MUT-1297: the copies address, while the switch is on; it opens on Income › Invoices with its drawer. */}
-      {saved && copies && <RowNavLink label={t('hosted.invoiceCopies.title')} to={`/p/${profile.id}/owed/invoices`} search={{ copies: 1 }} />}
+      {saved && copies && <RowNavLink label={t('hosted.invoiceCopies.title')} to={`/p/${profile.id}/${nav ? 'business' : 'owed/invoices'}`} search={{ copies: 1 }} />}
       {update.isError && (
         <p role="status" className="hp-you-row-note">
           {t('hosted.invoicing.elsewhere.failed')}

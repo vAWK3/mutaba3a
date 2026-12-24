@@ -1,0 +1,51 @@
+app: portal
+area: unassigned
+title: Unassigned — the files nobody recognised, each with a suggestion (portal_nav on)
+tier: secondary
+# MUT-2547 (epic MUT-2445, ADR-762). Off, the address opens Home and To review has no "I don't know this one".
+paths:
+  - src/hosted/pages/unassigned/**
+  - src/hosted/data/unassignedQueries.ts
+  - src/hosted/analytics/unassignedAnalytics.ts
+  - server/src/unassigned/**
+  - server/src/routes/unassigned.ts
+  - server/src/receipts/unknown.ts
+features:
+  - id: dont-know
+    title: "I don't know this one moves a file from Waiting for you to Unassigned, with Undo (MUT-2547)"
+    tier: secondary
+    tickets: [MUT-2547]
+    paths:
+      - src/hosted/pages/review/ReviewPage.tsx
+      - src/hosted/pages/review/ReviewDrawer.tsx
+    steps:
+      - Open a receipt from Waiting for you
+      - Press I don't know this one
+      - Press Undo
+    expect:
+      - The file leaves Waiting for you and the page says it moved to Unassigned
+      - Undo brings it back to Waiting for you
+  - id: suggestion
+    title: "Each file says where it came from, what was read and whose it probably is, and why (MUT-2547)"
+    tier: secondary
+    tickets: [MUT-2547]
+    steps:
+      - Choose Unassigned in the sidebar
+      - Open a file that has a suggestion
+      - Press Assign to that supplier
+    expect:
+      - Each row has its source, its day, what was read, and a name or No suggestion
+      - The reason is in plain words and nothing is applied yet
+      - The file leaves the list and is recorded when its Undo goes
+  - id: many
+    title: "Accept all suggestions reports what failed, and Delete for many has Undo (MUT-2547)"
+    tier: secondary
+    tickets: [MUT-2547]
+    steps:
+      - Press Accept all suggestions when one file is in a closed month
+      - Select all, press Delete, then Undo
+      - Open the page with no files, in Arabic on a phone width
+    expect:
+      - The file that failed is back with its reason, and the page says how many were not done
+      - Undo brings every file back and nothing was deleted
+      - The page says there are no unassigned files, and nothing runs off the side
