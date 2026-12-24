@@ -174,6 +174,7 @@ run "every_location_is_me_west1" {
           google_cloud_scheduler_job.clamav_mirror_update,
         ],
         google_cloud_scheduler_job.stripe_reconcile,
+        google_cloud_scheduler_job.backup_cleanup,
         google_cloud_scheduler_job.oauth_cleanup,
         google_cloud_scheduler_job.trial_mail,
         google_cloud_scheduler_job.pilot_end,
