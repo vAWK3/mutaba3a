@@ -1,3 +1,9 @@
+## 2026-12-24 - Server (MUT-2040): Books check reads the one proof-of-payment rule
+- Why: two lists said what proves a payment (ADR-620). Since MUT-2177 they accepted the same kinds; nothing kept it so.
+- Changed: R12 reads `isProofKind` (expenses/backing.ts); `PROOF_KINDS` is gone. No behaviour change.
+- Files: server/src/books-check/{snapshot,rules/r12-bill-no-receipt}.ts, server/src/expenses/backing.ts, .claude/DECISIONS.md.
+- Tests: every document kind and an unread one, for R12 and for Needs receipt on both stores. On Postgres the two kinds its check constraint refuses (DELIVERY_NOTE, ORDER) are left out.
+
 ## 2026-12-24 - On-demand database backups are deleted within 14 days (MUT-2476, ADR-753)
 - Why: every production release now takes one (MUT-543), Google never expires them, and the terms promise 14 days.
 - Added: a daily Cloud Run job that deletes them at 13 days, under its own list-and-delete identity; alerts when it fails or does not start. Automatic backups are never touched.

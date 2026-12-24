@@ -11637,6 +11637,8 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 ## ADR-620: Expense backing and deductible VAT come from the supplier document kind (MUT-2029, epic MUT-2025), 2026-12-14
 
 **Status:** Accepted (built; merged without QA on Basel's word 2026-12-15).
+
+**MUT-2040 (2026-12-24).** Books check R12 reads `isProofKind` too: one definition of proof of payment for Needs receipt, the backing and R12.
 ## ADR-621: An Owed may carry the person's VAT split, and the document issued from it follows (MUT-2028, epic MUT-2025; amends ADR-270's "Owed is gross"), 2026-12-14
 
 **Context.** Every Owed was stored OUT_OF_SCOPE, net = gross = typed, and issuing from it sent the amount VAT included. An Owed of $4,250 meant before VAT therefore issued a $4,250 invoice (release QA, portal.issuing.foreign-currency-invoice). Basel, 2026-12-14: an owed amount can be registered with or without VAT.

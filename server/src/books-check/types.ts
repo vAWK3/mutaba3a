@@ -1,3 +1,4 @@
+import type { ReceiptDocumentKind } from '../repositories/ports.js';
 import type { IsoDate } from '../dates.js';
 import type { LedgerFacts } from '../general-ledger/audit.js';
 import type { VatAtRisk } from '../expenses/vat-at-risk.js';
@@ -129,7 +130,7 @@ export interface SnapReceipt {
   vatMinor: bigint | null;
   vatRateBasisPoints: number | null;
   /** MUT-1421: the stored kind (reader or person); null = never read. */
-  documentKind: string | null;
+  documentKind: ReceiptDocumentKind | null;
 }
 
 export interface SnapExpense {

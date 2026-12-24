@@ -11,5 +11,6 @@ if (!url) {
 } else {
   const store = PrismaLedgerStore.connect(url);
   afterAll(() => store.disconnect());
-  describeLedgerStoreDocumentFirstContract('Prisma', async () => store);
+  // The check constraint expense_receipts_document_kind_check (MUT-1799) does not list these two, so Postgres refuses them.
+  describeLedgerStoreDocumentFirstContract('Prisma', async () => store, { unstorableKinds: ['DELIVERY_NOTE', 'ORDER'] });
 }

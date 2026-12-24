@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { CreateExpenseInput, LedgerStore } from '../ports.js';
+import { isProofKind } from '../../expenses/backing.js';
+import { RECEIPT_DOCUMENT_KINDS, type CreateExpenseInput, type LedgerStore, type ReceiptDocumentKind } from '../ports.js';
 
 /**
  * MUT-1651 (ADR-497): the storage side of the document-first money pages. Needs receipt has one rule body: a business
@@ -8,7 +9,7 @@ import type { CreateExpenseInput, LedgerStore } from '../ports.js';
  * and the Without receipt bucket sums the marked ones per currency and category (never across currencies). Memory and
  * Postgres must agree.
  */
-export function describeLedgerStoreDocumentFirstContract(name: string, makeStore: () => Promise<LedgerStore>): void {
+export function describeLedgerStoreDocumentFirstContract(name: string, makeStore: () => Promise<LedgerStore>, options: { unstorableKinds?: readonly ReceiptDocumentKind[] } = {}): void {
   const unique = () => Math.random().toString(36).slice(2, 10);
   const T0 = new Date(Date.UTC(2033, 0, 1 + Math.floor(Math.random() * 200), 9, 0, 0));
   const plus = (minutes: number) => new Date(T0.getTime() + minutes * 60_000);
@@ -113,6 +114,22 @@ export function describeLedgerStoreDocumentFirstContract(name: string, makeStore
       expect(await store.expenses.needsReceiptTotals([p.businessId])).toEqual(new Map([[p.businessId, 1]]));
       await readyReceipt(store, p.businessId, p.userId, expense.id);
       expect(await page(store, p.businessId)).toEqual([]);
+    });
+
+    it('MUT-2040: for every document kind, and an unread one, Needs receipt agrees with isProofKind', async () => {
+      const store = await makeStore();
+      const p = await profiles(store);
+      const unproved: string[] = [];
+      for (const [i, kind] of [...RECEIPT_DOCUMENT_KINDS, null].filter((k) => k === null || !options.unstorableKinds?.includes(k)).entries()) {
+        const expense = await store.expenses.create(input(p.businessId, p.userId), plus(i));
+        // The person's kind is set while the file is in To review (the one way to set OTHER), then it is filed onto the expense.
+        const loose = await store.expenseReceipts.create({ organizationId: p.businessId, expenseId: null, filename: 'd.pdf', mimeType: 'application/pdf', sizeBytes: 10, receivedOn: '2033-01-05', uploadedByUserId: p.userId, requestId: null }, T0);
+        const receipt = (await store.expenseReceipts.complete(p.businessId, loose.id, T0))!;
+        if (kind) expect((await store.expenseReceipts.setDocumentKind(p.businessId, receipt.id, receipt.version, kind)).kind).toBe('updated');
+        expect((await store.expenseReceipts.fileOntoExpense({ organizationId: p.businessId, receiptId: receipt.id, expenseId: expense.id, maxReceipts: 10 })).kind).toBe('filed');
+        if (!isProofKind(kind)) unproved.push(expense.id);
+      }
+      expect((await store.expenses.needsReceiptIds(p.businessId)).sort()).toEqual(unproved.sort());
     });
 
     it('D6: the month waive marks exactly the listed rows of that month in one write, bumps each version, and answers their ids', async () => {
