@@ -59,7 +59,7 @@ features:
       - After the reload it is still Partly received with 500.00 owed, and Clients lists Ramallah Bakery
       - No request reached the server (the browser has already chosen this device, MUT-513)
   - id: matter-owed
-    title: Signed out, add a client and a matter from the pickers, record money owed on the matter, reload, and both are there
+    title: Signed out, add a client and a project from the pickers, record money owed on the project, reload, and both are there
     tier: secondary
     paths:
       - src/hosted/components/ProjectPicker.tsx
@@ -67,10 +67,10 @@ features:
     steps:
       - Open the Owed list signed out, in English
       - Add income, Owed, 900.00, choosing "Add client: Ramallah Bakery"
-      - Under More details, type a matter nobody has and press Enter on "Add matter: Menu design"
+      - Under More details, type a project nobody has and press Enter on "New project: Menu design"
       - Save, then reload the page
     expect:
-      - The new matter is picked in the drawer and the keyboard stays on the field
+      - The new project is picked in the drawer and the keyboard stays on the field
       - The entry is listed under Ramallah Bakery and Menu design, before and after the reload
       - No request reached the server (the browser has already chosen this device, MUT-513)
   - id: two-tabs
@@ -135,13 +135,13 @@ features:
       - The download is taxi-receipt.pdf with the same bytes that were attached
       - No request reached the server (the browser has already chosen this device, MUT-513)
   - id: fx-line
-    title: Signed out and online, a trip group in two currencies shows the ≈ line; offline it hides
+    title: Signed out and online, a trip event in two currencies shows the ≈ line; offline it hides
     tier: secondary
     paths:
       - src/hosted/local/fxSource.ts
     steps:
       - Record 40.00 USD and 120.00 ILS today
-      - Create a group from today, Amman trip, and land on it
+      - Create an event from today, Amman trip, with both expenses, and land on it
       - Go offline and reload
       - Forget this device's saved rates and reload, still offline
     expect:

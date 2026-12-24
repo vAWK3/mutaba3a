@@ -143,7 +143,7 @@ test('The operator files a question and the reviewer sees it', { tag: '@portal.r
     await drawer.getByRole('button', { name: 'Add option' }).click();
     await drawer.getByLabel('2').fill('No');
     await drawer.getByRole('button', { name: 'Send' }).click();
-    await expect(page.getByText('Sent to the reviewer')).toBeVisible();
+    await expect(page.getByText('Sent to the reviewer', { exact: true })).toBeVisible();
   });
 
   await step('The reviewer has it first in Open with both options', async () => {
@@ -165,7 +165,7 @@ test('The operator records a meeting answer and the reviewer sees it to confirm'
     await page.getByRole('radio', { name: 'Income when applied' }).check();
     await page.getByLabel('Answer').fill('When it is applied to an invoice');
     await page.getByRole('button', { name: 'Send to confirm' }).click();
-    await expect(page.getByText('Sent to the reviewer')).toBeVisible();
+    await expect(page.getByText('Sent to the reviewer', { exact: true })).toBeVisible();
     expect(reviews.statusOf(deposit)).toBe('to_confirm');
   });
 

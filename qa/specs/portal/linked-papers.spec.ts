@@ -210,7 +210,7 @@ test('Link to… an existing expense files the receipt on it and says where it w
     // Nothing has read the file's kind, so the person picks it before the button can act
     await page.getByRole('radio', { name: 'Receipt' }).click();
     await page.getByRole('button', { name: 'Attach as receipt' }).click();
-    await expect(page.getByText(/Linked to/)).toBeVisible();
+    await expect(page.getByTestId('toast-live').getByText(/Linked to/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Show' })).toBeVisible();
     await expect.poll(() => api.last('POST', new RegExp(`^/v1/receipts/${note.id}/file$`))?.body).toEqual({ expenseId: spent.id });
     expect(api.last('PATCH', new RegExp(`^/v1/receipts/${note.id}$`))?.body).toEqual({ documentKind: 'RECEIPT' });

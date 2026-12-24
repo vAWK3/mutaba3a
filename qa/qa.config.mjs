@@ -141,11 +141,12 @@ export default {
         // MUT-759: the pilot needs a real pilot grant, its Welcome flag and the usage firsts on the live API: portal-selfservice's.
         '!src/hosted/components/{PilotBilling,PilotWelcomeDrawer}.tsx', '!src/hosted/data/{pilot,pilotQueries,usageLines}.ts', '!src/hosted/session/pilotWelcomeOffer.ts', '!src/hosted/shell/{PilotMilestones,PilotWelcomeOpener}.tsx'],
       // MUT-686: VITE_HEBREW_UI=true shows Hebrew in the portal's picker and rules; the production build sets it too (MUT-1033).
+      // MUT-2532: signed out, the portal follows the switches the release applies (deploy.sh reads them from the tfvars).
       // `vite --mode hosted` (MUT-43). Specs stub every /v1 call with page.route, so no API runs:
       // a 401 from /v1/me is the signed-out portal, which is all the sign-in specs need.
       baseURL: `http://127.0.0.1:${PORTAL_PORT}`,
       attachURL: `http://127.0.0.1:${PORTAL_PORT}`,
-      start: { cmd: `${HEAP_CAPPED} npx vite --config qa/support/qa.vite.ts --mode hosted --port ${PORTAL_PORT} --strictPort`, env: { QA_VITE_ROLE: 'portal', VITE_HEBREW_UI: 'true', MUTABA3A_POSTHOG_KEY: QA_POSTHOG_KEY, MUTABA3A_SENTRY_DSN: QA_SENTRY_DSN, ...TELEMETRY_CHECKED_LOCALLY } },
+      start: { cmd: `${HEAP_CAPPED} npx vite --config qa/support/qa.vite.ts --mode hosted --port ${PORTAL_PORT} --strictPort`, env: { QA_VITE_ROLE: 'portal', VITE_HEBREW_UI: 'true', VITE_BUSINESS_DETAILS: 'true', VITE_CHEQUES: 'true', VITE_TAX_DETAILS_REQUIRED: 'true', VITE_PAYMENT_LINES: 'true', VITE_PROJECTS_V2: 'true', VITE_BUDGET: 'true', MUTABA3A_POSTHOG_KEY: QA_POSTHOG_KEY, MUTABA3A_SENTRY_DSN: QA_SENTRY_DSN, ...TELEMETRY_CHECKED_LOCALLY } },
       ready: `http://127.0.0.1:${PORTAL_PORT}`,
       personas: {},
     },
