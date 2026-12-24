@@ -1,3 +1,8 @@
+## 2026-12-24 - Approving a receipt records its cheque and payment account (MUT-2410)
+- Why: `POST /v1/receipts/{id}/approve` took `cheque` and `paymentAccountId` and dropped both, while the portal's review counted the cheque as saved.
+- Changed: the cheque is checked before any write and saved in the filing's transaction, alone or with `fileWith`; a refused one leaves the receipt To review. `paymentAccountId` is resolved as `POST /v1/expenses` does. The answer carries `expense.cheque`. API 1.568.0-mut2410, no migration.
+- Files: server/src/receipts/approve-core.ts, server/src/routes/receipts.ts, server/src/repositories/{ports,prisma,memory}.ts and tests.
+
 ## 2026-12-24 - A refused cheque saves nothing (MUT-2409)
 - Why: `POST /v1/expenses` saved the expense, then checked its cheque. A refusal answered 422 with the expense already in the books, and the corrected request recorded it twice. `PATCH` saved the edit the same way.
 - Changed: the cheque is checked before the vendor and the expense, and written in the expense's own transaction (`expenses.create(…, { cheque })`, both stores). `PATCH` checks it against the method and date the edit leaves, and refuses a second cheque (409 `CHEQUE_EXISTS`), before writing. Codes and answers are unchanged. API 1.567.0-mut2409, no migration.
