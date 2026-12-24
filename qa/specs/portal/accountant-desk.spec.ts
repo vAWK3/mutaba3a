@@ -527,7 +527,7 @@ const identity = (over: Partial<NonNullable<StubClient['identity']>> = {}) => ({
 const AMAL: StubClient = { profileId: 'a1111111-1111-4111-8111-111111111111', name: 'أمل للتصميم', ownerName: 'أحمد حداد', status: 'active', entriesThisMonth: 3, lastActivityAt: null, clientNumber: 204, identity: identity({ companyNumber: '515234567' }) };
 const SAFA_GARAGE: StubClient = { profileId: 'b2222222-2222-4222-8222-222222222222', name: 'Safa Garage', ownerName: 'Samer Safa', status: 'active', entriesThisMonth: 1, lastActivityAt: null, clientNumber: 105, identity: identity({ businessType: 'LICENSED', idLast4: '6782' }), idNumber: '123456782' };
 const searchApi = () => new ClientBooksApi({ clients: [AMAL, SAFA_GARAGE], customers: [], features: ['client_identity'] });
-const box = (page: import('@playwright/test').Page) => page.getByPlaceholder('Name, number, ID or phone');
+const box = (page: import('@playwright/test').Page) => page.getByPlaceholder('Client, document number, customer or amount');
 
 test('The accountant types a client number and the desk shows that one row', { tag: '@portal.accountant-desk.desk-search-number' }, async ({ page, step }) => {
   const api = searchApi();

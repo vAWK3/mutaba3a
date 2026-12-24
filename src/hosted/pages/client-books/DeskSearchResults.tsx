@@ -44,15 +44,14 @@ export function DeskSearchResults({ id, label, inline, clients, documents, activ
   const [today] = useState(todayLocalISO);
   // The dropdown hangs from the box's start edge and is pushed back inside the window when that would cut it.
   const box = useRef<HTMLDivElement>(null);
-  const [shift, setShift] = useState(0);
   useLayoutEffect(() => {
-    if (inline || !box.current) return;
-    const rect = box.current.getBoundingClientRect();
-    const left = rect.left - shift;
-    const right = rect.right - shift;
+    const element = box.current;
+    if (inline || !element) return;
+    element.style.transform = '';
+    const rect = element.getBoundingClientRect();
     const edge = 16;
-    const next = right > window.innerWidth - edge ? window.innerWidth - edge - right : left < edge ? edge - left : 0;
-    if (next !== shift) setShift(next);
+    const shift = rect.right > window.innerWidth - edge ? window.innerWidth - edge - rect.right : rect.left < edge ? edge - rect.left : 0;
+    if (shift) element.style.transform = `translateX(${shift}px)`;
   });
   const option = (index: number, result: DeskResult) => ({
     id: optionId(id, index),
@@ -64,7 +63,7 @@ export function DeskSearchResults({ id, label, inline, clients, documents, activ
     onClick: () => onPick(result),
   });
   return (
-    <div ref={box} className={inline ? 'hp-desk-results' : 'hp-desk-results hp-desk-results-drop'} style={shift ? { transform: `translateX(${shift}px)` } : undefined} data-testid="desk-search-results">
+    <div ref={box} className={inline ? 'hp-desk-results' : 'hp-desk-results hp-desk-results-drop'} data-testid="desk-search-results">
       <div id={id} role="listbox" aria-label={label}>
         {clients.length > 0 && (
           <div role="group" aria-labelledby={`${id}-clients`}>

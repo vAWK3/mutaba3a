@@ -26,9 +26,3 @@ export function isOverdue(document: { state?: string | null; dueDate?: string | 
 /** `desk_search_result_opened.matched_field` for a document. */
 export const documentMatchedField = (matched: 'number' | 'total' | 'customer') => (matched === 'number' ? 'document_number' : matched);
 
-/** What the desk's search box holds, kept in memory for Back (never in the address: it can be a customer's name). */
-let remembered: { userId: string; query: string } | null = null;
-export const rememberedDeskQuery = (userId: string) => (remembered?.userId === userId ? remembered.query : '');
-export const rememberDeskQuery = (userId: string, query: string) => {
-  remembered = { userId, query };
-};

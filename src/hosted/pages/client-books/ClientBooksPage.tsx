@@ -61,8 +61,9 @@ import { CountCell, Lit, MatchHint } from './DeskCells';
 import { fullIdQuery, matchedFieldEvent, matchedValue, type MatchField } from './clientSearch';
 import { DeskSearchResults, type ClientResult, type DeskResult } from './DeskSearchResults';
 import { useDeskSearchBox } from './useDeskSearchBox';
+import { useRememberedDeskQuery } from './useRememberedDeskQuery';
 import { useDeskDocumentSearch } from '../../data/deskDocumentSearchQueries';
-import { documentMatchedField, DOCUMENT_RESULTS, DROPDOWN_CLIENTS, rememberDeskQuery, rememberedDeskQuery } from './deskDocumentSearchRules';
+import { documentMatchedField, DOCUMENT_RESULTS, DROPDOWN_CLIENTS } from './deskDocumentSearchRules';
 import { PAYROLL_FEATURE, monthCount, monthName, paidCount } from '../employees/employeeRules';
 import { useMonthStatus } from '../../data/payrollQueries';
 import { addMonths, isAccountantRole, monthOfDate, periodLabel } from './clientBooksRules';
@@ -93,7 +94,8 @@ export function ClientBooksPage() {
   const navigate = useNavigate();
   const me = useMe();
   // MUT-1838: the box's text survives a visit to a client's book (in memory, never in the address).
-  const [query, setQuery] = useState(() => rememberedDeskQuery(me.user.id));
+  const [remembered, rememberQuery] = useRememberedDeskQuery();
+  const [query, setQuery] = useState(remembered);
   const [typed, setTyped] = useState(query);
   const [filter, setFilter] = useState<DeskFilter>('all');
   const [vatFilter, setVatFilter] = useState<VatFilter>('all');
@@ -196,7 +198,7 @@ export function ClientBooksPage() {
     void navigate({ to: '/client-books/$profileId', params: { profileId: result.document.profileId }, search: { view: 'invoices', invoice: result.document.documentId } as never });
   };
   const searchBox = useDeskSearchBox({ typed, ready: documents.ready, inline: isPhone, options: results, onPick: openResult });
-  const searchLabel = t(identityOn ? 'hosted.desk.search' : 'hosted.clientBooks.search');
+  const searchLabel = t('hosted.desk.documents.search');
   const searchResults = searchBox.shown ? (
     <DeskSearchResults id={searchBox.id} label={searchLabel} inline={isPhone} clients={clientResults} documents={{ ...documents, items: documents.items.slice(0, DOCUMENT_RESULTS) }} active={searchBox.active} onPick={openResult} />
   ) : null;
@@ -311,7 +313,7 @@ export function ClientBooksPage() {
               onChange={setQuery}
               onType={(value) => {
                 setTyped(value);
-                rememberDeskQuery(me.user.id, value);
+                rememberQuery(value);
                 searchBox.typing();
               }}
               inputProps={searchBox.inputProps}
