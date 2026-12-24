@@ -19,7 +19,7 @@ import { MeProvider, ProfileProvider, meQuery, useMe } from './me';
 import { BusinessTermsOverlay } from '../i18n/BusinessTerms';
 import { ProjectsTermsOverlay } from '../i18n/ProjectsTerms';
 import { isAccountantRole } from '../pages/client-books/clientBooksRules';
-import { officeOf, onlySubmitsToOffice } from '../pages/client-books/managerRules';
+import { officeOf, onlySubmitsToOffice, submitterOfficeOf } from '../pages/client-books/managerRules';
 import { useLostAccess } from './lostAccess';
 import { LapseBanner, LockedScreen } from '../components/LapseGate';
 import { PickActiveBusinessDialog } from '../components/PickActiveBusinessDialog';
@@ -135,6 +135,14 @@ export function HomeRedirect() {
   // An accountant lands on the desk; their own books sit behind the desk's "My books". A mail's drawer link keeps its profile.
   // MUT-1552: an office member lands on the desk as well, whatever their role; the office is one of their profiles.
   if (!noDesk && (isAccountantRole(me) || officeOf(me) !== null) && Object.keys(overlay).length === 0) return <Navigate to="/client-books" replace />;
+  // MUT-2569: with submitting to an office their only work, "/" is the office's Expenses, or Personal while the office is
+  // locked. A profile they chose as their default still wins (ADR-638), and a mail's drawer link keeps its profile.
+  const office = noDesk && !me.user.defaultProfileId && Object.keys(overlay).length === 0 ? submitterOfficeOf(me) : null;
+  if (office) {
+    const personal = me.profiles.find((p) => p.isPersonalDefault);
+    if (billingGateOf(me, office) !== 'locked') return <Navigate to={roleLandingPath(office) as never} replace />;
+    if (personal) return <Navigate to={`/p/${personal.id}` as never} replace />;
+  }
   return <FirstProfileRedirect to="" />;
 }
 

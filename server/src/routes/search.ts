@@ -30,7 +30,7 @@ export const SEARCH_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new S
 export const CLIENTS_SEARCH_ENDPOINTS: ReadonlySet<string> = new Set(['POST /v1/clients/search']);
 export const SEARCHES_PER_MINUTE = 120;
 
-const SINCE = 'Since 1.597.0-mut2546.';
+const SINCE = 'Since 1.601.0-mut2546.';
 const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
 const tooMany = { 429: errorResponse(`RATE_LIMITED: more than ${SEARCHES_PER_MINUTE} searches a minute, the three routes together`) };
 

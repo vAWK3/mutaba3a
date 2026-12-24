@@ -309,6 +309,8 @@ const ISSUING_OPERATIONS = [
   'POST /v1/issuing/letterhead/preview/pdf',
   // MUT-662: cancelling a payment request (owner only).
   'POST /v1/issued-documents/{documentId}/cancel',
+  // MUT-2568: a delivery note marked not for invoice (owner or bookkeeper).
+  'PUT /v1/issued-documents/{documentId}/not-for-invoice',
   // MUT-660: documents due, Issue all and the not-for-invoice marks.
   'GET /v1/documents-due',
   'GET /v1/documents-due/count',

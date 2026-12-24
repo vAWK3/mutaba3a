@@ -183,7 +183,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.597.0-mut2546
+  version: 1.601.0-mut2546
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -13106,7 +13106,10 @@ components:
               $ref: "#/components/schemas/IncomeWrittenOff"
             toInvoice:
               type: boolean
-              description: "On a delivery note with `list=full`: no live invoice bills it. Since 1.594.0-mut2539."
+              description: "On a delivery note with `list=full`: no live invoice bills it (and, since 1.600.0-mut2568, it is not marked not for invoice). Since 1.594.0-mut2539."
+            notForInvoice:
+              type: boolean
+              description: "MUT-2568 (since 1.600.0-mut2568): true on a delivery note marked not for invoice, with `list=full`."
           required:
             - source
             - document
@@ -13487,6 +13490,9 @@ components:
             - cancelledAt
             - reason
           description: Null while it stands (and where a document is only issued, never read back).
+        notForInvoice:
+          type: boolean
+          description: "MUT-2568 (since 1.600.0-mut2568): marked not for invoice, so it is not under To issue. Making its invoice clears it. Present where the document is read."
       required:
         - pricesShown
         - status
@@ -24619,6 +24625,14 @@ components:
           type: string
           nullable: true
           maxLength: 300
+    SetNotForInvoiceRequest:
+      type: object
+      properties:
+        value:
+          type: boolean
+      required:
+        - value
+      additionalProperties: false
     LetterheadPreviewRequest:
       type: object
       properties:
@@ -26140,14 +26154,6 @@ components:
         - id
         - notForInvoice
         - version
-    SetNotForInvoiceRequest:
-      type: object
-      properties:
-        value:
-          type: boolean
-      required:
-        - value
-      additionalProperties: false
     RepeatSchedule:
       type: object
       properties:
@@ -76918,6 +76924,71 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/{documentId}/not-for-invoice:
+    put:
+      tags:
+        - Issuing
+      summary: Mark a delivery note not for invoice, or bring it back (MUT-2568)
+      description: "MUT-2568 (ADR-770, since 1.600.0-mut2568): a delivery note that was invoiced another way leaves To issue (`value` true) and can be brought back (false). The note itself never changes and no money figure moves; the mark is kept beside it, and making its invoice clears it. Owner or bookkeeper. Setting the value it already has answers 200 unchanged. 409 DELIVERY_NOTE_CANCELLED or DELIVERY_NOTE_INVOICED; 404 for a document that is not a delivery note of this profile."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetNotForInvoiceRequest"
+      responses:
+        "200":
+          description: The note
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedDocument"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/issued-documents/preview/pdf:
     post:
       tags:
@@ -110018,7 +110089,7 @@ paths:
       tags:
         - Search
       summary: Search everything on this profile (MUT-2546)
-      description: "Customers, suppliers, quotes, issued documents, expenses, bills, cheques and projects, by name, number, amount or phone; at most 5 of each, and only the groups with a match. Only what the person's role would list: a submitter their own expenses; an accountant never a quote not sent yet, nor an expense without a receipt. Changes nothing; a read-only profile answers. `Cache-Control: no-store`. Since 1.597.0-mut2546."
+      description: "Customers, suppliers, quotes, issued documents, expenses, bills, cheques and projects, by name, number, amount or phone; at most 5 of each, and only the groups with a match. Only what the person's role would list: a submitter their own expenses; an accountant never a quote not sent yet, nor an expense without a receipt. Changes nothing; a read-only profile answers. `Cache-Control: no-store`. Since 1.601.0-mut2546."
       security:
         - session: []
         - deviceSession: []
@@ -110064,7 +110135,7 @@ paths:
       tags:
         - Search
       summary: Search every business of yours (MUT-2546)
-      description: POST /v1/search over every business you are a member of, each by your role there; the list is your memberships', never the request's. Personal and locked profiles, and client books, are left out. Each match names its `profileName`. Since 1.597.0-mut2546.
+      description: POST /v1/search over every business you are a member of, each by your role there; the list is your memberships', never the request's. Personal and locked profiles, and client books, are left out. Each match names its `profileName`. Since 1.601.0-mut2546.
       security:
         - session: []
         - deviceSession: []
@@ -110104,7 +110175,7 @@ paths:
       tags:
         - Search
       summary: Search your clients and their issued documents (MUT-2546)
-      description: "For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), by name, and their issued documents as GET /v1/clients/documents finds them. Empty for a person with no client books. 404 while accountant access is off. Since 1.597.0-mut2546."
+      description: "For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), by name, and their issued documents as GET /v1/clients/documents finds them. Empty for a person with no client books. 404 while accountant access is off. Since 1.601.0-mut2546."
       security:
         - session: []
         - deviceSession: []

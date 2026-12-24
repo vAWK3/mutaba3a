@@ -102,7 +102,8 @@ const ItemSchema = z
       document: IssuedDocumentListItemSchema,
       creditNotes: z.array(CreditNoteRefSchema).optional().openapi({ description: `The credit notes on it, oldest first; absent when none. Only with \`list=full\`. ${FULL_SINCE}` }),
       writtenOff: WrittenOffSchema.optional(),
-      toInvoice: z.boolean().optional().openapi({ description: `On a delivery note with \`list=full\`: no live invoice bills it. ${FULL_SINCE}` }),
+      toInvoice: z.boolean().optional().openapi({ description: `On a delivery note with \`list=full\`: no live invoice bills it (and, since 1.600.0-mut2568, it is not marked not for invoice). ${FULL_SINCE}` }),
+      notForInvoice: z.boolean().optional().openapi({ description: 'MUT-2568 (since 1.600.0-mut2568): true on a delivery note marked not for invoice, with `list=full`.' }),
     }),
     EntrySchema,
   ])
@@ -247,9 +248,10 @@ async function documentExtras(store: LedgerStore, organization: Organization, do
   const notes = new Set(documents.filter((d) => d.docType === 'DELIVERY_NOTE').map((d) => d.id));
   const noteInvoices = linked.filter((d) => d.originalId !== null && notes.has(d.originalId));
   const ids = noteInvoices.map((d) => d.id);
-  const [credits, cancelled] = await Promise.all([
+  const [credits, cancelled, marked] = await Promise.all([
     ids.length ? store.issuing.linkedDocuments(organization.id, { receivableIds: [], paymentIds: [], documentIds: ids }) : [],
     store.issuing.cancellationsOf(organization.id, [...ids, ...notes]),
+    store.issuing.noteMarksOf(organization.id, [...notes]),
   ]);
   const creditsOn = (rows: typeof linked, id: string) => rows.filter((d) => d.docType === 'CREDIT_NOTE' && d.originalId === id);
   return new Map(
@@ -266,7 +268,8 @@ async function documentExtras(store: LedgerStore, organization: Organization, do
         {
           ...(creditNotes.length > 0 ? { creditNotes } : {}),
           ...(owed ? { writtenOff: serializeWrittenOff(owed) } : {}),
-          ...(notes.has(d.id) ? { toInvoice: !cancelled.has(d.id) && !invoiced } : {}),
+          ...(notes.has(d.id) ? { toInvoice: !cancelled.has(d.id) && !invoiced && !marked.has(d.id) } : {}),
+          ...(marked.has(d.id) ? { notForInvoice: true } : {}),
         },
       ] as const;
     }),

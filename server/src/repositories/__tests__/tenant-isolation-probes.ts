@@ -385,6 +385,8 @@ read('issuing.dueInputs', ({ s, org }) => s.issuing.dueInputs(org));
 read('issuing.incomeContext', ({ s, org, w }) => s.issuing.incomeContext(org, [w.allocated.id]));
 write('issuing.setNotForInvoice', ({ s, org, w }) => s.issuing.setNotForInvoice(org, [{ kind: 'receivable', id: w.owed.id }], true, at(20)), undefined, (w) => [w.owed.id]);
 write('issuing.cancelPaymentRequest', ({ s, org, user, w }) => s.issuing.cancelPaymentRequest(org, w.paymentRequest.id, { reason: null, requestKey: 'k', userId: user }, at(20)));
+read('issuing.noteMarksOf', ({ s, org, w }) => s.issuing.noteMarksOf(org, [w.note.id]));
+write('issuing.setNoteNotForInvoice', ({ s, org, user, w }) => s.issuing.setNoteNotForInvoice(org, w.note.id, false, user, at(20)));
 read('issuing.paymentRequestFacts', ({ s, org, w }) => s.issuing.paymentRequestFacts(org, [w.paymentRequest.id]));
 read('issuing.quoteRows', ({ s, org, w }) => s.issuing.quoteRows(org, [w.quote.id]));
 read('issuing.quoteRoundsOf', ({ s, org, w }) => s.issuing.quoteRoundsOf(org, [w.quote.id]));

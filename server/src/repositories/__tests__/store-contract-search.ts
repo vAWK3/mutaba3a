@@ -157,7 +157,7 @@ export function describeLedgerStoreSearchContract(name: string, makeStore: () =>
       const mine = await b.expense('Diesel', { vendorId: paz.id, vendor: 'PAZ LTD', amountMinor: 12_345n, occurredOn: '2026-12-02' });
       await b.expense('Diesel for the van', { occurredOn: '2026-12-03', createdByUserId: other.user });
       const gone = await b.expense('Diesel deleted');
-      await store.expenses.softDelete(b.org, gone.id, b.at());
+      await store.expenses.softDelete(b.org, gone.id, b.at(), 'unlink');
       expect(await found(store, 'expenses', b.org, 'diesel')).toEqual(['Diesel for the van', 'Paz | Diesel']);
       for (const q of ['paz', '123.45']) expect(await found(store, 'expenses', b.org, q)).toEqual(['Paz | Diesel']);
       expect(await found(store, 'expenses', [{ organizationId: b.org, createdByUserId: b.user }], 'diesel')).toEqual(['Paz | Diesel']);

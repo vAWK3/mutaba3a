@@ -30745,6 +30745,105 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/issued-documents/{documentId}/not-for-invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mark a delivery note not for invoice, or bring it back (MUT-2568)
+         * @description MUT-2568 (ADR-770, since 1.600.0-mut2568): a delivery note that was invoiced another way leaves To issue (`value` true) and can be brought back (false). The note itself never changes and no money figure moves; the mark is kept beside it, and making its invoice clears it. Owner or bookkeeper. Setting the value it already has answers 200 unchanged. 409 DELIVERY_NOTE_CANCELLED or DELIVERY_NOTE_INVOICED; 404 for a document that is not a delivery note of this profile.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetNotForInvoiceRequest"];
+                };
+            };
+            responses: {
+                /** @description The note */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IssuedDocument"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/issued-documents/preview/pdf": {
         parameters: {
             query?: never;
@@ -80092,7 +80191,7 @@ export interface paths {
         put?: never;
         /**
          * Search everything on this profile (MUT-2546)
-         * @description Customers, suppliers, quotes, issued documents, expenses, bills, cheques and projects, by name, number, amount or phone; at most 5 of each, and only the groups with a match. Only what the person's role would list: a submitter their own expenses; an accountant never a quote not sent yet, nor an expense without a receipt. Changes nothing; a read-only profile answers. `Cache-Control: no-store`. Since 1.597.0-mut2546.
+         * @description Customers, suppliers, quotes, issued documents, expenses, bills, cheques and projects, by name, number, amount or phone; at most 5 of each, and only the groups with a match. Only what the person's role would list: a submitter their own expenses; an accountant never a quote not sent yet, nor an expense without a receipt. Changes nothing; a read-only profile answers. `Cache-Control: no-store`. Since 1.601.0-mut2546.
          */
         post: {
             parameters: {
@@ -80171,7 +80270,7 @@ export interface paths {
         put?: never;
         /**
          * Search every business of yours (MUT-2546)
-         * @description POST /v1/search over every business you are a member of, each by your role there; the list is your memberships', never the request's. Personal and locked profiles, and client books, are left out. Each match names its `profileName`. Since 1.597.0-mut2546.
+         * @description POST /v1/search over every business you are a member of, each by your role there; the list is your memberships', never the request's. Personal and locked profiles, and client books, are left out. Each match names its `profileName`. Since 1.601.0-mut2546.
          */
         post: {
             parameters: {
@@ -80241,7 +80340,7 @@ export interface paths {
         put?: never;
         /**
          * Search your clients and their issued documents (MUT-2546)
-         * @description For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), by name, and their issued documents as GET /v1/clients/documents finds them. Empty for a person with no client books. 404 while accountant access is off. Since 1.597.0-mut2546.
+         * @description For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), by name, and their issued documents as GET /v1/clients/documents finds them. Empty for a person with no client books. 404 while accountant access is off. Since 1.601.0-mut2546.
          */
         post: {
             parameters: {
@@ -94103,8 +94202,10 @@ export interface components {
             /** @description The credit notes on it, oldest first; absent when none. Only with `list=full`. Since 1.594.0-mut2539. */
             creditNotes?: components["schemas"]["IncomeCreditNote"][];
             writtenOff?: components["schemas"]["IncomeWrittenOff"];
-            /** @description On a delivery note with `list=full`: no live invoice bills it. Since 1.594.0-mut2539. */
+            /** @description On a delivery note with `list=full`: no live invoice bills it (and, since 1.600.0-mut2568, it is not marked not for invoice). Since 1.594.0-mut2539. */
             toInvoice?: boolean;
+            /** @description MUT-2568 (since 1.600.0-mut2568): true on a delivery note marked not for invoice, with `list=full`. */
+            notForInvoice?: boolean;
         } | components["schemas"]["UndocumentedAmount"];
         /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
         IssuedDocumentListItem: components["schemas"]["IssuedDocument"] & {
@@ -94259,6 +94360,8 @@ export interface components {
                 cancelledAt: string;
                 reason: string | null;
             } | null;
+            /** @description MUT-2568 (since 1.600.0-mut2568): marked not for invoice, so it is not under To issue. Making its invoice clears it. Present where the document is read. */
+            notForInvoice?: boolean;
         } | null;
         /** @description MUT-2176 (epic MUT-2175, ADR-643): a paper from outside MTB3A linked to an issued document. It carries no money: never counted, never a VAT document, never a next step, never in `chain`. Since 1.470.0-mut2176. */
         IssuedPaper: {
@@ -98872,6 +98975,9 @@ export interface components {
         CancelPaymentRequest: {
             reason?: string | null;
         };
+        SetNotForInvoiceRequest: {
+            value: boolean;
+        };
         LetterheadPreviewRequest: {
             /** @enum {string} */
             style: "PROFESSIONAL" | "MODERN" | "MINIMAL";
@@ -99525,9 +99631,6 @@ export interface components {
             id: string;
             notForInvoice: boolean;
             version: number;
-        };
-        SetNotForInvoiceRequest: {
-            value: boolean;
         };
         /** @description MUT-2008 (ADR-657): a document repeated on a schedule; it only proposes. Since 1.477.0-mut2005. */
         RepeatSchedule: {

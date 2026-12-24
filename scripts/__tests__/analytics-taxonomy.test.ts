@@ -546,8 +546,12 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.271.0': 'e37737a114fb86ee4d9f7d502952652b54843c5329430af6357cc58b6ca0f1fa',
   // MUT-2545 (epic MUT-2445): Quotes and its rounds (quotes_viewed, quote_draft_saved, quote_round_sent; server quote_changes_asked; issued_document_action gains new_round and deliver_first), portal only. The phone's fixture must carry the same bytes.
   '2.273.0': 'a3be3129350ddb9021da46c0419b3072efd3a071776968bcc197c20a20743ae4',
+  // MUT-2510 (epic MUT-2509): the phone's new navigation, every event of the epic (nav_bar_opened and app_opened gain the places; add_menu_*, waiting_*, notification_opened and the flows'; waiting_opened reaches the phone). The phone's fixture must carry the same bytes. Numbered 2.276.0: 2.274.0 is MUT-2546's and 2.275.0 is kept free.
+  '2.276.0': '58129fe292c5353cac80b8288dedd6c4a41e35336096cf1c6f8c875055adf28a',
+  // MUT-2568: delivery_note_mark_changed (portal). 2.277.0 is another ticket's.
+  '2.278.0': '107a191fb6f7b5a23832eee60ac87b69c1701d97706394fe1611925d8b64bb38',
   // MUT-2546 (epic MUT-2445): the search over every page (portal_search_opened, _answered, _result_opened), portal only. The phone's fixture must carry the same bytes.
-  '2.274.0': '73fb5680f18d1ef58b2a6a6e96f2eb546db13d3ee58412ddc77b7e766c65a091',
+  '2.279.0': '466ede54f8a61f03ebb72e8cadd47bb6d0cfafb2230e9862e0c41a11ebd77a34',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -760,14 +764,17 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-2540, MUT-2541 (contract 2.266.0): the portal's sidebar and + menu.
       nav_place_opened: ['portal'],
       create_menu_opened: ['portal'],
-      // MUT-2546 (contract 2.274.0): the search over every page.
+      // MUT-2546 (contract 2.279.0): the search over every page.
       portal_search_opened: ['portal'],
       portal_search_answered: ['portal'],
       portal_search_result_opened: ['portal'],
       // MUT-2542 (contract 2.268.0): Waiting for you.
-      waiting_opened: ['portal'],
+      // MUT-2510 (contract 2.276.0): the phone sends it too.
+      waiting_opened: ['portal', 'ios', 'android'],
       waiting_item_opened: ['portal'],
       waiting_next_taken: ['portal'],
+      // MUT-2510 (epic MUT-2509, contract 2.276.0): the phone's new navigation.
+      ...Object.fromEntries(['add_menu_opened', 'add_menu_item_opened', 'waiting_filter_changed', 'waiting_item_finished', 'notification_opened', 'income_tab_opened', 'business_row_opened', 'books_year_opened', 'month_handed_over', 'people_opened', 'person_add_opened', 'own_withdrawal_recorded', 'own_withdrawal_changed', 'invoice_run_finished', 'expense_sent_for_approval', 'invitation_accepted_on_phone'].map((e) => [e, ['ios', 'android']])),
       // MUT-2543 (contract 2.269.0): the accountant's round.
       client_period_reviewed: ['portal'],
       client_book_panel_opened: ['portal'],
@@ -1143,6 +1150,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       receipts_selected_downloaded: ['portal'],
       receipts_zip_refused: ['portal'],
       receivable_write_off_undone: ['portal', 'ios', 'android'],
+      delivery_note_mark_changed: ['portal'],
       receivable_written_off: ['portal', 'ios', 'android'],
       reminder_opened: ['ios', 'android'],
       reminder_settings_changed: ['portal', 'ios', 'android'],
@@ -1325,7 +1333,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(shape('share_link_created')).toEqual({ period: periods, expires_in_days: 'integer' });
     expect(shape('share_link_revoked')).toEqual({});
     expect(shape('share_link_opened')).toEqual({ period: periods });
-    expect(shape('period_downloaded')).toEqual({ place: ['owner', 'client_books', 'link_page'], file: ['report', 'receipts', 'vat_detailed', 'documents'], months: 'integer' });
+    expect(shape('period_downloaded')).toEqual({ place: ['owner', 'client_books', 'link_page', 'books'], file: ['report', 'receipts', 'vat_detailed', 'documents'], months: 'integer' });
   });
 
   it('MUT-565: the Accountant plan offer, and the plan on billing_checkout_started; never an amount', () => {
@@ -1390,7 +1398,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(props('current_profile_switched')).toEqual(['profile_kind', 'source', 'visible_profiles']);
     expect(props('profile_tag_tapped')).toEqual(['page', 'profile_kind']);
     expect(props('intake_profile_picked')).toEqual(['differs_from_current', 'flow', 'profile_kind']);
-    expect(contract.events?.current_profile_switched?.properties?.source?.values).toEqual(['account', 'push', 'link', 'fallback']);
+    expect(contract.events?.current_profile_switched?.properties?.source?.values).toEqual(['account', 'push', 'link', 'fallback', 'switcher']);
     expect(contract.events?.intake_profile_picked?.properties?.flow?.values).toEqual(['capture', 'record_sheet', 'share', 'invoice', 'move']);
     expect(contract.events?.page_profile_switched?.description).toContain('Retired with ONE_PROFILE on');
   });
@@ -1469,6 +1477,10 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
       has_order_ref: 'boolean',
       lines_from_saved: ['none', 'one', 'two_to_three', 'four_plus'],
       from_repeat: 'boolean',
+      // MUT-2510 (2.276.0): issue and send (MUT-2522).
+      sent_with_issue: 'boolean',
+      same_as_last: 'boolean',
+      from_chip: 'boolean',
     });
     expect(shape('document_types_setting_changed')).toEqual({ doc_type: ['delivery_note'], on: 'boolean', was_source: ['inferred', 'person'] });
     expect(shape('document_issue_refused').code).toContain('document_type_off');
@@ -1483,7 +1495,7 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
     expect(shape('document_currency_locked_shown')).toEqual({ source: ['income', 'owed', 'original', 'quote'], doc_type: ['tax_invoice', 'tax_invoice_receipt', 'receipt', 'credit_note', 'payment_request', 'quote'] });
     expect(shape('document_issue_refused').code).toContain('allocation_number_required');
     expect((shape('document_issue_refused').code as string[]).at(-1)).toBe('other');
-    expect(shape('receipt_filed')).toEqual({ to: ['review', 'expense'] });
+    expect(shape('receipt_filed')).toEqual({ to: ['review', 'expense'], went_to: ['you', 'business', 'unsorted'], target_changed: 'boolean' });
     expect(contract.events?.uniform_file_downloaded?.emitters).toEqual(['portal']);
     expect(shape('uniform_file_downloaded')).toEqual({});
   });

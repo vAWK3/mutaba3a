@@ -25,12 +25,15 @@ export async function documentsWithState(store: LedgerStore, c: Context<AppEnv>,
   const acceptances = quoteIds.length > 0 ? await store.quoteLinks.acceptancesOf(organization.id, quoteIds) : null;
   // MUT-2545 (ADR-764): each quote's place in its negotiation, for the whole page at once.
   const chains = await store.issuing.quoteRoundsOf(organization.id, docs.filter((d) => d.docType === 'QUOTE').map((d) => d.id));
+  // MUT-2568: which of the page's delivery notes are marked not for invoice (no read without one).
+  const noteIds = docs.filter((d) => d.docType === 'DELIVERY_NOTE').map((d) => d.id);
+  const marked = noteIds.length > 0 ? await store.issuing.noteMarksOf(organization.id, noteIds) : null;
   return derived.map(({ document, request, quote, fromQuote, cancellation, state, delivery, sendCount }) => {
     const base = serializeIssuedDocumentWithState(document, request, state, hideRecipients ? { ...delivery, to: null } : delivery, sendCount, quote, fromQuote, cancellation);
     const accepted = acceptances?.get(document.id);
     const chain = chains.get(document.id);
     const quoteRound = chain ? positionOf(document.id, chain) : null;
-    const read = { ...base, ...(acceptances && document.docType === 'QUOTE' ? { acceptance: accepted ? serializeAcceptance(accepted) : null } : {}), ...(quoteRound ? { quoteRound } : {}) };
+    const read = { ...base, ...(acceptances && document.docType === 'QUOTE' ? { acceptance: accepted ? serializeAcceptance(accepted) : null } : {}), ...(quoteRound ? { quoteRound } : {}), ...(marked && base.deliveryNote ? { deliveryNote: { ...base.deliveryNote, notForInvoice: marked.has(document.id) } } : {}) };
     const own = flows?.get(document.id);
     if (!own) return read;
     const flowOf = serializeDocumentFlow(own);

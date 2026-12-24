@@ -14,6 +14,7 @@ How to read this file:
 - **Quotes (MUT-2545, ADR-764):** with `portal_nav` on, quotes and their rounds open from P/quotes.
 - **Search (MUT-2546, ADR-765):** with `portal_nav` on, Search everything is in the top bar of every page.
 - **Income and Expenses (MUT-2539, ADR-763):** with `portal_nav` on, a business's written-off amounts and another program's invoices are in P/owed, and the copies address opens from P/business. The actions are the ones listed below.
+- **The phone's two bars (MUT-2509, ADR-759):** with `phone_nav` on, the phone's way in changes and nothing a person can do is added or removed; its bars, + menu, Waiting for you and Business page replace the Capture bar and More. The rows below say "with `phone_nav` on" where the way in moves. Home totals stay on Home.
 - Decision: ADR-744 in `.claude/DECISIONS.md`.
 - Confluence copy (summary, every gap, the both-surface actions, open questions): https://barmajiyat.atlassian.net/wiki/spaces/MTB3A/pages/46792705 . Update it in the same change as this file.
 
@@ -44,19 +45,19 @@ How to read this file:
 | Support and messages | 12 | 1 | 0 | 0 | 0 | 0 | 0 | 13 |
 | Accountant desk | 14 | 16 | 1 | 0 | 3 | 1 | 0 | 35 |
 | Operator | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 1 |
-| **All** | **275** | **55** | **3** | **13** | **12** | **13** | **2** | **373** |
+| **All** | **275** | **56** | **3** | **13** | **14** | **13** | **2** | **376** |
 
 ## Home
 
 | Area | Action | Portal (route/drawer) | Phone (screen) | Status | Notes | Ticket |
 |---|---|---|---|---|---|---|
-| Home | Open Home to-do groups (review, approve, issue, overdue, bills due, VAT period, not closed, books check, no tax ID) | P/ Home | Home > Needs you | partial | phone lacks to-approve, not-closed and clients-without-tax-ID groups. Phone Needs you covers confirm, issue, undo, cheques, late, statements; no to-approve, not-closed or no-tax-ID groups Related: MUT-2085/2131 Done (Home Add lane/layout A); no ticket for the three missing groups | MUT-2362 |
+| Home | Open Home to-do groups (review, approve, issue, overdue, bills due, VAT period, not closed, books check, no tax ID) | P/ Home | Home > Needs you; with `phone_nav` on, the same cards open Waiting for you with the filter on (MUT-2515) | partial | phone lacks to-approve, not-closed and clients-without-tax-ID groups. Phone Needs you covers confirm, issue, undo, cheques, late, statements; no to-approve, not-closed or no-tax-ID groups Related: MUT-2085/2131 Done (Home Add lane/layout A); no ticket for the three missing groups | MUT-2362 |
 | Home | Switch Home view (Receipts & to-dos / In & out) | P/?view= (HomeViewSwitch, HomeInOut) | Home month section (month_section.dart) + needs_you_section; no switch, both on one page | both | Portal pages/home/HomeViewSwitch.tsx + HomeInOut.tsx (?view=in-out: received, owed now); phone screens/home/sections/month_section.dart shows the month's income/expenses on Home (reveal, GET /v1/summaries/activity) with the to-dos on the same page, so no switch but the same facts are reachable; depth differs (portal has the explicit switch) |  |
 | Home | Find any record or page of a business, or of all of them, from one search (portal_nav) | top bar, `/` | none | gap: phone | No ticket yet (MUT-2546's report) | |
 | Home | Show Home totals behind a privacy reveal | Home reveal (ADR-641) | none | both | Re-audited 2026-12-22: lib/presentation/providers/month_figures_providers.dart, event home_figures_revealed (emitters portal, ios, android, contract 2.190.0); Jira MUT-2166 is Done. | MUT-2166 Done, MUT-2146 Done |
 | Home | Ask for the missing business type on Home | Home card (ADR-474) | none | both | Re-audited 2026-12-22: Phone has moment presenter ask.business_type in lib/presentation/moments/moment_host.dart (BusinessTypePresenter, showBusinessTypePromptSheet in screens/settings/business_type_prompt_sheet.dart) and analytics event ask_business_type in analytics_contract.dart; matrix note "portal only" is wrong. | MUT-1437 (Done, phone), MUT-1409 (Done, portal) |
 | Home | Drop or pick a receipt on Home | Home drop zone | Quick actions > Add receipt | both |  | |
-| Home | Add a quick entry (income, expense, receipt, cheque, invoice, statement) | Add menu (with `portal_nav` on, + over any page, `?create=`: also bill, currency exchange, quote, delivery note, customer, employee, project, event; MUT-2541) | More sheet and section Add | both |  | |
+| Home | Add a quick entry (income, expense, receipt, cheque, invoice, statement) | Add menu (with `portal_nav` on, + over any page, `?create=`: also bill, currency exchange, quote, delivery note, customer, employee, project, event; MUT-2541) | More sheet and section Add; with `phone_nav` on, the + on the bar (MUT-2512) | both |  | |
 | Home | Accept an accountant's request to share a profile | ?request= AcceptRequestDrawer | Request card / sheet on Home | both |  | |
 | Home | Decline an accountant's request | AcceptRequestDrawer | Request card / sheet | both |  | |
 | Home | Answer the daily check-in offer | CheckinOfferCard (Home To-do) | Check-in moment sheet (moment_host, daily_checkin_sheet) | both | Portal pages/home/CheckinOfferCard.tsx answers via useAnswerCheckinPrompt (POST /v1/me/prompts/dailyCheckin/answer); phone presentation/moments/moment_host.dart ask.daily_checkin + reminders/daily_checkin_sheet.dart answer through domain/services/moments/prompt_answers.dart. |  |
@@ -65,7 +66,7 @@ How to read this file:
 | Home | Remind the owner of missing tax details | MissingTaxDetailsCard (NoTaxIdGroup), API tax-identity/remind | issue_tax_details_card.dart remind button | both | portal MissingTaxDetailsCard.tsx (reminderHolds, API tax-identity/remind); phone screens/invoicing/issue_tax_details_card.dart:104 calls tax_identity_repository remind() |  |
 | Home | Review late-to-pay clients | LateToPayCard | Late to pay card | both |  | |
 | Home | Answer a feature prompt or empty-state guide | FeaturePromptBanner | feature_prompt_repository | both |  | |
-| Home | Open notifications and act on one | Shell bell | Notifications screen | both |  | |
+| Home | Open notifications and act on one | Shell bell | Notifications screen; with `phone_nav` on, the bell on every main page opens Waiting for you, News (MUT-2515) | both |  | |
 | Home | Dismiss a security alert | SecurityAlertNotice | security_alert_repository | both |  | |
 | Home | See streak and milestones | none (celebration.milestone id only; no streak/milestone UI) | Streak badge (streak_badge.dart), milestone celebration (celebration_moment.dart) | gap: portal | Phone has capture/home/streak_badge.dart, streak_repository.dart (GET /v1/expenses/streak), income_milestones.dart, celebration_moment.dart; portal only lists the id 'celebration.milestone' in moments/portalMoments.ts and has no streak or income-milestone UI (api/schema.d.ts has the streak endpoint, no hook/screen calls it; PilotMilestones.tsx is pilot-only) Decided 2026-12-22: portal ticket (milestone celebration and streak badge via the moments system). Related: MUT-339 Done (streaks, phone), MUT-340 Done (income milestones), MUT-1193 Done (streak reminder switch), MUT-933 Backlog (firm streak scoping); no ... | MUT-2367 |
 | Home | Mark a cheque cleared from Home | To clear | Home card | both |  | |
@@ -120,7 +121,7 @@ How to read this file:
 
 | Area | Action | Portal (route/drawer) | Phone (screen) | Status | Notes | Ticket |
 |---|---|---|---|---|---|---|
-| Customers | List and search clients | P/clients | Customers pane | both |  | |
+| Customers | List and search clients | P/clients | Customers pane; with `phone_nav` on, Income > Customers (MUT-2517) | both |  | |
 | Customers | Add a client | ?newClient | Client form | both |  | |
 | Customers | List customers who owe money or are late (portal_nav) | P/clients ?state= | none | gap: phone | No ticket yet (MUT-2546's report); not checked on the phone | |
 | Customers | List suppliers with what is to pay and spent this year (portal_nav) | P/suppliers | Expenses > Suppliers | partial | phone list shows expense counts only | MUT-2551 |
@@ -137,8 +138,8 @@ How to read this file:
 | Customers | Set a client's documents preference | Client page > Business details > DocumentsPreferenceField; DocumentsPreferenceAsk | Client Details tab (picker) and documents_preference_sheet | both | Portal components/DocumentsPreferenceField.tsx (in ClientBusinessDetails, updateCustomer) plus DocumentsPreferenceAsk.tsx; phone screens/customer/customer_details_tab.dart picker sheet and invoicing/documents_preference_sheet.dart. |  |
 | Customers | Make and download a client statement (PDF, sheet) | StatementDrawer | Send statement sheet | both |  | |
 | Customers | Create, turn off or restore a live statement link | StatementLinkSection | Statement link section | both |  | |
-| Customers | Export customers or suppliers to file | ExportListButton, P/profiles export | Your data > Export | both |  | |
-| Customers | Import contacts from file | P/profiles import | Your data > Import | both |  | |
+| Customers | Export customers or suppliers to file | ExportListButton, P/profiles export | Your data > Export; with `phone_nav` on, Business > Import and export (MUT-2518) | both |  | |
+| Customers | Import contacts from file | P/profiles import | Your data > Import; with `phone_nav` on, Income > Customers, or Business > Import and export (MUT-2517, 2518) | both |  | |
 | Customers | Open a supplier's page | P/vendors/$id | none (supplier list in filter only) | gap: phone | Phone notes list it as missing Related: MUT-2251 Done (portal vendor home), MUT-867 Backlog (vendors page rename/merge/delete, labels phone+portal) | MUT-2280 (existing) |
 | Customers | Browse suppliers | Expenses supplier filter | Suppliers list | both |  | |
 | Customers | Delete or merge customers and suppliers | none found | none | not built | Decided 2026-12-22 (Basel): build merge, delete only when a contact has no records; plan for both surfaces from the start (ADR-744 point 4). Feature ticket, not a parity gap. | MUT-2370 |
@@ -278,6 +279,7 @@ How to read this file:
 | Documents and issuing | Save, open and delete an unsent quote (portal_nav) | IssueDocumentDrawer | none | gap: phone |  | MUT-2545 |
 | Documents and issuing | Make a delivery note | DeliveryNoteBlock | Issue wizard (delivery note) | both |  | |
 | Documents and issuing | Make the invoice of one delivery note, from the notes not invoiced yet (portal_nav) | P/owed, To issue | none | gap: phone | No ticket yet (MUT-2539's report) | |
+| Documents and issuing | Mark a delivery note not for invoice, or bring it back (portal_nav; MUT-2568) | P/owed, To issue; the note's page | none | gap: phone | No ticket yet (MUT-2568's report) | |
 | Documents and issuing | Set the monthly delivery-note line | DeliveryNoteMonthLine (client page; row's DeliveryNoteBlock is the document page status/quantities/cancel) | issue_note_cards.dart (deliveryNoteMonthProvider) | both | Not a setting: it is a read-only line "This month: N notes · quantities" on the client page; portal pages/views/issued/DeliveryNoteMonthLine.tsx and phone providers/invoicing_providers.dart deliveryNoteMonthProvider shown in screens/invoicing/issue_note_cards.dart:653; both derive it from the month's delivery notes (action name in the matrix is a misnomer, rename to View the monthly delivery-note line) |  |
 | Documents and issuing | Set a document to repeat | RepeatBlock | Repeat sheet | both |  | |
 | Documents and issuing | Save lines for next time | SaveForNextSheet | After-issue sheet | both |  | |
@@ -326,7 +328,7 @@ Planned, ADR-750. The phone comes first; the portal's tickets are filed.
 
 | Area | Action | Portal (route/drawer) | Phone (screen) | Status | Notes | Ticket |
 |---|---|---|---|---|---|---|
-| Reports and VAT | View period reports for a profile | P/reports | Reports | both |  | |
+| Reports and VAT | View period reports for a profile | P/reports | Reports; with `phone_nav` on, Business > Reports (MUT-2518) | both |  | |
 | Reports and VAT | Choose period, currency and scope | ReportControls | Reports period control | both |  | |
 | Reports and VAT | View the withholding summary | WithholdingCard | Reports | both |  | |
 | Reports and VAT | View the Glance across profiles | /p/$profileId/reports with All profiles switch (ReportsPage) | reports_screen.dart (cross-profile Glance by default) | both | Phone screens/reports/reports_screen.dart is the Glance across the person's profiles (GET /v1/summaries/verdict via verdict_repository.dart, domain/services/glance.dart, outsideProfiles); portal ReportsPage at /p/$id/reports with the All profiles switch (router.tsx:350, MUT-175) |  |
@@ -346,7 +348,7 @@ Planned, ADR-750. The phone comes first; the portal's tickets are filed.
 | Area | Action | Portal (route/drawer) | Phone (screen) | Status | Notes | Ticket |
 |---|---|---|---|---|---|---|
 | Profile settings | Create a profile (type) and preview a type change | ProfileCreateDrawer, ProfileEditForm | Profile new, Profile details | both |  | |
-| Profile settings | Switch the current profile | ProfileChip (with `portal_nav` on, the name in the top bar only switches; MUT-2540) | Profile chip | both |  | |
+| Profile settings | Switch the current profile | ProfileChip (with `portal_nav` on, the name in the top bar only switches; MUT-2540) | Profile chip; with `phone_nav` on, the name in the top bar (MUT-2513) | both |  | |
 | Profile settings | Manage and hide profiles (hide Personal) | ?manageProfiles | Hide Personal switch | both |  | |
 | Profile settings | Set the default profile | Logging starts in (LoggingStartsInRows, WhereLoggingStartsDialog) | Account > Ways (setDefaultProfile) | both | Portal components/LoggingStartsInRows.tsx calls api.updateProfilePreferences({defaultProfileId}); phone providers/profile_preference_providers.dart setDefaultProfile (Account > Ways). |  |
 | Profile settings | Edit profile details (name, logo, currency, type) | P/profiles/$id | Profile > Details | both |  | |
@@ -489,7 +491,7 @@ Planned, ADR-750. The phone comes first; the portal's tickets are filed.
 | Support and messages | Accept a support call offer | CallOffer | none | gap: phone | portal support/CallOffer.tsx (pick a time, confirm number); phone conversations screens contain no call offer/booking Related: MUT-1245 Done (portal, server, support) | MUT-2357 |
 | Support and messages | Open a guide | ?guide | Help guides | both |  | |
 | Support and messages | Open feature help | ?help | Help | both |  | |
-| Support and messages | Browse accountant conversations | ?talks | Messages screen | both |  | |
+| Support and messages | Browse accountant conversations | ?talks | Messages screen; with `phone_nav` on, Waiting for you > Messages (MUT-2515) | both |  | |
 | Support and messages | Open and reply in a conversation | ?talk | Conversation thread | both |  | |
 | Support and messages | Attach a file or document to a message | AttachMenu | Attach sheet | both |  | |
 | Support and messages | Answer the accountant's question on a record (line, file, add as receipt, I don't have it) | inquiries/RecordQuestionSection (expense, Received and document pages; ?inquiry) | record_question_section on the expense, Received and issued document; a push, Home, the bell and Messages open it (photo or file) | both | Portal MUT-2439, phone MUT-1565, dark behind DOCUMENT_INQUIRIES | |

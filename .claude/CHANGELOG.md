@@ -2,11 +2,30 @@
 - Why: each list searched only itself, so finding a cheque or a supplier meant knowing which page it was on.
 - Added: Search everything in the top bar and on `/`: customers, suppliers, quotes, documents, expenses, bills, cheques, projects and pages, by name, number, amount or phone, in Arabic, Hebrew and Latin letters and digits. The open business, or All my businesses with each row naming its own. On the accountant's desk, clients and their documents.
 - A record opens over the page (`?found=<kind>:<id>`); a customer, a supplier and a project open their page. Back, Escape and Close return to where the person was.
-- API 1.597.0-mut2546, additive: `POST /v1/search`, `POST /v1/me/search`, `POST /v1/clients/search`. What is typed goes in the body: never in an address, a log or an event. 120 searches a minute per person. No migration and no index.
+- API 1.601.0-mut2546, additive: `POST /v1/search`, `POST /v1/me/search`, `POST /v1/clients/search`. What is typed goes in the body: never in an address, a log or an event. 120 searches a minute per person. No migration and no index.
 - Customers: All, Owe money, Late with their counts, and search by phone and any spelling, in the address. Cheques' own search takes any spelling and digits.
 - Also with the switch off: the accountant's desk search over documents (`GET /v1/clients/documents`) compares text faster; the same matches.
-- Analytics contract 2.274.0: `portal_search_opened`, `portal_search_answered`, `portal_search_result_opened`. The phone's fixture needs the same bytes.
+- Analytics contract 2.279.0: `portal_search_opened`, `portal_search_answered`, `portal_search_result_opened`. The phone's fixture needs the same bytes.
 - QA `portal.search.*` written, not run.
+
+## 2026-12-24 - Phone navigation: the `phone_nav` flag, the epic's analytics contract and words (MUT-2510, epic MUT-2509, ADR-759), off
+- Added: `PHONE_NAV` / terraform `phone_nav` (default false) puts `phone_nav` in `/v1/me` features; never in a delegated Me. No route, no migration, no API version change.
+- Analytics contract 2.276.0: every event of the epic. `waiting_opened` reaches the phone (with `opened_from`); 16 new phone events; nothing removed. The phone's fixture needs the same bytes.
+- Glossary: draft rows for the bars, + menu and Business page; Needs you becomes Waiting for you (draft); مناسبة approved. Surface parity: the phone's way in with the flag on.
+- Files: server config, app, routes/me, terraform, `docs/analytics/events.json`, `docs/i18n/glossary.{md,json}`, `docs/surface-parity.md`, `docs/operations/before-release.md`.
+
+## 2026-12-24 - Portal: someone who only submits expenses to an office lands on its Expenses (MUT-2569), behind `portal_nav`, off
+- Why: they landed on their Personal profile, not where their work is.
+- `/` opens the office's Expenses for a person whose only work is submitting there (no business of their own or anyone else's). Personal while the office is locked or has removed them. A link they opened, and a default profile they chose, still win.
+- No API or data change. QA `portal.client-books.office-submitter-no-desk` updated, not run.
+
+## 2026-12-24 - Portal: a delivery note invoiced another way can be taken off To issue (MUT-2568, ADR-770), behind `portal_nav`, off
+- Why: a note invoiced by hand, or before MUT-2539, stayed under Income's To issue for good.
+- Added: Not for invoice on the To issue row, with Undo; on the note's page Not for invoice, Back to invoice and Make invoice. The words are MUT-660's; no new strings.
+- API 1.600.0-mut2568, additive: `PUT /v1/issued-documents/{id}/not-for-invoice`; `deliveryNote.notForInvoice` on a read; `notForInvoice` on an income row. The note never changes and no money figure moves.
+- Migration `20261224200000_mut2568_delivery_note_marks`, additive: one table. Making the invoice clears the mark, under the note's lock.
+- Audit: `issued_document.marked_not_for_invoice`, `issued_document.unmarked_not_for_invoice`. Analytics 2.278.0: `delivery_note_mark_changed`.
+- QA `portal.income-documents.income-note-not-for-invoice` written, not run. Phone: no way yet (surface parity).
 
 ## 2026-12-24 - Portal: Quotes have their own page, with rounds until confirmed (MUT-2545, ADR-764), behind `portal_nav`, off
 - Why: a quote sat among Income's documents, and changing an offer meant a copy and a cancel, with nothing joining the two.

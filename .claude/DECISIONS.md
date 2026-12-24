@@ -543,11 +543,13 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-756 | The portal needs an account: no records in the browser, and a sign-out ends on the website (MUT-2544, MUT-2548; overrides ADR-097, ADR-100 and ADR-230), 2026-12-24 | Accepted. Basel, 2026-12-24: the portal does not work without an account; remove everything related to local mode; Sign out signs out completely and goes to th… | 2026-12-24 |
 | ADR-757 | The portal's navigation is a sidebar of places, + only creates, and Business holds the organization (MUT-2540, MUT-2541, epic MUT-2445; overrides ADR-195 and ADR-486, amends ADR-472 and ADR-499), 2026-12-24 | Accepted. Basel, 2026-12-24: the sidebar, its order and its words (`.claude/designs/portal-navigation/sidebar.html`, `words.tsv`). Built behind `portal_nav`, o… | 2026-12-24 |
 | ADR-758 | Everything that waits on a person is one page, Waiting for you, read from one registry (MUT-2542, epic MUT-2445; amends ADR-603 d3, applies ADR-630), 2026-12-24 | Accepted. Basel, 2026-12-24: Waiting for you is the one place for everything that waits, for a business and for its accountant; the portal need not lay it out … | 2026-12-24 |
+| ADR-759 | The phone has two bars that stay on every main page: business and You (MUT-2509, MUT-2510; overrides parts of ADR-487, ADR-532, ADR-601, ADR-726 and ADR-750), 2026-12-24 | Accepted (Basel, 2026-12-24, epic MUT-2509). The labels wait for Basel. Not built. Number re-checked at merge. | 2026-12-24 |
 | ADR-760 | A statement's money in is matched to recorded payments; a card's money in is a refund; the same money from two statements is asked about (MUT-2558, epic MUT-790; amends ADR-362's rules 6 and 9), 2026-12-24 | Accepted (technical, MUT-2558). The number is re-checked at merge. | 2026-12-24 |
 | ADR-761 | An accountant confirms a client's VAT in the client's book and moves on in one press; the desk's place is its address (MUT-2543, epic MUT-2445; applies ADR-343 and ADR-758), 2026-12-24 | Accepted. Basel, 2026-12-24: put the VAT period in the client's book; no friction for the accountant. The rest is technical (MUT-2543). Built behind `portal_na… | 2026-12-24 |
 | ADR-762 | A file nobody recognised waits in Unassigned, still To review, with a suggestion nobody applies but a person (MUT-2547, epic MUT-2445; applies ADR-503, ADR-525), 2026-12-24 | Accepted. Basel, 2026-12-24: files with no customer are in the page for review; what was reviewed and is still unknown has a separate page, to assign, move or … | 2026-12-24 |
 | ADR-763 | Income and Expenses are one list each, with states, filters and totals from the server; a delivery note becomes an invoice (MUT-2539, epic MUT-2445; amends ADR-730 and ADR-486, applies ADR-757), 2026-12-24 | Accepted. Basel, 2026-12-24, on the ticket: the states of Income, credit notes under the invoice they reduce, delivery notes under To issue, another program's … | 2026-12-24 |
 | ADR-764 | Quotes are a place of their own, negotiated in rounds until confirmed; never part of Income (MUT-2545, epic MUT-2445; overrides ADR-607 decisions 1 and 5, applies ADR-655, ADR-757), 2026-12-24 | Accepted. Basel, 2026-12-24, in MUT-2545. Built behind `portal_nav`, off by default. The number is re-checked at merge. | 2026-12-24 |
+| ADR-770 | A delivery note marked "not for invoice" is a row beside the note, cleared by its invoice (MUT-2568, epic MUT-2445; applies ADR-763), 2026-12-24 | Accepted. Basel, 2026-12-24. Built behind `portal_nav`, off by default. | 2026-12-24 |
 <!-- index:end -->
 
 ---
@@ -13317,8 +13319,50 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 2. **Three routes, one shape.** `/v1/search` (one profile), `/v1/me/search` (every business of the person, never named in the request; a locked one is left out) and `/v1/clients/search` (an accountant's clients with access now, and their documents).
 3. **POST, because an address is kept.** Proxies, browser history and error reports keep addresses. The words are in no log line (a test reads the log), no event and no address. The routes are listed as reads for a read-only accountant and a lapsed plan.
 4. **One definition of a match, two stores.** `search/global-search.ts` says what a term can mean; memory folds text, Postgres matches a pattern built from the folded term (`fold-sql.ts`), and a fuzz test compares the two. Folding every row in SQL took seconds on a large book.
-5. **No index, no `pg_trgm`.** Each kind reads its profile through the organization indexes that exist. Measured on 125,000 rows of each kind: see the build's report. Past about 200,000 rows in one profile, `pg_trgm` is the next step and needs a decision, since it is an extension.
+5. **No index, no `pg_trgm`.** Each kind reads its profile through the organization indexes that exist. Measured on a made-up book on a busy laptop: a whole search over one profile of 50,000 rows of each kind took 243 ms at the median and 417 ms at the 95th percentile; over six profiles with 125,000 of each, 560 ms and 1,370 ms. Past about 200,000 rows in one profile, `pg_trgm` is the next step and needs a decision, since it is an extension.
 6. **Bounded:** 80 characters, 5 rows a group (25 of one kind), 100 businesses, 120 searches a minute per person.
 7. **In the portal** an answer belongs to its own text, so a slow one never replaces a later one. A result takes the search's place in history. Records with a drawer open over the page; the others are pages, and Escape there goes back.
 
 **Consequences.** The lists' own `?q=` and `GET /v1/clients/documents?q=` still carry words in an address, as before. A search runs up to nine reads at once on the connection pool.
+
+## ADR-759: The phone has two bars that stay on every main page: business and You (MUT-2509, MUT-2510; overrides parts of ADR-487, ADR-532, ADR-601, ADR-726 and ADR-750), 2026-12-24
+
+**Status:** Accepted (Basel, 2026-12-24, epic MUT-2509). The labels wait for Basel. Not built. Number re-checked at merge.
+
+**Context.** The bar is on two pages, everything else is stacked over the first page, and what waits for the person is on five pages. Prototype: https://claude.ai/artifact/C2d6KyR1CQDDeB16NAe6xw. Brief: `.claude/designs/mut-2509/brief.md`.
+
+**Decision.**
+1. **Two bars.** Business and firm: Home, Income, +, Expenses, Business. You: Goals, Money, +, Events, Your year. A submitter: Home, +, Expenses. A place a person can't use is left out.
+2. **The bar stays** on every main page and on pages opened inside a place. Sheets, the camera, forms and Settings cover it. Each place keeps its page and scroll.
+3. **+ is a menu** of everything that starts something new. Holding it opens Record by hand.
+4. **Waiting for you** is the one page for what waits, with filters, behind a bell on every main page.
+5. **The name only switches business.** Settings has its own button on Home and You.
+6. **The app opens where the person left off:** the last business or You, on its first place. "Opens on" goes.
+7. **A place whose feature is off is left out** (technical): Goals follows `savings_goals`, Your year its own flag.
+8. **Routing (technical).** Each place has its own page stack. Old `/capture/...` locations stay valid and are mapped in one function, so links, widgets and call sites keep working.
+9. **Flag** `phone_nav` (`PHONE_NAV`, default false), used only with `one_profile` and `business_home`. On with the phone build that has the whole epic.
+10. **An accountant's clients are apart from their own books** (Basel, 2026-12-24: "B, clients apart"). Client books is its own row in the switcher, with the bar Home, +, Clients; the office's own money is a business like any other. Holding + there opens the client list, then the record sheet (Basel, 2026-12-24: "Choose client, record"). Until MUT-2527 is built, someone with client books keeps today's app.
+
+**Override log** (Basel, 2026-12-24, unless marked).
+- **ADR-532** (Messages in every bar; the keypad in the centre). *Why:* Messages is one of the things that wait. *What replaces it:* d1, d3, d4. Its accountant's bar goes with d10.
+- **ADR-601 d1, d2, d6** (More on the business bar; Messages and Customers in More; "Opens on"). *Why:* More held whatever had no place. *What replaces it:* d1, d4, d6; Customers go inside Income (MUT-2517). d5's order on Home and "no amounts" stand.
+- **ADR-601 d3** (a bell on Home). *What replaces it:* d4.
+- **ADR-487 point 6** (the feed on a swipe up from the bar). *Why:* Income and Expenses hold the same entries. *What replaces it:* nothing.
+- **ADR-726 d7** (switched on the Account page). *Why:* people switch several times a day and open settings rarely. *What replaces it:* d5. One current profile, its order and intake's own chooser stand.
+- **Decision 2 of epic MUT-2509** (a role only gets fewer places on the same bar), for accountants only. *Why:* a client's money and the accountant's own never share a bar, and an accountant with no business still gets a full one. *What replaces it:* d10: they get a place, Clients, that the business bar doesn't have.
+- **ADR-726 d6** (opening another profile's page switches to it), for notifications only. *Why:* a glance at a notice shouldn't change where the next entry goes. *What replaces it:* a notification opens on top, in its own business, named on the page; the current profile stays (technical, MUT-2514).
+- **ADR-531** (one push a day). *Pending Basel.* *Why:* a colleague is waiting for the answer. *What would replace it:* approval notices aren't counted in the daily limit; quiet hours and the person's switch still hold (MUT-2525).
+- **ADR-750** and the You brief: You's bar had More, and nothing on it moved by itself. *What replaces it:* d1, and a goal picture that is alive (MUT-2529).
+
+**Consequences.** Phone only; the portal's navigation is MUT-2538. Personal profiles stop opening on the keypad: one more tap to record by hand, watched through `app_opened.first_page` and `nav_bar_opened`. Turning the flag off brings the old app back until MUT-2516 removes it.
+
+## ADR-770: A delivery note marked "not for invoice" is a row beside the note, cleared by its invoice (MUT-2568, epic MUT-2445; applies ADR-763), 2026-12-24
+
+**Status:** Accepted. Basel, 2026-12-24. Built behind `portal_nav`, off by default.
+
+**Context.** A note invoiced by hand, or before MUT-2539, has no invoice naming it and stayed under To issue. An issued document never changes, so the mark can't be a column on it.
+
+**Decision.**
+1. **A table of its own**, `delivery_note_marks` (the note, who, when). Taking the mark off deletes the row; the audit log keeps both acts.
+2. **One lock.** Marking and making the invoice both lock the note's row. A mark is refused on a cancelled or invoiced note; issuing the invoice deletes it in the same transaction.
+3. **A marked note is not waiting.** It leaves To issue and All, as an invoiced one does, and is still listed by its type, saying Not for invoice. A later full credit of its invoice brings it back to To issue: the mark went with the invoice.

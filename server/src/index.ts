@@ -535,6 +535,8 @@ const app = createApp({
   savedItems: config.SAVED_ITEMS,
   budget: config.BUDGET,
   portalNav: config.PORTAL_NAV,
+  // MUT-2510 (epic MUT-2509, ADR-759): the phone's new navigation, dark unless PHONE_NAV.
+  phoneNav: config.PHONE_NAV,
   // MUT-2006 (epic MUT-2005): dark unless CUSTOMER_REMINDERS.
   customerReminders: config.CUSTOMER_REMINDERS,
   // MUT-2012: dark unless BUSINESS_PAPERS.
