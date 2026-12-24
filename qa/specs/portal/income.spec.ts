@@ -244,6 +244,12 @@ test('Add income, Owed, dated 30 days ahead saves with that date; a Received dat
     await expect(drawer).toHaveCount(0);
     expect(api.last('POST', /^\/v1\/income$/)?.body).toMatchObject({ kind: 'owed', amount: '750.00', currency: 'ILS', occurredOn: ahead, customerId: C1 });
   });
+
+  await step('The new row reads Not yet due and still takes Record payment', async () => {
+    const row = page.getByRole('row').filter({ hasText: 'Client 1' });
+    await expect(row.getByText('Not yet due')).toBeVisible();
+    await expect(row.getByRole('button', { name: /^Record payment/ })).toBeVisible();
+  });
 });
 
 test('Add income, Owed: what is missing is said at the field, a refusal or a dropped connection keeps the entry, and a retry never writes twice', { tag: '@portal.income.owed-errors' }, async ({ page, step }) => {

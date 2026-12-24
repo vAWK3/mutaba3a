@@ -21,6 +21,7 @@ import { windowEnd } from './expenses/groups.js';
 import { resolveGroupAndIcon } from './expenses/category-groups.js';
 import { presetNamesOf } from './expenses/presets.js';
 import { itemStatus, type ItemStatus } from './agreements/status.js';
+import { countsOn } from './summaries/compute.js';
 import type { RetainerTerms } from './retainers/terms.js';
 import type { MadeIn, StoredCaptureSource } from './schemas.js';
 import { DELEGATED_CAPTURE_SOURCE } from './auth/delegation.js';
@@ -407,8 +408,12 @@ export function serializeSupplement(s: SupplementRecord, currency: string) {
   };
 }
 
+/**
+ * MUT-409: an open Owed dated ahead with no money on it isn't owed yet, so it reads PENDING by the summaries' own rule
+ * (`countsOn`): the list and the totals agree. A closed one (written off) keeps its closed status.
+ */
 export function receivableStatus(r: ReceivableRecord, today: IsoDate): ItemStatus {
-  return itemStatus({ voided: false, posted: true, dueDate: r.dueDate, grossMinor: r.grossMinor, paidMinor: r.paidMinor, creditedMinor: r.creditedMinor, writtenOffMinor: r.writtenOffMinor ?? 0n, today });
+  return itemStatus({ voided: false, posted: r.status !== 'OPEN' || countsOn(r, today), dueDate: r.dueDate, grossMinor: r.grossMinor, paidMinor: r.paidMinor, creditedMinor: r.creditedMinor, writtenOffMinor: r.writtenOffMinor ?? 0n, today });
 }
 
 /** MUT-964: where a record was made, from what each record already keeps: Malafat posts installments and retainer charges, records payments through its key, and acts as the person under capture source 'malafat'. */

@@ -1,3 +1,7 @@
+## 2026-12-24 - A future Owed reads "Not yet due" (MUT-409)
+- Why: the summaries leave out an Owed dated ahead until its date or its first payment (MUT-392), but the list called it due and By customer added it to the client's total.
+- Changed: `receivableStatus` answers `PENDING` for it, by the summaries' own `countsOn`; the portal shows the existing "Not yet due" label (also on a phone-width row) and By customer leaves it out. Installments, retainer charges, issued documents and written-off entries keep their status. No amount changes. API 1.576.0-mut409, no migration.
+- Files: server/src/{serializers,schemas}.ts, src/hosted/data/owedGroups.ts, src/hosted/pages/views/ReceivablesList.tsx, tests, qa portal.income.add-owed-future.
 ## 2026-12-24 - Server: MTB3A knows Makhzan and can turn it on for a business (MUT-1843, ADR-755)
 - Why: Makhzan refuses every business until MTB3A says which ones have document requests.
 - Added: provider `DOCS`, catalog keys `docs.requests` and `docs.signatures`, `DOCS_SERVICE_TOKEN` (Terraform `docs_service_token_secret`), `DELETE /v1/operator/organizations/{id}/integrations/{provider}` for DOCS, `partner:connect -- --provider DOCS` and `--disconnect`. Dark behind `PARTNER_APPS` and `ENTITLEMENTS_API`. API 1.575.0-mut1843.
