@@ -6,7 +6,6 @@ paths:
   - src/hosted/pages/views/ProjectsList.tsx
   - src/hosted/pages/views/ProjectPage.tsx
   - src/hosted/pages/views/ClientProjects.tsx
-  - src/hosted/pages/views/GroupsGone.tsx
   - src/hosted/components/ProjectDrawer.tsx
   - src/hosted/components/AddEntriesDrawer.tsx
   - src/hosted/components/ProjectPicker.tsx
