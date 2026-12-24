@@ -9,7 +9,7 @@ import type { HomeDismissal, HomeDismissalRepository } from '../home/dismissals.
 import { PAYING_SUBSCRIPTION_STATUSES, type SiteAcquisition } from '../analytics/site-acquisition.js';
 import { MemoryCaseEvidence, MemoryCollectionCases } from './memory-collection-cases.js';
 import { storageKey } from '../attachments/rules.js';
-import { assertExpenseRowWritable, assertExpensePatchWritable } from '../expenses/row-guard.js';
+import { assertChequeExpense, assertExpenseRowWritable, assertExpensePatchWritable } from '../expenses/row-guard.js';
 import { copyChanges, type IssuerIdentityCopy } from '../business-identity/compose.js';
 import { isProofKind } from '../expenses/backing.js';
 import { MemoryOfficeEntries } from './memory-office-entries.js';
@@ -7561,7 +7561,8 @@ export class MemoryLedgerStore implements LedgerStore {
   }
 
   readonly expenses: ExpenseRepository = {
-    create: async (input: CreateExpenseInput, at) => {
+    create: async (input: CreateExpenseInput, at, options) => {
+      assertChequeExpense(input, options?.cheque);
       // MUT-2089: never an empty expense, whatever path writes it (a statement's money back may be negative).
       assertExpenseRowWritable(input, { allowNegative: input.captureSource === STATEMENT_CAPTURE_SOURCE });
       if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('expenses.organizationId');
@@ -7580,6 +7581,15 @@ export class MemoryLedgerStore implements LedgerStore {
       assertRejectionReasonColumn(record);
       assertAllocationNumberColumn(record.allocationNumber);
       this.exps.set(record.id, record);
+      // MUT-2409: both rows or neither, as Postgres' transaction.
+      if (options?.cheque) {
+        try {
+          this.insertCheque({ organizationId: record.organizationId, direction: 'ISSUED', owner: { expenseId: record.id }, amountMinor: record.amountMinor, currency: record.currency, createdByUserId: record.createdByUserId }, options.cheque, at);
+        } catch (err) {
+          this.exps.delete(record.id);
+          throw err;
+        }
+      }
       return { ...record };
     },
     getById: async (organizationId, id, options) => {
@@ -8077,6 +8087,8 @@ export class MemoryLedgerStore implements LedgerStore {
     at: Date,
   ): ChequeRecord {
     const { recordedOn, bundleId, ...details } = cheque;
+    // Postgres' cheques_digits CHECK (migration mut1443).
+    if (!/^\d{1,10}$/.test(cheque.number) || !/^\d{1,3}$/.test(cheque.bankCode) || !/^\d{1,5}$/.test(cheque.branch) || !/^\d{1,15}$/.test(cheque.account)) throw new StateConflict('cheques', 'number, bank, branch and account are digits');
     const paymentId = base.owner.paymentId ?? null;
     const billPaymentId = base.owner.billPaymentId ?? null;
     const expenseId = base.owner.expenseId ?? null;

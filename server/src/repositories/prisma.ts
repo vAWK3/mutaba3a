@@ -4,7 +4,7 @@ import type { HomeDismissalRepository } from '../home/dismissals.js';
 import { PAYING_SUBSCRIPTION_STATUSES, sanitizeSiteAcquisition } from '../analytics/site-acquisition.js';
 import { prismaCaseEvidence, prismaCollectionCases } from './prisma-collection-cases.js';
 import { storageKey } from '../attachments/rules.js';
-import { assertExpenseRowWritable, assertExpensePatchWritable } from '../expenses/row-guard.js';
+import { assertChequeExpense, assertExpenseRowWritable, assertExpensePatchWritable } from '../expenses/row-guard.js';
 import type { IsoDate } from '../dates.js';
 import { NON_PROOF_KINDS } from '../expenses/backing.js';
 import { allocationCheckColumns, clearsAllocationCheck } from './allocation-check-columns.js';
@@ -5966,11 +5966,11 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly expenses: ExpenseRepository = {
     // The row insert itself lives in createExpenseRow so MUT-66's filing can run it inside its own transaction.
     // MUT-312: every expense write checks the month close inside its transaction (lockOpenPeriod, org row first).
-    create: (input, at) =>
+    create: (input, at, options) =>
       translate(() =>
         this.prisma.$transaction(async (tx) => {
           await lockOpenPeriod(tx, input.organizationId, [input.occurredOn]);
-          return createExpenseRow(tx, input, at);
+          return createExpenseWithChequeTx(tx, input, options?.cheque, at);
         }),
       ),
     needsReceipt: async (organizationId, page, filter) => {
@@ -9787,6 +9787,14 @@ function createExpenseRow(tx: Tx | PrismaClient, input: CreateExpenseInput, at: 
   // MUT-2089: never an empty expense, whatever path writes it (a statement's money back may be negative).
   assertExpenseRowWritable(input, { allowNegative: input.captureSource === STATEMENT_CAPTURE_SOURCE || Boolean(input.statementConfirmId) });
   return translate(() => tx.expense.create({ data: { ...input, createdAt: at, updatedAt: at } }));
+}
+
+/** MUT-2409: the expense and the cheque that paid it, inside the caller's transaction. */
+async function createExpenseWithChequeTx(tx: Tx, input: CreateExpenseInput, cheque: NewCheque | undefined, at: Date): Promise<ExpenseRecord> {
+  assertChequeExpense(input, cheque);
+  const expense = await createExpenseRow(tx, input, at);
+  if (cheque) await insertChequeTx(tx, { organizationId: expense.organizationId, direction: 'ISSUED', owner: { expenseId: expense.id }, amountMinor: expense.amountMinor, currency: expense.currency, createdByUserId: expense.createdByUserId }, cheque, at);
+  return expense;
 }
 
 /**

@@ -59,6 +59,11 @@
 - Files: server/src/books-check/{snapshot,rules/r12-bill-no-receipt}.ts, server/src/expenses/backing.ts, .claude/DECISIONS.md.
 - Tests: every document kind and an unread one, for R12 and for Needs receipt on both stores. On Postgres the two kinds its check constraint refuses (DELIVERY_NOTE, ORDER) are left out.
 
+## 2026-12-24 - A refused cheque saves nothing (MUT-2409)
+- Why: `POST /v1/expenses` saved the expense, then checked its cheque. A refusal answered 422 with the expense already in the books, and the corrected request recorded it twice. `PATCH` saved the edit the same way.
+- Changed: the cheque is checked before the vendor and the expense, and written in the expense's own transaction (`expenses.create(…, { cheque })`, both stores). `PATCH` checks it against the method and date the edit leaves, and refuses a second cheque (409 `CHEQUE_EXISTS`), before writing. Codes and answers are unchanged. API 1.567.0-mut2409, no migration.
+- Files: server/src/routes/expenses.ts, server/src/repositories/{ports,prisma,memory}.ts, server/src/expenses/row-guard.ts and tests.
+
 ## 2026-12-24 - On-demand database backups are deleted within 14 days (MUT-2476, ADR-753)
 - Why: every production release now takes one (MUT-543), Google never expires them, and the terms promise 14 days.
 - Added: a daily Cloud Run job that deletes them at 13 days, under its own list-and-delete identity; alerts when it fails or does not start. Automatic backups are never touched.
