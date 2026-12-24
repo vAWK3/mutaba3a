@@ -26744,7 +26744,7 @@ export interface paths {
         };
         /**
          * List expense groups, newest start first, with their totals per currency
-         * @description Unpaged: a profile holds at most 200 live groups. With expenseId, only the groups that expense belongs to (dated in the window and not left out, or kept); 404 for an expense this profile does not have.
+         * @description An event (formerly a group, MUT-2470): Unpaged: a profile holds at most 200 live groups. With expenseId, only the groups that expense belongs to (dated in the window and not left out, or kept); 404 for an expense this profile does not have.
          */
         get: {
             parameters: {
@@ -26817,7 +26817,7 @@ export interface paths {
         put?: never;
         /**
          * Create an expense group
-         * @description Expenses dated from startOn to endOn (or, with no endOn, to a year after startOn) join automatically, including ones logged later. A profile holds at most 200 live groups (422 GROUP_LIMIT).
+         * @description An event (formerly a group, MUT-2470): Expenses dated from startOn to endOn (or, with no endOn, to a year after startOn) join automatically, including ones logged later. A profile holds at most 200 live groups (422 GROUP_LIMIT).
          */
         post: {
             parameters: {
@@ -26895,7 +26895,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** An expense group with its totals and how many expenses inside its window are left out */
+        /**
+         * An expense group with its totals and how many expenses inside its window are left out
+         * @description An event (formerly a group, MUT-2470): its totals per currency and the left-out count.
+         */
         get: {
             parameters: {
                 query?: never;
@@ -26967,7 +26970,7 @@ export interface paths {
         post?: never;
         /**
          * Delete an expense group (soft; its expenses are untouched)
-         * @description 204 again for a group already deleted; 404 for an id this profile never had.
+         * @description An event (formerly a group, MUT-2470): 204 again for a group already deleted; 404 for an id this profile never had.
          */
         delete: {
             parameters: {
@@ -27038,7 +27041,7 @@ export interface paths {
         head?: never;
         /**
          * Change an expense group (optimistic, If-Match)
-         * @description null endOn = still going; null clears the notes. The merged range is checked. Keep and leave-out marks stay when the dates change. A stale If-Match is a 409 before any validation; a PATCH that changes nothing returns the group unchanged (same version, no audit).
+         * @description An event (formerly a group, MUT-2470): null endOn = still going; null clears the notes. The merged range is checked. Keep and leave-out marks stay when the dates change. A stale If-Match is a 409 before any validation; a PATCH that changes nothing returns the group unchanged (same version, no audit).
          */
         patch: {
             parameters: {
@@ -27135,7 +27138,7 @@ export interface paths {
         get?: never;
         /**
          * Keep (included) or leave out (excluded) one expense
-         * @description Idempotent; the last mark wins. Any mark is accepted on any expense of the profile, and it stays when the expense's date changes. 404 for a group or expense this profile does not have.
+         * @description An event (formerly a group, MUT-2470): Idempotent; the last mark wins. Any mark is accepted on any expense of the profile, and it stays when the expense's date changes. 404 for a group or expense this profile does not have.
          */
         put: {
             parameters: {
@@ -27212,7 +27215,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a keep or leave-out mark: the expense follows the date rule again
-         * @description 204 whether or not a mark existed; 404 for a group this profile does not have.
+         * @description An event (formerly a group, MUT-2470): 204 whether or not a mark existed; 404 for a group this profile does not have.
          */
         delete: {
             parameters: {
@@ -27294,7 +27297,7 @@ export interface paths {
         };
         /**
          * A group's spending per currency, by category, by client and by day
-         * @description One block per currency, never summed or converted (ADR-004, ADR-087). byDay zero-fills seriesFrom..seriesTo and adds a bucket for every member dated outside it (position before/after), so each currency's buckets sum to its total.
+         * @description An event (formerly a group, MUT-2470): One block per currency, never summed or converted (ADR-004, ADR-087). byDay zero-fills seriesFrom..seriesTo and adds a bucket for every member dated outside it (position before/after), so each currency's buckets sum to its total.
          */
         get: {
             parameters: {
@@ -94475,9 +94478,11 @@ export interface components {
              */
             paymentAccountId?: string | null;
         };
+        /** @description An event (formerly a group, MUT-2470). */
         ExpenseGroupList: {
             items: components["schemas"]["ExpenseGroup"][];
         };
+        /** @description An event (formerly a group, MUT-2470). */
         ExpenseGroup: {
             /** Format: uuid */
             id: string;
@@ -94507,6 +94512,7 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        /** @description An event (formerly a group, MUT-2470). */
         CreateExpenseGroupRequest: {
             /** @description Trimmed; 1–120 characters (422 NAME_REQUIRED when blank) */
             name: string;
@@ -94516,9 +94522,11 @@ export interface components {
             endOn?: string;
             notes?: string;
         };
+        /** @description An event (formerly a group, MUT-2470). */
         ExpenseGroupDetail: components["schemas"]["ExpenseGroup"] & {
             excludedCount: number;
         };
+        /** @description An event (formerly a group, MUT-2470). */
         UpdateExpenseGroupRequest: {
             name?: string;
             /** @description Calendar date in the organization timezone, YYYY-MM-DD. Not more than ten years (3660 days) before the organization's today nor ten years (3660 days) after it: 422 DATE_INVALID with details.bound past or future. */
@@ -94527,6 +94535,7 @@ export interface components {
             endOn?: string | null;
             notes?: string | null;
         };
+        /** @description An event (formerly a group, MUT-2470). */
         ExpenseGroupOverride: {
             /** Format: uuid */
             groupId: string;
@@ -94541,6 +94550,7 @@ export interface components {
         SetExpenseGroupOverrideRequest: {
             mode: components["schemas"]["ExpenseGroupOverrideMode"];
         };
+        /** @description An event (formerly a group, MUT-2470). */
         ExpenseGroupSummary: {
             /** Format: uuid */
             groupId: string;

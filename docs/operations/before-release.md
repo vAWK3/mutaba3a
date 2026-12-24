@@ -149,17 +149,12 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 - [ ] **MUT-1457 (portal, ADR-475): Projects on the portal, dark behind `projects_v2` (the server's `PROJECTS_V2`) and `VITE_PROJECTS_V2` (signed-out local mode).**
       No migration and nothing to run. With both off the portal is as before (Groups, matters, the same words). The Groups
       pages stay in the code behind the switch until MUT-1460; with the switch on, `/expenses/groups` and a group's address
-      open Projects and the project the group became (the 410 answer carries the map).
-- [ ] **MUT-1456, the day projects go live (with MUT-1457 and MUT-1458 released, not before): expense groups become projects. LIVE DATA.**
-      From `mini-crm/server`, in this order:
-      1. Back up: `gcloud sql backups create --instance=<instance> --project=<project>`.
-      2. `npm run db:run -- npm run projects:migrate-groups -- --dry` prints how many groups and expenses would move and writes
-         nothing. Compare the groups with `SELECT count(*) FROM expense_groups WHERE "deletedAt" IS NULL`.
-      3. Set `projects_v2 = true` in `production.tfvars` and release, the portal built with `VITE_PROJECTS_V2=true`.
-         From here the group routes answer 410.
-      4. At once: `npm run db:run -- npm run projects:migrate-groups`. Until it has run, people see no projects from their
-         groups. Run it again: it must say `0 groups … 0 expenses`.
-      It deletes nothing (the group tables stay until MUT-1460) and touches only expenses that had no project.
+      open Projects (MUT-2472 brings them back as Events beside Projects before the switch goes on).
+- [ ] **MUT-2470 (API 1.562.1-mut2470, ADR-749): expense groups stay, as events beside projects. Nothing to run.**
+      `projects:migrate-groups` is gone (deleted, never run): no group becomes a project. `/v1/expense-groups*` no longer
+      answers 410 with `projects_v2` on, and `/v1/me` names `expense_events` always. Turning `projects_v2` on still waits
+      for the portal and the phone (MUT-1457/MUT-2472, MUT-1458/MUT-2473): set it in `production.tfvars` and release,
+      the portal built with `VITE_PROJECTS_V2=true`. The group tables and the empty `mut1456_group_project_map` stay.
 - [x] 2026-11-28: **Stripe › Developers › API keys › the API's restricted live key, in one edit.** Write on Products, Prices,
       Tax Rates, Coupons, Subscription Schedules, Invoices and Invoice items; Write on Subscriptions, Customers (with
       search), Checkout Sessions and Customer portal kept. (MUT-702 B, 703, 734, 532, 531, 764.)
@@ -270,6 +265,7 @@ Wording draft in `landing.privacyPolicy.support` (en, ar; the website policy has
 
 ## server
 
+- MUT-542 (WR-1, WR-2): the first server release through the release gate. The gate's side is merged in `~/Work/tools/release-gate` (0786ca5, 2026-12-24); on a Mac whose gate is older, deploy.sh stops at the preflight. The release then asks for two `terraform apply`s: the first starts the new revision at 0% under the tag `candidate` (the old one keeps 100%; check the plan shows only that traffic change, the `release-gate` label and the image), the second sends 100% to it after the rc smoke. If the rc apply errors, nothing changed for users (the old revision keeps 100%): read the error, fix it, re-run `./scripts/deploy.sh`. If it stops after the rc apply, it says the service is half-rolled: run no plain `terraform apply` until a re-run or `make rollback-server SHA=<serving version>` (DEPLOYMENT.md §6). Afterwards check: `gcloud run services describe mutaba3a-api --region=europe-west1 --format='value(status.traffic)'` (one entry, LATEST at 100%, no `candidate` tag), `make rollback-server DRY_RUN=1` names the previous revision's version, and `make rollback-server-fast DRY_RUN=1` names that revision. Delete this line after that release.
 - [x] **2026-12-23 ~17:11 Jerusalem, released: web 0.23.0 (`web-v0.23.0`) and API 0.40.0 (`api-v0.40.0`, image 768d58150).** 20 additive migrations; Terraform 0 added / 4 changed / 0 destroyed. deploy.sh stopped at the front-door smoke again (MUT-2404), so post-roll was run by hand (all 0 rows).
 
 - **MUT-1795 + MUT-1796 (ADR-635): the VAT line goes live on the portal.** `vat_at_risk_enabled = true` is set in `production.tfvars` (Basel, 2026-12-17); the server release's `terraform apply` sets `VAT_AT_RISK_ENABLED=true`. No migration. Release the API before or with the web (the portal reads 404 FEATURE_OFF until then). Phone line MUT-1797 not built yet.

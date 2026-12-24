@@ -76,8 +76,6 @@ const LOCAL_SERVER_ALLOWLIST = [
   // MUT-478: the local migration numbers a device's receivables the way the server's migration does; pure, and already in the chunk through repositories/memory
   'payments/numbering',
   'personal-profile',
-  // MUT-1456: local mode's groups step turns groups into projects by the server migration's rules; pure, and already in the chunk through repositories/memory's groups
-  'projects/groups-to-projects',
   'rate-limit',
   // MUT-325: the records file's text and the device person's address, shared with the hosted export
   'records-file/codec',

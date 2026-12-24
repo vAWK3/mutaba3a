@@ -23,6 +23,27 @@ variable "image_tag" {
   type        = string
 }
 
+# MUT-542 (WR-1, WD-1): set only by scripts/deploy.sh's two-step roll; see the traffic blocks in main.tf.
+variable "serving_revision" {
+  description = "The revision that keeps 100% of the traffic while the new one starts at 0% under the tag rc (deploy.sh's first apply). null: the latest revision takes 100%."
+  type        = string
+  default     = null
+  validation {
+    condition     = var.serving_revision == null || can(regex("^[a-z][a-z0-9-]{0,62}$", var.serving_revision))
+    error_message = "serving_revision must be a Cloud Run revision name (lowercase letters, digits, dashes)."
+  }
+}
+
+variable "release_gate_run" {
+  description = "The release gate's record id for this release, set as the revision label release-gate (WD-1). null: no label."
+  type        = string
+  default     = null
+  validation {
+    condition     = var.release_gate_run == null || can(regex("^[a-z0-9][a-z0-9-]{3,39}$", var.release_gate_run))
+    error_message = "release_gate_run must be 4-40 lowercase letters, digits or dashes (a release-gate run id)."
+  }
+}
+
 variable "artifact_repository" {
   description = "Artifact Registry repository name that holds the image."
   type        = string
@@ -1049,7 +1070,7 @@ variable "document_inquiries" {
 }
 
 variable "projects_v2" {
-  description = "MUT-1456 (epic MUT-1404, ADR-475): sets PROJECTS_V2=true: `projects_v2` in /v1/me features (the portal and the phone show projects instead of expense groups) and /v1/expense-groups* answers 410 GONE_USE_PROJECTS. false (default) = groups answer as before. Turn on only with the portal (MUT-1457) and the phone (MUT-1458), then run projects:migrate-groups at once (before-release.md)."
+  description = "MUT-1456 (epic MUT-1404, ADR-475): sets PROJECTS_V2=true: `projects_v2` in /v1/me features (the portal and the phone show projects instead of matters). Expense groups stay, as events beside projects, either way (MUT-2470). Turn on only with the portal (MUT-1457, MUT-2472) and the phone (MUT-1458, MUT-2473) (before-release.md)."
   type        = bool
   default     = false
 }

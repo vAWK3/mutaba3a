@@ -3,6 +3,16 @@ output "service_url" {
   value       = google_cloud_run_v2_service.api.uri
 }
 
+# MUT-542 (WR-1): the URL of the revision tagged rc at 0% (deploy.sh's first apply), or null when there is none.
+output "rc_url" {
+  description = "URL of the new revision while it takes no traffic (tag rc); null after the switch. For people: deploy.sh reads the rc revision's URL from the service itself (gcloud), which never lags."
+  # MUT-542 rehearsal: google 5.45.2 plans traffic_statuses as known (its value from before the apply), so an output read
+  # from it lagged one apply: null after the rc apply, the old rc URL after the switch, and an output change in every
+  # later plan. A tagged revision's URL is https://<tag>---<the service's host> (Cloud Run "Testing with tags"); uri and
+  # serving_revision are both known when the plan is made, so this changes exactly when the traffic split does.
+  value = var.serving_revision == null ? null : "https://candidate---${trimprefix(google_cloud_run_v2_service.api.uri, "https://")}"
+}
+
 output "service_name" {
   value = google_cloud_run_v2_service.api.name
 }

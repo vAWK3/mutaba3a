@@ -31,7 +31,7 @@ Sources: planner settlements (`.claude/designs/mut-2025/settlements.md`), offici
 |---|---|
 | Brand and places | 32 |
 | People | 10 |
-| Profiles and account | 16 |
+| Profiles and account | 17 |
 | Money basics (shared) | 18 |
 | Income on a business profile (S6, S7) | 13 |
 | Expenses and bills (S8) | 14 |
@@ -45,7 +45,7 @@ Sources: planner settlements (`.claude/designs/mut-2025/settlements.md`), offici
 | Plans and billing | 13 |
 | Notifications and help | 10 |
 | Actions (buttons) | 42 |
-| **Total** | **273** |
+| **Total** | **274** |
 
 ## Settlements
 
@@ -191,6 +191,7 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | matter | Matter | الملف | עניין | common | - | none: MUT-1051 | he: תיק | ar: القضية, ملف قضائي | Until projects_v2 ships. Then project replaces it. |
 | project | Project | مشروع | פרויקט | common | - | none: MUT-1462 | - | - | Behind the projects_v2 flag. |
 | group (P) | Group | مجموعة | קבוצה | common | - | none: product word | - | he: אשכול, גוש |  |
+| event (P) | Event | مناسبة | אירוע | common | - | none: MUT-2470 | - | - | Expense groups become events (MUT-2470, Basel 2026-12-24: Event, not Trip); a trip is the example. Replaces group when MUT-2472/MUT-2473 ship. **ar and he proposed, waiting for Basel's pick** (inbox mut-2470-1224033506). |
 | category (P) | Category | تصنيف | קטגוריה | common | - | none: product word | ar: فئة, الفئة | he: סיווג, תיוג | The Categories page already says التصنيفات. One singular to match. |
 | password (P) | Password | كلمة المرور | סיסמה | common | - | none: product word | - | - |  |
 | passkey (P) | Passkey | مفتاح المرور | מפתח גישה | common | - | none: product word | - | - |  |

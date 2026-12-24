@@ -622,7 +622,6 @@ export const STORE_ACCESS: StoreAccess = {
     setOverride: { write: 'expenses' },
     clearOverride: { write: 'expenses' },
     overridesForExpense: { read: 'expenses' },
-    projectMap: { read: 'expenses' },
   },
   expenseCategories: {
     create: { write: 'expenses' },

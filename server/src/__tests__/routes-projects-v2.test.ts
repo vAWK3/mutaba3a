@@ -291,13 +291,42 @@ describe('AC10: PROJECTS_V2', () => {
     expect((await read(await t.app.request('/v1/me', { headers: t.as() }))).user.features).not.toContain('projects_v2');
   });
 
-  it('answers 410 GONE_USE_PROJECTS with the group → project map while on, and names projects_v2 in /v1/me', async () => {
+  it('names projects_v2 in /v1/me while on', async () => {
     const t = await setup();
-    const gone = await t.app.request('/v1/expense-groups', { headers: t.as() });
-    expect(gone.status).toBe(410);
-    expect((await read(gone)).error).toMatchObject({ code: 'GONE_USE_PROJECTS', details: { projects: {} } });
-    expect((await t.app.request('/v1/expense-groups/00000000-0000-4000-8000-000000000000/summary', { headers: t.as() })).status).toBe(410);
     expect((await read(await t.app.request('/v1/me', { headers: t.as() }))).user.features).toContain('projects_v2');
+  });
+});
+
+/** MUT-2470: groups are events, beside projects. The group routes answer whatever PROJECTS_V2 says. */
+describe('MUT-2470: events beside projects', () => {
+  it.each([true, false])('answers list, create, get, mark and summary with no 410 (projectsV2 %s), and names expense_events', async (projectsV2) => {
+    const t = await setup({ projectsV2 });
+    const created = await t.post('/v1/expense-groups', { name: 'Trip to Istanbul', startOn: '2026-12-01', endOn: '2026-12-07' });
+    expect(created.status).toBe(201);
+    const event = await read(created);
+    const e = await t.expense({ occurredOn: '2026-11-30' });
+    const mark = await t.app.request(`/v1/expense-groups/${event.id}/expenses/${e.id}`, json({ mode: 'included' }, t.as(), 'PUT'));
+    expect(mark.status).toBeLessThan(300);
+    for (const path of ['/v1/expense-groups', `/v1/expense-groups/${event.id}`, `/v1/expense-groups/${event.id}/summary`]) {
+      expect((await t.app.request(path, { headers: t.as() })).status).toBe(200);
+    }
+    expect((await read(await t.app.request(`/v1/expenses?groupId=${event.id}`, { headers: t.as() }))).items.map((x: Loose) => x.id)).toEqual([e.id]);
+    expect((await read(await t.app.request('/v1/me', { headers: t.as() }))).user.features).toContain('expense_events');
+  });
+
+  it('lists and counts an expense on a project dated inside an event in both', async () => {
+    const t = await setup();
+    const event = await read(await t.post('/v1/expense-groups', { name: 'Fair', startOn: '2026-12-01', endOn: '2026-12-07' }));
+    const trip = await t.newProject();
+    const e = await t.expense({ occurredOn: '2026-12-05', projectId: trip.id });
+    expect(e.projectId).toBe(trip.id);
+    const ids = async (q: string) => (await read(await t.app.request(`/v1/expenses?${q}`, { headers: t.as() }))).items.map((x: Loose) => x.id);
+    expect(await ids(`groupId=${event.id}`)).toEqual([e.id]);
+    expect(await ids(`projectId=${trip.id}`)).toEqual([e.id]);
+    const eventSummary = await read(await t.app.request(`/v1/expense-groups/${event.id}/summary`, { headers: t.as() }));
+    expect(eventSummary.currencies).toEqual([expect.objectContaining({ currency: 'JOD', total: '10.000' })]);
+    const projectSummary = await read(await t.app.request(`/v1/summaries/projects/${trip.id}`, { headers: t.as() }));
+    expect(projectSummary.byCurrency).toEqual([expect.objectContaining({ currency: 'JOD', expenses: '10.000' })]);
   });
 });
 

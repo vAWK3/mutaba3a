@@ -177,7 +177,7 @@ export type AppEnv = {
     supportDesk: boolean;
     /**
      * MUT-1456 (app-shell.ts, from PROJECTS_V2, ADR-475): /v1/me names `projects_v2` in features, so the portal and the
-     * phone switch to projects together, and /v1/expense-groups* answers 410 GONE_USE_PROJECTS.
+     * phone switch to projects together. The group routes (events, MUT-2470) answer either way.
      */
     projectsV2: boolean;
     /** MUT-1563 (app-shell.ts, from DOCUMENT_INQUIRIES, ADR-747): /v1/me names `document_inquiries` and list rows carry `openInquiry`. */

@@ -271,8 +271,8 @@ export const ERROR_CODES = {
   /** MUT-235: a setup link that can no longer set a password; `details.state` is expired | used | superseded | invalid. */
   SETUP_LINK_UNUSABLE: 410,
   /**
-   * MUT-1456 (ADR-475): /v1/expense-groups* while PROJECTS_V2 is on: groups became projects. `details.projects` maps
-   * each of the profile's group ids to its project id; phone builds before projects show "Update the app".
+   * MUT-1456 (ADR-475): was /v1/expense-groups* while PROJECTS_V2 was on. Unused since MUT-2470 (ADR-749): groups stay,
+   * as events beside projects. Kept in the vocabulary so a client that knows it still parses it.
    */
   GONE_USE_PROJECTS: 410,
   /**
