@@ -3,7 +3,8 @@ import { isTaxInvoiceKind } from '../expenses/backing.js';
 import { amountBackingOfReceivable, type IncomeBackingFacts } from '../income/amount-backing.js';
 import { listAll } from '../repositories/list-all.js';
 import type { BillCursor, ExpenseCursor, LedgerStore, PageCursor, ReceivableRecord } from '../repositories/ports.js';
-import { hasNoOwed, outputVatRowOfDocument, outputVatRowsOf, paymentIdsOf, type OutputFacts } from './output-vat.js';
+import { billsRequestShare, documentsReceipt } from '../issuing/receipt-invoice.js';
+import { hasNoOwed, outputVatRowOfCreditNote, outputVatRowOfDocument, outputVatRowsOf, paymentIdsOf, type OutputFacts } from './output-vat.js';
 import { vatRowsOf, type VatRow, type VatSources } from './vat-summary.js';
 
 /**
@@ -16,12 +17,13 @@ import { vatRowsOf, type VatRow, type VatSources } from './vat-summary.js';
  * reader of it agrees.
  */
 export async function vatSourcesOf(store: LedgerStore, organizationId: string, from: string, to: string): Promise<{ rows: VatRow[]; sources: VatSources }> {
-  const [posted, credits, bills, expenses, taxDocuments] = await Promise.all([
+  const [posted, credits, bills, expenses, taxDocuments, creditNotes] = await Promise.all([
     listAll((cursor: PageCursor | null) => store.receivables.list(organizationId, { postedFrom: from, postedTo: to }, { limit: 200, cursor })),
     store.receivables.creditsIn(organizationId, from, to),
     listAll((cursor: BillCursor | null) => store.bills.list(organizationId, { issuedFrom: from, issuedTo: to }, { limit: 200, cursor })),
     listAll((cursor: ExpenseCursor | null) => store.expenses.list(organizationId, { from, to, ...COUNTED }, { limit: 200, cursor })),
     Promise.all((['TAX_INVOICE', 'TAX_INVOICE_RECEIPT', 'RECEIPT'] as const).map((docType) => listAll((cursor: PageCursor | null) => store.issuing.list(organizationId, { docType, from, to }, { limit: 200, cursor })))).then((pages) => pages.flat()),
+    listAll((cursor: PageCursor | null) => store.issuing.list(organizationId, { docType: 'CREDIT_NOTE', from, to }, { limit: 200, cursor })),
   ]);
   // MUT-2029: which bills and expenses carry a tax invoice, one read for the period.
   const kinds = await store.expenseReceipts.kindsOf(organizationId, { expenseIds: expenses.map((e) => e.id), billIds: bills.map((b) => b.id) });
@@ -31,9 +33,14 @@ export async function vatSourcesOf(store: LedgerStore, organizationId: string, f
   // MUT-1278: a tax invoice/receipt's Received too, so a 320 whose money pays an Owed is read through that Owed, and one whose money pays none is read on its own.
   // MUT-2167 (ADR-642): a 305 for a receipt links that receipt's Received too; should the Received come to pay an Owed later,
   // the 305 is read through that Owed and not on its own (`hasNoOwed`), so its VAT never counts twice.
+  // MUT-2194 (ADR-642 point 7): the 305s with no Owed of their own that the period's documents are, or credit. A credit note on
+  // one has no ledger credit (`creditId` null), so its VAT is read here: through the request's Owed, or from the note itself.
+  const unowned = await creditedInvoicesOf(store, organizationId, [...taxDocuments.filter((d) => d.docType === 'TAX_INVOICE' && d.receivableId === null).map((d) => d.id), ...creditNotes.flatMap((n) => (n.creditId === null && n.originalId ? [n.originalId] : []))]);
+  const receiptNotes = creditNotes.filter((n) => n.creditId === null && n.originalId !== null && unowned.get(n.originalId)?.kind === 'receipt');
+  const creditedReceiptInvoice = (d: { id: string }) => unowned.get(d.id)?.kind === 'receipt' && unowned.get(d.id)!.credited !== null;
   const receiptPayments = [...new Set(taxDocuments.flatMap(paymentIdsOf))];
   const receiptAllocations = (receiptPayments.length ? await store.payments.listAllocationsFor(organizationId, receiptPayments) : []).filter((a) => !a.releasedAt);
-  const linkedIds = [...new Set([...taxDocuments.flatMap((d) => [d.receivableId, d.shareReceivableId]), ...receiptAllocations.map((a) => a.receivableId)].filter((id): id is string => id !== null))];
+  const linkedIds = [...new Set([...taxDocuments.flatMap((d) => [d.receivableId, d.shareReceivableId]), ...[...unowned.values()].map((i) => i.shareReceivableId), ...receiptAllocations.map((a) => a.receivableId)].filter((id): id is string => id !== null))];
   const owed = [...posted];
   const have = new Set(owed.map((r) => r.id));
   // The Owed of a period's credit notes too: a credit takes off only VAT that was counted.
@@ -53,12 +60,37 @@ export async function vatSourcesOf(store: LedgerStore, organizationId: string, f
   }
   // MUT-1278: a 305/320 that no Owed stands behind (a no-client Received's 320) counts from the document itself, on its date.
   const allocatedPayments = new Set(receiptAllocations.map((a) => a.paymentId));
-  outputRows.push(...taxDocuments.filter((d) => hasNoOwed(d, allocatedPayments)).map(outputVatRowOfDocument));
+  // MUT-2194: so does a receipt's 305 that credit notes cover in full, whatever its Received pays since; each note takes its own VAT off.
+  outputRows.push(...taxDocuments.filter((d) => creditedReceiptInvoice(d) || hasNoOwed(d, allocatedPayments)).map(outputVatRowOfDocument));
+  outputRows.push(...receiptNotes.map(outputVatRowOfCreditNote));
   // A credit note takes off VAT that was counted: one on an Owed whose tax event had not happened by then takes off nothing.
-  const countedCredits = credits.filter((c) => !facts.has(c.receivable.id) || (eventsOf.get(c.receivable.id) ?? []).some((e) => e.date <= c.credit.effectiveDate));
+  const countedCredits = credits.filter((c) => !facts.has(c.receivable.id) || (eventsOf.get(c.receivable.id) ?? []).filter((e) => e.date <= c.credit.effectiveDate).reduce((sum, e) => sum + e.grossMinor, 0n) > 0n);
 
   const all: VatSources = { receivables: ungoverned, credits: countedCredits, bills, expenses, taxInvoiceIds, outputRows };
   return { rows: vatRowsOf(all), sources: all };
+}
+
+interface UnownedInvoice {
+  kind: 'receipt' | 'request';
+  shareReceivableId: string | null;
+  /** The credit note that brought it to nothing (the last one); null while any of it stands. */
+  credited: { noteId: string; date: string } | null;
+}
+
+/** MUT-2194: of these documents, the tax invoices with no Owed of their own, each with whether credit notes cover it in full; one read. */
+async function creditedInvoicesOf(store: LedgerStore, organizationId: string, ids: readonly string[]): Promise<Map<string, UnownedInvoice>> {
+  const out = new Map<string, UnownedInvoice>();
+  const wanted = new Set(ids);
+  if (wanted.size === 0) return out;
+  const rows = await store.issuing.linkedDocuments(organizationId, { receivableIds: [], paymentIds: [], documentIds: [...wanted] });
+  for (const d of rows) {
+    if (!wanted.has(d.id) || (!documentsReceipt(d) && !billsRequestShare(d))) continue;
+    const notes = rows.filter((n) => n.docType === 'CREDIT_NOTE' && n.originalId === d.id).sort((a, b) => a.number - b.number);
+    const last = notes[notes.length - 1];
+    const whole = last !== undefined && notes.reduce((sum, n) => sum + n.grossMinor, 0n) >= d.grossMinor;
+    out.set(d.id, { kind: documentsReceipt(d) ? 'receipt' : 'request', shareReceivableId: d.shareReceivableId, credited: whole ? { noteId: last.id, date: last.documentDate } : null });
+  }
+  return out;
 }
 
 /**
@@ -86,6 +118,7 @@ async function outputFactsOf(store: LedgerStore, organizationId: string, owed: r
   const requests = rows.filter((d) => d.docType === 'PAYMENT_REQUEST').map((d) => d.id);
   const requestFacts = requests.length ? await store.issuing.paymentRequestFacts(organizationId, requests) : new Map();
   const dateOf = new Map(rows.map((d) => [d.id, d]));
+  const unowned = await creditedInvoicesOf(store, organizationId, rows.filter((d) => d.docType === 'TAX_INVOICE' && d.receivableId === null).map((d) => d.id));
   const base: IncomeBackingFacts = {
     documents: rows.map((d) => ({ ...d, cancelled: requestFacts.get(d.id)?.status === 'CANCELLED' })),
     paymentsOf,
@@ -96,7 +129,7 @@ async function outputFactsOf(store: LedgerStore, organizationId: string, owed: r
     today: '9999-12-31',
   };
   for (const r of receivables) {
-    const backed = amountBackingOfReceivable(r as ReceivableRecord, base).documents.filter((d) => d.roles.length > 0 && d.docType !== 'CREDIT_NOTE');
+    const backed = amountBackingOfReceivable(r as ReceivableRecord, base).documents.filter((d) => d.roles.length > 0 && d.docType !== 'CREDIT_NOTE' && !(unowned.get(d.id)?.kind === 'receipt' && unowned.get(d.id)!.credited));
     // A cancelled transaction invoice still means a document, not a free-standing Owed: it carries no tax event either way.
     if (backed.length === 0 && !rows.some((d) => d.docType === 'PAYMENT_REQUEST' && d.receivableId === r.id)) continue;
     const paidByPayment = new Map(on.filter((a) => a.allocation.receivableId === r.id).map((a) => [a.allocation.paymentId, a.allocation.amountMinor]));
@@ -104,7 +137,8 @@ async function outputFactsOf(store: LedgerStore, organizationId: string, owed: r
       documents: backed.flatMap((d) => {
         const row = dateOf.get(d.id);
         const billsOwed = d.docType === 'TAX_INVOICE' || (d.docType === 'TAX_INVOICE_RECEIPT' && !!row && (row.receivableId === r.id || row.shareReceivableId === r.id || (r.origin === 'ISSUED_DOCUMENT' && r.originId === d.id)));
-        return row ? [{ docType: d.docType, documentDate: row.documentDate, paymentIds: [...(row.paymentId ? [row.paymentId] : []), ...row.paymentLineIds], billsOwed }] : [];
+        const credited = unowned.get(d.id)?.credited;
+        return row ? [{ docType: d.docType, documentDate: row.documentDate, paymentIds: [...(row.paymentId ? [row.paymentId] : []), ...row.paymentLineIds], billsOwed, ...(credited ? { credited: { invoiceId: d.id, ...credited } } : {}) }] : [];
       }),
       paidByPayment,
     });

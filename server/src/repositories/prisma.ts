@@ -463,7 +463,7 @@ import { COPY_REPLAY_MS } from '../issuing/copies.js';
 import { BILL_DOC_TYPES, MONEY_DOC_TYPES, paidByOf, type MoneyDocument } from '../issuing/billing-documents.js';
 import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/payment-lines.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, postsNewOwed, shareEntryState, type EntryState, type LedgerPlan } from '../issuing/ledger-plan.js';
-import { invoicesEarlierDocument, owedOf, receiptInvoiceRefusal, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
+import { billsRequestShare, hasNoOwnOwed, invoicesEarlierDocument, noOwedCreditRefusal, owedOf, receiptInvoiceRefusal, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
 import { planRelease, splitCredit, type LiveAllocation } from '../issuing/credit-split.js';
 import type { DeliveryCopy } from '../issuing/delivery.js';
 import type { Currency } from '../money.js';
@@ -2708,7 +2708,7 @@ export class PrismaLedgerStore implements LedgerStore {
       });
     },
     linkedDocuments: async (organizationId, links) => {
-      const select = { id: true, docType: true, number: true, receivableId: true, paymentId: true, shareReceivableId: true, originalId: true, documentDate: true } as const;
+      const select = { id: true, docType: true, number: true, receivableId: true, paymentId: true, shareReceivableId: true, originalId: true, documentDate: true, grossMinor: true } as const;
       const viaLines = links.paymentIds.length ? (await this.prisma.issuedDocumentPaymentLine.findMany({ where: { organizationId, paymentId: { in: [...links.paymentIds] } }, select: { documentId: true } })).map((l) => l.documentId) : [];
       const or = [
         ...(links.receivableIds.length ? [{ receivableId: { in: [...links.receivableIds] } }] : []),
@@ -11300,13 +11300,16 @@ async function lockReceiptInvoiceTx(tx: Tx, input: IssueDocumentInput, receiptId
   const lines = await tx.issuedDocumentPaymentLine.findMany({ where: { organizationId, documentId: receiptId, paymentId: { not: null } }, select: { paymentId: true } });
   const paymentIds = [...new Set([...(receipt?.paymentId ? [receipt.paymentId] : []), ...lines.map((l) => l.paymentId!)])].sort();
   if (paymentIds.length > 0) await tx.$queryRaw`SELECT "id" FROM "payments" WHERE "id" = ANY(${paymentIds}::uuid[]) AND "organizationId" = ${organizationId}::uuid ORDER BY "id" FOR UPDATE`;
-  const [payments, allocations, documented] = await Promise.all([
+  const [payments, allocations, invoices] = await Promise.all([
     tx.payment.findMany({ where: { id: { in: paymentIds }, organizationId }, select: { status: true } }),
     tx.paymentAllocation.count({ where: { organizationId, paymentId: { in: paymentIds }, releasedAt: null } }),
-    tx.issuedDocument.count({ where: { organizationId, docType: 'TAX_INVOICE', originalId: receiptId } }),
+    tx.issuedDocument.findMany({ where: { organizationId, docType: 'TAX_INVOICE', originalId: receiptId }, select: { id: true, grossMinor: true } }),
   ]);
+  // MUT-2194: a 305 credit notes cover in full leaves the receipt without a tax document again.
+  const credited = await creditedByNotes(tx, organizationId, invoices.map((d) => d.id));
+  const documented = invoices.some((d) => isLive({ grossMinor: d.grossMinor, creditedMinor: credited.get(d.id) ?? 0n }));
   const refusal = receiptInvoiceRefusal(
-    { receipt, moneyStands: paymentIds.length > 0 && payments.length === paymentIds.length && payments.every((p) => p.status === 'POSTED'), paysOwed: allocations > 0, documented: documented > 0 },
+    { receipt, moneyStands: paymentIds.length > 0 && payments.length === paymentIds.length && payments.every((p) => p.status === 'POSTED'), paysOwed: allocations > 0, documented },
     input,
   );
   if (refusal) throw new IssueRefused(refusal);
@@ -11370,11 +11373,16 @@ async function documentedSharesOf(db: Pick<PrismaClient, 'issuedDocument'>, orga
   return out;
 }
 
+/** Σ the credit notes on each document. */
+async function creditedByNotes(db: Pick<PrismaClient, 'issuedDocument'> | Tx, organizationId: string, ids: readonly string[]): Promise<Map<string, bigint>> {
+  const rows = ids.length ? await db.issuedDocument.groupBy({ by: ['originalId'], where: { organizationId, docType: 'CREDIT_NOTE', originalId: { in: [...ids] } }, _sum: { grossMinor: true } }) : [];
+  return new Map(rows.map((c) => [c.originalId!, c._sum.grossMinor ?? 0n]));
+}
+
 /** MUT-2195: per Owed of a payment request, the live tax invoice (305) that bills its open amount (`billsRequestShare`); the newest wins. */
 async function requestInvoicesOf(db: Pick<PrismaClient, 'issuedDocument'>, organizationId: string): Promise<Map<string, string>> {
   const rows = await db.issuedDocument.findMany({ where: { organizationId, docType: 'TAX_INVOICE', receivableId: null, shareReceivableId: { not: null } }, orderBy: { number: 'asc' }, select: { id: true, grossMinor: true, shareReceivableId: true } });
-  const credits = rows.length ? await db.issuedDocument.groupBy({ by: ['originalId'], where: { organizationId, docType: 'CREDIT_NOTE', originalId: { in: rows.map((d) => d.id) } }, _sum: { grossMinor: true } }) : [];
-  const credited = new Map(credits.map((c) => [c.originalId, c._sum.grossMinor ?? 0n]));
+  const credited = await creditedByNotes(db, organizationId, rows.map((d) => d.id));
   return new Map(rows.filter((d) => isLive({ grossMinor: d.grossMinor, creditedMinor: credited.get(d.id) ?? 0n })).map((d) => [d.shareReceivableId!, d.id]));
 }
 
@@ -11428,6 +11436,26 @@ async function creditTargetTx(tx: Tx, input: IssueDocumentInput, originalId: str
   const refusal = creditNoteRefusal({ original, owed, creditedByNotesMinor: noted._sum.grossMinor ?? 0n, outstandingMinor }, input);
   if (refusal) throw new IssueRefused(refusal);
   return { owed, live };
+}
+
+/**
+ * MUT-2194 (ADR-642 point 7): a credit note on a tax invoice with no Owed of its own posts nothing to the ledger. False
+ * when the original isn't one (the caller then credits its Owed, `creditTargetTx`). Locks what its reissue would take: the
+ * receipt's row, or the request's Owed; then asks `noOwedCreditRefusal`.
+ */
+async function creditsWithoutOwedTx(tx: Tx, input: IssueDocumentInput, originalId: string): Promise<boolean> {
+  const { organizationId } = input;
+  const invoice = await tx.issuedDocument.findFirst({
+    where: { id: originalId, organizationId, docType: 'TAX_INVOICE' },
+    select: { id: true, docType: true, grossMinor: true, receivableId: true, shareReceivableId: true, paymentId: true, customerId: true, originalId: true },
+  });
+  if (!invoice || !hasNoOwnOwed(invoice)) return false;
+  if (invoice.customerId !== input.customerId) throw new IssueRefused({ kind: 'original_not_found' });
+  const owed = invoice.shareReceivableId ? await lockReceivable(tx, invoice.shareReceivableId) : null;
+  if (!owed && invoice.originalId) await tx.$queryRaw`SELECT "id" FROM "issued_documents" WHERE "id" = ${invoice.originalId}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
+  const refusal = noOwedCreditRefusal({ invoice, owed, creditedMinor: (await creditedByNotes(tx, organizationId, [invoice.id])).get(invoice.id) ?? 0n }, input);
+  if (refusal) throw new IssueRefused(refusal);
+  return true;
 }
 
 /** The live allocation rows of POSTED payments on one Owed. */
@@ -11510,8 +11538,10 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
   /** MUT-2168 (ADR-642): the request's Owed a 305 for its open amount bills (it posts nothing of its own). */
   let billsShareOf: string | null = null;
   if (originalId && input.docType === 'CREDIT_NOTE') {
-    credited = await creditTargetTx(tx, input, originalId);
-    originalReceivableId = credited.owed.id;
+    if (!(await creditsWithoutOwedTx(tx, input, originalId))) {
+      credited = await creditTargetTx(tx, input, originalId);
+      originalReceivableId = credited.owed.id;
+    }
   } else if (originalId && invoicesEarlierDocument(input)) {
     const kind = await tx.issuedDocument.findFirst({ where: { id: originalId, organizationId }, select: { docType: true } });
     // MUT-2168 (ADR-642): a 305 for a transaction invoice's open amount bills a share of the request's Owed.
@@ -11540,6 +11570,8 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
       if (input.composed.grossMinor > outstandingMinor) throw new IssueRefused({ kind: 'exceeds_outstanding', outstandingMinor });
       originalReceivableId = owedId;
     }
+    // MUT-2194: a request's 305 that a credit note covers in full takes no receipt: the money goes to the 300 again.
+    if (billsRequestShare(original) && ((await creditedByNotes(tx, organizationId, [original.id])).get(original.id) ?? 0n) >= original.grossMinor) throw new IssueRefused({ kind: 'exceeds_outstanding', outstandingMinor: 0n });
   }
   const from = await lockFromEntryTx(tx, input, expected);
   if (input.fromBundle) await lockBundleTx(tx, input, paymentLines);
@@ -11656,6 +11688,9 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
     const credit = await tx.receivableCredit.create({ data: { organizationId, receivableId: credited.owed.id, ...plan.credit, requestId: input.requestId, createdAt: at } });
     await settleReceivable(tx, credited.owed.id, { creditedMinor: { increment: plan.credit.amountMinor }, paidMinor: { decrement: paidPartMinor } });
     creditId = credit.id;
+  } else if (plan.credit) {
+    // MUT-2194: no ledger row, but its VAT comes off on its date, so that month must be open.
+    await lockOpenPeriod(tx, organizationId, [plan.credit.effectiveDate]);
   }
   const { composed } = input;
   const row = await tx.issuedDocument.create({

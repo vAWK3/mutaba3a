@@ -1,3 +1,12 @@
+## 2026-12-24 - Server and portal (MUT-2194): a credit note on a tax invoice with no Owed of its own
+- Why: a 305 issued for a receipt or for a transaction invoice's open amount could not be corrected (404).
+- Changed, both stores: a credit note on either is issued and posts nothing to the ledger. A receipt's 305 may be credited in parts; in full, the receipt offers its tax invoice again. A 300's 305 is credited whole, only while unpaid, and the 300 is open again. Its VAT comes off on the credit note's date. ADR-642 point 7.
+- Changed: the next steps offer the credit note on both; the portal opens it at the server's amount. The stored books get a mirror entry for a receipt's 305.
+- Fixed on the way: the memory store's list status read a 300's 305 as open whatever was paid on it; the uniform file's credit note read such an original as always settled.
+- No migration, no wire change.
+- Files: server/src/issuing/{receipt-invoice,document-flow,document-flow-load,uniform-file-source}.ts, server/src/summaries/{output-vat,vat-load}.ts, server/src/repositories/{memory,prisma,ports,prisma-gl-posting}.ts, server/src/general-ledger/{sources,audit}.ts, server/src/general-ledger/rules/income.ts, server/src/routes/issuing.ts, src/hosted/pages/views/IssuedDocuments.tsx, .claude/DECISIONS.md.
+- Tests: routes-receipt-tax-invoice, store-contract-issuing, store-contract-issued-states (view parity), store-contract-gl-posting, document-flow, DocumentFlow.
+
 ## 2026-12-24 - Server (MUT-2195): after 300 then 305, a payment is due a receipt for the 305
 - Why: To issue and the next steps still offered a tax invoice/receipt against the transaction invoice, which the issue refuses (REQUEST_SETTLED).
 - Fixed: `dueInputs` (both stores) reads a live tax invoice that bills a request's open amount as the Owed's tax invoice, so a payment on it is due a receipt (400) applying to that tax invoice. It issues and adds no VAT.

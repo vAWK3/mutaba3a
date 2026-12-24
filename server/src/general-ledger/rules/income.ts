@@ -105,6 +105,8 @@ export const paymentRule: SourceRule<PaymentSnapshot> = {
 
 export interface ReceiptInvoiceSnapshot {
   document: BackingDocument & { documentDate: string; currency: string; vatMinor: bigint };
+  /** MUT-2194: `document` is a credit note on such a tax invoice: the same lines the other way. */
+  credits: boolean;
   payment: PaymentRecord;
   everAllocated: boolean;
 }
@@ -112,13 +114,13 @@ export interface ReceiptInvoiceSnapshot {
 /** A tax invoice for money already received (MUT-2167): the money is the income, and this turns its VAT part into VAT, on the invoice's date. */
 export const receiptInvoiceRule: SourceRule<ReceiptInvoiceSnapshot> = {
   needs: ({ payment }) => [paymentRef(payment.id)],
-  propose({ document: d, payment: p, everAllocated }, context) {
+  propose({ document: d, credits, payment: p, everAllocated }, context) {
     // Once the money settles an Owed, that Owed's own entry carries the VAT.
     if (p.status !== 'POSTED' || everAllocated) return null;
     const dimensions = { customerId: p.customerId, projectId: p.projectId };
     return {
       entryDate: d.documentDate, gap: 'ROUNDING', documentRef: d.id, fixedRate: documentRate(d, d.currency, context) ?? entryRate(context.entryOf(paymentRef(p.id))),
-      lines: [line(VAT_OUTPUT, 'CREDIT', d.vatMinor, d.currency, { dimensions }), line(isOwnIncome({ payment: p, everAllocated }) ? plainIncome(context) : CUSTOMERS, 'DEBIT', d.vatMinor, d.currency, { dimensions })],
+      lines: [line(VAT_OUTPUT, credits ? 'DEBIT' : 'CREDIT', d.vatMinor, d.currency, { dimensions }), line(isOwnIncome({ payment: p, everAllocated }) ? plainIncome(context) : CUSTOMERS, credits ? 'CREDIT' : 'DEBIT', d.vatMinor, d.currency, { dimensions })],
     };
   },
 };

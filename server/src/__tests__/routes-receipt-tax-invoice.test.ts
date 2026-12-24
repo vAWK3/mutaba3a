@@ -154,9 +154,11 @@ describe('the flow map: a receipt without its tax document (MUT-2167)', () => {
       others: [],
     });
     const invoice = (await read(await w.forReceipt(receipt.id))) as { id: string };
+    expect((await w.get(receipt.id)).nextSteps).toEqual({ main: null, others: [] });
+    // MUT-2194: the tax invoice may be corrected by a credit note.
+    expect((await w.get(invoice.id)).nextSteps).toEqual({ main: null, others: [{ action: 'ISSUE', docType: 'CREDIT_NOTE', appliesToDocumentId: invoice.id, quoteId: null, fromEntry: null, amount: '590.00', currency: 'ILS' }] });
     for (const id of [receipt.id, invoice.id]) {
       const doc = await w.get(id);
-      expect(doc.nextSteps).toEqual({ main: null, others: [] });
       expect(doc.chain.map((i: { id: string; relation: string; state: string }) => [i.id, i.relation, i.state])).toEqual([
         [receipt.id, 'ROOT', 'COLLECTED'],
         [invoice.id, 'DOCUMENTS_RECEIPT', 'COLLECTED'],
@@ -278,7 +280,7 @@ describe('a tax invoice for a transaction invoice\'s open amount (MUT-2168)', ()
     expect(await reasonOf(refused)).toBe('FIELD_NOT_ALLOWED_FOR_TYPE');
   });
 
-  it('the flow map: an open 300 offers the 305 for its open amount (other); after it the chain reads INVOICES_REQUEST and the 300 ISSUED; the 305 offers Record payment, no credit note', async () => {
+  it('the flow map: an open 300 offers the 305 for its open amount (other); after it the chain reads INVOICES_REQUEST and the 300 ISSUED; the 305 offers Record payment, and a credit note while nothing was paid on it', async () => {
     const h = harness();
     const w = await world(h);
     const request = await w.issue({ docType: 'PAYMENT_REQUEST' });
@@ -289,7 +291,7 @@ describe('a tax invoice for a transaction invoice\'s open amount (MUT-2168)', ()
     expect((await w.get(request.id)).nextSteps).toEqual({ main: null, others: [] });
     const doc = await w.get(invoice.id);
     expect(doc.nextSteps.main).toMatchObject({ action: 'RECORD_PAYMENT', docType: 'RECEIPT', appliesToDocumentId: invoice.id, amount: '590.00' });
-    expect(doc.nextSteps.others).toEqual([]);
+    expect(doc.nextSteps.others).toEqual([{ action: 'ISSUE', docType: 'CREDIT_NOTE', appliesToDocumentId: invoice.id, quoteId: null, fromEntry: null, amount: '590.00', currency: 'ILS' }]);
     expect(doc.chain.map((i: { id: string; relation: string; state: string }) => [i.id, i.relation, i.state])).toEqual([
       [request.id, 'ROOT', 'ISSUED'],
       [invoice.id, 'INVOICES_REQUEST', 'OPEN'],
@@ -324,5 +326,110 @@ describe('a tax invoice for a transaction invoice\'s open amount (MUT-2168)', ()
     const w = await world(h, EXEMPT);
     const request = await w.issue({ docType: 'PAYMENT_REQUEST' });
     expect((await forRequest(w, request.id, '500.00')).status).toBe(422);
+  });
+});
+
+/**
+ * MUT-2194 (ADR-642 point 7): a credit note on either 305. It posts nothing, as the 305 posted nothing: every money figure
+ * stays, the 305's VAT stays on its date and comes off on the credit note's, and the receipt or the 300 can be billed again.
+ */
+describe('a credit note on a tax invoice with no Owed of its own (MUT-2194)', () => {
+  type World = Awaited<ReturnType<typeof world>>;
+  const credit = (w: World, originalId: string, gross = '590.00', over: Record<string, unknown> = {}) =>
+    w.post({ docType: 'CREDIT_NOTE', originalId, pricesIncludeVat: true, lines: line(gross), documentDate: '2026-11-06', ...over });
+  const okCredit = async (w: World, originalId: string, gross?: string) => {
+    const res = await credit(w, originalId, gross);
+    expect(res.status, await res.clone().text()).toBe(201);
+    return (await read(res)) as { id: string };
+  };
+  const forRequest = (w: World, requestId: string, gross = '590.00') => w.post({ appliesToDocumentId: requestId, pricesIncludeVat: true, lines: line(gross), documentDate: '2026-11-05' });
+  const preview = async (h: AccountantHarness, w: World, originalId: string, gross = '590.00') =>
+    (await read(await h.app.request('/v1/issued-documents/preview', json({ docType: 'CREDIT_NOTE', documentDate: '2026-11-06', currency: 'ILS', language: 'en', customerId: w.customerId, originalId, pricesIncludeVat: true, lines: line(gross) }, w.on)))).creditNote;
+
+  it('a receipt\'s 305 credited in full: the VAT is zero, the money unchanged, and the receipt offers its tax invoice again', async () => {
+    const h = harness();
+    const w = await world(h);
+    const receipt = await w.receipt();
+    const invoice = (await read(await w.forReceipt(receipt.id))) as { id: string };
+    const before = await w.money();
+    expect(await preview(h, w, invoice.id)).toEqual({ outstanding: '0.00', paid: '0.00', maximum: '590.00' });
+    await okCredit(w, invoice.id);
+    expect(await w.money()).toEqual(before);
+    expect((await w.vatRows()).sort()).toEqual([['2026-11-05', '90.00'], ['2026-11-06', '-90.00']]);
+    expect(await w.vat()).toBe('0.00');
+    expect(await w.books()).toBe('0.00');
+    const credited = await w.get(invoice.id);
+    expect(credited).toMatchObject({ settlement: 'CANCELLED', outstanding: '0.00', nextSteps: { main: null, others: [] } });
+    expect(credited.chain.map((i: { relation: string; state: string }) => [i.relation, i.state])).toEqual([['ROOT', 'COLLECTED'], ['DOCUMENTS_RECEIPT', 'CREDITED'], ['CREDITS', 'ISSUED']]);
+    expect((await w.get(receipt.id)).nextSteps.main).toMatchObject({ action: 'ISSUE', docType: 'TAX_INVOICE', amount: '590.00' });
+    expect((await w.forReceipt(receipt.id, { documentDate: '2026-11-06' })).status).toBe(201);
+    expect(await w.vat()).toBe('90.00');
+  });
+
+  it('a receipt\'s 305 credited in part takes only that VAT off, and the receipt keeps its tax document', async () => {
+    const h = harness();
+    const w = await world(h);
+    const receipt = await w.receipt();
+    const invoice = (await read(await w.forReceipt(receipt.id))) as { id: string };
+    await okCredit(w, invoice.id, '118.00');
+    expect(await w.vat()).toBe('72.00');
+    expect((await w.get(receipt.id)).nextSteps.main).toBeNull();
+    expect((await w.get(invoice.id)).nextSteps.others).toMatchObject([{ docType: 'CREDIT_NOTE', amount: '472.00' }]);
+  });
+
+  it('a 300\'s 305 credited in full: the VAT is zero, the money unchanged, and the 300 is open; billed again, the VAT counts once', async () => {
+    const h = harness();
+    const w = await world(h);
+    const request = await w.issue({ docType: 'PAYMENT_REQUEST', documentDate: '2026-11-01' });
+    const invoice = (await read(await forRequest(w, request.id))) as { id: string };
+    const before = await w.money();
+    expect(await preview(h, w, invoice.id)).toEqual({ outstanding: '590.00', paid: '0.00', maximum: '590.00' });
+    await okCredit(w, invoice.id);
+    expect(await w.money()).toEqual(before);
+    expect((await w.vatRows()).sort()).toEqual([['2026-11-05', '90.00'], ['2026-11-06', '-90.00']]);
+    expect(await w.vat()).toBe('0.00');
+    expect(await w.books()).toBe('0.00');
+    const reopened = await w.get(request.id);
+    expect(reopened).toMatchObject({ settlement: 'OPEN', outstanding: '590.00' });
+    expect(reopened.nextSteps.main).toMatchObject({ action: 'RECORD_PAYMENT', docType: 'TAX_INVOICE_RECEIPT', amount: '590.00' });
+    expect(reopened.chain.map((i: { relation: string; state: string }) => [i.relation, i.state])).toEqual([['ROOT', 'OPEN'], ['INVOICES_REQUEST', 'CREDITED'], ['CREDITS', 'ISSUED']]);
+    // A 320 for part and a 305 for the rest.
+    await w.issue({ docType: 'TAX_INVOICE_RECEIPT', documentDate: '2026-11-05', appliesToDocumentId: request.id, payment: paid('2026-11-05'), lines: line('250.00') });
+    expect(await w.vat()).toBe('45.00');
+    const again = await w.post({ appliesToDocumentId: request.id, pricesIncludeVat: true, lines: line('295.00'), documentDate: '2026-11-06' });
+    expect(again.status, await again.clone().text()).toBe(201);
+    expect(await w.vat()).toBe('90.00');
+    expect(await w.get(request.id)).toMatchObject({ settlement: 'PAID' });
+  });
+
+  it('the credit note in a later month leaves the first month\'s VAT as it was', async () => {
+    const h = harness();
+    const w = await world(h);
+    const month = async (from: string, to: string) => ((await read(await h.app.request(`/v1/summaries/vat?from=${from}&to=${to}`, { headers: w.on }))).currencies as Array<{ outputVat: string }>)[0]?.outputVat ?? '0.00';
+    const request = await w.issue({ docType: 'PAYMENT_REQUEST', documentDate: '2026-10-01' });
+    const invoice = (await read(await w.post({ appliesToDocumentId: request.id, pricesIncludeVat: true, lines: line('590.00'), documentDate: '2026-10-20' }))) as { id: string };
+    await okCredit(w, invoice.id);
+    expect(await month('2026-10-01', '2026-10-31')).toBe('90.00');
+    expect(await month('2026-11-01', '2026-11-30')).toBe('-90.00');
+    expect(await month('2026-10-01', '2026-11-30')).toBe('0.00');
+  });
+
+  it('a 300\'s 305 is credited whole or not at all, not once money was paid on it, and never with a paid part', async () => {
+    const h = harness();
+    const w = await world(h);
+    const request = await w.issue({ docType: 'PAYMENT_REQUEST', documentDate: '2026-11-01' });
+    const invoice = (await read(await forRequest(w, request.id))) as { id: string };
+    const part = await credit(w, invoice.id, '118.00');
+    expect(part.status).toBe(422);
+    expect(await reasonOf(part)).toBe('AMOUNT_MISMATCH');
+    const refund = await credit(w, invoice.id, '590.00', { paidPart: { mode: 'KEEP' } });
+    expect(refund.status).toBe(422);
+    expect(await reasonOf(refund)).toBe('PAID_PART_NOT_ALLOWED');
+    await w.issue({ docType: 'RECEIPT', documentDate: '2026-11-05', appliesToDocumentId: invoice.id, payment: paid('2026-11-05'), lines: line('200.00') });
+    const late = await credit(w, invoice.id);
+    expect(late.status).toBe(422);
+    expect(await reasonOf(late)).toBe('ORIGINAL_PAID');
+    expect((await w.get(invoice.id)).nextSteps.others).toEqual([]);
+    expect(await w.vat()).toBe('90.00');
   });
 });
