@@ -12687,7 +12687,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 4. A payment on a document's later payment line counts as documented; a released allocation of a documented lump-sum share keeps that document's money out.
 5. Expenses need no new read: `backing.awaiting` already carries the mark.
 6. The list export takes `undocumented=with` and adds a mark column; filters the merged list does not have answer 422. Without the switch the file is unchanged.
-**Known gap.** When one receipt pays both a billed Owed (hidden by the billing list) and an unbilled one, the part of the unbilled Owed it paid has no row of its own; it is documented money, visible through the invoice's `paidBy`.
+**Accepted (MUT-2390, 2026-12-24; was a known gap).** When one receipt pays both a billed Owed (hidden by the billing list) and an unbilled one, the part of the unbilled Owed it paid has no row of its own. Point 2 settles it: a document covers that money, so it is in neither side, and a row for it would show documented money as undocumented. It stays visible through the invoice's `paidBy`; the unbilled Owed's row shows only its open rest.
 **Consequences.** No migration, no flag. The undocumented side is read whole and paged in memory, as the Without document bucket already is.
 
 ## ADR-731 (2026-12-22): Collections before it goes on: the list carries the file and the closed runs, and its writes take an optional Idempotency-Key (MUT-2389, epic MUT-2321)

@@ -2864,6 +2864,8 @@ export class PrismaLedgerStore implements LedgerStore {
           WHERE p."organizationId" = ${organizationId}::uuid AND p."status" = 'POSTED' AND p."origin" <> 'ISSUED_DOCUMENT'
             AND NOT EXISTS (SELECT 1 FROM "issued_documents" d WHERE d."organizationId" = p."organizationId" AND d."paymentId" = p."id" AND d."shareReceivableId" IS NULL)
             AND (p."replacesPaymentId" IS NULL OR NOT EXISTS (SELECT 1 FROM "issued_documents" d WHERE d."organizationId" = p."organizationId" AND d."paymentId" = p."replacesPaymentId" AND d."shareReceivableId" IS NULL))
+            -- MUT-2390: a later payment line's payment (MUT-1481), or the one that corrects it, is that document's too, as incomeContext reads it.
+            AND NOT EXISTS (SELECT 1 FROM "issued_document_payment_lines" l WHERE l."organizationId" = p."organizationId" AND l."paymentId" IN (p."id", p."replacesPaymentId") AND l."index" > 0)
           ORDER BY p."createdAt", p."id"`,
         // MUT-1296: the switch rides along; documentsDue answers nothing while it is on.
         this.prisma.organization.findUnique({ where: { id: organizationId }, select: { issuesInvoicesElsewhere: true } }),

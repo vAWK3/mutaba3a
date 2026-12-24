@@ -1,3 +1,10 @@
+## 2026-12-24 - Server (MUT-2390): To issue no longer asks for documents that aren't due
+- Fixed: on Postgres, the payment that replaces a document's later payment line (MUT-1481) counts as documented, as in memory. It is reachable after a bounced cheque on such a line.
+- Fixed, both stores: a written-off Owed (ADR-537) is due no document. What was paid on it before the write-off is due its own invoice-receipt, since no tax invoice is coming. New money is no longer offered as a receipt for a tax invoice whose rest was written off (issuing it was refused).
+- Decided: in `GET /v1/income/amounts`, the part a receipt paid on an unbilled Owed beside a billed one keeps no row of its own (ADR-730, accepted).
+- Files: server/src/issuing/documents-due.ts, server/src/repositories/prisma.ts, .claude/DECISIONS.md.
+- Tests: documents-due, store-contract-issuing (memory and Postgres), undocumented-amounts.
+
 ## 2026-12-24 - On-demand database backups are deleted within 14 days (MUT-2476, ADR-753)
 - Why: every production release now takes one (MUT-543), Google never expires them, and the terms promise 14 days.
 - Added: a daily Cloud Run job that deletes them at 13 days, under its own list-and-delete identity; alerts when it fails or does not start. Automatic backups are never touched.
