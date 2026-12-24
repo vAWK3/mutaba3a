@@ -2,7 +2,8 @@ import { Prisma, PrismaClient } from '@prisma/client';
 import { afterAll, describe, expect, it } from 'vitest';
 import { parseDocumentSearch } from '../../accountants/document-search.js';
 import { foldText } from '../../text/search-fold.js';
-import { documentSearchSql, foldSql, PrismaLedgerStore } from '../prisma.js';
+import { foldSql } from '../fold-sql.js';
+import { documentSearchSql, PrismaLedgerStore } from '../prisma.js';
 import { describeLedgerStoreDocumentSearchContract, FOLD_VECTORS, searchDocument, searchProfile } from './store-contract-document-search.js';
 
 const url = process.env.MUTABA3A_TEST_DATABASE_URL;
