@@ -14,10 +14,10 @@ import { EXPENSE_EVENTS_FEATURE, PROJECTS_FEATURE } from '../session/features';
 
 /**
  * The pages other tickets build. ONE LINE PER PLACE: `true` puts it in the sidebar. Until then the place is absent, or
- * shows today's page that does the same work (`TODAY`): To review for Waiting for you, today's address for Statements.
+ * shows today's page that does the same work (`TODAY`): today's address for Statements.
  */
 export const PAGE_BUILT = {
-  waiting: false,
+  waiting: true,
   unassigned: false,
   quotes: false,
   cheques: true,
@@ -76,7 +76,6 @@ export const PLACES: { readonly [Id in PlaceId]: Place<Id> } = {
 
 /** Today's page in a place whose own page is not built yet, so nothing reachable before the sidebar is lost. */
 const TODAY: Partial<Record<PlaceId, Pick<Place, 'path' | 'label' | 'icon'>>> = {
-  waiting: { path: '/review', label: 'hosted.review.title', icon: 'needsReview' },
   statements: { path: '/expenses/statements', label: PLACES.statements.label, icon: 'statement' },
 };
 
@@ -120,12 +119,9 @@ export interface PlaceFacts {
 }
 
 /** The person's features and role decide; the server stays the authority. */
-function allowed(id: PlaceId, { profile, features, statements = true }: PlaceFacts, waitingBuilt: boolean): boolean {
+function allowed(id: PlaceId, { profile, features, statements = true }: PlaceFacts): boolean {
   const has = (feature: string) => features.includes(feature);
   switch (id) {
-    case 'waiting':
-      // Today's To review is not a submitter's page, and only where the server has the inbox
-      return waitingBuilt || (has('review_inbox') && !isSubmitter(profile));
     case 'statements':
       return statements;
     case 'cheques':
@@ -158,7 +154,7 @@ export function placesFor(facts: PlaceFacts): PlaceSection[] {
       const done = isBuilt(id, built);
       const today = TODAY[id];
       if (!done && !today) return [];
-      if (!allowed(id, facts, id === 'waiting' && done)) return [];
+      if (!allowed(id, facts)) return [];
       return [done ? PLACES[id] : { ...PLACES[id], ...today }];
     });
     return shown.length > 0 ? [{ group, places: shown }] : [];
@@ -222,10 +218,12 @@ export function placeOf(pathname: string, built: Partial<Record<PlaceId, boolean
 
 /** ---------- The accountant's desk (outside any profile) ---------- */
 
-export type DeskPlaceId = 'clients' | 'messages' | 'fees' | 'reviews' | 'team';
+export type DeskPlaceId = 'waiting' | 'clients' | 'messages' | 'fees' | 'reviews' | 'team';
 export type DeskGroup = 'top' | 'office';
 
 export interface DeskFacts {
+  /** MUT-2542: false where the server has accountant access off, so the page would have nothing to read. */
+  waiting: boolean;
   /** Accountant messages are on for this person. */
   messages: boolean;
   /** Client fees are on (an office member). */
@@ -237,6 +235,7 @@ export interface DeskFacts {
 
 const DESK = '/client-books';
 const DESK_PLACES: { readonly [Id in Exclude<DeskPlaceId, 'team'>]: Place<Id> } = {
+  waiting: { id: 'waiting', path: `${DESK}/waiting`, icon: 'inbox', label: 'hosted.nav.places.waiting' },
   clients: { id: 'clients', path: DESK, icon: 'clientBooks', label: 'hosted.nav.places.clients' },
   messages: { id: 'messages', path: `${DESK}?view=messages`, icon: 'messages', label: 'hosted.msg.title' },
   fees: { id: 'fees', path: `${DESK}?view=fees`, icon: 'fees', label: 'hosted.nav.places.fees' },
@@ -244,7 +243,7 @@ const DESK_PLACES: { readonly [Id in Exclude<DeskPlaceId, 'team'>]: Place<Id> } 
 };
 
 export function deskPlacesFor(facts: DeskFacts): PlaceSection<DeskPlaceId, DeskGroup>[] {
-  const top: Place<DeskPlaceId>[] = [DESK_PLACES.clients, ...(facts.messages ? [DESK_PLACES.messages] : [])];
+  const top: Place<DeskPlaceId>[] = [...(facts.waiting ? [DESK_PLACES.waiting] : []), DESK_PLACES.clients, ...(facts.messages ? [DESK_PLACES.messages] : [])];
   const office: Place<DeskPlaceId>[] = [
     ...(facts.fees ? [DESK_PLACES.fees] : []),
     ...(facts.reviewer ? [DESK_PLACES.reviews] : []),
@@ -258,6 +257,7 @@ export const isDeskPath = (pathname: string): boolean => pathname === DESK || pa
 export function deskPlaceOf(pathname: string, view: unknown): DeskPlaceId | null {
   if (!isDeskPath(pathname)) return null;
   if (pathname === `${DESK}/reviews`) return 'reviews';
+  if (pathname === `${DESK}/waiting`) return 'waiting';
   if (pathname === DESK && (view === 'messages' || view === 'fees')) return view;
   return 'clients';
 }

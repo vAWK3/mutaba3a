@@ -1,3 +1,4 @@
+import { useWaitingOn } from '../data/waitingQueries';
 import { useEffect, type ReactNode } from 'react';
 import { Link, useLocation } from '@tanstack/react-router';
 import { useT } from '../../lib/i18n/core';
@@ -119,7 +120,9 @@ function ShellFrame({ profile, children, pill }: { profile: HostedProfile | null
   const lit = destinationOf(pathname);
   // MUT-1630: a dot on the Home pill while To review has items, on every page but Home and To review itself
   const tp = useTp();
-  const waiting = useReviewWaiting(profile?.id, lit === 'home' || pathname.endsWith('/review'));
+  // MUT-2542: the sidebar carries its own count, so the dot is not read there
+  const waitingOn = useWaitingOn();
+  const waiting = useReviewWaiting(profile?.id, waitingOn || lit === 'home' || pathname.endsWith('/review'));
   // MUT-361: a LOCKED profile has one page (ProfileLayout's LockedScreen), so no sections to move between.
   const sections = profile !== null && billingGateOf(me, profile) !== 'locked';
   // MUT-1430, MUT-1661: the ✦ More corner (Reports is its first row, so it always shows on a profile that is not locked)

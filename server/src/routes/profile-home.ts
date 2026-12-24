@@ -17,7 +17,7 @@ import { HOME_CARD_TYPES, HOME_NUDGE_TYPES, HOME_SUBJECT_KINDS, HOME_TARGET_ROUT
 import { invoicingOn } from '../issuing/invoicing-on.js';
 import { ISSUED_DOC_TYPES } from '../issuing/types.js';
 import { canIssueOn, isBusinessProfile, ownsProfile } from '../personal-profile.js';
-import { RECEIPT_DOCUMENT_KINDS, type LedgerStore } from '../repositories/ports.js';
+import { RECEIPT_DOCUMENT_KINDS, type LedgerStore, type MembershipRecord, type Organization } from '../repositories/ports.js';
 import { CurrencySchema, ErrorEnvelopeSchema, ProfileIdParamSchema } from '../schemas.js';
 
 /**
@@ -145,6 +145,39 @@ const RemindedRequestSchema = z.object({ customerId: z.string().uuid() }).openap
 /** MUT-2341: how many due steps the person put away, bucketed for the event. */
 const countBucket = (n: number) => (n === 0 ? 'none' : n === 1 ? 'one' : n <= 5 ? 'two_to_five' : n <= 20 ? 'six_to_twenty' : 'over_twenty');
 
+/**
+ * The caller's facts on a profile they are a member of, as every Home source reads them. Access is the route's to check first.
+ * MUT-2542: Waiting for you (waiting/) reads the same facts, so a card and its waiting row never disagree.
+ */
+export async function homeContextFor(c: Context<AppEnv>, store: LedgerStore, organization: Organization, membership: Pick<MembershipRecord, 'role'>): Promise<HomeContext> {
+  const { user } = c.get('identity');
+  const now = c.get('now')();
+  const today = todayIn(organization.timezone, now);
+  const canIssue = canIssueOn(organization, user.id, membership.role) && (await invoicingOn(store, organization, c.get('invoicingForAll'), c.get('malafatFirmIssuing')));
+  const base = { store, organization, canIssue, today };
+  const repeatOn = await featureOn(c, store, 'repeat_documents');
+  // MUT-2322: collection steps on Home for the people who send them (owners, co-owners, bookkeepers).
+  const collectionsHome = (await collectionsOn(c, store)) && canIssueOn(organization, user.id, membership.role);
+  return {
+    ...base,
+    userId: user.id,
+    userEmail: user.email,
+    role: membership.role,
+    owner: ownsProfile(organization, user.id, membership.role),
+    now,
+    flags: {
+      cheques: c.get('cheques'),
+      booksCheck: c.get('booksCheck'),
+      taxIdentity: (c.get('taxDetailsRequired') || c.get('oneBusinessIdentity')) && c.get('clientIdentity'),
+      accountantRequests: c.get('accountantRequests'),
+      statements: c.get('statements'),
+      repeatDocuments: repeatOn,
+      collections: collectionsHome,
+    },
+    shared: homeShared({ ...base, userId: user.id, repeat: repeatOn ? { now } : null, collections: collectionsHome }),
+  };
+}
+
 export function profileHomeRoutes(options: { store: LedgerStore; events: ServerEvents }): OpenAPIHono<AppEnv> {
   const { store, events } = options;
   const app = new OpenAPIHono<AppEnv>();
@@ -162,31 +195,7 @@ export function profileHomeRoutes(options: { store: LedgerStore; events: ServerE
     }
     if (!isBusinessProfile(organization)) throw new ApiError('CONFLICT', 'Home is for business profiles', { reason: 'NOT_BUSINESS_PROFILE' });
     if (membership.role === 'SUBMITTER') throw new ApiError('ROLE_NOT_PERMITTED', 'A submitter keeps the keypad', { action: 'business_home', role: membership.role });
-    const now = c.get('now')();
-    const today = todayIn(organization.timezone, now);
-    const canIssue = canIssueOn(organization, user.id, membership.role) && (await invoicingOn(store, organization, c.get('invoicingForAll'), c.get('malafatFirmIssuing')));
-    const base = { store, organization, canIssue, today };
-    const repeatOn = await featureOn(c, store, 'repeat_documents');
-    // MUT-2322: collection steps on Home for the people who send them (owners, co-owners, bookkeepers).
-    const collectionsHome = (await collectionsOn(c, store)) && canIssueOn(organization, user.id, membership.role);
-    return {
-      ...base,
-      userId: user.id,
-      userEmail: user.email,
-      role: membership.role,
-      owner: ownsProfile(organization, user.id, membership.role),
-      now,
-      flags: {
-        cheques: c.get('cheques'),
-        booksCheck: c.get('booksCheck'),
-        taxIdentity: (c.get('taxDetailsRequired') || c.get('oneBusinessIdentity')) && c.get('clientIdentity'),
-        accountantRequests: c.get('accountantRequests'),
-        statements: c.get('statements'),
-        repeatDocuments: repeatOn,
-        collections: collectionsHome,
-      },
-      shared: homeShared({ ...base, userId: user.id, repeat: repeatOn ? { now } : null, collections: collectionsHome }),
-    };
+    return homeContextFor(c, store, organization, membership);
   }
 
   app.openapi(

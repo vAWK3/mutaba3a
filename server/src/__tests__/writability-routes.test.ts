@@ -221,7 +221,8 @@ describe('every route sits inside the matrix', () => {
     // MUT-1515..1517: the budget reads (dark here, 404) make 147.
     // MUT-2452: Pay yourself's two reads, the list and one (dark here, 404), make 149.
     // MUT-2551: the Suppliers list (GET /v1/suppliers/overview) makes 150.
-    expect(SESSION_READS.length).toBe(150);
+    // MUT-2550: a confirmed statement's rows (GET /v1/bank-statements/reads/{readId}/rows) make 151.
+    expect(SESSION_READS.length).toBe(151);
   });
 
   it.each(SCOPED.map((op) => [op.key, op] as const))('%s: each scope is a matrix row, granted by every principal it declares', (_key, op) => {

@@ -1,3 +1,11 @@
+## 2026-12-24 - Portal: Waiting for you, on a business and on the accountant's desk (MUT-2542, ADR-758), behind `portal_nav`, off
+- Why: what waited on a person sat in some fifteen lists, each with its own count, and an accountant had to open each client.
+- Added: `server/src/waiting/` (one registry of sources), `GET /v1/waiting`, `GET /v1/clients/waiting` (API 1.591.0, no migration), `/p/:id/waiting` and `/client-books/waiting`, the next item after one is finished.
+- Changed, with the switch on only: `/review` and `/expenses/approve` open the page on their filter; To review leaves Income's State filter; Home's cards open the right filter; a bell row opens its item; a clean receipt has Edit and Delete (with Undo) before Confirm; an approver opens the expense and its receipt before deciding.
+- `GET /v1/review/counts` is unchanged. Analytics contract 2.268.0: `waiting_opened`, `waiting_item_opened`, `waiting_next_taken`. The phone's fixture needs the same bytes.
+- Left out: delivery notes not invoiced, late customers, customers without a tax ID (why: `.claude/designs/portal-navigation/waiting-sources.md`).
+- QA `portal.waiting.*` written, not run.
+
 ## 2026-12-24 - A statement never adds the same income twice (MUT-2558)
 - Why: money in was suggested as new income even when the payment was already recorded. Money back on a card, and rows from overlapping statements, were added as income or twice.
 - Money in is linked to the recorded payment when one clearly fits; when several do, the person chooses. Confirm writes no income for it and counts it as linked, and the confirmed statement shows each deposit's payment.

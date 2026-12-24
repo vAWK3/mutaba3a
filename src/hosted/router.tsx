@@ -21,7 +21,7 @@ import { CrashCard, Skeleton } from './components/QueryView';
 import { useIncomeViewFacts } from './pages/views/incomeViews';
 import { useBusinessTerms } from './i18n/BusinessTerms';
 import { reportBoundaryError } from './observability/errorReporting';
-import { type SearchWriteOptions, legacyOwedSearch, omitShellOverlay, type IncomeView, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseReviewPage, parseDeskSearch, parseDocuments, parseExpensesViewPage, parseGroupDetail, parseGroupsPage, parseProjectPage, parseProjectsPage, parseHome, parseIncomePage, parseInvoicesPage, parseReceiptReview, type ExpenseView, parseReports, pickShellOverlay, parseReviewsSearch, type ReviewsSearch } from './data/filters';
+import { type SearchWriteOptions, legacyOwedSearch, omitShellOverlay, type IncomeView, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseDeskWaiting, parseReviewPage, parseWaitingPage, parseDeskSearch, parseDocuments, parseExpensesViewPage, parseGroupDetail, parseGroupsPage, parseProjectPage, parseProjectsPage, parseHome, parseIncomePage, parseInvoicesPage, parseReceiptReview, type ExpenseView, parseReports, pickShellOverlay, parseReviewsSearch, type ReviewsSearch } from './data/filters';
 import { IncomePage } from './pages/income/IncomePage';
 import { InvoicesPage } from './pages/views/InvoicesPage';
 import { InvoiceCopiesRow } from './components/invoices/InvoiceCopiesRow';
@@ -44,6 +44,9 @@ import { ProjectsList } from './pages/views/ProjectsList';
 import { ProjectPage } from './pages/views/ProjectPage';
 import { BooksCheckPage, ClientBooksCheckPage } from './pages/check/BooksCheckPage';
 import { parseBooksCheckSearch } from './pages/check/recordSearch';
+import { DeskWaitingPage } from './pages/waiting/DeskWaitingPage';
+import { WaitingPage } from './pages/waiting/WaitingPage';
+import { useWaitingOn } from './data/waitingQueries';
 import { ReviewPage } from './pages/review/ReviewPage';
 import { StatementPage } from './pages/statements/StatementPage';
 import { StatementsPage } from './pages/statements/StatementsPage';
@@ -76,7 +79,7 @@ import { ShareLinkPage } from './pages/share-link/ShareLinkPage';
 import { StatementLinkPage } from './pages/statement-link/StatementLinkPage';
 import { QuoteLinkPage } from './pages/quote-link/QuoteLinkPage';
 import { BusinessPaperLinkPage } from './pages/business-paper-link/BusinessPaperLinkPage';
-import { isSubmitter } from './data/roleAccess';
+import { isSubmitter, mayApproveExpenses } from './data/roleAccess';
 import { ChequesPage } from './pages/cheques/ChequesPage';
 import { parseCheques, type ChequesSearch } from './pages/cheques/chequesRules';
 import { useChequesPlace } from './pages/cheques/chequesPlace';
@@ -644,7 +647,24 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     path: '/review',
     validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseReviewPage(raw) }),
     component: function Review() {
-      return <ReviewPage search={omitShellOverlay(reviewRoute.useSearch())} setSearch={useReplaceSearch()} />;
+      const profile = useProfile();
+      const setSearch = useReplaceSearch();
+      const search = omitShellOverlay(reviewRoute.useSearch());
+      // MUT-2542: To review is Waiting for you's Check; the open item and the kind come along
+      if (useWaitingOn()) return <Navigate to={`/p/${profile.id}/waiting`} search={(prev: Raw) => ({ ...pickShellOverlay(prev), filter: 'check', ...search })} state={(state) => state} replace />;
+      return <ReviewPage search={search} setSearch={setSearch} />;
+    },
+  });
+
+  /** MUT-2542 (epic MUT-2445): Waiting for you, everything that waits on the person; without the sidebar the page sends them to To review. */
+  const waitingRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/waiting',
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseWaitingPage(raw) }),
+    component: function Waiting() {
+      const profile = useProfile();
+      return <WaitingPage key={profile.id} search={omitShellOverlay(waitingRoute.useSearch())} setSearch={useReplaceSearch()} />;
     },
   });
 
@@ -666,7 +686,9 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     ...PAGE_CRASH,
     path: '/expenses/approve',
     component: function Approve() {
-      return <ApprovalQueuePage />;
+      const profile = useProfile();
+      // MUT-2542: the queue is Waiting for you's Approve
+      return useWaitingOn() && mayApproveExpenses(profile) ? <Navigate to={`/p/${profile.id}/waiting`} search={{ filter: 'approve' }} replace /> : <ApprovalQueuePage />;
     },
   });
 
@@ -944,6 +966,21 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       return (
         <Desk>
           <ReviewsPage search={search} setSearch={setSearch} />
+        </Desk>
+      );
+    },
+  });
+
+  /** MUT-2542: the accountant's Waiting for you, across their clients. */
+  const deskWaitingRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/client-books/waiting',
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseDeskWaiting(raw) }),
+    component: function DeskWaiting() {
+      return (
+        <Desk>
+          <DeskWaitingPage search={omitShellOverlay(deskWaitingRoute.useSearch())} setSearch={useReplaceSearch()} />
         </Desk>
       );
     },
@@ -1324,6 +1361,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       glanceRoute,
       clientBooksRoute,
       reviewsRoute,
+      deskWaitingRoute,
       clientBookRoute,
       clientBooksCheckRoute,
       clientDetailsRoute,
@@ -1372,6 +1410,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         receiptsRoute,
         booksCheckRoute,
         reviewRoute,
+        waitingRoute,
         receiptRoute,
         billsRoute,
         statementsRoute,

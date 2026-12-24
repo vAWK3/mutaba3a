@@ -64,6 +64,8 @@ features:
     paths:
       - src/hosted/shell/NotificationBell.tsx
       - src/hosted/notifications/notificationRules.ts
+      - src/hosted/notifications/useNotificationTitle.ts
+      - src/hosted/notifications/useOpenNotification.ts
       - src/hosted/notifications/notificationQueries.ts
       - src/hosted/analytics/bellAnalytics.ts
       - src/components/icons/generated/BellIcon.tsx

@@ -1,4 +1,5 @@
 import type { Page, Route } from '@playwright/test';
+import { waitingBody, waitingItem } from './waitingStub';
 import { OFFICE_A, meBody, openSignedInPortal, type StubProfile } from './portal';
 
 /**
@@ -60,7 +61,7 @@ export class ReviewApi {
   /** MUT-1809: `credits` turns on supplier credits (the server switch, bills on the profile) and adds the credit note with a bill it names. */
   private credit: { exists: boolean; applied: boolean; appliedMinor: number; liveApplication: boolean} = { exists: false, applied: false, appliedMinor: 0, liveApplication: false };
   /** MUT-1826: `askSupplier` makes the scan's read lack the supplier (the drawer asks for it first); `otherBill` adds a second open bill of the supplier. */
-  constructor(private readonly options: { off?: boolean; claude?: boolean; alsoIn?: boolean; creditNote?: boolean; credits?: boolean; askSupplier?: boolean; otherBill?: boolean; reconcile?: boolean; statement?: boolean; agent?: boolean; claudeRows?: 'open' | 'closed-month' | 'gone' } = {}) {
+  constructor(private readonly options: { off?: boolean; claude?: boolean; alsoIn?: boolean; creditNote?: boolean; credits?: boolean; askSupplier?: boolean; otherBill?: boolean; reconcile?: boolean; statement?: boolean; agent?: boolean; nav?: boolean; claudeRows?: 'open' | 'closed-month' | 'gone' } = {}) {
     // MUT-1391: a card statement Claude sent: one row of To review, and its three rows behind it.
     if (options.claudeRows) this.items.push({ id: `claude:${CLAUDE_ROWS}`, source: 'CLAUDE', kind: 'BATCH', direction: 'UNKNOWN', profileId: PROFILE, read: { party: null, amountMinor: null, currency: null, date: null }, readState: 'READ', missing: ['PROFILE'], alsoIn: null, rows: 3, expiresOn: '2026-12-10', arrivedAt: STAMP, opens: { kind: 'STATEMENT', id: CLAUDE_ROWS }, documentKind: null, version: 1 } as Item);
     if (options.credits) options = { ...options, creditNote: true };
@@ -112,6 +113,8 @@ export class ReviewApi {
         if (method === 'GET' && url.pathname === '/v1/me') {
           const me = meBody(profiles, 'en');
           me.user.features = this.options.off ? [] : this.options.credits ? ['review_inbox', 'supplier_credits'] : ['review_inbox'];
+          // MUT-2542: the sidebar, where To review is the Check filter of Waiting for you
+          if (this.options.nav) me.user.features = [...me.user.features, 'portal_nav'];
           await route.fulfill(json(me));
           return true;
         }
@@ -256,6 +259,18 @@ export class ReviewApi {
       if (method === 'POST' && url.pathname === '/v1/books-check/runs') {
         return json({ run: { id: uuid(9), status: 'DONE' } }, 201);
       }
+    }
+    if (this.options.nav && method === 'GET' && url.pathname === '/v1/waiting') {
+      const rows = this.items.map((i) => {
+        const read = i.read as { party: string | null; amountMinor: string | null; currency: string | null };
+        return waitingItem('review', i.id, { action: 'CHECK', opens: { kind: 'REVIEW_ITEM', id: i.id, params: { source: String(i.source), kind: String(i.kind), direction: i.direction } }, party: read.party, amountMinor: read.amountMinor, currency: read.currency, at: STAMP });
+      });
+      return json(waitingBody(rows.length > 0 ? [{ source: 'review', filter: 'CHECK', items: rows }] : []));
+    }
+    const receiptGone = url.pathname.match(/^\/v1\/receipts\/([^/]+)$/);
+    if (this.options.nav && method === 'DELETE' && receiptGone) {
+      this.items = this.items.filter((i) => (i.opens as { id: string }).id !== receiptGone[1]);
+      return { status: 204, contentType: 'application/json', body: '' };
     }
     if (method === 'GET' && url.pathname === '/v1/review/counts') return json(this.counts());
     if (method === 'GET' && url.pathname === '/v1/review') {

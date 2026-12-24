@@ -12,7 +12,7 @@ paths:
   - src/hosted/analytics/navAnalytics.ts
 features:
   - id: sidebar
-    title: "The sidebar lists every place in its group, lights the open one and counts what waits; a submitter has only Expenses (MUT-2540)"
+    title: "The sidebar lists every place in its group, lights the open one and counts what waits; a submitter has Expenses and Waiting for you (MUT-2540)"
     tier: secondary
     tickets: [MUT-2540]
     paths:
@@ -23,8 +23,8 @@ features:
       - Open the portal as a firm submitter
     expect:
       - Money, People and Plan head their places, Business is last, and there is no pill and no ✦
-      - The open place is lit, one at a time, and To review carries its count
-      - The submitter's sidebar holds Expenses only
+      - The open place is lit, one at a time, and Waiting for you carries its count
+      - The submitter's sidebar holds Expenses and Waiting for you only
   - id: narrow
     title: "On a phone the first places sit in a bar with +, and All places opens the rest (MUT-2540)"
     tier: secondary

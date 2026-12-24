@@ -173,6 +173,27 @@ export function describeLedgerStoreForm101Contract(name: string, makeStore: () =
       expect(await store.form101.listQueue((await setup(store)).org, { limit: 2 })).toEqual([]);
     });
 
+    it('MUT-2542: the queue across named profiles, oldest first and bounded; one not named is never read', async () => {
+      const store = await makeStore();
+      const [a, b, stranger] = [await setup(store), await setup(store), await setup(store)];
+      const sent = async (w: { org: string; employeeId: string }, at: Date | null) => {
+        const created = await store.form101.createVersion(create(w.org, w.employeeId));
+        if (created.kind !== 'created') throw new Error('create');
+        if (at) await store.form101.lock(w.org, created.version.id, lockInput(at));
+        return created.version.id;
+      };
+      const late = await sent(a, plus(30));
+      const early = await sent(b, plus(10));
+      await sent(stranger, plus(5));
+      expect((await store.form101.listQueueAcross([a.org, b.org], 10)).map((v) => v.id)).toEqual([early, late]);
+      expect((await store.form101.listQueueAcross([a.org, b.org], 1)).map((v) => v.id)).toEqual([early]);
+      expect(await store.form101.listQueueAcross([], 10)).toEqual([]);
+      // A form still being filled in waits on the employee, not on a check.
+      const open = await setup(store);
+      await sent(open, null);
+      expect(await store.form101.listQueueAcross([open.org], 10)).toEqual([]);
+    });
+
     it('MUT-1902: completes the employee’s pending payroll files only', async () => {
       const store = await makeStore();
       const { org, employeeId } = await setup(store);

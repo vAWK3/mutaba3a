@@ -1888,6 +1888,10 @@ export const api = {
   /** MUT-2145 (MUT-2163): the business Home's read. The route names the profile, so no profile header. */
   profileHome: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/profiles/{profileId}/home'>>('GET', `/v1/profiles/${encodeURIComponent(profileId)}/home`, { signal }),
   reviewCounts: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/review/counts'>>('GET', '/v1/review/counts', { profileId, signal }),
+  /** MUT-2542: everything that waits on the person on this profile, by filter and source; each group's first rows. */
+  waiting: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/waiting'>>('GET', '/v1/waiting', { profileId, signal }),
+  /** MUT-2542: the same across the accountant's clients (no profile header). 404 while accountant access is off. */
+  clientsWaiting: (signal?: AbortSignal) => request<Get<'/v1/clients/waiting'>>('GET', '/v1/clients/waiting', { signal }),
   reviewRoute: (profileId: string, itemId: string, version: number, body: Schemas['ReviewRouteRequest'], idempotencyKey: string) =>
     request<Schemas['ReviewItem']>('POST', `/v1/review/${encodeURIComponent(itemId)}/route`, { profileId, body, idempotencyKey, ifMatchVersion: String(version) }),
   reviewConfirm: (profileId: string, items: Array<{ id: string; version: number }>, idempotencyKey: string) =>

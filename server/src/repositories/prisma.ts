@@ -2657,6 +2657,10 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     allocationHolds: async (organizationId, statuses, limit) =>
       (await this.prisma.allocationHold.findMany({ where: { organizationId, status: { in: [...statuses] } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit })).map(toAllocationHold),
+    allocationHoldsAcross: async (organizationIds, statuses, limit) =>
+      organizationIds.length === 0
+        ? []
+        : (await this.prisma.allocationHold.findMany({ where: { organizationId: { in: [...organizationIds] }, status: { in: [...statuses] } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit })).map(toAllocationHold),
     openHoldsForEntries: async (organizationId, entryIds) =>
       entryIds.length === 0 ? [] : (await this.prisma.allocationHold.findMany({ where: { organizationId, entryId: { in: [...entryIds] }, status: { in: [...OPEN_ALLOCATION_HOLD_STATUSES] } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] })).map(toAllocationHold),
     decideAllocationHold: async ({ organizationId, requestKey, from, to, decision, at }) => {

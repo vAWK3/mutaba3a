@@ -10231,6 +10231,55 @@
           "check": "Check"
         }
       }
+    },
+    "waiting": {
+      "filter": {
+        "all": "All",
+        "check": "Check",
+        "approve": "Approve",
+        "documents": "Documents",
+        "pay": "Pay",
+        "messages": "Messages",
+        "news": "News",
+        "vat": "VAT",
+        "clients": "Clients"
+      },
+      "action": {
+        "CHECK": "Check",
+        "FIX": "Fix",
+        "APPROVE": "Approve",
+        "OPEN": "Open it",
+        "INVOICE": "Invoice",
+        "ATTACH": "Attach",
+        "PAY": "Pay",
+        "DEPOSIT": "Deposit",
+        "ANSWER": "Answer",
+        "ASK": "Ask",
+        "DECIDE": "Decide",
+        "RESEND": "Resend link"
+      },
+      "source": {
+        "sent_back": "Sent back",
+        "cheque_intake": "Cheques to confirm",
+        "accountant_request": "Connection requests",
+        "vat_period": "VAT period",
+        "quote_accepted": "Accepted quotes",
+        "cheque_out": "Cheques to suppliers",
+        "cheque_in": "Cheques from customers",
+        "inquiry": "Questions",
+        "vat_ready": "Everything is in",
+        "vat_missing": "Missing receipts",
+        "client_invite": "Has not signed in yet"
+      },
+      "nothing": "Nothing is waiting for you.",
+      "allDone": "Nothing here. All done.",
+      "done": "Done.",
+      "next": "Next one",
+      "offline": "No connection. Shown as of {time}.",
+      "missing": "Missing: {count}",
+      "edit": "Edit",
+      "deleted": "Deleted.",
+      "undo": "Undo"
     }
   }
 }

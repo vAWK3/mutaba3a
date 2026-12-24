@@ -257,6 +257,36 @@ export interface ReviewPageSearch {
 }
 export const parseReviewPage = (raw: Raw): ReviewPageSearch => compact({ view: oneOf(raw.view, ['income', 'expenses', 'unknown', 'statements'] as const), item: reviewItemId(raw.item) });
 
+/**
+ * MUT-2542: Waiting for you: the filter, and the row open over the list (`<source>:<id>`; a To review item keeps its own
+ * id, `receipt:<uuid>`, so an old link needs only its filter). `view` narrows Check to one kind, as To review's did.
+ */
+export const WAITING_FILTER_KEYS = ['check', 'approve', 'documents', 'pay', 'messages', 'news'] as const;
+export type WaitingFilterKey = (typeof WAITING_FILTER_KEYS)[number];
+export interface WaitingPageSearch {
+  filter?: WaitingFilterKey;
+  view?: ReviewPageSearch['view'];
+  item?: string;
+}
+const WAITING_ITEM_ID = /^[a-z][a-z0-9_]{2,30}:[\w:.-]{1,120}$/;
+const waitingItemId = (value: unknown): string | undefined => {
+  const v = text(value);
+  return v && WAITING_ITEM_ID.test(v) ? v : undefined;
+};
+export const parseWaitingPage = (raw: Raw): WaitingPageSearch => {
+  const filter = oneOf(raw.filter, WAITING_FILTER_KEYS);
+  return compact({ filter, view: filter === 'check' ? parseReviewPage(raw).view : undefined, item: waitingItemId(raw.item) });
+};
+
+/** The accountant's desk has its own filters over the same page (MUT-2542). */
+export const DESK_WAITING_FILTER_KEYS = ['check', 'messages', 'vat', 'documents', 'clients'] as const;
+export type DeskWaitingFilterKey = (typeof DESK_WAITING_FILTER_KEYS)[number];
+export interface DeskWaitingSearch {
+  filter?: DeskWaitingFilterKey;
+  item?: string;
+}
+export const parseDeskWaiting = (raw: Raw): DeskWaitingSearch => compact({ filter: oneOf(raw.filter, DESK_WAITING_FILTER_KEYS), item: waitingItemId(raw.item) });
+
 /** The /conversions route's full search: the list's own filters plus the drawer's open state. */
 export type ConversionsPageSearch = ConversionFilters & ConversionDrawerSearch;
 export const parseConversionsPage = (raw: Raw): ConversionsPageSearch => ({ ...parseConversions(raw), ...parseConversionDrawer(raw) });

@@ -1,5 +1,5 @@
 {
-  "version": "2.267.0",
+  "version": "2.268.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -964,6 +964,31 @@
       "properties": {
         "destination": { "type": "enum", "values": ["income", "expenses", "customers", "clients", "messages", "home"], "description": "Which bar item was tapped. `clients` (MUT-1819) is Client books on an accountant's bar; `messages` is the Messages item every bar has. `home` (MUT-2043, contract 2.172.0) is the business and firm bar's Home." },
         "profile_kind": { "type": "enum", "values": ["personal", "business", "firm", "signed_out"], "description": "MUT-1537 (contract 2.60.0): the kind of Capture's recording profile when the bar item was tapped; signed_out when nobody is signed in. Additive: `destination` keeps its values." }
+      }
+    },
+    "waiting_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-2542 (epic MUT-2445, contract 2.268.0): Waiting for you was opened, once per opening, when its list had loaded. Counts only; never a name, an amount or an id.",
+      "properties": {
+        "place": { "type": "enum", "values": ["profile", "desk"], "description": "On a profile, or across an accountant's clients." },
+        "filter": { "type": "enum", "values": ["all", "check", "approve", "documents", "pay", "messages", "news", "vat", "clients"], "description": "The filter it opened on. `vat` and `clients` are the accountant's." },
+        "count": { "type": "integer", "description": "How many items were waiting, all filters together." }
+      }
+    },
+    "waiting_item_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-2542 (contract 2.268.0): a row of Waiting for you was opened. A To review row opened under Check also sends `review_item_opened`.",
+      "properties": {
+        "place": { "type": "enum", "values": ["profile", "desk"], "description": "On a profile, or across an accountant's clients." },
+        "source": { "type": "enum", "values": ["review", "sent_back", "cheque_intake", "form_101", "books_check", "expense_approval", "handover", "accountant_request", "budget", "vat_period", "period_request", "to_issue", "to_attach", "quote_accepted", "allocation_hold", "needs_receipt", "month_not_closed", "bill", "cheque_out", "cheque_in", "conversation", "inquiry", "vat_ready", "vat_missing", "client_invite"], "description": "What kind of thing waits (the server's source of the row)." }
+      }
+    },
+    "waiting_next_taken": {
+      "emitters": ["portal"],
+      "description": "MUT-2542 (contract 2.268.0): after finishing an item the person took the next one of its kind that the page offered. Also sends `waiting_item_opened`.",
+      "properties": {
+        "place": { "type": "enum", "values": ["profile", "desk"], "description": "On a profile, or across an accountant's clients." },
+        "source": { "type": "enum", "values": ["review", "sent_back", "cheque_intake", "form_101", "books_check", "expense_approval", "handover", "accountant_request", "budget", "vat_period", "period_request", "to_issue", "to_attach", "quote_accepted", "allocation_hold", "needs_receipt", "month_not_closed", "bill", "cheque_out", "cheque_in", "conversation", "inquiry", "vat_ready", "vat_missing", "client_invite"], "description": "What kind of thing waits (the server's source of the row)." }
       }
     },
     "nav_place_opened": {
@@ -2921,18 +2946,18 @@
     },
     "statements_list_opened": {
       "emitters": ["portal"],
-      "description": "MUT-2550 (epic MUT-2445, contract 2.267.0): the Statements place was opened, or its All / To match / Matched tab changed.",
+      "description": "MUT-2550 (epic MUT-2445, contract 2.268.0): the Statements place was opened, or its All / To match / Matched tab changed.",
       "properties": {
         "filter": { "type": "enum", "values": ["all", "to_match", "matched"], "description": "The tab shown." }
       }
     },
     "statement_rows_opened": {
       "emitters": ["portal"],
-      "description": "MUT-2550 (contract 2.267.0): a confirmed statement was opened again, showing each row and the record it became."
+      "description": "MUT-2550 (contract 2.268.0): a confirmed statement was opened again, showing each row and the record it became."
     },
     "conversion_delete_undone": {
       "emitters": ["portal"],
-      "description": "MUT-2550 (contract 2.267.0): a currency exchange's delete was undone before it was sent."
+      "description": "MUT-2550 (contract 2.268.0): a currency exchange's delete was undone before it was sent."
     },
     "suppliers_list_opened": {
       "emitters": ["portal"],

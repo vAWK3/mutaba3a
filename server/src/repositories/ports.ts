@@ -9712,6 +9712,8 @@ export interface IssuingRepository {
   allocationHold(organizationId: string, requestKey: string): Promise<AllocationHoldRecord | null>;
   /** MUT-1952: a profile's holds in these statuses, newest first (at most `limit`). */
   allocationHolds(organizationId: string, statuses: readonly AllocationHoldStatus[], limit: number): Promise<AllocationHoldRecord[]>;
+  /** MUT-2542: the same over several profiles (an accountant's client books), newest first; an empty list answers none. */
+  allocationHoldsAcross(organizationIds: readonly string[], statuses: readonly AllocationHoldStatus[], limit: number): Promise<AllocationHoldRecord[]>;
   /** MUT-2004: the open holds (OPEN_ALLOCATION_HOLD_STATUSES) of these entries (by entry id, any kind or share), newest first. */
   openHoldsForEntries(organizationId: string, entryIds: readonly string[]): Promise<AllocationHoldRecord[]>;
   /**

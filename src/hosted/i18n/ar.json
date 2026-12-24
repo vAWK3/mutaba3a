@@ -10967,6 +10967,55 @@
           "check": "تحقق"
         }
       }
+    },
+    "waiting": {
+      "filter": {
+        "all": "الكل",
+        "check": "تحقق",
+        "approve": "اعتماد",
+        "documents": "المستندات",
+        "pay": "ادفع",
+        "messages": "الرسائل",
+        "news": "المستجدات",
+        "vat": "ضريبة القيمة المضافة",
+        "clients": "العملاء"
+      },
+      "action": {
+        "CHECK": "تحقق",
+        "FIX": "تصحيح",
+        "APPROVE": "اعتماد",
+        "OPEN": "فتح",
+        "INVOICE": "فاتورة",
+        "ATTACH": "إرفاق",
+        "PAY": "ادفع",
+        "DEPOSIT": "إيداع",
+        "ANSWER": "رد",
+        "ASK": "طلب",
+        "DECIDE": "قرار",
+        "RESEND": "إعادة إرسال الرابط"
+      },
+      "source": {
+        "sent_back": "أُعيدت إليك",
+        "cheque_intake": "شيكات للتأكيد",
+        "accountant_request": "طلبات ربط",
+        "vat_period": "فترة التقرير",
+        "quote_accepted": "عروض أسعار مقبولة",
+        "cheque_out": "شيكات للموردين",
+        "cheque_in": "شيكات من الزبائن",
+        "inquiry": "أسئلة",
+        "vat_ready": "كل شيء مكتمل",
+        "vat_missing": "إيصالات ناقصة",
+        "client_invite": "لم يدخل بعد"
+      },
+      "nothing": "لا شيء بانتظارك.",
+      "allDone": "لا شيء هنا. اكتمل كل شيء.",
+      "done": "تم.",
+      "next": "التالي",
+      "offline": "لا اتصال. البيانات حتى {time}.",
+      "missing": "الناقص: {count}",
+      "edit": "تعديل",
+      "deleted": "حُذف.",
+      "undo": "تراجع"
     }
   }
 }

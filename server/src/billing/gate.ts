@@ -206,6 +206,8 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   'GET /v1/clients': 'open',
   // MUT-1837: the desk's search over the same client books, open as the list is.
   'GET /v1/clients/documents': 'open',
+  // MUT-2542: what waits across those same client books, open as the list is.
+  'GET /v1/clients/waiting': 'open',
   // MUT-560 (ADR-247): seeing and revoking who can read a profile is privacy, never paid; making a link is a write on
   // the profile in the path. The visitor's routes are public: no gate sees them, so a lapsed owner's links keep working.
   'GET /v1/profiles/:profileId/share-links': 'open',

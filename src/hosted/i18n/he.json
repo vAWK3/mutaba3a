@@ -10414,6 +10414,55 @@
           "check": "בדיקה"
         }
       }
+    },
+    "waiting": {
+      "filter": {
+        "all": "הכול",
+        "check": "בדיקה",
+        "approve": "אישור",
+        "documents": "מסמכים",
+        "pay": "תשלום",
+        "messages": "הודעות",
+        "news": "עדכונים",
+        "vat": "מע״מ",
+        "clients": "לקוחות"
+      },
+      "action": {
+        "CHECK": "בדיקה",
+        "FIX": "תיקון",
+        "APPROVE": "אישור",
+        "OPEN": "פתיחה",
+        "INVOICE": "חשבונית",
+        "ATTACH": "צירוף",
+        "PAY": "תשלום",
+        "DEPOSIT": "הפקדה",
+        "ANSWER": "מענה",
+        "ASK": "בקשה",
+        "DECIDE": "החלטה",
+        "RESEND": "שליחת הקישור מחדש"
+      },
+      "source": {
+        "sent_back": "הוחזרו אליך",
+        "cheque_intake": "שיקים לאישור",
+        "accountant_request": "בקשות חיבור",
+        "vat_period": "תקופת מע״מ",
+        "quote_accepted": "הצעות מחיר שאושרו",
+        "cheque_out": "שיקים לספקים",
+        "cheque_in": "שיקים מלקוחות",
+        "inquiry": "שאלות",
+        "vat_ready": "הכול התקבל",
+        "vat_missing": "קבלות חסרות",
+        "client_invite": "טרם התחבר"
+      },
+      "nothing": "אין דבר לטיפולך.",
+      "allDone": "אין כאן כלום. הכול בוצע.",
+      "done": "בוצע.",
+      "next": "הבא",
+      "offline": "אין חיבור. נכון ל-{time}.",
+      "missing": "חסר: {count}",
+      "edit": "עריכה",
+      "deleted": "נמחק.",
+      "undo": "ביטול"
     }
   }
 }

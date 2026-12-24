@@ -94,7 +94,7 @@ export function StatementPage({ readId }: { readId: string }) {
   return (
     <>
       {fromClaude ? (
-        <PageHeader title={t('hosted.review.title')} back={{ to: `/p/${profile.id}/review`, label: t('hosted.review.title') }} />
+        <PageHeader title={t(place ? 'hosted.nav.places.waiting' : 'hosted.review.title')} back={{ to: `/p/${profile.id}/${place ? 'waiting' : 'review'}`, label: t(place ? 'hosted.nav.places.waiting' : 'hosted.review.title') }} />
       ) : place ? (
         <PageHeader help="statements" title={t('hosted.statements.title')} back={{ to: statementsPath(profile.id, true), label: t('hosted.statements.back') }}>
           {read.data?.hasFile && <OpenOriginal readId={readId} />}
@@ -337,8 +337,8 @@ function Summary({ read, result, at, onUndone }: { read: StatementRead; result: 
             </Button>
           )}
           {isFromClaude(read) ? (
-            <Link to={`/p/${profile.id}/review`} className="hp-stmt-needs-link">
-              {t('hosted.review.title')}
+            <Link to={`/p/${profile.id}/${place ? 'waiting' : 'review'}`} className="hp-stmt-needs-link">
+              {t(place ? 'hosted.nav.places.waiting' : 'hosted.review.title')}
             </Link>
           ) : (
             <Link to={statementsPath(profile.id, place)} className="hp-stmt-needs-link">
