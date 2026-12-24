@@ -219,6 +219,7 @@ import type {
   StatementLinkRepository,
   QuoteAcceptanceRecord,
   QuoteChangeRequestRecord,
+  NoteMarkResult,
   QuotePlaceFilter,
   QuoteLinkRecord,
   QuoteLinkRepository,
@@ -783,6 +784,8 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly billCounters = new Map<string, number>();
   /** MUT-662: payment request cancellations by documentId, and each profile's next CX number. */
   private readonly issuedCancellations = new Map<string, IssuedDocumentCancellationRecord>();
+  /** MUT-2568: delivery notes marked not for invoice, by document id. */
+  private readonly noteMarks = new Map<string, { organizationId: string; markedByUserId: string | null; markedAt: Date }>();
   /** MUT-1975 (ADR-627): quote conversions, by the issued document's id (one each, insert-only). */
   private readonly quoteConversions = new Map<string, QuoteConversionRecord>();
   /** MUT-924 (ADR-552): a document's clearances by documentId. Outside the snapshot, like the issuing core. */
@@ -2726,6 +2729,17 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       return out;
     },
+    noteMarksOf: async (organizationId, documentIds) => new Set(documentIds.filter((id) => this.noteMarks.get(id)?.organizationId === organizationId)),
+    setNoteNotForInvoice: async (organizationId, documentId, value, userId, at): Promise<NoteMarkResult> => {
+      const note = this.issuedDocMap.get(documentId);
+      if (!note || note.organizationId !== organizationId || note.docType !== 'DELIVERY_NOTE') return { kind: 'not_found' };
+      if (!value) return { kind: 'done', changed: this.noteMarks.delete(documentId) };
+      if (this.issuedCancellations.has(documentId)) return { kind: 'cancelled' };
+      if (this.invoicesOfNote(note).some(isLiveNoteInvoice)) return { kind: 'invoiced' };
+      if (this.noteMarks.has(documentId)) return { kind: 'done', changed: false };
+      this.noteMarks.set(documentId, { organizationId, markedByUserId: userId, markedAt: at });
+      return { kind: 'done', changed: true };
+    },
     markSetup: async (organizationId, mark, at) => {
       const r = this.setupRow(organizationId);
       r[mark] ??= at;
@@ -3262,7 +3276,7 @@ export class MemoryLedgerStore implements LedgerStore {
   private issuedFiltered(organizationId: string, filter: IssuedDocumentFilter): IssuedDocumentRecord[] {
     const billing = filter.billing ? this.billingIds(organizationId) : null;
     const { notesToInvoice, onOwed } = filter;
-    const toInvoice = (d: IssuedDocumentRecord) => d.docType === 'DELIVERY_NOTE' && !this.issuedCancellations.has(d.id) && !this.invoicesOfNote(d).some(isLiveNoteInvoice);
+    const toInvoice = (d: IssuedDocumentRecord) => d.docType === 'DELIVERY_NOTE' && !this.issuedCancellations.has(d.id) && !this.noteMarks.has(d.id) && !this.invoicesOfNote(d).some(isLiveNoteInvoice);
     const kept = (d: IssuedDocumentRecord) => (notesToInvoice === 'only' ? toInvoice(d) : !billing || billing.has(d.id) || (notesToInvoice === 'with' && toInvoice(d)));
     const owed = new Set(onOwed?.ids ?? []);
     return [...this.issuedDocMap.values()]
@@ -4025,6 +4039,8 @@ export class MemoryLedgerStore implements LedgerStore {
       })),
     };
     this.issuedDocMap.set(id, cloneIssued(document));
+    // MUT-2568: it has its invoice now, so the "not for invoice" mark goes.
+    if (input.deliveryNoteId) this.noteMarks.delete(input.deliveryNoteId);
     const clearance = clearanceOf(document);
     if (clearance) this.issuedClearances.set(id, [{ id: randomUUID(), organizationId: document.organizationId, documentId: id, ...clearance, createdAt: at }]);
     return document;
@@ -10603,6 +10619,7 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const [key, acceptance] of this.quoteAcceptanceMap) if (deleted.has(acceptance.organizationId)) this.quoteAcceptanceMap.delete(key);
     this.businessPapers.dropOrganizations(deleted);
     for (const [key, request] of this.quoteChangeRequestMap) if (deleted.has(request.organizationId)) this.quoteChangeRequestMap.delete(key);
+    for (const [key, mark] of this.noteMarks) if (deleted.has(mark.organizationId)) this.noteMarks.delete(key);
     this.quoteDrafts.dropOrganizations(deleted);
     this.repeatSchedules.dropOrganizations(deleted);
     // SET NULL, as in Postgres: a subscription is the payer's, and the payer's own are deleted with their account.
@@ -10703,6 +10720,7 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const link of this.statementLinkMap.values()) if (link.createdByUserId === id) link.createdByUserId = null;
     for (const link of this.quoteLinkMap.values()) if (link.createdByUserId === id) link.createdByUserId = null;
     for (const acceptance of this.quoteAcceptanceMap.values()) if (acceptance.recordedByUserId === id) acceptance.recordedByUserId = null;
+    for (const mark of this.noteMarks.values()) if (mark.markedByUserId === id) mark.markedByUserId = null;
     this.businessPapers.forgetUser(id);
     this.reviewDesk.forgetUser(id);
     this.repeatSchedules.forgetUser(id);

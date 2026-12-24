@@ -550,6 +550,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-763 | Income and Expenses are one list each, with states, filters and totals from the server; a delivery note becomes an invoice (MUT-2539, epic MUT-2445; amends ADR-730 and ADR-486, applies ADR-757), 2026-12-24 | Accepted. Basel, 2026-12-24, on the ticket: the states of Income, credit notes under the invoice they reduce, delivery notes under To issue, another program's … | 2026-12-24 |
 | ADR-764 | Quotes are a place of their own, negotiated in rounds until confirmed; never part of Income (MUT-2545, epic MUT-2445; overrides ADR-607 decisions 1 and 5, applies ADR-655, ADR-757), 2026-12-24 | Accepted. Basel, 2026-12-24, in MUT-2545. Built behind `portal_nav`, off by default. The number is re-checked at merge. | 2026-12-24 |
 | ADR-766 | Custom document types: Makhzan owns one list per business that asks (the accountant's office, `AccountantGrant.officeOrganizationId`); a profile keeps a copy of the types it uses (MUT-2400, epic MUT-1840), 2026-12-24 | Accepted. Basel, 2026-12-24. Dark until MUT-2398 connects Makhzan. The number is re-checked at merge (765 is MUT-2546's). | 2026-12-24 |
+| ADR-770 | A delivery note marked "not for invoice" is a row beside the note, cleared by its invoice (MUT-2568, epic MUT-2445; applies ADR-763), 2026-12-24 | Accepted. Basel, 2026-12-24. Built behind `portal_nav`, off by default. | 2026-12-24 |
 <!-- index:end -->
 
 ---
@@ -13355,3 +13356,16 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 7. At most 20 per client. Adding needs a writing grant (`ACCOUNTANT_WRITE`).
 
 **Consequences.** Until MUT-2398, a removal or rename in Makhzan does not reach a client's copy. An accountant can't take a mistaken type off a client; removing it in Makhzan will, once the copies learn of it.
+
+---
+
+## ADR-770: A delivery note marked "not for invoice" is a row beside the note, cleared by its invoice (MUT-2568, epic MUT-2445; applies ADR-763), 2026-12-24
+
+**Status:** Accepted. Basel, 2026-12-24. Built behind `portal_nav`, off by default.
+
+**Context.** A note invoiced by hand, or before MUT-2539, has no invoice naming it and stayed under To issue. An issued document never changes, so the mark can't be a column on it.
+
+**Decision.**
+1. **A table of its own**, `delivery_note_marks` (the note, who, when). Taking the mark off deletes the row; the audit log keeps both acts.
+2. **One lock.** Marking and making the invoice both lock the note's row. A mark is refused on a cancelled or invoiced note; issuing the invoice deletes it in the same transaction.
+3. **A marked note is not waiting.** It leaves To issue and All, as an invoiced one does, and is still listed by its type, saying Not for invoice. A later full credit of its invoice brings it back to To issue: the mark went with the invoice.

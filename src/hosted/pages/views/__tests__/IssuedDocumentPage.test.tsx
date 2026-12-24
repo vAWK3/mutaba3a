@@ -192,3 +192,39 @@ describe('Send from the document (MUT-1411)', () => {
   });
 });
 
+
+describe('A delivery note marked not for invoice (MUT-2568)', () => {
+  const note = (o: Record<string, unknown> = {}) => document({ docType: 'DELIVERY_NOTE', customerId: C1, currency: 'ILS', gross: '0.00', settlement: null, outstanding: null, dueDate: null, overdue: false, deliveryNote: { pricesShown: false, status: 'ISSUED', cancellation: null, notForInvoice: true }, ...o });
+  const ON = ['document_actions', 'portal_nav'];
+
+  it('says so and is brought back, with Undo', async () => {
+    const calls: unknown[] = [];
+    const answer: Handler = (r) => {
+      calls.push(r.body);
+      const value = (r.body as { value: boolean }).value;
+      return ok(note({ deliveryNote: { pricesShown: false, status: 'ISSUED', cancellation: null, notForInvoice: value } }));
+    };
+    let marked = true;
+    const { user } = portal(ON, note(), {
+      [`GET /v1/issued-documents/${DOC}`]: () => ok(note({ deliveryNote: { pricesShown: false, status: 'ISSUED', cancellation: null, notForInvoice: marked } })),
+      [`PUT /v1/issued-documents/${DOC}/not-for-invoice`]: (r) => {
+        marked = (r.body as { value: boolean }).value;
+        return answer(r);
+      },
+    });
+    const line = await screen.findByTestId('delivery-note-mark');
+    expect(line).toHaveTextContent('Not for invoice');
+    expect(within(line).getByTestId('delivery-note-make-invoice')).toBeInTheDocument();
+    await user.click(within(line).getByTestId('delivery-note-back-to-invoice'));
+    await waitFor(() => expect(screen.queryByTestId('delivery-note-mark')).toBeNull());
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    await screen.findByTestId('delivery-note-mark');
+    expect(calls).toEqual([{ value: false }, { value: true }]);
+  });
+
+  it('shows nothing with the switch off, or on a note not marked', async () => {
+    portal(['document_actions'], note());
+    await screen.findByTestId('issued-doc-title');
+    expect(screen.queryByTestId('delivery-note-mark')).toBeNull();
+  });
+});

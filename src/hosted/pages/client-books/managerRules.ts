@@ -28,6 +28,17 @@ export function onlySubmitsToOffice(me: unknown): boolean {
   return officeOf(me)?.role === 'SUBMITTER' && !isAccountantRole(me) && !clients?.length;
 }
 
+/**
+ * MUT-2569: the office whose Expenses "/" opens: submitting there is the person's only work (no business of their own, no
+ * place in anyone else's). Null when the office is no longer one of their profiles. Acted on with the sidebar on only.
+ */
+export function submitterOfficeOf<P extends { id: string; type?: string | null; isPersonalDefault?: boolean | null }>(me: { profiles: readonly P[] }): P | null {
+  if (!onlySubmitsToOffice(me)) return null;
+  const officeId = officeOf(me)!.profileId;
+  const otherWork = me.profiles.some((p) => p.id !== officeId && !p.isPersonalDefault && p.type !== 'PERSONAL');
+  return otherWork ? null : (me.profiles.find((p) => p.id === officeId) ?? null);
+}
+
 /** Whether the desk shows manager controls: a client row carries `managerUserId`. */
 export function hasManagers(items: ReadonlyArray<{ client: { managerUserId?: string | null } | null }>): boolean {
   return items.some((row) => row.client !== null && row.client.managerUserId !== undefined);

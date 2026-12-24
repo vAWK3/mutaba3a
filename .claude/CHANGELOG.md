@@ -2,7 +2,7 @@
 - Why: an accountant often needs a paper outside the six fixed types; they name it once and reuse it (Basel, 2026-12-24).
 - Added: `GET`/`POST /v1/business-papers/types` (the accountant's office's list; add by name or id, in one step); `custom` beside `items` on the list and links replies, absent when empty, so installed apps read what they read; table `business_paper_kinds` (the profile's copy); the interface to Makhzan's list with an in-memory stand-in (`DOCUMENT_TYPES_STAND_IN`, refused in production and staging).
 - Portal: custom rows in Business papers; the accountant's client Full details now shows the client's Business papers, with "Add document" for a writing grant and a link to Makhzan to manage types.
-- API 1.597.0-mut2400, additive. Analytics contract 2.277.0: the business paper events take kind `custom`; the phone's fixture needs the same bytes.
+- API 1.601.0-mut2400, additive. Analytics contract 2.279.0: the business paper events take kind `custom`; the phone's fixture needs the same bytes.
 - Migration `20261224230000_mut2400_business_paper_kinds`, additive.
 - Not built: the phone's screens; anything that talks to Makhzan (MUT-2398), including renames and removals reaching a client's copy.
 
@@ -11,6 +11,19 @@
 - Analytics contract 2.276.0: every event of the epic. `waiting_opened` reaches the phone (with `opened_from`); 16 new phone events; nothing removed. The phone's fixture needs the same bytes.
 - Glossary: draft rows for the bars, + menu and Business page; Needs you becomes Waiting for you (draft); مناسبة approved. Surface parity: the phone's way in with the flag on.
 - Files: server config, app, routes/me, terraform, `docs/analytics/events.json`, `docs/i18n/glossary.{md,json}`, `docs/surface-parity.md`, `docs/operations/before-release.md`.
+
+## 2026-12-24 - Portal: someone who only submits expenses to an office lands on its Expenses (MUT-2569), behind `portal_nav`, off
+- Why: they landed on their Personal profile, not where their work is.
+- `/` opens the office's Expenses for a person whose only work is submitting there (no business of their own or anyone else's). Personal while the office is locked or has removed them. A link they opened, and a default profile they chose, still win.
+- No API or data change. QA `portal.client-books.office-submitter-no-desk` updated, not run.
+
+## 2026-12-24 - Portal: a delivery note invoiced another way can be taken off To issue (MUT-2568, ADR-770), behind `portal_nav`, off
+- Why: a note invoiced by hand, or before MUT-2539, stayed under Income's To issue for good.
+- Added: Not for invoice on the To issue row, with Undo; on the note's page Not for invoice, Back to invoice and Make invoice. The words are MUT-660's; no new strings.
+- API 1.600.0-mut2568, additive: `PUT /v1/issued-documents/{id}/not-for-invoice`; `deliveryNote.notForInvoice` on a read; `notForInvoice` on an income row. The note never changes and no money figure moves.
+- Migration `20261224200000_mut2568_delivery_note_marks`, additive: one table. Making the invoice clears the mark, under the note's lock.
+- Audit: `issued_document.marked_not_for_invoice`, `issued_document.unmarked_not_for_invoice`. Analytics 2.278.0: `delivery_note_mark_changed`.
+- QA `portal.income-documents.income-note-not-for-invoice` written, not run. Phone: no way yet (surface parity).
 
 ## 2026-12-24 - Portal: Quotes have their own page, with rounds until confirmed (MUT-2545, ADR-764), behind `portal_nav`, off
 - Why: a quote sat among Income's documents, and changing an offer meant a copy and a cancel, with nothing joining the two.

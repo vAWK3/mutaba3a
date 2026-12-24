@@ -101,6 +101,41 @@ describe('GET /v1/income/amounts?list=full (MUT-2539)', () => {
     expect((await read(cancelledRes)).error.details.reason).toBe('DELIVERY_NOTE_CANCELLED');
   });
 
+  it('MUT-2568: a note marked not for invoice leaves To issue and All with no figure moving, comes back, and its invoice clears the mark', async () => {
+    const w = await setup();
+    await w.income('owed', '500.00', '2026-11-01');
+    const note = await w.note();
+    const totals = await w.totals();
+    const due = async () => read(await w.h.app.request('/v1/documents-due', { headers: w.on }));
+    const before = await due();
+    const mark = (id: string, value: boolean) => w.h.app.request(`/v1/issued-documents/${id}/not-for-invoice`, json({ value }, w.on, 'PUT'));
+
+    const marked = await mark(note.id, true);
+    expect(marked.status, await marked.clone().text()).toBe(200);
+    expect((await read(marked)).deliveryNote.notForInvoice).toBe(true);
+    expect((await mark(note.id, true)).status).toBe(200);
+    expect(ids(await w.get('&state=to-issue'))).toEqual([]);
+    expect(ids(await w.get())).not.toContain(note.id);
+    expect(rowOf(await w.get('&docType=DELIVERY_NOTE'), note.id)).toMatchObject({ toInvoice: false, notForInvoice: true });
+    expect(await w.totals()).toEqual(totals);
+    expect(await due()).toEqual(before);
+    const document = async () => read(await w.h.app.request(`/v1/issued-documents/${note.id}`, { headers: w.on }));
+    expect(await document()).toMatchObject({ gross: note.gross, deliveryNote: { status: 'ISSUED', notForInvoice: true } });
+
+    expect((await mark(note.id, false)).status).toBe(200);
+    expect(ids(await w.get('&state=to-issue'))).toEqual([note.id]);
+    expect((await document()).deliveryNote.notForInvoice).toBe(false);
+
+    expect((await mark(note.id, true)).status).toBe(200);
+    const invoice = await w.issue({ fromDeliveryNote: note.id, lines: line('3800.00') });
+    expect((await document()).deliveryNote.notForInvoice).toBe(false);
+    const late = await mark(note.id, true);
+    expect([late.status, (await read(late)).error.details.reason]).toEqual([409, 'DELIVERY_NOTE_INVOICED']);
+    await creditNote(w, invoice, '3800.00');
+    expect(ids(await w.get('&state=to-issue'))).toEqual([note.id]);
+    expect((await mark(invoice.id, true)).status).toBe(404);
+  });
+
   it('a written-off invoice and entry leave To collect, late and the totals, sit under Written off, and Undo brings them back', async () => {
     const w = await setup();
     const invoice = await w.issue({ dueDate: '2026-11-04' });

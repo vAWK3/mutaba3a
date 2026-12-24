@@ -47,7 +47,7 @@ const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'appli
 const json = <T>(description: string, schema: T) => ({ description, content: { 'application/json': { schema } } });
 
 const KindSchema = z.enum(PAPER_KIND_IDS).openapi('BusinessPaperKind', { description: 'A standard paper of the jurisdiction pack (Israel first).' });
-const TYPES_SINCE = 'Since 1.597.0-mut2400.';
+const TYPES_SINCE = 'Since 1.601.0-mut2400.';
 const CustomKindSchema = z.string().regex(CUSTOM_KIND_PATTERN).openapi('BusinessPaperCustomKind', { description: 'MUT-2400: a custom document type the profile uses.' });
 const AnyKindSchema = z.union([KindSchema, CustomKindSchema]);
 const KindParamSchema = z.object({ kind: AnyKindSchema });

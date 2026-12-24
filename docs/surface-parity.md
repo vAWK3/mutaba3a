@@ -276,6 +276,7 @@ How to read this file:
 | Documents and issuing | Save, open and delete an unsent quote (portal_nav) | IssueDocumentDrawer | none | gap: phone |  | MUT-2545 |
 | Documents and issuing | Make a delivery note | DeliveryNoteBlock | Issue wizard (delivery note) | both |  | |
 | Documents and issuing | Make the invoice of one delivery note, from the notes not invoiced yet (portal_nav) | P/owed, To issue | none | gap: phone | No ticket yet (MUT-2539's report) | |
+| Documents and issuing | Mark a delivery note not for invoice, or bring it back (portal_nav; MUT-2568) | P/owed, To issue; the note's page | none | gap: phone | No ticket yet (MUT-2568's report) | |
 | Documents and issuing | Set the monthly delivery-note line | DeliveryNoteMonthLine (client page; row's DeliveryNoteBlock is the document page status/quantities/cancel) | issue_note_cards.dart (deliveryNoteMonthProvider) | both | Not a setting: it is a read-only line "This month: N notes · quantities" on the client page; portal pages/views/issued/DeliveryNoteMonthLine.tsx and phone providers/invoicing_providers.dart deliveryNoteMonthProvider shown in screens/invoicing/issue_note_cards.dart:653; both derive it from the month's delivery notes (action name in the matrix is a misnomer, rename to View the monthly delivery-note line) |  |
 | Documents and issuing | Set a document to repeat | RepeatBlock | Repeat sheet | both |  | |
 | Documents and issuing | Save lines for next time | SaveForNextSheet | After-issue sheet | both |  | |

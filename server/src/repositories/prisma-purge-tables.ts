@@ -66,6 +66,8 @@ export const PURGE_PROFILE_TABLES = [
   // MUT-2545: what a customer asked to change on it, and the quotes not sent yet.
   'quote_change_requests',
   'quote_drafts',
+  // MUT-2568: delivery notes marked not for invoice (also ON DELETE CASCADE); the notes are retained.
+  'delivery_note_marks',
   // MUT-2012: business papers and their links go with the profile (also ON DELETE CASCADE); the files with the bucket prefix.
   'business_paper_links',
   'business_papers',
@@ -456,6 +458,8 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'quote_acceptances.recordedByUserId',
   // MUT-2545: who saved a quote not sent yet.
   'quote_drafts.createdByUserId',
+  // MUT-2568: who marked a delivery note not for invoice.
+  'delivery_note_marks.markedByUserId',
   // MUT-2012: who saved a business paper or shared it; plain ids.
   'business_papers.createdByUserId',
   'business_paper_links.createdByUserId',

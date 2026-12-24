@@ -963,10 +963,15 @@ test('Office staff who only submit expenses open a profile, not the desk', { tag
   const api = new ClientBooksApi({ clients: [], features: ['portal_nav'], roles: { business: false, accountant: false }, office: { role: 'SUBMITTER', members: TEAM, managers: {} } });
   await step('Open the portal', async () => {
     await api.open(page, '/');
-    await expect(page).toHaveURL(/\/p\//);
+    await expect(page).toHaveURL(/\/p\/[^/]+\/expenses/);
   });
   await step('The desk’s address leads back to a profile', async () => {
     await page.goto('/client-books');
-    await expect(page).toHaveURL(/\/p\//);
+    await expect(page).toHaveURL(/\/p\/[^/]+\/expenses/);
+  });
+  await step('Open their Personal profile from the profile switcher', async () => {
+    await page.locator('#hp-profile-chip').click();
+    await page.getByRole('button', { name: /Sami Khoury/ }).first().click();
+    await expect(page).not.toHaveURL(/\/expenses/);
   });
 });

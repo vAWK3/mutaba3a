@@ -1,5 +1,5 @@
 {
-  "version": "2.277.0",
+  "version": "2.279.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -3127,6 +3127,14 @@
         "source": { "type": "enum", "values": ["undo"], "description": "How it came back: the Undo on the toast or in the Written off drawer. A payment that reopens it is the server event receivable_write_off_reopened." }
       }
     },
+    "delivery_note_mark_changed": {
+      "emitters": ["portal"],
+      "description": "MUT-2568 (epic MUT-2445, contract 2.278.0): a delivery note was marked not for invoice, or brought back. Once per change the server accepted. Never the note, a customer or an amount.",
+      "properties": {
+        "action": { "type": "enum", "values": ["marked", "unmarked"] },
+        "source": { "type": "enum", "values": ["to_issue", "note_page", "toast"], "description": "Where: the row under To issue, the note's own page, or the Undo on the toast." }
+      }
+    },
     "allocation_manual_entered": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1642 (contract 2.88.0): a tax invoice or invoice-receipt was issued (the server answered 201) with an allocation number the person requested on the Tax Authority's site and typed in. Once per issued document. Never the number, a customer or an amount.",
@@ -3686,7 +3694,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-2012 (epic MUT-2005, ADR-656; contract 2.204.0): a business paper was saved (PUT /v1/business-papers/{kind} answered). Never the file name, a number or the paper's contents.",
       "properties": {
-        "kind": { "type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence", "custom"], "description": "The paper's kind; custom = a type the accountant named (MUT-2400, 2.277.0), never its name." },
+        "kind": { "type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence", "custom"], "description": "The paper's kind; custom = a type the accountant named (MUT-2400, 2.279.0), never its name." },
         "has_expiry": { "type": "boolean", "description": "An expiry date was given." },
         "replaced": { "type": "boolean", "description": "It replaced the kind's earlier paper (200), not a first one (201)." }
       }
@@ -3695,7 +3703,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-2012 (contract 2.204.0): a share link to a business paper was made. Never the link, the file name or a number.",
       "properties": {
-        "kind": { "type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence", "custom"], "description": "The paper's kind; custom = a type the accountant named (MUT-2400, 2.277.0), never its name." },
+        "kind": { "type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence", "custom"], "description": "The paper's kind; custom = a type the accountant named (MUT-2400, 2.279.0), never its name." },
         "expires_days": { "type": "integer", "description": "How long the link works, in days: 1, 7 or 30." },
         "channel": { "type": "enum", "values": ["whatsapp", "email", "copy"], "description": "Where the link was handed (2.204.0, MUT-2224): the person's own WhatsApp, mail app or the clipboard." }
       }
@@ -4594,7 +4602,7 @@
     "business_paper_link_viewed": {
       "description": "MUT-2012 (contract 2.204.0): sent by the API when a business paper's share link opens. No identifiers.",
       "properties": {
-        "kind": { "type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence", "custom"], "description": "The paper's kind; custom = a type the accountant named (MUT-2400, 2.277.0), never its name." },
+        "kind": { "type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence", "custom"], "description": "The paper's kind; custom = a type the accountant named (MUT-2400, 2.279.0), never its name." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },
