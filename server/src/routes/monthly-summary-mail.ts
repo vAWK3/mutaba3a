@@ -58,6 +58,8 @@ export interface MonthlySummaryMailRouteOptions {
   serverEvents?: ServerEvents;
   /** MUT-2053 (WEEKLY_GUIDE_MAIL): off, `weeklyGuide` reads null and no app shows the switch. Its links and one-click work either way. */
   weeklyGuide: boolean;
+  /** MUT-2525 (APPROVAL_NOTICES): the approval notices' switch in mail-prefs; off, the answer has no `teamNotices`. */
+  teamNotices: boolean;
 }
 
 const LOOPBACK = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
@@ -307,6 +309,7 @@ export function monthlySummaryMailRoutes(options: MonthlySummaryMailRouteOptions
     productNews: { on: marketingEmail },
     documentNotices: { on: mailWanted(user.mailPrefs, 'documentNotices') },
     weeklyGuide: await weeklyGuideView(user),
+    ...(options.teamNotices ? { teamNotices: { on: mailWanted(user.mailPrefs, 'teamNotices') } } : {}),
   });
 
   app.openapi(

@@ -8594,7 +8594,9 @@
       }
     },
     "mailPrefs": {
+      "teamGroup": "אישורים",
       "kind": {
+        "teamNotices": "התראות אישור",
         "accountantNotices": "הודעות מרואה החשבון",
         "periodNotices": "תקופות",
         "monthlySummary": "סיכום חודשי",
@@ -9811,7 +9813,18 @@
         "accountant_accepted": "ההזמנה אושרה · {accountant}",
         "quote_accepted": "הצעת המחיר אושרה · {quote}",
         "business_paper_expiring": "מסמך עומד לפוג",
-        "budget_ready": "תקציב מוכן לאישורך · {accountant}"
+        "budget_ready": "תקציב מוכן לאישורך · {accountant}",
+        "approvals_waiting": {
+          "one": "הוצאה אחת ממתינה לאישור",
+          "two": "{count} הוצאות ממתינות לאישור",
+          "other": "{count} הוצאות ממתינות לאישור"
+        },
+        "expense_approved": {
+          "one": "ההוצאה אושרה",
+          "two": "{count} הוצאות אושרו",
+          "other": "{count} הוצאות אושרו"
+        },
+        "expense_returned": "ההוצאה הוחזרה לתיקון"
       }
     },
     "budget": {

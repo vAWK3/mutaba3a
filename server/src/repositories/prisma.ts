@@ -5057,8 +5057,9 @@ export class PrismaLedgerStore implements LedgerStore {
 
   /** MUT-2083 (ADR-631): `notification_events`, unique per (person, event key). */
   readonly notifications: NotificationRepository = {
-    record: async ({ userId, profileId, kind, eventKey, subjectRef, at }) => {
-      await this.prisma.notificationEvent.createMany({ data: [{ userId, profileId, kind, eventKey, subjectRef, createdAt: at }], skipDuplicates: true });
+    record: async ({ userId, profileId, kind, eventKey, subjectRef, at, replace }) => {
+      const { count } = await this.prisma.notificationEvent.createMany({ data: [{ userId, profileId, kind, eventKey, subjectRef, createdAt: at }], skipDuplicates: true });
+      if (count === 0 && replace) await this.prisma.notificationEvent.updateMany({ where: { userId, eventKey }, data: { subjectRef, readAt: null } });
     },
     recentOf: async (userId, since, limit) => {
       const rows = await this.prisma.notificationEvent.findMany({ where: { userId, kind: { not: 'request' }, createdAt: { gt: since } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit });

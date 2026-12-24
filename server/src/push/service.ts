@@ -70,7 +70,7 @@ export function createPushService(deps: { store: LedgerStore; sender: PushSender
       return;
     }
     const clientEventId = serverEventId('push', entry.id, userId, request.eventKey ?? now.toISOString().slice(0, 10));
-    await recordServerPush(store, { userId, entry, at: now, clientEventId }, logger);
+    await recordServerPush(store, { userId, entry, at: now, clientEventId, ...(request.work ? { meta: { work: true } } : {}) }, logger);
   }
 
   return {

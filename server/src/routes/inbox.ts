@@ -209,7 +209,7 @@ export function inboxRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const entry = await mustGet(user.id, c.req.valid('param').entryId);
       // Every destination-side rule is checked before the transaction opens, so a refusal can never consume the entry.
       const prepared = await prepareInboxExpenseFiling(store, { organization, userId: user.id, entry, body, now });
-      const expense = await commitInboxExpenseFiling(store, prepared, { now, requestId: c.get('requestId') });
+      const expense = await commitInboxExpenseFiling(store, prepared, { now, requestId: c.get('requestId'), notices: c.get('approvalNotices') });
       return c.json(serializeExpense(expense, expenseContextOf(organization)), 201);
     },
   );

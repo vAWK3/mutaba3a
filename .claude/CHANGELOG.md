@@ -1,3 +1,11 @@
+## 2026-12-24 - Approval notices: approvers are told what waits, the sender the decision (MUT-2525, epic MUT-2509, ADR-767), off
+- Why: with approval on, nobody was told that an expense waited or what was decided.
+- Added: push and bell kinds `approvals_waiting` (owners, co-owners, bookkeepers; one per 15 minutes) and `expense_decided` (the sender; a batch of approvals is one, a sent-back one its own); `GET /v1/firm/approvers` (names, any member); switch `teamNotices` in mail-prefs and You > Notifications. Never an amount, supplier, name or reason.
+- Neither kind counts in, or is stopped by, the daily push limit (one constant: `APPROVAL_NOTICES_OUTSIDE_DAILY_LIMIT`, pending Basel). Quiet hours and the switch still apply.
+- A phone gets the two bell rows only when it sends `X-Mutaba3a-Notices: approvals` (MUT-2526). Bell rows gain `count` and `decision`.
+- Flag `APPROVAL_NOTICES` / terraform `approval_notices`, default false. API 1.599.0-mut2525, additive; analytics contract 2.277.0; moments catalog 1.17.0. No migration. Texts in ar, en, he are drafts.
+- QA `portal.notifications.approvals` and `.decided` written, not run.
+
 ## 2026-12-24 - Phone navigation: the `phone_nav` flag, the epic's analytics contract and words (MUT-2510, epic MUT-2509, ADR-759), off
 - Added: `PHONE_NAV` / terraform `phone_nav` (default false) puts `phone_nav` in `/v1/me` features; never in a delegated Me. No route, no migration, no API version change.
 - Analytics contract 2.276.0: every event of the epic. `waiting_opened` reaches the phone (with `opened_from`); 16 new phone events; nothing removed. The phone's fixture needs the same bytes.

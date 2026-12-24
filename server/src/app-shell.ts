@@ -112,6 +112,8 @@ export interface ApiShellDependencies {
   portalNav?: boolean;
   /** MUT-2510 (epic MUT-2509, ADR-759), PHONE_NAV: `phone_nav` in /v1/me features, the phone's new navigation. Absent = off. */
   phoneNav?: boolean;
+  /** MUT-2525 (APPROVAL_NOTICES): `approval_notices` in /v1/me features. Absent = off. */
+  approvalNotices?: boolean;
   /** MUT-2006 (CUSTOMER_REMINDERS): `customer_reminders` in /v1/me and its routes. Absent = off. */
   customerReminders?: boolean;
   /** MUT-2012 (BUSINESS_PAPERS): standard business papers with expiry reminders and share links (the business paper routes, the daily sweep). Absent = off. */
@@ -272,6 +274,7 @@ export function createApiShell(deps: ApiShellDependencies): { app: OpenAPIHono<A
     c.set('budget', deps.budget ?? false);
     c.set('portalNav', deps.portalNav ?? false);
     c.set('phoneNav', deps.phoneNav ?? false);
+    c.set('approvalNoticesOn', deps.approvalNotices ?? false);
     c.set('customerReminders', deps.customerReminders ?? false);
     c.set('businessPapers', deps.businessPapers ?? false);
     c.set('quoteAccept', (deps.quoteAccept ?? false) && (deps.quotes ?? false));

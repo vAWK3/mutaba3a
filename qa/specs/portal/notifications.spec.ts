@@ -1,0 +1,58 @@
+import { test, expect } from '../../support/qa';
+import { ApprovalApi, FIRM, approvalExpense } from '../../support/approvalApi';
+
+/** MUT-2525 (epic MUT-2509): the approval notices in the portal's bell, over the in-memory approval API. */
+
+const row = { kind: 'reminder' as const, profileId: FIRM, profileName: 'Haddad & Partners', subject: null, at: '2026-11-20T09:00:00.000Z', read: false };
+
+test('What waits for approval is one row that opens To approve', { tag: '@portal.notifications.approvals' }, async ({ page, step }) => {
+  const api = new ApprovalApi({
+    viewer: 'OWNER',
+    expenses: [approvalExpense(1, { title: 'Court fee' }), approvalExpense(2, { title: 'Taxi' })],
+    bell: [{ ...row, id: 'reminder:a1', reminderKind: 'approvals_waiting', count: 2, target: { type: 'expense_queue', profileId: FIRM } }],
+  });
+
+  await step('As the owner, open Home after a submitter sent two expenses', async () => {
+    await api.open(page, `/p/${FIRM}`);
+    await expect(page.getByTestId('bell-dot')).toBeVisible();
+  });
+
+  await step('Press the bell', async () => {
+    await page.getByRole('button', { name: /^Notifications/ }).click();
+    const list = page.getByRole('dialog', { name: 'Notifications' });
+    await expect(list.getByText('2 expenses wait for approval')).toBeVisible();
+    await expect(list).not.toContainText('10.00');
+  });
+
+  await step('Press the approval row', async () => {
+    await page.getByRole('button', { name: /2 expenses wait for approval/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${FIRM}/expenses/approve$`));
+    await expect(page.getByTestId('approval-row')).toHaveCount(2);
+  });
+});
+
+test('A sent-back expense opens with its reason', { tag: '@portal.notifications.decided' }, async ({ page, step }) => {
+  const sentBack = approvalExpense(1, { title: 'Stationery', approval: 'REJECTED', rejectionReason: 'Receipt unreadable' });
+  const api = new ApprovalApi({
+    viewer: 'SUBMITTER',
+    expenses: [sentBack],
+    bell: [{ ...row, id: 'reminder:d1', reminderKind: 'expense_decided', count: 1, decision: 'REJECTED', target: { type: 'expense', profileId: FIRM, expenseId: sentBack.id } }],
+  });
+
+  await step('As the submitter, open Spent after an expense was sent back', async () => {
+    await api.open(page, `/p/${FIRM}/expenses`);
+    await expect(page.getByTestId('bell-dot')).toBeVisible();
+  });
+
+  await step('Press the bell', async () => {
+    await page.getByRole('button', { name: /^Notifications/ }).click();
+    const list = page.getByRole('dialog', { name: 'Notifications' });
+    await expect(list.getByText('Expense sent back')).toBeVisible();
+    await expect(list).not.toContainText('Receipt unreadable');
+  });
+
+  await step('Press "Expense sent back"', async () => {
+    await page.getByRole('button', { name: /Expense sent back/ }).click();
+    await expect(page.getByTestId('expense-rejected-banner')).toHaveText('Rejected: Receipt unreadable');
+  });
+});

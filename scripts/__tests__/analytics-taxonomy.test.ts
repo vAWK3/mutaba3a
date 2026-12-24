@@ -548,6 +548,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.273.0': 'a3be3129350ddb9021da46c0419b3072efd3a071776968bcc197c20a20743ae4',
   // MUT-2510 (epic MUT-2509): the phone's new navigation, every event of the epic (nav_bar_opened and app_opened gain the places; add_menu_*, waiting_*, notification_opened and the flows'; waiting_opened reaches the phone). The phone's fixture must carry the same bytes. Numbered 2.276.0: 2.274.0 is MUT-2546's and 2.275.0 is kept free.
   '2.276.0': '58129fe292c5353cac80b8288dedd6c4a41e35336096cf1c6f8c875055adf28a',
+  // MUT-2525 (epic MUT-2509): moment_shown and moment_answered gain push_approvals_waiting and push_expense_decided. The phone's fixture is re-synced in MUT-2526.
+  '2.277.0': 'b5fa1d6c8734351c39fe4bd03fb29d879163a0c6e0c3ad5ec913915bef420017',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

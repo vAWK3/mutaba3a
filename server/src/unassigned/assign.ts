@@ -7,6 +7,7 @@ import { approveItem } from '../income-invoices/approve.js';
 import { effectiveFieldsOf, mergedEdits } from '../income-invoices/fields.js';
 import { suggestionFor } from '../income-invoices/suggest.js';
 import { formatMoney, type Currency } from '../money.js';
+import type { ApprovalNotices } from '../expenses/approval-notices.js';
 import { approveReceipt } from '../receipts/approve-core.js';
 import { LockConflict } from '../repositories/memory.js';
 import type { ExpenseReceiptRecord, IncomeInvoiceDocType, IncomeInvoiceRecord, LedgerStore, ReceiptParty, VendorRecord } from '../repositories/ports.js';
@@ -37,6 +38,8 @@ export interface AssignOutcome {
 }
 
 export interface AssignDeps {
+  /** MUT-2525: tells the approvers when a filed expense waits. */
+  notices: ApprovalNotices;
   scope: UnassignedScope;
   /** Beneath the guard, for the re-route's copies (its permissions are checked on `scope.store` first). */
   rawStore: LedgerStore;
@@ -111,7 +114,7 @@ async function toSupplier(deps: AssignDeps, u: Exclude<UnassignedRecord, { kind:
     ...(receipt.draft?.customerId ? { customerId: receipt.draft.customerId } : {}),
   };
   try {
-    const done = await approveReceipt({ store, organization, userId: user.id, requestId: actor.requestId, now, receiptId: receipt.id, body: body as never, pair: null });
+    const done = await approveReceipt({ store, organization, userId: user.id, requestId: actor.requestId, now, receiptId: receipt.id, body: body as never, pair: null, notices: deps.notices });
     const vendor = done.expense.vendorId ? await store.vendors.getById(organization.id, done.expense.vendorId) : null;
     if (vendor) await learnSupplier(store, organization.id, vendor, party, said.name, now);
     return filed('EXPENSE', done.expense.id);

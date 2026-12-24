@@ -1,4 +1,5 @@
 import type { ServerEvents } from '../analytics/server-events.js';
+import type { ApprovalNotices } from '../expenses/approval-notices.js';
 import { ledgerPrincipalRefusal } from '../general-ledger/access.js';
 import { savingsGoalRefusal } from '../savings-goals/access.js';
 import type { PasskeyServiceClient } from '../identity/passkey-client.js';
@@ -246,6 +247,10 @@ export type AppEnv = {
     portalNav: boolean;
     /** MUT-2510 (app-shell.ts, from PHONE_NAV, ADR-759): /v1/me names `phone_nav`. */
     phoneNav: boolean;
+    /** MUT-2525 (app.ts, APPROVAL_NOTICES, ADR-767): the approval notices; a no-op while off. */
+    approvalNotices: ApprovalNotices;
+    /** MUT-2525 (app-shell.ts): /v1/me names `approval_notices`. */
+    approvalNoticesOn: boolean;
     /** MUT-2006 (app-shell.ts, from CUSTOMER_REMINDERS): `customer_reminders` in /v1/me; its routes answer 404 while off. */
     customerReminders: boolean;
     /** MUT-2012 (app-shell.ts, from BUSINESS_PAPERS): standard business papers with expiry reminders and share links (the business paper routes, the daily sweep). */

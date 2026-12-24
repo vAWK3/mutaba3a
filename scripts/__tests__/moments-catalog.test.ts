@@ -47,6 +47,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '1.15.0': '0617679227d6a0e5d46f963e43d5fd732dd92ce58daa33a84c55e15a506a1126',
   // MUT-1391 (epic MUT-432): + push.claude_review (server push moment, service class). The phone's copy must be re-synced (MUT-1393).
   '1.16.0': '2e1b6d20c2e6172c5e9d0cc9bf2d8772f905530e64a65a559657f30c5a264cf6',
+  // MUT-2525 (epic MUT-2509): + push.approvals_waiting, push.expense_decided. The phone's copy is re-synced in MUT-2526.
+  '1.17.0': 'f1e561b32be62f7f25960f07dff6da76144b51b6cd4f3b044c88f8f2cbe026f4',
 };
 
 /** sha256 of budget-cases.json per its `version`, append-only, for the phone's copy (MUT-1225). */

@@ -1,5 +1,5 @@
 {
-  "version": "1.16.0",
+  "version": "1.17.0",
   "classes": ["required", "consent", "service", "accountant", "celebration", "discovery", "commercial"],
   "moments": [
     { "id": "gate.update_forced", "class": "required", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "client", "detector": "update_forced" }, "goal": "moment_accepted", "goalWindowDays": 7 },
@@ -36,6 +36,8 @@
     { "id": "push.business_paper_expiring", "class": "service", "surfaces": ["push"], "interrupting": false, "source": { "kind": "server", "detector": "business_paper_expiring_push" }, "goal": "moment_opened", "goalWindowDays": 3 },
     { "id": "push.quote_accepted", "class": "service", "surfaces": ["push"], "interrupting": false, "source": { "kind": "server", "detector": "quote_accepted_push" }, "goal": "moment_opened", "goalWindowDays": 3 },
     { "id": "push.claude_review", "class": "service", "surfaces": ["push"], "interrupting": false, "source": { "kind": "server", "detector": "claude_review_push" }, "goal": "moment_opened", "goalWindowDays": 3 },
+    { "id": "push.approvals_waiting", "class": "service", "surfaces": ["push"], "interrupting": false, "source": { "kind": "server", "detector": "approvals_waiting_push" }, "goal": "moment_opened", "goalWindowDays": 3 },
+    { "id": "push.expense_decided", "class": "service", "surfaces": ["push"], "interrupting": false, "source": { "kind": "server", "detector": "expense_decided_push" }, "goal": "moment_opened", "goalWindowDays": 3 },
 
     { "id": "celebration.milestone", "class": "celebration", "surfaces": ["phone", "portal"], "interrupting": true, "source": { "kind": "client", "detector": "milestone" }, "freeInSaveConfirmation": true, "goal": "entry_logged", "goalWindowDays": 7 },
     { "id": "celebration.streak", "class": "celebration", "surfaces": ["phone"], "interrupting": true, "source": { "kind": "client", "detector": "streak" }, "freeInSaveConfirmation": true, "goal": "entry_logged", "goalWindowDays": 7 },

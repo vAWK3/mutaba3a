@@ -10,7 +10,7 @@ import { RowGroup, RowSwitch } from './YouRows';
 
 export const MAIL_PREFS_KEY = ['mail-prefs'] as const;
 /** The categories this group shows; the check-in's belongs to its own group (MUT-1004). */
-const ROWS: Array<{ category: Exclude<MailCategory, 'dailyCheckin' | 'pilotEnd' | 'productNews' | 'weeklyGuide'>; label: string }> = [
+const ROWS: Array<{ category: Exclude<MailCategory, 'dailyCheckin' | 'pilotEnd' | 'productNews' | 'weeklyGuide' | 'teamNotices'>; label: string }> = [
   { category: 'accountantNotices', label: 'hosted.mailPrefs.kind.accountantNotices' },
   { category: 'periodNotices', label: 'hosted.mailPrefs.kind.periodNotices' },
 ];

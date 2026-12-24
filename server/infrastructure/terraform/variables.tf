@@ -1009,6 +1009,12 @@ variable "portal_nav" {
   default     = false
 }
 
+variable "approval_notices" {
+  description = "MUT-2525 (epic MUT-2509, ADR-767): sets APPROVAL_NOTICES=true: approval notices (push and bell) and GET /v1/firm/approvers. No migration. false (default) = as before. Turn on once the texts are approved on the Review Desk."
+  type        = bool
+  default     = false
+}
+
 variable "phone_nav" {
   description = "MUT-2510 (epic MUT-2509, ADR-759): sets PHONE_NAV=true: `phone_nav` in /v1/me features (the phone's two bars). No migration. false (default) = every answer as before. Turn on only with the phone build that has the whole epic (docs/operations/before-release.md)."
   type        = bool

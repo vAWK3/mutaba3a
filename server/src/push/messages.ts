@@ -64,6 +64,22 @@ function heCustomers(n: number): string {
   return `${n} לקוחות עדיין לא קיבלו את החשבון שלהם`;
 }
 
+/** MUT-2525 (words.md, drafts until Basel approves): expenses waiting for the reader's approval, by count. */
+function approvalsWaitingLine(locale: UserLocale, n: number): string {
+  if (locale === 'ar') return n === 1 ? 'مصروف بانتظار الاعتماد' : n === 2 ? 'مصروفان بانتظار الاعتماد' : n % 100 >= 3 && n % 100 <= 10 ? `${n} مصروفات بانتظار الاعتماد` : `${n} مصروفًا بانتظار الاعتماد`;
+  if (locale === 'he') return n === 1 ? 'הוצאה אחת ממתינה לאישור' : `${n} הוצאות ממתינות לאישור`;
+  return n === 1 ? '1 expense waits for approval' : `${n} expenses wait for approval`;
+}
+
+/** MUT-2525 (words.md, drafts): the decision on the reader's own expense; never an amount or the reason. */
+function expenseDecidedLine(locale: UserLocale, v: Vars): string {
+  const n = v.count ?? 1;
+  if (v.returned === 1) return { ar: 'أُعيد المصروف للتصحيح', he: 'ההוצאה הוחזרה לתיקון', en: 'Expense sent back' }[locale];
+  if (locale === 'ar') return n === 1 ? 'اعتُمد المصروف' : n === 2 ? 'اعتُمد مصروفان' : n % 100 >= 3 && n % 100 <= 10 ? `اعتُمدت ${n} مصروفات` : `اعتُمد ${n} مصروفًا`;
+  if (locale === 'he') return n === 1 ? 'ההוצאה אושרה' : `${n} הוצאות אושרו`;
+  return n === 1 ? 'Expense approved' : `${n} expenses approved`;
+}
+
 /** MUT-1215: `days` is the days left (the Jerusalem calendar); 1 or less says "tomorrow". Dates and counts only, no amount. */
 function pilotEndCopy(locale: UserLocale, days: number): PushCopy {
   const n = Math.max(1, Math.trunc(days));
@@ -196,6 +212,17 @@ const COPY: Record<PushKind, Record<UserLocale, (v: Vars, n: Names) => PushCopy>
     ar: (v) => ({ title: AR_TITLE, body: `أرسل Claude \u200f${arSentRows(v.count ?? 0)} للمراجعة` }),
     en: (v) => ({ title: EN_TITLE, body: `Claude sent ${v.count === 1 ? '1 row' : `${v.count ?? 0} rows`} to review` }),
     he: (v) => ({ title: HE_TITLE, body: `Claude שלח ${v.count === 1 ? 'שורה אחת' : v.count === 2 ? 'שתי שורות' : `\u200f${v.count ?? 0} שורות`} לבדיקה` }),
+  },
+  // MUT-2525: a count only; no business name (ADR-548 allows names on accountant pushes only).
+  approvals_waiting: {
+    ar: (v) => ({ title: AR_TITLE, body: approvalsWaitingLine('ar', v.count ?? 1) }),
+    en: (v) => ({ title: EN_TITLE, body: approvalsWaitingLine('en', v.count ?? 1) }),
+    he: (v) => ({ title: HE_TITLE, body: approvalsWaitingLine('he', v.count ?? 1) }),
+  },
+  expense_decided: {
+    ar: (v) => ({ title: AR_TITLE, body: expenseDecidedLine('ar', v) }),
+    en: (v) => ({ title: EN_TITLE, body: expenseDecidedLine('en', v) }),
+    he: (v) => ({ title: HE_TITLE, body: expenseDecidedLine('he', v) }),
   },
   // MUT-2012: the paper's kind and the days left; never its number or file name.
   business_paper_expiring: {

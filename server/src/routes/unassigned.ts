@@ -283,7 +283,7 @@ export function unassignedRoutes(options: UnassignedRouteOptions): OpenAPIHono<A
       const answer = await each(c, body.items, false, async (scope, u) => {
         const id = `${u.kind}:${u.record.id}`;
         const target = to.get(id)!;
-        const outcome = await assignOne({ scope, rawStore, storage, scanning: options.scanning, actor: receiptActor(c), batchKey, added }, u, target);
+        const outcome = await assignOne({ scope, rawStore, storage, scanning: options.scanning, actor: receiptActor(c), batchKey, added, notices: c.get('approvalNotices') }, u, target);
         if (outcome.status !== 'refused') await audit(c, 'unassigned.assigned', 'review_item', id, { to: target.kind, new: !('id' in target), outcome: outcome.status });
         return outcome;
       });

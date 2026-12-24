@@ -183,7 +183,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.596.0-mut2545
+  version: 1.599.0-mut2525
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -6848,8 +6848,10 @@ components:
             - quote_accepted
             - business_paper_expiring
             - budget_ready
+            - approvals_waiting
+            - expense_decided
             - null
-          description: "For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005."
+          description: "For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.599.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`."
         profileId:
           type: string
           nullable: true
@@ -6861,6 +6863,17 @@ components:
           type: string
           nullable: true
           description: An accountant’s name (message, inquiry, request, and since MUT-2084 the `accountant_accepted` reminder) or a period key (`period_ready`, `receipts_asked`). Never an amount or a document’s text.
+        count:
+          type: integer
+          minimum: 0
+          exclusiveMinimum: true
+          description: "MUT-2525: how many expenses (`approvals_waiting`, `expense_decided`). Since 1.599.0-mut2525."
+        decision:
+          type: string
+          enum:
+            - APPROVED
+            - REJECTED
+          description: "MUT-2525: `expense_decided` only. Since 1.599.0-mut2525."
         at:
           type: string
           format: date-time
@@ -6892,7 +6905,9 @@ components:
             - document
             - business_papers
             - budget
-          description: "MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005."
+            - expense
+            - expense_queue
+          description: "MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.599.0-mut2525."
         threadId:
           type: string
           format: uuid
@@ -6905,6 +6920,9 @@ components:
         periodKey:
           type: string
         documentId:
+          type: string
+          format: uuid
+        expenseId:
           type: string
           format: uuid
       required:
@@ -20001,6 +20019,21 @@ components:
           type: boolean
       required:
         - requireApproval
+    FirmApprovers:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+            required:
+              - name
+            additionalProperties: false
+      required:
+        - items
     ExpenseSummary:
       type: object
       properties:
@@ -47407,6 +47440,10 @@ components:
           $ref: "#/components/schemas/OfferMail"
         productNews:
           $ref: "#/components/schemas/OfferMail"
+        teamNotices:
+          allOf:
+            - $ref: "#/components/schemas/OfferMail"
+            - description: "MUT-2525: approval notices (to approvers and senders), push only. Absent while APPROVAL_NOTICES is off. Since 1.599.0-mut2525."
         documentNotices:
           allOf:
             - $ref: "#/components/schemas/OfferMail"
@@ -47439,7 +47476,8 @@ components:
             - productNews
             - documentNotices
             - weeklyGuide
-          description: "MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053."
+            - teamNotices
+          description: "MUT-2525: `teamNotices` (approval notices, push only) since 1.599.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053."
         on:
           type: boolean
         marketingEmail:
@@ -47462,7 +47500,8 @@ components:
             - productNews
             - documentNotices
             - weeklyGuide
-          description: "MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053."
+            - teamNotices
+          description: "MUT-2525: `teamNotices` (approval notices, push only) since 1.599.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053."
         on:
           type: boolean
       required:
@@ -47486,7 +47525,8 @@ components:
             - productNews
             - documentNotices
             - weeklyGuide
-          description: "MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053."
+            - teamNotices
+          description: "MUT-2525: `teamNotices` (approval notices, push only) since 1.599.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053."
         on:
           type: boolean
       required:
@@ -71845,6 +71885,52 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/firm/approvers:
+    get:
+      tags:
+        - Expenses
+      summary: Who approves expenses on the selected firm, by name (MUT-2525)
+      description: "APPROVAL_NOTICES only (404 off). The owners, co-owners and bookkeepers, active people, by name; every member reads it, a SUBMITTER included, so the phone can say who their expense waits for. Names only: no ids, emails or roles (GET /v1/members stays closed to a SUBMITTER). 409 CONFLICT NOT_FIRM on a profile without team features. Since 1.599.0-mut2525."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: Approvers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FirmApprovers"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
           content:
             application/json:
               schema:
@@ -103641,6 +103727,7 @@ paths:
               - product-news
               - document-notices
               - weekly-guide
+              - team-notices
           required: true
           name: mail
           in: query

@@ -38,7 +38,13 @@ import type { PushPlatform } from '../repositories/ports.js';
  * MUT-1391: `claude_review` = what the person's own agent sent waits for them, unopened for 15 minutes: how many lines
  * (`vars.count`), never a vendor or an amount. `data`: `reviewId`, `profileId`, `route` (To review with the item open).
  */
-export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'accountant_thread_reply' | 'document_inquiry' | 'pilot_end' | 'accountant_trial' | 'support_alert' | 'support_reply' | 'receipts_ready' | 'accountant_accepted' | 'accountant_request' | 'accountant_request_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent' | 'tax_details_reminder' | 'quote_accepted' | 'business_paper_expiring' | 'collections_due' | 'claude_review' | 'test';
+export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'accountant_thread_reply' | 'document_inquiry' | 'pilot_end' | 'accountant_trial' | 'support_alert' | 'support_reply' | 'receipts_ready' | 'accountant_accepted' | 'accountant_request' | 'accountant_request_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent' | 'tax_details_reminder' | 'quote_accepted' | 'business_paper_expiring' | 'collections_due' | 'claude_review' | 'approvals_waiting' | 'expense_decided' | 'test';
+
+/**
+ * MUT-2525 (ADR-767): `approvals_waiting` = expenses wait for the person's approval (`vars.count`); `expense_decided` = the
+ * person's expense was approved (`vars.count`, several within 15 minutes are one) or sent back (`vars.returned` = 1). Never an
+ * amount, a supplier, a name or the reason. `data`: `profileId`, and `expenseId` when it is one.
+ */
 
 /** What a feature asks for; the words are chosen per person's locale by push/messages.ts. */
 export interface PushRequest {
@@ -70,6 +76,8 @@ export interface PushRequest {
    * in place. A key is opaque (an id), at most 64 bytes; never a name or text.
    */
   collapseKey?: string;
+  /** MUT-2525: a colleague is waiting: its ledger row is marked `work`, which the push budget does not count. */
+  work?: boolean;
 }
 
 export interface PushDelivery {

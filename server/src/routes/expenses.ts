@@ -61,6 +61,7 @@ import {
   ExpenseDecisionRequestSchema,
   FirmApprovalRequestSchema,
   FirmApprovalSchema,
+  FirmApproversSchema,
   IfMatchHeaderSchema,
   ListExpensesQuerySchema,
   StreakResponseSchema,
@@ -334,6 +335,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       await audit(c, 'expense.created', 'expense', expense.id, { currency: expense.currency, occurredOn: input.occurredOn, ...(body.captureSource ? { captureSource: body.captureSource } : {}) });
       const recorded = cheque ? (await store.cheques.forExpenses(organization.id, [expense.id])).get(expense.id) : undefined;
       if (recorded) await auditCheque(store, c, organization.id, user.id, 'cheque.recorded', recorded);
+      await c.get('approvalNotices').submitted(organization, expense, now);
       return c.json({ ...serializeExpense(expense, await contextWithAccounts(organization)), ...(recorded ? { cheque: serializeCheque(recorded) } : {}) }, 201);
     },
   );
@@ -404,6 +406,8 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       const result = await withCategoryForeignKey(() => store.expenses.update(organization.id, existing.id, c.get('expectedVersion'), patch, now, undefined, { auditFor }));
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such expense');
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
+      // MUT-2525: only a resubmission is news; another edit of a waiting row says nothing again.
+      if (patch.approval === 'PENDING') await c.get('approvalNotices').submitted(organization, result.record, now);
       const learning = learnedFromPatch(existing, result.record, body);
       if (body.vendor !== undefined || body.categoryId !== undefined || learning.currency || learning.vat) await touchExpenseVendor(store, result.record, now, learning);
       return c.json({ ...serializeExpense(result.record, await contextWithAccounts(organization)), ...(await attachExpenseCheque(c, organization, result.record, cheque)) }, 200);
@@ -617,6 +621,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such expense');
       if (result.kind === 'stale') throw versionMismatch(result.record.version);
       await audit(c, decisionAuditAction(body.decision), 'expense', result.record.id, { version: result.record.version, ...(body.decision === 'REJECTED' ? { rejected: true } : {}) });
+      await c.get('approvalNotices').decided(organization, result.record, now);
       return c.json(serializeExpense(result.record, expenseContextOf(organization)), 200);
     },
   );
@@ -641,6 +646,27 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
       const result = await store.organizations.setRequireApproval(organization.id, c.req.valid('json').requireApproval, c.get('now')(), { actorId: user.id, requestId: c.get('requestId') });
       if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'Profile not found');
       return c.json({ requireApproval: result.organization.requireApproval === true }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/firm/approvers',
+      tags: ['Expenses'],
+      summary: 'Who approves expenses on the selected firm, by name (MUT-2525)',
+      description:
+        'APPROVAL_NOTICES only (404 off). The owners, co-owners and bookkeepers, active people, by name; every member reads it, a SUBMITTER included, so the phone can say who their expense waits for. Names only: no ids, emails or roles (GET /v1/members stays closed to a SUBMITTER). 409 CONFLICT NOT_FIRM on a profile without team features. Since 1.599.0-mut2525.',
+      security: PERSON,
+      responses: { 200: { description: 'Approvers', content: { 'application/json': { schema: FirmApproversSchema } } }, ...notFoundResponse, ...conflictResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const notices = c.get('approvalNotices');
+      if (!notices.enabled) throw new ApiError('NOT_FOUND', 'Not found');
+      const { organization } = sessionAuth(c);
+      if (!teamFeaturesOn(organization)) throw new ApiError('CONFLICT', 'This profile has no team features', { reason: 'NOT_FIRM' });
+      const names = (await notices.approversOf(organization)).map((a) => a.name).sort((a, b) => a.localeCompare(b));
+      return c.json({ items: names.map((name) => ({ name })) }, 200);
     },
   );
 
