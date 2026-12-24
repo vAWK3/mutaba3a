@@ -39,11 +39,15 @@ gate_init() {
   if gate_owns_target; then
     # The gate must know `web phase` (release-gate's MUT-542 change); one that doesn't would stop at the preflight
     # with a usage line. Say why, before anything else runs. A rollback needs no phase.
-    if [[ -z "${ROLLBACK_TO:-}" ]] && ! ${RELEASE_GATE} 2>/dev/null | grep -q 'web phase <app>'; then
+    # Read once, then matched in the shell: piped into `grep -q`, the gate could be cut off mid-print, and under pipefail
+    # that read as a gate without the phase and stopped the release at random (MUT-543).
+    local usage=""
+    [[ -n "${ROLLBACK_TO:-}" ]] || usage="$(${RELEASE_GATE} 2>/dev/null)" || true
+    if [[ -z "${ROLLBACK_TO:-}" && "${usage}" != *'web phase <app>'* ]]; then
       die "the release gate at ${RELEASE_GATE} has no 'web phase' yet (~/Work/tools/release-gate, branch feature/mut-542-cloudrun-phases, MUT-542); a server release waits until it is merged there"
     fi
     # MUT-543: an older gate would pass the db phase with no backup and no dry run.
-    if [[ -z "${ROLLBACK_TO:-}" ]] && ! ${RELEASE_GATE} 2>/dev/null | grep -q 'WM-3'; then
+    if [[ -z "${ROLLBACK_TO:-}" && "${usage}" != *'WM-3'* ]]; then
       die "the release gate at ${RELEASE_GATE} takes no backup before a migration yet (~/Work/tools/release-gate, branch feature/mut-543-db-phase, MUT-543); a server release waits until it is merged there"
     fi
     info "release gate: run ${RELEASE_GATE_RUN} (${GATE_APP} ${GATE_SURFACES})"
