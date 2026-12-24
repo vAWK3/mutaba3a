@@ -10820,6 +10820,36 @@
         "bill-payment": "الفاتورة",
         "settings": "الإعدادات"
       }
+    },
+    "nav": {
+      "places": {
+        "home": "الرئيسية",
+        "waiting": "بانتظارك",
+        "unassigned": "غير مصنّفة",
+        "income": "الدخل",
+        "quotes": "عروض الأسعار",
+        "cheques": "الشيكات",
+        "expenses": "المصاريف",
+        "statements": "كشوف الحساب",
+        "exchange": "صرف العملات",
+        "customers": "الزبائن",
+        "suppliers": "الموردون",
+        "goals": "الأهداف",
+        "year": "سنتك",
+        "reports": "التقارير",
+        "budget": "الموازنة",
+        "projects": "المشاريع",
+        "events": "المناسبات",
+        "business": "المصلحة",
+        "clients": "العملاء",
+        "fees": "الأتعاب"
+      },
+      "groups": {
+        "money": "المال",
+        "people": "الأشخاص",
+        "plan": "التخطيط",
+        "office": "المكتب"
+      }
     }
   }
 }

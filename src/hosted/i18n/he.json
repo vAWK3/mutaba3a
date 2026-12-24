@@ -10273,6 +10273,36 @@
         "bill-payment": "חשבונית ספק",
         "settings": "הגדרות"
       }
+    },
+    "nav": {
+      "places": {
+        "home": "בית",
+        "waiting": "לטיפולך",
+        "unassigned": "לא משויכים",
+        "income": "הכנסות",
+        "quotes": "הצעות מחיר",
+        "cheques": "שיקים",
+        "expenses": "הוצאות",
+        "statements": "דפי חשבון",
+        "exchange": "החלפת מטבע",
+        "customers": "לקוחות",
+        "suppliers": "ספקים",
+        "goals": "יעדים",
+        "year": "השנה שלי",
+        "reports": "דוחות",
+        "budget": "תקציב",
+        "projects": "פרויקטים",
+        "events": "אירועים",
+        "business": "העסק",
+        "clients": "לקוחות",
+        "fees": "שכר טרחה"
+      },
+      "groups": {
+        "money": "כספים",
+        "people": "אנשים",
+        "plan": "תכנון",
+        "office": "משרד"
+      }
     }
   }
 }

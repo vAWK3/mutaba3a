@@ -10092,6 +10092,36 @@
         "bill-payment": "Bill",
         "settings": "Settings"
       }
+    },
+    "nav": {
+      "places": {
+        "home": "Home",
+        "waiting": "Waiting for you",
+        "unassigned": "Unassigned",
+        "income": "Income",
+        "quotes": "Quotes",
+        "cheques": "Cheques",
+        "expenses": "Expenses",
+        "statements": "Statements",
+        "exchange": "Currency exchange",
+        "customers": "Customers",
+        "suppliers": "Suppliers",
+        "goals": "Goals",
+        "year": "Your year",
+        "reports": "Reports",
+        "budget": "Budget",
+        "projects": "Projects",
+        "events": "Events",
+        "business": "Business",
+        "clients": "Clients",
+        "fees": "Fees"
+      },
+      "groups": {
+        "money": "Money",
+        "people": "People",
+        "plan": "Plan",
+        "office": "Office"
+      }
     }
   }
 }
