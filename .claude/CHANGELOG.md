@@ -1,9 +1,9 @@
-## 2026-12-24 - A due date on money already received is refused (MUT-821, API 1.565.0-mut821)
+## 2026-12-24 - A due date on money already received is refused (MUT-821, API 1.569.0-mut821)
 - Why: `POST /v1/income` and filing an inbox entry accepted `dueDate` with `kind: received` and dropped it silently.
 - Changed: 422 VALIDATION_FAILED on `dueDate`. No client sends the pair. Removed two exports only tests used (`sessionScopes`, `sessionAccess`).
 - Files: server/src/{schemas,app}.ts, auth/writability.ts and tests.
 
-## 2026-12-24 - An entry's drawer lists every payment on it (MUT-883, API 1.564.0-mut883)
+## 2026-12-24 - An entry's drawer lists every payment on it (MUT-883, API 1.568.0-mut883)
 - Why: the portal read the client's first 50 payments, oldest first, and filtered them in the browser, so past 50 the newest went missing.
 - Added: `receivableId` on `GET /v1/payments` (live allocations only). The drawer pages through it.
 - Removed: "See this client's payments" and `hosted.redate.seePayments` (en, ar, he).
@@ -16,6 +16,10 @@
 - Why: statements are live for everyone and the landing did not say so.
 - Added: one chapter after receipts, ar/en/he, no art (none delivered). Claims only upload, row by row reading, a business per row and Confirm.
 - Files: src/pages/landing/{LandingPage.tsx,__tests__/LandingPage.test.tsx}, src/lib/i18n/translations/*/landing.json.
+## 2026-12-24 - A refused cheque saves nothing (MUT-2409)
+- Why: `POST /v1/expenses` saved the expense, then checked its cheque. A refusal answered 422 with the expense already in the books, and the corrected request recorded it twice. `PATCH` saved the edit the same way.
+- Changed: the cheque is checked before the vendor and the expense, and written in the expense's own transaction (`expenses.create(…, { cheque })`, both stores). `PATCH` checks it against the method and date the edit leaves, and refuses a second cheque (409 `CHEQUE_EXISTS`), before writing. Codes and answers are unchanged. API 1.567.0-mut2409, no migration.
+- Files: server/src/routes/expenses.ts, server/src/repositories/{ports,prisma,memory}.ts, server/src/expenses/row-guard.ts and tests.
 
 ## 2026-12-24 - On-demand database backups are deleted within 14 days (MUT-2476, ADR-753)
 - Why: every production release now takes one (MUT-543), Google never expires them, and the terms promise 14 days.

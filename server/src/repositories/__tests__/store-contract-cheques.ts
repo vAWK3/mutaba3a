@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { InsufficientCapacity, StateConflict, UniqueViolation } from '../memory.js';
-import { CHEQUE_BOUNCED, type CreatePaymentInput, type LedgerStore, type NewCheque } from '../ports.js';
+import { CHEQUE_BOUNCED, type CreateExpenseInput, type CreatePaymentInput, type LedgerStore, type NewCheque } from '../ports.js';
 
 /**
  * MUT-1443 storage contract (epic MUT-1401, ADR-493): a cheque is written with its payment in one write, one per
@@ -119,6 +119,23 @@ export function describeLedgerStoreChequeContract(name: string, makeStore: () =>
       const { payment: gone } = await store.payments.create(payment(p), at(5));
       await store.payments.reverse(p.organizationId, gone.id, 'x', at(6));
       expect(await store.cheques.attach(p.organizationId, { paymentId: gone.id }, cheque(), p.userId, at(7))).toEqual({ kind: 'not_found' });
+    });
+
+    it('MUT-2409: an expense and its cheque are one write; a cheque that fails to insert leaves no expense', async () => {
+      const store = await makeStore();
+      const p = await profile(store);
+      const expense = (over: Partial<CreateExpenseInput> = {}): CreateExpenseInput => ({
+        organizationId: p.organizationId, occurredOn: '2026-12-08', amountMinor: 9_000n, currency: 'ILS', title: null, vendor: 'Nablus Paper', categoryId: null, customerId: null, projectId: null, notes: null,
+        vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, allocationNumber: null, createdByUserId: p.userId, paidWith: 'CHEQUE', ...over,
+      });
+      const live = async () => (await store.expenses.list(p.organizationId, {}, { limit: 10, cursor: null })).items.map((e) => e.id);
+      const saved = await store.expenses.create(expense(), at(1), { cheque: cheque() });
+      expect((await store.cheques.forExpenses(p.organizationId, [saved.id])).get(saved.id)).toMatchObject({ direction: 'ISSUED', expenseId: saved.id, paymentId: null, billPaymentId: null, amountMinor: 9_000n, currency: 'ILS', state: 'ISSUED', stateOn: '2026-12-08', createdByUserId: p.userId, version: 1 });
+      // The cheques' own CHECK refuses the row after the expense was inserted.
+      await expect(store.expenses.create(expense(), at(2), { cheque: cheque({ number: '12ab' }) })).rejects.toThrow();
+      await expect(store.expenses.create(expense({ paidWith: 'CASH' }), at(3), { cheque: cheque() })).rejects.toThrow();
+      expect(await live()).toEqual([saved.id]);
+      expect((await store.cheques.list(p.organizationId, {}, { limit: 10, cursor: null })).items).toHaveLength(1);
     });
 
     it('MUT-2057: a bounce keeps the return and the fee; the fee link is set while BOUNCED; the undo clears all of it', async () => {
