@@ -81,7 +81,7 @@ export function memoryBudgets(maps: BudgetMaps): BudgetRepository {
     linesOf: async (budget) => {
       const months = new Set(fiscalMonths(budget.fiscalYear, budget.startMonth));
       const shown = [...budgetLines.values()].filter((l) => l.deletedAt === null || l.endedFrom !== null);
-      const own = shown.filter((l) => l.budgetId === budget.id);
+      const own = shown.filter((l) => l.budgetId === budget.id && l.organizationId === budget.organizationId);
       const incoming = shown.filter((l) => l.transferProfileId === budget.organizationId && Object.keys(l.amounts).some((m) => months.has(m)));
       return [...own, ...incoming].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id)).map(copyLine);
     },

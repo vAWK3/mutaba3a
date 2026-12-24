@@ -138,7 +138,7 @@ export function prismaBudgets(prisma: () => PrismaClient): BudgetRepository {
     },
     async linesOf(budget) {
       const months = new Set(fiscalMonths(budget.fiscalYear, budget.startMonth));
-      const rows = await prisma().budgetLine.findMany({ where: { AND: [{ OR: [{ budgetId: budget.id }, { transferProfileId: budget.organizationId }] }, { OR: [{ deletedAt: null }, { endedFrom: { not: null } }] }] }, orderBy: inOrder });
+      const rows = await prisma().budgetLine.findMany({ where: { AND: [{ OR: [{ budgetId: budget.id, organizationId: budget.organizationId }, { transferProfileId: budget.organizationId }] }, { OR: [{ deletedAt: null }, { endedFrom: { not: null } }] }] }, orderBy: inOrder });
       return rows.map(toLine).filter((l) => l.budgetId === budget.id || Object.keys(l.amounts).some((m) => months.has(m)));
     },
     async getLine(organizationId, id) {

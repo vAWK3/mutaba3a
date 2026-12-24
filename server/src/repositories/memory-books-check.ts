@@ -310,7 +310,7 @@ export class MemoryBooksCheck implements BooksCheckRepository {
     this.#fixAlls.set(row.id, row);
     for (const fid of input.findingIds) {
       const f = this.#findings.get(fid);
-      if (f) f.fixAllId = row.id;
+      if (f?.organizationId === input.organizationId) f.fixAllId = row.id;
     }
     return structuredClone(row);
   };
