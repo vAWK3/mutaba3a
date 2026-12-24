@@ -440,3 +440,87 @@ resource "google_monitoring_alert_policy" "trial_mail" {
 
   notification_channels = local.alert_channels
 }
+
+# MUT-844 (TD-360): claim codes hand a provisioned customer their account. Five wrong tries lock one (`claim_code_locked`)
+# and every code made logs `claim_code_issued`, both without the code or the address. Only while accountants can create
+# customers. The spike is counted by a log metric: more than 30 codes in an hour is an import run wild or a stolen
+# accountant session, not a day's work.
+resource "google_monitoring_alert_policy" "claim_code_locked" {
+  count        = var.accountant_provisioning && local.alerting_enabled ? 1 : 0
+  project      = var.project_id
+  display_name = "Claim code locked"
+  combiner     = "OR"
+  severity     = "WARNING"
+
+  conditions {
+    display_name = "Claim code locked"
+    condition_matched_log {
+      filter = "${local.stripe_api_logs} AND jsonPayload.event=\"claim_code_locked\""
+    }
+  }
+
+  alert_strategy {
+    notification_rate_limit {
+      period = "3600s"
+    }
+    auto_close = "1800s"
+  }
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = "Someone typed wrong claim codes for a customer an accountant created until the code locked. One is usually a confused customer: their accountant sends a new link. Several within a day, or one the customer denies, is guessing: follow docs/operations/incident-procedure.md. The log line names the `userId`, never the code or the address."
+  }
+
+  notification_channels = local.alert_channels
+}
+
+resource "google_logging_metric" "claim_code_issued" {
+  count   = var.accountant_provisioning ? 1 : 0
+  project = var.project_id
+  name    = "claim_code_issued${local.suffix}"
+  filter  = "${local.stripe_api_logs} AND jsonPayload.event=\"claim_code_issued\""
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+  }
+}
+
+resource "google_monitoring_alert_policy" "claim_code_spike" {
+  count        = var.accountant_provisioning && local.alerting_enabled ? 1 : 0
+  project      = var.project_id
+  display_name = "Many claim codes created"
+  combiner     = "OR"
+  severity     = "WARNING"
+
+  conditions {
+    display_name = "More than 30 claim codes in an hour"
+    condition_threshold {
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.claim_code_issued[0].name}\" AND resource.type=\"cloud_run_revision\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = 30
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "3600s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+      }
+
+      trigger {
+        count = 1
+      }
+    }
+  }
+
+  alert_strategy {
+    auto_close = "1800s"
+  }
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = "More than 30 customer accounts or new links were created by accountants within an hour. In the API's logs, search `claim_code_issued` and read `accountantUserId`: one accountant bringing a client list over is fine, ask them. If they didn't, their session is stolen: disable the account in the operator console, then follow docs/operations/incident-procedure.md."
+  }
+
+  notification_channels = local.alert_channels
+}
