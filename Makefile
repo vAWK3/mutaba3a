@@ -174,7 +174,7 @@ endif
 # Printed at the end of each release: CI no longer starts on push.
 CI_REMINDER = printf '\n$(C_YEL)Reminder: CI runs only when started. Run it on what you just pushed: make ci %s$(C_OFF)\n\n'
 
-.PHONY: sentry-check help release release-web release-server release-full rollback-server ci create deploy deploy-web \
+.PHONY: sentry-check help release release-web release-server release-full rollback-server rollback-server-fast _rollback-server rollback-web ci create deploy deploy-web \
         deploy-check deploy-preview release-check \
         preflight-web preflight-server doctor \
         check-web check-server check check-e2e qa-view \
@@ -193,7 +193,10 @@ help:
 	@printf '  $(C_GREEN)make release server$(C_OFF)    deploy the API + hosted portal to Cloud Run ($(ENVIRONMENT))\n'
 	@printf '  $(C_GREEN)make release full$(C_OFF)      web, then server — each gated and confirmed on its own\n'
 	@printf '  $(C_DIM)  after a terms bump: make release web, then make release server$(C_OFF)\n'
-	@printf '  $(C_GREEN)make rollback-server SHA=<sha|api-vX.Y.Z>$(C_OFF)   roll the API + portal back to that commit'"'"'s image (no build, no migration)\n'
+	@printf '  $(C_GREEN)make rollback-server [SHA=<sha|api-vX.Y.Z>]$(C_OFF)   roll the API + portal back to the last release'"'"'s previous revision, or that commit'"'"'s image (no build, no migration)\n'
+	@printf '                                       without SHA it refuses when the service serves something else than the release it saved, or after a rollback\n'
+	@printf '  $(C_GREEN)make rollback-server-fast [REVISION=<name> [ALLOW_UNSAFE_REVISION=1]]$(C_OFF)   incident: traffic back on the saved (or named) revision in seconds; then make rollback-server (no plain terraform apply until then)\n'
+	@printf '  $(C_GREEN)make rollback-web [DEPLOY=<id>]$(C_OFF)   publish the website deploy the last release replaced\n'
 	@printf '\n$(C_BOLD)Accounts$(C_OFF) $(C_DIM)(live admin API of $(ENVIRONMENT); prompts, then confirms)$(C_OFF)\n'
 	@printf '  $(C_GREEN)make create user$(C_OFF)       a person with their personal profile (optionally joining an existing firm)\n'
 	@printf '  $(C_GREEN)make create business$(C_OFF)   a new firm, then its first person (personal profile + the firm'"'"'s)\n'
@@ -267,7 +270,7 @@ deploy-preview:
 	@scripts/netlify-deploy.sh preview
 
 # Report only (never deploys, never blocks): WD-1, WD-2 and each surface's smoke list on production as it is now.
-# The portal and API are on Cloud Run (server/scripts/deploy.sh), which the gate has no adapter for yet.
+# The portal and API are on Cloud Run: server/scripts/deploy.sh deploys them and runs the gate's phases (MUT-542).
 release-check:
 	@for surface in web portal api; do $(RELEASE_GATE) web mini-crm "$$surface" --check; done
 
@@ -529,9 +532,35 @@ release-full: release-web release-server
 # No preflight: that checks HEAD, and a rollback checks the commit.
 # ---------------------------------------------------------------------------
 
+# MUT-542 (WR-2): every rollback goes through the release gate, which records it and is never blocked.
+# rollback-server: back to the revision the last release's switch saved, or SHA=<sha|api-vX.Y.Z>. The gate runs
+# _rollback-server (deploy.sh's ROLLBACK_TO path, lib/rollback.sh) with RELEASE_GATE_RUN set; run that directly
+# only when the gate itself can't run. DRY_RUN=1 prints what it would do.
+# Without SHA the gate reads what serves first and refuses when it isn't the release it saved (a release from the
+# other Mac, a change outside the gate) or when the service is half-rolled (rc at 0%): pass SHA then.
+# After a rollback it refuses a second one without SHA (that would go forward to the release rolled back from);
+# after rollback-server-fast it reconciles Terraform to the version that serves (MUT-542 review 21378, N1/N3).
 rollback-server:
-	@if [ -z '$(SHA)' ]; then printf 'usage: make rollback-server SHA=<sha|api-vX.Y.Z>\n' >&2; exit 2; fi
+	@$(RELEASE_GATE) rollback mini-crm api $(if $(SHA),--to '$(SHA)') $(if $(DRY_RUN),--dry-run)
+
+# rollback-server-fast (incidents, MUT-542 review S4): traffic to the saved previous revision by name (the gate runs
+# release/gate.config.mjs's fastRollback), no apply. Terraform still names the bad image: reconcile right after with
+# make rollback-server (it targets the version that serves), and run no plain terraform apply until then.
+# REVISION=<name> moves traffic to that revision instead, without the saved-state checks (stale state on this Mac,
+# review 21378 N2). It refuses a second run after a rollback: that would send users back to the release rolled back from.
+# REVISION= is read first and shown with its version (review 21428 S3); the release rolled back from, a revision that
+# failed its smoke or one older than the safe point refuse unless ALLOW_UNSAFE_REVISION=1 (SHA= runs the migration
+# check instead). After every move the gate smokes the production domain.
+rollback-server-fast:
+	@$(RELEASE_GATE) rollback mini-crm api --fast $(if $(REVISION),--revision '$(REVISION)') $(if $(ALLOW_UNSAFE_REVISION),--allow-unsafe-revision) $(if $(DRY_RUN),--dry-run)
+
+_rollback-server:
+	@if [ -z '$(SHA)' ]; then printf 'usage: make _rollback-server SHA=<sha|api-vX.Y.Z>\n' >&2; exit 2; fi
 	@cd server && ROLLBACK_TO='$(SHA)' ./scripts/deploy.sh
+
+# rollback-web: publish the Netlify deploy the last website release replaced, or DEPLOY=<deploy id>; the gate checks it serves.
+rollback-web:
+	@$(RELEASE_GATE) rollback mini-crm web $(if $(DEPLOY),--to '$(DEPLOY)') $(if $(DRY_RUN),--dry-run)
 
 # ---------------------------------------------------------------------------
 

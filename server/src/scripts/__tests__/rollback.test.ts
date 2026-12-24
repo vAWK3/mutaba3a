@@ -132,6 +132,36 @@ describe('scripts/lib/rollback.sh', { timeout: 30_000 }, () => {
     });
   });
 
+  describe('rollback_traffic_only on the real plan from Google (MUT-542 rehearsal, run 2)', () => {
+    // The plan after `release-gate rollback --fast` (gcloud update-traffic to the previous revision), made by
+    // terraform 1.15.4 and google 5.45.2 against Cloud Run itself: project mut542-rehearsal-1224-a8d8, 2026-12-24.
+    const REAL = resolve(process.cwd(), 'infrastructure/rehearsal-mut-542/fixtures/google-run2-fast-rollback-plan.json');
+    const withPlan = (plan: unknown) => {
+      writeFileSync(join(dir, 'plan.json'), JSON.stringify(plan));
+      fake('terraform', `[[ "$1" == show ]] && cat "${join(dir, 'plan.json')}"`);
+      return run('rollback_traffic_only fast.tfplan && echo traffic-only || echo refused');
+    };
+    const real = (): Plan => JSON.parse(readFileSync(REAL, 'utf-8'));
+    type Plan = { resource_changes: { address: string; change: { actions: string[]; after: { template: { containers: { image: string }[] }[] } } }[] };
+    const api = (p: Plan) => p.resource_changes.find((r) => r.address === 'google_cloud_run_v2_service.api')!.change;
+
+    it('accepts it: after gcloud update-traffic only the traffic differs, as Terraform sees it', () => {
+      expect(withPlan(real()).out).toBe('traffic-only');
+    });
+
+    it('refuses the same plan when the template would change too (a different image)', () => {
+      const p = real();
+      api(p).after.template[0]!.containers[0]!.image = 'us-docker.pkg.dev/cloudrun/container/other';
+      expect(withPlan(p).out).toBe('refused');
+    });
+
+    it('refuses the same plan when another resource would change too', () => {
+      const p = real();
+      p.resource_changes.find((r) => r.address === 'google_cloud_run_v2_service_iam_member.public')!.change.actions = ['delete', 'create'];
+      expect(withPlan(p).out).toBe('refused');
+    });
+  });
+
   describe('rollback_migration_gate', () => {
     const COMMIT = 'abc1234def5678900000000000000000000000000';
 
@@ -176,7 +206,7 @@ describe('scripts/lib/rollback.sh', { timeout: 30_000 }, () => {
 describe('rollback_main', { timeout: 30_000 }, () => {
   const TAG = 'abc1234';
   type Ocr = { enabled: boolean; image?: boolean; serving?: string };
-  function rollback(o: { sentry?: 'true' | 'false'; deployed?: () => string; gate?: number; target?: () => string; ocr?: Ocr } = {}) {
+  function rollback(o: { sentry?: 'true' | 'false'; deployed?: () => string; gate?: number; target?: () => string; ocr?: Ocr; pinned?: { revision: string; version: () => string } } = {}) {
     const log = join(dir, 'calls.log');
     rmSync(log, { force: true });
     const ocr = o.ocr ?? { enabled: false };
@@ -184,7 +214,12 @@ describe('rollback_main', { timeout: 30_000 }, () => {
     const ocrDescribe = ocr.serving
       ? `echo me-west1-docker.pkg.dev/demo/mutaba3a/receipt-ocr:${ocr.serving}; exit 0`
       : 'echo "ERROR: (gcloud.run.services.describe) Cannot find service [receipt-ocr]" >&2; exit 1';
-    fake('gcloud', `[[ "$*" == *"print-access-token"* ]] && { echo tok; exit 0; }\n[[ "$*" == *"describe receipt-ocr"* ]] && { ${ocrDescribe}; }\necho '{"spec":{"template":{"spec":{"containers":[{"env":[{"name":"SERVICE_VERSION","value":"${(o.deployed ?? (() => git('rev-parse', '--short', 'HEAD')))()}"}]}]}}}}'`);
+    // MUT-542 review S2/S4: `pinned` is a service whose traffic is on a named revision (half-rolled, or the fast path).
+    const pinned = o.pinned
+      ? `[[ "$*" == *"revisions describe ${o.pinned.revision}"* ]] && { echo '{"spec":{"containers":[{"env":[{"name":"SERVICE_VERSION","value":"${o.pinned.version()}"}]}]}}'; exit 0; }`
+      : '';
+    const status = o.pinned ? `,"status":{"traffic":[{"revisionName":"${o.pinned.revision}","percent":100},{"latestRevision":true,"percent":0,"tag":"candidate"}]}` : '';
+    fake('gcloud', `[[ "$*" == *"print-access-token"* ]] && { echo tok; exit 0; }\n[[ "$*" == *"describe receipt-ocr"* ]] && { ${ocrDescribe}; }\n${pinned}\necho '{"spec":{"template":{"spec":{"containers":[{"env":[{"name":"SERVICE_VERSION","value":"${(o.deployed ?? (() => git('rev-parse', '--short', 'HEAD')))()}"}]}]}}}${status}}'`);
     fake('npm', `case "$*" in *receipt-ocr*) ${ocr.image === false ? 'echo "[image] no image" >&2; exit 1' : `echo ${TAG}`} ;; *release-image*) echo ${TAG} ;; *rollback:check*) exit ${o.gate ?? 0} ;; esac\nexit 0`);
     const stubs = ['tf_init', 'start_proxy', 'stop_proxy', 'guard_release']
       .map((f) => `${f}() { echo "${f}" >> "${log}"; }`)
@@ -277,6 +312,25 @@ describe('rollback_main', { timeout: 30_000 }, () => {
       const r = rollback({ ocr: { enabled: true, image: false } });
       expect(r.status).not.toBe(0);
       expect(r.err).toMatch(/no receipt-ocr service runs/);
+      expect(r.calls).not.toContain('apply_release');
+    });
+  });
+
+  describe('a pinned service (MUT-542 review S2: a failed rc; S4: the fast path)', () => {
+    it('rolls to the revision users are on: the template is put back on it, planned with serving_revision, not refused', () => {
+      // The template holds HEAD's unsmoked image; users are on MUT-148's revision; the rollback targets MUT-148.
+      const r = rollback({ pinned: { revision: 'mutaba3a-api-00041-old', version: () => TAG } });
+      expect(r.status, r.err).toBe(0);
+      expect(r.err).toMatch(/traffic is pinned to mutaba3a-api-00041-old \(abc1234\)/);
+      expect(r.err).not.toMatch(/already serves/);
+      expect(r.calls).toMatch(/terraform plan .*-var serving_revision=mutaba3a-api-00041-old/);
+      expect(r.calls).toContain('apply_release');
+    });
+
+    it('only goes back from what users are on, not from the template', () => {
+      const r = rollback({ pinned: { revision: 'mutaba3a-api-00041-old', version: () => OLD.slice(0, 7) }, target: () => MUT148 });
+      expect(r.status).not.toBe(0);
+      expect(r.err).toMatch(/is not older than what serves/);
       expect(r.calls).not.toContain('apply_release');
     });
   });

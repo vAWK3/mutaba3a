@@ -23,6 +23,27 @@ variable "image_tag" {
   type        = string
 }
 
+# MUT-542 (WR-1, WD-1): set only by scripts/deploy.sh's two-step roll; see the traffic blocks in main.tf.
+variable "serving_revision" {
+  description = "The revision that keeps 100% of the traffic while the new one starts at 0% under the tag rc (deploy.sh's first apply). null: the latest revision takes 100%."
+  type        = string
+  default     = null
+  validation {
+    condition     = var.serving_revision == null || can(regex("^[a-z][a-z0-9-]{0,62}$", var.serving_revision))
+    error_message = "serving_revision must be a Cloud Run revision name (lowercase letters, digits, dashes)."
+  }
+}
+
+variable "release_gate_run" {
+  description = "The release gate's record id for this release, set as the revision label release-gate (WD-1). null: no label."
+  type        = string
+  default     = null
+  validation {
+    condition     = var.release_gate_run == null || can(regex("^[a-z0-9][a-z0-9-]{3,39}$", var.release_gate_run))
+    error_message = "release_gate_run must be 4-40 lowercase letters, digits or dashes (a release-gate run id)."
+  }
+}
+
 variable "artifact_repository" {
   description = "Artifact Registry repository name that holds the image."
   type        = string

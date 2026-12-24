@@ -7,16 +7,33 @@
 //         a clean build of local main, a Netlify draft smoked with the list below,
 //         then production from the same checkout, smoked again.
 // portal  the hosted portal and
-// api     the API, both one Cloud Run service (server/scripts/deploy.sh). The gate
-//         has no Cloud Run adapter yet, so these two are report-only:
-//         `make release-check` runs their smoke lists against production.
+// api     the API, both one Cloud Run service. server/scripts/deploy.sh deploys it
+//         and runs `release-gate web phase mini-crm api,portal <phase>` at each step
+//         (MUT-542, lib/release-gate.sh): preflight, db, rc (the new revision at 0%
+//         under the tag rc, smoked on its own URL), switch (the serving revision
+//         saved for rollback), post_deploy. The gate's cloudrun adapter only reads
+//         the service; `release-gate web mini-crm api --env production --dry-run`
+//         runs the preflight. `make rollback-server` runs `release-gate rollback
+//         mini-crm api`, which runs `rollback` below with the saved version.
 //
 // Hosts come from config/hosts.json, the one place they may be written
-// (scripts/__tests__/no-hardcoded-hosts.test.ts).
+// (scripts/__tests__/no-hardcoded-hosts.test.ts); the GCP project and region
+// from config/gcp.json (MUT-487, MUT-523).
 import fs from 'node:fs';
 
 const hosts = JSON.parse(fs.readFileSync(new URL('../config/hosts.json', import.meta.url), 'utf8')).production;
 const appHost = `${hosts.portalSubdomain}.${hosts.domain}`;
+const gcp = JSON.parse(fs.readFileSync(new URL('../config/gcp.json', import.meta.url), 'utf8')).production;
+// The Cloud Run service deploy.sh rolls (SERVICE_NAME mutaba3a-api in production).
+const apiService = `projects/${gcp.project}/locations/${gcp.region}/services/mutaba3a-api`;
+// deploy.sh's ROLLBACK_TO path (lib/rollback.sh), with the version the switch saved or --to.
+const rollback = ['make', '_rollback-server', 'SHA={version}'];
+// The incident fast path (MUT-542 review S4): `make rollback-server-fast` → `release-gate rollback mini-crm api --fast`
+// moves traffic to the revision the switch saved, by name, and checks it serves. Terraform still names the bad image:
+// a plain `make rollback-server` reconciles it after, and no plain terraform apply may run until then.
+const fastRollback = ['gcloud', 'run', 'services', 'update-traffic', 'mutaba3a-api', '--to-revisions={revision}=100', `--project=${gcp.project}`, `--region=${gcp.region}`];
+// What the gate's refusals tell the operator to type (review 21378 N2): this repo's make targets.
+const operator = { rollback: 'make rollback-server SHA={version}', fast: 'make rollback-server-fast REVISION={revision}' };
 
 // What a Netlify page answers with: the app's root, prerendered with the page's text (MUT-691).
 const SHELL = '<div id="root"';
@@ -69,7 +86,10 @@ export default {
       portal: {
         kind: 'app',
         host: 'cloudrun',
-        service: 'mutaba3a-api',
+        site: apiService,
+        rollback,
+        fastRollback,
+        operator,
         domain: appHost,
         version: 'server/package.json',
         wrappers: ['server/scripts/deploy.sh'],
@@ -82,7 +102,10 @@ export default {
       api: {
         kind: 'api',
         host: 'cloudrun',
-        service: 'mutaba3a-api',
+        site: apiService,
+        rollback,
+        fastRollback,
+        operator,
         domain: appHost,
         version: 'server/package.json',
         openapi: 'server/openapi/openapi.yaml',
