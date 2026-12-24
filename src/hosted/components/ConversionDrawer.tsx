@@ -49,9 +49,11 @@ export interface ConversionDrawerProps {
   onDeleted?: (conversionId: string) => void;
   /** MUT-361: the profile is read-only (lapse gate): the conversion opens to be read, with nothing to save or delete. */
   readOnly?: boolean;
+  /** MUT-2550: the caller deletes, with Undo: Delete hands it the id at once, with no confirm here. */
+  onRequestDelete?: (conversionId: string) => void;
 }
 
-export function ConversionDrawer({ profileId, mode = 'create', conversionId, onClose, timezone, onDeleted, readOnly = false }: ConversionDrawerProps) {
+export function ConversionDrawer({ profileId, mode = 'create', conversionId, onClose, timezone, onDeleted, readOnly = false, onRequestDelete }: ConversionDrawerProps) {
   const { t, language } = useLanguage();
   const showToast = useToast();
   const refusalText = useRefusalText();
@@ -213,7 +215,7 @@ export function ConversionDrawer({ profileId, mode = 'create', conversionId, onC
         <>
           <div className="drawer-footer-left">
             {editing && (
-              <Button ref={deleteTriggerRef} type="button" variant="danger" onClick={askDelete}>
+              <Button ref={deleteTriggerRef} type="button" variant="danger" onClick={onRequestDelete && existing ? () => onRequestDelete(existing.id) : askDelete}>
                 {t('common.delete')}
               </Button>
             )}

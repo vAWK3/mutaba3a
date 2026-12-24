@@ -1816,6 +1816,17 @@
         "label": "Ways to log an expense"
       }
     },
+    "conversionsPlace": {
+      "search": "Search exchanges",
+      "add": "Add exchange",
+      "gave": "Gave",
+      "got": "Got",
+      "rate": "Rate",
+      "empty": "No exchanges yet.",
+      "deleted": "Deleted",
+      "undo": "Undo",
+      "deleteFailed": "Couldn't delete. Try again."
+    },
     "statementsPlace": {
       "add": "Add statement",
       "search": "Search statements",

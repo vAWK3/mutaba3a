@@ -36,6 +36,8 @@ import { ExpensesPage } from './pages/expenses/ExpensesPage';
 import { LedgerPage } from './pages/ledger/LedgerPage';
 import { parseLedgerPageSearch } from './pages/ledger/ledgerRules';
 import { ConversionsPage } from './pages/views/ConversionsList';
+import { ConversionsPlacePage } from './pages/conversions/ConversionsPlacePage';
+import { parseConversionsPlace, useConversionsPlace, type ConversionsPlaceSearch } from './pages/conversions/conversionsPlace';
 import { ExpenseGroupsPage } from './pages/views/ExpenseGroupsList';
 import { ExpenseGroupDetail } from './pages/views/ExpenseGroupDetail';
 import { ProjectsList } from './pages/views/ProjectsList';
@@ -742,9 +744,17 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     getParentRoute: () => profileRoute,
     ...PAGE_CRASH,
     path: '/conversions',
-    validateSearch: parseConversionsPage,
+    // MUT-2550: `q` is the place's search; the old list ignores it.
+    validateSearch: (raw: Raw) => ({ ...parseConversionsPage(raw), ...parseConversionsPlace(raw) }),
     component: function Conversions() {
-      return <ConversionsPage filters={omitShellOverlay(conversionsRoute.useSearch())} setFilters={useReplaceSearch()} />;
+      const profile = useProfile();
+      const place = useConversionsPlace(profile);
+      const me = useMeOrNull();
+      const setSearch = useReplaceSearch<ConversionsPlaceSearch>();
+      const search = omitShellOverlay(conversionsRoute.useSearch()) as ConversionsPlaceSearch;
+      if (!me) return null;
+      if (place) return <ConversionsPlacePage key={profile.id} profile={profile} search={search} setSearch={setSearch} />;
+      return <ConversionsPage filters={search} setFilters={setSearch} />;
     },
   });
 
