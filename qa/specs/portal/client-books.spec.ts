@@ -907,3 +907,54 @@ test('A client’s book shows Without receipt totals and categories, never the r
     expect(api.calls('GET', '/v1/expenses/without-receipt')).toHaveLength(0);
   });
 });
+
+test("The desk's search also finds the clients' documents", { tag: '@portal.client-books.document-search' }, async ({ page, step }) => {
+  const DOC = '99999999-0000-4000-8000-9999999999d1';
+  const document = { profileId: STUDIO, clientName: 'Studio', documentId: DOC, docType: 'TAX_INVOICE', number: 1042, displayNumber: '1042', documentDate: '2026-10-05', customerName: 'Haddad Bakery', total: '1170.00', currency: 'ILS', state: 'PAID', dueDate: null };
+  const matchOf: Record<string, string> = { Haddad: 'customer', '1042': 'number', '1170': 'total' };
+  const asked: URLSearchParams[] = [];
+  const api = new ClientBooksApi({
+    clients: [STUDIO_BOOK, CAFE_CLIENT],
+    features: ['client_identity'],
+    office: { role: 'BOOKKEEPER', members: TEAM, managers: { [STUDIO]: '99999999-9999-4999-8999-999999999999', [CAFE_BOOK]: OMAR } },
+    extend: (method, path, url) => {
+      if (method !== 'GET' || path !== '/v1/clients/documents') return null;
+      asked.push(url.searchParams);
+      const matched = matchOf[url.searchParams.get('q') ?? ''];
+      return { status: 200, contentType: 'application/json', body: JSON.stringify({ items: matched ? [{ ...document, matched }] : [], more: false }) };
+    },
+  });
+  const box = page.getByRole('combobox');
+  const results = page.getByTestId('desk-search-results');
+
+  await step("Search a customer's name on Client books", async () => {
+    await api.open(page, '/client-books');
+    await box.fill('Haddad');
+    await expect(results.getByRole('group', { name: 'Documents' }).getByRole('option')).toContainText('Haddad Bakery · Studio');
+  });
+
+  await step('Search a document number, then a total', async () => {
+    await box.fill('1042');
+    await expect(results.locator('mark')).toContainText('1042');
+    await box.fill('1170');
+    await expect(results.locator('mark')).toContainText('1,170');
+  });
+
+  await step('Open a document with the arrows and Enter, then go back', async () => {
+    await box.press('ArrowDown');
+    await box.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`/client-books/${STUDIO}\\?.*invoice=${DOC}`));
+    await page.goBack();
+    await expect(box).toHaveValue('1170');
+    await expect(results).toHaveCount(0);
+  });
+
+  await step('Search something no document matches', async () => {
+    await box.fill('nothing here');
+    await expect(results.getByText('No documents')).toBeVisible();
+  });
+
+  await step('As office staff on My clients, search', async () => {
+    expect(asked.every((q) => q.get('mine') === 'true')).toBe(true);
+  });
+});

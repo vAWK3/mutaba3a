@@ -225,6 +225,22 @@ features:
       - The side shows Needs receipt with its count
       - Without receipt shows each currency's total and its category bars with %
       - No expense row without a receipt is shown
+  - id: document-search
+    title: The desk's search also finds the clients' documents, clients first, each row naming its client (MUT-1838)
+    tier: secondary
+    tickets: [MUT-1838]
+    steps:
+      - Search a customer's name on Client books
+      - Search a document number, then a total
+      - Open a document with the arrows and Enter, then go back
+      - Search something no document matches
+      - As office staff on My clients, search
+    expect:
+      - A Documents group drops from the box under the matching clients; each row shows type and number, customer, client, total and date, with a chip only when overdue or cancelled
+      - The number and the total each find their document and the matched text is marked
+      - The client's book opens on its invoice; Back shows the desk with the text still in the box and the list closed
+      - '"No documents", and the clients still filter'
+      - The search is asked with mine=true
   - id: office-migration
     title: After the office migration an accountant keeps every client, number, note and range, now under their office (MUT-1547, scenario 13)
     tier: secondary

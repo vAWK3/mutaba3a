@@ -6,6 +6,10 @@ interface SearchInputProps {
   onChange: (value: string) => void;
   placeholder?: string;
   debounceMs?: number;
+  /** Each keystroke as it happens, before the pause `onChange` waits for. */
+  onType?: (value: string) => void;
+  /** More attributes for the input itself (the desk's combobox, MUT-1838). */
+  inputProps?: Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'>;
 }
 
 export interface SearchInputRef {
@@ -13,7 +17,7 @@ export interface SearchInputRef {
 }
 
 export const SearchInput = forwardRef<SearchInputRef, SearchInputProps>(
-  function SearchInput({ value, onChange, placeholder, debounceMs = 200 }, ref) {
+  function SearchInput({ value, onChange, placeholder, debounceMs = 200, onType, inputProps }, ref) {
     const t = useT();
     const defaultPlaceholder = placeholder ?? t('common.search');
     const [localValue, setLocalValue] = useState(value);
@@ -31,6 +35,7 @@ export const SearchInput = forwardRef<SearchInputRef, SearchInputProps>(
 
     const handleChange = (newValue: string) => {
       setLocalValue(newValue);
+      onType?.(newValue);
 
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
@@ -59,6 +64,7 @@ export const SearchInput = forwardRef<SearchInputRef, SearchInputProps>(
           onChange={(e) => handleChange(e.target.value)}
           placeholder={defaultPlaceholder}
           aria-label={defaultPlaceholder}
+          {...inputProps}
         />
         {localValue && (
           <button
@@ -66,6 +72,7 @@ export const SearchInput = forwardRef<SearchInputRef, SearchInputProps>(
             aria-label={t('common.clearSearch')}
             onClick={() => {
               setLocalValue('');
+              onType?.('');
               onChange('');
             }}
             className="btn-ghost"

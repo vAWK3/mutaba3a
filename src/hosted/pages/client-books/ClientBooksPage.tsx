@@ -5,7 +5,7 @@ import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
 import type { Language } from '../../../lib/i18n/types';
 import { api, type AccountantClientWithStats, type ClientRowWithPlan } from '../../api/client';
-import { trackClientSearch, trackPortal } from '../../analytics/portalAnalytics';
+import { trackClientSearch, trackDeskResultOpened, trackPortal } from '../../analytics/portalAnalytics';
 import { useOnline } from '../../data/useOnline';
 import { clientIdentityOn } from '../../data/taxIdentityRules';
 import { AccountantPlanOffer, clientBooksOf, planCovers } from '../../components/AccountantPlanOffer';
@@ -59,6 +59,11 @@ import { OfficeSetupDrawer } from './OfficeSetupDrawer';
 import { useManagerChoices } from '../../data/clientManagerQueries';
 import { CountCell, Lit, MatchHint } from './DeskCells';
 import { fullIdQuery, matchedFieldEvent, matchedValue, type MatchField } from './clientSearch';
+import { DeskSearchResults, type ClientResult, type DeskResult } from './DeskSearchResults';
+import { useDeskSearchBox } from './useDeskSearchBox';
+import { useRememberedDeskQuery } from './useRememberedDeskQuery';
+import { useDeskDocumentSearch } from '../../data/deskDocumentSearchQueries';
+import { documentMatchedField, DOCUMENT_RESULTS, DROPDOWN_CLIENTS } from './deskDocumentSearchRules';
 import { PAYROLL_FEATURE, monthCount, monthName, paidCount } from '../employees/employeeRules';
 import { useMonthStatus } from '../../data/payrollQueries';
 import { addMonths, isAccountantRole, monthOfDate, periodLabel } from './clientBooksRules';
@@ -87,13 +92,16 @@ export function ClientBooksPage() {
   const books = useClientBooks();
   const search = useSearch({ strict: false }) as DeskSearch;
   const navigate = useNavigate();
-  const [query, setQuery] = useState('');
+  const me = useMe();
+  // MUT-1838: the box's text survives a visit to a client's book (in memory, never in the address).
+  const [remembered, rememberQuery] = useRememberedDeskQuery();
+  const [query, setQuery] = useState(remembered);
+  const [typed, setTyped] = useState(query);
   const [filter, setFilter] = useState<DeskFilter>('all');
   const [vatFilter, setVatFilter] = useState<VatFilter>('all');
   const [filing, setFiling] = useState<FilingFilter>('all');
   const isPhone = useMediaQuery(PHONE_QUERY);
   const [today] = useState(() => new Date());
-  const me = useMe();
   // MUT-1552: an office member's desk: My clients | All clients (staff open on theirs), a Manager column, and a partner's pickers.
   const office = officeOf(me);
   const [scope, setScope] = useState<ManagerScope>(() => defaultScope(office?.role));
@@ -162,6 +170,38 @@ export function ClientBooksPage() {
   const feesOn = office !== null && billing.query.data != null;
   const feesView = feesOn && search.view === 'fees';
   const invitesView = invitesAllowed && search.view === 'invites';
+  // MUT-1838: the search also finds documents. Its clients are the desk's own matches, in the same My clients scope.
+  const onClients = !partnerView && !feesView && !invitesView;
+  const mine = managed && scope === 'mine';
+  const { matchOf } = useDeskMatches(rows, typed);
+  const documents = useDeskDocumentSearch(typed, mine, onClients);
+  const clientResults: ClientResult[] = documents.ready
+    ? sortByUrgency(
+        rows.filter((row) => row.client && row.state !== 'ended' && !needsPlan(row.client) && matchOf.has(row.key) && (!managed || matchesScope(row, scope, me.user.id))),
+        vatBy,
+        today,
+      )
+        .slice(0, isPhone ? undefined : DROPDOWN_CLIENTS)
+        .map((row) => ({ profileId: row.client!.profileId, name: row.name, ownerName: row.ownerName, clientNumber: row.client!.clientNumber ?? null, matched: matchOf.get(row.key)! }))
+    : [];
+  const results: DeskResult[] = [
+    ...clientResults.map((client) => ({ kind: 'client' as const, client })),
+    ...documents.items.slice(0, DOCUMENT_RESULTS).map((document) => ({ kind: 'document' as const, document })),
+  ];
+  const openResult = (result: DeskResult) => {
+    if (result.kind === 'client') {
+      trackDeskResultOpened('client', matchedFieldEvent(result.client.matched));
+      void navigate({ to: '/client-books/$profileId', params: { profileId: result.client.profileId } });
+      return;
+    }
+    trackDeskResultOpened('document', documentMatchedField(result.document.matched));
+    void navigate({ to: '/client-books/$profileId', params: { profileId: result.document.profileId }, search: { view: 'invoices', invoice: result.document.documentId } as never });
+  };
+  const [searchBox, searchContainer] = useDeskSearchBox({ typed, ready: documents.ready, inline: isPhone, options: results, onPick: openResult });
+  const searchLabel = t('hosted.desk.documents.search');
+  const searchResults = searchBox.shown ? (
+    <DeskSearchResults id={searchBox.id} label={searchLabel} inline={isPhone} clients={clientResults} documents={{ ...documents, items: documents.items.slice(0, DOCUMENT_RESULTS) }} active={searchBox.active} onPick={openResult} />
+  ) : null;
   const addButton = approved ? (
     <Button type="button" onClick={() => goTo({ newCustomer: true })}>
       {t('hosted.desk.add')}
@@ -200,6 +240,10 @@ export function ClientBooksPage() {
           setNow(Date.now());
         }}
       />
+      {isPhone && searchResults ? (
+        searchResults
+      ) : (
+      <>
       {identityOn && rows.length > 0 && <ClientNumbersRow onEdit={() => goTo({ ranges: true })} />}
       {managed && rows.length > 0 && <ManagerBar scope={scope} onScope={setScope} reassign={isPartnerOfOffice ? { choices: managers } : null} />}
       {approved && rows.length > 0 && <DeskChips rows={rows} filter={filter} onFilter={setFilter} />}
@@ -245,6 +289,8 @@ export function ClientBooksPage() {
           />
         )}
       </QueryView>
+      </>
+      )}
       {search.newCustomer && approved && <AddCustomerDrawer onClose={closeDrawers} />}
       {vatRow?.client && vatBy?.has(vatRow.client.profileId) && <VatPeriodDrawer profileId={vatRow.client.profileId} name={vatRow.name} item={vatBy?.get(vatRow.client.profileId)} onClose={closeDrawers} />}
       {clientRow?.client && <ClientDrawer key={clientRow.key} row={clientRow} onClose={closeDrawers} manager={managed ? { choices: managers, canEdit: isPartnerOfOffice } : null} />}
@@ -261,8 +307,19 @@ export function ClientBooksPage() {
     <div className="hp-desk">
       <PageHeader help="client-books" title={t('hosted.clientBooks.title')}>
         {!partnerView && rows.length > 0 && (
-          <div className="hp-search">
-            <SearchInput value={query} onChange={setQuery} placeholder={t(identityOn ? 'hosted.desk.search' : 'hosted.clientBooks.search')} />
+          <div className="hp-search hp-desk-search" ref={searchContainer} onBlur={searchBox.onBlur}>
+            <SearchInput
+              value={query}
+              onChange={setQuery}
+              onType={(value) => {
+                setTyped(value);
+                rememberQuery(value);
+                searchBox.typing();
+              }}
+              inputProps={searchBox.inputProps}
+              placeholder={searchLabel}
+            />
+            {!isPhone && searchResults}
           </div>
         )}
         {!partnerView && messagesOn && (
@@ -478,11 +535,8 @@ function hintOf(row: DeskRow, field: MatchField | undefined, onColumn: ReadonlyS
   return matchedValue(row.client, field);
 }
 
-function ClientBooksTable({ identity, onClient, items, query, filter, manager, vatBy, vatFilter, filing, isPhone, now, onContact, onVat, onSubscribe, onOpen }: TableProps) {
-  const { t, language } = useLanguage();
-  const tp = useTp();
-  // MUT-1412: the table sorts by No. or Client name on a tap of the header; a second tap returns to the desk's own order.
-  const [sort, setSort] = useState<DeskSort>('urgency');
+/** The rows the query matches and by which field: the desk's own search, shared by the table and the results. */
+function useDeskMatches(items: readonly DeskRow[], query: string) {
   // MUT-1408: a full ID number no loaded row holds goes to the server's digest lookup (asked once, online only).
   const online = useOnline();
   const idQuery = fullIdQuery(query);
@@ -497,6 +551,15 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
     }
     return out;
   }, [items, query, idHits]);
+  return { online, idQuery, localHit, lookup, matchOf };
+}
+
+function ClientBooksTable({ identity, onClient, items, query, filter, manager, vatBy, vatFilter, filing, isPhone, now, onContact, onVat, onSubscribe, onOpen }: TableProps) {
+  const { t, language } = useLanguage();
+  const tp = useTp();
+  // MUT-1412: the table sorts by No. or Client name on a tap of the header; a second tap returns to the desk's own order.
+  const [sort, setSort] = useState<DeskSort>('urgency');
+  const { online, idQuery, localHit, lookup, matchOf } = useDeskMatches(items, query);
   const rows = useMemo(() => {
     const shown = items.filter(
       (row) =>

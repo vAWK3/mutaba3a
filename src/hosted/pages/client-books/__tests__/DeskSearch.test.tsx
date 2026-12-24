@@ -54,7 +54,7 @@ describe('the desk search', () => {
   it('uses the new placeholder only where the server has the flag, and finds a client by its number', async () => {
     const { user } = portal('/client-books');
     await screen.findByRole('table', { name: 'Client books' });
-    await user.type(screen.getByPlaceholderText('Name, number, ID or phone'), '204');
+    await user.type(screen.getByPlaceholderText('Client, document number, customer or amount'), '204');
     await waitFor(() => expect(rowsOf()).toHaveLength(2));
     expect(rowsOf()[1]).toHaveTextContent('أمل للتصميم');
     // MUT-1631: the number has a column, so its cell is lit and no hint repeats it under the name
@@ -65,7 +65,7 @@ describe('the desk search', () => {
   it('finds a client by company number, withholding file and ID last four, and says nothing it does not hold', async () => {
     const { user } = portal('/client-books');
     await screen.findByRole('table', { name: 'Client books' });
-    const box = screen.getByPlaceholderText('Name, number, ID or phone');
+    const box = screen.getByPlaceholderText('Client, document number, customer or amount');
     await user.type(box, '515-234');
     await waitFor(() => expect(rowsOf()).toHaveLength(2));
     await user.clear(box);
@@ -81,7 +81,7 @@ describe('the desk search', () => {
   it('lets احمد find أحمد, and lights the cell that matched', async () => {
     const { user } = portal('/client-books');
     await screen.findByRole('table', { name: 'Client books' });
-    await user.type(screen.getByPlaceholderText('Name, number, ID or phone'), 'احمد');
+    await user.type(screen.getByPlaceholderText('Client, document number, customer or amount'), 'احمد');
     await waitFor(() => expect(rowsOf()).toHaveLength(2));
     expect(rowsOf()[1]!.querySelector('mark.hp-desk-hit')).toHaveTextContent('أحمد حداد');
   });
@@ -90,7 +90,7 @@ describe('the desk search', () => {
     lookups = { '123456782': [safa] };
     const { user, api } = portal('/client-books');
     await screen.findByRole('table', { name: 'Client books' });
-    await user.type(screen.getByPlaceholderText('Name, number, ID or phone'), '123456782');
+    await user.type(screen.getByPlaceholderText('Client, document number, customer or amount'), '123456782');
     await waitFor(() => expect(api.calls.some((c) => c.url.searchParams.get('idNumber') === '123456782')).toBe(true));
     await waitFor(() => expect(rowsOf()).toHaveLength(2));
     expect(rowsOf()[1]).toHaveTextContent('Safa Garage');
@@ -101,7 +101,7 @@ describe('the desk search', () => {
   it('says there is no match, once the lookup finds nobody', async () => {
     const { user } = portal('/client-books');
     await screen.findByRole('table', { name: 'Client books' });
-    await user.type(screen.getByPlaceholderText('Name, number, ID or phone'), '111111111');
+    await user.type(screen.getByPlaceholderText('Client, document number, customer or amount'), '111111111');
     expect(await screen.findByText('No client book matches “111111111”.')).toBeInTheDocument();
   });
 });
