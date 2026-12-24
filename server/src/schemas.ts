@@ -9040,6 +9040,7 @@ export const DeliveryNoteFactsSchema = z
     pricesShown: z.boolean().openapi({ description: 'It was issued with prices (printed; they count nowhere). False: no prices and no totals.' }),
     status: z.enum(['ISSUED', 'CANCELLED']),
     cancellation: z.object({ number: z.number().int(), displayNumber: z.string(), cancelledAt: z.string().datetime(), reason: z.string().nullable() }).nullable().openapi({ description: 'Null while it stands (and where a document is only issued, never read back).' }),
+    notForInvoice: z.boolean().optional().openapi({ description: 'MUT-2568 (since 1.600.0-mut2568): marked not for invoice, so it is not under To issue. Making its invoice clears it. Present where the document is read.' }),
   })
   .openapi('DeliveryNoteFacts', { description: `MUT-2143 (ADR-639). ${DELIVERY_NOTE_SINCE}` });
 

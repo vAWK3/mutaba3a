@@ -548,6 +548,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.273.0': 'a3be3129350ddb9021da46c0419b3072efd3a071776968bcc197c20a20743ae4',
   // MUT-2510 (epic MUT-2509): the phone's new navigation, every event of the epic (nav_bar_opened and app_opened gain the places; add_menu_*, waiting_*, notification_opened and the flows'; waiting_opened reaches the phone). The phone's fixture must carry the same bytes. Numbered 2.276.0: 2.274.0 is MUT-2546's and 2.275.0 is kept free.
   '2.276.0': '58129fe292c5353cac80b8288dedd6c4a41e35336096cf1c6f8c875055adf28a',
+  // MUT-2568: delivery_note_mark_changed (portal). 2.277.0 is another ticket's.
+  '2.278.0': '107a191fb6f7b5a23832eee60ac87b69c1701d97706394fe1611925d8b64bb38',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -1142,6 +1144,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       receipts_selected_downloaded: ['portal'],
       receipts_zip_refused: ['portal'],
       receivable_write_off_undone: ['portal', 'ios', 'android'],
+      delivery_note_mark_changed: ['portal'],
       receivable_written_off: ['portal', 'ios', 'android'],
       reminder_opened: ['ios', 'android'],
       reminder_settings_changed: ['portal', 'ios', 'android'],

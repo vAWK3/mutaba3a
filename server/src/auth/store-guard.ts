@@ -866,6 +866,9 @@ export const STORE_ACCESS: StoreAccess = {
     setDocumentTypeSwitches: { write: 'issuing' },
     learnedSignals: { read: 'issuing' },
     cancellationsOf: { read: 'issuing' },
+    // MUT-2568: delivery notes marked not for invoice (the mark is an issuing write).
+    noteMarksOf: { read: 'issuing' },
+    setNoteNotForInvoice: { write: 'issuing' },
     markSetup: { write: 'issuing' },
     addLogo: { write: 'issuing' },
     clearLogo: { write: 'issuing' },
@@ -1987,6 +1990,7 @@ export const DEVICE_STORE_METHODS: Readonly<Partial<Record<PartnerScope, Readonl
     'issuing.fromQuoteOf',
     'issuing.quoteRoundsOf',
     'issuing.cancellationsOf',
+    'issuing.noteMarksOf',
     'receivables.getByIds',
     // MUT-1274: the day close and its X, from the counter.
     'dayCloses.draft',

@@ -4846,6 +4846,8 @@ export interface QuoteLinkRepository {
   changeRequestsOf(organizationId: string, quoteIds: readonly string[]): Promise<Map<string, QuoteChangeRequestRecord[]>>;
 }
 
+export type NoteMarkResult = { kind: 'done'; changed: boolean } | { kind: 'not_found' } | { kind: 'cancelled' } | { kind: 'invoiced' };
+
 /** MUT-2545 (ADR-764): a customer's request to change a quote, from its link. Never changed. */
 export interface QuoteChangeRequestRecord {
   id: string;
@@ -9864,6 +9866,14 @@ export interface IssuingRepository {
   learnedSignals(organizationId: string): Promise<LearnedSignals>;
   /** MUT-2143: the cancellation record of each of these documents that has one (a delivery note's, a payment request's, a quote's). */
   cancellationsOf(organizationId: string, documentIds: readonly string[]): Promise<Map<string, IssuedDocumentCancellationRecord>>;
+  /** MUT-2568 (ADR-770): which of these delivery notes are marked not for invoice. */
+  noteMarksOf(organizationId: string, documentIds: readonly string[]): Promise<Set<string>>;
+  /**
+   * MUT-2568: marks a delivery note not for invoice (`value` false takes the mark off), decided under the note's lock, the
+   * one making its invoice takes. A mark is refused on a cancelled or an invoiced note; setting what it already is changes
+   * nothing. Issuing its invoice clears the mark.
+   */
+  setNoteNotForInvoice(organizationId: string, documentId: string, value: boolean, userId: string, at: Date): Promise<NoteMarkResult>;
   /** MUT-646: stamps a setup step (first time only: a repeat keeps the first stamp). */
   markSetup(organizationId: string, mark: IssuingSetupMark, at: Date): Promise<IssuingSetupRecord>;
   /** MUT-646: a new logo row (never changed later) that becomes the current one. */

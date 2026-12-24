@@ -242,6 +242,7 @@ import type {
   StatementLinkRepository,
   QuoteAcceptanceRecord,
   QuoteChangeRequestRecord,
+  NoteMarkResult,
   QuotePlaceFilter,
   QuoteLinkRecord,
   QuoteLinkRepository,
@@ -471,7 +472,7 @@ import { COPY_REPLAY_MS } from '../issuing/copies.js';
 import { BILL_DOC_TYPES, MONEY_DOC_TYPES, paidByOf, type MoneyDocument } from '../issuing/billing-documents.js';
 import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/payment-lines.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, postsNewOwed, shareEntryState, type EntryState, type LedgerPlan } from '../issuing/ledger-plan.js';
-import { billsDeliveryNote, deliveryNoteRefusal, NOTE_INVOICE_TYPES } from '../issuing/delivery-note-invoice.js';
+import { billsDeliveryNote, deliveryNoteRefusal, isLiveNoteInvoice, NOTE_INVOICE_TYPES, type NoteInvoice } from '../issuing/delivery-note-invoice.js';
 import { billsRequestShare, hasNoOwnOwed, invoicesEarlierDocument, noOwedCreditRefusal, owedOf, receiptInvoiceRefusal, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
 import { planRelease, splitCredit, type LiveAllocation } from '../issuing/credit-split.js';
 import type { DeliveryCopy } from '../issuing/delivery.js';
@@ -2547,6 +2548,22 @@ export class PrismaLedgerStore implements LedgerStore {
       const rows = await this.prisma.issuedDocumentCancellation.findMany({ where: { organizationId, documentId: { in: [...documentIds] } } });
       return new Map(rows.map((r) => [r.documentId, r]));
     },
+    noteMarksOf: async (organizationId, documentIds) => {
+      if (documentIds.length === 0) return new Set();
+      const rows = await this.prisma.deliveryNoteMark.findMany({ where: { organizationId, documentId: { in: [...documentIds] } }, select: { documentId: true } });
+      return new Set(rows.map((r) => r.documentId));
+    },
+    setNoteNotForInvoice: (organizationId, documentId, value, userId, at) =>
+      this.prisma.$transaction(async (tx): Promise<NoteMarkResult> => {
+        const note = await lockedNoteTx(tx, organizationId, documentId);
+        if (!note || note.docType !== 'DELIVERY_NOTE') return { kind: 'not_found' };
+        if (!value) return { kind: 'done', changed: (await tx.deliveryNoteMark.deleteMany({ where: { organizationId, documentId } })).count > 0 };
+        const { cancelled, invoices } = await noteStandingTx(tx, organizationId, documentId);
+        if (cancelled) return { kind: 'cancelled' };
+        if (invoices.some(isLiveNoteInvoice)) return { kind: 'invoiced' };
+        const { count } = await tx.deliveryNoteMark.createMany({ data: [{ documentId, organizationId, markedByUserId: userId, markedAt: at }], skipDuplicates: true });
+        return { kind: 'done', changed: count > 0 };
+      }),
     markSetup: async (organizationId, mark, at) => {
       await this.prisma.issuingSetup.upsert({ where: { organizationId }, create: { organizationId, [mark]: at, updatedAt: at }, update: {} });
       // First stamp wins: a repeat (or a racing twin) leaves it as it was.
@@ -11421,9 +11438,11 @@ function keptWhere(filter: Pick<IssuedDocumentFilter, 'billing' | 'notesToInvoic
   return filter.notesToInvoice === 'with' ? Prisma.sql`AND (${billingWhere()} OR ${noteToInvoiceWhere()})` : Prisma.sql`AND ${billingWhere()}`;
 }
 
-/** MUT-2539 (ADR-763): a standing delivery note no live invoice names (`isLiveNoteInvoice`). */
+/** MUT-2539 (ADR-763): a standing delivery note no live invoice names (`isLiveNoteInvoice`) and not marked not for invoice (MUT-2568). */
 function noteToInvoiceWhere(): Prisma.Sql {
-  return Prisma.sql`(d."docType" = 'DELIVERY_NOTE' AND ${notCancelled('d')} AND NOT EXISTS (
+  return Prisma.sql`(d."docType" = 'DELIVERY_NOTE' AND ${notCancelled('d')}
+    AND NOT EXISTS (SELECT 1 FROM "delivery_note_marks" m WHERE m."organizationId" = d."organizationId" AND m."documentId" = d."id")
+    AND NOT EXISTS (
     SELECT 1 FROM "issued_documents" i
     WHERE i."organizationId" = d."organizationId" AND i."originalId" = d."id" AND i."docType"::text = ANY(${[...NOTE_INVOICE_TYPES]}::text[])
       AND CASE
@@ -12152,22 +12171,31 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
 }
 
 /** MUT-1975: locks the quote row (FOR UPDATE: the triggers fire on UPDATE and DELETE only) and answers the share it covers now. */
-/** MUT-2539 (ADR-763): the delivery note an invoice bills, locked, with the live invoices that name it read under the lock. */
-async function lockDeliveryNoteTx(tx: Tx, input: IssueDocumentInput, noteId: string): Promise<void> {
-  const { organizationId } = input;
+/** MUT-2539, MUT-2568: the delivery note's row, locked: making its invoice and marking it both take this lock. */
+async function lockedNoteTx(tx: Tx, organizationId: string, noteId: string) {
   const [note] = await tx.$queryRaw<Array<{ id: string; docType: IssuedDocType; customerId: string | null }>>`
     SELECT "id", "docType"::text AS "docType", "customerId"::text AS "customerId" FROM "issued_documents" WHERE "id" = ${noteId}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
-  const named = note ? await tx.issuedDocument.findMany({ where: { organizationId, originalId: note.id }, select: { id: true, docType: true, grossMinor: true } }) : [];
-  const invoices = named.filter((d) => billsDeliveryNote(d.docType));
-  const ids = [...invoices.map((d) => d.id), ...(note ? [note.id] : [])];
+  return note ?? null;
+}
+
+/** Whether the note is cancelled, and the documents that name it, read under its lock. */
+async function noteStandingTx(tx: Tx, organizationId: string, noteId: string): Promise<{ cancelled: boolean; invoices: NoteInvoice[] }> {
+  const named = await tx.issuedDocument.findMany({ where: { organizationId, originalId: noteId }, select: { id: true, docType: true, grossMinor: true } });
+  const billing = named.filter((d) => billsDeliveryNote(d.docType));
+  const ids = [...billing.map((d) => d.id), noteId];
   const credited = await creditedByNotes(tx, organizationId, ids);
   const cancelled = new Set((await tx.issuedDocumentCancellation.findMany({ where: { organizationId, documentId: { in: ids } }, select: { documentId: true } })).map((c) => c.documentId));
-  const refusal = deliveryNoteRefusal(
-    note ? { docType: note.docType, customerId: note.customerId, cancelled: cancelled.has(note.id) } : null,
-    invoices.map((d) => ({ docType: d.docType, grossMinor: d.grossMinor, creditedMinor: credited.get(d.id) ?? 0n, cancelled: cancelled.has(d.id) })),
-    input.customerId,
-  );
+  return { cancelled: cancelled.has(noteId), invoices: billing.map((d) => ({ docType: d.docType, grossMinor: d.grossMinor, creditedMinor: credited.get(d.id) ?? 0n, cancelled: cancelled.has(d.id) })) };
+}
+
+/** MUT-2539 (ADR-763): the delivery note an invoice bills, locked, with the live invoices that name it read under the lock. */
+async function lockDeliveryNoteTx(tx: Tx, input: IssueDocumentInput, noteId: string): Promise<void> {
+  const note = await lockedNoteTx(tx, input.organizationId, noteId);
+  const standing = note ? await noteStandingTx(tx, input.organizationId, noteId) : { cancelled: false, invoices: [] };
+  const refusal = deliveryNoteRefusal(note ? { docType: note.docType, customerId: note.customerId, cancelled: standing.cancelled } : null, standing.invoices, input.customerId);
   if (refusal) throw new IssueRefused(refusal);
+  // MUT-2568: it has its invoice now, so the "not for invoice" mark goes (rolled back with a refused issue).
+  await tx.deliveryNoteMark.deleteMany({ where: { organizationId: input.organizationId, documentId: noteId } });
 }
 
 /** MUT-2545: a newer round names this quote (read under the quote's lock). */
