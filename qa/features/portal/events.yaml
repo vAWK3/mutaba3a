@@ -1,0 +1,140 @@
+app: portal
+area: events
+title: Events in the portal (MUT-2472; the groups, renamed)
+tier: secondary
+paths:
+  - src/hosted/pages/views/ExpenseGroupsList.tsx
+  - src/hosted/pages/views/ExpenseGroupDetail.tsx
+  - src/hosted/shell/specialItems.ts
+  - src/hosted/shell/SpecialCorner.tsx
+  - src/hosted/router.tsx
+  - src/hosted/components/groups/**
+  - src/hosted/data/expenseGroups.ts
+  - src/hosted/data/expenseGroupQueries.ts
+  - src/hosted/format/rateLines.ts
+  - src/lib/motion/rowEnter.ts
+  - src/lib/motion/mediaQuery.ts
+features:
+  - id: create
+    title: Create an event from two dates; the Offered step lists what the dates already hold, an untick becomes a left-out mark, and the event page opens
+    tier: secondary
+    steps:
+      - Open Events from the ✦ menu and choose New event
+      - Press Next on an empty form
+      - Name it Jordan trip, pick its five days, and press Next
+      - Untick the Dead Sea day pass and choose Add 3
+    expect:
+      - The empty list says "No events yet"; From defaults to today and the name placeholder reads "Trip to Istanbul"
+      - An empty Next says "Add a name"
+      - The Offered step lists the four expenses of the dates by day, all ticked, with a count; unticking updates the count and the button reads "Add 3"
+      - POST /v1/expense-groups gets the name and dates with an Idempotency-Key, then one PUT mark excluded for the unticked expense
+      - The event page opens with the headline per currency, the unticked expense under "Left out · 1", and a toast with Undo
+  - id: leave-out-undo
+    title: Leave an expense out; it leaves the totals at once and moves to Left out; Undo and Bring back restore it
+    tier: secondary
+    steps:
+      - Open an event with expenses
+      - Leave out the Dead Sea day pass
+      - Undo
+      - Leave it out again, open Left out, and Bring back
+    expect:
+      - The JOD headline drops by its amount at once and "Left out · 1" appears; PUT mark excluded is sent
+      - Undo sends DELETE and the expense is a member again
+      - Bring back sends DELETE and the expense is back in the list
+  - id: add-from-outside
+    title: Add an expense from before the event; it joins as Kept, counts in its currency, and gets its own bar before the start
+    tier: secondary
+    steps:
+      - Open the event and choose Add from before
+      - Tick the flight booked three weeks earlier and add it
+    expect:
+      - The picker lists the 14 days before the start, minus current members
+      - PUT mark included is sent; the flight is listed under "Before" with Kept
+      - The JOD total grows by its amount and the chart has a bar for it before the start
+  - id: currencies-converted
+    title: Totals never add currencies; the ≈ line names the profile currency and the rate date; the currency tab scopes the chart and categories
+    tier: secondary
+    steps:
+      - Open an event with JOD and USD expenses
+      - Switch the currency tab to USD
+    expect:
+      - The headline shows JOD and USD each with its count; the ≈ line says ILS at today's rate and the JOD peg
+      - The chart and categories switch to USD; the headline does not change
+  - id: category-prune
+    title: Filter the members by a category and leave all of it out in one go, with one Undo
+    tier: secondary
+    steps:
+      - Open the event and click Rent in By category
+      - Choose Leave out all 2 Rent
+      - Undo
+    expect:
+      - The member list shows only Rent, and the URL keeps the category
+      - Two PUT marks go out one after the other; "Left out 2 · Rent" is announced
+      - Undo sends DELETE for both and they are members again
+  - id: states
+    title: Empty, upcoming and deleted events each say what is going on; a failed list offers Try again
+    tier: secondary
+    steps:
+      - Open a past event with nothing in its dates
+      - Open an upcoming event
+      - Open an event that was deleted
+      - Open Events while the server is unreachable, then Try again
+    expect:
+      - '"Nothing in these dates yet" with Add from before'
+      - '"<name> starts <date>"'
+      - '"This event was deleted" with a link to Events'
+      - The unreachable card, then the list after Try again
+  - id: in-groups-line
+    title: An expense's drawer shows its Event line, beside its project, and adds it to another event
+    tier: secondary
+    paths:
+      - src/hosted/components/ExpenseDrawer.tsx
+      - src/hosted/components/expenseForm/HostedExpenseFields.tsx
+    steps:
+      - Open an expense that is on a project and in an event
+      - Choose Add to event… and pick Amman conference
+    expect:
+      - Under the Project field the drawer reads "Event · Jordan trip" with Leave out beside it, and the project is still shown
+      - The menu offers only the events the expense is not in; PUT mark included is sent for Amman conference
+  - id: edit-delete
+    title: Edit an event with If-Match, then delete it from the ⋯ menu with no confirm; Undo brings it back
+    tier: secondary
+    steps:
+      - Open the event, choose ⋯ › Edit, rename it and save
+      - Choose ⋯ › Delete event
+      - Choose Undo
+    expect:
+      - PATCH carries If-Match 1 and the new name, which the page shows
+      - Events opens at once with a toast and Undo; no DELETE is sent yet
+      - Undo opens the event again and no DELETE is sent
+  - id: arabic-375
+    title: In Arabic on a 375 px phone the event page reads right to left without sideways scrolling
+    tier: secondary
+    steps:
+      - Open the event in Arabic on a 375 px wide screen
+    expect:
+      - The page is right to left with Arabic labels; headline currencies stack; Edit and Add sit in a ⋯ menu
+      - The member table drops its Category column and the page never scrolls sideways
+  - id: special-row
+    title: The ✦ Special menu shows Events after Projects with projects_v2 on, and where Groups was with it off
+    tier: secondary
+    paths:
+      - src/hosted/shell/specialItems.ts
+      - src/hosted/shell/SpecialCorner.tsx
+    steps:
+      - With projects_v2 off, open the ✦ menu and choose Events
+      - With projects_v2 on, open the ✦ menu
+    expect:
+      - Events is there and Groups and Projects are not; it opens /events
+      - Events is the row right after Projects
+  - id: old-group-link
+    title: An old group address opens the event, with projects_v2 on or off
+    tier: secondary
+    paths:
+      - src/hosted/router.tsx
+    steps:
+      - Open /expenses/groups and an old group's address
+      - Do the same with projects_v2 on
+    expect:
+      - The list address opens Events and the group's address opens its event page
+      - With projects_v2 on it is the same, never Projects
