@@ -278,6 +278,8 @@ export function accountantCustomerRoutes(options: AccountantCustomerRouteOptions
 
         const mailSent = await mailSetupLink(c, { customerId: result.user.id, to: email, locale, businessName: result.organization.name, tokenDigest: sessionDigest(settings.pepper, token), token });
         claimCode = code;
+        // MUT-844: counted by the creation-spike alert (monitoring.tf); never the code or the address.
+        logger.info({ userId: result.user.id, accountantUserId: user.id, event: 'claim_code_issued' }, 'claim code issued');
         return {
           status: 201,
           body: {
@@ -529,6 +531,7 @@ export function accountantCustomerRoutes(options: AccountantCustomerRouteOptions
         const mailSent = await mailSetupLink(c, { customerId: customerUserId, to: result.email, locale: result.locale, businessName: result.organization.name, tokenDigest, token });
         if (newEmail !== undefined && result.previousEmail !== result.email) await tellOldAddress(result.previousEmail, result.locale, user.displayName, result.organization.name, customerUserId, tokenDigest);
         claimCode = code;
+        logger.info({ userId: customerUserId, accountantUserId: user.id, event: 'claim_code_issued' }, 'claim code issued');
         return { status: 200, body: { email: result.email, linkExpiresAt: expiresAt.toISOString(), mailSent } };
       },
     );

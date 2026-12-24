@@ -535,6 +535,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-748 | The budget as built: one plan of lines in their own currencies, read against the books each time; a transfer is one line both budgets read (MUT-1513; builds ADR-743), 2026-12-23 | Accepted; built on the server and the portal, dark behind `BUDGET` / `VITE_BUDGET`, with the per-person operator grant `budget`. | 2026-12-23 |
 | ADR-749 | Events are expense groups, beside projects (MUT-2470, epic MUT-1462; overrides ADR-475 d7 and the 410 of d8; ADR-094 and ADR-095 back in force), 2026-12-24 | Accepted (Basel, 2026-12-24). Server and local store built (MUT-2470); the portal (MUT-2472) and the phone (MUT-2473) wait for the layout pick. | 2026-12-24 |
 | ADR-750 | On the phone Personal is You, the person, and profiles are only businesses; goals lead personal finance, and all of it is free (MUT-2445, MUT-2446, MUT-2447; amends ADR-638, ADR-722, ADR-726, ADR-743 and ADR-748), 2026-12-24 | Accepted (Basel, 2026-12-24). Layout picked from three wireframes ("A with B's road"). Not built. Number re-checked at merge. | 2026-12-24 |
+| ADR-751 | The Sign-in Lockout Is Counted in Upstash, So It Holds Across Instances; an Outage Falls Back to Each Instance's Own Count (MUT-1898; replaces ADR-697 point 1, builds on ADR-550) | Accepted | 2026-12-24 |
 <!-- index:end -->
 
 ---
@@ -12415,7 +12416,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Status:** Accepted (technical, MUT-2244, 2026-12-19; Basel approved the pen-test hardening plan).
 **Decision.** Built: a local common-password list on every set and change (NIST 800-63B; no password leaves the server to a breach API); HSTS `includeSubDomains` (the API and portal host has no subdomains; no preload: it cannot be undone quickly); security.txt on the API/portal host; unknown `/assets/*` answers 404; the formula guard on operator CSVs; at most 3 redirects in the signer's HTTP.
-**Not built, recorded.** (1) The per-email failure counter stays in process memory: Cloud Run runs `max_instances` 1, and moving it needs `SignInThrottle` async at about twenty call sites; revisit before raising `max_instances` (Jira tech-debt). `users.failedSignIns` stays informational; the persisted `lockedUntil` already holds across instances. (2) The 15-minute lock after five wrong passwords stays (it is the guard against guessing); whether passkey and email code still work during it is Basel's decision (inbox). (3) Optional 2FA stays optional; a nudge for owners and bookkeepers is Basel's decision (inbox). (4) The website's security.txt needs a mailbox and a build step that writes it from `config/hosts.json` (hosts may not be hard-coded); waits on the mailbox answer.
+**Not built, recorded.** (1) (Built 2026-12-24, ADR-751.) The per-email failure counter stays in process memory: Cloud Run runs `max_instances` 1, and moving it needs `SignInThrottle` async at about twenty call sites; revisit before raising `max_instances` (Jira tech-debt). `users.failedSignIns` stays informational; the persisted `lockedUntil` already holds across instances. (2) The 15-minute lock after five wrong passwords stays (it is the guard against guessing); whether passkey and email code still work during it is Basel's decision (inbox). (3) Optional 2FA stays optional; a nudge for owners and bookkeepers is Basel's decision (inbox). (4) The website's security.txt needs a mailbox and a build step that writes it from `config/hosts.json` (hosts may not be hard-coded); waits on the mailbox answer.
 **Consequences.** A common password is refused with the schema's generic VALIDATION_FAILED; a worded message needs ar/en/he copy approved by Basel. Number may collide: renumber at integration.
 
 ## ADR-703: Site sign-ups are attributed from the link only: enums on the SIGNUP link and the account, one server event, no cookie (MUT-2266, MUT-2268, epic MUT-2248, 2026-12-19)
@@ -13015,3 +13016,18 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - **ADR-722 d1** calls Personal "a free starter side-feature". It is now a main part of the app. The rule stands: it has no team and never reaches the Team service, Malafat or Mthool.
 
 **Consequences.** Until the portal follows, the phone says You where the portal says Personal; the gaps are ticketed (MUT-2455, MUT-2461, MUT-2466). With no bank feed the saved amount is the person's word, so the goal's page asks every three months whether the money is still there.
+
+## ADR-751: The sign-in lockout is counted in Upstash, so it holds across instances; an outage falls back to each instance's own count (MUT-1898, epic MUT-804; replaces ADR-697 "not built" point 1, builds on ADR-550), 2026-12-24
+
+**Status:** Accepted (technical, MUT-1898). The number is re-checked at merge.
+
+**Context.** Five wrong passwords in fifteen minutes lock an address for fifteen. The count lived in each Cloud Run instance, so with N instances a guesser got up to N times the tries, which is why `max_instances` stayed at 1 (ADR-550 decision 5, ADR-697).
+
+**Decision.**
+1. `SignInLockout` is the interface every sign-in path uses. `createSharedSignInLockout` counts in Upstash when it is configured (always, in production); dev and tests use the in-process `SignInThrottle`.
+2. A failure is added and counted in one Redis transaction. The lock is its own key that expires when it ends. Keys are the same peppered digest as the rate limits: no address reaches Upstash.
+3. **While the store can't answer (or takes over 1.5 s), this instance's own count decides.** It keeps counting beside the shared one, so an outage never switches the lockout off and never keeps anyone out by itself. A real account's lock is also on its row (`users.lockedUntil`), as before.
+4. The timers left in the process only delete expired rows, so running them on several instances is harmless. The sign-up review digest could be mailed twice, but it runs only with `OPEN_SIGNUP` off.
+5. `max_instances` stays 1. Raising it is Basel's word and the database connection sum in `main.tf`.
+
+**Why:** a lockout that weakens as the service grows is no lockout. **Reversible:** yes. **Cost:** one or two more Upstash calls per sign-in.

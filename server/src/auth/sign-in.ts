@@ -5,7 +5,8 @@ import { ForeignKeyViolation, StateConflict } from '../repositories/memory.js';
 import type { LedgerStore, SessionRecord, UserRecord } from '../repositories/ports.js';
 import type { AppEnv } from './middleware.js';
 import { emitSignedIn } from '../analytics/sign-in-events.js';
-import { generateDeviceSessionToken, generateSessionToken, sessionDigest, SIGN_IN_POLICY, type SessionKind, type SignInThrottle } from './sessions.js';
+import { generateDeviceSessionToken, generateSessionToken, sessionDigest, SIGN_IN_POLICY, type SessionKind } from './sessions.js';
+import type { SignInLockout } from './sign-in-lockout.js';
 import { SIGN_IN_CODE_POLICY, signInCodeDigest } from './sign-in-code.js';
 import { generateOneTimePassword, normalizeEmail, type PasswordHasher } from './users.js';
 import { authEmailKey } from '../observability/auth-log.js';
@@ -48,7 +49,7 @@ export function warmDummyHash(passwordHasher: PasswordHasher): void {
 export interface SignInDeps {
   store: LedgerStore;
   passwordHasher: PasswordHasher;
-  throttle: SignInThrottle;
+  throttle: SignInLockout;
   pepper: string;
   /** MUT-710 (ADR-274 D1): the second step every sign-in passes through when the person has it on. */
   twoFactor: TwoFactorFlow;
@@ -90,7 +91,7 @@ export async function verifyPassword(c: Context<AppEnv>, deps: SignInDeps, crede
   const now = c.get('now')();
   const key = normalizeEmail(credentials.email);
   const user = await store.users.findByEmail(key);
-  const locked = isLocked(throttle, key, user, now);
+  const locked = await isLocked(throttle, key, user, now);
   const matches = await passwordHasher.verify(user?.passwordHash ?? (await dummyHashFor(passwordHasher)), credentials.password);
 
   // MUT-367 (ADR-159 §7a, D10): only the right password learns that a self-service account waits for the operator.
@@ -145,7 +146,7 @@ export async function verifyPasskey(
   if (!passkey || !user) throw invalidCredentials();
 
   const key = normalizeEmail(user.email);
-  const locked = isLocked(throttle, key, user, now);
+  const locked = await isLocked(throttle, key, user, now);
   const outcome = await verifyAssertion(webauthn, presented.response, challenge.challenge, passkey);
   const verified = outcome.kind === 'verified';
   const audit: SignInAudit = { sessionKind, method: 'passkey', passkeyId: passkey.id };
@@ -194,7 +195,7 @@ export async function verifySignInCode(c: Context<AppEnv>, deps: SignInDeps, pre
   const now = c.get('now')();
   const key = normalizeEmail(presented.email);
   const user = await store.users.findByEmail(key);
-  if (isLocked(throttle, key, user, now)) {
+  if (await isLocked(throttle, key, user, now)) {
     const refusal = lockedOut(user, now);
     c.header('Retry-After', String((refusal.details as { retryAfterSeconds: number }).retryAfterSeconds));
     throw refusal;
@@ -239,9 +240,9 @@ function underReview(): ApiError {
   return new ApiError('ACCOUNT_UNDER_REVIEW', 'Your account is waiting for our review; we’ll email you when it’s ready');
 }
 
-/** Locked by the in-process throttle or by the person's stored lockout. */
-export function isLocked(throttle: SignInThrottle, key: string, user: UserRecord | null, now: Date): boolean {
-  return throttle.isLocked(key, now) || (user?.lockedUntil ? user.lockedUntil.getTime() > now.getTime() : false);
+/** Locked by the counter every instance shares (MUT-1898) or by the person's stored lockout. */
+export async function isLocked(throttle: SignInLockout, key: string, user: UserRecord | null, now: Date): Promise<boolean> {
+  return (await throttle.isLocked(key, now)) || (user?.lockedUntil ? user.lockedUntil.getTime() > now.getTime() : false);
 }
 
 export interface SignInAudit {
@@ -261,7 +262,7 @@ export interface SignInAudit {
  */
 export async function recordSignInFailure(c: Context<AppEnv>, deps: SignInDeps, key: string, user: UserRecord | null, audit: SignInAudit): Promise<void> {
   const now = c.get('now')();
-  const lockUntil = deps.throttle.recordFailure(key, now);
+  const lockUntil = await deps.throttle.recordFailure(key, now);
   // MUT-710 (D12): every failure goes to the authentication log; an address with no account only as its keyed digest.
   const logged = { method: audit.method, sessionKind: audit.sessionKind, emailKey: authEmailKey(deps.pepper, key) };
   deps.twoFactor.log(c, 'sign_in.failed', user?.id ?? null, logged);
@@ -290,13 +291,13 @@ export async function beginOrIssue(c: Context<AppEnv>, deps: SignInDeps, user: U
   if (user.passwordHash === null) throw invalidCredentials();
   const state = await deps.twoFactor.stateOf(deps.store, user.id);
   if (!state) {
-    deps.throttle.clear(normalizeEmail(user.email));
+    await deps.throttle.clear(normalizeEmail(user.email));
     return issueSession(c, deps, user, audit, lifetime);
   }
   // MUT-835 (ADR-421): this same attempt already passed the person's second step (Malafat's link proof), so the
   // session carries it instead of asking again.
   if (passed) {
-    deps.throttle.clear(normalizeEmail(user.email));
+    await deps.throttle.clear(normalizeEmail(user.email));
     return issueSession(c, deps, user, { ...audit, twoFactor: passed.used }, lifetime, passed.at);
   }
   if (audit.method === 'email-code' && state.method === 'email') {
@@ -324,7 +325,7 @@ export async function finishTwoFactor(c: Context<AppEnv>, deps: SignInDeps, pres
   if (!user || user.status !== 'ACTIVE' || isAccountGone(user.closure, now) || user.passwordHash === null) throw invalidCredentials();
   if ((user.passwordChangedAt?.getTime() ?? null) !== (challenge.passwordChangedAt?.getTime() ?? null)) throw challengeExpired();
   if (verified.used === 'recovery_code') await auditToMembers(c, deps.store, user, 'user.two_factor_recovery_code_used', { sessionKind, method: challenge.firstStep?.method ?? 'password', codesLeft: verified.recoveryCodesLeft ?? 0 });
-  deps.throttle.clear(normalizeEmail(user.email));
+  await deps.throttle.clear(normalizeEmail(user.email));
   const first = challenge.firstStep ?? { method: 'password' as const };
   const audit: SignInAudit = { sessionKind, method: first.method, ...(first.passkeyId === undefined ? {} : { passkeyId: first.passkeyId }), twoFactor: verified.used };
   return issueSession(c, deps, user, audit, lifetime, now);

@@ -2,7 +2,7 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { AppEnv } from '../auth/middleware.js';
 import { PAID_HARD_CAP_PLANS } from '../billing/plans.js';
 import { ApiError } from '../errors.js';
-import { ownedProfilesOf, profileOwnerOf } from '../personal-profile.js';
+import { ownedProfilesOf, ownsProfile, profileOwnerOf } from '../personal-profile.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema } from '../schemas.js';
 import { payerLimitsOf } from '../billing/pilot-allowance.js';
@@ -96,9 +96,10 @@ function notAvailable(): ApiError {
 
 /** The owner of a business the caller belongs to (a partner takes the owner's gift, Q3). */
 async function ownerOf(store: LedgerStore, userId: string, organizationId: string): Promise<string> {
-  const member = (await store.memberships.listByUser(userId)).some((m) => m.organizationId === organizationId);
-  const organization = member ? await store.organizations.getById(organizationId) : null;
-  const owner = organization ? profileOwnerOf(organization) : null;
+  const membership = (await store.memberships.listByUser(userId)).find((m) => m.organizationId === organizationId);
+  const organization = membership ? await store.organizations.getById(organizationId) : null;
+  // MUT-2158: owners and co-owners only. A bookkeeper or a submitter never spends the owner's once-ever gift.
+  const owner = membership && organization && ownsProfile(organization, userId, membership.role) ? profileOwnerOf(organization) : null;
   if (!owner) throw new ApiError('NOT_FOUND', 'No such business');
   return owner;
 }

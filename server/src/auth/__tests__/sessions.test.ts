@@ -115,29 +115,29 @@ describe('SignInThrottle', () => {
   const plus = (ms: number) => new Date(t0.getTime() + ms);
   const minute = 60_000;
 
-  it('locks on the fifth failure within the window and reports the lock time', () => {
+  it('locks on the fifth failure within the window and reports the lock time', async () => {
     const throttle = new SignInThrottle();
-    for (let i = 0; i < SIGN_IN_POLICY.maxFailures - 1; i++) expect(throttle.recordFailure('a@firm.ps', plus(i * minute))).toBeNull();
-    expect(throttle.isLocked('a@firm.ps', plus(4 * minute))).toBe(false);
-    const lockedUntil = throttle.recordFailure('a@firm.ps', plus(4 * minute));
+    for (let i = 0; i < SIGN_IN_POLICY.maxFailures - 1; i++) expect(await throttle.recordFailure('a@firm.ps', plus(i * minute))).toBeNull();
+    expect(await throttle.isLocked('a@firm.ps', plus(4 * minute))).toBe(false);
+    const lockedUntil = await throttle.recordFailure('a@firm.ps', plus(4 * minute));
     expect(lockedUntil?.toISOString()).toBe(plus(4 * minute + SIGN_IN_POLICY.lockMs).toISOString());
-    expect(throttle.isLocked('a@firm.ps', plus(4 * minute + SIGN_IN_POLICY.lockMs - 1))).toBe(true);
-    expect(throttle.isLocked('a@firm.ps', plus(4 * minute + SIGN_IN_POLICY.lockMs))).toBe(false);
+    expect(await throttle.isLocked('a@firm.ps', plus(4 * minute + SIGN_IN_POLICY.lockMs - 1))).toBe(true);
+    expect(await throttle.isLocked('a@firm.ps', plus(4 * minute + SIGN_IN_POLICY.lockMs))).toBe(false);
   });
 
-  it('forgets failures older than the window', () => {
+  it('forgets failures older than the window', async () => {
     const throttle = new SignInThrottle();
-    for (let i = 0; i < 4; i++) throttle.recordFailure('a@firm.ps', plus(i * minute));
-    expect(throttle.recordFailure('a@firm.ps', plus(SIGN_IN_POLICY.windowMs + 10 * minute))).toBeNull();
+    for (let i = 0; i < 4; i++) await throttle.recordFailure('a@firm.ps', plus(i * minute));
+    expect(await throttle.recordFailure('a@firm.ps', plus(SIGN_IN_POLICY.windowMs + 10 * minute))).toBeNull();
   });
 
-  it('clears on success and keeps keys independent', () => {
+  it('clears on success and keeps keys independent', async () => {
     const throttle = new SignInThrottle();
-    for (let i = 0; i < 4; i++) throttle.recordFailure('a@firm.ps', t0);
-    throttle.clear('a@firm.ps');
-    expect(throttle.recordFailure('a@firm.ps', t0)).toBeNull();
-    for (let i = 0; i < 5; i++) throttle.recordFailure('b@firm.ps', t0);
-    expect(throttle.isLocked('b@firm.ps', t0)).toBe(true);
-    expect(throttle.isLocked('a@firm.ps', t0)).toBe(false);
+    for (let i = 0; i < 4; i++) await throttle.recordFailure('a@firm.ps', t0);
+    await throttle.clear('a@firm.ps');
+    expect(await throttle.recordFailure('a@firm.ps', t0)).toBeNull();
+    for (let i = 0; i < 5; i++) await throttle.recordFailure('b@firm.ps', t0);
+    expect(await throttle.isLocked('b@firm.ps', t0)).toBe(true);
+    expect(await throttle.isLocked('a@firm.ps', t0)).toBe(false);
   });
 });

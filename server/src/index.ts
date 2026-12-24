@@ -54,6 +54,8 @@ import { CloudRunScanner, FakeScanner } from './attachments/scan/scanner-client.
 import { LocalAttachmentStorage, requestOrigin } from './attachments/local-storage.js';
 import { allowedHostsOf } from './http/host-guard.js';
 import { SIGN_IN_POLICY, SignInThrottle, sessionDigest } from './auth/sessions.js';
+import { createSharedSignInLockout, type SignInLockout } from './auth/sign-in-lockout.js';
+import { createUpstashLockoutStore } from './auth/sign-in-lockout-upstash.js';
 import { createArgon2Hasher } from './auth/users.js';
 import { CachedFxRates, FrankfurterSource } from './fx-rates.js';
 import { PUBLIC_FX_POLICY } from './routes/fx-rates.js';
@@ -132,7 +134,10 @@ const sharedRateLimits = config.UPSTASH_REDIS_REST_URL && config.UPSTASH_REDIS_R
   : null;
 useSharedRateLimits(sharedRateLimits);
 const rateLimiter = limiterFor('rate', config.RATE_LIMIT_PER_MINUTE);
-const signInThrottle = new SignInThrottle();
+// MUT-1898 (ADR-751): wrong passwords are counted in Upstash with the rate limits, so the lockout holds across instances.
+const signInThrottle: SignInLockout = config.UPSTASH_REDIS_REST_URL && config.UPSTASH_REDIS_REST_TOKEN
+  ? createSharedSignInLockout({ store: createUpstashLockoutStore({ url: config.UPSTASH_REDIS_REST_URL, token: config.UPSTASH_REDIS_REST_TOKEN }), pepper: config.SESSION_TOKEN_PEPPER, logger })
+  : new SignInThrottle();
 const signInIpLimiter = limiterFor('signInIp', SIGN_IN_POLICY.ipPerMinute);
 // MUT-287: the anonymous GET /v1/public/fx-rates keys one window per address; built here so the timer below prunes it.
 const publicFxIpLimiter = limiterFor('publicFxIp', PUBLIC_FX_POLICY.ipPerMinute);
