@@ -42,12 +42,14 @@ export interface ReviewDrawerProps {
   onKind: (next: NonNullable<ReviewItem['documentKind']>) => void;
   /** MUT-1809: a credit note was applied or kept: the walk moves on. */
   onCreditDone?: () => void;
+  /** MUT-2542: a receipt can be corrected or deleted before Confirm, a cleanly read one too. Absent: as before. */
+  onDelete?: () => void;
 }
 
 /** The keys that walk the list must not fire while someone types or picks in a field. */
 const inField = (target: EventTarget | null): boolean => target instanceof HTMLElement && ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName);
 
-export function ReviewDrawer({ profileId, item, items, busy, onWalk, onClose, onConfirm, onFile, onRemove, onRoute, onKind, onCreditDone }: ReviewDrawerProps) {
+export function ReviewDrawer({ profileId, item, items, busy, onWalk, onClose, onConfirm, onFile, onRemove, onRoute, onKind, onCreditDone, onDelete }: ReviewDrawerProps) {
   const { t, language } = useLanguage();
   const me = useMe();
   const profile = useProfile();
@@ -121,6 +123,16 @@ export function ReviewDrawer({ profileId, item, items, busy, onWalk, onClose, on
     </div>
   ) : (
     <div className="hp-review-drawer-foot">
+      {onDelete && item.opens.kind === 'RECEIPT' && action !== 'wait' && (
+        <Button variant="secondary" onClick={onDelete} disabled={busy}>
+          {t('common.delete')}
+        </Button>
+      )}
+      {onDelete && item.opens.kind === 'RECEIPT' && action === 'confirm' && target && (
+        <Link to={target.to} className="hp-review-open">
+          {t('hosted.waiting.edit')}
+        </Link>
+      )}
       {action === 'confirm' && (
         <Button onClick={onConfirm} disabled={busy}>
           {t('hosted.review.action.confirm')}

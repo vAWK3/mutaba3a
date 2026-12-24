@@ -4,7 +4,7 @@ import { useConversationsOn } from '../../conversations/useConversations';
 import { useAccountantMessagesOn } from '../../data/accountantMessageQueries';
 import { useStatementsAvailability } from '../../data/bankStatementQueries';
 import { useClientBilling } from '../../data/clientFeesQueries';
-import { useReviewWaiting } from '../../data/reviewQueries';
+import { useDeskWaitingList, useWaitingList } from '../../data/waitingQueries';
 import { billingGateOf } from '../../data/trialPrompt';
 import { isAccountantRole } from '../../pages/client-books/clientBooksRules';
 import { officeOf } from '../../pages/client-books/managerRules';
@@ -52,6 +52,7 @@ function useDeskSections(on: boolean): NavSection[] {
   const unread = useUnreadConversations(on && messages);
   const billing = useClientBilling(on && office !== null).query.data != null;
   const reviewer = useIsReviewer();
+  const waiting = useDeskWaitingList(on).data?.total ?? 0;
   if (!on) return [];
   const teamOf = office && office.role !== 'SUBMITTER' ? office.profileId : null;
   return deskPlacesFor({ messages, fees: billing && office !== null, reviewer, teamOf }).map(({ group, places }) => ({
@@ -59,7 +60,7 @@ function useDeskSections(on: boolean): NavSection[] {
     items: places.map((place) => {
       const [to, query] = place.path.split('?');
       const search = query ? { ...Object.fromEntries(new URLSearchParams(query)), ...(place.id === 'messages' ? { tab: conversations ? 'conversations' : 'templates' } : {}) } : undefined;
-      return { id: place.id, to, ...(search ? { search } : {}), label: place.label, icon: place.icon, count: place.id === 'messages' ? unread : 0 };
+      return { id: place.id, to, ...(search ? { search } : {}), label: place.label, icon: place.icon, count: place.id === 'messages' ? unread : place.id === 'waiting' ? waiting : 0 };
     }),
   }));
 }
@@ -75,7 +76,8 @@ export function useNavSections(profile: HostedProfile | null): NavModel {
   const locked = profile !== null && billingGateOf(me, profile) === 'locked';
   const reads = !desk && profile !== null && !locked && kind !== 'submitter';
   const statements = useStatementsAvailability(profile?.id ?? '', reads).availability !== 'off';
-  const waiting = useReviewWaiting(profile?.id, !reads);
+  // MUT-2542: the page's own read, a submitter's included (what came back to them)
+  const waiting = useWaitingList(profile?.id ?? '', !desk && profile !== null && !locked).data?.total ?? 0;
   if (desk) return { sections: deskSections, lit: deskPlaceOf(pathname, view), bar: [...BAR.desk], desk };
   if (!profile || !kind) return { sections: [], lit: null, bar: [], desk };
   const sections = placesFor({ profile, features: me.user.features, locked, statements }).map(({ group, places }) => ({

@@ -37,9 +37,13 @@ export function mayManageMembers(profile: RoleProfile): boolean {
   return profile.role === 'OWNER';
 }
 
-/** The pages a submitter may open: their Expenses (and its Receipts), and the You page. Not Groups (firm-wide totals). */
+/**
+ * The pages a submitter may open: their Expenses (and its Receipts), and the You page. Not Groups (firm-wide totals).
+ * MUT-2542: and Waiting for you, which holds only what came back to them (without the sidebar it sends them on to Expenses).
+ */
 export function mayOpenPath(profile: RoleProfile, pathname: string): boolean {
   if (!isSubmitter(profile) || isYouPath(pathname) || isProfilePagePath(pathname)) return true;
+  if (/^\/p\/[^/]+\/waiting\/?$/.test(pathname)) return true;
   if (sectionOf(pathname) !== 'expenses') return false;
   return pathname.split('/')[4] !== 'groups';
 }

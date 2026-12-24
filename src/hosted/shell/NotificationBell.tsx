@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from '@tanstack/react-router';
 import { BellIcon } from '../../components/icons/generated';
 import { useT } from '../../lib/i18n/core';
-import { trackBellItemOpened, trackBellOpened } from '../analytics/bellAnalytics';
-import { useMarkNotificationRead, useNotifications, useBellOn, useUnreadDot } from '../notifications/notificationQueries';
-import { destinationOf, isReminderKind, type NotificationItem } from '../notifications/notificationRules';
-import { isolate } from '../pages/sharing/sharingRules';
+import { trackBellOpened } from '../analytics/bellAnalytics';
+import { useNotifications, useBellOn, useUnreadDot } from '../notifications/notificationQueries';
+import type { NotificationItem } from '../notifications/notificationRules';
+import { useNotificationTitle } from '../notifications/useNotificationTitle';
+import { useOpenNotification } from '../notifications/useOpenNotification';
 import { useDotPhase } from '../support/useSupport';
-import { useAccountDrawers } from './AccountDrawers';
 import { keepTabInside } from './focusLoop';
 
 /**
@@ -65,9 +64,8 @@ function Bell() {
 function BellPanel({ onClose }: { onClose: () => void }) {
   const t = useT();
   const list = useNotifications(true);
-  const mark = useMarkNotificationRead();
-  const navigate = useNavigate();
-  const drawers = useAccountDrawers();
+  const open = useOpenNotification();
+  const titleOf = useNotificationTitle();
   const panelRef = useRef<HTMLDivElement>(null);
   const items = list.data?.items ?? [];
 
@@ -77,24 +75,8 @@ function BellPanel({ onClose }: { onClose: () => void }) {
   }, []);
 
   const openItem = (item: NotificationItem) => {
-    trackBellItemOpened(item.kind);
-    if (!item.read) mark.mutate(item.id);
-    const destination = destinationOf(item);
     onClose();
-    if (!destination) return;
-    if (destination.kind === 'request') drawers.openRequest(destination.requestId);
-    else void navigate({ to: destination.to, search: destination.search } as never);
-  };
-
-  // The row lines Basel approved (MUT-2061 copy, 2026-12-16); the accountant's name is the only data in them
-  const titleOf = (item: NotificationItem): string => {
-    const accountant = isolate(item.subject ?? '');
-    if (item.kind === 'request') return t('hosted.invites.request.title', { name: accountant }).trim();
-    if (item.kind === 'message') return t('hosted.notifications.message', { accountant });
-    if (item.kind === 'inquiry') return t('hosted.notifications.inquiry', { accountant });
-    // period_ready goes to the accountant: the client is the row's profile (Basel's line, 2026-12-16)
-    if (isReminderKind(item.reminderKind)) return t(`hosted.notifications.reminder.${item.reminderKind}`, { accountant, quote: accountant, client: isolate(item.profileName ?? '') });
-    return '';
+    open(item);
   };
 
   return (

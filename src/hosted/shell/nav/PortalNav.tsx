@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { Link, useLocation } from '@tanstack/react-router';
 import { GridIcon } from '../../../components/icons/generated';
 import { useT } from '../../../lib/i18n/core';
-import { useTp } from '../../../lib/i18n/plural';
 import { useMediaQuery } from '../../../lib/motion/mediaQuery';
 import { trackNavPlaceOpened } from '../../analytics/navAnalytics';
 import type { HostedProfile } from '../../api/client';
@@ -60,7 +59,6 @@ export function PortalNav({ profile, add }: { profile: HostedProfile | null; add
 
 function useItemProps(item: NavItem, current: boolean, layout: 'sidebar' | 'bar' | 'all') {
   const t = useT();
-  const tp = useTp();
   const label = t(item.label);
   return {
     label,
@@ -71,7 +69,7 @@ function useItemProps(item: NavItem, current: boolean, layout: 'sidebar' | 'bar'
       activeOptions: { exact: true, includeSearch: item.to.startsWith('/client-books') },
       className: `hp-nav-link press${current ? ' hp-nav-on' : ''}`,
       'aria-current': current ? ('page' as const) : undefined,
-      'aria-label': item.count > 0 ? (item.id === 'waiting' ? `${label}, ${tp('hosted.review.count', item.count)}` : `${label}, ${item.count} ${t('hosted.msg.client.unread')}`) : undefined,
+      'aria-label': item.count > 0 ? (item.id === 'waiting' ? `${label}, ${item.count}` : `${label}, ${item.count} ${t('hosted.msg.client.unread')}`) : undefined,
       'data-place': item.id,
       onClick: () => trackNavPlaceOpened(item.id, layout),
     },

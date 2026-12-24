@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
+import { useWaitingDoor } from '../waiting/useWaitingDoor';
 
 /**
  * One group of the Waiting lane (MUT-657): its own landmark named by its heading, the count (a number to the eye, a
@@ -26,6 +27,7 @@ export function HomeGroup({
   children: ReactNode;
 }) {
   const id = useId();
+  const all = useWaitingDoor()(seeAll);
   const Heading = headingLevel === 3 ? 'h3' : 'h2';
   return (
     <section className="hp-home-group" data-bare={bare ? 'true' : undefined} aria-labelledby={id}>
@@ -35,7 +37,7 @@ export function HomeGroup({
           {count}
         </span>
         <span className="sr-only">{countLabel}</span>
-        <Link to={seeAll.to} {...(seeAll.search ? { search: seeAll.search } : {})} className="hp-home-see-all" aria-label={seeAll.name} {...(seeAll.onClick ? { onClick: seeAll.onClick } : {})}>
+        <Link to={all.to} {...(all.search ? { search: all.search } : {})} className="hp-home-see-all" aria-label={seeAll.name} {...(seeAll.onClick ? { onClick: seeAll.onClick } : {})}>
           {seeAll.label}
         </Link>
       </div>
