@@ -17,7 +17,7 @@ import { trackUnassignedMarked } from '../../analytics/unassignedAnalytics';
 import { useOnline } from '../../data/useOnline';
 import { useProfile, useWriteGate } from '../../session/me';
 import { PageHeader } from '../views/shared';
-import { ExpenseDrawer } from '../../components/ExpenseDrawer';
+import { PageExpenseDrawer } from '../../components/PageExpenseDrawer';
 import { AgentExpenses } from './AgentExpenses';
 import { ReviewDrawer } from './ReviewDrawer';
 import { ReviewRow } from './ReviewRow';
@@ -280,7 +280,7 @@ function ReviewBody({ view, open, setView, setOpen, embedded, part }: { view: Re
           onCreditDone={() => setOpen(afterConfirm(items, openItem.id)?.id)}
         />
       )}
-      {editing && <ExpenseDrawer profileId={profile.id} timezone={profile.timezone} mode="edit" expenseId={editing} onClose={() => setEditing(null)} onDeleted={() => setEditing(null)} readOnly={!writable} />}
+      {editing && <PageExpenseDrawer profile={profile} expenseId={editing} onClose={() => setEditing(null)} />}
       {!embedded && <SegmentedTabs<ReviewView> label={t('hosted.review.views.label')} options={chips} value={view} onChange={setView} />}
       {chosen.length > 0 && (
         <div className="hp-review-bulk">
