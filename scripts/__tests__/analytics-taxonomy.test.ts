@@ -541,6 +541,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.268.0': 'bbd38b88d1fcf99186fffc1eacdb06c0ab5970fa33916accb8dd43f7db7059a3',
   // MUT-2543 (epic MUT-2445): client_period_reviewed, client_book_panel_opened, portal only. The phone's fixture must carry the same bytes.
   '2.269.0': '27dd8912ae45f65eef151704abffc9bbd7b3d6280ac5d85cc64ed912652ac1d9',
+  // MUT-2510 (epic MUT-2509): the phone's new navigation, every event of the epic (nav_bar_opened and app_opened gain the places; add_menu_*, waiting_*, notification_opened and the flows'; waiting_opened reaches the phone). The phone's fixture must carry the same bytes. 2.270.0 and 2.271.0 are the portal's (MUT-2547, MUT-2539).
+  '2.272.0': 'ba15d51598b79a7f53d5a8a2573e70bc61ca0c58a02d0d5f6570542d2602c992',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -754,9 +756,12 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       nav_place_opened: ['portal'],
       create_menu_opened: ['portal'],
       // MUT-2542 (contract 2.268.0): Waiting for you.
-      waiting_opened: ['portal'],
+      // MUT-2510 (contract 2.272.0): the phone sends it too.
+      waiting_opened: ['portal', 'ios', 'android'],
       waiting_item_opened: ['portal'],
       waiting_next_taken: ['portal'],
+      // MUT-2510 (epic MUT-2509, contract 2.272.0): the phone's new navigation.
+      ...Object.fromEntries(['add_menu_opened', 'add_menu_item_opened', 'waiting_filter_changed', 'waiting_item_finished', 'notification_opened', 'income_tab_opened', 'business_row_opened', 'books_year_opened', 'month_handed_over', 'people_opened', 'person_add_opened', 'own_withdrawal_recorded', 'own_withdrawal_changed', 'invoice_run_finished', 'expense_sent_for_approval', 'invitation_accepted_on_phone'].map((e) => [e, ['ios', 'android']])),
       // MUT-2543 (contract 2.269.0): the accountant's round.
       client_period_reviewed: ['portal'],
       client_book_panel_opened: ['portal'],
@@ -1304,7 +1309,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(shape('share_link_created')).toEqual({ period: periods, expires_in_days: 'integer' });
     expect(shape('share_link_revoked')).toEqual({});
     expect(shape('share_link_opened')).toEqual({ period: periods });
-    expect(shape('period_downloaded')).toEqual({ place: ['owner', 'client_books', 'link_page'], file: ['report', 'receipts', 'vat_detailed', 'documents'], months: 'integer' });
+    expect(shape('period_downloaded')).toEqual({ place: ['owner', 'client_books', 'link_page', 'books'], file: ['report', 'receipts', 'vat_detailed', 'documents'], months: 'integer' });
   });
 
   it('MUT-565: the Accountant plan offer, and the plan on billing_checkout_started; never an amount', () => {
@@ -1369,7 +1374,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
     expect(props('current_profile_switched')).toEqual(['profile_kind', 'source', 'visible_profiles']);
     expect(props('profile_tag_tapped')).toEqual(['page', 'profile_kind']);
     expect(props('intake_profile_picked')).toEqual(['differs_from_current', 'flow', 'profile_kind']);
-    expect(contract.events?.current_profile_switched?.properties?.source?.values).toEqual(['account', 'push', 'link', 'fallback']);
+    expect(contract.events?.current_profile_switched?.properties?.source?.values).toEqual(['account', 'push', 'link', 'fallback', 'switcher']);
     expect(contract.events?.intake_profile_picked?.properties?.flow?.values).toEqual(['capture', 'record_sheet', 'share', 'invoice', 'move']);
     expect(contract.events?.page_profile_switched?.description).toContain('Retired with ONE_PROFILE on');
   });
@@ -1448,6 +1453,10 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
       has_order_ref: 'boolean',
       lines_from_saved: ['none', 'one', 'two_to_three', 'four_plus'],
       from_repeat: 'boolean',
+      // MUT-2510 (2.272.0): issue and send (MUT-2522).
+      sent_with_issue: 'boolean',
+      same_as_last: 'boolean',
+      from_chip: 'boolean',
     });
     expect(shape('document_types_setting_changed')).toEqual({ doc_type: ['delivery_note'], on: 'boolean', was_source: ['inferred', 'person'] });
     expect(shape('document_issue_refused').code).toContain('document_type_off');
@@ -1462,7 +1471,7 @@ describe('MUT-1695: the pilot read events and the API own event', () => {
     expect(shape('document_currency_locked_shown')).toEqual({ source: ['income', 'owed', 'original', 'quote'], doc_type: ['tax_invoice', 'tax_invoice_receipt', 'receipt', 'credit_note', 'payment_request', 'quote'] });
     expect(shape('document_issue_refused').code).toContain('allocation_number_required');
     expect((shape('document_issue_refused').code as string[]).at(-1)).toBe('other');
-    expect(shape('receipt_filed')).toEqual({ to: ['review', 'expense'] });
+    expect(shape('receipt_filed')).toEqual({ to: ['review', 'expense'], went_to: ['you', 'business', 'unsorted'], target_changed: 'boolean' });
     expect(contract.events?.uniform_file_downloaded?.emitters).toEqual(['portal']);
     expect(shape('uniform_file_downloaded')).toEqual({});
   });

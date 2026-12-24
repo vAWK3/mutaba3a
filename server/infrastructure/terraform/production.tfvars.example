@@ -92,6 +92,7 @@ live_label          = false
 # collections = false            # MUT-2322 (epic MUT-2321): Collections; goes on in the release that carries MUT-2324 and MUT-2325 (docs/operations/before-release.md)
 # customer_reminders = false          # MUT-2006 (epic MUT-2005): `customer_reminders` in /v1/me and its routes; off until the UI tickets ship
 # saved_items = false          # MUT-2007 (epic MUT-2005): `saved_items` in /v1/me and its routes; off until the UI tickets ship
+# phone_nav = false            # MUT-2510 (epic MUT-2509, ADR-759): the phone's new navigation; on only with the phone build that has the whole epic
 # portal_nav = false           # MUT-2540 (epic MUT-2445): the portal's sidebar for everyone; off = people with the `portal_nav` grant
 # budget = false               # MUT-1515 (epic MUT-1513): budgets for everyone; off = people with the `budget` grant
 # quote_accept = false            # MUT-2010 (ADR-655): a customer accepts a quote on its public link; needs quotes

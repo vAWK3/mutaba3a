@@ -66,7 +66,7 @@ Changed
 - 81 of the 102 `showModalBottomSheet` calls gain `useRootNavigator: true` (dialogs already use the root). Check each for a `pop` on the page's context: with a root sheet it closes the page and leaves the sheet. `context.pop()` and Android Back close the sheet correctly.
 - `account_ways_screen.dart`: "Opens on" is hidden with the flag.
 - `current_profile_providers.dart`: a switch resets every place.
-- `auth.dart`: `hasPhoneNav` (needs `one_profile` and `business_home` too). `analytics_contract.dart`: contract 2.268.0.
+- `auth.dart`: `hasPhoneNav` (needs `one_profile` and `business_home` too). `analytics_contract.dart`: contract 2.272.0.
 - `app_{ar,en,he}.arb`: from `words.md`. Use the drafts; an approved change is a string change only.
 
 ## Build order (a commit each, tests green)

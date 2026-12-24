@@ -1,3 +1,9 @@
+## 2026-12-24 - Phone navigation: the `phone_nav` flag, the epic's analytics contract and words (MUT-2510, epic MUT-2509, ADR-759), off
+- Added: `PHONE_NAV` / terraform `phone_nav` (default false) puts `phone_nav` in `/v1/me` features; never in a delegated Me. No route, no migration, no API version change.
+- Analytics contract 2.272.0: every event of the epic. `waiting_opened` reaches the phone (with `opened_from`); 16 new phone events; nothing removed. The phone's fixture needs the same bytes.
+- Glossary: draft rows for the bars, + menu and Business page; Needs you becomes Waiting for you (draft); مناسبة approved. Surface parity: the phone's way in with the flag on.
+- Files: server config, app, routes/me, terraform, `docs/analytics/events.json`, `docs/i18n/glossary.{md,json}`, `docs/surface-parity.md`, `docs/operations/before-release.md`.
+
 ## 2026-12-24 - Portal: the accountant confirms VAT in the client's book, and the desk keeps its place (MUT-2543, ADR-761), behind `portal_nav`, off
 - Why: a round over the clients went list, book, back, drawer, close for each one, and every return dropped the filter.
 - Added: the VAT period above the entries of a client's book, with Confirm and next client, and Ask for what is missing; the book opens on that period; ‹ › for every client, a reading share included; Message, Details and Contact beside the book.

@@ -45,7 +45,8 @@ Sources: planner settlements (`.claude/designs/mut-2025/settlements.md`), offici
 | Plans and billing | 13 |
 | Notifications and help | 10 |
 | Actions (buttons) | 42 |
-| **Total** | **274** |
+| Phone navigation (MUT-2509) | 10 |
+| **Total** | **284** |
 
 ## Settlements
 
@@ -127,8 +128,8 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 |---|---|---|---|---|---|---|---|---|---|
 | brand (P) | MTB3A | متابعة | MTB3A | common | - | none: ADR-173 | he: מתאבעה | ar: MTB3A (in Arabic text) · en: Mutaba3a | Basel 2026-12-19 overrides ADR-459: MTB3A in Latin letters in Hebrew, never a Hebrew name. |
 | malafat (P) | Malafat | Malafat | Malafat | common | - | none: MUT-1050 | - | ar: ملفات (for the product) | Latin in plain text. Its own mark where images render. |
-| home (P) | Home | الرئيسية | ראשי | common | - | none: product word | he: בית | - | Portal pill word. The phone help label בית follows it. |
-| needs-you | Needs you | يحتاجك | לטיפולך | common | - | none: product word | - | - | Home's first section on a business profile: what only the owner can move. Not Waiting (someone else's answer) and not To-dos (MUT-2047, draft). |
+| home (P) | Home | الرئيسية | ראשי | common | - | none: product word | he: בית | - | Portal pill word and the phone's bar. The phone help says ראשי for the phone (MUT-2509; replaces its בית). Draft until Basel approves (inbox mut-2510-1224191323). |
+| needs-you | Waiting for you | بانتظارك | לטיפולך | common | - | none: product word | - | - | One name on the phone for Home's first section and the page behind the bell (MUT-2509): what only the person can move. Not Pending (someone else's answer) and not To-dos (MUT-2047, draft). Until `phone_nav` is on, the app says Needs you / يحتاجك. Draft until Basel approves (inbox mut-2510-1224191323). |
 | quick-actions | Quick actions | إجراءات سريعة | פעולות מהירות | common | - | none: product word | - | - | Home's row of entries. The entries keep their own labels (Issue a document, Scan a receipt, Cheque in, Expense). |
 | income (P) | Income | الدخل | הכנסות | common | - | none: product word | ar: الإيرادات (owner screens) · en: Revenue, Sales | he: רווח · en: Profit | Nav label. The noun is دخل / הכנסה. Revenue words are accountant register (acct-revenue). |
 | expenses (P) | Expenses | المصاريف | הוצאות | common | - | none: product word | ar: المصروفات · en: Spending | he: עלות, תשלום יוצא | Singular مصروف / הוצאה / Expense. |
@@ -191,7 +192,7 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | matter | Matter | الملف | עניין | common | - | none: MUT-1051 | he: תיק | ar: القضية, ملف قضائي | Until projects_v2 ships. Then project replaces it. |
 | project | Project | مشروع | פרויקט | common | - | none: MUT-1462 | - | - | Behind the projects_v2 flag. |
 | group (P) | Group | مجموعة | קבוצה | common | - | none: product word | - | he: אשכול, גוש |  |
-| event (P) | Event | مناسبة | אירוע | common | - | none: MUT-2470 | - | - | Expense groups become events (MUT-2470, Basel 2026-12-24: Event, not Trip); a trip is the example. Replaces group when MUT-2472/MUT-2473 ship. **ar and he proposed, waiting for Basel's pick** (inbox mut-2470-1224033506). |
+| event (P) | Event | مناسبة | אירוע | common | - | none: MUT-2470 | - | - | MUT-2470 (Basel 2026-12-24: Event, not Trip). Replaces group (expense groups) when MUT-2472/MUT-2473 ship. ar and he approved by Basel, 2026-12-24; مناسبة is the word now. |
 | category (P) | Category | تصنيف | קטגוריה | common | - | none: product word | ar: فئة, الفئة | he: סיווג, תיוג | The Categories page already says التصنيفات. One singular to match. |
 | password (P) | Password | كلمة المرور | סיסמה | common | - | none: product word | - | - |  |
 | passkey (P) | Passkey | مفتاح المرور | מפתח גישה | common | - | none: product word | - | - |  |
@@ -503,6 +504,23 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | nav-business | Business | المصلحة | העסק | common | - | none: MUT-2445 | - | - | The page about the organization. Approved by Basel, 2026-12-24. |
 | nav-all-places | All places | كل الصفحات | כל העמודים | common | - | none: MUT-2445 | - | - | The narrow screen's menu of pages. Approved by Basel, 2026-12-24. |
 
+## Phone navigation (MUT-2509)
+
+The phone's two bars, + menu and Business page. Draft until Basel approves (inbox mut-2510-1224191323). The other places use their rows above (Home, Income, Expenses, Business, Money, Your year, You, Messages, Documents).
+
+| id | en | ar | he | register | ar source | official source | replaces (ships today) | avoid | note |
+|---|---|---|---|---|---|---|---|---|---|
+| nav-goals | Goals | الأهداف | יעדים | common | - | none: MUT-2509 | - | - | You's first place on the bar. Draft until Basel approves (inbox mut-2510-1224191323). |
+| nav-events | Events | المناسبات | אירועים | common | - | none: MUT-2509 | - | - | You's place on the bar; the plural of event. Draft until Basel approves (inbox mut-2510-1224191323). |
+| waiting-news | News | المستجدات | עדכונים | common | - | none: MUT-2509 | - | - | The Waiting for you filter for what needs no answer. Draft until Basel approves (inbox mut-2510-1224191323). |
+| add-scan-receipt | Scan a receipt | تصوير إيصال | סריקת קבלה | common | - | none: MUT-2509 | - | - | On the + menu. Draft until Basel approves (inbox mut-2510-1224191323). |
+| add-record-by-hand | Record by hand | تسجيل يدوي | רישום ידני | common | - | none: MUT-2509 | - | - | On the + menu; holding + opens it. Draft until Basel approves (inbox mut-2510-1224191323). |
+| add-goal | Set aside for a goal | توفير لهدف | לחסוך ליעד | common | - | none: MUT-2509 | - | - | On You's + menu. Draft until Basel approves (inbox mut-2510-1224191323). |
+| business-books | Books | الدفاتر | ספרים | common | - | none: MUT-2509 | - | - | A row of the Business page. Books by month: الدفاتر حسب الشهر, ספרים לפי חודש. Draft until Basel approves (inbox mut-2510-1224191323). |
+| business-people | People | الأشخاص | אנשים | common | - | none: MUT-2509 | - | - | A row of the Business page. Draft until Basel approves (inbox mut-2510-1224191323). |
+| business-set-up | Set up | الإعداد | הגדרה | common | - | none: MUT-2509 | - | - | A group of the Business page. Draft until Basel approves (inbox mut-2510-1224191323). |
+| add-a-business | Add a business | إضافة مصلحة | הוספת עסק | common | - | none: MUT-2509 | - | - | In the switcher. The plural of business is مصالح, never الأعمال. Draft until Basel approves (inbox mut-2510-1224191323). |
+
 ## Personal profiles (MUT-2031, ADR-644)
 
 A personal profile keeps the words below, with the `business_terms` flag on or off. Every wording is one the portal's `en`/`ar`/`he` dictionaries (`src/hosted/i18n/{en,ar,he}.json`) ship today; nothing here is new. Not counted in the term count. `glossary.json` carries no rows for it, so the lint never reads these words as variants. Pinned by `src/hosted/pages/__tests__/PersonalUnchanged.test.tsx`. The business word for each row is the one named in its row above (S6b, S8).
@@ -599,5 +617,5 @@ Template entries (wholesale, services, farm) are listed with their three names i
 | savings-goal | Goal | هدف | יעד | common | - | none: MUT-2445 | - | - | Something a person saves for. Approved by Basel, 2026-12-24. |
 | set-aside | Set aside | توفير | לחסוך | common | - | none: MUT-2445 | - | - | Put money toward a goal. Never spending. Not «تخصيص»: that is the allocation number. Approved by Basel, 2026-12-24. |
 | pay-yourself | Pay yourself | سحب شخصي | משיכה פרטית | common | - | none: MUT-2445 | - | - | Money an owner takes from the business. Never an expense. Approved by Basel, 2026-12-24. |
-| your-year | Your year | سنتك | השנה שלך | common | - | none: MUT-2445 | - | - | The next 12 months and the income that covers them. Approved by Basel, 2026-12-24. |
+| your-year | Your year | سنتك | השנה שלך | common | - | none: MUT-2445 | - | - | The next 12 months and the income that covers them. Approved by Basel, 2026-12-24. Open (MUT-2509): the phone's bar proposes השנה שלי in Hebrew (inbox mut-2510-1224191323). |
 | safety-cushion | Safety cushion | مبلغ للطوارئ | כרית ביטחון | common | - | none: MUT-2445 | - | - | A goal kind: money kept for the unexpected. Approved by Basel, 2026-12-24. |

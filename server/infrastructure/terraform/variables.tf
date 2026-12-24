@@ -1009,6 +1009,12 @@ variable "portal_nav" {
   default     = false
 }
 
+variable "phone_nav" {
+  description = "MUT-2510 (epic MUT-2509, ADR-759): sets PHONE_NAV=true: `phone_nav` in /v1/me features (the phone's two bars). No migration. false (default) = every answer as before. Turn on only with the phone build that has the whole epic (docs/operations/before-release.md)."
+  type        = bool
+  default     = false
+}
+
 variable "saved_items" {
   description = "MUT-2007 (epic MUT-2005): sets SAVED_ITEMS=true: `saved_items` in /v1/me and its routes."
   type        = bool

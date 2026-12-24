@@ -63,7 +63,7 @@ The bar is on two pages only. Everything else is stacked over the first page, so
 
 `PHONE_NAV` → `phone_nav` in `/v1/me` features, Terraform `phone_nav`, default false. The phone uses it only together with `one_profile` and `business_home` (both on in production). Off: today's routes and bar, unchanged. Turned on with the phone build that holds the whole epic, not before. All tickets of the epic sit behind it; the old pages go in MUT-2516.
 
-## Analytics (contract 2.268.0)
+## Analytics (contract 2.272.0)
 
 Ships whole in MUT-2510, so no builder waits for a contract change. No names, ids or amounts.
 
@@ -74,25 +74,25 @@ Ships whole in MUT-2510, so no builder waits for a contract change. No names, id
 | `add_menu_item_opened` (new) | `item`: scan_receipt, record, issue_document, invoice, statement, cheque, exchange, allocation_check, goal; for accountants record_for_client, add_client, record_expense, record_income. |
 | `quick_entry_completed` | `item` gains `scan_receipt`, `record`, `exchange`, `goal`; `entry_point` gains `add_menu`. |
 | `app_opened` | `first_page` gains `goals`, `money`. |
-| `waiting_opened` (new) | `opened_from` bell, home, push; `filter` all, check, approve, documents, pay, messages, news; `waiting` (count). |
+| `waiting_opened` (the portal's event since 2.268.0, now the phone's too) | `opened_from` bell, home, push; `place` profile; `filter` all, check, approve, documents, pay, messages, news; `count` (how many wait). |
 | `waiting_filter_changed` (new) | `filter`. |
 | `current_profile_switched` | `source` gains `switcher`. |
 | `bell_opened` | Not sent by the new app: `waiting_opened` replaces it. |
 | `notification_opened` (new) | `kind`, `opened_from` push or list, `app_was_closed`, `other_profile`. MUT-2514. |
 | `current_profile_switched` | `profile_kind` gains `you` (MUT-2450) and `client_books` (MUT-2527). |
-| `expense_recorded` and the other save events | gain `went_to` you, business, unsorted; `target_changed`. MUT-2451. |
-| `own_withdrawal_recorded`, `own_withdrawal_changed` (new) | `place`, `used_last_amount`, `businesses`, `offline`; `action`, `place`. MUT-2453. |
+| `expense_recorded`, `income_recorded`, `receipt_filed` | gain `went_to` you, business, unsorted; `target_changed`. MUT-2451. |
+| `own_withdrawal_recorded`, `own_withdrawal_changed` (new) | `place`, `used_last`, `businesses`, `offline`; `action`, `place`. MUT-2453. |
 | `waiting_item_finished` (new) | `filter`, `action`, `was_next`, `list_cleared`. MUT-2515. |
 | `income_tab_opened` (new) | `tab`. MUT-2517. |
 | `business_row_opened` (new) | `row`. MUT-2518. |
 | `books_year_opened`, `month_handed_over` (new) | `open_items` bucket, `period_kind`, `from`. `period_downloaded.place` gains `books`. MUT-2519. |
 | `people_opened`, `person_add_opened` (new) | `kind`. MUT-2520. |
 | `payment_recorded` | gains `place`, `part`, `entries`, `with_document`, `sent`. MUT-2521. |
-| `document_issued` | gains `sent_with_issue`, `same_as_last`, `customer_from_chip`. MUT-2522. |
+| `document_issued` | gains `sent_with_issue`, `same_as_last`, `from_chip`. MUT-2522. |
 | `invoice_run_finished` (new) | `matched`, `added`, `refused`, `missing`, buckets. `invoice_copies_address_copied.place` gains `setup`. MUT-2523. |
 | `expense_event_viewed` | gains `from`; `quick_entry_completed.entry_point` gains `event`. MUT-2524. |
 | `expense_decided` | gains `in_run`. New `expense_sent_for_approval` (`again`, `scanned_again`). MUT-2526. |
-| `invitation_accepted_on_phone` (new) | `role`, `had_account`. MUT-2528. |
+| `invitation_accepted_on_phone` (new) | `role`, `new_to_app`. MUT-2528. |
 | `moment_shown`, `moment_answered` | gain the ids of the new notices, endings and the welcome (MUT-2519, 2523, 2525, 2526, 2528), each in its own server ticket. |
 
 ## Surface parity (ADR-744)
