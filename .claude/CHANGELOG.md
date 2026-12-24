@@ -6,6 +6,12 @@
 - API 1.597.0-mut1822, additive, no migration, no new switch.
 - Files: server/src/platform/{partner-apps,people,webhooks}, repositories/{prisma,memory}-{people,payroll,partner-events}, business-identity/schemas.ts.
 
+## 2026-12-24 - Phone navigation: the `phone_nav` flag, the epic's analytics contract and words (MUT-2510, epic MUT-2509, ADR-759), off
+- Added: `PHONE_NAV` / terraform `phone_nav` (default false) puts `phone_nav` in `/v1/me` features; never in a delegated Me. No route, no migration, no API version change.
+- Analytics contract 2.276.0: every event of the epic. `waiting_opened` reaches the phone (with `opened_from`); 16 new phone events; nothing removed. The phone's fixture needs the same bytes.
+- Glossary: draft rows for the bars, + menu and Business page; Needs you becomes Waiting for you (draft); مناسبة approved. Surface parity: the phone's way in with the flag on.
+- Files: server config, app, routes/me, terraform, `docs/analytics/events.json`, `docs/i18n/glossary.{md,json}`, `docs/surface-parity.md`, `docs/operations/before-release.md`.
+
 ## 2026-12-24 - Portal: Quotes have their own page, with rounds until confirmed (MUT-2545, ADR-764), behind `portal_nav`, off
 - Why: a quote sat among Income's documents, and changing an offer meant a copy and a cancel, with nothing joining the two.
 - Added: `/p/:id/quotes` (Drafts, With the customer, Changes asked, Confirmed, Closed; search, customer, date, valid until; counts from the server); Save draft in the issue drawer; Send a new round, Deliver first and the rounds on a quote's page.

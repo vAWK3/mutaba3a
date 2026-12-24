@@ -665,6 +665,12 @@ const envSchema = z.object({
   BUDGET: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-2540 (epic MUT-2445): the portal's new navigation, the sidebar and its places, for everyone; off = only people with the `portal_nav` grant. */
   PORTAL_NAV: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-2510 (epic MUT-2509, ADR-759): the phone's two bars that stay on every main page. On, /v1/me names `phone_nav`; the phone uses it only
+   * together with `one_profile` and `business_home`. Off (the default): every answer as before. A flag only: no route, no
+   * migration; turn on only with the phone build that has the whole epic.
+   */
+  PHONE_NAV: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   SAVED_ITEMS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-2006 (epic MUT-2005): customer reminders: a draft with the overdue items and the statement link, and a record of the send. Off (the default): `customer_reminders` is absent from /v1/me and its routes answer 404. */
   CUSTOMER_REMINDERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),

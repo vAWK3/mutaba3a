@@ -39,6 +39,11 @@ const RELEASED_TERMS: Readonly<Record<string, { en: string; ar: string }>> = {
     en: '16daa67aec6c808c4b1f33eaea73c64cca7973f088e489f28c5fa1254304d303',
     ar: 'c03d13ef95098d72c82ae25032ebc808200ceb4237239155819d6081836103cc',
   },
+  // MUT-2564: an account is needed to use MTB3A; everyone accepts again.
+  '2026-12-24': {
+    en: 'a6eeb31955e209eacd0e2faffc3269cb359c1cc7c5161a25eaa753f1a5df4420',
+    ar: 'f6cd497e1770198c606a3ace12706e33f79f087b79f9e6cd172645676b7cd97a',
+  },
 };
 
 describe('legal terms (MUT-324)', () => {
