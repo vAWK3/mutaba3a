@@ -79003,7 +79003,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT reason ID_NUMBER_TAKEN, with details.employeeId and details.status (ACTIVE or ENDED) of the employee of this business who has it (since 1.601.0-mut1822); or OPERATION_IN_PROGRESS for an Idempotency-Key still running */
+                /** @description CONFLICT reason ID_NUMBER_TAKEN, with details.employeeId and details.status (ACTIVE or ENDED) of the employee of this business who has it (since 1.602.0-mut1822); or OPERATION_IN_PROGRESS for an Idempotency-Key still running */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -79146,7 +79146,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT reason ID_NUMBER_TAKEN, with details.employeeId and details.status (ACTIVE or ENDED) of the employee of this business who has it (since 1.601.0-mut1822) */
+                /** @description CONFLICT reason ID_NUMBER_TAKEN, with details.employeeId and details.status (ACTIVE or ENDED) of the employee of this business who has it (since 1.602.0-mut1822) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -79297,7 +79297,7 @@ export interface paths {
                 header: {
                     /** @description The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404. */
                     "x-tenant-id": string;
-                    /** @description Optional, 8–128 characters of [A-Za-z0-9_-:.], unique per add. The same key with the same body answers as the first time (`Idempotent-Replayed: true`) and adds nothing; with another body 422 IDEMPOTENCY_KEY_REUSED; while the first is running 409 OPERATION_IN_PROGRESS. A key belongs to the app and the connected profile. Since 1.601.0-mut1822. */
+                    /** @description Optional, 8–128 characters of [A-Za-z0-9_-:.], unique per add. The same key with the same body answers as the first time (`Idempotent-Replayed: true`) and adds nothing; with another body 422 IDEMPOTENCY_KEY_REUSED; while the first is running 409 OPERATION_IN_PROGRESS. A key belongs to the app and the connected profile. Since 1.602.0-mut1822. */
                     "idempotency-key"?: string;
                 };
                 path: {
@@ -79339,7 +79339,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT reason ID_NUMBER_TAKEN, with details.employeeId and details.status (ACTIVE or ENDED) of the employee of this business who has it (since 1.601.0-mut1822); or OPERATION_IN_PROGRESS for an Idempotency-Key still running */
+                /** @description CONFLICT reason ID_NUMBER_TAKEN, with details.employeeId and details.status (ACTIVE or ENDED) of the employee of this business who has it (since 1.602.0-mut1822); or OPERATION_IN_PROGRESS for an Idempotency-Key still running */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -79492,7 +79492,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT reason ID_NUMBER_TAKEN, with details.employeeId and details.status (ACTIVE or ENDED) of the employee of this business who has it (since 1.601.0-mut1822) */
+                /** @description CONFLICT reason ID_NUMBER_TAKEN, with details.employeeId and details.status (ACTIVE or ENDED) of the employee of this business who has it (since 1.602.0-mut1822) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -80176,6 +80176,234 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search everything on this profile (MUT-2546)
+         * @description Customers, suppliers, quotes, issued documents, expenses, bills, cheques and projects, by name, number, amount or phone; at most 5 of each, and only the groups with a match. Only what the person's role would list: a submitter their own expenses; an accountant never a quote not sent yet, nor an expense without a receipt. Changes nothing; a read-only profile answers. `Cache-Control: no-store`. Since 1.601.0-mut2546.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SearchRequest"];
+                };
+            };
+            responses: {
+                /** @description The matches */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SearchResults"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: more than 120 searches a minute, the three routes together */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search every business of yours (MUT-2546)
+         * @description POST /v1/search over every business you are a member of, each by your role there; the list is your memberships', never the request's. Personal and locked profiles, and client books, are left out. Each match names its `profileName`. Since 1.601.0-mut2546.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SearchRequest"];
+                };
+            };
+            responses: {
+                /** @description The matches */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SearchResults"];
+                    };
+                };
+                /** @description UNAUTHENTICATED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: more than 120 searches a minute, the three routes together */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search your clients and their issued documents (MUT-2546)
+         * @description For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), by name, and their issued documents as GET /v1/clients/documents finds them. Empty for a person with no client books. 404 while accountant access is off. Since 1.601.0-mut2546.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ClientsSearchRequest"];
+                };
+            };
+            responses: {
+                /** @description The matches */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ClientsSearchResults"];
+                    };
+                };
+                /** @description UNAUTHENTICATED */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Accountant access is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description RATE_LIMITED: more than 120 searches a minute, the three routes together */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -105706,7 +105934,7 @@ export interface components {
             /** @description Orders the feed. Pass the last one you handled as `after`. */
             seq: number;
             /**
-             * @description MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. MUT-1783: `entitlements.changed` (re-read GET /partner/v1/{provider}/entitlements; `version` is that answer’s). MUT-1290: `ledger_event.*` is an event this app posted to the books; `entityId` is the `id` its answer gave. MUT-1822: `employee.*` (re-read GET /partner/v1/{provider}/people/employees/{entityId}) goes to apps that may read the people directory; `version` is the change’s `seq` in GET /partner/v1/{provider}/people/events. Since 1.601.0-mut1822. Ignore a type you do not know.
+             * @description MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. MUT-1783: `entitlements.changed` (re-read GET /partner/v1/{provider}/entitlements; `version` is that answer’s). MUT-1290: `ledger_event.*` is an event this app posted to the books; `entityId` is the `id` its answer gave. MUT-1822: `employee.*` (re-read GET /partner/v1/{provider}/people/employees/{entityId}) goes to apps that may read the people directory; `version` is the change’s `seq` in GET /partner/v1/{provider}/people/events. Since 1.602.0-mut1822. Ignore a type you do not know.
              * @enum {string}
              */
             type: "business_identity.changed" | "customer.changed" | "matter.created" | "entitlements.changed" | "ledger_event.posted" | "ledger_event.held" | "ledger_event.reversed" | "employee.created" | "employee.updated" | "employee.ended";
@@ -109739,6 +109967,77 @@ export interface components {
                 profileId: string;
                 name: string;
             } | null;
+        };
+        SearchResults: {
+            groups: components["schemas"]["SearchGroup"][];
+        };
+        SearchGroup: {
+            /** @enum {string} */
+            kind: "customers" | "suppliers" | "quotes" | "documents" | "expenses" | "bills" | "cheques" | "projects";
+            items: components["schemas"]["SearchItem"][];
+            more: boolean;
+        };
+        SearchItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            profileId: string;
+            /** @description Whose record it is */
+            profileName: string;
+            /** @description The customer, supplier or project; a record’s other side. */
+            name: string | null;
+            /** @description An expense’s or a bill’s title, a quote’s first line, a project’s customer. */
+            detail: string | null;
+            /** @description As shown (PR-0007). */
+            number: string | null;
+            /** @description Minor units of `currency` (ADR-004). Never add two currencies. */
+            amountMinor: string | null;
+            currency: components["schemas"]["Currency"] & unknown;
+            /** @description The record’s day; a bill’s and a cheque’s due date. */
+            on: string | null;
+            docType: components["schemas"]["IssuedDocType"] & unknown;
+            /** @description A quote’s latest round. */
+            round: number | null;
+            /**
+             * @description A cheque’s.
+             * @enum {string|null}
+             */
+            direction: "RECEIVED" | "ISSUED" | null;
+            /** @description A quote not sent yet; only for who may issue. */
+            draft: boolean;
+            /** @description What a customer owes; what is left to pay a supplier. */
+            balances: {
+                currency: components["schemas"]["Currency"];
+                /** @description Minor units of `currency` (ADR-004). Never add two currencies. */
+                amountMinor: string;
+            }[];
+        };
+        SearchRequest: {
+            /** @description A name, a number, an amount or a phone, in any script. Under 2 letters or 2 digits answers nothing. */
+            q: string;
+            /**
+             * @description That group alone, up to 25 rows.
+             * @enum {string}
+             */
+            kind?: "customers" | "suppliers" | "quotes" | "documents" | "expenses" | "bills" | "cheques" | "projects";
+        };
+        ClientsSearchResults: {
+            clients: components["schemas"]["ClientSearchMatch"][];
+            documents: components["schemas"]["SearchItem"][];
+            more: {
+                clients: boolean;
+                documents: boolean;
+            };
+        };
+        ClientSearchMatch: {
+            /** Format: uuid */
+            profileId: string;
+            name: string;
+            ownerName: string | null;
+        };
+        ClientsSearchRequest: {
+            /** @description A name, a number, an amount or a phone, in any script. Under 2 letters or 2 digits answers nothing. */
+            q: string;
         };
         ClientDocumentSearch: {
             items: components["schemas"]["ClientDocumentMatch"][];

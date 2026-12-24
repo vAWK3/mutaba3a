@@ -3257,3 +3257,6 @@ When one record must follow another (a journal entry follows an income), write o
 
 ## A QA spec answered by the server's own app (MUT-1513)
 When a flow's outcome is arithmetic the server does (a budget against the books), do not write a stub that repeats the arithmetic. `qa/support/budgetServer.ts` starts the real Hono app in process over the memory store and answers the page's `/v1` calls, so the recorded flow checks the real rules. Use the hand-written stubs in `portalApi.ts` where the screen is what is under test.
+
+## A search the person types never goes in an address (MUT-2546, ADR-765)
+What people search for is names, phones and amounts. A new search is a POST with the words in the body, listed in `ACCOUNTANT_READ_POSTS` and the billing gate's `READ_POSTS` so a reader still reaches it, with `Cache-Control: no-store`. To compare text in SQL use `foldedContains` (`repositories/fold-sql.ts`), never a fold of the column: it gives the same matches as `foldText` at a fraction of the cost.

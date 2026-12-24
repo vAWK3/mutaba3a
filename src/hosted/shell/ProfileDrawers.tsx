@@ -33,6 +33,8 @@ export function useProfileDrawers() {
     openProfiles: () => go({ profiles: 1 }, false),
     /** MUT-1430: the ✦ Special corner's menu (`?special=1`). */
     openSpecial: () => go({ special: 1 }, false),
+    /** MUT-2546: the search (`?find=1`). */
+    openFind: () => go({ find: 1 }, false),
     openNew: () => go({ newProfile: true }, false),
     /** MUT-2324: one customer's chase card in one currency (`?chase=`). */
     openChase: (customerId: string, currency: string) => go({ chase: `${customerId}:${currency}` }, false),

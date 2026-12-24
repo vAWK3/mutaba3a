@@ -50,7 +50,7 @@ export const PEOPLE_PARTNER_ENDPOINTS: ReadonlySet<string> = new Set([...PEOPLE_
 /** The tenant a partner app's call names (partnerTenant reads it); documented so the contract carries it. Required on the app's door only. */
 const TenantHeader = z.object({ 'x-tenant-id': z.string().min(1).max(128).openapi({ description: 'The app’s own tenant id for the business, as connected (MUT-1881). A tenant that is unknown, not connected or disconnected is 404.' }) });
 /** MUT-1822: the app's door takes a key without requiring one, so a lost answer can be asked for again. */
-const TenantAddHeader = TenantHeader.extend({ 'idempotency-key': z.string().min(8).max(128).optional().openapi({ description: 'Optional, 8–128 characters of [A-Za-z0-9_-:.], unique per add. The same key with the same body answers as the first time (`Idempotent-Replayed: true`) and adds nothing; with another body 422 IDEMPOTENCY_KEY_REUSED; while the first is running 409 OPERATION_IN_PROGRESS. A key belongs to the app and the connected profile. Since 1.601.0-mut1822.' }) });
+const TenantAddHeader = TenantHeader.extend({ 'idempotency-key': z.string().min(8).max(128).optional().openapi({ description: 'Optional, 8–128 characters of [A-Za-z0-9_-:.], unique per add. The same key with the same body answers as the first time (`Idempotent-Replayed: true`) and adds nothing; with another body 422 IDEMPOTENCY_KEY_REUSED; while the first is running 409 OPERATION_IN_PROGRESS. A key belongs to the app and the connected profile. Since 1.602.0-mut1822.' }) });
 
 type Door = 'key' | 'partner';
 
@@ -100,7 +100,7 @@ export function peopleRoutes(options: { store: LedgerStore; service: PeopleServi
       request: { params: z.object(params), headers: door === 'key' ? IdempotencyHeader : TenantAddHeader, body: { required: true, content: { 'application/json': { schema: CreateDirectoryEmployeeRequestSchema } } } },
       responses: {
         201: { description: 'Added', content: { 'application/json': { schema: DirectoryEmployeeSchema } } },
-        409: errorResponse('CONFLICT reason ID_NUMBER_TAKEN, with details.employeeId and details.status (ACTIVE or ENDED) of the employee of this business who has it (since 1.601.0-mut1822); or OPERATION_IN_PROGRESS for an Idempotency-Key still running'),
+        409: errorResponse('CONFLICT reason ID_NUMBER_TAKEN, with details.employeeId and details.status (ACTIVE or ENDED) of the employee of this business who has it (since 1.602.0-mut1822); or OPERATION_IN_PROGRESS for an Idempotency-Key still running'),
         422: errorResponse('Validation failed (an ID number, a day, END_BEFORE_START, LINKED_USER_NOT_MEMBER)'),
         ...errors,
       },
@@ -135,7 +135,7 @@ export function peopleRoutes(options: { store: LedgerStore; service: PeopleServi
       responses: {
         200: { description: 'Updated', content: { 'application/json': { schema: DirectoryEmployeeSchema } } },
         404: errorResponse('Not found'),
-        409: errorResponse('CONFLICT reason ID_NUMBER_TAKEN, with details.employeeId and details.status (ACTIVE or ENDED) of the employee of this business who has it (since 1.601.0-mut1822)'),
+        409: errorResponse('CONFLICT reason ID_NUMBER_TAKEN, with details.employeeId and details.status (ACTIVE or ENDED) of the employee of this business who has it (since 1.602.0-mut1822)'),
         422: errorResponse('Validation failed'),
         ...errors,
       },

@@ -13317,6 +13317,23 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Consequences.** The owner learns of a change request from Quotes only, until MUT-2525 decides on a notice. The phone still revises with Similar. Proposed for it: look up and send the latest round, not negotiate.
 
+## ADR-765: One search over what a person's lists already show them; the words stay in the request's body (MUT-2546, epic MUT-2445; applies ADR-757, ADR-758), 2026-12-24
+
+**Status:** Accepted for the build. Built behind `portal_nav`, off by default. The number is re-checked at merge.
+
+**Context.** Income, Quotes, Cheques, Expenses, Customers and Suppliers each search themselves. A person who remembers a name or an amount had to know the page first, and nothing looked across businesses.
+
+**Decision.**
+1. **The server decides what may be found**, per profile and per kind, from the person's memberships on every request (`server/src/search/access.ts`). The guarded store has the last word: a submitter's search reads only their own expenses, an accountant's only expenses with a receipt and never a draft. A kind the person has no access to is left out, not refused.
+2. **Three routes, one shape.** `/v1/search` (one profile), `/v1/me/search` (every business of the person, never named in the request; a locked one is left out) and `/v1/clients/search` (an accountant's clients with access now, and their documents).
+3. **POST, because an address is kept.** Proxies, browser history and error reports keep addresses. The words are in no log line (a test reads the log), no event and no address. The routes are listed as reads for a read-only accountant and a lapsed plan.
+4. **One definition of a match, two stores.** `search/global-search.ts` says what a term can mean; memory folds text, Postgres matches a pattern built from the folded term (`fold-sql.ts`), and a fuzz test compares the two. Folding every row in SQL took seconds on a large book.
+5. **No index, no `pg_trgm`.** Each kind reads its profile through the organization indexes that exist. Measured on a made-up book on a busy laptop: a whole search over one profile of 50,000 rows of each kind took 243 ms at the median and 417 ms at the 95th percentile; over six profiles with 125,000 of each, 560 ms and 1,370 ms. Past about 200,000 rows in one profile, `pg_trgm` is the next step and needs a decision, since it is an extension.
+6. **Bounded:** 80 characters, 5 rows a group (25 of one kind), 100 businesses, 120 searches a minute per person.
+7. **In the portal** an answer belongs to its own text, so a slow one never replaces a later one. A result takes the search's place in history. Records with a drawer open over the page; the others are pages, and Escape there goes back.
+
+**Consequences.** The lists' own `?q=` and `GET /v1/clients/documents?q=` still carry words in an address, as before. A search runs up to nine reads at once on the connection pool.
+
 ## ADR-759: The phone has two bars that stay on every main page: business and You (MUT-2509, MUT-2510; overrides parts of ADR-487, ADR-532, ADR-601, ADR-726 and ADR-750), 2026-12-24
 
 **Status:** Accepted (Basel, 2026-12-24, epic MUT-2509). The labels wait for Basel. Not built. Number re-checked at merge.

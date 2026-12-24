@@ -183,7 +183,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.601.0-mut1822
+  version: 1.602.0-mut1822
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -42006,7 +42006,7 @@ components:
             - employee.created
             - employee.updated
             - employee.ended
-          description: "MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. MUT-1783: `entitlements.changed` (re-read GET /partner/v1/{provider}/entitlements; `version` is that answer’s). MUT-1290: `ledger_event.*` is an event this app posted to the books; `entityId` is the `id` its answer gave. MUT-1822: `employee.*` (re-read GET /partner/v1/{provider}/people/employees/{entityId}) goes to apps that may read the people directory; `version` is the change’s `seq` in GET /partner/v1/{provider}/people/events. Since 1.601.0-mut1822. Ignore a type you do not know."
+          description: "MUT-1899: `customer.changed` (re-read GET /v1/customers/{entityId}) and `matter.created` (GET /v1/projects/{entityId}) go to Malafat only, for a profile whose money MTB3A owns. MUT-1783: `entitlements.changed` (re-read GET /partner/v1/{provider}/entitlements; `version` is that answer’s). MUT-1290: `ledger_event.*` is an event this app posted to the books; `entityId` is the `id` its answer gave. MUT-1822: `employee.*` (re-read GET /partner/v1/{provider}/people/employees/{entityId}) goes to apps that may read the people directory; `version` is the change’s `seq` in GET /partner/v1/{provider}/people/events. Since 1.602.0-mut1822. Ignore a type you do not know."
         profileId:
           type: string
           format: uuid
@@ -52662,6 +52662,198 @@ components:
         - count
         - period
         - client
+    SearchResults:
+      type: object
+      properties:
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/SearchGroup"
+      required:
+        - groups
+    SearchGroup:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - customers
+            - suppliers
+            - quotes
+            - documents
+            - expenses
+            - bills
+            - cheques
+            - projects
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SearchItem"
+        more:
+          type: boolean
+      required:
+        - kind
+        - items
+        - more
+    SearchItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        profileId:
+          type: string
+          format: uuid
+        profileName:
+          type: string
+          description: Whose record it is
+        name:
+          type: string
+          nullable: true
+          description: The customer, supplier or project; a record’s other side.
+        detail:
+          type: string
+          nullable: true
+          description: An expense’s or a bill’s title, a quote’s first line, a project’s customer.
+        number:
+          type: string
+          nullable: true
+          description: As shown (PR-0007).
+        amountMinor:
+          type: string
+          nullable: true
+          description: Minor units of `currency` (ADR-004). Never add two currencies.
+        currency:
+          allOf:
+            - $ref: "#/components/schemas/Currency"
+            - nullable: true
+        on:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: The record’s day; a bill’s and a cheque’s due date.
+        docType:
+          allOf:
+            - $ref: "#/components/schemas/IssuedDocType"
+            - nullable: true
+        round:
+          type: integer
+          nullable: true
+          minimum: 0
+          exclusiveMinimum: true
+          description: A quote’s latest round.
+        direction:
+          type: string
+          nullable: true
+          enum:
+            - RECEIVED
+            - ISSUED
+            - null
+          description: A cheque’s.
+        draft:
+          type: boolean
+          description: A quote not sent yet; only for who may issue.
+        balances:
+          type: array
+          items:
+            type: object
+            properties:
+              currency:
+                $ref: "#/components/schemas/Currency"
+              amountMinor:
+                type: string
+                description: Minor units of `currency` (ADR-004). Never add two currencies.
+            required:
+              - currency
+              - amountMinor
+          description: What a customer owes; what is left to pay a supplier.
+      required:
+        - id
+        - profileId
+        - profileName
+        - name
+        - detail
+        - number
+        - amountMinor
+        - currency
+        - on
+        - docType
+        - round
+        - direction
+        - draft
+        - balances
+    SearchRequest:
+      type: object
+      properties:
+        q:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: A name, a number, an amount or a phone, in any script. Under 2 letters or 2 digits answers nothing.
+        kind:
+          type: string
+          enum:
+            - customers
+            - suppliers
+            - quotes
+            - documents
+            - expenses
+            - bills
+            - cheques
+            - projects
+          description: That group alone, up to 25 rows.
+      required:
+        - q
+    ClientsSearchResults:
+      type: object
+      properties:
+        clients:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClientSearchMatch"
+        documents:
+          type: array
+          items:
+            $ref: "#/components/schemas/SearchItem"
+        more:
+          type: object
+          properties:
+            clients:
+              type: boolean
+            documents:
+              type: boolean
+          required:
+            - clients
+            - documents
+      required:
+        - clients
+        - documents
+        - more
+    ClientSearchMatch:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        ownerName:
+          type: string
+          nullable: true
+      required:
+        - profileId
+        - name
+        - ownerName
+    ClientsSearchRequest:
+      type: object
+      properties:
+        q:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: A name, a number, an amount or a phone, in any script. Under 2 letters or 2 digits answers nothing.
+      required:
+        - q
     ClientDocumentSearch:
       type: object
       properties:
@@ -109077,7 +109269,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: CONFLICT reason ID_NUMBER_TAKEN, with details.employeeId and details.status (ACTIVE or ENDED) of the employee of this business who has it (since 1.601.0-mut1822); or OPERATION_IN_PROGRESS for an Idempotency-Key still running
+          description: CONFLICT reason ID_NUMBER_TAKEN, with details.employeeId and details.status (ACTIVE or ENDED) of the employee of this business who has it (since 1.602.0-mut1822); or OPERATION_IN_PROGRESS for an Idempotency-Key still running
           content:
             application/json:
               schema:
@@ -109173,7 +109365,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: CONFLICT reason ID_NUMBER_TAKEN, with details.employeeId and details.status (ACTIVE or ENDED) of the employee of this business who has it (since 1.601.0-mut1822)
+          description: CONFLICT reason ID_NUMBER_TAKEN, with details.employeeId and details.status (ACTIVE or ENDED) of the employee of this business who has it (since 1.602.0-mut1822)
           content:
             application/json:
               schema:
@@ -109317,9 +109509,9 @@ paths:
             type: string
             minLength: 8
             maxLength: 128
-            description: "Optional, 8–128 characters of [A-Za-z0-9_-:.], unique per add. The same key with the same body answers as the first time (`Idempotent-Replayed: true`) and adds nothing; with another body 422 IDEMPOTENCY_KEY_REUSED; while the first is running 409 OPERATION_IN_PROGRESS. A key belongs to the app and the connected profile. Since 1.601.0-mut1822."
+            description: "Optional, 8–128 characters of [A-Za-z0-9_-:.], unique per add. The same key with the same body answers as the first time (`Idempotent-Replayed: true`) and adds nothing; with another body 422 IDEMPOTENCY_KEY_REUSED; while the first is running 409 OPERATION_IN_PROGRESS. A key belongs to the app and the connected profile. Since 1.602.0-mut1822."
           required: false
-          description: "Optional, 8–128 characters of [A-Za-z0-9_-:.], unique per add. The same key with the same body answers as the first time (`Idempotent-Replayed: true`) and adds nothing; with another body 422 IDEMPOTENCY_KEY_REUSED; while the first is running 409 OPERATION_IN_PROGRESS. A key belongs to the app and the connected profile. Since 1.601.0-mut1822."
+          description: "Optional, 8–128 characters of [A-Za-z0-9_-:.], unique per add. The same key with the same body answers as the first time (`Idempotent-Replayed: true`) and adds nothing; with another body 422 IDEMPOTENCY_KEY_REUSED; while the first is running 409 OPERATION_IN_PROGRESS. A key belongs to the app and the connected profile. Since 1.602.0-mut1822."
           name: idempotency-key
           in: header
       requestBody:
@@ -109348,7 +109540,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: CONFLICT reason ID_NUMBER_TAKEN, with details.employeeId and details.status (ACTIVE or ENDED) of the employee of this business who has it (since 1.601.0-mut1822); or OPERATION_IN_PROGRESS for an Idempotency-Key still running
+          description: CONFLICT reason ID_NUMBER_TAKEN, with details.employeeId and details.status (ACTIVE or ENDED) of the employee of this business who has it (since 1.602.0-mut1822); or OPERATION_IN_PROGRESS for an Idempotency-Key still running
           content:
             application/json:
               schema:
@@ -109474,7 +109666,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: CONFLICT reason ID_NUMBER_TAKEN, with details.employeeId and details.status (ACTIVE or ENDED) of the employee of this business who has it (since 1.601.0-mut1822)
+          description: CONFLICT reason ID_NUMBER_TAKEN, with details.employeeId and details.status (ACTIVE or ENDED) of the employee of this business who has it (since 1.602.0-mut1822)
           content:
             application/json:
               schema:
@@ -109900,6 +110092,138 @@ paths:
                 $ref: "#/components/schemas/Waiting"
         "404":
           description: Accountant access is off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/search:
+    post:
+      tags:
+        - Search
+      summary: Search everything on this profile (MUT-2546)
+      description: "Customers, suppliers, quotes, issued documents, expenses, bills, cheques and projects, by name, number, amount or phone; at most 5 of each, and only the groups with a match. Only what the person's role would list: a submitter their own expenses; an accountant never a quote not sent yet, nor an expense without a receipt. Changes nothing; a read-only profile answers. `Cache-Control: no-store`. Since 1.601.0-mut2546."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SearchRequest"
+      responses:
+        "200":
+          description: The matches
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchResults"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: more than 120 searches a minute, the three routes together"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/me/search:
+    post:
+      tags:
+        - Search
+      summary: Search every business of yours (MUT-2546)
+      description: POST /v1/search over every business you are a member of, each by your role there; the list is your memberships', never the request's. Personal and locked profiles, and client books, are left out. Each match names its `profileName`. Since 1.601.0-mut2546.
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SearchRequest"
+      responses:
+        "200":
+          description: The matches
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchResults"
+        "401":
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: more than 120 searches a minute, the three routes together"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/search:
+    post:
+      tags:
+        - Search
+      summary: Search your clients and their issued documents (MUT-2546)
+      description: "For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), by name, and their issued documents as GET /v1/clients/documents finds them. Empty for a person with no client books. 404 while accountant access is off. Since 1.601.0-mut2546."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientsSearchRequest"
+      responses:
+        "200":
+          description: The matches
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientsSearchResults"
+        "401":
+          description: UNAUTHENTICATED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Accountant access is off on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "RATE_LIMITED: more than 120 searches a minute, the three routes together"
           content:
             application/json:
               schema:
