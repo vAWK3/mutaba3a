@@ -1241,6 +1241,12 @@ variable "product_news_mail" {
   default     = false
 }
 
+variable "product_news_hebrew" {
+  description = "MUT-2533: sets PRODUCT_NEWS_HEBREW=true: Hebrew readers get promotional mail (product news, the weekly guide) in Hebrew. A guide with no Hebrew text is passed over for them; a product news issue with none goes in English. false (default) = English. Sends nothing by itself. Basel, 2026-12-24: on."
+  type        = bool
+  default     = false
+}
+
 variable "mail_link_tracking" {
   description = "MUT-2052 (epic MUT-2048, ADR-745): sets MAIL_LINK_TRACKING=true and creates the daily mail conversions job (06:00 Jerusalem): product news and the weekly guide carry tagged /go links, and their sends, clicks and conversions are recorded for 13 months. Needs the MUT-2052 migration applied and the privacy policy's line on promotional mail links live. false (default) = plain links and nothing recorded. Only Basel turns it on, after approving that line."
   type        = bool

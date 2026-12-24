@@ -68,6 +68,7 @@ live_label          = false
 # moments_engine    = false         # MUT-1224: the arbiter decides what the portal and phone show (after the clients ship)
 # moments_learning  = false         # MUT-1230: nightly learned rhythm and budget multiplier (needs moments_engine and the migration)
 # product_news_mail = false         # MUT-1233: the monthly product-news email (needs the migration and the privacy policy live)
+# product_news_hebrew = false       # MUT-2533: Hebrew readers get product news and the weekly guide in Hebrew (Basel, 2026-12-24: on)
 # mail_link_tracking = false        # MUT-2052: tagged links and what campaign mail did (needs the migration and the approved privacy line live)
 # weekly_guide_mail = false         # MUT-2053: the Sunday guide mail (needs MUT-2055, the migrations and the privacy policy naming it)
 # accountant_provisioning = false   # stage 5: the portal desk and claim page live, TD-361 settled; adds the daily sweep job
