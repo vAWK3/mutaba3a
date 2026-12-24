@@ -80,7 +80,7 @@ describe('a goal', () => {
     expect(goal).toMatchObject({
       name: 'Istanbul', kind: 'TRIP', main: true, position: 0, state: 'ACTIVE', currency: 'ILS', amount: '7000.00', opening: '3400.00', saved: '3400.00', remaining: '3600.00', percent: 49, targetDate: '2027-08-15', monthly: null,
       plan: { monthly: '450.00', monthsLeft: 8, finishMonth: '2027-08', expected: '3400.00', behind: '0.00' },
-      thisMonth: { setAside: '0.00', done: false, suggested: '450.00', limited: false, basis: 'goal' }, bought: null, version: 1,
+      thisMonth: { setAside: '0.00', done: false, skipped: false, suggested: '450.00', limited: false, basis: 'goal' }, bought: null, stillSetAsideOn: null, version: 1,
     });
     // Nothing is logged yet: the goal's own amount, and why.
     expect(month).toMatchObject({ month: '2026-12', currency: 'ILS', basis: null, reason: 'NO_HISTORY', left: null, setAside: '0.00' });
@@ -232,6 +232,65 @@ describe('money set aside', () => {
   });
 });
 
+describe('a skipped month (MUT-2458)', () => {
+  it('asks for nothing, is undone, and gives its place to the month’s money', async () => {
+    const w = await world();
+    const { id } = await w.goal();
+    const { goal, entry } = await w.ok('POST', `/v1/savings-goals/${id}/entries`, { kind: 'SKIP' });
+    expect(entry).toMatchObject({ kind: 'SKIP', amount: '0.00', occurredOn: '2026-12-10', original: null });
+    expect(goal).toMatchObject({ saved: '3400.00', version: 1, thisMonth: { setAside: '0.00', done: false, skipped: true, suggested: '0.00', limited: false } });
+    const again = await w.send('POST', `/v1/savings-goals/${id}/entries`, { kind: 'SKIP' });
+    expect((await read(again)).error.details).toEqual({ reason: 'MONTH_DONE', entryId: entry.id });
+    expect((await w.ok('DELETE', `/v1/savings-goals/${id}/entries/${entry.id}`)).goal.thisMonth).toMatchObject({ skipped: false, suggested: '450.00' });
+    await w.ok('POST', `/v1/savings-goals/${id}/entries`, { kind: 'SKIP' });
+    expect((await w.setAside(id)).goal).toMatchObject({ saved: '3850.00', thisMonth: { done: true, skipped: false } });
+    expect((await w.ok('GET', `/v1/savings-goals/${id}`)).entries.map((e: Loose) => e.kind)).toEqual(['MONTH']);
+    expect(await refusal(await w.send('POST', `/v1/savings-goals/${id}/entries`, { kind: 'SKIP' }))).toBe('409 MONTH_DONE');
+  });
+  it('leaves what remains to the next goal', async () => {
+    const w = await world();
+    await w.history('9400.00');
+    const [main] = [await w.goal(), await w.goal({ name: 'Car', kind: 'CAR' })];
+    await w.ok('POST', `/v1/savings-goals/${main.id}/entries`, { kind: 'SKIP' });
+    const { goals, month } = await w.list();
+    expect(goals.map((g: Loose) => g.thisMonth.suggested)).toEqual(['0.00', '450.00']);
+    expect(month).toMatchObject({ setAside: '0.00', left: '600.00' });
+  });
+  it('"Leave it as it is": a skip in the month that closed ends behind, until another month closes with nothing', async () => {
+    const w = await world();
+    const { id } = await w.goal();
+    const behind = async () => (await w.list()).goals[0].plan.behind;
+    w.h.setNow(new Date('2027-01-10T09:00:00Z'));
+    expect(await behind()).toBe('450.00');
+    expect((await w.ok('POST', `/v1/savings-goals/${id}/entries`, { kind: 'SKIP', occurredOn: '2026-12-31' })).goal).toMatchObject({ plan: { expected: '3400.00', behind: '0.00' }, thisMonth: { skipped: false, suggested: '520.00' } });
+    w.h.setNow(new Date('2027-02-10T09:00:00Z'));
+    expect(await behind()).toBe('450.00');
+  });
+  it.each([
+    [{ kind: 'SKIP', amount: '1.00' }, '422 AMOUNT_INVALID'],
+    [{ kind: 'SKIP', currency: 'USD' }, '422 AMOUNT_INVALID'],
+    [{ kind: 'SKIP', occurredOn: '2026-12-12' }, '422 DATE_FUTURE'],
+    [{ kind: 'MONTH' }, '422 AMOUNT_INVALID'],
+  ])('refuses %j', async (body, want) => {
+    const w = await world();
+    const { id } = await w.goal();
+    expect(await refusal(await w.send('POST', `/v1/savings-goals/${id}/entries`, body))).toBe(want);
+  });
+});
+
+describe('"Is it still set aside?" (MUT-2458)', () => {
+  it('keeps the last answer, never an earlier one, and leaves the plan alone', async () => {
+    const w = await world();
+    const { id } = await w.goal();
+    w.h.setNow(new Date('2027-01-10T09:00:00Z'));
+    const answer = async (stillSetAsideOn: string, version: number) => (await w.ok('PATCH', `/v1/savings-goals/${id}`, { stillSetAsideOn }, version)).goal;
+    expect(await answer('2027-01-10', 1)).toMatchObject({ stillSetAsideOn: '2027-01-10', version: 2, plan: { behind: '450.00' } });
+    expect(await answer('2027-01-02', 2)).toMatchObject({ stillSetAsideOn: '2027-01-10' });
+    expect(await refusal(await w.send('PATCH', `/v1/savings-goals/${id}`, { stillSetAsideOn: '2027-01-12' }, 3))).toBe('422 DATE_FUTURE');
+    expect(await refusal(await w.send('PATCH', `/v1/savings-goals/${id}`, { stillSetAsideOn: '2026-02-30' }, 3))).toBe('422 DATE_INVALID');
+  });
+});
+
 describe('what remains of the month', () => {
   it('usual income less usual spending; setting money aside lowers it', async () => {
     const w = await world();
@@ -260,7 +319,7 @@ describe('what remains of the month', () => {
     await w.goal({ name: 'Car' });
     const { goals, month } = await w.list();
     expect(month).toMatchObject({ basis: null, reason: 'THIN_HISTORY', left: null });
-    expect(goals.map((g: Loose) => g.thisMonth)).toEqual([1, 2].map(() => ({ setAside: '0.00', done: false, suggested: '450.00', limited: false, basis: 'goal' })));
+    expect(goals.map((g: Loose) => g.thisMonth)).toEqual([1, 2].map(() => ({ setAside: '0.00', done: false, skipped: false, suggested: '450.00', limited: false, basis: 'goal' })));
   });
   it('an approved budget decides instead, with the money planned from the person’s business as income', async () => {
     const w = await world({ budget: true });

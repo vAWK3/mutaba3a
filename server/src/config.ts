@@ -722,8 +722,8 @@ const envSchema = z.object({
   PERSONAL_YOU: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * MUT-2456 (epic MUT-2446, ADR-750): a person's goals and the money they set aside, on their own You only. Off (the
-   * default): `savings_goals` is absent from /v1/me and the routes answer 404. Needs migration mut2456. Goals carry a
-   * person's plans and dates, so it waits for the legal check and the privacy policy (MUT-2460).
+   * default): `savings_goals` is absent from /v1/me and the routes answer 404. Needs migrations mut2456 and mut2458.
+   * On only with the phone build that has MUT-2457 and MUT-2458.
    */
   SAVINGS_GOALS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**

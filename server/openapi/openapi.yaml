@@ -183,7 +183,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.606.0-mut2528
+  version: 1.607.0-mut2458
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -28014,11 +28014,11 @@ components:
             expected:
               type: string
               pattern: ^-?\d+(\.\d+)?$
-              description: "Expected by now: what the plan had set aside by the end of the last full month."
+              description: "Expected by now: what the plan had set aside by the end of the last full month. A skipped month adds nothing."
             behind:
               type: string
               pattern: ^-?\d+(\.\d+)?$
-              description: Below `expected` after a month that closed with nothing set aside; else 0.
+              description: 'Below `expected` after a month that closed with nothing set aside; else 0. A month that was confirmed or skipped is not one. It is about the month before `month.month`: a SKIP dated in that month is "Leave it as it is".'
           required:
             - monthly
             - monthsLeft
@@ -28036,6 +28036,9 @@ components:
             done:
               type: boolean
               description: The month’s amount was confirmed (a MONTH entry).
+            skipped:
+              type: boolean
+              description: "MUT-2458: the person skipped the month (a SKIP entry); `suggested` is then 0. Never true together with `done`."
             suggested:
               type: string
               nullable: true
@@ -28054,6 +28057,7 @@ components:
           required:
             - setAside
             - done
+            - skipped
             - suggested
             - limited
             - basis
@@ -28080,6 +28084,11 @@ components:
             - currency
             - rate
           description: The purchase. It stays in the expense totals; `covered` was set aside before, so it is not taken from what remains a second time.
+        stillSetAsideOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "MUT-2458: the last day the person said the saved money is still set aside; null before the first answer."
         createdAt:
           type: string
           format: date-time
@@ -28103,6 +28112,7 @@ components:
         - plan
         - thisMonth
         - bought
+        - stillSetAsideOn
         - createdAt
         - version
     SavingsGoalRate:
@@ -28272,10 +28282,11 @@ components:
             - MONTH
             - ADD
             - TAKE_OUT
+            - SKIP
         amount:
           type: string
           pattern: ^-?\d+(\.\d+)?$
-          description: In the goal’s currency; negative on a TAKE_OUT.
+          description: In the goal’s currency; negative on a TAKE_OUT, 0 on a SKIP.
         occurredOn:
           type: string
           pattern: ^\d{4}-\d{2}-\d{2}$
@@ -28351,6 +28362,10 @@ components:
           type: integer
           minimum: 0
           description: 0 makes it the main goal.
+        stillSetAsideOn:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: 'MUT-2458: the day the person answered that the money is still set aside. Not after today. An earlier day than the one kept changes nothing. With "Another amount", also send the difference as an ADD or a TAKE_OUT entry.'
       additionalProperties: false
       description: Giving a `targetDate` clears `monthly`, and the reverse. A new plan starts the expected line again from what is saved.
     SavingsGoalRemoved:
@@ -28379,11 +28394,12 @@ components:
             - MONTH
             - ADD
             - TAKE_OUT
-          description: "MONTH: the month’s amount, once a month (409 MONTH_DONE). ADD: money besides it. TAKE_OUT: money taken back."
+            - SKIP
+          description: "MONTH: the month’s amount, once a month (409 MONTH_DONE). ADD: money besides it. TAKE_OUT: money taken back. SKIP (MUT-2458): the month of `occurredOn` is passed on; 409 MONTH_DONE when it already has its MONTH or its SKIP. A MONTH takes the place of a SKIP."
         amount:
           type: string
           pattern: ^-?\d+(\.\d+)?$
-          description: Above 0, whatever the kind.
+          description: Above 0. Required, except on a SKIP, which takes no `amount` and no `currency`.
         currency:
           allOf:
             - $ref: "#/components/schemas/Currency"
@@ -28394,7 +28410,6 @@ components:
           description: Default today.
       required:
         - kind
-        - amount
       additionalProperties: false
     BuySavingsGoalRequest:
       type: object
@@ -82656,8 +82671,8 @@ paths:
     post:
       tags:
         - Savings goals
-      summary: Set money aside, or take it back (MUT-2456)
-      description: "Never an expense and never income. An entry is not edited: undo it with DELETE. 409: MONTH_DONE (`details.entryId`), GOAL_CLOSED. 422: SAVED_BELOW_ZERO when more would be out than in. In another currency: 503 FX_RATES_UNAVAILABLE when no reference rate can be read."
+      summary: Set money aside, take it back, or skip the month (MUT-2456, MUT-2458)
+      description: "Never an expense and never income. An entry is not edited: undo it with DELETE. 409: MONTH_DONE (`details.entryId`: the MONTH or SKIP there), GOAL_CLOSED. 422: SAVED_BELOW_ZERO when more would be out than in. In another currency: 503 FX_RATES_UNAVAILABLE when no reference rate can be read."
       security:
         - session: []
         - deviceSession: []

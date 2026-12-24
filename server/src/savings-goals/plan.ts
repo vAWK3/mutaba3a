@@ -12,9 +12,18 @@ import { currencyExponent, type Currency } from '../money.js';
 /** A suggested amount is rounded to this many whole units of its currency. */
 const STEP_UNITS = 10;
 
-export const GOAL_ENTRY_KINDS = ['MONTH', 'ADD', 'TAKE_OUT'] as const;
-/** MONTH: the month's amount, confirmed. ADD: money added besides. TAKE_OUT: money taken back (a negative amount). */
+export const GOAL_ENTRY_KINDS = ['MONTH', 'ADD', 'TAKE_OUT', 'SKIP'] as const;
+/**
+ * MONTH: the month's amount, confirmed. ADD: money added besides. TAKE_OUT: money taken back (a negative amount).
+ * SKIP (MUT-2458): the person passed on the month; it carries no money (0). A month holds a MONTH or a SKIP, not both.
+ */
 export type GoalEntryKind = (typeof GOAL_ENTRY_KINDS)[number];
+
+/** A month holds one of these at most. */
+export const MONTH_ANSWERS = ['MONTH', 'SKIP'] as const satisfies readonly GoalEntryKind[];
+export const answersMonth = (kind: GoalEntryKind): boolean => (MONTH_ANSWERS as readonly GoalEntryKind[]).includes(kind);
+/** Setting the month's money aside takes a skip's place; nothing takes the place of a confirmed month. */
+export const takesPlaceOf = (kind: GoalEntryKind, there: GoalEntryKind): boolean => kind === 'MONTH' && there === 'SKIP';
 
 export interface GoalInput {
   currency: Currency;
@@ -45,14 +54,16 @@ export interface GoalPlan {
   monthsLeft: number | null;
   monthlyMinor: bigint | null;
   finishMonth: IsoMonth | null;
-  /** What the plan had set aside by the end of the last full month; null without a plan. */
+  /** What the plan had set aside by the end of the last full month, skipped months left out; null without a plan. */
   expectedMinor: bigint | null;
-  /** Below that line after a month that closed with nothing set aside; else 0. */
+  /** Below that line after a month that closed with nothing set aside and was not skipped; else 0. */
   behindMinor: bigint;
   /** Net set aside in the current month. */
   setAsideMinor: bigint;
   /** The month's amount was confirmed. */
   monthDone: boolean;
+  /** The person skipped the current month: it asks for nothing. */
+  monthSkipped: boolean;
   /** What the current month's amount still asks for, before looking at what the person has left. */
   dueNowMinor: bigint;
 }
@@ -91,7 +102,8 @@ export function planGoal(goal: GoalInput, entries: readonly PlanEntry[], current
   const thisMonth = entries.filter((e) => e.month >= currentMonth);
   const setAsideMinor = sum(thisMonth);
   const monthDone = thisMonth.some((e) => e.kind === 'MONTH');
-  const facts = { savedMinor, remainingMinor, reached, percent: percentOf(savedMinor, targetMinor), setAsideMinor, monthDone };
+  const monthSkipped = thisMonth.some((e) => e.kind === 'SKIP');
+  const facts = { savedMinor, remainingMinor, reached, percent: percentOf(savedMinor, targetMinor), setAsideMinor, monthDone, monthSkipped };
 
   // From what was saved when the month began, so the amount doesn't move as the month's money is set aside.
   const toGo = max(targetMinor - (savedMinor - setAsideMinor), 0n);
@@ -100,7 +112,10 @@ export function planGoal(goal: GoalInput, entries: readonly PlanEntry[], current
 
   const expectedMinor = expectedBy(goal, entries, currentMonth);
   const closed = addMonths(currentMonth, -1);
-  const missed = closed >= goal.planFrom && sum(entries.filter((e) => e.month === closed)) <= 0n;
+  const inClosed = entries.filter((e) => e.month === closed);
+  // Confirmed or skipped, the person answered for that month, even if they took money out in it.
+  const answered = inClosed.some((e) => answersMonth(e.kind));
+  const missed = closed >= goal.planFrom && !answered && sum(inClosed) <= 0n;
   return {
     ...facts,
     monthsLeft: plan.months,
@@ -108,16 +123,17 @@ export function planGoal(goal: GoalInput, entries: readonly PlanEntry[], current
     finishMonth: goal.targetDate ? monthOf(goal.targetDate) : addMonths(currentMonth, plan.months),
     expectedMinor,
     behindMinor: missed ? max(expectedMinor - savedMinor, 0n) : 0n,
-    dueNowMinor: monthDone ? 0n : min(max(plan.monthlyMinor - setAsideMinor, 0n), remainingMinor),
+    dueNowMinor: monthDone || monthSkipped ? 0n : min(max(plan.monthlyMinor - setAsideMinor, 0n), remainingMinor),
   };
 }
 
-/** What was saved when the plan was made, and its amount for each month that has closed since. */
+/** What was saved when the plan was made, and its amount for each month that has closed since and was not skipped. */
 function expectedBy(goal: GoalInput, entries: readonly PlanEntry[], currentMonth: IsoMonth): bigint {
   const startMinor = goal.openingMinor + sum(entries.filter((e) => e.month < goal.planFrom));
   const toGo = goal.targetMinor - startMinor;
   const plan = toGo > 0n ? schedule(goal, toGo, goal.planFrom) : null;
-  const closed = Math.max(0, monthsBetween(goal.planFrom, currentMonth));
+  const skipped = entries.filter((e) => e.kind === 'SKIP' && e.month >= goal.planFrom && e.month < currentMonth).length;
+  const closed = Math.max(0, monthsBetween(goal.planFrom, currentMonth) - skipped);
   return plan ? min(startMinor + plan.monthlyMinor * BigInt(closed), goal.targetMinor) : startMinor;
 }
 

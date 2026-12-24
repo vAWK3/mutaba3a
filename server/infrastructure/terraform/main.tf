@@ -1522,7 +1522,7 @@ resource "google_cloud_run_v2_service" "api" {
             value = env.value
           }
         }
-        # MUT-2456 (epic MUT-2446, ADR-750): a person's goals; on only after MUT-2460 and with the phone build that has them.
+        # MUT-2456 (epic MUT-2446, ADR-750): a person's goals; on only with the phone build that has MUT-2457 and MUT-2458.
         dynamic "env" {
           for_each = var.savings_goals ? { SAVINGS_GOALS = "true" } : {}
           content {

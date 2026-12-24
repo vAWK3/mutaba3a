@@ -178,7 +178,7 @@ const BUDGET_LINE_CHANGE = cols<BudgetLineChangeRecord>()({ id: true, lineId: tr
 // MUT-2456 (ADR-750): the rows as stored; `toSavingsGoal` and `toSavingsGoalEntry` make the records of them.
 const SAVINGS_GOAL: Record<keyof SavingsGoal, true> = {
   id: true, organizationId: true, name: true, kind: true, currency: true, targetMinor: true, openingMinor: true, targetDate: true, monthlyMinor: true, planFrom: true, status: true, position: true,
-  boughtExpenseId: true, boughtRate: true, boughtRateDate: true, closedAt: true, version: true, createdAt: true, updatedAt: true,
+  boughtExpenseId: true, boughtRate: true, boughtRateDate: true, closedAt: true, stillSetAsideOn: true, version: true, createdAt: true, updatedAt: true,
 };
 const SAVINGS_GOAL_ENTRY: Record<keyof SavingsGoalEntry, true> = {
   id: true, goalId: true, organizationId: true, kind: true, amountMinor: true, occurredOn: true, originalCurrency: true, originalMinor: true, rate: true, rateDate: true, createdAt: true,

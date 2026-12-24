@@ -88,8 +88,33 @@ describe('expected by now, and behind', () => {
     expect(p.expectedMinor).toBe(major(expected));
     expect(p.behindMinor).toBe(major(behind));
   });
+  it('a month confirmed and then taken back out is not a missed one: the person answered it', () => {
+    expect(planGoal(goal(), [put('2026-12', 450), put('2026-12', -450, 'TAKE_OUT')], '2027-01')).toMatchObject({ savedMinor: major(3400), expectedMinor: major(3850), behindMinor: 0n });
+  });
   it('a new plan starts the line again from what is saved', () => {
     expect(planGoal(goal({ planFrom: '2027-02', targetDate: '2027-10-01' }), [put('2026-12', 450)], '2027-02')).toMatchObject({ expectedMinor: major(3850), behindMinor: 0n });
+  });
+});
+
+describe('a skipped month (MUT-2458)', () => {
+  const skip = (month: string) => put(month, 0, 'SKIP');
+  it('asks for nothing this month, and changes nothing that is saved', () => {
+    const [before, after] = [planGoal(goal(), [], '2026-12'), planGoal(goal(), [skip('2026-12')], '2026-12')];
+    expect(after).toEqual({ ...before, monthSkipped: true, dueNowMinor: 0n });
+    expect(planGoal(goal(), [skip('2026-12')], '2027-01').monthSkipped).toBe(false);
+  });
+  it.each([
+    ['skipped: not behind, and the line waits', [skip('2026-12')], '2027-01', 3400, 0],
+    ['money besides a skip leaves the month skipped', [skip('2026-12'), put('2026-12', 100, 'ADD')], '2027-01', 3400, 0],
+    ['money taken out in a skipped month', [skip('2026-12'), put('2026-12', -100, 'TAKE_OUT')], '2027-01', 3400, 0],
+    ['two missed, then "Leave it as it is" on the month that closed', [skip('2027-01')], '2027-02', 3850, 0],
+    ['still quiet once the next month is done', [skip('2027-01'), put('2027-02', 100)], '2027-03', 4300, 0],
+    ['behind again only when another month closes with nothing', [skip('2027-01')], '2027-03', 4300, 900],
+    ['a skip from before the plan counts for nothing', [skip('2026-11')], '2027-01', 3850, 450],
+  ] as const)('%s', (_label, entries, month, expected, behind) => {
+    const p = planGoal(goal(), entries, month);
+    expect(p.expectedMinor).toBe(major(expected));
+    expect(p.behindMinor).toBe(major(behind));
   });
 });
 

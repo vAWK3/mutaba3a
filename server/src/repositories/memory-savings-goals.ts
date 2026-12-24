@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { monthOf } from '../dates.js';
 import { applyPatch, inOrder, renumbered, type OrderedWrite } from '../savings-goals/order.js';
+import { answersMonth, takesPlaceOf } from '../savings-goals/plan.js';
 import type { SavingsGoalEntryRecord, SavingsGoalRecord, SavingsGoalRepository } from './ports.js';
 
 /** MUT-2456: the store's own maps, so the signed-out portal keeps goals on the device (the local snapshot holds them). */
@@ -40,7 +41,7 @@ export function memorySavingsGoals(maps: SavingsGoalMaps, liveExpense: (organiza
       [...entries.values()].filter((e) => e.organizationId === organizationId).sort((a, b) => (a.occurredOn !== b.occurredOn ? (a.occurredOn < b.occurredOn ? 1 : -1) : b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1))).map(copyEntry),
     create: async (organizationId, goal, at) => {
       const position = of(organizationId).filter((g) => g.status !== 'CLOSED').length;
-      const record: SavingsGoalRecord = { id: randomUUID(), organizationId, ...goal, status: 'ACTIVE', position, boughtExpenseId: null, boughtRate: null, closedAt: null, version: 1, createdAt: at, updatedAt: at };
+      const record: SavingsGoalRecord = { id: randomUUID(), organizationId, ...goal, status: 'ACTIVE', position, boughtExpenseId: null, boughtRate: null, closedAt: null, stillSetAsideOn: null, version: 1, createdAt: at, updatedAt: at };
       goals.set(record.id, record);
       return copyGoal(record);
     },
@@ -65,9 +66,11 @@ export function memorySavingsGoals(maps: SavingsGoalMaps, liveExpense: (organiza
       const g = find(organizationId, goalId);
       if (!g) return { kind: 'not_found' };
       if (g.status === 'CLOSED') return { kind: 'closed' };
-      const twin = entry.kind === 'MONTH' ? [...entries.values()].find((e) => e.goalId === goalId && e.kind === 'MONTH' && monthOf(e.occurredOn) === monthOf(entry.occurredOn)) : undefined;
-      if (twin) return { kind: 'month_done', entry: copyEntry(twin) };
+      const twin = answersMonth(entry.kind) ? [...entries.values()].find((e) => e.goalId === goalId && answersMonth(e.kind) && monthOf(e.occurredOn) === monthOf(entry.occurredOn)) : undefined;
+      const replaced = twin && takesPlaceOf(entry.kind, twin.kind) ? twin : null;
+      if (twin && !replaced) return { kind: 'month_done', entry: copyEntry(twin) };
       if (g.openingMinor + savedBy(goalId) + entry.amountMinor < 0n) return { kind: 'negative' };
+      if (replaced) entries.delete(replaced.id);
       const record = copyEntry({ id: randomUUID(), goalId, organizationId, ...entry, createdAt: at });
       entries.set(record.id, record);
       return { kind: 'added', entry: copyEntry(record) };

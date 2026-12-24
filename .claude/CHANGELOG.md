@@ -1,3 +1,12 @@
+## 2026-12-24 - Server: skip a goal's month, and "Is it still set aside?" (MUT-2458 server part, epic MUT-2446, ADR-750), dark
+- Why: a skip had no record, so a goal showed as behind after the person chose to skip, and another device did not know.
+- Added: entry kind `SKIP` (no amount, one per goal and month, undone like any entry); `thisMonth.skipped`; `stillSetAsideOn` on a goal, set with `PATCH`.
+- Changed: a skipped or confirmed month is never called behind, and a skipped one adds nothing to the expected amount.
+- API 1.607.0-mut2458, additive, behind `SAVINGS_GOALS` (off). ⚠️ Migration `20261224235000_mut2458_goal_skips`: one nullable column, two checks widened. Records export format 50.
+- Analytics contract 2.284.0: `goal_started`, `goal_saved`, `goal_abandoned` (MUT-2457), `goal_month_confirmed`, `goal_month_changed`, `goal_month_skipped`, `goal_money_taken_out`, `goal_reached`; `kind` only. The phone's fixture needs the same bytes.
+- Corrected: the goals switch no longer waits on a legal check (Basel, 2026-12-24; MUT-2460 closed): ADR-750, Terraform, before-release.
+- Files: server/src/savings-goals/plan.ts, server/src/routes/savings-goals.ts, server/src/repositories/{ports,memory-savings-goals,prisma-savings-goals,prisma-records-export}.ts, server/src/records-file/format.ts, server/prisma/**, docs/analytics/events.json.
+
 ## 2026-12-24 - The inviter hears that a co-owner or firm member joined (MUT-2528, epic MUT-2509, ADR-771), server and portal
 - Why: a co-owner's accept sent only a mail, and a firm member's told nobody.
 - Added: push and bell kind `member_joined` (the business's name only) and the mail for a firm member too; bell target `people` (the portal opens the business's settings); moments `push.member_joined` and `notice.joined_business` (the phone's welcome, built later).

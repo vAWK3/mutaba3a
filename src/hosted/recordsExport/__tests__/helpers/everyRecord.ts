@@ -234,6 +234,9 @@ export async function storeWithEveryRecord(): Promise<MemoryLedgerStore> {
   const saving = await store.savingsGoals.create(org, goal, AT);
   await store.savingsGoals.addEntry(org, saving.id, { kind: 'MONTH', amountMinor: 45_000n, occurredOn: '2026-10-02', original: null }, AT);
   await store.savingsGoals.addEntry(org, saving.id, { kind: 'ADD', amountMinor: 37_037n, occurredOn: '2026-10-03', original: { currency: 'USD', amountMinor: 10_000n, ...goalRate } }, LATER);
+  // MUT-2458 (format 50): a skipped month, and the day the money was said to be there.
+  await store.savingsGoals.addEntry(org, saving.id, { kind: 'SKIP', amountMinor: 0n, occurredOn: '2026-11-02', original: null }, LATER);
+  await store.savingsGoals.update(org, saving.id, 1, { stillSetAsideOn: '2026-11-02' }, LATER);
   const boughtGoal = await store.savingsGoals.create(org, { ...goal, targetDate: null, monthlyMinor: 5_000n }, LATER);
   await store.savingsGoals.buy(org, boughtGoal.id, 1, { expenseId: expense.id, rate: goalRate }, LATER);
 

@@ -52,5 +52,7 @@
  * 47 (MUT-1515, ADR-743): new `budgets`, `budgetLines`, `budgetLineChanges` and `budgetSettings` maps.
  * 48 (MUT-2456, ADR-750): new `savingsGoals` and `savingsGoalEntries` maps.
  * 49 (MUT-2452, ADR-750): a new `ownWithdrawals` map.
+ * 50 (MUT-2458, ADR-750): `savingsGoals` gained `stillSetAsideOn` (null before the first answer), and `savingsGoalEntries` the
+ *    kind SKIP, with an amount of 0.
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 49;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 50;

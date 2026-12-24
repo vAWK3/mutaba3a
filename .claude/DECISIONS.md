@@ -13043,7 +13043,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 6. **Goals are private to the person:** never shown to a co-owner, staff or an accountant.
 7. **Everything on You is free**, with no limit on goals or budget lines.
 8. **Amounts on You's home are hidden until tapped**, except the amount being asked about.
-9. **The app never suggests an investment, a pension product or where to keep money.** Suggested amounts and dates ship only after the legal check (MUT-2460).
+9. **The app never suggests an investment, a pension product or where to keep money.** It does suggest a goal's monthly amount and date. That needs no legal check and no wording (Basel, 2026-12-24; MUT-2460 closed).
 
 **Override log** (Basel, 2026-12-24).
 - **ADR-743 point 5** ("Personal profiles: monthly budget only"). *Why:* next year and its goals are the point of the personal side. *What replaces it:* d3 and d7. Business profiles are unchanged.
@@ -13071,6 +13071,13 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - **Several goals:** the main one is filled first. A goal that gets less is rounded down to 10, so the sum never passes what remains.
 - **Bought it** links one expense of You, once. What the goal covers is the smaller of the saved amount and the expense, worked out on each read; it is taken off the person's usual spending and off nothing else.
 - **Another currency** is converted at the day's ECB reference rate and kept with the typed amount, the rate, its source and date. With no rate it is refused (503), never guessed.
+
+**Build notes, MUT-2458, the server part (2026-12-24).**
+- **A skip is an entry**, kind SKIP with no money, so Undo is the entry's own undo. A month holds a MONTH or a SKIP: the month's money takes a skip's place, and a skip never takes the place of a confirmed month (409 `MONTH_DONE`). ADD and TAKE_OUT leave a skip as it is.
+- **A skipped month asks for nothing, is not a missed one, and adds nothing to the expected line.** What it would have asked for goes to the next goal.
+- **"Leave it as it is"** is a SKIP dated in the month that closed. The goal can be behind again only after another month closes with nothing set aside.
+- **A confirmed month is never a missed one**, even when the money was taken out again in it (it was, under MUT-2456). Otherwise "Leave it as it is" would be refused there and the goal would stay behind.
+- **"Is it still set aside?"** keeps the day of the last answer on the goal (`stillSetAsideOn`). A late answer from another device never takes it back. Another amount is that date plus an ADD or TAKE_OUT for the difference.
 
 **Build notes, MUT-2452 (2026-12-24).**
 - **Sole traders only** (Basel, 2026-12-24): the business type is LICENSED or EXEMPT. COMPANY, PARTNERSHIP and NONPROFIT are refused with 409 `NOT_SOLE_TRADER`: a company pays its owner a salary, a dividend or a loan, and we don't go into those yet. With no type given the reason is `BUSINESS_TYPE_MISSING`, so the app can ask. If the type changes later, old records stay and can be corrected or undone; no new ones.

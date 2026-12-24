@@ -1,5 +1,5 @@
 {
-  "version": "2.283.0",
+  "version": "2.284.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -3917,6 +3917,62 @@
       "description": "MUT-2510 (epic MUT-2509, contract 2.276.0): an entry of the + menu was opened (MUT-2512). Never a name or an amount.",
       "properties": {
         "item": { "type": "enum", "values": ["scan_receipt", "record", "issue_document", "invoice", "statement", "cheque", "exchange", "allocation_check", "goal", "record_for_client", "add_client", "record_expense", "record_income"], "description": "The last four are an accountant's (MUT-2527)." }
+      }
+    },
+    "goal_started": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2457 (epic MUT-2446, contract 2.284.0): the New goal form was opened on a kind. Once per opening. Never a name, an amount or a date.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["trip", "car", "home", "cushion", "wedding", "other"] }
+      }
+    },
+    "goal_saved": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2457 (epic MUT-2446, contract 2.284.0): a new goal was saved. The kind is the one saved. An edit is not counted. Never a name, an amount or a date.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["trip", "car", "home", "cushion", "wedding", "other"] }
+      }
+    },
+    "goal_abandoned": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2457 (epic MUT-2446, contract 2.284.0): the New goal form was left without saving. Never a name, an amount or a date.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["trip", "car", "home", "cushion", "wedding", "other"] }
+      }
+    },
+    "goal_month_confirmed": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2458 (epic MUT-2446, contract 2.284.0): the month's suggested amount was set aside as it was. Never a name, an amount or a date.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["trip", "car", "home", "cushion", "wedding", "other"] }
+      }
+    },
+    "goal_month_changed": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2458 (epic MUT-2446, contract 2.284.0): the month was set aside with another amount than the suggested one. Instead of `goal_month_confirmed`, never both. Never a name, an amount or a date.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["trip", "car", "home", "cushion", "wedding", "other"] }
+      }
+    },
+    "goal_month_skipped": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2458 (epic MUT-2446, contract 2.284.0): a month was skipped: Skip this month, or Leave it as it is after a month that closed. Never a name, an amount or a date.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["trip", "car", "home", "cushion", "wedding", "other"] }
+      }
+    },
+    "goal_money_taken_out": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2458 (epic MUT-2446, contract 2.284.0): money was taken out of a goal. Never a name, an amount or a date.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["trip", "car", "home", "cushion", "wedding", "other"] }
+      }
+    },
+    "goal_reached": {
+      "emitters": ["ios", "android"],
+      "description": "MUT-2458 (epic MUT-2446, contract 2.284.0): the reached page was shown for a goal. Once per goal on a device. Never a name, an amount or a date.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["trip", "car", "home", "cushion", "wedding", "other"] }
       }
     },
     "waiting_filter_changed": {
