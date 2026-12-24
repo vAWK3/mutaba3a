@@ -3,12 +3,11 @@ import { MemoryLedgerStore } from '../../../../server/src/repositories/memory.js
 import type { ProjectRecord } from '../../../../server/src/repositories/ports.js';
 import { createLocalApp } from '../createLocalApp.js';
 import { LOCAL_PERSON_EMAIL, mintLocalSession } from '../mintLocalSession.js';
-import { addProjectFields, groupsBecomeProjects, LOCAL_FORMAT_VERSION, migrate, type StoredSnapshot } from '../migrations/index.js';
+import { addProjectFields, LOCAL_FORMAT_VERSION, migrate, type StoredSnapshot } from '../migrations/index.js';
 
 /**
  * MUT-1456 (ADR-475): a device's projects gain dates and notes (29 → 30) and a map of which project each group became
- * (45 → 46). Its groups stay groups until projects are on; then they become projects with no customer, by the rules of
- * the server's step.
+ * (45 → 46). MUT-2470: its groups stay groups (events) with projects on too; the map stays empty.
  */
 
 const AT = new Date('2026-12-08T08:00:00.000Z');
@@ -44,61 +43,32 @@ describe('29 → 30 (MUT-1456): project dates and notes', () => {
   });
 });
 
-describe('groups become projects (MUT-1456)', () => {
-  it('leaves groups as they are while projects are off', async () => {
+describe('groups stay events with projects on (MUT-2470)', () => {
+  it('keeps every group and adds no project, whatever the build says about projects', async () => {
     const t = await formatTwentyNine();
-    const after = migrate(t.snapshot, false);
+    const after = migrate(t.snapshot);
     expect(after.formatVersion).toBe(LOCAL_FORMAT_VERSION);
+    expect([...after.maps.expGroups.keys()].sort()).toEqual([t.short, t.open].sort());
     expect(after.maps.projs.size).toBe(1);
     expect(after.maps.groupProjects.size).toBe(0);
     expect(after.maps.exps.get(t.both)?.projectId).toBeNull();
   });
 
-  it('makes one no-customer project per group, joins its members, keeps matters, and renames a clash', async () => {
-    const t = await formatTwentyNine();
-    const { projs, exps, groupProjects } = migrate(t.snapshot, true).maps;
-    const shortProject = projs.get(groupProjects.get(t.short)!.projectId)!;
-    const openProject = projs.get(groupProjects.get(t.open)!.projectId)!;
-    expect(shortProject).toMatchObject({ customerId: null, currency: null, name: 'Trip', startOn: '2026-10-01', endOn: '2026-10-10', notes: 'Amman', status: 'ACTIVE' });
-    expect(openProject).toMatchObject({ name: 'trip (2)', endOn: null });
-    expect(exps.get(t.both)).toMatchObject({ projectId: shortProject.id, version: 2 }); // in both: the shorter window
-    expect(exps.get(t.late)?.projectId).toBe(openProject.id);
-    expect(exps.get(t.onMatter)).toMatchObject({ projectId: t.matter, version: 1 });
-    expect(exps.get(t.leftOut)?.projectId).toBeNull();
-    // The snapshot it was given is never changed.
-    expect(t.snapshot.maps.exps.get(t.both)?.projectId).toBeNull();
-  });
-
-  it('works out the same projects on every load, and does nothing once they are saved', async () => {
-    const t = await formatTwentyNine();
-    const once = migrate(t.snapshot, true);
-    expect([...migrate(t.snapshot, true).maps.projs.keys()]).toEqual([...once.maps.projs.keys()]);
-    expect(groupsBecomeProjects(once)).toBe(once);
-  });
-
-  it('restores into a store that lists the projects and maps the groups', async () => {
-    const t = await formatTwentyNine();
-    const migrated = migrate(t.snapshot, true);
-    const store = new MemoryLedgerStore();
-    store.restore({ formatVersion: migrated.formatVersion, maps: migrated.maps });
-    const page = await store.projects.list(t.orgId, { kind: 'no-customer' }, { limit: 10, cursor: null });
-    expect(page.items.map((p) => p.name).sort()).toEqual(['Trip', 'trip (2)']);
-    expect(Object.keys(await store.expenseGroups.projectMap(t.orgId)).sort()).toEqual([t.short, t.open].sort());
-  });
-
-  it('answers signed out as the server does: 410 with the map on the group routes, and the project\'s expenses by projectId', async () => {
+  it('answers the group routes signed out with projects on: the events, their expenses, and a matter expense in both', async () => {
     const t = await formatTwentyNine(LOCAL_PERSON_EMAIL);
     const store = new MemoryLedgerStore();
-    store.restore(migrate(t.snapshot, true));
+    store.restore(migrate(t.snapshot));
     const now = () => AT;
     const { token } = await mintLocalSession(store, now, 'ar');
     const app = createLocalApp({ store, now, projectsV2: true });
     const get = (path: string) => app.fetch(new Request(`http://local${path}`, { headers: { Authorization: `Bearer ${token}`, 'X-Mutaba3a-Profile': t.orgId } }));
-    const gone = await get('/v1/expense-groups');
-    expect(gone.status).toBe(410);
-    const { error } = (await gone.json()) as { error: { code: string; details: { projects: Record<string, string> } } };
-    expect(error.code).toBe('GONE_USE_PROJECTS');
-    const entries = (await (await get(`/v1/expenses?projectId=${error.details.projects[t.short]}`)).json()) as { items: Array<{ id: string }> };
-    expect(entries.items.map((e) => e.id)).toEqual([t.both]);
+    const list = await get('/v1/expense-groups');
+    expect(list.status).toBe(200);
+    const { items } = (await list.json()) as { items: Array<{ id: string }> };
+    expect(items.map((g) => g.id).sort()).toEqual([t.short, t.open].sort());
+    const inShort = (await (await get(`/v1/expenses?groupId=${t.short}`)).json()) as { items: Array<{ id: string }> };
+    expect(inShort.items.map((e) => e.id).sort()).toEqual([t.both, t.onMatter].sort());
+    const onMatter = (await (await get(`/v1/expenses?projectId=${t.matter}`)).json()) as { items: Array<{ id: string }> };
+    expect(onMatter.items.map((e) => e.id)).toEqual([t.onMatter]);
   });
 });

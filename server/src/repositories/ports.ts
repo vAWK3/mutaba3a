@@ -7205,8 +7205,6 @@ export interface ExpenseGroupRepository {
   clearOverride(organizationId: string, groupId: string, expenseId: string): Promise<boolean>;
   /** Every mark on one expense, across this organization's groups (GET /v1/expense-groups?expenseId=). */
   overridesForExpense(organizationId: string, expenseId: string): Promise<ExpenseGroupOverrideRecord[]>;
-  /** MUT-1456 (ADR-475): which project each of the profile's groups became (groupId → projectId). */
-  projectMap(organizationId: string): Promise<Record<string, string>>;
 }
 
 /** MUT-161: a logged currency conversion. MUT-194 (ADR-075): versioned and soft-deleted, like Expense. */

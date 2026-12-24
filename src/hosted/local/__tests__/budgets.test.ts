@@ -44,7 +44,7 @@ describe('budgets signed out', () => {
   it('46 → 47 adds the empty maps to an older device', () => {
     const { maps } = new MemoryLedgerStore().snapshot();
     const older = Object.fromEntries(Object.entries(maps).filter(([name]) => !name.startsWith('budget')));
-    const after = migrate({ formatVersion: 46, stateVersion: 1, savedAt: NOW, maps: older } as unknown as StoredSnapshot, false);
+    const after = migrate({ formatVersion: 46, stateVersion: 1, savedAt: NOW, maps: older } as unknown as StoredSnapshot);
     expect(after.formatVersion).toBe(LOCAL_FORMAT_VERSION);
     expect([after.maps.budgets.size, after.maps.budgetLines.size, after.maps.budgetLineChanges.size, after.maps.budgetSettings.size]).toEqual([0, 0, 0, 0]);
   });

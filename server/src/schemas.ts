@@ -7408,14 +7408,14 @@ export const ExpenseGroupSchema = z
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
   })
-  .openapi('ExpenseGroup');
+  .openapi('ExpenseGroup', { description: 'An event (formerly a group, MUT-2470).' });
 
 export const ExpenseGroupDetailSchema = ExpenseGroupSchema.extend({
   /** Left-out expenses dated inside the window (design review 22A). */
   excludedCount: z.number().int(),
-}).openapi('ExpenseGroupDetail');
+}).openapi('ExpenseGroupDetail', { description: 'An event (formerly a group, MUT-2470).' });
 
-export const ExpenseGroupListSchema = z.object({ items: z.array(ExpenseGroupSchema) }).openapi('ExpenseGroupList');
+export const ExpenseGroupListSchema = z.object({ items: z.array(ExpenseGroupSchema) }).openapi('ExpenseGroupList', { description: 'An event (formerly a group, MUT-2470).' });
 
 export const ListExpenseGroupsQuerySchema = z.object({
   expenseId: uuid.optional().openapi({ description: 'Only the groups this expense belongs to (dated in the window and not left out, or kept)' }),
@@ -7429,7 +7429,7 @@ export const CreateExpenseGroupRequestSchema = z
     notes: groupNotes.optional(),
   })
   .strict()
-  .openapi('CreateExpenseGroupRequest');
+  .openapi('CreateExpenseGroupRequest', { description: 'An event (formerly a group, MUT-2470).' });
 
 export const UpdateExpenseGroupRequestSchema = z
   .object({
@@ -7439,7 +7439,7 @@ export const UpdateExpenseGroupRequestSchema = z
     notes: groupNotes.nullable().optional(),
   })
   .strict()
-  .openapi('UpdateExpenseGroupRequest');
+  .openapi('UpdateExpenseGroupRequest', { description: 'An event (formerly a group, MUT-2470).' });
 
 export const ExpenseGroupIdParamSchema = z.object({ groupId: uuid });
 export const ExpenseGroupExpenseParamSchema = z.object({ groupId: uuid, expenseId: uuid });
@@ -7448,7 +7448,7 @@ export const ExpenseGroupOverrideModeSchema = z.enum(['excluded', 'included']).o
 export const SetExpenseGroupOverrideRequestSchema = z.object({ mode: ExpenseGroupOverrideModeSchema }).strict().openapi('SetExpenseGroupOverrideRequest');
 export const ExpenseGroupOverrideSchema = z
   .object({ groupId: uuid, expenseId: uuid, mode: ExpenseGroupOverrideModeSchema, updatedAt: z.string().datetime() })
-  .openapi('ExpenseGroupOverride');
+  .openapi('ExpenseGroupOverride', { description: 'An event (formerly a group, MUT-2470).' });
 
 export const ExpenseGroupSummarySchema = z
   .object({
@@ -7467,7 +7467,7 @@ export const ExpenseGroupSummarySchema = z
       }),
     ),
   })
-  .openapi('ExpenseGroupSummary');
+  .openapi('ExpenseGroupSummary', { description: 'An event (formerly a group, MUT-2470).' });
 
 // ---- MUT-66: the unsorted inbox ---------------------------------------------
 

@@ -473,6 +473,8 @@ export async function buildMe(
   // MUT-1563 (ADR-747): the accountant's questions about a record.
   if (documentInquiriesOn && !features.includes('document_inquiries')) features.push('document_inquiries');
   if (projectsV2On && !features.includes('projects_v2')) features.push('projects_v2');
+  // MUT-2470: events (the expense-group routes) answer whatever PROJECTS_V2 says, so clients show them beside projects.
+  if (!features.includes('expense_events')) features.push('expense_events');
   if (clientIdentityOn && !features.includes('client_identity')) features.push('client_identity');
   if (documentActionsOn && !features.includes('document_actions')) features.push('document_actions');
   // MUT-1606 (ADR-488): the business's details, for everyone at once.

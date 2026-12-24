@@ -721,8 +721,8 @@ export interface AppDependencies {
   /** MUT-1240 (SUPPORT_DESK_ENABLED, ADR-470): the support desk's person-facing routes. Absent = off (404); the operator's desk is always on. */
   supportDesk?: boolean;
   /**
-   * MUT-1456 (PROJECTS_V2, ADR-475): projects replace expense groups for the clients: `projects_v2` in /v1/me features,
-   * and /v1/expense-groups* answers 410 GONE_USE_PROJECTS. Absent = off: the group routes answer as before.
+   * MUT-1456 (PROJECTS_V2, ADR-475): projects replace matters for the clients: `projects_v2` in /v1/me features.
+   * Absent = off. The group routes (events, MUT-2470) answer either way.
    */
   projectsV2?: boolean;
   /** MUT-1563 (DOCUMENT_INQUIRIES, ADR-747): the accountant's questions about a record; needs accountant messages. Absent = off (404). */
@@ -1076,7 +1076,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.562.0-mut1563';
+export const API_VERSION = '1.562.1-mut2470';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
