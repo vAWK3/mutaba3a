@@ -141,7 +141,7 @@ features:
   - id: expense-by-cheque
     title: An expense paid by cheque saves its one cheque with it and joins To clear
     tier: secondary
-    tickets: [MUT-1424]
+    tickets: [MUT-1424, MUT-2409, MUT-2410]
     paths:
       - src/hosted/components/expenseForm/HostedExpenseFields.tsx
       - src/hosted/components/expenseForm/useHostedExpenseForm.ts
@@ -152,7 +152,10 @@ features:
       - Choose Cheque under How was it paid? and Type it
       - Type the cheque and Save
       - Open Expenses › To clear
+      - Open a receipt waiting To review, choose Cheque and Type it, then Approve and file
+      - Open Expenses › To clear
     expect:
+      - Approving sends the cheque with the receipt, and it joins To clear (MUT-2410)
       - The cheque block grows under the answer and folds away, keeping its draft, when another answer is chosen
       - POST /v1/expenses carries paidWith CHEQUE and a cheque with the payee
       - The cheque is listed under To clear

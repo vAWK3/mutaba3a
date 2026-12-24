@@ -37,6 +37,7 @@ function harness(opts: { bucket?: boolean; uploadsPerMinute?: number; receiptsLi
     attachmentUrlTtlSeconds: 600,
     receiptUploadLimiter: new SlidingWindowRateLimiter(opts.uploadsPerMinute ?? 1_000),
     receiptsLibrary: opts.receiptsLibrary ?? true,
+    cheques: true,
     sessions: { pepper: 'session-pepper-with-at-least-32-chars!!', idleMinutes: 120, absoluteHours: 12, secureCookie: true, trustedProxyHops: 1 },
   });
   return { app, store, storage, clock };
@@ -337,6 +338,53 @@ describe('POST /v1/receipts/{id}/approve (AC2, AC3)', () => {
     expect((await h.app.request('/admin/v1/receipts/edit-rates?from=2026-13-01&to=2026-13-02', { headers: admin })).status).toBe(422);
     const tooLong = await h.app.request('/admin/v1/receipts/edit-rates?from=2024-01-01&to=2026-10-22', { headers: admin });
     expect((await read(tooLong)).error.details.reason).toBe('RANGE_TOO_LONG');
+  });
+});
+
+describe('MUT-2410: approving a receipt paid by cheque records its cheque', () => {
+  const chequeBody = { number: '000123', bankCode: '12', branch: '600', account: '987654321', maturityOn: '2026-11-15' };
+  const paid = (over: Record<string, unknown> = {}) => ({ ...approveBody, paidWith: 'CHEQUE', cheque: chequeBody, ...over });
+
+  it('files the receipt with one ISSUED cheque of the expense’s amount, listed to clear; a replay adds none', async () => {
+    const { h, org, as } = await setup();
+    const receipt = await upload(h, as());
+    const key = idem();
+    const approve = () => h.app.request(`/v1/receipts/${receipt.id}/approve`, json(paid(), { ...as(), ...key }));
+    const first = await approve();
+    expect(first.status).toBe(201);
+    const body = await read(first);
+    expect(body.expense).toMatchObject({ paidWith: 'CHEQUE', cheque: { direction: 'ISSUED', expenseId: body.expense.id, amount: '15.00', currency: 'ILS', number: '000123', state: 'ISSUED', toClear: true } });
+    const replay = await approve();
+    expect(replay.status).toBe(201);
+    expect(await read(replay)).toEqual(body);
+    const toClear = await read(await h.app.request('/v1/cheques?toClear=true&direction=ISSUED', { headers: as() }));
+    expect(toClear.items.map((c: Loose) => c.id)).toEqual([body.expense.cheque.id]);
+    expect((await h.store.expenses.list(org.id, {}, { limit: 10, cursor: null })).items).toHaveLength(1);
+    expect((await h.store.audit.list(org.id, { action: 'cheque.recorded' }, { limit: 10, cursor: null })).items.map((a) => a.entityId)).toEqual([body.expense.cheque.id]);
+  });
+
+  it.each([
+    ['another method', { paidWith: 'CASH' }, 'CHEQUE_METHOD_MISMATCH'],
+    ['a maturity too far off', { cheque: { ...chequeBody, maturityOn: '2030-12-08' } }, 'MATURITY_INVALID'],
+    ['an unknown photo', { cheque: { ...chequeBody, imageFileId: '00000000-0000-4000-8000-000000000001' } }, 'CHEQUE_IMAGE_NOT_FOUND'],
+  ])('a cheque refused for %s: 422, the receipt stays To review and nothing is saved', async (_name, over, reason) => {
+    const { h, org, as } = await setup();
+    const receipt = await upload(h, as());
+    const res = await h.app.request(`/v1/receipts/${receipt.id}/approve`, json(paid(over), { ...as(), ...idem() }));
+    expect(res.status).toBe(422);
+    expect((await read(res)).error.details.reason).toBe(reason);
+    expect(await read(await h.app.request('/v1/receipts/counts', { headers: as() }))).toEqual({ toReview: 1, filed: 0 });
+    expect((await h.store.expenses.list(org.id, {}, { limit: 10, cursor: null })).items).toEqual([]);
+    expect(await h.store.vendors.search(org.id, '', 10)).toEqual([]);
+    expect((await h.store.cheques.list(org.id, {}, { limit: 10, cursor: null })).items).toEqual([]);
+  });
+
+  it('without a cheque the answer carries none', async () => {
+    const { h, as } = await setup();
+    const receipt = await upload(h, as());
+    const res = await h.app.request(`/v1/receipts/${receipt.id}/approve`, json(paid({ cheque: undefined }), { ...as(), ...idem() }));
+    expect(res.status).toBe(201);
+    expect((await read(res)).expense).not.toHaveProperty('cheque');
   });
 });
 

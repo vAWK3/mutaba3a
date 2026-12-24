@@ -1,3 +1,7 @@
+## 2026-12-24 - Approving a receipt records its cheque and payment account (MUT-2410)
+- Why: `POST /v1/receipts/{id}/approve` took `cheque` and `paymentAccountId` and dropped both, while the portal's review counted the cheque as saved.
+- Changed: the cheque is checked before any write and saved in the filing's transaction, alone or with `fileWith`; a refused one leaves the receipt To review. `paymentAccountId` is resolved as `POST /v1/expenses` does. The answer carries `expense.cheque`. API 1.573.0-mut2410, no migration.
+- Files: server/src/receipts/approve-core.ts, server/src/routes/receipts.ts, server/src/repositories/{ports,prisma,memory}.ts and tests.
 ## 2026-12-24 - Server (MUT-2307): the records file carries a payment's withheld tax
 - Why: the download from an account left out `withheldMinor` and `withholdingRateBp`, so a restored payment lost what was withheld and the withholding report missed it.
 - Changed: both columns are in the export. They are optional in the file, as `privateSale` is: absent reads none, so older files restore and the format version stays 47.

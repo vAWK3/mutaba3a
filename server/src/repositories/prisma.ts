@@ -7631,7 +7631,7 @@ export class PrismaLedgerStore implements LedgerStore {
         const refused = await lockToReviewReceipt(tx, params.organizationId, params.receiptId);
         if (refused) return refused;
         // MUT-307: the route set `params.expense.approval` (approval.ts initialApprovalOf).
-        const expense = await createExpenseRow(tx, params.expense, at);
+        const expense = await createExpenseWithChequeTx(tx, params.expense, params.cheque, at);
         const receipt = await markReceiptFiled(tx, params.organizationId, params.receiptId, {
           expenseId: expense.id,
           approved: params.approved as unknown as Prisma.InputJsonValue,
@@ -7657,7 +7657,7 @@ export class PrismaLedgerStore implements LedgerStore {
             if (refused) return { kind: 'pair_refused' as const, receiptId: id, reason: refused.kind };
           }
           if (1 + otherIds.length > params.fileWith.maxReceipts) return { kind: 'pair_refused' as const, receiptId: otherIds[otherIds.length - 1]!, reason: 'too_many_receipts' as const };
-          const expense = await createExpenseRow(tx, params.expense, at);
+          const expense = await createExpenseWithChequeTx(tx, params.expense, params.cheque, at);
           const receipt = await markReceiptFiled(tx, params.organizationId, params.receiptId, {
             expenseId: expense.id,
             approved: params.approved as unknown as Prisma.InputJsonValue,
