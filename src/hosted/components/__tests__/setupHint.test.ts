@@ -3,9 +3,8 @@ import { renderHook } from '@testing-library/react';
 import type { HostedProfile, IssuingSetup, Me } from '../../api/client';
 import { firstMissingStep, invoicingAvailable, parseSetupStepSearch, rememberSetupHintShown, setupHintKey, setupHintShownOn, useSetupHint } from '../setupHint';
 
-const state = vi.hoisted(() => ({ me: null as unknown, local: false, setup: undefined as unknown, enabled: [] as boolean[] }));
+const state = vi.hoisted(() => ({ me: null as unknown, setup: undefined as unknown, enabled: [] as boolean[] }));
 vi.mock('../../session/me', () => ({ useMeOrNull: () => state.me }));
-vi.mock('../../session/mode', () => ({ useIsLocalMode: () => state.local }));
 vi.mock('../../data/issuingQueries', () => ({
   useIssuingSetup: (_id: string, enabled: boolean) => {
     state.enabled.push(enabled);
@@ -79,7 +78,7 @@ describe('the once-a-day memory', () => {
 describe('useSetupHint (MUT-722 AC1–AC2)', () => {
   beforeEach(() => {
     localStorage.clear();
-    Object.assign(state, { me: me(['invoicing']), local: false, setup: incomplete, enabled: [] });
+    Object.assign(state, { me: me(['invoicing']), setup: incomplete, enabled: [] });
   });
 
   it('is due while the setup cannot issue, opens on the first missing step, and is taken once a day', () => {
@@ -119,7 +118,7 @@ describe('a Malafat firm (MUT-727)', () => {
 
   beforeEach(() => {
     localStorage.clear();
-    Object.assign(state, { me: me([]), local: false, setup: managed, enabled: [] });
+    Object.assign(state, { me: me([]), setup: managed, enabled: [] });
   });
 
   it('is available to a Partner and a Bookkeeper without the invoicing feature, never to a Submitter', () => {
