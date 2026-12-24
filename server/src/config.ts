@@ -508,10 +508,10 @@ const envSchema = z.object({
   SUPPORT_UNVERIFIED_MAIL_PER_HOUR: z.coerce.number().int().min(1).max(1000).default(30),
   SUPPORT_ACKS_PER_HOUR: z.coerce.number().int().min(1).max(1000).default(100),
   /**
-   * MUT-1456 (epic MUT-1404, ADR-475): projects replace expense groups for the clients. On, /v1/me names `projects_v2`
-   * in features (the portal and the phone switch together) and /v1/expense-groups* answers 410 GONE_USE_PROJECTS. Off
-   * (the default): projects act exactly as before. Turn it on only with the portal (MUT-1457) and the
-   * phone (MUT-1458), then run `npm run projects:migrate-groups` at once (docs/operations/before-release.md).
+   * MUT-1456 (epic MUT-1404, ADR-475): projects replace matters for the clients. On, /v1/me names `projects_v2` in
+   * features (the portal and the phone switch together). Off (the default): projects act exactly as before. Expense
+   * groups stay, as events beside projects, either way (MUT-2470). Turn it on only with the portal (MUT-1457, MUT-2472)
+   * and the phone (MUT-1458, MUT-2473) (docs/operations/before-release.md).
    */
   PROJECTS_V2: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**

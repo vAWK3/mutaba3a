@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MTB3A Events Wireframes</title>
+<meta name="claude:search" content="Three wireframe alternatives for Events (formerly expense groups) in an expense app, shown side by side for the desktop portal and the phone. Switch between A, B and C, Arabic or English, light or dark, and step through screens such as the list, a new event from two dates, and the event page with per-currency totals.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Tokens mirror MColors (Brand v2), same as ../nav-shell/wireframes.html */
+:root {
+  --canvas: #FCF6ED; --surface: #FFFCF7; --line: #E6E2ED; --field: #F4F2FB;
+  --ink: #392F4B; --ink2: #564E68; --primary: #795DBA; --on-primary: #FDF8F0;
+  --lav: #E0D7FF; --lav-ink: #4D387E; --mint: #BAEBD4; --mint-ink: #00513E;
+  --rose: #FFCED5; --rose-ink: #742B35; --peach: #FED4B9; --peach-ink: #723300;
+  --butter: #F6E8B3; --butter-ink: #67450A; --glass: rgba(255,252,247,.8); --shadow: 0 6px 24px rgba(57,47,75,.12);
+  --page: #EFE9F4; --frame: #1c1726; --scrim: rgba(20,14,30,.35);
+  --sans: "IBM Plex Sans Arabic", "Noto Sans Arabic", system-ui, -apple-system, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --canvas: #221B2D; --surface: #2E273C; --line: #4B435A; --field: #3B334C;
+  --ink: #F4EEE4; --ink2: #BAB3C8; --primary: #BCA9F7; --on-primary: #2B1F3F;
+  --lav: #453A64; --lav-ink: #DBCEFF; --mint: #134E39; --mint-ink: #A5E9CA;
+  --rose: #62313A; --rose-ink: #FFC2CB; --peach: #5F371B; --peach-ink: #FFCAA5;
+  --butter: #57451E; --butter-ink: #F0DE99; --glass: rgba(46,39,60,.82); --shadow: 0 6px 24px rgba(0,0,0,.4);
+  --page: #1A1422; --frame: #0d0a12; --scrim: rgba(0,0,0,.5); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --canvas: #221B2D; --surface: #2E273C; --line: #4B435A; --field: #3B334C;
+  --ink: #F4EEE4; --ink2: #BAB3C8; --primary: #BCA9F7; --on-primary: #2B1F3F;
+  --lav: #453A64; --lav-ink: #DBCEFF; --mint: #134E39; --mint-ink: #A5E9CA;
+  --rose: #62313A; --rose-ink: #FFC2CB; --peach: #5F371B; --peach-ink: #FFCAA5;
+  --butter: #57451E; --butter-ink: #F0DE99; --glass: rgba(46,39,60,.82); --shadow: 0 6px 24px rgba(0,0,0,.4);
+  --page: #1A1422; --frame: #0d0a12; --scrim: rgba(0,0,0,.5); color-scheme: dark }
+* { box-sizing: border-box; }
+html, body { overflow-x: hidden; }
+body { margin: 0; background: var(--page); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.5; padding: 0 16px 48px; }
+.wrap { max-width: 1560px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+h1 { font-size: 24px; margin: 20px 0 0; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 18px; margin: 0 0 4px; font-weight: 600; }
+.sub { color: var(--ink2); margin: 0; max-width: 85ch; }
+.bar { position: sticky; top: 0; z-index: 20; background: var(--page); padding-block: 10px; display: flex; flex-wrap: wrap; gap: 10px 18px; border-bottom: 1px solid var(--line); }
+.grp { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.grp > span { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink2); }
+.seg { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 2px; flex-wrap: wrap; }
+.seg button { font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--ink2); padding: 5px 11px; border-radius: 999px; cursor: pointer; min-height: 30px; }
+.seg button[aria-pressed="true"] { background: var(--lav); color: var(--lav-ink); font-weight: 600; }
+button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px; min-width: 0; }
+.thesis { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 8px; }
+.thesis div { font-size: 13px; }
+.thesis b { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink2); font-weight: 500; }
+.rec { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--mint); color: var(--mint-ink); margin-inline-start: 6px; vertical-align: 2px; }
+.stage { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+.scroller { overflow-x: auto; max-width: 100%; flex: 1 1 760px; min-width: 0; border-radius: 16px; }
+.pscroll { overflow-x: auto; max-width: 100%; flex: none; }
+.cap { font-size: 12px; color: var(--ink2); margin: 0 0 6px; }
+/* frames */
+.desk { width: 1120px; height: 700px; background: var(--canvas); border: 1px solid var(--line); border-radius: 16px; position: relative; overflow: hidden; color: var(--ink); }
+.phone { width: 375px; height: 760px; background: var(--canvas); border: 10px solid var(--frame); border-radius: 44px; position: relative; overflow: hidden; color: var(--ink); }
+.notch { position: absolute; top: 0; inset-inline: 0; margin: auto; width: 120px; height: 26px; background: var(--frame); border-radius: 0 0 16px 16px; z-index: 9; }
+.chrome { position: absolute; top: 14px; inset-inline: 16px; display: flex; align-items: center; gap: 10px; z-index: 4; }
+.glass { background: var(--glass); backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.corner { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-size: 18px; color: var(--ink2); flex: none; }
+.corner.special { background: var(--butter); color: var(--butter-ink); }
+.corner.special.on { box-shadow: 0 0 0 2px var(--butter-ink) inset; }
+.mid { flex: 1; display: flex; justify-content: center; align-items: center; gap: 8px; }
+.chip { height: 44px; border-radius: 22px; padding: 0 14px; display: flex; align-items: center; gap: 8px; font-weight: 500; white-space: nowrap; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: #D16B7A; flex: none; }
+.pill { height: 44px; border-radius: 22px; padding: 4px; display: flex; gap: 2px; }
+.pill a { padding: 0 16px; border-radius: 18px; display: flex; align-items: center; color: var(--ink2); white-space: nowrap; }
+.pill a.on { background: var(--lav); color: var(--lav-ink); font-weight: 600; }
+.island { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; background: var(--lav); color: var(--lav-ink); flex: none; }
+.menu { position: absolute; top: 66px; inset-inline-start: 72px; width: 340px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 6px; z-index: 8; }
+.mrow { display: flex; gap: 12px; padding: 10px; border-radius: 12px; align-items: flex-start; cursor: pointer; }
+.mrow.hl { background: var(--field); }
+.mic { width: 36px; height: 36px; border-radius: 10px; background: var(--butter); color: var(--butter-ink); display: grid; place-items: center; font-size: 9px; flex: none; text-align: center; line-height: 1.1; }
+.mrow b { display: block; }
+.mrow span { font-size: 12px; color: var(--ink2); }
+.pg { position: absolute; inset: 78px 0 0; overflow: auto; padding: 8px 40px 40px; }
+.head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.head h4 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; }
+.crumb { font-size: 13px; color: var(--ink2); margin-bottom: 2px; }
+.grow { flex: 1; }
+.btn { font: inherit; font-size: 14px; border-radius: 12px; padding: 0 14px; min-height: 40px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.btn.pri { background: var(--primary); color: var(--on-primary); border-color: var(--primary); font-weight: 600; }
+.btn.sm { min-height: 32px; font-size: 13px; padding: 0 10px; }
+.q { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; font-weight: 600; color: var(--ink2); flex: none; }
+.views { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+.vb { font-size: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--ink2); border-radius: 999px; padding: 0 12px; min-height: 32px; display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.vb.on { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+.vb.flt { border-style: dashed; }
+.vb.flt.on { background: var(--lav); color: var(--lav-ink); border-color: var(--lav); border-style: solid; }
+.tbl { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.tbl th { text-align: start; font-size: 12px; font-weight: 500; color: var(--ink2); padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.tbl td { padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl tr.sel td { background: var(--field); }
+.amt { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; direction: ltr; unicode-bidi: isolate; }
+.neg { color: var(--rose-ink); }
+.muted { color: var(--ink2); font-size: 12px; }
+.tag { display: inline-block; font-size: 12px; padding: 2px 9px; border-radius: 999px; white-space: nowrap; margin-inline-end: 4px; }
+.t-rose { background: var(--rose); color: var(--rose-ink); } .t-lav { background: var(--lav); color: var(--lav-ink); }
+.t-mint { background: var(--mint); color: var(--mint-ink); } .t-butter { background: var(--butter); color: var(--butter-ink); } .t-none { background: var(--field); color: var(--ink2); }
+.link { color: var(--primary); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.fig { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.fig .cur { font-size: 12px; color: var(--ink2); margin-bottom: 4px; }
+.fig dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; margin: 0; }
+.fig dt { color: var(--ink2); font-size: 13px; } .fig dd { margin: 0; text-align: end; }
+.fig dd.left { font-weight: 600; }
+.cbx { width: 18px; height: 18px; border: 1.5px solid var(--ink2); border-radius: 5px; display: inline-grid; place-items: center; font-size: 12px; vertical-align: middle; }
+.cbx.on { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.selbar { display: flex; align-items: center; gap: 10px; background: var(--ink); color: var(--canvas); border-radius: 14px; padding: 8px 12px; margin-bottom: 10px; position: relative; }
+.selbar .btn { background: var(--canvas); color: var(--ink); border-color: transparent; }
+.pop { position: absolute; top: 48px; inset-inline-end: 12px; width: 280px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 6px; z-index: 6; }
+.pop .h { font-size: 11px; color: var(--ink2); padding: 6px 10px 2px; text-transform: uppercase; letter-spacing: .05em; }
+.pop .o { padding: 8px 10px; border-radius: 10px; display: flex; gap: 8px; align-items: center; }
+.pop .o.hl { background: var(--field); }
+.pop .o.new { color: var(--primary); font-weight: 600; border-top: 1px solid var(--line); border-radius: 0; margin-top: 4px; }
+.search { border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; color: var(--ink2); margin: 4px 4px 6px; font-size: 13px; background: var(--field); }
+.scrim { position: absolute; inset: 0; background: var(--scrim); z-index: 6; }
+.drawer { position: absolute; top: 0; bottom: 0; inset-inline-end: 0; width: 440px; background: var(--surface); border-inline-start: 1px solid var(--line); z-index: 7; padding: 20px; overflow: auto; box-shadow: var(--shadow); }
+.drawer h5 { margin: 0 0 14px; font-size: 20px; display: flex; align-items: center; gap: 8px; }
+.fld { margin-bottom: 12px; position: relative; }
+.fld label { display: block; font-size: 12px; color: var(--ink2); margin-bottom: 4px; }
+.inp { border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; background: var(--canvas); min-height: 42px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.inp.focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--lav); }
+.fld .pop { position: static; width: auto; margin-top: 6px; box-shadow: none; }
+.hint { font-size: 12px; color: var(--ink2); margin-top: 4px; }
+.banner { background: var(--field); border-radius: 12px; padding: 10px 14px; display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+.toast { position: absolute; bottom: 20px; inset-inline-start: 50%; transform: translateX(-50%); background: var(--ink); color: var(--canvas); padding: 10px 16px; border-radius: 12px; display: flex; gap: 14px; z-index: 9; white-space: nowrap; font-size: 13px; }
+[dir="rtl"] .toast { transform: translateX(50%); }
+.toast b { color: var(--lav); }
+.empty { border: 1.5px dashed var(--line); border-radius: 16px; padding: 40px; text-align: center; background: var(--surface); }
+.ph-art { border-radius: 12px; border: 1px dashed var(--ink2); display: grid; place-items: center; font-size: 11px; color: var(--ink2); text-align: center; padding: 6px; background: var(--field); }
+.sec { margin: 18px 0 8px; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+/* phone internals */
+.ptop { position: absolute; top: 34px; inset-inline: 14px; display: flex; align-items: center; gap: 8px; z-index: 4; }
+.pbody { position: absolute; inset: 84px 0 0; overflow: auto; padding: 0 14px 120px; }
+.ptitle { font-size: 24px; font-weight: 700; margin: 0 0 8px; }
+.prow { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; margin-bottom: 8px; align-items: center; }
+.prow .r { text-align: end; }
+.prow.sel { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary) inset; }
+.pbar { position: absolute; bottom: 20px; inset-inline: 14px; height: 62px; border-radius: 31px; display: flex; align-items: center; justify-content: space-around; padding: 0 6px; z-index: 5; }
+.pbar span { display: flex; flex-direction: column; align-items: center; font-size: 11px; color: var(--ink2); min-width: 52px; text-align: center; }
+.pbar span.sp { color: var(--butter-ink); font-weight: 600; }
+.pbar .kpd { width: 52px; height: 52px; border-radius: 50%; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; font-size: 20px; }
+.paction { position: absolute; bottom: 20px; inset-inline: 14px; z-index: 5; border-radius: 20px; padding: 10px 12px; display: flex; gap: 8px; align-items: center; background: var(--ink); color: var(--canvas); }
+.paction .btn { background: var(--canvas); color: var(--ink); border: 0; }
+.sheet { position: absolute; inset-inline: 0; bottom: 0; background: var(--surface); border-radius: 24px 24px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.18); padding: 10px 12px 30px; z-index: 7; max-height: 78%; overflow: auto; }
+.grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 10px; }
+.kp-amt { text-align: center; font-family: var(--mono); font-size: 48px; margin: 10px 0 4px; direction: ltr; }
+.kinds { display: flex; justify-content: center; gap: 6px; margin-bottom: 8px; }
+.kinds span { padding: 5px 12px; border-radius: 999px; font-size: 13px; border: 1px solid var(--line); color: var(--ink2); }
+.kinds span.on { background: var(--rose); color: var(--rose-ink); border-color: transparent; }
+.cchips { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+.cchip { height: 34px; border-radius: 17px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; border: 1px solid var(--line); background: var(--surface); white-space: nowrap; }
+.cchip.set { background: var(--lav); color: var(--lav-ink); border-color: transparent; font-weight: 600; }
+.cchip.sug { border-style: dashed; border-color: var(--primary); color: var(--primary); }
+.keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.keys div { height: 50px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); display: grid; place-items: center; font-family: var(--mono); font-size: 22px; }
+.ic { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 3px; border: 1px dashed var(--ink2); border-radius: 7px; font-size: 7.5px; color: var(--ink2); font-style: normal; line-height: 1; flex: none; font-family: var(--mono); vertical-align: middle; }
+.ic.miss { border-color: var(--rose-ink); color: var(--rose-ink); max-width: 90px; white-space: normal; text-align: center; height: auto; min-height: 26px; }
+.list { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 0 12px; }
+.dsec { margin-bottom: 4px; }
+.dh { display: flex; gap: 8px; align-items: baseline; padding: 10px 2px 6px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.er { display: flex; gap: 10px; align-items: center; padding: 10px 2px; border-bottom: 1px solid var(--line); min-height: 44px; }
+.list > .er:last-child, .dsec:last-child .er:last-child { border-bottom: 0; }
+.cbar { flex: 1; height: 8px; background: var(--field); border-radius: 4px; overflow: hidden; }
+.cbar i { display: block; height: 100%; background: var(--primary); }
+.hl-amt { font-size: 30px; font-weight: 700; }
+.band { background: var(--lav); color: var(--lav-ink); border-radius: 12px; padding: 8px 12px; display: flex; gap: 8px; align-items: center; margin: 10px 0 4px; }
+.band .ic { border-color: var(--lav-ink); color: var(--lav-ink); }
+.cols { display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; align-items: start; }
+.clk { cursor: pointer; }
+.offl { position: absolute; top: 64px; inset-inline: 0; text-align: center; font-size: 12px; color: var(--ink2); z-index: 4; }
+.mrow { align-items: center; }
+.note { font-size: 12px; color: var(--ink2); background: var(--surface); border: 1px dashed var(--line); border-radius: 12px; padding: 10px 12px; }
+@media (prefers-reduced-transparency: reduce) { .glass { backdrop-filter: none; background: var(--surface); } }
+@media (max-width: 600px) { h1 { font-size: 20px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="h1">MUT-2470 Events: three alternatives</h1>
+    <p class="sub" id="sub"></p>
+  </header>
+
+  <div class="bar" role="toolbar" aria-label="Controls">
+    <div class="grp"><span>Alternative</span><div class="seg" data-k="alt"><button data-v="A">A Own place</button><button data-v="B">B With projects</button><button data-v="C">C In the timeline</button></div></div>
+    <div class="grp"><span>Screen</span><div class="seg" data-k="scr">
+      <button data-v="sp">Entry</button><button data-v="list">List</button><button data-v="nd">New: dates</button><button data-v="no">New: offered</button><button data-v="page">Event page</button><button data-v="before">Add from before</button><button data-v="both">In a project too</button><button data-v="empty">Empty</button><button data-v="offline">Offline</button><button data-v="error">Error</button><button data-v="sub">Firm submitter</button></div></div>
+    <div class="grp"><span>Arabic word</span><div class="seg" data-k="nm"><button data-v="mn">مناسبة</button><button data-v="fa">فعالية</button></div></div>
+    <div class="grp"><span>Language</span><div class="seg" data-k="lang"><button data-v="ar">عربي</button><button data-v="en">English</button></div></div>
+    <div class="grp"><span>Theme</span><div class="seg" data-k="th"><button data-v="auto">Auto</button><button data-v="light">Light</button><button data-v="dark">Dark</button></div></div>
+  </div>
+
+  <section class="card" id="thesis" aria-live="polite"></section>
+
+  <div class="stage">
+    <div class="scroller"><p class="cap">Desktop portal, 1120 px</p><div id="desk"></div></div>
+    <div class="pscroll"><p class="cap">Phone (Flutter), 375 pt</p><div id="phone"></div></div>
+  </div>
+  <section class="card"><p class="cap" style="margin:0" id="scrnote"></p></section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var S = { alt: 'A', scr: 'page', nm: 'mn', lang: 'ar', th: 'auto', cur: 'JOD', off: { 8: true }, toast: '' };
+  try { var sv = JSON.parse(localStorage.getItem('mut2470wf') || 'null'); if (sv && sv.alt) { S.alt = sv.alt; S.scr = sv.scr || S.scr; S.nm = sv.nm || S.nm; S.lang = sv.lang || S.lang; S.th = sv.th || S.th; } } catch (e) {}
+
+  var T = {
+    home: ['الرئيسية', 'Home'], inc: ['الدخل', 'Income'], exp: ['المصاريف', 'Expenses'], cust: ['الزبائن', 'Customers'],
+    profile: ['نور', 'Nour'], reports: ['التقارير', 'Reports'], budget: ['الموازنة', 'Budget'], ledger: ['دفتر الأستاذ', 'Ledger'], exch: ['صرف العملات', 'Currency exchange'],
+    projects: ['المشاريع', 'Projects'], project: ['المشروع', 'Project'], newP: ['مشروع جديد', 'New project'], msgs: ['الرسائل', 'Messages'], notif: ['الإشعارات', 'Notifications'],
+    imp: ['استيراد', 'Import'], papers: ['الأوراق', 'Papers'], expo: ['تصدير', 'Export'], recent: ['الأخيرة', 'Recent'],
+    active: ['الحالية والقادمة', 'Now and upcoming'], ended: ['انتهت', 'Ended'], name: ['الاسم', 'Name'], from: ['من', 'From'], to: ['إلى', 'To'],
+    nameHint: ['رحلة إلى إسطنبول', 'Trip to Istanbul'], next: ['التالي', 'Next'], addAll: ['أضف الكل', 'Add all'], addN: ['أضف', 'Add'], save: ['حفظ', 'Save'],
+    inDates: ['مصاريف في هذه التواريخ', 'expenses in these dates'], byDay: ['حسب اليوم', 'By day'], byCat: ['حسب التصنيف', 'By category'],
+    leftOut: ['مستبعدة', 'Left out'], bringBack: ['إرجاع', 'Bring back'], leaveOut: ['استبعاد', 'Leave out'], before: ['قبل', 'Before'],
+    addBefore: ['أضف من قبل', 'Add from before'], beforeD: ['قبل المناسبة', 'Before'], also: ['وأيضًا', 'Also'], undo: ['تراجع', 'Undo'],
+    rate: ['بسعر 12 كانون الأول', '12 Dec rate'], days4: ['4 أيام', '4 days'], retry: ['أعد المحاولة', 'Retry'], loadFail: ['تعذّر التحميل.', 'Couldn\u2019t load.'],
+    offline: ['غير متصل', 'Offline'], waiting: ['بانتظار الإرسال', 'Waiting to send'], amount: ['المبلغ', 'Amount'], vendor: ['المورّد', 'Vendor'], date: ['التاريخ', 'Date'], category: ['التصنيف', 'Category'],
+    expense: ['مصروف', 'Expense'], allX: ['الكل', 'All'], fromHere: ['تبدأ هنا', 'Starts here'], endsHere: ['تنتهي هنا', 'Ends here'], make: ['أنشئ', 'Create'],
+    dayN: ['اليوم', 'Day'], change: ['تغيير', 'Change'], open: ['فتح', 'Open'], edit: ['تعديل', 'Edit'],
+    noCust: ['بلا زبون', 'No customer'], left: ['الباقي', 'Left'], typeP: ['مشروع', 'Project'], countsIn: ['ضمن', 'In'], allEv: ['الكل', 'All'], newBtn: ['جديد', 'New']
+  };
+  // Event word: ar candidates (Basel picks), en Event, he אירוע
+  var NM = {
+    mn: { one: ['مناسبة', 'Event'], many: ['المناسبات', 'Events'], nw: ['مناسبة جديدة', 'New event'], none: ['لا مناسبات بعد', 'No events yet'], combo: ['المشاريع والمناسبات', 'Projects and events'], the: ['المناسبة', 'Event'] },
+    fa: { one: ['فعالية', 'Event'], many: ['الفعاليات', 'Events'], nw: ['فعالية جديدة', 'New event'], none: ['لا فعاليات بعد', 'No events yet'], combo: ['المشاريع والفعاليات', 'Projects and events'], the: ['الفعالية', 'Event'] }
+  };
+  var EV = [
+    { id: 'tr', n: ['أسبوع العائلة في تركيا', 'Turkey family week'], d: ['21–28 كانون الأول', '21–28 Dec'], st: 'on', s: ['اليوم 4 من 8', 'Day 4 of 8'], f: [['TRY', 14660]] },
+    { id: 'du', n: ['معرض دبي', 'Dubai expo'], d: ['18–21 كانون الثاني', '18–21 Jan'], st: 'up', s: ['تبدأ 18 كانون الثاني', 'Starts 18 Jan'], f: [] },
+    { id: 'am', n: ['معرض عمّان', 'Amman fair'], d: ['9–12 كانون الأول', '9–12 Dec'], st: 'end', s: ['4 أيام', '4 days'], f: [['JOD', 604.9], ['ILS', 1449]] },
+    { id: 'nb', n: ['ورشة نابلس', 'Nablus workshop'], d: ['14 تشرين الثاني', '14 Nov'], st: 'end', s: ['يوم واحد', '1 day'], f: [['ILS', 230]] }
+  ];
+  var PR = [
+    { n: ['جناح أوربت لابز', 'Orbit Labs booth'], c: ['أوربت لابز', 'Orbit Labs'], f: ['JOD', 180] },
+    { n: ['إعادة هوية مقهى لينا', 'Café rebrand'], c: ['مقهى لينا', 'Lina Café'], f: ['ILS', 10150] }
+  ];
+  var CAT = { ho: ['فندق', 'Hotel'], pr: ['طباعة', 'Printing'], me: ['طعام', 'Meals'], tr: ['مواصلات', 'Transport'], gi: ['هدايا', 'Gifts'], tv: ['سفر', 'Travel'], of: ['مكتب', 'Office'], sw: ['برمجيات', 'Software'] };
+  var DAYS = [['الأربعاء 9 كانون الأول', 'Wed 9 Dec'], ['الخميس 10 كانون الأول', 'Thu 10 Dec'], ['الجمعة 11 كانون الأول', 'Fri 11 Dec'], ['السبت 12 كانون الأول', 'Sat 12 Dec']];
+  // Amman fair: dated inside 9–12 Dec (index 8 = the sweets, left out)
+  var AM = [
+    { day: 0, v: ['تكسي جت', 'JETT taxi'], c: 'tr', cur: 'JOD', n: 25 },
+    { day: 0, v: ['فندق لو رويال', 'Le Royal Hotel'], c: 'ho', cur: 'JOD', n: 285 },
+    { day: 0, v: ['رسوم جسر الملك حسين', 'Allenby crossing'], c: 'tr', cur: 'ILS', n: 189 },
+    { day: 1, v: ['مطبعة الشرق', 'Al-Sharq Print'], c: 'pr', cur: 'JOD', n: 180, proj: 0 },
+    { day: 1, v: ['مطعم هاشم', 'Hashem'], c: 'me', cur: 'JOD', n: 12.5 },
+    { day: 2, v: ['كريم', 'Careem'], c: 'tr', cur: 'JOD', n: 8.4 },
+    { day: 2, v: ['صفرة', 'Sufra'], c: 'me', cur: 'JOD', n: 64 },
+    { day: 3, v: ['تكسي', 'Taxi'], c: 'tr', cur: 'JOD', n: 30 },
+    { day: 3, v: ['حلويات زلاطيمو', 'Zalatimo sweets'], c: 'gi', cur: 'JOD', n: 22 }
+  ];
+  var KEPT = { day: -1, v: ['الملكية الأردنية', 'Royal Jordanian'], c: 'tv', cur: 'ILS', n: 1260, d: ['2 كانون الأول', '2 Dec'] };
+  var OUTSIDE = [
+    { v: ['تأمين سفر', 'Travel insurance'], c: 'tv', cur: 'ILS', n: 64, d: ['8 كانون الأول', '8 Dec'] },
+    { v: ['مكتبة الحرية', 'Al-Hurriya stationery'], c: 'of', cur: 'ILS', n: 120, d: ['5 كانون الأول', '5 Dec'] },
+    KEPT,
+    { v: ['Adobe', 'Adobe'], c: 'sw', cur: 'USD', n: 54.99, d: ['1 كانون الأول', '1 Dec'] }
+  ];
+  var TR = [
+    { v: ['فندق في السلطان أحمد', 'Sultanahmet hotel'], c: 'ho', n: 9800, d: ['21 كانون الأول', '21 Dec'] },
+    { v: ['رحلة البوسفور', 'Bosphorus cruise'], c: 'tv', n: 1240, d: ['22 كانون الأول', '22 Dec'] },
+    { v: ['إسطنبول كارت', 'Istanbulkart'], c: 'tr', n: 600, d: ['22 كانون الأول', '22 Dec'] },
+    { v: ['البازار الكبير', 'Grand Bazaar'], c: 'gi', n: 2150, d: ['23 كانون الأول', '23 Dec'] },
+    { v: ['غداء', 'Lunch'], c: 'me', n: 870, d: ['24 كانون الأول', '24 Dec'] }
+  ];
+
+  var THESIS = {
+    A: { t: 'A. Events, their own place', rec: true,
+      s: 'Events are Groups back under a new name: their own ✦ row beside Projects (MTripIcon), their own list (Now and upcoming · Ended), their own page. Dates make the event; the range\u2019s expenses are offered when it is made. An expense in a project and an event shows the project as its field and the event as one line under it in the drawer. The phone\u2019s Recent event row (v0.14.1+51) returns, without money.',
+      best: 'Two ways of collecting, two places: dates vs by hand needs no explanation (Simplicity, says only what\u2019s needed). The restore is mostly a port of screens people already used (Familiarity).',
+      cost: 'One more ✦ row on both surfaces (the phone sheet gets to 11 rows).',
+      learn: 'TravelSpend and Trail Wallet (an event with dates, per day, per category); Revolut (offered, not forced).' },
+    B: { t: 'B. One list with projects', rec: false,
+      s: 'One ✦ row "Projects and events" opens one list with two sections. One "New" form with a type switch at its top: Event (two dates) or Project (customer). The event page lists the projects its expenses also belong to; the drawer has one section with both.',
+      best: 'The ✦ sheet keeps its length. Everything you collect lives in one place (grouping & mapping).',
+      cost: 'Two joining rules on one screen and one form: exactly the "two bags side by side" risk in the Shape; people must learn which one adds by itself. No product icon for a combined row (labelled empty slot). Longest row name.',
+      learn: 'Xero Projects + tracking categories (one hub, two rules, and the confusion that follows).' },
+    C: { t: 'C. In the timeline', rec: false,
+      s: 'Events live where expenses already are. Expenses (portal) and Recent (phone) gather an event\u2019s days under one band; an ongoing event sits at the top of Recent. You make one by picking a start day and an end day in the list. The plain event list is secondary (✦ row, or "All" from a band). An expense in a project shows the project as its muted second line inside the band.',
+      best: 'Starts where they already are: on day 2 in Amman the person is in Recent, not in ✦. No new place to learn.',
+      cost: 'The biggest build: bands in two lists on two surfaces, a range-select gesture, overlapping events. The list body changes for everyone, even without events. Hard to find an event from last year.',
+      learn: 'Revolut (trips appear in the feed), Apple Photos (trips in the library\u2019s time).' }
+  };
+  var NOTES = {
+    sp: 'Entry. A: ✦ row "Events" beside Projects on both surfaces. B: one combined row replaces Projects. C: the ongoing event band at the top of Expenses / Recent; the ✦ row stays as the secondary way in.',
+    list: 'List. A: sections Now and upcoming · Ended, bare rows, first currency + "+n" (never summed). B: two sections, Events then Projects. C: the expense timeline with event bands; "All" opens the plain list.',
+    nd: 'New, step 1: name (placeholder example only), two dates. C picks the two days in the list itself.',
+    no: 'New, step 2: the range\u2019s expenses offered, count and per currency; all ticked, untick some (click a row). Unticked ones become "left out" marks, so a later expense on those days still joins by itself (ADR-094).',
+    page: 'Event page: per-currency tabs, headline, ≈ line (labelled rate date), per day, per category, left out, Add from before. Switch JOD / ILS. B adds the projects its expenses are in. C is the timeline scoped to the dates.',
+    before: 'Add from before: the 14 days before the event (and after, scrolling). One tick, Add, toast with Undo. Adds a "kept" mark.',
+    both: 'An expense in a project and an event (the stand printing for Orbit Labs at the Amman fair). Nothing on the row in A and B (no per-row chips); the drawer shows both. C: the project is the muted second line, the event is the band it sits in.',
+    empty: 'Empty: one status line, one action. Art: labelled slot for the moments pass.',
+    offline: 'Offline (phone): cached events and pages; a new event is saved on the phone, its offer comes from the expenses on the phone, one quiet "Waiting to send" line. Portal local mode works the same over IndexedDB; signed-in portal shows the error state.',
+    error: 'Load failed: one line + Retry, the rest of the shell stays.',
+    sub: 'Firm submitter (pending with Basel): like Projects (P-a), no events row and no figures; their expenses still go to the firm as today.'
+  };
+
+  function lg() { return S.lang === 'ar' ? 0 : 1; }
+  function L(k) { return T[k] ? T[k][lg()] : k; }
+  function W(k) { return NM[S.nm][k][lg()]; }
+  function tx(a) { return a ? a[lg()] : ''; }
+  function nf(n, cur) { var d = (cur === 'JOD' || cur === 'USD') && n % 1 !== 0 || cur === 'JOD' ? 2 : 0; return n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+  var SYM = { ILS: '₪ ', TRY: '₺ ', JOD: 'JOD ', USD: '$' };
+  function amt(cur, n, cls) { return '<span class="amt' + (cls ? ' ' + cls : '') + '">' + SYM[cur] + nf(n, cur) + '</span>'; }
+  function ic(n) { return '<i class="ic" title="' + n + '">' + n.replace(/^M|Icon$/g, '') + '</i>'; }
+  function miss(n) { return '<i class="ic miss" title="missing icon">[' + n + ']</i>'; }
+  function cnt(n) { return S.lang === 'ar' ? (n === 1 ? 'مصروف واحد' : n === 2 ? 'مصروفان' : n + (n <= 10 ? ' مصاريف' : ' مصروفًا')) : n + (n === 1 ? ' expense' : ' expenses'); }
+  function ev(id) { for (var i = 0; i < EV.length; i++) if (EV[i].id === id) return EV[i]; }
+
+  // ---------- frames ----------
+  function desk(inner, o) {
+    o = o || {};
+    var pills = ['home', 'inc', 'exp', 'cust'].map(function (k) { return '<a class="' + (o.pill === k ? 'on' : '') + '">' + L(k) + '</a>'; }).join('');
+    return '<div class="desk"><div class="chrome"><div class="corner glass special' + (o.sp ? ' on' : '') + '">✦</div><div class="mid"><div class="pill glass">' + pills + '</div></div><div class="chip glass"><span class="dot"></span>' + L('profile') + '</div></div>' +
+      '<div class="pg">' + inner + '</div>' + (o.over || '') + toast() + '</div>';
+  }
+  function phone(inner, o) {
+    o = o || {};
+    var top = '<div class="ptop">' + (o.back ? '<span class="clk" data-go="' + o.back + '">' + ic('MBackIcon') + '</span>' : '') + '<b style="font-size:17px">' + (o.title || '') + '</b><span class="grow"></span>' + (o.right || '') + '</div>';
+    var bar = o.nobar ? '' : '<div class="pbar glass"><span>' + L('inc') + '</span><span>' + L('exp') + '</span><div class="kpd">' + ic('MKeypadIcon') + '</div><span>' + L('cust') + '</span><span class="sp">✦</span></div>';
+    return '<div class="phone"><div class="notch"></div>' + top + (o.offline ? '<div class="offl">' + ic('MOfflineIcon') + ' ' + L('offline') + '</div>' : '') + '<div class="pbody">' + inner + '</div>' + bar + (o.over || '') + toast() + '</div>';
+  }
+  function toast() {
+    if (S.toast === 'lo') return '<div class="toast">«' + tx(AM[8].v) + '» · ' + L('leftOut') + ' <b class="clk" data-act="undo">' + L('undo') + '</b></div>';
+    if (S.toast === 'lo2') return '<div class="toast">«' + tx(AM[3].v) + '» · ' + L('leftOut') + ' <b class="clk" data-act="undo">' + L('undo') + '</b></div>';
+    if (S.toast === 'add') return '<div class="toast">' + (S.lang === 'ar' ? 'أُضيف «' : 'Added ') + tx(KEPT.v) + (S.lang === 'ar' ? '»' : '') + ' <b class="clk" data-act="undo">' + L('undo') + '</b></div>';
+    if (S.toast === 'new') return '<div class="toast">' + (S.lang === 'ar' ? 'أُنشئت «' + tx(ev('am').n) + '»' : tx(ev('am').n) + ' created') + ' <b class="clk" data-act="undo">' + L('undo') + '</b></div>';
+    return '';
+  }
+
+  // ---------- shared pieces ----------
+  function evRow(e, ph) {
+    var f = e.f.length ? amt(e.f[0][0], e.f[0][1]) + (e.f.length > 1 ? ' <span class="muted">+' + (e.f.length - 1) + '</span>' : '') : '';
+    if (ph) return '<div class="er clk" data-go="page"><div><b>' + tx(e.n) + '</b><div class="muted">' + tx(e.d) + ' · ' + tx(e.s) + '</div></div><span class="grow"></span>' + f + '</div>';
+    return '<tr class="clk" data-go="page"><td><b>' + tx(e.n) + '</b></td><td class="muted">' + tx(e.d) + '</td><td class="muted">' + tx(e.s) + '</td><td style="text-align:end">' + f + '</td></tr>';
+  }
+  function evSections(ph, list) {
+    list = list || EV;
+    var on = list.filter(function (e) { return e.st !== 'end'; }), end = list.filter(function (e) { return e.st === 'end'; });
+    function sec(t, arr) {
+      if (!arr.length) return '';
+      return '<div class="sec">' + t + '</div>' + (ph ? '<div class="list">' + arr.map(function (e) { return evRow(e, true); }).join('') + '</div>' : '<table class="tbl">' + arr.map(function (e) { return evRow(e); }).join('') + '</table>');
+    }
+    return sec(L('active'), on) + sec(L('ended'), end);
+  }
+  function prRows(ph) {
+    if (ph) return '<div class="list">' + PR.map(function (p) { return '<div class="er"><div><b>' + tx(p.n) + '</b><div class="muted">' + tx(p.c) + '</div></div><span class="grow"></span>' + amt(p.f[0], p.f[1]) + '</div>'; }).join('') + '</div>';
+    return '<table class="tbl">' + PR.map(function (p) { return '<tr><td><b>' + tx(p.n) + '</b></td><td class="muted">' + tx(p.c) + '</td><td class="muted">' + L('left') + '</td><td style="text-align:end">' + amt(p.f[0], p.f[1]) + '</td></tr>'; }).join('') + '</table>';
+  }
+  function members() { return [KEPT].concat(AM.filter(function (x, i) { return i !== 8; })); }
+  function totals(arr) { var t = {}, c = {}; arr.forEach(function (x) { t[x.cur] = (t[x.cur] || 0) + x.n; c[x.cur] = (c[x.cur] || 0) + 1; }); return { t: t, c: c }; }
+  function curTabs() {
+    var tt = totals(members());
+    return '<div class="seg" role="tablist">' + ['JOD', 'ILS'].map(function (c) { return '<button data-cur="' + c + '" aria-pressed="' + (S.cur === c) + '">' + c + '</button>'; }).join('') + '</div>' +
+      '<div style="margin:10px 0 2px">' + amt(S.cur, tt.t[S.cur], 'hl-amt') + '</div>' +
+      '<div class="muted">' + cnt(tt.c[S.cur]) + (S.cur === 'JOD' ? ' · ≈ ' + amt('ILS', 3115) + ' ' + L('rate') : '') + '</div>';
+  }
+  function eRow(x, opts) {
+    opts = opts || {};
+    var sub = opts.projLine && x.proj === 0 ? '<div class="muted">' + tx(PR[0].n) + '</div>' : '';
+    return '<div class="er' + (opts.go ? ' clk" data-go="' + opts.go : '') + '"><div><span>' + tx(x.v) + '</span>' + sub + '</div><span class="muted">' + tx(CAT[x.c]) + '</span><span class="grow"></span>' + amt(x.cur || 'TRY', x.n) + (opts.extra || '') + '</div>';
+  }
+  function byDay(opts) {
+    opts = opts || {};
+    var m = members(), out = '';
+    var bf = m.filter(function (x) { return x.day === -1 && x.cur === S.cur; });
+    if (bf.length) out += '<div class="dsec"><div class="dh"><b>' + L('beforeD') + '</b><span class="muted">' + tx(KEPT.d) + '</span><span class="grow"></span>' + amt(S.cur, bf[0].n) + '</div><div>' + bf.map(function (x) { return eRow(x, opts); }).join('') + '</div></div>';
+    DAYS.forEach(function (d, i) {
+      var r = m.filter(function (x) { return x.day === i && x.cur === S.cur; });
+      var o = m.filter(function (x) { return x.day === i && x.cur !== S.cur; });
+      var sum = r.reduce(function (a, x) { return a + x.n; }, 0);
+      out += '<div class="dsec"><div class="dh"><b>' + L('dayN') + ' ' + (i + 1) + '</b><span class="muted">' + tx(d) + '</span><span class="grow"></span>' + (r.length ? amt(S.cur, sum) : '<span class="muted">—</span>') + '</div>' +
+        r.map(function (x) { return eRow(x, opts); }).join('') +
+        (o.length ? '<div class="muted" style="padding:4px 2px">' + L('also') + ' ' + o.map(function (x) { return amt(x.cur, x.n); }).join(' ') + '</div>' : '') + '</div>';
+    });
+    return out;
+  }
+  function byCat() {
+    var m = members().filter(function (x) { return x.cur === S.cur; }), t = {}, max = 0;
+    m.forEach(function (x) { t[x.c] = (t[x.c] || 0) + x.n; });
+    var ks = Object.keys(t).sort(function (a, b) { return t[b] - t[a]; });
+    ks.forEach(function (k) { if (t[k] > max) max = t[k]; });
+    return ks.map(function (k) { return '<div class="er"><span style="width:90px">' + tx(CAT[k]) + '</span><div class="cbar"><i style="width:' + Math.round(t[k] / max * 100) + '%"></i></div>' + amt(S.cur, t[k]) + '</div>'; }).join('');
+  }
+  function leftOut() {
+    return '<div class="sec">' + L('leftOut') + ' · 1</div><div class="list">' + eRow(AM[8], { extra: ' <span class="link clk" data-act="back">' + L('bringBack') + '</span>' }) + '</div>';
+  }
+  function offerList(ph) {
+    var on = AM.filter(function (x, i) { return !S.off[i]; }), t = totals(on);
+    var sum = '<b>' + cnt(on.length) + '</b> · ' + Object.keys(t.t).map(function (c) { return amt(c, t.t[c]); }).join(' · ');
+    var rows = DAYS.map(function (d, di) {
+      var r = '';
+      AM.forEach(function (x, i) { if (x.day === di) r += '<div class="er clk" data-tog="' + i + '"><span class="cbx' + (S.off[i] ? '' : ' on') + '">' + (S.off[i] ? '' : '✓') + '</span><span>' + tx(x.v) + '</span><span class="grow"></span>' + amt(x.cur, x.n) + '</div>'; });
+      return '<div class="dh"><b>' + tx(d) + '</b></div>' + r;
+    }).join('');
+    return { sum: sum, rows: rows, n: on.length };
+  }
+
+  // ---------- screens per alternative ----------
+  function spMenu(alt) {
+    var rows = [['MInsightsIcon', L('reports')], ['BudgetGlyph', L('budget')], ['MGeneralLedgerIcon', L('ledger')], ['MConvertIcon', L('exch')]];
+    if (alt === 'B') rows.push(['', W('combo'), true]);
+    else { rows.push(['MMatterIcon', L('projects')]); rows.push(['MTripIcon', W('many'), alt === 'A']); }
+    return rows.map(function (r) { return '<div class="mrow' + (r[2] ? ' hl clk" data-go="list' : '') + '">' + (r[0] ? ic(r[0]) : miss('icon: projects + events')) + '<b>' + r[1] + '</b></div>'; }).join('');
+  }
+  function sheetRows(alt, sub) {
+    var rows = [['MIncomeIcon', L('inc')], ['MPeopleIcon', L('cust')], ['MMessagesIcon', L('msgs')], ['MBellIcon', L('notif')], ['MInsightsIcon', L('reports')], ['MConvertIcon', L('exch')]];
+    if (!sub) {
+      if (alt === 'B') rows.push(['', W('combo'), true]);
+      else { rows.push(['MMatterIcon', L('projects')]); rows.push(['MTripIcon', W('many'), alt === 'A']); }
+    }
+    rows.push(['MUploadIcon', L('imp')], ['MAttachIcon', L('papers')], ['MDownloadIcon', L('expo')]);
+    return '<div class="sheet"><div class="grab"></div>' + rows.map(function (r) { return '<div class="mrow' + (r[2] ? ' hl clk" data-go="list' : '') + '">' + (r[0] ? ic(r[0]) : miss('icon: projects + events')) + '<b>' + r[1] + '</b></div>'; }).join('') + '</div>';
+  }
+  function bandTop(ph) {
+    var e = ev('tr');
+    return '<div class="band clk" data-go="page">' + ic('MTripIcon') + '<div><b>' + tx(e.n) + '</b><div style="font-size:12px">' + tx(e.s) + ' · ' + cnt(5) + '</div></div><span class="grow"></span>' + ic('MChevronIcon') + '</div>';
+  }
+  function timeline(ph, opts) {
+    opts = opts || {};
+    var h = '';
+    if (!opts.noTop) h += bandTop(ph);
+    h += TR.slice().reverse().slice(0, ph ? 3 : 5).map(function (x) { return eRow(x); }).join('');
+    h += '<div class="dh"><b>' + (S.lang === 'ar' ? '18 كانون الأول' : '18 Dec') + '</b></div>' + eRow({ v: ['Hostinger', 'Hostinger'], c: 'sw', cur: 'ILS', n: 42 });
+    h += '<div class="band clk" data-go="page">' + ic('MTripIcon') + '<b>' + tx(ev('am').n) + '</b><span style="font-size:12px">' + tx(ev('am').d) + '</span><span class="grow"></span><span class="link" style="color:inherit">' + L('allEv') + '</span></div>';
+    h += AM.slice(3, ph ? 6 : 8).map(function (x) { return eRow(x, { projLine: true, go: opts.go }); }).join('');
+    return h;
+  }
+
+  var R = {};
+  R.sp = function (alt, ph) {
+    if (alt === 'C') {
+      if (ph) return phone(timeline(true), { title: L('recent') });
+      return desk('<div class="head"><h4>' + L('exp') + '</h4></div><div class="list">' + timeline(false) + '</div>', { pill: 'exp' });
+    }
+    if (ph) return phone('<div class="ptitle">' + L('recent') + '</div>' + (alt === 'A' ? bandTop(true) : ''), { over: '<div class="scrim"></div>' + sheetRows(alt) });
+    return desk('<div class="head"><h4>' + L('exp') + '</h4></div>', { sp: true, pill: 'exp', over: '<div class="menu">' + spMenu(alt) + '</div>' });
+  };
+  R.list = function (alt, ph) {
+    if (alt === 'A') {
+      if (ph) return phone(evSections(true), { title: W('many'), back: 'sp', right: '<span class="clk" data-go="nd">' + ic('MAddIcon') + '</span>' });
+      return desk('<div class="head"><h4>' + W('many') + '</h4><span class="grow"></span><button class="btn pri clk" data-go="nd">' + W('nw') + '</button></div>' + evSections(false), { sp: true });
+    }
+    if (alt === 'B') {
+      var body = '<div class="sec">' + W('many') + '</div>' + (ph ? '<div class="list">' + EV.slice(0, 3).map(function (e) { return evRow(e, true); }).join('') + '</div>' : '<table class="tbl">' + EV.map(function (e) { return evRow(e); }).join('') + '</table>') +
+        '<div class="sec">' + L('projects') + '</div>' + prRows(ph);
+      if (ph) return phone(body, { title: W('combo'), back: 'sp', right: '<span class="clk" data-go="nd">' + ic('MAddIcon') + '</span>' });
+      return desk('<div class="head"><h4>' + W('combo') + '</h4><span class="grow"></span><button class="btn pri clk" data-go="nd">' + L('newBtn') + '</button></div>' + body, { sp: true });
+    }
+    if (ph) return phone(timeline(true), { title: L('recent') });
+    return desk('<div class="head"><h4>' + L('exp') + '</h4></div><div class="cols"><div class="list">' + timeline(false) + '</div><div><div class="sec">' + W('many') + '</div>' + evSections(false) + '</div></div>', { pill: 'exp' });
+  };
+  function newForm(alt, ph) {
+    var typ = alt === 'B' ? '<div class="seg" style="margin-bottom:12px"><button aria-pressed="true">' + W('one') + '</button><button>' + L('typeP') + '</button></div>' : '';
+    return typ + '<div class="fld"><label>' + L('name') + '</label><div class="inp focus"><span class="muted">' + L('nameHint') + '</span></div></div>' +
+      '<div style="display:flex;gap:10px"><div class="fld" style="flex:1"><label>' + L('from') + '</label><div class="inp">' + ic('MCalendarIcon') + (S.lang === 'ar' ? '9 كانون الأول' : '9 Dec') + '</div></div>' +
+      '<div class="fld" style="flex:1"><label>' + L('to') + '</label><div class="inp">' + ic('MCalendarIcon') + (S.lang === 'ar' ? '12 كانون الأول' : '12 Dec') + '</div></div></div>' +
+      '<button class="btn pri clk" data-go="no" style="width:100%;justify-content:center">' + L('next') + '</button>';
+  }
+  R.nd = function (alt, ph) {
+    if (alt === 'C') {
+      var rows = '<div class="dh"><b>' + tx(DAYS[3]) + '</b><span class="grow"></span><span class="link clk" data-go="no">' + L('endsHere') + '</span></div>' + AM.filter(function (x) { return x.day === 3; }).map(function (x) { return eRow(x); }).join('') +
+        '<div class="dh"><b>' + tx(DAYS[2]) + '</b></div>' + AM.filter(function (x) { return x.day === 2; }).map(function (x) { return eRow(x); }).join('') +
+        '<div class="dh" style="background:var(--lav);color:var(--lav-ink);border-radius:8px;padding:6px 8px"><b>' + tx(DAYS[0]) + '</b><span class="grow"></span><b>' + L('fromHere') + '</b></div>' + AM.filter(function (x) { return x.day === 0; }).map(function (x) { return eRow(x); }).join('');
+      if (ph) return phone(rows, { title: L('recent'), nobar: true, over: '<div class="paction">' + W('nw') + '<span class="grow"></span><button class="btn sm clk" data-go="no">' + L('next') + '</button></div>' });
+      return desk('<div class="head"><h4>' + L('exp') + '</h4></div><div class="selbar">' + W('nw') + ' · ' + tx(DAYS[0]) + ' →<span class="grow"></span><button class="btn sm clk" data-go="no">' + L('next') + '</button></div><div class="list">' + rows + '</div>', { pill: 'exp' });
+    }
+    if (ph) return phone('', { title: W('many'), over: '<div class="scrim"></div><div class="sheet"><div class="grab"></div><h3 style="margin:0 0 12px">' + W('nw') + '</h3>' + newForm(alt, true) + '</div>' });
+    return desk('<div class="head"><h4>' + (alt === 'B' ? W('combo') : W('many')) + '</h4></div>' + evSections(false), { sp: true, over: '<div class="scrim"></div><div class="drawer"><h5>' + (alt === 'B' ? L('newBtn') : W('nw')) + '</h5>' + newForm(alt) + '</div>' });
+  };
+  R.no = function (alt, ph) {
+    var o = offerList(ph);
+    var nameF = alt === 'C' ? '<div class="fld"><label>' + L('name') + '</label><div class="inp focus"><span class="muted">' + L('nameHint') + '</span></div></div>' : '<div class="muted" style="margin-bottom:6px">' + tx(ev('am').n) + ' · ' + tx(ev('am').d) + '</div>';
+    var btn = '<button class="btn pri clk" data-act="create" style="width:100%;justify-content:center;margin-top:12px">' + (o.n === AM.length ? L('addAll') : L('addN') + ' ' + o.n) + '</button>';
+    var inner = nameF + '<div style="margin-bottom:8px">' + o.sum + '</div><div class="list">' + o.rows + '</div>' + btn;
+    if (ph) return phone('', { title: alt === 'C' ? L('recent') : W('many'), nobar: true, over: '<div class="scrim"></div><div class="sheet" style="max-height:90%"><div class="grab"></div><h3 style="margin:0 0 6px">' + W('nw') + '</h3>' + inner + '</div>' });
+    return desk('<div class="head"><h4>' + (alt === 'C' ? L('exp') : alt === 'B' ? W('combo') : W('many')) + '</h4></div>', { sp: alt !== 'C', pill: alt === 'C' ? 'exp' : '', over: '<div class="scrim"></div><div class="drawer"><h5>' + W('nw') + '</h5>' + inner + '</div>' });
+  };
+  function pageHead(alt, ph) {
+    var e = ev('am');
+    var crumb = alt === 'B' ? W('combo') : alt === 'C' ? L('exp') : W('many');
+    return (ph ? '' : '<div class="crumb">' + crumb + ' ›</div>') + '<div class="head"><h4' + (ph ? ' style="font-size:22px"' : '') + '>' + tx(e.n) + '</h4><span class="grow"></span>' +
+      (ph ? '' : '<button class="btn clk" data-go="before">' + L('addBefore') + '</button><span class="q">' + ic('MOverflowIcon') + '</span>') + '</div>' +
+      '<div class="muted" style="margin:-8px 0 10px">' + tx(e.d) + ' · ' + L('days4') + '</div>';
+  }
+  function projInEvent() {
+    return '<div class="sec">' + L('projects') + '</div><div class="list"><div class="er">' + ic('MMatterIcon') + '<b>' + tx(PR[0].n) + '</b><span class="grow"></span>' + amt('JOD', 180) + '</div></div>';
+  }
+  R.page = function (alt, ph, extra) {
+    extra = extra || {};
+    var loOpts = { extra: '' };
+    if (alt === 'C') {
+      var head = '<div class="band" style="display:block">' + '<div style="display:flex;align-items:center;gap:8px">' + ic('MTripIcon') + '<b style="font-size:18px">' + tx(ev('am').n) + '</b><span class="grow"></span>' + (ph ? '' : '<button class="btn sm clk" data-go="before">' + L('addBefore') + '</button>') + '</div><div style="font-size:12px;margin:2px 0 8px">' + tx(ev('am').d) + ' · ' + L('days4') + '</div>' + curTabs() + '</div>';
+      var body = head + '<div class="list" style="margin-top:8px">' + byDay({ projLine: true }) + '</div><div class="sec">' + L('byCat') + '</div><div class="list">' + byCat() + '</div>' + leftOut();
+      if (ph) return phone(body, { title: '', back: 'list', offline: extra.offline, right: '<span class="clk" data-go="before">' + ic('MOverflowIcon') + '</span>' });
+      return desk(body, { pill: 'exp' });
+    }
+    if (ph) {
+      var pb = pageHead(alt, true) + curTabs() + '<div class="sec">' + L('byDay') + '</div><div class="list">' + byDay() + '</div><div class="sec">' + L('byCat') + '</div><div class="list">' + byCat() + '</div>' + leftOut() + (alt === 'B' ? projInEvent() : '');
+      return phone(pb, { title: '', back: 'list', offline: extra.offline, right: '<span class="clk" data-go="before">' + ic('MOverflowIcon') + '</span>' });
+    }
+    var left = '<div class="card">' + curTabs() + '</div><div class="sec">' + L('byDay') + '</div><div class="list">' + byDay() + '</div>';
+    var right = '<div class="sec" style="margin-top:0">' + L('byCat') + '</div><div class="list">' + byCat() + '</div>' + leftOut() + (alt === 'B' ? projInEvent() : '');
+    return desk(pageHead(alt) + '<div class="cols"><div>' + left + '</div><div>' + right + '</div></div>', { sp: true });
+  };
+  R.before = function (alt, ph) {
+    var rows = OUTSIDE.map(function (x) { var on = x === KEPT; return '<div class="er"><span class="cbx' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span><div><span>' + tx(x.v) + '</span><div class="muted">' + tx(x.d) + '</div></div><span class="grow"></span>' + amt(x.cur, x.n) + '</div>'; }).join('');
+    var inner = '<div class="list">' + rows + '</div><button class="btn pri clk" data-act="add" style="width:100%;justify-content:center;margin-top:12px">' + L('addN') + ' 1</button>';
+    if (alt === 'C' && !ph) inner = '<div class="list">' + OUTSIDE.slice(0, 3).map(function (x) { return eRow(x, { extra: ' <span class="link clk" data-act="add">+ ' + tx(ev('am').n) + '</span>' }); }).join('') + '</div>';
+    if (ph) return phone('', { title: tx(ev('am').n), nobar: true, over: '<div class="scrim"></div><div class="sheet"><div class="grab"></div><h3 style="margin:0 0 10px">' + L('addBefore') + '</h3>' + inner + '</div>' });
+    if (alt === 'C') return desk('<div class="head"><h4>' + L('exp') + '</h4></div><div class="band">' + ic('MTripIcon') + '<b>' + tx(ev('am').n) + '</b><span>' + tx(ev('am').d) + '</span></div><div class="list">' + AM.slice(0, 3).map(function (x) { return eRow(x); }).join('') + '</div><div class="sec">' + L('beforeD') + '</div>' + inner, { pill: 'exp' });
+    return desk(pageHead(alt) + '<div class="card">' + curTabs() + '</div>', { sp: true, over: '<div class="scrim"></div><div class="drawer"><h5>' + L('addBefore') + '</h5>' + inner + '</div>' });
+  };
+  function drawerBody(alt) {
+    var x = AM[3];
+    var f = function (l, v) { return '<div class="fld"><label>' + l + '</label><div class="inp">' + v + '</div></div>'; };
+    var base = (alt === 'C' ? '<div class="band">' + ic('MTripIcon') + '<b>' + tx(ev('am').n) + '</b><span style="font-size:12px">' + L('dayN') + ' 2</span><span class="grow"></span><span class="link clk" data-act="lo2">' + L('leaveOut') + '</span></div>' : '') +
+      f(L('amount'), amt('JOD', 180)) + f(L('vendor'), tx(x.v)) + f(L('date'), tx(DAYS[1])) + f(L('category'), tx(CAT.pr));
+    if (alt === 'A') return base + f(L('project'), ic('MMatterIcon') + tx(PR[0].n)) + '<div class="er">' + ic('MTripIcon') + '<span class="muted">' + W('one') + '</span><b class="clk" data-go="page">' + tx(ev('am').n) + '</b><span class="grow"></span><span class="link clk" data-act="lo2">' + L('leaveOut') + '</span></div>';
+    if (alt === 'B') return base + '<div class="sec" style="font-size:13px">' + L('countsIn') + '</div><div class="list"><div class="er">' + ic('MMatterIcon') + '<b>' + tx(PR[0].n) + '</b><span class="grow"></span><span class="link">' + L('change') + '</span></div><div class="er">' + ic('MTripIcon') + '<b class="clk" data-go="page">' + tx(ev('am').n) + '</b><span class="grow"></span><span class="link clk" data-act="lo2">' + L('leaveOut') + '</span></div></div>';
+    return base + f(L('project'), ic('MMatterIcon') + tx(PR[0].n));
+  }
+  R.both = function (alt, ph) {
+    if (ph) return phone(alt === 'C' ? timeline(true, { noTop: true }) : '', { title: L('recent'), nobar: true, over: '<div class="scrim"></div><div class="sheet" style="max-height:88%"><div class="grab"></div><h3 style="margin:0 0 10px">' + L('expense') + '</h3>' + drawerBody(alt) + '</div>' });
+    var list = alt === 'C' ? timeline(false, { noTop: true }) : '<div class="dh"><b>' + tx(DAYS[1]) + '</b></div>' + AM.filter(function (y) { return y.day === 1; }).map(function (y) { return eRow(y); }).join('') + '<div class="dh"><b>' + tx(DAYS[0]) + '</b></div>' + AM.filter(function (y) { return y.day === 0; }).map(function (y) { return eRow(y); }).join('');
+    return desk('<div class="head"><h4>' + L('exp') + '</h4></div><div class="list" style="max-width:600px">' + list + '</div>', { pill: 'exp', over: '<div class="drawer">' + '<h5>' + L('expense') + '</h5>' + drawerBody(alt) + '</div>' });
+  };
+  function emptyBlock() { return '<div class="empty"><div class="ph-art" style="width:120px;height:90px;margin:0 auto 12px">[D? still: empty ' + W('many') + ']</div><b>' + W('none') + '</b><div style="margin-top:12px"><button class="btn pri clk" data-go="nd">' + W('nw') + '</button></div></div>'; }
+  R.empty = function (alt, ph) {
+    if (alt === 'C') {
+      var t = TR.map(function (x) { return eRow(x); }).join('');
+      if (ph) return phone(t, { title: L('recent') });
+      return desk('<div class="head"><h4>' + L('exp') + '</h4></div><div class="cols"><div class="list">' + t + '</div><div>' + emptyBlock() + '</div></div>', { pill: 'exp' });
+    }
+    var body = alt === 'B' ? '<div class="sec">' + W('many') + '</div>' + emptyBlock() + '<div class="sec">' + L('projects') + '</div>' + prRows(ph) : emptyBlock();
+    if (ph) return phone(body, { title: alt === 'B' ? W('combo') : W('many'), back: 'sp' });
+    return desk('<div class="head"><h4>' + (alt === 'B' ? W('combo') : W('many')) + '</h4></div>' + body, { sp: true });
+  };
+  R.offline = function (alt, ph) {
+    var queued = { id: 'q', n: ['معرض الخليل', 'Hebron fair'], d: ['5–6 كانون الثاني', '5–6 Jan'], st: 'up', s: [T.waiting[0], T.waiting[1]], f: [] };
+    var list = [queued].concat(EV);
+    if (ph) {
+      if (alt === 'C') return R.page('C', true, { offline: true });
+      return phone(alt === 'B' ? '<div class="sec">' + W('many') + '</div><div class="list">' + list.slice(0, 3).map(function (e) { return evRow(e, true); }).join('') + '</div><div class="sec">' + L('projects') + '</div>' + prRows(true) : evSections(true, list), { title: alt === 'B' ? W('combo') : W('many'), back: 'sp', offline: true });
+    }
+    return desk('<div class="banner">' + ic('MOfflineIcon') + L('offline') + '</div><div class="head"><h4>' + (alt === 'B' ? W('combo') : W('many')) + '</h4></div>' + evSections(false, list), { sp: true });
+  };
+  R.error = function (alt, ph) {
+    var b = '<div class="empty">' + ic('MErrorIcon') + '<div style="margin:8px 0">' + L('loadFail') + '</div><button class="btn">' + L('retry') + '</button></div>';
+    var title = alt === 'B' ? W('combo') : alt === 'C' ? L('exp') : W('many');
+    if (ph) return phone(b, { title: title, back: 'sp' });
+    return desk('<div class="head"><h4>' + title + '</h4></div>' + b, { sp: alt !== 'C', pill: alt === 'C' ? 'exp' : '' });
+  };
+  R.sub = function (alt, ph) {
+    if (ph) return phone('<div class="ptitle">' + L('recent') + '</div>', { over: '<div class="scrim"></div>' + sheetRows(alt, true) });
+    var rows = [['MInsightsIcon', L('reports')], ['MConvertIcon', L('exch')]].map(function (r) { return '<div class="mrow">' + ic(r[0]) + '<b>' + r[1] + '</b></div>'; }).join('');
+    return desk('<div class="head"><h4>' + L('exp') + '</h4></div>', { sp: true, pill: 'exp', over: '<div class="menu">' + rows + '</div>' });
+  };
+
+  // ---------- render ----------
+  function save() { try { localStorage.setItem('mut2470wf', JSON.stringify({ alt: S.alt, scr: S.scr, nm: S.nm, lang: S.lang, th: S.th })); } catch (e) {} }
+  function render() {
+    document.documentElement.lang = S.lang;
+    document.documentElement.dir = S.lang === 'ar' ? 'rtl' : 'ltr';
+    if (S.th === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', S.th);
+    var segs = document.querySelectorAll('.seg[data-k]');
+    for (var i = 0; i < segs.length; i++) { var k = segs[i].getAttribute('data-k'), bs = segs[i].querySelectorAll('button'); for (var j = 0; j < bs.length; j++) bs[j].setAttribute('aria-pressed', String(bs[j].getAttribute('data-v') === S[k])); }
+    var th = THESIS[S.alt];
+    document.getElementById('sub').textContent = 'A Group becomes an Event: two dates collect what was spent, per currency, beside Projects (joined by hand). Arabic word: pick «مناسبة» or «فعالية» with the layout; en Event, he אירוע. Seed: Nour back from the Amman fair (JOD + ₪), on a Turkey family week now (₺), the Orbit Labs booth project beside them. Today: Thu 24 Dec 2026.';
+    document.getElementById('thesis').innerHTML = '<h2>' + th.t + (th.rec ? '<span class="rec">recommended</span>' : '') + '</h2><p class="sub">' + th.s + '</p><div class="thesis"><div><b>Best at</b>' + th.best + '</div><div><b>Costs</b>' + th.cost + '</div><div><b>Learns from</b>' + th.learn + '</div></div>';
+    document.getElementById('desk').innerHTML = R[S.scr](S.alt, false);
+    document.getElementById('phone').innerHTML = R[S.scr](S.alt, true);
+    document.getElementById('scrnote').textContent = NOTES[S.scr];
+    save();
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('.seg[data-k] button');
+    if (b) { var k = b.parentNode.getAttribute('data-k'); S[k] = b.getAttribute('data-v'); S.toast = ''; render(); return; }
+    var t = e.target.closest('[data-go],[data-cur],[data-tog],[data-act]');
+    if (!t) return;
+    if (t.hasAttribute('data-go')) { S.scr = t.getAttribute('data-go'); S.toast = ''; }
+    else if (t.hasAttribute('data-cur')) S.cur = t.getAttribute('data-cur');
+    else if (t.hasAttribute('data-tog')) { var i = t.getAttribute('data-tog'); if (S.off[i]) delete S.off[i]; else S.off[i] = true; }
+    else {
+      var a = t.getAttribute('data-act');
+      if (a === 'create') { S.scr = 'page'; S.toast = 'new'; }
+      else if (a === 'add') { S.scr = 'page'; S.toast = 'add'; S.cur = 'ILS'; }
+      else if (a === 'lo2') { S.toast = 'lo2'; }
+      else S.toast = '';
+    }
+    render();
+  });
+  render();
+})();
+</script>
+</body>
+</html>

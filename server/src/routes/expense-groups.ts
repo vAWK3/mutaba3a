@@ -1,7 +1,7 @@
 // MUT-307 (§5.2): a group's money totals count approved expenses only.
 import { COUNTED } from '../expenses/approval.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
-import type { Context, MiddlewareHandler } from 'hono';
+import type { Context } from 'hono';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { todayFor, validationError } from '../agreements/compose.js';
 import { ApiError } from '../errors.js';
@@ -31,6 +31,8 @@ import { PERSON_OR_MALAFAT } from './security.js';
 
 const jsonBody = <T>(schema: T) => ({ required: true as const, content: { 'application/json': { schema } } });
 const noContent = { 204: { description: 'Done' } } as const;
+/** MUT-2470: "event" is the product word for an expense group; the paths and schemas keep their names. */
+const EVENT = 'An event (formerly a group, MUT-2470): ';
 /** Per-group aggregates run at most this many at a time, so a long list can't take every pooled connection (re-review A2). */
 const TOTALS_CONCURRENCY = 4;
 const SUMMARY_PAGE = 200;
@@ -43,11 +45,6 @@ const SUMMARY_PAGE = 200;
  */
 export function expenseGroupRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   const app = new OpenAPIHono<AppEnv>();
-
-  // MUT-1456 (ADR-475): with PROJECTS_V2 on, groups are projects. Every group route answers 410 with the profile's
-  // group → project map for one release (phone builds before projects say "Update the app"); MUT-1460 removes them.
-  app.use('/v1/expense-groups', goneWhileProjects(store));
-  app.use('/v1/expense-groups/*', goneWhileProjects(store));
 
   function audit(c: Context<AppEnv>, action: string, entityId: string, metadata?: JsonObject) {
     const { organization, user } = sessionAuth(c);
@@ -84,7 +81,7 @@ export function expenseGroupRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/expense-groups',
       tags: ['Expense groups'],
       summary: 'List expense groups, newest start first, with their totals per currency',
-      description: `Unpaged: a profile holds at most ${MAX_GROUPS_PER_PROFILE} live groups. With expenseId, only the groups that expense belongs to (dated in the window and not left out, or kept); 404 for an expense this profile does not have.`,
+      description: `${EVENT}Unpaged: a profile holds at most ${MAX_GROUPS_PER_PROFILE} live groups. With expenseId, only the groups that expense belongs to (dated in the window and not left out, or kept); 404 for an expense this profile does not have.`,
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:read')] as const,
       request: { query: ListExpenseGroupsQuerySchema },
@@ -109,7 +106,7 @@ export function expenseGroupRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/expense-groups',
       tags: ['Expense groups'],
       summary: 'Create an expense group',
-      description: `Expenses dated from startOn to endOn (or, with no endOn, to a year after startOn) join automatically, including ones logged later. A profile holds at most ${MAX_GROUPS_PER_PROFILE} live groups (422 GROUP_LIMIT).`,
+      description: `${EVENT}Expenses dated from startOn to endOn (or, with no endOn, to a year after startOn) join automatically, including ones logged later. A profile holds at most ${MAX_GROUPS_PER_PROFILE} live groups (422 GROUP_LIMIT).`,
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:write'), idempotent(store, 'expenseGroups.create')] as const,
       request: { headers: IdempotencyHeaderSchema, body: jsonBody(CreateExpenseGroupRequestSchema) },
@@ -137,6 +134,7 @@ export function expenseGroupRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/expense-groups/{groupId}',
       tags: ['Expense groups'],
       summary: 'An expense group with its totals and how many expenses inside its window are left out',
+      description: `${EVENT}its totals per currency and the left-out count.`,
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:read')] as const,
       request: { params: ExpenseGroupIdParamSchema },
@@ -156,7 +154,7 @@ export function expenseGroupRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/expense-groups/{groupId}',
       tags: ['Expense groups'],
       summary: 'Change an expense group (optimistic, If-Match)',
-      description: 'null endOn = still going; null clears the notes. The merged range is checked. Keep and leave-out marks stay when the dates change. A stale If-Match is a 409 before any validation; a PATCH that changes nothing returns the group unchanged (same version, no audit).',
+      description: EVENT + 'null endOn = still going; null clears the notes. The merged range is checked. Keep and leave-out marks stay when the dates change. A stale If-Match is a 409 before any validation; a PATCH that changes nothing returns the group unchanged (same version, no audit).',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:write'), ifMatch()] as const,
       request: { params: ExpenseGroupIdParamSchema, headers: IfMatchHeaderSchema, body: jsonBody(UpdateExpenseGroupRequestSchema) },
@@ -186,7 +184,7 @@ export function expenseGroupRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/expense-groups/{groupId}',
       tags: ['Expense groups'],
       summary: 'Delete an expense group (soft; its expenses are untouched)',
-      description: '204 again for a group already deleted; 404 for an id this profile never had.',
+      description: EVENT + '204 again for a group already deleted; 404 for an id this profile never had.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:write')] as const,
       request: { params: ExpenseGroupIdParamSchema },
@@ -207,7 +205,7 @@ export function expenseGroupRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/expense-groups/{groupId}/expenses/{expenseId}',
       tags: ['Expense groups'],
       summary: 'Keep (included) or leave out (excluded) one expense',
-      description: 'Idempotent; the last mark wins. Any mark is accepted on any expense of the profile, and it stays when the expense\'s date changes. 404 for a group or expense this profile does not have.',
+      description: EVENT + 'Idempotent; the last mark wins. Any mark is accepted on any expense of the profile, and it stays when the expense\'s date changes. 404 for a group or expense this profile does not have.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:write')] as const,
       request: { params: ExpenseGroupExpenseParamSchema, body: jsonBody(SetExpenseGroupOverrideRequestSchema) },
@@ -231,7 +229,7 @@ export function expenseGroupRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       path: '/v1/expense-groups/{groupId}/expenses/{expenseId}',
       tags: ['Expense groups'],
       summary: 'Remove a keep or leave-out mark: the expense follows the date rule again',
-      description: '204 whether or not a mark existed; 404 for a group this profile does not have.',
+      description: EVENT + '204 whether or not a mark existed; 404 for a group this profile does not have.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:write')] as const,
       request: { params: ExpenseGroupExpenseParamSchema },
@@ -253,6 +251,7 @@ export function expenseGroupRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Expense groups'],
       summary: 'A group\'s spending per currency, by category, by client and by day',
       description:
+        EVENT +
         'One block per currency, never summed or converted (ADR-004, ADR-087). byDay zero-fills seriesFrom..seriesTo and adds a bucket for every member dated outside it (position before/after), so each currency\'s buckets sum to its total.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:read')] as const,
@@ -275,12 +274,4 @@ export function expenseGroupRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
   );
 
   return app;
-}
-
-function goneWhileProjects(store: LedgerStore): MiddlewareHandler<AppEnv> {
-  return async (c, next) => {
-    if (!c.get('projectsV2')) return next();
-    const { organization } = sessionAuth(c);
-    throw new ApiError('GONE_USE_PROJECTS', 'Expense groups are projects now', { projects: await store.expenseGroups.projectMap(organization.id) });
-  };
 }

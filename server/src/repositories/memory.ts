@@ -7831,8 +7831,6 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     overridesForExpense: async (organizationId, expenseId) =>
       [...this.groupMarks.values()].filter((m) => m.expenseId === expenseId && m.organizationId === organizationId).map((m) => ({ ...m })),
-    projectMap: async (organizationId) =>
-      Object.fromEntries([...this.groupProjects.values()].filter((m) => m.organizationId === organizationId).map((m) => [m.groupId, m.projectId])),
   };
 
   // ---- MUT-161: conversions; MUT-194: versioned update and soft delete ------

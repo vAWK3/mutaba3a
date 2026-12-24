@@ -149,17 +149,12 @@ again: `gcloud auth login barmajiyatltd@gmail.com`.
 - [ ] **MUT-1457 (portal, ADR-475): Projects on the portal, dark behind `projects_v2` (the server's `PROJECTS_V2`) and `VITE_PROJECTS_V2` (signed-out local mode).**
       No migration and nothing to run. With both off the portal is as before (Groups, matters, the same words). The Groups
       pages stay in the code behind the switch until MUT-1460; with the switch on, `/expenses/groups` and a group's address
-      open Projects and the project the group became (the 410 answer carries the map).
-- [ ] **MUT-1456, the day projects go live (with MUT-1457 and MUT-1458 released, not before): expense groups become projects. LIVE DATA.**
-      From `mini-crm/server`, in this order:
-      1. Back up: `gcloud sql backups create --instance=<instance> --project=<project>`.
-      2. `npm run db:run -- npm run projects:migrate-groups -- --dry` prints how many groups and expenses would move and writes
-         nothing. Compare the groups with `SELECT count(*) FROM expense_groups WHERE "deletedAt" IS NULL`.
-      3. Set `projects_v2 = true` in `production.tfvars` and release, the portal built with `VITE_PROJECTS_V2=true`.
-         From here the group routes answer 410.
-      4. At once: `npm run db:run -- npm run projects:migrate-groups`. Until it has run, people see no projects from their
-         groups. Run it again: it must say `0 groups … 0 expenses`.
-      It deletes nothing (the group tables stay until MUT-1460) and touches only expenses that had no project.
+      open Projects (MUT-2472 brings them back as Events beside Projects before the switch goes on).
+- [ ] **MUT-2470 (API 1.562.1-mut2470, ADR-749): expense groups stay, as events beside projects. Nothing to run.**
+      `projects:migrate-groups` is gone (deleted, never run): no group becomes a project. `/v1/expense-groups*` no longer
+      answers 410 with `projects_v2` on, and `/v1/me` names `expense_events` always. Turning `projects_v2` on still waits
+      for the portal and the phone (MUT-1457/MUT-2472, MUT-1458/MUT-2473): set it in `production.tfvars` and release,
+      the portal built with `VITE_PROJECTS_V2=true`. The group tables and the empty `mut1456_group_project_map` stay.
 - [x] 2026-11-28: **Stripe › Developers › API keys › the API's restricted live key, in one edit.** Write on Products, Prices,
       Tax Rates, Coupons, Subscription Schedules, Invoices and Invoice items; Write on Subscriptions, Customers (with
       search), Checkout Sessions and Customer portal kept. (MUT-702 B, 703, 734, 532, 531, 764.)

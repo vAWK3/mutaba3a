@@ -519,6 +519,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.257.0': '325e1d5fd035654b9ecd2c697859eb07f6e09a4d6c278914d0c82352a207dfe3',
   // MUT-1563 (epic MUT-1561, ADR-747): document_inquiry_composer_opened, _sent, _opened, _replied, _closed (portal, ios, android); serverEvents document_inquiry_created, document_inquiry_capped. The phone's fixture must carry the same bytes.
   '2.258.0': 'f7786e751a8640c3481dc5c29a374ad7511157929c34071b4e01741cbed15b40',
+  // MUT-2470 (epic MUT-1462): expense_event_created {has_end}, expense_event_viewed, expense_event_entry_marked {mark} (portal, ios, android); more_item_opened.item gains events; expense_group_created deprecated. The phone's fixture must carry the same bytes (MUT-2473).
+  '2.259.0': '2bcd4bfbf62309f96ed67ec4e5a2b8b85d198320536dd440dc9754a7e31b7f08',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -932,6 +934,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-1256: features nothing else counted (portal only).
       conversion_recorded: ['portal'],
       expense_group_created: ['portal'],
+      expense_event_created: ['portal', 'ios', 'android'],
+      expense_event_viewed: ['portal', 'ios', 'android'],
+      expense_event_entry_marked: ['portal', 'ios', 'android'],
       bill_created: ['portal', 'ios', 'android'],
       // MUT-2415 (contract 2.245.0, epic MUT-2343): a bill changed or deleted, and the Tax Authority connection.
       bill_edited: ['portal', 'ios', 'android'],

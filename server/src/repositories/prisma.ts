@@ -6680,8 +6680,6 @@ export class PrismaLedgerStore implements LedgerStore {
     },
     overridesForExpense: async (organizationId, expenseId) =>
       (await this.prisma.expenseGroupOverride.findMany({ where: { expenseId, organizationId } })).map(toGroupOverride),
-    projectMap: async (organizationId) =>
-      Object.fromEntries((await this.prisma.groupProjectMap.findMany({ where: { organizationId }, select: { groupId: true, projectId: true } })).map((m) => [m.groupId, m.projectId])),
   };
 
   // ---- MUT-161: conversions; MUT-194: versioned update and soft delete ------

@@ -1302,6 +1302,27 @@
     ]
   },
   {
+    "id": "event",
+    "en": "Event",
+    "ar": "مناسبة",
+    "he": "אירוע",
+    "register": "common",
+    "official": "none: MUT-2470",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "Profiles and account",
+    "personal": "shared",
+    "note": "MUT-2470 (Basel 2026-12-24: Event, not Trip). Replaces group (expense groups) when MUT-2472/MUT-2473 ship. ar and he words proposed, waiting for Basel's pick (inbox mut-2470-1224033506); change them here only."
+  },
+  {
     "id": "category",
     "en": "Category",
     "ar": "تصنيف",

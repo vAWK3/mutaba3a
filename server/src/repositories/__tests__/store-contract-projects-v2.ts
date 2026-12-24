@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { COUNTED } from '../../expenses/approval.js';
+import { groupFilter } from '../../expenses/groups.js';
 import { InsufficientCapacity, UniqueViolation } from '../memory.js';
 import type { CreateExpenseInput, LedgerStore, Organization } from '../ports.js';
 
@@ -150,10 +152,21 @@ export function describeLedgerStoreProjectsV2Contract(name: string, makeStore: (
       expect(await store.projects.remove(w.a.id, trip.id)).toBe(false);
     });
 
-    it('answers an empty group map for a profile that had no groups', async () => {
+    it('MUT-2470: an expense on a project dated inside an event is listed and counted by both', async () => {
       const store = await makeStore();
       const w = await world(store);
-      expect(await store.expenseGroups.projectMap(w.a.id)).toEqual({});
+      const trip = await w.project();
+      const event = await store.expenseGroups.create({ organizationId: w.a.id, name: 'Fair', startOn: '2026-12-01', endOn: '2026-12-07', notes: null, createdByUserId: w.user.id }, at(2));
+      const both = await w.expense({ projectId: trip.id });
+      const eventOnly = await w.expense({ occurredOn: '2026-12-02' });
+      await w.expense({ occurredOn: '2026-12-20', projectId: trip.id });
+      const page = { limit: 50, cursor: null };
+      const inEvent = await store.expenses.list(w.a.id, { group: groupFilter(event), ...COUNTED }, page);
+      expect(inEvent.items.map((e) => e.id).sort()).toEqual([both.id, eventOnly.id].sort());
+      const onProject = await store.expenses.list(w.a.id, { projectId: trip.id }, page);
+      expect(onProject.items.map((e) => e.id)).toContain(both.id);
+      expect(await store.expenses.totalsByCurrency(w.a.id, { group: groupFilter(event), ...COUNTED })).toEqual([expect.objectContaining({ currency: 'JOD', totalMinor: 2_000n })]);
+      expect(await store.expenses.totalsByCurrency(w.a.id, { projectId: trip.id, ...COUNTED })).toEqual([expect.objectContaining({ currency: 'JOD', totalMinor: 2_000n })]);
     });
   });
 }

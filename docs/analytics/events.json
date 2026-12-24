@@ -1,5 +1,5 @@
 {
-  "version": "2.258.0",
+  "version": "2.259.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -2363,7 +2363,25 @@
     },
     "expense_group_created": {
       "emitters": ["portal"],
-      "description": "MUT-1256: an expense group was created. Sent when the server confirms the create."
+      "description": "MUT-1256: an expense group was created. Sent when the server confirms the create. Deprecated in contract 2.259.0 (MUT-2470): groups are events; new code sends expense_event_created."
+    },
+    "expense_event_created": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2470 (epic MUT-1462, contract 2.259.0; sent by MUT-2472, MUT-2473): a person created an event (an expense group: the expenses of a set of dates) and the server confirmed it. Never its name, dates or notes.",
+      "properties": {
+        "has_end": { "type": "boolean", "description": "Whether the event has an end date; false = still going." }
+      }
+    },
+    "expense_event_viewed": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2470 (epic MUT-1462, contract 2.259.0; sent by MUT-2472, MUT-2473): a person opened one event's page. Once per open. Never its name or id."
+    },
+    "expense_event_entry_marked": {
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-2470 (epic MUT-1462, contract 2.259.0; sent by MUT-2472, MUT-2473): a person left an expense out of an event, kept one, or added one from outside its dates, and the server confirmed it.",
+      "properties": {
+        "mark": { "type": "enum", "values": ["left_out", "kept", "added"], "description": "left_out = taken out of the event; kept = a left-out expense brought back; added = an expense dated outside the event put in." }
+      }
     },
     "project_created": {
       "emitters": ["portal", "ios", "android"],
@@ -2442,7 +2460,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1657 (epic MUT-1404, contract 2.90.0; used by MUT-1660/MUT-1661): a row of the ✦ More menu or sheet was opened. Once per tap. Never a name or an id. MUT-2415 (epic MUT-2343, contract 2.245.0): `item` gains bill, the Bill tile of the Expenses add sheet (phone, MUT-2344).",
       "properties": {
-        "item": { "type": "enum", "values": ["client_books", "reports", "budget", "ledger", "exchange", "groups", "customers", "income", "issue_document", "invoice", "cheque_in", "cheque_out", "expense", "statement", "shortcuts", "choose_photo", "allocation_check", "messages", "bill"], "description": "`budget` (MUT-1520, contract 2.251.0, portal only) is the Budget row. `ledger` (MUT-1288, contract 2.244.0, portal only) is the Bookkeeper's Ledger row. `messages` (MUT-2043, contract 2.172.0) is the Messages row a business or firm More gains when Home takes the bar slot. Which row. `customers` and `income` (MUT-1819, contract 2.128.0) are the rows the bar gave up: Customers on a business or firm bar, Income on an accountant's. `issue_document`, `invoice`, `cheque_in`, `cheque_out`, `expense`, `statement` and `shortcuts` (MUT-1929, contract 2.149.0) are the quick-entry tiles of the Add block (the phone's ✦ More sheet; the portal's ✦ corner too since MUT-1944, contract 2.168.0). `choose_photo` (MUT-1988, contract 2.156.0) is the Expenses section's Choose photo tile. `allocation_check` (MUT-1939, contract 2.161.0) is the allocation number tile (phone; the portal's ✦ corner since MUT-1935, contract 2.171.0)." },
+        "item": { "type": "enum", "values": ["client_books", "reports", "budget", "ledger", "exchange", "groups", "events", "customers", "income", "issue_document", "invoice", "cheque_in", "cheque_out", "expense", "statement", "shortcuts", "choose_photo", "allocation_check", "messages", "bill"], "description": "`budget` (MUT-1520, contract 2.251.0, portal only) is the Budget row. `ledger` (MUT-1288, contract 2.244.0, portal only) is the Bookkeeper's Ledger row. `messages` (MUT-2043, contract 2.172.0) is the Messages row a business or firm More gains when Home takes the bar slot. Which row. `customers` and `income` (MUT-1819, contract 2.128.0) are the rows the bar gave up: Customers on a business or firm bar, Income on an accountant's. `issue_document`, `invoice`, `cheque_in`, `cheque_out`, `expense`, `statement` and `shortcuts` (MUT-1929, contract 2.149.0) are the quick-entry tiles of the Add block (the phone's ✦ More sheet; the portal's ✦ corner too since MUT-1944, contract 2.168.0). `choose_photo` (MUT-1988, contract 2.156.0) is the Expenses section's Choose photo tile. `allocation_check` (MUT-1939, contract 2.161.0) is the allocation number tile (phone; the portal's ✦ corner since MUT-1935, contract 2.171.0). `events` (MUT-2470, contract 2.259.0) is the Events row, beside Projects." },
         "entry_point": { "type": "enum", "values": ["more", "section_sheet", "section_row"], "description": "MUT-1988 (epic MUT-1986, contract 2.156.0), phone only: where the tile was tapped: the ✦ More sheet, an Expenses or Income page's + sheet, or that page's own row of tiles. Absent on the portal and on older apps (read as `more`). Not `surface`, which is the shared platform property." }
       }
     },

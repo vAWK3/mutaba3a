@@ -101,8 +101,8 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-091 | Error Reports Go to a Mutaba3a-Only Sentry EU Org From the Server, Portal, Landing and Phone; Never From the Local App | Active (reaffirms ADR-024 and ADR-090; closes ADR-090 rule 2's open half). Amendments 1–14 below replace the body sentences they name: rule 2's new org by Amen… | 2026-10-17 |
 | ADR-092 | The Phone Sends Its Opt-In Counts Through Its Own Small Dart Client, Not posthog_flutter | Accepted (2026-10-17, MUT-157; auto-decided on the recommended option at Basel's request, C1) | 2026-10-17 |
 | ADR-093 | One Newest-First Entries Feed Across a Person's Profiles, Read-Only and Index-Bounded | Accepted (2026-10-18, MUT-270; decisions D1–D6 from the eng review, Basel's answers) | 2026-10-18 |
-| ADR-094 | Expense Groups Are Date Ranges Whose Members Are Computed When Read; Per-Currency Only, No Server Conversion | Active until `PROJECTS_V2` is switched on (default off); then superseded by ADR-475 d7 (groups become no-customer projects; the group routes answer 410). (Clea… | 2026-10-18 |
-| ADR-095 | The Portal Derives Group Figures and Mark Verbs Itself; Changes Show at Once and Yield to the Next Load | Active until `PROJECTS_V2` is switched on (default off); then superseded by ADR-475 d7 (group figures move to projects; the group routes answer 410). (Cleanup … | 2026-10-18 |
+| ADR-094 | Expense Groups Are Date Ranges Whose Members Are Computed When Read; Per-Currency Only, No Server Conversion | Active, as Events (ADR-749, MUT-2470, 2026-12-24): groups stay date ranges beside projects, whatever `PROJECTS_V2` says. | 2026-10-18 |
+| ADR-095 | The Portal Derives Group Figures and Mark Verbs Itself; Changes Show at Once and Yield to the Next Load | Active, as Events (ADR-749, MUT-2470, 2026-12-24). | 2026-10-18 |
 | ADR-096 | An Expense's Currency Changes Only Together With Its Amount (the ADR-075 Pair Rule on Expenses) | Active | 2026-10-18 |
 | ADR-097 | One App — Signed Out, the Portal Runs the Server's Own Routes in the Browser over a Persisted MemoryLedgerStore (Partial Override of ADR-037 §2; Overrides MUT-185 Decision 1) | Partly superseded — §6 (netlify handoff bridge, 90-day retirement) by ADR-203 (`/app` deleted, MUT-292 folded in); the first-visit rule (§2.6 as amended by ADR… | 2026-10-18 |
 | ADR-098 | Gulf Currencies Come From Their USD Pegs; Every Currency the ECB Doesn't Price Must Have One | Partly superseded by ADR-166 (MUT-388): the five Gulf currencies are removed; the peg table, USD crossing, `derived` rule and `currencies` list stay (extends A… | 2026-10-18 |
@@ -354,7 +354,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-472 | Two handles: the You island is the person, the profile chip is the profile (MUT-1389, epic MUT-1238), 2026-12-07 | Partly superseded by ADR-499 (d1 placements: the chip sheet's «This profile» group is gone, a profile's settings are one page; d6: the You addresses redirect) … | 2026-12-07 |
 | ADR-473 | Issuing is owner or bookkeeper; issuer settings stay with the owner (MUT-1260), 2026-12-07 | Active (Basel, 2026-12-04, MUT-1260). (Cleanup 2026-12-15.) | 2026-12-07 |
 | ADR-474 | A business profile has one tax identity; issuer details mirror it; the ID number is sealed; the accountant edits under /v1/clients; client numbers are the accountant's (MUT-1406, MUT-1407, MUT-1410, epic MUT-1400), 2026-12-08 | Active (Basel's layout pick, 2026-12-08), dark behind `CLIENT_IDENTITY`; d2's mirror overridden by ADR-554 when `ONE_BUSINESS_IDENTITY` is on. (Cleanup 2026-12… | 2026-12-08 |
-| ADR-475 | Projects replace expense groups and matters: one Project, the customer optional, figures per currency (MUT-1456, epic MUT-1404; overrides ADR-094 and ADR-095, amends ADR-218, ADR-021 and ADR-034), 2026-12-08 |  | 2026-12-08 |
+| ADR-475 | Projects replace expense groups and matters: one Project, the customer optional, figures per currency (MUT-1456, epic MUT-1404; overrides ADR-094 and ADR-095, amends ADR-218, ADR-021 and ADR-034), 2026-12-08 | d7 and d8's 410 overridden by ADR-749 (2026-12-24): groups stay, as events beside projects. | 2026-12-08 |
 | ADR-476 | Support mail names a reply-by time and never the person's text; alerts carry no text; the sweep claims before it sends (MUT-1374, epic MUT-1238), 2026-12-08 | Active; acknowledgements and P1 alerts amended by ADR-484 d2-d3. (Cleanup 2026-12-15.) | 2026-12-08 |
 | ADR-477 | Reply by email joins a thread only by token and a matching sender; the desk's mail rides the receipts door (MUT-1242, epic MUT-1238), 2026-12-08 | Partly superseded by ADR-484 d1-d2 (a sender must authenticate; d4's «no DMARC check» is reversed). The rest Active. (Cleanup 2026-12-15.) | 2026-12-08 |
 | ADR-478 | Support numbers are counts over local days; active = a usage payer; staff cost is 10 minutes a reply until time tracking (MUT-1246, epic MUT-1238), 2026-12-08 | Active. (Cleanup 2026-12-15.) | 2026-12-08 |
@@ -533,6 +533,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-746 | What a person's Claude sends at once is a statement read with no file, seen by its sender only, and one group of To review (MUT-1391, epic MUT-432, 2026-12-23) | Accepted (Basel: pick B, 2026-12-07; "a group of rows in the one To review", 2026-12-10; the rest technical, RULES §3). Dark behind `AGENT_REVIEWS`. Amends ADR… | 2026-12-23 |
 | ADR-747 | A document inquiry is a `document_inquiry` thread on one record: one open per record, state from the last author plus a close, exempt from starter cadence and counted in the monthly cap (MUT-1561; builds on ADR-508, amends ADR-393 for this kind), 2026-12-23 | Proposed (epic-ops planner, plan branch `plan/mut-1561`; technical choices under Basel's MUT-1561 decisions of 2026-12-09, 2026-12-10 and 2026-12-23: layout A,… | 2026-12-23 |
 | ADR-748 | The budget as built: one plan of lines in their own currencies, read against the books each time; a transfer is one line both budgets read (MUT-1513; builds ADR-743), 2026-12-23 | Accepted; built on the server and the portal, dark behind `BUDGET` / `VITE_BUDGET`, with the per-person operator grant `budget`. | 2026-12-23 |
+| ADR-749 | Events are expense groups, beside projects (MUT-2470, epic MUT-1462; overrides ADR-475 d7 and the 410 of d8; ADR-094 and ADR-095 back in force), 2026-12-24 | Accepted (Basel, 2026-12-24; name comment 21552). Server and local store built; portal MUT-2472 and phone MUT-2473 wait for the layout pick. | 2026-12-24 |
 <!-- index:end -->
 
 ---
@@ -4309,7 +4310,7 @@ The owner decided on 2026-10-15 to remove both, quote: "drop data it's ok, remov
 
 ## ADR-094: Expense Groups Are Date Ranges Whose Members Are Computed When Read; Per-Currency Only, No Server Conversion
 
-**Status**: Active until `PROJECTS_V2` is switched on (default off); then superseded by ADR-475 d7 (groups become no-customer projects; the group routes answer 410). (Cleanup 2026-12-15.)
+**Status**: Active, as Events (ADR-749, MUT-2470, 2026-12-24): a group stays a date range beside projects, whatever `PROJECTS_V2` says. ADR-475 d7 no longer supersedes it.
 **Date**: 2026-10-18
 **Context**: MUT-267 (epic MUT-266). A person wants a trip (e.g. to Jordan) as one view: every expense dated while away, minus the ones that don't belong, plus a few from before (the flight). Totals overall, per day and per category. Hosted only (portal MUT-268, phone MUT-269), because the phone, where trip expenses are logged, talks to hosted profiles only. Numbered 094 because MUT-270's unmerged branch holds ADR-093.
 
@@ -4350,7 +4351,7 @@ The owner decided on 2026-10-15 to remove both, quote: "drop data it's ok, remov
 
 ## ADR-095: The Portal Derives Group Figures and Mark Verbs Itself; Changes Show at Once and Yield to the Next Load
 
-**Status**: Active until `PROJECTS_V2` is switched on (default off); then superseded by ADR-475 d7 (group figures move to projects; the group routes answer 410). (Cleanup 2026-12-15.)
+**Status**: Active, as Events (ADR-749, MUT-2470, 2026-12-24). ADR-475 d7 no longer supersedes it.
 **Date**: 2026-10-18
 **Context**: MUT-268 (epic MUT-266) builds the portal on MUT-267's API (ADR-094). The design review (1A–23A) fixed the screens; the API returns per-currency buckets, member pages and marks, but not per-day averages, weekly bars, the action a row offers, or a converted total.
 
@@ -9713,7 +9714,7 @@ Basel, 2026-12-04 (MUT-1260). Overrides the owner-only gate on issuing writes. `
 
 ## ADR-475: Projects replace expense groups and matters: one Project, the customer optional, figures per currency (MUT-1456, epic MUT-1404; overrides ADR-094 and ADR-095, amends ADR-218, ADR-021 and ADR-034), 2026-12-08
 
-**Status (2026-12-23):** Built, dark behind `PROJECTS_V2` (off). ADR-094, ADR-095 and ADR-218 d1 stay in force until it is switched on. On 2026-12-08 the first part was merged without the nullable customer and the groups step; MUT-1456 finished both on 2026-12-23.
+**Status (2026-12-24):** Built, dark behind `PROJECTS_V2` (off). **d7 and the 410 of d8 are overridden by ADR-749** (MUT-2470): groups stay, as events beside projects, and `projects:migrate-groups` is deleted. ADR-218 d1 stays in force until the switch; ADR-094 and ADR-095 stay in force for good. On 2026-12-08 the first part was merged without the nullable customer and the groups step; MUT-1456 finished both on 2026-12-23.
 Basel, 2026-12-08 09:51: model A (one Project; matters and groups merge; the customer optional), name مشروع / Project / פרויקט (replaces «ملف» for matters); the project-summary API change is approved if additive only. Plan `.claude/designs/mut-1404/projects-plan.md` §1–2 and the MUT-1456 plan comments (review fixes: names unique per profile and customer; the cap counts no-customer projects only). Open inbox item `mut-1431-1208095139` built with its recommended answers (firm submitters only on no-customer projects; Left = billed − expenses).
 
 1. **One Project.** `projects.customerId` and `currency` become nullable; `startOn`, `endOn` (informational, end ≥ start, no entry joins by date) and `notes` are added. A project with no customer holds expenses and Received only: an Owed needs a project with its own customer (422 `PROJECT_CUSTOMER_MISMATCH`), and agreements and fee proposals need a customer and a currency (422 `PROJECT_NEEDS_CUSTOMER`, `projects/rules.ts` `assertFeeProject`). An expense or Received on a no-customer project keeps its own customer. The API key (Malafat) still sends a customer and a currency (422 `CUSTOMER_REQUIRED` / `CURRENCY_REQUIRED`), and so does a person on a profile Malafat writes.
@@ -9730,9 +9731,9 @@ Basel, 2026-12-08 09:51: model A (one Project; matters and groups merge; the cus
 9. **Analytics** (contract 2.246.0): `project_created {has_buyer}`, `project_entry_added {source: capture|drawer|bulk, count}` and `project_suggestion_tapped`, sent by the clients (MUT-1457, MUT-1458); the API sends none of them. `has_buyer` and not `has_customer`: the contract bans "customer" and "client" in property names.
 10. **Safe to switch back.** With `PROJECTS_V2` off, `GET /v1/projects` lists matters only, so a project with no customer never reaches Malafat or an older client. Such a project is never announced to Malafat as `matter.created` (ADR-662): Malafat has no client to put it under.
 
-**Override log.** ADR-094 (groups are date ranges whose members are computed when read) and ADR-095 (the portal derives group figures and mark verbs): superseded on 2026-12-08 by projects whose entries are stored links (decision 7), because Basel chose one Project for trips, matters and jobs, with entries joined by hand. ADR-218 decision 1 (a project's figures only in its own currency): amended by decision 4, additive. ADR-021 and ADR-034 (the matter belongs to a client in the question-first model and the Clients area): a project's customer is optional; projects with a customer still list under that customer.
+**Override log.** ADR-094 (groups are date ranges whose members are computed when read) and ADR-095 (the portal derives group figures and mark verbs): superseded on 2026-12-08 by projects whose entries are stored links (decision 7), because Basel chose one Project for trips, matters and jobs, with entries joined by hand. ADR-218 decision 1 (a project's figures only in its own currency): amended by decision 4, additive. ADR-021 and ADR-034 (the matter belongs to a client in the question-first model and the Clients area): a project's customer is optional; projects with a customer still list under that customer. **2026-12-24 (ADR-749, MUT-2470):** decision 7 (groups become projects) and the 410 of decision 8 are overridden. Why: Basel, 2026-12-24: a group is a set of dates (a trip, a fair) and a project is joined by hand; one doesn't replace the other. What replaces them: events, today's expense groups renamed, kept beside projects; the group routes answer whatever `PROJECTS_V2` says.
 
-**Consequences:** API 1.329.0-mut1456 (the Project wire's `customerId` and `currency` became nullable; only `kind=all` or `kind=no-customer` lists show such rows). Old phone builds see 410 on groups once the switch is on; raising the minimum build is a release decision. The Prisma migration restarts the main dev server.
+**Consequences:** API 1.329.0-mut1456 (the Project wire's `customerId` and `currency` became nullable; only `kind=all` or `kind=no-customer` lists show such rows). ~~Old phone builds see 410 on groups once the switch is on~~ (closed by ADR-749: no 410). The Prisma migration restarts the main dev server.
 
 **As built on the portal (MUT-1457, 2026-12-23):** behind `projects_v2` (`/v1/me` features; signed out `VITE_PROJECTS_V2`), the ✦ row Groups is Projects; matter words are project words through an overlay (`i18n/ProjectsTerms.tsx`), so the switch-off state reads the base dictionary unchanged. The Groups pages stay in the code until MUT-1460 (AC9 asked for removal; deviation). A firm submitter can put an expense on any project (Basel, 2026-12-08, AC11) but has no Projects row and no bulk Add entries (the server refuses a submitter moving entries onto a customer's project). Bulk add is the project page's Add entries drawer, not a select mode on the document-first Income and Expenses lists.
 
@@ -12969,3 +12970,22 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 **Not in this decision.** Salaries and VAT enter the suggestions through past expenses. Suggesting them from amounts due belongs to the cash view (MUT-2292). The phone is MUT-2296.
 
 **Consequences.** Editing an old expense changes the budget page at once, with nothing to recompute. The page costs one read of the month's books each time.
+
+## ADR-749: Events are expense groups, beside projects (MUT-2470, epic MUT-1462; overrides ADR-475 d7 and the 410 of d8; ADR-094 and ADR-095 back in force), 2026-12-24
+**Status:** Accepted (Basel, 2026-12-24). Server and local store built (MUT-2470); the portal (MUT-2472) and the phone (MUT-2473) wait for the layout pick.
+
+**Context.** Projects go on with the next phone build. As built, ADR-475 d7 turned every expense group into a project and d8 answered 410 on the group routes once `PROJECTS_V2` is on. Basel, 2026-12-24: a group is really what was spent between two dates; a project doesn't replace it. Name (comment 21552): **Event**, not Trip; a trip is the example.
+
+**Decision.**
+1. **An event is today's expense group, renamed in the product.** ADR-094 holds as written: members computed by date, left-out and kept marks, per currency never summed, 200 per profile, 366 days at most. No data migration: existing groups are events as they are.
+2. **The wire keeps `/v1/expense-groups*` and its schemas.** "Event" is the product word, not a path: `/v1/events` would clash with webhooks and analytics. OpenAPI descriptions say "An event (formerly a group)". API 1.562.1-mut2470 (patch: descriptions only).
+3. **The group routes answer whatever `PROJECTS_V2` says.** The 410 guard is gone; `GONE_USE_PROJECTS` stays in the error vocabulary, unused. The store builds live now keep their Groups with the flag on. The unused `expenseGroups.projectMap` is removed; `mut1456_group_project_map` stays empty until MUT-1460 drops it.
+4. **`/v1/me` names `expense_events` always**, so clients show Events beside Projects. `projects_v2` is unchanged.
+5. **`projects:migrate-groups` is deleted** (script, SQL, the shared rules file), never run. Local mode no longer turns groups into projects with `VITE_PROJECTS_V2=true`; the snapshot format (47) and its empty `groupProjects` map stay.
+6. **An expense can be in an event and a project at once.** The event takes it by date, the project by its stored `projectId`; neither touches the other. `?groupId=` and `?projectId=` both list it, and both summaries count it.
+7. **Words:** Event / مناسبة / אירוע (glossary row `event`); the Arabic and Hebrew are proposals until Basel picks them (inbox mut-2470-1224033506). The server writes no text that names a group (audit actions are codes; no export sheet or mail names one), so only the glossary and the clients carry the words.
+8. **Analytics** (contract 2.259.0): `expense_event_created {has_end}`, `expense_event_viewed`, `expense_event_entry_marked {mark: left_out|kept|added}`, sent by the clients; `more_item_opened.item` gains `events`; `expense_group_created` is deprecated.
+
+**Override log.** ADR-475 d7 (groups become no-customer projects) and d8's 410 on the group routes: overridden 2026-12-24 by decisions 1, 3 and 5, because Basel decided that groups become Events, kept beside Projects. ADR-094 and ADR-095 go back to Active.
+
+**Consequences.** Turning `PROJECTS_V2` on no longer breaks the live phone builds' Groups. It still waits for MUT-2472 and MUT-2473. MUT-1460 (dropping the group tables) is on hold and rescoped to the map table.
