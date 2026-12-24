@@ -1683,16 +1683,19 @@ const cardFailedReminder: Copy<'card-failed-reminder'> = {
 };
 
 /**
+ * Communications Law s.30A: an advertisement names its sender (name, address, contact) in the message. The come-back offer, the product news
+ * and the weekly guide share this line, as the policy and the terms name it (ADR-605: Barmajiyat Ltd, its registered office, info@mtb3a.com).
+ */
+export const PROMO_SENDER: Record<UserLocale, string> = {
+  en: 'Sent by Barmajiyat Ltd, 65 London Wall, London, United Kingdom. Contact: info@mtb3a.com.',
+  ar: 'أرسلتها Barmajiyat Ltd، 65 London Wall، لندن، المملكة المتحدة. للتواصل: info@mtb3a.com.',
+  he: 'נשלח על ידי Barmajiyat Ltd, 65 London Wall, לונדון, בריטניה. ליצירת קשר: info@mtb3a.com.',
+};
+/**
  * MUT-534 (plan §6, copy approved by Basel 2026-11-02; ADR-243 overrides ADR-159 §5 for this mail): 30 and 90 days
  * after a paid plan ended. The records are still there; the first month back costs the list price less the come-back
  * coupon's amount. Only the subject differs between the two stages.
  */
-/** Communications Law s.30A: an advertisement names its sender (name, address, contact) in the message; the come-back offer and the product news share it. */
-export const ADVERTISER_SENDER: Record<UserLocale, string> = {
-  en: 'Sent by Narabnd Studio Ltd, Az-Zahra St. 18, Jerusalem, Israel. Contact: info@mtb3a.com.',
-  ar: 'أرسلتها Narabnd Studio Ltd (نارابند ستوديو م.ض.)، شارع الزهراء 18، القدس، إسرائيل. للتواصل: info@mtb3a.com.',
-  he: 'נשלח על ידי Narabnd Studio Ltd, רחוב א-זהרה 18, ירושלים, ישראל. ליצירת קשר: info@mtb3a.com.',
-};
 const comebackOffer: Copy<'comeback-offer'> = {
   en: ({ stage, firstMonth, listMonth, firstYear, listYear, currency, subscribeLink, offLink, plan }) => {
     const money = (amount: number) => formatMinor(amount, currency);
@@ -1717,7 +1720,7 @@ const comebackOffer: Copy<'comeback-offer'> = {
       outro: [['This offer is one time only.']],
       // ADR-279: a promotional mail always offers its way out
       optOut: { text: "Don't want offers from MTB3A?", label: 'Unsubscribe.', href: offLink, after: 'Emails about your account still reach you.' },
-      sender: ADVERTISER_SENDER.en,
+      sender: PROMO_SENDER.en,
     };
   },
   ar: ({ stage, firstMonth, listMonth, firstYear, listYear, currency, subscribeLink, offLink, plan }) => {
@@ -1742,7 +1745,7 @@ const comebackOffer: Copy<'comeback-offer'> = {
       action: { label: 'عُد إلى متابعة', href: subscribeLink },
       outro: [['هذا العرض مرة واحدة فقط.']],
       optOut: { text: 'لا تريد عروضًا من متابعة؟', label: 'ألغِ الاشتراك.', href: offLink, after: 'وتبقى الرسائل المتعلقة بحسابك تصلك.' },
-      sender: ADVERTISER_SENDER.ar,
+      sender: PROMO_SENDER.ar,
     };
   },
   he: ({ stage, firstMonth, listMonth, firstYear, listYear, currency, subscribeLink, offLink, plan }) => {
@@ -1766,7 +1769,7 @@ const comebackOffer: Copy<'comeback-offer'> = {
       action: { label: 'חזרה ל-MTB3A', href: subscribeLink },
       outro: [['ההצעה חד-פעמית בלבד.']],
       optOut: { text: 'להפסיק לקבל הצעות מ-MTB3A?', label: 'ביטול הרישום.', href: offLink, after: 'הודעות על החשבון ממשיכות להישלח.' },
-      sender: ADVERTISER_SENDER.he,
+      sender: PROMO_SENDER.he,
     };
   },
 };
@@ -2581,18 +2584,9 @@ function productNewsBody(vars: TemplateVars['product-news'], locale: UserLocale)
     headline: vars.headline ?? words.title,
     intro: vars.paragraphs.length > 0 ? vars.paragraphs : [[vars.subject]],
     optOut: { text: words.optOut.text, label: words.optOut.label, href: vars.offLink, after: words.optOut.after },
-    sender: ADVERTISER_SENDER[locale],
+    sender: PROMO_SENDER[locale],
   };
 }
-/**
- * The weekly guide names its sender as the policy and the terms do (ADR-605: Barmajiyat Ltd, its registered office, info@mtb3a.com). `ADVERTISER_SENDER`
- * above still says Narabnd Studio Ltd (ADR-286, superseded): the come-back offer and the product news keep it until their own ticket changes it.
- */
-export const GUIDE_SENDER: Record<UserLocale, string> = {
-  en: 'Sent by Barmajiyat Ltd, 65 London Wall, London, United Kingdom. Contact: info@mtb3a.com.',
-  ar: 'أرسلتها Barmajiyat Ltd، 65 London Wall، لندن، المملكة المتحدة. للتواصل: info@mtb3a.com.',
-  he: 'נשלח על ידי Barmajiyat Ltd, 65 London Wall, לונדון, בריטניה. ליצירת קשר: info@mtb3a.com.',
-};
 /** The picture's words: the guide's title is what it shows. */
 const GUIDE_STOP: Record<UserLocale, string> = { en: 'Stop the weekly guide', ar: 'إيقاف الدليل الأسبوعي', he: 'הפסקת המדריך השבועי' };
 /**
@@ -2612,7 +2606,7 @@ function weeklyGuideBody({ guideId, link, offLink }: TemplateVars['weekly-guide'
     picture: { file: `${mail.hero}${rtl ? '-rtl' : ''}-2x.png`, alt: text.title },
     action: { label: mail.button, href: link },
     optOut: { text: '', label: GUIDE_STOP[locale], href: offLink, after: '' },
-    sender: GUIDE_SENDER[locale],
+    sender: PROMO_SENDER[locale],
     plainFooter: true,
   };
 }
@@ -2768,7 +2762,7 @@ function earlierWelcomeBody(locale: UserLocale, vars: TemplateVars['earlier-welc
     ...(stores.length > 0 ? { apps: { line: w.apps, stores } } : {}),
     signoff: { text: w.signoff, signed: w.signed },
     optOut: { text: w.optOut.text, label: w.optOut.label, href: vars.offLink, after: w.optOut.after },
-    sender: ADVERTISER_SENDER[locale],
+    sender: PROMO_SENDER[locale],
   };
 }
 
