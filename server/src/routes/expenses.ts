@@ -14,7 +14,7 @@ import { profileWriterOf } from '../auth/writability.js';
 import { isDownloadable } from '../attachments/rules.js';
 import { todayFor, validationError } from '../agreements/compose.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
-import { endOfMonth, monthOf } from '../dates.js';
+import { endOfMonth, monthOf, type IsoDate } from '../dates.js';
 import { ApiError } from '../errors.js';
 import type { RateLimiter } from '../rate-limit.js';
 import { assertNotPostedByBill } from '../bills/posted.js';
@@ -36,7 +36,7 @@ import { idempotent } from '../idempotency.js';
 import { formatMoney, type Currency } from '../money.js';
 import { ifMatch } from '../if-match.js';
 import { amountRangeOf, cappedCount, listSearchOf } from '../search/list-search.js';
-import type { AuditEventInput, ExpenseFilter, ExpenseRecord, JsonObject, LedgerStore, NewCheque, Organization } from '../repositories/ports.js';
+import type { AuditEventInput, ExpenseFilter, ExpenseRecord, JsonObject, LedgerStore, NewCheque, Organization, PaymentMethod } from '../repositories/ports.js';
 import { accountSummaries, resolveAccountOnChange, resolvePaymentAccount } from '../payment-accounts/compose.js';
 import {
   AttachmentDownloadSchema,
@@ -107,7 +107,7 @@ export function expenseRoutes(store: LedgerStore, options: ExpenseRouteOptions):
    * leaves (paidWith CHEQUE, else 422 CHEQUE_METHOD_MISMATCH); an expense that has one is 409 CHEQUE_EXISTS (correct it
    * with PATCH /v1/cheques/{id}).
    */
-  async function patchCheque(c: Context<AppEnv>, organization: Organization, expense: ExpenseRecord, merged: Pick<ExpenseRecord, 'paidWith' | 'occurredOn'>, body: ChequeBody | undefined): Promise<NewCheque | undefined> {
+  async function patchCheque(c: Context<AppEnv>, organization: Organization, expense: ExpenseRecord, merged: { paidWith?: PaymentMethod | null | undefined; occurredOn: IsoDate }, body: ChequeBody | undefined): Promise<NewCheque | undefined> {
     const cheque = await chequeFromBody(c, store, organization.id, merged.paidWith ?? null, body, merged.occurredOn, todayFor(organization, c.get('now')()));
     const existing = cheque ? (await store.cheques.forExpenses(organization.id, [expense.id])).get(expense.id) : undefined;
     if (existing) throw chequeExists(existing.id);
