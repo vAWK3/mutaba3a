@@ -1,3 +1,30 @@
+## 2026-12-25 - An accountant's office asks a client for documents through Makhzan (MUT-2398 server part, epic MUT-1840, ADR-774), off
+- Why: MUT-1850 (the screens) and MUT-2396 (signing a quote) both need MTB3A's server to talk to Makhzan, so it is built once.
+- Added: `/v1/clients/{profileId}/document-requests` (ask, link and code, remind, cancel, send back, open a file, add to business papers, add all) and `/v1/clients/document-requests` for the desk; `POST /webhooks/makhzan`; the every-minute sweep `POST /jobs/v1/makhzan/sweep`, which reads the request, fetches each file and has it scanned.
+- Changed: the office's document types now come from Makhzan (MAKH-55); a rename or a removal reaches every client's copy. `GET /v1/business-papers/types` gives `manageUrl` only to an owner of the office with a linked Barmajiyat account.
+- Never kept or logged: the link, the code, the recipient's name and email. Names of documents are in the database only.
+- Settings: `MAKHZAN_URL`, `MAKHZAN_SERVICE_KEY`, `MAKHZAN_WEBHOOK_SECRET`, all or none (Terraform `makhzan.tf`). No feature flag: without them the routes answer 404 and the webhook 503; with them the operator's grant per office is the gate.
+- API 1.610.0-mut2398, additive. Migration `20261225010000_mut2398_document_requests`, additive. No analytics: `doc_request_*` ship with MUT-1850.
+- Checked end to end on this Mac against Makhzan's own dev server with MAKH-55 (ac1c171). Not built: the screens, the phone. Open: how long our copies stay (MUT-2579).
+- Files: server/src/makhzan/**, server/src/document-requests/**, server/src/business-papers/office-types.ts, server/src/routes/{document-requests,makhzan-webhook,business-papers}.ts, server/src/repositories/*document-requests*.ts, server/infrastructure/terraform/makhzan.tf.
+
+## 2026-12-25 - Books by month, and handing any ended month to the accountant (MUT-2519 server part, epic MUT-2509, ADR-773)
+- Why: an owner could only hand over a period the daily job had announced, within ten days of its end, and never heard that the accountant took it.
+- Added: `GET /v1/profiles/{profileId}/books-year`: the financial year's months (pairs for a two-month filer), each with its state, VAT day, closed or not, and counts of what is left.
+- Changed: `POST …/vat-periods/{periodKey}/done` takes any ended period that year lists. It never becomes the current period and starts no reminder. A yearly filer's current period stays its year.
+- Added: when the accountant confirms, every owner gets one push and bell row, `period_taken` (silent, no mail, no names). A phone gets the row only with `X-Mutaba3a-Notices: taken`.
+- API 1.609.0-mut2519, additive; analytics contract 2.285.0 (`push_period_taken`); moments catalog 1.20.0. No migration, no new flag; it rides `VAT_PERIOD_REMINDERS`. Texts in ar, en, he are drafts.
+- QA `portal.notifications.taken` written, not run.
+- Files: server/src/vat-periods/{books-year,pack,run}.ts, server/src/routes/vat-periods.ts, server/src/repositories/{ports,memory,prisma}.ts, server/src/push/**, server/src/notifications/**.
+
+## 2026-12-25 - Push: a sound only when a person is waiting, and several of one kind as one (MUT-2514 server part, epic MUT-2509, ADR-772)
+- Why: every push made the same sound, so a reminder interrupted like a message, and quick repeats piled up.
+- Changed, for everyone: on iPhone only messages, questions, support, approvals, connection requests and receipts asked make a sound. Pushes of one kind about one profile replace each other and stack.
+- Added: Android channels `people` and `reminders`, named only to a phone that registers with `X-Mutaba3a-Notices: channels`. Android sounds do not change until the phone part does that.
+- API 1.608.0-mut2514, additive. ⚠️ Migration `20261225000000_mut2514_push_channels`: one column with a default. Analytics contract and moments catalog unchanged (`notification_opened` is there since 2.276.0).
+- A test checks that no push text holds an amount, in ar, en and he.
+- Files: server/src/push/{presentation,service,fcm-sender,ports}.ts, server/src/routes/push-devices.ts, server/src/notifications/context.ts, server/src/expenses/approval-notices.ts, server/src/repositories/{ports,memory,prisma}.ts, server/prisma/**.
+
 ## 2026-12-24 - Server: skip a goal's month, and "Is it still set aside?" (MUT-2458 server part, epic MUT-2446, ADR-750), dark
 - Why: a skip had no record, so a goal showed as behind after the person chose to skip, and another device did not know.
 - Added: entry kind `SKIP` (no amount, one per goal and month, undone like any entry); `thisMonth.skipped`; `stillSetAsideOn` on a goal, set with `PATCH`.

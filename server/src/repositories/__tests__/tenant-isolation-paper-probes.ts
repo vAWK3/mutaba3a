@@ -4,7 +4,7 @@ import { Form101Sealer } from '../../payroll/form101/seal.js';
 import { FORM_101_RULES_VERSION } from '../../payroll/form101/types.js';
 import { parseSearchTerm } from '../../search/global-search.js';
 import { FROM, MARK, PAGE, TO, TODAY, at, noAudit } from './tenant-isolation-values.js';
-import { DAY_START, allocationGrant, allocationHold, auditRow, checklist, digest, employee, consent, device, image, importFile, paperFile, paperType, payMethod, payrollFile, policy, quoteDraft, schedule, stamp, taxConnection, taxIdentity, uniformFile, upload } from './tenant-isolation-papers.js';
+import { DAY_START, allocationGrant, allocationHold, auditRow, checklist, digest, employee, consent, device, image, importFile, paperFile, paperType, requestReading, payMethod, payrollFile, policy, quoteDraft, schedule, stamp, taxConnection, taxIdentity, uniformFile, upload } from './tenant-isolation-papers.js';
 import { collector, type Call } from './tenant-isolation-probe.js';
 import { TAX_ID } from './tenant-isolation-world.js';
 
@@ -63,6 +63,7 @@ read('taxIdentities.issuingFactsOf', ({ s, org }) => s.taxIdentities.issuingFact
 write('taxIdentities.claimOwnerReminder', ({ s, org }) => s.taxIdentities.claimOwnerReminder(org, at(20), at(0)));
 read('vatPeriods.settingOf', ({ s, org }) => s.vatPeriods.settingOf(org));
 read('vatPeriods.rhythmOf', ({ s, org }) => s.vatPeriods.rhythmOf(org));
+read('vatPeriods.recordsOf', ({ s, org }) => s.vatPeriods.recordsOf(org));
 write('vatPeriods.setOwnerRhythm', ({ s, org, user }) => s.vatPeriods.setOwnerRhythm({ organizationId: org, kind: 'BIMONTHLY', setBy: 'OWNER', recordsDueDay: null, userId: user, at: at(20) }));
 write('vatPeriods.setKind', ({ s, org, user }) => s.vatPeriods.setKind({ organizationId: org, kind: 'YEARLY', userId: user, at: at(21) }));
 
@@ -151,6 +152,15 @@ read('businessPapers.getFile', ({ s, org, w }) => s.businessPapers.getFile(org, 
 write('businessPapers.completeFile', ({ s, org, w }) => s.businessPapers.completeFile(org, w.papers.pendingPaper.id, at(20), null));
 read('businessPapers.types', ({ s, org }) => s.businessPapers.types(org));
 write('businessPapers.saveType', ({ s, org, user }) => s.businessPapers.saveType(paperType(org, user, 'Mine'), 20));
+read('documentRequests.start', ({ s, org, user, w }) => s.documentRequests.start({ id: w.papers.requested.pendingId, organizationId: org, askingOrganizationId: org, byEmail: true, dueOn: null, createdByUserId: user, createdAt: at(20) }));
+read('documentRequests.get', ({ s, org, w }) => s.documentRequests.get(org, org, w.papers.requested.id));
+read('documentRequests.listFor', ({ s, org }) => s.documentRequests.listFor(org, org, 10));
+read('documentRequests.counts', ({ s, org, w }) => s.documentRequests.counts(org, [w.A], TODAY));
+read('documentRequests.findByMakhzanId', ({ s, org, w }) => s.documentRequests.findByMakhzanId(org, w.papers.requested.makhzanId));
+read('documentRequests.filesOf', ({ s, org, w }) => s.documentRequests.filesOf(org, w.papers.requested.id));
+write('documentRequests.applyReading', ({ s, org, w }) => s.documentRequests.applyReading({ id: w.papers.requested.id, askingOrganizationId: org, reading: requestReading(w.papers.requested.makhzanId, w.papers.requested.items, 'x', 2), at: at(20) }));
+write('documentRequests.addToPapers', ({ s, org, user, w }) => s.documentRequests.addToPapers({ paperId: randomUUID(), organizationId: org, kind: 'owner_id', expectedPaperId: null, requestFileId: w.papers.requested.fileId, file: { id: randomUUID(), filename: 'owner_id.pdf', mimeType: 'application/pdf', sizeBytes: 1, storageKey: `k/${randomUUID()}`, generation: null }, userId: user, requestId: null, at: at(20) }));
+write('documentRequests.abandon', ({ s, org, w }) => s.documentRequests.abandon(org, w.papers.requested.pendingId));
 read('businessPapers.current', ({ s, org }) => s.businessPapers.current(org));
 read('businessPapers.getById', ({ s, org, w }) => s.businessPapers.getById(org, w.papers.paper.id));
 read('businessPapers.versionOf', ({ s, org, w }) => s.businessPapers.versionOf(org, w.papers.paper.id));

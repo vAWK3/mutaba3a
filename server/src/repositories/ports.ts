@@ -1,3 +1,4 @@
+import type { DocumentRequestRepository } from '../document-requests/records.js';
 import type { DeliveryNoteRefusal } from '../issuing/delivery-note-invoice.js';
 import type { DocumentSearch } from '../accountants/document-search.js';
 import type { GoalEntryKind } from '../savings-goals/plan.js';
@@ -2240,6 +2241,13 @@ export interface CaptureReceivedInput {
 export const CAPTURE_UNDO_REASON = 'capture_undo';
 
 /** MUT-1402: counts rows per currency, the most first and ties by currency code (ADR-004: never one number across currencies). */
+/** MUT-2519: how many of these days (YYYY-MM-DD) fall in each month (YYYY-MM). */
+export function tallyMonths(days: Iterable<string>): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const day of days) out.set(day.slice(0, 7), (out.get(day.slice(0, 7)) ?? 0) + 1);
+  return out;
+}
+
 export function tallyByCurrency(rows: Iterable<{ currency: string }>): Array<{ currency: string; count: number }> {
   const tally = new Map<string, number>();
   for (const { currency } of rows) tally.set(currency, (tally.get(currency) ?? 0) + 1);
@@ -4404,6 +4412,8 @@ export interface LedgerStore {
   search: SearchRepository;
   /** MUT-2012: standard business papers, their versions and share links. Owner routes from a session, accountants read; the public page and the sweep on the base store. */
   businessPapers: BusinessPaperRepository;
+  /** MUT-2398: documents an office asked its client for through Makhzan, their files and Makhzan's webhooks. Only beneath the guard: the routes check the grant. */
+  documentRequests: DocumentRequestRepository;
   /** MUT-2008: documents repeated on a schedule (who may issue writes; accountants read). The issue of an occurrence rides `issuing.issue`. */
   repeatSchedules: RepeatScheduleRepository;
   /** MUT-2274 (epic MUT-2005): the ways a business's customers may pay it, as one ordered set per profile. */
@@ -4991,16 +5001,25 @@ export interface BusinessPaperRepository {
   types(organizationId: string): Promise<BusinessPaperTypeRecord[]>;
   /**
    * MUT-2400: keeps the profile's copy of a type: a new one is added while fewer than `max` are not removed; a known kind
-   * takes the name and removedAt given.
+   * takes the name and removedAt given. MUT-2398: with `ticket`, `stale` when a newer reading of the office's list was
+   * already applied (the type may have been removed since); saving moves the office on to this ticket.
    */
-  saveType(input: BusinessPaperTypeRecord, max: number): Promise<{ kind: 'saved'; type: BusinessPaperTypeRecord; added: boolean } | { kind: 'cap' }>;
+  saveType(input: BusinessPaperTypeRecord, max: number, ticket?: number): Promise<{ kind: 'saved'; type: BusinessPaperTypeRecord; added: boolean } | { kind: 'cap' } | { kind: 'stale' }>;
+  /** MUT-2398: a number for a reading of the office's list that starts now. A higher one is at least as new. */
+  openTypesReading(askingOrganizationId: string): Promise<number>;
+  /**
+   * MUT-2398: brings every client's copy in line with the office's list, under the office's one lock: takes the name,
+   * marks a removed type and one that is not in the list (whose name we keep), brings back one in use again. False when a
+   * newer reading was already applied: nothing changes, read again.
+   */
+  applyTypesReading(input: { askingOrganizationId: string; ticket: number; types: ReadonlyArray<{ id: string; name: string; removed: boolean }>; at: Date }): Promise<boolean>;
   /** The kind's earlier versions (replaced or deleted, not yet purged), newest first. */
   history(organizationId: string, kind: string): Promise<BusinessPaperRecord[]>;
   /**
    * Makes the file the kind's current paper; the one before is kept as history (`replacedAt`). `file_not_found`: not a
    * READY paper file of this profile, or already some paper's.
    */
-  put(input: { id: string; organizationId: string; kind: string; attachmentId: string; issuedOn: IsoDate | null; expiresOn: IsoDate | null; userId: string; at: Date }): Promise<{ kind: 'put'; paper: BusinessPaperRecord; replaced: boolean } | { kind: 'file_not_found' }>;
+  put(input: { id: string; organizationId: string; kind: string; attachmentId: string; issuedOn: IsoDate | null; expiresOn: IsoDate | null; userId: string | null; at: Date }): Promise<{ kind: 'put'; paper: BusinessPaperRecord; replaced: boolean } | { kind: 'file_not_found' }>;
   /** Changes the current paper's dates (undefined = unchanged); a new expiry clears the reminders sent. Null when there is none. */
   patch(input: { organizationId: string; kind: string; issuedOn?: IsoDate | null; expiresOn?: IsoDate | null; at: Date }): Promise<BusinessPaperRecord | null>;
   /** Removes the current paper (kept 30 days for the undo). Null when there is none. */
@@ -7227,6 +7246,8 @@ export interface ExpenseRepository {
   needsReceiptIds(organizationId: string, filter?: NeedsReceiptFilter): Promise<string[]>;
   /** MUT-1651 (D10): per profile, how many rows `needsReceipt` lists. A profile with none is absent. One query whatever the number of profiles. */
   needsReceiptTotals(organizationIds: readonly string[]): Promise<Map<string, number>>;
+  /** MUT-2519: the rows `needsReceipt` lists whose own date is in the range, counted per month (YYYY-MM) of that date; a month with none is absent. */
+  needsReceiptByMonth(organizationId: string, range: { from: string; to: string }): Promise<Map<string, number>>;
   /**
    * MUT-1651 (D6): marks every row `needsReceipt` lists under `month` (YYYY-MM: the statement's month, else the month of
    * the expense's date) "No receipt", in one transaction, each version + 1. Returns their ids (empty when none, and on a
@@ -8478,6 +8499,11 @@ export interface ExpenseReceiptRepository {
   listThumbnailBacklog(limit: number): Promise<ExpenseReceiptRecord[]>;
   /** MUT-255: READY, live receipts per filing status (one grouped count). */
   countByFilingStatus(organizationId: string, scope?: UploadedRows): Promise<{ toReview: number; filed: number }>;
+  /**
+   * MUT-2519: READY, live, To-review receipts (without the ones a person said they don't know) per month of the invoice
+   * date, inside the range, and how many have no invoice date yet: the rows `list` gives for `invoiceFrom`/`invoiceTo` and `invoiceNone`.
+   */
+  toReviewByInvoiceMonth(organizationId: string, range: { from: string; to: string }): Promise<{ months: Map<string, number>; undated: number }>;
   /** MUT-2547: READY, live, To-review receipts a person said they don't know. */
   countUnknown(organizationId: string): Promise<number>;
   /** MUT-2547: "I don't know this one" (`at`), or back to Waiting for you (null). To review and live only, at `expectedVersion`; the version moves. */
@@ -10364,6 +10390,8 @@ export interface PushDeviceRecord {
   platform: PushPlatform;
   token: string;
   environment: PushEnvironment;
+  /** MUT-2514: the app has the Android channels `people` and `reminders`. */
+  channels: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -10374,6 +10402,8 @@ export interface RegisterPushDeviceInput {
   platform: PushPlatform;
   token: string;
   environment: PushEnvironment;
+  /** Absent = false: an app from before the channels. */
+  channels?: boolean;
   at: Date;
 }
 
@@ -10490,13 +10520,15 @@ export interface VatPeriodRepository {
   setKind(input: { organizationId: string; kind: VatPeriodKind; userId: string; at: Date; audit?: AuditEventInput[] }): Promise<void>;
   /** Profiles the daily sweep walks, in profile-id order after `after`. */
   sweepTargets(input: { limit: number; after?: string | undefined }): Promise<VatSweepTarget[]>;
-  /** Inserts the period as OPEN unless it exists. True only when this call inserted it (the idempotency of the daily mail); `audit` is written with the insert. */
-  announce(input: { organizationId: string; periodKey: string; at: Date; followUpDueAt: Date; audit?: AuditEventInput[] }): Promise<boolean>;
+  /** Inserts the period as OPEN unless it exists. True only when this call inserted it (the idempotency of the daily mail); `audit` is written with the insert. MUT-2519: a period its owner hands over late has no follow-up (`followUpDueAt` null). */
+  announce(input: { organizationId: string; periodKey: string; at: Date; followUpDueAt: Date | null; audit?: AuditEventInput[] }): Promise<boolean>;
   recordOf(organizationId: string, periodKey: string): Promise<VatPeriodRecord | null>;
-  /** The desk's read: for each profile its chosen kind, issuer facts and latest period, in three queries however many profiles. */
+  /** MUT-2519: every period record of the profile (one query, in no order): Books by month. */
+  recordsOf(organizationId: string): Promise<VatPeriodRecord[]>;
+  /** The desk's read: for each profile its chosen kind, issuer facts and latest period, in a fixed number of queries however many profiles. MUT-2519: a yearly filer's latest is its newest yearly period, when it has one: a month handed over by hand never replaces it. */
   viewsOf(organizationIds: readonly string[]): Promise<Map<string, VatClientView>>;
-  /** The most recently announced period of each profile (one query), for the client's home and the desk rows. */
-  latestOf(organizationIds: readonly string[]): Promise<Map<string, VatPeriodRecord>>;
+  /** The most recently announced period of each profile (one query), for the client's home and the desk rows. MUT-2519: `yearly` = of its yearly periods only. */
+  latestOf(organizationIds: readonly string[], options?: { yearly?: boolean }): Promise<Map<string, VatPeriodRecord>>;
   /** MUT-762: every CONFIRMED period of these profiles (one query); the desk picks each profile's latest by period end. */
   confirmedOf(organizationIds: readonly string[]): Promise<Map<string, VatPeriodRecord[]>>;
   /** The client says all receipts are sent: OPEN or MORE_NEEDED becomes CLIENT_DONE; CLIENT_DONE again is `unchanged`; CONFIRMED is `state`. */
@@ -13453,7 +13485,7 @@ export interface CustomerReminderLogRecord {
 // ---- MUT-2083 (epic MUT-2041, ADR-631): the bell's own rows --------------------------------------------------------
 
 /** The server pushes the bell lists as reminders (ADR-531); an accountant's request is its own source. */
-export const NOTIFICATION_REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'quote_changes_asked', 'business_paper_expiring', 'budget_ready', 'approvals_waiting', 'expense_decided', 'member_joined'] as const;
+export const NOTIFICATION_REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'quote_changes_asked', 'business_paper_expiring', 'budget_ready', 'approvals_waiting', 'expense_decided', 'member_joined', 'period_taken'] as const;
 export type NotificationReminderKind = (typeof NOTIFICATION_REMINDER_KINDS)[number];
 
 export interface NotificationEventRecord {

@@ -1,4 +1,5 @@
 import type { PushPlatform } from '../repositories/ports.js';
+import type { PushChannel } from './presentation.js';
 
 /**
  * MUT-780 (ADR-350): what a push is, and the one thing that delivers it. The production sender is FCM's
@@ -39,7 +40,7 @@ import type { PushPlatform } from '../repositories/ports.js';
  * MUT-1391: `claude_review` = what the person's own agent sent waits for them, unopened for 15 minutes: how many lines
  * (`vars.count`), never a vendor or an amount. `data`: `reviewId`, `profileId`, `route` (To review with the item open).
  */
-export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'accountant_thread_reply' | 'document_inquiry' | 'pilot_end' | 'accountant_trial' | 'support_alert' | 'support_reply' | 'receipts_ready' | 'accountant_accepted' | 'accountant_request' | 'accountant_request_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent' | 'tax_details_reminder' | 'quote_accepted' | 'quote_changes_asked' | 'business_paper_expiring' | 'collections_due' | 'claude_review' | 'approvals_waiting' | 'expense_decided' | 'member_joined' | 'test';
+export type PushKind = 'unclaimed_digest' | 'daily_checkin' | 'accountant_message' | 'accountant_thread_reply' | 'document_inquiry' | 'pilot_end' | 'accountant_trial' | 'support_alert' | 'support_reply' | 'receipts_ready' | 'accountant_accepted' | 'accountant_request' | 'accountant_request_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent' | 'tax_details_reminder' | 'quote_accepted' | 'quote_changes_asked' | 'business_paper_expiring' | 'collections_due' | 'claude_review' | 'approvals_waiting' | 'expense_decided' | 'member_joined' | 'period_taken' | 'test';
 
 
 /**
@@ -75,7 +76,8 @@ export interface PushRequest {
   /**
    * MUT-1984 (ADR-559): pushes with the same key replace each other on the phone (FCM `collapse_key` and the Android
    * notification `tag`, APNs `apns-collapse-id`): quick follow-ups in one conversation are one notification that updates
-   * in place. A key is opaque (an id), at most 64 bytes; never a name or text.
+   * in place. A key is opaque (an id), at most 64 bytes; never a name or text. MUT-2514: left out, the key is the kind and
+   * the profile (`pushGroupOf`); a push that must stay its own names its own key.
    */
   collapseKey?: string;
   /** MUT-2525: a colleague is waiting: its ledger row is marked `work`, which the push budget does not count. */
@@ -90,6 +92,12 @@ export interface PushDelivery {
   data: Readonly<Record<string, string>>;
   /** MUT-1984: see PushRequest.collapseKey. */
   collapseKey?: string;
+  /** MUT-2514: whether an iPhone plays the sound (`PUSH_SOUND`). */
+  sound: boolean;
+  /** MUT-2514: iOS `thread-id`: notifications of one kind and profile stack together. */
+  threadId: string;
+  /** MUT-2514: the Android channel; absent for a phone that has not said it has the channels. */
+  channel?: PushChannel;
 }
 
 /** `invalid_token`: the platform says this token is gone for good (uninstalled, rotated): drop it. */

@@ -3,6 +3,7 @@ import type { LedgerStore, PushDeviceRecord, PushEnvironment, PushPlatform, User
 import { momentEntry } from '../moments/catalog.js';
 import { recordServerPush, serverEventId } from '../moments/ledger.js';
 import { renderPush } from './messages.js';
+import { PUSH_SOUND, pushChannelOf, pushGroupOf } from './presentation.js';
 import type { PushKind, PushRequest, PushSender, PushSendResult } from './ports.js';
 
 /**
@@ -49,10 +50,12 @@ export function createPushService(deps: { store: LedgerStore; sender: PushSender
   async function deliver(devices: readonly PushDeviceRecord[], request: PushRequest, locale: UserLocale): Promise<{ results: PushSendResult[]; removed: number }> {
     const { title, body } = renderPush(request.kind, request.vars, locale, request.names);
     const data = { ...request.data, kind: request.kind };
+    const threadId = pushGroupOf(request.kind, request.data);
+    const arrives = { sound: PUSH_SOUND[request.kind], threadId, collapseKey: request.collapseKey ?? threadId };
     const results: PushSendResult[] = [];
     for (const device of devices) {
       try {
-        results.push(await sender.send({ platform: device.platform, token: device.token, title, body, data, ...(request.collapseKey ? { collapseKey: request.collapseKey } : {}) }));
+        results.push(await sender.send({ platform: device.platform, token: device.token, title, body, data, ...arrives, ...(device.channels ? { channel: pushChannelOf(request.kind) } : {}) }));
       } catch (err) {
         logger.warn({ err, event: 'push_send_threw' }, 'push not sent');
         results.push({ outcome: 'failed', errorCode: SEND_ERROR });

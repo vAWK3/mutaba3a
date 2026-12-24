@@ -23,7 +23,7 @@ export interface NotificationItem {
   id: string;
   kind: NotificationKind;
   /** For `reminder`: the server push it came from (ADR-531), so the client words it. */
-  reminderKind: 'receipts_ready' | 'receipts_asked' | 'period_ready' | 'accountant_accepted' | 'quote_accepted' | 'quote_changes_asked' | 'business_paper_expiring' | 'budget_ready' | 'approvals_waiting' | 'expense_decided' | 'member_joined' | null;
+  reminderKind: 'receipts_ready' | 'receipts_asked' | 'period_ready' | 'accountant_accepted' | 'quote_accepted' | 'quote_changes_asked' | 'business_paper_expiring' | 'budget_ready' | 'approvals_waiting' | 'expense_decided' | 'member_joined' | 'period_taken' | null;
   profileId: string | null;
   profileName: string | null;
   /** A person's name (the accountant's, for accountant_accepted too: MUT-2084) or a period key; never an amount. */

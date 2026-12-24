@@ -201,6 +201,8 @@ read('expenseReceipts.firstReadyByExpenseIds', ({ s, org, w }) => s.expenseRecei
 read('expenseReceipts.kindsOf', ({ s, org, w }) => s.expenseReceipts.kindsOf(org, { expenseIds: [w.expense.id], billIds: [w.bill.id] }));
 read('expenseReceipts.billKindsOfExpenses', ({ s, org, w }) => s.expenseReceipts.billKindsOfExpenses(org, w.billPayment.allocations.flatMap((a) => a.expenseId ?? [])));
 read('expenseReceipts.list', ({ s, org }) => s.expenseReceipts.list(org, {}, PAGE));
+read('expenses.needsReceiptByMonth', ({ s, org }) => s.expenses.needsReceiptByMonth(org, { from: '2000-01-01', to: '2100-12-31' }));
+read('expenseReceipts.toReviewByInvoiceMonth', ({ s, org }) => s.expenseReceipts.toReviewByInvoiceMonth(org, { from: '2000-01-01', to: '2100-12-31' }));
 read('expenseReceipts.countByFilingStatus', ({ s, org }) => s.expenseReceipts.countByFilingStatus(org));
 write('expenseReceipts.setSuggested', ({ s, org, w }) => s.expenseReceipts.setSuggested(org, w.looseReceipt.id, w.looseReceipt.version, { readerVersion: 'x' }));
 write('expenseReceipts.setDraft', ({ s, org, w }) => s.expenseReceipts.setDraft(org, w.looseReceipt.id, w.looseReceipt.version, { categoryId: w.category.id }));

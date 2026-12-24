@@ -352,3 +352,48 @@ describe('runVatPeriodSweep: owner-set rhythm without an accountant (MUT-603, AD
     expect(await w.store.vatPeriods.rhythmOf(c.organizationId)).toMatchObject({ kind: 'YEARLY', setBy: 'ACCOUNTANT' });
   });
 });
+
+/** MUT-2519 (ADR-773): months an owner hands over by hand sit beside the periods this job announces. */
+describe('a month handed over by hand', () => {
+  const handOver = async (w: World, c: { organizationId: string; ownerId: string }, periodKey: string, announcedAt: Date) => {
+    await w.store.vatPeriods.announce({ organizationId: c.organizationId, periodKey, at: announcedAt, followUpDueAt: null });
+    expect(await w.store.vatPeriods.markDone({ organizationId: c.organizationId, periodKey, userId: c.ownerId, at: announcedAt })).toBe('done');
+  };
+
+  it('December never swallows a yearly filer’s own notice', async () => {
+    const w = world();
+    const c = await client(w, { kind: 'YEARLY' });
+    await handOver(w, c, '2026-M12', at(2027, 1, 1, 0));
+    expect(await w.sweep(at(2027, 1, 1))).toMatchObject({ announced: 1, failed: 0 });
+    expect(w.mail.of('vat-period-client', c.ownerEmail)).toHaveLength(1);
+    expect(await w.store.vatPeriods.recordOf(c.organizationId, '2026-Y')).toMatchObject({ state: 'OPEN' });
+  });
+
+  it('a month handed over after the year was announced leaves the year’s reminder to go', async () => {
+    const w = world();
+    const c = await client(w, { kind: 'YEARLY' });
+    await w.sweep(at(2027, 1, 1));
+    await handOver(w, c, '2026-M12', at(2027, 1, 1, 23));
+    expect(await w.sweep(at(2027, 1, 6))).toMatchObject({ announced: 0, followUps: 1 });
+    expect(w.mail.of('vat-period-client', c.ownerEmail)).toHaveLength(2);
+  });
+
+  it('an older month mails nobody and is not announced again', async () => {
+    const w = world();
+    const c = await client(w, { kind: 'MONTHLY' });
+    await w.sweep(at(2026, 11, 1));
+    const before = w.mail.sent.length;
+    await handOver(w, c, '2026-M3', at(2026, 4, 1, 0));
+    expect(await w.sweep(at(2026, 11, 2))).toMatchObject({ announced: 0, followUps: 0, digests: 0 });
+    expect(w.mail.sent).toHaveLength(before);
+    expect((await w.store.vatPeriods.latestOf([c.organizationId])).get(c.organizationId)?.periodKey).toBe('2026-M10');
+  });
+
+  it('the month that just ended, handed over before the job runs, is not mailed as new', async () => {
+    const w = world();
+    const c = await client(w, { kind: 'MONTHLY' });
+    await handOver(w, c, '2026-M10', at(2026, 11, 1, 0));
+    expect(await w.sweep(at(2026, 11, 1))).toMatchObject({ announced: 0, followUps: 0 });
+    expect(w.mail.of('vat-period-client')).toHaveLength(0);
+  });
+});

@@ -40,3 +40,14 @@ features:
     expect:
       - The row reads "Someone joined Haddad & Partners", with no person's name
       - The business's settings open
+  - id: taken
+    title: The accountant took a period; the bell's row opens the business
+    tier: secondary
+    tickets: [MUT-2519]
+    steps:
+      - As the owner, open Expenses after the accountant took a period
+      - Press the bell
+      - Press the taken row
+    expect:
+      - The row reads "Taken by your accountant", with no person's name
+      - The business opens

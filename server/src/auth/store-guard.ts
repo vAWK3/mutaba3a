@@ -608,6 +608,7 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-1651 (ADR-497): ids for Books check R4, the desk's per-client count, and the Without receipt bucket's totals (no rows) read like the counts; the month waive and the undo are writes (an accountant reads, never marks).
     needsReceiptIds: { read: 'expenses' },
     needsReceiptTotals: { read: 'expenses' },
+    needsReceiptByMonth: { read: 'expenses' },
     withoutReceiptSummaries: { read: 'expenses' },
     // The bucket's ROWS are expenses with no receipt: classified as a read, refused for an accountant below (ACCOUNTANT_REFUSED_READS, ADR-258).
     withoutReceiptItems: { read: 'expenses' },
@@ -754,6 +755,8 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-255: the receipts library.
     list: { read: 'expenses' },
     countByFilingStatus: { read: 'expenses' },
+    // MUT-2519: counts only, and never the receipts nobody recognised.
+    toReviewByInvoiceMonth: { read: 'expenses' },
     countPendingSince: { read: 'expenses' },
     // MUT-818: the daily prune of uploads that never finished (a job, no session).
     unfinishedUploadsBefore: 'operator',
@@ -1516,6 +1519,8 @@ export const STORE_ACCESS: StoreAccess = {
     sweepTargets: 'operator',
     announce: 'operator',
     recordOf: 'sessionOnly',
+    // MUT-2519: the owner's year of months (the route checks ownership).
+    recordsOf: 'sessionOnly',
     viewsOf: 'sessionOnly',
     latestOf: 'sessionOnly',
     confirmedOf: 'sessionOnly',
@@ -1607,6 +1612,9 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-2400: the profile's copies of custom types; written beneath the guard by the route that checks the office's write.
     types: { read: 'attachments' },
     saveType: 'sessionOnly',
+    // MUT-2398: the office's list, across its clients; only the routes that check the office, and Makhzan's webhook.
+    openTypesReading: 'operator',
+    applyTypesReading: 'operator',
     put: 'sessionOnly',
     patch: 'sessionOnly',
     remove: 'sessionOnly',
@@ -1619,6 +1627,30 @@ export const STORE_ACCESS: StoreAccess = {
     purgeOld: 'operator',
     findLinkByDigest: 'operator',
     recordLinkOpen: 'operator',
+  },
+  /**
+   * MUT-2398 (ADR-774): documents an office asked for through Makhzan. Refused to every principal: the routes, which check
+   * the grant and the office, the webhook and the sweep run on the store beneath any guard.
+   */
+  documentRequests: {
+    start: 'operator',
+    abandon: 'operator',
+    get: 'operator',
+    listFor: 'operator',
+    counts: 'operator',
+    findByMakhzanId: 'operator',
+    applyReading: 'operator',
+    filesOf: 'operator',
+    claimFile: 'operator',
+    storeFile: 'operator',
+    settleFile: 'operator',
+    addToPapers: 'operator',
+    takeEvent: 'operator',
+    claimEvent: 'operator',
+    settleEvent: 'operator',
+    pruneEvents: 'operator',
+    dropUnsent: 'operator',
+    dropOrphans: 'operator',
   },
   quoteLinks: {
     create: { write: 'issuing' },

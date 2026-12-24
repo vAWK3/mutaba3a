@@ -298,7 +298,11 @@ import { REMINDER_DRAFT_POLICY } from './reminders/customer-reminder.js';
 import { quoteLinkRoutes } from './routes/quote-links.js';
 import { quotesRoutes } from './routes/quotes.js';
 import { businessPaperRoutes } from './routes/business-papers.js';
-import type { DocumentTypeLibrary } from './business-papers/type-library.js';
+import { makhzanDocumentTypes, type DocumentTypeLibrary } from './business-papers/type-library.js';
+import { DocumentRequests } from './document-requests/service.js';
+import type { MakhzanClient } from './makhzan/client.js';
+import { DOCUMENT_REQUEST_ENDPOINTS, documentRequestRoutes } from './routes/document-requests.js';
+import { MAKHZAN_WEBHOOK_POLICY, makhzanWebhookRoutes } from './routes/makhzan-webhook.js';
 import { businessPaperLinkRoutes } from './routes/business-paper-links.js';
 import { loggedBusinessPaperEvents, PAPER_LINK_VIEWS_PER_MINUTE } from './business-papers/papers.js';
 import { loggedQuoteLinkEvents, QUOTE_LINK_POLICY } from './issuing/quote-accept.js';
@@ -830,6 +834,10 @@ export interface AppDependencies {
   businessPapers?: boolean;
   /** MUT-2400: Makhzan's list of custom document types. Absent = no custom types are offered. */
   documentTypes?: DocumentTypeLibrary;
+  /** MUT-2398 (ADR-774): Makhzan's API and the secret its webhooks are signed with (MAKHZAN_URL, MAKHZAN_SERVICE_KEY, MAKHZAN_WEBHOOK_SECRET). Absent: the document request routes answer 404 and the webhook 503. */
+  makhzan?: { client: MakhzanClient; webhookSecret: string } | null;
+  /** Per-IP budget for failed Makhzan webhook signatures. Defaults to MAKHZAN_WEBHOOK_POLICY. */
+  makhzanWebhookIpLimiter?: RateLimiter;
   /** MUT-2010 (QUOTE_ACCEPT): a customer accepts a quote on its public link (the quote link routes, `acceptance` on quotes); needs QUOTES on. Absent = off. */
   quoteAccept?: boolean;
   /** MUT-2008 (REPEAT_DOCUMENTS): documents repeated on a schedule (the repeat routes, REPEAT items in To issue, fromRepeat on the issue). Absent = off. */
@@ -1009,7 +1017,7 @@ export interface AppDependencies {
  * Session routes that act on the person, not on an organization (no X-Mutaba3a-Profile). authenticate() selects a
  * profile for every other session route; exported so a test can walk the profile-scoped ones (MUT-559's matrix).
  */
-export const SESSION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([...ORGANIZATION_INDEPENDENT_ROUTES, ...SEARCH_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...SAVINGS_GOAL_ENDPOINTS, ...DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES, ...INBOX_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES, ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_GIFT_ROUTES, ...BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, ...PLANS_ORGANIZATION_INDEPENDENT_ROUTES, ...CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES, ...PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES, ...OAUTH_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_USAGE_ROUTES, ...OPERATOR_PILOT_ENDING_ROUTES, ...OPERATOR_ALLOCATION_ORPHANS_ROUTES, ...OPERATOR_SUPPORT_METRICS_ROUTES, ...OPERATOR_ACQUISITION_ROUTES, ...OPERATOR_PROVISIONING_ROUTES, ...OPERATOR_PARTNER_ROUTES, ...PARTNER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_REQUEST_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, ...VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_ALLOCATION_HOLD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_ORGANIZATION_INDEPENDENT_ROUTES, ...PAYROLL_ORGANIZATION_INDEPENDENT_ROUTES, ...FORM_101_EMPLOYER_ENDPOINTS, ...TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_RECORD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_OFFICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_FEE_ROUTES, ...CLIENT_TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTING_EXPORT_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_OWNER_ROUTES, ...GENERAL_LEDGER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_SEND_ORGANIZATION_INDEPENDENT_ROUTES, ...REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, ...PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_HOME_ORGANIZATION_INDEPENDENT_ROUTES, ...NOTIFICATION_ORGANIZATION_INDEPENDENT_ROUTES, ...PROMPT_ORGANIZATION_INDEPENDENT_ROUTES, ...MARKETING_ASK_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_REMINDERS_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_DAILY_CHECKIN_ORGANIZATION_INDEPENDENT_ROUTES, ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, ...MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_AI_ORGANIZATION_INDEPENDENT_ROUTES, ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES, ...PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CONSENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_CONSENT_ROUTES, ...MOMENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_MOMENT_ROUTES, ...OPERATOR_PRODUCT_NEWS_ROUTES, ...OPERATOR_MAIL_ROUTES, ...SUPPORT_ORGANIZATION_INDEPENDENT_ROUTES, ...THREAD_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_SUPPORT_ROUTES, ...OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES, ...FIRM_INVITATION_ORGANIZATION_INDEPENDENT_ROUTES, ...REVIEW_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATION_ORGANIZATION_INDEPENDENT_ROUTES, ...TEAM_CONFIRM_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_DOCUMENT_SEARCH_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENTS_WAITING_ORGANIZATION_INDEPENDENT_ROUTES]);
+export const SESSION_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set([...ORGANIZATION_INDEPENDENT_ROUTES, ...SEARCH_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...SAVINGS_GOAL_ENDPOINTS, ...DEVICE_SESSION_ORGANIZATION_INDEPENDENT_ROUTES, ...INBOX_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...ENTRIES_ORGANIZATION_INDEPENDENT_ROUTES, ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_PLAN_ORGANIZATION_INDEPENDENT_ROUTES, ...BILLING_GIFT_ROUTES, ...BILLING_STARTER_ORGANIZATION_INDEPENDENT_ROUTES, ...PLANS_ORGANIZATION_INDEPENDENT_ROUTES, ...CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES, ...PASSKEY_ORGANIZATION_INDEPENDENT_ROUTES, ...OAUTH_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_USAGE_ROUTES, ...OPERATOR_PILOT_ENDING_ROUTES, ...OPERATOR_ALLOCATION_ORPHANS_ROUTES, ...OPERATOR_SUPPORT_METRICS_ROUTES, ...OPERATOR_ACQUISITION_ROUTES, ...OPERATOR_PROVISIONING_ROUTES, ...OPERATOR_PARTNER_ROUTES, ...PARTNER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_REQUEST_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_CUSTOMER_ORGANIZATION_INDEPENDENT_ROUTES, ...VAT_PERIOD_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_ALLOCATION_HOLD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_ORGANIZATION_INDEPENDENT_ROUTES, ...PAYROLL_ORGANIZATION_INDEPENDENT_ROUTES, ...FORM_101_EMPLOYER_ENDPOINTS, ...TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_RECORD_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_OFFICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_FEE_ROUTES, ...DOCUMENT_REQUEST_ENDPOINTS, ...CLIENT_TAX_IDENTITY_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTING_EXPORT_ORGANIZATION_INDEPENDENT_ROUTES, ...DEVICE_OWNER_ROUTES, ...GENERAL_LEDGER_ORGANIZATION_INDEPENDENT_ROUTES, ...ACCOUNTANT_MESSAGE_SEND_ORGANIZATION_INDEPENDENT_ROUTES, ...REPORTING_RHYTHM_ORGANIZATION_INDEPENDENT_ROUTES, ...PERIOD_STATUS_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_HOME_ORGANIZATION_INDEPENDENT_ROUTES, ...NOTIFICATION_ORGANIZATION_INDEPENDENT_ROUTES, ...PROMPT_ORGANIZATION_INDEPENDENT_ROUTES, ...MARKETING_ASK_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_REMINDERS_ORGANIZATION_INDEPENDENT_ROUTES, ...ME_DAILY_CHECKIN_ORGANIZATION_INDEPENDENT_ROUTES, ...SHARE_LINK_ORGANIZATION_INDEPENDENT_ROUTES, ...CONNECTED_APPS_ORGANIZATION_INDEPENDENT_ROUTES, ...MONTHLY_SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...GET_STARTED_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_AI_ORGANIZATION_INDEPENDENT_ROUTES, ...TWO_FACTOR_ORGANIZATION_INDEPENDENT_ROUTES, ...PUSH_DEVICE_ORGANIZATION_INDEPENDENT_ROUTES, ...CONSENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_CONSENT_ROUTES, ...MOMENT_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_MOMENT_ROUTES, ...OPERATOR_PRODUCT_NEWS_ROUTES, ...OPERATOR_MAIL_ROUTES, ...SUPPORT_ORGANIZATION_INDEPENDENT_ROUTES, ...THREAD_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATOR_SUPPORT_ROUTES, ...OWNER_INVITE_ORGANIZATION_INDEPENDENT_ROUTES, ...RECEIPT_EMAIL_ORGANIZATION_INDEPENDENT_ROUTES, ...FIRM_INVITATION_ORGANIZATION_INDEPENDENT_ROUTES, ...REVIEW_ORGANIZATION_INDEPENDENT_ROUTES, ...OPERATION_ORGANIZATION_INDEPENDENT_ROUTES, ...TEAM_CONFIRM_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENT_DOCUMENT_SEARCH_ORGANIZATION_INDEPENDENT_ROUTES, ...CLIENTS_WAITING_ORGANIZATION_INDEPENDENT_ROUTES]);
 
 /** MUT-434: requests per minute one agent grant may make on /mcp. */
 export const AGENT_REQUESTS_PER_MINUTE = 120;
@@ -1101,7 +1109,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.607.0-mut2458';
+export const API_VERSION = '1.610.0-mut2398';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1310,6 +1318,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     { endpoints: ACCOUNTANT_OFFICE_ORGANIZATION_INDEPENDENT_ROUTES, on: Boolean(deps.accountantOffice), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1727: client fees and charges on the office's books (CLIENT_FEES, and only with ACCOUNTANT_OFFICE).
     { endpoints: CLIENT_FEE_ROUTES, on: Boolean(deps.accountantOffice && deps.clientFees), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    // MUT-2398 (ADR-774): documents an office asks its clients for through Makhzan (and only with accountant access).
+    { endpoints: DOCUMENT_REQUEST_ENDPOINTS, on: Boolean(accountantAccess && deps.makhzan), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1410: the accountant's door to a client's tax identity.
     { endpoints: CLIENT_TAX_IDENTITY_ENDPOINTS, on: Boolean(deps.clientIdentity), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-2009 (ADR-671) contact imports and MUT-2211 (ADR-672) list exports are not here: epic MUT-2005 opens them to one
@@ -1576,7 +1586,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', accountantRequestsKit.routes);
   app.route('/', accountantCustomerRoutes({ store, settings: sessions, mailer, logger: deps.logger, partnerProgram, trials: deps.accountantTrials ?? null, serverEvents: deps.serverEvents ?? loggedServerEvents(deps.logger), ...(accountantRequestsOn ? { requestSender: accountantRequestsKit.send } : {}) }));
   // MUT-782 (ADR-343): the client's Done and the accountant's period and review, on the store the routes check themselves.
-  app.route('/', vatPeriodRoutes({ store, baseStore: deps.store, eventPush, accountantPlan, vatDetailed: deps.vatDetailedReport ?? false, mail: { mailer, logger: deps.logger, settings: sessions } }));
+  app.route('/', vatPeriodRoutes({ store, baseStore: deps.store, booksCheck: Boolean(deps.booksCheck), eventPush, accountantPlan, vatDetailed: deps.vatDetailedReport ?? false, mail: { mailer, logger: deps.logger, settings: sessions } }));
   // MUT-1952 (ADR-560): the accountant decides on an issue the Tax Authority holds; the Tax Authority's token is read and refreshed beneath the guard.
   const threadLimiters = { client: limiterFor('client', CLIENT_MESSAGES_PER_HOUR, THREAD_RATE_WINDOW_MS), accountant: limiterFor('accountant', ACCOUNTANT_MESSAGES_PER_HOUR, THREAD_RATE_WINDOW_MS) };
   const dispatchThreadsSoon = (now: Date) =>
@@ -1821,7 +1831,10 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   );
   // MUT-2012 (BUSINESS_PAPERS): business papers, signed in only (outside PORTAL_ROUTES: local mode has no file scan); the
   // visitor's page and the daily sweep on the base store.
-  app.route('/', businessPaperRoutes({ store, baseStore: deps.store, library: deps.documentTypes ?? null, logger: deps.logger, storage: deps.attachments ?? null, settings: sessions, uploadTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900 }));
+  // MUT-2398: the office's document types come from Makhzan where it is configured, else from the stand-in (development, QA).
+  const documentTypes = deps.documentTypes ?? (deps.makhzan ? makhzanDocumentTypes(deps.makhzan.client) : null);
+  const documentRequests = deps.makhzan && documentTypes ? new DocumentRequests({ store: deps.store, client: deps.makhzan.client, library: documentTypes, storage: deps.attachments ?? null, logger: deps.logger, now }) : null;
+  app.route('/', businessPaperRoutes({ store, baseStore: deps.store, library: documentTypes, logger: deps.logger, storage: deps.attachments ?? null, settings: sessions, uploadTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900 }));
   app.route(
     '/',
     businessPaperLinkRoutes({
@@ -2418,6 +2431,19 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       logger: deps.logger,
     }),
   );
+  // MUT-2398: Makhzan's webhook and the sweep that works its events, on the unguarded store like the mail webhook.
+  app.route(
+    '/',
+    makhzanWebhookRoutes({
+      secret: deps.makhzan?.webhookSecret ?? null,
+      requests: documentRequests,
+      store: deps.store,
+      ipLimiter: deps.makhzanWebhookIpLimiter ?? limiterFor('makhzanWebhookIp', MAKHZAN_WEBHOOK_POLICY.ipPerMinute),
+      trustedProxyHops: sessions.trustedProxyHops,
+      ...(sessions.frontDoorToken ? { frontDoorToken: sessions.frontDoorToken } : {}), ...(sessions.forwarderToken ? { forwarderToken: sessions.forwarderToken } : {}),
+      logger: deps.logger,
+    }),
+  );
   // MUT-1436: the SMS provider's delivery receipts, on the unguarded store like the mail webhook.
   app.route('/', smsDlrRoutes({ dlr: deps.smsDlr ?? null, store: deps.store, logger: deps.logger }));
   if (deps.devOutbox) app.route('/', devOutboxRoutes(deps.devOutbox));
@@ -2509,6 +2535,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', clientRecordRoutes({ store, baseStore: deps.store, accountantPlan }));
   app.route('/', accountantOfficeRoutes(store, { linker: clientLinker }));
   app.route('/', clientFeeRoutes(officeFees));
+  app.route('/', documentRequestRoutes({ requests: documentRequests, store: deps.store, accountantPlan }));
   // MUT-1410: the accountant's door to a client's tax identity; the owners are mailed on a change (accountant notices).
   // MUT-1164: a business profile's accounting-software card map; owners, co-owners and an ACTIVE accountant (ACCOUNTING_EXPORT, 404 while off).
   app.route('/', accountingExportRoutes({ store, baseStore: deps.store, accountantPlan }));

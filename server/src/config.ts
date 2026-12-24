@@ -682,8 +682,16 @@ const envSchema = z.object({
   CUSTOMER_REMINDERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-2012: standard business papers with expiry reminders and share links (the business paper routes, the daily sweep). Off (the default): its routes answer 404 and /v1/me never names `business_papers`. */
   BUSINESS_PAPERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
-  /** MUT-2400: the in-memory stand-in for Makhzan's list of custom document types (development and QA only, refused in production and staging) until MUT-2398 connects the real one. Unset = no custom types anywhere. */
+  /** MUT-2400: the in-memory stand-in for Makhzan's list of custom document types (development and QA only, refused in production and staging) where MAKHZAN_URL is not set. Unset = no custom types without Makhzan. */
   DOCUMENT_TYPES_STAND_IN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * MUT-2398 (ADR-774): Makhzan, where an accountant's office asks its clients for documents. The API's own address (not
+   * the public pages', which serve no app), this server's whole key there (`mtb3a.<secret>`), and the secret its webhooks
+   * are signed with. All three = on; none = the document request routes answer 404 and the webhook 503.
+   */
+  MAKHZAN_URL: z.string().url().optional(),
+  MAKHZAN_SERVICE_KEY: z.string().regex(/^mtb3a\.\S{8,}$/, 'must be the whole key, mtb3a.<secret>').optional(),
+  MAKHZAN_WEBHOOK_SECRET: z.string().min(16).optional(),
   /** MUT-2010: a customer accepts a quote on its public link (the quote link routes, `acceptance` on quotes); needs QUOTES on. Off (the default): its routes answer 404 and /v1/me never names `quote_accept`. */
   QUOTE_ACCEPT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-2008: documents repeated on a schedule (the repeat routes, REPEAT items in To issue, fromRepeat on the issue). Off (the default): its routes answer 404 and /v1/me never names `repeat_documents`. */
@@ -1447,6 +1455,9 @@ function receiptReadingConfig(config: z.infer<typeof envSchema>): void {
   if (config.CLIENT_IDENTITY && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging') && !config.PROFILE_PII_KEY) {
     refuse('PROFILE_PII_KEY', `business profiles' ID numbers need their own key on ${config.NODE_ENV}`);
   }
+  const makhzan = [config.MAKHZAN_URL, config.MAKHZAN_SERVICE_KEY, config.MAKHZAN_WEBHOOK_SECRET];
+  if (makhzan.some(Boolean) && !makhzan.every(Boolean)) refuse('MAKHZAN_URL', 'Makhzan needs MAKHZAN_URL, MAKHZAN_SERVICE_KEY and MAKHZAN_WEBHOOK_SECRET, or none of them');
+  if (deployedEnv && config.MAKHZAN_URL && !config.MAKHZAN_URL.startsWith('https://')) refuse('MAKHZAN_URL', `the key and clients' documents travel to it: https only on ${config.NODE_ENV}`);
   if (Boolean(config.PASSKEY_SERVICE_URL) !== Boolean(config.PASSKEY_SERVICE_SECRET)) refuse('PASSKEY_SERVICE_URL', 'the passkey service needs both PASSKEY_SERVICE_URL and PASSKEY_SERVICE_SECRET, or neither');
   if (config.TEAM_RECONCILER_ENABLED && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET)) refuse('TEAM_RECONCILER_ENABLED', 'the reconciler needs TEAM_SERVICE_URL and TEAM_SERVICE_SECRET');
   if (config.TEAM_PROFILE_LIST && !(config.TEAM_SERVICE_URL && config.TEAM_SERVICE_SECRET)) refuse('TEAM_PROFILE_LIST', 'the Team profile list needs TEAM_SERVICE_URL and TEAM_SERVICE_SECRET');

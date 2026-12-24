@@ -1,0 +1,211 @@
+import { randomUUID } from 'node:crypto';
+import { isHeld, isOpen, EMPTY_SNAPSHOT, type DocumentRequestRecord, type DocumentRequestRepository, type MakhzanEventRecord, type RequestCounts, type RequestFileRecord } from '../document-requests/records.js';
+import type { MemoryBusinessPapers } from './memory-business-papers.js';
+import { ForeignKeyViolation } from './memory.js';
+import type { AttachmentRecord, Organization } from './ports.js';
+
+const FILE_KIND = 'REQUESTED_DOCUMENT';
+const byDue = (a: { nextTryAt: Date; id: string }, b: { nextTryAt: Date; id: string }) => a.nextTryAt.getTime() - b.nextTryAt.getTime() || a.id.localeCompare(b.id);
+
+/** MUT-2398: document requests on the memory store. Their files share the store's files map (kind REQUESTED_DOCUMENT). */
+export class MemoryDocumentRequests implements DocumentRequestRepository {
+  readonly #requests = new Map<string, DocumentRequestRecord>();
+  readonly #files = new Map<string, RequestFileRecord>();
+  readonly #events = new Map<string, MakhzanEventRecord>();
+
+  constructor(
+    private readonly attachments: Map<string, AttachmentRecord>,
+    private readonly orgs: Map<string, Organization>,
+    private readonly papers: MemoryBusinessPapers,
+  ) {}
+
+  /** The profile and account purges. */
+  dropOrganizations(ids: ReadonlySet<string>): void {
+    for (const [id, r] of this.#requests) if (ids.has(r.organizationId)) this.#drop(id);
+  }
+
+  /** A deleted person's id leaves the rows (PURGE_UNKEYED_USER_COLUMNS). */
+  forgetUser(userId: string): void {
+    for (const r of this.#requests.values()) if (r.createdByUserId === userId) r.createdByUserId = null;
+  }
+
+  #drop(id: string): void {
+    this.#requests.delete(id);
+    for (const [fileId, f] of this.#files) if (f.requestId === id) this.#files.delete(fileId);
+  }
+
+  start: DocumentRequestRepository['start'] = async (input) => {
+    if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('document_requests.organizationId');
+    const known = this.#requests.get(input.id);
+    if (known) return known.organizationId === input.organizationId && known.askingOrganizationId === input.askingOrganizationId ? structuredClone(known) : null;
+    const row: DocumentRequestRecord = { ...input, makhzanId: null, status: 'SENDING', version: 0, mailFailed: false, snapshot: structuredClone(EMPTY_SNAPSHOT), readAt: null };
+    this.#requests.set(row.id, row);
+    return structuredClone(row);
+  };
+
+  abandon: DocumentRequestRepository['abandon'] = async (organizationId, id) => {
+    const row = this.#requests.get(id);
+    if (row?.organizationId === organizationId && row.status === 'SENDING') this.#drop(id);
+  };
+
+  get: DocumentRequestRepository['get'] = async (organizationId, askingOrganizationId, id) => {
+    const row = this.#requests.get(id);
+    return row && row.organizationId === organizationId && row.askingOrganizationId === askingOrganizationId ? structuredClone(row) : null;
+  };
+
+  listFor: DocumentRequestRepository['listFor'] = async (organizationId, askingOrganizationId, limit) =>
+    [...this.#requests.values()]
+      .filter((r) => r.organizationId === organizationId && r.askingOrganizationId === askingOrganizationId && r.status !== 'SENDING')
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id.localeCompare(a.id))
+      .slice(0, limit)
+      .map((r) => structuredClone(r));
+
+  counts: DocumentRequestRepository['counts'] = async (askingOrganizationId, organizationIds, today) => {
+    const out = new Map<string, RequestCounts>();
+    for (const r of this.#requests.values()) {
+      if (r.askingOrganizationId !== askingOrganizationId || !organizationIds.includes(r.organizationId) || r.status === 'SENDING') continue;
+      const c = out.get(r.organizationId) ?? { organizationId: r.organizationId, open: 0, overdue: 0, completed: 0, declined: 0, notDelivered: 0 };
+      out.set(r.organizationId, c);
+      if (isOpen(r.status)) c.open += 1;
+      if (isOpen(r.status) && r.dueOn !== null && r.dueOn < today) c.overdue += 1;
+      if (isOpen(r.status) && r.mailFailed) c.notDelivered += 1;
+      if (r.status === 'COMPLETED') c.completed += 1;
+      if (r.status === 'DECLINED') c.declined += 1;
+    }
+    return [...out.values()].sort((a, b) => a.organizationId.localeCompare(b.organizationId));
+  };
+
+  findByMakhzanId: DocumentRequestRepository['findByMakhzanId'] = async (askingOrganizationId, makhzanId) => {
+    const row = [...this.#requests.values()].find((r) => r.makhzanId === makhzanId && r.askingOrganizationId === askingOrganizationId);
+    return row ? structuredClone(row) : null;
+  };
+
+  applyReading: DocumentRequestRepository['applyReading'] = async ({ id, askingOrganizationId, reading, at }) => {
+    const row = this.#requests.get(id);
+    if (!row || row.askingOrganizationId !== askingOrganizationId || row.version > reading.version || (row.makhzanId !== null && row.makhzanId !== reading.makhzanId)) return null;
+    Object.assign(row, structuredClone(reading), { readAt: at });
+    const held = new Set<string>();
+    for (const item of reading.snapshot.items.filter(isHeld)) {
+      held.add(`${item.id}:${item.submission}`);
+      if ([...this.#files.values()].some((f) => f.requestId === id && f.itemId === item.id && f.submission === item.submission)) continue;
+      const file: RequestFileRecord = { id: randomUUID(), organizationId: row.organizationId, requestId: id, itemId: item.id, submission: item.submission, state: 'WANTED', tries: 0, nextTryAt: at, createdAt: at, paperId: null };
+      this.#files.set(file.id, file);
+    }
+    for (const f of this.#files.values()) if (f.requestId === id && f.state === 'WANTED' && !held.has(`${f.itemId}:${f.submission}`)) f.state = 'GONE';
+    return structuredClone(row);
+  };
+
+  filesOf: DocumentRequestRepository['filesOf'] = async (organizationId, requestId) =>
+    [...this.#files.values()]
+      .filter((f) => f.organizationId === organizationId && f.requestId === requestId)
+      .sort((a, b) => a.itemId.localeCompare(b.itemId) || a.submission - b.submission)
+      .map((f) => {
+        const a = this.attachments.get(f.id);
+        return { file: { ...f }, attachment: a && !a.deletedAt ? { ...a } : null };
+      });
+
+  claimFile: DocumentRequestRepository['claimFile'] = async (at, leaseMs) => {
+    const f = [...this.#files.values()].filter((x) => x.state === 'WANTED' && x.nextTryAt <= at).sort(byDue)[0];
+    if (!f) return null;
+    f.tries += 1;
+    f.nextTryAt = new Date(at.getTime() + leaseMs);
+    return { file: { ...f }, request: structuredClone(this.#requests.get(f.requestId)!) };
+  };
+
+  storeFile: DocumentRequestRepository['storeFile'] = async (input) => {
+    const f = this.#files.get(input.id);
+    if (!f || f.state !== 'WANTED' || f.tries !== input.tries) return false;
+    this.#attach(f.organizationId, FILE_KIND, { ...input, requestId: null });
+    f.state = 'STORED';
+    return true;
+  };
+
+  settleFile: DocumentRequestRepository['settleFile'] = async ({ id, tries, result }) => {
+    const f = this.#files.get(id);
+    if (!f || f.state !== 'WANTED' || f.tries !== tries) return;
+    if ('state' in result) f.state = result.state;
+    else f.nextTryAt = result.retryAt;
+  };
+
+  addToPapers: DocumentRequestRepository['addToPapers'] = async (input) => {
+    const from = this.#files.get(input.requestFileId);
+    if (!from || from.organizationId !== input.organizationId || from.state !== 'STORED') return { kind: 'changed' };
+    if (this.papers.currentIdOf(input.organizationId, input.kind) !== input.expectedPaperId) return { kind: 'changed' };
+    this.#attach(input.organizationId, 'BUSINESS_PAPER', { ...input.file, requestId: input.requestId, at: input.at });
+    const saved = await this.papers.put({ id: input.paperId, organizationId: input.organizationId, kind: input.kind, attachmentId: input.file.id, issuedOn: null, expiresOn: null, userId: input.userId, at: input.at });
+    if (saved.kind !== 'put') throw new Error('the copied file is not a paper file');
+    from.paperId = saved.paper.id;
+    return { kind: 'added', paper: saved.paper, replaced: saved.replaced };
+  };
+
+  #attach(organizationId: string, kind: string, file: { id: string; filename: string; mimeType: string; sizeBytes: number; storageKey: string; generation: string | null; requestId: string | null; at: Date }): void {
+    this.attachments.set(file.id, {
+      id: file.id,
+      organizationId,
+      kind: kind as AttachmentRecord['kind'],
+      filename: file.filename,
+      mimeType: file.mimeType,
+      sizeBytes: file.sizeBytes,
+      storageKey: file.storageKey,
+      customerId: null,
+      projectId: null,
+      paymentId: null,
+      invoiceNumber: null,
+      invoiceDate: null,
+      uploadedByKeyId: null,
+      requestId: file.requestId,
+      status: 'READY',
+      createdAt: file.at,
+      completedAt: file.at,
+      deletedAt: null,
+      ...(file.generation ? { objectGeneration: file.generation } : {}),
+    } as AttachmentRecord);
+  }
+
+  takeEvent: DocumentRequestRepository['takeEvent'] = async (event, at) => {
+    if (this.#events.has(event.id)) return false;
+    this.#events.set(event.id, { ...event, receivedAt: at, doneAt: null, tries: 0, nextTryAt: at });
+    return true;
+  };
+
+  claimEvent: DocumentRequestRepository['claimEvent'] = async (at, leaseMs) => {
+    const e = [...this.#events.values()].filter((x) => x.doneAt === null && x.nextTryAt <= at).sort(byDue)[0];
+    if (!e) return null;
+    e.tries += 1;
+    e.nextTryAt = new Date(at.getTime() + leaseMs);
+    return { ...e };
+  };
+
+  settleEvent: DocumentRequestRepository['settleEvent'] = async ({ id, tries, result }) => {
+    const e = this.#events.get(id);
+    if (!e || e.doneAt !== null || e.tries !== tries) return;
+    if ('doneAt' in result) e.doneAt = result.doneAt;
+    else e.nextTryAt = result.retryAt;
+  };
+
+  pruneEvents: DocumentRequestRepository['pruneEvents'] = async (before) => {
+    const old = [...this.#events.values()].filter((e) => e.doneAt !== null && e.receivedAt < before);
+    for (const e of old) this.#events.delete(e.id);
+    return old.length;
+  };
+
+  dropUnsent: DocumentRequestRepository['dropUnsent'] = async (before) => {
+    const old = [...this.#requests.values()].filter((r) => r.status === 'SENDING' && r.createdAt < before);
+    for (const r of old) this.#drop(r.id);
+    return old.length;
+  };
+
+  dropOrphans: DocumentRequestRepository['dropOrphans'] = async (_at, limit) => {
+    const keys: string[] = [];
+    for (const r of [...this.#requests.values()].filter((x) => !this.orgs.has(x.askingOrganizationId)).slice(0, limit)) {
+      for (const f of this.#files.values()) {
+        const a = f.requestId === r.id ? this.attachments.get(f.id) : undefined;
+        if (!a) continue;
+        keys.push(a.storageKey);
+        this.attachments.delete(a.id);
+      }
+      this.#drop(r.id);
+    }
+    return keys;
+  };
+}

@@ -51,6 +51,15 @@ describe('approval notices (MUT-2525)', () => {
   });
 });
 
+describe('the accountant took a period (MUT-2519)', () => {
+  it('is news, and opens the business, Waiting for you on or off', () => {
+    const taken = item({ reminderKind: 'period_taken', subject: '2026-B5', target: { type: 'period', profileId: P, periodKey: '2026-B5' } });
+    expect(isReminderKind('period_taken')).toBe(true);
+    expect(isNews(taken, P)).toBe(true);
+    for (const waiting of [false, true]) expect(destinationOf(taken, waiting)).toEqual({ kind: 'page', to: `/p/${P}` });
+  });
+});
+
 describe('someone joined (MUT-2528)', () => {
   it('is news, and opens the business’s settings', () => {
     const joined = item({ reminderKind: 'member_joined', target: { type: 'people', profileId: P } });

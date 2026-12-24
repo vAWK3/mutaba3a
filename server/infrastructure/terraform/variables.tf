@@ -1456,6 +1456,29 @@ variable "docs_service_token_secret" {
   default     = ""
 }
 
+variable "makhzan_url" {
+  description = "MUT-2398 (ADR-774): the address of Makhzan's API, https and without a path: the Cloud Run service's own (`terraform -chdir=infra output -raw api_url` in the Makhzan repo). Not https://makhzan.brmajiyat.com, which serves only the pages people open. With makhzan_key_secret and makhzan_webhook_secret_secret it sets MAKHZAN_URL and creates the every-minute job for POST /jobs/v1/makhzan/sweep: an accountant's office can ask its clients for documents. Empty (default) = its routes answer 404 and its webhook 503."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.makhzan_url == "" || can(regex("^https://[a-z0-9.-]+$", var.makhzan_url))
+    error_message = "makhzan_url is an https origin with no path."
+  }
+}
+
+variable "makhzan_key_secret" {
+  description = "MUT-2398: the id of the EXISTING Secret Manager secret holding this server's whole key at Makhzan, `mtb3a.<secret>` (production: makhzan-key-for-mtb3a, copied by hand from makhzan-production). Only referenced here. Used only with makhzan_url."
+  type        = string
+  default     = ""
+}
+
+variable "makhzan_webhook_secret_secret" {
+  description = "MUT-2398: the id of the EXISTING Secret Manager secret Makhzan signs its webhooks to POST /webhooks/makhzan with (production: makhzan-webhook-secret-for-mtb3a, copied by hand from makhzan-production). Only referenced here. Used only with makhzan_url."
+  type        = string
+  default     = ""
+}
+
 variable "passkey_service_url" {
   description = "BAR-77 (ADR-720, ADR-721): the passkey service's base URL (barmajiyat-platform/services/passkey on Cloud Run). With passkey_service_secret it sets PASSKEY_SERVICE_URL: /v1/me says `identity.passkeys` so the passkey offer never shows to an account that has one, and the sign-in doors read the service's kill switch. Empty (default) = neither: the offer is hidden for linked accounts and the door stays on. Needs identity_project_id to matter."
   type        = string

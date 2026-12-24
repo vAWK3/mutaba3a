@@ -1,11 +1,12 @@
-import type { Attachment, BusinessPaper, BusinessPaperLink, BusinessPaperType, PrismaClient } from '@prisma/client';
+import type { Attachment, BusinessPaper, BusinessPaperLink, BusinessPaperType, Prisma, PrismaClient } from '@prisma/client';
+import { copyChange } from '../business-papers/custom-types.js';
 import { UniqueViolation } from './memory.js';
 import type { AttachmentRecord, BusinessPaperLinkRecord, BusinessPaperRecord, BusinessPaperRepository, BusinessPaperTypeRecord } from './ports.js';
 
 const PAPER_FILE = 'BUSINESS_PAPER' as const;
 const LIVE = { replacedAt: null, deletedAt: null } as const;
 
-function toPaper(row: BusinessPaper): BusinessPaperRecord {
+export function toPaper(row: BusinessPaper): BusinessPaperRecord {
   return {
     id: row.id,
     organizationId: row.organizationId,
@@ -34,6 +35,11 @@ const toFile = (row: Attachment): AttachmentRecord => row as unknown as Attachme
 
 const isUnique = (err: unknown) => typeof err === 'object' && err !== null && (err as { code?: string }).code === 'P2002';
 
+/** MUT-2398: the office's one lock: takes its row and moves `applied` on to `ticket`; false when a newer reading was applied. */
+async function moveOn(tx: Prisma.TransactionClient, askingOrganizationId: string, ticket: number): Promise<boolean> {
+  return (await tx.documentTypeReading.updateMany({ where: { askingOrganizationId, applied: { lte: ticket } }, data: { applied: ticket } })).count === 1;
+}
+
 /**
  * MUT-2012 (ADR-656): business papers on Postgres. One current paper per kind is the partial unique index; a put
  * replaces in one transaction under it, so two racing puts leave one current paper (the loser retries as a replace).
@@ -42,8 +48,9 @@ export function prismaBusinessPapers(db: () => PrismaClient): BusinessPaperRepos
   const currentOf = (organizationId: string, kind: string) => db().businessPaper.findFirst({ where: { organizationId, kind, ...LIVE } });
   return {
     types: async (organizationId) => (await db().businessPaperType.findMany({ where: { organizationId }, orderBy: [{ createdAt: 'asc' }, { kind: 'asc' }] })).map(toType),
-    saveType: async (input, max) =>
+    saveType: async (input, max, ticket) =>
       db().$transaction(async (tx) => {
+        if (ticket !== undefined && !(await moveOn(tx, input.askingOrganizationId, ticket))) return { kind: 'stale' as const };
         // The profile's row lock serialises the cap and two adds of one type.
         await tx.$queryRaw`SELECT 1 FROM "organizations" WHERE "id" = ${input.organizationId}::uuid FOR UPDATE`;
         const where = { organizationId_kind: { organizationId: input.organizationId, kind: input.kind } };
@@ -52,6 +59,21 @@ export function prismaBusinessPapers(db: () => PrismaClient): BusinessPaperRepos
         }
         if ((await tx.businessPaperType.count({ where: { organizationId: input.organizationId, removedAt: null } })) >= max) return { kind: 'cap' as const };
         return { kind: 'saved' as const, type: toType(await tx.businessPaperType.create({ data: input })), added: true };
+      }),
+    openTypesReading: async (askingOrganizationId) => {
+      const row = await db().documentTypeReading.upsert({ where: { askingOrganizationId }, create: { askingOrganizationId, ticket: 1 }, update: { ticket: { increment: 1 } } });
+      return row.ticket;
+    },
+    applyTypesReading: async ({ askingOrganizationId, ticket, types, at }) =>
+      db().$transaction(async (tx) => {
+        if (!(await moveOn(tx, askingOrganizationId, ticket))) return false;
+        const listed = new Map(types.map((t) => [t.id, t]));
+        const copies = await tx.businessPaperType.findMany({ where: { askingOrganizationId } });
+        for (const copy of copies) {
+          const change = copyChange(toType(copy), listed.get(copy.libraryTypeId) ?? null, at);
+          if (change) await tx.businessPaperType.update({ where: { id: copy.id }, data: change });
+        }
+        return true;
       }),
     startFile: async (input) =>
       toFile(

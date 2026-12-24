@@ -226,7 +226,7 @@ describe('notifyUser and the moments ledger (MUT-1247, ADR-441)', () => {
 describe('FcmPushSender (MUT-780)', () => {
   const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
   const account = parseServiceAccount(JSON.stringify({ client_email: 'push@proj.iam.gserviceaccount.com', private_key: privateKey }));
-  const delivery = { platform: 'ios' as const, token: 'tok', title: 'MTB3A', body: 'b', data: { kind: 'unclaimed_digest' } };
+  const delivery = { platform: 'ios' as const, token: 'tok', title: 'MTB3A', body: 'b', data: { kind: 'unclaimed_digest' }, sound: false, threadId: 'unclaimed_digest' };
 
   it('parses a service account and refuses a broken one without echoing it', () => {
     expect(account.tokenUri).toBe('https://oauth2.googleapis.com/token');

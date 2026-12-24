@@ -340,6 +340,8 @@ model Organization {
   quoteDrafts                QuoteDraft[]
   /// MUT-2012: standard business papers and their share links.
   businessPaperTypes BusinessPaperType[]
+  /// MUT-2398: documents its accountants' offices asked it for through Makhzan.
+  documentRequests           DocumentRequest[]
   businessPapers             BusinessPaper[]
   businessPaperLinks         BusinessPaperLink[]
   /// MUT-2008: documents repeated on a schedule.
@@ -2019,6 +2021,8 @@ enum AttachmentKind {
   BUSINESS_PAPER
   /// MUT-2323 (ADR-725): a collection file's evidence; never listed or served by /v1/attachments.
   CASE_EVIDENCE
+  /// MUT-2398 (ADR-774): a document a client sent its accountant through Makhzan; never listed or served by /v1/attachments.
+  REQUESTED_DOCUMENT
 }
 
 enum AttachmentStatus {
@@ -3638,7 +3642,90 @@ model BusinessPaperType {
   createdAt            DateTime
 
   @@unique([organizationId, kind])
+  /// MUT-2398: a rename or a removal reaches every client of the office.
+  @@index([askingOrganizationId])
   @@map("business_paper_kinds")
+}
+
+/// MUT-2398 (ADR-774): the order of an office's readings of its list of document types. A reading takes `ticket`; it is
+/// applied only while `applied` is lower, under this row's lock, so an older one never lands after a newer one.
+model DocumentTypeReading {
+  /// The office; a plain id.
+  askingOrganizationId String @id @db.Uuid
+  ticket               Int
+  applied              Int    @default(0)
+
+  @@map("document_type_readings")
+}
+
+/// MUT-2398 (epic MUT-1840, ADR-774): documents an accountant's office asked this client for through Makhzan. Never the
+/// link, the code, or the recipient's name and email.
+model DocumentRequest {
+  /// Ours: also Makhzan's `ref.entityId` and the create's Idempotency-Key.
+  id                   String                @id @db.Uuid
+  organizationId       String                @db.Uuid
+  organization         Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// The office that asks; a plain id. Its rows go once it is gone (the sweep).
+  askingOrganizationId String                @db.Uuid
+  /// Makhzan's id; null while the create has no answer.
+  makhzanId            String?               @unique @db.Uuid
+  /// SENDING | PENDING | IN_PROGRESS | COMPLETED | DECLINED | CANCELLED (CHECK).
+  status               String                @db.VarChar(16)
+  /// Makhzan's version of what is kept here.
+  version              Int                   @default(0)
+  byEmail              Boolean
+  dueOn                String?               @db.VarChar(10)
+  mailFailed           Boolean               @default(false)
+  /// The documents and dates as last read (document-requests/records.ts RequestSnapshot).
+  snapshot             Json
+  /// A plain id (PURGE_UNKEYED_USER_COLUMNS).
+  createdByUserId      String?               @db.Uuid
+  createdAt            DateTime
+  readAt               DateTime?
+  files                DocumentRequestFile[]
+
+  @@index([askingOrganizationId, organizationId, createdAt])
+  @@index([organizationId])
+  @@map("document_requests")
+}
+
+/// MUT-2398: one row per document and sending. STORED: its attachment (kind REQUESTED_DOCUMENT) has this row's id.
+model DocumentRequestFile {
+  id             String          @id @db.Uuid
+  organizationId String          @db.Uuid
+  requestId      String          @db.Uuid
+  request        DocumentRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  /// Makhzan's id of the document in the request.
+  itemId         String          @db.Uuid
+  submission     Int
+  /// WANTED | STORED | GONE | FAILED (CHECK).
+  state          String          @db.VarChar(8)
+  tries          Int             @default(0)
+  nextTryAt      DateTime
+  createdAt      DateTime
+  /// The business paper made from it; a plain id.
+  paperId        String?         @db.Uuid
+
+  @@unique([requestId, itemId, submission])
+  @@index([state, nextTryAt])
+  @@index([organizationId])
+  @@map("document_request_files")
+}
+
+/// MUT-2398: Makhzan's webhooks, each id worked once. Ids and codes only; done ones go after 30 days.
+model MakhzanEvent {
+  id                   String    @id @db.Uuid
+  type                 String    @db.VarChar(60)
+  askingOrganizationId String    @db.Uuid
+  makhzanRequestId     String?   @db.Uuid
+  version              Int?
+  receivedAt           DateTime
+  doneAt               DateTime?
+  tries                Int       @default(0)
+  nextTryAt            DateTime
+
+  @@index([doneAt, nextTryAt])
+  @@map("makhzan_events")
 }
 
 /// MUT-2012: a share link to one version of a paper (`/bp#token`), expiring (1, 7 or 30 days) and revocable.
@@ -5455,6 +5542,8 @@ model PushDevice {
   token       String   @unique @db.VarChar(4096)
   /// 'production' | 'sandbox': the app's build, kept for diagnostics.
   environment String   @db.VarChar(16)
+  /// MUT-2514 (ADR-772): the app said it has the Android channels `people` and `reminders`; without them FCM's default is used.
+  channels    Boolean  @default(false)
   createdAt   DateTime
   updatedAt   DateTime
 

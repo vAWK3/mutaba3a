@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AuditEventInput, LedgerStore, NewChecklistItem, PayMethodInput, UsageStamp } from '../ports.js';
+import { EMPTY_SNAPSHOT, type RequestReading } from '../../document-requests/records.js';
 import type { CollectionPolicyInput } from '../../collections/records.js';
 import type { TaxIdentityWrite } from '../../tax-identity/records.js';
 import { MARK, TODAY, at, noAudit } from './tenant-isolation-values.js';
@@ -49,6 +50,24 @@ const must = <T>(value: T | null, what: string): T => {
   if (value === null) throw new Error(`seed: no ${what}`);
   return value;
 };
+
+/** MUT-2398: a reading with one document sent and one still waited for. */
+export const requestReading = (makhzanId: string, items: [string, string], name: string, version = 1): RequestReading => ({
+  makhzanId, status: 'IN_PROGRESS', version, dueOn: null, mailFailed: false,
+  snapshot: { ...EMPTY_SNAPSHOT, items: items.map((id, i) => ({ id, kind: 'UPLOAD', documentType: 'custom', name, typeId: null, status: i === 0 ? 'SUBMITTED' : 'PENDING', submission: i === 0 ? 1 : 0, rejectReason: null, problem: null, receivedAt: null })) },
+});
+
+/** MUT-2398: a request the organization made to itself, so it is both the client and the office; its first file is stored. */
+async function seedDocumentRequest(store: LedgerStore, org: string, user: string) {
+  const [id, makhzanId, sent, waiting] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()] as const;
+  await store.documentRequests.start({ id, organizationId: org, askingOrganizationId: org, byEmail: true, dueOn: null, createdByUserId: user, createdAt: at(1) });
+  await store.documentRequests.applyReading({ id, askingOrganizationId: org, reading: requestReading(makhzanId, [sent, waiting], MARK), at: at(2) });
+  const { file } = (await store.documentRequests.filesOf(org, id))[0]!;
+  await store.documentRequests.storeFile({ id: file.id, tries: file.tries, filename: 'document.pdf', mimeType: 'application/pdf', sizeBytes: 9, storageKey: `org/${org}/document-requests/${file.id}`, generation: '1', at: at(3) });
+  const pendingId = randomUUID();
+  await store.documentRequests.start({ id: pendingId, organizationId: org, askingOrganizationId: org, byEmail: false, dueOn: null, createdByUserId: user, createdAt: at(1) });
+  return { id, makhzanId, items: [sent, waiting] as [string, string], fileId: file.id, pendingId };
+}
 
 export async function seedPapers(store: LedgerStore, a: { org: string; user: string; customer: string; project: string; invoice: string; quote: string; receiptDoc: string; run: string; finding: string }) {
   const { org, user, customer } = a;
@@ -105,6 +124,8 @@ export async function seedPapers(store: LedgerStore, a: { org: string; user: str
   const pendingPaper = await store.businessPapers.startFile(paperFile(org));
   await store.businessPapers.saveType(paperType(org, user, MARK), 20);
 
+  const requested = await seedDocumentRequest(store, org, user);
+
   const contacts = await store.contactImports.create(importFile(org, user), at(1));
   const [incoming] = await store.incomeInvoices.startUploads(upload(org, user));
   await store.incomeInvoices.complete({ organizationId: org, id: incoming!.id, at: at(2), generation: null, usage: null });
@@ -119,6 +140,7 @@ export async function seedPapers(store: LedgerStore, a: { org: string; user: str
   await store.integrations.connect({ organizationId: org, provider: 'MALAFAT', externalTenantId: `tenant-${org}`, displayName: MARK, connectedByApiKeyId: null, at: at(1) });
   await store.idempotency.claim({ organizationId: org, key: 'shared', operation: 'op', fingerprint: 'a-fingerprint', at: new Date() });
   await store.vatPeriods.setOwnerRhythm({ organizationId: org, kind: 'MONTHLY', setBy: 'OWNER', recordsDueDay: null, userId: user, at: at(1) });
+  await store.vatPeriods.announce({ organizationId: org, periodKey: '2026-M1', at: at(1), followUpDueAt: null });
 
   await store.issuing.putTaxConnection(taxConnection(org, user));
   const uniform = uniformFile(org, user);
@@ -144,6 +166,6 @@ export async function seedPapers(store: LedgerStore, a: { org: string; user: str
   return {
     uniform, logoId, signatureId, linked, pendingLinked, fixAll, dayClose: closed.close, device: paired, ownerInvite: coOwner.invite,
     staff, document, pendingSlip, payslip: slip.payslip, method: method!, statementLink: statementLink.link, revokedLink: revokedLink.link, shareLink: shareLink.link, quoteDraft: draft, repeat, note, sequence: started.record, reminder, evidence,
-    accountant: accountant.id, readyPaper, paper: put.paper, paperUpload, paperLink: paperLink.link, pendingPaper, contacts, incomeInvoice, incomingPending: incomingPending!, proposal, grant: invited.grant,
+    accountant: accountant.id, readyPaper, paper: put.paper, paperUpload, paperLink: paperLink.link, pendingPaper, requested, contacts, incomeInvoice, incomingPending: incomingPending!, proposal, grant: invited.grant,
   };
 }

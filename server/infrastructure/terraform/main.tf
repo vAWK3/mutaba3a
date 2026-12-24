@@ -1930,6 +1930,26 @@ resource "google_cloud_run_v2_service" "api" {
             }
           }
         }
+        # MUT-2398 (ADR-774): this server's side of Makhzan: its address, our key there and the secret of its webhooks (makhzan.tf).
+        dynamic "env" {
+          for_each = local.makhzan_enabled ? { MAKHZAN_URL = var.makhzan_url } : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+        dynamic "env" {
+          for_each = local.makhzan_secrets
+          content {
+            name = env.key
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
+          }
+        }
         # MUT-1843 (ADR-755): Makhzan's service token for /partner/v1/DOCS/entitlements; only when docs_service_token_secret names the secret (partner_apps.tf).
         dynamic "env" {
           for_each = local.docs_service_token_enabled ? [var.docs_service_token_secret] : []
@@ -2132,6 +2152,10 @@ resource "google_cloud_run_v2_service" "api" {
     }
 
     precondition {
+      condition     = !local.makhzan_partial
+      error_message = "Set makhzan_url, makhzan_key_secret and makhzan_webhook_secret_secret together, or none of them (makhzan.tf)."
+    }
+    precondition {
       # 2026-12-17 Mthool outage: a release must not drop a partner door's token (partner_apps.tf). Production only.
       condition     = !local.is_production_project || length(local.partner_tokens_missing) == 0
       error_message = "The production project needs ${join(" and ", local.partner_tokens_missing)} in its tfvars (production: \"mthool-service-token\" and \"malafat-service-token\"). Without it the service loses that partner's service token and the door answers 503 PARTNER_SERVICE_NOT_CONFIGURED (Mthool outage 2026-12-17)."
@@ -2169,6 +2193,7 @@ resource "google_cloud_run_v2_service" "api" {
     google_secret_manager_secret_iam_member.api_reads_malafat_service_token,
     google_secret_manager_secret_iam_member.api_reads_sondok_service_token,
     google_secret_manager_secret_iam_member.api_reads_docs_service_token,
+    google_secret_manager_secret_iam_member.api_reads_makhzan,
     google_secret_manager_secret_iam_member.api_reads_passkey_service_secret,
     google_secret_manager_secret_iam_member.api_reads_email_code_service_secret,
     google_secret_manager_secret_iam_member.api_reads_team_service_secret,

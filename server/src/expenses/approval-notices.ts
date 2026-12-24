@@ -83,7 +83,7 @@ export function createApprovalNotices(deps: { store: NoticeStore; eventPush: Eve
     if (!sender || sender === expense.decidedByUserId || !(await store.memberships.find(sender, organization.id))) return;
     const profileId = organization.id;
     if (approvalOf(expense) === 'REJECTED') {
-      await eventPush.send(sender, 'expense_decided', { eventKey: `${RETURNED_PREFIX}${expense.id}:${(expense.decidedAt ?? now).getTime()}`, data: { profileId, expenseId: expense.id }, vars: { returned: 1, count: 1 }, subjectRef: refOfId(expense.id) }, now);
+      await eventPush.send(sender, 'expense_decided', { eventKey: `${RETURNED_PREFIX}${expense.id}:${(expense.decidedAt ?? now).getTime()}`, data: { profileId, expenseId: expense.id }, vars: { returned: 1, count: 1 }, subjectRef: refOfId(expense.id), collapseKey: `returned-${refOfId(expense.id)}` }, now);
       return;
     }
     const open = await openRow(sender, profileId, 'expense_decided', now, APPROVED_PREFIX);

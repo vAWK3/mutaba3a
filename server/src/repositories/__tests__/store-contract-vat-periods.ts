@@ -191,6 +191,23 @@ export function describeLedgerStoreVatPeriodContract(name: string, makeStore: ()
       expect((await store.vatPeriods.viewsOf([])).size).toBe(0);
     });
 
+    it('MUT-2519: a yearly filer keeps its year as the latest period when a month is recorded after it', async () => {
+      const store = await makeStore();
+      const a = await client(store);
+      const b = await client(store);
+      for (const c of [a, b]) {
+        await store.vatPeriods.announce({ organizationId: c.organizationId, periodKey: '2025-Y', at: at(5), followUpDueAt: at(100) });
+        await store.vatPeriods.announce({ organizationId: c.organizationId, periodKey: '2026-M3', at: at(50), followUpDueAt: null });
+      }
+      await store.vatPeriods.setKind({ organizationId: a.organizationId, kind: 'YEARLY', userId: a.ownerId, at: at(3) });
+      await store.vatPeriods.setKind({ organizationId: b.organizationId, kind: 'MONTHLY', userId: b.ownerId, at: at(3) });
+      const views = await store.vatPeriods.viewsOf([a.organizationId, b.organizationId]);
+      expect(views.get(a.organizationId)?.latest?.periodKey).toBe('2025-Y');
+      expect(views.get(b.organizationId)?.latest?.periodKey).toBe('2026-M3');
+      expect((await store.vatPeriods.latestOf([a.organizationId], { yearly: true })).get(a.organizationId)?.periodKey).toBe('2025-Y');
+      expect((await store.vatPeriods.recordsOf(a.organizationId)).map((r) => [r.periodKey, r.followUpDueAt]).sort()).toEqual([['2025-Y', at(100)], ['2026-M3', null]]);
+    });
+
     describe('transitions', () => {
       async function open(store: LedgerStore) {
         const c = await client(store);

@@ -17,6 +17,7 @@ const targetOf = (kind: Exclude<NonNullable<NotificationItem['reminderKind']>, '
       return { type: 'accountant', ...profile };
     case 'receipts_asked':
     case 'period_ready':
+    case 'period_taken':
       return { type: 'period', ...profile, ...period };
     // MUT-2012: the profile's business papers (the subject is the paper's kind).
     case 'business_paper_expiring':
@@ -101,7 +102,7 @@ async function approvalRow(ctx: NotificationContext, r: NotificationEventRecord,
  */
 export async function reminderItems(ctx: NotificationContext): Promise<NotificationItem[]> {
   const all = await ctx.store.notifications.recentOf(ctx.userId, windowStart(ctx.now), NOTIFICATION_LIMIT);
-  const rows = all.filter((r) => (ctx.approvalNotices || (r.kind !== 'approvals_waiting' && r.kind !== 'expense_decided')) && (ctx.joinNotices || r.kind !== 'member_joined'));
+  const rows = all.filter((r) => (ctx.approvalNotices || (r.kind !== 'approvals_waiting' && r.kind !== 'expense_decided')) && (ctx.joinNotices || r.kind !== 'member_joined') && (ctx.takenNotices || r.kind !== 'period_taken'));
   const names = new Map<string, Promise<string | null>>();
   const nameOf = (id: string) => (names.has(id) ? names.get(id)! : (names.set(id, profileNameFor(ctx, id)), names.get(id)!));
   const items = await Promise.all(

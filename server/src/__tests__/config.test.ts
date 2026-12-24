@@ -1175,3 +1175,25 @@ describe('loadConfig — Collections needs an approved country in production (MU
     expect(() => collectionsConfig({ COLLECTIONS: true, NODE_ENV: 'production' }, () => ['IL'])).toThrow(ConfigError);
   });
 });
+
+describe('loadConfig: Makhzan (MUT-2398)', () => {
+  const makhzan = { MAKHZAN_URL: 'https://makhzan-api.example.test', MAKHZAN_SERVICE_KEY: 'mtb3a.not-a-real-key', MAKHZAN_WEBHOOK_SECRET: 'not-a-real-webhook-secret' };
+
+  it('is off unless all three are set', () => {
+    expect(loadConfig(base).MAKHZAN_URL).toBeUndefined();
+    expect(loadConfig({ ...base, ...makhzan })).toMatchObject(makhzan);
+    for (const name of Object.keys(makhzan)) expect(() => loadConfig({ ...base, ...makhzan, [name]: undefined })).toThrow(/MAKHZAN_URL, MAKHZAN_SERVICE_KEY and MAKHZAN_WEBHOOK_SECRET/);
+  });
+
+  it('takes the whole key, and never prints a wrong one', () => {
+    const wrong = () => loadConfig({ ...base, ...makhzan, MAKHZAN_SERVICE_KEY: 'only-the-secret-part' });
+    expect(wrong).toThrow(/mtb3a\.<secret>/);
+    expect(wrong).not.toThrow(/only-the-secret-part/);
+  });
+
+  it('speaks plain http to a local Makhzan only', () => {
+    const local = { ...base, ...makhzan, MAKHZAN_URL: 'http://127.0.0.1:8798' };
+    expect(loadConfig(local).MAKHZAN_URL).toBe(local.MAKHZAN_URL);
+    expect(() => loadConfig({ ...local, NODE_ENV: 'production' })).toThrow(/MAKHZAN_URL: .*https only on production/);
+  });
+});
