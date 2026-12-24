@@ -15,6 +15,8 @@ export interface CurrencyStart {
   originalId?: string;
   appliesToDocumentId?: string;
   quote?: unknown;
+  /** MUT-2545: the quote a new round replaces. */
+  replaces?: unknown;
 }
 
 /**
@@ -23,7 +25,7 @@ export interface CurrencyStart {
  * the quote's. A similar document or a repeat starts in its source's currency and stays changeable (Q6).
  */
 export function currencyLockOf(start: CurrencyStart, docType: IssuedDocType): CurrencyLock | null {
-  if (start.quote) return 'quote';
+  if (start.quote || start.replaces) return 'quote';
   if (start.fromEntry) return start.fromEntry.kind === 'owed' ? 'owed' : 'income';
   if (start.originalId && docType === 'CREDIT_NOTE') return 'original';
   if (start.appliesToDocumentId) return 'original';

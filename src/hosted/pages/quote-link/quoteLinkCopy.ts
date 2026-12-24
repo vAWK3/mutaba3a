@@ -19,6 +19,15 @@ export interface QuoteLinkCopy {
   expired: (date: string) => string;
   closed: string;
   notSaved: string;
+  /** MUT-2545: a round of the negotiation, asking for changes, and what was asked. */
+  replaces: (number: string) => string;
+  askChanges: string;
+  whatToChange: string;
+  noteShort: string;
+  sendChanges: string;
+  notSent: string;
+  changesAsked: (date: string) => string;
+  replaced: string;
   download: string;
   downloading: string;
   columns: readonly [string, string, string, string];
@@ -46,6 +55,14 @@ export const QUOTE_LINK_COPY: Readonly<Record<QuoteLinkLanguage, QuoteLinkCopy>>
     expired: (date) => `انتهت صلاحية عرض السعر في ${date}.`,
     closed: 'لم يعد بالإمكان قبول عرض السعر.',
     notSaved: 'لم يُحفظ القبول. حاول مرة أخرى.',
+    replaces: (number) => `بدلًا من ${number}`,
+    askChanges: 'طلب تعديل',
+    whatToChange: 'ما المطلوب تعديله؟',
+    noteShort: 'اكتب المطلوب تعديله',
+    sendChanges: 'إرسال',
+    notSent: 'لم يُرسل. حاول مرة أخرى.',
+    changesAsked: (date) => `طُلب تعديل · ${date}`,
+    replaced: 'أُرسل عرض سعر أحدث.',
     download: 'تحميل PDF',
     downloading: 'يُنشأ الملف…',
     columns: ['البند', 'الكمية', 'السعر', 'الصافي'],
@@ -71,6 +88,14 @@ export const QUOTE_LINK_COPY: Readonly<Record<QuoteLinkLanguage, QuoteLinkCopy>>
     expired: (date) => `תוקף הצעת המחיר הסתיים ב-${date}.`,
     closed: 'לא ניתן עוד לאשר את הצעת המחיר.',
     notSaved: 'לא נשמר. נסו שוב.',
+    replaces: (number) => `במקום ${number}`,
+    askChanges: 'בקשת שינויים',
+    whatToChange: 'מה לשנות?',
+    noteShort: 'נא לכתוב מה לשנות',
+    sendChanges: 'שליחה',
+    notSent: 'לא נשלח. נסו שוב.',
+    changesAsked: (date) => `התבקשו שינויים · ${date}`,
+    replaced: 'נשלחה הצעת מחיר חדשה יותר.',
     download: 'הורדת PDF',
     downloading: 'הקובץ נוצר…',
     columns: ['פריט', 'כמות', 'מחיר', 'נטו'],
@@ -96,6 +121,14 @@ export const QUOTE_LINK_COPY: Readonly<Record<QuoteLinkLanguage, QuoteLinkCopy>>
     expired: (date) => `This quote expired on ${date}.`,
     closed: 'This quote can no longer be accepted.',
     notSaved: 'Not saved. Try again.',
+    replaces: (number) => `Replaces ${number}`,
+    askChanges: 'Ask for changes',
+    whatToChange: 'What should change?',
+    noteShort: 'Write what should change',
+    sendChanges: 'Send',
+    notSent: 'Not sent. Try again.',
+    changesAsked: (date) => `Changes asked · ${date}`,
+    replaced: 'A newer quote was sent.',
     download: 'Download PDF',
     downloading: 'Making the file…',
     columns: ['Item', 'Qty', 'Price', 'Net'],
@@ -117,4 +150,4 @@ export function acceptedWhen(acceptance: { on: string; at: string; source: 'CUST
   return acceptance.source === 'OWNER' && local !== acceptance.on ? longDate(acceptance.on, language) : longInstant(acceptance.at, language);
 }
 
-export { browserLanguage, longDate };
+export { browserLanguage, longDate, longInstant };

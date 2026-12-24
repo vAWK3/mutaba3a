@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../../components/ui/Button';
-import { Input } from '../../../components/ui/Input';
+import { Input, Textarea } from '../../../components/ui/Input';
 import { BrandLoader } from '../../../components/brand/BrandLoader';
 import { api, ApiError, apiErrorReason, type Schemas } from '../../api/client';
 import { countPublicPage } from '../../analytics/portalAnalytics';
@@ -10,12 +10,13 @@ import { openPdf } from '../../data/issuedQueries';
 import { Scene } from '../../components/Scene';
 import { tokenFromHash } from '../auth/setupLink';
 import { useNoReporterUser, usePrivatePageMeta } from '../share-link/privatePage';
-import { acceptedWhen, browserLanguage, longDate, QUOTE_LINK_COPY, type QuoteLinkCopy, type QuoteLinkLanguage } from './quoteLinkCopy';
+import { acceptedWhen, browserLanguage, longDate, longInstant, QUOTE_LINK_COPY, type QuoteLinkCopy, type QuoteLinkLanguage } from './quoteLinkCopy';
 
 type PublicQuote = Schemas['PublicQuote'];
 
 const TAB_KEY = 'mtb3a.quoteLink';
 const MIN_NAME = 2;
+const MIN_NOTE = 2;
 
 function rememberToken(token: string) {
   try {
@@ -134,16 +135,24 @@ function Quote({ token, quote }: { token: string; quote: PublicQuote }) {
   const [short, setShort] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [pdfFailed, setPdfFailed] = useState(false);
+  const [replaced, setReplaced] = useState(false);
+  /** Expired, closed or replaced meanwhile: show what the quote now is. Anything else keeps what was typed and says so. */
+  const moved = (error: unknown) => {
+    if (!(error instanceof ApiError) || error.status !== 409) return;
+    const reason = apiErrorReason(error);
+    if (reason === 'QUOTE_EXPIRED' || reason === 'QUOTE_CLOSED') return void queryClient.setQueryData(['quoteLink', token], { ...quote, state: reason === 'QUOTE_EXPIRED' ? 'expired' : 'closed' });
+    if (reason === 'QUOTE_REPLACED') setReplaced(true);
+    void queryClient.invalidateQueries({ queryKey: ['quoteLink', token] });
+  };
   const accept = useMutation({
-    mutationFn: (typed: string) => api.acceptQuoteLink(token, typed),
+    mutationFn: (typed: string) => api.acceptQuoteLink(token, typed, quote.number),
     onSuccess: (next) => queryClient.setQueryData(['quoteLink', token], next),
-    onError: (error) => {
-      // Expired or closed meanwhile: show what the page now is. Anything else keeps the typed name and says so.
-      if (error instanceof ApiError && error.status === 409) {
-        const reason = apiErrorReason(error);
-        queryClient.setQueryData(['quoteLink', token], { ...quote, state: reason === 'QUOTE_EXPIRED' ? 'expired' : 'closed' });
-      }
-    },
+    onError: moved,
+  });
+  const ask = useMutation({
+    mutationFn: (note: string) => api.requestQuoteChanges(token, note, quote.number),
+    onSuccess: (next) => queryClient.setQueryData(['quoteLink', token], next),
+    onError: moved,
   });
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -183,6 +192,11 @@ function Quote({ token, quote }: { token: string; quote: PublicQuote }) {
           {copy.failed}
         </p>
       ) : null}
+      {replaced ? (
+        <p className="hp-banner" role="status" data-testid="quote-link-replaced">
+          {copy.replaced}
+        </p>
+      ) : null}
       <section className="hp-statement-summary">
         <div>
           <h1>
@@ -192,6 +206,11 @@ function Quote({ token, quote }: { token: string; quote: PublicQuote }) {
           <p className="hp-statement-asof">
             <bdi>{longDate(quote.date, language)}</bdi> · {copy.validUntil(longDate(quote.validUntil, language))}
           </p>
+          {quote.replaces ? (
+            <p className="hp-statement-asof" data-testid="quote-link-replaces">
+              {copy.replaces(`\u2066${quote.replaces}\u2069`)}
+            </p>
+          ) : null}
         </div>
         <div className="hp-statement-due">
           <p>{copy.total}</p>
@@ -237,8 +256,55 @@ function Quote({ token, quote }: { token: string; quote: PublicQuote }) {
         </div>
       </dl>
       <Outcome quote={quote} copy={copy} language={language} name={name} onName={setName} short={short} pending={accept.isPending} failed={accept.isError && !(accept.error instanceof ApiError && accept.error.status === 409)} onSubmit={submit} />
+      {quote.canAskChanges ? <AskChanges key={quote.number} quote={quote} copy={copy} language={language} pending={ask.isPending} failed={ask.isError && !(ask.error instanceof ApiError && ask.error.status === 409 && apiErrorReason(ask.error) !== 'TOO_MANY_REQUESTS')} onSend={(note, done) => ask.mutate(note, { onSuccess: done })} /> : null}
       <p className="hp-statement-mark">{copy.made}</p>
     </Shell>
+  );
+}
+
+/** MUT-2545: what the customer asked last, and a short note for the business. Nothing says who wrote it. */
+function AskChanges({ quote, copy, language, pending, failed, onSend }: { quote: PublicQuote; copy: QuoteLinkCopy; language: QuoteLinkLanguage; pending: boolean; failed: boolean; onSend: (note: string, done: () => void) => void }) {
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState('');
+  const [short, setShort] = useState(false);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (pending) return;
+    if (note.trim().length < MIN_NOTE) return setShort(true);
+    setShort(false);
+    onSend(note, () => {
+      setOpen(false);
+      setNote('');
+    });
+  };
+  return (
+    <section className="hp-quote-link-changes">
+      {quote.asked ? (
+        <div role="status" data-testid="quote-link-asked">
+          <p className="hp-statement-asof">{copy.changesAsked(longInstant(quote.asked.at, language))}</p>
+          <p className="hp-quote-link-note" dir="auto">
+            {quote.asked.note}
+          </p>
+        </div>
+      ) : null}
+      {open ? (
+        <form onSubmit={submit} noValidate className="hp-quote-link-accept" data-testid="quote-link-changes-form">
+          {failed ? (
+            <p className="hp-banner hp-banner-error" role="alert">
+              {copy.notSent}
+            </p>
+          ) : null}
+          <Textarea label={copy.whatToChange} id="hp-quote-link-note" value={note} dir="auto" rows={3} maxLength={500} autoFocus onChange={(e) => setNote(e.target.value)} error={short ? copy.noteShort : undefined} />
+          <Button variant="secondary" type="submit" isLoading={pending} disabled={pending} data-testid="quote-link-changes-send">
+            {copy.sendChanges}
+          </Button>
+        </form>
+      ) : (
+        <Button variant="secondary" onClick={() => setOpen(true)} data-testid="quote-link-ask">
+          {copy.askChanges}
+        </Button>
+      )}
+    </section>
   );
 }
 

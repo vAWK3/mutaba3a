@@ -7,7 +7,9 @@ import { SegmentedControl } from '../../components/ui/SegmentedControl';
 import { useLanguage } from '../../lib/i18n/core';
 import { BackIcon, EditIcon, ErrorIcon, InfoIcon, LockIcon, OfflineIcon, PendingIcon, SuccessIcon, SwapHorizontalIcon } from '../../components/icons/generated';
 import { ApiError, apiErrorReason, api, type Currency, type Customer, type HostedProfile, type IssueDocumentRequest, type IssuedDocType, type IssuedDocument } from '../api/client';
+import { trackQuoteDraftSaved, trackQuoteRoundSent } from '../analytics/quoteRounds';
 import { useAttemptKey } from '../data/attemptKey';
+import { useDeleteQuoteDraft, useQuotesPlace, useSaveQuoteDraft } from '../data/quotePlaceQueries';
 import { refreshAfterDue } from '../data/documentsDueQueries';
 import { customerSkipAllowed, customerStepDocType, buyerStepOf } from '../data/customerStep';
 import { FIELD_CODES, ISSUE_REFUSALS, isHeldRefusal, issueRefusalCodeOf, issueRefusalEntry, issueRefusalKey, type RefusalAction } from '../data/issueRefusals';
@@ -131,6 +133,14 @@ export interface IssueStart {
    * rules' `quoteTargets`; the lines start from `convert-start` for the share chosen, and stay editable.
    */
   quote?: QuoteSource;
+  /** MUT-2545 (ADR-764): the quote this one is the next round of (sent as `replacesQuoteId`): its customer and currency stay. */
+  replaces?: { id: string; displayNumber?: string; round: number };
+  /** MUT-2545: the unsent quote this form was saved as; sending it deletes it. */
+  draft?: { id: string; version: number };
+  /** MUT-2545: what a round or a draft carries over: the document's discount, its notes and its valid-until. */
+  discount?: string;
+  notes?: string;
+  validUntil?: string;
   /** MUT-1975: a quote's valid-until as days after its date (a similar quote keeps the original's). */
   validDays?: number;
   /** MUT-2141: the place that started it (`issue_document_started.from`). Absent where no start event is counted. */
@@ -205,6 +215,9 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const issuer = useIssuer(profile.id);
   const issue = useIssueDocument(profile.id);
   const attempt = useAttemptKey();
+  const quotesPlace = useQuotesPlace(profile);
+  const saveDraft = useSaveQuoteDraft(profile.id);
+  const deleteDraft = useDeleteQuoteDraft(profile.id);
   const today = todayInZone(profile.timezone);
   const exempt = issuer.data?.dealerType === 'EXEMPT';
   const me = useMeOrNull();
@@ -244,7 +257,9 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   // MUT-2141: with issue first on, the types are the business type's own (the rules' `issues`), not a list of ours; a credit note only from a document.
   const issueFirst = issueFirstOn(me?.user.features) && !quote;
   const ruleTypes = issueFirst ? issuableTypesOf(rules.data, issuer.data?.dealerType).filter((type) => type !== 'CREDIT_NOTE' || start.originalId) : [];
-  const allowedTypes = quote ? targets : (entryTypes ?? (ruleTypes.length > 0 ? ruleTypes : [...(exempt ? (['RECEIPT', 'PAYMENT_REQUEST'] as IssuedDocType[]) : TYPES.filter((type) => type !== 'CREDIT_NOTE' || start.originalId)), ...quoteType]));
+  // MUT-2545: a round and a draft stay quotes.
+  const quoteOnly = start.replaces !== undefined || start.draft !== undefined;
+  const allowedTypes = quote ? targets : quoteOnly ? (['QUOTE'] as IssuedDocType[]) : (entryTypes ?? (ruleTypes.length > 0 ? ruleTypes : [...(exempt ? (['RECEIPT', 'PAYMENT_REQUEST'] as IssuedDocType[]) : TYPES.filter((type) => type !== 'CREDIT_NOTE' || start.originalId)), ...quoteType]));
   // MUT-2171 (pick C): a type behind More types is not a chip until the person opens it (or it is the type in use); HIDDEN never comes (the rules' `issues` leave it out).
   const offered = splitByOffer(allowedTypes, rules.data);
   const [moreOpened, setMoreOpened] = useState(false);
@@ -311,7 +326,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const [method, setMethod] = useState<'BANK' | 'CASH'>('BANK');
   const [reference, setReference] = useState('');
   const [receivedOn, setReceivedOn] = useState(today);
-  const [notes, setNotes] = useState('');
+  const [notes, setNotes] = useState(start.notes ?? '');
   // MUT-2219 (W2 A): a repeat set while issuing; the schedule is made from the new document once it is issued.
   const [repeat, setRepeat] = useState<RepeatForm | null>(null);
   const [tried, setTried] = useState(false);
@@ -319,11 +334,11 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const [shareInput, setShareInput] = useState<ShareInput>({ mode: 'FULL', percent: '', amount: '' });
   const [outcome, setOutcome] = useState<QuoteOutcome | null>(null);
   const [outcomeNote, setOutcomeNote] = useState('');
-  const [validOverride, setValidOverride] = useState<string | null>(null);
+  const [validOverride, setValidOverride] = useState<string | null>(start.validUntil ?? null);
   // The lines the conversion started with (what "changed" is measured against), the start they came from, and its document discount.
   const [startLines, setStartLines] = useState<Line[] | null>(null);
   const [appliedStart, setAppliedStart] = useState<string | null>(null);
-  const [docDiscount, setDocDiscount] = useState<string | null>(null);
+  const [docDiscount, setDocDiscount] = useState<string | null>(start.discount ?? null);
   const [quoteReloaded, setQuoteReloaded] = useState(false);
   // MUT-711: the allocation number requested by hand, when MTB3A can't request it.
   const [allocationInput, setAllocationInput] = useState('');
@@ -496,7 +511,9 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           ...(takesOrderRef(docType) && (priceList ? orderValue.trim() : start.customerOrderRef) ? { customerOrderRef: priceList ? orderValue.trim() : start.customerOrderRef } : {}),
           // The outcome and its note join at Issue (submit), so typing the note never asks for a new preview.
           ...(quote && share ? { fromQuote: { id: quote.id, share } } : {}),
-          ...(quote && docDiscount ? { discount: docDiscount } : {}),
+          ...(docDiscount ? { discount: docDiscount } : {}),
+          ...(isQuote && start.replaces ? { replacesQuoteId: start.replaces.id } : {}),
+          ...(isQuote && start.draft ? { quoteDraftId: start.draft.id } : {}),
           pricesIncludeVat,
           ...(notes.trim() ? { notes: notes.trim() } : {}),
           ...(isDelivery && exitTime ? { exitTime } : {}),
@@ -867,6 +884,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               ? conversionProps(quote, sent.fromQuote.share.mode, previewQuote ?? { covers: '0', remainingAfter: '1', amended: doc.fromQuote ? doc.fromQuote.outcome !== 'AS_QUOTED' : false, deltaPercent: '0' }, doc.fromQuote && doc.fromQuote.outcome !== 'AS_QUOTED' ? doc.fromQuote.outcome : (sent.fromQuote.outcome as QuoteOutcome | undefined) ?? null, doc.documentDate)
               : {}),
           });
+          if (sent.replacesQuoteId) trackQuoteRoundSent(start.replaces?.round ?? 2, start.draft !== undefined);
           if (stepShown.current) {
             stepDone.current = true;
             const stepDocType = customerStepDocType(doc.docType);
@@ -914,6 +932,42 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
         },
       },
     );
+  };
+
+  // MUT-2545: a quote is kept without sending it, finished or not; it opens again from Quotes.
+  const saveQuoteDraft = async () => {
+    const kept = {
+      customerId: customerId || null,
+      replacesQuoteId: start.replaces?.id ?? null,
+      currency,
+      language: language_,
+      pricesIncludeVat,
+      lines: lines.map((l) => ({
+        description: l.description,
+        kind: l.kind,
+        quantity: l.quantity.trim(),
+        unitPrice: l.unitPrice.trim(),
+        ...(l.discount.trim() ? { discount: l.discount.trim() } : {}),
+        ...(l.pricesIncludeVat !== undefined ? { pricesIncludeVat: l.pricesIncludeVat } : {}),
+        ...(l.vatExempt ? { vatExempt: true } : {}),
+      })),
+      ...(docDiscount ? { discount: docDiscount } : {}),
+      ...(notes.trim() ? { notes: notes.trim() } : {}),
+      ...(validInvalid ? {} : { validUntil }),
+      ...(orderValue.trim() ? { customerOrderRef: orderValue.trim() } : {}),
+    };
+    try {
+      await saveDraft.mutateAsync({ draft: start.draft, body: kept, key: attempt.keyFor({ draft: kept }) });
+      trackQuoteDraftSaved(start.replaces?.round ?? 1, start.draft !== undefined);
+      toast(t('hosted.quotesPage.draftSaved'));
+      onClose();
+    } catch (error) {
+      toast(t(error instanceof ApiError && apiErrorReason(error) === 'DRAFT_CHANGED' ? 'hosted.quotesPage.draftChanged' : 'hosted.quote.failed'));
+    }
+  };
+  const removeQuoteDraft = () => {
+    if (!start.draft) return;
+    deleteDraft.mutate(start.draft.id, { onSuccess: onClose, onError: () => toast(t('hosted.quote.failed')) });
   };
 
   const draftPdf = async () => {
@@ -1127,6 +1181,16 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               </div>
             ) : (
             <div className="drawer-footer-right">
+              {start.draft && (
+                <Button type="button" variant="ghost" onClick={removeQuoteDraft} isLoading={deleteDraft.isPending} keepLabelWhileLoading data-testid="quote-draft-delete">
+                  {t('common.delete')}
+                </Button>
+              )}
+              {isQuote && quotesPlace && writable && (
+                <Button type="button" variant="secondary" onClick={() => void saveQuoteDraft()} isLoading={saveDraft.isPending} keepLabelWhileLoading data-testid="quote-draft-save">
+                  {t('hosted.quotesPage.saveDraft')}
+                </Button>
+              )}
               <Button type="button" variant="secondary" onClick={() => void draftPdf()} disabled={!body || drafting}>
                 {t('hosted.issue.draftPdf')}
               </Button>
@@ -1259,6 +1323,20 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
               </span>
             </p>
           )}
+          {start.replaces && (
+            <p className="hp-issue-quote-source" data-testid="issue-quote-round">
+              <SwapHorizontalIcon className="hp-banner-icon" />
+              <span>
+                {t('hosted.quotesPage.round', { round: String(start.replaces.round) })}
+                {start.replaces.displayNumber && (
+                  <>
+                    {' '}
+                    · <bdi dir="ltr">{start.replaces.displayNumber}</bdi>
+                  </>
+                )}
+              </span>
+            </p>
+          )}
           {quoteReloaded && (
             <p className="hp-issue-allocation-skipped" role="status" data-testid="issue-quote-reloaded">
               <InfoIcon className="hp-banner-icon" />
@@ -1268,7 +1346,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           <div className="hp-issue-field" data-testid="issue-customer-step">
             <label htmlFor={`${formId}-client`} className="hp-issue-label">
               {t('hosted.issue.client')}
-              {quote && (
+              {(quote || start.replaces) && (
                 <span className="hp-issue-lock" aria-hidden="true">
                   <LockIcon size={14} />
                 </span>
@@ -1286,7 +1364,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                 profileId={profile.id}
                 value={customerId}
                 onChange={chooseClient}
-                disabled={(linked && !(entryNoCustomer && incomeLinkedTo === null)) || quote !== null}
+                disabled={(linked && !(entryNoCustomer && incomeLinkedTo === null)) || quote !== null || start.replaces !== undefined}
                 placeholder={t('hosted.issue.clientPlaceholder')}
                 onTyped={(has) => {
                   if (has) stepTyped.current = true;

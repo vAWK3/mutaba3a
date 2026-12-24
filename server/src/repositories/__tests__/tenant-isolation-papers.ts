@@ -20,6 +20,7 @@ export const schedule = (organizationId: string, customerId: string, userId: str
   id: randomUUID(), organizationId, customerId, docType: 'TAX_INVOICE', currency: 'ILS', language: 'he', body: {}, customerOrderRef: null, interval: 1, day: 1, firstDate: '2027-01-01', endKind: 'NONE' as const, endDate: null, endCount: null, dueFrom: null, pausedAt: null,
   pausedReason: null, endedAt: null, fromDocumentId: null, createdByUserId: userId, createdAt: at(1),
 });
+export const quoteDraft = (organizationId: string, customerId: string, userId: string) => ({ id: randomUUID(), organizationId, customerId, replacesQuoteId: null, currency: 'ILS', title: MARK, grossMinor: 100n, validUntil: null, body: { notes: MARK }, createdByUserId: userId, createdAt: at(2) });
 export const importFile = (organizationId: string, userId: string) => ({ id: randomUUID(), organizationId, createdByUserId: userId, kind: 'customers' as const, format: 'CSV' as const, storageKey: `k/${randomUUID()}`, sizeBytes: 1, rowCount: 1, expiresAt: at(9_999), createdAt: at(1) });
 export const upload = (organizationId: string, userId: string) => {
   const attachmentId = randomUUID();
@@ -73,7 +74,9 @@ export async function seedPapers(store: LedgerStore, a: { org: string; user: str
   if (shareLink.kind !== 'created') throw new Error('seed: share link');
   await store.statementLinks.revoke({ organizationId: org, id: revokedLink.link.id, at: at(3) });
   await store.quoteLinks.create({ id: randomUUID(), organizationId: org, quoteId: a.quote, tokenDigest: digest(), createdByUserId: user, at: at(2) });
+  await store.quoteLinks.requestChanges({ id: randomUUID(), organizationId: org, quoteId: a.quote, note: MARK, linkId: null, createdAt: at(2) });
   await store.quoteLinks.accept({ quoteId: a.quote, organizationId: org, source: 'OWNER', name: MARK, acceptedAt: at(3), acceptedOn: TODAY, contentHash: DIGEST, uaFamily: null, linkId: null, recordedByUserId: user });
+  const draft = await store.quoteDrafts.create(quoteDraft(org, customer, user));
   const repeat = await store.repeatSchedules.create(schedule(org, customer, user));
   await store.repeatSchedules.skip({ organizationId: org, scheduleId: repeat.id, date: '2027-01-01', at: at(2) });
   const { note } = await store.documentNotes.add(org, a.invoice, { body: MARK, requestKey: 'k1' }, { userId: user, requestId: null }, at(2));
@@ -138,7 +141,7 @@ export async function seedPapers(store: LedgerStore, a: { org: string; user: str
 
   return {
     uniform, logoId, signatureId, linked, pendingLinked, fixAll, dayClose: closed.close, device: paired, ownerInvite: coOwner.invite,
-    staff, document, pendingSlip, payslip: slip.payslip, method: method!, statementLink: statementLink.link, revokedLink: revokedLink.link, shareLink: shareLink.link, repeat, note, sequence: started.record, reminder, evidence,
+    staff, document, pendingSlip, payslip: slip.payslip, method: method!, statementLink: statementLink.link, revokedLink: revokedLink.link, shareLink: shareLink.link, quoteDraft: draft, repeat, note, sequence: started.record, reminder, evidence,
     accountant: accountant.id, readyPaper, paper: put.paper, paperUpload, paperLink: paperLink.link, pendingPaper, contacts, incomeInvoice, incomingPending: incomingPending!, proposal, grant: invited.grant,
   };
 }

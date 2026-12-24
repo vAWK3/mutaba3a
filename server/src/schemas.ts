@@ -8935,6 +8935,11 @@ export const IssueDocumentRequestSchema = z
       description:
         'MUT-2539 (ADR-763): the delivery note this invoice bills. A tax invoice, payment request or invoice-receipt for the note\'s customer, not with fromEntry, fromQuote, fromRepeat or appliesToDocumentId (422 FIELD_NOT_ALLOWED_FOR_TYPE). The document is otherwise an ordinary one; it keeps the note\'s id as `originalId`, and the note leaves To issue. 404 for a note unknown or of another customer; 409 DELIVERY_NOTE_CANCELLED; 409 DELIVERY_NOTE_INVOICED while a live invoice bills it. Since 1.594.0-mut2539.',
     }),
+    replacesQuoteId: uuid.optional().openapi({
+      description:
+        'MUT-2545 (ADR-764): a quote only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): send it as the next round of this quote. The customer and the currency stay the same (422 ROUND_MISMATCH, `details.field`). The earlier quote never changes; it can no longer be accepted, invoiced or cancelled. 409 CONFLICT (details.reason) when it can take no round: QUOTE_REPLACED (a newer round exists), QUOTE_ACCEPTED, QUOTE_INVOICED, QUOTE_CANCELLED. 404 unknown. Since 1.596.0-mut2545.',
+    }),
+    quoteDraftId: uuid.optional().openapi({ description: 'MUT-2545: a quote only: the draft it was written from, deleted once the quote is issued. Since 1.596.0-mut2545.' }),
     exitTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'HH:mm, 24-hour').optional().openapi({ description: `MUT-2143 (ADR-639): a delivery note only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): when the goods left, HH:mm 24-hour (Addendum 12: printed for the carrier). Optional. ${DELIVERY_NOTE_SINCE}` }),
     validUntil: IsoDateSchema.optional().openapi({ description: `MUT-1975 (ADR-627): a quote only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): until when it stands. Default: the quote's date + 30 days. Before the date or more than 365 days after it: 422 VALID_UNTIL_INVALID. ${QUOTE_SINCE}` }),
     customerOrderRef: z.string().trim().max(CUSTOMER_ORDER_REF_MAX).optional().openapi({ description: `MUT-2056: the customer's own order (PO) number, up to ${CUSTOMER_ORDER_REF_MAX} characters, trimmed; empty is none. A quote, tax invoice, payment request, invoice-receipt or delivery note only; a receipt or a credit note refuses it (422 FIELD_NOT_ALLOWED_FOR_TYPE, field customerOrderRef; a credit note copies its tax invoice's). A conversion starts with the quote's. Printed on the document. Since ${ORDER_REF_SINCE}.` }),
@@ -8952,7 +8957,7 @@ export const IssueDocumentRequestSchema = z
  * document, a quote or a schedule, or that carries an allocation number typed by hand. Derived, so a field added for a
  * sale reaches the device route by itself; one this leaves out is refused, not ignored.
  */
-export const DeviceIssueDocumentRequestSchema = IssueDocumentRequestSchema.omit({ fromEntry: true, manualAllocation: true, withoutAllocation: true, appliesToDocumentId: true, originalId: true, paidPart: true, fromQuote: true, fromRepeat: true, fromDeliveryNote: true, validUntil: true, exitTime: true })
+export const DeviceIssueDocumentRequestSchema = IssueDocumentRequestSchema.omit({ fromEntry: true, manualAllocation: true, withoutAllocation: true, appliesToDocumentId: true, originalId: true, paidPart: true, fromQuote: true, fromRepeat: true, fromDeliveryNote: true, replacesQuoteId: true, quoteDraftId: true, validUntil: true, exitTime: true })
   .extend({ docType: z.enum(['TAX_INVOICE_RECEIPT', 'RECEIPT']) })
   .strict()
   .openapi('DeviceIssueDocumentRequest');
@@ -9301,6 +9306,15 @@ export const ClientDocumentSearchSchema = z
 
 export const IssuedDocumentSchema = IssuedDocumentBaseSchema.extend({
   openInquiry: OpenInquirySchema.optional(),
+  quoteRound: z
+    .object({
+      round: z.number().int().openapi({ description: '1 for a first offer' }),
+      rounds: z.number().int().openapi({ description: 'How many rounds there are' }),
+      latestId: uuid,
+      replacedById: uuid.nullable().openapi({ description: 'The next round: this one can no longer be accepted, invoiced or cancelled' }),
+    })
+    .optional()
+    .openapi({ description: 'MUT-2545 (ADR-764): a quote\'s place in its negotiation; absent on every other type. `quote.status` is unchanged by a newer round. Since 1.596.0-mut2545.' }),
   acceptance: QuoteAcceptanceSchema.nullable().optional().openapi({ description: 'MUT-2010 (ADR-655): a quote\'s acceptance, a fact beside `quote.status` (an accepted quote can be partly converted too); null when none. Absent on other types and while QUOTE_ACCEPT is off. Since 1.477.0-mut2005.' }),
   papers: IssuedPaperSchema.array().max(50).optional().openapi({ description: `MUT-2176 (ADR-643): the papers linked to this document, in link order, at most 50; absent while LINKED_PAPERS is off. Never part of \`chain\`. ${ISSUED_PAPERS_SINCE}` }),
   settled: AmountSchema.nullable().openapi({ description: 'Paid + credited on its Owed, at most its gross; null on a credit note' }),

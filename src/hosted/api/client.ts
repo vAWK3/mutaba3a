@@ -1464,8 +1464,17 @@ export const api = {
   markQuoteAccepted: (profileId: string, documentId: string, body: Schemas['QuoteMarkAcceptedRequest']) =>
     request<Schemas['QuoteAcceptance']>('POST', `/v1/issued-documents/${encodeURIComponent(documentId)}/acceptance`, { profileId, body }),
   removeQuoteAcceptance: (profileId: string, documentId: string) => request<void>('DELETE', `/v1/issued-documents/${encodeURIComponent(documentId)}/acceptance`, { profileId }),
+  /** MUT-2545 (ADR-764): the Quotes page, a quote's rounds, and quotes not sent yet; 404 while QUOTES is off. */
+  quotes: (profileId: string, query: Query<'/v1/quotes'> = {}, signal?: AbortSignal) => request<Schemas['QuotePlace']>('GET', '/v1/quotes', { profileId, query: { limit: 50, ...query }, signal }),
+  quoteRounds: (profileId: string, documentId: string, signal?: AbortSignal) => request<Schemas['QuoteRounds']>('GET', `/v1/issued-documents/${encodeURIComponent(documentId)}/rounds`, { profileId, signal }),
+  quoteDraft: (profileId: string, draftId: string, signal?: AbortSignal) => request<Schemas['QuoteDraft']>('GET', `/v1/quote-drafts/${encodeURIComponent(draftId)}`, { profileId, signal }),
+  createQuoteDraft: (profileId: string, body: Schemas['QuoteDraftBody'], idempotencyKey: string) => request<Schemas['QuoteDraft']>('POST', '/v1/quote-drafts', { profileId, body, idempotencyKey }),
+  updateQuoteDraft: (profileId: string, draftId: string, version: number, body: Schemas['QuoteDraftBody']) => request<Schemas['QuoteDraft']>('PUT', `/v1/quote-drafts/${encodeURIComponent(draftId)}`, { profileId, body: { version, body } }),
+  deleteQuoteDraft: (profileId: string, draftId: string) => request<{ deleted: true }>('DELETE', `/v1/quote-drafts/${encodeURIComponent(draftId)}`, { profileId }),
   viewQuoteLink: (token: string, signal?: AbortSignal) => request<Schemas['PublicQuote']>('POST', '/v1/quote-links/view', { body: { token }, signal }),
-  acceptQuoteLink: (token: string, name: string) => request<Schemas['PublicQuote']>('POST', '/v1/quote-links/accept', { body: { token, name } }),
+  /** `seen`: the number the page showed, so a round sent meanwhile is never accepted unread. */
+  acceptQuoteLink: (token: string, name: string, seen: string) => request<Schemas['PublicQuote']>('POST', '/v1/quote-links/accept', { body: { token, name, seen } }),
+  requestQuoteChanges: (token: string, note: string, seen: string) => request<Schemas['PublicQuote']>('POST', '/v1/quote-links/request-changes', { body: { token, note, seen } }),
   quoteLinkPdf: async (token: string) => (await send('POST', '/v1/quote-links/pdf', { body: { token }, accept: 'application/pdf' })).blob(),
   /** MUT-2217 (MUT-2007): the profile's price list (saved items). */
   /** MUT-1515..1517 (ADR-743): budgets, behind BUDGET (404 off). */

@@ -622,6 +622,8 @@ const STATEMENT_LINK_OPERATIONS = [
   'GET /v1/customers/{customerId}/statement-links', 'POST /v1/customers/{customerId}/statement-links', 'DELETE /v1/statement-links/{linkId}', 'POST /v1/statement-links/{linkId}/restore',
   // MUT-2010: a quote's link and Mark as accepted, the same way (session or device, on X-Mutaba3a-Profile).
   'POST /v1/issued-documents/{documentId}/accept-link', 'DELETE /v1/issued-documents/{documentId}/accept-link', 'POST /v1/issued-documents/{documentId}/acceptance', 'DELETE /v1/issued-documents/{documentId}/acceptance',
+  // MUT-2545: the quotes page, a quote's rounds and the quotes not sent yet, the same way.
+  'GET /v1/quotes', 'GET /v1/issued-documents/{documentId}/rounds', 'POST /v1/quote-drafts', 'GET /v1/quote-drafts/{draftId}', 'PUT /v1/quote-drafts/{draftId}', 'DELETE /v1/quote-drafts/{draftId}',
   // MUT-2012: business papers and their links, the same way.
   'GET /v1/business-papers', 'POST /v1/business-papers/{kind}/upload', 'POST /v1/business-papers/files/{fileId}/complete', 'PUT /v1/business-papers/{kind}', 'PATCH /v1/business-papers/{kind}', 'DELETE /v1/business-papers/{kind}', 'POST /v1/business-papers/{kind}/restore', 'GET /v1/business-papers/{kind}/history', 'GET /v1/business-papers/{kind}/file', 'POST /v1/business-papers/{kind}/links', 'GET /v1/business-papers/links', 'DELETE /v1/business-paper-links/{linkId}',
   // MUT-2057: the bank's cheque return reasons; MUT-2009: contact imports; MUT-2211: a list export (the same way).
@@ -1065,7 +1067,7 @@ const PUBLIC_OPERATIONS = ['POST /v1/sessions', 'POST /v1/device-sessions', 'POS
   // MUT-665: a live statement link's visitor has no account; the token travels in the body.
   'POST /v1/statement-links/view', 'POST /v1/statement-links/pdf',
   // MUT-2010: a quote link's visitor has no account; the token travels in the body.
-  'POST /v1/quote-links/view', 'POST /v1/quote-links/accept', 'POST /v1/quote-links/pdf',
+  'POST /v1/quote-links/view', 'POST /v1/quote-links/accept', 'POST /v1/quote-links/request-changes', 'POST /v1/quote-links/pdf',
   // MUT-2012: a business paper link's visitor has no account; the token travels in the body.
   'POST /v1/business-paper-links/view',
   // MUT-2211: a list export's file, by its one-time ticket (public: the browser downloads it).

@@ -882,6 +882,10 @@ export const STORE_ACCESS: StoreAccess = {
     paymentRequestFacts: { read: 'issuing' },
     quoteRows: { read: 'issuing' },
     fromQuoteOf: { read: 'issuing' },
+    // MUT-2545: a quote's rounds and the quotes page.
+    quoteRoundsOf: { read: 'issuing' },
+    quotePlace: { read: 'issuing' },
+    quotePlaceCounts: { read: 'issuing' },
     // MUT-1641: the list's chip counts and a document's log.
     counts: { read: 'issuing' },
     months: { read: 'issuing' },
@@ -1552,6 +1556,8 @@ export const STORE_ACCESS: StoreAccess = {
     setPay: 'sessionOnly',
   },
   /** MUT-2008: repeat schedules are issuing data: who may issue writes them (the route checks the role); accountants read. */
+  /** MUT-2545: quotes not sent yet, from the session of who may issue (the route checks); an accountant never reads them. */
+  quoteDrafts: { create: 'sessionOnly', get: 'sessionOnly', list: 'sessionOnly', update: 'sessionOnly', remove: 'sessionOnly' },
   repeatSchedules: {
     create: { write: 'issuing' },
     get: { read: 'issuing' },
@@ -1599,6 +1605,9 @@ export const STORE_ACCESS: StoreAccess = {
     acceptancesOf: { read: 'issuing' },
     accept: { write: 'issuing' },
     removeOwnerAcceptance: { write: 'issuing' },
+    changeRequestsOf: { read: 'issuing' },
+    // MUT-2545: only the customer's page asks for changes, on the store beneath the guard.
+    requestChanges: 'operator',
     findByTokenDigest: 'operator',
     recordOpen: 'operator',
   },
@@ -1976,6 +1985,7 @@ export const DEVICE_STORE_METHODS: Readonly<Partial<Record<PartnerScope, Readonl
     'issuing.copiesOf',
     'issuing.quoteRows',
     'issuing.fromQuoteOf',
+    'issuing.quoteRoundsOf',
     'issuing.cancellationsOf',
     'receivables.getByIds',
     // MUT-1274: the day close and its X, from the counter.

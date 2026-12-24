@@ -334,6 +334,18 @@ describe('MUT-2547: who sees it', () => {
     expect((await t.h.app.request('/v1/unassigned')).status).toBe(401);
   });
 
+  it('a submitter’s count of their own receipts to review is not lowered by the files others don’t know', async () => {
+    const t = await setup();
+    await dontKnow(t, await receiptOn(t), await receiptOn(t));
+    const submitter = await person(t.h);
+    await t.h.store.memberships.grant(submitter.userId, t.profileId, t.h.now());
+    await reroleMember(t.h.store, submitter.userId, t.profileId, 'SUBMITTER');
+    const own = await t.h.store.expenseReceipts.create({ organizationId: t.profileId, expenseId: null, filename: 'mine.pdf', mimeType: 'application/pdf', sizeBytes: PDF.length, receivedOn: null, uploadedByUserId: submitter.userId, requestId: null } as never, t.h.now());
+    await t.h.store.expenseReceipts.setKey(t.profileId, own.id, receiptStorageKey(t.profileId, own.id));
+    await t.h.store.expenseReceipts.complete(t.profileId, own.id, t.h.now());
+    expect((await get(t, '/v1/review/counts', submitter)).total).toBe(1);
+  });
+
   it('is off where To review is off', async () => {
     const t = await setup({ reviewInbox: false });
     expect((await t.h.app.request('/v1/unassigned', { headers: t.owner.on(t.profileId) })).status).toBe(404);

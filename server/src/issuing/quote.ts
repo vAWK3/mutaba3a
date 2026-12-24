@@ -224,8 +224,9 @@ export function convertRefusal(facts: Pick<QuoteFacts, 'status' | 'remainingMino
  */
 export function lockedShareOf(
   input: { mode: 'FULL' | 'PERCENT' | 'AMOUNT'; percentBasisPoints: number | null; amountMinor: bigint | null; expectedConvertedMinor: bigint },
-  quote: { grossMinor: bigint; cancelled: boolean; convertedMinor: bigint },
-): { coversMinor: bigint } | { refused: 'QUOTE_CANCELLED' | 'QUOTE_FULLY_CONVERTED' | 'QUOTE_CHANGED' } | { refused: 'SHARE_EXCEEDS_REMAINING'; remainingMinor: bigint } {
+  quote: { grossMinor: bigint; cancelled: boolean; /** MUT-2545: a newer round took its place. */ replaced: boolean; convertedMinor: bigint },
+): { coversMinor: bigint } | { refused: 'QUOTE_REPLACED' | 'QUOTE_CANCELLED' | 'QUOTE_FULLY_CONVERTED' | 'QUOTE_CHANGED' } | { refused: 'SHARE_EXCEEDS_REMAINING'; remainingMinor: bigint } {
+  if (quote.replaced) return { refused: 'QUOTE_REPLACED' };
   if (quote.cancelled) return { refused: 'QUOTE_CANCELLED' };
   const remainingMinor = quote.convertedMinor >= quote.grossMinor ? 0n : quote.grossMinor - quote.convertedMinor;
   if (remainingMinor === 0n) return { refused: 'QUOTE_FULLY_CONVERTED' };

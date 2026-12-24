@@ -83,6 +83,9 @@ import { StatementLinkPage } from './pages/statement-link/StatementLinkPage';
 import { QuoteLinkPage } from './pages/quote-link/QuoteLinkPage';
 import { BusinessPaperLinkPage } from './pages/business-paper-link/BusinessPaperLinkPage';
 import { isSubmitter, mayApproveExpenses } from './data/roleAccess';
+import { useQuotesPlace } from './data/quotePlaceQueries';
+import { QuotesPage } from './pages/quotes/QuotesPage';
+import { parseQuotes, type QuotesSearch } from './pages/quotes/quotesRules';
 import { ChequesPage } from './pages/cheques/ChequesPage';
 import { parseCheques, type ChequesSearch } from './pages/cheques/chequesRules';
 import { useChequesPlace } from './pages/cheques/chequesPlace';
@@ -471,6 +474,24 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       if (!me) return null;
       if (!place) return <Navigate to={`/p/${profile.id}`} replace />;
       return <ChequesPage key={profile.id} profile={profile} search={parseCheques(raw)} setSearch={setSearch} />;
+    },
+  });
+
+  /** MUT-2545 (ADR-764): Quotes, behind portal_nav; where it isn't the profile's, the address opens its home. */
+  const quotesRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/quotes',
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseQuotes(raw) }),
+    component: function Quotes() {
+      const profile = useProfile();
+      const me = useMeOrNull();
+      const place = useQuotesPlace(profile);
+      const setSearch = useReplaceSearch<QuotesSearch>();
+      const raw = quotesRoute.useSearch() as Raw;
+      if (!me) return null;
+      if (!place) return <Navigate to={`/p/${profile.id}`} replace />;
+      return <QuotesPage key={profile.id} profile={profile} search={parseQuotes(raw)} setSearch={setSearch} />;
     },
   });
 
@@ -1460,6 +1481,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         priceListRoute,
     budgetRoute,
     chequesRoute,
+    quotesRoute,
     suppliersRoute,
     unassignedRoute,
     statementsPlaceRoute,

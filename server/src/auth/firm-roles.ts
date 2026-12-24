@@ -169,6 +169,10 @@ export const SUBMITTER_REFUSED_WRITES: ReadonlySet<string> = new Set([
   'expenseGroups.setOverride',
   'expenseGroups.clearOverride',
   'vendors.removeIfUnused',
+  // MUT-2547: Unassigned is for the people who keep the books (its routes refuse a submitter first).
+  'vendors.learnName',
+  'expenseReceipts.setUnknown',
+  'expenseReceipts.setParty',
   'expenseReceipts.moveToProfile',
   /** MUT-791: a statement lists the firm's whole account, not one person's expenses. */
   'bankStatementReads.create',

@@ -50,6 +50,7 @@ import { MemoryReviews } from './memory-reviews.js';
 /** MUT-992, MUT-2012: payroll's files and business papers share the files map and are never an attachment's. */
 const notApiFile = (kind: string) => isPayrollKind(kind) || kind === 'BUSINESS_PAPER' || kind === 'CASE_EVIDENCE';
 import { MemoryRepeatSchedules } from './memory-repeat.js';
+import { MemoryQuoteDrafts } from './memory-quote-drafts.js';
 import { MemoryPeople } from './memory-people.js';
 import { MemoryForm101 } from './memory-form101.js';
 import { MemoryInboundEmails } from './memory-inbound-emails.js';
@@ -217,6 +218,8 @@ import type {
   StatementLinkRecord,
   StatementLinkRepository,
   QuoteAcceptanceRecord,
+  QuoteChangeRequestRecord,
+  QuotePlaceFilter,
   QuoteLinkRecord,
   QuoteLinkRepository,
   ShareLinkViewerRecord,
@@ -471,7 +474,8 @@ import { countMonths, countStates, matchesStatus, type StatusRow } from '../issu
 import { stateOf } from '../issuing/settlement.js';
 import { lockedShareOf, quoteFacts } from '../issuing/quote.js';
 import { inAmountRange, textMatches, type ListSearch } from '../search/list-search.js';
-import { compareIssued, cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, matchesSearch, parseSearch, type SearchableDocument } from '../issuing/list-filter.js';
+import { compareIssued, cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, matchesSearch, normaliseText, numberMatches, parseSearch, type SearchableDocument } from '../issuing/list-filter.js';
+import { acceptRefusal, changeRequestRefusal, quotePlaceStateOf, roundRefusal, type QuoteRoundRow, type SentQuoteState } from '../issuing/quote-rounds.js';
 import { blocksCancel, isLive, paymentRequestFacts, referringToRequest, requestCoverRefusal, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
@@ -742,6 +746,7 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-2010: quote links by id, and acceptances by quote id. */
   private readonly quoteLinkMap = new Map<string, QuoteLinkRecord>();
   private readonly quoteAcceptanceMap = new Map<string, QuoteAcceptanceRecord>();
+  private readonly quoteChangeRequestMap = new Map<string, QuoteChangeRequestRecord>();
   /** MUT-2274: ways to pay (archived ones kept), each profile's set version, and customers' choices. Deliberately not in snapshot()/restore(): the signed-out portal has no statement links to carry them (business profiles, HOW_TO_PAY, hosted only). */
   private readonly payMethodMap = new Map<string, PayMethodRecord>();
   private readonly payMethodVersions = new Map<string, number>();
@@ -3161,6 +3166,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (d.docType !== 'PAYMENT_REQUEST' && d.docType !== 'QUOTE' && d.docType !== 'DELIVERY_NOTE') return { kind: 'not_a_payment_request' };
       const existing = this.issuedCancellations.get(documentId);
       if (existing) return { kind: 'already_cancelled', cancellation: { ...existing } };
+      if (d.docType === 'QUOTE' && this.isReplacedQuote(d.id)) return { kind: 'quote_replaced' };
       // MUT-1975 (N5): a partly converted quote may be cancelled (it closes what is left); a converted one has nothing left.
       if (d.docType === 'QUOTE' && quoteFacts({ grossMinor: d.grossMinor, validUntil: d.validUntil ?? d.documentDate }, this.quoteRowsOf(d).conversions, null, d.documentDate).status === 'CONVERTED') return { kind: 'quote_converted' };
       if (d.docType === 'PAYMENT_REQUEST' && blocksCancel(this.referringDocuments(organizationId, documentId))) return { kind: 'has_documents' };
@@ -3188,6 +3194,30 @@ export class MemoryLedgerStore implements LedgerStore {
         if (c && quote && c.organizationId === organizationId) out.set(id, { conversion: { ...c }, quoteNumber: quote.number });
       }
       return out;
+    },
+    quoteRoundsOf: async (organizationId, quoteIds) => {
+      const out = new Map<string, QuoteRoundRow[]>();
+      for (const id of quoteIds) {
+        const d = this.issuedDocMap.get(id);
+        if (d && d.organizationId === organizationId && d.docType === 'QUOTE') out.set(id, this.quoteChain(d).map(({ id, number, quoteRound, documentDate, issuedAt, currency, grossMinor }) => ({ id, number, round: quoteRound ?? 1, documentDate, issuedAt, currency, grossMinor })));
+      }
+      return out;
+    },
+    quotePlace: async (organizationId, filter, page) => {
+      const after = page.cursor ? cursorRow('date_desc', page.cursor) : null;
+      const rows = this.quotePlaceRows(organizationId, filter)
+        .filter((r) => !filter.state || r.state === filter.state)
+        .map((r) => r.document)
+        .sort((a, b) => compareIssued('date_desc', a, b))
+        .filter((d) => !after || compareIssued('date_desc', after, d) < 0);
+      const items = rows.slice(0, page.limit).map(cloneIssued);
+      const last = items.at(-1);
+      return { items, nextCursor: last && rows.length > page.limit ? { createdAt: last.issuedAt, id: last.id, key: cursorKeyOf('date_desc', last) } : null };
+    },
+    quotePlaceCounts: async (organizationId, filter) => {
+      const counts: Record<SentQuoteState, number> = { with_customer: 0, changes_asked: 0, confirmed: 0, closed: 0 };
+      for (const r of this.quotePlaceRows(organizationId, filter)) counts[r.state] += 1;
+      return counts;
     },
     quoteRows: async (organizationId, documentIds) => {
       const out = new Map<string, QuoteRows>();
@@ -3359,9 +3389,48 @@ export class MemoryLedgerStore implements LedgerStore {
     if (!quote || quote.organizationId !== organizationId || quote.docType !== 'QUOTE') return { kind: 'quote_refused', reason: 'QUOTE_NOT_FOUND' };
     const rows = this.quoteRowsOf(quote);
     const convertedMinor = rows.conversions.reduce((sum, c) => sum + (c.live ? c.coversMinor : 0n), 0n);
-    const share = lockedShareOf(from, { grossMinor: quote.grossMinor, cancelled: rows.cancellation !== null, convertedMinor });
+    const share = lockedShareOf(from, { grossMinor: quote.grossMinor, cancelled: rows.cancellation !== null, replaced: this.isReplacedQuote(quote.id), convertedMinor });
     if ('coversMinor' in share) return share;
     return share.refused === 'SHARE_EXCEEDS_REMAINING' ? { kind: 'quote_share_exceeds', remainingMinor: share.remainingMinor } : { kind: 'quote_refused', reason: share.refused };
+  }
+
+  /** MUT-2545: a newer round names this quote. */
+  private isReplacedQuote(quoteId: string): boolean {
+    return [...this.issuedDocMap.values()].some((d) => d.quoteReplacesId === quoteId);
+  }
+
+  /** MUT-2545: every round of a quote's chain, oldest first. */
+  private quoteChain(quote: IssuedDocumentRecord): IssuedDocumentRecord[] {
+    const root = quote.quoteRootId ?? quote.id;
+    return [...this.issuedDocMap.values()].filter((d) => d.organizationId === quote.organizationId && (d.id === root || d.quoteRootId === root)).sort((a, b) => (a.quoteRound ?? 1) - (b.quoteRound ?? 1));
+  }
+
+  /** MUT-2545: what decides who wins on a quote (Postgres reads it under the row lock); null when it is not this profile's quote. */
+  private quoteFactsNow(organizationId: string, quoteId: string) {
+    const quote = this.issuedDocMap.get(quoteId);
+    if (!quote || quote.organizationId !== organizationId || quote.docType !== 'QUOTE') return null;
+    const rows = this.quoteRowsOf(quote);
+    return { quote, replaced: this.isReplacedQuote(quoteId), cancelled: rows.cancellation !== null, accepted: this.quoteAcceptanceMap.has(quoteId), convertedMinor: rows.conversions.reduce((sum, c) => sum + (c.live ? c.coversMinor : 0n), 0n) };
+  }
+
+  /** MUT-2545: the latest round of every chain under the quotes page's filters, each with its state (Postgres: `quotePlaceSql`). */
+  private quotePlaceRows(organizationId: string, filter: Omit<QuotePlaceFilter, 'state'>): Array<{ document: IssuedDocumentRecord; state: SentQuoteState }> {
+    const search = parseSearch(filter.q);
+    const found = (d: IssuedDocumentRecord) =>
+      !search ||
+      matchesSearch(search, { docType: d.docType, number: d.number, customerName: String(d.customer.name ?? ''), customerOrderRef: d.customerOrderRef ?? null, grossMinor: d.grossMinor, outstandingMinor: null }) ||
+      d.lines.some((l) => normaliseText(l.description).includes(search.text)) ||
+      this.quoteChain(d).some((r) => numberMatches('QUOTE', r.number, search.numberTerm));
+    return [...this.issuedDocMap.values()]
+      .filter((d) => d.organizationId === organizationId && d.docType === 'QUOTE' && !this.isReplacedQuote(d.id))
+      .filter((d) => (!filter.customerId || d.customerId === filter.customerId) && (!filter.from || d.documentDate >= filter.from) && (!filter.to || d.documentDate <= filter.to))
+      .filter((d) => (!filter.validFrom || (d.validUntil ?? '') >= filter.validFrom) && (!filter.validTo || (d.validUntil ?? '') <= filter.validTo))
+      .filter(found)
+      .map((document) => {
+        const rows = this.quoteRowsOf(document);
+        const { status } = quoteFacts({ grossMinor: document.grossMinor, validUntil: document.validUntil ?? document.documentDate }, rows.conversions, rows.cancellation, filter.today);
+        return { document, state: quotePlaceStateOf({ status, accepted: this.quoteAcceptanceMap.has(document.id), asked: [...this.quoteChangeRequestMap.values()].some((r) => r.quoteId === document.id) }) };
+      });
   }
 
   /** MUT-1975: the conversion record, written right after its document (insert-only). */
@@ -3705,6 +3774,12 @@ export class MemoryLedgerStore implements LedgerStore {
       if ('kind' in share) return share;
       quoteCovers = share.coversMinor;
     }
+    // MUT-2545 (ADR-764): the quote a new round replaces, refused as Postgres refuses under its lock.
+    if (input.replacesQuoteId) {
+      const facts = this.quoteFactsNow(organizationId, input.replacesQuoteId);
+      const refused = facts ? roundRefusal({ ...facts, customerId: facts.quote.customerId, currency: facts.quote.currency }, input) : 'QUOTE_NOT_FOUND';
+      if (refused) return { kind: 'round_refused', reason: refused };
+    }
     // MUT-2008 (ADR-657): one document per schedule date.
     if (input.fromRepeat) {
       const issued = this.repeatSchedules.issuedDocumentOf(input.fromRepeat.scheduleId, input.fromRepeat.date);
@@ -3928,6 +4003,7 @@ export class MemoryLedgerStore implements LedgerStore {
       requestKey: input.requestKey,
       dueDate: input.dueDate,
       validUntil: input.validUntil ?? null,
+      ...this.roundColumns(input),
       exitTime: input.exitTime ?? null,
       customerOrderRef: input.customerOrderRef ?? null,
       hasIqr: input.hasIqr === true,
@@ -3952,6 +4028,12 @@ export class MemoryLedgerStore implements LedgerStore {
     const clearance = clearanceOf(document);
     if (clearance) this.issuedClearances.set(id, [{ id: randomUUID(), organizationId: document.organizationId, documentId: id, ...clearance, createdAt: at }]);
     return document;
+  }
+
+  /** MUT-2545: a new round's place in its chain; null on round 1 and every other document. */
+  private roundColumns({ replacesQuoteId }: IssueDocumentInput): Pick<IssuedDocumentRecord, 'quoteReplacesId' | 'quoteRootId' | 'quoteRound'> {
+    const previous = replacesQuoteId ? this.issuedDocMap.get(replacesQuoteId) : undefined;
+    return previous ? { quoteReplacesId: previous.id, quoteRootId: previous.quoteRootId ?? previous.id, quoteRound: (previous.quoteRound ?? 1) + 1 } : { quoteReplacesId: null, quoteRootId: null, quoteRound: null };
   }
 
   /** MUT-314 (ADR-248): the same rules as the entries feed and `listReadyByExpenseIds`, counted. */
@@ -4198,19 +4280,20 @@ export class MemoryLedgerStore implements LedgerStore {
       this.quoteLinkMap.set(link.id, link);
       return { kind: 'created', link: { ...link } };
     },
-    findLive: async (organizationId, quoteId) => {
-      const link = this.liveQuoteLink(organizationId, quoteId);
+    findLive: async (organizationId, quoteIds) => {
+      const [link] = quoteIds
+        .flatMap((id) => this.liveQuoteLink(organizationId, id) ?? [])
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1));
       return link ? { ...link } : null;
     },
     findByTokenDigest: async (tokenDigest) => {
       const link = [...this.quoteLinkMap.values()].find((l) => l.tokenDigest === tokenDigest);
       return link ? { ...link } : null;
     },
-    revokeLive: async ({ organizationId, quoteId, at }) => {
-      const link = this.liveQuoteLink(organizationId, quoteId);
-      if (!link) return null;
-      link.revokedAt = at;
-      return { ...link };
+    revokeLive: async ({ organizationId, quoteIds, at }) => {
+      const live = [...new Set(quoteIds)].flatMap((id) => this.liveQuoteLink(organizationId, id) ?? []);
+      for (const link of live) link.revokedAt = at;
+      return live.length;
     },
     recordOpen: async ({ id, at }) => {
       const link = this.quoteLinkMap.get(id);
@@ -4227,10 +4310,12 @@ export class MemoryLedgerStore implements LedgerStore {
       return out;
     },
     accept: async (input) => {
+      const facts = this.quoteFactsNow(input.organizationId, input.quoteId);
+      if (!facts) throw new ForeignKeyViolation('quote_acceptances.quoteId');
       const existing = this.quoteAcceptanceMap.get(input.quoteId);
       if (existing) return { kind: 'existing', acceptance: { ...existing } };
-      const doc = this.issuedDocMap.get(input.quoteId);
-      if (!doc || doc.organizationId !== input.organizationId) throw new ForeignKeyViolation('quote_acceptances.quoteId');
+      const refused = acceptRefusal(facts);
+      if (refused) return { kind: 'refused', reason: refused };
       this.quoteAcceptanceMap.set(input.quoteId, { ...input });
       return { kind: 'created', acceptance: { ...input } };
     },
@@ -4240,7 +4325,31 @@ export class MemoryLedgerStore implements LedgerStore {
       this.quoteAcceptanceMap.delete(quoteId);
       return true;
     },
+    requestChanges: async (input) => {
+      const facts = this.quoteFactsNow(input.organizationId, input.quoteId);
+      if (!facts) throw new ForeignKeyViolation('quote_change_requests.quoteId');
+      const before = this.changeRequests(input.quoteId);
+      const same = before.find((r) => r.note === input.note);
+      if (same) return { kind: 'existing', request: { ...same } };
+      const refused = changeRequestRefusal({ ...facts, requests: before.length });
+      if (refused) return { kind: 'refused', reason: refused };
+      this.quoteChangeRequestMap.set(input.id, { ...input });
+      return { kind: 'created', request: { ...input } };
+    },
+    changeRequestsOf: async (organizationId, quoteIds) => {
+      const out = new Map<string, QuoteChangeRequestRecord[]>();
+      for (const id of quoteIds) {
+        const rows = this.changeRequests(id).filter((r) => r.organizationId === organizationId);
+        if (rows.length > 0) out.set(id, rows.map((r) => ({ ...r })));
+      }
+      return out;
+    },
   };
+
+  /** Oldest first. */
+  private changeRequests(quoteId: string): QuoteChangeRequestRecord[] {
+    return [...this.quoteChangeRequestMap.values()].filter((r) => r.quoteId === quoteId).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1));
+  }
 
   private liveQuoteLink(organizationId: string, quoteId: string): QuoteLinkRecord | undefined {
     return [...this.quoteLinkMap.values()].find((l) => l.organizationId === organizationId && l.quoteId === quoteId && l.revokedAt === null);
@@ -9112,6 +9221,7 @@ export class MemoryLedgerStore implements LedgerStore {
   readonly caseEvidence: MemoryCaseEvidence = new MemoryCaseEvidence(this.files, this.custs);
   /** MUT-2008: repeat schedules and their occurrence facts. */
   readonly repeatSchedules: MemoryRepeatSchedules = new MemoryRepeatSchedules();
+  readonly quoteDrafts: MemoryQuoteDrafts = new MemoryQuoteDrafts();
 
   readonly payroll: MemoryPayroll = new MemoryPayroll(
     this.files,
@@ -10492,6 +10602,8 @@ export class MemoryLedgerStore implements LedgerStore {
     for (const [key, link] of this.quoteLinkMap) if (deleted.has(link.organizationId)) this.quoteLinkMap.delete(key);
     for (const [key, acceptance] of this.quoteAcceptanceMap) if (deleted.has(acceptance.organizationId)) this.quoteAcceptanceMap.delete(key);
     this.businessPapers.dropOrganizations(deleted);
+    for (const [key, request] of this.quoteChangeRequestMap) if (deleted.has(request.organizationId)) this.quoteChangeRequestMap.delete(key);
+    this.quoteDrafts.dropOrganizations(deleted);
     this.repeatSchedules.dropOrganizations(deleted);
     // SET NULL, as in Postgres: a subscription is the payer's, and the payer's own are deleted with their account.
     for (const sub of this.billingSubs.values()) if (sub.organizationId !== null && deleted.has(sub.organizationId)) sub.organizationId = null;
@@ -10594,6 +10706,7 @@ export class MemoryLedgerStore implements LedgerStore {
     this.businessPapers.forgetUser(id);
     this.reviewDesk.forgetUser(id);
     this.repeatSchedules.forgetUser(id);
+    this.quoteDrafts.forgetUser(id);
     // MUT-763: customers this accountant provisioned stay, with no accountant on record (SET NULL).
     for (const origin of this.provisionOrigins.values()) if (origin.accountantUserId === id) origin.accountantUserId = null;
     this.provisionOrigins.delete(id);

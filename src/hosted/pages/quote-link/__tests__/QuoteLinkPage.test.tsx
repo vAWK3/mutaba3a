@@ -14,6 +14,10 @@ const quote = (overrides: Record<string, unknown> = {}) => ({
   language: 'en',
   business: { name: 'Nour Design Studio', logo: null },
   number: 'QT-0012',
+  round: 1,
+  replaces: null,
+  asked: null,
+  canAskChanges: true,
   date: '2026-12-10',
   validUntil: '2027-01-09',
   customer: { name: 'Horizon Ltd' },
@@ -68,7 +72,7 @@ describe('the quote link page', () => {
     await user.type(screen.getByLabelText('Your name'), 'ana Levi');
     await user.click(screen.getByTestId('quote-link-accept'));
     expect(await screen.findByTestId('quote-link-accepted')).toHaveTextContent('Accepted · Dana Levi');
-    expect(api.calls.find((c) => c.url.pathname === '/v1/quote-links/accept')?.body).toEqual({ token: TOKEN, name: 'Dana Levi' });
+    expect(api.calls.find((c) => c.url.pathname === '/v1/quote-links/accept')?.body).toEqual({ token: TOKEN, name: 'Dana Levi', seen: 'QT-0012' });
     expect(screen.queryByTestId('quote-link-accept')).toBeNull();
     expect(countPublicPage).toHaveBeenCalledWith({ event: 'quote_accept_clicked', properties: {} });
   });
@@ -117,5 +121,56 @@ describe('the quote link page', () => {
     renderPortal(`/q#${TOKEN}`);
     expect(await screen.findByText('This link no longer works.')).toBeInTheDocument();
     expect(screen.queryByText('₪4,720.00')).toBeNull();
+  });
+
+  it('offers nothing new when the business doesn’t negotiate in rounds (MUT-2545)', async () => {
+    stubApi(routes({ 'POST /v1/quote-links/view': () => ok(quote({ canAskChanges: false })) }));
+    renderPortal(`/q#${TOKEN}`);
+    expect(await screen.findByTestId('quote-link-accept')).toBeInTheDocument();
+    expect(screen.queryByTestId('quote-link-ask')).toBeNull();
+    expect(screen.queryByTestId('quote-link-replaces')).toBeNull();
+  });
+
+  it('asks for changes with a short note and shows what was asked (MUT-2545)', async () => {
+    const api = stubApi(routes({ 'POST /v1/quote-links/request-changes': () => ok(quote({ asked: { note: 'Without hosting', at: '2026-12-18T09:30:00.000Z' } })) }));
+    const { user } = renderPortal(`/q#${TOKEN}`);
+    await user.click(await screen.findByTestId('quote-link-ask'));
+    await user.click(screen.getByTestId('quote-link-changes-send'));
+    expect(await screen.findByText('Write what should change')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('What should change?'), 'Without hosting');
+    await user.click(screen.getByTestId('quote-link-changes-send'));
+    expect(await screen.findByTestId('quote-link-asked')).toHaveTextContent('Without hosting');
+    expect(api.calls.find((c) => c.url.pathname.endsWith('/request-changes'))?.body).toEqual({ token: TOKEN, note: 'Without hosting', seen: 'QT-0012' });
+    // Still open to a yes.
+    expect(screen.getByTestId('quote-link-accept')).toBeInTheDocument();
+  });
+
+  it('keeps the note and says so when it was not sent', async () => {
+    stubApi(routes({ 'POST /v1/quote-links/request-changes': () => fail(500, 'INTERNAL') }));
+    const { user } = renderPortal(`/q#${TOKEN}`);
+    await user.click(await screen.findByTestId('quote-link-ask'));
+    await user.type(screen.getByLabelText('What should change?'), 'Lower');
+    await user.click(screen.getByTestId('quote-link-changes-send'));
+    expect(await screen.findByText('Not sent. Try again.')).toBeInTheDocument();
+    expect(screen.getByLabelText('What should change?')).toHaveValue('Lower');
+  });
+
+  it('a round sent meanwhile is shown, never accepted unread (MUT-2545)', async () => {
+    let latest = false;
+    stubApi(
+      routes({
+        'POST /v1/quote-links/view': () => ok(latest ? quote({ number: 'QT-0013', round: 2, replaces: 'QT-0012' }) : quote()),
+        'POST /v1/quote-links/accept': () => {
+          latest = true;
+          return fail(409, 'CONFLICT', { reason: 'QUOTE_REPLACED' });
+        },
+      }),
+    );
+    const { user } = renderPortal(`/q#${TOKEN}`);
+    await user.type(await screen.findByLabelText('Your name'), 'Dana Levi');
+    await user.click(screen.getByTestId('quote-link-accept'));
+    expect(await screen.findByTestId('quote-link-replaces')).toHaveTextContent('QT-0012');
+    expect(screen.getByTestId('quote-link-replaced')).toHaveTextContent('A newer quote was sent.');
+    expect(screen.getByTestId('quote-link-accept')).toBeInTheDocument();
   });
 });

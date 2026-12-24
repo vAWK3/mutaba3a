@@ -544,6 +544,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   // MUT-2547 (epic MUT-2445): Unassigned (unassigned_opened, _marked, _files_assigned, _files_moved, _files_deleted), portal only. The phone's fixture must carry the same bytes.
   '2.270.0': '0d8ece3f48b7ce71ba8cab0e505b28c6211f7bd18670b914341bebe77677e0cf',
   '2.271.0': 'e37737a114fb86ee4d9f7d502952652b54843c5329430af6357cc58b6ca0f1fa',
+  // MUT-2545 (epic MUT-2445): Quotes and its rounds (quotes_viewed, quote_draft_saved, quote_round_sent; server quote_changes_asked; issued_document_action gains new_round and deliver_first), portal only. The phone's fixture must carry the same bytes.
+  '2.273.0': 'a3be3129350ddb9021da46c0419b3072efd3a071776968bcc197c20a20743ae4',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -763,6 +765,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-2543 (contract 2.269.0): the accountant's round.
       client_period_reviewed: ['portal'],
       client_book_panel_opened: ['portal'],
+      // MUT-2545: Quotes.
+      quotes_viewed: ['portal'],
+      quote_draft_saved: ['portal'],
+      quote_round_sent: ['portal'],
       // MUT-2547: Unassigned.
       unassigned_opened: ['portal'],
       unassigned_marked: ['portal'],

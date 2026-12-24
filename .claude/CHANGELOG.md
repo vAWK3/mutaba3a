@@ -1,3 +1,13 @@
+## 2026-12-24 - Portal: Quotes have their own page, with rounds until confirmed (MUT-2545, ADR-764), behind `portal_nav`, off
+- Why: a quote sat among Income's documents, and changing an offer meant a copy and a cancel, with nothing joining the two.
+- Added: `/p/:id/quotes` (Drafts, With the customer, Changes asked, Confirmed, Closed; search, customer, date, valid until; counts from the server); Save draft in the issue drawer; Send a new round, Deliver first and the rounds on a quote's page.
+- The customer's link opens the latest round and takes "Ask for changes" with a note, when the business has the new portal or the quote already has a second round. An older round can't be accepted.
+- API 1.596.0-mut2545, additive: `GET /v1/quotes`, `GET /v1/issued-documents/{id}/rounds`, `/v1/quote-drafts`, `POST /v1/quote-links/request-changes`; `replacesQuoteId` and `quoteDraftId` on issue; `quoteRound` on a quote; `seen` on accept.
+- Migration `20261224190000_mut2545_quote_rounds`, additive. Existing quotes are round 1; no row is changed.
+- Changed: an accepted quote waits in Waiting for you after its valid-until date too, until it is invoiced or closed.
+- Analytics contract 2.273.0: `quotes_viewed`, `quote_draft_saved`, `quote_round_sent`, server `quote_changes_asked`; `issued_document_action` gains `new_round`, `deliver_first`; issue refusals gain `quote_replaced`, `quote_accepted`, `quote_invoiced`. The phone's fixture needs the same bytes.
+- QA `portal.quotes-place.*` written, not run.
+
 ## 2026-12-24 - Portal: Income and Expenses are one list each, and links open the right one (MUT-2539, ADR-763), behind `portal_nav`, off
 - Why: links from Home, a budget line, a project and Books check opened a list that ignored their filter; written-off amounts, delivery notes and another program's invoices sat elsewhere.
 - Income: All, To collect, Collected, To issue, Written off (with Undo); search, customer, dates, type, project, late, not sent and from another program, in the address; totals per currency from the server; credit notes under their invoice; Make the invoice on a delivery note; pick, send and download.

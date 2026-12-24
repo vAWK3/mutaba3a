@@ -294,6 +294,7 @@ import { loggedServerEvents, type ServerEvents } from './analytics/server-events
 import type { PasskeyServiceClient } from './identity/passkey-client.js';
 import { REMINDER_DRAFT_POLICY } from './reminders/customer-reminder.js';
 import { quoteLinkRoutes } from './routes/quote-links.js';
+import { quotesRoutes } from './routes/quotes.js';
 import { businessPaperRoutes } from './routes/business-papers.js';
 import { businessPaperLinkRoutes } from './routes/business-paper-links.js';
 import { loggedBusinessPaperEvents, PAPER_LINK_VIEWS_PER_MINUTE } from './business-papers/papers.js';
@@ -1091,7 +1092,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.594.0-mut2539';
+export const API_VERSION = '1.596.0-mut2545';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1780,6 +1781,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       statementLookV2: deps.documentLookV2 === true,
     }),
   );
+  // MUT-2545 (ADR-764): the quotes page, a quote's rounds and the quotes not sent yet; hosted only, 404 while QUOTES is off.
+  app.route('/', quotesRoutes(store));
   // MUT-2010 (QUOTE_ACCEPT): a quote's public link and its acceptance. Hosted only (no quotes signed out), so outside
   // PORTAL_ROUTES; the public page reads on the base store, like the statement links' visitor routes.
   app.route(

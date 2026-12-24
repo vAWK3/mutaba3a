@@ -1428,6 +1428,39 @@
       "nothing": "אין כאן כלום.",
       "openFailed": "הפתיחה נכשלה. נסו שוב."
     },
+    "quotesPage": {
+      "new": "הצעת מחיר חדשה",
+      "search": "חיפוש הצעות מחיר",
+      "draft": "טיוטה",
+      "expired": "פג תוקף",
+      "round": "סבב {round}",
+      "rounds": "סבבים",
+      "now": "עכשיו",
+      "empty": "אין הצעות מחיר עדיין.",
+      "newRound": "שליחת סבב חדש",
+      "markConfirmed": "סימון כמאושר",
+      "close": "סגירה ללא עסקה",
+      "firstInvoice": "הפקת החשבונית הראשונה",
+      "deliverFirst": "קודם משלוח",
+      "added": "נוסף: {items}",
+      "removed": "הוסר: {items}",
+      "replaced": "הוחלפה בסבב חדש יותר.",
+      "openLatest": "פתיחה",
+      "saveDraft": "שמירה כטיוטה",
+      "draftSaved": "הטיוטה נשמרה",
+      "draftChanged": "הטיוטה השתנתה במקום אחר. יש לפתוח אותה שוב.",
+      "state": {
+        "draft": "טיוטות",
+        "with_customer": "אצל הלקוח",
+        "changes_asked": "נדרשים שינויים",
+        "confirmed": "אושר",
+        "closed": "נסגר"
+      },
+      "confirmedBy": {
+        "CUSTOMER": "אושר בקישור על ידי {name}",
+        "OWNER": "אושר על ידי {name}"
+      }
+    },
     "chequesPage": {
       "title": "שיקים",
       "add": "הוספת שיק",
@@ -6506,6 +6539,9 @@
         "QUOTE_FULLY_CONVERTED": "הופקה במלואה.",
         "REPEAT_ALREADY_ISSUED": "כבר הופק מסמך לתאריך הזה.",
         "QUOTE_CANCELLED": "הצעת המחיר בוטלה.",
+        "QUOTE_REPLACED": "נשלח סבב חדש יותר של הצעת המחיר.",
+        "QUOTE_ACCEPTED": "הלקוח כבר אישר את הצעת המחיר.",
+        "QUOTE_INVOICED": "כבר הופקה חשבונית על חלק מהצעת המחיר.",
         "QUOTE_TARGET_NOT_ALLOWED": "אי אפשר להפיק סוג זה מהצעת מחיר.",
         "QUOTE_MISMATCH": "הצעת המחיר השתנתה. פתחו אותה מחדש.",
         "QUOTE_CHANGED": "הצעת המחיר השתנתה, והשורות עודכנו.",

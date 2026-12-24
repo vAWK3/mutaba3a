@@ -46298,6 +46298,531 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quotes: one row per negotiation
+         * @description MUT-2545 (ADR-764). Each row is a quote's latest round, newest first; the rounds it replaced are not rows. `counts` covers the whole list under the other filters. Drafts come with the first page, last saved first, only to who may issue. An offer is never income: nothing here is added to any total. 404 while QUOTES is off. Since 1.596.0-mut2545.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The counts ignore it. */
+                    state?: "draft" | "with_customer" | "changes_asked" | "confirmed" | "closed";
+                    customerId?: string;
+                    /** @description The latest round is dated on or after; a draft, last saved on or after. */
+                    from?: string;
+                    /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                    to?: string;
+                    /** @description Valid until this day or later. */
+                    validFrom?: string;
+                    /** @description Valid until this day or earlier. */
+                    validTo?: string;
+                    /** @description The customer, a line, the order number, an amount, or the number of any of its rounds. */
+                    q?: string;
+                    limit?: number;
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuotePlace"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/issued-documents/{documentId}/rounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A quote's rounds, newest first
+         * @description MUT-2545 (ADR-764). The whole negotiation, whichever of its rounds is asked for: each as it was sent, how its total differs from the one before, the lines it added and dropped, what the customer asked to change on it and who said yes. 422 NOT_A_QUOTE. 404 while QUOTES is off. Since 1.596.0-mut2545.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The rounds */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuoteRounds"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/quote-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save a quote without sending it
+         * @description MUT-2545. Keeps what the form held, finished or not. It has no number, nobody but who may issue sees it, and it goes once it is sent (`quoteDraftId` on POST /v1/issued-documents). 409 CONFLICT (details.reason TOO_MANY_DRAFTS) at 100. Since 1.596.0-mut2545.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["QuoteDraftBody"];
+                };
+            };
+            responses: {
+                /** @description Saved */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuoteDraft"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/quote-drafts/{draftId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A quote not sent yet
+         * @description MUT-2545. Who may issue. Since 1.596.0-mut2545.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    draftId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The draft */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuoteDraft"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Save a draft again
+         * @description MUT-2545. Replaces what it held. `version` is the one it was read at: 409 CONFLICT (details.reason DRAFT_CHANGED) when it was saved elsewhere since. Since 1.596.0-mut2545.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    draftId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateQuoteDraftRequest"];
+                };
+            };
+            responses: {
+                /** @description Saved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuoteDraft"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Delete a draft
+         * @description MUT-2545. Since 1.596.0-mut2545.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    draftId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {boolean} */
+                            deleted: true;
+                        };
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/issued-documents/{documentId}/accept-link": {
         parameters: {
             query?: never;
@@ -46367,7 +46892,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description QUOTE_LINK_CLOSED */
+                /** @description QUOTE_LINK_CLOSED or QUOTE_REPLACED */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -46548,7 +47073,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description QUOTE_CANCELLED */
+                /** @description QUOTE_CANCELLED or QUOTE_REPLACED */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -46797,7 +47322,95 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description QUOTE_EXPIRED or QUOTE_CLOSED */
+                /** @description QUOTE_EXPIRED, QUOTE_CLOSED or QUOTE_REPLACED */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation failed */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Too many requests (Retry-After) */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/quote-links/request-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for changes to the quote
+         * @description MUT-2545 (ADR-764). Public. A short note (2 to 500 characters) on the round the page shows, kept with the time and nothing about who wrote it; no mail or push goes out. Only while the quote is open, limited like accepting; the same note again answers the first. 409 CONFLICT (details.reason): QUOTE_REPLACED, QUOTE_EXPIRED, QUOTE_ACCEPTED, QUOTE_CLOSED (partly invoiced), CHANGES_OFF (canAskChanges is false), TOO_MANY_REQUESTS (5 on this round already). Since 1.596.0-mut2545.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["QuoteLinkChangesRequest"];
+                };
+            };
+            responses: {
+                /** @description Kept */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicQuote"];
+                    };
+                };
+                /** @description CROSS_SITE_REQUEST */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description NOT_FOUND (details.reason QUOTE_LINK_UNAVAILABLE): unknown or turned-off link, a cancelled or fully converted quote, more than 30 days past its valid-until date, a closed or closing account, or QUOTE_ACCEPT off. One answer for every cause. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description QUOTE_REPLACED, QUOTE_EXPIRED, QUOTE_ACCEPTED, QUOTE_CLOSED, CHANGES_OFF or TOO_MANY_REQUESTS */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -93543,6 +94156,20 @@ export interface components {
         /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
         IssuedDocument: components["schemas"]["IssuedDocumentBase"] & {
             openInquiry?: components["schemas"]["OpenInquiry"];
+            /** @description MUT-2545 (ADR-764): a quote's place in its negotiation; absent on every other type. `quote.status` is unchanged by a newer round. Since 1.596.0-mut2545. */
+            quoteRound?: {
+                /** @description 1 for a first offer */
+                round: number;
+                /** @description How many rounds there are */
+                rounds: number;
+                /** Format: uuid */
+                latestId: string;
+                /**
+                 * Format: uuid
+                 * @description The next round: this one can no longer be accepted, invoiced or cancelled
+                 */
+                replacedById: string | null;
+            };
             /** @description MUT-2010 (ADR-655): a quote's acceptance, a fact beside `quote.status` (an accepted quote can be partly converted too); null when none. Absent on other types and while QUOTE_ACCEPT is off. Since 1.477.0-mut2005. */
             acceptance?: {
                 /** @description The name typed on the link, or given with Mark as accepted. Never called a signature. */
@@ -97670,6 +98297,16 @@ export interface components {
              * @description MUT-2539 (ADR-763): the delivery note this invoice bills. A tax invoice, payment request or invoice-receipt for the note's customer, not with fromEntry, fromQuote, fromRepeat or appliesToDocumentId (422 FIELD_NOT_ALLOWED_FOR_TYPE). The document is otherwise an ordinary one; it keeps the note's id as `originalId`, and the note leaves To issue. 404 for a note unknown or of another customer; 409 DELIVERY_NOTE_CANCELLED; 409 DELIVERY_NOTE_INVOICED while a live invoice bills it. Since 1.594.0-mut2539.
              */
             fromDeliveryNote?: string;
+            /**
+             * Format: uuid
+             * @description MUT-2545 (ADR-764): a quote only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): send it as the next round of this quote. The customer and the currency stay the same (422 ROUND_MISMATCH, `details.field`). The earlier quote never changes; it can no longer be accepted, invoiced or cancelled. 409 CONFLICT (details.reason) when it can take no round: QUOTE_REPLACED (a newer round exists), QUOTE_ACCEPTED, QUOTE_INVOICED, QUOTE_CANCELLED. 404 unknown. Since 1.596.0-mut2545.
+             */
+            replacesQuoteId?: string;
+            /**
+             * Format: uuid
+             * @description MUT-2545: a quote only: the draft it was written from, deleted once the quote is issued. Since 1.596.0-mut2545.
+             */
+            quoteDraftId?: string;
             /** @description MUT-2143 (ADR-639): a delivery note only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): when the goods left, HH:mm 24-hour (Addendum 12: printed for the carrier). Optional. Since 1.468.0-mut2143. */
             exitTime?: string;
             /** @description MUT-1975 (ADR-627): a quote only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): until when it stands. Default: the quote's date + 30 days. Before the date or more than 365 days after it: 422 VALID_UNTIL_INVALID. Since 1.450.0-mut1975. */
@@ -100858,17 +101495,104 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
-        /** @description MUT-2010: a quote's live public link. Since 1.477.0-mut2005. */
-        QuoteLink: {
+        /** @description MUT-2545: the quotes page. Since 1.596.0-mut2545. */
+        QuotePlace: {
+            items: components["schemas"]["QuotePlaceItem"][];
+            /** @description With the first page only, and only to who may issue; empty for any state but draft. */
+            drafts: components["schemas"]["QuoteDraftItem"][];
+            nextCursor: string | null;
+            /** @description Numbers of quotes, never money, over the whole list under the filters but `state`. */
+            counts: {
+                all: number;
+                draft: number;
+                with_customer: number;
+                changes_asked: number;
+                confirmed: number;
+                closed: number;
+            };
+        };
+        QuotePlaceItem: {
+            /**
+             * Format: uuid
+             * @description The latest round (GET /v1/issued-documents/{id}).
+             */
+            id: string;
+            displayNumber: string;
+            /**
+             * @description Read from the latest round. closed: cancelled, invoiced in full, or past its date with no yes. confirmed: accepted, or part of it is invoiced. changes_asked: the customer asked on the link. with_customer: the rest.
+             * @enum {string}
+             */
+            state: "with_customer" | "changes_asked" | "confirmed" | "closed";
+            /** @description Past its valid-until date, whatever the state. */
+            expired: boolean;
+            /** Format: uuid */
+            customerId: string | null;
+            customerName: string | null;
+            title: string;
+            currency: string;
+            amount: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            date: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            validUntil: string;
+            round: number;
+        };
+        QuoteDraftItem: {
             /** Format: uuid */
             id: string;
-            /** @description The page `/q#<token>`; the token is in the fragment and never reaches a server log. */
-            url: string;
+            /** Format: uuid */
+            customerId: string | null;
+            customerName: string | null;
+            /** @description The first line's words; empty while there are none. */
+            title: string;
+            currency: string;
+            /** @description The total as it would be sent now; null while the lines are unfinished. */
+            amount: string | null;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            validUntil: string | null;
+            /** Format: uuid */
+            replacesQuoteId: string | null;
+            /** @description The round it would be sent as. */
+            round: number;
+            version: number;
             /** Format: date-time */
-            createdAt: string;
-            openCount: number;
+            updatedAt: string;
+        };
+        /** @description MUT-2545: a quote's negotiation. Since 1.596.0-mut2545. */
+        QuoteRounds: {
+            /**
+             * @description Read from the latest round. closed: cancelled, invoiced in full, or past its date with no yes. confirmed: accepted, or part of it is invoiced. changes_asked: the customer asked on the link. with_customer: the rest.
+             * @enum {string}
+             */
+            state: "with_customer" | "changes_asked" | "confirmed" | "closed";
+            /** Format: uuid */
+            latestId: string;
+            /** @description Newest first. */
+            items: components["schemas"]["QuoteRound"][];
+        };
+        QuoteRound: {
+            /** Format: uuid */
+            id: string;
+            displayNumber: string;
+            round: number;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            date: string;
             /** Format: date-time */
-            lastOpenedAt: string | null;
+            sentAt: string;
+            currency: string;
+            amount: string;
+            /** @description Its total less the total of the round before, signed; null on round 1. */
+            difference: string | null;
+            /** @description Lines the round before did not have, by their words. */
+            added: string[];
+            removed: string[];
+            /** @description What the customer asked to change on this round, oldest first. Empty while QUOTE_ACCEPT is off. */
+            requests: {
+                note: string;
+                /** Format: date-time */
+                at: string;
+            }[];
+            acceptance: components["schemas"]["QuoteAcceptance"];
         };
         /** @description MUT-2010 (ADR-655): a quote's acceptance, a recorded fact beside its derived status (never a status of its own). Since 1.477.0-mut2005. */
         QuoteAcceptance: {
@@ -100886,6 +101610,54 @@ export interface components {
              * @enum {string}
              */
             source: "CUSTOMER" | "OWNER";
+        } | null;
+        /** @description MUT-2545: a quote not sent yet. Since 1.596.0-mut2545. */
+        QuoteDraft: components["schemas"]["QuoteDraftItem"] & {
+            body: components["schemas"]["QuoteDraftBody"];
+        };
+        /** @description MUT-2545: what a quote's form held when it was saved, finished or not. Since 1.596.0-mut2545. */
+        QuoteDraftBody: {
+            /** Format: uuid */
+            customerId: string | null;
+            /**
+             * Format: uuid
+             * @description The quote a new round would replace; null for a first offer.
+             */
+            replacesQuoteId: string | null;
+            currency: components["schemas"]["Currency"];
+            language: components["schemas"]["DocumentLanguage"];
+            pricesIncludeVat: boolean;
+            lines: {
+                description: string;
+                /** @enum {string} */
+                kind: "GOODS" | "SERVICE";
+                quantity: string;
+                unitPrice: string;
+                discount?: string;
+                pricesIncludeVat?: boolean;
+                vatExempt?: boolean;
+            }[];
+            discount?: string;
+            notes?: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            validUntil?: string;
+            customerOrderRef?: string;
+        };
+        UpdateQuoteDraftRequest: {
+            version: number;
+            body: components["schemas"]["QuoteDraftBody"];
+        };
+        /** @description MUT-2010: a quote's live public link. Since 1.477.0-mut2005. */
+        QuoteLink: {
+            /** Format: uuid */
+            id: string;
+            /** @description The page `/q#<token>`; the token is in the fragment and never reaches a server log. */
+            url: string;
+            /** Format: date-time */
+            createdAt: string;
+            openCount: number;
+            /** Format: date-time */
+            lastOpenedAt: string | null;
         };
         QuoteMarkAcceptedRequest: {
             /** @description 2 to 80 characters after trimming: who said yes. */
@@ -100909,6 +101681,18 @@ export interface components {
             };
             /** @description As printed: QT-0012. */
             number: string;
+            /** @description MUT-2545: which round of the negotiation this is; 1 for a first offer. The link always shows the latest. */
+            round: number;
+            /** @description MUT-2545: the number of the round before it; null on round 1. */
+            replaces: string | null;
+            /** @description MUT-2545: the last changes asked for on this round, from this link; null when none. */
+            asked: {
+                note: string;
+                /** Format: date-time */
+                at: string;
+            } | null;
+            /** @description MUT-2545: open, and the business negotiates in rounds: it has the Quotes page (`portal_nav`), or this quote already has more than one round. Otherwise asking is refused (409 CHANGES_OFF). */
+            canAskChanges: boolean;
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
             date: string;
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
@@ -100954,8 +101738,17 @@ export interface components {
         };
         QuoteLinkAcceptRequest: {
             token: string;
+            /** @description MUT-2545: the `number` the page showed. When a newer round was sent since, or it is missing on a quote with more than one round: 409 CONFLICT (details.reason QUOTE_REPLACED); view the link again. */
+            seen?: string;
             /** @description 2 to 80 characters after trimming. */
             name: string;
+        };
+        QuoteLinkChangesRequest: {
+            token: string;
+            /** @description 2 to 500 characters after trimming. */
+            note: string;
+            /** @description MUT-2545: the `number` the page showed. When a newer round was sent since, or it is missing on a quote with more than one round: 409 CONFLICT (details.reason QUOTE_REPLACED); view the link again. */
+            seen?: string;
         };
         BusinessPapers: {
             items: components["schemas"]["BusinessPaperRow"][];

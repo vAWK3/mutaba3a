@@ -113,8 +113,7 @@ export const receiptSource: ReviewSource = {
   },
   async count(scope) {
     // MUT-2547: a file a person doesn't know is in Unassigned, not here.
-    const [filing, unknown] = await Promise.all([scope.store.expenseReceipts.countByFilingStatus(scope.organization.id), scope.store.expenseReceipts.countUnknown(scope.organization.id)]);
-    const toReview = Math.max(0, filing.toReview - unknown);
+    const { toReview } = await scope.store.expenseReceipts.countByFilingStatus(scope.organization.id, { unknown: false });
     return toReview === 0 ? NO_COUNTS : { total: toReview, unknownDirection: 0, byDirection: { IN: 0, OUT: toReview } };
   },
 };

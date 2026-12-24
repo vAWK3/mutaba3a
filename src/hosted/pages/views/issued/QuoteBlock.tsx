@@ -11,6 +11,7 @@ import { useCancelPaymentRequest } from '../../../data/issuedQueries';
 import { conversionDelta, shareText } from '../../../data/quotes';
 import { formatDecimal } from '../../../format/DecimalAmount';
 import { formatInstant } from '../../../format/dates';
+import { usePortalNav } from '../../../session/features';
 
 type Quote = NonNullable<IssuedDocument['quote']>;
 type Conversion = Quote['conversions'][number];
@@ -70,6 +71,7 @@ export function QuoteCancelPanel({ profileId, doc, title, onClose }: { profileId
   const cancel = useCancelPaymentRequest(profileId);
   const attempt = useAttemptKey();
   const [reason, setReason] = useState('');
+  const place = usePortalNav();
   return (
     <section className="hp-issued-cancel" aria-labelledby="hp-quote-cancel-title" data-testid="quote-cancel-panel">
       <h2 id="hp-quote-cancel-title">{t('hosted.issue.quote.cancelTitle', { number: title })}</h2>
@@ -94,7 +96,7 @@ export function QuoteCancelPanel({ profileId, doc, title, onClose }: { profileId
             )
           }
         >
-          {t('hosted.issue.quote.cancelAction')}
+          {t(place ? 'hosted.quotesPage.close' : 'hosted.issue.quote.cancelAction')}
         </Button>
         <Button variant="secondary" onClick={onClose} autoFocus>
           {t('common.close')}

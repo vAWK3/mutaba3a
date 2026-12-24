@@ -6,6 +6,7 @@ import { deriveStates } from '../issuing/derive-states.js';
 import { documentFlowsOf } from '../issuing/document-flow-load.js';
 import { documentNumberLabel } from '../issuing/labels.js';
 import { serializeAcceptance } from '../issuing/quote-accept.js';
+import { positionOf } from '../issuing/quote-rounds.js';
 import type { IssuedDocumentRecord, LedgerStore, Organization } from '../repositories/ports.js';
 import { serializeDocumentFlow, serializeIssuedDocumentWithState } from '../serializers.js';
 
@@ -22,12 +23,19 @@ export async function documentsWithState(store: LedgerStore, c: Context<AppEnv>,
   // MUT-2010 (ADR-655): each quote's acceptance, for the whole page at once, only while QUOTE_ACCEPT is on.
   const quoteIds = (await featureOn(c, store, 'quote_accept')) ? docs.filter((d) => d.docType === 'QUOTE').map((d) => d.id) : [];
   const acceptances = quoteIds.length > 0 ? await store.quoteLinks.acceptancesOf(organization.id, quoteIds) : null;
+  // MUT-2545 (ADR-764): each quote's place in its negotiation, for the whole page at once.
+  const chains = await store.issuing.quoteRoundsOf(organization.id, docs.filter((d) => d.docType === 'QUOTE').map((d) => d.id));
   return derived.map(({ document, request, quote, fromQuote, cancellation, state, delivery, sendCount }) => {
     const base = serializeIssuedDocumentWithState(document, request, state, hideRecipients ? { ...delivery, to: null } : delivery, sendCount, quote, fromQuote, cancellation);
     const accepted = acceptances?.get(document.id);
-    const read = acceptances && document.docType === 'QUOTE' ? { ...base, acceptance: accepted ? serializeAcceptance(accepted) : null } : base;
+    const chain = chains.get(document.id);
+    const quoteRound = chain ? positionOf(document.id, chain) : null;
+    const read = { ...base, ...(acceptances && document.docType === 'QUOTE' ? { acceptance: accepted ? serializeAcceptance(accepted) : null } : {}), ...(quoteRound ? { quoteRound } : {}) };
     const own = flows?.get(document.id);
-    return own ? { ...read, ...serializeDocumentFlow(own) } : read;
+    if (!own) return read;
+    const flowOf = serializeDocumentFlow(own);
+    // MUT-2545: nothing more is made from a round a newer one replaced.
+    return { ...read, ...flowOf, ...(quoteRound?.replacedById ? { nextSteps: { main: null, others: [] } } : {}) };
   });
 }
 

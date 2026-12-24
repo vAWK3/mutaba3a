@@ -183,7 +183,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.594.0-mut2539
+  version: 1.596.0-mut2545
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -13755,6 +13755,29 @@ components:
           properties:
             openInquiry:
               $ref: "#/components/schemas/OpenInquiry"
+            quoteRound:
+              type: object
+              properties:
+                round:
+                  type: integer
+                  description: 1 for a first offer
+                rounds:
+                  type: integer
+                  description: How many rounds there are
+                latestId:
+                  type: string
+                  format: uuid
+                replacedById:
+                  type: string
+                  nullable: true
+                  format: uuid
+                  description: "The next round: this one can no longer be accepted, invoiced or cancelled"
+              required:
+                - round
+                - rounds
+                - latestId
+                - replacedById
+              description: "MUT-2545 (ADR-764): a quote's place in its negotiation; absent on every other type. `quote.status` is unchanged by a newer round. Since 1.596.0-mut2545."
             acceptance:
               type: object
               nullable: true
@@ -23841,6 +23864,14 @@ components:
           type: string
           format: uuid
           description: "MUT-2539 (ADR-763): the delivery note this invoice bills. A tax invoice, payment request or invoice-receipt for the note's customer, not with fromEntry, fromQuote, fromRepeat or appliesToDocumentId (422 FIELD_NOT_ALLOWED_FOR_TYPE). The document is otherwise an ordinary one; it keeps the note's id as `originalId`, and the note leaves To issue. 404 for a note unknown or of another customer; 409 DELIVERY_NOTE_CANCELLED; 409 DELIVERY_NOTE_INVOICED while a live invoice bills it. Since 1.594.0-mut2539."
+        replacesQuoteId:
+          type: string
+          format: uuid
+          description: "MUT-2545 (ADR-764): a quote only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): send it as the next round of this quote. The customer and the currency stay the same (422 ROUND_MISMATCH, `details.field`). The earlier quote never changes; it can no longer be accepted, invoiced or cancelled. 409 CONFLICT (details.reason) when it can take no round: QUOTE_REPLACED (a newer round exists), QUOTE_ACCEPTED, QUOTE_INVOICED, QUOTE_CANCELLED. 404 unknown. Since 1.596.0-mut2545."
+        quoteDraftId:
+          type: string
+          format: uuid
+          description: "MUT-2545: a quote only: the draft it was written from, deleted once the quote is issued. Since 1.596.0-mut2545."
         exitTime:
           type: string
           pattern: ^([01]\d|2[0-3]):[0-5]\d$
@@ -31733,6 +31764,366 @@ components:
       required:
         - url
         - expiresAt
+    QuotePlace:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuotePlaceItem"
+        drafts:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuoteDraftItem"
+          description: With the first page only, and only to who may issue; empty for any state but draft.
+        nextCursor:
+          type: string
+          nullable: true
+        counts:
+          type: object
+          properties:
+            all:
+              type: integer
+            draft:
+              type: integer
+            with_customer:
+              type: integer
+            changes_asked:
+              type: integer
+            confirmed:
+              type: integer
+            closed:
+              type: integer
+          required:
+            - all
+            - draft
+            - with_customer
+            - changes_asked
+            - confirmed
+            - closed
+          description: Numbers of quotes, never money, over the whole list under the filters but `state`.
+      required:
+        - items
+        - drafts
+        - nextCursor
+        - counts
+      description: "MUT-2545: the quotes page. Since 1.596.0-mut2545."
+    QuotePlaceItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The latest round (GET /v1/issued-documents/{id}).
+        displayNumber:
+          type: string
+        state:
+          type: string
+          enum:
+            - with_customer
+            - changes_asked
+            - confirmed
+            - closed
+          description: "Read from the latest round. closed: cancelled, invoiced in full, or past its date with no yes. confirmed: accepted, or part of it is invoiced. changes_asked: the customer asked on the link. with_customer: the rest."
+        expired:
+          type: boolean
+          description: Past its valid-until date, whatever the state.
+        customerId:
+          type: string
+          nullable: true
+          format: uuid
+        customerName:
+          type: string
+          nullable: true
+        title:
+          type: string
+        currency:
+          type: string
+        amount:
+          type: string
+        date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        validUntil:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        round:
+          type: integer
+      required:
+        - id
+        - displayNumber
+        - state
+        - expired
+        - customerId
+        - customerName
+        - title
+        - currency
+        - amount
+        - date
+        - validUntil
+        - round
+    QuoteDraftItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        customerId:
+          type: string
+          nullable: true
+          format: uuid
+        customerName:
+          type: string
+          nullable: true
+        title:
+          type: string
+          description: The first line's words; empty while there are none.
+        currency:
+          type: string
+        amount:
+          type: string
+          nullable: true
+          description: The total as it would be sent now; null while the lines are unfinished.
+        validUntil:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        replacesQuoteId:
+          type: string
+          nullable: true
+          format: uuid
+        round:
+          type: integer
+          description: The round it would be sent as.
+        version:
+          type: integer
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - customerId
+        - customerName
+        - title
+        - currency
+        - amount
+        - validUntil
+        - replacesQuoteId
+        - round
+        - version
+        - updatedAt
+    QuoteRounds:
+      type: object
+      properties:
+        state:
+          type: string
+          enum:
+            - with_customer
+            - changes_asked
+            - confirmed
+            - closed
+          description: "Read from the latest round. closed: cancelled, invoiced in full, or past its date with no yes. confirmed: accepted, or part of it is invoiced. changes_asked: the customer asked on the link. with_customer: the rest."
+        latestId:
+          type: string
+          format: uuid
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuoteRound"
+          description: Newest first.
+      required:
+        - state
+        - latestId
+        - items
+      description: "MUT-2545: a quote's negotiation. Since 1.596.0-mut2545."
+    QuoteRound:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayNumber:
+          type: string
+        round:
+          type: integer
+        date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        sentAt:
+          type: string
+          format: date-time
+        currency:
+          type: string
+        amount:
+          type: string
+        difference:
+          type: string
+          nullable: true
+          description: Its total less the total of the round before, signed; null on round 1.
+        added:
+          type: array
+          items:
+            type: string
+          description: Lines the round before did not have, by their words.
+        removed:
+          type: array
+          items:
+            type: string
+        requests:
+          type: array
+          items:
+            type: object
+            properties:
+              note:
+                type: string
+              at:
+                type: string
+                format: date-time
+            required:
+              - note
+              - at
+          description: What the customer asked to change on this round, oldest first. Empty while QUOTE_ACCEPT is off.
+        acceptance:
+          $ref: "#/components/schemas/QuoteAcceptance"
+      required:
+        - id
+        - displayNumber
+        - round
+        - date
+        - sentAt
+        - currency
+        - amount
+        - difference
+        - added
+        - removed
+        - requests
+        - acceptance
+    QuoteAcceptance:
+      type: object
+      nullable: true
+      properties:
+        name:
+          type: string
+          description: The name typed on the link, or given with Mark as accepted. Never called a signature.
+        at:
+          type: string
+          format: date-time
+          description: When it was recorded (server time).
+        on:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "The day it was accepted: the profile's day of `at`, or the day the owner gave."
+        source:
+          type: string
+          enum:
+            - CUSTOMER
+            - OWNER
+          description: "CUSTOMER: typed on the link. OWNER: marked by the business."
+      required:
+        - name
+        - at
+        - on
+        - source
+      description: "MUT-2010 (ADR-655): a quote's acceptance, a recorded fact beside its derived status (never a status of its own). Since 1.477.0-mut2005."
+    QuoteDraft:
+      allOf:
+        - $ref: "#/components/schemas/QuoteDraftItem"
+        - type: object
+          properties:
+            body:
+              $ref: "#/components/schemas/QuoteDraftBody"
+          required:
+            - body
+      description: "MUT-2545: a quote not sent yet. Since 1.596.0-mut2545."
+    QuoteDraftBody:
+      type: object
+      properties:
+        customerId:
+          type: string
+          nullable: true
+          format: uuid
+        replacesQuoteId:
+          type: string
+          nullable: true
+          format: uuid
+          description: The quote a new round would replace; null for a first offer.
+        currency:
+          $ref: "#/components/schemas/Currency"
+        language:
+          $ref: "#/components/schemas/DocumentLanguage"
+        pricesIncludeVat:
+          type: boolean
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              description:
+                type: string
+                maxLength: 300
+              kind:
+                type: string
+                enum:
+                  - GOODS
+                  - SERVICE
+              quantity:
+                type: string
+                maxLength: 20
+              unitPrice:
+                type: string
+                maxLength: 20
+              discount:
+                type: string
+                maxLength: 20
+              pricesIncludeVat:
+                type: boolean
+              vatExempt:
+                type: boolean
+            required:
+              - description
+              - kind
+              - quantity
+              - unitPrice
+            additionalProperties: false
+          maxItems: 200
+        discount:
+          type: string
+          maxLength: 20
+        notes:
+          type: string
+          maxLength: 2000
+        validUntil:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        customerOrderRef:
+          type: string
+          maxLength: 40
+      required:
+        - customerId
+        - replacesQuoteId
+        - currency
+        - language
+        - pricesIncludeVat
+        - lines
+      additionalProperties: false
+      description: "MUT-2545: what a quote's form held when it was saved, finished or not. Since 1.596.0-mut2545."
+    UpdateQuoteDraftRequest:
+      type: object
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        body:
+          $ref: "#/components/schemas/QuoteDraftBody"
+      required:
+        - version
+        - body
+      additionalProperties: false
     QuoteLink:
       type: object
       properties:
@@ -31758,32 +32149,6 @@ components:
         - openCount
         - lastOpenedAt
       description: "MUT-2010: a quote's live public link. Since 1.477.0-mut2005."
-    QuoteAcceptance:
-      type: object
-      properties:
-        name:
-          type: string
-          description: The name typed on the link, or given with Mark as accepted. Never called a signature.
-        at:
-          type: string
-          format: date-time
-          description: When it was recorded (server time).
-        on:
-          type: string
-          pattern: ^\d{4}-\d{2}-\d{2}$
-          description: "The day it was accepted: the profile's day of `at`, or the day the owner gave."
-        source:
-          type: string
-          enum:
-            - CUSTOMER
-            - OWNER
-          description: "CUSTOMER: typed on the link. OWNER: marked by the business."
-      required:
-        - name
-        - at
-        - on
-        - source
-      description: "MUT-2010 (ADR-655): a quote's acceptance, a recorded fact beside its derived status (never a status of its own). Since 1.477.0-mut2005."
     QuoteMarkAcceptedRequest:
       type: object
       properties:
@@ -31831,6 +32196,29 @@ components:
         number:
           type: string
           description: "As printed: QT-0012."
+        round:
+          type: integer
+          description: "MUT-2545: which round of the negotiation this is; 1 for a first offer. The link always shows the latest."
+        replaces:
+          type: string
+          nullable: true
+          description: "MUT-2545: the number of the round before it; null on round 1."
+        asked:
+          type: object
+          nullable: true
+          properties:
+            note:
+              type: string
+            at:
+              type: string
+              format: date-time
+          required:
+            - note
+            - at
+          description: "MUT-2545: the last changes asked for on this round, from this link; null when none."
+        canAskChanges:
+          type: boolean
+          description: "MUT-2545: open, and the business negotiates in rounds: it has the Quotes page (`portal_nav`), or this quote already has more than one round. Otherwise asking is refused (409 CHANGES_OFF)."
         date:
           type: string
           pattern: ^\d{4}-\d{2}-\d{2}$
@@ -31919,6 +32307,10 @@ components:
         - language
         - business
         - number
+        - round
+        - replaces
+        - asked
+        - canAskChanges
         - date
         - validUntil
         - customer
@@ -31944,6 +32336,10 @@ components:
           type: string
           minLength: 1
           maxLength: 64
+        seen:
+          type: string
+          maxLength: 20
+          description: "MUT-2545: the `number` the page showed. When a newer round was sent since, or it is missing on a quote with more than one round: 409 CONFLICT (details.reason QUOTE_REPLACED); view the link again."
         name:
           type: string
           maxLength: 200
@@ -31951,6 +32347,24 @@ components:
       required:
         - token
         - name
+    QuoteLinkChangesRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 64
+        note:
+          type: string
+          maxLength: 4000
+          description: 2 to 500 characters after trimming.
+        seen:
+          type: string
+          maxLength: 20
+          description: "MUT-2545: the `number` the page showed. When a newer round was sent since, or it is missing on a quote with more than one round: 409 CONFLICT (details.reason QUOTE_REPLACED); view the link again."
+      required:
+        - token
+        - note
     BusinessPapers:
       type: object
       properties:
@@ -87084,6 +87498,413 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/quotes:
+    get:
+      tags:
+        - Quotes
+      summary: "Quotes: one row per negotiation"
+      description: "MUT-2545 (ADR-764). Each row is a quote's latest round, newest first; the rounds it replaced are not rows. `counts` covers the whole list under the other filters. Drafts come with the first page, last saved first, only to who may issue. An offer is never income: nothing here is added to any total. 404 while QUOTES is off. Since 1.596.0-mut2545."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            enum:
+              - draft
+              - with_customer
+              - changes_asked
+              - confirmed
+              - closed
+            description: The counts ignore it.
+          required: false
+          description: The counts ignore it.
+          name: state
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          name: customerId
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: The latest round is dated on or after; a draft, last saved on or after.
+          required: false
+          description: The latest round is dated on or after; a draft, last saved on or after.
+          name: from
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Calendar date in the organization timezone, YYYY-MM-DD
+          required: false
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+          name: to
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Valid until this day or later.
+          required: false
+          description: Valid until this day or later.
+          name: validFrom
+          in: query
+        - schema:
+            type: string
+            pattern: ^\d{4}-\d{2}-\d{2}$
+            description: Valid until this day or earlier.
+          required: false
+          description: Valid until this day or earlier.
+          name: validTo
+          in: query
+        - schema:
+            type: string
+            maxLength: 100
+            description: The customer, a line, the order number, an amount, or the number of any of its rounds.
+          required: false
+          description: The customer, a line, the order number, an amount, or the number of any of its rounds.
+          name: q
+          in: query
+        - schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+          required: false
+          name: limit
+          in: query
+        - schema:
+            type: string
+            maxLength: 400
+          required: false
+          name: cursor
+          in: query
+      responses:
+        "200":
+          description: A page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotePlace"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/issued-documents/{documentId}/rounds:
+    get:
+      tags:
+        - Quotes
+      summary: A quote's rounds, newest first
+      description: "MUT-2545 (ADR-764). The whole negotiation, whichever of its rounds is asked for: each as it was sent, how its total differs from the one before, the lines it added and dropped, what the customer asked to change on it and who said yes. 422 NOT_A_QUOTE. 404 while QUOTES is off. Since 1.596.0-mut2545."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+      responses:
+        "200":
+          description: The rounds
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteRounds"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/quote-drafts:
+    post:
+      tags:
+        - Quotes
+      summary: Save a quote without sending it
+      description: MUT-2545. Keeps what the form held, finished or not. It has no number, nobody but who may issue sees it, and it goes once it is sent (`quoteDraftId` on POST /v1/issued-documents). 409 CONFLICT (details.reason TOO_MANY_DRAFTS) at 100. Since 1.596.0-mut2545.
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteDraftBody"
+      responses:
+        "201":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteDraft"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/quote-drafts/{draftId}:
+    get:
+      tags:
+        - Quotes
+      summary: A quote not sent yet
+      description: MUT-2545. Who may issue. Since 1.596.0-mut2545.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: draftId
+          in: path
+      responses:
+        "200":
+          description: The draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteDraft"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    put:
+      tags:
+        - Quotes
+      summary: Save a draft again
+      description: "MUT-2545. Replaces what it held. `version` is the one it was read at: 409 CONFLICT (details.reason DRAFT_CHANGED) when it was saved elsewhere since. Since 1.596.0-mut2545."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: draftId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateQuoteDraftRequest"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteDraft"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Conflict; `details.reason` says which (see the API description)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      tags:
+        - Quotes
+      summary: Delete a draft
+      description: MUT-2545. Since 1.596.0-mut2545.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: draftId
+          in: path
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deleted:
+                    type: boolean
+                    enum:
+                      - true
+                required:
+                  - deleted
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/issued-documents/{documentId}/accept-link:
     post:
       tags:
@@ -87132,7 +87953,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: QUOTE_LINK_CLOSED
+          description: QUOTE_LINK_CLOSED or QUOTE_REPLACED
           content:
             application/json:
               schema:
@@ -87262,7 +88083,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: QUOTE_CANCELLED
+          description: QUOTE_CANCELLED or QUOTE_REPLACED
           content:
             application/json:
               schema:
@@ -87421,7 +88242,57 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: QUOTE_EXPIRED or QUOTE_CLOSED
+          description: QUOTE_EXPIRED, QUOTE_CLOSED or QUOTE_REPLACED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Too many requests (Retry-After)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/quote-links/request-changes:
+    post:
+      tags:
+        - Quote links
+      summary: Ask for changes to the quote
+      description: "MUT-2545 (ADR-764). Public. A short note (2 to 500 characters) on the round the page shows, kept with the time and nothing about who wrote it; no mail or push goes out. Only while the quote is open, limited like accepting; the same note again answers the first. 409 CONFLICT (details.reason): QUOTE_REPLACED, QUOTE_EXPIRED, QUOTE_ACCEPTED, QUOTE_CLOSED (partly invoiced), CHANGES_OFF (canAskChanges is false), TOO_MANY_REQUESTS (5 on this round already). Since 1.596.0-mut2545."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteLinkChangesRequest"
+      responses:
+        "200":
+          description: Kept
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicQuote"
+        "403":
+          description: CROSS_SITE_REQUEST
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: "NOT_FOUND (details.reason QUOTE_LINK_UNAVAILABLE): unknown or turned-off link, a cancelled or fully converted quote, more than 30 days past its valid-until date, a closed or closing account, or QUOTE_ACCEPT off. One answer for every cause."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: QUOTE_REPLACED, QUOTE_EXPIRED, QUOTE_ACCEPTED, QUOTE_CLOSED, CHANGES_OFF or TOO_MANY_REQUESTS
           content:
             application/json:
               schema:
