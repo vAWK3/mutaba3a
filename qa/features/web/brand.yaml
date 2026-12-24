@@ -12,6 +12,7 @@ paths:
   - public/favicon*
   - public/apple-touch-icon.png
   - public/og-card-*
+  - scripts/make-site-card.mjs
   - public/icons/**
   - src/components/brand/**
   - src/lib/theme/themeColorMeta.ts
