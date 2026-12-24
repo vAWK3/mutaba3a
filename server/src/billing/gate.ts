@@ -134,6 +134,7 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   'POST /v1/operator/organizations/:organizationId/money-owner': 'open',
   // MUT-1881: the same two switches for any partner app.
   'PUT /v1/operator/organizations/:organizationId/integrations/:provider': 'open',
+  'DELETE /v1/operator/organizations/:organizationId/integrations/:provider': 'open',
   'POST /v1/operator/organizations/:organizationId/integrations/:provider/delegation': 'open',
   // MUT-764: approving an accountant to create customers, the same rule.
   'GET /v1/operator/accounts/:userId/accountant-provisioning': 'open',

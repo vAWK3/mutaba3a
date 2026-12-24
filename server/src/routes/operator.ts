@@ -116,6 +116,7 @@ export const OPERATOR_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new
   'POST /v1/operator/organizations/:organizationId/money-owner',
   // MUT-1881: the operator's partner connect and its delegation switch, for any partner app.
   'PUT /v1/operator/organizations/:organizationId/integrations/:provider',
+  'DELETE /v1/operator/organizations/:organizationId/integrations/:provider',
   'POST /v1/operator/organizations/:organizationId/integrations/:provider/delegation',
 ]);
 

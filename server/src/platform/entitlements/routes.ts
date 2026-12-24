@@ -64,7 +64,7 @@ export function entitlementRoutes(options: { store: LedgerStore; service: Entitl
       const auth = c.get('auth');
       if (auth.kind === 'apiKey' && !(await connectedProfile(options.store, auth.apiKey.provider, auth.organization.id))) throw new ApiError('CONFLICT', 'Connect this app to the profile first', { reason: 'NOT_CONNECTED' });
       const whole = await options.service.of(auth.organization, c.get('now')());
-      const app = auth.kind === 'apiKey' ? auth.apiKey.provider : auth.kind === 'device' ? auth.device.app : (auth.via ?? null);
+      const app = auth.kind === 'apiKey' ? auth.apiKey.provider : (auth.device?.app ?? auth.via ?? null);
       const answer = { ...whole, items: itemsFor(app, whole.items) };
       const etag = entitlementsEtag(answer);
       c.header('ETag', etag);

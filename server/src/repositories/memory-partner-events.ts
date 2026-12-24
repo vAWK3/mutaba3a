@@ -62,7 +62,7 @@ export class MemoryPartnerEvents implements PartnerEventRepository {
   laggingConnections: PartnerEventRepository['laggingConnections'] = async (before) => {
     const lagging = new Map(EVENT_PROVIDERS.map((p) => [p, new Set<string>()]));
     for (const r of this.#rows) if (r.deliveredAt === null && r.createdAt < before && this.#connected(r.integrationId)) lagging.get(r.provider)!.add(r.integrationId);
-    return Object.fromEntries([...lagging].map(([p, ids]) => [p, ids.size]));
+    return Object.fromEntries([...lagging].map(([p, ids]) => [p, ids.size])) as Record<IntegrationProvider, number>;
   };
 
   connectedProfiles: PartnerEventRepository['connectedProfiles'] = async () => [...new Set([...this.integrations()].filter((i) => i.status === 'CONNECTED').map((i) => i.organizationId))].sort();

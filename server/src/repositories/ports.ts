@@ -12277,7 +12277,7 @@ export interface PartnerEventRepository {
    */
   feed(provider: IntegrationProvider, page: { afterSeq: number; limit: number; at: Date }): Promise<PartnerEventRecord[]>;
   /** Per app, the CONNECTED connections holding an event recorded before `before` and still undelivered (the daily drift count). */
-  laggingConnections(before: Date): Promise<Partial<Record<IntegrationProvider, number>>>;
+  laggingConnections(before: Date): Promise<Record<IntegrationProvider, number>>;
   /**
    * MUT-1899 (ADR-662 d5): records an entity event for the profile's CONNECTED Malafat connection (none: nothing). The
    * caller decides the profile qualifies (`moneyInMtb3a`). Not in the writer's transaction: a lost event is repaired by

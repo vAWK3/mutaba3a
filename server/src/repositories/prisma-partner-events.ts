@@ -77,7 +77,7 @@ export function prismaPartnerEvents(db: () => PrismaClient): PartnerEventReposit
         JOIN "integrations" i ON i."id" = e."integrationId" AND i."status" = 'CONNECTED'
         WHERE e."deliveredAt" IS NULL AND e."createdAt" < ${before}
         GROUP BY e."provider"`;
-      const out = Object.fromEntries(EVENT_PROVIDERS.map((p) => [p, 0])) as Partial<Record<IntegrationProvider, number>>;
+      const out = Object.fromEntries(EVENT_PROVIDERS.map((p) => [p, 0])) as Record<IntegrationProvider, number>;
       for (const r of rows) out[r.provider] = Number(r.n);
       return out;
     },
