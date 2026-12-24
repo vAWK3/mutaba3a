@@ -1,5 +1,5 @@
 {
-  "version": "2.260.0",
+  "version": "2.261.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1010,7 +1010,7 @@
       "emitters": ["ios", "android"],
       "description": "MUT-1567 (epic MUT-1530, contract 2.62.0): the person tapped a row of the Expenses page's places block. Once per tap. Never a count or an amount. MUT-2415 (epic MUT-2343, contract 2.245.0): `place` gains to_approve (MUT-2345).",
       "properties": {
-        "place": { "type": "enum", "values": ["to_review", "books_check", "needs_receipt", "bills", "to_approve"], "description": "Which row was tapped." },
+        "place": { "type": "enum", "values": ["to_review", "books_check", "needs_receipt", "bills", "to_approve", "statements"], "description": "Which row was tapped. `statements` since contract 2.261.0 (MUT-1497)." },
         "from": { "type": "enum", "values": ["expenses", "more"], "description": "MUT-1937 (contract 2.150.0): the Expenses page's places block, or the Open block of the ✦ More sheet, where Books check, Needs receipt and Bills moved on the phone." }
       }
     },

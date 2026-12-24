@@ -523,6 +523,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.259.0': '2bcd4bfbf62309f96ed67ec4e5a2b8b85d198320536dd440dc9754a7e31b7f08',
   // MUT-2347 (epic MUT-1493): statement_view_changed, _file_opened, _preview_opened, _deleted gain ios and android; view gains shelves and page, place and source gain page. The phone's fixture must carry the same bytes.
   '2.260.0': '63e0278bd17691c59e6aaff35be1a02c14e1378b59cbe1f2f089e4d9a71fd38f',
+  // MUT-1497 (epic MUT-1493): expenses_place_opened.place gains statements. The phone's fixture must carry the same bytes.
+  '2.261.0': 'e7eca8d9ed8d1abd9830e76792064847f91295ccff7eb1672b5848bdf9aa0cbb',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

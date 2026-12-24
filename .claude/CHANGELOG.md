@@ -1,3 +1,7 @@
+## 2026-12-24 - Analytics contract 2.261.0: the phone's Statements row (MUT-1497)
+- `expenses_place_opened.place` gains `statements`. Surface parity: delete and open file are now on both surfaces.
+- Files: docs/analytics/events.json, docs/surface-parity.md, scripts/__tests__/analytics-taxonomy.test.ts.
+
 ## 2026-12-24 - Upkeep batch 3, first half (MUT-945, 913, 817, 1461, 929, 1471)
 - MUT-945: migration 20261224150000_mut945_drop_receivable_number_trigger drops the trigger that numbered receivables for the revision before MUT-478. A missing number is now refused.
 - MUT-913: `npm run typecheck` also checks `scripts/*.ts` (tsconfig.scripts.json).
