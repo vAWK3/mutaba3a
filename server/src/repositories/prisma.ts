@@ -5064,12 +5064,31 @@ export class PrismaLedgerStore implements LedgerStore {
         }),
       ),
     getById: (organizationId, id) => this.prisma.project.findFirst({ where: { id, organizationId } }),
+    officeMatter: async ({ name, ...key }, at) => {
+      const find = () => this.prisma.project.findFirst({ where: key });
+      let found = await find();
+      if (!found) {
+        const customer = await this.prisma.customer.findFirst({ where: { id: key.customerId, organizationId: key.organizationId }, select: { id: true } });
+        if (!customer) throw new ForeignKeyViolation('projects.customerId');
+        try {
+          return await translate(() => this.prisma.project.create({ data: { ...key, name, createdAt: at, updatedAt: at } }));
+        } catch (err) {
+          // Another first use won the unique (organization, client, customer, currency): that one is the matter.
+          if (!(err instanceof UniqueViolation)) throw err;
+          found = (await find())!;
+        }
+      }
+      if (found.status !== 'ARCHIVED') return found;
+      await this.prisma.project.updateMany({ where: { ...key, id: found.id, status: 'ARCHIVED' }, data: { status: 'ACTIVE', archivedAt: null, version: { increment: 1 }, updatedAt: at } });
+      return (await find())!;
+    },
     list: async (organizationId, filter, page) => {
       const ids = await this.entityIdsForExternal(organizationId, 'PROJECT', filter);
       if (ids !== null && ids.length === 0) return { items: [], nextCursor: null };
       const rows = await this.prisma.project.findMany({
         where: {
           organizationId,
+          officeClientId: null,
           ...projectKindWhere(filter.kind ?? 'matters'),
           ...(filter.status ? { status: filter.status } : {}),
           ...(filter.customerId ? { customerId: filter.customerId } : {}),

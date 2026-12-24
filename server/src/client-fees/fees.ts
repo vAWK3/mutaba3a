@@ -98,6 +98,12 @@ interface OfficeClient {
   customerId: string;
 }
 
+/** The office's matter for this client in this currency (MUT-1780: found by column, hidden from its projects). */
+async function matterFor(store: LedgerStore, client: OfficeClient, currency: Currency, now: Date): Promise<string> {
+  const matter = await store.projects.officeMatter({ organizationId: client.office.id, officeClientId: client.profileId, customerId: client.customerId, currency, name: FEE_MATTER_NAME }, now);
+  return matter.id;
+}
+
 /** The office client the person opens, with its linked customer: 404 when not theirs to open, 422 CLIENT_NOT_LINKED when unlinked. */
 export async function officeClientOf(store: LedgerStore, userId: string, profileId: string): Promise<OfficeClient> {
   const grant = await officeClientGrant(store, userId, profileId);
@@ -168,15 +174,6 @@ export async function feeViewOf(store: LedgerStore, fee: AgreementRecord): Promi
   };
 }
 
-/** The office's matter for this client in this currency, made on first use. */
-async function matterFor(store: LedgerStore, office: Organization, customerId: string, currency: Currency, now: Date): Promise<string> {
-  const page = await store.projects.list(office.id, { customerId, currency, kind: 'all' }, PAGE);
-  const found = page.items.find((p) => p.name === FEE_MATTER_NAME && p.status === 'ACTIVE');
-  if (found) return found.id;
-  const created = await store.projects.create({ organizationId: office.id, customerId, name: FEE_MATTER_NAME, currency }, now);
-  return created.id;
-}
-
 /** GET: the client's fee, with due charges posted first. */
 export async function readFee(fees: ClientFees, userId: string, profileId: string, now: Date, requestId: string | null): Promise<FeeView | null> {
   const client = await officeClientOf(fees.store, userId, profileId);
@@ -204,7 +201,7 @@ export async function setFee(fees: ClientFees, userId: string, profileId: string
   }
   const currency = input.currency ?? (office.defaultCurrency as Currency);
   const body: RetainerBody = {
-    projectId: await matterFor(store, office, client.customerId, currency, now),
+    projectId: await matterFor(store, client, currency, now),
     monthlyAmount: input.amount,
     currency,
     pricingBasis: input.pricingBasis ?? 'VAT_EXCLUSIVE',
@@ -298,7 +295,7 @@ export async function addCharge(fees: ClientFees, userId: string, profileId: str
   assertIsoDate(date, 'date');
   const fee = await currentFee(store, office.id, profileId);
   const currency = input.currency ?? (fee?.currency as Currency | undefined) ?? (office.defaultCurrency as Currency);
-  const projectId = await matterFor(store, office, client.customerId, currency, now);
+  const projectId = await matterFor(store, client, currency, now);
   const context = await loadAgreementContext(store, office, { projectId, currency, agreementDate: date });
   const amountMinor = parseAmount(input.amount, context.currency, 'amount');
   if (amountMinor <= 0n) throw validationError('AMOUNT_INVALID', 'amount must be positive', { field: 'amount' });

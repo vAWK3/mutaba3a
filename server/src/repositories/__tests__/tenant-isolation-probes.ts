@@ -28,6 +28,7 @@ write('customers.setCollectionLevel', ({ s, org, w }) => s.customers.setCollecti
 
 // Projects
 write('projects.create', ({ s, org, w }) => s.projects.create({ organizationId: org, customerId: w.customer.id, name: 'New', currency: 'ILS' }, at(20)), 'for A’s customer');
+write('projects.officeMatter', ({ s, org, w }) => s.projects.officeMatter({ organizationId: org, officeClientId: '00000000-0000-4000-8000-00000000c11e', customerId: w.customer.id, currency: 'ILS', name: 'New' }, at(20)), 'for A’s customer');
 read('projects.getById', ({ s, org, w }) => s.projects.getById(org, w.project.id));
 read('projects.list', ({ s, org, w }) => s.projects.list(org, { customerId: w.customer.id }, PAGE));
 write('projects.update', ({ s, org, w }) => s.projects.update(org, w.project.id, w.project.version, { name: 'Changed' }, at(20)));

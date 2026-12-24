@@ -273,3 +273,29 @@ describe('PUT /v1/clients/{id}/fee: a price change is a new version of the same 
     expect((await h.store.agreements.getById(officeId, next.fee.agreementId))!.customerId).toBe(other.id);
   });
 });
+
+describe('the office’s fee matter is hidden from its projects (MUT-1780)', () => {
+  const as = (p: Person, officeId: string) => ({ ...p.auth, 'x-mutaba3a-profile': officeId });
+  const get = async (h: H, p: Person, officeId: string, path: string) => read(await h.app.request(path, { headers: as(p, officeId) }));
+
+  it('a fee and a charge go to one matter that the projects list never shows, even renamed; the charges stay on the customer and its statement', async () => {
+    const h = harness();
+    const { profileId, accountant, officeId, customerId } = await officeClient(h);
+    await putFee(h, accountant, profileId, fee('1000.00', 'MONTHLY', '2026-11'));
+    const matterId = (await h.store.receivables.list(officeId, { customerId }, { limit: 10, cursor: null })).items[0]!.projectId!;
+    const matter = (await h.store.projects.getById(officeId, matterId))!;
+    await h.store.projects.update(officeId, matterId, matter.version, { name: 'Renamed' }, h.now());
+    const charge = await h.app.request(`/v1/clients/${profileId}/charges`, json({ amount: '250.00', label: 'Annual report' }, { ...accountant.auth, ...idem() }));
+    expect(charge.status).toBe(201);
+    await putFee(h, accountant, profileId, fee('900.00', 'BIMONTHLY', '2026-12'));
+    const receivables = (await h.store.receivables.list(officeId, { customerId }, { limit: 10, cursor: null })).items;
+    expect(receivables.map((r) => r.projectId)).toEqual([matterId, matterId]);
+    expect((await get(h, accountant, officeId, '/v1/projects')).items).toEqual([]);
+    const summary = await get(h, accountant, officeId, `/v1/summaries/customers/${customerId}`);
+    expect(summary.currencies).toEqual([expect.objectContaining({ currency: 'ILS', outstanding: '1475.00', projects: [] })]);
+    const statement = await h.app.request(`/v1/customers/${customerId}/statement?currency=ILS`, { headers: as(accountant, officeId) });
+    expect(statement.status).toBe(200);
+    const lines = JSON.stringify(await read(statement));
+    for (const r of receivables) expect(lines).toContain(r.number);
+  });
+});

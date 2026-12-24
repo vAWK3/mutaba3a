@@ -1,3 +1,10 @@
+## 2026-12-24 - Server (MUT-1780): an office's fee matter is hidden and found by column (ADR-512)
+- Why: «خدمات محاسبة» showed in the office's projects and was found by name, so a rename made a second one.
+- Changed: `projects.officeClientId` (migration 20261224140000_mut1780_office_matter, backfilled from fee agreements and client-charge audit events), unique per office, client book, customer and currency; store method `projects.officeMatter`; `projects.list` leaves these out in both stores. An archived matter is brought back on the next fee or charge. No wire shape change.
+- Not done: the local snapshot format bump and records-file mark (ticket AC3).
+- Files: server/prisma/{schema.prisma,migrations/20261224140000_mut1780_office_matter}, server/src/repositories/{ports,memory,prisma}.ts, server/src/auth/store-guard.ts, server/src/client-fees/fees.ts.
+- Tests: store-contract-projects-v2, routes-client-fees, migration-mut1780, tenant-isolation-probes.
+
 ## 2026-12-24 - Server (MUT-1785): a client fee's price change is a new version of the same fee (ADR-512)
 - Why: MUT-1727 asked for one fee with its price history; every change made another agreement.
 - Changed: `PUT /v1/clients/{id}/fee` with another amount, billing day or pricing basis (same cadence, start month and currency) appends a version from the next uncharged period. It was 422 START_MONTH_COVERED unless the start month moved. Cadence or start changes still stop and replace. 409 when the fee changed meanwhile. API 1.564.0-mut1785.

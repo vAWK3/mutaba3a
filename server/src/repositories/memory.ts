@@ -388,6 +388,7 @@ import type {
   ProjectEntryIds,
   ProjectFilter,
   ProjectListKind,
+  OfficeMatterInput,
   ProjectRecord,
   GroupProjectRecord,
   ProjectRepository,
@@ -681,6 +682,8 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly userIdem = new Map<string, UserIdempotencyRecord>();
   private readonly custs = new Map<string, CustomerRecord>();
   private readonly projs = new Map<string, ProjectRecord>();
+  /** MUT-1780, by project id. Deliberately not in snapshot()/restore(), like accountant grants: signed out there is no office. */
+  private readonly officeMatters = new Map<string, { organizationId: string; officeClientId: string }>();
   private readonly refs = new Map<string, ExternalReferenceRecord>();
   private readonly rates = new Map<string, VatRateRecord>();
   private readonly agrs = new Map<string, AgreementRecord>();
@@ -5971,11 +5974,27 @@ export class MemoryLedgerStore implements LedgerStore {
       const p = this.projs.get(id);
       return p && p.organizationId === organizationId ? { ...p } : null;
     },
+    officeMatter: async (input: OfficeMatterInput, at) => {
+      // No await between the look and the insert, so two first uses make one matter, as Postgres's unique index does.
+      const found = [...this.projs.values()].find(
+        (p) => p.organizationId === input.organizationId && this.officeMatters.get(p.id)?.officeClientId === input.officeClientId && p.customerId === input.customerId && p.currency === input.currency,
+      );
+      if (found) {
+        if (found.status === 'ARCHIVED') Object.assign(found, { status: 'ACTIVE', archivedAt: null, version: found.version + 1, updatedAt: at });
+        return { ...found };
+      }
+      if (this.custs.get(input.customerId)?.organizationId !== input.organizationId) throw new ForeignKeyViolation('projects.customerId');
+      const record: ProjectRecord = { id: randomUUID(), organizationId: input.organizationId, customerId: input.customerId, name: input.name, currency: input.currency, vatTreatment: null, status: 'ACTIVE', archivedAt: null, startOn: null, endOn: null, notes: null, version: 1, createdAt: at, updatedAt: at };
+      this.projs.set(record.id, record);
+      this.officeMatters.set(record.id, { organizationId: input.organizationId, officeClientId: input.officeClientId });
+      return { ...record };
+    },
     list: async (organizationId, filter: ProjectFilter, page) => {
       const ids = await this.entityIdsForExternal(organizationId, 'PROJECT', filter);
       const rows = [...this.projs.values()].filter(
         (p) =>
           p.organizationId === organizationId &&
+          !this.officeMatters.has(p.id) &&
           projectKindMatches(p, filter.kind ?? 'matters') &&
           (!filter.status || p.status === filter.status) &&
           (!filter.customerId || p.customerId === filter.customerId) &&
@@ -6061,6 +6080,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (Object.values(counts).some((n) => n > 0)) throw new ForeignKeyViolation('projects.id');
       for (const e of this.exps.values()) if (e.organizationId === organizationId && e.projectId === id) e.projectId = null;
       this.projs.delete(id);
+      this.officeMatters.delete(id);
       return true;
     },
     setEntries: async (organizationId, projectId, ids: ProjectEntryIds, fillCustomerId, at) => {
@@ -10231,7 +10251,7 @@ export class MemoryLedgerStore implements LedgerStore {
   private dropProfiles(deleted: ReadonlySet<string>): void {
     const inDeleted = (row: { organizationId: string }) => deleted.has(row.organizationId);
     const maps: Array<Map<string, { organizationId: string }>> = [
-      this.keys, this.ints, this.idem, this.custs, this.projs, this.refs, this.rates, this.agrs, this.insts, this.charges, this.recs, this.supps,
+      this.keys, this.ints, this.idem, this.custs, this.projs, this.officeMatters, this.refs, this.rates, this.agrs, this.insts, this.charges, this.recs, this.supps,
       this.versions, this.files, this.pays, this.allocs, this.credits, this.props, this.members, this.exps, this.expCats, this.expReceipts,
       this.convs, this.expGroups, this.groupMarks, this.groupProjects, this.vendorMap, this.vendorNames, this.refundMap, this.paymentAccountMap, this.chequeMap,
       // MUT-308: a firm's bills, their payments and allocations.
