@@ -1,6 +1,7 @@
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import { personSession, type AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
+import { namedNotices } from '../notifications/context.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, RegisterPushDeviceRequestSchema } from '../schemas.js';
 
@@ -27,7 +28,7 @@ export function pushDeviceRoutes(options: { store: LedgerStore; enabled: boolean
       tags: ['Push'],
       summary: 'Register this phone’s push token (MUT-780)',
       description:
-        'Stores the FCM token for the signed-in session, replacing the session’s earlier token and any other row holding the same token (a phone handed to another person). Idempotent. A session signed out or revoked never receives a push. Additive since 1.216.0-mut780.',
+        'Stores the FCM token for the signed-in session, replacing the session’s earlier token and any other row holding the same token (a phone handed to another person). Idempotent. A session signed out or revoked never receives a push. Additive since 1.216.0-mut780. MUT-2514 (1.608.0-mut2514): an app that has created the Android channels `people` (with a sound) and `reminders` (silent) says so with `X-Mutaba3a-Notices: channels` on this call, every time it registers; its pushes then name the channel. Without it they go to the app’s default channel.',
       security: OWN,
       request: { body: { required: true, content: { 'application/json': { schema: RegisterPushDeviceRequestSchema } } } },
       responses: {
@@ -42,7 +43,7 @@ export function pushDeviceRoutes(options: { store: LedgerStore; enabled: boolean
       configured();
       const { user, session } = personSession(c);
       const { platform, token, environment } = c.req.valid('json');
-      await store.pushDevices.register({ userId: user.id, sessionId: session.id, platform, token, environment: environment ?? 'production', at: c.get('now')() });
+      await store.pushDevices.register({ userId: user.id, sessionId: session.id, platform, token, environment: environment ?? 'production', channels: namedNotices((name) => c.req.header(name)).has('channels'), at: c.get('now')() });
       return c.body(null, 204);
     },
   );

@@ -1,3 +1,11 @@
+## 2026-12-25 - Push: a sound only when a person is waiting, and several of one kind as one (MUT-2514 server part, epic MUT-2509, ADR-772)
+- Why: every push made the same sound, so a reminder interrupted like a message, and quick repeats piled up.
+- Changed, for everyone: on iPhone only messages, questions, support, approvals, connection requests and receipts asked make a sound. Pushes of one kind about one profile replace each other and stack.
+- Added: Android channels `people` and `reminders`, named only to a phone that registers with `X-Mutaba3a-Notices: channels`. Android sounds do not change until the phone part does that.
+- API 1.608.0-mut2514, additive. ⚠️ Migration `20261225000000_mut2514_push_channels`: one column with a default. Analytics contract and moments catalog unchanged (`notification_opened` is there since 2.276.0).
+- A test checks that no push text holds an amount, in ar, en and he.
+- Files: server/src/push/{presentation,service,fcm-sender,ports}.ts, server/src/routes/push-devices.ts, server/src/notifications/context.ts, server/src/expenses/approval-notices.ts, server/src/repositories/{ports,memory,prisma}.ts, server/prisma/**.
+
 ## 2026-12-24 - Server: skip a goal's month, and "Is it still set aside?" (MUT-2458 server part, epic MUT-2446, ADR-750), dark
 - Why: a skip had no record, so a goal showed as behind after the person chose to skip, and another device did not know.
 - Added: entry kind `SKIP` (no amount, one per goal and month, undone like any entry); `thisMonth.skipped`; `stillSetAsideOn` on a goal, set with `PATCH`.

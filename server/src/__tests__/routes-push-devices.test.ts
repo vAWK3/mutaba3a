@@ -62,6 +62,18 @@ describe('POST /v1/push-devices and DELETE /v1/push-devices (MUT-780)', () => {
     expect((await h.app.request(PUSH, { headers: p.auth })).status).toBe(404);
   });
 
+  it('keeps whether the app has the Android channels, as it last said (MUT-2514)', async () => {
+    const { h } = pushHarness();
+    const p = await person(h);
+    const says = (notices?: string) => json({ platform: 'android', token: 'phone' }, { ...p.auth, ...(notices ? { 'x-mutaba3a-notices': notices } : {}) });
+    await h.app.request(PUSH, says('approvals, joined'));
+    expect(await live(h, p.userId)).toMatchObject([{ channels: false }]);
+    await h.app.request(PUSH, says('approvals, joined, channels'));
+    expect(await live(h, p.userId)).toMatchObject([{ channels: true }]);
+    await h.app.request(PUSH, says());
+    expect(await live(h, p.userId)).toMatchObject([{ channels: false }]);
+  });
+
   it('replaces this session’s token when it rotates', async () => {
     const { h } = pushHarness();
     const p = await person(h);

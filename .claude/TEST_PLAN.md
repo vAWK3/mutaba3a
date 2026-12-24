@@ -7303,3 +7303,7 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 ## MUT-2528: joined notices (2026-12-24, ADR-771)
 
 `server/src/__tests__/routes-joined-notices.test.ts`: co-owner accept, sign-up and retry; firm accept and retry; declined; the old-phone filter and its dot; the three languages. `well-known-routes.test.ts`: `/firm-invite*` only with PHONE_NAV. Portal: `notificationRules.test.ts`; QA `portal.notifications.joined` (not run).
+
+## MUT-2514: how a push arrives, server part (2026-12-25, ADR-772)
+
+`server/src/push/__tests__/presentation.test.ts`: every push kind's sound and channel, a phone without the channels, the collapse and stacking keys and their length, no amount in any text (ar, en, he). `routes-push-devices.test.ts` and the push-devices store contract: the phone's word is kept as it last said it. `routes-approval-notices.test.ts`: a sent-back expense keeps its own key. The phone's landing and Back tests come with the phone part.

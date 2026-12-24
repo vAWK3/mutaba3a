@@ -92,7 +92,7 @@ export interface EventPushInput {
   vars?: Readonly<Record<string, number>>;
   /** MUT-2010: the bell row's subject (a document number), when the kind keeps one; never a name or an amount. */
   subjectRef?: string;
-  /** MUT-2525: see PushRequest.collapseKey. */
+  /** MUT-2525: see PushRequest.collapseKey (left out: the kind and profile). */
   collapseKey?: string;
   /** MUT-2525: the bell row of this `eventKey` takes this `subjectRef` and reads unread again. */
   replaceBell?: boolean;

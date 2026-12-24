@@ -67881,7 +67881,7 @@ export interface paths {
         put?: never;
         /**
          * Register this phone’s push token (MUT-780)
-         * @description Stores the FCM token for the signed-in session, replacing the session’s earlier token and any other row holding the same token (a phone handed to another person). Idempotent. A session signed out or revoked never receives a push. Additive since 1.216.0-mut780.
+         * @description Stores the FCM token for the signed-in session, replacing the session’s earlier token and any other row holding the same token (a phone handed to another person). Idempotent. A session signed out or revoked never receives a push. Additive since 1.216.0-mut780. MUT-2514 (1.608.0-mut2514): an app that has created the Android channels `people` (with a sound) and `reminders` (silent) says so with `X-Mutaba3a-Notices: channels` on this call, every time it registers; its pushes then name the channel. Without it they go to the app’s default channel.
          */
         post: {
             parameters: {

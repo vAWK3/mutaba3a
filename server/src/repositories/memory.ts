@@ -9826,7 +9826,7 @@ export class MemoryLedgerStore implements LedgerStore {
     register: async (input) => {
       if (!this.sessionsById.has(input.sessionId)) throw new ForeignKeyViolation('push_devices.sessionId');
       for (const [key, d] of this.pushDeviceBySession) if (d.token === input.token || key === input.sessionId) this.pushDeviceBySession.delete(key);
-      this.pushDeviceBySession.set(input.sessionId, { id: randomUUID(), userId: input.userId, sessionId: input.sessionId, platform: input.platform, token: input.token, environment: input.environment, createdAt: input.at, updatedAt: input.at });
+      this.pushDeviceBySession.set(input.sessionId, { id: randomUUID(), userId: input.userId, sessionId: input.sessionId, platform: input.platform, token: input.token, environment: input.environment, channels: input.channels ?? false, createdAt: input.at, updatedAt: input.at });
     },
     removeForSession: async (sessionId) => this.pushDeviceBySession.delete(sessionId),
     countLive: async (userId, now) =>
