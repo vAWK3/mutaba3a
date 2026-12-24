@@ -200,14 +200,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {info && (
           <>
             {/* Keyed by show, so a second save inside the window replays its icon (MUT-338) */}
-            <Fragment key={info.id}>{info.icon ?? <InfoIcon className="hp-banner-icon" />}</Fragment>
+            <Fragment key={`icon-${info.id}`}>{info.icon ?? <InfoIcon className="hp-banner-icon" />}</Fragment>
             {info.detail ? (
-              <span key={info.id} className="hp-toast-text">
+              <span key={`text-${info.id}`} className="hp-toast-text">
                 <span>{info.message}</span>
                 <span className="hp-toast-detail">{info.detail}</span>
               </span>
             ) : (
-              <span key={info.id}>{info.message}</span>
+              <span key={`text-${info.id}`}>{info.message}</span>
             )}
             {actionButton(info)}
             {info.drain && (
