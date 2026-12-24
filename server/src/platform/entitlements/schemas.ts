@@ -8,7 +8,7 @@ const LimitsSchema = z.record(z.string(), z.number().nullable()).openapi({ descr
 
 export const EntitlementItemSchema = z
   .object({
-    key: z.string().openapi({ example: 'hr.work_hours', description: '`mtb3a.*` this product’s own, `legal.*` Malafat’s, `hr.*` Mthool’s, `pos.*` Sondok’s, `docs.*` Makhzan’s (only Makhzan, the operator and a member see these).' }),
+    key: z.string().openapi({ example: 'hr.work_hours', description: '`mtb3a.*` this product’s own, `legal.*` Malafat’s, `hr.*` Mthool’s, `pos.*` Sondok’s, `docs.*` Makhzan’s (only Makhzan and the operator see these).' }),
     on: z.boolean(),
     limits: LimitsSchema,
     sources: z

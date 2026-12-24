@@ -90,7 +90,8 @@ describe('connecting and disconnecting (the operator)', () => {
 
   it('disconnect ends the answer at once, is idempotent and audited once; connecting again brings the feature back', async () => {
     const { h, id, connect, disconnect, cli, audits } = await setup();
-    expect((await disconnect()).status).toBe(404);
+    const never = await disconnect();
+    expect({ status: never.status, body: await never.clone().text() }).toMatchObject({ status: 404 });
     await connect();
     await cli('grant');
     const ended = await disconnect();
@@ -135,7 +136,8 @@ describe('least access', () => {
     const { h, op, id, path, connect } = await setup();
     await connect();
     const key = await h.app.request(`/admin/v1/organizations/${id}/api-keys`, json({ name: 'k', provider: 'DOCS', scopes: ['entitlements:read'] }, ADMIN));
-    expect(key.status).toBe(422);
+    expect(key.status).toBe(400);
+    expect((await read(key)).error.code).toBe('SCOPE_NOT_ALLOWED_FOR_APP');
     const delegation = await h.app.request(`${path}/delegation`, json({ enabled: true }, withSession(op.token)));
     expect(delegation.status).toBe(409);
   });

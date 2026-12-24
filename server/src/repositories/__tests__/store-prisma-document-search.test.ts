@@ -1,10 +1,9 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import { afterAll, describe, expect, it } from 'vitest';
-import vectors from '../../../../src/lib/text/search-fold.vectors.json' with { type: 'json' };
 import { parseDocumentSearch } from '../../accountants/document-search.js';
 import { foldText } from '../../text/search-fold.js';
 import { foldSql, PrismaLedgerStore } from '../prisma.js';
-import { describeLedgerStoreDocumentSearchContract, searchDocument, searchProfile } from './store-contract-document-search.js';
+import { describeLedgerStoreDocumentSearchContract, FOLD_VECTORS, searchDocument, searchProfile } from './store-contract-document-search.js';
 
 const url = process.env.MUTABA3A_TEST_DATABASE_URL;
 
@@ -22,7 +21,7 @@ if (!url) {
     afterAll(() => client.$disconnect());
 
     it('foldSql folds as foldText does, on the shared vectors', async () => {
-      const inputs = [...vectors.text.map((v) => v.in), 'ÀÉ\u00a0 x', '\ufeffa\u2028b', 'ГОРОД', '´x`'];
+      const inputs = [...FOLD_VECTORS.text.map((v) => v.in), 'ÀÉ\u00a0 x', '\ufeffa\u2028b', 'ГОРОД', '´x`'];
       for (const text of inputs) {
         const [row] = await client.$queryRaw<Array<{ folded: string }>>`SELECT ${foldSql(Prisma.sql`${text}::text`)} AS "folded"`;
         expect({ text, folded: row!.folded }).toEqual({ text, folded: foldText(text) });
@@ -36,7 +35,7 @@ if (!url) {
       client.$on('query', (e) => queries.push(e));
       await new PrismaLedgerStore(client).issuing.searchAcross([p.organizationId], parseDocumentSearch('Acme')!, 8);
       const sql = queries.find((q) => q.query.includes('LATERAL'))!;
-      const params = JSON.parse(sql.params) as unknown[];
+      const params = JSON.parse(sql.params.replace(/[\u0000-\u001f]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`)) as unknown[];
       const literal = (v: unknown): string => (Array.isArray(v) ? `ARRAY[${v.map(literal).join(',')}]` : typeof v === 'number' ? String(v) : `'${String(v).replace(/'/g, "''")}'`);
       const inlined = sql.query.replace(/\$(\d+)/g, (_, n: string) => literal(params[Number(n) - 1]));
       const plan = await client.$transaction(async (tx) => {

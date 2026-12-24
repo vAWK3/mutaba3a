@@ -13132,6 +13132,6 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 4. **The tenant id is the profile id.** Makhzan knows a business by it.
 5. **The operator disconnects it,** since it has no door to do so. Grants stay, so connecting again brings them back.
 6. **No events are kept for it.** It reads none.
-7. **Malafat, Mthool and Sondok see no `docs.*` key.** To them it is unknown, as it was. A snapshot written by the code before this change holds their answers.
+7. **Only Makhzan and the operator see a `docs.*` key.** To Malafat, Mthool, Sondok and a member's own session it is unknown, as it was. A snapshot written by the code before this change holds their answers.
 
 **Consequences.** Makhzan is told yes only with both `PARTNER_APPS` and `ENTITLEMENTS_API` on. With the second off the route answers `granted: false` for everything and the operator's grant route is 404. Turning it on also changes what Mthool and Malafat are sent, so it is Basel's release decision.

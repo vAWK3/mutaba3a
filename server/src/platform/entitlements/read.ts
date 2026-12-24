@@ -21,8 +21,8 @@ export async function connectedProfile(store: LedgerStore, provider: Integration
   return integration?.status === 'CONNECTED' ? integration : null;
 }
 
-/** MUT-1843: the items as this app sees them (`visibleTo`). */
-export const itemsFor = (app: IntegrationProvider, items: readonly EntitlementItem[]): EntitlementItem[] => items.filter((i) => visibleTo(app, i.key));
+/** MUT-1843: the items as this app, or a member's session (null), sees them (`visibleTo`). */
+export const itemsFor = (app: IntegrationProvider | null, items: readonly EntitlementItem[]): EntitlementItem[] => items.filter((i) => visibleTo(app, i.key));
 
 /** `items` as the app sees them. `key` given: just that key (unknown grants nothing); absent: every known key, in catalog order. */
 export function answersOf(app: IntegrationProvider, items: readonly EntitlementItem[] | null, key?: string): EntitlementAnswer[] {

@@ -1,5 +1,5 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
-import { EVENT_PROVIDERS, INTEGRATION_PROVIDERS } from '../platform/partner-apps.js';
+import { EVENT_PROVIDERS } from '../platform/partner-apps.js';
 import type { DueWebhook } from '../platform/webhooks/records.js';
 import type { IntegrationProvider, PartnerEventRecord, PartnerEventRepository, PartnerEventType, PushedEventRecord } from './ports.js';
 import { auditRows } from './prisma.js';
@@ -77,7 +77,7 @@ export function prismaPartnerEvents(db: () => PrismaClient): PartnerEventReposit
         JOIN "integrations" i ON i."id" = e."integrationId" AND i."status" = 'CONNECTED'
         WHERE e."deliveredAt" IS NULL AND e."createdAt" < ${before}
         GROUP BY e."provider"`;
-      const out = Object.fromEntries(INTEGRATION_PROVIDERS.map((p) => [p, 0])) as Record<IntegrationProvider, number>;
+      const out = Object.fromEntries(EVENT_PROVIDERS.map((p) => [p, 0])) as Partial<Record<IntegrationProvider, number>>;
       for (const r of rows) out[r.provider] = Number(r.n);
       return out;
     },

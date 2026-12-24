@@ -70,10 +70,11 @@ export const CATALOG: Readonly<Record<string, CatalogItem>> = {
 export const CATALOG_KEYS: readonly string[] = Object.keys(CATALOG);
 
 /**
- * MUT-1843 (ADR-755): whether an app sees the item at all. An item of an app that only reads (Makhzan) is that app's alone:
- * to Malafat, Mthool and Sondok it is an unknown key, so their answers are what they were before it.
+ * MUT-1843 (ADR-755): whether an app sees the item at all; `null` is a member's own session. An item of an app that only
+ * reads (Makhzan) is that app's and the operator's: to Malafat, Mthool, Sondok and a member it is an unknown key, so every
+ * answer there was before it stays the same. MUT-1850 shows it to the owner.
  */
-export function visibleTo(app: IntegrationProvider, key: string): boolean {
+export function visibleTo(app: IntegrationProvider | null, key: string): boolean {
   const item = catalogItem(key);
   return item === null || item.app === 'MTB3A' || item.app === app || !readsEntitlementsOnly(item.app);
 }

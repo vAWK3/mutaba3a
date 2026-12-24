@@ -1,10 +1,13 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import vectors from '../../../../src/lib/text/search-fold.vectors.json' with { type: 'json' };
 import { documentMatch, parseDocumentSearch, searchedDocument, type DocumentSearch } from '../../accountants/document-search.js';
 import { composeDocument } from '../../issuing/compose.js';
 import { IL_PACK } from '../../jurisdictions/il/index.js';
 import type { IssueDocumentInput, LedgerStore } from '../ports.js';
+
+/** The contract of the fold, shared with the web and the phone. Read as a file: server code never imports the web app (ADR-097). */
+export const FOLD_VECTORS = JSON.parse(readFileSync(new URL('../../../../src/lib/text/search-fold.vectors.json', import.meta.url), 'utf8')) as { text: Array<{ in: string; out: string }> };
 
 const at = (n: number) => new Date(Date.UTC(2026, 10, 22, 10, 0, n));
 
@@ -78,10 +81,10 @@ export function describeLedgerStoreDocumentSearchContract(name: string, makeStor
     it('folds a customer’s name as the shared vectors say; % and _ are ordinary characters', async () => {
       const store = await makeStore();
       const p = await searchProfile(store);
-      const names = [...vectors.text.map((v) => v.in), 'Save 100% Ltd', 'a_b\t  c', 'AXB c', 'ｆｕｌｌ width'];
+      const names = [...FOLD_VECTORS.text.map((v) => v.in), 'Save 100% Ltd', 'a_b\t  c', 'AXB c', 'ｆｕｌｌ width'];
       const docs = [];
       for (const customer of names) docs.push(await searchDocument(store, p, { customer }));
-      const terms = [...vectors.text.flatMap((v) => [v.in, v.out]), '100%', 'a_b c', 'full WIDTH', '%_%'];
+      const terms = [...FOLD_VECTORS.text.flatMap((v) => [v.in, v.out]), '100%', 'a_b c', 'full WIDTH', '%_%'];
       for (const term of terms) {
         const search: DocumentSearch | null = parseDocumentSearch(term);
         if (!search) continue;

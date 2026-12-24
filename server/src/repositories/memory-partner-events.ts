@@ -1,4 +1,4 @@
-import { EVENT_PROVIDERS, INTEGRATION_PROVIDERS } from '../platform/partner-apps.js';
+import { EVENT_PROVIDERS } from '../platform/partner-apps.js';
 import type { AuditEventInput, IntegrationProvider, IntegrationRecord, PartnerEventRecord, PartnerEventRepository, PartnerEventType, PushedEventRecord } from './ports.js';
 
 interface Webhook {
@@ -60,9 +60,9 @@ export class MemoryPartnerEvents implements PartnerEventRepository {
   };
 
   laggingConnections: PartnerEventRepository['laggingConnections'] = async (before) => {
-    const lagging = new Map(INTEGRATION_PROVIDERS.map((p) => [p, new Set<string>()]));
+    const lagging = new Map(EVENT_PROVIDERS.map((p) => [p, new Set<string>()]));
     for (const r of this.#rows) if (r.deliveredAt === null && r.createdAt < before && this.#connected(r.integrationId)) lagging.get(r.provider)!.add(r.integrationId);
-    return Object.fromEntries([...lagging].map(([p, ids]) => [p, ids.size])) as Record<IntegrationProvider, number>;
+    return Object.fromEntries([...lagging].map(([p, ids]) => [p, ids.size]));
   };
 
   connectedProfiles: PartnerEventRepository['connectedProfiles'] = async () => [...new Set([...this.integrations()].filter((i) => i.status === 'CONNECTED').map((i) => i.organizationId))].sort();
