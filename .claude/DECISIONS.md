@@ -13161,6 +13161,8 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - **ADR-601 d3** (a bell on Home). *What replaces it:* d4.
 - **ADR-487 point 6** (the feed on a swipe up from the bar). *Why:* Income and Expenses hold the same entries. *What replaces it:* nothing.
 - **ADR-726 d7** (switched on the Account page). *Why:* people switch several times a day and open settings rarely. *What replaces it:* d5. One current profile, its order and intake's own chooser stand.
+- **ADR-726 d6** (opening another profile's page switches to it), for notifications only. *Why:* a glance at a notice shouldn't change where the next entry goes. *What replaces it:* a notification opens on top, in its own business, named on the page; the current profile stays (technical, MUT-2514).
+- **ADR-531** (one push a day). *Pending Basel.* *Why:* a colleague is waiting for the answer. *What would replace it:* approval notices aren't counted in the daily limit; quiet hours and the person's switch still hold (MUT-2525).
 - **ADR-750** and the You brief: You's bar had More, and nothing on it moved by itself. *What replaces it:* d1, and a goal picture that is alive (MUT-2529).
 
 **Consequences.** Phone only; the portal's navigation is MUT-2538. Personal profiles stop opening on the keypad: one more tap to record by hand, watched through `app_opened.first_page` and `nav_bar_opened`. Turning the flag off brings the old app back until MUT-2516 removes it.

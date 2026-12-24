@@ -1,6 +1,6 @@
 # MUT-2509: the phone's new navigation (brief, MUT-2510)
 
-Approved by Basel, 2026-12-24. Prototype: https://claude.ai/artifact/C2d6KyR1CQDDeB16NAe6xw. Today's app: https://claude.ai/artifact/9PXBpgiuJmeQeByapCgpSh. Decision record: ADR-759. Words: `words.md`. Tests: `tests.md`. The bars: `mut-2511-plan.md`.
+Approved by Basel, 2026-12-24. Prototype: https://claude.ai/artifact/C2d6KyR1CQDDeB16NAe6xw. Today's app: https://claude.ai/artifact/9PXBpgiuJmeQeByapCgpSh. Decision record: ADR-759. Words: `words.md`. Tests: `tests.md`. Tickets, order and shared files: `tickets.md`. The bars: `mut-2511-plan.md`.
 
 The prototype decides layout and order. This file decides what it leaves out. Where a newer decision of Basel's differs from `../mut-2445/brief.md`, the newer one is here.
 
@@ -78,6 +78,22 @@ Ships whole in MUT-2510, so no builder waits for a contract change. No names, id
 | `waiting_filter_changed` (new) | `filter`. |
 | `current_profile_switched` | `source` gains `switcher`. |
 | `bell_opened` | Not sent by the new app: `waiting_opened` replaces it. |
+| `notification_opened` (new) | `kind`, `opened_from` push or list, `app_was_closed`, `other_profile`. MUT-2514. |
+| `current_profile_switched` | `profile_kind` gains `you`. MUT-2450. |
+| `expense_recorded` and the other save events | gain `went_to` you, business, unsorted; `target_changed`. MUT-2451. |
+| `own_withdrawal_recorded`, `own_withdrawal_changed` (new) | `place`, `used_last_amount`, `businesses`, `offline`; `action`, `place`. MUT-2453. |
+| `waiting_item_finished` (new) | `filter`, `action`, `was_next`, `list_cleared`. MUT-2515. |
+| `income_tab_opened` (new) | `tab`. MUT-2517. |
+| `business_row_opened` (new) | `row`. MUT-2518. |
+| `books_year_opened`, `month_handed_over` (new) | `open_items` bucket, `period_kind`, `from`. `period_downloaded.place` gains `books`. MUT-2519. |
+| `people_opened`, `person_add_opened` (new) | `kind`. MUT-2520. |
+| `payment_recorded` | gains `place`, `part`, `entries`, `with_document`, `sent`. MUT-2521. |
+| `document_issued` | gains `sent_with_issue`, `same_as_last`, `customer_from_chip`. MUT-2522. |
+| `invoice_run_finished` (new) | `matched`, `added`, `refused`, `missing`, buckets. `invoice_copies_address_copied.place` gains `setup`. MUT-2523. |
+| `expense_event_viewed` | gains `from`; `quick_entry_completed.entry_point` gains `event`. MUT-2524. |
+| `expense_decided` | gains `in_run`. New `expense_sent_for_approval` (`again`, `scanned_again`). MUT-2526. |
+| `invitation_accepted_on_phone` (new) | `role`, `had_account`. MUT-2528. |
+| `moment_shown`, `moment_answered` | gain the ids of the new notices, endings and the welcome (MUT-2519, 2523, 2525, 2526, 2528), each in its own server ticket. |
 
 ## Surface parity (ADR-744)
 
@@ -98,14 +114,8 @@ No Claude Design brief is needed.
 
 ## Cost, infrastructure
 
-One environment variable. No migration, route or new service.
+MUT-2510: one environment variable. The epic adds server work in MUT-2519 (one read, late period records), 2523 (one source, one notice), 2525 (two notices, one read) and 2528 (one notice). No new service. A migration only if MUT-2525's grouped notice needs a column.
 
 ## Order and parallel work
 
-| Step | Ticket | Runs beside |
-|---|---|---|
-| 1 | MUT-2510 server flag and contract (mini-crm) | step 2, from a copy of the contract in this file |
-| 2 | MUT-2511 bars and router (phone) | step 1. Nothing else on the phone's router. |
-| 3 | The rest, in the epic's order | planned next |
-
-`app_router.dart`, `capture_nav_bar.dart`, `home_screen.dart` and the three `.arb` files are shared by almost every ticket: one phone builder at a time in them.
+See `tickets.md`.

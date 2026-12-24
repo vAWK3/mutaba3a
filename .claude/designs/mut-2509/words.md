@@ -70,3 +70,32 @@ In place: https://claude.ai/artifact/C2d6KyR1CQDDeB16NAe6xw (English). Most are 
 | You | أنت | אני |
 | Add a business | إضافة مصلحة | הוספת עסק |
 | Settings | الإعدادات | הגדרות |
+
+## The flows (draft, added with the later tickets)
+
+| English | Arabic | Hebrew | Ticket |
+|---|---|---|---|
+| Co-owners | الشركاء | שותפים | 2520 |
+| Add a person | إضافة شخص | הוספת אדם | 2520 |
+| Handed over | تم التسليم | נמסר | 2519 |
+| Taken by your accountant | استلمه المحاسب | התקבל אצל רואה החשבון | 2519 |
+| Hand to your accountant | تسليم للمحاسب | מסירה לרואה החשבון | 2519 |
+| Paid | دُفع | שולם | 2521 |
+| Save and send | حفظ وإرسال | שמירה ושליחה | 2521 |
+| Issue and send | إصدار وإرسال | הפקה ושליחה | 2522 |
+| Issue only | إصدار فقط | הפקה בלבד | 2522 |
+| Same as last time | مثل المرة السابقة | כמו בפעם הקודמת | 2522 |
+| Approve and next | اعتماد والتالي | אישור והבא | 2523, 2526 |
+| Not this one | ليس هذا | לא זה | 2523 |
+| Add an expense | إضافة مصروف | הוספת הוצאה | 2524 |
+| Take out of the event | إخراج من المناسبة | הסרה מהאירוע | 2524 |
+| Send for approval | إرسال للاعتماد | שליחה לאישור | 2526 |
+| Send back | إعادة للتصحيح | החזרה לתיקון | 2526 |
+| Scan again and send | تصوير من جديد وإرسال | סריקה מחדש ושליחה | 2526 |
+| 2 expenses wait for approval (notice) | مصروفان بانتظار الاعتماد | 2 הוצאות ממתינות לאישור | 2525 |
+| Expense approved (notice) | اعتُمد المصروف | ההוצאה אושרה | 2525 |
+| Expense sent back (notice) | أُعيد المصروف للتصحيح | ההוצאה הוחזרה לתיקון | 2525 |
+
+The prototype says Partners. The glossary keeps "Partner" for the partner programme, so the English here is Co-owners.
+The app says موافقة for approval today («بانتظار الموافقة»). If اعتماد is approved, those strings change with it in MUT-2526.
+Longer lines (endings, welcome, refusals) are drafted in each build and go on the Review Desk before the release.

@@ -51,3 +51,7 @@ Widget
 | `shell.places-reopen` | Leave in business B, close the app, open it. | B's Home. |
 | `shell.places-links` | Tap a widget, a quick action and a push. | Each lands where it did before. |
 | `shell.places-ipad` | iPad: open a business page, rotate. | The split view stays, with the bar. |
+
+## The other tickets
+
+Unit and widget tests are in each ticket's plan comment; the QA scenarios are in its description and indexed in `tickets.md`. Every phone ticket also covers: flag off unchanged, ar, en and he, iPad in both orientations, text scale 2, and each role that sees the page.
