@@ -6,12 +6,16 @@ import { useMediaQuery } from '../../../lib/motion/mediaQuery';
 import type { HostedProfile } from '../../api/client';
 import { trackSettingsOpened } from '../../analytics/settingsAnalytics';
 import { LanguageControl } from '../../components/Brand';
-import { RowGroup, RowNavLink } from '../../components/YouRows';
+import { RowButton, RowGroup, RowNavLink } from '../../components/YouRows';
 import { useGetStarted } from '../../data/getStartedQueries';
 import { billingRowOf } from '../../data/trialPrompt';
+import { usePortalNav } from '../../session/features';
 import { useMe } from '../../session/me';
+import { useSignOut } from '../../session/useSignOut';
 import { initialsOf } from '../../shell/initials';
-import { settingsPath, type SettingsGroup, type YouSearch } from '../../shell/youRoutes';
+import { useCameFrom } from '../../shell/nav/cameFrom';
+import { navKindOf } from '../../shell/places';
+import { profilePagePath, settingsPath, type SettingsGroup, type YouSearch } from '../../shell/youRoutes';
 import { useDotPhase, useSupportUnread } from '../../support/useSupport';
 import { YouEnd } from './YouEnd';
 import { YouGetStarted } from './YouGetStarted';
@@ -40,6 +44,8 @@ export function SettingsPage({ group, profile, search }: { group: SettingsGroup 
   // Below 760 px a group is its own page with a back link; beside the list there is nothing to go back to.
   const narrow = useMediaQuery(NARROW_QUERY);
   const shown: SettingsGroup = group ?? 'security';
+  const nav = usePortalNav();
+  const back = useCameFrom('settings', profileId ? `/p/${profileId}` : '/');
   const kept = { ...(search.from ? { from: search.from } : {}), ...(search.back ? { back: search.back } : {}) };
 
   // One opening per screen: the list on the bare route, else the group.
@@ -52,6 +58,11 @@ export function SettingsPage({ group, profile, search }: { group: SettingsGroup 
   return (
     <div className="hp-settings" data-view={group === null ? 'list' : 'group'} data-testid="settings">
       <nav className="hp-settings-list" aria-label={t('hosted.settings.title')}>
+        {nav && (
+          <Link className="hp-link-button hp-profile-page-back" to={back.to} search={back.search as never}>
+            ‹ {t('hosted.profilePage.back')}
+          </Link>
+        )}
         <PersonCard />
         <RowGroup>
           <div className="hp-you-row hp-you-row--static hp-settings-lang">
@@ -71,8 +82,15 @@ export function SettingsPage({ group, profile, search }: { group: SettingsGroup 
           ))}
           <RowNavLink label={t('hosted.settings.help')} to={settingsPath(profileId, 'help')} search={kept} current={shown === 'help'} {...(helpDot ? { dot: { phase: helpDot, label: t('hosted.shell.attention') } } : {})} />
         </RowGroup>
+        {/* MUT-2540: a profile with no Business page (Personal, a submitter's view of a firm) keeps its own settings here. */}
+        {nav && profile && navKindOf(profile) !== 'business' && (
+          <RowGroup>
+            <RowNavLink label={t('hosted.shell.chip.settingsOf', { name: profile.name })} to={profilePagePath(profile.id, profile.id)} />
+          </RowGroup>
+        )}
+        {nav && <SignOutRow />}
         <RowGroup>
-          <RowNavLink label={t('hosted.settings.end')} to={settingsPath(profileId, 'end')} search={kept} current={shown === 'end'} />
+          <RowNavLink label={t(nav ? 'hosted.closeAccount.menu' : 'hosted.settings.end')} to={settingsPath(profileId, 'end')} search={kept} current={shown === 'end'} />
         </RowGroup>
       </nav>
       <section className="hp-settings-pane" aria-labelledby="hp-settings-pane-title">
@@ -118,6 +136,17 @@ function Pane({ group, profile, profileId }: { group: SettingsGroup; profile: Ho
     case 'end':
       return <YouEnd />;
   }
+}
+
+/** MUT-2540: Sign out is one press from Settings; closing the account keeps its own screen. */
+function SignOutRow() {
+  const t = useT();
+  const { signOut, signingOut } = useSignOut();
+  return (
+    <RowGroup>
+      <RowButton label={t('hosted.auth.signOut')} disabled={signingOut} onClick={() => void signOut()} />
+    </RowGroup>
+  );
 }
 
 function PersonCard() {

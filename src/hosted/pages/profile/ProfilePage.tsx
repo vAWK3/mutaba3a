@@ -5,7 +5,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { EmployeesIcon } from '../../../components/icons/generated';
 import { Button } from '../../../components/ui/Button';
 import { useT } from '../../../lib/i18n/core';
-import { useTp } from '../../../lib/i18n/plural';
 import { useMediaQuery } from '../../../lib/motion/mediaQuery';
 import type { HostedProfile, Me } from '../../api/client';
 import { trackProfileSettingsOpened, type ProfileSettingsEntry } from '../../analytics/profileSettingsAnalytics';
@@ -26,18 +25,16 @@ import { RowGroup, RowNavLink } from '../../components/YouRows';
 import { PaymentAccountsSection } from '../../components/paymentAccounts/PaymentAccountsSection';
 import { useToast } from '../../components/Toast';
 import { CATEGORIES_LIST, CATEGORIES_NEW } from '../../data/filters';
-import { useInvoiceInboxAvailability } from '../../data/incomeInvoiceQueries';
-import { issuesElsewhere, useIssuingSetup } from '../../data/issuingQueries';
-import { taxIdentityMissing } from '../../data/taxDetailsGap';
-import { isBusinessProfile } from '../../data/profileKind';
 import { MissingMark } from '../../components/MissingMark';
-import { mayAskOnMalafatFirm, onMalafatFirm } from '../../data/malafatFirm';
 import { opensInManage, profileMarkOf } from '../../data/profileRules';
 import { useOnline } from '../../data/useOnline';
 import { withProfileLeft } from '../../data/profileQueries';
 import { useLostAccess } from '../../session/lostAccess';
-import { ME_KEY, profileKey, useMe, useWritableFor } from '../../session/me';
-import { backOf, profilePagePath, type ProfileSection } from '../../shell/youRoutes';
+import { ME_KEY, profileKey, useMe } from '../../session/me';
+import { usePortalNav } from '../../session/features';
+import { useCameFrom } from '../../shell/nav/cameFrom';
+import { PLACES, navKindOf, placePath } from '../../shell/places';
+import { backOf, profilePagePath, settingsPath, type ProfileSection } from '../../shell/youRoutes';
 import { EmployeesPage } from '../employees/EmployeesPage';
 import type { EmployeesSearch } from '../employees/employeeRules';
 import { InvoicingSetupPage } from '../invoicing/InvoicingSetupPage';
@@ -48,7 +45,8 @@ import type { BrandTab } from '../brand/brandRules';
 import type { SetupStep } from '../invoicing/setupSteps';
 import { SharingPage } from '../sharing/SharingPage';
 import type { SharingSearch } from '../sharing/sharingRules';
-import { markRepeatsName, profilePageRows, sectionIdsOf, type ProfilePageRow } from './profileSections';
+import { markRepeatsName, sectionIdsOf, type ProfilePageRow } from './profileSections';
+import { useProfileRows } from './useProfileRows';
 
 const NARROW_QUERY = '(max-width: 759px)';
 
@@ -79,18 +77,16 @@ export function ProfilePage({ work, editId, section, search }: { work: HostedPro
 
 function Loaded({ work, edited, section, search }: { work: HostedProfile; edited: HostedProfile; section: ProfileSection | null; search: ProfilePageSearch }) {
   const t = useT();
-  const tp = useTp();
-  const me = useMe();
   const online = useOnline();
-  const writable = useWritableFor(edited);
   const narrow = useMediaQuery(NARROW_QUERY);
-  const invoicing = useInvoicingShown(edited);
-  const taxMissing = useTaxDetailsMissing(edited);
-  const rows = profilePageRows(me, edited, { writable, invoicing: invoicing.shown, issuing: invoicing.issuing });
+  const { rows, invoicing, taxMissing, valueOf } = useProfileRows(edited);
   const ids = sectionIdsOf(rows);
   const shown: ProfileSection = section ?? 'details';
   const kept = search.back ? { back: search.back } : {};
-  const back = backOf(search.back) ?? `/p/${work.id}`;
+  const nav = usePortalNav();
+  // MUT-2540: with the sidebar on, Back returns to the page this was opened from, whichever it was.
+  const cameFrom = useCameFrom('profile', navKindOf(work) === 'business' ? placePath(work.id, PLACES.business) : settingsPath(work.id));
+  const back = nav ? cameFrom : { to: backOf(search.back) ?? `/p/${work.id}`, search: undefined };
   const mark = t(`hosted.shell.chip.mark.${profileMarkOf(edited)}`);
 
   // One opening per section shown (the bare page is Details); `entry` says how the first one was reached.
@@ -108,17 +104,10 @@ function Loaded({ work, edited, section, search }: { work: HostedProfile; edited
   if ((section === 'invoicing' && invoicing.pending) || (section === 'brand' && invoicing.issuingPending)) return <div className="hp-profile-page-wait" aria-busy="true" />;
   if (section !== null && !ids.includes(section)) return <Navigate to={profilePagePath(work.id, edited.id)} search={kept as never} replace />;
 
-  const valueOf = (id: ProfileSection): string | undefined => {
-    if (id === 'details') return `${t(isBusinessProfile(edited) ? 'hosted.profiles.kind.business' : 'hosted.profiles.kind.personal')} · ${edited.defaultCurrency}`;
-    if (id === 'owners') return tp('hosted.profilePage.ownersCount', Math.max(edited.owners?.length ?? 1, 1));
-    if (id === 'invoicing') return invoicing.value ? t(invoicing.value) : undefined;
-    return undefined;
-  };
-
   return (
     <div className="hp-settings hp-profile-page" data-view={section === null ? 'list' : 'group'} data-testid="profile-page">
       <nav className="hp-settings-list" aria-label={t('hosted.profilePage.settingsOf', { name: edited.name })}>
-        <Link className="hp-link-button hp-profile-page-back" to={back}>
+        <Link className="hp-link-button hp-profile-page-back" to={back.to} search={back.search as never}>
           ‹ {t('hosted.profilePage.back')}
         </Link>
         <header className="hp-you-head hp-profile-page-head">
@@ -321,28 +310,6 @@ function CategoriesPane({ edited }: { edited: HostedProfile }) {
       {pane !== null && <CategoriesDrawer profileId={edited.id} pane={pane} onPane={setPane} onList={() => setPane(CATEGORIES_LIST)} onNew={() => setPane(CATEGORIES_NEW)} onClose={() => setPane(null)} />}
     </>
   );
-}
-
-/** MUT-1853: Business details carries the missing mark while the owner's issuing setup still lists the tax details. */
-function useTaxDetailsMissing(profile: HostedProfile): boolean {
-  const asks = profile.type === 'BUSINESS' && profile.owned === true;
-  return taxIdentityMissing(useIssuingSetup(profile.id, asks).data);
-}
-
-/** Invoicing shows where issuing answers for the profile or the invoice inbox serves it (InvoicingEntryRow's rule). */
-function useInvoicingShown(profile: HostedProfile): { shown: boolean; value: string | null; pending: boolean; issuing: boolean; issuingPending: boolean } {
-  // MUT-727: a Malafat firm's Partners and Bookkeepers ask too (the server's 404 hides it while the switch is off).
-  const asks = onMalafatFirm(profile) ? mayAskOnMalafatFirm(profile) : profile.type === 'BUSINESS' && profile.owned === true;
-  const setup = useIssuingSetup(profile.id, asks);
-  const inbox = useInvoiceInboxAvailability(profile).availability;
-  if (!asks) return { shown: false, value: null, pending: false, issuing: false, issuingPending: false };
-  const shown = Boolean(setup.data) || inbox === 'on';
-  // Until both answers are in, a deep link to Invoicing waits instead of bouncing to Details.
-  const pending = !shown && (setup.isPending || inbox === 'checking');
-  // Inbox only, switch off: no sub-line about issuing. While «We issue invoices in another system» is on, the row says so.
-  const value = issuesElsewhere(profile) ? 'hosted.invoicing.entryElsewhere' : !setup.data ? null : setup.data.managedBy ? 'hosted.malafat.managed' : setup.data.canIssue ? 'hosted.invoicing.entryReady' : 'hosted.invoicing.entrySub';
-  // MUT-1883: Branding waits for the setup itself (it saves through the issuer routes).
-  return { shown, value, pending, issuing: Boolean(setup.data), issuingPending: setup.isPending };
 }
 
 /** The profile is gone (removed from it elsewhere, or never theirs): shape A, with the way back. */

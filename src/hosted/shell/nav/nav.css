@@ -1,0 +1,120 @@
+/* MUT-2540 (ADR-757): the sidebar frame, on only with `portal_nav` (.hp-shell--nav). The chrome's reserved space is set on
+   :root, where every sticky and scrolled thing already reads it, so nothing else on a page changes. */
+
+:root:has(.hp-shell--nav) {
+  --hp-nav-bar: 64px;
+  --hp-nav-side: 224px;
+  --hp-chrome-gap: 10px;
+  --hp-chrome-top: calc(var(--hp-nav-bar) + var(--space-5));
+  --hp-chrome-bottom: 0px;
+}
+.hp-shell--nav .hp-page { margin-inline-start: var(--hp-nav-side); padding-inline: var(--space-6); }
+/* Pages outside any place (no profile, the operator console) have no sidebar to stand beside */
+.hp-shell--nav:not(:has(.hp-sidebar)) .hp-page { margin-inline-start: 0; }
+
+.hp-shell--nav .hp-chrome :is(button, a) { pointer-events: auto; }
+.hp-topbar {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: var(--hp-nav-bar);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline: var(--space-4);
+  background: var(--bg);
+  border-block-end: 1px solid var(--border);
+  pointer-events: auto;
+}
+.hp-topbar-space { flex: 1; }
+.hp-topbar .hp-bell, .hp-topbar .hp-island { position: relative; inset: auto; flex: none; }
+.hp-topbar .hp-glass { background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.hp-topbar :is(.hp-bell, .hp-profile-chip, .hp-topbar-button):hover { background: var(--surface-hover); }
+.hp-topbar .hp-profile-chip { max-width: min(40vw, 320px); font-weight: var(--weight-semibold); }
+.hp-topbar .hp-profile-chip[aria-expanded='true'] { background: var(--surface-2); color: var(--text); }
+.hp-topbar .hp-island:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-topbar-button { position: relative; flex: none; display: grid; place-items: center; width: var(--hp-chrome-object); height: var(--hp-chrome-object); border-radius: var(--radius-pill); color: var(--text); text-decoration: none; }
+.hp-topbar-button .hp-count-badge { position: absolute; inset-block-start: 0; inset-inline-end: 0; margin: 0; }
+
+.hp-sidebar {
+  position: absolute;
+  inset-block: var(--hp-nav-bar) 0;
+  inset-inline-start: 0;
+  width: var(--hp-nav-side);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-2-5);
+  overflow-y: auto;
+  background: var(--bg);
+  border-inline-end: 1px solid var(--border);
+  pointer-events: auto;
+}
+.hp-nav-group ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.hp-sidebar .hp-nav-group--business { margin-block-start: auto; }
+.hp-nav-heading { margin: 0; padding: var(--space-1) var(--space-2-5); color: var(--muted); font-size: var(--text-label); font-weight: var(--weight-medium); }
+.hp-nav-link { display: flex; align-items: center; gap: var(--space-2-5); min-height: 40px; padding-inline: var(--space-2-5); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text); font: inherit; font-size: var(--text-body); text-decoration: none; text-align: start; cursor: pointer; }
+.hp-nav-link:hover { background: var(--surface-hover); }
+.hp-nav-link.hp-nav-on, .hp-topbar-button.hp-nav-on { background: var(--accent-subtle); color: var(--on-accent-subtle); font-weight: var(--weight-semibold); }
+.hp-nav-link:focus-visible, .hp-topbar-button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.hp-nav-icon { flex: none; display: grid; place-items: center; }
+.hp-nav-name { min-width: 0; overflow-wrap: anywhere; }
+.hp-nav-link .hp-count-badge { margin-inline-start: auto; }
+
+/* A sheet of the frame (All places, the + menu): a panel under the top bar, a bottom sheet on a narrow screen */
+.hp-nav-sheet {
+  position: absolute;
+  inset-block-start: calc(var(--hp-nav-bar) + var(--space-1));
+  inset-inline-end: var(--space-4);
+  width: min(620px, calc(100vw - 2 * var(--space-4)));
+  max-height: calc(100dvh - var(--hp-nav-bar) - var(--space-6));
+  overflow-y: auto;
+  padding: var(--space-4);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-3);
+  transform-origin: top;
+  animation: hp-popover-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.hp-nav-all, .hp-plus-menu { display: flex; flex-direction: column; gap: var(--space-3); }
+.hp-nav-all ul, .hp-plus-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-2); }
+.hp-nav-all .hp-nav-link { min-height: 48px; border: 1px solid var(--border); background: var(--surface); }
+@media (prefers-reduced-motion: reduce) { .hp-nav-sheet { animation-duration: 100ms; } }
+
+@media (max-width: 899px) {
+  :root:has(.hp-shell--nav) {
+    --hp-nav-bar: 56px;
+    --hp-nav-bottom: calc(64px + env(safe-area-inset-bottom));
+    --hp-chrome-gap: 6px;
+    --hp-chrome-top: calc(var(--hp-nav-bar) + var(--space-3));
+    --hp-chrome-bottom: calc(var(--hp-nav-bottom) + var(--space-4));
+  }
+  .hp-shell--nav .hp-page { margin-inline-start: 0; padding: var(--hp-chrome-top) var(--hp-gutter) var(--hp-chrome-bottom); }
+  /* The chip lifts nothing here: it is in the top bar */
+  .hp-shell.hp-shell--nav:has(.hp-profile-chip) { --hp-chrome-bottom: calc(var(--hp-nav-bottom) + var(--space-4)); }
+  .hp-topbar { padding-inline: var(--space-2); gap: var(--space-1); }
+  .hp-bottombar {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    min-height: 64px;
+    padding: var(--space-1) var(--space-1) calc(var(--space-1) + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-block-start: 1px solid var(--border);
+    pointer-events: auto;
+  }
+  .hp-bottombar .hp-nav-link { position: relative; flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 2px; min-height: 52px; padding: 0 var(--space-1); color: var(--text-secondary); font-size: var(--text-label); text-align: center; }
+  .hp-bottombar .hp-nav-link.hp-nav-on { background: transparent; color: var(--accent-text); }
+  .hp-bottombar .hp-count-badge { position: absolute; inset-block-start: 0; inset-inline-start: calc(50% + var(--space-1)); margin: 0; }
+  .hp-nav-sheet { inset-block: auto 0; inset-inline: 0; width: auto; max-height: 85dvh; padding-block-end: calc(var(--space-4) + env(safe-area-inset-bottom)); border-inline: 0; border-block-end: 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; transform-origin: bottom; }
+  .hp-shell--nav .hp-sheet-scrim { background: var(--overlay); }
+  /* While a field on the page is focused, the bar makes way for the keyboard, as the pill does */
+  .hp-shell--nav:has(.hp-page :is(input:not([type='checkbox'], [type='radio'], [type='button'], [type='submit'], [type='range'], [type='file']), textarea, select):focus) .hp-bottombar { visibility: hidden; }
+}
+@media print {
+  .hp-shell--nav .hp-page { margin-inline-start: 0; }
+}

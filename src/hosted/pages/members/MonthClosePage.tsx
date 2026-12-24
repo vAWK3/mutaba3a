@@ -15,6 +15,7 @@ import { maySeeTeamPage } from '../../data/roleAccess';
 import { formatMonth } from '../../format/ledger';
 import { useWriteGate } from '../../session/me';
 import { destinationPath } from '../../shell/destinations';
+import { useBusinessBack } from '../../shell/nav/useBusinessBack';
 import { PageHeader } from '../views/shared';
 import { useFirmTabs } from './firmTabs';
 
@@ -34,6 +35,7 @@ function MonthCloseBody({ profile }: { profile: HostedProfile }) {
   const showToast = useToast();
   const { writable } = useWriteGate();
   const tabs = useFirmTabs(profile);
+  const back = useBusinessBack(undefined);
   const view = useMonthClose(profile.id);
   const close = useCloseMonth(profile.id);
   const reopen = useReopenMonth(profile.id);
@@ -71,7 +73,7 @@ function MonthCloseBody({ profile }: { profile: HostedProfile }) {
 
   return (
     <>
-      <PageHeader title={t('hosted.close.tab')} />
+      <PageHeader title={t('hosted.close.tab')} back={back} />
       <SectionTabs {...tabs} />
       <QueryView queries={[view]} data={view.data}>
         {(data) => (

@@ -10121,7 +10121,18 @@
         "people": "People",
         "plan": "Plan",
         "office": "Office"
-      }
+      },
+      "switch": "Switch",
+      "all": "All places",
+      "allShort": "All",
+      "office": "Accounting office",
+      "new": "New",
+      "business": {
+        "people": "People",
+        "business": "The business",
+        "issuing": "Issuing"
+      },
+      "allBusinesses": "All my businesses"
     }
   }
 }

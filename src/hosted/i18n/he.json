@@ -10302,7 +10302,18 @@
         "people": "אנשים",
         "plan": "תכנון",
         "office": "משרד"
-      }
+      },
+      "switch": "החלפה",
+      "all": "כל העמודים",
+      "allShort": "הכול",
+      "office": "משרד רואי חשבון",
+      "new": "חדש",
+      "business": {
+        "people": "אנשים",
+        "business": "העסק",
+        "issuing": "הפקה"
+      },
+      "allBusinesses": "כל העסקים שלי"
     }
   }
 }

@@ -73,6 +73,7 @@ import { BusinessPaperLinkPage } from './pages/business-paper-link/BusinessPaper
 import { isSubmitter } from './data/roleAccess';
 import { BudgetPage } from './pages/budget/BudgetPage';
 import { BUDGET_FEATURE, parseBudgetSearch } from './pages/budget/budgetRules';
+import { BusinessPage } from './pages/business/BusinessPage';
 import { PriceListPage } from './pages/price-list/PriceListPage';
 import { priceListOn } from './data/priceList';
 import { ClientBooksPage } from './pages/client-books/ClientBooksPage';
@@ -88,7 +89,8 @@ import { supportsViewTransitionTypes, viewTransitionOption } from './shell/pageM
 import { LEGACY_PROFILES_SEGMENT, YOU_PARTS, isProfileSection, isSettingsGroup, legacyYouPath, legacyYouRedirect, parseYouSearch, profilePagePath, profileSheetPath, youPath, type ProfileSection, type SettingsGroup } from './shell/youRoutes';
 import { useMe, useMeOrNull, useProfile } from './session/me';
 import { useReviewInbox } from './data/reviewQueries';
-import { useIsOperator } from './session/features';
+import { useIsOperator, usePortalNav } from './session/features';
+import { navKindOf } from './shell/places';
 import { OperatorLayout } from './pages/operator/OperatorLayout';
 import { OperatorSignupsPage } from './pages/operator/OperatorSignupsPage';
 import { SignupHistory } from './pages/operator/SignupHistory';
@@ -939,6 +941,18 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     return route;
   });
 
+  /** MUT-2540: Business, everything about the organization in one place. Off (`portal_nav`) or on a profile without one, the address goes Home. */
+  const businessRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/business',
+    component: function Business() {
+      const profile = useProfile();
+      if (!usePortalNav() || navKindOf(profile) !== 'business') return <Navigate to={`/p/${profile.id}`} replace />;
+      return <BusinessPage profile={profile} />;
+    },
+  });
+
   /** MUT-1130 (MUT-298 DR1): Firm › Members, for a firm's owner (and, read-only, its bookkeeper). */
   const firmRoute = createRoute({
     getParentRoute: () => profileRoute,
@@ -1271,6 +1285,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         ...youProfilesRedirects.map((route) => route.inProfile),
         ...legacySectionRoutes,
         ...profilePageRoutes,
+        businessRoute,
         firmRoute,
         firmVatRoute,
         firmCloseRoute,

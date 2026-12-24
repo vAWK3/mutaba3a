@@ -1,0 +1,176 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import type { BillingEntitlement, HostedProfile, Me } from '../../api/client';
+import { ORG_A, ORG_B, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, type Handler } from '../../__tests__/harness';
+import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
+import { resetCameFrom } from '../nav/cameFrom';
+
+/** MUT-2540: the frame with `portal_nav` on, driven through the real router. */
+const NAV = ['portal_nav', 'review_inbox', 'budget', 'projects_v2', 'expense_events'];
+const EMPTY = ok({ items: [], nextCursor: null });
+const LOCKED: BillingEntitlement = { state: 'LOCKED', source: 'TRIAL', tier: 'FREELANCER', until: null };
+const studio = profile({ id: ORG_A, name: 'Rimal Studio', owned: true, type: 'BUSINESS', writerOfRecord: null });
+const other = profile({ id: ORG_B, name: 'Nasser Law', owned: true, type: 'BUSINESS', writerOfRecord: null });
+
+beforeEach(() => {
+  resetCameFrom();
+  localStorage.clear();
+  localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
+});
+afterEach(() => vi.unstubAllGlobals());
+
+function person(profiles: HostedProfile[], features = NAV): Me {
+  const body = me(profiles);
+  body.user.features = features;
+  return body;
+}
+function portal(path: string, body: Me = person([studio, other]), routes: Record<string, Handler> = {}) {
+  stubApi({
+    ...emptyProfileRoutes(),
+    'GET /v1/me': () => ok(body),
+    'GET /v1/expenses': () => EMPTY.clone(),
+    'GET /v1/expense-groups': () => EMPTY.clone(),
+    'GET /v1/conversions': () => EMPTY.clone(),
+    'GET /v1/bank-statements': () => ok({ items: [] }),
+    'GET /v1/review/counts': () => ok({ total: 0 }),
+    'GET /v1/review': () => EMPTY.clone(),
+    ...routes,
+  });
+  return renderPortal(path);
+}
+const narrow = () => vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), media: query, addEventListener: () => {}, removeEventListener: () => {} }));
+const sidebar = () => screen.findByRole('navigation', { name: 'Sections' });
+const names = (nav: HTMLElement) => within(nav).getAllByRole('link').map((link) => link.querySelector('.hp-nav-name')?.textContent);
+
+describe('off', () => {
+  it('is the pill and the ✦ corner, and /business is not a page', async () => {
+    const { router } = portal(`/p/${ORG_A}/business`, person([studio], ['review_inbox']));
+    expect(await screen.findByRole('button', { name: 'Special features' })).toBeInTheDocument();
+    expect(document.querySelector('.hp-sidebar, .hp-topbar')).toBeNull();
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}`));
+  });
+});
+
+describe('the sidebar', () => {
+  it('lists the places in groups, lights the open one, and replaces the pill and ✦', async () => {
+    portal(`/p/${ORG_A}/projects`);
+    const nav = await sidebar();
+    expect(names(nav)).toEqual(['Home', 'To review', 'Income', 'Expenses', 'Statements', 'Currency exchange', 'Customers', 'Reports', 'Budget', 'Projects', 'Events', 'Business']);
+    expect(within(nav).getAllByRole('heading').map((h) => h.textContent)).toEqual(['Money', 'People', 'Plan']);
+    expect(within(nav).getAllByRole('link').filter((l) => l.getAttribute('aria-current') === 'page').map((l) => l.textContent)).toEqual(['Projects']);
+    expect(screen.queryByRole('button', { name: 'Special features' })).toBeNull();
+    expect(document.querySelector('.hp-pill')).toBeNull();
+  });
+
+  it('counts what waits, and says the count', async () => {
+    portal(`/p/${ORG_A}/owed`, undefined, { 'GET /v1/review/counts': () => ok({ total: 4 }) });
+    expect(await within(await sidebar()).findByRole('link', { name: 'To review, 4 to review' })).toHaveAttribute('href', `/p/${ORG_A}/review`);
+  });
+
+  it('shows no count when the count cannot be read, and the places stay', async () => {
+    portal(`/p/${ORG_A}/owed`, undefined, { 'GET /v1/review/counts': () => fail(500, 'INTERNAL') });
+    expect(await within(await sidebar()).findByRole('link', { name: 'To review' })).toBeInTheDocument();
+  });
+
+  it('leaves Statements out where the server has them off', async () => {
+    portal(`/p/${ORG_A}/owed`, undefined, { 'GET /v1/bank-statements': () => fail(404, 'NOT_FOUND') });
+    await waitFor(async () => expect(names(await sidebar())).not.toContain('Statements'));
+  });
+
+  it('gives a submitter only their expenses', async () => {
+    portal(`/p/${ORG_A}/expenses`, person([profile({ role: 'SUBMITTER' })]));
+    expect(names(await sidebar())).toEqual(['Expenses']);
+  });
+
+  it('gives a locked profile only Business, and its page still opens', async () => {
+    portal(`/p/${ORG_A}/business`, { ...person([{ ...studio, billing: LOCKED }]), billingStanding: 'locked' } as Me);
+    expect(names(await sidebar())).toEqual(['Business']);
+    expect(await screen.findByTestId('business-page')).toBeInTheDocument();
+  });
+
+  it('reads right to left in Arabic with the approved words', async () => {
+    localStorage.setItem(PORTAL_LANGUAGE_KEY, 'ar');
+    const body = person([studio]);
+    body.user.locale = 'ar';
+    portal(`/p/${ORG_A}/projects`, body);
+    const nav = await screen.findByRole('navigation', { name: 'الأقسام' });
+    expect(names(nav).slice(-1)).toEqual(['المصلحة']);
+    expect(document.documentElement.dir).toBe('rtl');
+  });
+});
+
+describe('a narrow screen', () => {
+  it('has a bar with the first places and every place behind All', async () => {
+    narrow();
+    const { user, router } = portal(`/p/${ORG_A}/owed`);
+    const bar = await sidebar();
+    expect(names(bar)).toEqual(['Home', 'Income', 'Expenses']);
+    await user.click(within(bar).getByRole('button', { name: 'All places' }));
+    const all = await screen.findByRole('dialog', { name: 'All places' });
+    expect(names(all)).toContain('Budget');
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'All places' })).toBeNull();
+    expect(within(bar).getByRole('button', { name: 'All places' })).toHaveFocus();
+    await user.click(within(bar).getByRole('button', { name: 'All places' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'All places' })).getByRole('link', { name: 'Projects' }));
+    expect(locationOf(router)).toBe(`/p/${ORG_A}/projects`);
+    expect(screen.queryByRole('dialog', { name: 'All places' })).toBeNull();
+  });
+});
+
+describe('the switcher', () => {
+  it('only switches, and keeps the place', async () => {
+    const { user, router } = portal(`/p/${ORG_A}/budget`);
+    await user.click(await screen.findByRole('button', { name: 'Profile: Rimal Studio' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Switch' });
+    expect(within(sheet).queryByRole('button', { name: /settings/ })).toBeNull();
+    await user.click(within(sheet).getByRole('button', { name: /Nasser Law/ }));
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_B}/budget`));
+  });
+
+  it('has the accountant’s desk, whose sidebar is its own', async () => {
+    const body = person([studio]);
+    body.user.roles = { business: true, accountant: true };
+    const { user, router } = portal(`/p/${ORG_A}/owed`, body, { 'GET /v1/accountant-clients': () => ok({ items: [] }) });
+    await user.click(await screen.findByRole('button', { name: 'Profile: Rimal Studio' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Switch' })).getByRole('button', { name: /Client books/ }));
+    await waitFor(() => expect(locationOf(router)).toBe('/client-books'));
+    await waitFor(async () => expect(names(await sidebar())).toEqual(['Clients']));
+  });
+});
+
+describe('Business', () => {
+  it('leads to today’s pages, and Back returns to it', async () => {
+    const { user, router } = portal(`/p/${ORG_A}/business`);
+    const page = await screen.findByTestId('business-page');
+    await user.click(within(page).getByRole('link', { name: /^Owners/ }));
+    expect(router.state.location.pathname).toBe(`/p/${ORG_A}/profiles/${ORG_A}/owners`);
+    const settings = await screen.findByTestId('profile-page');
+    await user.click(within(settings).getByRole('link', { name: /Back/ }));
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/business`));
+  });
+
+  it('is not a page of Personal', async () => {
+    const { router } = portal(`/p/${ORG_A}/business`, person([profile({ type: 'PERSONAL', isPersonalDefault: true, owned: true })]));
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}`));
+  });
+});
+
+describe('Settings', () => {
+  it('returns to the page it was opened from, filters kept, and signs out in one press', async () => {
+    const { user, router } = portal(`/p/${ORG_A}/projects?back=x`);
+    await sidebar();
+    const from = locationOf(router);
+    await user.click(screen.getByRole('link', { name: 'Settings' }));
+    const page = await screen.findByTestId('settings');
+    expect(within(page).getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+    expect(within(page).queryByRole('link', { name: /Rimal Studio settings/ })).toBeNull();
+    await user.click(within(page).getByRole('link', { name: /Back/ }));
+    await waitFor(() => expect(locationOf(router)).toBe(from));
+  });
+
+  it('keeps Personal’s own settings, which has no Business page', async () => {
+    portal(`/p/${ORG_A}/settings`, person([profile({ name: 'Nour', type: 'PERSONAL', isPersonalDefault: true, owned: true })]));
+    expect(await screen.findByRole('link', { name: /Nour settings/ })).toHaveAttribute('href', `/p/${ORG_A}/profiles/${ORG_A}`);
+  });
+});

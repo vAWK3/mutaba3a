@@ -531,6 +531,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.263.0': '5f651d501d757ace2d252fddd7e7aecc2de4b962ed89f7d412d178a3e7888b3d',
   // MUT-2548: portal_welcome_choice and local_marker_clicked are retired (no welcome, no signed-out portal); a description only. The phone's fixture must carry the same bytes.
   '2.264.0': 'eebce27a9ba505d44ad28dd31fdb42d51172b9f4094b3bb7b2a092a00c080d24',
+  // MUT-2540, MUT-2541: the portal's sidebar and + menu (nav_place_opened, create_menu_opened; more_item_opened and quick_entry_completed gain the + entries and entry_point plus; profile_settings_opened.entry gains business). 2.265.0 is on another branch.
+  '2.266.0': '30130f3b6875d568d4243da98999f09146a3e5d5085bc5023fa4ecc889707d84',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -740,6 +742,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       expense_recorded: ['portal', 'ios', 'android'],
       income_view_opened: ['portal', 'ios', 'android'],
       nav_bar_opened: ['ios', 'android'],
+      // MUT-2540, MUT-2541 (contract 2.266.0): the portal's sidebar and + menu.
+      nav_place_opened: ['portal'],
+      create_menu_opened: ['portal'],
       special_sheet_opened: ['ios', 'android'],
       // MUT-1537 (contract 2.60.0): the MUT-1530 navigation round.
       page_profile_switched: ['ios', 'android'],
