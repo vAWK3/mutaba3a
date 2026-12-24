@@ -1,3 +1,7 @@
+## 2026-12-24 - Server (MUT-2479): a paper can be saved as a delivery note or an order
+- Why: MUT-2177 added both kinds in code and no migration added them to the database check, so Postgres refused them (23514). The memory store accepts them, so no test saw it. No such error in production in 30 days.
+- Changed: migration 20261224141000_mut2479_paper_kinds; the store contract saves every kind on both stores.
+
 ## 2026-12-24 - Server (MUT-1780): an office's fee matter is hidden and found by column (ADR-512)
 - Why: «خدمات محاسبة» showed in the office's projects and was found by name, so a rename made a second one.
 - Changed: `projects.officeClientId` (migration 20261224140000_mut1780_office_matter, backfilled from fee agreements and client-charge audit events), unique per office, client book, customer and currency; store method `projects.officeMatter`; `projects.list` leaves these out in both stores. An archived matter is brought back on the next fee or charge. No wire shape change.
