@@ -183,13 +183,13 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.609.0-mut2519
+  version: 1.610.0-mut2398
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
     Scopes: integration:read, integration:write, customers:read, customers:write, projects:read, projects:write, agreements:read, agreements:write, payments:read, payments:write, attachments:read, attachments:write, summaries:read, audit:read, expenses:read, people:read, people:write, business:read, business:write, entitlements:read, entitlements:grant, ledger:read, ledger:post.
 
-    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, SCOPE_NOT_ALLOWED_FOR_APP, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, SERVICE_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, DEVICE_REVOKED, DEVICE_EXPIRED, PAIRING_CODE_INVALID, INSUFFICIENT_SCOPE, NOT_A_SELLER, UNKNOWN_CATALOG_ITEM, PRINCIPAL_NOT_ACCEPTED, CAPABILITY_NOT_ALLOWED, READ_ONLY_PROFILE, THREAD_BLOCKED, NOT_NOTE_AUTHOR, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, DAY_ALREADY_CLOSED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, LEDGER_ACCOUNTANT_ONLY, LEDGER_BUSINESS_ONLY, LEDGER_CURRENCY_LOCKED, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, ACCOUNT_NOT_POSTABLE, ENTRY_UNBALANCED, CONTROL_ACCOUNT, ACCOUNT_ARCHIVED, ALREADY_REVERSED, LEDGER_FINDINGS_OPEN, YEAR_OPEN_MONTHS, YEAR_CLOSED, EVENT_TYPE_NOT_ENABLED, NO_OTHER_PROFILE, PRECONDITION_FAILED, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, ASK_NOT_DUE, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, INQUIRY_CLOSED, REVIEW_CLOSED, REVIEW_VERSION_STALE, REVIEW_NOT_MEETING, REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED, REVIEW_PERSONAL_DATA, REVIEW_WITHDRAW_EXPIRED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, GONE, VALIDATION_FAILED, NOT_AVAILABLE, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, SERVICE_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, SCAN_UNAVAILABLE, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, PARTNER_SERVICE_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
+    Error codes: INVALID_SIGNATURE, EMAIL_NOT_ACCEPTED, SCOPE_NOT_ALLOWED_FOR_APP, UNAUTHENTICATED, INVALID_API_KEY, API_KEY_REVOKED, API_KEY_EXPIRED, API_KEY_ENVIRONMENT_MISMATCH, ADMIN_UNAUTHORIZED, INVALID_WEBHOOK_SIGNATURE, JOB_UNAUTHORIZED, SERVICE_UNAUTHORIZED, INVALID_CREDENTIALS, SIGN_IN_CODE_WRONG, SIGN_IN_CODE_EXPIRED, SIGN_IN_CODE_TOO_MANY_TRIES, SESSION_EXPIRED, DEVICE_REVOKED, DEVICE_EXPIRED, PAIRING_CODE_INVALID, INSUFFICIENT_SCOPE, NOT_A_SELLER, UNKNOWN_CATALOG_ITEM, PRINCIPAL_NOT_ACCEPTED, CAPABILITY_NOT_ALLOWED, READ_ONLY_PROFILE, THREAD_BLOCKED, NOT_NOTE_AUTHOR, ROLE_NOT_PERMITTED, TEAM_ACCESS_REQUIRED, PROFILE_KIND_NOT_ALLOWED, PERIOD_CLOSED, CROSS_SITE_REQUEST, CHECK_FAILED, DAY_ALREADY_CLOSED, ACCOUNT_UNDER_REVIEW, CURRENT_PASSWORD_WRONG, ACCOUNT_CLOSING, ACCOUNT_CLOSE_BLOCKED, RECENT_SIGN_IN_REQUIRED, PASSKEY_NOT_ACCEPTED, TWO_FACTOR_REQUIRED, TWO_FACTOR_CODE_WRONG, TWO_FACTOR_CHALLENGE_EXPIRED, TWO_FACTOR_TOO_MANY_TRIES, TWO_FACTOR_SETUP_REQUIRED, TWO_FACTOR_USE_PASSWORD, TWO_FACTOR_REQUIRED_FOR_ISSUING, PASSKEY_LIMIT, SUBSCRIPTION_LAPSED, ACCOUNTANT_PLAN_REQUIRED, PLAN_REQUIRED, BOOKS_CHECK_STALE, BOOKS_CHECK_UNDO_EXPIRED, ACCOUNTANT_NOT_APPROVED, CLAIM_CODE_WRONG, CLAIM_CODE_LOCKED, CUSTOMER_CLAIMED, TRIAL_WINDOW_CLOSED, TRIAL_OTHER_GRANT, VAT_PERIOD_STATE, INVITE_EMAIL_MISMATCH, SHARE_LINK_REFUSED, FEATURE_NOT_ENABLED, NOT_FOUND, STATEMENT_LINK_OFF, STATEMENT_TOO_LONG, ORGANIZATION_MISMATCH, CONFLICT, LEDGER_ACCOUNTANT_ONLY, LEDGER_BUSINESS_ONLY, LEDGER_CURRENCY_LOCKED, SYSTEM_ACCOUNT, ACCOUNT_HAS_LINES, ACCOUNT_CODE_TAKEN, ACCOUNT_NOT_POSTABLE, ENTRY_UNBALANCED, CONTROL_ACCOUNT, ACCOUNT_ARCHIVED, ALREADY_REVERSED, LEDGER_FINDINGS_OPEN, YEAR_OPEN_MONTHS, YEAR_CLOSED, EVENT_TYPE_NOT_ENABLED, NO_OTHER_PROFILE, PRECONDITION_FAILED, PLAN_LIMIT, OPERATION_IN_PROGRESS, DIGITAL_CONSENT_REQUIRED, SEND_FAILED, SIGNUP_REVIEW_RETIRED, GIFT_USED, GIFT_NOT_AVAILABLE, RECONCILE_RUNNING, LINK_ORIGIN_LOOPBACK, TERMS_VERSION_STALE, SENDER_TAKEN, TERMS_NOT_FINAL, AI_AGREEMENT_REQUIRED, ASK_NOT_DUE, PRODUCT_NEWS_SENT, SUPPORT_OUTCOME_REQUIRED, THREAD_ENDED, INQUIRY_CLOSED, REVIEW_CLOSED, REVIEW_VERSION_STALE, REVIEW_NOT_MEETING, REVIEW_ALREADY_DECIDED, REVIEWER_NAME_REQUIRED, REVIEW_PERSONAL_DATA, REVIEW_WITHDRAW_EXPIRED, CALL_NOT_IN_PLAN, NO_ADDRESS, SETUP_LINK_UNUSABLE, GONE_USE_PROJECTS, ADDRESS_NOT_ACCEPTING, GONE, VALIDATION_FAILED, NOT_AVAILABLE, PRODUCT_NEWS_INCOMPLETE, AMOUNT_NOT_ALLOWED, EMPTY_BODY, UNKNOWN_VARIABLE, QUIET_HOURS, PAST, RECIPIENTS_CHANGED, SENDER_ADDRESS_REFUSED, SENDER_LIMIT, IDEMPOTENCY_KEY_REUSED, IDEMPOTENCY_KEY_REQUIRED, PAYLOAD_TOO_LARGE, RATE_LIMITED, TOO_MANY, INTERNAL, RECONCILE_FAILED, STRIPE_UNAVAILABLE, REGISTRY_UNAVAILABLE, TAX_AUTHORITY_UNAVAILABLE, SERVICE_UNAVAILABLE, ATTACHMENTS_NOT_CONFIGURED, SCAN_UNAVAILABLE, BILLING_NOT_CONFIGURED, MAILER_NOT_CONFIGURED, SMS_NOT_CONFIGURED, MAKHZAN_NOT_CONFIGURED, JOBS_NOT_CONFIGURED, PARTNER_SERVICE_NOT_CONFIGURED, OAUTH_NOT_CONFIGURED, FX_RATES_UNAVAILABLE, SIGNING_NOT_CONFIGURED, SIGNING_UNAVAILABLE, SUPPORT_DRAFT_UNAVAILABLE, CHEQUE_READ_UNAVAILABLE, APP_UPDATE_REQUIRED, MAINTENANCE. Every error is {"error":{"code","message","details?","requestId"}}.
 
     Financial writes require an `Idempotency-Key` header (8–128 chars). Same key + same body replays the stored outcome; same key + different body is rejected with IDEMPOTENCY_KEY_REUSED. A JSON body is compared by meaning: key order, whitespace and escaping (`\/`, `\u00e9`) do not count; array order and values do.
 
@@ -1867,6 +1867,7 @@ components:
                 - BILLING_NOT_CONFIGURED
                 - MAILER_NOT_CONFIGURED
                 - SMS_NOT_CONFIGURED
+                - MAKHZAN_NOT_CONFIGURED
                 - JOBS_NOT_CONFIGURED
                 - PARTNER_SERVICE_NOT_CONFIGURED
                 - OAUTH_NOT_CONFIGURED
@@ -50022,6 +50023,31 @@ components:
       required:
         - received
         - result
+    MakhzanWebhookReceived:
+      type: object
+      properties:
+        received:
+          type: boolean
+          enum:
+            - true
+      required:
+        - received
+    MakhzanSweepSummary:
+      type: object
+      properties:
+        events:
+          type: integer
+        files:
+          type: integer
+        retried:
+          type: integer
+        failed:
+          type: integer
+      required:
+        - events
+        - files
+        - retried
+        - failed
     SmsDlrResponse:
       type: object
       properties:
@@ -53730,6 +53756,568 @@ components:
               - owed
       required:
         - clients
+    ClientDocumentRequestCounts:
+      type: object
+      properties:
+        clients:
+          type: array
+          items:
+            type: object
+            properties:
+              profileId:
+                type: string
+                format: uuid
+              open:
+                type: integer
+              overdue:
+                type: integer
+              completed:
+                type: integer
+              declined:
+                type: integer
+              notDelivered:
+                type: integer
+            required:
+              - profileId
+              - open
+              - overdue
+              - completed
+              - declined
+              - notDelivered
+      required:
+        - clients
+    DocumentRequestList:
+      type: object
+      properties:
+        requests:
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentRequestSummary"
+      required:
+        - requests
+    DocumentRequestSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - PENDING
+            - IN_PROGRESS
+            - COMPLETED
+            - DECLINED
+            - CANCELLED
+        overdue:
+          type: boolean
+        dueOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        delivery:
+          type: string
+          enum:
+            - EMAIL
+            - LINK
+        notDelivered:
+          type: boolean
+          description: The last email did not arrive. Remind sends it again.
+        emailWaiting:
+          type: boolean
+          description: A daily cap on emails is full; it goes by itself later.
+        createdAt:
+          type: string
+          format: date-time
+        sentAt:
+          type: string
+          nullable: true
+        remindedAt:
+          type: string
+          nullable: true
+        linkExpiresAt:
+          type: string
+          nullable: true
+        declineReason:
+          type: string
+          nullable: true
+        declineNote:
+          type: string
+          nullable: true
+        documents:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              documentType:
+                type: string
+              name:
+                type: string
+                nullable: true
+              status:
+                type: string
+                enum:
+                  - PENDING
+                  - SUBMITTED
+                  - REJECTED
+                  - SIGNED
+                description: "REJECTED: sent back, and waiting for the client."
+            required:
+              - id
+              - documentType
+              - name
+              - status
+      required:
+        - id
+        - status
+        - overdue
+        - dueOn
+        - delivery
+        - notDelivered
+        - emailWaiting
+        - createdAt
+        - sentAt
+        - remindedAt
+        - linkExpiresAt
+        - declineReason
+        - declineNote
+        - documents
+    DocumentRequestOptions:
+      type: object
+      properties:
+        canSend:
+          type: boolean
+          description: This grant may write, and Makhzan is on for the office.
+        recipient:
+          type: object
+          properties:
+            name:
+              type: string
+              nullable: true
+            email:
+              type: string
+              nullable: true
+            phone:
+              type: string
+              nullable: true
+          required:
+            - name
+            - email
+            - phone
+        language:
+          type: string
+          enum:
+            - ar
+            - he
+            - en
+        documents:
+          type: array
+          items:
+            type: object
+            properties:
+              documentType:
+                type: string
+                enum:
+                  - id_card
+                  - company_registration
+                  - bank_confirmation
+              labels:
+                type: object
+                properties:
+                  he:
+                    type: string
+                  ar:
+                    type: string
+                  en:
+                    type: string
+                required:
+                  - he
+                  - ar
+                  - en
+            required:
+              - documentType
+              - labels
+        types:
+          type: array
+          nullable: true
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+            required:
+              - id
+              - name
+          description: The office’s saved types; null when Makhzan did not answer (the built-in ones still work).
+        manageUrl:
+          type: string
+          nullable: true
+          description: Makhzan’s page where types are renamed and removed; only for who it lets in.
+      required:
+        - canSend
+        - recipient
+        - language
+        - documents
+        - types
+        - manageUrl
+    DocumentRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - PENDING
+            - IN_PROGRESS
+            - COMPLETED
+            - DECLINED
+            - CANCELLED
+        overdue:
+          type: boolean
+        dueOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+        delivery:
+          type: string
+          enum:
+            - EMAIL
+            - LINK
+        notDelivered:
+          type: boolean
+          description: The last email did not arrive. Remind sends it again.
+        emailWaiting:
+          type: boolean
+          description: A daily cap on emails is full; it goes by itself later.
+        createdAt:
+          type: string
+          format: date-time
+        sentAt:
+          type: string
+          nullable: true
+        remindedAt:
+          type: string
+          nullable: true
+        linkExpiresAt:
+          type: string
+          nullable: true
+        declineReason:
+          type: string
+          nullable: true
+        declineNote:
+          type: string
+          nullable: true
+        documents:
+          type: array
+          items:
+            $ref: "#/components/schemas/RequestedDocument"
+        canWrite:
+          type: boolean
+        fresh:
+          type: boolean
+          description: "False: Makhzan did not answer just now, and this is what was last known."
+      required:
+        - id
+        - status
+        - overdue
+        - dueOn
+        - delivery
+        - notDelivered
+        - emailWaiting
+        - createdAt
+        - sentAt
+        - remindedAt
+        - linkExpiresAt
+        - declineReason
+        - declineNote
+        - documents
+        - canWrite
+        - fresh
+    RequestedDocument:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        documentType:
+          type: string
+          description: "`id_card`, `company_registration`, `bank_confirmation` or `custom`."
+        name:
+          type: string
+          nullable: true
+          description: The office’s own name for a custom document, as it was asked.
+        status:
+          type: string
+          enum:
+            - PENDING
+            - SUBMITTED
+            - REJECTED
+            - SIGNED
+          description: "REJECTED: sent back, and waiting for the client."
+        submission:
+          type: integer
+          description: How many times the client sent it; name it when you send it back or add it.
+        rejectReason:
+          type: string
+          nullable: true
+        problem:
+          type: string
+          nullable: true
+          description: "Why it opened again by itself: `INFECTED` or `UNSCANNED`."
+        receivedAt:
+          type: string
+          nullable: true
+        file:
+          type: object
+          nullable: true
+          properties:
+            state:
+              type: string
+              enum:
+                - WAITING
+                - CHECKING
+                - READY
+                - REFUSED
+            mimeType:
+              type: string
+              nullable: true
+            sizeBytes:
+              type: integer
+              nullable: true
+          required:
+            - state
+            - mimeType
+            - sizeBytes
+          description: "Our copy of what was sent last; null before. WAITING: being fetched. CHECKING: being scanned. READY: it opens. REFUSED: it will not (infected, or never arrived)."
+        paper:
+          $ref: "#/components/schemas/RequestedDocumentPaper"
+      required:
+        - id
+        - documentType
+        - name
+        - status
+        - submission
+        - rejectReason
+        - problem
+        - receivedAt
+        - file
+        - paper
+    RequestedDocumentPaper:
+      type: object
+      nullable: true
+      properties:
+        kind:
+          type: string
+          description: The business paper it would be.
+        current:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            savedAt:
+              type: string
+              format: date-time
+          required:
+            - id
+            - savedAt
+          description: "The paper there now; send its id as `replaces`. Null: the place is empty."
+        added:
+          type: boolean
+          description: The paper there now was added from this document.
+      required:
+        - kind
+        - current
+        - added
+      description: "Null when it can’t be added: a personal client, business papers off, or a document asked for by name only."
+    RequestedDocumentDownload:
+      type: object
+      properties:
+        url:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+        - url
+        - expiresAt
+    NewDocumentRequest:
+      type: object
+      properties:
+        documents:
+          type: array
+          items:
+            $ref: "#/components/schemas/NewRequestedDocument"
+          minItems: 1
+          maxItems: 20
+        recipient:
+          type: object
+          properties:
+            name:
+              type: string
+              minLength: 1
+              maxLength: 120
+            email:
+              type: string
+              nullable: true
+              maxLength: 254
+              format: email
+              description: Leave it out to copy a link and a code instead.
+          required:
+            - name
+          additionalProperties: false
+        language:
+          type: string
+          enum:
+            - ar
+            - he
+            - en
+        dueOn:
+          type: string
+          nullable: true
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: Calendar date in the organization timezone, YYYY-MM-DD
+      required:
+        - documents
+        - recipient
+        - language
+      additionalProperties: false
+    NewRequestedDocument:
+      type: object
+      properties:
+        documentType:
+          type: string
+          enum:
+            - id_card
+            - company_registration
+            - bank_confirmation
+        typeId:
+          type: string
+          format: uuid
+          description: One of the office’s saved types.
+        name:
+          type: string
+          maxLength: 200
+          description: A new type by name, 1 to 60 characters; it is saved for the office’s next requests.
+      additionalProperties: false
+      description: Exactly one of the three.
+    DocumentRequestLink:
+      type: object
+      properties:
+        url:
+          type: string
+        code:
+          type: string
+          nullable: true
+          description: "Only when the client has no email. A new one ends the last: pass it on apart from the link."
+        expiresAt:
+          type: string
+      required:
+        - url
+        - code
+        - expiresAt
+    DocumentRequestLinkRequest:
+      type: object
+      properties:
+        renew:
+          type: boolean
+          description: A new link, which ends the one before.
+      additionalProperties: false
+    SendDocumentBackRequest:
+      type: object
+      properties:
+        submission:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 300
+      required:
+        - submission
+        - reason
+      additionalProperties: false
+    AddedToPapers:
+      type: object
+      properties:
+        paperId:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        replaced:
+          type: boolean
+      required:
+        - paperId
+        - kind
+        - replaced
+    AddToPapersRequest:
+      type: object
+      properties:
+        submission:
+          type: integer
+          minimum: 1
+        replaces:
+          type: string
+          nullable: true
+          format: uuid
+          description: The paper you saw there (`paper.current.id`), or null when the place was empty.
+      required:
+        - submission
+        - replaces
+      additionalProperties: false
+    AllAddedToPapers:
+      type: object
+      properties:
+        added:
+          type: array
+          items:
+            type: object
+            properties:
+              documentId:
+                type: string
+                format: uuid
+              paperId:
+                type: string
+                format: uuid
+              kind:
+                type: string
+            required:
+              - documentId
+              - paperId
+              - kind
+        skipped:
+          type: array
+          items:
+            type: object
+            properties:
+              documentId:
+                type: string
+                format: uuid
+              reason:
+                type: string
+                enum:
+                  - PLACE_TAKEN
+                  - NOT_READY
+                  - NO_PLACE
+                  - TYPE_CAP
+            required:
+              - documentId
+              - reason
+      required:
+        - added
+        - skipped
     CardMap:
       type: object
       properties:
@@ -89101,7 +89689,7 @@ paths:
       tags:
         - Business papers
       summary: The accountant's own custom document types, to pick one for this client
-      description: "MUT-2400 (ADR-766). The types of the accountant's office (Makhzan's list), for an accountant whose grant can write and whose office has Makhzan on; anyone else, the client's owner included: 404. Removed types are left out. Since 1.603.0-mut2400."
+      description: "MUT-2400 (ADR-766). The types of the accountant's office (Makhzan's list), for an accountant whose grant can write and whose office has Makhzan on; anyone else, the client's owner included: 404. Removed types are left out. MUT-2398: `manageUrl` only for an owner of the office with a linked Barmajiyat account, null for anyone else. Since 1.603.0-mut2400."
       security:
         - session: []
         - deviceSession: []
@@ -89140,7 +89728,7 @@ paths:
       tags:
         - Business papers
       summary: Add a custom document type to this client, saving it for reuse
-      description: "MUT-2400 (ADR-766). Give `name` (saved in the office's list, or the one already of that name) or `typeId` from the list: it is put on this client in the same step (201; 200 when it was there). At most 20 per client (409 CONFLICT reason TYPE_CAP). 422 TYPE_NAME_INVALID. An accountant whose grant can write and whose office has Makhzan on; else 404 (403 for a grant that only reads). 503 reason DOCUMENT_TYPES_UNAVAILABLE. Since 1.603.0-mut2400."
+      description: "MUT-2400 (ADR-766). Give `name` (saved in the office's list, or the one already of that name) or `typeId` from the list: it is put on this client in the same step (201; 200 when it was there). At most 20 per client (409 CONFLICT reason TYPE_CAP). 422 TYPE_NAME_INVALID. An accountant whose grant can write and whose office has Makhzan on; else 404 (403 for a grant that only reads). 409 CONFLICT reason TYPE_LIST_FULL (`max`) when the office's own list is full. 503 reason DOCUMENT_TYPES_UNAVAILABLE. Since 1.603.0-mut2400."
       security:
         - session: []
         - deviceSession: []
@@ -89182,7 +89770,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "409":
-          description: TYPE_CAP
+          description: TYPE_CAP, or TYPE_LIST_FULL
           content:
             application/json:
               schema:
@@ -106846,6 +107434,71 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /webhooks/makhzan:
+    post:
+      tags:
+        - Document requests
+      summary: "Makhzan webhook: a document request or an office’s document types changed"
+      description: MUT-2398 (ADR-774). Called by Makhzan only. The raw body is verified against `Makhzan-Signature` (`t=<unix>,v1=<hex HMAC-SHA256 of "t.body">`, any `v1` is enough) within 5 minutes; anything else is 401 and nothing is stored. Each event id is kept once and worked by the sweep; an event type we don’t know is acknowledged and forgotten. Additive since 1.610.0-mut2398.
+      security: []
+      responses:
+        "200":
+          description: Taken, or acknowledged and ignored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MakhzanWebhookReceived"
+        "401":
+          description: INVALID_WEBHOOK_SIGNATURE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "413":
+          description: PAYLOAD_TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Too many failed signatures from this address; `Retry-After` says when to try again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: MAKHZAN_NOT_CONFIGURED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /jobs/v1/makhzan/sweep:
+    post:
+      tags:
+        - Document requests
+      summary: Work Makhzan’s events and fetch the documents clients sent (Cloud Scheduler, every minute)
+      description: MUT-2398 (ADR-774). An event is done only once its work succeeded; a run cut off is taken up again by the next, and a document is never stored twice. After 72 hours of failures it is given up. Counts only. Additive since 1.610.0-mut2398.
+      security:
+        - jobToken: []
+      responses:
+        "200":
+          description: What the run did
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MakhzanSweepSummary"
+        "401":
+          description: JOB_UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Makhzan is not configured on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/sms/dlr:
     post:
       tags:
@@ -111348,6 +112001,568 @@ paths:
                 $ref: "#/components/schemas/ClientBilling"
         "404":
           description: No office, or off on this server (CLIENT_FEES)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/document-requests:
+    get:
+      tags:
+        - Document requests
+      summary: Document requests across your clients
+      description: "Per client on your desk that your office ever asked: open, overdue (open past its date), completed and declined requests, and those whose email did not arrive. Clients never asked are left out. From what MTB3A holds; Makhzan is not asked. MUT-2398 (ADR-774). Additive since 1.610.0-mut2398."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The clients
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientDocumentRequestCounts"
+        "404":
+          description: Not one of your office’s clients, not a request of your office, or Makhzan is not connected on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/document-requests:
+    get:
+      tags:
+        - Document requests
+      summary: Your office’s document requests to a client
+      description: "Newest first, at most 100. Only your office’s: never another accountant’s. From what MTB3A holds; Makhzan is not asked. MUT-2398 (ADR-774). Additive since 1.610.0-mut2398."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The requests
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentRequestList"
+        "404":
+          description: Not one of your office’s clients, not a request of your office, or Makhzan is not connected on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Document requests
+      summary: Ask a client for documents
+      description: "Makhzan makes the request and, when `recipient.email` is given, emails the client. Without an email, call `…/link` next for the link and the code to pass on. Needs a grant that writes and Makhzan on for the office (409 CONFLICT reason REQUESTS_OFF). 409 reason TYPE_NOT_OFFERED: a saved type was removed; read the options again. Send an `Idempotency-Key`: the same key again never does it twice. MUT-2398 (ADR-774). Additive since 1.610.0-mut2398."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewDocumentRequest"
+      responses:
+        "201":
+          description: Asked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentRequest"
+        "403":
+          description: "READ_ONLY_PROFILE, details.reason ACCOUNTANT_READ_ONLY: this grant only reads"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your office’s clients, not a request of your office, or Makhzan is not connected on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason REQUESTS_OFF, TYPE_NOT_OFFERED or TYPE_LIST_FULL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED, details.reason DOCUMENT_INVALID, DOCUMENT_TWICE, TYPE_NAME_INVALID, DUE_DATE_PAST or REQUEST_REFUSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE: Makhzan did not answer; try again with the same Idempotency-Key"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/document-requests/options:
+    get:
+      tags:
+        - Document requests
+      summary: What a new request can ask this client for
+      description: The built-in documents, the office’s saved types, and the client’s own name, email and phone to start from. MUT-2398 (ADR-774). Additive since 1.610.0-mut2398.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+      responses:
+        "200":
+          description: The options
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentRequestOptions"
+        "404":
+          description: Not one of your office’s clients, not a request of your office, or Makhzan is not connected on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/document-requests/{requestId}:
+    get:
+      tags:
+        - Document requests
+      summary: One document request
+      description: "An open request last read over a minute ago is read from Makhzan again; when Makhzan does not answer, what was last known comes with `fresh: false`. MUT-2398 (ADR-774). Additive since 1.610.0-mut2398."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: requestId
+          in: path
+      responses:
+        "200":
+          description: The request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentRequest"
+        "404":
+          description: Not one of your office’s clients, not a request of your office, or Makhzan is not connected on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/document-requests/{requestId}/documents/{documentId}/file:
+    get:
+      tags:
+        - Document requests
+      summary: Open a document the client sent
+      description: A short-lived signed link to MTB3A’s own copy, once it is scanned and clean (409 CONFLICT reason FILE_NOT_READY before). Audited. MUT-2398 (ADR-774). Additive since 1.610.0-mut2398.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: requestId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+      responses:
+        "200":
+          description: The link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RequestedDocumentDownload"
+        "404":
+          description: Not one of your office’s clients, not a request of your office, or Makhzan is not connected on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason FILE_NOT_READY
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/document-requests/{requestId}/link:
+    post:
+      tags:
+        - Document requests
+      summary: The link to pass on, and the code when the client has no email
+      description: "Show both once and keep neither; MTB3A keeps and logs neither. Every call makes a new code and ends the last one; the link stays the same until `renew` or its end. No Idempotency-Key: nothing of this answer may be stored. Never put the code in the same message as the link. MUT-2398 (ADR-774). Additive since 1.610.0-mut2398."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: requestId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentRequestLinkRequest"
+      responses:
+        "200":
+          description: The link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentRequestLink"
+        "403":
+          description: "READ_ONLY_PROFILE, details.reason ACCOUNTANT_READ_ONLY: this grant only reads"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your office’s clients, not a request of your office, or Makhzan is not connected on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason REQUEST_CLOSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE: Makhzan did not answer; try again with the same Idempotency-Key"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/document-requests/{requestId}/remind:
+    post:
+      tags:
+        - Document requests
+      summary: Email the client again
+      description: "Requests sent by email only, once in 24 hours unless the last email did not arrive: 409 CONFLICT reason REMINDED (`retryAfterSeconds`), NO_EMAIL, NOT_SENT or REQUEST_CLOSED. Send an `Idempotency-Key`: the same key again never does it twice. MUT-2398 (ADR-774). Additive since 1.610.0-mut2398."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: requestId
+          in: path
+      responses:
+        "200":
+          description: Reminded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentRequest"
+        "403":
+          description: "READ_ONLY_PROFILE, details.reason ACCOUNTANT_READ_ONLY: this grant only reads"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your office’s clients, not a request of your office, or Makhzan is not connected on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason REMINDED, NO_EMAIL, NOT_SENT or REQUEST_CLOSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE: Makhzan did not answer; try again with the same Idempotency-Key"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/document-requests/{requestId}/cancel:
+    post:
+      tags:
+        - Document requests
+      summary: Cancel an open request
+      description: "Its link stops working. 409 CONFLICT reason REQUEST_CLOSED when it is completed, declined or cancelled. What already came stays here. Send an `Idempotency-Key`: the same key again never does it twice. MUT-2398 (ADR-774). Additive since 1.610.0-mut2398."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: requestId
+          in: path
+      responses:
+        "200":
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentRequest"
+        "403":
+          description: "READ_ONLY_PROFILE, details.reason ACCOUNTANT_READ_ONLY: this grant only reads"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your office’s clients, not a request of your office, or Makhzan is not connected on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason REQUEST_CLOSED or SIGNED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE: Makhzan did not answer; try again with the same Idempotency-Key"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/document-requests/{requestId}/documents/{documentId}/send-back:
+    post:
+      tags:
+        - Document requests
+      summary: Send one document back with a reason
+      description: "The client reads the reason as written and sends the document again; a completed request opens again. `submission` is the one you looked at: 409 CONFLICT reason DOCUMENT_CHANGED when the client sent it again since. Send an `Idempotency-Key`: the same key again never does it twice. MUT-2398 (ADR-774). Additive since 1.610.0-mut2398."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: requestId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendDocumentBackRequest"
+      responses:
+        "200":
+          description: Sent back
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentRequest"
+        "403":
+          description: "READ_ONLY_PROFILE, details.reason ACCOUNTANT_READ_ONLY: this grant only reads"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your office’s clients, not a request of your office, or Makhzan is not connected on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason DOCUMENT_CHANGED or REQUEST_CLOSED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: VALIDATION_FAILED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "503":
+          description: "SERVICE_UNAVAILABLE, details.reason MAKHZAN_UNAVAILABLE: Makhzan did not answer; try again with the same Idempotency-Key"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/document-requests/{requestId}/documents/{documentId}/add-to-papers:
+    post:
+      tags:
+        - Document requests
+      summary: Add a received document to the client’s business papers
+      description: "`replaces` names the paper you saw in its place, null when it was empty. Another one there now, or gone: 409 CONFLICT reason PAPER_CHANGED with `current` ({ id, savedAt } or null), and nothing is saved. The paper before is kept 30 days. The document stays on the request. 404 for a personal client and where business papers are off. The one write an accountant has in business papers, recorded with who did it. Send an `Idempotency-Key`: the same key again never does it twice. MUT-2398 (ADR-774). Additive since 1.610.0-mut2398."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: requestId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: documentId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddToPapersRequest"
+      responses:
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AddedToPapers"
+        "403":
+          description: "READ_ONLY_PROFILE, details.reason ACCOUNTANT_READ_ONLY: this grant only reads"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your office’s clients, not a request of your office, or Makhzan is not connected on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: CONFLICT, details.reason PAPER_CHANGED, DOCUMENT_CHANGED, FILE_NOT_READY or TYPE_CAP
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/{profileId}/document-requests/{requestId}/add-to-papers:
+    post:
+      tags:
+        - Document requests
+      summary: Add every received document whose place is empty
+      description: "Never replaces a paper: a document whose place is taken is skipped and named. Send an `Idempotency-Key`: the same key again never does it twice. MUT-2398 (ADR-774). Additive since 1.610.0-mut2398."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: profileId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+          required: true
+          name: requestId
+          in: path
+      responses:
+        "200":
+          description: What was added and what was not
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AllAddedToPapers"
+        "403":
+          description: "READ_ONLY_PROFILE, details.reason ACCOUNTANT_READ_ONLY: this grant only reads"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Not one of your office’s clients, not a request of your office, or Makhzan is not connected on this server
           content:
             application/json:
               schema:

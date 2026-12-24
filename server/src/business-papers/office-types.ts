@@ -28,7 +28,8 @@ export class TypesKeptChanging extends Error {
  * removes a type; to do that, return `(await manageUrl()) !== null`. A name that is not saved is asked for once, under
  * that name, and can't be added to business papers.
  */
-export async function savesNewTypes(_manageUrl: () => Promise<string | null>): Promise<boolean> {
+export async function savesNewTypes(manageUrl: () => Promise<string | null>): Promise<boolean> {
+  void manageUrl; // Not asked: the answer is yes either way.
   return true;
 }
 
