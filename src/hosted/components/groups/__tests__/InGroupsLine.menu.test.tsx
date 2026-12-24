@@ -31,10 +31,10 @@ function renderLine() {
 beforeEach(() => localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en'));
 
 describe('InGroupsLine add menu (MUT-897)', () => {
-  it('is a menu of menu items when there are other groups', async () => {
+  it('is a menu of menu items when there are other events', async () => {
     groups.all = [{ id: 'g1', name: 'Trip' }];
     renderLine();
-    await userEvent.setup().click(screen.getByRole('button', { name: /group/i }));
+    await userEvent.setup().click(screen.getByRole('button', { name: /event/i }));
     expect(screen.getByRole('menu')).toBeInTheDocument();
     expect(screen.getAllByRole('menuitem')).toHaveLength(1);
   });
@@ -42,7 +42,8 @@ describe('InGroupsLine add menu (MUT-897)', () => {
   it('is no menu at all when there is nothing to pick', async () => {
     groups.all = [];
     renderLine();
-    await userEvent.setup().click(screen.getByRole('button', { name: /group/i }));
+    // MUT-2472: no events anywhere, no line
+    expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByRole('menu')).toBeNull();
   });
 });

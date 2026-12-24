@@ -259,11 +259,11 @@ describe('category rows', () => {
 });
 
 describe('picker window', () => {
-  it('offers the 30 days before the start', () => {
-    expect(pickerWindow(group(), 'before')).toEqual({ from: '2026-09-03', to: '2026-10-02' });
+  it('offers the 14 days before the start', () => {
+    expect(pickerWindow(group(), 'before')).toEqual({ from: '2026-09-19', to: '2026-10-02' });
   });
-  it('offers 30 days after the end only for a closed group', () => {
-    expect(pickerWindow(group(), 'after')).toEqual({ from: '2026-10-08', to: '2026-11-06' });
+  it('offers 14 days after the end only for a closed group', () => {
+    expect(pickerWindow(group(), 'after')).toEqual({ from: '2026-10-08', to: '2026-10-21' });
     expect(pickerWindow(open(), 'after')).toBeNull();
   });
 });

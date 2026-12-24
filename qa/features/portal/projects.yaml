@@ -6,7 +6,6 @@ paths:
   - src/hosted/pages/views/ProjectsList.tsx
   - src/hosted/pages/views/ProjectPage.tsx
   - src/hosted/pages/views/ClientProjects.tsx
-  - src/hosted/pages/views/GroupsGone.tsx
   - src/hosted/components/ProjectDrawer.tsx
   - src/hosted/components/AddEntriesDrawer.tsx
   - src/hosted/components/ProjectPicker.tsx
@@ -81,12 +80,3 @@ features:
     expect:
       - POST archive leaves the active list, "Archived (1)" appears and the toast reads "Jordan trip archived"
       - POST unarchive puts it back in the list
-  - id: groups-redirect
-    title: An old Groups address opens the project the group became
-    tier: secondary
-    steps:
-      - Open an old Groups list address
-      - Open an old group's address
-    expect:
-      - The list address opens Projects
-      - The group's address opens its project's page

@@ -25,7 +25,7 @@ const MAX_RANGE_DAYS = 365;
 /** The "Still going? Add an end date" nudge starts this many months after the start (10A). */
 const NUDGE_MONTHS = 11;
 /** The add-from-outside picker looks this far either side of the dates (12A). */
-const PICKER_DAYS = 30;
+const PICKER_DAYS = 14;
 /** Daily bars up to this many days, weekly beyond (19A). */
 const DAILY_MAX_DAYS = 31;
 /** On a phone, daily bars keep a 6 px minimum, so they turn weekly sooner (19A). */
@@ -226,7 +226,7 @@ export function categoryRows(block: CurrencyBlock, names: Map<string, string>, u
   return [...named, ...block.byCategory.filter((c) => c.categoryId === null)].map(row);
 }
 
-/** The picker's pool (12A): 30 days before the start; 30 after the end, for a closed group only. */
+/** The picker's pool (12A; MUT-2472: 14 days): 14 days before the start; 14 after the end, for a closed group only. */
 export function pickerWindow(group: GroupDates, side: 'before' | 'after'): { from: Day; to: Day } | null {
   if (side === 'before') return { from: addDays(group.startOn, -PICKER_DAYS), to: addDays(group.startOn, -1) };
   if (group.endOn === null) return null;
@@ -388,4 +388,23 @@ export async function runSequential<T>(items: T[], save: (item: T) => Promise<un
     }
   }
   return { done, failed };
+}
+
+/** MUT-2472: the Offered step: the expenses of the range by day, oldest first, and each currency's total. */
+export interface OfferedDay {
+  day: Day;
+  rows: Expense[];
+}
+export function offeredByDay(rows: readonly Expense[]): OfferedDay[] {
+  const days = new Map<Day, Expense[]>();
+  for (const row of rows) days.set(row.occurredOn, [...(days.get(row.occurredOn) ?? []), row]);
+  return [...days.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([day, list]) => ({ day, rows: list }));
+}
+export function offeredTotals(rows: readonly Expense[]): { currency: Currency; total: string; count: number }[] {
+  const sums = new Map<Currency, { minor: number; count: number }>();
+  for (const row of rows) {
+    const entry = sums.get(row.currency) ?? { minor: 0, count: 0 };
+    sums.set(row.currency, { minor: entry.minor + parseAmountToMinor(row.amount, row.currency), count: entry.count + 1 });
+  }
+  return [...sums.entries()].sort(([, a], [, b]) => b.count - a.count).map(([currency, { minor, count }]) => ({ currency, total: minorToDecimal(minor, currency), count }));
 }

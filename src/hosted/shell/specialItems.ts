@@ -2,7 +2,7 @@ import type { HostedProfile } from '../api/client';
 import { BUDGET_FEATURE } from '../pages/budget/budgetRules';
 import { LEDGER_FEATURE } from '../data/ledgerFeature';
 import { isSubmitter, maySeeExpenseGroups, maySeeProjects } from '../data/roleAccess';
-import { PROJECTS_FEATURE } from '../session/features';
+import { EXPENSE_EVENTS_FEATURE, PROJECTS_FEATURE } from '../session/features';
 
 /**
  * The ✦ Special menu's rows (MUT-1430, ADR-486). The menu is a dropdown, never a page: each row opens a page that
@@ -12,14 +12,14 @@ import { PROJECTS_FEATURE } from '../session/features';
  * address is `/reports`. MUT-1935 (option A): the rows lost their sub-lines, and the Add tiles above them
  * (`quickEntries.ts`) are the entries, the allocation number check among them.
  */
-export type SpecialItemId = 'reports' | 'budget' | 'ledger' | 'exchange' | 'groups' | 'projects';
+export type SpecialItemId = 'reports' | 'budget' | 'ledger' | 'exchange' | 'groups' | 'projects' | 'events';
 
 export interface SpecialItem {
   id: SpecialItemId;
   icon: 'insights' | 'budget' | 'ledger' | 'convert' | 'trip' | 'matter';
 }
 
-const SPECIAL_PATH: Record<SpecialItemId, string> = { reports: '/reports', budget: '/budget', ledger: '/ledger', exchange: '/conversions', groups: '/expenses/groups', projects: '/projects' };
+const SPECIAL_PATH: Record<SpecialItemId, string> = { reports: '/reports', budget: '/budget', ledger: '/ledger', exchange: '/conversions', groups: '/expenses/groups', projects: '/projects', events: '/events' };
 
 export function specialItems(profile: Pick<HostedProfile, 'role'>, features: readonly string[] = []): SpecialItem[] {
   // A firm submitter's portal is Expenses only (DR2): no exchange, and Groups total everyone's spending (D6)
@@ -29,10 +29,14 @@ export function specialItems(profile: Pick<HostedProfile, 'role'>, features: rea
   // MUT-1288: the firm's books are its Bookkeeper's; an owner is never shown them (ADR-564 G3)
   if (profile.role === 'BOOKKEEPER' && features.includes(LEDGER_FEATURE)) items.push({ id: 'ledger', icon: 'ledger' });
   if (!isSubmitter(profile)) items.push({ id: 'exchange', icon: 'convert' });
-  // MUT-1457 (ADR-475): with projects_v2 on, the Groups row is Projects (the matter folder icon); off, Groups as before
-  if (features.includes(PROJECTS_FEATURE)) {
-    if (maySeeProjects(profile)) items.push({ id: 'projects', icon: 'matter' });
-  } else if (maySeeExpenseGroups(profile)) items.push({ id: 'groups', icon: 'trip' });
+  // MUT-1457 (ADR-475): with projects_v2 on, Projects (the matter folder icon) takes a row of its own
+  if (features.includes(PROJECTS_FEATURE) && maySeeProjects(profile)) items.push({ id: 'projects', icon: 'matter' });
+  // MUT-2472 (MUT-2470): Events, after Projects, or where Groups was with projects_v2 off. An older server names no
+  // `expense_events`: the row stays Groups, unless projects_v2 is on (its Groups pages then have nowhere to go).
+  if (maySeeExpenseGroups(profile)) {
+    if (features.includes(EXPENSE_EVENTS_FEATURE)) items.push({ id: 'events', icon: 'trip' });
+    else if (!features.includes(PROJECTS_FEATURE)) items.push({ id: 'groups', icon: 'trip' });
+  }
   return items;
 }
 

@@ -8,7 +8,8 @@ import type { LedgerStore } from '../ports.js';
  */
 export function describeBusinessHomeStoreContract(name: string, makeStore: () => Promise<LedgerStore>): void {
   const unique = () => Math.random().toString(36).slice(2, 10);
-  const year = 1950 + Math.floor(Math.random() * 50);
+  // After 1970: "unread" counts from the epoch for someone who never read (MUT-2471).
+  const year = 1971 + Math.floor(Math.random() * 29);
   const at = (minute: number) => new Date(Date.UTC(year, 2, 3, 8, minute));
 
   async function person(store: LedgerStore, displayName = 'Rana Haddad') {

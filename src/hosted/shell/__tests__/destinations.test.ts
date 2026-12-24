@@ -38,8 +38,8 @@ describe('destinationOf', () => {
     expect(destinationOf(path)).toBeNull();
   });
 
-  it('keeps Reports, Budget, the You page, Currency exchange and Ledger (✦ menu) and Firm (profile chip) as deliberate exceptions', () => {
-    expect([...NO_DESTINATION].sort()).toEqual(['budget', 'conversions', 'firm', 'ledger', 'profiles', 'projects', 'reports', 'settings', 'you']);
+  it('keeps Reports, Budget, the You page, Currency exchange, Events and Ledger (✦ menu) and Firm (profile chip) as deliberate exceptions', () => {
+    expect([...NO_DESTINATION].sort()).toEqual(['budget', 'conversions', 'events', 'firm', 'ledger', 'profiles', 'projects', 'reports', 'settings', 'you']);
   });
 
   it('lists Home · Income · Expenses · Customers in the pill order (MUT-1430)', () => {

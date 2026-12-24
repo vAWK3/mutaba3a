@@ -606,7 +606,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
       {postedBy && existingExpense && <PostedByBillNote profileId={profileId} billId={postedBy.billId} vendor={existingExpense.vendor ?? existingExpense.title ?? ''} />}
       <form id="hosted-expense-form" onSubmit={picks.guard(handleSubmit(onSubmit))} noValidate>
         <ReadOnlyFields readOnly={locked}>
-          <HostedExpenseFields expenseForm={expenseForm} profileId={profileId} timezone={timezone} canAddClient={canAddClient} readOnly={locked} firm={firm} prefillDefaults={mode === 'create'} vendorSuggestions={mode === 'create'} keptCheck={mode === 'edit' ? (existingExpense?.allocationCheck ?? null) : null} paidHow={asked && postedBy === null ? { unpaidOffered: canUnpaid, ...(mode === 'create' && chequesOn ? { cheque: true } : {}) } : undefined} />
+          <HostedExpenseFields expenseForm={expenseForm} eventLine={mode === 'edit' && existingExpense ? <InGroupsLine profileId={profileId} expense={existingExpense} readOnly={readOnly} /> : undefined} profileId={profileId} timezone={timezone} canAddClient={canAddClient} readOnly={locked} firm={firm} prefillDefaults={mode === 'create'} vendorSuggestions={mode === 'create'} keptCheck={mode === 'edit' ? (existingExpense?.allocationCheck ?? null) : null} paidHow={asked && postedBy === null ? { unpaidOffered: canUnpaid, ...(mode === 'create' && chequesOn ? { cheque: true } : {}) } : undefined} />
         </ReadOnlyFields>
       </form>
       {/* MUT-1564: a writing office asks from the expense it is editing; the owner's side of it is at the top. */}
@@ -624,8 +624,6 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
           onIncomingSettled={handleHandOffSettled}
         />
       )}
-      {/* MUT-268 (11A): the groups this expense is in, and Add to group… */}
-      {mode === 'edit' && existingExpense && <InGroupsLine profileId={profileId} expense={existingExpense} readOnly={readOnly} />}
       {/* MUT-1827: "Add cheque details" on an expense answered CHEQUE with no cheque on it (a bill's payment carries its own). */}
       {mode === 'edit' && existingExpense && chequesOn && !locked && !readOnly && existingExpense.paidWith === 'CHEQUE' && existingExpense.cheque === null && (
         <div className="form-group">

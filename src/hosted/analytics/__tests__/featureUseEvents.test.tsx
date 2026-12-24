@@ -51,11 +51,11 @@ describe('a new record', () => {
     expect(sent('conversion_recorded')).toEqual([]);
   });
 
-  it('expense_group_created carries nothing', async () => {
+  it('expense_event_created carries only whether it has an end', async () => {
     stubApi({ 'POST /v1/expense-groups': () => ok({ id: 'g1' }, 201) });
     const create = hook(() => useCreateGroup(ORG_A));
     await act(() => create.current.mutateAsync({ body: { name: 'Amman trip', startOn: '2026-10-01', endOn: '2026-10-05' }, idempotencyKey: 'k1' }));
-    expect(sent('expense_group_created')).toEqual([{}]);
+    expect(sent('expense_event_created')).toEqual([{ has_end: true }]);
   });
 
   it('a refused group sends nothing', async () => {

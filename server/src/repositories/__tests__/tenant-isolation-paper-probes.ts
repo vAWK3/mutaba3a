@@ -1,0 +1,242 @@
+import { randomUUID } from 'node:crypto';
+import { ENGINE_VERSION } from '../../books-check/types.js';
+import { FROM, PAGE, TO, TODAY, at, noAudit } from './tenant-isolation-values.js';
+import { DAY_START, allocationGrant, allocationHold, auditRow, checklist, digest, employee, consent, device, image, importFile, paperFile, payMethod, payrollFile, policy, schedule, stamp, taxConnection, taxIdentity, uniformFile, upload } from './tenant-isolation-papers.js';
+import { collector, type Call } from './tenant-isolation-probe.js';
+import { TAX_ID } from './tenant-isolation-world.js';
+
+/** MUT-2161: the probes of what hangs off a profile beside its ledger: staff, tax identity, links, collections, papers, grants, issuing's side tables. */
+const { probes, read, write } = collector();
+export { probes as PAPER_PROBES };
+
+// Payroll and people
+const person = (c: Call) => ({ organizationId: c.org, employeeId: c.w.papers.staff.id });
+write('payroll.createEmployee', ({ s, org, user }) => s.payroll.createEmployee({ ...employee(org, user, 'New'), position: null, items: checklist, audit: [] }));
+write('payroll.updateEmployee', (c) => c.s.payroll.updateEmployee({ ...person(c), patch: { firstName: 'Changed' }, addItems: [], at: at(20), audit: [] }));
+write('payroll.deleteEmployee', (c) => c.s.payroll.deleteEmployee({ ...person(c), at: at(20), audit: [] }));
+read('payroll.getEmployee', ({ s, org, w }) => s.payroll.getEmployee(org, w.papers.staff.id));
+read('payroll.listEmployees', ({ s, org }) => s.payroll.listEmployees(org));
+read('payroll.countActiveEmployees', ({ s, org }) => s.payroll.countActiveEmployees(org, TODAY));
+read('payroll.listItems', ({ s, org, w }) => s.payroll.listItems(org, w.papers.staff.id));
+read('payroll.itemsOf', ({ s, org, w }) => s.payroll.itemsOf(org, [w.papers.staff.id]), (w) => [w.papers.staff.id]);
+write('payroll.setItemStatus', (c) => c.s.payroll.setItemStatus({ ...person(c), itemKey: 'il.id_card', status: 'NOT_APPLICABLE', userId: c.user, at: at(20), audit: [] }));
+write('payroll.startFile', ({ s, org, w }) => s.payroll.startFile(payrollFile(org, w.papers.staff.id, 'PAYSLIP')), 'on A’s employee');
+read('payroll.getFile', ({ s, org, w }) => s.payroll.getFile(org, w.papers.document.id));
+write('payroll.completeItemFile', (c) => c.s.payroll.completeItemFile({ ...person(c), itemKey: 'il.id_card', fileId: c.w.papers.document.id, generation: null, userId: c.user, at: at(20), audit: [] }));
+read('payroll.listFiles', ({ s, org, w }) => s.payroll.listFiles(org, w.papers.staff.id));
+write('payroll.recordIdView', (c) => c.s.payroll.recordIdView({ ...person(c), userId: c.user, dayStart: DAY_START, at: at(20), audit: { ...auditRow(c.org, c.user), entityType: 'employee', entityId: c.w.papers.staff.id, action: 'payroll.employee.id_viewed' } }));
+write('payroll.createUploadLink', (c) => c.s.payroll.createUploadLink({ ...person(c), id: randomUUID(), tokenDigest: digest(), expiresAt: at(9_999), createdByUserId: c.user, at: at(20), audit: [], revokedAudit: auditRow(c.org, c.user) }));
+write('payroll.revokeUploadLinks', (c) => c.s.payroll.revokeUploadLinks({ ...person(c), at: at(20), revokedAudit: auditRow(c.org, c.user) }));
+read('payroll.currentUploadLink', ({ s, org, w }) => s.payroll.currentUploadLink(org, w.papers.staff.id));
+write('payroll.completePayslip', (c) => c.s.payroll.completePayslip({ ...person(c), month: '2026-12', fileId: c.w.papers.pendingSlip.id, generation: null, userId: c.user, at: at(20), uploaded: auditRow(c.org, c.user), replaced: auditRow(c.org, c.user) }));
+read('payroll.getPayslip', ({ s, org, w }) => s.payroll.getPayslip(org, w.papers.payslip.id));
+read('payroll.listLivePayslips', ({ s, org, w }) => s.payroll.listLivePayslips(org, w.papers.staff.id));
+write('payroll.withdrawPayslip', (c) => c.s.payroll.withdrawPayslip({ ...person(c), payslipId: c.w.papers.payslip.id, at: at(20), audit: auditRow(c.org, c.user) }));
+read('payroll.monthStatusOf', ({ s, org }) => s.payroll.monthStatusOf([org], '2026-11', '2026-11-01', '2026-11-30'));
+write('payroll.linkPayslipExpense', (c) => c.s.payroll.linkPayslipExpense({ ...person(c), payslipId: c.w.papers.payslip.id, expenseId: c.w.waivedExpense.id, at: at(20), audit: auditRow(c.org, c.user) }));
+read('payroll.employeesByIdDigest', ({ s, org, w }) => s.payroll.employeesByIdDigest(org, [w.papers.staff.idNumberDigest!]));
+write('directory.create', ({ s, org, user }) => s.directory.create({ ...employee(org, user, 'New'), linkedUserId: null, audit: [] }));
+write('directory.update', (c) => c.s.directory.update({ ...person(c), patch: { firstName: 'Changed' }, at: at(20), audit: [] }));
+read('directory.get', ({ s, org, w }) => s.directory.get(org, w.papers.staff.id));
+read('directory.list', ({ s, org }) => s.directory.list(org, { limit: 50, afterId: null }));
+read('directory.listEvents', ({ s, org }) => s.directory.listEvents(org, { afterSeq: 0, limit: 50 }));
+
+// Tax identity, VAT periods
+read('taxIdentities.get', ({ s, org }) => s.taxIdentities.get(org));
+read('taxIdentities.listOf', ({ s, org }) => s.taxIdentities.listOf([org]));
+read('taxIdentities.statesOf', ({ s, org }) => s.taxIdentities.statesOf([org]));
+write('taxIdentities.put', async ({ s, org }) => s.taxIdentities.put(org, taxIdentity('Changed'), (await s.taxIdentities.get(org))?.version ?? null, at(20)));
+write('taxIdentities.markLater', ({ s, org }) => s.taxIdentities.markLater(org, at(20)));
+write('taxIdentities.markOwnerSeen', ({ s, org }) => s.taxIdentities.markOwnerSeen(org, at(20)));
+read('taxIdentities.issuingFactsOf', ({ s, org }) => s.taxIdentities.issuingFactsOf(org));
+write('taxIdentities.claimOwnerReminder', ({ s, org }) => s.taxIdentities.claimOwnerReminder(org, at(20), at(0)));
+read('vatPeriods.settingOf', ({ s, org }) => s.vatPeriods.settingOf(org));
+read('vatPeriods.rhythmOf', ({ s, org }) => s.vatPeriods.rhythmOf(org));
+write('vatPeriods.setOwnerRhythm', ({ s, org, user }) => s.vatPeriods.setOwnerRhythm({ organizationId: org, kind: 'BIMONTHLY', setBy: 'OWNER', recordsDueDay: null, userId: user, at: at(20) }));
+write('vatPeriods.setKind', ({ s, org, user }) => s.vatPeriods.setKind({ organizationId: org, kind: 'YEARLY', userId: user, at: at(21) }));
+
+// Ways to pay, links a business hands out
+read('payMethods.get', ({ s, org }) => s.payMethods.get(org));
+write('payMethods.replace', async ({ s, org, user }) => s.payMethods.replace({ organizationId: org, methods: [{ ...payMethod, url: 'https://pay.example.test/b' }], expectedVersion: (await s.payMethods.get(org)).version, userId: user, at: at(20) }));
+read('customerPayMethods.get', ({ s, org, w }) => s.customerPayMethods.get(org, w.customer.id));
+write('customerPayMethods.set', ({ s, org, user, w }) => s.customerPayMethods.set({ organizationId: org, customerId: w.emptyCustomer.id, payMethodIds: [w.papers.method.id], userId: user, at: at(20) }));
+write('customerPayMethods.clear', ({ s, org, w }) => s.customerPayMethods.clear(org, w.customer.id));
+write('statementLinks.create', ({ s, org, user, w }) => s.statementLinks.create({ id: randomUUID(), organizationId: org, customerId: w.emptyCustomer.id, currency: 'ILS', language: 'ar', tokenDigest: digest(), createdByUserId: user, at: at(20) }), 'for A’s customer');
+read('statementLinks.listLive', ({ s, org, w }) => s.statementLinks.listLive(org, w.customer.id));
+read('statementLinks.getById', ({ s, org, w }) => s.statementLinks.getById(org, w.papers.statementLink.id));
+read('statementLinks.findLive', ({ s, org, w }) => s.statementLinks.findLive(org, w.customer.id, 'ILS'));
+write('statementLinks.setPay', ({ s, org, w }) => s.statementLinks.setPay({ organizationId: org, id: w.papers.statementLink.id, payMethodIds: [w.papers.method.id], payDetailsUntil: at(9_999) }));
+write('statementLinks.revoke', ({ s, org, w }) => s.statementLinks.revoke({ organizationId: org, id: w.papers.statementLink.id, at: at(20) }));
+write('statementLinks.restore', ({ s, org, w }) => s.statementLinks.restore({ organizationId: org, id: w.papers.revokedLink.id }));
+write('shareLinks.create', ({ s, org, user }) => s.shareLinks.create({ id: randomUUID(), organizationId: org, createdByUserId: user, tokenDigest: digest(), pinHash: 'x', period: 'WHOLE_PROFILE', periodFrom: null, periodTo: TODAY, expiresAt: at(9_999), at: at(20), max: 10, auditFor: noAudit }));
+read('shareLinks.listRecentByOrganization', ({ s, org }) => s.shareLinks.listRecentByOrganization(org, at(-60)));
+write('shareLinks.revoke', ({ s, org, w }) => s.shareLinks.revoke({ organizationId: org, linkId: w.papers.shareLink.id, at: at(20), auditFor: noAudit }));
+read('quoteLinks.findLive', ({ s, org, w }) => s.quoteLinks.findLive(org, w.quote.id));
+read('quoteLinks.acceptancesOf', ({ s, org, w }) => s.quoteLinks.acceptancesOf(org, [w.quote.id]));
+write('quoteLinks.create', ({ s, org, user, w }) => s.quoteLinks.create({ id: randomUUID(), organizationId: org, quoteId: w.spareQuote.id, tokenDigest: digest(), createdByUserId: user, at: at(20) }), 'for A’s quote');
+write('quoteLinks.accept', ({ s, org, user, w }) => s.quoteLinks.accept({ quoteId: w.spareQuote.id, organizationId: org, source: 'OWNER', name: 'x', acceptedAt: at(20), acceptedOn: TODAY, contentHash: digest(), uaFamily: null, linkId: null, recordedByUserId: user }), 'A’s quote');
+write('quoteLinks.removeOwnerAcceptance', ({ s, org, w }) => s.quoteLinks.removeOwnerAcceptance(org, w.quote.id));
+write('quoteLinks.revokeLive', ({ s, org, w }) => s.quoteLinks.revokeLive({ organizationId: org, quoteId: w.quote.id, at: at(20) }));
+write('repeatSchedules.create', ({ s, org, user, w }) => s.repeatSchedules.create(schedule(org, w.customer.id, user)), 'for A’s customer');
+read('repeatSchedules.get', ({ s, org, w }) => s.repeatSchedules.get(org, w.papers.repeat.id));
+read('repeatSchedules.list', ({ s, org }) => s.repeatSchedules.list(org, {}));
+write('repeatSchedules.update', ({ s, org, w }) => s.repeatSchedules.update(org, w.papers.repeat.id, { day: 5 }, at(20), null));
+read('repeatSchedules.occurrencesOf', ({ s, org, w }) => s.repeatSchedules.occurrencesOf(org, [w.papers.repeat.id]));
+write('repeatSchedules.skip', ({ s, org, w }) => s.repeatSchedules.skip({ organizationId: org, scheduleId: w.papers.repeat.id, date: '2027-02-01', at: at(20) }));
+
+// Notes, reminders, collections
+const actor = (c: Call) => ({ userId: c.user, requestId: null });
+read('documentNotes.list', ({ s, org, w }) => s.documentNotes.list(org, w.invoice.id));
+write('documentNotes.add', (c) => c.s.documentNotes.add(c.org, c.w.invoice.id, { body: 'x', requestKey: randomUUID() }, actor(c), at(20)), 'on A’s document');
+write('documentNotes.edit', (c) => c.s.documentNotes.edit(c.org, c.w.invoice.id, c.w.papers.note.id, 'Changed', { userId: c.w.userA, requestId: null }, at(20)));
+write('documentNotes.remove', (c) => c.s.documentNotes.remove(c.org, c.w.invoice.id, c.w.papers.note.id, { userId: c.w.userA, requestId: null }, at(21)));
+write('customerReminders.markReminded', ({ s, org, user, w }) => s.customerReminders.markReminded({ organizationId: org, customerId: w.emptyCustomer.id, userId: user, at: at(20) }));
+read('customerReminders.lastRemindedOf', ({ s, org, w }) => s.customerReminders.lastRemindedOf(org, [w.customer.id]));
+write('customerReminders.record', ({ s, org, user, w }) => s.customerReminders.record({ organizationId: org, customerId: w.customer.id, userId: user, at: at(20), currency: 'ILS', channel: 'EMAIL', messageLanguage: 'ar', receivableIds: [] }));
+write('customerReminders.undo', ({ s, org, w }) => s.customerReminders.undo({ organizationId: org, id: w.papers.reminder.id, userId: w.userA, at: at(4), windowMs: 3_600_000 }));
+read('customerReminders.history', ({ s, org, w }) => s.customerReminders.history(org, w.customer.id, { limit: 50 }));
+read('customerReminders.lastByCurrency', ({ s, org, w }) => s.customerReminders.lastByCurrency(org, w.customer.id));
+read('customerReminders.logOf', ({ s, org, w }) => s.customerReminders.logOf(org, w.customer.id, 'ILS'));
+read('customerReminders.stepsOf', ({ s, org, w }) => s.customerReminders.stepsOf(org, [w.papers.sequence.id]));
+read('collectionPolicies.get', ({ s, org }) => s.collectionPolicies.get(org));
+write('collectionPolicies.put', async ({ s, org, user }) => s.collectionPolicies.put({ organizationId: org, expectedVersion: (await s.collectionPolicies.get(org))?.version ?? 1, policy: { ...policy, autoStart: true }, userId: user, at: at(20) }));
+write('collectionSequences.start', ({ s, org, user, w }) => s.collectionSequences.start({ organizationId: org, customerId: w.customer.id, currency: 'USD', anchorOn: TODAY, userId: user, at: at(20) }), 'for A’s customer');
+read('collectionSequences.get', ({ s, org, w }) => s.collectionSequences.get(org, w.papers.sequence.id));
+read('collectionSequences.openOf', ({ s, org, w }) => s.collectionSequences.openOf(org, w.customer.id));
+read('collectionSequences.latestOf', ({ s, org, w }) => s.collectionSequences.latestOf(org, w.customer.id, 'ILS'));
+write('collectionSequences.update', ({ s, org, w }) => s.collectionSequences.update(org, w.papers.sequence.id, w.papers.sequence.version, { state: 'PAUSED', pausedAt: at(20), pauseReason: 'OTHER' }, at(20)));
+read('collectionSequences.list', ({ s, org }) => s.collectionSequences.list(org, { states: ['ACTIVE'] }, PAGE));
+read('collectionCases.get', ({ s, org, w }) => s.collectionCases.get(org, w.customer.id, 'ILS'));
+read('collectionCases.listOf', ({ s, org }) => s.collectionCases.listOf(org));
+write('collectionCases.set', ({ s, org, w }) => s.collectionCases.set({ organizationId: org, customerId: w.customer.id, currency: 'ILS', patch: { lastExportedAt: at(20) }, at: at(20) }), 'for A’s customer');
+read('homeDismissals.listOf', ({ s, org, w }) => s.homeDismissals.listOf(org, w.userA));
+write('homeDismissals.put', ({ s, org, user }) => s.homeDismissals.put({ organizationId: org, userId: user, item: 'collection_steps_due', until: '2027-02-02', at: at(20) }));
+write('homeDismissals.remove', ({ s, org, w }) => s.homeDismissals.remove(org, w.userA, 'collection_steps_due'));
+write('caseEvidence.start', ({ s, org, user, w }) => {
+  const id = randomUUID();
+  return s.caseEvidence.start({ id, attachmentId: randomUUID(), organizationId: org, customerId: w.customer.id, currency: 'ILS', kind: 'OTHER', filename: 'x.pdf', mimeType: 'application/pdf', sizeBytes: 1, storageKey: `k/${id}`, userId: user, requestId: null, at: at(20) });
+}, 'for A’s customer');
+read('caseEvidence.get', ({ s, org, w }) => s.caseEvidence.get(org, w.papers.evidence.id));
+read('caseEvidence.listOf', ({ s, org, w }) => s.caseEvidence.listOf(org, w.customer.id, 'ILS'));
+write('caseEvidence.completeFile', ({ s, org, w }) => s.caseEvidence.completeFile(org, w.papers.evidence.id, at(20), null));
+write('caseEvidence.remove', ({ s, org, w }) => s.caseEvidence.remove({ organizationId: org, id: w.papers.evidence.id, at: at(21) }));
+
+// The papers vault
+write('businessPapers.startFile', ({ s, org }) => s.businessPapers.startFile(paperFile(org)));
+read('businessPapers.getFile', ({ s, org, w }) => s.businessPapers.getFile(org, w.papers.pendingPaper.id));
+write('businessPapers.completeFile', ({ s, org, w }) => s.businessPapers.completeFile(org, w.papers.pendingPaper.id, at(20), null));
+read('businessPapers.current', ({ s, org }) => s.businessPapers.current(org));
+read('businessPapers.getById', ({ s, org, w }) => s.businessPapers.getById(org, w.papers.paper.id));
+read('businessPapers.versionOf', ({ s, org, w }) => s.businessPapers.versionOf(org, w.papers.paper.id));
+read('businessPapers.fileOf', ({ s, org, w }) => s.businessPapers.fileOf(org, w.papers.paperUpload.id));
+read('businessPapers.history', ({ s, org }) => s.businessPapers.history(org, 'BOOKS_CERTIFICATE'));
+write('businessPapers.put', ({ s, org, user, w }) => s.businessPapers.put({ id: randomUUID(), organizationId: org, kind: 'WITHHOLDING_CERTIFICATE', attachmentId: w.papers.readyPaper.id, issuedOn: null, expiresOn: null, userId: user, at: at(20) }), 'with A’s file');
+write('businessPapers.patch', ({ s, org }) => s.businessPapers.patch({ organizationId: org, kind: 'BOOKS_CERTIFICATE', expiresOn: '2027-12-31', at: at(20) }));
+write('businessPapers.createLink', ({ s, org, user, w }) => s.businessPapers.createLink({ id: randomUUID(), organizationId: org, paperId: w.papers.paper.id, kind: 'BOOKS_CERTIFICATE', tokenDigest: digest(), expiresAt: at(9_999), createdByUserId: user, at: at(20) }, 10), 'to A’s paper');
+read('businessPapers.liveLinks', ({ s, org }) => s.businessPapers.liveLinks(org, at(20)));
+write('businessPapers.revokeLink', ({ s, org, w }) => s.businessPapers.revokeLink({ organizationId: org, id: w.papers.paperLink.id, at: at(20) }));
+write('businessPapers.remove', ({ s, org }) => s.businessPapers.remove({ organizationId: org, kind: 'BOOKS_CERTIFICATE', at: at(21) }));
+
+// Contact imports, incoming invoices, fee proposals
+write('contactImports.create', ({ s, org, user }) => s.contactImports.create(importFile(org, user), at(20)));
+read('contactImports.get', ({ s, org, w }) => s.contactImports.get(org, w.papers.contacts.id));
+write('contactImports.markPreviewed', ({ s, org, w }) => s.contactImports.markPreviewed(org, w.papers.contacts.id, at(20)));
+write('contactImports.claimCommit', ({ s, org, w }) => s.contactImports.claimCommit(org, w.papers.contacts.id, {}, at(20), 60_000));
+write('contactImports.finishCommit', async ({ s, org, w }) => s.contactImports.finishCommit(org, w.papers.contacts.id, { rows: [], counts: { created: 0, skipped: 0, merged: 0, refused: 0 } }, at(21), 60_000));
+write('contactImports.remove', ({ s, org, w }) => s.contactImports.remove(org, w.papers.contacts.id));
+write('incomeInvoices.startUploads', ({ s, org, user }) => s.incomeInvoices.startUploads(upload(org, user)));
+write('incomeInvoices.complete', ({ s, org, user, w }) => s.incomeInvoices.complete({ organizationId: org, id: w.papers.incomingPending.id, at: at(20), generation: null, usage: stamp(org, user) }));
+read('incomeInvoices.getById', ({ s, org, w }) => s.incomeInvoices.getById(org, w.papers.incomeInvoice.id));
+read('incomeInvoices.list', ({ s, org }) => s.incomeInvoices.list(org, {}, PAGE));
+read('incomeInvoices.counts', ({ s, org }) => s.incomeInvoices.counts(org));
+write('incomeInvoices.saveEdited', ({ s, org, w }) => s.incomeInvoices.saveEdited(org, w.papers.incomeInvoice.id, w.papers.incomeInvoice.version, { number: '1' }, at(20)));
+write('incomeInvoices.discard', ({ s, org, w }) => s.incomeInvoices.discard(org, w.papers.incomeInvoice.id, at(21), at(9_999)));
+read('incomeInvoices.approvalClients', ({ s, org }) => s.incomeInvoices.approvalClients(org, { taxIds: [TAX_ID], byName: true }));
+read('incomeInvoices.matchFacts', ({ s, org, w }) => s.incomeInvoices.matchFacts(org, { number: null, receivableIds: [w.owed.id], paymentIds: [w.allocated.id], customerIds: [w.customer.id] }));
+write('feeProposals.create', ({ s, org, w }) => s.feeProposals.create({ organizationId: org, projectId: w.project.id, customerId: w.customer.id, currency: 'ILS', pricingBasis: 'VAT_EXCLUSIVE', proposedAmountMinor: 1n, proposedOn: TODAY, note: null, agreementType: 'FIXED', draft: null, requestId: null }, at(20)), 'on A’s project');
+read('feeProposals.getById', ({ s, org, w }) => s.feeProposals.getById(org, w.papers.proposal.id));
+read('feeProposals.list', ({ s, org }) => s.feeProposals.list(org, {}, PAGE));
+read('feeProposals.findOpenByProject', ({ s, org, w }) => s.feeProposals.findOpenByProject(org, w.proposed.id));
+write('feeProposals.transition', ({ s, org, w }) => s.feeProposals.transition(org, w.papers.proposal.id, ['PROPOSED'], { status: 'WITHDRAWN', withdrawnAt: at(20) }, at(20)));
+
+// Who may reach the profile, and per-request bookkeeping
+read('memberships.listByOrganization', ({ s, org }) => s.memberships.listByOrganization(org));
+read('memberships.listOwnersOf', ({ s, org }) => s.memberships.listOwnersOf([org]));
+read('memberships.find', ({ s, org, w }) => s.memberships.find(w.userA, org));
+read('accountantGrants.listByOrganization', ({ s, org }) => s.accountantGrants.listByOrganization(org));
+write('accountantGrants.invite', ({ s, org, user }) => s.accountantGrants.invite({ organizationId: org, inviteEmail: `${randomUUID()}@office.ps`, locale: 'ar', invitedByUserId: user, tokenDigest: digest(), at: at(20), expiresAt: at(9_999), max: 5, auditFor: noAudit }));
+write('accountantGrants.setCanWrite', ({ s, org, w }) => s.accountantGrants.setCanWrite({ organizationId: org, grantId: w.papers.grant.id, canWrite: !w.papers.grant.canWrite, at: at(20), auditFor: noAudit }));
+write('accountantGrants.revoke', ({ s, org, w }) => s.accountantGrants.revoke({ organizationId: org, grantId: w.papers.grant.id, at: at(21), auditFor: noAudit }));
+read('accountantGrants.findActive', ({ s, org, w }) => s.accountantGrants.findActive(w.papers.accountant, org));
+write('accountantGrants.setContactPhone', ({ s, org, w }) => s.accountantGrants.setContactPhone(w.papers.accountant, org, '0599'));
+write('accountantGrants.leave', ({ s, org, w }) => s.accountantGrants.leave({ organizationId: org, accountantUserId: w.papers.accountant, at: at(20), auditFor: noAudit }));
+read('integrations.findByOrganizationAndProvider', ({ s, org }) => s.integrations.findByOrganizationAndProvider(org, 'MALAFAT'));
+read('integrations.listByOrganizationsAndProvider', ({ s, org }) => s.integrations.listByOrganizationsAndProvider([org], 'MALAFAT'));
+read('integrations.listByOrganization', ({ s, org }) => s.integrations.listByOrganization(org));
+write('integrations.connect', ({ s, org, w }) => s.integrations.connect({ organizationId: org, provider: 'MALAFAT', externalTenantId: `tenant-${w.A}`, displayName: 'Changed', connectedByApiKeyId: null, at: at(20) }), 'A’s tenant');
+read('idempotency.get', ({ s, org }) => s.idempotency.get(org, 'shared'));
+write('idempotency.claim', ({ s, org }) => s.idempotency.claim({ organizationId: org, key: 'other', operation: 'op', fingerprint: 'f', at: new Date() }));
+write('idempotency.complete', ({ s, org }) => s.idempotency.complete({ organizationId: org, key: 'shared', responseStatus: 201, responseBody: { ok: true }, at: new Date() }));
+write('idempotency.fail', ({ s, org }) => s.idempotency.fail({ organizationId: org, key: 'shared', at: new Date() }));
+write('audit.append', ({ s, org, user }) => s.audit.append(auditRow(org, user)));
+
+// Issuing's side tables: sealed Tax Authority tokens, uniform files, images, allocations, consents
+read('issuing.getTaxConnection', ({ s, org }) => s.issuing.getTaxConnection(org));
+write('issuing.withTaxConnectionLock', ({ s, org, user }) => s.issuing.withTaxConnectionLock(org, async (current) => ({ update: current ? { ...taxConnection(org, user), accessTokenSealed: 'changed' } : null, result: current })));
+write('issuing.putTaxConnection', ({ s, org, user }) => s.issuing.putTaxConnection({ ...taxConnection(org, user), accessTokenSealed: 'put' }));
+write('issuing.deleteTaxConnection', ({ s, org }) => s.issuing.deleteTaxConnection(org));
+write('issuing.addUniformFileTransmission', ({ s, org, user }) => s.issuing.addUniformFileTransmission(uniformFile(org, user)));
+read('issuing.listUniformFileTransmissions', ({ s, org }) => s.issuing.listUniformFileTransmissions(org, 50));
+read('issuing.getUniformFileTransmission', ({ s, org, w }) => s.issuing.getUniformFileTransmission(org, w.papers.uniform.id));
+write('issuing.updateUniformFileTransmission', ({ s, org, w }) => s.issuing.updateUniformFileTransmission(org, w.papers.uniform.id, { iniStatus: 'x', bkmStatus: null, description: null, updatedAt: at(20) }));
+write('issuing.addLogo', ({ s, org }) => s.issuing.addLogo(org, image('9'), at(20)));
+read('issuing.getLogo', ({ s, org, w }) => s.issuing.getLogo(org, w.papers.logoId));
+read('issuing.logoOrganizationIds', ({ s, org }) => s.issuing.logoOrganizationIds([org]));
+write('issuing.clearLogo', ({ s, org }) => s.issuing.clearLogo(org, at(21)));
+write('issuing.addSignImage', ({ s, org }) => s.issuing.addSignImage(org, 'stamp', image('8'), at(20)));
+read('issuing.getSignImage', ({ s, org, w }) => s.issuing.getSignImage(org, 'signature', w.papers.signatureId));
+write('issuing.clearSignImage', ({ s, org }) => s.issuing.clearSignImage(org, 'signature', at(21)));
+read('issuing.getOriginalPdf', ({ s, org, w }) => s.issuing.getOriginalPdf(org, w.receiptDoc.id));
+read('issuing.originalCopyIndex', ({ s, org, w }) => s.issuing.originalCopyIndex(org, w.receiptDoc.id));
+write('issuing.saveAllocationGrant', ({ s, org }) => s.issuing.saveAllocationGrant({ ...allocationGrant(org), requestKey: randomUUID() }, at(20)));
+read('issuing.allocationGrant', ({ s, org }) => s.issuing.allocationGrant(org, 'shared'));
+write('issuing.saveAllocationHold', ({ s, org, user }) => s.issuing.saveAllocationHold({ ...allocationHold(org, user), requestKey: randomUUID() }, at(20)));
+read('issuing.allocationHold', ({ s, org }) => s.issuing.allocationHold(org, 'shared'));
+read('issuing.allocationHolds', ({ s, org }) => s.issuing.allocationHolds(org, ['HELD'], 50));
+write('issuing.decideAllocationHold', ({ s, org, user }) => s.issuing.decideAllocationHold({ organizationId: org, requestKey: 'shared', from: ['HELD'], to: 'CANCELLED', decision: { byUserId: user, via: 'OWNER' }, at: at(20) }));
+write('issuing.recordConsent', ({ s, org, user }) => s.issuing.recordConsent(org, { ...consent(user), requestKey: randomUUID(), state: 'WITHDRAWN' }, at(20)));
+read('issuing.latestConsent', ({ s, org }) => s.issuing.latestConsent(org, 'EMAIL', 'client@example.test'));
+read('issuing.consentHistory', ({ s, org }) => s.issuing.consentHistory(org, { contactKind: 'EMAIL', contact: 'client@example.test' }));
+read('budgets.fiscalStartOf', ({ s, org }) => s.budgets.fiscalStartOf(org));
+
+// Papers linked to an issued document
+const linkedPaper = (c: Call) => ({ ...c.make.attachment(), issuedDocumentId: c.w.invoice.id, paperKind: 'ORDER', linkedAt: at(20), linkedByUserId: c.user });
+write('attachments.createPaper', (c) => c.s.attachments.createPaper(linkedPaper(c), at(20)), 'on A’s document');
+write('attachments.completePaper', ({ s, org, w }) => s.attachments.completePaper(org, w.papers.pendingLinked.id, at(20), null));
+read('attachments.papersOf', ({ s, org, w }) => s.attachments.papersOf(org, w.invoice.id, 50));
+read('attachments.countPapers', ({ s, org, w }) => s.attachments.countPapers(org, w.invoice.id));
+write('attachments.unlinkPaper', ({ s, org, w }) => s.attachments.unlinkPaper(org, w.papers.linked.id, w.invoice.id));
+
+// Reports and runs over the ledger
+read('expenses.supplierSummaries', ({ s, org }) => s.expenses.supplierSummaries(org, {}, { limit: 50, cursor: null, nameKey: null }));
+write('expenses.waiveNeedsReceiptMonth', ({ s, org }) => s.expenses.waiveNeedsReceiptMonth(org, '2026-12', at(20)));
+write('booksCheck.startRun', ({ s, org }) => s.booksCheck.startRun({ organizationId: org, trigger: 'ON_DEMAND', uploadBatchId: null, engineVersion: ENGINE_VERSION, requestedByUserId: null, startedAt: at(20) }, at(0)));
+write('booksCheck.createFixAll', ({ s, org, user, w }) => s.booksCheck.createFixAll({ runId: w.run.id, organizationId: org, userId: user, at: at(20), findingIds: [w.finding.id] }), 'over A’s run');
+read('booksCheck.getFixAll', ({ s, org, w }) => s.booksCheck.getFixAll(org, w.papers.fixAll.id));
+read('reminders.overdueCustomerCount', ({ s, org }) => s.reminders.overdueCustomerCount(org, TODAY));
+read('reminders.periodCounts', ({ s, org }) => s.reminders.periodCounts(org, [{ startDate: FROM, endDate: TO }]));
+read('dayCloses.draft', ({ s, org }) => s.dayCloses.draft(org, { currency: 'ILS', openingFloatMinor: null }));
+write('dayCloses.close', ({ s, org, user }) => s.dayCloses.close({ organizationId: org, businessDate: '2026-12-11', closedByUserId: user, closedByDeviceId: null, cash: { currency: 'ILS', openingFloatMinor: null }, countedCashMinor: null, requestKey: randomUUID() }, at(20)));
+read('dayCloses.list', ({ s, org }) => s.dayCloses.list(org, { limit: 50 }));
+read('dayCloses.getById', ({ s, org, w }) => s.dayCloses.getById(org, w.papers.dayClose.id));
+
+// The addresses, devices and invitations that open a profile
+read('invoiceCopies.liveAddress', ({ s, org }) => s.invoiceCopies.liveAddress(org));
+write('invoiceCopies.setEnabled', ({ s, org, user }) => s.invoiceCopies.setEnabled(org, false, user, at(21)));
+write('invoiceCopies.replace', ({ s, org, user }) => s.invoiceCopies.replace(org, `y${digest().slice(0, 12)}`, user, at(22)));
+write('partnerDevices.create', ({ s, org, user }) => s.partnerDevices.create(device(org, user)));
+read('partnerDevices.getById', ({ s, org, w }) => s.partnerDevices.getById(org, w.papers.device.id));
+read('partnerDevices.list', ({ s, org }) => s.partnerDevices.list(org));
+write('partnerDevices.revoke', ({ s, org, user, w }) => s.partnerDevices.revoke({ organizationId: org, id: w.papers.device.id, reason: 'REVOKED_BY_OWNER', byUserId: user, at: at(20), audit: [] }));
+read('ownerInvites.listFor', ({ s, org }) => s.ownerInvites.listFor([org]));
+write('ownerInvites.end', ({ s, org, user, w }) => s.ownerInvites.end({ organizationId: org, inviteId: w.papers.ownerInvite.id, actorId: user, at: at(20), requestId: null }));

@@ -1,3 +1,7 @@
+## MUT-2161 (2026-12-24): tenant isolation in the store
+- `store-contract-tenant-isolation.ts`, memory and Postgres (`test:db`): a method called with another organization's ids finds, changes and returns nothing. Probes: `tenant-isolation-probes.ts` (ledger), `tenant-isolation-paper-probes.ts` (the rest).
+- `tenant-isolation-coverage.test.ts`: a new store method needs a probe. `NOT_EXERCISED` (`tenant-isolation-lists.ts`) is classified, not covered, and only shrinks.
+
 ## MUT-1513 (2026-12-23): the budget (server and portal)
 - Pure (`server/src/budgets/__tests__`): financial-year months, amounts and line keys, budget against actual, suggestions.
 - Store contract (`store-contract-budgets.ts`), memory and Postgres. Routes (`routes-budgets.test.ts`): roles, approval, limits, transfers between two profiles, earlier months, history.

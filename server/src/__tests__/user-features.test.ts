@@ -62,7 +62,8 @@ async function person(h: Harness, firmId?: string) {
 const grant = (h: Harness, userId: string, feature = 'agent_access', headers: Record<string, string> = admin) =>
   h.app.request(`/admin/v1/users/${userId}/features/${feature}`, { method: 'PUT', headers });
 const revoke = (h: Harness, userId: string, feature = 'agent_access') => h.app.request(`/admin/v1/users/${userId}/features/${feature}`, { method: 'DELETE', headers: admin });
-const meFeatures = async (h: Harness, cookie: Record<string, string>) => (await read(await h.app.request('/v1/me', { headers: cookie }))).user.features;
+/** What the operator granted: `expense_events` is on for everyone (MUT-2470), so it is left out here. */
+const meFeatures = async (h: Harness, cookie: Record<string, string>) => ((await read(await h.app.request('/v1/me', { headers: cookie }))).user.features as string[]).filter((f) => f !== 'expense_events');
 const featureAudit = async (h: Harness, organizationId: string) =>
   (await read(await h.app.request(`/admin/v1/organizations/${organizationId}/audit`, { headers: admin }))).events.filter((e: { action: string }) => e.action.startsWith('user.feature_'));
 
