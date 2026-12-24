@@ -61,7 +61,9 @@ const revoke = async (h: H, owner: Person, profileId: string, accountant: Person
 const officeOf = async (h: H, p: Person) => (await read(await h.app.request('/v1/accountant-office', json({ name: 'Dar Accounting', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, p.auth, 'PUT')))).office.profileId as string;
 const member = async (h: H, officeId: string, role: 'BOOKKEEPER' | 'SUBMITTER') => {
   const p = await person(h);
-  await h.store.memberships.grant(p.userId, officeId, role);
+  await h.store.memberships.grant(p.userId, officeId, h.now());
+  await h.store.memberships.setRole({ organizationId: officeId, userId: p.userId, role, at: h.now(), audit: { organizationId: officeId, actorType: 'ADMIN', action: 'membership.role_changed', entityType: 'User', entityId: p.userId, metadata: {} } });
+  expect((await h.store.memberships.listByOrganization(officeId)).find((m) => m.userId === p.userId)?.role).toBe(role);
   return p;
 };
 
@@ -141,7 +143,7 @@ describe('GET /v1/clients/documents: who sees what (MUT-1837)', () => {
 
     vi.spyOn(h.store.clientRecords, 'allClientsOf').mockImplementation(async (_office, userId) => userId === staff.userId);
     expect(await ids(h, staff, 'Acme')).toHaveLength(2);
-    await h.store.memberships.revoke(staff.userId, officeId, h.now());
+    await h.store.memberships.revoke(staff.userId, officeId);
     expect(await ids(h, staff, 'Acme')).toEqual([]);
   });
 

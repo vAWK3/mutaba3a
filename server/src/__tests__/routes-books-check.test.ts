@@ -537,8 +537,9 @@ describe('MUT-1219 the report and receipt checks carry what the views draw', () 
     const before = (await h.store.expenses.list(p.profileId, {}, { limit: 50, cursor: null })).items.length;
     expect((await approve({ cheque: { ...cheque, maturityOn: '2039-01-01' } })).status).toBe(422);
     vi.spyOn(h.store.expenseReceipts, 'fileAsExpenseWithPair').mockResolvedValueOnce({ kind: 'finding_stale' });
+    // The refusal marks the finding stale; kept open here, so the same pair can be approved below.
+    vi.spyOn(h.store.booksCheck, 'setFindingStatus').mockResolvedValueOnce(true);
     expect((await approve({ cheque: { ...cheque, maturityOn: on } })).status).toBe(409);
-    await h.store.booksCheck.setFindingStatus(pair.id, 'STALE', 'OPEN');
     expect(await cheques()).toEqual([]);
     expect((await h.store.expenses.list(p.profileId, {}, { limit: 50, cursor: null })).items).toHaveLength(before);
     const done = await approve({ cheque: { ...cheque, maturityOn: on } });

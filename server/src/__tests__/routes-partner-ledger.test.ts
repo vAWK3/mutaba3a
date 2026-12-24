@@ -8,7 +8,7 @@ import { accountantHarness, ADMIN, businessOf, idem, json, person, read, shared 
 
 /** MUT-1290 (ADR-565): who may post a business event into which books, and what the door answers. Today is 2026-11-06. */
 const TOKENS = { SONDOK: 'sondok-service-token-with-at-least-32-chars', MTHOOL: 'mthool-service-token-with-at-least-32-chars', MALAFAT: 'malafat-service-token-with-at-least-32-chars' };
-const service = (provider: IntegrationProvider) => ({ 'x-service-token': TOKENS[provider] });
+const service = (provider: keyof typeof TOKENS) => ({ 'x-service-token': TOKENS[provider] });
 const Z = { type: 'pos.daily_close', schemaVersion: 1, occurredOn: '2026-11-05', currency: 'ILS', reference: { externalId: 'Z-41' }, payload: { issuedThroughMtb3a: false, sales: [{ rate: '1800', netMinor: 10000, vatMinor: 1800 }], tenders: [{ method: 'CASH', amountMinor: 11800 }] } };
 const RUN = { type: 'payroll.run_summary', schemaVersion: 1, occurredOn: '2026-11-05', currency: 'ILS', reference: { externalId: 'run-10' }, payload: { period: '2026-10', grossPayMinor: 10000, deductions: [], employerCosts: [], netPayMinor: 10000 } };
 
