@@ -1,3 +1,4 @@
+import type { DocumentRequestRepository } from '../document-requests/records.js';
 import type { DeliveryNoteRefusal } from '../issuing/delivery-note-invoice.js';
 import type { DocumentSearch } from '../accountants/document-search.js';
 import type { GoalEntryKind } from '../savings-goals/plan.js';
@@ -4411,6 +4412,8 @@ export interface LedgerStore {
   search: SearchRepository;
   /** MUT-2012: standard business papers, their versions and share links. Owner routes from a session, accountants read; the public page and the sweep on the base store. */
   businessPapers: BusinessPaperRepository;
+  /** MUT-2398: documents an office asked its client for through Makhzan, their files and Makhzan's webhooks. Only beneath the guard: the routes check the grant. */
+  documentRequests: DocumentRequestRepository;
   /** MUT-2008: documents repeated on a schedule (who may issue writes; accountants read). The issue of an occurrence rides `issuing.issue`. */
   repeatSchedules: RepeatScheduleRepository;
   /** MUT-2274 (epic MUT-2005): the ways a business's customers may pay it, as one ordered set per profile. */
@@ -4998,16 +5001,25 @@ export interface BusinessPaperRepository {
   types(organizationId: string): Promise<BusinessPaperTypeRecord[]>;
   /**
    * MUT-2400: keeps the profile's copy of a type: a new one is added while fewer than `max` are not removed; a known kind
-   * takes the name and removedAt given.
+   * takes the name and removedAt given. MUT-2398: with `ticket`, `stale` when a newer reading of the office's list was
+   * already applied (the type may have been removed since); saving moves the office on to this ticket.
    */
-  saveType(input: BusinessPaperTypeRecord, max: number): Promise<{ kind: 'saved'; type: BusinessPaperTypeRecord; added: boolean } | { kind: 'cap' }>;
+  saveType(input: BusinessPaperTypeRecord, max: number, ticket?: number): Promise<{ kind: 'saved'; type: BusinessPaperTypeRecord; added: boolean } | { kind: 'cap' } | { kind: 'stale' }>;
+  /** MUT-2398: a number for a reading of the office's list that starts now. A higher one is at least as new. */
+  openTypesReading(askingOrganizationId: string): Promise<number>;
+  /**
+   * MUT-2398: brings every client's copy in line with the office's list, under the office's one lock: takes the name,
+   * marks a removed type and one that is not in the list (whose name we keep), brings back one in use again. False when a
+   * newer reading was already applied: nothing changes, read again.
+   */
+  applyTypesReading(input: { askingOrganizationId: string; ticket: number; types: ReadonlyArray<{ id: string; name: string; removed: boolean }>; at: Date }): Promise<boolean>;
   /** The kind's earlier versions (replaced or deleted, not yet purged), newest first. */
   history(organizationId: string, kind: string): Promise<BusinessPaperRecord[]>;
   /**
    * Makes the file the kind's current paper; the one before is kept as history (`replacedAt`). `file_not_found`: not a
    * READY paper file of this profile, or already some paper's.
    */
-  put(input: { id: string; organizationId: string; kind: string; attachmentId: string; issuedOn: IsoDate | null; expiresOn: IsoDate | null; userId: string; at: Date }): Promise<{ kind: 'put'; paper: BusinessPaperRecord; replaced: boolean } | { kind: 'file_not_found' }>;
+  put(input: { id: string; organizationId: string; kind: string; attachmentId: string; issuedOn: IsoDate | null; expiresOn: IsoDate | null; userId: string | null; at: Date }): Promise<{ kind: 'put'; paper: BusinessPaperRecord; replaced: boolean } | { kind: 'file_not_found' }>;
   /** Changes the current paper's dates (undefined = unchanged); a new expiry clears the reminders sent. Null when there is none. */
   patch(input: { organizationId: string; kind: string; issuedOn?: IsoDate | null; expiresOn?: IsoDate | null; at: Date }): Promise<BusinessPaperRecord | null>;
   /** Removes the current paper (kept 30 days for the undo). Null when there is none. */

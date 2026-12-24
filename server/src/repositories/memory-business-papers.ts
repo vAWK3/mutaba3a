@@ -1,3 +1,4 @@
+import { copyChange } from '../business-papers/custom-types.js';
 import { ForeignKeyViolation, UniqueViolation } from './memory.js';
 import type { AttachmentRecord, BusinessPaperLinkRecord, BusinessPaperRecord, BusinessPaperRepository, BusinessPaperTypeRecord, Organization } from './ports.js';
 
@@ -14,6 +15,9 @@ export class MemoryBusinessPapers implements BusinessPaperRepository {
   readonly #links = new Map<string, BusinessPaperLinkRecord>();
   /** MUT-2400: by profile and kind. */
   readonly #types = new Map<string, BusinessPaperTypeRecord>();
+
+  /** MUT-2398: by office. */
+  readonly #readings = new Map<string, { ticket: number; applied: number }>();
 
   constructor(
     private readonly files: Map<string, AttachmentRecord>,
@@ -41,8 +45,31 @@ export class MemoryBusinessPapers implements BusinessPaperRepository {
       .map((t) => ({ ...t }));
   };
 
-  saveType: BusinessPaperRepository['saveType'] = async (input, max) => {
+  openTypesReading: BusinessPaperRepository['openTypesReading'] = async (askingOrganizationId) => {
+    const reading = this.#readings.get(askingOrganizationId) ?? { ticket: 0, applied: 0 };
+    reading.ticket += 1;
+    this.#readings.set(askingOrganizationId, reading);
+    return reading.ticket;
+  };
+
+  /** False when a newer reading was applied. */
+  #moveOn(askingOrganizationId: string, ticket: number): boolean {
+    const reading = this.#readings.get(askingOrganizationId);
+    if (!reading || reading.applied > ticket) return false;
+    reading.applied = ticket;
+    return true;
+  }
+
+  applyTypesReading: BusinessPaperRepository['applyTypesReading'] = async ({ askingOrganizationId, ticket, types, at }) => {
+    if (!this.#moveOn(askingOrganizationId, ticket)) return false;
+    const listed = new Map(types.map((t) => [t.id, t]));
+    for (const copy of this.#types.values()) if (copy.askingOrganizationId === askingOrganizationId) Object.assign(copy, copyChange(copy, listed.get(copy.libraryTypeId) ?? null, at));
+    return true;
+  };
+
+  saveType: BusinessPaperRepository['saveType'] = async (input, max, ticket) => {
     if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('business_paper_kinds.organizationId');
+    if (ticket !== undefined && !this.#moveOn(input.askingOrganizationId, ticket)) return { kind: 'stale' };
     const key = `${input.organizationId}:${input.kind}`;
     const known = this.#types.get(key);
     if (known) {
@@ -121,6 +148,11 @@ export class MemoryBusinessPapers implements BusinessPaperRepository {
       .sort((a, b) => at(b) - at(a))
       .map((p) => ({ ...p }));
   };
+
+  /** MUT-2398: the kind's current paper, without a turn of the loop between the look and the write that follows. */
+  currentIdOf(organizationId: string, kind: string): string | null {
+    return this.#currentOf(organizationId, kind)?.id ?? null;
+  }
 
   #currentOf(organizationId: string, kind: string): BusinessPaperRecord | undefined {
     return [...this.#papers.values()].find((p) => p.organizationId === organizationId && p.kind === kind && live(p));

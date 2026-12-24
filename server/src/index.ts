@@ -1,5 +1,7 @@
 // MUT-1950: first, so the local flag layers are in process.env before anything reads it (dev and local QA only).
 import { MemoryDocumentTypeLibrary } from './business-papers/type-library.js';
+import { createMakhzanClient } from './makhzan/client.js';
+import { MAKHZAN_WEBHOOK_POLICY } from './routes/makhzan-webhook.js';
 import { flagStartupLine } from './env/bootstrap.js';
 import { momentsSettingsFrom } from './moments/settings.js';
 import { trialPilotEndsAtOf } from './billing/accountant-trial.js';
@@ -160,6 +162,7 @@ const stripe = config.STRIPE_SECRET_KEY
     }
   : null;
 const billingSessionLimiter = limiterFor('billingSession', BILLING_SESSION_POLICY.perMinute);
+const makhzanWebhookIpLimiter = limiterFor('makhzanWebhookIp', MAKHZAN_WEBHOOK_POLICY.ipPerMinute);
 const emailWebhookIpLimiter = limiterFor('emailWebhookIp', EMAIL_WEBHOOK_POLICY.ipPerMinute);
 // MUT-434: built here (not inside createApp) so the timer below can prune them; a client_id key is attacker-chosen.
 const oauthLimiters = defaultOAuthLimiters();
@@ -545,6 +548,8 @@ const app = createApp({
   // MUT-2012: dark unless BUSINESS_PAPERS.
   businessPapers: config.BUSINESS_PAPERS,
   // MUT-2400: the stand-in only, until MUT-2398 connects Makhzan.
+  makhzan: config.MAKHZAN_URL && config.MAKHZAN_SERVICE_KEY && config.MAKHZAN_WEBHOOK_SECRET ? { client: createMakhzanClient({ baseUrl: config.MAKHZAN_URL, serviceKey: config.MAKHZAN_SERVICE_KEY }), webhookSecret: config.MAKHZAN_WEBHOOK_SECRET } : null,
+  makhzanWebhookIpLimiter,
   ...(config.DOCUMENT_TYPES_STAND_IN ? { documentTypes: new MemoryDocumentTypeLibrary() } : {}),
   // MUT-2010: dark unless QUOTE_ACCEPT.
   quoteAccept: config.QUOTE_ACCEPT,
@@ -791,6 +796,7 @@ const pruneTimer = setInterval(() => {
   stripeWebhookIpLimiter.prune(now);
   billingSessionLimiter.prune(now);
   emailWebhookIpLimiter.prune(now);
+  makhzanWebhookIpLimiter.prune(now);
   selfService.ipLimiter.prune(now);
   selfService.addressMinuteLimiter.prune(now);
   selfService.addressDayLimiter.prune(now);

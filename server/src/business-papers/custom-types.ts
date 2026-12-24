@@ -31,6 +31,19 @@ export function cleanTypeName(raw: string): string | null {
   return length === 0 || length > TYPE_NAME_MAX || FORBIDDEN.test(name) ? null : name;
 }
 
+/** A name as a copy keeps it, whatever length Makhzan answers. */
+export const copiedTypeName = (name: string): string => [...name].slice(0, TYPE_NAME_MAX).join('');
+
+/**
+ * MUT-2398: what a copy takes from the office's list; null = nothing. A type that is not listed was removed and its name
+ * erased there, so ours stays on the papers already filed.
+ */
+export function copyChange(copy: Pick<BusinessPaperTypeRecord, 'name' | 'removedAt'>, listed: { name: string; removed: boolean } | null, at: Date): { name: string; removedAt: Date | null } | null {
+  const name = listed ? copiedTypeName(listed.name) : copy.name;
+  const removedAt = !listed || listed.removed ? (copy.removedAt ?? at) : null;
+  return name === copy.name && (removedAt === null) === (copy.removedAt === null) ? null : { name, removedAt };
+}
+
 /** Two names are one type when they differ only by surrounding space or letter case. */
 export const sameTypeName = (a: string, b: string): boolean => a.normalize('NFC').trim().toLowerCase() === b.normalize('NFC').trim().toLowerCase();
 

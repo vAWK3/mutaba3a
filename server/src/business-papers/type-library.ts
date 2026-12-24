@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { MakhzanRefused, type MakhzanClient } from '../makhzan/client.js';
 import { sameTypeName } from './custom-types.js';
 
 /**
- * MUT-2400 (ADR-766): the one door to Makhzan's list of custom document types, one list per business that asks. MUT-2398
- * connects the real one; `MemoryDocumentTypeLibrary` stands in for tests, development and QA. MTB3A adds and reads
+ * MUT-2400 (ADR-766): the one door to Makhzan's list of custom document types, one list per business that asks. `makhzanDocumentTypes`
+ * is the real one; `MemoryDocumentTypeLibrary` stands in for tests, development and QA. MTB3A adds and reads
  * only: renaming and removing happen on Makhzan's own page.
  */
 export interface LibraryType {
@@ -13,13 +14,46 @@ export interface LibraryType {
   removed: boolean;
 }
 
+/** Makhzan won't take the name: not one it can keep, the list is full (`max`), or the business may not add. Anything else that goes wrong is "unavailable". */
+export class DocumentTypeRefused extends Error {
+  constructor(
+    readonly reason: 'NAME' | 'LIST_FULL' | 'NOT_ALLOWED',
+    readonly max: number | null = null,
+  ) {
+    super(`document type refused: ${reason}`);
+    this.name = 'DocumentTypeRefused';
+  }
+}
+
+export interface LibraryList {
+  /** The business's types, removed ones included, oldest first. One we hold that is not here was removed. */
+  types: LibraryType[];
+  /** Makhzan's page where the business renames and removes its types; null while nobody from it can open the page. */
+  manageUrl: string | null;
+}
+
 export interface DocumentTypeLibrary {
-  /** The business's types, removed ones included, oldest first. */
-  list(askingOrganizationId: string): Promise<LibraryType[]>;
+  list(askingOrganizationId: string): Promise<LibraryList>;
   /** The type of that name (trimmed, letter case aside), made when there is none. */
   add(askingOrganizationId: string, name: string): Promise<LibraryType>;
-  /** Makhzan's page where the business renames and removes its types; null where there is none yet. */
-  manageUrl(askingOrganizationId: string): string | null;
+}
+
+/** MUT-2398: the real list, over Makhzan's API (MAKH-55). */
+export function makhzanDocumentTypes(client: Pick<MakhzanClient, 'documentTypes' | 'addDocumentType'>): DocumentTypeLibrary {
+  return {
+    list: (askingOrganizationId) => client.documentTypes(askingOrganizationId),
+    async add(askingOrganizationId, name) {
+      try {
+        return await client.addDocumentType(askingOrganizationId, name);
+      } catch (err) {
+        if (!(err instanceof MakhzanRefused)) throw err;
+        if (err.status === 400) throw new DocumentTypeRefused('NAME');
+        if (err.code === 'TOO_MANY_TYPES') throw new DocumentTypeRefused('LIST_FULL', err.details.max ?? null);
+        if (err.code === 'NOT_ENTITLED') throw new DocumentTypeRefused('NOT_ALLOWED');
+        throw err;
+      }
+    },
+  };
 }
 
 /** The stand-in: kept in memory, gone on restart. */
@@ -34,7 +68,7 @@ export class MemoryDocumentTypeLibrary implements DocumentTypeLibrary {
     return types;
   }
 
-  list: DocumentTypeLibrary['list'] = async (askingOrganizationId) => this.#of(askingOrganizationId).map((t) => ({ ...t }));
+  list: DocumentTypeLibrary['list'] = async (askingOrganizationId) => ({ types: this.#of(askingOrganizationId).map((t) => ({ ...t })), manageUrl: this.page });
 
   add: DocumentTypeLibrary['add'] = async (askingOrganizationId, name) => {
     const types = this.#of(askingOrganizationId);
@@ -45,7 +79,10 @@ export class MemoryDocumentTypeLibrary implements DocumentTypeLibrary {
     return { ...type };
   };
 
-  manageUrl: DocumentTypeLibrary['manageUrl'] = () => this.page;
+  /** A removed name erased for good, for tests. */
+  forget(askingOrganizationId: string, id: string): void {
+    this.#types.set(askingOrganizationId, this.#of(askingOrganizationId).filter((t) => t.id !== id));
+  }
 
   /** What the business does on Makhzan's page, for tests. */
   edit(askingOrganizationId: string, id: string, change: Partial<Omit<LibraryType, 'id'>>): void {

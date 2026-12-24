@@ -99,7 +99,7 @@ describe('custom document types (MUT-2400)', () => {
     expect((await list(h, one.on)).items.map((r: Loose) => r.kind)).toHaveLength(6);
 
     const offered = await read(await types(h, onTwo));
-    expect(offered).toEqual({ items: [{ id: expect.any(String), name: NAME, kind, used: false }], manageUrl: 'https://makhzan.example.test/types' });
+    expect(offered).toEqual({ items: [{ id: expect.any(String), name: NAME, kind, used: false }], manageUrl: null });
     expect((await add(h, onTwo, { typeId: offered.items[0].id })).status).toBe(201);
     expect(await customNames(h, two.on)).toEqual([NAME]);
   });
@@ -234,7 +234,7 @@ describe('custom document types (MUT-2400)', () => {
     const onOther = await link(h, other, a);
     const { kind } = await read(await add(h, on, { name: 'Lease' }));
     await save(h, storage, c.on, kind);
-    const [type] = await library.list(a.officeId);
+    const [type] = (await library.list(a.officeId)).types;
     library.edit(a.officeId, type!.id, { removed: true });
     expect((await read(await types(h, onOther))).items).toEqual([]);
     expect((await add(h, onOther, { typeId: type!.id })).status).toBe(404);
@@ -248,7 +248,6 @@ describe('custom document types (MUT-2400)', () => {
     const a = await accountant(h);
     const on = await link(h, c, a);
     const { kind } = await read(await add(h, on, { name: 'Lease' }));
-    // What MUT-2398 will write when Makhzan says the type went.
     const [copy] = await h.store.businessPapers.types(c.profileId);
     await h.store.businessPapers.saveType({ ...copy!, removedAt: h.now() }, 20);
     expect(await list(h, c.on)).not.toHaveProperty('custom');

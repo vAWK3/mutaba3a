@@ -8,11 +8,13 @@ import { requireScope, sessionAuth, type AppEnv, type SessionSettings } from '..
 import { sessionDigest } from '../auth/sessions.js';
 import type { AttachmentStorage } from '../attachments/storage.js';
 import { verifyUploadedObject } from '../attachments/verify.js';
-import { cleanTypeName, CUSTOM_KIND_PATTERN, customKindOf, isCustomKind, makhzanOn, MAX_CUSTOM_TYPES, offeredTypes, TYPE_NAME_MAX } from '../business-papers/custom-types.js';
-import type { DocumentTypeLibrary, LibraryType } from '../business-papers/type-library.js';
+import { cleanTypeName, copiedTypeName, CUSTOM_KIND_PATTERN, customKindOf, isCustomKind, makhzanOn, MAX_CUSTOM_TYPES, offeredTypes, TYPE_NAME_MAX } from '../business-papers/custom-types.js';
+import { manageUrlFor, readOfficeTypes, savesNewTypes, withOfficeType } from '../business-papers/office-types.js';
+import { DocumentTypeRefused, type DocumentTypeLibrary } from '../business-papers/type-library.js';
 import type { Logger } from '../logger.js';
 import { businessPaperStorageKey, checkPaperFile, DEFAULT_LINK_EXPIRY_DAYS, KEEP_OLD_VERSIONS_DAYS, LINK_EXPIRY_DAYS, MAX_LIVE_LINKS, PAPER_DOWNLOAD_TTL_SECONDS, PAPER_KIND_IDS, PAPER_KINDS, paperKindSpec, paperState } from '../business-papers/papers.js';
 import { ApiError } from '../errors.js';
+import { MakhzanUnavailable } from '../makhzan/client.js';
 import { linkToken, linkUrl } from '../links/token.js';
 import { notOwner, ownsProfile, profileTypeOf } from '../personal-profile.js';
 import type { AttachmentRecord, BusinessPaperLinkRecord, BusinessPaperRecord, LedgerStore } from '../repositories/ports.js';
@@ -165,15 +167,7 @@ export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPI
     return { organization, user, officeId, library };
   }
 
-  /** Makhzan's answer, or 503. Its own message is not logged: it could carry a name. */
-  async function fromLibrary<T>(call: Promise<T>): Promise<T> {
-    try {
-      return await call;
-    } catch {
-      options.logger.warn({ event: 'document_types_unavailable' }, 'document types unavailable');
-      throw new ApiError('SERVICE_UNAVAILABLE', "Document types can't be reached right now", { reason: 'DOCUMENT_TYPES_UNAVAILABLE' });
-    }
-  }
+  const typeDeps = (c: Context<AppEnv>, library: DocumentTypeLibrary) => ({ store: options.baseStore, library, now: c.get('now') });
 
   const linkView = (c: Context<AppEnv>, l: BusinessPaperLinkRecord) => ({
     id: l.id,
@@ -226,18 +220,19 @@ export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPI
       path: '/v1/business-papers/types',
       tags: ['Business papers'],
       summary: "The accountant's own custom document types, to pick one for this client",
-      description: `MUT-2400 (ADR-766). The types of the accountant's office (Makhzan's list), for an accountant whose grant can write and whose office has Makhzan on; anyone else, the client's owner included: 404. Removed types are left out. ${TYPES_SINCE}`,
+      description: `MUT-2400 (ADR-766). The types of the accountant's office (Makhzan's list), for an accountant whose grant can write and whose office has Makhzan on; anyone else, the client's owner included: 404. Removed types are left out. MUT-2398: \`manageUrl\` only for an owner of the office with a linked Barmajiyat account, null for anyone else. ${TYPES_SINCE}`,
       security: PERSON,
       middleware: [requireScope('attachments:read')] as const,
       responses: { 200: json('The types', TypesSchema), ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization, officeId, library } = await askingOffice(c);
+      const { organization, user, officeId, library } = await askingOffice(c);
       const used = new Set((await store.businessPapers.types(organization.id)).map((t) => t.kind));
-      const items = (await fromLibrary(library.list(officeId)))
+      const list = await fromLibrary(options.logger, readOfficeTypes(typeDeps(c, library), officeId));
+      const items = list.types
         .filter((t) => !t.removed)
         .map((t) => ({ id: t.id, name: t.name, kind: customKindOf(officeId, t.id), used: used.has(customKindOf(officeId, t.id)) }));
-      return c.json({ items, manageUrl: library.manageUrl(officeId) }, 200);
+      return c.json({ items, manageUrl: await manageUrlFor(typeDeps(c, library), officeId, user.id, list.manageUrl) }, 200);
     },
   );
 
@@ -247,31 +242,33 @@ export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPI
       path: '/v1/business-papers/types',
       tags: ['Business papers'],
       summary: 'Add a custom document type to this client, saving it for reuse',
-      description: `MUT-2400 (ADR-766). Give \`name\` (saved in the office's list, or the one already of that name) or \`typeId\` from the list: it is put on this client in the same step (201; 200 when it was there). At most ${MAX_CUSTOM_TYPES} per client (409 CONFLICT reason TYPE_CAP). 422 TYPE_NAME_INVALID. An accountant whose grant can write and whose office has Makhzan on; else 404 (403 for a grant that only reads). 503 reason DOCUMENT_TYPES_UNAVAILABLE. ${TYPES_SINCE}`,
+      description: `MUT-2400 (ADR-766). Give \`name\` (saved in the office's list, or the one already of that name) or \`typeId\` from the list: it is put on this client in the same step (201; 200 when it was there). At most ${MAX_CUSTOM_TYPES} per client (409 CONFLICT reason TYPE_CAP). 422 TYPE_NAME_INVALID. An accountant whose grant can write and whose office has Makhzan on; else 404 (403 for a grant that only reads). 409 CONFLICT reason TYPE_LIST_FULL (\`max\`) when the office's own list is full. 503 reason DOCUMENT_TYPES_UNAVAILABLE. ${TYPES_SINCE}`,
       security: PERSON,
       request: { body: jsonBody(AddTypeRequestSchema) },
-      responses: { 200: json('Already on the client', AddedTypeSchema), 201: json('Added', AddedTypeSchema), ...notFoundResponse, ...validationResponse, 409: json('TYPE_CAP', z.object({})), ...errorResponses },
+      responses: { 200: json('Already on the client', AddedTypeSchema), 201: json('Added', AddedTypeSchema), ...notFoundResponse, ...validationResponse, 409: json('TYPE_CAP, or TYPE_LIST_FULL', z.object({})), ...errorResponses },
     }),
     async (c) => {
       const { organization, user, officeId, library } = await askingOffice(c);
       const { name, typeId } = c.req.valid('json');
       if ((name === undefined) === (typeId === undefined)) throw validationError('TYPE_NAME_INVALID', 'Give a name or a type', { field: 'name' });
-      let type: LibraryType | undefined;
-      if (name !== undefined) {
-        const clean = cleanTypeName(name);
-        if (!clean) throw validationError('TYPE_NAME_INVALID', `A name is 1 to ${TYPE_NAME_MAX} characters`, { field: 'name' });
-        type = await fromLibrary(library.add(officeId, clean));
-      } else {
-        type = (await fromLibrary(library.list(officeId))).find((t) => t.id === typeId && !t.removed);
-        if (!type) throw new ApiError('NOT_FOUND', 'No such type');
-      }
+      const clean = name === undefined ? null : cleanTypeName(name);
+      if (name !== undefined && !clean) throw nameInvalid();
+      const deps = typeDeps(c, library);
+      if (clean && !(await fromLibrary(options.logger, savesNewTypes(async () => (await library.list(officeId)).manageUrl)))) throw new ApiError('CONFLICT', 'New types are not saved yet', { reason: 'TYPE_SAVING_OFF' });
       const now = c.get('now')();
-      const kind = customKindOf(officeId, type.id);
-      const result = await options.baseStore.businessPapers.saveType(
-        { id: randomUUID(), organizationId: organization.id, kind, askingOrganizationId: officeId, libraryTypeId: type.id, name: [...type.name].slice(0, TYPE_NAME_MAX).join(''), removedAt: null, createdByUserId: user.id, createdAt: now },
-        MAX_CUSTOM_TYPES,
+      const result = await fromLibrary(
+        options.logger,
+        withOfficeType(deps, officeId, clean ? { name: clean } : { typeId: typeId! }, (type, ticket) =>
+          options.baseStore.businessPapers.saveType(
+            { id: randomUUID(), organizationId: organization.id, kind: customKindOf(officeId, type.id), askingOrganizationId: officeId, libraryTypeId: type.id, name: copiedTypeName(type.name), removedAt: null, createdByUserId: user.id, createdAt: now },
+            MAX_CUSTOM_TYPES,
+            ticket,
+          ),
+        ),
       );
+      if (!result) throw new ApiError('NOT_FOUND', 'No such type');
       if (result.kind === 'cap') throw new ApiError('CONFLICT', `At most ${MAX_CUSTOM_TYPES} custom types`, { reason: 'TYPE_CAP', max: MAX_CUSTOM_TYPES });
+      const { kind } = result.type;
       if (result.added) {
         // As the office's other views of a client: with offices on, the client's record names the office, not the person.
         const office = c.get('accountantOffice') === true;
@@ -533,6 +530,24 @@ export function businessPaperRoutes(options: BusinessPaperRouteOptions): OpenAPI
   );
 
   return app;
+}
+
+const nameInvalid = () => validationError('TYPE_NAME_INVALID', `A name is 1 to ${TYPE_NAME_MAX} characters`, { field: 'name' });
+
+/** Makhzan's answer about types; what it refuses says why, anything else is 503. Its own message is not logged: it could carry a name. */
+export async function fromLibrary<T>(logger: Pick<Logger, 'warn'>, call: Promise<T>): Promise<T> {
+  try {
+    return await call;
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    if (err instanceof DocumentTypeRefused) {
+      if (err.reason === 'NAME') throw nameInvalid();
+      if (err.reason === 'LIST_FULL') throw new ApiError('CONFLICT', 'The list of document types is full', { reason: 'TYPE_LIST_FULL', ...(err.max === null ? {} : { max: err.max }) });
+      throw new ApiError('NOT_FOUND', 'Not found');
+    }
+    logger.warn({ event: 'document_types_unavailable', error: err instanceof MakhzanUnavailable ? err.reason : err instanceof Error ? err.name : 'error' }, 'document types unavailable');
+    throw new ApiError('SERVICE_UNAVAILABLE', "Document types can't be reached right now", { reason: 'DOCUMENT_TYPES_UNAVAILABLE' });
+  }
 }
 
 /** A signed download of a paper file, only when READY and CLEAN. */

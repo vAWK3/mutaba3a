@@ -190,9 +190,12 @@ describe('STORE_ACCESS', () => {
       'brandPacks.remove',
       // MUT-1483: the email intake files a cheque on the store beneath the guard.
       // MUT-2012 (ADR-656): the expiry reminders' sweep, the purge, and the public paper link's lookup and open count; they run on the store beneath any guard.
+      // MUT-2398: an office's list of document types, across its clients.
+      'businessPapers.applyTypesReading',
       'businessPapers.expiringBy',
       'businessPapers.findLinkByDigest',
       'businessPapers.markReminded',
+      'businessPapers.openTypesReading',
       'businessPapers.purgeOld',
       'businessPapers.recordLinkOpen',
       // MUT-2323: the daily collections run deletes removed evidence after its 30 days, unguarded.
@@ -211,6 +214,25 @@ describe('STORE_ACCESS', () => {
       'dailyCheckin.finishSend',
       'dailyCheckin.loggedBetween',
       'dailyCheckin.sendsOf',
+      // MUT-2398: documents asked for through Makhzan: the routes check the grant and the office, beneath any guard.
+      'documentRequests.abandon',
+      'documentRequests.addToPapers',
+      'documentRequests.applyReading',
+      'documentRequests.claimEvent',
+      'documentRequests.claimFile',
+      'documentRequests.counts',
+      'documentRequests.dropOrphans',
+      'documentRequests.dropUnsent',
+      'documentRequests.filesOf',
+      'documentRequests.findByMakhzanId',
+      'documentRequests.get',
+      'documentRequests.listFor',
+      'documentRequests.pruneEvents',
+      'documentRequests.settleEvent',
+      'documentRequests.settleFile',
+      'documentRequests.start',
+      'documentRequests.storeFile',
+      'documentRequests.takeEvent',
       // MUT-359: the mail send log and suppression list, reached only by the mailer and the Resend webhook (unguarded store).
       'email.claimDelivery',
       'email.countDeliveries',

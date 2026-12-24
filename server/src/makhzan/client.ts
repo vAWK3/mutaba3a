@@ -1,0 +1,194 @@
+import { createHash } from 'node:crypto';
+import type { z } from 'zod';
+import { MakhzanLinkSchema, MakhzanRequestSchema, MakhzanTypeSchema, MakhzanTypesSchema, type MakhzanActor, type MakhzanLink, type MakhzanRequest, type NewRequest } from './contract.js';
+
+/**
+ * MUT-2398: MTB3A's client for Makhzan, server to server, acting for the business that asks (`orgId`, an office's profile
+ * id). It only ever calls the configured address: ids are checked, redirects are refused, answers are capped and every
+ * call has a time limit. Neither error carries what Makhzan wrote, which may name a person or a document.
+ */
+
+/** Makhzan answered no. `code` is its error code; `details` only the few fields a screen needs. */
+export class MakhzanRefused extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    readonly details: { retryAfterSeconds?: number; max?: number } = {},
+  ) {
+    super(`Makhzan refused: ${code}`);
+    this.name = 'MakhzanRefused';
+  }
+}
+
+/** No usable answer: unreachable, too slow, too large, 5xx, a wrong key. Nothing is known about what happened there. */
+export class MakhzanUnavailable extends Error {
+  constructor(readonly reason: string) {
+    super(`Makhzan is unavailable: ${reason}`);
+    this.name = 'MakhzanUnavailable';
+  }
+}
+
+export interface MakhzanFile {
+  bytes: Uint8Array;
+  mimeType: string;
+  /** Which sending of the document this is; null when Makhzan didn't say. */
+  submission: number | null;
+}
+
+export interface MakhzanClient {
+  createRequest(orgId: string, request: NewRequest, idempotencyKey: string): Promise<MakhzanRequest>;
+  getRequest(orgId: string, id: string): Promise<MakhzanRequest>;
+  cancelRequest(orgId: string, id: string, by: MakhzanActor, idempotencyKey: string): Promise<MakhzanRequest>;
+  remind(orgId: string, id: string, by: MakhzanActor, idempotencyKey: string): Promise<MakhzanRequest>;
+  sendBack(orgId: string, id: string, itemId: string, input: { by: MakhzanActor; submission: number; reason: string }, idempotencyKey: string): Promise<MakhzanRequest>;
+  /** The link, and the code when the recipient has no email. Hand them on once: never keep or log either. */
+  link(orgId: string, id: string, by: MakhzanActor, renew: boolean): Promise<MakhzanLink>;
+  /** A document as sent, or the signed and sealed PDF. */
+  file(orgId: string, id: string, itemId: string): Promise<MakhzanFile>;
+  documentTypes(orgId: string): Promise<z.infer<typeof MakhzanTypesSchema>>;
+  addDocumentType(orgId: string, name: string): Promise<z.infer<typeof MakhzanTypeSchema>>;
+}
+
+export interface MakhzanConfig {
+  baseUrl: string;
+  /** `mtb3a.<secret>`, as Makhzan gives it. Never logged. */
+  serviceKey: string;
+  fetch?: typeof globalThis.fetch;
+  timeoutMs?: number;
+  fileTimeoutMs?: number;
+}
+
+const TIMEOUT_MS = 6_000;
+const FILE_TIMEOUT_MS = 60_000;
+const MAX_JSON_BYTES = 1024 * 1024;
+/** Makhzan takes 10 MB for a document; sealing and joining pages add a little. */
+export const MAX_MAKHZAN_FILE_BYTES = 15 * 1024 * 1024;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const idOf = (value: string): string => {
+  if (!UUID.test(value)) throw new MakhzanUnavailable('bad_id');
+  return value;
+};
+const positive = (value: unknown): number | undefined => (typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : undefined);
+
+/** The body, or null past `max` bytes: read as it arrives, so an endless answer is dropped at the cap. */
+async function readCapped(res: Response, max: number): Promise<Uint8Array | null> {
+  if (Number(res.headers.get('content-length') ?? 0) > max) {
+    await res.body?.cancel().catch(() => {});
+    return null;
+  }
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  if (res.body) {
+    const reader = res.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > max) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(value);
+    }
+  }
+  return new Uint8Array(Buffer.concat(chunks));
+}
+
+export function createMakhzanClient(config: MakhzanConfig): MakhzanClient {
+  const doFetch = config.fetch ?? globalThis.fetch;
+  const origin = new URL(config.baseUrl).origin;
+  const timeoutMs = config.timeoutMs ?? TIMEOUT_MS;
+
+  interface Call {
+    method?: 'GET' | 'POST';
+    body?: unknown;
+    idempotencyKey?: string;
+    timeoutMs?: number;
+    maxBytes?: number;
+  }
+
+  /** The answer's bytes on 2xx; every other end is one of the two errors. The time limit covers the body too. */
+  async function call(path: string, options: Call = {}): Promise<{ res: Response; bytes: Uint8Array }> {
+    try {
+      const res = await doFetch(`${origin}/v1/orgs/${path}`, {
+        method: options.method ?? 'GET',
+        redirect: 'manual',
+        signal: AbortSignal.timeout(options.timeoutMs ?? timeoutMs),
+        headers: {
+          'x-service-key': config.serviceKey,
+          ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
+          ...(options.idempotencyKey ? { 'idempotency-key': options.idempotencyKey } : {}),
+        },
+        ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+      });
+      const bytes = await readCapped(res, res.ok ? (options.maxBytes ?? MAX_JSON_BYTES) : MAX_JSON_BYTES);
+      if (res.ok) {
+        if (!bytes) throw new MakhzanUnavailable('too_large');
+        return { res, bytes };
+      }
+      throw refusalOf(res, bytes);
+    } catch (err) {
+      if (err instanceof MakhzanRefused || err instanceof MakhzanUnavailable) throw err;
+      throw new MakhzanUnavailable(err instanceof Error && err.name === 'TimeoutError' ? 'timeout' : 'unreachable');
+    }
+  }
+
+  function refusalOf(res: Response, bytes: Uint8Array | null): Error {
+    // A redirect, our key refused, or a server error: nothing a person can act on.
+    if (res.status < 400 || res.status >= 500 || res.status === 401) return new MakhzanUnavailable(`status_${res.status}`);
+    const error = (jsonOf(bytes) as { error?: Record<string, unknown> } | null)?.error;
+    const code = typeof error?.code === 'string' && /^[A-Z][A-Z_]{1,39}$/.test(error.code) ? error.code : null;
+    if (!error || !code) return new MakhzanUnavailable(`status_${res.status}`);
+    const nested = (typeof error.details === 'object' && error.details !== null ? error.details : {}) as Record<string, unknown>;
+    const retryAfterSeconds = positive(error.retryAfterSeconds) ?? positive(nested.retryAfterSeconds);
+    const max = positive(error.max) ?? positive(nested.max);
+    return new MakhzanRefused(res.status, code, { ...(retryAfterSeconds ? { retryAfterSeconds } : {}), ...(max ? { max } : {}) });
+  }
+
+  function jsonOf(bytes: Uint8Array | null): unknown {
+    try {
+      return bytes ? JSON.parse(Buffer.from(bytes).toString('utf8')) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function json<T extends z.ZodType>(schema: T, path: string, options?: Call): Promise<z.infer<T>> {
+    const { bytes } = await call(path, options);
+    const parsed = schema.safeParse(jsonOf(bytes));
+    if (!parsed.success) throw new MakhzanUnavailable('unexpected_answer');
+    return parsed.data;
+  }
+
+  /** An address a person is sent to: https, but for a local Makhzan. */
+  const openable = (url: string): boolean => new URL(url).protocol === 'https:' || (origin.startsWith('http:') && new URL(url).protocol === 'http:');
+  const requests = (orgId: string) => `${idOf(orgId)}/requests`;
+  const one = (orgId: string, id: string) => `${requests(orgId)}/${idOf(id)}`;
+
+  return {
+    createRequest: async (orgId, request, idempotencyKey) => json(MakhzanRequestSchema, requests(orgId), { method: 'POST', body: request, idempotencyKey }),
+    getRequest: async (orgId, id) => json(MakhzanRequestSchema, one(orgId, id)),
+    cancelRequest: async (orgId, id, cancelledBy, idempotencyKey) => json(MakhzanRequestSchema, `${one(orgId, id)}/cancel`, { method: 'POST', body: { cancelledBy }, idempotencyKey }),
+    remind: async (orgId, id, remindedBy, idempotencyKey) => json(MakhzanRequestSchema, `${one(orgId, id)}/remind`, { method: 'POST', body: { remindedBy }, idempotencyKey }),
+    sendBack: async (orgId, id, itemId, { by, submission, reason }, idempotencyKey) =>
+      json(MakhzanRequestSchema, `${one(orgId, id)}/items/${idOf(itemId)}/send-back`, { method: 'POST', body: { sentBackBy: by, submission, reason }, idempotencyKey }),
+    async link(orgId, id, requestedBy, renew) {
+      const link = await json(MakhzanLinkSchema, `${one(orgId, id)}/link`, { method: 'POST', body: { requestedBy, renew } });
+      if (!openable(link.url)) throw new MakhzanUnavailable('unexpected_answer');
+      return link;
+    },
+    async file(orgId, id, itemId) {
+      const { res, bytes } = await call(`${one(orgId, id)}/items/${idOf(itemId)}/file`, { timeoutMs: config.fileTimeoutMs ?? FILE_TIMEOUT_MS, maxBytes: MAX_MAKHZAN_FILE_BYTES });
+      const sha256 = res.headers.get('makhzan-sha256');
+      if (sha256 && sha256.toLowerCase() !== createHash('sha256').update(bytes).digest('hex')) throw new MakhzanUnavailable('damaged_file');
+      const submission = res.headers.get('makhzan-submission');
+      return { bytes, mimeType: (res.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase(), submission: submission && /^\d{1,6}$/.test(submission) ? Number(submission) : null };
+    },
+    async documentTypes(orgId) {
+      const list = await json(MakhzanTypesSchema, `${idOf(orgId)}/document-types`);
+      return { ...list, manageUrl: list.manageUrl && openable(list.manageUrl) ? list.manageUrl : null };
+    },
+    addDocumentType: async (orgId, name) => json(MakhzanTypeSchema, `${idOf(orgId)}/document-types`, { method: 'POST', body: { name } }),
+  };
+}

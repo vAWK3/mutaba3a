@@ -73,6 +73,10 @@ export const PURGE_PROFILE_TABLES = [
   'business_papers',
   // MUT-2400: the profile's copies of the custom document types it uses (also ON DELETE CASCADE).
   'business_paper_kinds',
+  // MUT-2398: documents an accountant's office asked for through Makhzan, and their files' rows (also ON DELETE CASCADE);
+  // the files are attachments (kind REQUESTED_DOCUMENT), which the profile's attachments purge takes with their objects.
+  'document_request_files',
+  'document_requests',
   // MUT-2008: repeat schedules and their occurrence facts go with the profile (also ON DELETE CASCADE); issued documents are retained.
   'repeat_occurrences',
   'repeat_schedules',
@@ -465,6 +469,8 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   'business_paper_links.createdByUserId',
   // MUT-2400: who added a custom document type to a profile; a plain id.
   'business_paper_kinds.createdByUserId',
+  // MUT-2398: who asked for the documents; a plain id.
+  'document_requests.createdByUserId',
   // MUT-2008: who made a repeat schedule; a plain id.
   'repeat_schedules.createdByUserId',
   'receivables.createdByUserId',

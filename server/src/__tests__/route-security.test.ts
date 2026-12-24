@@ -1,3 +1,4 @@
+import { FakeMakhzan, HOOK_SECRET } from './helpers/makhzan.js';
 import { IdNumberVault } from '../payroll/id-number.js';
 import { profileIdVault } from '../pii/sealed-id.js';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -610,6 +611,10 @@ const ACCOUNTANT_OPERATIONS = [
   'PUT /v1/clients/{profileId}/fee',
   'POST /v1/clients/{profileId}/charges',
   'GET /v1/clients/billing',
+  // MUT-2398: documents an office asks its clients for through Makhzan (session-only, the client named in the path).
+  'GET /v1/clients/document-requests', 'GET /v1/clients/{profileId}/document-requests', 'POST /v1/clients/{profileId}/document-requests', 'GET /v1/clients/{profileId}/document-requests/options', 'GET /v1/clients/{profileId}/document-requests/{requestId}',
+  'POST /v1/clients/{profileId}/document-requests/{requestId}/link', 'POST /v1/clients/{profileId}/document-requests/{requestId}/remind', 'POST /v1/clients/{profileId}/document-requests/{requestId}/cancel', 'POST /v1/clients/{profileId}/document-requests/{requestId}/add-to-papers',
+  'POST /v1/clients/{profileId}/document-requests/{requestId}/documents/{documentId}/send-back', 'GET /v1/clients/{profileId}/document-requests/{requestId}/documents/{documentId}/file', 'POST /v1/clients/{profileId}/document-requests/{requestId}/documents/{documentId}/add-to-papers',
   // MUT-1410: the accountant's door to a client's tax identity (session-only, the client named in the path).
   'GET /v1/clients/{profileId}/tax-identity',
   'PUT /v1/clients/{profileId}/tax-identity',
@@ -1171,6 +1176,7 @@ beforeAll(async () => {
     clientIdentity: { vault: profileIdVault('route-security-profile-key-32-characters!', 'route-security-pepper-32-characters-long') },
     accountantOffice: true,
     clientFees: true,
+    makhzan: { client: new FakeMakhzan().client, webhookSecret: HOOK_SECRET },
     // MUT-1060: the books check, so its doors are tested like the rest.
     booksCheck: { fx: null },
     // MUT-1489: To review's two reads.
