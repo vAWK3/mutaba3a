@@ -15,6 +15,8 @@ describe('the scope table', () => {
       MALAFAT: { apiKey: malafat, service: malafat, delegated: person, device: [] },
       MTHOOL: { apiKey: keyOf('MTHOOL'), service: keyOf('MTHOOL'), delegated: person, device: [] },
       SONDOK: { apiKey: keyOf('SONDOK'), service: keyOf('SONDOK'), delegated: person, device: ['issuing:device', 'entitlements:read', 'ledger:post'] },
+      // MUT-1843 (ADR-755): Makhzan asks what a business has, and nothing else.
+      DOCS: { apiKey: [], service: ['entitlements:read'], delegated: [], device: [] },
     });
   });
 
@@ -69,7 +71,8 @@ describe('issuing an API key', () => {
   it('issues each app the whole of its own set', async () => {
     const h = harness();
     const id = await org(h);
-    for (const provider of INTEGRATION_PROVIDERS) expect((await issue(h, id, { provider, scopes: PARTNER_APPS[provider].grants.apiKey })).status).toBe(201);
+    // MUT-1843: Makhzan's key set is empty: it is issued none.
+    for (const provider of INTEGRATION_PROVIDERS.filter((p) => PARTNER_APPS[p].grants.apiKey.length > 0)) expect((await issue(h, id, { provider, scopes: PARTNER_APPS[provider].grants.apiKey })).status).toBe(201);
   });
 
   it('still takes every published scope from a caller that names no app, as Malafat’s QA does', async () => {

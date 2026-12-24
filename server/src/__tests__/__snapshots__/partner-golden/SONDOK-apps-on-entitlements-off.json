@@ -1,0 +1,193 @@
+{
+ "not connected": {
+  "status": 404,
+  "etag": null,
+  "body": {
+   "error": {
+    "code": "NOT_FOUND",
+    "message": "Not found",
+    "requestId": "<id>"
+   }
+  }
+ },
+ "bind": 201,
+ "wrong token": {
+  "status": 401,
+  "etag": null,
+  "body": {
+   "error": {
+    "code": "SERVICE_UNAUTHORIZED",
+    "message": "Missing or invalid X-Service-Token",
+    "requestId": "<id>"
+   }
+  }
+ },
+ "no key": {
+  "status": 200,
+  "etag": null,
+  "body": {
+   "profileId": "<profile>",
+   "entitlements": [
+    {
+     "key": "hr.work_hours",
+     "granted": false
+    }
+   ]
+  }
+ },
+ "key hr.work_hours": {
+  "status": 200,
+  "etag": null,
+  "body": {
+   "profileId": "<profile>",
+   "entitlements": [
+    {
+     "key": "hr.work_hours",
+     "granted": false
+    }
+   ]
+  }
+ },
+ "key pos.issuing": {
+  "status": 200,
+  "etag": null,
+  "body": {
+   "profileId": "<profile>",
+   "entitlements": [
+    {
+     "key": "pos.issuing",
+     "granted": false
+    }
+   ]
+  }
+ },
+ "key legal.case_management": {
+  "status": 200,
+  "etag": null,
+  "body": {
+   "profileId": "<profile>",
+   "entitlements": [
+    {
+     "key": "legal.case_management",
+     "granted": false
+    }
+   ]
+  }
+ },
+ "key docs.requests": {
+  "status": 200,
+  "etag": null,
+  "body": {
+   "profileId": "<profile>",
+   "entitlements": [
+    {
+     "key": "docs.requests",
+     "granted": false
+    }
+   ]
+  }
+ },
+ "key docs.signatures": {
+  "status": 200,
+  "etag": null,
+  "body": {
+   "profileId": "<profile>",
+   "entitlements": [
+    {
+     "key": "docs.signatures",
+     "granted": false
+    }
+   ]
+  }
+ },
+ "own API key": {
+  "status": 404,
+  "etag": null,
+  "body": {
+   "error": {
+    "code": "NOT_FOUND",
+    "message": "Not found",
+    "requestId": "<id>"
+   }
+  }
+ },
+ "switch on hr.work_hours by key": {
+  "status": 404,
+  "etag": null,
+  "body": {
+   "error": {
+    "code": "NOT_FOUND",
+    "message": "Not found",
+    "requestId": "<id>"
+   }
+  }
+ },
+ "switch on hr.work_hours by token": {
+  "status": 404,
+  "etag": null,
+  "body": {
+   "error": {
+    "code": "NOT_FOUND",
+    "message": "Not found",
+    "requestId": "<id>"
+   }
+  }
+ },
+ "switch on docs.requests by key": {
+  "status": 404,
+  "etag": null,
+  "body": {
+   "error": {
+    "code": "NOT_FOUND",
+    "message": "Not found",
+    "requestId": "<id>"
+   }
+  }
+ },
+ "switch on docs.requests by token": {
+  "status": 404,
+  "etag": null,
+  "body": {
+   "error": {
+    "code": "NOT_FOUND",
+    "message": "Not found",
+    "requestId": "<id>"
+   }
+  }
+ },
+ "after": {
+  "status": 200,
+  "etag": null,
+  "body": {
+   "profileId": "<profile>",
+   "entitlements": [
+    {
+     "key": "hr.work_hours",
+     "granted": false
+    }
+   ]
+  }
+ },
+ "events": {
+  "status": 404,
+  "etag": null,
+  "body": {
+   "error": {
+    "code": "NOT_FOUND",
+    "message": "Not found",
+    "requestId": "<id>"
+   }
+  }
+ },
+ "scopes": {
+  "required": [
+   "integration:read",
+   "integration:write"
+  ],
+  "optional": [
+   "business:read",
+   "business:write"
+  ],
+  "missing": []
+ }
+}

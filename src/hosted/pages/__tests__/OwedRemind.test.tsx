@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import { ORG_A, emptyProfileRoutes, me, ok, profile, renderPortal, stubApi } from '../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
-import { C1, CUSTOMERS, R1, RECEIVABLES, customer, page } from './fixtures';
+import { C1, C2, CUSTOMERS, P2, R1, R2, RECEIVABLES, customer, page, receivable } from './fixtures';
 
 /** MUT-2212: Remind on a late Owed row: the drawer, the message, the record at the tap, the ask-first line, the flag off. */
 
@@ -28,14 +28,14 @@ const draft = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-function portal(options: { on?: boolean; draft?: unknown } = {}) {
+function portal(options: { on?: boolean; draft?: unknown; receivables?: typeof RECEIVABLES } = {}) {
   const person = me([profile({ writerOfRecord: null, owned: true, type: 'BUSINESS', access: { payments: 'read-write', expenses: 'read-write', capture: 'read-write' }, income: { received: true, owed: true, customer: 'required', owedNeedsMatter: false } })]);
   person.user.features = options.on === false ? [] : ['customer_reminders'];
   const api = stubApi({
     'GET /v1/me': () => ok(person),
     ...emptyProfileRoutes(),
     'GET /v1/customers': () => ok(page(CUSTOMERS)),
-    'GET /v1/receivables': () => ok(page(RECEIVABLES)),
+    'GET /v1/receivables': () => ok(page(options.receivables ?? RECEIVABLES)),
     [`GET /v1/customers/${C1}`]: () => ok(customer(C1, 'Al-Quds Bakery')),
     [`GET /v1/summaries/customers/${C1}`]: () => ok({ asOf: '2026-12-18', lastPaymentOn: null, currencies: [{ currency: 'ILS', outstanding: '1170.00', overdue: '1170.00', dueToday: '0.00', notYetDue: '0.00', unallocated: '0.00', status: 'OVERDUE', projects: [] }] }),
     [`POST /v1/customers/${C1}/reminders/draft`]: () => ok(options.draft ?? draft()),
@@ -72,6 +72,12 @@ describe('Remind from Owed', () => {
     expect(api.calls.some((c) => c.method === 'POST' && c.url.pathname === `/v1/customers/${C1}/reminders`)).toBe(false);
     await user.click(within(dialog).getByTestId('remind-again'));
     await waitFor(() => expect(api.calls.some((c) => c.method === 'POST' && c.url.pathname === `/v1/customers/${C1}/reminders`)).toBe(true));
+  });
+
+  it('MUT-409: a future Owed reads Not yet due in the list and takes no Remind', async () => {
+    portal({ receivables: [{ ...receivable(R2, C2, P2, '585.00', 'PENDING', '2027-02-15'), origin: 'ADJUSTMENT', postingDate: '2027-01-15' }] });
+    expect(await screen.findByText('Not yet due')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remind / })).not.toBeInTheDocument();
   });
 
   it('shows no Remind while the flag is off', async () => {

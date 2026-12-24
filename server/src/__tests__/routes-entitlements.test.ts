@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AppDependencies } from '../app.js';
-import { CATALOG_KEYS } from '../platform/entitlements/catalog.js';
+import { CATALOG_KEYS, visibleTo } from '../platform/entitlements/catalog.js';
 import type { ProfileEntitlementRecord } from '../platform/entitlements/resolve.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import { ADMIN, accountantHarness, businessOf, idem, json, person, read, shared, type AccountantHarness } from './helpers/accountants.js';
@@ -35,7 +35,9 @@ describe('GET /v1/entitlements', () => {
     expect(res.status, await res.clone().text()).toBe(200);
     const body = (await read(res)) as Answer;
     expect(body).toMatchObject({ profileId: w.profileId, version: 1 });
-    expect(body.items.map((i) => i.key)).toEqual([...CATALOG_KEYS]);
+    expect(body.items.map((i) => i.key)).toEqual(CATALOG_KEYS.filter((k) => visibleTo(null, k)));
+    // MUT-1843: Makhzan's items are Makhzan's and the operator's to see, until MUT-1850 shows them to the owner.
+    expect(CATALOG_KEYS.filter((k) => !visibleTo(null, k))).toEqual(['docs.requests', 'docs.signatures']);
     expect(body.items.find((i) => i.key === 'hr.work_hours')).toEqual({ key: 'hr.work_hours', on: false, limits: {}, sources: [] });
     expect(res.headers.get('etag')).toBe('W/"1"');
   });

@@ -120,7 +120,7 @@ export const UpdateOrganizationRequestSchema = z
 export const OrganizationResponseSchema = z.object({ organization: AdminOrganizationSchema }).openapi('OrganizationResponse');
 
 /** MUT-1881, MUT-1750: the partner apps this core hosts (platform/partner-apps.ts). External references carry any provider (ProviderSchema); only Malafat has entities to link today. */
-export const IntegrationProviderSchema = z.enum(INTEGRATION_PROVIDERS).openapi('IntegrationProvider', { description: 'The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off).' });
+export const IntegrationProviderSchema = z.enum(INTEGRATION_PROVIDERS).openapi('IntegrationProvider', { description: 'The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843).' });
 
 /** Never includes the secret or its hash. */
 export const ApiKeySummarySchema = z
@@ -2055,6 +2055,12 @@ export const AccountantClientWithStatsSchema = AccountantClientSchema.extend({
 }).openapi('AccountantClientWithStats');
 
 export const AccountantClientListSchema = z.object({ items: z.array(AccountantClientWithStatsSchema) }).openapi('AccountantClientList');
+/** MUT-1837: GET /v1/clients/documents. */
+export const ClientDocumentSearchQuerySchema = z.object({
+  q: z.string().trim().min(1).max(80).openapi({ description: 'A document number, a total or a customer’s name' }),
+  limit: z.coerce.number().int().min(1).max(20).default(8),
+  mine: z.enum(['true', 'false']).optional().openapi({ description: '`true`: only the clients you manage in your office (the desk’s My clients); no effect without an office' }),
+});
 /** MUT-1408: GET /v1/clients?idNumber= (CLIENT_IDENTITY on): the readable clients whose profile holds this ID, matched on its digest. */
 export const ClientBooksQuerySchema = z.object({ idNumber: z.string().regex(/^\d{8,9}$/, 'An ID number is 8 or 9 digits').optional().openapi({ description: 'MUT-1408: only the readable clients whose profile holds this ID number (digest match; 30 a minute per person). Since 1.343.0-mut1408.' }) });
 
@@ -4458,7 +4464,7 @@ export const VALIDATION_REASONS = [
 
 // ---- Milestone 3: VAT rates, agreements, installments, retainers, receivables ----
 
-export const ItemStatusSchema = z.enum(ITEM_STATUSES).openapi('ItemStatus');
+export const ItemStatusSchema = z.enum(ITEM_STATUSES).openapi('ItemStatus', { description: 'PENDING: not owed yet. On a receivable: an Owed recorded by hand with a future `postingDate`, until that date or its first payment or credit, whichever comes first; the summaries leave it out for as long (since 1.579.0-mut409).' });
 export const FinalMonthSchema = z.enum(['FULL', 'PRORATE', 'WAIVE']).openapi('FinalMonth');
 export const TriggerTypeSchema = z.enum(['IMMEDIATE', 'DATE', 'MANUAL']).openapi('TriggerType');
 /** MUT-100: CONTINGENCY = an upfront fee plus a commission on the award, billed when the outcome is recorded. */
@@ -8056,6 +8062,10 @@ export const OperatorConnectPartnerResponseSchema = z
   .object({ integration: IntegrationSchema, created: z.boolean().openapi({ description: 'False when this tenant was already connected (idempotent).' }) })
   .openapi('OperatorConnectPartnerResponse');
 
+export const OperatorDisconnectPartnerResponseSchema = z
+  .object({ integration: IntegrationSchema, changed: z.boolean().openapi({ description: 'False when it was already disconnected (idempotent).' }) })
+  .openapi('OperatorDisconnectPartnerResponse');
+
 /** MUT-1881 (ADR-543 d1): a partner app's backend, at its first sign-up, asks for the business's profile. */
 /** MUT-1881: the provisioning body; the route's schema (business-identity/schemas.ts) adds MUT-1970's business identity. */
 export const ProvisionPartnerProfileBaseSchema = z.object({
@@ -9227,6 +9237,32 @@ export const QuoteAcceptanceSchema = z
     source: z.enum(['CUSTOMER', 'OWNER']).openapi({ description: 'CUSTOMER: typed on the link. OWNER: marked by the business.' }),
   })
   .openapi('QuoteAcceptance', { description: `MUT-2010 (ADR-655): a quote's acceptance, a recorded fact beside its derived status (never a status of its own). Since 1.477.0-mut2005.` });
+
+/** MUT-1837: one document an accountant's search found, with the client it belongs to. */
+export const ClientDocumentSearchSchema = z
+  .object({
+    items: z.array(
+      z
+        .object({
+          profileId: uuid,
+          clientName: z.string().openapi({ description: 'The client as GET /v1/clients names it' }),
+          documentId: uuid,
+          docType: IssuedDocTypeSchema,
+          number: z.number().int(),
+          displayNumber: z.string().openapi({ description: 'The number as shown: PR-0007 for a payment request' }),
+          documentDate: IsoDateSchema,
+          customerName: z.string(),
+          total: AmountSchema,
+          currency: CurrencySchema,
+          state: z.enum(['OPEN', 'PARTLY_PAID', 'PAID', 'CANCELLED']).nullable().openapi({ description: '`settlement` of GET /v1/issued-documents' }),
+          dueDate: IsoDateSchema.nullable(),
+          matched: z.enum(['number', 'total', 'customer']).openapi({ description: 'What the search matched: the first of these three that did' }),
+        })
+        .openapi('ClientDocumentMatch'),
+    ),
+    more: z.boolean().openapi({ description: 'Other documents match too; type more to narrow' }),
+  })
+  .openapi('ClientDocumentSearch');
 
 export const IssuedDocumentSchema = IssuedDocumentBaseSchema.extend({
   openInquiry: OpenInquirySchema.optional(),

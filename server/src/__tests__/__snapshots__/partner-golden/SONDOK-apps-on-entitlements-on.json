@@ -1,0 +1,1499 @@
+{
+ "not connected": {
+  "status": 404,
+  "etag": null,
+  "body": {
+   "error": {
+    "code": "NOT_FOUND",
+    "message": "Not found",
+    "requestId": "<id>"
+   }
+  }
+ },
+ "bind": 201,
+ "wrong token": {
+  "status": 401,
+  "etag": null,
+  "body": {
+   "error": {
+    "code": "SERVICE_UNAUTHORIZED",
+    "message": "Missing or invalid X-Service-Token",
+    "requestId": "<id>"
+   }
+  }
+ },
+ "no key": {
+  "status": 200,
+  "etag": "W/\"1\"",
+  "body": {
+   "profileId": "<profile>",
+   "version": 1,
+   "nextChangeAt": null,
+   "items": [
+    {
+     "key": "mtb3a.tax_authority",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.payroll",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.books_check",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.invoicing",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.team",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.accountant_access",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.email_receipts",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.invoice_inbox",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.agent_access",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.businesses",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.partners",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.members",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.employees",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.documents_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.scans_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.ai_reads_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.ai_reads_per_week",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.email_receipts_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.accountant_messages_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.document_sms_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.saved_items",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.budget_lines",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.budget_years",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "hr.work_hours",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "pos.issuing",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "legal.case_management",
+     "on": false,
+     "limits": {},
+     "sources": []
+    }
+   ],
+   "entitlements": [
+    {
+     "key": "hr.work_hours",
+     "granted": false
+    },
+    {
+     "key": "pos.issuing",
+     "granted": false
+    },
+    {
+     "key": "legal.case_management",
+     "granted": false
+    }
+   ]
+  }
+ },
+ "key hr.work_hours": {
+  "status": 200,
+  "etag": "W/\"1\"",
+  "body": {
+   "profileId": "<profile>",
+   "version": 1,
+   "nextChangeAt": null,
+   "items": [
+    {
+     "key": "mtb3a.tax_authority",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.payroll",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.books_check",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.invoicing",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.team",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.accountant_access",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.email_receipts",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.invoice_inbox",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.agent_access",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.businesses",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.partners",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.members",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.employees",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.documents_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.scans_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.ai_reads_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.ai_reads_per_week",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.email_receipts_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.accountant_messages_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.document_sms_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.saved_items",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.budget_lines",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.budget_years",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "hr.work_hours",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "pos.issuing",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "legal.case_management",
+     "on": false,
+     "limits": {},
+     "sources": []
+    }
+   ],
+   "entitlements": [
+    {
+     "key": "hr.work_hours",
+     "granted": false
+    }
+   ]
+  }
+ },
+ "key pos.issuing": {
+  "status": 200,
+  "etag": "W/\"1\"",
+  "body": {
+   "profileId": "<profile>",
+   "version": 1,
+   "nextChangeAt": null,
+   "items": [
+    {
+     "key": "mtb3a.tax_authority",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.payroll",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.books_check",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.invoicing",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.team",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.accountant_access",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.email_receipts",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.invoice_inbox",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.agent_access",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.businesses",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.partners",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.members",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.employees",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.documents_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.scans_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.ai_reads_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.ai_reads_per_week",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.email_receipts_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.accountant_messages_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.document_sms_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.saved_items",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.budget_lines",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.budget_years",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "hr.work_hours",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "pos.issuing",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "legal.case_management",
+     "on": false,
+     "limits": {},
+     "sources": []
+    }
+   ],
+   "entitlements": [
+    {
+     "key": "pos.issuing",
+     "granted": false
+    }
+   ]
+  }
+ },
+ "key legal.case_management": {
+  "status": 200,
+  "etag": "W/\"1\"",
+  "body": {
+   "profileId": "<profile>",
+   "version": 1,
+   "nextChangeAt": null,
+   "items": [
+    {
+     "key": "mtb3a.tax_authority",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.payroll",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.books_check",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.invoicing",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.team",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.accountant_access",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.email_receipts",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.invoice_inbox",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.agent_access",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.businesses",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.partners",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.members",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.employees",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.documents_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.scans_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.ai_reads_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.ai_reads_per_week",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.email_receipts_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.accountant_messages_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.document_sms_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.saved_items",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.budget_lines",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.budget_years",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "hr.work_hours",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "pos.issuing",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "legal.case_management",
+     "on": false,
+     "limits": {},
+     "sources": []
+    }
+   ],
+   "entitlements": [
+    {
+     "key": "legal.case_management",
+     "granted": false
+    }
+   ]
+  }
+ },
+ "key docs.requests": {
+  "status": 200,
+  "etag": "W/\"1\"",
+  "body": {
+   "profileId": "<profile>",
+   "version": 1,
+   "nextChangeAt": null,
+   "items": [
+    {
+     "key": "mtb3a.tax_authority",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.payroll",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.books_check",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.invoicing",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.team",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.accountant_access",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.email_receipts",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.invoice_inbox",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.agent_access",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.businesses",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.partners",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.members",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.employees",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.documents_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.scans_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.ai_reads_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.ai_reads_per_week",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.email_receipts_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.accountant_messages_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.document_sms_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.saved_items",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.budget_lines",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.budget_years",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "hr.work_hours",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "pos.issuing",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "legal.case_management",
+     "on": false,
+     "limits": {},
+     "sources": []
+    }
+   ],
+   "entitlements": [
+    {
+     "key": "docs.requests",
+     "granted": false
+    }
+   ]
+  }
+ },
+ "key docs.signatures": {
+  "status": 200,
+  "etag": "W/\"1\"",
+  "body": {
+   "profileId": "<profile>",
+   "version": 1,
+   "nextChangeAt": null,
+   "items": [
+    {
+     "key": "mtb3a.tax_authority",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.payroll",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.books_check",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.invoicing",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.team",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.accountant_access",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.email_receipts",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.invoice_inbox",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.agent_access",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.businesses",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.partners",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.members",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.employees",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.documents_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.scans_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.ai_reads_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.ai_reads_per_week",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.email_receipts_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.accountant_messages_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.document_sms_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.saved_items",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.budget_lines",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.budget_years",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "hr.work_hours",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "pos.issuing",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "legal.case_management",
+     "on": false,
+     "limits": {},
+     "sources": []
+    }
+   ],
+   "entitlements": [
+    {
+     "key": "docs.signatures",
+     "granted": false
+    }
+   ]
+  }
+ },
+ "own API key": {
+  "status": 200,
+  "etag": "W/\"1\"",
+  "body": {
+   "profileId": "<profile>",
+   "version": 1,
+   "nextChangeAt": null,
+   "items": [
+    {
+     "key": "mtb3a.tax_authority",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.payroll",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.books_check",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.invoicing",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.team",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.accountant_access",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.email_receipts",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.invoice_inbox",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.agent_access",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.businesses",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.partners",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.members",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.employees",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.documents_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.scans_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.ai_reads_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.ai_reads_per_week",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.email_receipts_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.accountant_messages_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.document_sms_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.saved_items",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.budget_lines",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.budget_years",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "hr.work_hours",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "pos.issuing",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "legal.case_management",
+     "on": false,
+     "limits": {},
+     "sources": []
+    }
+   ]
+  }
+ },
+ "switch on hr.work_hours by key": {
+  "status": 403,
+  "etag": null,
+  "body": {
+   "error": {
+    "code": "NOT_A_SELLER",
+    "message": "This app does not sell this item",
+    "requestId": "<id>",
+    "details": {
+     "key": "hr.work_hours",
+     "provider": "SONDOK"
+    }
+   }
+  }
+ },
+ "switch on hr.work_hours by token": {
+  "status": 403,
+  "etag": null,
+  "body": {
+   "error": {
+    "code": "NOT_A_SELLER",
+    "message": "This app does not sell this item",
+    "requestId": "<id>",
+    "details": {
+     "key": "hr.work_hours",
+     "provider": "SONDOK"
+    }
+   }
+  }
+ },
+ "switch on docs.requests by key": {
+  "status": 404,
+  "etag": null,
+  "body": {
+   "error": {
+    "code": "UNKNOWN_CATALOG_ITEM",
+    "message": "There is no such item in the catalog",
+    "requestId": "<id>",
+    "details": {
+     "key": "docs.requests"
+    }
+   }
+  }
+ },
+ "switch on docs.requests by token": {
+  "status": 404,
+  "etag": null,
+  "body": {
+   "error": {
+    "code": "UNKNOWN_CATALOG_ITEM",
+    "message": "There is no such item in the catalog",
+    "requestId": "<id>",
+    "details": {
+     "key": "docs.requests"
+    }
+   }
+  }
+ },
+ "after": {
+  "status": 200,
+  "etag": "W/\"1\"",
+  "body": {
+   "profileId": "<profile>",
+   "version": 1,
+   "nextChangeAt": null,
+   "items": [
+    {
+     "key": "mtb3a.tax_authority",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.payroll",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.books_check",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.invoicing",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.team",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.accountant_access",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.email_receipts",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.invoice_inbox",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.agent_access",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.businesses",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.partners",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.members",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.employees",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.documents_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.scans_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.ai_reads_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.ai_reads_per_week",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.email_receipts_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.accountant_messages_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.document_sms_per_month",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.saved_items",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.budget_lines",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "mtb3a.budget_years",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "hr.work_hours",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "pos.issuing",
+     "on": false,
+     "limits": {},
+     "sources": []
+    },
+    {
+     "key": "legal.case_management",
+     "on": false,
+     "limits": {},
+     "sources": []
+    }
+   ],
+   "entitlements": [
+    {
+     "key": "hr.work_hours",
+     "granted": false
+    },
+    {
+     "key": "pos.issuing",
+     "granted": false
+    },
+    {
+     "key": "legal.case_management",
+     "granted": false
+    }
+   ]
+  }
+ },
+ "events": {
+  "status": 404,
+  "etag": null,
+  "body": {
+   "error": {
+    "code": "NOT_FOUND",
+    "message": "Not found",
+    "requestId": "<id>"
+   }
+  }
+ },
+ "scopes": {
+  "required": [
+   "integration:read",
+   "integration:write"
+  ],
+  "optional": [
+   "business:read",
+   "business:write"
+  ],
+  "missing": []
+ }
+}

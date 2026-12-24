@@ -134,6 +134,7 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   'POST /v1/operator/organizations/:organizationId/money-owner': 'open',
   // MUT-1881: the same two switches for any partner app.
   'PUT /v1/operator/organizations/:organizationId/integrations/:provider': 'open',
+  'DELETE /v1/operator/organizations/:organizationId/integrations/:provider': 'open',
   'POST /v1/operator/organizations/:organizationId/integrations/:provider/delegation': 'open',
   // MUT-764: approving an accountant to create customers, the same rule.
   'GET /v1/operator/accounts/:userId/accountant-provisioning': 'open',
@@ -203,6 +204,8 @@ export const PERSON_LEVEL_GATE: Readonly<Record<string, GateClass>> = {
   'POST /v1/accountant/customers/:userId/checkout-session': 'open',
   // MUT-575: the client books list reads only who shared what with the person; reading a client is gated per profile.
   'GET /v1/clients': 'open',
+  // MUT-1837: the desk's search over the same client books, open as the list is.
+  'GET /v1/clients/documents': 'open',
   // MUT-560 (ADR-247): seeing and revoking who can read a profile is privacy, never paid; making a link is a write on
   // the profile in the path. The visitor's routes are public: no gate sees them, so a lapsed owner's links keep working.
   'GET /v1/profiles/:profileId/share-links': 'open',

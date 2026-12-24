@@ -471,6 +471,9 @@ import type { DeliveryCopy } from '../issuing/delivery.js';
 import type { Currency } from '../money.js';
 import { documentEventsOf, WRITE_OFF_AUDIT_ACTIONS, writeOffOfAudit } from '../issuing/document-events.js';
 import type { ListSearch } from '../search/list-search.js';
+import { THREE_DECIMAL_CURRENCIES, type DocumentSearch } from '../accountants/document-search.js';
+import { readsEntitlementsOnly } from '../platform/partner-apps.js';
+import { FOLD_DROPPED, FOLD_LETTERS, FOLD_SPACES } from '../text/search-fold.js';
 import { cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, isAmountSort, parseSearch, type IssuedSort } from '../issuing/list-filter.js';
 import type { IssuedDocumentCounts, IssuedMonthCount } from '../issuing/document-states.js';
 import { lockedShareOf, quoteFacts, QUOTE_STATUS_OF_FILTER, type QuoteStateFilter } from '../issuing/quote.js';
@@ -2733,6 +2736,7 @@ export class PrismaLedgerStore implements LedgerStore {
         orderBy: [{ issuedAt: 'asc' }, { id: 'asc' }],
       }),
     list: (organizationId, filter, page) => this.issuedList(organizationId, filter, page),
+    searchAcross: (organizationIds, search, limit) => this.issuedSearchAcross(organizationIds, search, limit),
     paidByOf: async (organizationId, documents) => {
       const bills = documents.filter((d) => (BILL_DOC_TYPES as readonly string[]).includes(d.docType));
       const owedIds = [...new Set(bills.flatMap((d) => (d.receivableId ? [d.receivableId] : [])))];
@@ -3166,6 +3170,24 @@ export class PrismaLedgerStore implements LedgerStore {
     const last = kept[kept.length - 1];
     const next = last ? { createdAt: last.issuedAt, id: last.documentId, key: cursorKeyOf(sort, { documentDate: last.documentDate, issuedAt: last.issuedAt, id: last.documentId, currency: last.currency, grossMinor: BigInt(last.grossMinor) }) } : null;
     return { items, nextCursor: ids.length > page.limit ? next : null };
+  }
+
+  /**
+   * MUT-1837: `documentMatch` in SQL over several profiles, newest first. Each profile is read on its own, in date order
+   * on issued_documents_organizationId_documentDate_issuedAt_id_idx, and stops at `limit + 1`; then the pages merge.
+   */
+  private async issuedSearchAcross(organizationIds: readonly string[], search: DocumentSearch, limit: number): Promise<{ items: IssuedDocumentRecord[]; more: boolean }> {
+    const query = documentSearchSql(organizationIds, search, limit);
+    if (!query) return { items: [], more: false };
+    const found = await this.prisma.$queryRaw<Array<{ id: string }>>(query);
+    const ids = found.slice(0, limit).map((r) => r.id);
+    const [rows, lines, paymentLines] = await Promise.all([
+      this.prisma.issuedDocument.findMany({ where: { organizationId: { in: [...organizationIds] }, id: { in: ids } } }),
+      this.prisma.issuedDocumentLine.findMany({ where: { documentId: { in: ids } }, orderBy: [{ documentId: 'asc' }, { index: 'asc' }] }),
+      paymentLinesByDocument(this.prisma, ids),
+    ]);
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    return { items: ids.map((id) => issuedRecord(byId.get(id)!, lines.filter((l) => l.documentId === id), paymentLines.get(id) ?? [])), more: found.length > limit };
   }
 
   /**
@@ -4374,7 +4396,8 @@ export class PrismaLedgerStore implements LedgerStore {
         await tx.integration.updateMany({ where: { id }, data: { status: 'DISCONNECTED', disconnectedAt: at } });
         const integration = await tx.integration.findUnique({ where: { id } });
         // MUT-593 (ADR-254 §4.7): every person's delegated access to the tenant ends with the connection.
-        if (integration) await revokeOAuthGrantsWhereInTx(tx, { tenantId: integration.externalTenantId }, 'integration_disconnected', at, []);
+        // MUT-1843: none is ever made for an app that only reads, and its tenant id is the profile's own: never end another app's.
+        if (integration && !readsEntitlementsOnly(integration.provider)) await revokeOAuthGrantsWhereInTx(tx, { tenantId: integration.externalTenantId }, 'integration_disconnected', at, []);
         return integration;
       }),
     setDelegation: ({ id, enabled, by, at, audit }) =>
@@ -7645,7 +7668,7 @@ export class PrismaLedgerStore implements LedgerStore {
         const refused = await lockToReviewReceipt(tx, params.organizationId, params.receiptId);
         if (refused) return refused;
         // MUT-307: the route set `params.expense.approval` (approval.ts initialApprovalOf).
-        const expense = await createExpenseRow(tx, params.expense, at);
+        const expense = await createExpenseWithChequeTx(tx, params.expense, params.cheque, at);
         const receipt = await markReceiptFiled(tx, params.organizationId, params.receiptId, {
           expenseId: expense.id,
           approved: params.approved as unknown as Prisma.InputJsonValue,
@@ -7671,7 +7694,7 @@ export class PrismaLedgerStore implements LedgerStore {
             if (refused) return { kind: 'pair_refused' as const, receiptId: id, reason: refused.kind };
           }
           if (1 + otherIds.length > params.fileWith.maxReceipts) return { kind: 'pair_refused' as const, receiptId: otherIds[otherIds.length - 1]!, reason: 'too_many_receipts' as const };
-          const expense = await createExpenseRow(tx, params.expense, at);
+          const expense = await createExpenseWithChequeTx(tx, params.expense, params.cheque, at);
           const receipt = await markReceiptFiled(tx, params.organizationId, params.receiptId, {
             expenseId: expense.id,
             approved: params.approved as unknown as Prisma.InputJsonValue,
@@ -11226,6 +11249,50 @@ function issuedSearchWhere(q: string | undefined): Prisma.Sql {
     OR (d."docType" = 'PAYMENT_REQUEST' AND 'PR-' || lpad(d."number"::text, 4, '0') = ${search.numberTerm})
     ${amounts.length ? Prisma.sql`OR d."grossMinor" IN (${Prisma.join(amounts)}) OR s."outstandingMinor" IN (${Prisma.join(amounts)})` : Prisma.empty}
   )`;
+}
+
+const FOLD_FROM = Object.keys(FOLD_LETTERS).join('') + FOLD_SPACES + FOLD_DROPPED;
+const FOLD_TO = Object.values(FOLD_LETTERS).join('') + ' '.repeat(FOLD_SPACES.length);
+
+/**
+ * MUT-1837: `foldText` (text/search-fold.ts) in SQL, from its own tables, in its order: digits, NFKC, letters and
+ * dropped marks, lower case, runs of space. Folded on read: issued_documents refuses UPDATE, so no folded column can be
+ * filled for the documents there are. The store contract runs the shared vectors through both.
+ */
+export function foldSql(column: Prisma.Sql): Prisma.Sql {
+  return Prisma.sql`btrim(regexp_replace(lower(translate(normalize(translate(${column}, ${'٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'}, ${'01234567890123456789'}), NFKC), ${FOLD_FROM}, ${FOLD_TO})), ' +', ' ', 'g'))`;
+}
+
+/** MUT-1837: `documentMatch` (accountants/document-search.ts) on `issued_documents` (`d`); null when nothing can match. */
+function documentSearchWhere(search: DocumentSearch): Prisma.Sql | null {
+  const three = [...THREE_DECIMAL_CURRENCIES];
+  const any: Prisma.Sql[] = [
+    ...(search.number !== null ? [Prisma.sql`d."number" = ${search.number}`] : []),
+    ...search.labels.map((l) => Prisma.sql`(d."docType"::text = ${l.docType} AND d."number" = ${l.number})`),
+    ...(search.totalTwo !== null ? [Prisma.sql`(d."grossMinor" = ${search.totalTwo}::bigint AND NOT (d."currency" = ANY(${three}::text[])))`] : []),
+    ...(search.totalThree !== null ? [Prisma.sql`(d."grossMinor" = ${search.totalThree}::bigint AND d."currency" = ANY(${three}::text[]))`] : []),
+    // `position`, not LIKE: `%` and `_` are ordinary characters.
+    ...(search.customer !== null ? [Prisma.sql`position(${search.customer} in ${foldSql(Prisma.sql`d."customer"->>'name'`)}) > 0`] : []),
+  ];
+  return any.length > 0 ? Prisma.join(any, ' OR ') : null;
+}
+
+/** MUT-1837: the ids `searchAcross` finds, one more than `limit`; null when nothing can match (no profile, or nothing to look for). */
+export function documentSearchSql(organizationIds: readonly string[], search: DocumentSearch, limit: number): Prisma.Sql | null {
+  const matches = documentSearchWhere(search);
+  if (organizationIds.length === 0 || !matches) return null;
+  return Prisma.sql`
+    SELECT m."id"
+    FROM unnest(${[...organizationIds]}::uuid[]) AS o("id")
+    CROSS JOIN LATERAL (
+      SELECT d."id", d."documentDate", d."issuedAt"
+      FROM "issued_documents" d
+      WHERE d."organizationId" = o."id" AND (${matches})
+      ORDER BY d."documentDate" DESC, d."issuedAt" DESC, d."id" DESC
+      LIMIT ${limit + 1}
+    ) m
+    ORDER BY m."documentDate" DESC, m."issuedAt" DESC, m."id" DESC
+    LIMIT ${limit + 1}`;
 }
 
 /** MUT-1635: the rows after a cursor in the sort's order (the keyset of `compareIssued`). */

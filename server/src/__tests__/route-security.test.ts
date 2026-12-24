@@ -575,6 +575,8 @@ const ACCOUNTANT_OPERATIONS = [
   'POST /v1/profiles/{profileId}/tax-identity/remind',
   // MUT-1407: an accountant's client numbering and record (session-only, the client named in the path).
   'GET /v1/clients/numbering',
+  // MUT-1837: an accountant searches their client books' issued documents (session-only, no profile header).
+  'GET /v1/clients/documents',
   'PUT /v1/clients/numbering',
   'GET /v1/clients/{profileId}/next-number',
   'PUT /v1/clients/{profileId}/record',
@@ -722,6 +724,8 @@ const OPERATOR_OPERATIONS = [
   'GET /v1/operator/moments',
   'PUT /v1/operator/moments/{momentId}',
   'PUT /v1/operator/organizations/{organizationId}/integrations/{provider}',
+  // MUT-1843: ends Makhzan's connection (it has no door to end its own).
+  'DELETE /v1/operator/organizations/{organizationId}/integrations/{provider}',
   // MUT-1230: one person's learned moments profile, read-only.
   'GET /v1/operator/moments/person',
   // MUT-1233: the monthly product news (draft, approve, send).
