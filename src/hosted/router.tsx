@@ -59,6 +59,9 @@ import { ProfilePage } from './pages/profile/ProfilePage';
 import { VendorPage } from './pages/expenses/VendorPage';
 import { parseVendorSearch, type VendorSearch } from './pages/suppliers/vendorSearch';
 import { SuppliersPage } from './pages/suppliers/SuppliersPage';
+import { UnassignedPage } from './pages/unassigned/UnassignedPage';
+import { parseUnassigned, type UnassignedSearch } from './pages/unassigned/unassignedRules';
+import { useUnassignedPlace } from './data/unassignedQueries';
 import { parseSuppliers, useSuppliersPlace, type SuppliersSearch } from './pages/suppliers/suppliersRules';
 import { parseProfilePageSearch } from './pages/profile/profileSections';
 import { IssuedDocumentPage } from './pages/views/IssuedDocuments';
@@ -528,6 +531,21 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     component: function Vendor() {
       const { vendorId } = vendorRoute.useParams();
       return <VendorPage key={vendorId} vendorId={vendorId} search={parseVendorSearch(vendorRoute.useSearch() as Raw)} setSearch={useReplaceSearch<VendorSearch>()} />;
+    },
+  });
+  /** MUT-2547: Unassigned, behind portal_nav; where it isn't the person's, the address opens the profile's home. */
+  const unassignedRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/unassigned',
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseUnassigned(raw) }),
+    component: function Unassigned() {
+      const profile = useProfile();
+      const place = useUnassignedPlace(profile);
+      const setSearch = useReplaceSearch<UnassignedSearch>();
+      const raw = unassignedRoute.useSearch() as Raw;
+      if (!place) return <Navigate to={`/p/${profile.id}`} replace />;
+      return <UnassignedPage key={profile.id} profile={profile} search={parseUnassigned(raw)} setSearch={setSearch} />;
     },
   });
   /** MUT-2551: the Suppliers list, behind portal_nav; where it isn't the profile's, the address opens its home. */
@@ -1422,6 +1440,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     budgetRoute,
     chequesRoute,
     suppliersRoute,
+    unassignedRoute,
     statementsPlaceRoute,
     statementPlaceRoute,
         ...youRoutes.map((route) => route.inProfile),

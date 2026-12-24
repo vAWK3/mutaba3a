@@ -175,6 +175,16 @@ describe('MUT-2547: assigning', () => {
     expect(rows.find((r: Loose) => r.id === byPhone).suggestion).toMatchObject({ id: supplier!.id, reason: 'PHONE' });
   });
 
+  it('many files for one new customer make one customer', async () => {
+    const t = await setup();
+    const files = [await invoiceOn(t, { number: f('81') }), await invoiceOn(t, { number: f('82') })];
+    await dontKnow(t, ...files);
+    const out = await act(t, 'assign', files, {}, { to: { kind: 'CUSTOMER', name: 'Gulf Feed', taxNumber: '514999994' } });
+    expect(out.results.map((r: Loose) => [r.status, r.reason, r.code])).toEqual([['filed', null, null], ['filed', null, null]]);
+    const made = (await t.h.store.customers.list(t.profileId, { status: 'ACTIVE' }, { limit: 50, cursor: null })).items.filter((c) => c.name === 'Gulf Feed');
+    expect(made).toHaveLength(1);
+  });
+
   it('never moves another supplier’s tax number onto the one chosen', async () => {
     const t = await setup();
     const owner = await t.h.store.vendors.resolve({ organizationId: t.profileId, name: 'Paz', registrationNo: '514999999', phone: null, email: null } as never, t.h.now());

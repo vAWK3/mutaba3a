@@ -10415,6 +10415,40 @@
         }
       }
     },
+    "unassigned": {
+      "unknown": "לא מוכר לי",
+      "marked": "הועבר ללא משויכים.",
+      "empty": "אין קבצים לא משויכים.",
+      "acceptAll": "אישור כל ההצעות",
+      "search": "חיפוש קבצים",
+      "cameFrom": "מקור",
+      "none": "אין הצעה",
+      "noneFile": "אין הצעה לקובץ הזה.",
+      "tie": "יש יותר מהתאמה אחת.",
+      "total": "סה״כ {amount}",
+      "reason": {
+        "TAX_NUMBER": "אותו מספר עוסק כמו {name}",
+        "PHONE": "אותו מספר טלפון כמו {name}",
+        "NAME": "אותו שם כמו {name}",
+        "FILED_THERE": "השולח הזה שויך אל {name}",
+        "ASSIGNED_BEFORE": {
+          "one": "השולח הזה שויך אל {name} פעם אחת",
+          "two": "השולח הזה שויך אל {name} פעמיים",
+          "other": "השולח הזה שויך אל {name} {count} פעמים"
+        }
+      },
+      "assignTo": "שיוך אל {name}",
+      "choose": "בחירת לקוח או ספק",
+      "newSupplier": "הוספה כספק חדש",
+      "newCustomer": "הוספה כלקוח חדש",
+      "move": "העברה לעסק אחר",
+      "assigned": {
+        "one": "שויך קובץ אחד.",
+        "two": "שויכו שני קבצים.",
+        "other": "שויכו {count} קבצים."
+      },
+      "failed": "לא בוצעו: {count}"
+    },
     "waiting": {
       "filter": {
         "all": "הכול",

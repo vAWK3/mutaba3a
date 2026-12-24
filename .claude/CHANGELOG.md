@@ -1,3 +1,12 @@
+## 2026-12-24 - Portal: Unassigned, one inbox for files nobody recognised (MUT-2547, ADR-762), behind `portal_nav`, off
+- Why: a file nobody knew stayed in Waiting for you for good, and a file taken off its document was on no list at all.
+- Added: "I don't know this one" in the review drawer; `/p/:id/unassigned` with its count; a suggested customer, supplier or business with the reason, or that there is none; assign, choose, add as new, move, delete (each with Undo), for many at once with what failed.
+- Added: `server/src/unassigned/`, `GET /v1/unassigned`, `GET /v1/unassigned/count`, `POST /v1/unassigned/{mark,assign,move,delete}` (API 1.593.0-mut2547).
+- Migration `20261224180000_mut2547_unassigned`: a nullable `unknownAt` on `expense_receipts` and `income_invoices`, and two partial indexes. No row is changed.
+- Changed: a file marked unknown leaves To review's list and counts, and an accountant's receipts. It stays To review, so no total, report or export has it.
+- Analytics contract 2.270.0: `unassigned_opened`, `unassigned_marked`, `unassigned_files_assigned`, `unassigned_files_moved`, `unassigned_files_deleted`. The phone's fixture needs the same bytes.
+- QA `portal.unassigned.*` written, not run.
+
 ## 2026-12-24 - Portal: Waiting for you, on a business and on the accountant's desk (MUT-2542, ADR-758), behind `portal_nav`, off
 - Why: what waited on a person sat in some fifteen lists, each with its own count, and an accountant had to open each client.
 - Added: `server/src/waiting/` (one registry of sources), `GET /v1/waiting`, `GET /v1/clients/waiting` (API 1.591.0, no migration), `/p/:id/waiting` and `/client-books/waiting`, the next item after one is finished.

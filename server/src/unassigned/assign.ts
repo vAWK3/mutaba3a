@@ -44,6 +44,8 @@ export interface AssignDeps {
   scanning: boolean;
   actor: ReceiptActor;
   batchKey: string;
+  /** The customers this request has added, by name and number: many files for one new customer make one customer. */
+  added: Map<string, string>;
 }
 
 export const refused = (reason: NonNullable<AssignOutcome['reason']>, code: string | null = null): AssignOutcome => ({ status: 'refused', reason, code, missing: [], entry: null });
@@ -145,8 +147,10 @@ async function learnSupplier(store: LedgerStore, organizationId: string, vendor:
 async function toCustomer(deps: AssignDeps, u: Exclude<UnassignedRecord, { kind: 'file' }>, to: Extract<AssignTo, { kind: 'CUSTOMER' }>): Promise<AssignOutcome> {
   const { scope, actor } = deps;
   const { store, organization, user, now } = scope;
-  const chosen = 'id' in to ? await store.customers.getById(organization.id, to.id) : null;
-  if ('id' in to && (!chosen || chosen.status !== 'ACTIVE')) return refused('NOT_FOUND', 'CUSTOMER_NOT_FOUND');
+  const newKey = 'id' in to ? null : JSON.stringify([to.name, to.taxNumber ?? null]);
+  const customerId = 'id' in to ? to.id : deps.added.get(newKey!);
+  const chosen = customerId ? await store.customers.getById(organization.id, customerId) : null;
+  if (customerId && (!chosen || chosen.status !== 'ACTIVE')) return refused('NOT_FOUND', 'CUSTOMER_NOT_FOUND');
   const who = chosen ? { name: chosen.name, taxNumber: chosen.taxId } : { name: (to as { name: string }).name, taxNumber: (to as { taxNumber?: string | null }).taxNumber ?? null };
 
   let record: IncomeInvoiceRecord;
@@ -177,6 +181,10 @@ async function toCustomer(deps: AssignDeps, u: Exclude<UnassignedRecord, { kind:
   try {
     const result = await approveItem(ctx, { id: record.id, action: 'add', customer: chosen ? { id: chosen.id } : { name: who.name, taxId: who.taxNumber } });
     if (result.status !== 'approved' || !result.entry) return await stay(result.reason ?? 'REFUSED');
+    if (newKey && !chosen) {
+      const made = (await store.incomeInvoices.getById(organization.id, record.id))?.outcome?.customerId;
+      if (made) deps.added.set(newKey, made);
+    }
     return filed(result.entry.kind === 'OWED' ? 'OWED' : 'RECEIVED', result.entry.id);
   } catch (err) {
     const code = refusalCode(err);

@@ -1890,6 +1890,14 @@ export const api = {
   reviewCounts: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/review/counts'>>('GET', '/v1/review/counts', { profileId, signal }),
   /** MUT-2542: everything that waits on the person on this profile, by filter and source; each group's first rows. */
   waiting: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/waiting'>>('GET', '/v1/waiting', { profileId, signal }),
+  /** MUT-2547: the files nobody recognised, each with a suggestion or why there is none, and the number of them. */
+  unassigned: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/unassigned'>>('GET', '/v1/unassigned', { profileId, signal }),
+  unassignedCount: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/unassigned/count'>>('GET', '/v1/unassigned/count', { profileId, signal }),
+  /** MUT-2547: every write takes many files and answers for each; at most 50 in one call. */
+  markUnassigned: (profileId: string, body: Schemas['UnassignedMarkRequest'], idempotencyKey: string) => request<Schemas['UnassignedResults']>('POST', '/v1/unassigned/mark', { profileId, body, idempotencyKey }),
+  assignFiles: (profileId: string, body: Schemas['UnassignedAssignRequest'], idempotencyKey: string) => request<Schemas['UnassignedResults']>('POST', '/v1/unassigned/assign', { profileId, body, idempotencyKey }),
+  moveFiles: (profileId: string, body: Schemas['UnassignedMoveRequest'], idempotencyKey: string) => request<Schemas['UnassignedResults']>('POST', '/v1/unassigned/move', { profileId, body, idempotencyKey }),
+  deleteFiles: (profileId: string, body: Schemas['UnassignedDeleteRequest'], idempotencyKey: string) => request<Schemas['UnassignedResults']>('POST', '/v1/unassigned/delete', { profileId, body, idempotencyKey }),
   /** MUT-2542: the same across the accountant's clients (no profile header). 404 while accountant access is off. */
   clientsWaiting: (signal?: AbortSignal) => request<Get<'/v1/clients/waiting'>>('GET', '/v1/clients/waiting', { signal }),
   reviewRoute: (profileId: string, itemId: string, version: number, body: Schemas['ReviewRouteRequest'], idempotencyKey: string) =>

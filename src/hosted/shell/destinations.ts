@@ -36,6 +36,8 @@ const DESTINATION_OF_SEGMENT: Record<string, Destination> = {
   review: 'expenses',
   // MUT-2542: To review's page under the sidebar; without it the address leads to /review
   waiting: 'expenses',
+  // MUT-2547: Unassigned's page, under the sidebar only; without it the address opens Home
+  unassigned: 'expenses',
   clients: 'customers',
   // MUT-2217: the price list sits under Income
   'price-list': 'income',

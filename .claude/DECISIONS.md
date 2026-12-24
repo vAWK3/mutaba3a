@@ -544,6 +544,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-757 | The portal's navigation is a sidebar of places, + only creates, and Business holds the organization (MUT-2540, MUT-2541, epic MUT-2445; overrides ADR-195 and ADR-486, amends ADR-472 and ADR-499), 2026-12-24 | Accepted. Basel, 2026-12-24: the sidebar, its order and its words (`.claude/designs/portal-navigation/sidebar.html`, `words.tsv`). Built behind `portal_nav`, o… | 2026-12-24 |
 | ADR-758 | Everything that waits on a person is one page, Waiting for you, read from one registry (MUT-2542, epic MUT-2445; amends ADR-603 d3, applies ADR-630), 2026-12-24 | Accepted. Basel, 2026-12-24: Waiting for you is the one place for everything that waits, for a business and for its accountant; the portal need not lay it out … | 2026-12-24 |
 | ADR-760 | A statement's money in is matched to recorded payments; a card's money in is a refund; the same money from two statements is asked about (MUT-2558, epic MUT-790; amends ADR-362's rules 6 and 9), 2026-12-24 | Accepted (technical, MUT-2558). The number is re-checked at merge. | 2026-12-24 |
+| ADR-762 | A file nobody recognised waits in Unassigned, still To review, with a suggestion nobody applies but a person (MUT-2547, epic MUT-2445; applies ADR-503, ADR-525), 2026-12-24 | Accepted. Basel, 2026-12-24: files with no customer are reviewed first; what stays unknown has its own page, with suggestions from the engine. The number is re-checked at merge. | 2026-12-24 |
 <!-- index:end -->
 
 ---
@@ -13234,3 +13235,20 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 | ADR-603 d3 | To review shows in place under Income's State filter | Decision 6 | One place for what waits (Basel, 2026-12-24) |
 
 **Consequences.** Every write in the portal re-reads the list, one request each. Files that were looked at and still have no customer move to Unassigned with MUT-2547, which takes them from the review source. The phone keeps its own reads until it adopts this one (MUT-2515).
+
+## ADR-762: A file nobody recognised waits in Unassigned, still To review, with a suggestion nobody applies but a person (MUT-2547, epic MUT-2445; applies ADR-503, ADR-525), 2026-12-24
+
+**Status:** Accepted. Basel, 2026-12-24: files with no customer are in the page for review; what was reviewed and is still unknown has a separate page, to assign, move or delete, with suggestions from the engine. Built behind `portal_nav`, off by default. The number is re-checked at merge.
+
+**Context.** A file that nobody could place stayed among the work that waits. A file taken off its document was on no list.
+
+**Decision.**
+1. **A mark, not a status.** `unknownAt` on a receipt and on an invoice copy. The file stays To review, so everything that counts only recorded entries leaves it out with no change of its own. Every write that puts a file back to To review, or moves it to another profile, clears the mark.
+2. **Files on nothing are read, not repaired.** A ready file with no customer, project, payment or document shows here by its state. No row was changed to bring them in.
+3. **One pure matcher** (`server/src/unassigned/match.ts`): exact tax number, then exact phone, then what was assigned before, then exact name, then another business (ADR-503). The strongest clue that finds anyone decides alone. Two equal fits give no suggestion, and the page says so. A near name only orders the picker.
+4. **Nothing is applied by itself.** Assign runs the approvals To review already has, with their roles, closed months and limits. When a detail is missing, the file goes back to Waiting for you with its customer or supplier filled in. When the approval refuses, it stays with the reason.
+5. **Assigning teaches.** A supplier gets the name it was read under, and the tax number and phone it lacked, never a number another supplier has. A customer is learned from the approved copies.
+6. **Each file answers for itself.** Every write takes up to 50 and reports per file. The portal holds a write until its Undo goes.
+7. **An accountant never sees one**, in the list, the counts or by its address.
+
+**Consequences.** The owner's receipts library and own-data export still show these files as To review. A file on nothing can only go to a customer the business has, or be deleted, since it was never read. The phone has no Unassigned yet.
