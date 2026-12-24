@@ -1,21 +1,21 @@
 /* eslint-disable react-refresh/only-export-components */
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
-import type { ExpenseGroup } from '../../api/client';
+import { api, type ExpenseGroup } from '../../api/client';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
 import { GroupDrawer } from '../../components/groups/GroupDrawer';
-import { dayCount, groupStatus, needsEndDate, reachedYear, type GroupStatus } from '../../data/expenseGroups';
-import { useExpenseGroups } from '../../data/expenseGroupQueries';
+import { dayCount, daysBetween, groupStatus, needsEndDate, reachedYear, type GroupStatus } from '../../data/expenseGroups';
+import { forgetGroup, useExpenseGroups } from '../../data/expenseGroupQueries';
+import { useQueryClient } from '@tanstack/react-query';
 import type { GroupsPageSearch } from '../../data/filters';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay, todayInZone } from '../../format/dates';
 import { useProfile, useWriteGate } from '../../session/me';
 import { PageHeader } from './shared';
-import { ExpensesNav } from '../expenses/ExpensesNav';
 
 /**
  * Expenses › Groups (MUT-268 1A, 3A): every group of the profile, ongoing first,
@@ -47,6 +47,7 @@ export function ExpenseGroupsList({ search, setSearch }: ExpenseGroupsListProps)
   const { t } = useLanguage();
   const navigate = useNavigate();
   const showToast = useToast();
+  const queryClient = useQueryClient();
   const groups = useExpenseGroups(profile.id);
   const today = todayInZone(profile.timezone);
 
@@ -65,8 +66,7 @@ export function ExpenseGroupsList({ search, setSearch }: ExpenseGroupsListProps)
 
   return (
     <>
-      <PageHeader help="expenses" title={t('hosted.destinations.expenses')}>{newButton}</PageHeader>
-      <ExpensesNav active={null} />
+      <PageHeader help="expenses" title={t('hosted.groups.listLabel')}>{newButton}</PageHeader>
       <QueryView
         queries={[groups]}
         data={ordered}
@@ -74,13 +74,16 @@ export function ExpenseGroupsList({ search, setSearch }: ExpenseGroupsListProps)
         isEmpty={(rows) => rows.length === 0}
         empty={<Empty title={t('hosted.groups.empty.title')} body={t('hosted.groups.empty.body')} action={newButton} />}
       >
-        {(rows) => (
-          <ul className="hp-groups" aria-label={t('hosted.groups.listLabel')}>
-            {rows.map((group) => (
-              <GroupRow key={group.id} group={group} today={today} />
-            ))}
-          </ul>
-        )}
+        {(rows) => {
+          const current = rows.filter((g) => groupStatus(g, today) !== 'past');
+          const ended = rows.filter((g) => groupStatus(g, today) === 'past');
+          return (
+            <>
+              {current.length > 0 && <EventSection title={t('hosted.groups.sectionNow')} rows={current} today={today} />}
+              {ended.length > 0 && <EventSection title={t('hosted.groups.sectionEnded')} rows={ended} today={today} />}
+            </>
+          );
+        }}
       </QueryView>
       {search.newGroup && writable && (
         <GroupDrawer
@@ -88,8 +91,19 @@ export function ExpenseGroupsList({ search, setSearch }: ExpenseGroupsListProps)
           today={today}
           onClose={() => setSearch({ ...search, newGroup: undefined })}
           onCreated={(group) => {
-            showToast(t('hosted.groups.created', { name: group.name }), { tone: 'info' });
-            void navigate({ to: `/p/${profile.id}/expenses/groups/${group.id}` });
+            // Undo is one DELETE: its marks die with it (MUT-2472)
+            showToast(t('hosted.groups.created', { name: group.name }), {
+              tone: 'info',
+              motion: 'undo',
+              action: {
+                label: t('hosted.groups.detail.toast.undo'),
+                onAction: () => {
+                  void navigate({ to: `/p/${profile.id}/events` });
+                  void api.deleteExpenseGroup(profile.id, group.id).then(() => forgetGroup(queryClient, profile.id, group.id));
+                },
+              },
+            });
+            void navigate({ to: `/p/${profile.id}/events/${group.id}` });
           }}
         />
       )}
@@ -99,21 +113,30 @@ export function ExpenseGroupsList({ search, setSearch }: ExpenseGroupsListProps)
 
 function GroupRow({ group, today }: { group: ExpenseGroup; today: string }) {
   const profile = useProfile();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const tp = useTp();
   const range = useGroupRange();
   const status = groupStatus(group, today);
   const days = dayCount(group, today);
   const shown = group.currencies.slice(0, SHOWN_CURRENCIES);
   const hidden = group.currencies.length - shown.length;
-  const to = `/p/${profile.id}/expenses/groups/${group.id}`;
+  const to = `/p/${profile.id}/events/${group.id}`;
+  // "Day 4 of 8" while it runs (an open one has no total), "Starts 18 Jan" before it; nothing once it ended
+  const state =
+    status === 'upcoming'
+      ? t('hosted.groups.starts', { date: formatDay(group.startOn, language) })
+      : status === 'ongoing'
+        ? group.endOn
+          ? t('hosted.groups.dayOf', { d: daysBetween(group.startOn, today), n: days ?? 0 })
+          : t('hosted.groups.status.ongoing')
+        : null;
 
   return (
     <li className="hp-group-row">
       <Link to={to} className="hp-group-link">
         <span className="hp-group-name">
           <span className="hp-group-title">{group.name}</span>
-          <span className={`hp-group-chip hp-group-chip-${status}`}>{t(`hosted.groups.status.${status}`)}</span>
+          {state && <span className={`hp-group-chip hp-group-chip-${status}`}>{state}</span>}
         </span>
         <span className="hp-group-totals">
           {shown.length === 0
@@ -139,6 +162,22 @@ function GroupRow({ group, today }: { group: ExpenseGroup; today: string }) {
         </Link>
       )}
     </li>
+  );
+}
+
+function EventSection({ title, rows, today }: { title: string; rows: ExpenseGroup[]; today: string }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id}>
+      <h2 id={id} className="hp-section-title">
+        {title}
+      </h2>
+      <ul className="hp-groups" aria-labelledby={id}>
+        {rows.map((group) => (
+          <GroupRow key={group.id} group={group} today={today} />
+        ))}
+      </ul>
+    </section>
   );
 }
 

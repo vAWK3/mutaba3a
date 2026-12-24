@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../../components/ui/Button';
@@ -6,7 +6,8 @@ import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { getLocale, useLanguage } from '../../../lib/i18n/core';
 import { useTp } from '../../../lib/i18n/plural';
 import { useMediaQuery, usePrefersReducedMotion } from '../../../lib/motion/mediaQuery';
-import type { Currency, Expense, ExpenseGroup, ExpenseGroupSummary } from '../../api/client';
+import { api, type Currency, type Expense, type ExpenseGroup, type ExpenseGroupSummary } from '../../api/client';
+import { trackPortal } from '../../analytics/portalAnalytics';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
 import { AddToGroupDrawer } from '../../components/groups/AddToGroupDrawer';
@@ -36,7 +37,7 @@ import {
   type RowList,
   type Verb,
 } from '../../data/expenseGroups';
-import { forgetGroup, groupLoads, groupsKey, useExpenseGroup, useFxRates, useGroupMarks, useGroupRows, useGroupSummary } from '../../data/expenseGroupQueries';
+import { forgetGroup, groupLoads, invalidateGroups, groupsKey, useExpenseGroup, useFxRates, useGroupMarks, useGroupRows, useGroupSummary } from '../../data/expenseGroupQueries';
 import { useExpenseCategories } from '../../data/expenseQueries';
 import type { GroupDetailSearch } from '../../data/filters';
 import { DecimalAmount } from '../../format/DecimalAmount';
@@ -78,7 +79,11 @@ export function ExpenseGroupDetail({ groupId, search, setSearch }: ExpenseGroupD
   const summary = useGroupSummary(profile.id, groupId);
   const members = useGroupRows(profile.id, groupId, 'member');
   const today = todayInZone(profile.timezone);
-  const groupsPath = `/p/${profile.id}/expenses/groups`;
+  const groupsPath = `/p/${profile.id}/events`;
+  // MUT-2472: once per open of an event, never its name or id
+  useEffect(() => {
+    void trackPortal('expense_event_viewed', {});
+  }, [groupId]);
 
   const deleted = (
     <Empty
@@ -92,21 +97,46 @@ export function ExpenseGroupDetail({ groupId, search, setSearch }: ExpenseGroupD
     />
   );
 
+  /**
+   * Delete has no confirm and an Undo (ux.md §5). The server soft-deletes with no restore, so the DELETE is held until the
+   * toast goes without Undo (Toast `onClose`, MUT-2206); meanwhile the event is off the cached list and the page is left.
+   */
+  function removeEvent(gone: ExpenseGroup) {
+    const listKey = groupsKey(profile.id, 'list');
+    const before = queryClient.getQueriesData<{ items: ExpenseGroup[] }>({ queryKey: listKey });
+    queryClient.setQueriesData<{ items: ExpenseGroup[] }>({ queryKey: listKey }, (old) => old && { ...old, items: old.items.filter((g) => g.id !== gone.id) });
+    void navigate({ to: groupsPath });
+    showToast(t('hosted.groups.deleted', { name: gone.name }), {
+      tone: 'info',
+      motion: 'undo',
+      action: {
+        label: t('hosted.groups.detail.toast.undo'),
+        onAction: () => {
+          before.forEach(([key, data]) => queryClient.setQueryData(key, data));
+          void navigate({ to: `${groupsPath}/${gone.id}` });
+        },
+      },
+      onClose: () => {
+        void api
+          .deleteExpenseGroup(profile.id, gone.id)
+          .then(() => forgetGroup(queryClient, profile.id, gone.id))
+          .catch(() => void invalidateGroups(queryClient, profile.id));
+      },
+    });
+  }
+
   const data = group.data && summary.data && members.data ? { group: group.data, summary: summary.data, members: members.data } : undefined;
 
   return (
     <>
       <nav className="hp-crumb" aria-label={t('hosted.groups.crumbLabel')}>
-        <Link to={`/p/${profile.id}/expenses`} activeOptions={{ exact: true }}>
-          {t('hosted.groups.tabExpenses')}
-        </Link>
-        <span aria-hidden="true"> › </span>
         <Link to={groupsPath} activeOptions={{ exact: true }}>
           {t('hosted.groups.tabGroups')}
         </Link>
+        <span aria-hidden="true"> › </span>
       </nav>
       <QueryView queries={[group, summary, members]} data={data} notFound={deleted} loading={<DetailSkeleton />}>
-        {(loaded) => <GroupBody {...loaded} today={today} search={search} setSearch={setSearch} />}
+        {(loaded) => <GroupBody {...loaded} today={today} search={search} setSearch={setSearch} onDelete={() => removeEvent(loaded.group)} />}
       </QueryView>
       {group.data && search.editGroup && writable && (
         <GroupDrawer
@@ -117,13 +147,6 @@ export function ExpenseGroupDetail({ groupId, search, setSearch }: ExpenseGroupD
           onSaved={(saved) => {
             showToast(t('hosted.groups.saved', { name: saved.name }), { tone: 'info' });
             setSearch({ ...search, editGroup: undefined });
-          }}
-          onDeleted={(gone) => {
-            // Leave first, then forget: the page never refetches a deleted group into "This group was deleted" (eng R8)
-            // …and off the cached list first, so it never shows there for a moment (review 9)
-            queryClient.setQueriesData<{ items: ExpenseGroup[] }>({ queryKey: groupsKey(profile.id, 'list') }, (old) => old && { ...old, items: old.items.filter((g) => g.id !== gone.id) });
-            void navigate({ to: groupsPath }).then(() => forgetGroup(queryClient, profile.id, gone.id));
-            showToast(t('hosted.groups.deleted', { name: gone.name }), { tone: 'info' });
           }}
         />
       )}
@@ -142,9 +165,10 @@ interface GroupBodyProps {
   today: string;
   search: GroupDetailSearch;
   setSearch: (next: GroupDetailSearch) => void;
+  onDelete: () => void;
 }
 
-function GroupBody({ group, summary: served, members: servedMembers, today, search, setSearch }: GroupBodyProps) {
+function GroupBody({ group, summary: served, members: servedMembers, today, search, setSearch, onDelete }: GroupBodyProps) {
   const profile = useProfile();
   // MUT-361: a read-only profile shows the group, with nothing to add, edit, leave out or put back.
   const { writable } = useWriteGate();
@@ -307,7 +331,7 @@ function GroupBody({ group, summary: served, members: servedMembers, today, sear
 
   // ---- States ----
 
-  const actions = writable ? <HeaderActions onAdd={() => setSearch({ ...search, addToGroup: true })} onEdit={() => setSearch({ ...search, editGroup: true })} /> : null;
+  const actions = writable ? <HeaderActions onAdd={() => setSearch({ ...search, addToGroup: true })} onEdit={() => setSearch({ ...search, editGroup: true })} onDelete={onDelete} /> : null;
   const addOutside = writable ? (
     <Button variant="secondary" size="sm" onClick={() => setSearch({ ...search, addToGroup: true })}>
       {t('hosted.groups.detail.addOutside')}
@@ -447,28 +471,25 @@ function GroupBody({ group, summary: served, members: servedMembers, today, sear
   );
 }
 
-/** Edit and Add from outside; on a phone they fold into a "⋯" menu (21A). */
-function HeaderActions({ onAdd, onEdit }: { onAdd: () => void; onEdit: () => void }) {
+/** Add from before beside a ⋯ menu (Edit, Delete); on a phone all three fold into the menu (21A). */
+function HeaderActions({ onAdd, onEdit, onDelete }: { onAdd: () => void; onEdit: () => void; onDelete: () => void }) {
   const { t } = useLanguage();
+  const edit = { label: t('hosted.groups.detail.edit'), onSelect: onEdit };
+  const remove = { label: t('hosted.groups.drawer.delete'), onSelect: onDelete, tone: 'danger' as const };
   return (
     <div className="hp-group-actions">
       <div className="hp-group-actions-wide">
         <Button variant="secondary" size="sm" onClick={onAdd}>
           {t('hosted.groups.detail.addOutside')}
         </Button>
-        <Button variant="secondary" size="sm" onClick={onEdit}>
-          {t('hosted.groups.detail.edit')}
-        </Button>
+        <MoreActionsMenu label={t('hosted.groups.detail.moreActions')} buttonClassName="btn btn-secondary btn-sm" panelClassName="hp-group-menu" actions={[edit, remove]} />
       </div>
       <div className="hp-group-actions-narrow">
         <MoreActionsMenu
           label={t('hosted.groups.detail.moreActions')}
           buttonClassName="btn btn-secondary btn-sm"
           panelClassName="hp-group-menu"
-          actions={[
-            { label: t('hosted.groups.detail.addOutside'), onSelect: onAdd },
-            { label: t('hosted.groups.detail.edit'), onSelect: onEdit },
-          ]}
+          actions={[{ label: t('hosted.groups.detail.addOutside'), onSelect: onAdd }, edit, remove]}
         />
       </div>
     </div>

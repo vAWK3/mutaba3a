@@ -41,7 +41,7 @@ const ENTRY_ICONS: Record<QuickEntryId, typeof ReceiptIcon> = {
 };
 
 /** The contract's name for each row (`more_item_opened.item`); the Projects row keeps `groups` (the phone's value, MUT-1458). */
-const EVENT_ITEM: Record<SpecialItemId, MoreItem> = { reports: 'reports', budget: 'budget', ledger: 'ledger', exchange: 'exchange', groups: 'groups', projects: 'groups' };
+const EVENT_ITEM: Record<SpecialItemId, MoreItem> = { reports: 'reports', budget: 'budget', ledger: 'ledger', exchange: 'exchange', groups: 'groups', projects: 'groups', events: 'events' };
 
 /** The Glance's address; a second press on its row returns to the page it was opened from (MUT-448). */
 const GLANCE_PATH = '/reports';

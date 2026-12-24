@@ -91,8 +91,8 @@ export function useCreateGroup(profileId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ body, idempotencyKey }: { body: CreateExpenseGroupRequest; idempotencyKey: string }) => api.createExpenseGroup(profileId, body, idempotencyKey),
-    onSuccess: () => {
-      void trackPortal('expense_group_created', {});
+    onSuccess: (_created, { body }) => {
+      void trackPortal('expense_event_created', { has_end: Boolean(body.endOn) });
       return invalidateGroups(queryClient, profileId);
     },
   });
@@ -120,7 +120,14 @@ const markChains = new Map<string, Promise<unknown>>();
 export function sendMark(profileId: string, groupId: string, expenseId: string, verb: Verb): Promise<unknown> {
   const key = `${profileId}:${groupId}:${expenseId}`;
   const previous = markChains.get(key) ?? Promise.resolve();
-  const next = previous.catch(() => undefined).then(() => api.setExpenseGroupMark(profileId, groupId, expenseId, VERB_MARK[verb]));
+  const next = previous
+    .catch(() => undefined)
+    .then(() => api.setExpenseGroupMark(profileId, groupId, expenseId, VERB_MARK[verb]))
+    // MUT-2472: told once the server confirmed it; leaveOut and remove take the expense out, bringBack keeps it, add puts one in
+    .then((result) => {
+      void trackPortal('expense_event_entry_marked', { mark: verb === 'bringBack' ? 'kept' : verb === 'add' ? 'added' : 'left_out' });
+      return result;
+    });
   markChains.set(key, next);
   next
     .catch(() => undefined)
