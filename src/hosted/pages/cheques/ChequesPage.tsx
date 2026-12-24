@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { SearchInput } from '../../../components/filters/SearchInput';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { Badge } from '../../../components/ui/Badge';
@@ -7,7 +7,7 @@ import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
 import { isolate, isolateAmount } from '../../../lib/utils';
 import { trackPortal } from '../../analytics/portalAnalytics';
-import { api, type ChequeRow, type HostedProfile } from '../../api/client';
+import type { ChequeRow, HostedProfile } from '../../api/client';
 import { ExpenseDrawer } from '../../components/ExpenseDrawer';
 import { DateFilter, FilterBar } from '../../components/FilterControls';
 import { HostedTable, type Column } from '../../components/HostedTable';
@@ -17,15 +17,14 @@ import { ReadOnlyNotice } from '../../components/ReadOnlyNotice';
 import { ToConfirmGroup } from '../../components/cheques/ToConfirmGroup';
 import { dueStanding } from '../../components/cheques/toClear';
 import '../../components/cheques/cheques.css';
-import { chequesKey, useToConfirm } from '../../data/chequeQueries';
+import { chequesKey, useAllCheques, useToConfirm } from '../../data/chequeQueries';
 import { canAddClient, incomeAffordancesFor } from '../../data/incomeAffordances';
-import { everyPage } from '../../data/queries';
 import { DecimalAmount, formatDecimal } from '../../format/DecimalAmount';
 import { formatDay, todayInZone } from '../../format/dates';
 import { useWriteGate } from '../../session/me';
 import { NoMatch, PageHeader, ShowMore } from '../views/shared';
-import { ChequeDrawer, chequeStateKey } from './ChequeDrawer';
-import { CHEQUE_FILTER_STATES, chequeName, chequeTotals, filterCheques, orderCheques, type ChequeFilterState, type ChequesSearch } from './chequesRules';
+import { ChequeDrawer } from './ChequeDrawer';
+import { CHEQUE_FILTER_STATES, chequeName, chequeStateKey, chequeTotals, filterCheques, orderCheques, type ChequeFilterState, type ChequesSearch } from './chequesRules';
 
 const CHUNK = 50;
 
@@ -43,10 +42,7 @@ export function ChequesPage({ profile, search, setSearch }: { profile: HostedPro
   // The billing gate and the role's own access: what the server would refuse is not offered.
   const writable = ungated && profile.access.capture === 'read-write';
   const mayAdd = writable && (received ? incomeAffordancesFor(profile, writable).kinds.includes('received') : profile.access.expenses === 'read-write');
-  const list = useQuery({
-    queryKey: chequesKey(profile.id, 'all', direction),
-    queryFn: ({ signal }) => everyPage<ChequeRow>((cursor) => api.cheques(profile.id, { direction, limit: 100, ...(cursor ? { cursor } : {}) }, signal)),
-  });
+  const list = useAllCheques(profile.id, direction);
   const waiting = (useToConfirm(profile.id, received && writable).data ?? []).some((i) => i.classifiedAs !== 'CHEQUE_ISSUED');
   const [shown, setShown] = useState(CHUNK);
   const [expenseId, setExpenseId] = useState<string | null>(null);

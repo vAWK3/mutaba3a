@@ -2904,6 +2904,20 @@
         "undo": { "type": "boolean", "description": "MUT-1825 (contract 2.130.0): the change was an undo of an earlier one (deposit, clear, bounce or return); sent on every undo." }
       }
     },
+    "suppliers_list_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-2551 (epic MUT-2445, contract 2.265.0): the Suppliers list was opened, or its All / To pay filter changed.",
+      "properties": {
+        "filter": { "type": "enum", "values": ["all", "to_pay"], "description": "The filter shown." }
+      }
+    },
+    "supplier_added": {
+      "emitters": ["portal"],
+      "description": "MUT-2551 (contract 2.265.0): a supplier was added by hand. Never a name or a number.",
+      "properties": {
+        "has_tax_number": { "type": "boolean", "description": "Whether a tax or company number was given." }
+      }
+    },
     "cheques_to_clear_opened": {
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-1443: the To clear list was opened.",

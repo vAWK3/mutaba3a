@@ -35,6 +35,8 @@ export type ChequeReturnReasons = Schemas['ChequeReturnReasons'];
 /** MUT-2057 (MUT-2216): what a bounce records of the return; the whole body is optional. */
 export type BounceChequeRequest = Schemas['BounceChequeRequest'];
 /** MUT-2009 (MUT-2222): customers and suppliers imported from a CSV or Excel file. */
+/** MUT-2551. */
+export type SupplierOverviewItem = Schemas['SupplierOverviewItem'];
 export type ContactImportKind = Schemas['ContactImportKind'];
 export type ContactImportField = NonNullable<Schemas['ContactImportField']>;
 export type ContactImportMapping = Partial<Record<ContactImportField, number>>;
@@ -1677,6 +1679,11 @@ export const api = {
   updatePaymentAccount: (profileId: string, accountId: string, body: UpdatePaymentAccountRequest, version: number) =>
     request<PaymentAccount>('PATCH', `/v1/payment-accounts/${encodeURIComponent(accountId)}`, { profileId, body, ifMatchVersion: String(version) }),
   /** MUT-2251: the vendor page's details. */
+  /** MUT-2551: every supplier with what is to pay and what was spent this year, most spent first. */
+  supplierOverview: (profileId: string, query: Query<'/v1/suppliers/overview'> = {}, signal?: AbortSignal) =>
+    request<Get<'/v1/suppliers/overview'>>('GET', '/v1/suppliers/overview', { profileId, query, signal }),
+  /** MUT-2551: add a supplier by hand; the same one again is returned, not doubled. */
+  createVendor: (profileId: string, body: Schemas['CreateVendorRequest']) => request<Schemas['VendorDetail']>('POST', '/v1/vendors', { profileId, body }),
   vendor: (profileId: string, vendorId: string) => request<Schemas['VendorDetail']>('GET', `/v1/vendors/${encodeURIComponent(vendorId)}`, { profileId }),
   vendorLastPayment: (profileId: string, vendorId: string) => request<VendorLastPayment>('GET', `/v1/vendors/${encodeURIComponent(vendorId)}/last-payment`, { profileId }),
   /** MUT-1468: an expense that was not paid yet becomes a bill, atomically (the expense is deleted, its receipts move). */

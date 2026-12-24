@@ -59,6 +59,19 @@ export function filterStateOf(row: Pick<ChequeRow, 'state'>): ChequeFilterState 
   }
 }
 
+/** Where a cheque's money sits: the bill, the expense or the received payment it belongs to. */
+export function chequeOpensTarget(profileId: string, opens: NonNullable<ChequeRow['opens']>) {
+  if (opens.kind === 'BILL') return { to: `/p/${profileId}/expenses`, search: { view: 'bills', bill: opens.id } };
+  if (opens.kind === 'EXPENSE') return { to: `/p/${profileId}/expenses`, search: { view: 'receipts', expense: opens.id } };
+  return { to: `/p/${profileId}/owed`, search: { view: 'received', payment: opens.id } };
+}
+
+/** The list's word for a state: the four the page filters by, "Handed over" for a cheque to a supplier still out. */
+export function chequeStateKey(row: Pick<ChequeRow, 'state'>): string {
+  if (row.state === 'ISSUED') return 'hosted.cheques.state.ISSUED';
+  return `hosted.chequesPage.state.${filterStateOf(row)}`;
+}
+
 /** The other side's name as the lists show it. */
 export const chequeName = (row: ChequeRow): string => row.counterparty?.name ?? row.drawerName ?? row.payeeName ?? '—';
 
@@ -75,7 +88,7 @@ export function filterCheques(rows: readonly ChequeRow[], search: ChequesSearch)
 
 /** Still to clear first, soonest due first; then the settled ones, latest due first. */
 export function orderCheques(rows: readonly ChequeRow[]): ChequeRow[] {
-  return [...rows].sort((a, b) => Number(b.toClear) - Number(a.toClear) || (a.toClear ? a.maturityOn.localeCompare(b.maturityOn) : b.maturityOn.localeCompare(a.maturityOn)));
+  return [...rows].sort((a, b) => (a.toClear === b.toClear ? 0 : a.toClear ? -1 : 1) || (a.toClear ? a.maturityOn.localeCompare(b.maturityOn) : b.maturityOn.localeCompare(a.maturityOn)));
 }
 
 const DUE_WEEK_DAYS = 7;

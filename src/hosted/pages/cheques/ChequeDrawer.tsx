@@ -15,22 +15,9 @@ import { useChequeActions } from '../../components/cheques/useChequeActions';
 import { useChequePhoto } from '../../data/chequeQueries';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
-import { filterStateOf, chequeName } from './chequesRules';
-
-/** Where a cheque's money sits: the bill, the expense or the received payment it belongs to. */
-export function chequeOpensTarget(profileId: string, opens: NonNullable<ChequeRow['opens']>) {
-  if (opens.kind === 'BILL') return { to: `/p/${profileId}/expenses`, search: { view: 'bills', bill: opens.id } };
-  if (opens.kind === 'EXPENSE') return { to: `/p/${profileId}/expenses`, search: { view: 'receipts', expense: opens.id } };
-  return { to: `/p/${profileId}/owed`, search: { view: 'received', payment: opens.id } };
-}
+import { chequeName, chequeOpensTarget, chequeStateKey } from './chequesRules';
 
 const ACTION_WORD: Record<RowAction['key'], string> = { deposit: 'markDeposited', clear: 'markCleared', clearAsk: 'markCleared', bounce: 'returned', return: 'returned' };
-
-/** The list's word for a state: the four the page filters by, "Handed over" for a cheque to a supplier still out. */
-export function chequeStateKey(row: Pick<ChequeRow, 'state'>): string {
-  if (row.state === 'ISSUED') return 'hosted.cheques.state.ISSUED';
-  return `hosted.chequesPage.state.${filterStateOf(row)}`;
-}
 
 /**
  * MUT-2549: one cheque's record: its photo, what it says, what it pays and its next steps. The steps and what they do are

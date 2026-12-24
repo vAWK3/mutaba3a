@@ -1358,6 +1358,17 @@
         "title": "Nothing is owed on this profile right now"
       }
     },
+    "suppliers": {
+      "title": "Suppliers",
+      "add": "Add supplier",
+      "search": "Search suppliers",
+      "toPay": "To pay",
+      "empty": "No suppliers yet.",
+      "errors": {
+        "name": "Enter the name",
+        "email": "The email is not valid"
+      }
+    },
     "chequesPage": {
       "title": "Cheques",
       "add": "Add cheque",

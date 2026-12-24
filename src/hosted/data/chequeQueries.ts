@@ -25,6 +25,14 @@ export function useToClear(profileId: string, direction: ChequeDirection, enable
   });
 }
 
+/** MUT-2549: every cheque of one direction, settled ones too (the Cheques page and a supplier's page). */
+export function useAllCheques(profileId: string, direction: ChequeDirection) {
+  return useQuery({
+    queryKey: chequesKey(profileId, 'all', direction),
+    queryFn: ({ signal }) => everyPage<ChequeRow>((cursor) => api.cheques(profileId, { direction, limit: 100, ...(cursor ? { cursor } : {}) }, signal)),
+  });
+}
+
 /** The same cheque recorded before (bank, branch, number together), for the duplicate warning; the account is compared by the caller. */
 export function useSameCheques(profileId: string, same: { bankCode: string; branch: string; number: string } | null) {
   return useQuery({

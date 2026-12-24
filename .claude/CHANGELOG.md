@@ -1,3 +1,8 @@
+## 2026-12-24 - Portal: Cheques and Suppliers pages, Customers most owed first (MUT-2549, MUT-2551)
+- Behind `portal_nav`. `/p/:id/cheques`: from customers and to suppliers, every state, search and filters, a record with its steps; the old To clear addresses open it and the two To clear tabs leave Income and Expenses. `/p/:id/suppliers`: to pay and spent this year, most spent first, Add supplier; the supplier's page gains Bills and Cheques and opens records over itself. Customers order by what they owe, with a total per currency.
+- API 1.581.0: GET /v1/suppliers/overview, POST /v1/vendors. No migration. Analytics contract 2.265.0 (the phone's fixture needs the same bytes).
+- Personal profiles and submitters keep today's To clear lists.
+
 ## 2026-12-24 - The portal needs an account: local mode is gone, Sign out goes to the website, every link asks to sign in and returns (MUT-2544, MUT-2548, ADR-756)
 - Why: Basel, 2026-12-24. A mail's link opened a portal with no records in it when nobody was signed in, and a sign-out turned the page into another app.
 - Removed: `src/hosted/local/` (the server's routes over IndexedDB, Restore, migrations, shims), the welcome, the carry-over pages, the signed-out bar, Continue on this device, the mode hint, `VITE_*` twins of the API's flags (`PORTAL_BUILD_FLAGS`, deploy.sh) and their tests and QA. Records kept in a browser are no longer read; there is no offer to download them.
