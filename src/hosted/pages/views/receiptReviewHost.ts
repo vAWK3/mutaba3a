@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import { useNavigate } from '@tanstack/react-router';
+import { usePortalNav } from '../../session/features';
 
 /**
  * MUT-2091: the receipt review opened as a drawer over another page (the Books check). There, what would move on to the
@@ -16,9 +17,11 @@ export const ReceiptReviewHost = createContext<ReceiptReviewHostValue | null>(nu
 export function useReviewOnward(): (to: string) => void {
   const host = useContext(ReceiptReviewHost);
   const navigate = useNavigate();
+  // MUT-2553: with the sidebar on, moving on replaces the reviewed receipt, so Back still leaves where the person came from.
+  const nav = usePortalNav();
   return (to: string) => {
     if (host) host.onDone();
-    else void navigate({ to });
+    else void navigate({ to, ...(nav ? { replace: true } : {}) });
   };
 }
 
