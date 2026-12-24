@@ -124,6 +124,20 @@ async function billDue(fees: ClientFees, office: Organization, fee: AgreementRec
   return posted;
 }
 
+/**
+ * MUT-1779: posts what these clients' fees have due, before the desk reads what they owe, as GET billing does. One read
+ * of the office's fees, then `billDue` (two reads) for each of these clients' running ones; writes only when due.
+ */
+export async function billClientsDue(fees: ClientFees, officeId: string, profileIds: ReadonlySet<string>, userId: string, now: Date, requestId: string | null): Promise<void> {
+  const office = await fees.store.organizations.getById(officeId);
+  if (!office) return;
+  const today = todayFor(office, now);
+  for (const fee of await fees.store.agreements.listRetainers(officeId)) {
+    if (fee.status !== 'ACTIVE' || !fee.officeClientId || !profileIds.has(fee.officeClientId)) continue;
+    await billDue(fees, office, fee, today, now, actorOf(userId, requestId));
+  }
+}
+
 async function lastChargedMonth(store: LedgerStore, fee: AgreementRecord): Promise<IsoMonth | null> {
   const charges = await store.agreements.listCharges(fee.organizationId, fee.id);
   return charges.map((c) => c.serviceMonth).sort().at(-1) ?? null;

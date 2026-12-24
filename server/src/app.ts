@@ -1456,6 +1456,8 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     const offVerifier: IdentityVerifier = { verify: async () => { throw new ApiError('NOT_FOUND', 'Not found'); } };
     app.route('/', identitySignInRoutes({ store: deps.store, passwordHasher, settings: sessions, throttle: signInThrottle, ipLimiter: signInIpLimiter, terms, twoFactor, verifier: deps.identityVerifier ?? offVerifier, emailCode: deps.emailCode ?? null, partnerProgram }));
   }
+  // MUT-1727: what billing an office's clients needs; the fee routes and the desk (MUT-1779) share it.
+  const officeFees = { store: deps.store, events: deps.clientFeeEvents ?? loggedClientFeeEvents(deps.logger) };
   // MUT-559 (ADR-245): an owner's accountants, and the invite an accountant accepts or signs up from. The public pair
   // shares the sign-in IP limiter under its own key, and signup's Turnstile check.
   app.route(
@@ -1477,6 +1479,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       logger: deps.logger,
       turnstile: selfService.turnstile,
       clientLinker,
+      ...(deps.clientFees ? { clientFees: officeFees } : {}),
     }),
   );
   // MUT-306: a firm owner's invitations, roles and removals, and the invitee's check, account, accept and decline. The
@@ -2442,7 +2445,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-1407: an accountant's client numbers and notes; `baseStore` for the plan check, as the VAT periods.
   app.route('/', clientRecordRoutes({ store, baseStore: deps.store, accountantPlan }));
   app.route('/', accountantOfficeRoutes(store, { linker: clientLinker }));
-  app.route('/', clientFeeRoutes({ store: deps.store, events: deps.clientFeeEvents ?? loggedClientFeeEvents(deps.logger) }));
+  app.route('/', clientFeeRoutes(officeFees));
   // MUT-1410: the accountant's door to a client's tax identity; the owners are mailed on a change (accountant notices).
   // MUT-1164: a business profile's accounting-software card map; owners, co-owners and an ACTIVE accountant (ACCOUNTING_EXPORT, 404 while off).
   app.route('/', accountingExportRoutes({ store, baseStore: deps.store, accountantPlan }));

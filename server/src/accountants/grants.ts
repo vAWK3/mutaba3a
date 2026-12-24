@@ -266,6 +266,9 @@ export interface ClientBooks<R> {
   activeCount: number;
 }
 
+/** MUT-1779: posts what these clients' office fees have due (client-fees/fees.ts `billClientsDue`); absent with CLIENT_FEES off. */
+export type PostClientFees = (officeId: string, profileIds: ReadonlySet<string>) => Promise<void>;
+
 /**
  * MUT-575: the person's client books. Without `activityAt`, the rows (/v1/me `clients`, no stat queries); with it, each
  * active row adds `entriesThisMonth` (in the profile's own calendar month at that instant) and `lastActivityAt`, in
@@ -281,8 +284,9 @@ export async function clientBooksOf(
   partnerLinkReferees?: PartnerLinkReferees,
   clientIdentity?: boolean,
   accountantOffice?: boolean,
+  postClientFees?: PostClientFees,
 ): Promise<ClientBooks<AccountantClientRow & { entriesThisMonth: number | null; lastActivityAt: string | null } & DeskFields & { viaPartnerLink: boolean } & Partial<ClientRecordFields> & { customerId?: string | null; officeOwed?: OfficeOwed[] | null }>>;
-export async function clientBooksOf(store: LedgerStore, userId: string, cap: number | null = null, activityAt?: Date, partnerLinkReferees?: PartnerLinkReferees, clientIdentity = false, accountantOffice = false) {
+export async function clientBooksOf(store: LedgerStore, userId: string, cap: number | null = null, activityAt?: Date, partnerLinkReferees?: PartnerLinkReferees, clientIdentity = false, accountantOffice = false, postClientFees?: PostClientFees) {
   // MUT-1548: the office's books while ACCOUNTANT_OFFICE is on (accountants/office.ts).
   const grants = await deskGrantsOf(store, userId, accountantOffice);
   const profiles = await profileFactsOf(store, grants);
@@ -324,6 +328,8 @@ export async function clientBooksOf(store: LedgerStore, userId: string, cap: num
   const managerOf = officeRecords ? new Map(officeRecords.map((r) => [r.organizationId, r.managerUserId])) : null;
   // MUT-1726: each client's customer on the office's books, and the office's balance with it (one ledger read).
   const customerOf = officeRecords ? new Map(officeRecords.map((r) => [r.organizationId, r.customerId])) : null;
+  // MUT-1779: fees that came due are posted first, so `officeOwed` is the figure the Fees tab shows.
+  if (postClientFees && customerOf && officeDesk?.officeId) await postClientFees(officeDesk.officeId, new Set(read.filter((r) => customerOf.get(r.profileId)).map((r) => r.profileId)));
   const officeOwed = customerOf && officeDesk?.officeId ? await officeBalancesOf(store, officeDesk.officeId, [...customerOf.values()], activityAt) : null;
   const withStats = rows.map((row) => {
     const readable = row.status === 'active' && !row.needsPlan;

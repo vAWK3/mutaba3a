@@ -1,3 +1,9 @@
+## 2026-12-24 - Server (MUT-1779): the desk row and the Fees tab show the same owed figure
+- Why: `GET /v1/clients` read `officeOwed` without posting the fees that had come due, so it read lower than the Fees tab.
+- Changed: with CLIENT_FEES on, the desk posts them first, as `GET /v1/clients/billing` does (same `billDue`, `client_fee_billed` once per charge). Cost per desk read: one read of the office's fees, two per client with a running fee.
+- Files: server/src/client-fees/fees.ts, server/src/accountants/grants.ts, server/src/routes/accountants.ts, server/src/app.ts.
+- Tests: routes-client-fees. Owed: the recorded live-API run of the two portal flows (ticket, part 2).
+
 ## 2026-12-24 - Server (MUT-2040): Books check reads the one proof-of-payment rule
 - Why: two lists said what proves a payment (ADR-620). Since MUT-2177 they accepted the same kinds; nothing kept it so.
 - Changed: R12 reads `isProofKind` (expenses/backing.ts); `PROOF_KINDS` is gone. No behaviour change.

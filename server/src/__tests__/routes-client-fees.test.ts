@@ -157,3 +157,33 @@ describe('POST /v1/clients/{id}/charges and GET /v1/clients/billing', () => {
     expect((await h.app.request('/v1/clients/billing', { headers: p.auth })).status).toBe(404);
   });
 });
+
+describe('GET /v1/clients: what a client owes the office (MUT-1779)', () => {
+  type DeskRow = { profileId: string; officeOwed: Array<{ currency: string; balance: string }> | null };
+  const desk = async (h: H, p: Person) => (await read(await h.app.request('/v1/clients', { headers: p.auth }))).items as DeskRow[];
+
+  it('a fee that came due is posted before the desk reads it: the desk row and the Fees tab show the same figure, billed once', async () => {
+    const h = harness();
+    const { profileId, accountant, officeId } = await officeClient(h);
+    const set = await read(await putFee(h, accountant, profileId, fee('1000.00', 'MONTHLY', '2026-11')));
+    h.setNow(new Date('2027-01-02T09:00:00Z'));
+    const [row] = await desk(h, accountant);
+    expect(row!.officeOwed).toEqual([{ currency: 'ILS', balance: '3540.00' }]);
+    expect((await billing(h, accountant))[0]!.owed).toEqual(row!.officeOwed);
+    expect((await desk(h, accountant))[0]!.officeOwed).toEqual(row!.officeOwed);
+    expect(await chargesOf(h, officeId, set.fee.agreementId)).toEqual(['2026-11', '2026-12', '2027-01']);
+    expect(h.events).toEqual(['set:monthly', 'billed:monthly', 'billed:monthly', 'billed:monthly']);
+  });
+
+  it('with CLIENT_FEES off the desk posts nothing', async () => {
+    const h = harness({ fees: false });
+    const { accountant, officeId, customerId, profileId } = await officeClient(h);
+    const projectId = (await h.store.projects.create({ organizationId: officeId, customerId, name: 'Fees', currency: 'ILS' }, h.now())).id;
+    const agreement = await h.store.agreements.create(
+      { organizationId: officeId, projectId, customerId, type: 'RECURRING', currency: 'ILS', pricingBasis: 'VAT_EXCLUSIVE', vatTreatment: 'STANDARD_RATED', vatRateBasisPoints: 1800, amountMinor: 100000n, netMinor: 100000n, vatMinor: 18000n, grossMinor: 118000n, agreementDate: '2026-11-01', description: null, paymentTerms: 'IMMEDIATE', startMonth: '2026-11', billingDay: 1, endMonth: null, officeClientId: profileId, installments: [], approveProposal: null },
+      h.now(),
+    );
+    expect((await desk(h, accountant))[0]!.officeOwed).toEqual([]);
+    expect(await chargesOf(h, officeId, agreement.agreement.id)).toEqual([]);
+  });
+});
