@@ -65,12 +65,10 @@ describe('layout', () => {
     expect(norm(pageText(pdf.pages[0]!))).toContain(norm('Carried to the next page'));
   });
 
-  it('shows the QR caption only when a live link exists (Basel, 2026-11-29)', async () => {
+  it('prints no caption beside the QR (Basel, 2026-12-24)', async () => {
     const withLink = await inspectPdf(await renderStatementPdf(input({ layout: 'ACCOUNTANT', qrUrl: 'https://portal.example.test/s/abc' })));
-    const without = await inspectPdf(await renderStatementPdf(input({ layout: 'ACCOUNTANT', qrUrl: null })));
-    expect(norm(pageText(withLink.pages[0]!))).toContain(norm('Scan to open the live statement'));
-    expect(norm(pageText(without.pages[0]!))).not.toContain(norm('Scan to open the live statement'));
-    expect(norm(pageText(without.pages[0]!))).toContain(norm('Checked by / stamp'));
+    expect(norm(pageText(withLink.pages[0]!))).not.toContain(norm('Scan to open'));
+    expect(norm(pageText(withLink.pages[0]!))).toContain(norm('Checked by / stamp'));
   });
 
   it('prints the note on the client layout, never on the accountant layout', async () => {

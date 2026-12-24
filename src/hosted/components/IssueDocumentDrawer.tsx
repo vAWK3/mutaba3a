@@ -1348,11 +1348,6 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                 </button>
               )}
             </div>
-            {docType === 'PAYMENT_REQUEST' && (
-              <p className="hp-muted" data-testid="issue-payment-request-note">
-                {t('hosted.issue.paymentRequestNote')}
-              </p>
-            )}
           </div>
 
           {quote && (

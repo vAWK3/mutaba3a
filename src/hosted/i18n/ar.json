@@ -6800,7 +6800,6 @@
         "finish": "أكمل الإعداد للإصدار"
       },
       "colStatus": "الحالة",
-      "paymentRequestNote": "ليس مستنداً ضريبياً.",
       "paymentRequest": {
         "issued": "صادر",
         "status": {
