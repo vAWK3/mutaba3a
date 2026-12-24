@@ -41,12 +41,13 @@ describe('GET /v1/payments?receivableId= (MUT-883)', () => {
     await w.income('received', '100.00'); // applied to nothing
 
     const all = await w.list(`receivableId=${owed.id}&status=POSTED`);
-    expect(all.items.map((p) => p.id)).toEqual(paid);
+    // Same date and often the same millisecond, so the order between them is not asserted.
+    expect(all.items.map((p) => p.id).sort()).toEqual([...paid].sort());
     expect(all.nextCursor).toBeNull();
 
     const first = await w.list(`receivableId=${owed.id}&limit=2`);
     const second = await w.list(`receivableId=${owed.id}&limit=2&cursor=${first.nextCursor}`);
-    expect([...first.items, ...second.items].map((p) => p.id)).toEqual(paid);
+    expect([...first.items, ...second.items].map((p) => p.id).sort()).toEqual([...paid].sort());
     expect(second.nextCursor).toBeNull();
   });
 
