@@ -540,7 +540,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-753 | On-demand database backups are deleted at 13 days by a daily job with its own identity (MUT-2476, epic MUT-804; amends ADR-752 point 6), 2026-12-24 |  | 2026-12-24 |
 | ADR-754 | An accountant's document search reuses the desk's access rule, matches numbers exactly and folds names in SQL (MUT-1837, epic MUT-1540), 2026-12-24 | Accepted (technical, MUT-1837). The number is re-checked at merge. | 2026-12-24 |
 | ADR-755 | Makhzan is a connected app that may only ask what a business has (MUT-1843, epic MUT-1840; builds on ADR-518 and ADR-519), 2026-12-24 | Accepted (technical, MUT-1843). The number is re-checked at merge. | 2026-12-24 |
-| ADR-758 | The phone has two bars that stay on every main page: business and You (MUT-2509, MUT-2510; overrides parts of ADR-487, ADR-532, ADR-601, ADR-726 and ADR-750), 2026-12-24 | Accepted (Basel, 2026-12-24, epic MUT-2509). The labels and the accountant's bar wait for Basel. Not built. Number re-checked at merge. | 2026-12-24 |
+| ADR-759 | The phone has two bars that stay on every main page: business and You (MUT-2509, MUT-2510; overrides parts of ADR-487, ADR-532, ADR-601, ADR-726 and ADR-750), 2026-12-24 | Accepted (Basel, 2026-12-24, epic MUT-2509). The labels and the accountant's bar wait for Basel. Not built. Number re-checked at merge. | 2026-12-24 |
 <!-- index:end -->
 
 ---
@@ -13137,7 +13137,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Consequences.** Makhzan is told yes only with both `PARTNER_APPS` and `ENTITLEMENTS_API` on. With the second off the route answers `granted: false` for everything and the operator's grant route is 404. Turning it on also changes what Mthool and Malafat are sent, so it is Basel's release decision.
 
-## ADR-758: The phone has two bars that stay on every main page: business and You (MUT-2509, MUT-2510; overrides parts of ADR-487, ADR-532, ADR-601, ADR-726 and ADR-750), 2026-12-24
+## ADR-759: The phone has two bars that stay on every main page: business and You (MUT-2509, MUT-2510; overrides parts of ADR-487, ADR-532, ADR-601, ADR-726 and ADR-750), 2026-12-24
 
 **Status:** Accepted (Basel, 2026-12-24, epic MUT-2509). The labels and the accountant's bar wait for Basel. Not built. Number re-checked at merge.
 

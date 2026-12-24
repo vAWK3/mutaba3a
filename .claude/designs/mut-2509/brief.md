@@ -1,6 +1,6 @@
 # MUT-2509: the phone's new navigation (brief, MUT-2510)
 
-Approved by Basel, 2026-12-24. Prototype: https://claude.ai/artifact/C2d6KyR1CQDDeB16NAe6xw. Today's app: https://claude.ai/artifact/9PXBpgiuJmeQeByapCgpSh. Decision record: ADR-758. Words: `words.md`. Tests: `tests.md`. The bars: `mut-2511-plan.md`.
+Approved by Basel, 2026-12-24. Prototype: https://claude.ai/artifact/C2d6KyR1CQDDeB16NAe6xw. Today's app: https://claude.ai/artifact/9PXBpgiuJmeQeByapCgpSh. Decision record: ADR-759. Words: `words.md`. Tests: `tests.md`. The bars: `mut-2511-plan.md`.
 
 The prototype decides layout and order. This file decides what it leaves out. Where a newer decision of Basel's differs from `../mut-2445/brief.md`, the newer one is here.
 

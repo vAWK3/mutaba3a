@@ -35,9 +35,9 @@ In place: https://claude.ai/artifact/C2d6KyR1CQDDeB16NAe6xw (English). Most are 
 | Waiting for you | بانتظارك | לטיפולך |
 | All | الكل | הכול |
 | Check | تحقق | בדיקה |
-| Approve | موافقة | אישור |
+| Approve | اعتماد | אישור |
 | Documents | المستندات | מסמכים |
-| Pay | للدفع | לתשלום |
+| Pay | ادفع | תשלום |
 | Messages | الرسائل | הודעות |
 | News | المستجدات | עדכונים |
 
@@ -50,7 +50,7 @@ In place: https://claude.ai/artifact/C2d6KyR1CQDDeB16NAe6xw (English). Most are 
 | Record by hand | تسجيل يدوي | רישום ידני |
 | Issue a document | إصدار مستند | הפקת מסמך |
 | Invoices | الفواتير | חשבוניות |
-| Bank statement | كشف حساب | דף חשבון |
+| Bank statement | كشف حساب بنكي | דף חשבון בנק |
 | Cheque | شيك | שיק |
 | Exchange | صرف عملة | החלפת מטבע |
 | Allocation number | رقم التخصيص | מספר הקצאה |
