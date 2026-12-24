@@ -531,7 +531,9 @@ cookies or CORS beyond what MUT-38 already built:
   `frame-src` for the dev server's same-origin local driver): the Receipts tab
   shows a receipt's original inline, an `<img>` or an `<iframe>` of a PDF signed
   with `?disposition=inline`. Signed URLs live minutes on their own origin, so a
-  receipt can never script the portal. The second
+  receipt can never script the portal. MUT-2504 adds `blob:` to `img-src` and
+  `frame-src`: only the portal's own script can make such a URL, for a file it
+  already holds (print or view an issued PDF, a photo before it is sent). The second
   addition is `https://eu.i.posthog.com` (MUT-155, ADR-090): the portal's
   opt-in anonymous usage counts post to PostHog's EU host, and only after the
   signed-in person turns sharing on. The SDK ships in the portal's own bundle,

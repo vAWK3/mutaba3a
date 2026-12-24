@@ -108,6 +108,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/client-books/ClientContactDrawer.tsx': { auto: 2, ltr: 2 }, // MUT-762: the client's and owner's names (D); email and phone (B)
   'src/hosted/pages/client-books/ClientInvoices.tsx': { auto: 3 }, // MUT-762: the customer's name (list and detail) and a line's description (D)
   'src/hosted/pages/client-books/DeskList.tsx': { auto: 3 }, // MUT-762: the client's name on the phone row and its link (D); MUT-1774: the manager's name on the phone row (D)
+  'src/hosted/pages/client-books/DeskSearchResults.tsx': { ltr: 2, auto: 4 },
   'src/hosted/pages/client-books/ClientReceiptPane.tsx': { auto: 1 }, // the expense's title (D)
   'src/hosted/pages/share-link/ShareLinkView.tsx': { auto: 4 }, // owner, profile and entry names (D)
   'src/hosted/support/AskDrawer.tsx': { auto: 1, ltr: 3 }, // MUT-1384: the typed message (D); the attached values and the reply email (B)

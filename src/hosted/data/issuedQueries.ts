@@ -2,6 +2,7 @@ import { BILLING_KEY } from './billingQueries';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, api, type IssuedDocumentsQuery, type IssueDocumentRequest, type IssuedDocType, type IssuedDocument, type SendIssuedDocumentRequest, type SentIssuedDocument } from '../api/client';
 import { profileKey } from '../session/me';
+import { printDrawnPages, printsPdfFramesBlank } from './printPages';
 import type { QuoteShare } from './quotes';
 import { issuesElsewhere, issuingEligible, setupKey, useIssuer, useIssuingSetup } from './issuingQueries';
 import { useMeOrNull } from '../session/me';
@@ -251,10 +252,14 @@ export function useIssueWithPayment(profile: HostedProfile): { canIssue: boolean
 
 /**
  * MUT-1590: print a PDF blob (a counted PRINT copy) through a hidden same-origin frame and the browser's print dialog.
- * The blob URL is revoked after `afterprint` or after a minute. When the browser refuses to print the frame (some
- * Safari versions), `fallback` runs instead (the viewer tab).
+ * The blob URL is revoked after `afterprint` or after a minute. When the browser refuses to print the frame, `fallback`
+ * runs instead (the viewer tab). MUT-2504: Safari prints a framed PDF blank, so there the pages are drawn and printed.
  */
 export function printPdfBlob(blob: Blob, fallback: () => void): void {
+  if (printsPdfFramesBlank()) {
+    void printDrawnPages(blob).catch(fallback);
+    return;
+  }
   const url = URL.createObjectURL(blob);
   const frame = document.createElement('iframe');
   frame.style.cssText = 'position:fixed;inset-inline-end:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
