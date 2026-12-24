@@ -6,12 +6,11 @@ import { addDays, termChips, termDaysOf } from '../../data/billRules';
 import { useOptionalProfile } from '../../session/me';
 import { useExpenseCategories } from '../../data/expenseQueries';
 import { HOSTED_CURRENCIES } from '../../format/currencies';
-import { ExpenseVatRow } from '../expenseForm/ExpenseVatRow';
-import type { HostedExpenseForm } from '../expenseForm/useHostedExpenseForm';
 import { VendorPicker } from '../VendorPicker';
 import { CategoryPicker } from '../categoryPicker/CategoryPicker';
 import { useCategorySetup } from '../categoryPicker/useCategorySetup';
 import type { BillForm, BillFormValues } from './billForm';
+import { BillVatRow } from './BillVatRow';
 import { DateInput } from '../../../components/ui/DateInput';
 
 /**
@@ -116,8 +115,7 @@ export function BillFields({ form, profileId, idPrefix = 'hosted-bill', locked =
         </div>
       </div>
 
-      {/* The expense form's VAT row (DR14): its fields share this form's names and types (billForm.ts). */}
-      <ExpenseVatRow form={form as unknown as HostedExpenseForm['form']} idPrefix={idPrefix} readOnly={moneyDisabled} hint={hints.vat} />
+      <BillVatRow form={form} idPrefix={idPrefix} readOnly={moneyDisabled} hint={hints.vat} />
 
       <div className="form-row">
         <div className="form-group">
