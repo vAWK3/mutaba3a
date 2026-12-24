@@ -472,7 +472,7 @@ import type { ListSearch } from '../search/list-search.js';
 import { cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, isAmountSort, parseSearch, type IssuedSort } from '../issuing/list-filter.js';
 import type { IssuedDocumentCounts, IssuedMonthCount } from '../issuing/document-states.js';
 import { lockedShareOf, quoteFacts, QUOTE_STATUS_OF_FILTER, type QuoteStateFilter } from '../issuing/quote.js';
-import { blocksCancel, paymentRequestFacts, referringToRequest, requestCoverRefusal, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
+import { blocksCancel, isLive, paymentRequestFacts, referringToRequest, requestCoverRefusal, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DuePaymentInput, type DueReceivableInput } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
 import { DOC_TYPE_RANK, NO_MONEY_DOC_TYPES, SIGN_IMAGE_SLOT, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
@@ -2870,7 +2870,7 @@ export class PrismaLedgerStore implements LedgerStore {
         // MUT-1296: the switch rides along; documentsDue answers nothing while it is on.
         this.prisma.organization.findUnique({ where: { id: organizationId }, select: { issuesInvoicesElsewhere: true } }),
       ]);
-      const [allocations, shares] = await Promise.all([liveAllocationsOf(this.prisma, organizationId, payments.map((p) => p.id)), documentedSharesOf(this.prisma, organizationId, payments.map((p) => p.id))]);
+      const [allocations, shares, billed] = await Promise.all([liveAllocationsOf(this.prisma, organizationId, payments.map((p) => p.id)), documentedSharesOf(this.prisma, organizationId, payments.map((p) => p.id)), requestInvoicesOf(this.prisma, organizationId)]);
       const reached = [...new Set([...allocations.values()].flat().map((a) => a.receivableId))];
       const receivables = await this.prisma.$queryRaw<DueReceivableRow[]>`
         SELECT r."id", r."number", r."customerId", r."origin"::text AS "origin", r."currency", r."grossMinor", r."paidMinor", r."creditedMinor", r."postingDate", r."notForInvoice", r."writtenOffMinor", r."dueDate", r."title",
@@ -2892,7 +2892,7 @@ export class PrismaLedgerStore implements LedgerStore {
         dealerType: issuer?.dealerType ?? null,
         defaultPreference: issuer?.defaultDocumentsPreference ?? DEFAULT_DOCUMENTS_PREFERENCE,
         preferences,
-        receivables: receivables.map((r) => ({ ...r, origin: r.origin as DueReceivableInput['origin'] })),
+        receivables: receivables.map((r) => ({ ...r, origin: r.origin as DueReceivableInput['origin'], documented: r.documented || billed.has(r.id), taxInvoiceId: r.taxInvoiceId ?? billed.get(r.id) ?? null })),
         payments: payments.map((p) => ({ ...p, origin: p.origin as DuePaymentInput['origin'], status: p.status as DuePaymentInput['status'], documented: false, documentedShares: shares.get(p.id) ?? [], allocations: allocations.get(p.id) ?? [] })),
         issuesElsewhere: organization?.issuesInvoicesElsewhere === true,
       };
@@ -11368,6 +11368,14 @@ async function documentedSharesOf(db: Pick<PrismaClient, 'issuedDocument'>, orga
   const out = new Map<string, string[]>();
   for (const r of rows) out.set(r.paymentId!, [...(out.get(r.paymentId!) ?? []), r.shareReceivableId!]);
   return out;
+}
+
+/** MUT-2195: per Owed of a payment request, the live tax invoice (305) that bills its open amount (`billsRequestShare`); the newest wins. */
+async function requestInvoicesOf(db: Pick<PrismaClient, 'issuedDocument'>, organizationId: string): Promise<Map<string, string>> {
+  const rows = await db.issuedDocument.findMany({ where: { organizationId, docType: 'TAX_INVOICE', receivableId: null, shareReceivableId: { not: null } }, orderBy: { number: 'asc' }, select: { id: true, grossMinor: true, shareReceivableId: true } });
+  const credits = rows.length ? await db.issuedDocument.groupBy({ by: ['originalId'], where: { organizationId, docType: 'CREDIT_NOTE', originalId: { in: rows.map((d) => d.id) } }, _sum: { grossMinor: true } }) : [];
+  const credited = new Map(credits.map((c) => [c.originalId, c._sum.grossMinor ?? 0n]));
+  return new Map(rows.filter((d) => isLive({ grossMinor: d.grossMinor, creditedMinor: credited.get(d.id) ?? 0n })).map((d) => [d.shareReceivableId!, d.id]));
 }
 
 async function preferencesOf(db: PrismaReader, organizationId: string): Promise<Map<string, DocumentsPreference | null>> {

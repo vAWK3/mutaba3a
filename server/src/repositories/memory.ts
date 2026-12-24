@@ -450,7 +450,7 @@ import { billOutstanding, billStatusFor, changesPaidMoney } from '../bills/state
 import { COPY_REPLAY_MS } from '../issuing/copies.js';
 import { BILL_DOC_TYPES, MONEY_DOC_TYPES, owedPaidBy, paidByOf, standsForAmount, type MoneyDocument } from '../issuing/billing-documents.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, shareEntryState, type EntryState } from '../issuing/ledger-plan.js';
-import { invoicesEarlierDocument, owedOf, receiptInvoiceRefusal, receiptPaymentIds, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
+import { billsRequestShare, invoicesEarlierDocument, owedOf, receiptInvoiceRefusal, receiptPaymentIds, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
 import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/payment-lines.js';
 import { planRelease, splitCredit } from '../issuing/credit-split.js';
 import { currentConsent } from '../issuing/consent.js';
@@ -462,7 +462,7 @@ import { stateOf } from '../issuing/settlement.js';
 import { lockedShareOf, quoteFacts } from '../issuing/quote.js';
 import { inAmountRange, textMatches, type ListSearch } from '../search/list-search.js';
 import { compareIssued, cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, matchesSearch, parseSearch, type SearchableDocument } from '../issuing/list-filter.js';
-import { blocksCancel, paymentRequestFacts, referringToRequest, requestCoverRefusal, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
+import { blocksCancel, isLive, paymentRequestFacts, referringToRequest, requestCoverRefusal, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
 import { clearanceOf } from '../issuing/clearance.js';
@@ -3464,7 +3464,20 @@ export class MemoryLedgerStore implements LedgerStore {
     return new Map([...this.custs.values()].filter((c) => c.organizationId === organizationId).map((c) => [c.id, c.documentsPreference]));
   }
 
+  /** Σ the credit notes on a document. */
+  private creditedOn(d: Pick<IssuedDocumentRecord, 'id' | 'organizationId'>): bigint {
+    return [...this.issuedDocMap.values()].filter((c) => c.organizationId === d.organizationId && c.docType === 'CREDIT_NOTE' && c.originalId === d.id).reduce((sum, c) => sum + c.grossMinor, 0n);
+  }
+
+  /** MUT-2195: the live tax invoice (305) that bills a payment request's open amount (`billsRequestShare`); the newest wins. */
+  private requestInvoiceOn(r: ReceivableRecord): IssuedDocumentRecord | undefined {
+    return [...this.issuedDocMap.values()]
+      .filter((d) => d.organizationId === r.organizationId && billsRequestShare(d) && d.shareReceivableId === r.id && isLive({ grossMinor: d.grossMinor, creditedMinor: this.creditedOn(d) }))
+      .sort((a, b) => b.number - a.number)[0];
+  }
+
   private dueReceivable(r: ReceivableRecord): DueInputsRecord['receivables'][number] {
+    const billedBy = this.requestInvoiceOn(r);
     const docs = this.linkedDocuments(r.organizationId, 'receivable', r.id).filter((d) => d.docType === 'TAX_INVOICE' || d.docType === 'TAX_INVOICE_RECEIPT');
     return {
       id: r.id,
@@ -3482,8 +3495,8 @@ export class MemoryLedgerStore implements LedgerStore {
       postingDate: r.postingDate,
       notForInvoice: r.notForInvoice,
       deleted: !!r.deletedAt,
-      documented: docs.length > 0,
-      taxInvoiceId: docs.find((d) => d.docType === 'TAX_INVOICE')?.id ?? null,
+      documented: docs.length > 0 || !!billedBy,
+      taxInvoiceId: docs.find((d) => d.docType === 'TAX_INVOICE')?.id ?? billedBy?.id ?? null,
       paymentRequestId: this.linkedDocuments(r.organizationId, 'receivable', r.id).find((d) => d.docType === 'PAYMENT_REQUEST')?.id ?? null,
       externalInvoice: this.hasLiveExternal(r.organizationId, 'OWED', r.id),
     };

@@ -296,6 +296,29 @@ describe('a tax invoice for a transaction invoice\'s open amount (MUT-2168)', ()
     ]);
   });
 
+  it('MUT-2195: a payment recorded on the 300\'s Owed after the 305 waits in To issue as a receipt for the 305; it issues and adds no VAT', async () => {
+    const h = harness();
+    const w = await world(h);
+    const request = (await w.issue({ docType: 'PAYMENT_REQUEST', documentDate: '2026-11-01' })) as { id: string; receivableId: string | null };
+    const invoice = (await read(await forRequest(w, request.id, '590.00'))) as { id: string };
+    expect(await w.vat()).toBe('90.00');
+    const settled = await h.app.request('/v1/receivables/settle', json({ customerId: w.customerId, currency: 'ILS', issue: false, allocations: [{ receivableId: request.receivableId, amount: '200.00' }] }, { ...w.on, ...idem() }));
+    expect(settled.status, await settled.clone().text()).toBe(201);
+    const list = async () => ((await read(await h.app.request('/v1/documents-due', { headers: w.on }))).groups as Array<{ items: Array<{ kind: string; entry: { kind: string; id: string }; amount: string; appliesToDocumentId: string | null; issuable: boolean }> }>).flatMap((g) => g.items);
+    const [item, ...rest] = await list();
+    expect(rest).toEqual([]);
+    expect(item).toMatchObject({ kind: 'RECEIPT', amount: '200.00', appliesToDocumentId: invoice.id, issuable: true });
+    // The 305's own page says the same; the closed 300 has nothing left to do.
+    expect((await w.get(invoice.id)).nextSteps.main).toMatchObject({ action: 'ISSUE', docType: 'RECEIPT', appliesToDocumentId: invoice.id, amount: '200.00' });
+    expect((await w.get(request.id)).nextSteps).toEqual({ main: null, others: [] });
+    const issued = await read(await h.app.request('/v1/documents-due/issue', json({ customerId: w.customerId, items: [item!.entry] }, { ...w.on, ...idem() })));
+    expect(issued).toMatchObject({ issued: 1, results: [{ status: 'issued', document: { docType: 'RECEIPT', gross: '200.00', originalId: invoice.id } }] });
+    expect(await list()).toEqual([]);
+    expect(await w.vat()).toBe('90.00');
+    expect(await w.books()).toBe('90.00');
+    expect(await w.get(invoice.id)).toMatchObject({ settlement: 'PARTLY_PAID', outstanding: '390.00' });
+  });
+
   it('never for an exempt dealer', async () => {
     const h = harness();
     const w = await world(h, EXEMPT);

@@ -1009,6 +1009,37 @@ export function describeLedgerStoreIssuingContract(name: string, makeStore: () =
       expect(item!.appliesToDocumentId).toBeUndefined();
     });
 
+    it('MUT-2195: after a tax invoice bills a payment request\'s open amount, a payment on its Owed is due a receipt for the tax invoice, and it issues', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const request = await w.issued(store, w.issue({ docType: 'PAYMENT_REQUEST' }));
+      const owedId = request.receivableId!;
+      const pay = async (amount: number, ms: number) => {
+        const payment = await captured(store, w, amount);
+        await store.payments.allocate(w.a.id, payment.id, [{ receivableId: owedId, amountMinor: shekels(amount) }], at(ms));
+        return payment;
+      };
+      const due = async () => documentsDue(await store.issuing.dueInputs(w.a.id), IL_PACK).map((d) => ({ entry: d.entry.id, kind: d.kind, appliesTo: d.appliesToDocumentId, issuable: d.issuable }));
+      const first = await pay(118, 2);
+      expect(await due()).toEqual([{ entry: first.id, kind: 'TAX_INVOICE_RECEIPT', appliesTo: request.id, issuable: true }]);
+      await w.issued(store, w.issue({ docType: 'TAX_INVOICE_RECEIPT', amount: 100, appliesToDocumentId: request.id, fromEntry: { kind: 'payment', id: first.id } }), 3);
+      const invoice = await w.issued(store, w.issue({ amount: 900, appliesToDocumentId: request.id, dueDate: null }), 4);
+      expect(invoice).toMatchObject({ receivableId: null, shareReceivableId: owedId });
+      expect((await store.issuing.dueInputs(w.a.id)).receivables.find((r) => r.id === owedId)).toMatchObject({ documented: true, taxInvoiceId: invoice.id, paymentRequestId: request.id });
+      const later = await pay(500, 5);
+      expect(await due()).toEqual([{ entry: later.id, kind: 'RECEIPT', appliesTo: invoice.id, issuable: true }]);
+      const receipt = await w.issued(store, w.issue({ docType: 'RECEIPT', amount: 500, appliesToDocumentId: invoice.id, fromEntry: { kind: 'payment', id: later.id } }), 6);
+      expect(receipt).toMatchObject({ originalId: invoice.id, paymentId: later.id, vatMinor: 0n });
+      expect(await due()).toEqual([]);
+      // Money of a "tax invoice first" client that names no Owed yet is a receipt for that tax invoice too.
+      await store.customers.update(w.a.id, w.customer.id, w.customer.version, { documentsPreference: 'TAX_INVOICE_FIRST' }, at(7));
+      const loose = await captured(store, w, 200);
+      expect(await due()).toEqual([{ entry: loose.id, kind: 'RECEIPT', appliesTo: invoice.id, issuable: true }]);
+      await w.issued(store, w.issue({ docType: 'RECEIPT', amount: 200, appliesToDocumentId: invoice.id, fromEntry: { kind: 'payment', id: loose.id } }), 8);
+      expect(await store.receivables.getById(w.a.id, owedId)).toMatchObject({ paidMinor: shekels(818), status: 'OPEN' });
+      expect(await due()).toEqual([]);
+    });
+
     it('MUT-660: setNotForInvoice marks and unmarks all or nothing, is idempotent, checks versions and refuses a tax document', async () => {
       const store = await makeStore();
       const w = await world(store);

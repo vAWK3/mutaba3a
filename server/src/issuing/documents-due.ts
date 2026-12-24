@@ -33,7 +33,10 @@ export interface DueReceivableInput {
   postingDate: IsoDate;
   notForInvoice: boolean;
   deleted: boolean;
-  /** A tax invoice or invoice-receipt is linked to it (`IssuedDocument.receivableId`). */
+  /**
+   * A tax invoice or invoice-receipt is linked to it (`IssuedDocument.receivableId`), or (MUT-2195, ADR-642) a live tax
+   * invoice bills its payment request's open amount (`shareReceivableId`): its payments are then receipts for that one.
+   */
   documented: boolean;
   /** The linked tax invoice (305) a receipt can apply to. */
   taxInvoiceId: string | null;

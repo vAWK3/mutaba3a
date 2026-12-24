@@ -1,3 +1,9 @@
+## 2026-12-24 - Server (MUT-2195): after 300 then 305, a payment is due a receipt for the 305
+- Why: To issue and the next steps still offered a tax invoice/receipt against the transaction invoice, which the issue refuses (REQUEST_SETTLED).
+- Fixed: `dueInputs` (both stores) reads a live tax invoice that bills a request's open amount as the Owed's tax invoice, so a payment on it is due a receipt (400) applying to that tax invoice. It issues and adds no VAT.
+- Files: server/src/repositories/{memory,prisma}.ts, server/src/issuing/documents-due.ts (comment), .claude/DECISIONS.md (ADR-642 point 6).
+- Tests: store-contract-issuing (memory and Postgres), routes-receipt-tax-invoice.
+
 ## 2026-12-24 - Server (MUT-2390): To issue no longer asks for documents that aren't due
 - Fixed: on Postgres, the payment that replaces a document's later payment line (MUT-1481) counts as documented, as in memory. It is reachable after a bounced cheque on such a line.
 - Fixed, both stores: a written-off Owed (ADR-537) is due no document. What was paid on it before the write-off is due its own invoice-receipt, since no tax invoice is coming. New money is no longer offered as a receipt for a tax invoice whose rest was written off (issuing it was refused).
