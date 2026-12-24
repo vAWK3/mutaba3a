@@ -54,7 +54,6 @@ import { PaidHowRow } from '../../components/expenseForm/PaidHowRow';
 import { checkExpenseCheque } from '../../components/cheques/chequeForm';
 import { trackChequesSaved } from '../../components/cheques/chequeAnalytics';
 import { useChequesOn } from '../../data/chequeQueries';
-import { useIsLocalMode } from '../../session/mode';
 import { SaveFailedBanner } from '../../support/SaveFailedBanner';
 import { useSaveFailure } from '../../support/saveFailure';
 
@@ -170,7 +169,6 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
   const onward = useReviewOnward();
   const embedded = useReviewEmbedded();
   const { writable } = useWriteGate();
-  const local = useIsLocalMode();
   const queue = useReceipts(profile.id, 'to_review');
   const movedToast = useMovedToast();
   const papersOn = useLinkedPapersOn();
@@ -251,7 +249,7 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
 
   const filed = receipt.data.filingStatus === 'FILED';
   // MUT-309 (S7, D1): a firm profile that may write bills chooses Expense or Bill; `?as=bill` keeps the choice.
-  const offerBill = billsVisible(profile, local) && billsWritable(profile, writable);
+  const offerBill = billsVisible(profile) && billsWritable(profile, writable);
   // MUT-2070 (MUT-2029): a scan read as a supplier bill or tax invoice with no proof of payment opens on Not paid yet; the person can switch back.
   const suggestsBill = offerBill && receipt.data.suggest === 'BILL';
   const asBill = offerBill && (search.as === 'bill' || (search.as === undefined && suggestsBill));
@@ -272,7 +270,7 @@ function ReceiptReviewBody({ receiptId, profile, back, search, setSearch }: { re
           {t('hosted.linkedDocs.linkTo')}
         </Button>
       )}
-      {!filed && writable && !local && !embedded && (
+      {!filed && writable && !embedded && (
         <Button variant="danger" size="sm" onClick={onDelete} data-receipt-delete>
           {t('common.delete')}
         </Button>

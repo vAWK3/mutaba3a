@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, type MockInstance } from 'vitest';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import {
   ORG_A,
@@ -16,6 +16,7 @@ import {
 } from '../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLanguageProvider';
 import { SESSION_CHANNEL } from '../channel';
+import { leaving, useLeaving } from '../landingUrl';
 import { pageStartsNow } from '../../../test/pageStart';
 
 /** mut-43-auth-states.md §2–§3, one block per state. */
@@ -92,6 +93,51 @@ describe('S3 sign in', () => {
   it('adds no next when the person was headed to the root', async () => {
     stubApi({ 'GET /v1/me': () => fail(401, 'UNAUTHENTICATED') });
     const { router } = renderPortal('/');
+    await screen.findByLabelText('Email');
+    expect(locationOf(router)).toBe('/sign-in');
+  });
+
+  // MUT-2544: a link into the portal from a mail or a page asks to sign in and comes back exactly as it was
+  it.each(['/?billing=true&step=subscribe', '/?guide=record-income', `/p/${ORG_A}/owed?view=received`])('after signing in, the person lands on %s', async (link) => {
+    let status = 401;
+    stubApi({
+      ...emptyProfileRoutes(),
+      'GET /v1/me': () => (status === 200 ? ok(me()) : fail(401, 'UNAUTHENTICATED')),
+      'POST /v1/sessions': () => {
+        status = 200;
+        return ok(me(), 201);
+      },
+    });
+    const { user, router } = renderPortal(link);
+    await screen.findByLabelText('Email');
+    expect(router.state.location.pathname).toBe('/sign-in');
+    expect(router.state.location.search).toEqual({ next: link });
+    const visited: string[] = [];
+    const unsubscribe = router.subscribe('onBeforeLoad', ({ toLocation }) => visited.push(toLocation.href));
+    await submit(user);
+    expect(await screen.findByRole('navigation', { name: 'Sections' })).toBeInTheDocument();
+    expect(visited[0]).toBe(link);
+    unsubscribe();
+  });
+
+  it('a browser that still remembers the old mode behaves like any other', async () => {
+    localStorage.setItem('mut-mode', 'local');
+    stubApi({ 'GET /v1/me': () => fail(401, 'UNAUTHENTICATED') });
+    const { router } = renderPortal('/');
+    await screen.findByLabelText('Email');
+    expect(locationOf(router)).toBe('/sign-in');
+    expect(screen.queryByText(/this device/i)).toBeNull();
+  });
+
+  it.each(['/welcome', '/carry-over', '/carry-over/receive'])('%s, an old link, opens the portal', async (old) => {
+    signedIn();
+    const { router } = renderPortal(old);
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}`));
+  });
+
+  it('an old link signed out ends on a plain sign-in', async () => {
+    stubApi({ 'GET /v1/me': () => fail(401, 'UNAUTHENTICATED') });
+    const { router } = renderPortal('/welcome');
     await screen.findByLabelText('Email');
     expect(locationOf(router)).toBe('/sign-in');
   });
@@ -338,13 +384,87 @@ describe('S13 / E2 sign out', () => {
     await user.click(screen.getByRole('button', { name: /^Sign out/ }));
     expect(await screen.findByText("You've signed out.")).toBeInTheDocument();
     expect(locationOf(router)).toBe('/sign-in?reason=signed_out');
-    expect(queryClient.getQueryCache().findAll({ queryKey: ['p'] })).toHaveLength(0);
+    expect(queryClient.getQueryCache().findAll({ queryKey: ['p'], predicate: (query) => query.state.data !== undefined })).toHaveLength(0);
     await waitFor(() => expect(received).toEqual(['signed_out']));
     // This tab hears its own announcement too; the sign-in form must survive it (not fall back to the session check).
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(await screen.findByLabelText('Email')).toBeInTheDocument();
     expect(screen.queryByRole('status')).toBeNull();
     listener.close();
+  });
+});
+
+// MUT-2548: a build that names the website (`__HOSTED_OFFER_URL__`) ends a sign-out there.
+describe('S13 / E2 sign out, to the website', () => {
+  let leave: MockInstance<(url: string) => void>;
+  beforeEach(() => {
+    vi.stubGlobal('__HOSTED_OFFER_URL__', 'https://landing.test/hosted');
+    leave = vi.spyOn(leaving, 'replace').mockImplementation(() => {});
+  });
+  afterEach(() => useLeaving.setState({ leaving: false }));
+
+  function signsOut() {
+    let gone = false;
+    return stubApi({
+      ...emptyProfileRoutes(),
+      'GET /v1/me': () => (gone ? fail(401, 'UNAUTHENTICATED') : ok(me())),
+      'DELETE /v1/sessions/current': () => {
+        gone = true;
+        return new Response(null, { status: 204 });
+      },
+    });
+  }
+
+  it.each([
+    ['ar', 'https://landing.test/'],
+    ['en', 'https://landing.test/en/'],
+    ['he', 'https://landing.test/he/'],
+  ])('in %s, leaves for %s with nothing of the account on screen or in memory', async (language, home) => {
+    vi.stubEnv('VITE_HEBREW_UI', 'true');
+    localStorage.setItem(PORTAL_LANGUAGE_KEY, language);
+    signsOut();
+    const { user, queryClient, container } = renderPortal(`/p/${ORG_A}/settings/end`);
+    await user.click(await screen.findByRole('button', { name: /^(Sign out|تسجيل الخروج|יציאה|התנתקות)/ }));
+    await waitFor(() => expect(leave).toHaveBeenCalledExactlyOnceWith(home));
+    expect(container.textContent).not.toContain('Nour Haddad');
+    expect(queryClient.getQueryCache().getAll().filter((query) => query.state.data !== undefined)).toEqual([]);
+    vi.unstubAllEnvs();
+  });
+
+  it('stays, signed in, when DELETE fails', async () => {
+    signedIn({ 'DELETE /v1/sessions/current': () => Promise.reject(new TypeError('offline')) });
+    const { user, router } = renderPortal(`/p/${ORG_A}/settings/end`);
+    await user.click(await screen.findByRole('button', { name: /^Sign out/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't sign out. Check your connection and try again.");
+    expect(leave).not.toHaveBeenCalled();
+    expect(router.state.location.pathname).toBe(`/p/${ORG_A}/settings/end`);
+  });
+
+  it('another tab ends the same way', async () => {
+    signedIn();
+    renderPortal(`/p/${ORG_A}`);
+    await screen.findByRole('navigation', { name: 'Sections' });
+    const other = new BroadcastChannel(SESSION_CHANNEL);
+    other.postMessage('signed_out');
+    await waitFor(() => expect(leave).toHaveBeenCalledExactlyOnceWith('https://landing.test/en/'));
+    expect(screen.queryByRole('navigation', { name: 'Sections' })).toBeNull();
+    other.close();
+  });
+
+  it('an expired session is not a sign-out: it asks to sign in again and return', async () => {
+    let expired = false;
+    stubApi({
+      ...emptyProfileRoutes(),
+      'GET /v1/me': () => (expired ? fail(401, 'SESSION_EXPIRED') : ok(me())),
+      'GET /v1/receivables': () => (expired ? fail(401, 'SESSION_EXPIRED') : ok({ items: [], nextCursor: null })),
+    });
+    const { router, queryClient } = renderPortal(`/p/${ORG_A}/owed`);
+    await screen.findByText('Nothing is owed on this profile right now');
+    expired = true;
+    await act(() => queryClient.invalidateQueries({ queryKey: ['p'] }));
+    expect(await screen.findByText("You've been signed out. Sign in again to continue.")).toBeInTheDocument();
+    expect(router.state.location.search).toEqual({ next: `/p/${ORG_A}/owed`, reason: 'expired' });
+    expect(leave).not.toHaveBeenCalled();
   });
 });
 

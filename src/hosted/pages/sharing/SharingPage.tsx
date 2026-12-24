@@ -13,7 +13,6 @@ import { useToast } from '../../components/Toast';
 import { omitShellOverlay } from '../../data/filters';
 import { accountantsKey, refetchAfterRefusal, useAccountants, useInviteAccountant, useInviteOfferStopped, useShareLinks } from '../../data/sharingQueries';
 import { useMe, useWritableFor } from '../../session/me';
-import { useIsLocalMode } from '../../session/mode';
 import { profileSheetPath } from '../../shell/youRoutes';
 import { AccountantsColumn } from './AccountantsColumn';
 import { DownloadPeriodRow } from './DownloadPeriodRow';
@@ -33,8 +32,7 @@ import { SHARING_DRAWER_KEYS, inviteErrorOf, isolate, sharingOpen, type SharingS
 /** MUT-1657: `embedded` is the Accountant section of the profile's settings page, which names the profile and leads back itself. */
 export function SharingPage({ profile, search, embedded = false }: { profile: HostedProfile; search: SharingSearch; embedded?: boolean }) {
   const me = useMe();
-  const local = useIsLocalMode();
-  if (!sharingOpen(me, profile, local)) return <Navigate to={`/p/${profile.id}`} replace />;
+  if (!sharingOpen(me, profile)) return <Navigate to={`/p/${profile.id}`} replace />;
   return <SharingBody profile={profile} search={search} embedded={embedded} />;
 }
 

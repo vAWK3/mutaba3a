@@ -4,8 +4,7 @@ import type { SupportContextPack } from './contextPack';
 
 /**
  * MUT-1384: the person's side of the support desk (MUT-1240, ADR-470). Every route answers 404 while the desk is off;
- * the portal shows no door then (`useSupportEnabled`). The signed-out ask goes over the network even in local mode
- * (`support/public` is in the client's always-remote list).
+ * the portal shows no door then (`useSupportEnabled`).
  */
 
 export type SupportThread = Schemas['PersonSupportThread'];

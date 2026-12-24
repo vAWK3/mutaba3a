@@ -32,19 +32,18 @@ const owner = { owned: true, type: 'BUSINESS' as const, isPersonalDefault: false
 
 describe('who gets Employees (MUT-995, ADR-395)', () => {
   it('the owner of a business profile, signed in, with PAYROLL on', () => {
-    expect(employeesOpen(ON, owner, false)).toBe(true);
-    expect(employeesOpen(ON, { ...owner, role: 'OWNER' }, false)).toBe(true);
+    expect(employeesOpen(ON, owner)).toBe(true);
+    expect(employeesOpen(ON, { ...owner, role: 'OWNER' })).toBe(true);
   });
   it.each([
-    ['PAYROLL off', { user: { features: [] } }, owner, false],
-    ['signed out', ON, owner, true],
-    ['a personal profile', ON, { ...owner, type: 'PERSONAL' as const }, false],
-    ['the personal default', ON, { ...owner, isPersonalDefault: true }, false],
-    ['not the owner (an accountant reading)', ON, { ...owner, owned: false }, false],
-    ['a firm bookkeeper', ON, { ...owner, role: 'BOOKKEEPER' as const }, false],
-    ['a firm submitter', ON, { ...owner, role: 'SUBMITTER' as const }, false],
-  ])('not for %s', (_name, me, profile, local) => {
-    expect(employeesOpen(me, profile, local)).toBe(false);
+    ['PAYROLL off', { user: { features: [] } }, owner],
+    ['a personal profile', ON, { ...owner, type: 'PERSONAL' as const }],
+    ['the personal default', ON, { ...owner, isPersonalDefault: true }],
+    ['not the owner (an accountant reading)', ON, { ...owner, owned: false }],
+    ['a firm bookkeeper', ON, { ...owner, role: 'BOOKKEEPER' as const }],
+    ['a firm submitter', ON, { ...owner, role: 'SUBMITTER' as const }],
+  ])('not for %s', (_name, me, profile) => {
+    expect(employeesOpen(me, profile)).toBe(false);
   });
 });
 

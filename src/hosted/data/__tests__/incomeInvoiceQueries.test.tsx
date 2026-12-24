@@ -35,22 +35,21 @@ describe('inboxMayShow (AC1, 1a)', () => {
   const business = profile({ type: 'BUSINESS', owned: true, writerOfRecord: null });
 
   it("asks only for an owner's Business profile, signed in, with the feature on", () => {
-    expect(inboxMayShow(withInbox, business, false)).toBe(true);
-    expect(inboxMayShow(withInbox, business, true)).toBe(false);
-    expect(inboxMayShow(me(), business, false)).toBe(false);
-    expect(inboxMayShow(null, business, false)).toBe(false);
-    expect(inboxMayShow(withInbox, { ...business, type: 'PERSONAL' }, false)).toBe(false);
-    expect(inboxMayShow(withInbox, { ...business, owned: false }, false)).toBe(false);
-    expect(inboxMayShow(withInbox, { ...business, writerOfRecord: 'MALAFAT' }, false)).toBe(false);
-    expect(inboxMayShow(withInbox, { ...business, managedInMalafat: true }, false)).toBe(false);
+    expect(inboxMayShow(withInbox, business)).toBe(true);
+    expect(inboxMayShow(me(), business)).toBe(false);
+    expect(inboxMayShow(null, business)).toBe(false);
+    expect(inboxMayShow(withInbox, { ...business, type: 'PERSONAL' })).toBe(false);
+    expect(inboxMayShow(withInbox, { ...business, owned: false })).toBe(false);
+    expect(inboxMayShow(withInbox, { ...business, writerOfRecord: 'MALAFAT' })).toBe(false);
+    expect(inboxMayShow(withInbox, { ...business, managedInMalafat: true })).toBe(false);
   });
 
   it('opens on a Malafat-synced profile whose money MTB3A owns (MUT-1899, ADR-662 d7), and only for its owner', () => {
     const switched = { ...business, managedInMalafat: true, moneyInMtb3a: true };
-    expect(inboxMayShow(withInbox, switched, false)).toBe(true);
-    expect(inboxMayShow(withInbox, { ...switched, owned: false }, false)).toBe(false);
-    expect(inboxMayShow(withInbox, { ...switched, writerOfRecord: 'MALAFAT' }, false)).toBe(false);
-    expect(inboxMayShow(withInbox, { ...business, managedInMalafat: true, moneyInMtb3a: false }, false)).toBe(false);
+    expect(inboxMayShow(withInbox, switched)).toBe(true);
+    expect(inboxMayShow(withInbox, { ...switched, owned: false })).toBe(false);
+    expect(inboxMayShow(withInbox, { ...switched, writerOfRecord: 'MALAFAT' })).toBe(false);
+    expect(inboxMayShow(withInbox, { ...business, managedInMalafat: true, moneyInMtb3a: false })).toBe(false);
   });
 
   it('reads 403, 404 and 503 as off; anything else keeps the tab', () => {

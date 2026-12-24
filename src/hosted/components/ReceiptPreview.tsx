@@ -46,7 +46,7 @@ export function ReceiptPreview({ profileId, receipt, source = 'receipt' }: Recei
     setPreparing(true);
     try {
       const file = isInvoice ? await api.incomeInvoiceFile(profileId, receipt.id) : await api.libraryReceiptDownload(profileId, receipt.id);
-      await downloadNavigator.open(file.url, file.filename);
+      downloadNavigator.open(file.url);
     } catch {
       showToast(t('hosted.receipts.preview.downloadFailed'));
     } finally {

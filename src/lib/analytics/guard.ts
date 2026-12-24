@@ -29,7 +29,7 @@ export interface GuardContext {
   /** The page's own origin, to recognize a referrer from the local app (`/app`) on the landing. */
   origin?: string;
   /**
-   * MUT-513 (ADR-230): the portal welcome's own instance, counting its doors before anyone signs in, the landing's
+   * MUT-562 (ADR-250): the portal's public pages' own instance, counting before anyone signs in, the landing's
    * cookieless way. It may send only `COOKIELESS_PORTAL_EVENTS`, with the fields PostHog's daily hash reads.
    */
   cookieless?: boolean;
@@ -38,13 +38,12 @@ export interface GuardContext {
 }
 
 /**
- * The events the cookieless portal instance may send: the welcome's door, and (MUT-562, ADR-250) the public pages'
+ * The events the cookieless portal instance may send (MUT-562, ADR-250), the public pages'
  * counts: a share link opened, an accountant invite accepted, a link page's download, and (MUT-565) the invite page's
  * Accountant plan card shown and its Checkout started. Each carries enums, a currency code and a month count only;
  * never a token, PIN, email, name, amount or id.
  */
 export const COOKIELESS_PORTAL_EVENTS: ReadonlySet<string> = new Set([
-  'portal_welcome_choice',
   'share_link_opened',
   'accountant_accepted',
   'period_downloaded',

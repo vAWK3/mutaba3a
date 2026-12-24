@@ -633,7 +633,7 @@ export interface ProfileDrawerSearch {
    * shell's one shared overlay-key set — every page's `useReplaceSearch` (via `pickShellOverlay`) must carry it
    * forward across a filter change the same way it already does for the profile drawers. */
   changePassword?: true;
-  /** MUT-286: the account menu's Your data drawer (signed out only), carried the same way as Change password. */
+  /** MUT-286: the account menu's Your data drawer, carried the same way as Change password. */
   yourData?: true;
   /** MUT-362: the account menu's Billing drawer (signed in only); Stripe's return URLs open it too. */
   billing?: true;

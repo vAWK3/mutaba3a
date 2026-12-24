@@ -57,7 +57,7 @@ export function fxRateRoutes(rates: CachedFxRates | null): OpenAPIHono<AppEnv> {
   return app;
 }
 
-/** The anonymous snapshot route; the portal's signed-out FX source (`src/hosted/local/fxSource.ts`) fetches exactly this path. */
+/** The anonymous snapshot route; the signed-out portal's FX source until MUT-2548. */
 export const PUBLIC_FX_RATES_PATH = '/v1/public/fx-rates';
 
 /**

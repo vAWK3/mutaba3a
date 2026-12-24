@@ -1,9 +1,8 @@
 import type { LocalSnapshotMaps } from '../repositories/memory.js';
 
 /**
- * The records file's text (MUT-286 D2, brief §2.5), shared by the portal's
- * local mode (`src/hosted/local/recordsFile.ts`) and the hosted export
- * (MUT-325): a `MemoryLedgerStore` snapshot as JSON, with the three things
+ * The records file's text (MUT-286 D2, brief §2.5), shared by the hosted export's
+ * route (MUT-325) and the portal's Download (`src/hosted/recordsExport/recordsFile.ts`): a `MemoryLedgerStore` snapshot as JSON, with the three things
  * JSON can't hold tagged so they come back as themselves — `Map` (every
  * snapshot field), `Date` (timestamps) and `bigint` (minor-unit amounts,
  * which must never pass through a float). Pure: the portal bundles it.

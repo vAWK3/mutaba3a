@@ -9,7 +9,6 @@ import { omitShellOverlay } from '../../data/filters';
 import { useEmployees } from '../../data/payrollQueries';
 import { useAccountants } from '../../data/sharingQueries';
 import { useMe, useWritableFor } from '../../session/me';
-import { useIsLocalMode } from '../../session/mode';
 import { profileSheetPath } from '../../shell/youRoutes';
 import { PageHeader } from '../views/shared';
 import { EmployeeDrawer } from './EmployeeDrawer';
@@ -28,8 +27,7 @@ import { EMPLOYEE_DRAWER_KEYS, employeesOpen, fullName, progressOf, sortEmployee
 /** MUT-1657: `embedded` is the Employees section of the profile's settings page (it names the profile and leads back itself). */
 export function EmployeesPage({ profile, search, embedded = false }: { profile: HostedProfile; search: EmployeesSearch; embedded?: boolean }) {
   const me = useMe();
-  const local = useIsLocalMode();
-  if (!employeesOpen(me, profile, local)) return <Navigate to={`/p/${profile.id}`} replace />;
+  if (!employeesOpen(me, profile)) return <Navigate to={`/p/${profile.id}`} replace />;
   return <EmployeesBody profile={profile} search={search} embedded={embedded} />;
 }
 

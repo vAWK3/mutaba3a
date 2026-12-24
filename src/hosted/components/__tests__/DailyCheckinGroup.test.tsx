@@ -6,12 +6,10 @@ import { HostedLanguageProvider, PORTAL_LANGUAGE_KEY } from '../../i18n/HostedLa
 import { DailyCheckinGroup } from '../DailyCheckinGroup';
 
 const api = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), prefs: vi.fn(), setPref: vi.fn() }));
-const mode = vi.hoisted(() => ({ local: false }));
 vi.mock('../../api/client', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../api/client')>();
   return { ...real, api: { ...real.api, dailyCheckin: api.get, updateDailyCheckin: api.put, mailPrefs: api.prefs, setMailPref: api.setPref } };
 });
-vi.mock('../../session/mode', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../session/mode')>()), useIsLocalMode: () => mode.local }));
 vi.mock('../../analytics/portalAnalytics', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../analytics/portalAnalytics')>()), trackPortal: vi.fn() }));
 
 const BASE = { push: false, email: false, time: '19:30', days: ['sun', 'mon', 'tue', 'wed', 'thu'], timezone: 'Asia/Jerusalem', enabled: true, phones: 0, offerDue: false };
@@ -31,7 +29,6 @@ function wrap(language: 'en' | 'ar' = 'en') {
 
 beforeEach(() => {
   localStorage.clear();
-  mode.local = false;
   for (const fn of Object.values(api)) fn.mockReset();
   api.prefs.mockResolvedValue(ALL_ON);
 });
@@ -100,14 +97,6 @@ describe('DailyCheckinGroup', () => {
     wrap();
     await waitFor(() => expect(api.get).toHaveBeenCalled());
     expect(screen.queryByRole('heading', { name: 'Daily check-in' })).not.toBeInTheDocument();
-  });
-
-  it('is not even asked for on this device’s local portal', async () => {
-    mode.local = true;
-    api.get.mockResolvedValue(BASE);
-    wrap();
-    expect(screen.queryByRole('heading', { name: 'Daily check-in' })).not.toBeInTheDocument();
-    expect(api.get).not.toHaveBeenCalled();
   });
 
   it('reads in Arabic', async () => {

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import { ORG_A, ORG_B, emptyProfileRoutes, locationOf, me, ok, profile, renderPortal, stubApi, openYou } from '../../__tests__/harness';
-import { LocalRecordsFileRefused } from '../../session/localBackendContract';
+import { RecordsFileRefused } from '../../session/recordsExportContract';
 import type { ExportHostedRecordsOptions } from '../../session/recordsExportContract';
 
 /** MUT-325: Your data, signed in — the account menu's drawer, Download my records with progress and Cancel. */
@@ -102,7 +102,7 @@ describe('Your data, signed in (MUT-325)', () => {
   });
 
   it('asks for a reload when the server writes a newer format, and says nothing was saved on any other failure', async () => {
-    exportHostedRecords.mockRejectedValueOnce(new LocalRecordsFileRefused('too-new')).mockRejectedValueOnce(new Error('boom'));
+    exportHostedRecords.mockRejectedValueOnce(new RecordsFileRefused('too-new')).mockRejectedValueOnce(new Error('boom'));
     const { user } = portal(`/p/${ORG_A}?yourData=true`);
     const dialog = await screen.findByRole('dialog', { name: 'Your data' });
 

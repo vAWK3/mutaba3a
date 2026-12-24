@@ -21,7 +21,6 @@ import { isolate } from '../../../lib/utils';
 import { moneyDateFloor, todayInZone } from '../../format/dates';
 import { formatPeriod, formatReportDay, formatSigned, formatWhole } from '../../format/reportFormat';
 import { useMe, useWritableFor } from '../../session/me';
-import { useIsLocalMode } from '../../session/mode';
 import { FirstRun } from './ReportsPage';
 import { PageHeader } from './shared';
 
@@ -52,7 +51,6 @@ export interface GlancePageProps {
 export function GlancePage({ search, setSearch, shell }: GlancePageProps) {
   const me = useMe();
   const { t, language } = useLanguage();
-  const local = useIsLocalMode();
   const queryClient = useQueryClient();
   const writable = useWritableFor(shell ?? { billing: undefined });
   const locked = allLocked(me.profiles, me);
@@ -68,7 +66,7 @@ export function GlancePage({ search, setSearch, shell }: GlancePageProps) {
   const verdict = query.data;
   const readable = useMemo(() => new Set(me.profiles.filter(canReadReports).map((p) => p.id)), [me.profiles]);
   const glance = useMemo(() => (verdict ? glanceOf(verdict, { period, readable }) : null), [verdict, period, readable]);
-  useGlanceViewed(period, Boolean(verdict), local);
+  useGlanceViewed(period, Boolean(verdict));
 
   const outside = useMemo(() => outsideProfiles(me.profiles, verdict ?? null, me), [me, verdict]);
 

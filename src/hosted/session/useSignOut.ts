@@ -3,15 +3,16 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { api } from '../api/client';
 import { useToast } from '../components/Toast';
-import { useT } from '../../lib/i18n/core';
+import { useLanguage, useT } from '../../lib/i18n/core';
 import { announceSignedOut } from './channel';
 import { endSession } from './endSession';
-import { setMode } from './mode';
+import { landingUrl } from './landingUrl';
 
 /**
  * Sign out (mut-43-auth-states.md E2, S13). The cookie is httpOnly, so only the
  * server can end the session: if `DELETE` fails, the person is told and stays
- * signed in rather than being shown a sign-out that didn't happen.
+ * signed in rather than being shown a sign-out that didn't happen. Once it did,
+ * the tab leaves for the website in the person's language (MUT-2548).
  */
 export function useSignOut(options: { onFailed?: () => void; next?: string } = {}): { signOut: () => Promise<void>; signingOut: boolean } {
   // MUT-562: `next` signs the next person in back to a page (the accountant invite's "use another account")
@@ -20,6 +21,7 @@ export function useSignOut(options: { onFailed?: () => void; next?: string } = {
   const router = useRouter();
   const toast = useToast();
   const t = useT();
+  const { language } = useLanguage();
   const [signingOut, setSigningOut] = useState(false);
 
   const signOut = useCallback(async () => {
@@ -33,12 +35,10 @@ export function useSignOut(options: { onFailed?: () => void; next?: string } = {
       else toast(t('hosted.auth.signOutFailed'));
       return;
     }
-    // Signed out, this device is the local app again (MUT-286); another tab reads the same hint.
-    setMode('local');
     announceSignedOut();
-    endSession(queryClient, router, { reason: 'signed_out' });
+    endSession(queryClient, router, { reason: 'signed_out' }, next ? null : landingUrl(language));
     if (next) void router.navigate({ to: '/sign-in', search: { next }, replace: true });
-  }, [queryClient, router, toast, t, onFailed, next]);
+  }, [queryClient, router, toast, t, language, onFailed, next]);
 
   return { signOut, signingOut };
 }

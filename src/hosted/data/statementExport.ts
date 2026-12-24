@@ -4,7 +4,7 @@ import type { FullStatement } from '../format/statementCsv';
 /**
  * MUT-9: every line of one client's statement in one currency, for the CSV. Not `useCustomerStatement` (a paged,
  * cached, newest-first read for the screen): an export needs all pages, oldest first, once, and abortable. It calls the
- * same `api.customerStatement`, so signed out the local backend answers it the same way (ADR-217 D9).
+ * same `api.customerStatement`.
  */
 
 /** The endpoint's own maximum page. */

@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type HostedProfile, type InvoiceCopies, type InvoiceCopyEmail, type Me } from '../api/client';
 import { useMeOrNull } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 import { inboxMayShow, incomeInvoicesKey, isInboxOff } from './incomeInvoiceQueries';
 
 /**
@@ -16,12 +15,12 @@ const STALE_MS = 30_000;
 
 const retryUnlessOff = (failures: number, error: unknown) => !isInboxOff(error) && failures < 1;
 
-export function copiesMayShow(me: Pick<Me, 'user'> | null, profile: Pick<HostedProfile, 'type' | 'owned' | 'writerOfRecord' | 'managedInMalafat'> & Partial<Pick<HostedProfile, 'moneyInMtb3a'>>, local: boolean): boolean {
-  return inboxMayShow(me, profile, local) && me !== null && me.user.features.includes(INVOICE_COPIES_FEATURE);
+export function copiesMayShow(me: Pick<Me, 'user'> | null, profile: Pick<HostedProfile, 'type' | 'owned' | 'writerOfRecord' | 'managedInMalafat'> & Partial<Pick<HostedProfile, 'moneyInMtb3a'>>): boolean {
+  return inboxMayShow(me, profile) && me !== null && me.user.features.includes(INVOICE_COPIES_FEATURE);
 }
 
 export function useCopiesMayShow(profile: HostedProfile): boolean {
-  return copiesMayShow(useMeOrNull(), profile, useIsLocalMode());
+  return copiesMayShow(useMeOrNull(), profile);
 }
 
 export function useInvoiceCopies(profileId: string, enabled: boolean) {

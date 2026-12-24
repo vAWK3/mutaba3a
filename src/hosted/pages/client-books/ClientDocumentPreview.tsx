@@ -119,7 +119,7 @@ function DownloadOnly({ name, fetchFile }: { name: string; fetchFile: () => Prom
     setFailed(false);
     try {
       const file = await fetchFile();
-      await downloadNavigator.open(file.url, file.filename ?? name);
+      downloadNavigator.open(file.url);
     } catch {
       setFailed(true);
     } finally {
@@ -192,7 +192,7 @@ function ExternalBody({ profileId, id, name, mimeType }: { profileId: string; id
     <figure className="hp-receipt-preview">
       <div className="hp-receipt-preview-toolbar">
         <bdi className="hp-receipt-preview-name">{name}</bdi>
-        <button type="button" className="hp-link-button" onClick={() => void downloadNavigator.open(url, name)}>
+        <button type="button" className="hp-link-button" onClick={() => downloadNavigator.open(url)}>
           {t('hosted.clientBooks.gallery.download')}
         </button>
       </div>

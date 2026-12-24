@@ -3,7 +3,6 @@ import { screen } from '@testing-library/react';
 import { fail, ok, renderPortal, stubApi } from '../../../__tests__/harness';
 import { fakeTurnstile } from '../../../__tests__/turnstile';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
-import { setMode } from '../../../session/mode';
 import { takeSiteAcquisition } from '../../../../lib/analytics/siteAcquisition';
 
 /**
@@ -22,7 +21,6 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
-  setMode('local');
 });
 afterEach(() => {
   vi.restoreAllMocks();

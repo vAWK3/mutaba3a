@@ -54,15 +54,14 @@ describe('billsVisible / billsWritable (ADR-360 d1, d8; MUT-1423: every business
   const business = { access: { bills: 'read-write' as const } };
 
   it('shows bills on any profile whose role may read them, firm or not, signed in', () => {
-    expect(billsVisible(business, false)).toBe(true);
-    expect(billsVisible({ access: { bills: 'read' } }, false)).toBe(true);
+    expect(billsVisible(business)).toBe(true);
+    expect(billsVisible({ access: { bills: 'read' } })).toBe(true);
   });
 
-  it('hides them where the server says none (a personal profile, a role without bills), where the row is missing, or on this device', () => {
-    expect(billsVisible({ access: { bills: 'none' } }, false)).toBe(false);
+  it('hides them where the server says none (a personal profile, a role without bills), or where the row is missing', () => {
+    expect(billsVisible({ access: { bills: 'none' } })).toBe(false);
     // An older server without the row: no bills.
-    expect(billsVisible({ access: {} }, false)).toBe(false);
-    expect(billsVisible(business, true)).toBe(false);
+    expect(billsVisible({ access: {} })).toBe(false);
   });
 
   it('writes only with read-write access on a writable profile', () => {

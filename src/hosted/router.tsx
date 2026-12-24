@@ -12,14 +12,10 @@ import { ChoosePlanPage } from './pages/auth/ChoosePlanPage';
 import { parseChoosePlan } from './pages/auth/choosePlan';
 import { JoinPage } from './pages/join/JoinPage';
 import { RecoverPage } from './pages/auth/RecoverPage';
-import { CarryOverPage } from './pages/carry-over/CarryOverPage';
-import { ReceivePage } from './pages/carry-over/ReceivePage';
-import { AuthGate, CaptureRedirect, HomeRedirect, ProfileLayout, RedirectToSignIn, StartRedirect } from './session/AuthGate';
+import { AuthGate, CaptureRedirect, HomeRedirect, ProfileLayout, StartRedirect } from './session/AuthGate';
 import { SupportLinkRedirect } from './support/SupportLinkRedirect';
-import { useIsLocalMode, useMode } from './session/mode';
-import { WelcomePage } from './pages/auth/WelcomePage';
 import { SessionBridge } from './session/SessionBridge';
-import { useLocalStop } from './session/localStop';
+import { useLeaving } from './session/landingUrl';
 import { ReloadToContinue } from './pages/auth/BootScreens';
 import { CrashCard, Skeleton } from './components/QueryView';
 import { useIncomeViewFacts } from './pages/views/incomeViews';
@@ -148,31 +144,23 @@ function useReplaceSearch<T extends object>() {
 }
 
 function RootLayout() {
-  // MUT-286 review: a stopped local backend replaces every route until a reload, so no stale record stays usable
-  const stopped = useLocalStop();
+  // MUT-2548: signed out and on the way to the website, no page of the account stays on screen
+  const leaving = useLeaving((s) => s.leaving);
   return (
     <>
       <SessionBridge />
-      {stopped ? <ReloadToContinue stop={stopped} /> : <Outlet />}
+      {leaving ? null : <Outlet />}
     </>
   );
 }
 
 /** MUT-149 design D3: the frame itself crashed (no shell to keep), so the whole page asks for a reload. */
 function FrameCrash() {
-  return <ReloadToContinue stop="CRASH" />;
+  return <ReloadToContinue />;
 }
 
 /** A page inside a profile crashed: the card takes the page's place; the shell and its navigation stay. */
 const PAGE_CRASH = { errorComponent: CrashCard } as const;
-
-/** `/welcome` (MUT-513): "Continue on this device" when this device is already chosen; otherwise `/` decides. */
-function WelcomeRoute() {
-  const mode = useMode();
-  // Signed in, or not asked yet: `/` asks the server, and shows the welcome there only if nobody is signed in (review)
-  if (mode === 'remote' || mode === 'probe') return <Navigate to="/" replace />;
-  return <WelcomePage variant={mode === 'local' ? 'reopened' : 'first'} />;
-}
 
 export function createPortalRouter(queryClient: QueryClient, history?: RouterHistory) {
   const rootRoute = createRootRoute({ component: RootLayout, notFoundComponent: () => <Navigate to="/" replace /> });
@@ -222,12 +210,18 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
   const joinRoute = createRoute({ getParentRoute: () => rootRoute, path: '/join/$code', component: JoinPage });
   const recoverRoute = createRoute({ getParentRoute: () => rootRoute, path: '/recover', component: RecoverPage });
 
-  /** MUT-291: public like sign-in. The old address's carry-over page, and the new address's receiver. */
-  const carryOverRoute = createRoute({ getParentRoute: () => rootRoute, path: '/carry-over', component: CarryOverPage });
-  const carryOverReceiveRoute = createRoute({ getParentRoute: () => rootRoute, path: '/carry-over/receive', component: ReceivePage });
-
-  /** MUT-513: the welcome, reopened from You › Account on this device. Signed in, there's nothing to choose. */
-  const welcomeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/welcome', component: WelcomeRoute });
+  /** MUT-2548: the welcome and the carry-over went with the records kept in a browser; their old links open the portal. */
+  const retired = (path: string) =>
+    createRoute({
+      getParentRoute: () => rootRoute,
+      path,
+      beforeLoad: () => {
+        throw redirect({ to: '/', replace: true });
+      },
+    });
+  const welcomeRoute = retired('/welcome');
+  const carryOverRoute = retired('/carry-over');
+  const carryOverReceiveRoute = retired('/carry-over/receive');
 
   /**
    * MUT-562: the pages a stranger opens from a mail or a message, public like sign-in and working signed in too. Each
@@ -265,7 +259,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
 
   const authedRoute = createRoute({ getParentRoute: () => rootRoute, id: 'authed', component: AuthGate });
 
-  /** `/`: on to the person's profile (its home) or the welcome. Not the profile's home page, which is `homeRoute`. */
+  /** `/`: on to the person's profile (its home). Not the profile's home page, which is `homeRoute`. */
   const rootRedirectRoute = createRoute({ getParentRoute: () => authedRoute, path: '/', component: HomeRedirect });
 
   /** Web fallback for the iOS/Android universal link when the app isn't installed (MUT-111). */
@@ -709,7 +703,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
 
   /**
    * MUT-1577 (ADR-49x): Settings, `/p/:id/settings[/<group>]` inside the open profile and `/settings[/<group>]` without one
-   * (a person with no profile, one they lost, or this device signed out). An unknown group is the list. `from` and `back`
+   * (a person with no profile, or one they lost). An unknown group is the list. `from` and `back`
    * are the only searches the page reads, parsed again at the page (TanStack carries every raw key into a route's search).
    */
   const settingsRoutes = [undefined, '$group'].map((segment) => {
@@ -762,12 +756,9 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
   });
 
   /**
-   * MUT-562 (layout C): the accountant's Client books desk, outside any profile, with its own pill. Signed out (local
-   * mode) there are no client books: sign in first. Only the desk's own search keys reach the page (AC3: no drawer).
+   * MUT-562 (layout C): the accountant's Client books desk, outside any profile, with its own pill. Only the desk's own search keys reach the page (AC3: no drawer).
    */
   function Desk({ children }: { children: ReactNode }) {
-    const local = useIsLocalMode();
-    if (local) return <RedirectToSignIn />;
     return (
       <HostedShell profile={null} pill={<DeskPill />}>
         {children}
@@ -983,12 +974,10 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       return <Navigate to={doors.data?.openSignup ? '/operator/accounts' : '/operator/signups'} replace />;
     },
   });
-  /** Every operator page: signed out it asks for a sign-in (local mode never does, 2A); a non-operator goes Home. */
+  /** Every operator page: a non-operator goes Home. */
   function OperatorPage({ children }: { children: (heading: RefObject<HTMLHeadingElement | null>) => ReactNode }) {
     const operator = useIsOperator();
-    const local = useIsLocalMode();
     const heading = useRef<HTMLHeadingElement>(null);
-    if (local) return <RedirectToSignIn />;
     if (!operator) return <Navigate to="/" replace />;
     return (
       <HostedShell profile={null}>

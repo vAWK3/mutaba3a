@@ -6,7 +6,6 @@ import { addPasskeyFlow, passkeysChanged } from '../passkeys/addPasskey';
 import { passkeySupport } from '../passkeys/webauthn';
 import { trialWelcomeDue } from '../data/trialPrompt';
 import { useMe } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 import { useAccountDrawers } from '../shell/AccountDrawers';
 import { PasskeyIcon } from './Icons';
 import { useToast } from './Toast';
@@ -31,11 +30,10 @@ function dismissedHere(userId: string): boolean {
  */
 export function SecondWayIn() {
   const me = useMe();
-  const local = useIsLocalMode();
   const [dismissed, setDismissed] = useState(() => dismissedHere(me.user.id));
   // After the trial's first-run step, like the passkey card (MUT-370 D4).
   // `=== false`: an API older than 1.113.0 sends no ownSignIn, which must never read as "none of their own".
-  if (local || me.user.ownSignIn !== false || me.user.closure || dismissed || trialWelcomeDue(me, new Date())) return null;
+  if (me.user.ownSignIn !== false || me.user.closure || dismissed || trialWelcomeDue(me, new Date())) return null;
   return (
     <SecondWayInCard
       onNotNow={() => {

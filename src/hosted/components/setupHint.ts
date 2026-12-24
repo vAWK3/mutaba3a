@@ -2,7 +2,6 @@ import type { HostedProfile, IssuingSetup, Me } from '../api/client';
 import { useIssuingSetup } from '../data/issuingQueries';
 import { todayLocalISO } from '../format/dates';
 import { useMeOrNull } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 import { SETUP_STEPS, type SetupStep } from '../pages/invoicing/setupSteps';
 import { fixable, isManagedInMalafat, mayAskOnMalafatFirm, onMalafatFirm, requiredMissing, type MissingItem } from '../data/malafatFirm';
 
@@ -20,8 +19,8 @@ type HintProfile = Pick<HostedProfile, 'id' | 'type' | 'owned' | 'writerOfRecord
  * MUT-1296: not while the profile issues its invoices in another system (no setup hint then).
  * MUT-727: a Malafat firm is available to its Partners and Bookkeepers (the server's 404 says when the switch is off).
  */
-export function invoicingAvailable(profile: HintProfile, me: Pick<Me, 'user'> | null, local: boolean): boolean {
-  if (local || !me || profile.issuesInvoicesElsewhere === true) return false;
+export function invoicingAvailable(profile: HintProfile, me: Pick<Me, 'user'> | null): boolean {
+  if (!me || profile.issuesInvoicesElsewhere === true) return false;
   if (onMalafatFirm(profile)) return mayAskOnMalafatFirm({ ...profile, role: profile.role ?? null });
   return me.user.features.includes('invoicing') && profile.owned === true && profile.type === 'BUSINESS';
 }
@@ -65,7 +64,7 @@ export interface SetupHint {
 
 export function useSetupHint(profile: HintProfile): SetupHint {
   const me = useMeOrNull();
-  const available = invoicingAvailable(profile, me, useIsLocalMode());
+  const available = invoicingAvailable(profile, me);
   const setup = useIssuingSetup(profile.id, available);
   const due = available && setup.data !== undefined && !setup.data.canIssue;
   const step = setup.data ? firstMissingStep(setup.data) : 'details';

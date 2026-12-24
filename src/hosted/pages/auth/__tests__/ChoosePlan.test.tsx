@@ -3,7 +3,6 @@ import { screen, waitFor } from '@testing-library/react';
 import { emptyProfileRoutes, fail, locationOf, me, ok, ORG_B, profile, renderPortal, stubApi } from '../../../__tests__/harness';
 import { fakeTurnstile } from '../../../__tests__/turnstile';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
-import { setMode } from '../../../session/mode';
 import { parseChoosePlan } from '../choosePlan';
 
 /**
@@ -33,7 +32,6 @@ describe('parseChoosePlan', () => {
 
 describe('/choose-plan', () => {
   it('signed out: opens /signup with the plan and period picked', async () => {
-    setMode('local');
     fakeTurnstile();
     stubApi({ 'GET /v1/me': () => fail(401, 'UNAUTHENTICATED'), 'GET /v1/self-service': () => ok({ signup: true, recovery: true }) });
     const view = renderPortal('/choose-plan?plan=business&period=year');
@@ -41,7 +39,6 @@ describe('/choose-plan', () => {
   });
 
   it('signed out with no or a bad plan: a plain /signup', async () => {
-    setMode('local');
     fakeTurnstile();
     stubApi({ 'GET /v1/me': () => fail(401, 'UNAUTHENTICATED'), 'GET /v1/self-service': () => ok({ signup: true, recovery: true }) });
     const view = renderPortal('/choose-plan?plan=gold');
@@ -51,7 +48,6 @@ describe('/choose-plan', () => {
   });
 
   it('signed in: Billing › Subscribe opens on the plan and period, on the first profile', async () => {
-    setMode('remote');
     stubApi({ 'GET /v1/me': () => ok(me([profile({ id: ORG_B, name: 'Personal', isPersonalDefault: true, owned: true, type: 'PERSONAL', writerOfRecord: null })])), ...emptyProfileRoutes() });
     const view = renderPortal('/choose-plan?plan=solo&period=month');
     await waitFor(() => {

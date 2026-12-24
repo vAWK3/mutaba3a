@@ -28,8 +28,8 @@ import './support.css';
 /**
  * MUT-1384 (AC3–AC9, AC16): Ask for help in a drawer over the page the person is on. Step 1 picks a topic; step 2 is the
  * message, the context line and Send; on 201 the drawer shows Received with the reply-by time. Signed out (the sign-in
- * page, this device's You › Help) it also asks for an email and the Turnstile check, and posts to the public endpoint
- * over the network. Nothing in it explains how support works: the time is the promise.
+ * page) it also asks for an email and the Turnstile check, and posts to the public endpoint.
+ * Nothing in it explains how support works: the time is the promise.
  */
 
 export interface AskDrawerProps {

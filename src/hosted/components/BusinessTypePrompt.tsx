@@ -9,7 +9,6 @@ import { useOnline } from '../data/useOnline';
 import { useMomentGate, useMomentRendered } from '../moments/momentGate';
 import { answerMoment } from '../moments/momentLedger';
 import { useMe, useOptionalProfile } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 import { BusinessTypeChoice, IncomeTaxTrackChoice } from './BusinessTypeChoice';
 
 /**
@@ -20,10 +19,9 @@ import { BusinessTypeChoice, IncomeTaxTrackChoice } from './BusinessTypeChoice';
  */
 export function BusinessTypePrompt() {
   const me = useMe();
-  const local = useIsLocalMode();
   const profile = useOptionalProfile();
   const chosen = useMomentGate('ask.business_type');
-  return chosen && !local && profile && typePromptDue(me, profile) ? <Card profileId={profile.id} name={profile.name} /> : null;
+  return chosen && profile && typePromptDue(me, profile) ? <Card profileId={profile.id} name={profile.name} /> : null;
 }
 
 const NAME = 'hosted-business-type-prompt';

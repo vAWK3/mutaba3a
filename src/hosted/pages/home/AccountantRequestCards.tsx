@@ -3,21 +3,19 @@ import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
 import type { ReceivedAccountantRequest } from '../../api/client';
 import { useAccountantRequestsOn, useReceivedRequests } from '../../data/accountantRequestQueries';
-import { useIsLocalMode } from '../../session/mode';
 import { useAccountDrawers } from '../../shell/AccountDrawers';
 import { isolate, shortDay } from '../sharing/sharingRules';
 
 /**
  * MUT-2002 (MUT-1425 R2, wireframe B): one card at the top of Home for each accountant's connection request waiting for
  * the person (the request belongs to the person, whatever profile is open) until it is answered or ends. View opens the
- * accept drawer. Nothing while the server's switch is off, and never on this device's local portal.
+ * accept drawer. Nothing while the server's switch is off.
  */
 export function AccountantRequestCards() {
-  const local = useIsLocalMode();
   const on = useAccountantRequestsOn();
-  const received = useReceivedRequests(on && !local);
+  const received = useReceivedRequests(on);
   const { openRequest } = useAccountDrawers();
-  const items = on && !local ? (received.data?.items ?? []) : [];
+  const items = on ? (received.data?.items ?? []) : [];
   if (items.length === 0) return null;
   return (
     <>

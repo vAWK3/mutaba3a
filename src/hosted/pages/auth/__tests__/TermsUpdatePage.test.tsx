@@ -160,7 +160,17 @@ describe('the Updated terms step (MUT-324)', () => {
   });
 
   it('Sign out on the step signs out and opens sign-in', async () => {
-    const api = stubApi(routes());
+    let gone = false;
+    const signedInAs = routes()['GET /v1/me'];
+    const api = stubApi(
+      routes({
+        'GET /v1/me': (request) => (gone ? fail(401, 'UNAUTHENTICATED') : signedInAs(request)),
+        'DELETE /v1/sessions/current': () => {
+          gone = true;
+          return new Response(null, { status: 204 });
+        },
+      }),
+    );
     const { user, router } = renderPortal('/');
     await user.click(await screen.findByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(locationOf(router)).toBe('/sign-in?reason=signed_out'));

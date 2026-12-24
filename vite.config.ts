@@ -37,7 +37,7 @@ const HOSTED_DEV_PORT = 5175;
  * The server's SPA fallback serves `index.html` (hosted-portal.md §9), while the
  * source entry is `hosted.html` so it can sit beside the app's `index.html`. In
  * dev, every page request gets `hosted.html` too, so `vite --mode hosted` never
- * serves the local app (and its IndexedDB) from the portal's origin.
+ * serves the website from the portal's origin.
  */
 function emitHostedEntryAsIndex(): Plugin {
   return {
@@ -286,55 +286,6 @@ function landingSentry(env: NodeJS.ProcessEnv, dsn: string): { define: Record<st
 /** The portal origin the web build links to; a bad MUTABA3A_PORTAL_URL fails the build (MUT-187). */
 export function portalUrl(override: string | undefined): string {
   return assertHttpsOrigin("MUTABA3A_PORTAL_URL", override ?? DEFAULT_PORTAL_URL);
-}
-
-/** What a build knows about the carry-over (MUT-291 §3.2): the old origins a receiver accepts, and where a sender sends. */
-export interface CarryOverBuild {
-  sources: { portal?: string };
-  portalOrigin: string | null;
-}
-
-const LOOPBACK_ORIGIN = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
-
-/**
- * An origin exactly as a browser reports `event.origin` (anything else would never match it, or would post to another
- * host: `https://x@host`). http on the loopback only for the QA dev servers: a release build refuses it.
- */
-function carryOverOrigin(value: unknown, release: boolean): string {
-  const canonical = typeof value === "string" && URL.canParse(value) && new URL(value).origin === value;
-  const allowed = canonical && (value.startsWith("https://") || (!release && LOOPBACK_ORIGIN.test(value)));
-  if (!allowed) {
-    throw new Error(`MUTABA3A_CARRY_OVER origins must be https origins${release ? "" : ", or http on the loopback for QA"}; got ${JSON.stringify(value)}`);
-  }
-  return value;
-}
-
-/**
- * The carry-over's origins, baked into both the web and the portal build (MUT-291). From config/hosts.json:
- * off (no sources, no portal) until stage live, then the old run.app portal and the new one. The old landing host is
- * no source: the free web app it served is retired (MUT-445, TD-262). Origins are never read from a URL at run
- * time. MUTABA3A_CARRY_OVER (JSON `{ portal?, portalOrigin }`) replaces them for QA,
- * whose origins are loopback ports; `off` turns it off (a QA run of the app's own features on a built preview).
- */
-export const CARRY_OVER_OFF: CarryOverBuild = { sources: {}, portalOrigin: null };
-
-export function carryOverBuild(hosts: Pick<ResolvedHosts, "stage" | "legacy" | "portalOrigin">, override: string | undefined, options: { offByDefault?: boolean; release?: boolean } = {}): CarryOverBuild {
-  const release = options.release ?? false;
-  if (override === "off") return CARRY_OVER_OFF;
-  if (override !== undefined && override !== "") {
-    let parsed: Record<string, unknown>;
-    try {
-      parsed = JSON.parse(override) as Record<string, unknown>;
-    } catch {
-      throw new Error("MUTABA3A_CARRY_OVER must be JSON: { portal?, portalOrigin }");
-    }
-    return {
-      sources: parsed.portal !== undefined ? { portal: carryOverOrigin(parsed.portal, release) } : {},
-      portalOrigin: carryOverOrigin(parsed.portalOrigin, release),
-    };
-  }
-  if (options.offByDefault || !hosts.legacy || (hosts.stage !== "live" && hosts.stage !== "redirect")) return CARRY_OVER_OFF;
-  return { sources: { portal: hosts.legacy.portalOrigin }, portalOrigin: hosts.portalOrigin };
 }
 
 /** MUT-324: the landing's /terms, which the portal links to (versioned as /terms/<version>); a bad origin fails the build. */
@@ -688,29 +639,6 @@ export const POSTHOG_CHUNK = "vendor-posthog";
 export const SENTRY_CHUNK = "vendor-sentry";
 
 /**
- * The server's route modules call `Buffer.from(…)` as a Node global (MUT-286).
- * In the portal's local chunk that name is bound, per module, to the slice of
- * Buffer they use (`src/hosted/local/platform/buffer-shim.ts`), never set on
- * `globalThis` (MUT-287): a global partial Buffer makes any library that
- * sniffs `typeof Buffer` take its Node path (jszip's did, and its records zip
- * broke in the browser). Runs after TypeScript is stripped, so only value
- * references to `Buffer` remain to be bound. The import goes at the end:
- * imports hoist, so every existing line and column stays where it was and the
- * module's source map needs no change (`map: null`).
- */
-export function scopeServerBufferShim(): Plugin {
-  const shim = fileURLToPath(new URL("./src/hosted/local/platform/buffer-shim.ts", import.meta.url));
-  return {
-    name: "mut-scope-server-buffer-shim",
-    enforce: "post",
-    transform(code, id) {
-      if (!id.includes("/server/src/") || id.includes("/node_modules/") || !/\bBuffer\b/.test(code)) return null;
-      return { code: `${code}\nimport { bufferShim as Buffer } from ${JSON.stringify(shim)};\n`, map: null };
-    },
-  };
-}
-
-/**
  * The hosted portal (MUT-43, hosted-portal.md §2, §7.5, §9): its own entry,
  * output and public dir, and no PWA plugin, so no service worker or offline
  * cache can ever hold firm figures. Same-origin with the API in dev through the
@@ -725,39 +653,17 @@ function hostedConfig(command: "build" | "serve"): UserConfig {
     base: "/",
     publicDir: "src/hosted/public",
     resolve: {
-      // Local mode (MUT-286) runs the server's own route modules in the page:
-      // they touch exactly two Node built-ins (`node:crypto`'s synchronous
-      // surface and `node:async_hooks`'s `AsyncLocalStorage`, the latter only
-      // because `hono/context-storage` imports it). Aliased here, not in the
-      // app's own `vite.config.ts` branch below, so the website build and
-      // the server's own `tsc` build never see this redirection.
       alias: {
-        "node:crypto": fileURLToPath(
-          new URL("./src/hosted/local/platform/crypto.ts", import.meta.url),
-        ),
-        "node:async_hooks": fileURLToPath(
-          new URL("./src/hosted/local/platform/async-hooks.ts", import.meta.url),
-        ),
-        // Imported by the server's app.ts for password hashing, which only ever runs on the server: a stub that throws,
-        // so the build never needs the package's optional WASM browser entry (src/hosted/local/platform/argon2.ts).
-        "@node-rs/argon2": fileURLToPath(
-          new URL("./src/hosted/local/platform/argon2.ts", import.meta.url),
-        ),
-        // The portal reaches the lazy local chunk only through this alias
-        // (src/hosted/session/localBackendContract.ts).
-        "@mut/local-backend": fileURLToPath(
-          new URL("./src/hosted/local/index.ts", import.meta.url),
-        ),
         // MUT-325: the signed-in Download, a chunk of its own loaded on click
         // (src/hosted/session/recordsExportContract.ts).
         "@mut/records-export": fileURLToPath(
-          new URL("./src/hosted/local/hostedExport.ts", import.meta.url),
+          new URL("./src/hosted/recordsExport/hostedExport.ts", import.meta.url),
         ),
       },
     },
     define: {
       __APP_VERSION__: JSON.stringify(appVersion(process.env.MUTABA3A_APP_VERSION)),
-      // The sign-in page's "No account? Request one" link (MUT-188): the landing's /hosted page
+      // The sign-in page's "No account? Request one" link (MUT-188), and the website a sign-out goes to (MUT-2548)
       __HOSTED_OFFER_URL__: JSON.stringify(hostedOfferUrl(process.env.MUTABA3A_PUBLIC_ORIGIN)),
       // The Barmajiyat page the sign-in door sends people to (BAR-38, ADR-720); empty = id.brmajiyat.com
       __IDENTITY_PAGE_ORIGIN__: JSON.stringify(process.env.MUTABA3A_IDENTITY_PAGE_ORIGIN ?? ''),
@@ -776,12 +682,10 @@ function hostedConfig(command: "build" | "serve"): UserConfig {
       __TURNSTILE_SITE_KEY__: JSON.stringify(turnstileSiteKey(process.env.MUTABA3A_TURNSTILE_SITE_KEY)),
       // The passkey relying party (MUT-115); "" = no passkeys in this build
       __PASSKEY_RP_ID__: JSON.stringify(passkeyRpId(HOSTS, process.env.MUTABA3A_PASSKEY_RP_ID)),
-      // The carry-over's origins (MUT-291): the receiver's accepted old origins and the new portal
-      __CARRY_OVER__: JSON.stringify(carryOverBuild(HOSTS, process.env.MUTABA3A_CARRY_OVER, { release: command === "build" })),
       // Crash reports, signed in only (MUT-149, ADR-091 am.11); no DSN compiles them out
       ...sentry.define,
     },
-    plugins: [react(), emitHostedEntryAsIndex(), scopeServerBufferShim(), ...sentry.plugins],
+    plugins: [react(), emitHostedEntryAsIndex(), ...sentry.plugins],
     clearScreen: false,
     server: {
       port: HOSTED_DEV_PORT,

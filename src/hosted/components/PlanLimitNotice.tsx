@@ -9,7 +9,6 @@ import { usePlanPrice } from '../data/billingPlans';
 import { sellablePlanOf, upgradeOffered, type PlanLimit, type SellablePlan } from '../data/planUsage';
 import { formatDay } from '../format/dates';
 import { useMeOrNull } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 import { useAccountDrawers } from '../shell/AccountDrawers';
 import { ErrorIcon } from '../../components/icons/generated';
 import { Scene } from './Scene';
@@ -147,8 +146,7 @@ function LimitTitle({ limit, plan }: { limit: PlanLimit; plan: string | null }):
 /** "Business · ₪89.00 a month" (the next plan and its price), from GET /v1/billing `plans`; nothing while it loads. */
 function NextPlanLine({ plan }: { plan: SellablePlan }) {
   const t = useT();
-  const local = useIsLocalMode();
-  const billing = useQuery({ ...billingQuery, enabled: !local });
+  const billing = useQuery(billingQuery);
   const price = usePlanPrice();
   const offered = billing.data?.plans?.find((p) => p.plan === plan);
   const line = offered ? price(offered, savedCountryOf(billing.data)) : null;

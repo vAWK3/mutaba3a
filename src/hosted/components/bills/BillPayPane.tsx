@@ -31,7 +31,6 @@ import { amountLeft, chequeReasonKey, chequesTotal, draftErrors, hasErrors, toBi
 import { useChequesOn } from '../../data/chequeQueries';
 import { clearHandOver, peekHandOver } from '../cheques/chequeHandOver';
 import { useChequeAccount } from '../cheques/useChequeAccount';
-import { useIsLocalMode } from '../../session/mode';
 import { ApiError, apiErrorReason } from '../../api/client';
 
 /**
@@ -78,8 +77,7 @@ export function BillPayPane({ profile, bill, onBack, onDone, onClose, onReread }
   const [banner, setBanner] = useState<string | null>(null);
   const [closedMonth, setClosedMonth] = useState<string | null>(null);
   // MUT-1424: the cheques paid with. The drafts are kept while another method is shown (the block folds away, the draft stays).
-  const local = useIsLocalMode();
-  const chequesOn = useChequesOn() && !local;
+  const chequesOn = useChequesOn();
   const [drafts, setDrafts] = useState<ChequeDraft[]>(() => (handed ? [handed] : []));
   const chequeAccountOf = useChequeAccount(profile);
   const [chequeErrors, setChequeErrors] = useState<Record<string, ChequeErrors>>({});
@@ -282,7 +280,6 @@ export function BillPayPane({ profile, bill, onBack, onDone, onClose, onReread }
               onChange={changeDrafts}
               errors={chequeErrors}
               blockError={chequeBlockError}
-              reader
               max={20}
               compare={{ paying: several ? null : amount, supplier: bill.vendor, handedOn: paidOn, onUseAmount: useChequeAmount }}
               nextAmount={(current) => amountLeft(bill.outstanding, current, bill.currency) ?? current[current.length - 1]?.amount ?? ''}

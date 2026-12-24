@@ -1,20 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type Schemas } from '../api/client';
 import { useMeOrNull } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 
 /**
  * MUT-676 (ADR-345): the Get started state. One person-level read (MUT-675's `GET /v1/me/get-started`), shared by the
  * card on Home and the hub under You. A step completes on another page, so the read is never served from an old visit:
- * every mount refetches (focus too), one small answer. Signed out on this device there is no account to set up, so
- * nothing is asked.
+ * every mount refetches (focus too), one small answer.
  */
 export const GET_STARTED_KEY = ['get-started'] as const;
 
 export function useGetStarted() {
   const me = useMeOrNull();
-  const local = useIsLocalMode();
-  const signedIn = me !== null && !local;
+  const signedIn = me !== null;
   return useQuery({ queryKey: GET_STARTED_KEY, queryFn: ({ signal }) => api.getStarted(signal), enabled: signedIn, staleTime: 0, refetchOnMount: 'always' });
 }
 

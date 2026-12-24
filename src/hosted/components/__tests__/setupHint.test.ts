@@ -19,20 +19,19 @@ const incomplete = { canIssue: false, missing: ['NUMBERING'] } as unknown as Iss
 
 describe('invoicingAvailable (MUT-722 AC4)', () => {
   it('is on for an owned business profile whose person holds invoicing', () => {
-    expect(invoicingAvailable(business, me(['invoicing']), false)).toBe(true);
+    expect(invoicingAvailable(business, me(['invoicing']))).toBe(true);
   });
-  it('is off on a personal profile, a Malafat firm, one not owned, without the feature, signed out or in local mode', () => {
-    expect(invoicingAvailable({ ...business, type: 'PERSONAL' }, me(['invoicing']), false)).toBe(false);
-    expect(invoicingAvailable({ ...business, writerOfRecord: 'MALAFAT' }, me(['invoicing']), false)).toBe(false);
-    expect(invoicingAvailable({ ...business, managedInMalafat: true } as HostedProfile, me(['invoicing']), false)).toBe(false);
-    expect(invoicingAvailable({ ...business, owned: false }, me(['invoicing']), false)).toBe(false);
-    expect(invoicingAvailable(business, me([]), false)).toBe(false);
-    expect(invoicingAvailable(business, null, false)).toBe(false);
-    expect(invoicingAvailable(business, me(['invoicing']), true)).toBe(false);
+  it('is off on a personal profile, a Malafat firm, one not owned, without the feature, or with nobody signed in', () => {
+    expect(invoicingAvailable({ ...business, type: 'PERSONAL' }, me(['invoicing']))).toBe(false);
+    expect(invoicingAvailable({ ...business, writerOfRecord: 'MALAFAT' }, me(['invoicing']))).toBe(false);
+    expect(invoicingAvailable({ ...business, managedInMalafat: true } as HostedProfile, me(['invoicing']))).toBe(false);
+    expect(invoicingAvailable({ ...business, owned: false }, me(['invoicing']))).toBe(false);
+    expect(invoicingAvailable(business, me([]))).toBe(false);
+    expect(invoicingAvailable(business, null)).toBe(false);
   });
   it('MUT-1296 (P2): is off while the profile issues its invoices in another system', () => {
-    expect(invoicingAvailable({ ...business, issuesInvoicesElsewhere: true }, me(['invoicing']), false)).toBe(false);
-    expect(invoicingAvailable({ ...business, issuesInvoicesElsewhere: false }, me(['invoicing']), false)).toBe(true);
+    expect(invoicingAvailable({ ...business, issuesInvoicesElsewhere: true }, me(['invoicing']))).toBe(false);
+    expect(invoicingAvailable({ ...business, issuesInvoicesElsewhere: false }, me(['invoicing']))).toBe(true);
   });
 });
 
@@ -124,9 +123,9 @@ describe('a Malafat firm (MUT-727)', () => {
   });
 
   it('is available to a Partner and a Bookkeeper without the invoicing feature, never to a Submitter', () => {
-    expect(invoicingAvailable(firm('OWNER'), me([]), false)).toBe(true);
-    expect(invoicingAvailable(firm('BOOKKEEPER'), me([]), false)).toBe(true);
-    expect(invoicingAvailable(firm('SUBMITTER'), me(['invoicing']), false)).toBe(false);
+    expect(invoicingAvailable(firm('OWNER'), me([]))).toBe(true);
+    expect(invoicingAvailable(firm('BOOKKEEPER'), me([]))).toBe(true);
+    expect(invoicingAvailable(firm('SUBMITTER'), me(['invoicing']))).toBe(false);
   });
 
   it('names the required missing items, the first with a link first', () => {

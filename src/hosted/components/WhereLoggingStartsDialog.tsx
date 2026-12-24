@@ -7,7 +7,6 @@ import { trackDefaultProfileChosen } from '../analytics/portalAnalytics';
 import { api, type HostedProfile, type Me } from '../api/client';
 import { visibleProfiles } from '../data/visibleProfiles';
 import { ME_KEY, useMe } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 import { RadioCards } from './RadioCards';
 
 /**
@@ -15,7 +14,7 @@ import { RadioCards } from './RadioCards';
  * default, asks once which profile logging starts in. One BlockingDialog over the dimmed page (the entry's drawer stays
  * mounted behind it): the shown profiles, business first, then Not now. A pick is saved to the server at once, so it
  * holds on every device and the question never comes back; the entry then opens on that profile. Not now leaves the
- * entry as it is (the landing order decides) and the question comes back on the next entry. Absent signed out and with
+ * entry as it is (the landing order decides) and the question comes back on the next entry. Absent with
  * a single shown profile.
  */
 const NAME = 'logging-starts-in-first-entry';
@@ -29,7 +28,6 @@ export function WhereLoggingStartsDialog({ profile }: { profile: Pick<HostedProf
   const t = useT();
   const titleId = useId();
   const me = useMe();
-  const local = useIsLocalMode();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as Record<string, unknown>;
@@ -46,7 +44,7 @@ export function WhereLoggingStartsDialog({ profile }: { profile: Pick<HostedProf
     },
   });
   const shown = visibleProfiles(me, me.profiles);
-  if (local || shown.length < 2 || me.user.defaultProfileId || !opensEntry(search) || dismissedAt === href) return null;
+  if (shown.length < 2 || me.user.defaultProfileId || !opensEntry(search) || dismissedAt === href) return null;
   // Business profiles first, Personal last: the order the landing falls back on.
   const options = [...shown.filter((p) => !p.isPersonalDefault), ...shown.filter((p) => p.isPersonalDefault)].map((p) => ({ value: p.id, label: p.name }));
   return (

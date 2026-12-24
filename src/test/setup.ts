@@ -1,10 +1,8 @@
 import '@testing-library/jest-dom';
-import 'fake-indexeddb/auto';
 import { afterEach, vi } from 'vitest';
 import { configure } from '@testing-library/react';
-import { setUnhintedMode } from '../hosted/session/mode';
 
-// Page tests that render against fake-indexeddb take ~1 s each under the full
+// Page tests take ~1 s each under the full
 // suite's parallel load; the library's 1 s default for waitFor/findBy then
 // flakes (seen on ExpensesLedgerPage after MUT-14). 3 s costs nothing when a
 // test passes and only delays a genuine failure.
@@ -42,7 +40,7 @@ if (typeof window !== 'undefined') {
   URL.createObjectURL = vi.fn(() => 'blob:mock-url');
   URL.revokeObjectURL = vi.fn();
 
-  // jsdom's Blob has no text() (every browser the portal targets has); the local backend's Restore reads a file with it.
+  // jsdom's Blob has no text() (every browser the portal targets has); tests read a downloaded file with it.
   if (typeof Blob.prototype.text !== 'function') {
     Blob.prototype.text = function text(this: Blob): Promise<string> {
       return new Promise((resolve, reject) => {
@@ -62,14 +60,8 @@ if (typeof window !== 'undefined') {
 globalThis.fetch = (input: RequestInfo | URL) =>
   Promise.reject(new TypeError(`Network disabled in tests: ${String(input)}`));
 
-// The portal with no mode hint asks the server once whether anyone is signed in (MUT-286). Portal tests stub
-// `fetch` for the requests they make and clear localStorage freely, so a missing hint means "the server" here;
-// local-mode tests set the hint or call setUnhintedMode themselves.
-setUnhintedMode('remote');
-
 // Clean up after each test
 afterEach(() => {
-  setUnhintedMode('remote');
   vi.clearAllMocks();
   // Each test is a fresh tab: a code step one test left open (kept per tab, MUT-1627) must not open the next one.
   if (typeof window !== 'undefined') sessionStorage.clear();

@@ -1,6 +1,6 @@
 /**
  * MUT-56: a stored file's malware scan, as the API reports it (`scanStatus` on an Attachment or an ExpenseReceipt). Absent
- * only where nothing is scanned (the signed-out portal), which treats the file as downloadable. Anything the portal doesn't
+ * only where nothing is scanned (an older server), which treats the file as downloadable. Anything the portal doesn't
  * know is not downloadable: the server enforces the same rule.
  */
 export type ScanState = 'PENDING' | 'CLEAN' | 'INFECTED' | 'FAILED';

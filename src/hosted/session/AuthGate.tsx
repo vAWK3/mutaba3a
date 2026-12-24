@@ -1,11 +1,11 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Navigate, Outlet, useLocation, useMatches, useNavigate, useRouter, useRouterState, useSearch } from '@tanstack/react-router';
+import { Navigate, Outlet, useLocation, useNavigate, useRouter, useRouterState, useSearch } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useT } from '../../lib/i18n/core';
 import { Button } from '../../components/ui/Button';
 import { ApiError, type Me } from '../api/client';
 import { setPortalSignedIn, useAdoptAccountLocale } from '../i18n/HostedLanguageProvider';
-import { BootUnreachable, CheckingSession, LocalUnavailable, ReloadToContinue } from '../pages/auth/BootScreens';
+import { BootUnreachable, CheckingSession } from '../pages/auth/BootScreens';
 import { TermsUpdateDialog, TermsUpdatePage } from '../pages/auth/TermsUpdatePage';
 import { AccountClosingPage } from '../pages/auth/AccountClosingPage';
 import { HostedShell } from '../shell/HostedShell';
@@ -17,8 +17,6 @@ import { ProjectsTermsOverlay } from '../i18n/ProjectsTerms';
 import { isAccountantRole } from '../pages/client-books/clientBooksRules';
 import { officeOf } from '../pages/client-books/managerRules';
 import { useLostAccess } from './lostAccess';
-import { useIsLocalMode, useMode } from './mode';
-import { WelcomePage } from '../pages/auth/WelcomePage';
 import { LapseBanner, LockedScreen } from '../components/LapseGate';
 import { PickActiveBusinessDialog } from '../components/PickActiveBusinessDialog';
 import { WhereLoggingStartsDialog } from '../components/WhereLoggingStartsDialog';
@@ -32,41 +30,30 @@ import { trackPortal, trackWelcomeStepOpened } from '../analytics/portalAnalytic
 import { Scene } from '../components/Scene';
 import { readLastProfile, rememberLastProfile, resolveLandingProfileId } from './landingProfile';
 
-/** `/` under the gate: the route the welcome answers for (router.tsx `homeRoute`). */
-const HOME_ROUTE_ID = '/authed/';
-
 /**
  * Everything behind sign-in (mut-43-auth-states.md S1, S2, S11, S12). Once the
  * person is known, a failed refetch of `/v1/me` keeps them in place: identity is
  * not a figure, and each view guards its own figures.
  */
 export function AuthGate() {
-  const mode = useMode();
-  // The matched route, not the address: while the router moves on (to /signup, say), the address changes before this
-  // gate unmounts, and reading it would send the move to sign-in (MUT-513 QA).
-  const atHome = useMatches({ select: (matches) => matches.at(-1)?.routeId === HOME_ROUTE_ID });
-  // MUT-513: undecided (nobody signed in, nothing chosen) asks nothing more; the welcome or sign-in answers instead.
-  const me = useQuery({ ...meQuery, enabled: mode !== 'undecided' });
-  const navigate = useNavigate();
+  const me = useQuery(meQuery);
   const adoptAccountLocale = useAdoptAccountLocale();
-  // Signed out there is no account to take a language from: a choice here, else Arabic (MUT-286 AC1)
-  const local = useIsLocalMode();
-  const locale = local ? undefined : me.data?.user.locale;
+  const locale = me.data?.user.locale;
 
   // Before paint, so the signed-in view never shows a frame in the wrong language (MUT-209)
   useLayoutEffect(() => {
     if (locale) adoptAccountLocale(locale);
   }, [locale, adoptAccountLocale]);
 
-  // MUT-686 D18: the language picker updates the account's language only while an account is signed in (not on this device's own data)
-  const signedInAccount = !local && !!me.data;
+  // MUT-686 D18: the language picker updates the account's language only while an account is signed in
+  const signedInAccount = !!me.data;
   useEffect(() => {
     setPortalSignedIn(signedInAccount);
     return () => setPortalSignedIn(false);
   }, [signedInAccount]);
 
   // Whom the portal has been shown to since /v1/me last had an answer (adjusted during render, not in an effect,
-  // react-hooks v7). A session that starts over (the cache cleared by another tab's sign-in) starts it over too.
+  // react-hooks v7). A session that starts over (the cache cleared by a sign-out) starts it over too.
   const [shownFor, setShownFor] = useState<string | null>(null);
   const userId = me.data?.user.id ?? null;
   if (!me.data && shownFor !== null) setShownFor(null);
@@ -75,14 +62,10 @@ export function AuthGate() {
   if (me.data && !me.data.user.closure && me.data.terms?.accepted !== false && !soloTrialStep && shownFor !== userId) setShownFor(userId);
   const shellShown = userId !== null && shownFor === userId;
 
-  // MUT-513 (ADR-230): nobody is signed in and this browser hasn't chosen. `/` is the front door; any other page here
-  // is a deep link into an account, so it signs in first, as /connect/approve already did.
-  if (mode === 'undecided') return atHome ? <WelcomePage variant="first" /> : <RedirectToSignIn />;
-
   // MUT-333: a closing account sees only the closing page (the server refuses everything else); before the terms,
   // since a person leaving needn't accept new ones to keep or leave.
   if (me.data?.user.closure) return <AccountClosingPage me={me.data} />;
-  // MUT-324: someone behind on the terms reads and accepts them before anything else; null (signed out) never asks.
+  // MUT-324: someone behind on the terms reads and accepts them before anything else; null never asks.
   // MUT-346: once the portal has been open, terms that change ask in a dialog above it instead, so an open drawer
   // and its draft survive. Before that (boot, sign-in) the step stays the page, with nothing loading behind it.
   if (me.data?.terms?.accepted === false && !shellShown) return <TermsUpdatePage version={me.data.terms.version} />;
@@ -100,27 +83,17 @@ export function AuthGate() {
   }
   if (me.isPending) return <CheckingSession />;
   if (me.error instanceof ApiError && me.error.status === 401) return <RedirectToSignIn />;
-  if (me.error instanceof ApiError && (me.error.code === 'LOCAL_FORMAT_TOO_NEW' || me.error.code === 'LOCAL_SAVE_FAILED')) {
-    return <ReloadToContinue stop={me.error.code} />;
-  }
-  if (me.error instanceof ApiError && me.error.code === 'LOCAL_UNAVAILABLE') {
-    return <LocalUnavailable onRetry={() => void me.refetch()} onSignIn={() => void navigate({ to: '/sign-in' })} />;
-  }
-  // D7: a first visit that couldn't reach the server still gets the welcome, with a Retry. Only a network failure: a
-  // server error keeps the can't-connect screen, and a page someone was headed to keeps it too.
-  if (me.error instanceof ApiError && me.error.code === 'NETWORK' && mode === 'probe' && atHome) {
-    return <WelcomePage variant="offline" onRetry={() => void me.refetch()} retrying={me.isFetching} />;
-  }
   return <BootUnreachable onRetry={() => void me.refetch()} retrying={me.isFetching} />;
 }
 
 /**
- * Nobody is signed in: go to sign-in, remembering where they were headed. The
+ * Nobody is signed in: go to sign-in, remembering where they were headed, the
+ * query too (a mail's `/?billing=true` comes back as it was, MUT-2544). The
  * location is read once, at mount; while the navigation is pending this
  * component still renders with the *new* location, and reading it then would
  * make `next` point at sign-in itself.
  */
-export function RedirectToSignIn() {
+function RedirectToSignIn() {
   const router = useRouter();
   const navigate = useNavigate();
   const sent = useRef(false);
@@ -179,7 +152,7 @@ const START_STEPS = {
 /**
  * MUT-1806: `/start/<client|income|owed>`, the welcome mail's links: the same for everyone (no profile id in them), so
  * this finds the first profile, as `/capture` does, and replaces itself with the step's page, its drawer open. Signed out
- * the gate sends them to sign-in and back here; on this device (local mode) it is the same. `?from=welcome` counts one
+ * the gate sends them to sign-in and back here. `?from=welcome` counts one
  * `welcome_mail_step_opened` per landing and is not carried on, so a reload or Back doesn't count it again. An unknown
  * step is `/`.
  */

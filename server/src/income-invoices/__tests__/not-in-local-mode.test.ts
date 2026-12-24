@@ -4,18 +4,15 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 /**
- * MUT-507 (ADR-448 decision 3): the invoice inbox is hosted only. The signed-out portal runs the server's PORTAL_ROUTES
- * in the browser (src/hosted/local/createLocalApp.ts), and there it has no files and no OCR: neither that route list
- * nor the local app may name the inbox, so a signed-out portal never holds an inbox item.
+ * MUT-507 (ADR-448 decision 3): the invoice inbox is hosted only. PORTAL_ROUTES was the list the signed-out portal ran in
+ * the browser (gone, MUT-2548); it still mounts whatever the switches say, so it may not name the inbox.
  */
 const here = dirname(fileURLToPath(import.meta.url));
 const source = (path: string) => readFileSync(resolve(here, path), 'utf8');
 
-describe('the invoice inbox is never part of the signed-out portal', () => {
-  it('PORTAL_ROUTES and the local app never import or mount it', () => {
-    for (const file of ['../../routes/portal-routes.ts', '../../../../src/hosted/local/createLocalApp.ts']) {
-      expect(source(file), file).not.toMatch(/income-invoices|incomeInvoice|invoiceInbox|income_invoice/i);
-    }
+describe('the invoice inbox is never part of PORTAL_ROUTES', () => {
+  it('the route list never imports or mounts it', () => {
+    expect(source('../../routes/portal-routes.ts')).not.toMatch(/income-invoices|incomeInvoice|invoiceInbox|income_invoice/i);
   });
 
   it('app.ts mounts it outside PORTAL_ROUTES, behind its switch', () => {

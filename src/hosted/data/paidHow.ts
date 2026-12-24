@@ -21,9 +21,9 @@ export function paidHowAsked(profile: Pick<HostedProfile, 'type'>): boolean {
   return profile.type !== 'PERSONAL';
 }
 
-/** "Not paid yet" is offered where the person may write bills, signed in. */
-export function unpaidOffered(profile: Pick<HostedProfile, 'type' | 'access'>, local: boolean, writable: boolean): boolean {
-  return paidHowAsked(profile) && billsVisible(profile, local) && billsWritable(profile, writable);
+/** "Not paid yet" is offered where the person may write bills. */
+export function unpaidOffered(profile: Pick<HostedProfile, 'type' | 'access'>, writable: boolean): boolean {
+  return paidHowAsked(profile) && billsVisible(profile) && billsWritable(profile, writable);
 }
 
 /** What `paidWith` becomes on an edit: left out when unchanged, null when cleared. */

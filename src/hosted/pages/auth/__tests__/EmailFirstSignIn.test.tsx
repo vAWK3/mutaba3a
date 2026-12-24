@@ -100,12 +100,11 @@ describe('the email-first card', () => {
     expect(screen.getByRole('button', { name: 'Email code' })).toBeInTheDocument();
   });
 
-  it('keeps Terms and Continue on this device in the footer, and the way to create an account', async () => {
+  it('keeps Terms in the footer, and the way to create an account', async () => {
     vi.stubGlobal('__TERMS_URL__', 'https://landing.test/terms');
     page();
     await screen.findByLabelText('Email');
     expect(await screen.findByRole('link', { name: 'Terms of service' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Continue on this device' })).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: 'Create an account' })).toHaveAttribute('href', '/signup');
   });
 });

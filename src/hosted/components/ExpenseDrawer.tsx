@@ -57,7 +57,6 @@ import { writerOf } from '../pages/client-books/clientBookWriteRules';
 import { closedMonthOf } from '../data/closeRules';
 import { useMeOrNull, useOptionalProfile } from '../session/me';
 import { billingGateOf } from '../data/trialPrompt';
-import { useIsLocalMode } from '../session/mode';
 import { useMakeBill } from '../data/billQueries';
 import { asPaidAnswer, effectiveDueOn, paidAnswerEvent, paidHowAsked, unpaidOffered, updatePaidWith, makeBillRefusalKey } from '../data/paidHow';
 import { termDaysOf } from '../data/billRules';
@@ -175,7 +174,6 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   const updateMutation = useUpdateExpense(profileId);
   const deleteMutation = useDeleteExpense(profileId);
   const makeBill = useMakeBill(profileId);
-  const local = useIsLocalMode();
   const me = useMeOrNull();
 
   // MUT-319: a new expense opens in the profile's currency; an edit refills from the expense, its own currency kept.
@@ -256,7 +254,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   // MUT-1420: "How was it paid?" on business and firm profiles; Not paid yet where bills may be written, signed in.
   const asked = profile ? paidHowAsked(profile) : false;
   const termDays = termDaysOf(profile ?? {});
-  const canUnpaid = profile && me ? unpaidOffered(profile, local, billingGateOf(me, profile) === 'open') : false;
+  const canUnpaid = profile && me ? unpaidOffered(profile, billingGateOf(me, profile) === 'open') : false;
 
   /** Make the saved expense a bill due on the chosen date; false (and the reason on screen) when the server refuses. */
   const toBill = async (saved: Expense, values: HostedExpenseFormValues): Promise<boolean> => {
@@ -466,7 +464,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   const approvedLock = submitter && approvalOn && approval === 'APPROVED' && mode === 'edit';
   const resubmit = submitter && approval === 'REJECTED';
   const locked = readOnly || postedBy !== null || approvedLock;
-  // MUT-1328: Move needs the receipts library (hosted, switched on); signed out there is no To review to go back to.
+  // MUT-1328: Move needs the receipts library (switched on).
   const receiptsLibrary = useReceiptsAvailability(profileId).availability;
   const papersOn = useLinkedPapersOn();
   const creditsOn = useSupplierCreditsOn();
@@ -632,7 +630,6 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
             currency={existingExpense.currency}
             on="expense"
             handedOn={existingExpense.occurredOn}
-            reader={!local}
             busy={attachCheque.isPending}
             save={(cheque) => attachCheque.mutateAsync({ expenseId: existingExpense.id, cheque, version: existingExpense.version })}
           />

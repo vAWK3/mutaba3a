@@ -30,7 +30,6 @@ import { ReceiptEmailEmptyAddress } from '../../components/ReceiptEmailEmptyAddr
 import { BooksCheckBatchBanner } from '../../components/BooksCheckBatchBanner';
 import { ReceiptEmailStrip } from '../../components/ReceiptEmailStrip';
 import { PlanLimitNotice } from '../../components/PlanLimitNotice';
-import { useIsLocalMode } from '../../session/mode';
 import { useMe, useProfile, useWriteGate } from '../../session/me';
 import type { HostedProfile, ReceiptListItem } from '../../api/client';
 import { MoveExpenseDrawer } from '../../components/MoveExpenseDrawer';
@@ -85,7 +84,6 @@ export function ReceiptsGallery({ search, setSearch, active = 'review' }: Galler
 function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
   const profile = useProfile();
   const { writable } = useWriteGate();
-  const local = useIsLocalMode();
   const { t } = useLanguage();
   const inputRef = useRef<HTMLInputElement>(null);
   // MUT-2150: where To review is the inbox (Expenses' line), the grid holds what is filed: it has no To review filter.
@@ -169,7 +167,7 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
   const barOpen = selection.active || zip.phase === 'failed';
   // MUT-430 (F2): To review only, explicit picks only; the files collapse at once and Undo brings them back picked.
   const deleteReceipts = useDeleteReceipts(profile.id);
-  const canDelete = writable && !local && status === 'to_review';
+  const canDelete = writable && status === 'to_review';
   const deleteSelected = () => {
     const ids = [...pickedIds];
     selection.clear();
@@ -277,9 +275,9 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
       {/* MUT-731 (wireframe 2): Starter's scans used up; the expense can still be added by hand. */}
       {uploads.planLimit && <PlanLimitNotice limit={uploads.planLimit} onByHand={uploads.byHand} onContinue={uploads.continueWithGift} continuing={uploads.acceptingGift} />}
       {/* MUT-1062: a batch's books check result, where the person already is */}
-      {!local && <BooksCheckBatchBanner />}
+      <BooksCheckBatchBanner />
       {/* MUT-1075: the door to receipts by email, where the server has it on and the plan includes it */}
-      {!local && <ReceiptEmailStrip />}
+      <ReceiptEmailStrip />
       <div className="hp-receipts-bar">
         <SegmentedTabs<ReceiptStatusFilter>
           options={options}
@@ -322,7 +320,7 @@ function GalleryBody({ search, setSearch }: ReceiptsGalleryProps) {
           hasAnyFilter(search) ? (
             <Empty title={t('hosted.receipts.library.empty.noMatch')} action={<Button variant="secondary" size="sm" onClick={() => setSearch(withoutFilters(search))}>{t('hosted.receipts.library.clearFilters')}</Button>} />
           ) : (
-            <Empty title={t(`hosted.receipts.empty.${status}.title`)} art={status === 'to_review' ? <Scene name="empty-state" /> : undefined} body={status === 'all' ? t('hosted.receipts.empty.all.body') : undefined} action={<>{uploadButton}{!local && status === 'to_review' && <ReceiptEmailEmptyAddress />}</>} />
+            <Empty title={t(`hosted.receipts.empty.${status}.title`)} art={status === 'to_review' ? <Scene name="empty-state" /> : undefined} body={status === 'all' ? t('hosted.receipts.empty.all.body') : undefined} action={<>{uploadButton}{status === 'to_review' && <ReceiptEmailEmptyAddress />}</>} />
           )
         }
       >

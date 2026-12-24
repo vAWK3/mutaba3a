@@ -82,7 +82,7 @@ function useDownload(thread: ThreadRef, file: Pick<ThreadFile, 'id'>) {
     try {
       // A link asked for when pressed, never a cached one that may have expired.
       const out = await conversationsApi.fileDownload(thread, file.id, 'attachment');
-      await downloadNavigator.open(out.url, out.filename);
+      downloadNavigator.open(out.url);
     } catch {
       toast(t('hosted.receipts.preview.downloadFailed'));
     } finally {

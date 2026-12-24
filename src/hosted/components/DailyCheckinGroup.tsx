@@ -4,7 +4,6 @@ import { useLanguage } from '../../lib/i18n/core';
 import { useTp } from '../../lib/i18n/plural';
 import { api } from '../api/client';
 import { DAILY_CHECKIN_KEY, useDailyCheckin, useUpdateDailyCheckin } from '../data/dailyCheckinQueries';
-import { useIsLocalMode } from '../session/mode';
 import { MAIL_PREFS_KEY } from './MailPrefsGroup';
 import { RowGroup, RowSwitch } from './YouRows';
 
@@ -15,19 +14,18 @@ const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
  * MUT-1004 (MUT-601, MUT-1002): You › Notifications' Daily check-in group: the email switch, the time, the days, and the phones
  * the push reaches, read-only ("On for 1 phone"). The portal offers the email channel; push is the phone's. The switch shows
  * "on" only when the check-in's email is on and the person hasn't turned its mail category off (the mail's own unsubscribe), and
- * turning it on puts both right. Hidden on this device's local portal, until the server answers, and while the operator has the
+ * turning it on puts both right. Hidden until the server answers, and while the operator has the
  * check-in off; a failed save says so in place and keeps the server's values.
  */
 export function DailyCheckinGroup() {
   const { t } = useLanguage();
   const tp = useTp();
   const queryClient = useQueryClient();
-  const local = useIsLocalMode();
   const timeId = useId();
-  const state = useDailyCheckin(!local);
-  const mailPrefs = useQuery({ queryKey: MAIL_PREFS_KEY, queryFn: ({ signal }) => api.mailPrefs(signal), retry: false, enabled: !local });
+  const state = useDailyCheckin();
+  const mailPrefs = useQuery({ queryKey: MAIL_PREFS_KEY, queryFn: ({ signal }) => api.mailPrefs(signal), retry: false });
   const update = useUpdateDailyCheckin('portal_settings');
-  if (local || !state.data || state.data.enabled === false) return null;
+  if (!state.data || state.data.enabled === false) return null;
   const data = state.data;
   const categoryOn = mailPrefs.data?.dailyCheckin.on ?? true;
   const emailOn = data.email && categoryOn;

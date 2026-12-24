@@ -448,7 +448,6 @@ export function HostedExpenseFields({ expenseForm, eventLine, profileId, timezon
             }
             errors={expenseForm.cheque.errors}
             blockError={expenseForm.cheque.blockError}
-            reader
             max={1}
             disabled={readOnly}
             compare={{ paying: amountValue ?? '', supplier: (vendorValue ?? '').trim() || null, handedOn: occurredAt, onUseAmount: (said) => setValue('amount', said, { shouldDirty: true }) }}

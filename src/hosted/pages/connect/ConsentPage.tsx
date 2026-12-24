@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useRouter } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { trackPortal } from '../../analytics/portalAnalytics';
 import { Badge } from '../../../components/ui/Badge';
@@ -7,7 +7,6 @@ import { Button } from '../../../components/ui/Button';
 import { useT } from '../../../lib/i18n/core';
 import { api, ApiError, type Schemas } from '../../api/client';
 import { ErrorIcon } from '../../../components/icons/generated';
-import { useIsLocalMode } from '../../session/mode';
 import { settingsPath } from '../../shell/youRoutes';
 import { AuthLayout } from '../auth/AuthLayout';
 import { CheckingSession } from '../auth/BootScreens';
@@ -27,27 +26,11 @@ const isolate = (text: string) => `\u2068${text}\u2069`;
  * dir="auto", how much we trust where the code goes, and what read and write allow — then Allow or Deny. MUT-2237
  * (wireframe B): an unverified app first gets its own step, and the person picks Read only or Read and add. Without
  * agent_access it refuses plainly and offers "Back to Claude" (AC2). An answered or expired request says to start
- * again from the agent. Signed out on this device (local mode, MUT-286) there is no account to connect: sign in first,
- * and come back here with the request kept.
+ * again from the agent. Signed out, AuthGate signs the person in first and comes back here with the request kept.
  */
 export function ConsentPage({ search }: { search: ConsentSearch }) {
-  const local = useIsLocalMode();
-  if (local) return <SignInFirst />;
   if (search.error || !search.request) return <ConsentError code={search.error ?? 'invalid_request'} />;
   return <ConsentRequest requestId={search.request} />;
-}
-
-/** Local mode answers /v1/me itself, so AuthGate never sends anyone to sign in; this page does. */
-function SignInFirst() {
-  const router = useRouter();
-  const navigate = useNavigate();
-  const sent = useRef(false);
-  useEffect(() => {
-    if (sent.current) return;
-    sent.current = true;
-    void navigate({ to: '/sign-in', search: { next: router.state.location.href }, replace: true });
-  }, [navigate, router]);
-  return null;
 }
 
 function ConsentError({ code }: { code: string }) {

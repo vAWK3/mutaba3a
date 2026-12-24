@@ -8,7 +8,6 @@ import { Select } from '../../components/ui/Input';
 import { countryOptions } from '../data/countries';
 import { completeNumber, useBusinessLookup } from '../data/customerQueries';
 import { foreignCurrenciesOf, homeCountryOf, useIssuingRules } from '../data/issuingRules';
-import { useIsLocalMode } from '../session/mode';
 import { withHomeCountry, type CustomerFormValues } from './customerFormValues';
 
 /**
@@ -38,9 +37,8 @@ export interface CustomerFormProps {
 
 export function CustomerForm({ profileId, initial, formId, onSubmit, error, pending, inlineActions, existingName, requireTaxId = false, focusField }: CustomerFormProps) {
   const { t, language } = useLanguage();
-  const local = useIsLocalMode();
   // MUT-1868 (ADR-544): the country shows where foreign-currency documents are on; a client abroad has a free-text tax number.
-  const rules = useIssuingRules(profileId, !local);
+  const rules = useIssuingRules(profileId);
   const countryShown = foreignCurrenciesOf(rules.data).length > 0;
   const home = homeCountryOf(rules.data);
   const [values, setValues] = useState(initial);
@@ -56,7 +54,7 @@ export function CustomerForm({ profileId, initial, formId, onSubmit, error, pend
 
   const number = completeNumber(values.taxId);
   const abroad = countryShown && values.country !== '' && values.country !== home;
-  const lookup = useBusinessLookup(profileId, local || abroad ? null : number);
+  const lookup = useBusinessLookup(profileId, abroad ? null : number);
   const found: BusinessLookup | undefined = lookup.data && lookup.data.taxId === number ? lookup.data : undefined;
   // The registry fills what is empty, once per number; what the person typed stays.
   if (found && filledFrom !== found.taxId) {

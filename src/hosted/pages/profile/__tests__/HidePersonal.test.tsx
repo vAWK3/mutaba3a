@@ -52,11 +52,10 @@ afterEach(() => {
 describe('the rules', () => {
   const base = account(false);
   it('Hide needs Personal shown and another owned business', () => {
-    expect(canHidePersonal(base, false)).toBe(true);
-    expect(canHidePersonal(base, true)).toBe(false);
-    expect(canHidePersonal(account(true), false)).toBe(false);
-    expect(canHidePersonal(account(false, [personal]), false)).toBe(false);
-    expect(canHidePersonal(account(false, [personal, { ...shop, owned: false }]), false)).toBe(false);
+    expect(canHidePersonal(base)).toBe(true);
+    expect(canHidePersonal(account(true))).toBe(false);
+    expect(canHidePersonal(account(false, [personal]))).toBe(false);
+    expect(canHidePersonal(account(false, [personal, { ...shop, owned: false }]))).toBe(false);
   });
   it('the first owned business skips Personal and profiles that are not owned', () => {
     expect(firstOwnedBusiness([personal, { ...shop, owned: false }, { ...shop, id: 'x' }])?.id).toBe('x');

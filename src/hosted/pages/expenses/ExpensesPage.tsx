@@ -12,7 +12,6 @@ import { ExpenseDocumentsList } from '../views/ExpenseDocumentsList';
 import { useExpenseViewOpened } from '../../analytics/expenseViewOpened';
 import { useReviewInbox } from '../../data/reviewQueries';
 import { useProfile } from '../../session/me';
-import { useIsLocalMode } from '../../session/mode';
 
 /**
  * MUT-1418 (ADR-486): Expenses, one page at `/p/:id/expenses`. To review · Bills · Receipts · Needs receipt are its views
@@ -28,7 +27,6 @@ interface ExpensesPageProps {
 
 export function ExpensesPage({ search, setSearch }: ExpensesPageProps) {
   const facts = useExpenseViewFacts();
-  const local = useIsLocalMode();
   const profile = useProfile();
   const reviewOn = useReviewInbox();
   // Until the receipts library has answered, a bare /expenses shows the expenses list (the library may be off).
@@ -36,7 +34,7 @@ export function ExpensesPage({ search, setSearch }: ExpensesPageProps) {
   const drawerLink = Boolean(search.expense || search.newExpense || search.moveExpense || search.allocationCheck);
   const view = expenseViewShown(search.view ?? (drawerLink ? 'receipts' : undefined), facts);
   const { view: _view, layout, ...rest } = search; // eslint-disable-line @typescript-eslint/no-unused-vars
-  useExpenseViewOpened(facts.ready ? view : null, layout === 'grid' && (view === 'documents' || view === 'receipts') ? 'grid' : 'list', local);
+  useExpenseViewOpened(facts.ready ? view : null, layout === 'grid' && (view === 'documents' || view === 'receipts') ? 'grid' : 'list');
   // Every write to the URL keeps the view the person chose (none while it is the default one) and the layout.
   const keep = (next: object, options?: SearchWriteOptions) => setSearch({ ...(search.view ? { view: search.view } : {}), ...(layout ? { layout } : {}), ...next } as ExpensesViewSearch, options);
   // MUT-2150: where To review is the inbox, the old receipts To review address (`?view=review`) opens it, filtered to expenses.
