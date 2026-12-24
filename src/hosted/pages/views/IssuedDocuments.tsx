@@ -1,4 +1,4 @@
-import { useHistoryBack } from '../../shell/nav/useHistoryBack';
+import { useHistoryBack } from '../../components/useHistoryBack';
 import { RecordQuestionSection } from '../../inquiries/RecordQuestionSection';
 import { buyerName } from '../../data/buyerName';
 import { useEffect, useRef, useState } from 'react';

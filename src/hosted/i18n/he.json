@@ -597,7 +597,7 @@
       }
     },
     "profilePage": {
-      "noAccess": "אי אפשר לפתוח את הדף הזה",
+      "noAccess": "אין לך גישה לדף הזה",
       "sections": {
         "details": "פרטים",
         "business": "פרטי העסק",

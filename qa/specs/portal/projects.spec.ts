@@ -165,3 +165,23 @@ test('Archive a project from its row and Bring it back', { tag: '@portal.project
     await expect.poll(() => api.last('POST', new RegExp(`^/v1/projects/${jordan.id}/unarchive$`))).toBeDefined();
   });
 });
+
+test('A row opens over the project, and Log expense stays there (portal_nav on)', { tag: '@portal.projects.nav-rows-open' }, async ({ page, step }) => {
+  const api = world({ extraFeatures: ['projects_v2', 'portal_nav'], categories: [category(1, 'Travel')], expenses: [trip(1, 'Taxi', '18.00', { projectId: jordan.id })] });
+
+  await step('Open the Jordan trip and choose the Taxi row', async () => {
+    await api.open(page, projectPath(jordan.id));
+    await page.getByRole('button', { name: /Taxi/ }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/projects/${jordan.id}\\?expense=`));
+  });
+
+  await step('Close it and choose Log expense', async () => {
+    await page.getByRole('dialog').getByRole('button', { name: 'Close' }).first().click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Log expense' }).click();
+    await expect(page.getByRole('dialog', { name: 'Record expense' })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/projects/${jordan.id}\\?`));
+  });
+});
+

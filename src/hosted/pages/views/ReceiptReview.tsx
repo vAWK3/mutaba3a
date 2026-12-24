@@ -45,7 +45,7 @@ import { ReceiptsUnavailable } from './ReceiptsGallery';
 import { ReviewMatchGate, type ReviewPair } from '../check/ReviewMatch';
 import { booksCheckKey, useUndoFinding } from '../../data/booksCheckQueries';
 import { PageHeader } from './shared';
-import { useHistoryBack } from '../../shell/nav/useHistoryBack';
+import { useHistoryBack } from '../../components/useHistoryBack';
 import { ReceiptReviewHost, useReviewEmbedded, useReviewOnward } from './receiptReviewHost';
 import { ReceiptBillForm } from '../../components/bills/ReceiptBillForm';
 import { billsVisible, billsWritable } from '../../data/billRules';

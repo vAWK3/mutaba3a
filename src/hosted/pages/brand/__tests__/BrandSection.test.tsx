@@ -217,3 +217,21 @@ describe('Branding (MUT-1883)', () => {
     expect(within(page).getByTestId('brand-identity-edit')).toHaveAttribute('href', `/p/${SHOP}/profiles/${SHOP}/business`);
   });
 });
+
+describe('Branding with the sidebar (MUT-2553)', () => {
+  const withNav = () => {
+    const business = profile({ id: SHOP, name: 'Safa Garage', writerOfRecord: null, owned: true, type: 'BUSINESS', version: 1 });
+    const account = me([business]);
+    account.user.features = [...account.user.features, 'invoicing', 'business_details', 'one_business_identity', 'portal_nav'];
+    return account;
+  };
+
+  it('has no Invoicing tab, and its old address opens the Invoicing section', async () => {
+    const tabs = portal('', { routes: { 'GET /v1/me': () => ok(withNav()) } });
+    const nav = within(await section()).getByRole('navigation', { name: 'Branding' });
+    await waitFor(() => expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Identity', 'Documents', 'Mail']));
+    tabs.unmount();
+    const old = portal('?tab=invoicing', { routes: { 'GET /v1/me': () => ok(withNav()) } });
+    await waitFor(() => expect(old.router.state.location.pathname).toBe(`/p/${SHOP}/profiles/${SHOP}/invoicing`));
+  });
+});

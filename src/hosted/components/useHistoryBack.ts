@@ -1,6 +1,6 @@
 import type { MouseEvent } from 'react';
 import { useRouter } from '@tanstack/react-router';
-import { usePortalNav } from '../../session/features';
+import { usePortalNav } from '../session/features';
 
 /**
  * MUT-2553: Back on a record's page goes where the person came from. A click handler for the page's Back link, which
