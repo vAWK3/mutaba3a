@@ -116,6 +116,7 @@ import { OperatorAccountPage } from './pages/operator/OperatorAccountPage';
 import { OperatorYouPage } from './pages/operator/OperatorYouPage';
 import { OperatorUsagePage } from './pages/operator/OperatorUsagePage';
 import { OperatorPartnersPage } from './pages/operator/OperatorPartnersPage';
+import { parsePartnersSearch, parseUsageSearch, type PartnersSearch, type UsageSearch } from './operator/reportSearch';
 import { OperatorPilotEndingPage } from './pages/operator/OperatorPilotEndingPage';
 import { OperatorMomentsPage } from './pages/operator/OperatorMomentsPage';
 import { OperatorMail } from './pages/operator/OperatorMail';
@@ -1239,7 +1240,12 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     getParentRoute: () => authedRoute,
     ...PAGE_CRASH,
     path: '/operator/usage',
-    component: () => <OperatorPage>{() => <OperatorUsagePage />}</OperatorPage>,
+    validateSearch: parseUsageSearch,
+    component: function Usage() {
+      const setSearch = useReplaceSearch<UsageSearch>();
+      const search = parseUsageSearch(operatorUsageRoute.useSearch() as Raw);
+      return <OperatorPage>{() => <OperatorUsagePage search={search} setSearch={setSearch} />}</OperatorPage>;
+    },
   });
 
   /** MUT-1020 (epic MUT-579): the partner funnel, after Usage; the server answers 404 while PARTNER_PROGRAM is off. */
@@ -1247,7 +1253,12 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     getParentRoute: () => authedRoute,
     ...PAGE_CRASH,
     path: '/operator/partners',
-    component: () => <OperatorPage>{() => <OperatorPartnersPage />}</OperatorPage>,
+    validateSearch: parsePartnersSearch,
+    component: function Partners() {
+      const setSearch = useReplaceSearch<PartnersSearch>();
+      const search = parsePartnersSearch(operatorPartnersRoute.useSearch() as Raw);
+      return <OperatorPage>{() => <OperatorPartnersPage search={search} setSearch={setSearch} />}</OperatorPage>;
+    },
   });
 
   /** MUT-1108 (epic MUT-1101): the testers whose pilot ends within 30 days or is in its grace, with the recap and a WhatsApp draft. */

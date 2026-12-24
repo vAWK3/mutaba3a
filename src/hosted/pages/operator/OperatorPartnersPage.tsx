@@ -10,6 +10,7 @@ import { useOperatorPartners } from '../../data/operatorPartnerQueries';
 import { formatMonth } from '../../format/reportFormat';
 import { StepUpFailureBanner, useOperatorRun } from '../../operator/OperatorStepUp';
 import { PARTNER_RANGE_KEYS, partnerRangeOf, validRange, type PartnerRange, type PartnerRangeKey } from '../../operator/partnerRange';
+import type { PartnersSearch } from '../../operator/reportSearch';
 import { OperatorPartnerDrawer } from './OperatorPartnerDrawer';
 import { OperatorPartnerTermsPanel } from './OperatorPartnerTermsPanel';
 import { FLAGS, RevenueLines, SOURCES, FlagBadge } from './partnerLabels';
@@ -26,12 +27,17 @@ type SourceChoice = ReferralSource | 'all';
 
 const todayUtc = () => new Date().toISOString().slice(0, 10);
 
-export function OperatorPartnersPage() {
+export function OperatorPartnersPage({ search, setSearch }: { search: PartnersSearch; setSearch: (next: PartnersSearch) => void }) {
   const t = useT();
   const { language } = useLanguage();
-  const [rangeKey, setRangeKey] = useState<PartnerRangeKey>('year');
-  const [custom, setCustom] = useState<PartnerRange>(() => partnerRangeOf('year', todayUtc()));
-  const [source, setSource] = useState<SourceChoice>('all');
+  const rangeKey: PartnerRangeKey = search.range ?? 'year';
+  const fallback = partnerRangeOf('year', todayUtc());
+  // An emptied date field stays empty (the page says the range is bad) rather than jumping back.
+  const custom: PartnerRange = { from: search.from ?? (search.range === 'custom' ? '' : fallback.from), to: search.to ?? (search.range === 'custom' ? '' : fallback.to) };
+  const source: SourceChoice = search.source ?? 'all';
+  const setRangeKey = (next: PartnerRangeKey) => setSearch({ ...search, range: next === 'year' ? undefined : next, ...(next === 'custom' ? custom : { from: undefined, to: undefined }) });
+  const setCustom = (next: PartnerRange) => setSearch({ ...search, from: next.from || undefined, to: next.to || undefined });
+  const setSource = (next: SourceChoice) => setSearch({ ...search, source: next === 'all' ? undefined : next });
   const [open, setOpen] = useState<PartnerFunnelRow | null>(null);
 
   const range = rangeKey === 'custom' ? custom : partnerRangeOf(rangeKey, todayUtc());
