@@ -10,7 +10,7 @@ import { daysOverdue, statusOf, type ChipKey } from './issuedStatus';
  * settlement comes from the server (the Owed's paid and credited money), `statusOf` only names it. One row shows its state
  * word, or a chip when something is wrong (Overdue) or due today (Due), never both.
  */
-export type IncomeRowWord = Extract<ChipKey, 'UNPAID' | 'PARTLY_PAID' | 'PAID' | 'CANCELLED' | 'CANCELLED_BY_CREDIT_NOTE' | 'CREDIT_NOTE'>;
+export type IncomeRowWord = Extract<ChipKey, 'UNPAID' | 'PARTLY_PAID' | 'PAID' | 'CANCELLED' | 'CANCELLED_BY_CREDIT_NOTE' | 'CREDIT_NOTE'> | 'WRITTEN_OFF';
 
 export interface IncomeDocumentRow {
   id: string;
@@ -57,12 +57,12 @@ export function incomeRow(doc: IssuedDocumentListItem, today: string, walkInLabe
   };
 }
 
-const ENTRY_WORD: Record<UndocumentedAmount['state'], IncomeRowWord> = { TO_COLLECT: 'UNPAID', PARTLY_COLLECTED: 'PARTLY_PAID', COLLECTED: 'PAID' };
+const ENTRY_WORD: Record<UndocumentedAmount['state'], IncomeRowWord> = { TO_COLLECT: 'UNPAID', PARTLY_COLLECTED: 'PARTLY_PAID', COLLECTED: 'PAID', WRITTEN_OFF: 'WRITTEN_OFF' };
 
 /** MUT-2387: an amount with no document, in the list's own words; Overdue and Due are chips, as on a document. */
 export function entryRow(entry: UndocumentedAmount, today: string, noClient: string): IncomeDocumentRow {
   const word = ENTRY_WORD[entry.state];
-  const owing = entry.state !== 'COLLECTED';
+  const owing = entry.state !== 'COLLECTED' && entry.state !== 'WRITTEN_OFF';
   const chip: IncomeDocumentRow['chip'] =
     owing && entry.overdue ? { kind: 'overdue', days: entry.dueDate ? daysOverdue(entry.dueDate, today) : 1 } : owing && entry.dueDate === today ? { kind: 'due' } : null;
   return {

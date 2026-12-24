@@ -412,10 +412,12 @@ function cardText(line: Pick<IssuedPaymentLine, 'cardLast4' | 'cardIssuer'>): st
 
 /**
  * The line naming the document this one stands on: a credit note's tax invoice; a receipt's tax invoice (or payment
- * request); MUT-2167/2168 (ADR-642): a tax invoice's receipt, or its transaction invoice (numbered PR-…, `documentNumberLabel`).
+ * request); MUT-2167/2168 (ADR-642): a tax invoice's receipt, or its transaction invoice (numbered PR-…, `documentNumberLabel`);
+ * MUT-2539 (ADR-763): the delivery note an invoice, payment request or invoice-receipt bills (numbered 200-…).
  */
-function originalLabel(docType: IssuedDocumentRecord['docType'], number: string, l: Pick<PdfLabels, 'creditFor' | 'receiptFor' | 'forReceipt' | 'forTransactionInvoice'>): string {
+function originalLabel(docType: IssuedDocumentRecord['docType'], number: string, l: Pick<PdfLabels, 'creditFor' | 'receiptFor' | 'forReceipt' | 'forTransactionInvoice' | 'forDeliveryNote'>): string {
   if (docType === 'CREDIT_NOTE') return l.creditFor;
+  if (number.startsWith('200-')) return l.forDeliveryNote;
   if (docType === 'TAX_INVOICE') return number.startsWith('PR-') ? l.forTransactionInvoice : l.forReceipt;
   return l.receiptFor;
 }

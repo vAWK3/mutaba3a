@@ -12,7 +12,7 @@ const FILTER_OF: Record<string, WaitingFilterKey> = {
 
 export interface LinkTarget {
   to: string;
-  search?: Record<string, string> | undefined;
+  search?: Record<string, string | true> | undefined;
 }
 
 /** MUT-2542: a Home card or line that led to one waiting list opens Waiting for you on the right filter; every other address, and everyone without the sidebar, keeps its own. */

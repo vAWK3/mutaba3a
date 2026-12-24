@@ -1,0 +1,194 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import { ORG_A, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
+import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
+import { CUSTOMERS, C1, PROJECTS, P1, page } from '../../__tests__/fixtures';
+
+vi.mock('../../../components/PdfPages', () => ({ PdfPages: () => <div data-testid="pdf-pages" /> }));
+const { trackPortal } = vi.hoisted(() => ({ trackPortal: vi.fn(async () => {}) }));
+vi.mock('../../../analytics/portalAnalytics', async (original) => ({ ...(await original<typeof import('../../../analytics/portalAnalytics')>()), trackPortal }));
+
+/** MUT-2539: Income of the new navigation (`portal_nav` on layout C). The server filters and adds up; the page shows what it answered. */
+type P = ReturnType<typeof profile>;
+const BUSINESS = profile({ id: ORG_A, name: 'Studio', writerOfRecord: null, owned: true, type: 'BUSINESS', business: true, isPersonalDefault: false, access: { payments: 'read-write', expenses: 'read-write', capture: 'read-write' }, income: { received: true, owed: true, customer: 'optional' } } as never);
+const ON = ['business_terms', 'portal_nav', 'invoicing', 'write_off', 'document_send'];
+const id = (n: number) => `9c000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const doc = (n: number, o: Record<string, unknown> = {}) => ({
+  id: id(n), docType: 'TAX_INVOICE', number: n, displayNumber: `014${n}`, documentDate: '2026-11-05', issuedAt: '2026-11-05T10:00:00Z', currency: 'ILS', customerId: C1,
+  customer: { name: `Client ${n}` }, lines: [], gross: '1170.00', subtotal: '1000.00', vat: '170.00', net: '1000.00', discount: '0.00', receivableId: null, allocationNumber: null, paymentRequest: null, pricesIncludeVat: true,
+  settled: '0.00', settlement: 'OPEN', outstanding: '1170.00', dueDate: '2099-01-01', overdue: false, delivery: { state: 'NOT_SENT', at: null, channel: null, to: null, emailState: null }, paidBy: [], ...o,
+});
+const document = (n: number, o: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) => ({ source: 'document', document: doc(n, o), ...extra });
+const owed = (o: Record<string, unknown> = {}) => ({
+  source: 'owed', id: '7a000000-0000-4000-8000-000000000001', number: 'CHG-43', title: 'Logo design', customerId: C1, client: 'Layla', date: '2026-11-04', dueDate: '2099-01-01', overdue: false,
+  amount: '1200.00', left: '1200.00', currency: 'ILS', state: 'TO_COLLECT', mark: 'WITHOUT_DOCUMENT', ...o,
+});
+const TOTALS = { totals: [{ currency: 'ILS', toCollect: '4000.00', late: '300.00', collected: '90.00' }, { currency: 'USD', toCollect: '50.00', late: '0.00', collected: '0.00' }], collectedMonth: '2026-12' };
+
+function setup(items: unknown[] | Handler = [document(1)], { path = '/owed', features = ON, p = BUSINESS, routes = {} }: { path?: string; features?: string[]; p?: P; routes?: Record<string, Handler> } = {}) {
+  const m = me([p]);
+  m.user.features = features;
+  const rows: Handler = typeof items === 'function' ? items : () => ok({ items, nextCursor: null });
+  const stub = stubApi({
+    ...emptyProfileRoutes(),
+    'GET /v1/me': () => ok(m),
+    'GET /v1/issuing/setup': () => ok({ issuer: null, logoId: null, numberingAnswered: true, introSeen: true, defaultsSaved: true, missing: [], canIssue: true }),
+    'GET /v1/issuer': () => ok({ legalName: 'Studio', vatId: '123456789', dealerType: 'LICENSED', version: 1 }),
+    'GET /v1/customers': () => ok(page(CUSTOMERS)),
+    'GET /v1/projects': () => ok(page(PROJECTS)),
+    'GET /v1/issued-documents': () => ok({ items: [doc(1)], nextCursor: null }),
+    'GET /v1/documents-due': () => ok({ view: 'to-issue', groups: [], counts: { total: 0, byKind: {} } }),
+    'GET /v1/income/without-document': () => ok({ currencies: [], items: [], nextCursor: null }),
+    'GET /v1/income/amounts': (r) => (r.url.searchParams.get('count') === 'only' ? ok({ items: [], nextCursor: null, ...TOTALS }) : rows(r)),
+    ...routes,
+  });
+  const lists = () => stub.calls.filter((c) => c.url.pathname === '/v1/income/amounts' && c.url.searchParams.get('count') !== 'only');
+  return { stub, asked: () => Object.fromEntries(lists().at(-1)!.url.searchParams), ...renderPortal(`/p/${ORG_A}${path}`) };
+}
+
+beforeEach(() => {
+  trackPortal.mockClear();
+  localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
+});
+afterEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  vi.unstubAllGlobals();
+});
+
+describe('Income of the new navigation (MUT-2539)', () => {
+  it('has its five states, asks the server for each and keeps it in the address', async () => {
+    const { user, router, asked } = setup();
+    await screen.findAllByTestId('income-row');
+    expect(within(screen.getByRole('tablist', { name: 'Income' })).getAllByRole('tab').map((x) => x.textContent)).toEqual(['All', 'To collect', 'Collected', 'To issue', 'Written off']);
+    expect(asked()).toMatchObject({ list: 'full' });
+    for (const [tab, state, server] of [['To collect', 'to-collect', 'unpaid'], ['Collected', 'collected', 'paid'], ['To issue', 'to-issue', 'to-issue'], ['Written off', 'written-off', 'written-off']] as const) {
+      await user.click(screen.getByRole('tab', { name: tab }));
+      await waitFor(() => expect(locationOf(router)).toContain(`state=${state}`));
+      await waitFor(() => expect(asked().state).toBe(server));
+    }
+    expect(trackPortal).toHaveBeenCalledWith('money_list_viewed', { page: 'income', state: 'written_off' });
+  });
+
+  it('says the server’s totals, one line per currency', async () => {
+    setup();
+    const totals = await screen.findByTestId('income-totals');
+    const lines = within(totals).getAllByRole('listitem');
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toHaveTextContent(/4,000\.00.*to collect.*300\.00.*late.*90\.00.*collected in December/);
+    expect(lines[1]).toHaveTextContent(/50\.00.*to collect/);
+  });
+
+  it('searches and filters on the server, shows what is on and clears it', async () => {
+    const { user, router, asked } = setup((r) => ok({ items: r.url.searchParams.get('q') === 'nobody' ? [] : [document(1)], nextCursor: null }));
+    await screen.findAllByTestId('income-row');
+    await user.type(screen.getByPlaceholderText('Search income'), 'nobody');
+    await waitFor(() => expect(asked().q).toBe('nobody'));
+    expect(locationOf(router)).toContain('q=nobody');
+    await waitFor(() => expect(screen.queryAllByTestId('income-row')).toHaveLength(0));
+    await waitFor(() => expect(trackPortal).toHaveBeenCalledWith('list_filtered', expect.objectContaining({ page: 'income', search: true, results: 'zero' })), { timeout: 2000 });
+    await user.click(screen.getByRole('button', { name: /clear filters/i }));
+    await screen.findAllByTestId('income-row');
+    await user.click(screen.getByTestId('income-filter-external'));
+    await waitFor(() => expect(asked().source).toBe('external'));
+    expect(locationOf(router)).toContain('external=');
+  });
+
+  it.each([
+    ['Home’s Customers overdue', '/owed?view=owed&late=true', { state: 'overdue' }],
+    ['a project’s See owed', `/receivables?projectId=${P1}`, { state: 'unpaid', projectId: P1 }],
+    ['Books check’s written off', '/owed?writtenOff=true', { state: 'written-off' }],
+    ['Home’s Income figure', '/owed?view=received&receivedFrom=2026-12-01&receivedTo=2026-12-31', { state: 'paid', from: '2026-12-01', to: '2026-12-31' }],
+  ])('opens %s on its list', async (_name, path, want) => {
+    const { asked } = setup(undefined, { path });
+    await screen.findAllByTestId('income-row');
+    expect(asked()).toMatchObject(want);
+  });
+
+  it('shows a credit note under its invoice with a minus, not as a row', async () => {
+    const { user, router } = setup([document(1, {}, { creditNotes: [{ id: id(9), number: 9, displayNumber: '0009', documentDate: '2026-11-06', amount: '170.00' }] })]);
+    const rows = await screen.findAllByTestId('income-row');
+    expect(rows).toHaveLength(1);
+    const credit = within(rows[0]!).getByTestId('income-credit-note');
+    expect(credit).toHaveTextContent(/Credit note 0009.*170\.00/);
+    await user.click(credit);
+    await waitFor(() => expect(locationOf(router)).toContain(`doc=${id(9)}`));
+  });
+
+  it('marks another program’s invoice', async () => {
+    setup([owed({ mark: 'ISSUED_ELSEWHERE', external: { number: 'EXT-5', documentDate: '2026-11-04', docType: 'TAX_INVOICE' } })]);
+    const row = (await screen.findAllByTestId('income-row'))[0]!;
+    expect(row).toHaveTextContent('Tax invoice EXT-5');
+    expect(row).toHaveTextContent('From another program');
+  });
+
+  it('makes the invoice of a delivery note and tells the server which note it bills', async () => {
+    const note = doc(3, { docType: 'DELIVERY_NOTE', customer: { name: 'Al-Quds Bakery' }, gross: '0.00', settlement: null, lines: [{ description: 'Flour', kind: 'GOODS', quantity: '3', unitPrice: '0.00', unit: 'bag', discount: '0.00' }] });
+    const { user, stub } = setup([{ source: 'document', document: note, toInvoice: true }], {
+      path: '/owed?view=documents&state=to-issue',
+      routes: { [`GET /v1/issued-documents/${id(3)}`]: () => ok(note), [`GET /v1/customers/${C1}`]: () => ok(CUSTOMERS[0]), 'POST /v1/issued-documents': (r) => ok({ id: 'doc-1', ...(r.body as object), allocationSource: null }, 201) },
+    });
+    const row = (await screen.findAllByTestId('income-row'))[0]!;
+    expect(row).toHaveTextContent('not invoiced yet');
+    await user.click(within(row).getByTestId('income-make-invoice'));
+    const form = await screen.findByRole('dialog', { name: 'Issue a document' });
+    expect(await within(form).findByDisplayValue('Flour (bag)')).toBeInTheDocument();
+    await user.type(within(form).getByRole('textbox', { name: /price/i }), '25');
+    await user.click(within(form).getByTestId('issue-submit'));
+    await waitFor(() => expect(stub.count('POST /v1/issued-documents')).toBe(1));
+    expect(stub.calls.find((c) => c.method === 'POST' && c.url.pathname === '/v1/issued-documents')!.body).toMatchObject({ docType: 'TAX_INVOICE', customerId: C1, fromDeliveryNote: id(3) });
+  });
+
+  it('takes a write-off back with Undo', async () => {
+    const receivable = '7a000000-0000-4000-8000-000000000001';
+    const { user, stub } = setup([owed({ state: 'WRITTEN_OFF', left: '0.00', writtenOff: { receivableId: receivable, amount: '1200.00', on: '2026-12-01', reason: null } })], {
+      path: '/owed?view=documents&state=written-off',
+      routes: { [`POST /v1/receivables/${receivable}/undo-write-off`]: () => ok({}) },
+    });
+    const row = (await screen.findAllByTestId('income-row'))[0]!;
+    expect(within(row).getByTestId('income-row-state')).toHaveTextContent('Written off');
+    await user.click(within(row).getByTestId('income-undo-write-off'));
+    await waitFor(() => expect(stub.count(`POST /v1/receivables/${receivable}/undo-write-off`)).toBe(1));
+  });
+
+  it('picks documents and offers to send and to download them', async () => {
+    const { user } = setup([document(1), document(2), owed()]);
+    await screen.findAllByTestId('income-row');
+    expect(screen.getAllByTestId('income-pick')).toHaveLength(2);
+    await user.click(screen.getByTestId('income-pick-all'));
+    expect(await screen.findByRole('button', { name: /^send/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /download/i })).toBeInTheDocument();
+  });
+
+  it('says there is no income yet, and shows a failed read', async () => {
+    const empty = setup([]);
+    expect(await screen.findByText('No income yet.')).toBeInTheDocument();
+    empty.unmount();
+    setup(() => fail(500, 'INTERNAL'));
+    expect(await screen.findByRole('button', { name: /try again|retry/i }, { timeout: 12_000 })).toBeInTheDocument();
+  }, 20_000);
+
+  it('gives a read-only person the list and no actions', async () => {
+    const reader = { ...BUSINESS, owned: false, role: 'ACCOUNTANT', access: { payments: 'read', expenses: 'read', capture: 'read' } } as never;
+    setup([{ source: 'document', document: doc(3, { docType: 'DELIVERY_NOTE' }), toInvoice: true }, owed({ state: 'WRITTEN_OFF', writtenOff: { receivableId: 'r', amount: '1.00', on: null, reason: null } })], { p: reader });
+    await waitFor(() => expect(screen.queryAllByTestId('income-row').length + screen.queryAllByTestId('income-document-row').length).toBeGreaterThan(0));
+    for (const at of ['income-make-invoice', 'income-undo-write-off', 'issue-open']) expect(screen.queryByTestId(at)).toBeNull();
+    expect(screen.queryByRole('button', { name: /add income|record/i })).toBeNull();
+  });
+
+  it('gives a business run in Malafat no way to issue or record', async () => {
+    const malafat = { ...BUSINESS, writerOfRecord: 'MALAFAT', managedInMalafat: true, access: { payments: 'read', expenses: 'read-write', capture: 'read' }, income: { received: false, owed: false, customer: 'linked-or-none' } } as never;
+    setup([document(1)], { p: malafat, routes: { 'GET /v1/issuing/setup': () => fail(404, 'NOT_FOUND') } });
+    await screen.findByRole('heading', { name: 'Income' });
+    await waitFor(() => expect(screen.queryByTestId('income-make-invoice')).toBeNull());
+    expect(screen.queryByTestId('issue-open')).toBeNull();
+    expect(screen.queryByRole('button', { name: /add income|record/i })).toBeNull();
+  });
+
+  it('is today’s Income with the switch off', async () => {
+    const { stub } = setup(undefined, { features: ON.filter((f) => f !== 'portal_nav') });
+    await screen.findAllByTestId('income-document-row');
+    expect(screen.queryByTestId('income-totals')).toBeNull();
+    expect(stub.calls.some((c) => c.url.pathname === '/v1/income/amounts')).toBe(false);
+  });
+});

@@ -10,6 +10,7 @@ import { api, type ActivitySummary, type HostedProfile } from '../../../api/clie
 import { periodRange } from '../../../data/reports';
 import { DecimalAmount } from '../../../format/DecimalAmount';
 import { todayInZone } from '../../../format/dates';
+import { usePortalNav } from '../../../session/features';
 import { profileKey } from '../../../session/me';
 import { figureLines, isNewBusiness, canSeeFigures, type FigureLine, type HideHow } from './figuresRules';
 import type { HomeRead } from './useHomeViewed';
@@ -343,8 +344,10 @@ function IncomeLink({ profileId, range, line }: { profileId: string; range: Rang
 }
 
 function ExpensesLink({ profileId, range, line }: { profileId: string; range: Range; line: FigureLine }) {
+  // MUT-2539: the figure is what was spent, so the new page opens on Paid; bills due in the period are not part of it
+  const nav = usePortalNav();
   return (
-    <Link to={`/p/${profileId}/expenses`} search={{ from: range.from, to: range.to, currency: line.currency }} className="hp-fig-link">
+    <Link to={`/p/${profileId}/expenses`} search={{ ...(nav ? { view: 'documents', state: 'paid' } : {}), from: range.from, to: range.to, currency: line.currency } as never} className="hp-fig-link">
       <DecimalAmount value={line.value} currency={line.currency} />
     </Link>
   );

@@ -45,6 +45,8 @@ export function useExpenses(profileId: string, filters: ExpenseFilters, document
     to: filters.to,
     anchor: filters.anchor,
     ...(documentsOnly ? { receipt: 'with' as const } : {}),
+    ...(filters.q ? { q: filters.q } : {}),
+    ...(filters.vendorId ? { vendorId: filters.vendorId } : {}),
   };
   // The anchor starts the first page only (MUT-91); later pages follow its nextCursor.
   const { anchor, ...listFilters } = key;

@@ -1,0 +1,21 @@
+/* MUT-2539: Income's and Expenses' lists of the new navigation. Tokens only; logical properties, so right-to-left mirrors. */
+.hp-money-filters { margin-block-start: var(--space-4); align-items: flex-end; }
+.hp-money-filters .hp-search { flex: 1 1 240px; max-inline-size: 360px; }
+.hp-money-filters .hp-doc-chip { min-block-size: 44px; }
+.hp-money-totals { list-style: none; margin: 0 0 var(--space-2); padding: 0; display: grid; gap: var(--space-1); color: var(--muted); }
+.hp-money-totals li { display: flex; flex-wrap: wrap; column-gap: var(--space-5); row-gap: var(--space-1); }
+.hp-money-totals [data-total] > :first-child { color: var(--text); font-weight: var(--weight-medium); }
+.hp-income-item { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); align-items: center; }
+.hp-income-pick { display: grid; place-items: center; }
+.hp-income-pick input { inline-size: 20px; block-size: 20px; }
+.hp-income-head { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); align-items: center; }
+.hp-income-under { grid-column: 2; display: grid; gap: var(--space-1); padding-inline: var(--space-3); padding-block-end: var(--space-2); }
+.hp-income-credit { display: flex; justify-content: space-between; gap: var(--space-3); min-block-size: 44px; align-items: center; padding: 0; padding-inline-start: var(--space-4); background: none; border: 0; color: var(--muted); font: inherit; text-align: start; cursor: pointer; }
+.hp-income-credit:hover { color: var(--text); }
+.hp-income-credit:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus-ring); }
+.hp-income-action { display: flex; justify-content: flex-end; }
+
+@media (max-width: 720px) {
+  .hp-money-filters .hp-search { flex-basis: 100%; max-inline-size: none; }
+  .hp-money-filters .hp-filter { flex: 1 1 140px; min-inline-size: 0; }
+}

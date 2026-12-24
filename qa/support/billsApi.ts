@@ -186,6 +186,9 @@ export class FakeBills {
         .filter((b) => !q('status') || b.status === q('status'))
         .filter((b) => !q('currency') || b.currency === q('currency'))
         .filter((b) => q('overdue') !== 'true' || b.overdue)
+        // MUT-2539: the words and the supplier or category Expenses is narrowed to
+        .filter((b) => !q('q') || `${b.vendor} ${b.reference ?? ''} ${b.title ?? ''}`.toLowerCase().includes(q('q')!.toLowerCase()))
+        .filter((b) => (!q('vendorId') || b.vendorId === q('vendorId')) && (!q('categoryId') || b.categoryId === q('categoryId')))
         .filter((b) => !q('dueOnOrBefore') || b.dueDate <= q('dueOnOrBefore')!)
         .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
       return json({ items: rows, nextCursor: null });

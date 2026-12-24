@@ -543,6 +543,7 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.269.0': '27dd8912ae45f65eef151704abffc9bbd7b3d6280ac5d85cc64ed912652ac1d9',
   // MUT-2547 (epic MUT-2445): Unassigned (unassigned_opened, _marked, _files_assigned, _files_moved, _files_deleted), portal only. The phone's fixture must carry the same bytes.
   '2.270.0': '0d8ece3f48b7ce71ba8cab0e505b28c6211f7bd18670b914341bebe77677e0cf',
+  '2.271.0': 'e37737a114fb86ee4d9f7d502952652b54843c5329430af6357cc58b6ca0f1fa',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -1007,7 +1008,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       bill_suggestion_acted: ['portal', 'ios', 'android'],
       // MUT-1988 (contract 2.156.0): the phone's Expenses and Income section tools.
       section_add_opened: ['ios', 'android'],
-      list_filtered: ['ios', 'android'],
+      list_filtered: ['portal', 'ios', 'android'],
       expenses_tab_opened: ['ios', 'android'],
       language_changed: ['portal', 'ios', 'android'],
       home_view_changed: ['portal'],

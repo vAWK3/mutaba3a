@@ -1,0 +1,223 @@
+import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { SearchInput } from '../../../components/filters/SearchInput';
+import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
+import { Button } from '../../../components/ui/Button';
+import { useLanguage } from '../../../lib/i18n/core';
+import { useExpenseListViewed, usePortalListFiltered } from '../../analytics/moneyLists';
+import { api, type HostedProfile } from '../../api/client';
+import { AllocationCheckDrawer } from '../../components/AllocationCheckDrawer';
+import { BillDrawer } from '../../components/bills/BillDrawer';
+import { NewBillDrawer } from '../../components/bills/NewBillDrawer';
+import { ExpenseDrawer } from '../../components/ExpenseDrawer';
+import { ClientFilter, CurrencyFilter, DateFilter, FilterBar, PickFilter } from '../../components/FilterControls';
+import { MoneyTotals } from '../../components/MoneyTotals';
+import { MoveExpenseDrawer } from '../../components/MoveExpenseDrawer';
+import { Empty, QueryView, Skeleton } from '../../components/QueryView';
+import { ReadOnlyNotice } from '../../components/ReadOnlyNotice';
+import { ExportListButton } from '../../components/transfer/ExportListButton';
+import { hasOtherProfiles, useExpenseMovedToast } from '../../components/useMovedToast';
+import { billsWritable } from '../../data/billRules';
+import { useBills, usePayablesSummary } from '../../data/billQueries';
+import { useExpenseCategories, useExpenses } from '../../data/expenseQueries';
+import { EXPENSE_DOC_STATES, type ExpenseDocState, type ExpensesViewSearch } from '../../data/filters';
+import { canAddClient } from '../../data/incomeAffordances';
+import { issuingEligible, useIssuer } from '../../data/issuingQueries';
+import { mayMoveExpensesFrom } from '../../data/profileRules';
+import { useCustomerDirectory, useProjectDirectory } from '../../data/queries';
+import { useSupplierDirectory } from '../../data/supplierQueries';
+import { formatMonthName, todayInZone } from '../../format/dates';
+import { profileKey, useMe, useProfile, useWriteGate } from '../../session/me';
+import { ExpenseDocumentRow, ExpenseDocumentsHead } from '../views/ExpenseDocumentRow';
+import { NoMatch, PageHeader, ShowMore } from '../views/shared';
+import '../views/expenseDocuments.css';
+import '../income/incomeList.css';
+import { composeDocumentRows, type DocumentRow } from './expenseDocumentRows';
+import { ExpensesNav } from './ExpensesNav';
+import { expensesFiltersOf, expensesNarrowed, expensesReads, expensesSearchOf, expensesTotals, type ExpensesFilters } from './expensesPlace';
+
+const STATE_WORD: Record<ExpenseDocState, string> = { all: 'all', 'to-pay': 'toPayState', paid: 'paid' };
+
+/**
+ * MUT-2539 (epic MUT-2445, ADR-763): Expenses of the new navigation on a business: open bills and every expense in one list,
+ * All · To pay · Paid, with search and filters in the address. The filters run on the server and the totals are its
+ * summaries, over the whole book. The drawers are the ones Expenses always had; the allocation number check, a project's
+ * Record expense and Move to another business open here too.
+ */
+export function ExpensesListPage({ search, setSearch }: { search: ExpensesViewSearch; setSearch: (next: ExpensesViewSearch) => void }) {
+  const profile = useProfile();
+  const me = useMe();
+  const { t } = useLanguage();
+  const { writable: ungated } = useWriteGate();
+  const writable = ungated && profile.access.expenses === 'read-write';
+  const canWriteBills = billsWritable(profile, ungated);
+  const canMove = writable && mayMoveExpensesFrom(profile) && hasOtherProfiles(me, profile.id);
+  const movedToast = useExpenseMovedToast();
+  const filters = expensesFiltersOf(search);
+  const { state } = filters;
+  const reads = expensesReads(filters);
+
+  const customers = useCustomerDirectory(profile.id);
+  const projects = useProjectDirectory(profile.id, undefined, 'all');
+  const suppliers = useSupplierDirectory(profile.id);
+  const categories = useExpenseCategories(profile.id);
+  const categoriesById = useMemo(() => new Map((categories.data ?? []).map((c) => [c.id, c])), [categories.data]);
+  const bills = useBills(profile.id, { q: filters.q, vendorId: filters.vendorId, categoryId: filters.categoryId, currency: filters.currency, from: filters.from, to: filters.to }, reads.bills);
+  const expenses = useExpenses(profile.id, filters, false, reads.expenses);
+  const showVat = useIssuer(profile.id, issuingEligible(profile, me)).data?.dealerType !== 'EXEMPT';
+  useExpenseListViewed(state, true);
+
+  const rows = useMemo<DocumentRow[] | undefined>(() => {
+    if ((reads.bills && !bills.data) || (reads.expenses && !expenses.data)) return undefined;
+    return composeDocumentRows(state, reads.bills ? (bills.data ?? []) : [], reads.expenses ? (expenses.data ?? []) : [], true);
+  }, [state, reads.bills, reads.expenses, bills.data, expenses.data]);
+  const narrowed = expensesNarrowed(filters);
+  usePortalListFiltered('expenses', { period: !!(filters.from || filters.to), payer: false, search: !!filters.q, category: !!filters.categoryId, supplier: !!filters.vendorId }, rows?.length ?? null);
+
+  const lines = useExpensesTotals(profile, filters);
+
+  const change = (patch: Partial<ExpensesFilters>) => setSearch(expensesSearchOf({ ...filters, ...patch }));
+  const openOver = (patch: Partial<ExpensesViewSearch>) => setSearch({ ...expensesSearchOf(filters), ...patch });
+  const closeOver = () => setSearch(expensesSearchOf(filters));
+  const openRow = (row: DocumentRow) => openOver(row.source === 'bill' ? { bill: row.id } : { expense: row.id });
+  const creating = Boolean(search.newExpense) && writable;
+  const queries = [...(reads.bills ? [bills] : []), ...(reads.expenses ? [expenses] : [])];
+  const moreBills = reads.bills && bills.hasNextPage;
+  const moreExpenses = reads.expenses && expenses.hasNextPage;
+
+  return (
+    <>
+      <PageHeader help="expenses" title={t('hosted.destinations.expenses')}>
+        {canWriteBills && (
+          <Button variant="secondary" size="sm" onClick={() => openOver({ newBill: true })}>
+            {t('hosted.bills.add')}
+          </Button>
+        )}
+        {writable && (
+          <Button variant="primary" size="sm" onClick={() => openOver({ newExpense: true })} data-testid="expense-add">
+            {t('hosted.moneyPages.addExpense')}
+          </Button>
+        )}
+      </PageHeader>
+      <ReadOnlyNotice profile={profile} />
+      <ExpensesNav active="documents" layout="list" />
+      <SegmentedTabs<ExpenseDocState>
+        className="hp-tabs"
+        label={t('hosted.destinations.expenses')}
+        options={EXPENSE_DOC_STATES.map((value) => ({ value, label: t(`hosted.moneyPages.${STATE_WORD[value]}`) }))}
+        value={state}
+        onChange={(next) => change({ state: next, ...(next === 'to-pay' ? { projectId: undefined, customerId: undefined } : {}) })}
+      />
+      <FilterBar className="hp-money-filters">
+        <div className="hp-search">
+          <SearchInput value={filters.q ?? ''} onChange={(q) => change({ q: q.trim() || undefined })} placeholder={t('hosted.moneyPages.searchExpenses')} debounceMs={300} />
+        </div>
+        <PickFilter label={t('hosted.moneyPages.supplier')} value={filters.vendorId} options={suppliers.data} onChange={(vendorId) => change({ vendorId })} />
+        <PickFilter label={t('hosted.moneyPages.category')} value={filters.categoryId} options={categoriesById} onChange={(categoryId) => change({ categoryId })} />
+        <DateFilter label={t('hosted.filters.from')} value={filters.from} onChange={(from) => change({ from })} />
+        <DateFilter label={t('hosted.filters.to')} value={filters.to} onChange={(to) => change({ to })} />
+        {(filters.projectId || (state !== 'to-pay' && (projects.data?.size ?? 0) > 0)) && <PickFilter label={t('hosted.moneyPages.project')} value={filters.projectId} options={projects.data} onChange={(projectId) => change({ projectId })} />}
+        {/* Only a link sets these two: shown so the person sees why the list is short, and can clear it. */}
+        {filters.customerId && <ClientFilter value={filters.customerId} options={customers.data} onChange={(customerId) => change({ customerId })} />}
+        {filters.currency && <CurrencyFilter value={filters.currency} onChange={(currency) => change({ currency })} />}
+        {state !== 'to-pay' && (
+          <ExportListButton
+            profile={profile}
+            list="expenses"
+            filters={{ q: filters.q, vendorId: filters.vendorId, categoryId: filters.categoryId, projectId: filters.projectId, customerId: filters.customerId, currency: filters.currency, from: filters.from, to: filters.to }}
+          />
+        )}
+      </FilterBar>
+      <MoneyTotals lines={lines} testId="expenses-totals" />
+      <QueryView
+        queries={queries}
+        data={rows}
+        loading={<Skeleton rows={4} />}
+        isEmpty={(r) => r.length === 0}
+        empty={
+          narrowed ? (
+            <NoMatch onClear={() => setSearch(expensesSearchOf({ state }))} />
+          ) : (
+            <Empty
+              title={t(state === 'all' ? 'hosted.moneyPages.noExpenses' : 'hosted.moneyPages.nothing')}
+              action={
+                state === 'all' && writable ? (
+                  <Button variant="primary" size="sm" onClick={() => openOver({ newExpense: true })}>
+                    {t('hosted.moneyPages.uploadReceipt')}
+                  </Button>
+                ) : undefined
+              }
+            />
+          )
+        }
+      >
+        {(r) => (
+          <>
+            <section className="hp-xdoc-section" aria-label={t('hosted.destinations.expenses')}>
+              <ul className={`hp-xdoc-list${showVat ? '' : ' hp-xdoc-list--no-vat'}`}>
+                <li aria-hidden="true">
+                  <ExpenseDocumentsHead showVat={showVat} dueLabel={state === 'to-pay'} />
+                </li>
+                {r.map((row) => (
+                  <ExpenseDocumentRow key={row.key} row={row} showVat={showVat} onOpen={openRow} />
+                ))}
+              </ul>
+            </section>
+            <ShowMore hasMore={moreBills || moreExpenses} loading={bills.isFetchingNextPage || expenses.isFetchingNextPage} onMore={() => void (moreBills ? bills.fetchNextPage() : expenses.fetchNextPage())} />
+          </>
+        )}
+      </QueryView>
+      {search.newBill && canWriteBills && <NewBillDrawer profile={profile} onClose={closeOver} onCreated={(id) => openOver({ bill: id })} />}
+      {search.bill && (
+        <BillDrawer key={search.bill} profile={profile} billId={search.bill} pane={search.billPane} canWrite={canWriteBills} readOnly={!ungated} onPane={(billPane) => openOver({ bill: search.bill, billPane })} onClose={closeOver} onDeleted={closeOver} />
+      )}
+      {(creating || search.expense) && (
+        <ExpenseDrawer
+          profileId={profile.id}
+          timezone={profile.timezone}
+          mode={search.expense ? 'edit' : 'create'}
+          expenseId={search.expense}
+          initialProjectId={search.forProject}
+          onCreated={(id) => openOver({ expense: id })}
+          onClose={closeOver}
+          onDeleted={closeOver}
+          canAddClient={canAddClient(profile, writable)}
+          readOnly={!writable}
+          firm={profile.business}
+          submitter={profile.role === 'SUBMITTER'}
+          approvalOn={profile.requireApproval}
+          defaultCurrency={profile.defaultCurrency}
+          startPaidBy={search.paidBy}
+          onMove={canMove ? (moveExpense) => openOver({ moveExpense }) : undefined}
+        />
+      )}
+      {search.allocationCheck && writable && <AllocationCheckDrawer profile={profile} onClose={closeOver} onAddAsExpense={() => openOver({ newExpense: true })} />}
+      {search.moveExpense && canMove && (
+        <MoveExpenseDrawer
+          profile={profile}
+          expenseId={search.moveExpense}
+          onClose={closeOver}
+          onMoved={(target) => {
+            closeOver();
+            movedToast(target, search.moveExpense!);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/** To pay is the open bills; spent is this month's, both narrowed by what narrows them on the server (supplier, category, project). */
+function useExpensesTotals(profile: HostedProfile, filters: ExpensesFilters) {
+  const { t, language } = useLanguage();
+  const today = useMemo(() => todayInZone(profile.timezone), [profile.timezone]);
+  const only = { ...(filters.vendorId ? { vendorId: filters.vendorId } : {}), ...(filters.categoryId ? { categoryId: filters.categoryId } : {}) };
+  const ofProject = { ...(filters.projectId ? { projectId: filters.projectId } : {}), ...(filters.customerId ? { customerId: filters.customerId } : {}) };
+  const withBills = Object.keys(ofProject).length === 0;
+  const payables = usePayablesSummary(profile.id, withBills, only);
+  // Under `expenses`, so every expense write reads it again.
+  const spent = useQuery({ queryKey: profileKey(profile.id, 'expenses', 'spent', { ...only, ...ofProject }), queryFn: () => api.expenseSummary(profile.id, { ...only, ...ofProject }) });
+  // Half a line would read as a whole one: the totals wait for both.
+  if (!spent.data || (withBills && !payables.data)) return [];
+  return expensesTotals(withBills ? payables.data!.currencies : null, spent.data.currencies, filters.currency, { toPay: t('hosted.moneyPages.toPay'), spent: t('hosted.moneyPages.spentIn', { month: formatMonthName(today, language) }) });
+}

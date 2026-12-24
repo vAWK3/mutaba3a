@@ -7256,6 +7256,8 @@ export const ExpenseSummaryQuerySchema = z.object({
   to: IsoDateSchema.optional().openapi({ description: 'Inclusive; defaults to the last of this month' }),
   customerId: z.string().uuid().optional().openapi({ description: 'MUT-717: only this client’s expenses, so Malafat reads a client’s costs per currency' }),
   projectId: z.string().uuid().optional().openapi({ description: 'MUT-717: only this matter’s expenses' }),
+  vendorId: z.string().uuid().optional().openapi({ description: 'MUT-2539: only this supplier’s expenses. Since 1.594.0-mut2539.' }),
+  categoryId: z.string().uuid().optional().openapi({ description: 'MUT-2539: only this category’s expenses. Since 1.594.0-mut2539.' }),
 });
 export const ExpenseSummarySchema = z
   .object({
@@ -8929,6 +8931,10 @@ export const IssueDocumentRequestSchema = z
       .openapi({
         description: `MUT-1975 (ADR-627): convert a quote. The document type must be one of the issuer's \`quoteTargets\` (422 QUOTE_TARGET_NOT_ALLOWED); the customer and currency are the quote's (422 QUOTE_MISMATCH, \`details.field\`). Not with fromEntry, originalId or appliesToDocumentId (422 FIELD_NOT_ALLOWED_FOR_TYPE). 409 QUOTE_CANCELLED, 409 QUOTE_FULLY_CONVERTED; 422 SHARE_INVALID; 422 SHARE_EXCEEDS_REMAINING (\`details.remaining\`); 409 QUOTE_CHANGED when a FULL share's quote changed since it was read. The document is an ordinary issue (numbering, allocation, the documents cap). 422 FEATURE_OFF while QUOTES is off. ${QUOTE_SINCE}`,
       }),
+    fromDeliveryNote: uuid.optional().openapi({
+      description:
+        'MUT-2539 (ADR-763): the delivery note this invoice bills. A tax invoice, payment request or invoice-receipt for the note\'s customer, not with fromEntry, fromQuote, fromRepeat or appliesToDocumentId (422 FIELD_NOT_ALLOWED_FOR_TYPE). The document is otherwise an ordinary one; it keeps the note\'s id as `originalId`, and the note leaves To issue. 404 for a note unknown or of another customer; 409 DELIVERY_NOTE_CANCELLED; 409 DELIVERY_NOTE_INVOICED while a live invoice bills it. Since 1.594.0-mut2539.',
+    }),
     exitTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'HH:mm, 24-hour').optional().openapi({ description: `MUT-2143 (ADR-639): a delivery note only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): when the goods left, HH:mm 24-hour (Addendum 12: printed for the carrier). Optional. ${DELIVERY_NOTE_SINCE}` }),
     validUntil: IsoDateSchema.optional().openapi({ description: `MUT-1975 (ADR-627): a quote only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): until when it stands. Default: the quote's date + 30 days. Before the date or more than 365 days after it: 422 VALID_UNTIL_INVALID. ${QUOTE_SINCE}` }),
     customerOrderRef: z.string().trim().max(CUSTOMER_ORDER_REF_MAX).optional().openapi({ description: `MUT-2056: the customer's own order (PO) number, up to ${CUSTOMER_ORDER_REF_MAX} characters, trimmed; empty is none. A quote, tax invoice, payment request, invoice-receipt or delivery note only; a receipt or a credit note refuses it (422 FIELD_NOT_ALLOWED_FOR_TYPE, field customerOrderRef; a credit note copies its tax invoice's). A conversion starts with the quote's. Printed on the document. Since ${ORDER_REF_SINCE}.` }),
@@ -8946,7 +8952,7 @@ export const IssueDocumentRequestSchema = z
  * document, a quote or a schedule, or that carries an allocation number typed by hand. Derived, so a field added for a
  * sale reaches the device route by itself; one this leaves out is refused, not ignored.
  */
-export const DeviceIssueDocumentRequestSchema = IssueDocumentRequestSchema.omit({ fromEntry: true, manualAllocation: true, withoutAllocation: true, appliesToDocumentId: true, originalId: true, paidPart: true, fromQuote: true, fromRepeat: true, validUntil: true, exitTime: true })
+export const DeviceIssueDocumentRequestSchema = IssueDocumentRequestSchema.omit({ fromEntry: true, manualAllocation: true, withoutAllocation: true, appliesToDocumentId: true, originalId: true, paidPart: true, fromQuote: true, fromRepeat: true, fromDeliveryNote: true, validUntil: true, exitTime: true })
   .extend({ docType: z.enum(['TAX_INVOICE_RECEIPT', 'RECEIPT']) })
   .strict()
   .openapi('DeviceIssueDocumentRequest');
@@ -10629,6 +10635,8 @@ export const ReverseBillPaymentRequestSchema = z.object({ reason: z.string().tri
 
 export const PayablesQuerySchema = z.object({
   asOf: IsoDateSchema.optional().openapi({ param: { description: 'The day the aging is counted from; the profile\'s today when absent' } }),
+  vendorId: uuid.optional().openapi({ param: { description: 'MUT-2539: only what is owed to this supplier. Since 1.594.0-mut2539.' } }),
+  categoryId: uuid.optional().openapi({ param: { description: 'MUT-2539: only bills in this category. Since 1.594.0-mut2539.' } }),
 });
 
 export const PayablesSummarySchema = z

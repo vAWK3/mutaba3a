@@ -468,6 +468,7 @@ import { COPY_REPLAY_MS } from '../issuing/copies.js';
 import { BILL_DOC_TYPES, MONEY_DOC_TYPES, paidByOf, type MoneyDocument } from '../issuing/billing-documents.js';
 import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/payment-lines.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, postsNewOwed, shareEntryState, type EntryState, type LedgerPlan } from '../issuing/ledger-plan.js';
+import { billsDeliveryNote, deliveryNoteRefusal, NOTE_INVOICE_TYPES } from '../issuing/delivery-note-invoice.js';
 import { billsRequestShare, hasNoOwnOwed, invoicesEarlierDocument, noOwedCreditRefusal, owedOf, receiptInvoiceRefusal, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
 import { planRelease, splitCredit, type LiveAllocation } from '../issuing/credit-split.js';
 import type { DeliveryCopy } from '../issuing/delivery.js';
@@ -2870,7 +2871,7 @@ export class PrismaLedgerStore implements LedgerStore {
         preferencesOf(this.prisma, organizationId),
         this.prisma.$queryRaw<DuePaymentRow[]>`
           SELECT p."id", p."number", p."customerId", p."origin"::text AS "origin", p."status"::text AS "status", p."currency", p."amountMinor", p."receivedOn",
-                 p."notForInvoice", p."receiptNumber", p."privateSale", p."allocatedMinor",
+                 p."notForInvoice", p."receiptNumber", p."privateSale", p."allocatedMinor", p."projectId",
                  (SELECT c."name" FROM "customers" c WHERE c."id" = p."customerId") AS "customerName",
                  EXISTS (SELECT 1 FROM "external_invoices" x WHERE x."organizationId" = p."organizationId" AND x."entryKind" = 'RECEIVED' AND x."entryId" = p."id" AND x."removedAt" IS NULL) AS "externalInvoice"
           FROM "payments" p
@@ -2886,7 +2887,7 @@ export class PrismaLedgerStore implements LedgerStore {
       const [allocations, shares, billed] = await Promise.all([liveAllocationsOf(this.prisma, organizationId, payments.map((p) => p.id)), documentedSharesOf(this.prisma, organizationId, payments.map((p) => p.id)), requestInvoicesOf(this.prisma, organizationId)]);
       const reached = [...new Set([...allocations.values()].flat().map((a) => a.receivableId))];
       const receivables = await this.prisma.$queryRaw<DueReceivableRow[]>`
-        SELECT r."id", r."number", r."customerId", r."origin"::text AS "origin", r."currency", r."grossMinor", r."paidMinor", r."creditedMinor", r."postingDate", r."notForInvoice", r."writtenOffMinor", r."dueDate", r."title",
+        SELECT r."id", r."number", r."customerId", r."origin"::text AS "origin", r."currency", r."grossMinor", r."paidMinor", r."creditedMinor", r."postingDate", r."notForInvoice", r."writtenOffMinor", r."dueDate", r."title", r."projectId",
                (SELECT c."name" FROM "customers" c WHERE c."id" = r."customerId") AS "customerName",
                (r."deletedAt" IS NOT NULL) AS "deleted",
                EXISTS (SELECT 1 FROM "issued_documents" d WHERE d."organizationId" = r."organizationId" AND d."receivableId" = r."id" AND d."docType" IN ('TAX_INVOICE', 'TAX_INVOICE_RECEIPT')) AS "documented",
@@ -11313,7 +11314,35 @@ function issuedStatesWhere(organizationId: string, filter: Omit<IssuedDocumentFi
     ${filter.amountRange?.minMinor !== undefined ? Prisma.sql`AND d."grossMinor" >= ${filter.amountRange.minMinor}::bigint` : Prisma.empty}
     ${filter.amountRange?.maxMinor !== undefined ? Prisma.sql`AND d."grossMinor" <= ${filter.amountRange.maxMinor}::bigint` : Prisma.empty}
     ${issuedSearchWhere(filter.q)}
-    ${filter.billing ? billingWhere() : Prisma.empty}`;
+    ${keptWhere(filter)}
+    ${filter.onOwed ? onOwedWhere(filter.onOwed) : Prisma.empty}`;
+}
+
+/** No cancellation record of the document under `alias`. */
+const notCancelled = (alias: string): Prisma.Sql => Prisma.sql`NOT EXISTS (SELECT 1 FROM "issued_document_cancellations" x WHERE x."documentId" = ${Prisma.raw(alias)}."id")`;
+
+/** MUT-2069, MUT-2539: the documents that stand for an amount, with or without the delivery notes still to invoice. */
+function keptWhere(filter: Pick<IssuedDocumentFilter, 'billing' | 'notesToInvoice'>): Prisma.Sql {
+  if (filter.notesToInvoice === 'only') return Prisma.sql`AND ${noteToInvoiceWhere()}`;
+  if (!filter.billing) return Prisma.empty;
+  return filter.notesToInvoice === 'with' ? Prisma.sql`AND (${billingWhere()} OR ${noteToInvoiceWhere()})` : Prisma.sql`AND ${billingWhere()}`;
+}
+
+/** MUT-2539 (ADR-763): a standing delivery note no live invoice names (`isLiveNoteInvoice`). */
+function noteToInvoiceWhere(): Prisma.Sql {
+  return Prisma.sql`(d."docType" = 'DELIVERY_NOTE' AND ${notCancelled('d')} AND NOT EXISTS (
+    SELECT 1 FROM "issued_documents" i
+    WHERE i."organizationId" = d."organizationId" AND i."originalId" = d."id" AND i."docType"::text = ANY(${[...NOTE_INVOICE_TYPES]}::text[])
+      AND CASE
+        WHEN i."docType" = 'PAYMENT_REQUEST' THEN ${notCancelled('i')}
+        ELSE COALESCE((SELECT SUM(n."grossMinor") FROM "issued_documents" n WHERE n."organizationId" = i."organizationId" AND n."originalId" = i."id" AND n."docType" = 'CREDIT_NOTE'), 0) < i."grossMinor"
+      END))`;
+}
+
+/** MUT-2539: the bills on the given Owed (their own, or the request's share they bill), alone or left out. */
+function onOwedWhere({ ids, mode }: NonNullable<IssuedDocumentFilter['onOwed']>): Prisma.Sql {
+  const on = Prisma.sql`(d."docType"::text = ANY(${[...BILL_DOC_TYPES]}::text[]) AND COALESCE(d."receivableId", d."shareReceivableId") = ANY(${[...ids]}::uuid[]))`;
+  return mode === 'only' ? Prisma.sql`AND ${on}` : Prisma.sql`AND ${on} IS NOT TRUE`;
 }
 
 /**
@@ -11324,8 +11353,7 @@ function issuedStatesWhere(organizationId: string, filter: Omit<IssuedDocumentFi
  */
 function billingWhere(): Prisma.Sql {
   const bills = [...BILL_DOC_TYPES];
-  const notCancelled = (alias: string) => Prisma.sql`NOT EXISTS (SELECT 1 FROM "issued_document_cancellations" x WHERE x."documentId" = ${Prisma.raw(alias)}."id")`;
-  return Prisma.sql`AND (
+  return Prisma.sql`(
     (d."docType"::text = ANY(${bills}::text[]) AND ${notCancelled('d')})
     OR (d."docType"::text = ANY(${[...MONEY_DOC_TYPES]}::text[])
       AND NOT EXISTS (SELECT 1 FROM "issued_documents" o WHERE o."id" = d."originalId" AND o."organizationId" = d."organizationId" AND o."docType"::text = ANY(${bills}::text[]))
@@ -11805,6 +11833,8 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
     // MUT-2194: a request's 305 that a credit note covers in full takes no receipt: the money goes to the 300 again.
     if (billsRequestShare(original) && ((await creditedByNotes(tx, organizationId, [original.id])).get(original.id) ?? 0n) >= original.grossMinor) throw new IssueRefused({ kind: 'exceeds_outstanding', outstandingMinor: 0n });
   }
+  // MUT-2539 (ADR-763): the invoice made from a delivery note: the note is locked, so two of them can't both bill it.
+  if (input.deliveryNoteId) await lockDeliveryNoteTx(tx, input, input.deliveryNoteId);
   const from = await lockFromEntryTx(tx, input, expected);
   if (input.fromBundle) await lockBundleTx(tx, input, paymentLines);
   // MUT-1975 (ADR-627): a conversion locks its quote (after the counter, the order cancelling takes) and re-derives its
@@ -11949,7 +11979,7 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
       ink: input.ink,
       notes: input.notes,
       // Review fix 5: a receipt keeps the invoice it pays.
-      originalId: input.originalId ?? input.appliesToDocumentId,
+      originalId: input.originalId ?? input.appliesToDocumentId ?? input.deliveryNoteId ?? null,
       paymentDetails: input.payment ? ({ ...input.payment } as unknown as Prisma.InputJsonObject) : Prisma.DbNull,
       // MUT-1322 (ADR-705): a 320/400's withholding (CHECK issued_documents_withheld_money_docs).
       withheldMinor: input.withheldMinor ?? 0n,
@@ -12025,6 +12055,24 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
 }
 
 /** MUT-1975: locks the quote row (FOR UPDATE: the triggers fire on UPDATE and DELETE only) and answers the share it covers now. */
+/** MUT-2539 (ADR-763): the delivery note an invoice bills, locked, with the live invoices that name it read under the lock. */
+async function lockDeliveryNoteTx(tx: Tx, input: IssueDocumentInput, noteId: string): Promise<void> {
+  const { organizationId } = input;
+  const [note] = await tx.$queryRaw<Array<{ id: string; docType: IssuedDocType; customerId: string | null }>>`
+    SELECT "id", "docType"::text AS "docType", "customerId"::text AS "customerId" FROM "issued_documents" WHERE "id" = ${noteId}::uuid AND "organizationId" = ${organizationId}::uuid FOR UPDATE`;
+  const named = note ? await tx.issuedDocument.findMany({ where: { organizationId, originalId: note.id }, select: { id: true, docType: true, grossMinor: true } }) : [];
+  const invoices = named.filter((d) => billsDeliveryNote(d.docType));
+  const ids = [...invoices.map((d) => d.id), ...(note ? [note.id] : [])];
+  const credited = await creditedByNotes(tx, organizationId, ids);
+  const cancelled = new Set((await tx.issuedDocumentCancellation.findMany({ where: { organizationId, documentId: { in: ids } }, select: { documentId: true } })).map((c) => c.documentId));
+  const refusal = deliveryNoteRefusal(
+    note ? { docType: note.docType, customerId: note.customerId, cancelled: cancelled.has(note.id) } : null,
+    invoices.map((d) => ({ docType: d.docType, grossMinor: d.grossMinor, creditedMinor: credited.get(d.id) ?? 0n, cancelled: cancelled.has(d.id) })),
+    input.customerId,
+  );
+  if (refusal) throw new IssueRefused(refusal);
+}
+
 async function lockQuoteShareTx(tx: Tx, organizationId: string, from: QuoteConversionInput): Promise<bigint> {
   const [quote] = await tx.$queryRaw<Array<{ id: string; grossMinor: bigint }>>`
     SELECT "id", "grossMinor" FROM "issued_documents" WHERE "id" = ${from.quoteId}::uuid AND "organizationId" = ${organizationId}::uuid AND "docType" = 'QUOTE' FOR UPDATE`;

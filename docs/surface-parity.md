@@ -11,6 +11,7 @@ How to read this file:
 - **Waiting for you (MUT-2542, ADR-758):** with `portal_nav` on, the portal's review, approve, documents due, needs receipt and bills due lists open from P/waiting, and an accountant's from /client-books/waiting. The phone's page is MUT-2515. The actions are the ones listed below.
 - **The accountant's round (MUT-2543, ADR-761):** with `portal_nav` on, a client's VAT period, contact, details and conversation open from their book, and the desk keeps its filters and place. The actions are the ones listed below.
 - **Unassigned (MUT-2547, ADR-762):** with `portal_nav` on, a business's files nobody recognised open from P/unassigned.
+- **Income and Expenses (MUT-2539, ADR-763):** with `portal_nav` on, a business's written-off amounts and another program's invoices are in P/owed, and the copies address opens from P/business. The actions are the ones listed below.
 - Decision: ADR-744 in `.claude/DECISIONS.md`.
 - Confluence copy (summary, every gap, the both-surface actions, open questions): https://barmajiyat.atlassian.net/wiki/spaces/MTB3A/pages/46792705 . Update it in the same change as this file.
 
@@ -27,7 +28,7 @@ How to read this file:
 | Receipts | 21 | 1 | 0 | 0 | 1 | 3 | 0 | 26 |
 | Statements | 9 | 1 | 0 | 0 | 1 | 0 | 0 | 11 |
 | Conversions | 3 | 1 | 0 | 0 | 0 | 0 | 0 | 4 |
-| Documents and issuing | 34 | 1 | 0 | 0 | 0 | 0 | 0 | 35 |
+| Documents and issuing | 34 | 2 | 0 | 0 | 0 | 0 | 0 | 36 |
 | Budget | 0 | 7 | 0 | 0 | 0 | 0 | 0 | 7 |
 | You and goals | 0 | 0 | 0 | 10 | 0 | 0 | 0 | 10 |
 | Reports and VAT | 10 | 4 | 0 | 0 | 0 | 0 | 0 | 14 |
@@ -41,7 +42,7 @@ How to read this file:
 | Support and messages | 12 | 1 | 0 | 0 | 0 | 0 | 0 | 13 |
 | Accountant desk | 14 | 15 | 1 | 0 | 3 | 1 | 0 | 34 |
 | Operator | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 1 |
-| **All** | **275** | **51** | **3** | **13** | **12** | **13** | **2** | **369** |
+| **All** | **275** | **52** | **3** | **13** | **12** | **13** | **2** | **370** |
 
 ## Home
 
@@ -269,6 +270,7 @@ How to read this file:
 | Documents and issuing | Mark a quote accepted by hand | QuoteAcceptBlock | Quote accept card | both |  | |
 | Documents and issuing | Remove a quote acceptance | QuoteAcceptBlock Undo | none | gap: phone | portal QuoteAcceptBlock.tsx Undo (api removeQuoteAcceptance); phone quote_accept_card.dart and invoicing_repository only markQuoteAccepted Related: MUT-2215 Done (share link, mark accepted); no ticket for remove | MUT-2348 |
 | Documents and issuing | Make a delivery note | DeliveryNoteBlock | Issue wizard (delivery note) | both |  | |
+| Documents and issuing | Make the invoice of one delivery note, from the notes not invoiced yet (portal_nav) | P/owed, To issue | none | gap: phone | No ticket yet (MUT-2539's report) | |
 | Documents and issuing | Set the monthly delivery-note line | DeliveryNoteMonthLine (client page; row's DeliveryNoteBlock is the document page status/quantities/cancel) | issue_note_cards.dart (deliveryNoteMonthProvider) | both | Not a setting: it is a read-only line "This month: N notes · quantities" on the client page; portal pages/views/issued/DeliveryNoteMonthLine.tsx and phone providers/invoicing_providers.dart deliveryNoteMonthProvider shown in screens/invoicing/issue_note_cards.dart:653; both derive it from the month's delivery notes (action name in the matrix is a misnomer, rename to View the monthly delivery-note line) |  |
 | Documents and issuing | Set a document to repeat | RepeatBlock | Repeat sheet | both |  | |
 | Documents and issuing | Save lines for next time | SaveForNextSheet | After-issue sheet | both |  | |

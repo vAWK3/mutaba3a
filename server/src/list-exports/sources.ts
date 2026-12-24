@@ -163,3 +163,22 @@ export const UNDOCUMENTED_SOURCES: Partial<Record<ListName, ListSource>> = {
     },
   },
 };
+
+const INCOME_WORDS: Record<string, Record<Lang, string>> = {
+  ...MARK_WORDS,
+  ISSUED_ELSEWHERE: { en: 'From another program', ar: 'من برنامج آخر', he: 'מתוכנה אחרת' },
+  WRITTEN_OFF: { en: 'Written off', ar: 'مشطوب', he: 'נמחק' },
+  NOT_INVOICED: { en: 'Not invoiced yet', ar: 'لم تُصدر فاتورته بعد', he: 'טרם הופקה חשבונית' },
+};
+
+/** MUT-2539: the whole Income list (`filters.list = full`): the same columns, its other rows named under Document. */
+export const FULL_INCOME_SOURCE: ListSource = {
+  ...UNDOCUMENTED_SOURCES.documents!,
+  row: (i, lookups, lang) => {
+    const word = (code: unknown) => INCOME_WORDS[text(code)]?.[lang] ?? '';
+    if (i['source'] === 'document') return { ...LIST_SOURCES.documents.row(i['document'] as Item, lookups, lang), mark: i['writtenOff'] ? word('WRITTEN_OFF') : i['toInvoice'] === true ? word('NOT_INVOICED') : '' };
+    const row = UNDOCUMENTED_SOURCES.documents!.row(i, lookups, lang);
+    const number = nested(i['external'], 'number');
+    return { ...row, ...(number ? { number } : {}), mark: word(i['state'] === 'WRITTEN_OFF' ? 'WRITTEN_OFF' : i['mark']) };
+  },
+};

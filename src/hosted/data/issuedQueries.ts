@@ -61,6 +61,31 @@ export function useIncomeAmounts(profileId: string, query: { state?: 'unpaid' | 
   });
 }
 
+type IncomeListQuery = NonNullable<Parameters<typeof api.incomeAmounts>[1]>;
+
+/** MUT-2539: Income's whole list (`list=full`): documents, entries with none, delivery notes to invoice, written off, credit notes. */
+export function useIncomeList(profileId: string, query: IncomeListQuery, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: [...incomeAmountsKey(profileId), 'full', JSON.stringify(query)],
+    queryFn: ({ pageParam, signal }) => api.incomeAmounts(profileId, { ...query, list: 'full', ...(pageParam ? { cursor: pageParam } : {}) }, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+    retry: noRetryOn404,
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** MUT-2539: to collect, late and collected this month, over the whole business; only the customer, project and currency narrow them. */
+export function useIncomeTotals(profileId: string, only: Pick<IncomeListQuery, 'customerId' | 'projectId' | 'currency'>) {
+  return useQuery({
+    queryKey: [...incomeAmountsKey(profileId), 'totals', JSON.stringify(only)],
+    queryFn: ({ signal }) => api.incomeAmounts(profileId, { ...only, list: 'full', totals: 'true', count: 'only' }, signal),
+    retry: noRetryOn404,
+    placeholderData: keepPreviousData,
+  });
+}
+
 /** MUT-1594: the chips' counts, for the same filters minus the state (counts only, never money). */
 export function useIssuedDocumentCounts(profileId: string, query: Omit<IssuedDocumentsQuery, 'cursor' | 'state' | 'sort'>, enabled = true) {
   return useQuery({

@@ -551,7 +551,7 @@ export function billRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const { organization, today } = businessAuth(c);
       const q = c.req.valid('query');
       const asOf = q.asOf ? assertIsoDate(q.asOf, 'asOf') : today;
-      const open = await store.bills.openBills(organization.id);
+      const open = (await store.bills.openBills(organization.id)).filter((b) => (!q.vendorId || b.vendorId === q.vendorId) && (!q.categoryId || b.categoryId === q.categoryId));
       return c.json(serializePayables(asOf, payablesSummary(open, asOf)), 200);
     },
   );

@@ -62,8 +62,8 @@ describe.each(PEOPLE)('%s', (_who, open) => {
 
 describe('businessCards', () => {
   it('has a group for every section a profile can have', () => {
-    const all = businessCards([...PROFILE_SECTIONS.map((id) => ({ kind: 'section' as const, id })), { kind: 'team' }], true).flatMap((group) => group.cards);
-    expect([...all].sort()).toEqual([...PROFILE_SECTIONS, 'team', 'priceList'].sort());
+    const all = businessCards([...PROFILE_SECTIONS.map((id) => ({ kind: 'section' as const, id })), { kind: 'team' }], true, true).flatMap((group) => group.cards);
+    expect([...all].sort()).toEqual([...PROFILE_SECTIONS, 'team', 'priceList', 'copies'].sort());
   });
   it('drops an empty group and a price list the server has off', () => {
     expect(businessCards([{ kind: 'section', id: 'details' }], false)).toEqual([{ group: 'business', cards: ['details'] }]);

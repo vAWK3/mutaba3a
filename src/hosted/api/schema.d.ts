@@ -17707,8 +17707,20 @@ export interface paths {
                 query?: {
                     /** @description The profile the request is on; 422 PROFILE_MISMATCH when it names another. */
                     profileId?: string;
-                    /** @description As on the documents list: unpaid (to collect, partly or wholly, overdue or not), overdue, paid. */
-                    state?: "unpaid" | "overdue" | "paid";
+                    /** @description As on the documents list: unpaid (to collect, partly or wholly, overdue or not), overdue, paid. Only with `list=full`: to-issue (the delivery notes with no invoice) and written-off (what the person marked "Won't be paid"). Since 1.594.0-mut2539. */
+                    state?: "unpaid" | "overdue" | "paid" | "to-issue" | "written-off";
+                    /** @description MUT-2539: the whole Income list: also the entries whose invoice another program issued (`external`), the delivery notes with no invoice yet (`toInvoice`), the written-off amounts (`writtenOff`), and each invoice's credit notes (`creditNotes`). An invoice whose amount was written off is no longer unpaid or overdue. Since 1.594.0-mut2539. */
+                    list?: "full";
+                    /** @description Only with `list=full`: one type, another program's documents of it included. Since 1.594.0-mut2539. */
+                    docType?: "TAX_INVOICE" | "TAX_INVOICE_RECEIPT" | "CREDIT_NOTE" | "RECEIPT" | "PAYMENT_REQUEST" | "DELIVERY_NOTE";
+                    /** @description Only with `list=full`: the matter (project) the document or entry is for. Since 1.594.0-mut2539. */
+                    projectId?: string;
+                    /** @description Only with `list=full`: external keeps what was issued in another program. Since 1.594.0-mut2539. */
+                    source?: "external";
+                    /** @description Only with `list=full`: true keeps the documents neither sent nor shared. Since 1.594.0-mut2539. */
+                    notSent?: "true" | "false";
+                    /** @description Only with `list=full`: adds `totals`. Since 1.594.0-mut2539. */
+                    totals?: "true";
                     customerId?: string;
                     /** @description MUT-664 */
                     currency?: components["schemas"]["Currency"] & unknown;
@@ -24291,6 +24303,10 @@ export interface paths {
                     customerId?: string;
                     /** @description MUT-717: only this matter’s expenses */
                     projectId?: string;
+                    /** @description MUT-2539: only this supplier’s expenses. Since 1.594.0-mut2539. */
+                    vendorId?: string;
+                    /** @description MUT-2539: only this category’s expenses. Since 1.594.0-mut2539. */
+                    categoryId?: string;
                 };
                 header?: never;
                 path?: never;
@@ -55282,6 +55298,10 @@ export interface paths {
                 query?: {
                     /** @description The day the aging is counted from; the profile's today when absent */
                     asOf?: string;
+                    /** @description MUT-2539: only what is owed to this supplier. Since 1.594.0-mut2539. */
+                    vendorId?: string;
+                    /** @description MUT-2539: only bills in this category. Since 1.594.0-mut2539. */
+                    categoryId?: string;
                 };
                 header?: never;
                 path?: never;
@@ -93230,11 +93250,20 @@ export interface components {
             nextCursor: string | null;
             /** @description Only with `count=only`: how many rows the filters keep, capped at 9999. */
             count?: number;
+            /** @description Only with `totals=true`: one block per currency over the whole business, narrowed by `customerId`, `projectId` and `currency` alone. Since 1.594.0-mut2539. */
+            totals?: components["schemas"]["IncomeTotals"][];
+            /** @description YYYY-MM, with `totals`. */
+            collectedMonth?: string;
         };
         IncomeAmountItem: {
             /** @enum {string} */
             source: "document";
             document: components["schemas"]["IssuedDocumentListItem"];
+            /** @description The credit notes on it, oldest first; absent when none. Only with `list=full`. Since 1.594.0-mut2539. */
+            creditNotes?: components["schemas"]["IncomeCreditNote"][];
+            writtenOff?: components["schemas"]["IncomeWrittenOff"];
+            /** @description On a delivery note with `list=full`: no live invoice bills it. Since 1.594.0-mut2539. */
+            toInvoice?: boolean;
         } | components["schemas"]["UndocumentedAmount"];
         /** @description An issued document without its state; nested where a document is only issued, never read back (Issue all, settle-and-issue). */
         IssuedDocumentListItem: components["schemas"]["IssuedDocument"] & {
@@ -93717,6 +93746,26 @@ export interface components {
                 note: string | null;
             } | null;
         };
+        IncomeCreditNote: {
+            /** Format: uuid */
+            id: string;
+            number: number;
+            displayNumber: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            documentDate: string;
+            /** @description Positive: what it takes off the invoice. */
+            amount: string;
+        };
+        /** @description MUT-2539: what the person will not collect, and the Owed to undo it on. Only with `list=full`. Since 1.594.0-mut2539. */
+        IncomeWrittenOff: {
+            /** Format: uuid */
+            receivableId: string;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            amount: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            on: string | null;
+            reason: string | null;
+        };
         UndocumentedAmount: {
             /** @enum {string} */
             source: "owed" | "received";
@@ -93739,13 +93788,30 @@ export interface components {
             left: string;
             currency: components["schemas"]["Currency"];
             /** @enum {string} */
-            state: "TO_COLLECT" | "PARTLY_COLLECTED" | "COLLECTED";
+            state: "TO_COLLECT" | "PARTLY_COLLECTED" | "COLLECTED" | "WRITTEN_OFF";
             /**
-             * @description TO_ISSUE (TO_ATTACH while the profile issues its invoices elsewhere) when the entry, or a payment on it, has a document due; else WITHOUT_DOCUMENT.
+             * @description TO_ISSUE (TO_ATTACH while the profile issues its invoices elsewhere) when the entry, or a payment on it, has a document due; else WITHOUT_DOCUMENT. ISSUED_ELSEWHERE (only with `list=full`): its invoice was issued in another program.
              * @enum {string}
              */
-            mark: "TO_ISSUE" | "TO_ATTACH" | "WITHOUT_DOCUMENT";
+            mark: "TO_ISSUE" | "TO_ATTACH" | "WITHOUT_DOCUMENT" | "ISSUED_ELSEWHERE";
+            /** @description The other program's invoice. Only with `list=full`. Since 1.594.0-mut2539. */
+            external?: {
+                number: string;
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                documentDate: string;
+                docType: string | null;
+            };
+            writtenOff?: components["schemas"]["IncomeWrittenOff"];
             openInquiry?: components["schemas"]["OpenInquiry"];
+        };
+        IncomeTotals: {
+            currency: components["schemas"]["Currency"];
+            /** @description As `outstanding` on the organization summary: net of credit notes and written-off money; a delivery note never counts. */
+            toCollect: string;
+            /** @description The part past its due date. */
+            late: string;
+            /** @description Received in `collectedMonth`. */
+            collected: string;
         };
         BooksCheckRunResponse: {
             run: components["schemas"]["BooksCheckRun"];
@@ -97599,6 +97665,11 @@ export interface components {
                 /** @description Why it changed, for the business and its accountant; never printed or sent (N7). */
                 note?: string | null;
             };
+            /**
+             * Format: uuid
+             * @description MUT-2539 (ADR-763): the delivery note this invoice bills. A tax invoice, payment request or invoice-receipt for the note's customer, not with fromEntry, fromQuote, fromRepeat or appliesToDocumentId (422 FIELD_NOT_ALLOWED_FOR_TYPE). The document is otherwise an ordinary one; it keeps the note's id as `originalId`, and the note leaves To issue. 404 for a note unknown or of another customer; 409 DELIVERY_NOTE_CANCELLED; 409 DELIVERY_NOTE_INVOICED while a live invoice bills it. Since 1.594.0-mut2539.
+             */
+            fromDeliveryNote?: string;
             /** @description MUT-2143 (ADR-639): a delivery note only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): when the goods left, HH:mm 24-hour (Addendum 12: printed for the carrier). Optional. Since 1.468.0-mut2143. */
             exitTime?: string;
             /** @description MUT-1975 (ADR-627): a quote only (else 422 FIELD_NOT_ALLOWED_FOR_TYPE): until when it stands. Default: the quote's date + 30 days. Before the date or more than 365 days after it: 422 VALID_UNTIL_INVALID. Since 1.450.0-mut1975. */
