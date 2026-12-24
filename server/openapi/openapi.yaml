@@ -177,7 +177,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.562.1-mut2470
+  version: 1.562.2-mut1656
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -63606,7 +63606,7 @@ paths:
       tags:
         - Expenses
       summary: Paid expenses that still need a receipt (MUT-1135, MUT-1448)
-      description: "Paid expenses with no receipt attached and not marked No receipt, grouped by month (newest first): those a statement’s Confirm made, those a bill payment posted (the bill’s own document never counts), and direct expenses (since 1.330.0-mut1448 those entered since a switch date; since 1.361.0-mut1651 every one, whenever it was entered). Business profiles only: a personal profile lists nothing. Rejected expenses never list. Attaching a receipt (MUT-436 `target {kind:'expense'}`) or a receipt matched later takes a row off. Where invoicing is off, or the profile issues its invoices in another system (MUT-1296), `needsInvoice` lists the statement’s income with no invoice attached. 403 ROLE_NOT_PERMITTED for a firm’s submitter."
+      description: "Paid expenses with no receipt attached and not marked No receipt, grouped by month (newest first): those a statement’s Confirm made, those a bill payment posted (the bill’s own document never counts), and direct expenses (since 1.330.0-mut1448 those entered since a switch date; since 1.361.0-mut1651 every one, whenever it was entered). Business profiles only: a personal profile lists nothing. Rejected expenses never list. Attaching a receipt (MUT-436 `target {kind:'expense'}`) or a receipt matched later takes a row off. Where invoicing is off, or the profile issues its invoices in another system (MUT-1296), `needsInvoice` lists the statement’s income with no invoice attached. 403 ROLE_NOT_PERMITTED for a firm’s submitter. An accountant who only reads the profile gets `counts` with no rows (`groups` empty, `needsInvoice` null)."
       security:
         - session: []
         - deviceSession: []

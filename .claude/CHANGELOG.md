@@ -1,7 +1,21 @@
-## 2026-12-24 - A production migration is backed up and rehearsed first (MUT-543, ADR-751)
+## 2026-12-24 - A production migration is backed up and rehearsed first (MUT-543, ADR-752)
 - Why: `prisma migrate deploy` ran straight on production, with no fresh backup and no rehearsal (web release standard WM-1, WM-3, WM-4).
 - Changed: the api surface's `db` block turns on the release gate's db phase: an on-demand Cloud SQL backup, the pending migrations on a throwaway clone that is always deleted, and `-- contract-after: <surface>@<version>` required on destructive pending migrations. deploy.sh refuses a gate without these checks and runs its guards again after the phase. The checks live in `~/Work/tools/release-gate` (branch feature/mut-543-db-phase; merge it first).
 - Files: release/gate.config.mjs, server/scripts/deploy.sh, server/scripts/lib/release-gate.sh, server/src/scripts/__tests__/release-gate-deploy.test.ts, docs/operations/before-release.md, server/DEPLOYMENT.md, .claude/DECISIONS.md.
+## 2026-12-24 - Upkeep batch 1: release smoke, privacy, sign-in lockout, alerts (MUT-2404, 2384, 1656, 2158, 844, 1898, 2160)
+- MUT-2404: the deploy smoke through the front door runs with `--front-door`: `/openapi.json`, `/admin` and `/jobs` must answer 404 there and the admin round trip is skipped, so a good release no longer fails and skips its post-roll repairs.
+- MUT-2384: the receipts-by-email resources are not in the front-door state, so a full apply can't remove them; DEPLOYMENT.md and the tfvars example say so and warn against setting the two switches before importing.
+- MUT-1656: `GET /v1/expenses/needs-receipt` gives an accountant who only reads the counts and no rows (API 1.562.2-mut1656). A writing office still sees the rows (ADR-512).
+- MUT-2158: only an owner or co-owner can spend the owner's over-cap gift.
+- MUT-844: alerts when a claim code locks and when more than 30 are created in an hour; new log line `claim_code_issued`.
+- MUT-1898: the sign-in lockout is counted in Upstash across instances (ADR-751).
+- MUT-2160: the admin token's limits, rotation steps and what still needs it, in INFRA.md.
+- Files: server/src/{smoke,app,index}.ts, server/src/scripts/smoke.ts, server/scripts/deploy.sh, server/src/auth/{sign-in-lockout,sign-in-lockout-upstash,sessions,sign-in,current-password}.ts, server/src/routes/{needs-receipt,billing-gift,accountant-customers,...sign-in routes}.ts, server/infrastructure/terraform/{monitoring,variables}.tf
+- Tests: smoke, sign-in-lockout, sessions, routes-document-first, routes-accountant-write, paid-caps-gift; Terraform claim_code_alerts.
+## 2026-12-24 - Design (MUT-2448, epics MUT-2445, MUT-2446, MUT-2447, ADR-750): You, Goals and Your year on the phone
+- Why: Personal is the person, not another profile, and goals lead personal finance (Basel, 2026-12-24).
+- What: the picked wireframes (phone, iPhone SE, iPad), the design brief, the test plan and the brief for the goal pictures. ADR-750 with its override log. Draft words in the glossary. Ten planned rows in the parity matrix. No code.
+- Files: .claude/designs/mut-2445/**, .claude/DECISIONS.md, docs/i18n/glossary.{md,json}, docs/surface-parity.md.
 
 ## 2026-12-24 - Server and local store (MUT-2470, epic MUT-1462, ADR-749): groups become Events, beside projects
 - Why: Basel, 2026-12-24: a group is the spending of a set of dates; a project doesn't replace it. Name: Event (comment 21552).

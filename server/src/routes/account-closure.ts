@@ -3,7 +3,7 @@ import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import { closingRefusal, closureDeadline, deletionDayOf, subscriptionActionsAtClose } from '../accounts/closure.js';
 import { verifyCurrentPassword } from '../auth/current-password.js';
 import { personSession, type AppEnv, type SessionSettings } from '../auth/middleware.js';
-import type { SignInThrottle } from '../auth/sessions.js';
+import type { SignInLockout } from '../auth/sign-in-lockout.js';
 import type { PasswordHasher } from '../auth/users.js';
 import type { AccountStripeGateway } from '../billing/stripe/account-gateway.js';
 import type { Mailer } from '../email/ports.js';
@@ -32,7 +32,7 @@ export const CLOSURE_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new 
 export interface AccountClosureRouteOptions {
   store: LedgerStore;
   passwordHasher: PasswordHasher;
-  throttle: SignInThrottle;
+  throttle: SignInLockout;
   settings: SessionSettings;
   mailer: Mailer;
   logger: Logger;

@@ -169,6 +169,36 @@ terraform apply -var image_tag ────▶  Cloud Run service  mutaba3a-api 
 
 - Operator > Allocation orphans (MUT-1953, ADR-556): `GET /v1/operator/allocation-orphans` behind the operator gate, no job or scheduler; table `allocation_grants` (migration `20261214090000_mut1953_allocation_grants`). Nothing to configure.
 
+### The admin token (MUT-2160)
+
+One key, `mutaba3a-api-admin-token` in Secret Manager, opens every `/admin/*` route on every profile. Basel is the only holder.
+
+**What limits it today**
+
+- Closed at the public address: `/admin` answers 404 through the front door (MUT-2233). The service's own `run.app` address still reaches it, which the operator scripts use; closing that to everyone else is MUT-2097.
+- Ten wrong tries a minute from one address, then 429 with Retry-After (`tokenFailureGuard`, `BAD_ADMIN_TOKENS_PER_MINUTE`); a good token is never counted.
+- Its audit rows name no person (`actorId` null). With one holder that is Basel; before a second person gets it, the action must move to `/v1/operator`, which names its actor and asks for a second factor.
+
+**Rotation**
+
+Every 6 months, and at once when a laptop that held it is lost, a person who knew it leaves, or it may have been printed or pasted anywhere.
+
+1. `cd server/infrastructure/terraform && terraform apply -var-file=production.tfvars -var image_tag=<current sha> -replace=random_password.admin_token` (the plan must replace only that password and add its secret version).
+2. `./scripts/deploy.sh`, so the new revision reads the new version. Until it serves, the old token still works and the new one doesn't.
+3. `source scripts/prod-env.sh` in every open shell, then check: `npm --prefix server run users -- --url "$URL"` answers.
+4. Disable the old secret version: `gcloud secrets versions disable <n> --secret=mutaba3a-api-admin-token`.
+5. Write the date here. **Last rotated:** no record. Rotate once now to start the count (Basel, with a release).
+
+**What still needs it, and why**
+
+| Actions under `/admin/v1` | Why it stays on the token |
+|---|---|
+| `organizations`, `…/api-keys`, `api-keys/{id}/revoke`, `…/malafat-delegation`, `oauth/confidential-clients` | Setting up a firm or a partner app, from scripts, before anyone can sign in to it |
+| `billing/*` (reconcile, grants, links, the mail runs), `plan-limits` | Scripts with a dry run, run beside a release; the operator console has the everyday ones |
+| `accounts/purge`, `issuing/retained*`, `issuing/retention/sweep`, `issuing/tax-authority-reminders`, `attachments/*`, `weekly-guide/send` | Jobs that run on a schedule and can be run again by hand |
+| `users`, `users/{id}/*`, `signup-reviews*`, `features/*`, `organizations/{id}/handover`, `…/members/{id}/role` | Candidates to move to `/v1/operator`: they act on a person. They go with the operator app (MUT-2064, MUT-2065) |
+| `security-incidents*`, `two-factor/coverage`, `terms-acceptance`, `acquisition/summary`, `partner-terms*`, `receipts/edit-rates`, `reviews/approved` | Reports and records read by scripts |
+
 ### Operator-held (not in code, by design)
 
 | Item | Where it lives | Notes |

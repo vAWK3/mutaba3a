@@ -154,10 +154,11 @@ smoke_release() {
   info "smoke-testing ${SERVICE_URL}"
   pushd "${SERVER_DIR}" >/dev/null
   npm run --silent smoke -- --url "${SERVICE_URL}" --expect-version "${SHORT_SHA}" "${expect[@]+"${expect[@]}"}"
-  # Through the front door too, once users are sent there (ADR-155): same checks, the Worker's path.
+  # Through the front door too, once users are sent there (ADR-155). --front-door: /admin, /jobs and /openapi.json
+  # must answer 404 there (MUT-2233, MUT-2404).
   if [[ -n "${PUBLIC_PORTAL_ORIGIN}" && "${PUBLIC_PORTAL_ORIGIN}" != "${SERVICE_URL}" ]]; then
     info "smoke-testing ${PUBLIC_PORTAL_ORIGIN} (the front door)"
-    npm run --silent smoke -- --url "${PUBLIC_PORTAL_ORIGIN}" --expect-version "${SHORT_SHA}" "${expect[@]+"${expect[@]}"}"
+    npm run --silent smoke -- --url "${PUBLIC_PORTAL_ORIGIN}" --front-door --expect-version "${SHORT_SHA}" "${expect[@]+"${expect[@]}"}"
   fi
   popd >/dev/null
 }

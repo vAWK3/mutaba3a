@@ -203,6 +203,20 @@ describe('who may', () => {
   });
 });
 
+describe('MUT-1656: Needs receipt for an accountant (ADR-258, ADR-512)', () => {
+  it('one who only reads gets the counts and no row; the owner still gets the rows', async () => {
+    const { h, owner, profileId, add, get, needs } = await setup();
+    const bare = await add({ title: 'Cash lunch with Nasser' });
+    const accountant = await shared(h, owner, profileId);
+    const res = await get('/v1/expenses/needs-receipt', accountant.on(profileId));
+    expect(res.status).toBe(200);
+    const body = await read(res);
+    expect(body).toMatchObject({ groups: [], needsInvoice: null, nextCursor: null, counts: { receipts: 1 } });
+    expect(JSON.stringify(body)).not.toMatch(/Nasser|2026-11-03/);
+    expect(await needs()).toEqual([bare]);
+  });
+});
+
 describe('D10: the accountant desk carries aggregates, never a row without a receipt', () => {
   it('the client row has the bucket’s totals per currency and category share, and the Needs receipt count', async () => {
     const { h, owner, profileId, add, post } = await setup();

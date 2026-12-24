@@ -638,7 +638,11 @@ lines, and Malafat.
 - **A Netlify personal access token**, exported as `NETLIFY_API_TOKEN`.
 - **The Netlify site id** of the landing (Site settings › Site details).
 - **`server/infrastructure/frontdoor/production.tfvars`**, copied from the `.example` and filled
-  in with `project_id`, `cloudflare_account_id` and `netlify_site_id`.
+  in with `project_id`, `region`, `cloudflare_account_id`, `netlify_site_id` and, once mail is on, `resend_dkim_value`.
+  Leave `inbound_mail_enabled` and `inbound_mail_domain` out: receipts by email (`mtb3a.cloud`) was set up by hand in
+  Cloudflare and is not in this stack's state (`terraform state list`, 2026-12-24, MUT-2384). Unset, a full apply leaves
+  it alone; set before the resources are imported, it would try to create them again. To bring it in: `before-release.md`
+  MUT-1186, import first, then the two settings.
 
 ### Step 0: name the domain (`stage: "proxy"`)
 

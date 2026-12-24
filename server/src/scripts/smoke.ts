@@ -5,12 +5,15 @@ import { parseBaseUrl, runSmoke } from '../smoke.js';
  * Post-deploy smoke test against a running service. Exit code 0 only when every
  * check passes. Prints no secrets.
  *
- *   npm run smoke -- --url https://<service>.a.run.app [--expect-version <sha>] [--expect-error-reporting on|off]
+ *   npm run smoke -- --url https://<service>.a.run.app [--expect-version <sha>] [--expect-error-reporting on|off] [--front-door]
  *
  * Without MUTABA3A_ADMIN_TOKEN it checks the unauthenticated surface only
  * (health, readiness, contract, auth rejections). With it, it also provisions
  * a throwaway organization, validates its key end to end and revokes the key:
  * the Milestone 1 exit criterion exercised against a real deployment.
+ *
+ * --front-door (MUT-2404): the URL is the public origin, where /admin, /jobs and /openapi.json must answer 404
+ * (MUT-2233); the round trip is skipped.
  */
 const { values } = parseArgs({
   options: {
@@ -18,6 +21,7 @@ const { values } = parseArgs({
     'expect-version': { type: 'string' },
     /** MUT-148 D4: on | off, what /health must say about error reporting (deploy.sh passes it from sentry_enabled). */
     'expect-error-reporting': { type: 'string' },
+    'front-door': { type: 'boolean', default: false },
   },
 });
 
@@ -36,7 +40,8 @@ try {
 }
 
 console.log(`smoke → ${baseUrl}`);
-if (!process.env.MUTABA3A_ADMIN_TOKEN) console.log('skip  provisioning round trip (set MUTABA3A_ADMIN_TOKEN to run it)');
+if (values['front-door']) console.log('skip  provisioning round trip (closed through the front door)');
+else if (!process.env.MUTABA3A_ADMIN_TOKEN) console.log('skip  provisioning round trip (set MUTABA3A_ADMIN_TOKEN to run it)');
 
 const results = await runSmoke({
   baseUrl,
@@ -44,6 +49,7 @@ const results = await runSmoke({
   adminToken: process.env.MUTABA3A_ADMIN_TOKEN,
   expectVersion: values['expect-version'],
   expectErrorReporting,
+  frontDoor: values['front-door'],
   log: (line) => console.log(line),
 });
 
