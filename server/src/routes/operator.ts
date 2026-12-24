@@ -566,7 +566,7 @@ export function operatorRoutes(options: OperatorRouteOptions): OpenAPIHono<AppEn
       path: '/v1/operator/organizations/{organizationId}/integrations/{provider}',
       tags: ['Operator'],
       summary: 'Disconnect a profile from an app that cannot do it itself (MUT-1843)',
-      description: 'Only for DOCS (Makhzan): the other apps end their own connections. Its next entitlements read answers 404. What the profile was granted stays, so connecting it again brings it back. Idempotent. Audited. Since 1.575.0-mut1843.',
+      description: 'Only for DOCS (Makhzan): the other apps end their own connections. Its next entitlements read answers 404. What the profile was granted stays, so connecting it again brings it back. Idempotent. Audited. Since 1.576.0-mut1843.',
       security: SESSION,
       request: { params: PartnerParams },
       responses: {

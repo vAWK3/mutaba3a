@@ -558,6 +558,12 @@ const app = createApp({
   collections: config.COLLECTIONS,
   // MUT-2314 (epic MUT-2310, ADR-726): the phone's one current profile, dark unless ONE_PROFILE.
   oneProfile: config.ONE_PROFILE,
+  // MUT-2449 (epic MUT-2445, ADR-750): the built-in Personal is You, dark unless PERSONAL_YOU.
+  personalYou: config.PERSONAL_YOU,
+  // MUT-2456 (epic MUT-2446, ADR-750): goals and the money set aside, dark unless SAVINGS_GOALS.
+  savingsGoals: config.SAVINGS_GOALS,
+  // MUT-2452 (epic MUT-2445, ADR-750): Pay yourself, dark unless OWN_WITHDRAWALS.
+  ownWithdrawals: config.OWN_WITHDRAWALS,
   // MUT-1662 (ADR-537): Won't be paid, on unless WRITE_OFF=false.
   writeOff: config.WRITE_OFF,
   // MUT-1481 (ADR-534): payment lines, dark unless PAYMENT_LINES.

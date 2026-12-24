@@ -1,3 +1,12 @@
+## Pay yourself (MUT-2452, ADR-750)
+- Routes (`routes-own-withdrawals.test.ts`): sole traders only, own records only, nothing of You on the business, the business's figures unchanged, You's income, the verdict and the monthly summary unchanged, both budgets, look-alike income.
+- Store contract (`store-contract-own-withdrawals.ts`), memory and Postgres: both sides, versions, export, account deletion. Signed out: `src/hosted/local/__tests__/ownWithdrawals.test.ts`.
+
+## Savings goals (MUT-2456, ADR-750)
+- Pure (`server/src/savings-goals/__tests__/plan.test.ts`): monthly amount and finish, expected and behind, the split across goals, what remains and why it isn't known.
+- Store contract (`store-contract-savings-goals.ts`), memory and Postgres: order, versions, one MONTH entry per month under a race, never below zero, one goal per expense, account deletion.
+- Routes (`routes-savings-goals.test.ts`): 404 to everyone but the person, totals unchanged, idempotent replays, other currencies, records export. Signed out: `src/hosted/local/__tests__/savingsGoals.test.ts`.
+
 ## MUT-2161 (2026-12-24): tenant isolation in the store
 - `store-contract-tenant-isolation.ts`, memory and Postgres (`test:db`): a method called with another organization's ids finds, changes and returns nothing. Probes: `tenant-isolation-probes.ts` (ledger), `tenant-isolation-paper-probes.ts` (the rest).
 - `tenant-isolation-coverage.test.ts`: a new store method needs a probe. `NOT_EXERCISED` (`tenant-isolation-lists.ts`) is classified, not covered, and only shrinks.

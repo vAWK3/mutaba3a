@@ -4249,7 +4249,7 @@ export interface paths {
         put?: never;
         /**
          * Invite an accountant to read this profile
-         * @description MUT-559 (ADR-245). Mails the address a link to accept within 14 days; the accountant then reads this profile's expenses, income, receipts and summaries, and changes nothing. At most 5 pending and active accountants per profile (409 CONFLICT, details.reason ACCOUNTANT_LIMIT); one invite per address (409 ALREADY_INVITED; an expired one is replaced); never your own address (422 VALIDATION_FAILED, details.reason SELF_INVITE). Any profile you own, your personal one included.
+         * @description MUT-559 (ADR-245). Mails the address a link to accept within 14 days; the accountant then reads this profile's expenses, income, receipts and summaries, and changes nothing. At most 5 pending and active accountants per profile (409 CONFLICT, details.reason ACCOUNTANT_LIMIT); one invite per address (409 ALREADY_INVITED; an expired one is replaced); never your own address (422 VALIDATION_FAILED, details.reason SELF_INVITE). Any profile you own, your personal one included; with personal_you in /v1/me features, never your built-in personal one (409 PERSONAL_PROFILE).
          */
         post: {
             parameters: {
@@ -4293,7 +4293,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT: details.reason ALREADY_INVITED or ACCOUNTANT_LIMIT */
+                /** @description CONFLICT: details.reason ALREADY_INVITED, ACCOUNTANT_LIMIT or PERSONAL_PROFILE (MUT-2449) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4591,7 +4591,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason ALREADY_HAS_ACCESS, or CLIENT_BOOKS_CEILING (MUT-565: the paid plan’s ceiling; contact us) */
+                /** @description CONFLICT, details.reason ALREADY_HAS_ACCESS, PERSONAL_PROFILE (MUT-2449), or CLIENT_BOOKS_CEILING (MUT-565: the paid plan’s ceiling; contact us) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -4661,7 +4661,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT (ACCOUNT_EXISTS), or TERMS_VERSION_STALE */
+                /** @description CONFLICT (ACCOUNT_EXISTS, or details.reason PERSONAL_PROFILE, MUT-2449), or TERMS_VERSION_STALE */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -6506,7 +6506,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description CONFLICT, details.reason ALREADY_HAS_ACCESS */
+                /** @description CONFLICT, details.reason ALREADY_HAS_ACCESS or PERSONAL_PROFILE (MUT-2449) */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -6667,6 +6667,15 @@ export interface paths {
                 };
                 /** @description No such live request to you, a profile you can’t see, or the feature is off */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT, details.reason PERSONAL_PROFILE (MUT-2449): You is not shared; nothing was granted */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -16695,6 +16704,8 @@ export interface paths {
                     occurredBefore?: string;
                     /** @description Logged at or after this instant (ISO 8601, Z or an offset), at most 31 days back. Default order only (422 otherwise). */
                     loggedSince?: string;
+                    /** @description MUT-2452: `own_withdrawals` adds what you paid yourself, as entries of your You (`kind: own_withdrawal`), when the feed covers it. Ask only with `own_withdrawals` in /v1/me features; without it nothing is added. */
+                    include?: "own_withdrawals";
                 };
                 header?: never;
                 path?: never;
@@ -16708,7 +16719,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["EntryPage"];
+                        "application/json": components["schemas"]["PersonEntryPage"];
                     };
                 };
                 /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
@@ -22266,7 +22277,7 @@ export interface paths {
         };
         /**
          * Received and spent per day or month over a range, per currency, with a 12-month history and days to get paid (portal Reports)
-         * @description MUT-175. Received = POSTED payments by receivedOn; spent = expenses by occurredOn. One block per currency — never summed across currencies. The read window runs from `from` (or the first of the 12 calendar months ending with `to`’s month, if earlier) through the last day of `to`’s month, so `history` holds whole months and `dataSince` comes from the same rows; the period figures and buckets cover `from`–`to` only. `daysToPaid` is over Owed entries paid in full, measured to their last payment read in the window; null below 3. MUT-1810 (since 1.405.0-mut1810): a supplier credit applied to an expense comes off spent on the credit note's date, under the expense's category; a month or category can read negative.
+         * @description MUT-175. Received = POSTED payments by receivedOn; spent = expenses by occurredOn. One block per currency — never summed across currencies. The read window runs from `from` (or the first of the 12 calendar months ending with `to`’s month, if earlier) through the last day of `to`’s month, so `history` holds whole months and `dataSince` comes from the same rows; the period figures and buckets cover `from`–`to` only. `daysToPaid` is over Owed entries paid in full, measured to their last payment read in the window; null below 3. MUT-1810 (since 1.405.0-mut1810): a supplier credit applied to an expense comes off spent on the credit note's date, under the expense's category; a month or category can read negative. MUT-2452: on your own You, received holds what you paid yourself (GET /v1/own-withdrawals), with no client; the verdict never does.
          */
         get: {
             parameters: {
@@ -37910,6 +37921,1219 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/savings-goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your goals, and what remains of the month (MUT-2456)
+         * @description Yours alone, on your own You profile (the built-in Personal); no profile header is needed, and one that names another profile is 404. The goals not closed in their order, the main one first, then the closed ones.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The goals */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SavingsGoalList"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Set a goal (MUT-2456)
+         * @description Last in the order, so the first goal is the main one. No limit on how many, whatever the plan.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NewSavingsGoal"];
+                };
+            };
+            responses: {
+                /** @description The goal */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SavingsGoalAnswer"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/savings-goals/{goalId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A goal and the money set aside for it (MUT-2456) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    goalId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The goal */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SavingsGoalDetail"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Delete a goal and its entries, for good (MUT-2456, If-Match)
+         * @description An expense it was linked to stays as it is.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path: {
+                    goalId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SavingsGoalRemoved"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Change, pause, close or move a goal (MUT-2456, If-Match)
+         * @description A goal that was bought is not reopened here: 409 GOAL_BOUGHT. Lowering `opening` below what was taken out is 422 SAVED_BELOW_ZERO.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path: {
+                    goalId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SavingsGoalPatch"];
+                };
+            };
+            responses: {
+                /** @description The goal */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SavingsGoalAnswer"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v1/savings-goals/{goalId}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set money aside, or take it back (MUT-2456)
+         * @description Never an expense and never income. An entry is not edited: undo it with DELETE. 409: MONTH_DONE (`details.entryId`), GOAL_CLOSED. 422: SAVED_BELOW_ZERO when more would be out than in. In another currency: 503 FX_RATES_UNAVAILABLE when no reference rate can be read.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    goalId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NewSavingsGoalEntry"];
+                };
+            };
+            responses: {
+                /** @description The entry, and the goal after it */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SavingsGoalEntryAnswer"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/savings-goals/{goalId}/entries/{entryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Undo an entry (MUT-2456)
+         * @description 409 GOAL_CLOSED. 422 SAVED_BELOW_ZERO when the money was taken out since.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path: {
+                    goalId: string;
+                    entryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The goal without it */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SavingsGoalAnswer"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/savings-goals/{goalId}/bought": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bought it: link the real expense and close the goal (MUT-2456, If-Match)
+         * @description An expense on You (422 NOT_FOUND otherwise), for one goal at most (409 EXPENSE_LINKED). The expense stays in every expense total; what the goal covers of it is not taken from what remains again. 409 GOAL_BOUGHT when the goal already has one.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path: {
+                    goalId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BuySavingsGoalRequest"];
+                };
+            };
+            responses: {
+                /** @description The goal */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SavingsGoalAnswer"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        /**
+         * Undo Bought it (MUT-2456, If-Match)
+         * @description The link goes, the expense stays, and the goal is active again, last in the order.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path: {
+                    goalId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The goal */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SavingsGoalAnswer"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/own-withdrawals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Money taken out of the business, or what you paid yourself (MUT-2452)
+         * @description On a business: what each owner took, for its owners, its accountant and its bookkeeper. On your own You: what you took from every business of yours, which is income there. Newest first; totals per currency, never summed across currencies.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Default the first day of the month 12 months back. */
+                    from?: string;
+                    /** @description Default tomorrow, the latest day one may have. At most 36 months after `from`. */
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The withdrawals */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OwnWithdrawalList"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Pay yourself (MUT-2452)
+         * @description An owner or co-owner, for themselves only, from the business or from their You. One record: money taken out there, income here. 403 NOT_OWNER. 409: BUSINESS_TYPE_MISSING (ask for the type first), NOT_SOLE_TRADER (a company, a partnership or a nonprofit; `details.businessType`), NOT_A_BUSINESS. `similar` names income on You that may be the same money; the record is made either way.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NewOwnWithdrawal"];
+                };
+            };
+            responses: {
+                /** @description The withdrawal */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OwnWithdrawalMade"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/own-withdrawals/{withdrawalId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One withdrawal (MUT-2452) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    withdrawalId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The withdrawal */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OwnWithdrawal"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Undo a withdrawal of yours (MUT-2452, If-Match)
+         * @description From either side; it goes from both. 403: NOT_YOURS, or NOT_OWNER once you no longer own the business.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path: {
+                    withdrawalId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Undone */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OwnWithdrawalUndone"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Correct a withdrawal of yours (MUT-2452, If-Match)
+         * @description From either side; both follow. Allowed after the business’s type changed. A note belongs to the side it was last written on. 403: NOT_YOURS, or NOT_OWNER once you no longer own the business.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                    /** @description The `version` you read. A stale version is refused with 409 CONFLICT / VERSION_MISMATCH. */
+                    "if-match": string;
+                };
+                path: {
+                    withdrawalId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OwnWithdrawalPatch"];
+                };
+            };
+            responses: {
+                /** @description The withdrawal */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OwnWithdrawal"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/v1/profiles": {
@@ -55501,7 +56725,7 @@ export interface paths {
         put?: never;
         /**
          * Approve a To-review receipt: record its expense and file the receipt on it, in one transaction
-         * @description The body is an expense, checked exactly as POST /v1/expenses checks one; its `cheque` and `paymentAccountId` are recorded with it, and a refused cheque saves nothing (since 1.568.0-mut2410). 409 CONFLICT RECEIPT_ALREADY_FILED, with details.expenseId, when the receipt is already filed (a replay with the same Idempotency-Key answers the first 201 instead); 422 ATTACHMENT_NOT_READY before the upload completes — a 4xx answer is stored under its Idempotency-Key, so retry that one with a new key.
+         * @description The body is an expense, checked exactly as POST /v1/expenses checks one. 409 CONFLICT RECEIPT_ALREADY_FILED, with details.expenseId, when the receipt is already filed (a replay with the same Idempotency-Key answers the first 201 instead); 422 ATTACHMENT_NOT_READY before the upload completes — a 4xx answer is stored under its Idempotency-Key, so retry that one with a new key.
          */
         post: {
             parameters: {
@@ -86258,6 +87482,11 @@ export interface components {
             reviewer?: {
                 open: number;
             };
+            /** @description MUT-2449: which of `profiles` is You, the person: the built-in Personal profile. Another profile typed PERSONAL is not. Present only with `personal_you` in features. */
+            you?: {
+                /** Format: uuid */
+                profileId: string;
+            };
         };
         /** @enum {string} */
         UserLocale: "en" | "ar" | "he";
@@ -90676,6 +91905,132 @@ export interface components {
          * @enum {string}
          */
         PaymentMethod: "CASH" | "BANK" | "CARD" | "CHEQUE" | "OTHER";
+        PersonEntryPage: {
+            items: ({
+                /** @enum {string} */
+                kind: "expense";
+                openInquiry?: components["schemas"]["OpenInquiry"];
+                /** Format: uuid */
+                profileId: string;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy?: components["schemas"]["OfficeWriter"];
+                /**
+                 * Format: uuid
+                 * @description Null once that person has deleted their account (MUT-333, a former member); nullable since 1.67.0-mut333.
+                 */
+                createdByUserId: string | null;
+                expense: components["schemas"]["Expense"] & {
+                    /** @description READY receipts attached */
+                    receiptCount: number;
+                };
+            } | {
+                /** @enum {string} */
+                kind: "received";
+                openInquiry?: components["schemas"]["OpenInquiry"];
+                /** Format: uuid */
+                profileId: string;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy?: components["schemas"]["OfficeWriter"];
+                /** Format: uuid */
+                createdByUserId: string | null;
+                /** @enum {string} */
+                origin: "capture" | "integration" | "issued_document";
+                /** Format: uuid */
+                settlesOwedId: string | null;
+                /** @description MUT-85: every Owed entry this payment paid toward: one for a settle, several for a lump sum (then settlesOwedId is null), none otherwise. Since 1.234.0-mut85. */
+                settlesOwedIds: string[];
+                /** Format: uuid */
+                replacesPaymentId: string | null;
+                income: components["schemas"]["IncomeResponse"];
+                backing?: components["schemas"]["IncomeBacking"];
+            } | {
+                /** @enum {string} */
+                kind: "owed";
+                openInquiry?: components["schemas"]["OpenInquiry"];
+                /** Format: uuid */
+                profileId: string;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy?: components["schemas"]["OfficeWriter"];
+                /** Format: uuid */
+                createdByUserId: string | null;
+                income: components["schemas"]["IncomeResponse"];
+                backing?: components["schemas"]["IncomeBacking"];
+            } | {
+                /** @enum {string} */
+                kind: "conversion";
+                openInquiry?: components["schemas"]["OpenInquiry"];
+                /** Format: uuid */
+                profileId: string;
+                /** Format: date-time */
+                createdAt: string;
+                createdBy?: components["schemas"]["OfficeWriter"];
+                /**
+                 * Format: uuid
+                 * @description Null once that person has deleted their account (MUT-333, a former member); nullable since 1.67.0-mut333.
+                 */
+                createdByUserId: string | null;
+                conversion: components["schemas"]["Conversion"];
+            } | components["schemas"]["OwnWithdrawalEntry"])[];
+            nextCursor: string | null;
+        };
+        /** @description The open question about this record (GET /v1/inquiries, GET /v1/clients/{profileId}/inquiries). Absent when none. Since 1.562.0-mut1563. */
+        OpenInquiry: {
+            /** Format: uuid */
+            threadId: string;
+            /**
+             * @description open: waiting for the client; answered: the client wrote last.
+             * @enum {string}
+             */
+            state: "open" | "answered";
+        };
+        Conversion: {
+            /** Format: uuid */
+            id: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            occurredOn: string;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            amount: string;
+            currency: components["schemas"]["Currency"];
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            toAmount: string;
+            toCurrency: components["schemas"]["Currency"];
+            notes: string | null;
+            /**
+             * Format: uuid
+             * @description Null once that person has deleted their account (MUT-333, a former member); nullable since 1.67.0-mut333.
+             */
+            createdByUserId: string | null;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        OwnWithdrawalEntry: {
+            /** @enum {string} */
+            kind: "own_withdrawal";
+            /** Format: uuid */
+            profileId: string;
+            /** Format: date-time */
+            createdAt: string;
+            withdrawal: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                businessId: string;
+                businessName: string | null;
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                amount: string;
+                currency: components["schemas"]["Currency"];
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                occurredOn: string;
+                note: string | null;
+                version: number;
+            };
+        };
         EntryPage: {
             items: components["schemas"]["Entry"][];
             nextCursor: string | null;
@@ -90747,39 +92102,6 @@ export interface components {
              */
             createdByUserId: string | null;
             conversion: components["schemas"]["Conversion"];
-        };
-        /** @description The open question about this record (GET /v1/inquiries, GET /v1/clients/{profileId}/inquiries). Absent when none. Since 1.562.0-mut1563. */
-        OpenInquiry: {
-            /** Format: uuid */
-            threadId: string;
-            /**
-             * @description open: waiting for the client; answered: the client wrote last.
-             * @enum {string}
-             */
-            state: "open" | "answered";
-        };
-        Conversion: {
-            /** Format: uuid */
-            id: string;
-            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
-            occurredOn: string;
-            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-            amount: string;
-            currency: components["schemas"]["Currency"];
-            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
-            toAmount: string;
-            toCurrency: components["schemas"]["Currency"];
-            notes: string | null;
-            /**
-             * Format: uuid
-             * @description Null once that person has deleted their account (MUT-333, a former member); nullable since 1.67.0-mut333.
-             */
-            createdByUserId: string | null;
-            version: number;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
         };
         NeedsReceiptPage: {
             /** @description Newest month first; within one, newest date first. A month may continue on the next page. */
@@ -96871,7 +98193,7 @@ export interface components {
                 group: "income" | "everyMonth" | "someMonths" | "transfers";
                 /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
                 budgeted: string;
-                /** @description Null on a transfer. */
+                /** @description On a transfer to the owner’s own You: what they paid themselves that month (GET /v1/own-withdrawals). Null on any other transfer. A transfer is in no total. */
                 actual: string | null;
                 /** @description budgeted − actual; negative when over. */
                 remaining: string | null;
@@ -96936,6 +98258,276 @@ export interface components {
                 rate: number;
             }[];
         } | null;
+        SavingsGoalList: {
+            goals: components["schemas"]["SavingsGoal"][];
+            month: components["schemas"]["SavingsMonth"];
+        };
+        SavingsGoal: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            kind: "TRIP" | "CAR" | "HOME" | "CUSHION" | "WEDDING" | "OTHER";
+            /** @description The first goal in the order that is not closed. */
+            main: boolean;
+            /** @description Among the goals not closed, 0 first; null once closed. */
+            position: number | null;
+            /**
+             * @description REACHED is what the entries say: everything is saved. The other three are the person’s.
+             * @enum {string}
+             */
+            state: "ACTIVE" | "PAUSED" | "REACHED" | "CLOSED";
+            currency: components["schemas"]["Currency"];
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            amount: string;
+            /** @description Saved before the goal was made. */
+            opening: string;
+            /** @description `opening` plus the entries. */
+            saved: string;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            remaining: string;
+            /** @description 0 to 100; 100 only when reached. */
+            percent: number;
+            /** @description The date the person gave; null when they gave a monthly amount, or neither. */
+            targetDate: string | null;
+            /** @description The monthly amount the person gave; null when they gave a date, or neither. */
+            monthly: string | null;
+            /** @description Null without a date or a monthly amount, and while the goal is paused, reached or closed. */
+            plan: {
+                /** @description From the date: remaining ÷ months left, rounded up to 10 units of the currency; the last month takes the difference. */
+                monthly: string;
+                /** @description Months that still save: this one counts, the month it is due in doesn’t. */
+                monthsLeft: number;
+                /** @description The date’s month; computed when the person gave a monthly amount. */
+                finishMonth: string;
+                /** @description Expected by now: what the plan had set aside by the end of the last full month. */
+                expected: string;
+                /** @description Below `expected` after a month that closed with nothing set aside; else 0. */
+                behind: string;
+            } | null;
+            thisMonth: {
+                /** @description Net, this month. */
+                setAside: string;
+                /** @description The month’s amount was confirmed (a MONTH entry). */
+                done: boolean;
+                /** @description What to set aside now. Over all the goals it never passes `month.left`; the main goal comes first. Null without a plan. */
+                suggested: string | null;
+                /** @description `suggested` is less than the goal asks for, because no more remains. */
+                limited: boolean;
+                /**
+                 * @description `goal`: what remains is not known (`month.reason`), so the amount is the goal’s own and says nothing about what the person can afford.
+                 * @enum {string}
+                 */
+                basis: "budget" | "history" | "goal";
+            };
+            /** @description The purchase. It stays in the expense totals; `covered` was set aside before, so it is not taken from what remains a second time. */
+            bought: {
+                /** Format: uuid */
+                expenseId: string;
+                /** @description What the goal paid of it, in the expense’s currency; 0 when the expense was since deleted or moved. */
+                covered: string;
+                currency: components["schemas"]["Currency"] & unknown;
+                rate: components["schemas"]["SavingsGoalRate"];
+            } | null;
+            /** Format: date-time */
+            createdAt: string;
+            version: number;
+        };
+        /** @description The rate an amount in another currency was read at: units of that currency per 1 of the goal’s. */
+        SavingsGoalRate: {
+            rate: number;
+            /** @enum {string} */
+            source: "ECB";
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            date: string;
+        } | null;
+        SavingsMonth: {
+            /** @description Calendar month, YYYY-MM */
+            month: string;
+            currency: components["schemas"]["Currency"] & unknown;
+            /**
+             * @description The approved budget’s month, else the usual month: the median of up to the last six full ones. Null when not known.
+             * @enum {string|null}
+             */
+            basis: "budget" | "history" | null;
+            /**
+             * @description Why what remains is not known. NO_HISTORY and THIN_HISTORY: under three full months. NO_INCOME, NO_SPENDING: too little of it is logged. NO_RATE: a currency could not be converted.
+             * @enum {string|null}
+             */
+            reason: "NO_HISTORY" | "THIN_HISTORY" | "NO_INCOME" | "NO_SPENDING" | "NO_RATE" | null;
+            monthsUsed: number;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            income: string | null;
+            /** @description Without what goals paid for. */
+            spending: string | null;
+            /** @description Over every goal, this month. Never spending and never income. */
+            setAside: string | null;
+            /** @description income − spending − setAside; may be negative. Null when not known. */
+            left: string | null;
+            /** @description What this month’s purchases took from goals. */
+            paidFromGoals: string | null;
+            rates: components["schemas"]["BudgetRates"];
+        };
+        SavingsGoalAnswer: {
+            goal: components["schemas"]["SavingsGoal"];
+            month: components["schemas"]["SavingsMonth"];
+        };
+        /** @description A `targetDate` or a `monthly` amount, or neither: the other is computed. The currency can’t change later. */
+        NewSavingsGoal: {
+            name: string;
+            /** @enum {string} */
+            kind: "TRIP" | "CAR" | "HOME" | "CUSHION" | "WEDDING" | "OTHER";
+            currency: components["schemas"]["Currency"];
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            amount: string;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            opening?: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            targetDate?: string | null;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            monthly?: string | null;
+        };
+        SavingsGoalDetail: components["schemas"]["SavingsGoalAnswer"] & {
+            /** @description Newest first. */
+            entries: components["schemas"]["SavingsGoalEntry"][];
+        };
+        SavingsGoalEntry: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "MONTH" | "ADD" | "TAKE_OUT";
+            /** @description In the goal’s currency; negative on a TAKE_OUT. */
+            amount: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            occurredOn: string;
+            /** @description What was typed, when it was in another currency. */
+            original: {
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                amount: string;
+                currency: components["schemas"]["Currency"];
+                rate: components["schemas"]["SavingsGoalRate"];
+            } | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @description Giving a `targetDate` clears `monthly`, and the reverse. A new plan starts the expected line again from what is saved. */
+        SavingsGoalPatch: {
+            name?: string;
+            /** @enum {string} */
+            kind?: "TRIP" | "CAR" | "HOME" | "CUSHION" | "WEDDING" | "OTHER";
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            amount?: string;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            opening?: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            targetDate?: string | null;
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            monthly?: string | null;
+            /** @enum {string} */
+            state?: "ACTIVE" | "PAUSED" | "CLOSED";
+            /** @description 0 makes it the main goal. */
+            position?: number;
+        };
+        SavingsGoalRemoved: {
+            /** Format: uuid */
+            id: string;
+        };
+        SavingsGoalEntryAnswer: components["schemas"]["SavingsGoalAnswer"] & {
+            entry: components["schemas"]["SavingsGoalEntry"];
+        };
+        NewSavingsGoalEntry: {
+            /**
+             * @description MONTH: the month’s amount, once a month (409 MONTH_DONE). ADD: money besides it. TAKE_OUT: money taken back.
+             * @enum {string}
+             */
+            kind: "MONTH" | "ADD" | "TAKE_OUT";
+            /** @description Above 0, whatever the kind. */
+            amount: string;
+            currency?: components["schemas"]["Currency"] & unknown;
+            /** @description Default today. */
+            occurredOn?: string;
+        };
+        BuySavingsGoalRequest: {
+            /** Format: uuid */
+            expenseId: string;
+        };
+        OwnWithdrawalList: {
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            from: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            to: string;
+            items: components["schemas"]["OwnWithdrawal"][];
+            totals: {
+                currency: components["schemas"]["Currency"];
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                total: string;
+            }[];
+        };
+        OwnWithdrawal: {
+            /** Format: uuid */
+            id: string;
+            business: {
+                /** Format: uuid */
+                id: string;
+                name: string | null;
+            };
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            amount: string;
+            currency: components["schemas"]["Currency"];
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            occurredOn: string;
+            by: {
+                /** @description Null once that person has deleted their account. */
+                name: string | null;
+                you: boolean;
+            };
+            /** @description The person who took the money always sees theirs. Everyone else sees one written on the business, and never one written on You. */
+            note: string | null;
+            /** @description For the person who wrote it: whether the business’s other readers see the note. Null without a note, and for anyone else. */
+            noteShared: boolean | null;
+            /** @description Only the person who took the money, while they still own the business. */
+            canEdit: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            version: number;
+        };
+        OwnWithdrawalMade: {
+            withdrawal: components["schemas"]["OwnWithdrawal"];
+            /** @description Income already on You with the same amount and currency within 3 days, nearest first: it may be the same money logged by hand. Nothing is changed or merged. */
+            similar: {
+                /** @enum {string} */
+                kind: "received" | "own_withdrawal";
+                /** Format: uuid */
+                id: string;
+                /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+                occurredOn: string;
+            }[];
+        };
+        NewOwnWithdrawal: {
+            /**
+             * Format: uuid
+             * @description The business the money left. Needed from You; from the business it is the profile in the header.
+             */
+            businessId?: string;
+            /** @description Above 0. */
+            amount: string;
+            currency: components["schemas"]["Currency"];
+            /** @description Default today. */
+            occurredOn?: string;
+            note?: string | null;
+        };
+        /** @description The business and the currency stay: undo the withdrawal and record another. */
+        OwnWithdrawalPatch: {
+            /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+            amount?: string;
+            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            occurredOn?: string;
+            note?: string | null;
+        };
+        OwnWithdrawalUndone: {
+            /** Format: uuid */
+            id: string;
+        };
         CreateProfileRequest: {
             name: string;
             type: components["schemas"]["ProfileType"];

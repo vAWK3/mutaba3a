@@ -1,4 +1,5 @@
 import type { DocumentSearch } from '../accountants/document-search.js';
+import type { GoalEntryKind } from '../savings-goals/plan.js';
 import type { CollectionPushLogRepository } from '../collections/push.js';
 import type { InquiryLabel, InquiryReason } from '../support/records.js';
 import type { EntitlementRepository } from '../platform/entitlements/records.js';
@@ -4215,6 +4216,10 @@ export interface LedgerStore {
   savedItems: SavedItemRepository;
   /** MUT-1515 (epic MUT-1513, ADR-743): a profile's budgets and their lines. */
   budgets: BudgetRepository;
+  /** MUT-2456 (epic MUT-2446, ADR-750): what a person saves for, on their You profile only, and the money set aside. */
+  savingsGoals: SavingsGoalRepository;
+  /** MUT-2452 (epic MUT-2445, ADR-750 d5): what sole traders took from their businesses. Domain `budgets`. */
+  ownWithdrawals: OwnWithdrawalRepository;
   /** MUT-1483: cheques that arrived by email, waiting to be confirmed. Domain `payments`. */
   chequeIntakes: ChequeIntakeRepository;
   expenseReceipts: ExpenseReceiptRepository;
@@ -8561,6 +8566,14 @@ export interface ProfileExportRecords {
   budgetLines: BudgetLineRecord;
   budgetLineChanges: BudgetLineChangeRecord;
   budgetSettings: { organizationId: string; fiscalYearStartMonth: number };
+  /** MUT-2456 (format 48): goals and the money set aside for them. */
+  savingsGoals: SavingsGoalRecord;
+  savingsGoalEntries: SavingsGoalEntryRecord;
+  /**
+   * MUT-2452 (format 49): a business's file has what its owners took (never a note written on You); a person's You has what
+   * they took from every business.
+   */
+  ownWithdrawals: OwnWithdrawalRecord;
 }
 
 export type ProfileExportField = keyof ProfileExportRecords;
@@ -13408,4 +13421,147 @@ export interface BudgetRepository {
   restoreLines(organizationId: string, ids: readonly string[], cap: number | null, at: Date): Promise<AddBudgetLinesResult>;
   /** Newest first. */
   changesOf(organizationId: string, lineId: string): Promise<BudgetLineChangeRecord[]>;
+}
+
+// ---- MUT-2456 (epic MUT-2446, ADR-750): savings goals --------------------------------------------------------------
+
+/** The picture a goal shows. */
+export const SAVINGS_GOAL_KINDS = ['TRIP', 'CAR', 'HOME', 'CUSHION', 'WEDDING', 'OTHER'] as const;
+export type SavingsGoalKind = (typeof SAVINGS_GOAL_KINDS)[number];
+/** What the person set. "Reached" is not stored: it is what the entries say (savings-goals/plan.ts). */
+export type SavingsGoalStatus = 'ACTIVE' | 'PAUSED' | 'CLOSED';
+
+/** The rate an amount in another currency was read at (ADR-004): units of that currency per 1 of the goal's. */
+export interface SavingsGoalRate {
+  /** Eight decimals. */
+  rate: string;
+  rateSource: 'ECB';
+  rateDate: IsoDate;
+}
+
+/**
+ * One thing a person saves for, on their You profile (`organizationId`), in one currency. What is saved is never stored:
+ * it is `openingMinor` plus the entries. At most one of `targetDate` and `monthlyMinor` is set.
+ */
+export interface SavingsGoalRecord {
+  id: string;
+  organizationId: string;
+  name: string;
+  kind: SavingsGoalKind;
+  currency: string;
+  targetMinor: bigint;
+  /** Saved before the goal was made. */
+  openingMinor: bigint;
+  targetDate: IsoDate | null;
+  monthlyMinor: bigint | null;
+  /** The month the current plan was made in. */
+  planFrom: IsoMonth;
+  status: SavingsGoalStatus;
+  /** Among the profile's goals that are not closed, 0 first: the main goal. A closed goal keeps its last one. */
+  position: number;
+  /** The expense that bought it, once; with the rate when it is in another currency. The goal is then CLOSED. */
+  boughtExpenseId: string | null;
+  boughtRate: SavingsGoalRate | null;
+  closedAt: Date | null;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** Money set aside for a goal, or taken back. Never edited: undoing one removes it. */
+export interface SavingsGoalEntryRecord {
+  id: string;
+  goalId: string;
+  organizationId: string;
+  kind: GoalEntryKind;
+  /** In the goal's currency; negative on a TAKE_OUT. */
+  amountMinor: bigint;
+  occurredOn: IsoDate;
+  /** What was typed, when it was in another currency; same sign as `amountMinor`. */
+  original: ({ currency: string; amountMinor: bigint } & SavingsGoalRate) | null;
+  createdAt: Date;
+}
+
+export type NewSavingsGoal = Pick<SavingsGoalRecord, 'name' | 'kind' | 'currency' | 'targetMinor' | 'openingMinor' | 'targetDate' | 'monthlyMinor' | 'planFrom'>;
+export type SavingsGoalPatch = Partial<Pick<SavingsGoalRecord, 'name' | 'kind' | 'targetMinor' | 'openingMinor' | 'targetDate' | 'monthlyMinor' | 'planFrom' | 'status' | 'position'>>;
+export type NewSavingsGoalEntry = Pick<SavingsGoalEntryRecord, 'kind' | 'amountMinor' | 'occurredOn' | 'original'>;
+
+/** `negative`: more would be out than was ever put in. */
+export type UpdateSavingsGoalResult = UpdateResult<SavingsGoalRecord> | { kind: 'negative' } | { kind: 'bought' };
+export type AddSavingsGoalEntryResult = { kind: 'added'; entry: SavingsGoalEntryRecord } | { kind: 'not_found' } | { kind: 'closed' } | { kind: 'negative' } | { kind: 'month_done'; entry: SavingsGoalEntryRecord };
+export type BuySavingsGoalResult = UpdateResult<SavingsGoalRecord> | { kind: 'bought' } | { kind: 'expense_not_found' } | { kind: 'expense_taken' };
+
+/**
+ * Every write is one transaction under the profile's row lock (Postgres), so the saved amount can't be raced below zero,
+ * a month is confirmed once, and the positions stay 0, 1, 2… Reads answer copies.
+ */
+export interface SavingsGoalRepository {
+  /** Every goal: those not closed by position, then the closed ones, newest first. */
+  list(organizationId: string): Promise<SavingsGoalRecord[]>;
+  getById(organizationId: string, id: string): Promise<SavingsGoalRecord | null>;
+  /** Every goal's entries, newest first. */
+  entriesOf(organizationId: string): Promise<SavingsGoalEntryRecord[]>;
+  /** Last in the order, so the first goal is the main one. */
+  create(organizationId: string, goal: NewSavingsGoal, at: Date): Promise<SavingsGoalRecord>;
+  /** `position` moves it among the goals that are not closed. Closing takes it out of the order; opening it again puts it last. */
+  update(organizationId: string, id: string, expectedVersion: number, patch: SavingsGoalPatch, at: Date): Promise<UpdateSavingsGoalResult>;
+  /** For good, with its entries. */
+  remove(organizationId: string, id: string, expectedVersion: number): Promise<{ kind: 'removed' } | { kind: 'not_found' } | { kind: 'stale'; record: SavingsGoalRecord }>;
+  /** One MONTH entry per goal and calendar month. */
+  addEntry(organizationId: string, goalId: string, entry: NewSavingsGoalEntry, at: Date): Promise<AddSavingsGoalEntryResult>;
+  /** The Undo. */
+  removeEntry(organizationId: string, goalId: string, entryId: string): Promise<{ kind: 'removed' } | { kind: 'not_found' } | { kind: 'closed' } | { kind: 'negative' }>;
+  /** Links the purchase and closes the goal. The expense is a live one of the same profile, and pays for one goal at most. */
+  buy(organizationId: string, id: string, expectedVersion: number, expense: { expenseId: string; rate: SavingsGoalRate | null }, at: Date): Promise<BuySavingsGoalResult>;
+  /** Undoes `buy`: the link goes and the goal is ACTIVE again, last in the order. */
+  unbuy(organizationId: string, id: string, expectedVersion: number, at: Date): Promise<UpdateResult<SavingsGoalRecord>>;
+}
+
+// ---- MUT-2452 (epic MUT-2445, ADR-750 d5): Pay yourself ------------------------------------------------------------
+
+/** The side a note was written on. One written on YOU is never shown on the business. */
+export type WithdrawalWrittenOn = 'BUSINESS' | 'YOU';
+
+/**
+ * Money a sole trader took from their business: one row, money taken out there and income on their You. Never an expense
+ * and never a payment, so no total of the business's, and no view across profiles, reads it.
+ */
+export interface OwnWithdrawalRecord {
+  id: string;
+  /** The business the money left. */
+  organizationId: string;
+  /** Who took it; null once their account is deleted (the business keeps the row). */
+  personUserId: string | null;
+  amountMinor: bigint;
+  currency: string;
+  occurredOn: IsoDate;
+  note: string | null;
+  /** Null exactly when there is no note. */
+  noteFrom: WithdrawalWrittenOn | null;
+  version: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type NewOwnWithdrawal = Omit<OwnWithdrawalRecord, 'id' | 'personUserId' | 'version' | 'createdAt' | 'updatedAt'> & { personUserId: string };
+export type OwnWithdrawalPatch = Partial<Pick<OwnWithdrawalRecord, 'amountMinor' | 'occurredOn' | 'note' | 'noteFrom'>>;
+/** Where a record is looked for: on the business, or among the person's own. */
+export type WithdrawalSide = { organizationId: string } | { personUserId: string };
+/** Both days included; absent = no bound. */
+export interface WithdrawalRange {
+  from?: IsoDate;
+  to?: IsoDate;
+}
+
+/** The routes decide who may write and what each side is shown; the store only keeps a record inside its side. */
+export interface OwnWithdrawalRepository {
+  /** Newest first, every owner's. */
+  listByBusiness(organizationId: string, range: WithdrawalRange): Promise<OwnWithdrawalRecord[]>;
+  /** Newest first, from every business. */
+  listByPerson(personUserId: string, range: WithdrawalRange): Promise<OwnWithdrawalRecord[]>;
+  getById(side: WithdrawalSide, id: string): Promise<OwnWithdrawalRecord | null>;
+  create(input: NewOwnWithdrawal, at: Date): Promise<OwnWithdrawalRecord>;
+  update(side: WithdrawalSide, id: string, expectedVersion: number, patch: OwnWithdrawalPatch, at: Date): Promise<UpdateResult<OwnWithdrawalRecord>>;
+  /** The Undo: for good, from both sides. */
+  remove(side: WithdrawalSide, id: string, expectedVersion: number): Promise<{ kind: 'removed' } | { kind: 'not_found' } | { kind: 'stale'; record: OwnWithdrawalRecord }>;
 }

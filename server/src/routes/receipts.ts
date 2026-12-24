@@ -511,7 +511,7 @@ export function receiptRoutes(store: LedgerStore, options: ReceiptRouteOptions):
       tags: ['Receipts'],
       summary: 'Approve a To-review receipt: record its expense and file the receipt on it, in one transaction',
       description:
-        'The body is an expense, checked exactly as POST /v1/expenses checks one; its `cheque` and `paymentAccountId` are recorded with it, and a refused cheque saves nothing (since 1.573.0-mut2410). 409 CONFLICT RECEIPT_ALREADY_FILED, with details.expenseId, when the receipt is already filed (a replay with the same Idempotency-Key answers the first 201 instead); 422 ATTACHMENT_NOT_READY before the upload completes — a 4xx answer is stored under its Idempotency-Key, so retry that one with a new key.',
+        'The body is an expense, checked exactly as POST /v1/expenses checks one; its `cheque` and `paymentAccountId` are recorded with it, and a refused cheque saves nothing (since 1.574.0-mut2410). 409 CONFLICT RECEIPT_ALREADY_FILED, with details.expenseId, when the receipt is already filed (a replay with the same Idempotency-Key answers the first 201 instead); 422 ATTACHMENT_NOT_READY before the upload completes — a 4xx answer is stored under its Idempotency-Key, so retry that one with a new key.',
       security: PERSON_OR_MALAFAT,
       middleware: [requireScope('expenses:write'), idempotent(store, 'receipts.approve')] as const,
       request: { params: ReceiptIdParamSchema, headers: IdempotencyHeaderSchema, body: jsonBody(ApproveReceiptRequestSchema) },

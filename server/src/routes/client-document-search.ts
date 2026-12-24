@@ -37,7 +37,7 @@ export function clientDocumentSearchRoutes(options: { store: LedgerStore; limite
       summary: 'Search the issued documents of your client books (MUT-1837)',
       description:
         'For an accountant: every client book GET /v1/clients lists as active and readable (staff: the clients they manage), except profiles with no issued documents. Matches the exact document number (as stored or as shown, PR-0007), the exact total in any currency, or the customer’s name (at least 3 characters, or 2 digits for a number; less answers an empty list). ' +
-        'Newest first, at most `limit`; `more` says others were left out: there is no cursor and no total. Empty for a person with no client books. Since 1.574.0-mut1837.',
+        'Newest first, at most `limit`; `more` says others were left out: there is no cursor and no total. Empty for a person with no client books. Since 1.575.0-mut1837.',
       security: SESSION_ONLY,
       request: { query: ClientDocumentSearchQuerySchema },
       responses: {

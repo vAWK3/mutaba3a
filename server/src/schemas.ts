@@ -120,7 +120,7 @@ export const UpdateOrganizationRequestSchema = z
 export const OrganizationResponseSchema = z.object({ organization: AdminOrganizationSchema }).openapi('OrganizationResponse');
 
 /** MUT-1881, MUT-1750: the partner apps this core hosts (platform/partner-apps.ts). External references carry any provider (ProviderSchema); only Malafat has entities to link today. */
-export const IntegrationProviderSchema = z.enum(INTEGRATION_PROVIDERS).openapi('IntegrationProvider', { description: 'The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.575.0-mut1843).' });
+export const IntegrationProviderSchema = z.enum(INTEGRATION_PROVIDERS).openapi('IntegrationProvider', { description: 'The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.576.0-mut1843).' });
 
 /** Never includes the secret or its hash. */
 export const ApiKeySummarySchema = z
@@ -2439,6 +2439,12 @@ export const MeSchema = z
     agentAccess: z.object({ on: z.boolean() }).optional(),
     /** MUT-2258 (ADR-661): present only for a reviewer while the review desk is on for him (REVIEW_DESK or his `review_desk` grant): his items still to act on (open and to confirm). Additive since 1.496.0-mut2258. */
     reviewer: z.object({ open: z.number().int() }).optional(),
+    /** MUT-2449 (epic MUT-2445, ADR-750): the person's own space. Absent while `personal_you` is not in features. */
+    you: z
+      .object({ profileId: z.string().uuid() })
+      .strict()
+      .optional()
+      .openapi({ description: 'MUT-2449: which of `profiles` is You, the person: the built-in Personal profile. Another profile typed PERSONAL is not. Present only with `personal_you` in features.' }),
   })
   .openapi('Me');
 
@@ -4458,7 +4464,7 @@ export const VALIDATION_REASONS = [
 
 // ---- Milestone 3: VAT rates, agreements, installments, retainers, receivables ----
 
-export const ItemStatusSchema = z.enum(ITEM_STATUSES).openapi('ItemStatus', { description: 'PENDING: not owed yet. On a receivable: an Owed recorded by hand with a future `postingDate`, until that date or its first payment or credit, whichever comes first; the summaries leave it out for as long (since 1.576.0-mut409).' });
+export const ItemStatusSchema = z.enum(ITEM_STATUSES).openapi('ItemStatus', { description: 'PENDING: not owed yet. On a receivable: an Owed recorded by hand with a future `postingDate`, until that date or its first payment or credit, whichever comes first; the summaries leave it out for as long (since 1.577.0-mut409).' });
 export const FinalMonthSchema = z.enum(['FULL', 'PRORATE', 'WAIVE']).openapi('FinalMonth');
 export const TriggerTypeSchema = z.enum(['IMMEDIATE', 'DATE', 'MANUAL']).openapi('TriggerType');
 /** MUT-100: CONTINGENCY = an upfront fee plus a commission on the award, billed when the outcome is recorded. */
@@ -7674,6 +7680,7 @@ export const ListEntriesQuerySchema = z.object({
   occurredFrom: IsoDateSchema.optional().openapi({ description: 'Money date on or after this day. `order=occurredOn` only (422 otherwise).' }),
   occurredBefore: IsoDateSchema.optional().openapi({ description: 'Money date before this day. With `order=occurredOn`, or with the default order together with `loggedSince` (422 otherwise).' }),
   loggedSince: z.string().datetime({ offset: true }).optional().openapi({ description: 'Logged at or after this instant (ISO 8601, Z or an offset), at most 31 days back. Default order only (422 otherwise).' }),
+  include: z.enum(['own_withdrawals']).optional().openapi({ description: 'MUT-2452: `own_withdrawals` adds what you paid yourself, as entries of your You (`kind: own_withdrawal`), when the feed covers it. Ask only with `own_withdrawals` in /v1/me features; without it nothing is added.' }),
 });
 
 /** MUT-575 (ADR-249): one profile's feed, named by X-Mutaba3a-Profile; always by money date. */
@@ -7737,6 +7744,18 @@ export const EntrySchema = z
     }),
   ])
   .openapi('Entry');
+
+/** MUT-2452 (ADR-750 d5): what the person paid themselves, an entry of their own You. Only on GET /v1/entries, only when asked for. */
+const OwnWithdrawalEntrySchema = z
+  .object({
+    kind: z.literal('own_withdrawal'),
+    profileId: uuid,
+    createdAt: z.string().datetime(),
+    withdrawal: z.object({ id: uuid, businessId: uuid, businessName: z.string().nullable(), amount: AmountSchema, currency: CurrencySchema, occurredOn: IsoDateSchema, note: z.string().nullable(), version: z.number().int() }),
+  })
+  .openapi('OwnWithdrawalEntry');
+
+export const PersonEntryPageSchema = z.object({ items: z.array(z.union([EntrySchema, OwnWithdrawalEntrySchema])), nextCursor: z.string().nullable() }).openapi('PersonEntryPage');
 
 export const EntryPageSchema = z.object({ items: z.array(EntrySchema), nextCursor: z.string().nullable() }).openapi('EntryPage');
 

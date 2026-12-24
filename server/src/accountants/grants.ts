@@ -1,7 +1,8 @@
 import { closingSince, profileOwner } from '../access/owner-closing.js';
+import { ownedProfileConflict } from '../errors.js';
 import { addMonths, monthOf, todayIn } from '../dates.js';
 import { readableClientIds } from '../billing/accountant-plan.js';
-import { isBusinessProfile, profileOwnerOf } from '../personal-profile.js';
+import { isBusinessProfile, isYou, profileOwnerOf } from '../personal-profile.js';
 import { vatPackFor } from '../vat-periods/pack.js';
 import { clientRecordFieldsOf, type ClientRecordFields } from '../client-records/desk.js';
 import { effectiveRanges } from '../client-records/numbering.js';
@@ -398,4 +399,13 @@ export async function displayNameOf(store: LedgerStore, userId: string | null): 
 /** The profile's owner, else whoever invited (an operator firm has no owner). */
 export async function ownerNameOf(store: LedgerStore, organization: Organization, grant: Pick<AccountantGrantRecord, 'invitedByUserId'>): Promise<string | null> {
   return (await displayNameOf(store, profileOwnerOf(organization))) ?? (await displayNameOf(store, grant.invitedByUserId));
+}
+
+/**
+ * MUT-2449 (ADR-750 d6): while You is on, nobody new reads a person's You as their accountant: 409 CONFLICT, reason
+ * PERSONAL_PROFILE, on every door that would make a grant ACTIVE or invite one. A grant that is already ACTIVE is not
+ * asked here, so it stays until someone ends it.
+ */
+export function assertNotYou(personalYou: boolean, organization: Pick<Organization, 'personalOwnerUserId'> | null): void {
+  if (personalYou && organization && isYou(organization)) throw ownedProfileConflict(organization, 'A personal profile is not shared with an accountant');
 }

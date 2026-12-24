@@ -312,6 +312,8 @@ const ISSUING_OPERATIONS = [
   'GET /v1/profile/fiscal-year', 'PUT /v1/profile/fiscal-year', 'GET /v1/budgets', 'POST /v1/budgets', 'GET /v1/budgets/suggestions', 'GET /v1/budgets/question-sets', 'GET /v1/budgets/glimpse',
   'GET /v1/budgets/{budgetId}', 'DELETE /v1/budgets/{budgetId}', 'POST /v1/budgets/{budgetId}/approve', 'POST /v1/budgets/{budgetId}/unapprove', 'POST /v1/budgets/{budgetId}/lines', 'GET /v1/budgets/{budgetId}/month/{month}',
   'GET /v1/budget-lines/{lineId}', 'PATCH /v1/budget-lines/{lineId}', 'POST /v1/budget-lines/remove', 'POST /v1/budget-lines/restore',
+  // MUT-2452 (ADR-750 d5): Pay yourself, read from the business or from You (OWN_WITHDRAWALS).
+  'GET /v1/own-withdrawals', 'POST /v1/own-withdrawals', 'GET /v1/own-withdrawals/{withdrawalId}', 'PATCH /v1/own-withdrawals/{withdrawalId}', 'DELETE /v1/own-withdrawals/{withdrawalId}',
   // MUT-2007 (ADR-649): saved items, per profile (SAVED_ITEMS).
   'GET /v1/saved-items', 'POST /v1/saved-items', 'PATCH /v1/saved-items/{itemId}', 'POST /v1/saved-items/{itemId}/archive', 'POST /v1/saved-items/{itemId}/restore',
   // MUT-2006 (ADR-630 d7): customer reminders (CUSTOMER_REMINDERS).
@@ -358,6 +360,11 @@ const INBOX_OPERATIONS = [
 /** MUT-182: a person's own standalone profiles — session-only, naming no X-Mutaba3a-Profile (like /v1/me). MUT-300: the owner's firm request. */
 // MUT-373: a co-owner leaves, or the creator removes one, from their session.
 // MUT-1098 (ADR-387): the main owner invites and cancels, and the invitee accepts, from their session (never Malafat's token).
+/** MUT-2456 (ADR-750 d6): a person's goals, on no profile. Any credential but their own session is 404, as if they weren't there. */
+const SAVINGS_GOAL_OPERATIONS = [
+  'GET /v1/savings-goals', 'POST /v1/savings-goals', 'GET /v1/savings-goals/{goalId}', 'PATCH /v1/savings-goals/{goalId}', 'DELETE /v1/savings-goals/{goalId}',
+  'POST /v1/savings-goals/{goalId}/entries', 'DELETE /v1/savings-goals/{goalId}/entries/{entryId}', 'POST /v1/savings-goals/{goalId}/bought', 'DELETE /v1/savings-goals/{goalId}/bought',
+];
 const PROFILE_OPERATIONS = [
   'POST /v1/profiles',
   'PATCH /v1/profiles/{profileId}',
@@ -870,7 +877,7 @@ const SESSION_OPERATIONS = [
   ...INCOME_INVOICE_OPERATIONS,
   ...ISSUING_OPERATIONS,
   ...INBOX_OPERATIONS,
-  ...PROFILE_OPERATIONS,
+  ...PROFILE_OPERATIONS, ...SAVINGS_GOAL_OPERATIONS,
   ...ACCOUNTANT_OPERATIONS,
   ...SHARE_LINK_OPERATIONS,
   ...STATEMENT_LINK_OPERATIONS,
@@ -1112,6 +1119,10 @@ beforeAll(async () => {
     documentInquiries: true,
     // MUT-1443: cheques mounted, so their routes are walked too.
     cheques: true,
+    // MUT-2456: a person's goals mounted, so a key's 404 is the route's own answer and not the switch's.
+    savingsGoals: true,
+    // MUT-2452: Pay yourself mounted, so its routes are walked too (dark they answer 404 before authentication).
+    ownWithdrawals: true,
     // MUT-1800: supplier credits mounted, so their routes are walked too (dark they answer 404 before authentication).
     supplierCredits: true,
     // MUT-1164: the accounting export's card map mounted, so its routes are walked too.
@@ -1332,21 +1343,23 @@ describe('authenticate() enforces each declaration', () => {
 
   it('an API key is refused on every session-only operation', async () => {
     const sessionOnly = operations.filter((o) => accepts(o, 'session') && !accepts(o, 'apiKey') && !LEDGER_KEY.test(o.key));
-    expect(sessionOnly.map((o) => o.key).sort()).toEqual([...AGENT_CONSENT_OPERATIONS, ...AGENT_SWITCH_OPERATIONS, ...OPERATOR_OPERATIONS, ...REVIEWER_OPERATIONS, ...IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...INCOME_INVOICE_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...TEAM_CONFIRM_OPERATIONS, ...MEMBER_OPERATIONS, ...FIRM_BOOKS_OPERATIONS, ...PROJECT_PERSON_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
+    expect(sessionOnly.map((o) => o.key).sort()).toEqual([...AGENT_CONSENT_OPERATIONS, ...AGENT_SWITCH_OPERATIONS, ...OPERATOR_OPERATIONS, ...REVIEWER_OPERATIONS, ...IDENTITY_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...INCOME_INVOICE_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...SAVINGS_GOAL_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...TEAM_CONFIRM_OPERATIONS, ...MEMBER_OPERATIONS, ...FIRM_BOOKS_OPERATIONS, ...PROJECT_PERSON_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
     for (const op of sessionOnly) {
       const res = await request(op, { authorization: `Bearer ${fullKey}` });
-      expect(res.status, op.key).toBe(403);
-      expect(((await res.json()) as Loose).error.code, op.key).toBe('PRINCIPAL_NOT_ACCEPTED');
+      const hidden = SAVINGS_GOAL_OPERATIONS.includes(op.key);
+      expect(res.status, op.key).toBe(hidden ? 404 : 403);
+      expect(((await res.json()) as Loose).error.code, op.key).toBe(hidden ? 'NOT_FOUND' : 'PRINCIPAL_NOT_ACCEPTED');
     }
   });
 
   it('an API key is refused on every device-session-only operation (MUT-64)', async () => {
     const deviceOnly = operations.filter((o) => accepts(o, 'deviceSession') && !accepts(o, 'apiKey') && !LEDGER_KEY.test(o.key));
-    expect(deviceOnly.map((o) => o.key).sort()).toEqual([...DEVICE_IDENTITY_OPERATIONS, ...AGENT_SWITCH_OPERATIONS, ...REVIEWER_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...INCOME_INVOICE_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...TEAM_CONFIRM_OPERATIONS, ...MEMBER_OPERATIONS, ...FIRM_BOOKS_OPERATIONS, ...PROJECT_PERSON_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
+    expect(deviceOnly.map((o) => o.key).sort()).toEqual([...DEVICE_IDENTITY_OPERATIONS, ...AGENT_SWITCH_OPERATIONS, ...REVIEWER_OPERATIONS, ...EXPENSE_OPERATIONS, ...INCOME_OPERATIONS, ...CONVERSION_OPERATIONS, ...BILL_OPERATIONS, ...BANK_STATEMENT_OPERATIONS, ...INCOME_INVOICE_OPERATIONS, ...ISSUING_OPERATIONS, ...BUSINESS_LOOKUP_OPERATIONS, ...INBOX_OPERATIONS, ...PROFILE_OPERATIONS, ...SAVINGS_GOAL_OPERATIONS, ...ACCOUNTANT_OPERATIONS, ...SHARE_LINK_OPERATIONS, ...STATEMENT_LINK_OPERATIONS, ...FX_OPERATIONS, ...ENTRIES_OPERATIONS, ...RECORDS_EXPORT_OPERATIONS, ...BILLING_OPERATIONS, ...REPORTS_OPERATIONS, ...CONNECTED_APP_OPERATIONS, ...TEAM_CONFIRM_OPERATIONS, ...MEMBER_OPERATIONS, ...FIRM_BOOKS_OPERATIONS, ...PROJECT_PERSON_OPERATIONS].filter((k) => !EXPENSE_KEY_READS.includes(k)).sort());
     for (const op of deviceOnly) {
       const res = await request(op, { authorization: `Bearer ${fullKey}` });
-      expect(res.status, op.key).toBe(403);
-      expect(((await res.json()) as Loose).error.code, op.key).toBe('PRINCIPAL_NOT_ACCEPTED');
+      const hidden = SAVINGS_GOAL_OPERATIONS.includes(op.key);
+      expect(res.status, op.key).toBe(hidden ? 404 : 403);
+      expect(((await res.json()) as Loose).error.code, op.key).toBe(hidden ? 'NOT_FOUND' : 'PRINCIPAL_NOT_ACCEPTED');
     }
   });
 

@@ -8,7 +8,7 @@ import { SlidingWindowRateLimiter } from '../../../server/src/rate-limit.js';
 import type { LedgerStore } from '../../../server/src/repositories/ports.js';
 import { FX_ORGANIZATION_INDEPENDENT_ROUTES } from '../../../server/src/routes/fx-rates.js';
 import { ME_ORGANIZATION_INDEPENDENT_ROUTES } from '../../../server/src/routes/me.js';
-import { PORTAL_ROUTES, type PortalRouteDependencies } from '../../../server/src/routes/portal-routes.js';
+import { PORTAL_ROUTES, SAVINGS_GOAL_ENDPOINTS, type PortalRouteDependencies } from '../../../server/src/routes/portal-routes.js';
 import { PROFILE_ORGANIZATION_INDEPENDENT_ROUTES } from '../../../server/src/routes/profiles.js';
 import { SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES } from '../../../server/src/routes/summaries.js';
 import { LOCAL_URL_TTL_SECONDS } from './attachments.js';
@@ -38,6 +38,10 @@ export interface CreateLocalAppOptions {
   projectsV2?: boolean;
   /** MUT-1518 (ADR-743): budgets signed out, kept on this device. Absent = off, as the server's BUDGET. */
   budget?: boolean;
+  /** MUT-2456 (ADR-750): the person's goals signed out, kept on this device. Absent = off, as the server's SAVINGS_GOALS. */
+  savingsGoals?: boolean;
+  /** MUT-2452 (ADR-750): Pay yourself signed out, kept on this device. Absent = off, as the server's OWN_WITHDRAWALS. */
+  ownWithdrawals?: boolean;
 }
 
 /**
@@ -87,8 +91,8 @@ export function consoleLogger(): Logger {
  * `ATTACHMENTS_NOT_CONFIGURED` / 503 `FX_RATES_UNAVAILABLE`).
  */
 export function createLocalApp(options: CreateLocalAppOptions): LocalApp {
-  const { store, now, attachments = null, fxRates = null, rateLimitPerMinute = LOCAL_RATE_LIMIT_PER_MINUTE, businessDetails = false, cheques = false, paymentLines = false, taxDetailsRequired = false, projectsV2 = false, budget = false } = options;
-  const { app } = createApiShell({ now, logger: consoleLogger(), businessDetails, cheques, paymentLines, taxDetailsRequired, projectsV2, budget });
+  const { store, now, attachments = null, fxRates = null, rateLimitPerMinute = LOCAL_RATE_LIMIT_PER_MINUTE, businessDetails = false, cheques = false, paymentLines = false, taxDetailsRequired = false, projectsV2 = false, budget = false, savingsGoals = false, ownWithdrawals = false } = options;
+  const { app } = createApiShell({ now, logger: consoleLogger(), businessDetails, cheques, paymentLines, taxDetailsRequired, projectsV2, budget, savingsGoals, ownWithdrawals });
 
   const scopedStore = requestScopedStore(store);
   const rateLimiter = new SlidingWindowRateLimiter(rateLimitPerMinute);
@@ -109,7 +113,7 @@ export function createLocalApp(options: CreateLocalAppOptions): LocalApp {
       rateLimiter,
       sessions,
       routeAccess: () => (routeAccess ??= buildRouteAccessIndex(app.openAPIRegistry.definitions, app.routes)),
-      organizationIndependent: new Set([...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES]),
+      organizationIndependent: new Set([...ME_ORGANIZATION_INDEPENDENT_ROUTES, ...PROFILE_ORGANIZATION_INDEPENDENT_ROUTES, ...FX_ORGANIZATION_INDEPENDENT_ROUTES, ...SUMMARY_ORGANIZATION_INDEPENDENT_ROUTES, ...SAVINGS_GOAL_ENDPOINTS]),
     }),
   );
 

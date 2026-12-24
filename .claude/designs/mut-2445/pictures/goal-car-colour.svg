@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <g id="sky">
+    <rect x="0" y="0" width="320" height="200" fill="#F6E8B3"/>
+  </g>
+  <g id="sun">
+    <path d="M160 5v7M160 60v5M130 35h7M183 35h7M139 14l5 5M176 51l5 5M181 14l-5 5M144 51l-5 5" fill="none" stroke="#E89960" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="160" cy="35" r="16" fill="#E89960"/>
+  </g>
+  <g id="clouds">
+    <path d="M34 44h50.6a9.2 9.2 0 0 0 -4.6 -17.25a14.95 14.95 0 0 0 -27.6 -3.45a10.925 10.925 0 0 0 -18.4 20.7z" fill="#FFFCF7"/>
+    <path d="M234 34h46.2a8.4 8.4 0 0 0 -4.2 -15.75a13.65 13.65 0 0 0 -25.2 -3.15a9.975 9.975 0 0 0 -16.8 18.9z" fill="#FFFCF7"/>
+  </g>
+  <g id="hills-back">
+    <path d="M-4 101q48-39 104-9q28 16 60 16t60-16q56-30 104 9v57H-4z" fill="#BAEBD4"/>
+  </g>
+  <g id="hills-front">
+    <path d="M-4 130q52-22 122-12h84q70-10 122 12v74H-4z" fill="#51B48D"/>
+  </g>
+  <g id="road">
+    <path d="M126 112h68l102 92H24z" fill="#E0D7FF"/>
+    <path d="M157 186h6l3 18h-12z" fill="#FFFCF7"/>
+    <path d="M118 132L46 196M202 132l72 64" stroke-dasharray="10 9" fill="none" stroke="#FFFCF7" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="trees">
+    <rect x="36" y="106" width="8" height="34" rx="3" fill="#E89960"/>
+    <circle cx="40" cy="89.9" r="23" fill="#51B48D"/>
+    <rect x="276" y="106" width="8" height="34" rx="3" fill="#E89960"/>
+    <circle cx="280" cy="89.9" r="23" fill="#51B48D"/>
+  </g>
+  <g id="wheels">
+    <rect x="92" y="154" width="32" height="32" rx="9" fill="#795DBA"/>
+    <rect x="196" y="154" width="32" height="32" rx="9" fill="#795DBA"/>
+  </g>
+  <g id="mirrors">
+    <rect x="77" y="108" width="26" height="15" rx="7" fill="#E89960"/>
+    <rect x="217" y="108" width="26" height="15" rx="7" fill="#E89960"/>
+  </g>
+  <g id="cabin">
+    <path d="M93 124l18-42q5-12 18-12h62q13 0 18 12l18 42z" fill="#E89960"/>
+    <path d="M108 116l13-31q3-6 9-6h60q6 0 9 6l13 31z" fill="#E0D7FF"/>
+  </g>
+  <g id="body">
+    <rect x="86" y="116" width="148" height="56" rx="19" fill="#E89960"/>
+    <circle cx="111" cy="137" r="11" fill="#F6E8B3"/>
+    <circle cx="209" cy="137" r="11" fill="#F6E8B3"/>
+    <rect x="136" y="129" width="48" height="18" rx="9" fill="#795DBA"/>
+    <path d="M145 138h30" fill="none" stroke="#FFFCF7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="100" y="155" width="120" height="11" rx="5.5" fill="#FFFCF7"/>
+  </g>
+  <g id="flowers">
+    <circle cx="16" cy="190" r="5" fill="#FFFCF7"/>
+    <circle cx="30" cy="176" r="3.5" fill="#E89960"/>
+    <circle cx="304" cy="190" r="5" fill="#FFFCF7"/>
+    <circle cx="290" cy="176" r="3.5" fill="#E89960"/>
+    <circle cx="52" cy="195" r="3.5" fill="#F6E8B3"/>
+    <circle cx="268" cy="195" r="3.5" fill="#F6E8B3"/>
+  </g>
+</svg>

@@ -159,6 +159,8 @@ const ALLOWED_GETS = [
   'GET /v1/receivables/{receivableId}/credits',
   // MUT-1515..1517 (BUDGET): an accountant reads a client's budgets.
   'GET /v1/profile/fiscal-year', 'GET /v1/budgets', 'GET /v1/budgets/suggestions', 'GET /v1/budgets/question-sets', 'GET /v1/budgets/glimpse', 'GET /v1/budgets/{budgetId}', 'GET /v1/budgets/{budgetId}/month/{month}', 'GET /v1/budget-lines/{lineId}',
+  // MUT-2452 (OWN_WITHDRAWALS): what the owners took, amount, date and who.
+  'GET /v1/own-withdrawals', 'GET /v1/own-withdrawals/{withdrawalId}',
   // MUT-2007 (SAVED_ITEMS): reads under the grant (MUT-2008's repeat reads are listed beside documents due).
   'GET /v1/saved-items',
   'GET /v1/summaries/activity',
@@ -234,7 +236,7 @@ const call = (op: Operation, query = '') =>
 beforeAll(async () => {
   storage = new MemoryAttachmentStorage();
   // MUT-507: the invoice inbox is mounted (INVOICE_INBOX, on the OCR reader), so its routes are walked too: never an accountant's.
-  h = issuingHarness({ entitlementsApi: true, partnerApps: true, issuingDevices: { on: true }, customerReminders: true, collections: true, howToPay: true, businessPapers: true, repeatDocuments: true, savedItems: true, budget: true, cheques: true, supplierCredits: true, linkedPapers: true, vatAtRisk: true, reviewInbox: true, booksCheck: { fx: null }, receiptsLibrary: true, attachments: storage, periodDownloads: true, documentsZipJob: true, receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } }, invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true }, invoiceCopies: true, taxAuthority: { client: new FakeTaxAuthority(), box: new TokenBox('matrix-secret-with-at-least-32-characters'), stateSecret: 'matrix-state', accountingSoftwareNumber: 987654321 } });
+  h = issuingHarness({ ownWithdrawals: true, entitlementsApi: true, partnerApps: true, issuingDevices: { on: true }, customerReminders: true, collections: true, howToPay: true, businessPapers: true, repeatDocuments: true, savedItems: true, budget: true, cheques: true, supplierCredits: true, linkedPapers: true, vatAtRisk: true, reviewInbox: true, booksCheck: { fx: null }, receiptsLibrary: true, attachments: storage, periodDownloads: true, documentsZipJob: true, receiptReading: { ocr: { read: async () => Promise.reject(new Error('not read here')) }, dispatcher: { enqueue: async () => undefined } }, invoiceInbox: { dispatcher: { enqueue: async () => undefined }, forAll: true }, invoiceCopies: true, taxAuthority: { client: new FakeTaxAuthority(), box: new TokenBox('matrix-secret-with-at-least-32-characters'), stateSecret: 'matrix-state', accountingSoftwareNumber: 987654321 } });
   owner = await person(h, { displayName: 'Basel Sader' });
   profileId = await businessOf(h, owner, 'Sader Studio');
   const other = await businessOf(h, owner, 'Other Studio');
@@ -273,6 +275,7 @@ beforeAll(async () => {
   ids.budgetId = budget.budget.id;
   ids.lineId = budget.lines[0].id;
   ids.month = '2026-11';
+  ids.withdrawalId = (await h.store.ownWithdrawals.create({ organizationId: profileId, personUserId: owner.userId, amountMinor: 10_000n, currency: 'ILS', occurredOn: '2026-11-02', note: null, noteFrom: null }, h.now())).id;
   ids.groupId = (await seed('/v1/expense-groups', { name: 'Jordan trip', startOn: '2026-11-01', endOn: '2026-11-03' })).id;
   ids.expenseId = await expenseOn(h, owner, profileId, 'Printer ink');
   const file = { filename: 'ink.pdf', mimeType: 'application/pdf', sizeBytes: 2048 };

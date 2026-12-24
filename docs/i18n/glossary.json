@@ -7822,7 +7822,7 @@
     },
     "section": "You and goals (MUT-2445)",
     "personal": "shared",
-    "note": "The person's own place in the app: goals, money, year. Not a profile. The profile is Personal until each surface moves. Draft until Basel approves."
+    "note": "The person's own place in the app: goals, money, year. Not a profile. The profile is Personal until each surface moves. Approved by Basel, 2026-12-24."
   },
   {
     "id": "savings-goal",
@@ -7843,7 +7843,7 @@
     },
     "section": "You and goals (MUT-2445)",
     "personal": "shared",
-    "note": "Something a person saves for. Draft until Basel approves."
+    "note": "Something a person saves for. Approved by Basel, 2026-12-24."
   },
   {
     "id": "set-aside",
@@ -7864,7 +7864,7 @@
     },
     "section": "You and goals (MUT-2445)",
     "personal": "shared",
-    "note": "Put money toward a goal. Never spending. Not «تخصيص»: that is the allocation number. Draft until Basel approves."
+    "note": "Put money toward a goal. Never spending. Not «تخصيص»: that is the allocation number. Approved by Basel, 2026-12-24."
   },
   {
     "id": "pay-yourself",
@@ -7885,7 +7885,7 @@
     },
     "section": "You and goals (MUT-2445)",
     "personal": "shared",
-    "note": "Money an owner takes from the business. Never an expense. Draft until Basel approves."
+    "note": "Money an owner takes from the business. Never an expense. Approved by Basel, 2026-12-24."
   },
   {
     "id": "your-year",
@@ -7906,7 +7906,7 @@
     },
     "section": "You and goals (MUT-2445)",
     "personal": "shared",
-    "note": "The next 12 months and the income that covers them. Draft until Basel approves."
+    "note": "The next 12 months and the income that covers them. Approved by Basel, 2026-12-24."
   },
   {
     "id": "safety-cushion",
@@ -7927,6 +7927,6 @@
     },
     "section": "You and goals (MUT-2445)",
     "personal": "shared",
-    "note": "A goal kind: money kept for the unexpected. Draft until Basel approves."
+    "note": "A goal kind: money kept for the unexpected. Approved by Basel, 2026-12-24."
   }
 ]

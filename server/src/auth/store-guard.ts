@@ -644,6 +644,30 @@ export const STORE_ACCESS: StoreAccess = {
   },
   // MUT-2007: saved items are the issuer's: who may issue writes them, an accountant reads.
   savedItems: { create: { write: 'issuing' }, getById: { read: 'issuing' }, list: { read: 'issuing' }, update: { write: 'issuing' }, setArchived: { write: 'issuing' }, countLive: { read: 'issuing' }, touch: { write: 'issuing' } },
+  // MUT-2456 (ADR-750 d6): a person's goals. Session only, and the routes reach only the caller's own You (savings-goals/access.ts).
+  savingsGoals: {
+    list: 'sessionOnly',
+    getById: 'sessionOnly',
+    entriesOf: 'sessionOnly',
+    create: 'sessionOnly',
+    update: 'sessionOnly',
+    remove: 'sessionOnly',
+    addEntry: 'sessionOnly',
+    removeEntry: 'sessionOnly',
+    buy: 'sessionOnly',
+    unbuy: 'sessionOnly',
+  },
+  // MUT-2452 (ADR-750 d5): what owners took from the business, read by whoever reads its budget. Writing is the person's own
+  // (the routes: an owner, for themselves), so an office with a writing grant is refused there.
+  ownWithdrawals: {
+    listByBusiness: { read: 'budgets' },
+    // An accountant whose old grant is on You reads its totals, this income among them.
+    listByPerson: { read: 'budgets' },
+    getById: { read: 'budgets' },
+    create: { write: 'budgets' },
+    update: { write: 'budgets' },
+    remove: { write: 'budgets' },
+  },
   // MUT-1515 (ADR-743): who may write a profile's budgets writes them (an accountant with a writing grant too); approving is the owners' (the route).
   budgets: {
     fiscalStartOf: { read: 'budgets' },

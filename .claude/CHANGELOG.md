@@ -1,25 +1,55 @@
 ## 2026-12-24 - A future Owed reads "Not yet due" (MUT-409)
 - Why: the summaries leave out an Owed dated ahead until its date or its first payment (MUT-392), but the list called it due and By customer added it to the client's total.
-- Changed: `receivableStatus` answers `PENDING` for it, by the summaries' own `countsOn`; the portal shows the existing "Not yet due" label (also on a phone-width row) and By customer leaves it out. Installments, retainer charges, issued documents and written-off entries keep their status. No amount changes. API 1.576.0-mut409, no migration.
+- Changed: `receivableStatus` answers `PENDING` for it, by the summaries' own `countsOn`; the portal shows the existing "Not yet due" label (also on a phone-width row) and By customer leaves it out. Installments, retainer charges, issued documents and written-off entries keep their status. No amount changes. API 1.577.0-mut409, no migration.
 - Files: server/src/{serializers,schemas}.ts, src/hosted/data/owedGroups.ts, src/hosted/pages/views/ReceivablesList.tsx, tests, qa portal.income.add-owed-future.
 ## 2026-12-24 - Server: MTB3A knows Makhzan and can turn it on for a business (MUT-1843, ADR-755)
 - Why: Makhzan refuses every business until MTB3A says which ones have document requests.
-- Added: provider `DOCS`, catalog keys `docs.requests` and `docs.signatures`, `DOCS_SERVICE_TOKEN` (Terraform `docs_service_token_secret`), `DELETE /v1/operator/organizations/{id}/integrations/{provider}` for DOCS, `partner:connect -- --provider DOCS` and `--disconnect`. Dark behind `PARTNER_APPS` and `ENTITLEMENTS_API`. API 1.575.0-mut1843.
+- Added: provider `DOCS`, catalog keys `docs.requests` and `docs.signatures`, `DOCS_SERVICE_TOKEN` (Terraform `docs_service_token_secret`), `DELETE /v1/operator/organizations/{id}/integrations/{provider}` for DOCS, `partner:connect -- --provider DOCS` and `--disconnect`. Dark behind `PARTNER_APPS` and `ENTITLEMENTS_API`. API 1.576.0-mut1843.
 - Migration: `20261224150000_mut1843_docs_provider` adds the enum value `DOCS`. No table or row changes; it can't be rolled back.
 - Unchanged: Malafat's, Mthool's and Sondok's answers, held by `partner-apps-golden.test.ts`.
 - Files: server/src/platform/{partner-apps,entitlements/*}.ts, server/src/operator/actions/partnerConnection.ts, server/src/routes/{operator,partner-provisioning,admin-oauth-clients}.ts, server/src/scripts/partner-connect.ts, server/src/repositories/*partner-events.ts, server/prisma, server/infrastructure/terraform.
 
 ## 2026-12-24 - Server: search issued documents across an accountant's client books (MUT-1837, ADR-754)
 - Why: an accountant who needs one invoice had to open the client first, then search. The desk's box (portal MUT-1838, phone MUT-1839) will find it directly.
-- Added: `GET /v1/clients/documents?q=&limit=&mine=` (session only, 120 a minute, never cached). Exact number (as stored or PR-0007), exact total in any currency, or the customer's name folded; at least 3 characters or 2 digits. Rows only from books the desk shows as readable, less profiles with no documents page. API 1.574.0-mut1837, no migration. Analytics contract 2.260.0 registers `desk_search_result_opened`.
+- Added: `GET /v1/clients/documents?q=&limit=&mine=` (session only, 120 a minute, never cached). Exact number (as stored or PR-0007), exact total in any currency, or the customer's name folded; at least 3 characters or 2 digits. Rows only from books the desk shows as readable, less profiles with no documents page. API 1.575.0-mut1837, no migration. Analytics contract 2.260.0 registers `desk_search_result_opened`.
 - Changed: the search fold moved to server/src/text/search-fold.ts; src/lib/text/searchFold.ts re-exports it. `readsIssuedDocuments` (server/src/issuing-profile.ts) is the one test for "this profile has documents to read", used by the issuing routes and the search.
 - Tests: leaks (another accountant, ended grant, closing owner, plan-locked book, unassigned or departed staff, Submitter, Personal, invoicing off, Malafat firm), matching, minimums, cap; the store contract on memory and Postgres with the shared fold vectors; the date index.
 - Files: server/src/{accountants/document-search*,routes/client-document-search,issuing-profile,text/search-fold}.ts, server/src/repositories/{ports,memory,prisma}.ts, server/src/{app,schemas}.ts, server/src/auth/store-guard.ts, docs/analytics/events.json.
 
 ## 2026-12-24 - Approving a receipt records its cheque and payment account (MUT-2410)
 - Why: `POST /v1/receipts/{id}/approve` took `cheque` and `paymentAccountId` and dropped both, while the portal's review counted the cheque as saved.
-- Changed: the cheque is checked before any write and saved in the filing's transaction, alone or with `fileWith`; a refused one leaves the receipt To review. `paymentAccountId` is resolved as `POST /v1/expenses` does. The answer carries `expense.cheque`. API 1.573.0-mut2410, no migration.
+- Changed: the cheque is checked before any write and saved in the filing's transaction, alone or with `fileWith`; a refused one leaves the receipt To review. `paymentAccountId` is resolved as `POST /v1/expenses` does. The answer carries `expense.cheque`. API 1.574.0-mut2410, no migration.
 - Files: server/src/receipts/approve-core.ts, server/src/routes/receipts.ts, server/src/repositories/{ports,prisma,memory}.ts and tests.
+## 2026-12-24 - Server and local store (MUT-2452, epic MUT-2445, ADR-750): Pay yourself, dark
+- Why: a sole trader's personal income is what they take from the business, and nothing recorded it.
+- Added: `/v1/own-withdrawals` (list, record, read, correct, undo), behind `OWN_WITHDRAWALS` (Terraform `own_withdrawals`, off by default; `VITE_OWN_WITHDRAWALS` signed out). API 1.573.0-mut2452, `own_withdrawals` in `/v1/me`. ⚠️ Migration `20261224143000_mut2452_own_withdrawals`: one new table.
+- One record, two sides: money taken out on the business, income on the person's You (activity summary, the goals' month, and `GET /v1/entries?include=own_withdrawals`). Never an expense, never in the business's profit or VAT, and nothing in the verdict or the monthly summary.
+- Sole traders only: LICENSED or EXEMPT. Another type is 409 `NOT_SOLE_TRADER`; none given yet is 409 `BUSINESS_TYPE_MISSING`.
+- Only an owner, for themselves. The business's other readers see amount, date and who; never You, and never a note written there.
+- The planned transfer to You now has an actual in both budgets (`GET /v1/budgets/{id}/month/{month}`), still outside the totals.
+- In the records export (format 49). When the person's account goes, the business keeps the amount and the date without them. Not posted to the general ledger.
+- Files: server/src/own-withdrawals/**, server/src/routes/{own-withdrawals,summaries,savings-goals,budgets,entries,portal-routes,me}.ts, server/src/entries/feed-page.ts, server/src/budgets/vs-actual.ts, server/src/repositories/{ports,memory,memory-own-withdrawals,prisma,prisma-own-withdrawals,prisma-records-export,prisma-purge-tables}.ts, server/src/{app,app-shell,config,index,schemas}.ts, server/src/auth/{middleware,store-guard}.ts, server/src/records-file/codec.ts, server/src/env/prod-flags.ts, server/prisma/**, server/infrastructure/terraform/**, server/scripts/deploy.sh, src/hosted/local/{createLocalApp,index,migrations/index}.ts.
+- Tests: own-withdrawals/access, routes-own-withdrawals, the store contract on memory and Postgres, vs-actual, tenant isolation, export parity, local ownWithdrawals.
+
+## 2026-12-24 - Server and local store (MUT-2456, epic MUT-2446, ADR-750): goals and the money set aside, dark
+- Why: nothing could hold a goal or money set aside.
+- Added: `/v1/savings-goals` (list, set, read, change, delete; `/entries` add and undo; `/bought` and its undo), behind `SAVINGS_GOALS` (Terraform `savings_goals`, off by default; `VITE_SAVINGS_GOALS` signed out). API 1.573.0-mut2452, `savings_goals` in `/v1/me`. ⚠️ Migration `20261224142000_mut2456_savings_goals`: two new tables.
+- Rules in one pure module, `server/src/savings-goals/plan.ts`: monthly amount, finish, expected by now, behind, what remains of the month, and the split across goals. Saved is always the opening amount plus the entries.
+- Goals are the person's alone: the routes act on the caller's own You, and answer 404 to a co-owner, staff, an accountant, an API key, an agent or a delegated token.
+- Set-aside money writes no expense and no income. A purchase stays in the expense totals; what its goal covered is not taken from what remains again.
+- In the records export (format 48) and erased with the account. The signed-out portal keeps goals on the device.
+- `ratesFor` moved from routes/budgets.ts to fx-reading.ts, unchanged, so both read rates the same way.
+- Files: server/src/savings-goals/**, server/src/routes/{savings-goals,portal-routes,budgets,me}.ts, server/src/fx-reading.ts, server/src/repositories/{ports,memory,memory-savings-goals,prisma,prisma-savings-goals,prisma-records-export,prisma-purge-tables}.ts, server/src/records-file/codec.ts, server/src/auth/{middleware,store-guard}.ts, server/src/billing/gate.ts, server/src/{app,app-shell,config,index}.ts, server/src/env/prod-flags.ts, server/prisma/**, server/infrastructure/terraform/**, server/scripts/deploy.sh, src/hosted/local/{createLocalApp,index,migrations/index}.ts.
+- Tests: savings-goals/plan, the store contract on memory and Postgres (account deletion included), routes-savings-goals, tenant isolation, export parity, local savingsGoals.
+
+## 2026-12-24 - Server (MUT-2449, epic MUT-2445, ADR-750): You in the API, dark
+- Why: `/v1/me` lists the built-in Personal profile like a business, so no client can tell the person from a profile.
+- Added: `PERSONAL_YOU` (Terraform `personal_you`, off by default): `/v1/me` names `personal_you` in features and `you: { profileId }`, the profile with `personalOwnerUserId`. A profile someone typed PERSONAL is not You. API 1.573.0-mut2452, additive.
+- Changed, with the flag on only: a new accountant grant on You is 409 CONFLICT, reason `PERSONAL_PROFILE`, on all five doors (invite; accept by link, on the desk and by sign-up; answering an accountant's request). Active grants stay.
+- Unchanged: with the flag off every answer is as before. A hidden Personal stays out of business lists, totals and counts either way. The summary mail and the Reports verdict are not touched.
+- Files: server/src/{config,index,app,app-shell,schemas,personal-profile}.ts, server/src/auth/middleware.ts, server/src/accountants/grants.ts, server/src/routes/{me,accountants,accountant-requests}.ts, server/infrastructure/terraform/{main,variables}.tf, production.tfvars.example, server/.env.example, server/openapi/openapi.yaml, src/hosted/api/schema.d.ts, docs/operations/before-release.md.
+- Tests: routes-me-you.
+
 ## 2026-12-24 - Server (MUT-2307): the records file carries a payment's withheld tax
 - Why: the download from an account left out `withheldMinor` and `withholdingRateBp`, so a restored payment lost what was withheld and the withholding report missed it.
 - Changed: both columns are in the export. They are optional in the file, as `privateSale` is: absent reads none, so older files restore and the format version stays 47.
