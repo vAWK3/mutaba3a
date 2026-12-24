@@ -1008,7 +1008,7 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       bill_suggestion_acted: ['portal', 'ios', 'android'],
       // MUT-1988 (contract 2.156.0): the phone's Expenses and Income section tools.
       section_add_opened: ['ios', 'android'],
-      list_filtered: ['ios', 'android'],
+      list_filtered: ['portal', 'ios', 'android'],
       expenses_tab_opened: ['ios', 'android'],
       language_changed: ['portal', 'ios', 'android'],
       home_view_changed: ['portal'],

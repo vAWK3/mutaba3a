@@ -84,7 +84,7 @@ describe('view model: signature area (MUT-1618)', () => {
 
 describe('view model: the document this one stands on', () => {
   const lineOf = (docType: string, originalNumber: string, language = 'en') =>
-    buildViewModel({ ...doc(language), docType } as IssuedDocumentRecord, INKS.BLACK, options({ originalNumber })).meta.find((m) => m.value === originalNumber)?.label;
+    buildViewModel({ ...doc(language), docType, dueDate: '2026-12-31', jurisdictionPackVersion: '1.3.0' } as IssuedDocumentRecord, INKS.BLACK, options({ originalNumber })).meta.find((m) => m.value === originalNumber)?.label;
 
   it.each(['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT'])('MUT-2539: a %s made from a delivery note names the note, never a receipt', (docType) => {
     expect([lineOf(docType, '200-0007', 'he'), lineOf(docType, '200-0007', 'ar'), lineOf(docType, '200-0007')]).toEqual(['תעודת משלוח', 'سند تسليم', 'Delivery note']);
