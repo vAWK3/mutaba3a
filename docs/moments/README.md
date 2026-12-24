@@ -162,7 +162,7 @@ that waits for Home never blocks the passkey card behind it.
 `WEEKLY_GUIDE_MAIL` (MUT-2053, default off): off = the Sunday job mails nobody and `/v1/me/mail-prefs` answers `weeklyGuide: null`.
 
 `MAIL_LINK_TRACKING` (MUT-2052, ADR-745, default off): on, the issue's links to the portal are tagged and measured (Operator › Mail).
-`PRODUCT_NEWS_MAIL` (default off): off = Send mails nothing. `PRODUCT_NEWS_HEBREW` (default off): Hebrew readers get English until on. Neither is in Terraform yet.
+`PRODUCT_NEWS_MAIL` (default off): off = Send mails nothing. `PRODUCT_NEWS_HEBREW` (default off): Hebrew readers get English until on. Terraform: `product_news_mail`, `product_news_hebrew` (MUT-2533).
 
 `MOMENTS_LADDER_OVERRIDE` (optional JSON, see the ladder). `MOMENTS_ENGINE` (default off): `next` answers what the old rules would (the one feature prompt), `features` on
 `/v1/me` has no `moments`, the ledger is still written. On: the arbiter chooses, legacy `GET /v1/me/prompts/next` honours

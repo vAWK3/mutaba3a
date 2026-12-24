@@ -29,8 +29,8 @@ run "off_by_default_no_switch_env" {
   command = apply
 
   assert {
-    condition     = length([for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e if contains(["MOMENTS_ENGINE", "MOMENTS_LEARNING", "PRODUCT_NEWS_MAIL"], e.name)]) == 0
-    error_message = "With every moments switch off the service gets none of MOMENTS_ENGINE, MOMENTS_LEARNING, PRODUCT_NEWS_MAIL."
+    condition     = length([for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e if contains(["MOMENTS_ENGINE", "MOMENTS_LEARNING", "PRODUCT_NEWS_MAIL", "PRODUCT_NEWS_HEBREW"], e.name)]) == 0
+    error_message = "With every moments switch off the service gets none of MOMENTS_ENGINE, MOMENTS_LEARNING, PRODUCT_NEWS_MAIL, PRODUCT_NEWS_HEBREW."
   }
 }
 
@@ -94,5 +94,22 @@ run "switches_are_independent" {
   assert {
     condition     = one([for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e.value if e.name == "PRODUCT_NEWS_MAIL"]) == "true"
     error_message = "product_news_mail = true sets PRODUCT_NEWS_MAIL=true on its own."
+  }
+}
+
+run "hebrew_mail_has_its_own_switch" {
+  command = apply
+
+  variables {
+    product_news_hebrew = true
+  }
+
+  assert {
+    condition     = one([for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e.value if e.name == "PRODUCT_NEWS_HEBREW"]) == "true"
+    error_message = "product_news_hebrew = true sets PRODUCT_NEWS_HEBREW=true."
+  }
+  assert {
+    condition     = length([for e in google_cloud_run_v2_service.api.template[0].containers[0].env : e if contains(["PRODUCT_NEWS_MAIL", "WEEKLY_GUIDE_MAIL"], e.name)]) == 0
+    error_message = "Hebrew mail on sends nothing by itself."
   }
 }

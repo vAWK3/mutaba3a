@@ -12,6 +12,8 @@ locals {
     var.moments_engine ? { MOMENTS_ENGINE = "true" } : {},
     var.moments_learning ? { MOMENTS_LEARNING = "true" } : {},
     var.product_news_mail ? { PRODUCT_NEWS_MAIL = "true" } : {},
+    # MUT-2533: Hebrew readers get product news and the weekly guide in Hebrew.
+    var.product_news_hebrew ? { PRODUCT_NEWS_HEBREW = "true" } : {},
     # MUT-2052 (ADR-745): campaign mail's tagged links; not a moment, but product news is its first sender.
     var.mail_link_tracking ? { MAIL_LINK_TRACKING = "true" } : {},
     # MUT-2053 (ADR-745): the weekly guide mail.

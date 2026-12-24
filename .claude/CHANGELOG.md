@@ -1,3 +1,6 @@
+## 2026-12-24 - Hebrew promotional mail has a Terraform switch (MUT-2533)
+- `product_news_hebrew` sets `PRODUCT_NEWS_HEBREW`: product news and the weekly guide go to Hebrew readers in Hebrew. Default off; Basel: on with the weekly guide.
+
 ## 2026-12-24 - The signed-out portal follows the release's switches (MUT-2532)
 - `deploy.sh` reads all 8 `PORTAL_BUILD_FLAGS` from the tfvars it applies, so Projects, business details, required tax details, payment lines and cheques match signed in. The values are part of the image's portal hash: a changed switch builds a new portal.
 - A test compares the list in `deploy.sh` with `PORTAL_BUILD_FLAGS`.
