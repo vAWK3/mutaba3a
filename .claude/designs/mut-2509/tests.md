@@ -63,3 +63,4 @@ Unit and widget tests are in each ticket's plan comment; the QA scenarios are in
 - The + is left out in a read-only book, and when access ends while the book is open.
 - The accountant role ends while the app is open: the app returns to their own business or You.
 - Old addresses and notifications open the client's book inside Clients.
+- Holding + on Client books lists only the clients the accountant may write to; in a client's book it skips the list.

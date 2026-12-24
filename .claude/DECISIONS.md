@@ -13153,7 +13153,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 7. **A place whose feature is off is left out** (technical): Goals follows `savings_goals`, Your year its own flag.
 8. **Routing (technical).** Each place has its own page stack. Old `/capture/...` locations stay valid and are mapped in one function, so links, widgets and call sites keep working.
 9. **Flag** `phone_nav` (`PHONE_NAV`, default false), used only with `one_profile` and `business_home`. On with the phone build that has the whole epic.
-10. **An accountant's clients are apart from their own books** (Basel, 2026-12-24: "B, clients apart"). Client books is its own row in the switcher, with the bar Home, +, Clients; the office's own money is a business like any other. Until MUT-2527 is built, someone with client books keeps today's app.
+10. **An accountant's clients are apart from their own books** (Basel, 2026-12-24: "B, clients apart"). Client books is its own row in the switcher, with the bar Home, +, Clients; the office's own money is a business like any other. Holding + there opens the client list, then the record sheet (Basel, 2026-12-24: "Choose client, record"). Until MUT-2527 is built, someone with client books keeps today's app.
 
 **Override log** (Basel, 2026-12-24, unless marked).
 - **ADR-532** (Messages in every bar; the keypad in the centre). *Why:* Messages is one of the things that wait. *What replaces it:* d1, d3, d4. Its accountant's bar goes with d10.

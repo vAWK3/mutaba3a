@@ -69,17 +69,17 @@ Shared between later tickets: `record_sheet.dart` (2451, 2512, 2517, 2524), `inc
 - An event holds expenses by date; only a mark is stored (2524, ADR-749).
 - To pay replaces the Bills page (2491).
 - Client books is a space in the switcher, not a business (2527). Basel picked option B.
+- Holding + on Client books opens the client list, then the record sheet (Basel, 2026-12-24). Read-only clients are left out of the list.
 - A notification never switches the current business (2514).
 
 ## Waiting for Basel
 
 1. The words, now with the flows' labels (`words.md`).
-2. What holding + does on Client books outside a client's book (2527). Recommended: the client list, then the record sheet.
-3. Goals in the next release, or You opens on Money.
-4. Approval notices outside the one-a-day limit (2525, ADR-531). Recommended: yes.
-5. One wireframe: add, filters and failed payments in To pay (2491).
-6. The bell on today's Clients page (2492), only if 2527 misses the release.
-7. Where Pay yourself sits on Money, Income, and its list of earlier ones (2453).
+2. Goals in the next release, or You opens on Money.
+3. Approval notices outside the one-a-day limit (2525, ADR-531). Recommended: yes.
+4. One wireframe: add, filters and failed payments in To pay (2491).
+5. The bell on today's Clients page (2492), only if 2527 misses the release.
+6. Where Pay yourself sits on Money, Income, and its list of earlier ones (2453).
 
 ## QA
 
