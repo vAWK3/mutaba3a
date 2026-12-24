@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Finding, RunCounts } from '../books-check/types.js';
+import { backToReview } from '../receipts/unknown.js';
 import { registrationKey } from '../vendors/keys.js';
 import type { IsoDate } from '../dates.js';
 import type {
@@ -348,7 +349,7 @@ export class MemoryBooksCheck implements BooksCheckRepository {
     const r = this.#receipt(organizationId, receiptId);
     if (!r || r.deletedAt || r.filingStatus !== 'FILED' || r.expenseId !== expenseId) return { kind: 'not_found' };
     if (r.version !== expectedVersion) return { kind: 'stale' };
-    Object.assign(r, { expenseId: null, filingStatus: 'TO_REVIEW', version: r.version + 1 });
+    Object.assign(r, { expenseId: null, ...backToReview(r), version: r.version + 1 });
     return { kind: 'done', version: r.version };
   };
 
@@ -361,7 +362,7 @@ export class MemoryBooksCheck implements BooksCheckRepository {
     const receipts: Array<{ id: string; version: number }> = [];
     for (const r of this.sources.receipts()) {
       if (r.organizationId !== organizationId || r.expenseId !== expenseId || r.deletedAt || r.status !== 'READY') continue;
-      Object.assign(r, { expenseId: null, filingStatus: 'TO_REVIEW', version: r.version + 1 });
+      Object.assign(r, { expenseId: null, ...backToReview(r), version: r.version + 1 });
       receipts.push({ id: r.id, version: r.version });
     }
     return { kind: 'done', version: e.version, receipts };

@@ -51,7 +51,7 @@ export const invoiceSource: ReviewSource = {
     if (filter.kind && filter.kind !== 'INVOICE_COPY') return [];
     return collect(
       async (next: { createdAt: Date; id: string } | null) => {
-        const page = await scope.store.incomeInvoices.list(scope.organization.id, { status: 'TO_REVIEW' }, { cursor: next, limit: limit + 1 });
+        const page = await scope.store.incomeInvoices.list(scope.organization.id, { status: 'TO_REVIEW', unknown: false }, { cursor: next, limit: limit + 1 });
         return { rows: page.items, next: page.nextCursor };
       },
       invoiceItem,

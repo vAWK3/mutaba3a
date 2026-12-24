@@ -53510,6 +53510,466 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/unassigned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The files nobody recognised, each with a suggestion or why there is none (MUT-2547)
+         * @description The files a person said they don't know, and the files on no customer, payment or document; newest first, at most 200. A suggestion is an exact tax number, else an exact phone, else what was assigned before, else an exact name, else the one other business this supplier is filed in; when two fit equally there is none (`none` TIE). Nothing here counts anywhere until it is assigned. 403 for an accountant or a submitter, and on a Personal profile. Since 1.593.0-mut2547.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The files */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnassignedList"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/unassigned/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How many files are unassigned (MUT-2547)
+         * @description The number beside the place. Since 1.593.0-mut2547.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The count */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnassignedCount"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/unassigned/mark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * "I don’t know this one": from Waiting for you to Unassigned, or back (MUT-2547)
+         * @description `unknown` true moves each To-review receipt or invoice copy here; false puts it back in Waiting for you. It stays To review either way. Since 1.593.0-mut2547.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UnassignedMarkRequest"];
+                };
+            };
+            responses: {
+                /** @description Per file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnassignedResults"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/unassigned/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assign files to a customer or a supplier, one you have or a new one (MUT-2547)
+         * @description At most 50, each with its own `to`. A supplier's file is recorded as an expense, a customer's as income, by the approvals To review uses (closed periods, roles, plan limits); when something it needs was not read it goes back to Waiting for you with its party filled in (`waiting`, `missing`). A file on nothing becomes the customer's document. What the file said is remembered for the next one. Since 1.593.0-mut2547.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UnassignedAssignRequest"];
+                };
+            };
+            responses: {
+                /** @description Per file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnassignedResults"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/unassigned/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move files to another business of yours (MUT-2547)
+         * @description By the move rules of a To-review receipt (MUT-503) and an invoice copy (MUT-1490). It waits in that business’s Waiting for you. Since 1.593.0-mut2547.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UnassignedMoveRequest"];
+                };
+            };
+            responses: {
+                /** @description Per file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnassignedResults"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/unassigned/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete files from Unassigned (MUT-2547)
+         * @description As each is deleted where it came from: a receipt with its file, an invoice copy discarded (its file goes after 30 days), a file on nothing removed. Since 1.593.0-mut2547.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Client-generated key, unique per operation attempt (plan §14.2). */
+                    "idempotency-key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UnassignedDeleteRequest"];
+                };
+            };
+            responses: {
+                /** @description Per file */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnassignedResults"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/business-lookup": {
         parameters: {
             query?: never;
@@ -102315,6 +102775,168 @@ export interface components {
             };
         };
         ReviewConfirmRequest: {
+            items: {
+                id: string;
+                version: number;
+            }[];
+        };
+        UnassignedList: {
+            /** @description Every file here; `items` holds the newest. */
+            total: number;
+            items: components["schemas"]["UnassignedItem"][];
+            /** @description Your other profiles a file can move to; an invoice copy only where `takesInvoices`. */
+            profiles: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                takesInvoices: boolean;
+            }[];
+        };
+        UnassignedItem: {
+            /** @description `receipt:<id>`, `invoice:<id>` (as in To review) or `file:<id>` (a file on nothing). */
+            id: string;
+            version: number;
+            filename: string;
+            mimeType: string;
+            /** @enum {string} */
+            source: "EMAIL" | "SCAN" | "UPLOAD";
+            /** Format: date-time */
+            arrivedAt: string;
+            opens: {
+                /** @enum {string} */
+                kind: "RECEIPT" | "INVOICE_COPY" | "FILE";
+                /** Format: uuid */
+                id: string;
+            };
+            /** @enum {string} */
+            readState: "READING" | "READ" | "FAILED";
+            read: {
+                party: string | null;
+                taxNumber: string | null;
+                phone: string | null;
+                number: string | null;
+                /** @description Minor units of `currency` (ADR-004). Never add two currencies. */
+                amountMinor: string | null;
+                currency: components["schemas"]["Currency"] & unknown;
+                date: string | null;
+            };
+            /** @description A suggestion only: nothing is applied until someone assigns the file. */
+            suggestion: {
+                /** @enum {string} */
+                kind: "CUSTOMER" | "SUPPLIER" | "BUSINESS";
+                /** Format: uuid */
+                id: string;
+                name: string;
+                /** @enum {string} */
+                reason: "TAX_NUMBER" | "PHONE" | "ASSIGNED_BEFORE" | "NAME" | "FILED_THERE";
+                /** @description ASSIGNED_BEFORE: how many earlier files. */
+                count: number | null;
+                /**
+                 * Format: uuid
+                 * @description SUPPLIER: the category it usually gets.
+                 */
+                categoryId: string | null;
+            } | null;
+            /**
+             * @description Why there is no suggestion. TIE: several fit equally.
+             * @enum {string|null}
+             */
+            none: "NOTHING_READ" | "NO_MATCH" | "TIE" | null;
+            /** @description The picker’s first rows, best first. */
+            matches: components["schemas"]["UnassignedMatch"][];
+            /** @description What this caller can do with this file. */
+            can: {
+                customer: boolean;
+                supplier: boolean;
+                addNew: boolean;
+                move: boolean;
+            };
+        };
+        UnassignedMatch: {
+            /** @enum {string} */
+            kind: "CUSTOMER" | "SUPPLIER";
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /**
+             * @description Null: only a similar name.
+             * @enum {string|null}
+             */
+            reason: "TAX_NUMBER" | "PHONE" | "ASSIGNED_BEFORE" | "NAME" | "FILED_THERE" | null;
+        };
+        UnassignedCount: {
+            total: number;
+        };
+        UnassignedResults: {
+            results: components["schemas"]["UnassignedResult"][];
+            done: number;
+        };
+        UnassignedResult: {
+            id: string;
+            /**
+             * @description filed: in the books now. waiting: its customer or supplier is set and it is back in Waiting for you for what is `missing`. refused: nothing changed, it is still here.
+             * @enum {string}
+             */
+            status: "done" | "filed" | "waiting" | "refused";
+            /** @enum {string|null} */
+            reason: "NOT_FOUND" | "CHANGED" | "NOT_ALLOWED" | "STILL_READING" | "REFUSED" | null;
+            /** @description The rule that refused it, e.g. PERIOD_CLOSED. */
+            code: string | null;
+            missing: string[];
+            entry: {
+                /** @enum {string} */
+                kind: "EXPENSE" | "OWED" | "RECEIVED" | "FILE";
+                /** Format: uuid */
+                id: string;
+            } | null;
+            /** @description mark: the version the file has now. */
+            version: number | null;
+        };
+        UnassignedMarkRequest: {
+            items: {
+                id: string;
+                version: number;
+            }[];
+            unknown: boolean;
+        };
+        UnassignedAssignRequest: {
+            items: {
+                id: string;
+                version: number;
+                to: components["schemas"]["UnassignedAssignTo"];
+            }[];
+        };
+        UnassignedAssignTo: {
+            /** @enum {string} */
+            kind: "CUSTOMER";
+            /** Format: uuid */
+            id: string;
+        } | {
+            /** @enum {string} */
+            kind: "SUPPLIER";
+            /** Format: uuid */
+            id: string;
+        } | {
+            /** @enum {string} */
+            kind: "CUSTOMER";
+            name: string;
+            taxNumber?: string | null;
+        } | {
+            /** @enum {string} */
+            kind: "SUPPLIER";
+            name: string;
+            taxNumber?: string | null;
+            phone?: string | null;
+        };
+        UnassignedMoveRequest: {
+            items: {
+                id: string;
+                version: number;
+            }[];
+            /** Format: uuid */
+            profileId: string;
+        };
+        UnassignedDeleteRequest: {
             items: {
                 id: string;
                 version: number;

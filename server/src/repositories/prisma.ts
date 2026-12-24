@@ -101,6 +101,7 @@ import { PURGE_PROFILE_TABLES, PURGE_UNKEYED_USER_COLUMNS, PURGE_USER_COLUMNS, R
 import { handsOverArchive, retentionSweepMetadata } from '../issuing/retention.js';
 import { GRACE_MS, isDueForPurge } from '../accounts/closure.js';
 import { decidePurge, purgeAuditRows, type PurgeCandidate, type PurgeDecision } from '../accounts/purge-plan.js';
+import { withParty } from '../receipts/unknown.js';
 import { editRatesOf } from '../receipts/edit-rates.js';
 import { fillAbsent, isCompleteSuggestion } from '../receipts/extract/merge.js';
 import { applyMalafatChange, resolveMalafatSuggestions } from '../malafat-suggestions.js';
@@ -4654,6 +4655,17 @@ export class PrismaLedgerStore implements LedgerStore {
       return (await this.attachments.setKey(created.organizationId, created.id, storageKey(created.organizationId, created.id))) ?? created;
     },
     completePaper: (organizationId, id, at, generation) => this.attachments.complete(organizationId, id, at, generation),
+    listUnplaced: async (organizationId, limit) =>
+      (await this.prisma.attachment.findMany({ where: { organizationId, ...UNPLACED }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit })).map(asAttachment),
+    countUnplaced: (organizationId) => this.prisma.attachment.count({ where: { organizationId, ...UNPLACED } }),
+    placeOnCustomer: async (organizationId, id, customerId) => {
+      const { count } = await this.prisma.attachment.updateMany({ where: { id, organizationId, ...UNPLACED }, data: { customerId, paperKind: null } });
+      return count === 1 ? asAttachmentOrNull(await this.prisma.attachment.findUnique({ where: { id } })) : null;
+    },
+    removeUnplaced: async (organizationId, id, at) => {
+      const { count } = await this.prisma.attachment.updateMany({ where: { id, organizationId, ...UNPLACED }, data: { deletedAt: at } });
+      return count === 1 ? asAttachmentOrNull(await this.prisma.attachment.findUnique({ where: { id } })) : null;
+    },
     papersOf: async (organizationId, issuedDocumentId, limit) =>
       (await this.prisma.attachment.findMany({ where: { organizationId, issuedDocumentId, deletedAt: null, ...API_FILE }, orderBy: [{ linkedAt: 'asc' }, { id: 'asc' }], take: limit })).map(asAttachment),
     countPapers: (organizationId, issuedDocumentId) => this.prisma.attachment.count({ where: { organizationId, issuedDocumentId, deletedAt: null, ...API_FILE } }),
@@ -6200,7 +6212,7 @@ export class PrismaLedgerStore implements LedgerStore {
         if (count !== 1) return { record, changed: false, removedReceipts: [] };
         // MUT-255: READY receipts go back to the library ('unlink'); everything left goes with the expense.
         if (receipts === 'unlink') {
-          await tx.expenseReceipt.updateMany({ where: { organizationId, expenseId: id, status: 'READY', deletedAt: null }, data: { expenseId: null, filingStatus: 'TO_REVIEW', version: { increment: 1 } } });
+          await tx.expenseReceipt.updateMany({ where: { organizationId, expenseId: id, status: 'READY', deletedAt: null }, data: { expenseId: null, filingStatus: 'TO_REVIEW', unknownAt: null, version: { increment: 1 } } });
         }
         const pending = await tx.expenseReceipt.findMany({ where: { organizationId, expenseId: id, deletedAt: null } });
         await tx.expenseReceipt.updateMany({ where: { id: { in: pending.map((r) => r.id) } }, data: { deletedAt: at } });
@@ -6427,7 +6439,7 @@ export class PrismaLedgerStore implements LedgerStore {
         if (bill.creditedMinor > 0n) return { kind: 'has_credits' as const };
         const deleted: BillRecord = await tx.bill.update({ where: { id }, data: { deletedAt: at, version: { increment: 1 }, updatedAt: at } });
         // D8: deleting the record frees its receipt, back under To review.
-        await tx.expenseReceipt.updateMany({ where: { organizationId, billId: id, deletedAt: null }, data: { billId: null, filingStatus: 'TO_REVIEW', version: { increment: 1 } } });
+        await tx.expenseReceipt.updateMany({ where: { organizationId, billId: id, deletedAt: null }, data: { billId: null, filingStatus: 'TO_REVIEW', unknownAt: null, version: { increment: 1 } } });
         if (audit.length > 0) await tx.auditEvent.createMany({ data: auditRows([...audit], at) });
         return { kind: 'deleted' as const, bill: deleted, changed: true };
       }, RECEIPT_TX_OPTIONS),
@@ -6445,7 +6457,7 @@ export class PrismaLedgerStore implements LedgerStore {
       }, RECEIPT_TX_OPTIONS),
     unfileReceipt: (organizationId, billId, receiptId) =>
       this.prisma.$transaction(async (tx) => {
-        const { count } = await tx.expenseReceipt.updateMany({ where: { id: receiptId, organizationId, billId, deletedAt: null }, data: { billId: null, filingStatus: 'TO_REVIEW', version: { increment: 1 } } });
+        const { count } = await tx.expenseReceipt.updateMany({ where: { id: receiptId, organizationId, billId, deletedAt: null }, data: { billId: null, filingStatus: 'TO_REVIEW', unknownAt: null, version: { increment: 1 } } });
         if (count !== 1) return { kind: 'not_found' as const };
         return { kind: 'unfiled' as const, receipt: toExpenseReceipt(await tx.expenseReceipt.findUniqueOrThrow({ where: { id: receiptId } })) };
       }, RECEIPT_TX_OPTIONS),
@@ -7271,6 +7283,12 @@ export class PrismaLedgerStore implements LedgerStore {
       const rows = await this.prisma.vendor.findMany({ where: { organizationId }, include: { names: { select: { nameKey: true } } } });
       return rows.map((r) => ({ ...toVendor(r), nameKeys: r.names.map((n) => n.nameKey) }));
     },
+    learnName: async (organizationId, vendorId, name, at) => {
+      const nameKey = vendorNameKey(name);
+      if (!nameKey || !(await this.prisma.vendor.findFirst({ where: { id: vendorId, organizationId }, select: { id: true } }))) return false;
+      const { count } = await this.prisma.vendorName.createMany({ data: [{ organizationId, vendorId, name: name.trim(), nameKey, createdAt: at }], skipDuplicates: true });
+      return count === 1;
+    },
     listByIds: async (organizationId, ids) => {
       if (ids.length === 0) return [];
       const rows = await this.prisma.vendor.findMany({ where: { organizationId, id: { in: [...ids] } } });
@@ -7296,6 +7314,19 @@ export class PrismaLedgerStore implements LedgerStore {
         return deleted > 0;
       }),
   };
+
+  /** MUT-2547: a person's write on a live To-review receipt at `expectedVersion`; `data` sees the row as stored. */
+  private async writeToReviewReceipt(organizationId: string, id: string, expectedVersion: number, data: (stored: ExpenseReceiptRecord) => Prisma.ExpenseReceiptUpdateManyMutationInput): Promise<UpdateResult<ExpenseReceiptRecord> | { kind: 'filed' }> {
+    const where = { id, organizationId, status: 'READY' as const, deletedAt: null };
+    const stored = await this.prisma.expenseReceipt.findFirst({ where });
+    if (!stored) return { kind: 'not_found' };
+    if (stored.filingStatus === 'FILED') return { kind: 'filed' };
+    const { count } = await this.prisma.expenseReceipt.updateMany({ where: { ...where, filingStatus: 'TO_REVIEW', version: expectedVersion }, data: { ...data(toExpenseReceipt(stored)), version: { increment: 1 } } });
+    const row = await this.prisma.expenseReceipt.findFirst({ where });
+    if (!row) return { kind: 'not_found' };
+    if (count === 0 && row.filingStatus === 'FILED') return { kind: 'filed' };
+    return count === 1 ? { kind: 'updated', record: toExpenseReceipt(row) } : { kind: 'stale', record: toExpenseReceipt(row) };
+  }
 
   readonly expenseReceipts: ExpenseReceiptRepository = {
     create: async (input, at) =>
@@ -7606,6 +7637,7 @@ export class PrismaLedgerStore implements LedgerStore {
         status: 'READY',
         deletedAt: null,
         ...(filter.filingStatus ? { filingStatus: filter.filingStatus } : {}),
+        ...(filter.unknown === undefined ? {} : { unknownAt: filter.unknown ? { not: null } : null }),
         ...uploadedWhere(filter),
         ...(filter.ids ? { id: { in: [...filter.ids] } } : {}),
         ...(filter.from || filter.to ? { receivedOn: { ...(filter.from ? { gte: filter.from } : {}), ...(filter.to ? { lte: filter.to } : {}) } } : {}),
@@ -7647,6 +7679,10 @@ export class PrismaLedgerStore implements LedgerStore {
       const of = (status: 'TO_REVIEW' | 'FILED') => groups.find((g) => g.filingStatus === status)?._count._all ?? 0;
       return { toReview: of('TO_REVIEW'), filed: of('FILED') };
     },
+    countUnknown: (organizationId) => this.prisma.expenseReceipt.count({ where: { organizationId, status: 'READY', deletedAt: null, filingStatus: 'TO_REVIEW', unknownAt: { not: null } } }),
+    setUnknown: (organizationId, id, expectedVersion, at) => this.writeToReviewReceipt(organizationId, id, expectedVersion, () => ({ unknownAt: at })),
+    setParty: (organizationId, id, expectedVersion, party) =>
+      this.writeToReviewReceipt(organizationId, id, expectedVersion, (stored) => ({ suggested: withParty(stored.suggested, party) as unknown as Prisma.InputJsonValue, unknownAt: null })),
     countPendingSince: (organizationId, since) => this.prisma.expenseReceipt.count({ where: { organizationId, status: 'PENDING_UPLOAD', deletedAt: null, createdAt: { gte: since } } }),
     unfinishedUploadsBefore: (before, limit) =>
       this.prisma.expenseReceipt.findMany({
@@ -7800,7 +7836,7 @@ export class PrismaLedgerStore implements LedgerStore {
         if (locked.expenseId === targetId) return { kind: 'refiled' as const, receipt: toExpenseReceipt(await tx.expenseReceipt.findUniqueOrThrow({ where: { id: receiptId } })), fromExpenseId: locked.expenseId, changed: false };
         if (targetId && (await countReadyOnExpense(tx, organizationId, targetId)) >= params.maxReceipts) return { kind: 'too_many_receipts' as const };
         const receipt = toExpenseReceipt(
-          await tx.expenseReceipt.update({ where: { id: receiptId }, data: { expenseId: targetId, filingStatus: targetId ? 'FILED' : 'TO_REVIEW', version: { increment: 1 } } }),
+          await tx.expenseReceipt.update({ where: { id: receiptId }, data: { expenseId: targetId, filingStatus: targetId ? 'FILED' : 'TO_REVIEW', unknownAt: null, version: { increment: 1 } } }),
         );
         return { kind: 'refiled' as const, receipt, fromExpenseId: locked.expenseId, changed: true };
       }, RECEIPT_TX_OPTIONS),
@@ -7811,7 +7847,7 @@ export class PrismaLedgerStore implements LedgerStore {
         const { storageKey: previousStorageKey } = await tx.expenseReceipt.findUniqueOrThrow({ where: { id: params.receiptId }, select: { storageKey: true } });
         const { count } = await tx.expenseReceipt.updateMany({
           where: { id: params.receiptId, organizationId: params.organizationId, filingStatus: 'TO_REVIEW', status: 'READY', deletedAt: null },
-          data: { organizationId: params.targetOrganizationId, storageKey: params.storageKey, ...RESCAN_AFTER_COPY(), approved: Prisma.DbNull, approvedAt: null, approvedByUserId: null, draft: Prisma.DbNull, version: { increment: 1 } },
+          data: { organizationId: params.targetOrganizationId, storageKey: params.storageKey, ...RESCAN_AFTER_COPY(), approved: Prisma.DbNull, approvedAt: null, approvedByUserId: null, draft: Prisma.DbNull, unknownAt: null, version: { increment: 1 } },
         });
         // The row is locked, so this can't happen short of a bug; throwing rolls the move back.
         if (count !== 1) throw new Error(`receipt ${params.receiptId} changed under its lock`);
@@ -10091,8 +10127,8 @@ function receiptCursorWhere(sort: ReceiptSort | undefined, cursor: ReceiptCursor
   return { OR: [{ invoiceOn: { [beyond]: day } }, { AND: [{ invoiceOn: day }, tie] }, { invoiceOn: null }] };
 }
 
-function uploadedWhere(scope: UploadedRows | undefined): { uploadedByUserId?: string } {
-  return scope?.uploadedByUserId ? { uploadedByUserId: scope.uploadedByUserId } : {};
+function uploadedWhere(scope: UploadedRows | undefined): { uploadedByUserId?: string; unknownAt?: null } {
+  return { ...(scope?.uploadedByUserId ? { uploadedByUserId: scope.uploadedByUserId } : {}), ...(scope?.unknown === false ? { unknownAt: null } : {}) };
 }
 
 /**
@@ -11066,6 +11102,9 @@ function toPilotEndNotice(row: Prisma.PilotEndNoticeGetPayload<object>): PilotEn
 /** MUT-992 (ADR-396): the attachment kinds the API serves; payroll's kinds share the table and are never these. */
 // MUT-2012: business papers' files share the table too.
 const API_FILE = { kind: { notIn: [...PAYROLL_FILE_KINDS, 'BUSINESS_PAPER', 'CASE_EVIDENCE'] } } satisfies Prisma.AttachmentWhereInput;
+
+/** MUT-2547: a live, uploaded file on nothing: no customer, project, payment or issued document. */
+const UNPLACED = { ...API_FILE, status: 'READY', deletedAt: null, customerId: null, projectId: null, paymentId: null, issuedDocumentId: null } satisfies Prisma.AttachmentWhereInput;
 
 type AttachmentRow = Omit<AttachmentRecord, 'kind'> & { kind: string; employeeId?: string | null };
 
@@ -12421,7 +12460,7 @@ async function undoStatementConfirmTx(tx: Tx, input: UndoStatementConfirmInput):
   if (approvedHere.length > 0) {
     await tx.expenseReceipt.updateMany({
       where: { statementConfirmId: confirmId },
-      data: { expenseId: null, filingStatus: 'TO_REVIEW', approved: Prisma.DbNull, approvedAt: null, approvedByUserId: null, statementConfirmId: null, version: { increment: 1 } },
+      data: { expenseId: null, filingStatus: 'TO_REVIEW', unknownAt: null, approved: Prisma.DbNull, approvedAt: null, approvedByUserId: null, statementConfirmId: null, version: { increment: 1 } },
     });
   }
   if (expenseIds.length > 0) await tx.expense.updateMany({ where: { id: { in: expenseIds } }, data: { deletedAt: at, version: { increment: 1 }, updatedAt: at } });

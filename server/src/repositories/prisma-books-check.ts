@@ -330,7 +330,7 @@ export function prismaBooksCheck(db: () => PrismaClient): BooksCheckRepository {
     unfileReceipt: async (organizationId, receiptId, expenseId, expectedVersion) => {
       const { count } = await db().expenseReceipt.updateMany({
         where: { id: receiptId, organizationId, deletedAt: null, filingStatus: 'FILED', expenseId, version: expectedVersion },
-        data: { expenseId: null, filingStatus: 'TO_REVIEW', version: { increment: 1 } },
+        data: { expenseId: null, filingStatus: 'TO_REVIEW', unknownAt: null, version: { increment: 1 } },
       });
       if (count === 1) return { kind: 'done', version: expectedVersion + 1 };
       return (await db().expenseReceipt.count({ where: { id: receiptId, organizationId, deletedAt: null, filingStatus: 'FILED', expenseId } })) ? { kind: 'stale' } : { kind: 'not_found' };
@@ -346,7 +346,7 @@ export function prismaBooksCheck(db: () => PrismaClient): BooksCheckRepository {
         if (row.version !== expectedVersion) return { kind: 'stale' as const };
         await tx.expense.update({ where: { id: expenseId }, data: { deletedAt: at, version: { increment: 1 }, updatedAt: at } });
         const linked = await tx.expenseReceipt.findMany({ where: { organizationId, expenseId, deletedAt: null, status: 'READY' }, select: { id: true, version: true }, orderBy: { id: 'asc' } });
-        if (linked.length > 0) await tx.expenseReceipt.updateMany({ where: { id: { in: linked.map((r) => r.id) } }, data: { expenseId: null, filingStatus: 'TO_REVIEW', version: { increment: 1 } } });
+        if (linked.length > 0) await tx.expenseReceipt.updateMany({ where: { id: { in: linked.map((r) => r.id) } }, data: { expenseId: null, filingStatus: 'TO_REVIEW', unknownAt: null, version: { increment: 1 } } });
         return { kind: 'done' as const, version: expectedVersion + 1, receipts: linked.map((r) => ({ id: r.id, version: r.version + 1 })) };
       }),
 

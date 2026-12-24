@@ -2449,6 +2449,9 @@ model ExpenseReceipt {
   /// closed in code, CHECKed in the migration); null = not read. `documentKindSource` READER | PERSON: a person's value is never overwritten by a read.
   documentKind       String?             @db.VarChar(20)
   documentKindSource String?             @db.VarChar(8)
+  /// MUT-2547 (ADR-762): when a person said they don't know this file: still TO_REVIEW, shown in Unassigned instead of
+  /// Waiting for you. The partial index WHERE "unknownAt" IS NOT NULL is raw SQL in the migration.
+  unknownAt          DateTime?
   /// MUT-1094 (epic MUT-1055, ADR-422): a receipt the books check deleted keeps its file until then, so Undo can bring it
   /// back; the daily prune removes the file after it and clears this. Null on every other row (a person's delete removes
   /// the file at once). The partial index WHERE "purgeAfter" IS NOT NULL is raw SQL in the migration.
@@ -6585,6 +6588,9 @@ model IncomeInvoice {
   readNumber         String?           @db.VarChar(64)
   /// MUT-1297: DUPLICATE when the read job closed an emailed copy; null for a person's discard.
   discardReason      String?           @db.VarChar(16)
+  /// MUT-2547 (ADR-762): when a person said they don't know this file: still TO_REVIEW, shown in Unassigned instead of
+  /// Waiting for you. The partial index WHERE "unknownAt" IS NOT NULL is raw SQL in the migration.
+  unknownAt          DateTime?
 
   /// The inbox list and its counts, newest first.
   @@index([organizationId, status, createdAt(sort: Desc)])

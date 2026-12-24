@@ -175,6 +175,8 @@ const INCOME_INVOICE_OPERATIONS = [
   'GET /v1/waiting',
   // MUT-1490: re-route and bulk confirm.
   'POST /v1/review/{itemId}/route', 'POST /v1/review/confirm',
+  // MUT-2547: Unassigned.
+  'GET /v1/unassigned', 'GET /v1/unassigned/count', 'POST /v1/unassigned/mark', 'POST /v1/unassigned/assign', 'POST /v1/unassigned/move', 'POST /v1/unassigned/delete',
 ];
 
 /** MUT-1456 (ADR-475): bring back, delete and entries are a person's; PATCH and archive stay open to the key too. */

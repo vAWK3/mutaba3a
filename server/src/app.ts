@@ -323,6 +323,7 @@ import { incomeWithoutDocumentRoutes } from './routes/income-without-document.js
 import { BOOKS_CHECK_ENDPOINTS, booksCheckRoutes } from './routes/books-check.js';
 import { REVIEW_ENDPOINTS } from './routes/review.js';
 import { REVIEW_ACTION_ENDPOINTS, reviewActionRoutes } from './routes/review-actions.js';
+import { UNASSIGNED_ENDPOINTS, unassignedRoutes } from './routes/unassigned.js';
 import { booksCheckJobRoutes } from './routes/books-check-job.js';
 import { afterReceiptSettled, BOOKS_CHECK_JOB_PATH, runBatchJob, sweepBatches, type BooksCheckBatchDeps } from './books-check/batch.js';
 import { InlineDispatcher, type ReadDispatcher } from './receipts/reading/dispatcher.js';
@@ -1090,7 +1091,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.591.0-mut2542';
+export const API_VERSION = '1.593.0-mut2547';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1317,7 +1318,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
     // MUT-1060: the books check.
     { endpoints: BOOKS_CHECK_ENDPOINTS, on: Boolean(deps.booksCheck), refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1489: To review (REVIEW_INBOX).
-    { endpoints: new Set([...REVIEW_ENDPOINTS, ...REVIEW_ACTION_ENDPOINTS]), on: deps.reviewInbox ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
+    { endpoints: new Set([...REVIEW_ENDPOINTS, ...REVIEW_ACTION_ENDPOINTS, ...UNASSIGNED_ENDPOINTS]), on: deps.reviewInbox ?? false, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     { endpoints: SHARE_LINK_ENDPOINTS, on: deps.shareLinks ?? false, refusal: shareLinkUnavailable },
     { endpoints: PERIOD_DOWNLOAD_ENDPOINTS, on: periodDownloads, refusal: () => new ApiError('NOT_FOUND', 'Not found') },
     // MUT-1640: the large documents zip's job (DOCUMENTS_ZIP_JOB).
@@ -2013,6 +2014,10 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   // MUT-1490: To review's re-route and bulk confirm copy files inside the bucket: hosted only, outside PORTAL_ROUTES (404 while REVIEW_INBOX is off, the dark-launch table).
   if (deps.attachments) {
     app.route('/', reviewActionRoutes(store, deps.store, { storage: deps.attachments, urlTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900, scanning: scanOn, receiptsLibrary: deps.receiptsLibrary ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off' }));
+  }
+  // MUT-2547 (ADR-762): Unassigned, hosted only like To review's writes (files are copied and removed).
+  if (deps.attachments) {
+    app.route('/', unassignedRoutes({ store, rawStore: deps.store, storage: deps.attachments, urlTtlSeconds: deps.attachmentUrlTtlSeconds ?? 900, scanning: scanOn, receiptsLibrary: deps.receiptsLibrary ?? false, invoiceInbox: deps.invoiceInbox && deps.receiptReading ? (deps.invoiceInbox.forAll ? 'all' : 'granted') : 'off' }));
   }
   // MUT-642: the registry lookup calls data.gov.il, so it's hosted only, outside PORTAL_ROUTES.
   app.route('/', businessLookupRoutes({ registry: deps.registry ?? null, limiter: deps.businessLookupLimiter ?? limiterFor('businessLookup', 30) }));
