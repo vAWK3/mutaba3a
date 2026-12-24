@@ -261,6 +261,8 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
   // MUT-1411 (DOCUMENT_SEND): Send is on the new page only, for who may issue (the server names the feature only when it can mail).
   // MUT-2545 (ADR-764, portal_nav): a quote's own page leads with its rounds; the server's steps lead every other document.
   const roundsOn = useQuotesPlace(profile) && doc.data?.docType === 'QUOTE' && doc.data.quoteRound !== undefined;
+  // MUT-2545: a quote's list is Quotes, never Income.
+  const listLink = roundsOn ? { to: `/p/${profile.id}/quotes` } : { to: `/p/${profile.id}/owed`, search: { ...lastDocumentsList(profile.id), view: 'documents' } as never };
   const documentSend = useMeOrNull()?.user.features.includes('document_send') === true;
   const canSend = documentActions && documentSend && writable;
   const [sending, setSending] = useState(false);
@@ -492,11 +494,11 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
           rail={
             <>
               {!embedded && (
-                <Link className="hp-link hp-sharing-back" to={`/p/${profile.id}/owed`} search={{ ...lastDocumentsList(profile.id), view: 'documents' } as never} {...(back ? { onClick: back } : {})}>
+                <Link className="hp-link hp-sharing-back" {...listLink} {...(back ? { onClick: back } : {})}>
                   <span className="hp-sharing-back-arrow" aria-hidden="true">
                     ‹
                   </span>{' '}
-                  {t(back ? 'common.back' : 'hosted.issue.backToList')}
+                  {t(back ? 'common.back' : roundsOn ? 'hosted.nav.places.quotes' : 'hosted.issue.backToList')}
                 </Link>
               )}
               {justIssued && (
@@ -723,11 +725,11 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
   return (
     <article className="hp-issued-doc-page" aria-labelledby="hp-issued-doc-title">
       {!embedded && (
-        <Link className="hp-link hp-sharing-back" to={`/p/${profile.id}/owed`} search={{ ...lastDocumentsList(profile.id), view: 'documents' } as never} {...(back ? { onClick: back } : {})}>
+        <Link className="hp-link hp-sharing-back" {...listLink} {...(back ? { onClick: back } : {})}>
           <span className="hp-sharing-back-arrow" aria-hidden="true">
             ‹
           </span>{' '}
-          {t(back ? 'common.back' : 'hosted.issue.backToList')}
+          {t(back ? 'common.back' : roundsOn ? 'hosted.nav.places.quotes' : 'hosted.issue.backToList')}
         </Link>
       )}
       {justIssued && (
