@@ -133,3 +133,10 @@ Arabic and Hebrew plurals go through the portal's plural keys. The 125% and 150%
 Checked against `/plan-eng-review`'s list, by the planner alone. Changed because of it: hiding only sick fields (leaks by subtraction); an accountant swap (4); API keys (5); events hooked on expense writes (replaced by a comparison); the per-minute job exists only with `PARTNER_WEBHOOKS` on, so reads compare first and the switch needs it in production; the 1 MiB body cap (300 employees); scan state (an infected payslip must not read as filed); a reconnect losing changes (announced values move only when an event was recorded).
 
 Not verified: how many businesses use Payroll in production, and whether `PAYROLL` and `PARTNER_WEBHOOKS` are on there.
+
+## Decided by Basel, 2026-12-25
+
+- **Layout A, one table**, "but make sure drawer also has period (month) because it's important context, and for days showing the hours worked, make hover show start/end time as well". The drawer's header has the month beside the name. A day's times show on hover, on keyboard focus and on tap, one shift per line; a shift that was closed automatically is marked.
+- **Payslips:** owners go on opening them, settled legally: sick days accumulated, taken this month and the new balance, never dates.
+- **The accountant** is confirmed by Mthool's HR manager before the first filing and after a change (Mthool enforces it).
+- Session times are sealed and read like the other hours: only through the access they were filed to.

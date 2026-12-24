@@ -41,7 +41,8 @@ Every filing names one `accountantId`, and only people working through that acce
   "employees": [ {
     "employeeId": "…", "version": 2, "amended": true,
     "days": 18, "minutes": 8640,
-    "perDay": [ { "date": "2026-11-01", "minutes": 480 } ],
+    "perDay": [ { "date": "2026-11-01", "minutes": 480, "sessions": [
+      { "start": "2026-11-01T08:02:00+02:00", "end": "2026-11-01T16:02:00+02:00", "autoClosed": false } ] } ],
     "overtimeMinutes": { "band1": 0, "band2": 0, "rest": 0 },
     "vacationDays": 0.5, "vacationLeft": 7.5,
     "sickDays": 2, "sickLeft": 40,
@@ -58,6 +59,7 @@ Every filing names one `accountantId`, and only people working through that acce
 | `employeeId` | The directory's id |
 | `version` | 1 or more, per employee and month |
 | `minutes`, `perDay` | Whole minutes; at most 31 days, each once, inside the month, 0 to 2880 (a session counts whole on the day it started, so a day can pass 24 hours); `perDay` adds up to `minutes` |
+| `perDay[].sessions` | The shifts behind the day, in order: `start` and `end` with the time zone offset, `end` after `start` and possibly on the next day; `autoClosed` true = nobody checked out, so the end is not a real check-out. 1 to 50, or null = not known. Shown beside the hours, never checked against `minutes`, which is the figure that counts |
 | Days | 0 to 31 (balances −999 to 999), at most two decimals |
 | `overtimeMinutes`, `vacationLeft`, `sickLeft`, `paidHolidayDays` | null = not known |
 | `sickPeriods` | `from` may be in an earlier month; `to` null = goes on after the month; `days` are this month's |
@@ -162,4 +164,5 @@ There is no route that shows them to the business: the owner's door says nothing
 4. `outcome` gains `moved`.
 5. Read answer: `state`, `stateVersion`, `paidOn` (a day, not `paidAt`), `payslipOutdated`, `accountantCurrent`. Reading a whole month is new.
 6. At most 300 employees a call. A day over 2880 minutes is refused with the employees' ids (`DAY_TOO_LONG`), so the app can file the others.
-7. The owner reads no figures at all in MTB3A, not only no sick fields.
+7. `perDay` gains `sessions`, for the accountant to see when a day started and ended (Basel, 2026-12-25). No place, note, reason or editor.
+8. The owner reads no figures at all in MTB3A, not only no sick fields.
