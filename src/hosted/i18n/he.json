@@ -1843,6 +1843,28 @@
         "label": "דרכים לרשום הוצאה"
       }
     },
+    "statementsPlace": {
+      "add": "הוספת דף חשבון",
+      "search": "חיפוש דפי חשבון",
+      "toMatch": "להתאמה",
+      "matched": "הותאם",
+      "bankOrCard": "בנק או כרטיס",
+      "bank": "בנק",
+      "card": "כרטיס אשראי",
+      "month": "חודש",
+      "empty": "אין דפי חשבון עדיין.",
+      "openOriginal": "פתיחת המקור",
+      "rowsToMatch": {
+        "one": "שורה {count} להתאמה",
+        "two": "{count} שורות להתאמה",
+        "other": "{count} שורות להתאמה"
+      },
+      "countToMatch": {
+        "one": "{count} להתאמה",
+        "two": "{count} להתאמה",
+        "other": "{count} להתאמה"
+      }
+    },
     "conversions": {
       "title": "החלפת מטבע",
       "record": "רישום החלפת מטבע",

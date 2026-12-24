@@ -45,6 +45,8 @@ import { parseBooksCheckSearch } from './pages/check/recordSearch';
 import { ReviewPage } from './pages/review/ReviewPage';
 import { StatementPage } from './pages/statements/StatementPage';
 import { StatementsPage } from './pages/statements/StatementsPage';
+import { StatementsPlacePage } from './pages/statements/StatementsPlacePage';
+import { parseStatements, useStatementsPlace, type StatementsSearch } from './pages/statements/statementsPlace';
 import { ApprovalQueuePage } from './pages/views/ApprovalQueue';
 import { ReceiptReviewPage } from './pages/views/ReceiptReview';
 import { SettingsPage } from './pages/settings/SettingsPage';
@@ -673,6 +675,13 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     path: '/expenses/statements',
     validateSearch: (raw: Raw) => pickShellOverlay(raw),
     component: function Statements() {
+      const profile = useProfile();
+      const me = useMeOrNull();
+      // MUT-2550: with the new navigation the old address opens the Statements place.
+      const place = useStatementsPlace(profile);
+      const raw = statementsRoute.useSearch() as Raw;
+      if (!me) return null;
+      if (place) return <Navigate to={`/p/${profile.id}/statements`} search={raw as never} replace />;
       return <StatementsPage />;
     },
   });
@@ -684,6 +693,45 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     validateSearch: (raw: Raw) => pickShellOverlay(raw),
     component: function Statement() {
       const { readId } = statementRoute.useParams();
+      const profile = useProfile();
+      const me = useMeOrNull();
+      const place = useStatementsPlace(profile);
+      const raw = statementRoute.useSearch() as Raw;
+      if (!me) return null;
+      if (place) return <Navigate to={`/p/${profile.id}/statements/${readId}`} search={raw as never} replace />;
+      return <StatementPage key={readId} readId={readId} />;
+    },
+  });
+
+  /** MUT-2550: the Statements place, behind portal_nav; without it the address opens the list under Expenses. */
+  const statementsPlaceRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/statements',
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseStatements(raw) }),
+    component: function StatementsPlace() {
+      const profile = useProfile();
+      const me = useMeOrNull();
+      const place = useStatementsPlace(profile);
+      const setSearch = useReplaceSearch<StatementsSearch>();
+      const raw = statementsPlaceRoute.useSearch() as Raw;
+      if (!me) return null;
+      if (!place) return <Navigate to={`/p/${profile.id}/expenses/statements`} replace />;
+      return <StatementsPlacePage key={profile.id} search={parseStatements(raw)} setSearch={setSearch} />;
+    },
+  });
+  const statementPlaceRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/statements/$readId',
+    validateSearch: (raw: Raw) => pickShellOverlay(raw),
+    component: function StatementInPlace() {
+      const { readId } = statementPlaceRoute.useParams();
+      const profile = useProfile();
+      const me = useMeOrNull();
+      const place = useStatementsPlace(profile);
+      if (!me) return null;
+      if (!place) return <Navigate to={`/p/${profile.id}/expenses/statements/${readId}`} replace />;
       return <StatementPage key={readId} readId={readId} />;
     },
   });
@@ -1308,6 +1356,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     budgetRoute,
     chequesRoute,
     suppliersRoute,
+    statementsPlaceRoute,
+    statementPlaceRoute,
         ...youRoutes.map((route) => route.inProfile),
         ...settingsRoutes.map((route) => route.inProfile),
         ...youProfilesRedirects.map((route) => route.inProfile),

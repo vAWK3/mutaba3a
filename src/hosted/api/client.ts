@@ -462,6 +462,8 @@ export type ReceiptDisposition = 'attachment' | 'inline';
 export type ReceiptVariant = 'original' | 'thumbnail';
 /** MUT-793 (epic MUT-790): a bank or card statement read into rows, reviewed here, confirmed once. */
 export type StatementRead = Schemas['StatementRead'];
+/** MUT-2550: a confirmed statement's row and the record it became. */
+export type StatementRow = Schemas['StatementRows']['rows'][number];
 export type StatementList = Schemas['StatementList'];
 export type StatementScheduleItem = Schemas['StatementScheduleItem'];
 export type StatementSchedule = Schemas['StatementSchedule'];
@@ -1860,6 +1862,7 @@ export const api = {
   statements: (profileId: string) => request<StatementList>('GET', '/v1/bank-statements/reads', { profileId }),
   statement: (profileId: string, readId: string) => request<StatementRead>('GET', `/v1/bank-statements/reads/${encodeURIComponent(readId)}`, { profileId }),
   /** MUT-1472: link the statement's card or bank account, or add it from the suggestion and link it. */
+  statementRows: (profileId: string, readId: string) => request<Schemas['StatementRows']>('GET', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/rows`, { profileId }),
   updateStatementRead: (profileId: string, readId: string, body: UpdateStatementReadRequest) =>
     request<StatementRead>('PATCH', `/v1/bank-statements/reads/${encodeURIComponent(readId)}`, { profileId, body }),
   /** MUT-2180: `paymentAccountId` is the card or bank account the person pressed Add on; the server uses it only when the statement prints no digits. */
