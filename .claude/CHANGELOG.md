@@ -25,6 +25,35 @@
 - Files: server/src/issuing/documents-due.ts, server/src/repositories/prisma.ts, .claude/DECISIONS.md.
 - Tests: documents-due, store-contract-issuing (memory and Postgres), undocumented-amounts.
 
+## 2026-12-24 - Server (MUT-2479): a paper can be saved as a delivery note or an order
+- Why: MUT-2177 added both kinds in code and no migration added them to the database check, so Postgres refused them (23514). The memory store accepts them, so no test saw it. No such error in production in 30 days.
+- Changed: migration 20261224141000_mut2479_paper_kinds; the store contract saves every kind on both stores.
+
+## 2026-12-24 - Server (MUT-1780): an office's fee matter is hidden and found by column (ADR-512)
+- Why: «خدمات محاسبة» showed in the office's projects and was found by name, so a rename made a second one.
+- Changed: `projects.officeClientId` (migration 20261224140000_mut1780_office_matter, backfilled from fee agreements and client-charge audit events), unique per office, client book, customer and currency; store method `projects.officeMatter`; `projects.list` leaves these out in both stores. An archived matter is brought back on the next fee or charge. No wire shape change.
+- Not done: the local snapshot format bump and records-file mark (ticket AC3).
+- Files: server/prisma/{schema.prisma,migrations/20261224140000_mut1780_office_matter}, server/src/repositories/{ports,memory,prisma}.ts, server/src/auth/store-guard.ts, server/src/client-fees/fees.ts.
+- Tests: store-contract-projects-v2, routes-client-fees, migration-mut1780, tenant-isolation-probes.
+
+## 2026-12-24 - Server (MUT-1785): a client fee's price change is a new version of the same fee (ADR-512)
+- Why: MUT-1727 asked for one fee with its price history; every change made another agreement.
+- Changed: `PUT /v1/clients/{id}/fee` with another amount, billing day or pricing basis (same cadence, start month and currency) appends a version from the next uncharged period. It was 422 START_MONTH_COVERED unless the start month moved. Cadence or start changes still stop and replace. 409 when the fee changed meanwhile. API 1.564.0-mut1785.
+- Files: server/src/client-fees/fees.ts, server/src/routes/client-fees.ts, server/src/app.ts, server/openapi.yaml, src/hosted/api/schema.d.ts, .claude/DECISIONS.md.
+- Tests: routes-client-fees (monthly, every two months, yearly, before the first charge, pricing basis, new cadence, relinked customer).
+
+## 2026-12-24 - Server (MUT-1779): the desk row and the Fees tab show the same owed figure
+- Why: `GET /v1/clients` read `officeOwed` without posting the fees that had come due, so it read lower than the Fees tab.
+- Changed: with CLIENT_FEES on, the desk posts them first, as `GET /v1/clients/billing` does (same `billDue`, `client_fee_billed` once per charge). Cost per desk read: one read of the office's fees, two per client with a running fee.
+- Files: server/src/client-fees/fees.ts, server/src/accountants/grants.ts, server/src/routes/accountants.ts, server/src/app.ts.
+- Tests: routes-client-fees. Owed: the recorded live-API run of the two portal flows (ticket, part 2).
+
+## 2026-12-24 - Server (MUT-2040): Books check reads the one proof-of-payment rule
+- Why: two lists said what proves a payment (ADR-620). Since MUT-2177 they accepted the same kinds; nothing kept it so.
+- Changed: R12 reads `isProofKind` (expenses/backing.ts); `PROOF_KINDS` is gone. No behaviour change.
+- Files: server/src/books-check/{snapshot,rules/r12-bill-no-receipt}.ts, server/src/expenses/backing.ts, .claude/DECISIONS.md.
+- Tests: every document kind and an unread one, for R12 and for Needs receipt on both stores. On Postgres the two kinds its check constraint refuses (DELIVERY_NOTE, ORDER) are left out.
+
 ## 2026-12-24 - On-demand database backups are deleted within 14 days (MUT-2476, ADR-753)
 - Why: every production release now takes one (MUT-543), Google never expires them, and the terms promise 14 days.
 - Added: a daily Cloud Run job that deletes them at 13 days, under its own list-and-delete identity; alerts when it fails or does not start. Automatic backups are never touched.

@@ -463,6 +463,7 @@ export const STORE_ACCESS: StoreAccess = {
   customers: { create: { write: 'customers' }, getById: 'read', list: 'read', update: { write: 'customers' }, archive: { write: 'customers' }, findByTaxId: 'read', findByName: 'read', listRecent: 'read', withoutTaxId: 'read', collectionLevelOf: 'read', setCollectionLevel: { write: 'customers' } },
   projects: {
     create: { write: 'projects' },
+    officeMatter: { write: 'projects' },
     getById: 'read',
     list: 'read',
     update: { write: 'projects' },
