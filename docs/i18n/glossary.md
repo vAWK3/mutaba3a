@@ -581,3 +581,14 @@ Template entries (wholesale, services, farm) are listed with their three names i
 | between-your-profiles | Between your profiles | بين ملفاتك | בין הפרופילים שלך | common | - | none: MUT-1513 | - | - | Money planned from one of a person’s profiles to another; no verb, «تحويل» means conversion or a bank transfer. Draft until Basel approves. |
 | financial-year | Financial year | السنة المالية | שנת הכספים | common | - | none: MUT-1513 | - | - | Twelve months from the profile’s start month. Draft until Basel approves. |
 | over-budget | Over by {amount} | تجاوز {amount} | חריגה של {amount} | common | - | none: MUT-1513 | - | - | Shown only when a line is over. Draft until Basel approves. |
+
+## You and goals (MUT-2445)
+
+| id | en | ar | he | register | ar source | official source | replaces (ships today) | avoid | note |
+|---|---|---|---|---|---|---|---|---|---|
+| you-place | You | أنت | אני | common | - | none: MUT-2445 | - | - | The person's own place in the app: goals, money, year. Not a profile. The profile is Personal until each surface moves. Draft until Basel approves. |
+| savings-goal | Goal | هدف | יעד | common | - | none: MUT-2445 | - | - | Something a person saves for. Draft until Basel approves. |
+| set-aside | Set aside | توفير | לחסוך | common | - | none: MUT-2445 | - | - | Put money toward a goal. Never spending. Not «تخصيص»: that is the allocation number. Draft until Basel approves. |
+| pay-yourself | Pay yourself | سحب شخصي | משיכה פרטית | common | - | none: MUT-2445 | - | - | Money an owner takes from the business. Never an expense. Draft until Basel approves. |
+| your-year | Your year | سنتك | השנה שלך | common | - | none: MUT-2445 | - | - | The next 12 months and the income that covers them. Draft until Basel approves. |
+| safety-cushion | Safety cushion | مبلغ للطوارئ | כרית ביטחון | common | - | none: MUT-2445 | - | - | A goal kind: money kept for the unexpected. Draft until Basel approves. |
