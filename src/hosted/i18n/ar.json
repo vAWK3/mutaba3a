@@ -4240,7 +4240,8 @@
       "owedTitle": "المبلغ المستحق",
       "paymentTitle": "الدفعة",
       "actions": "تصحيح هذا القيد",
-      "cancelledPart": "أُلغي {amount}؛ وما زال {left} مستحقاً."
+      "cancelledPart": "أُلغي {amount}؛ وما زال {left} مستحقاً.",
+      "restCancelled": "ملغى: {amount}"
     },
     "operator": {
       "reviews": {

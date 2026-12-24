@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { HostedProfile, Payment, Receivable } from '../../api/client';
 import { bookkeeperMoney, partnerMoney, profile } from '../../__tests__/harness';
 import { payment, receivable } from '../../pages/__tests__/fixtures';
-import { canAddClient, canCreditOwed, canOpenOwed, canOpenPayment, canRedateOwed, canRedatePayment, canReversePayment, incomeAffordancesFor, isSettleable, isCancelledOwed, redateAffordancesFor } from '../incomeAffordances';
+import { canAddClient, canCreditOwed, canOpenOwed, canOpenPayment, canRedateOwed, canRedatePayment, canReversePayment, incomeAffordancesFor, isSettleable, isCancelledOwed, cancelledRest, redateAffordancesFor } from '../incomeAffordances';
 
 const PERSONAL_RULES = { received: true, owed: true, customer: 'optional' } as const;
 const MALAFAT_RULES = { received: true, owed: false, customer: 'linked-required' } as const;
@@ -202,5 +202,14 @@ describe('corrections (MUT-453)', () => {
     expect(isCancelledOwed(owed({ status: 'PAID', paid: '0.00', credited: '1170.00', gross: '1170.00', outstanding: '0.00' }))).toBe(true);
     expect(isCancelledOwed(owed({ status: 'PAID', paid: '170.00', credited: '1000.00', gross: '1170.00', outstanding: '0.00' }))).toBe(false);
     expect(isCancelledOwed(owed({ credited: '100.00' }))).toBe(false);
+  });
+
+  it('names the cancelled rest only when part was paid and nothing is left (MUT-455)', () => {
+    const rest = (o: Parameters<typeof owed>[0]) => cancelledRest(owed({ status: 'PAID', gross: '1170.00', outstanding: '0.00', ...o }));
+    expect(rest({ paid: '870.00', credited: '300.00' })).toBe('300.00');
+    expect(rest({ paid: '0.00', credited: '1170.00' })).toBeNull();
+    expect(rest({ paid: '1170.00', credited: '0.00' })).toBeNull();
+    expect(rest({ paid: '500.00', credited: '300.00', status: 'PARTIALLY_PAID', outstanding: '370.00' })).toBeNull();
+    expect(rest({ paid: '870.00', credited: '300.00', writtenOff: { at: '2026-11-01T00:00:00Z' } as never })).toBeNull();
   });
 });
