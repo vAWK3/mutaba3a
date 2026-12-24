@@ -22,7 +22,7 @@ import './brand.css';
  * dot marks a tab with an essential missing; the one recommended `next` sits above them. Edits happen in the tab's
  * panel; a Bookkeeper reads everything, and while Malafat's last brand pack is being imported nothing saves.
  */
-export function BrandSection({ work, profile, tab, back, step }: { work: HostedProfile; profile: HostedProfile; tab: BrandTab; back?: string; step?: SetupStep }) {
+export function BrandSection({ work, profile, tab, back, step, invoicingOwnSection = false }: { work: HostedProfile; profile: HostedProfile; tab: BrandTab; back?: string; step?: SetupStep; /** MUT-2553: the settings page has its own Invoicing section, so no tab repeats it. */ invoicingOwnSection?: boolean }) {
   const t = useT();
   const brand = useBusinessBrand(profile.id);
   const setup = useIssuingSetup(profile.id);
@@ -79,7 +79,7 @@ export function BrandSection({ work, profile, tab, back, step }: { work: HostedP
       <div className="hp-brand-tabs">
         <SectionTabs
           label={t('hosted.branding.title')}
-          tabs={BRAND_TABS.map((id) => ({
+          tabs={BRAND_TABS.filter((id) => !(invoicingOwnSection && id === 'invoicing')).map((id) => ({
             to: path,
             search: { ...kept, tab: id },
             label: t(`hosted.branding.tab.${id}`),

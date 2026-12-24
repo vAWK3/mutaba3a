@@ -101,7 +101,11 @@ function Loaded({ work, edited, section, search }: { work: HostedProfile; edited
   }, [entry]);
 
   // A section this person can't open here is not offered by address either.
-  if ((section === 'invoicing' && invoicing.pending) || (section === 'brand' && invoicing.issuingPending)) return <div className="hp-profile-page-wait" aria-busy="true" />;
+  // MUT-2553: with the sidebar on, invoicing is set up in its own section only; Branding's old tab address opens it.
+  const invoicingOwnSection = nav && ids.includes('invoicing');
+  const oldInvoicingTab = nav && section === 'brand' && search.tab === 'invoicing';
+  if ((section === 'invoicing' && invoicing.pending) || (section === 'brand' && (invoicing.issuingPending || (oldInvoicingTab && invoicing.pending)))) return <div className="hp-profile-page-wait" aria-busy="true" />;
+  if (oldInvoicingTab && invoicingOwnSection) return <Navigate to={profilePagePath(work.id, edited.id, 'invoicing')} search={{ ...kept, ...(search.step ? { step: search.step } : {}) } as never} replace />;
   if (section !== null && !ids.includes(section)) return <Navigate to={profilePagePath(work.id, edited.id)} search={kept as never} replace />;
 
   return (
@@ -138,7 +142,7 @@ function Loaded({ work, edited, section, search }: { work: HostedProfile; edited
         <h2 id="hp-profile-pane-title" className="hp-settings-pane-title">
           {t(`hosted.profilePage.sections.${shown}`)}
         </h2>
-        <Pane section={shown} work={work} edited={edited} search={search} />
+        <Pane section={shown} work={work} edited={edited} search={search} invoicingOwnSection={invoicingOwnSection} />
       </section>
     </div>
   );
@@ -162,7 +166,7 @@ function PageRow({ row, work, edited, kept, current, value, taxMissing }: { row:
   return <RowNavLink label={t(`hosted.profilePage.sections.${row.id}`)} sub={value} to={profilePagePath(work.id, edited.id, row.id)} search={kept} current={current} lead={lead} />;
 }
 
-function Pane({ section, work, edited, search }: { section: ProfileSection; work: HostedProfile; edited: HostedProfile; search: ProfilePageSearch }) {
+function Pane({ section, work, edited, search, invoicingOwnSection }: { section: ProfileSection; work: HostedProfile; edited: HostedProfile; search: ProfilePageSearch; invoicingOwnSection: boolean }) {
   switch (section) {
     case 'details':
       return (
@@ -182,7 +186,7 @@ function Pane({ section, work, edited, search }: { section: ProfileSection; work
     case 'papers':
       return <PapersSection profile={edited} />;
     case 'brand':
-      return <BrandSection work={work} profile={edited} tab={search.tab ?? 'identity'} back={search.back} step={search.step} />;
+      return <BrandSection work={work} profile={edited} tab={search.tab ?? 'identity'} back={search.back} step={search.step} invoicingOwnSection={invoicingOwnSection} />;
     case 'owners':
       return <OwnersPane edited={edited} />;
     case 'accountant':
