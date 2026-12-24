@@ -32,7 +32,7 @@ export async function referenceFile(store: LedgerStore, organizationId: string, 
   const { range } = args;
   const issuer = (await store.issuing.getIssuer(organizationId))!;
   const documents = await store.issuing.inRange(organizationId, range.from, range.to);
-  const originals = await creditedOriginalsOf(store, organizationId, documents);
+  let originals = await creditedOriginalsOf(store, organizationId, documents);
   let books = null;
   if (args.books) {
     const before = dayBefore(range.from);
@@ -44,6 +44,8 @@ export async function referenceFile(store: LedgerStore, organizationId: string, 
       store.expenseCategories.list(organizationId, { includeArchived: true }),
       store.refunds.list(organizationId, {}),
     ]);
+    // MUT-1926: the history's credit notes name their tax invoices too, as the store's pages do.
+    originals = await creditedOriginalsOf(store, organizationId, [...historyDocuments, ...documents]);
     const invoices = [...historyDocuments, ...documents].filter((d) => d.docType === 'TAX_INVOICE');
     const owedIds = [...new Set(invoices.flatMap((d) => (d.receivableId ? [d.receivableId] : [])))];
     const owed = new Map<string, { settled: boolean }>();

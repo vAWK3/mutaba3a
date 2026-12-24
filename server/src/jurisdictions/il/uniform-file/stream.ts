@@ -178,8 +178,6 @@ export async function prepareUniformFile(input: UniformFileStreamInput): Promise
   const rangeCustomers = new Set<string>();
   const moved = new Map<string, { debit: bigint; credit: bigint }>();
   const accounts = new Map<string, BookAccount>();
-  const rangeOriginals = new Map<string, { docType: IssuedDocType; number: number }>();
-  const rangeSettled = new Set<string>();
   const expenseEntries: JournalEntry[] = [];
   let documents = 0;
   let entries = 0;
@@ -223,11 +221,6 @@ export async function prepareUniformFile(input: UniformFileStreamInput): Promise
       total.grossMinor += doc.grossMinor;
       totals.set(doc.docType, total);
       rangeCustomers.add(noteCustomer(doc));
-      if (doc.docType === 'CREDIT_NOTE' && doc.originalId) {
-        const original = page.originals.get(doc.originalId);
-        if (original) rangeOriginals.set(doc.originalId, original);
-        if (page.settled.has(doc.originalId)) rangeSettled.add(doc.originalId);
-      }
     }
     if (!books || booksError) continue;
     // A failure of the books is kept until the documents are all checked: a document too wide for the file is named first, as in the in-memory build.
@@ -271,9 +264,8 @@ export async function prepareUniformFile(input: UniformFileStreamInput): Promise
     };
     for await (const { page, documents: docs } of shekelPages(source.history())) {
       for (const doc of docs) noteCustomer(doc);
-      const settled = { has: (id: string) => page.settled.has(id) || rangeSettled.has(id) };
-      // A credit note's original is known to the journal only through the range's credit notes (what `buildUniformFile` was given): kept as it was, byte for byte; MUT-1926 fixes it.
-      foldHistory(buildJournal({ ...shared, documents: docs, expenses: [], settled, originals: rangeOriginals }));
+      // MUT-1926: the page names its own credit notes' originals, so one whose tax invoice never posted income reverses nothing.
+      foldHistory(buildJournal({ ...shared, documents: docs, expenses: [], settled: page.settled, originals: page.originals }));
     }
     foldHistory(buildJournal({ ...shared, documents: [], expenses: books.historyExpenses, settled: nothing(), originals: new Map() }));
   }

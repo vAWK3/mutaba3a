@@ -1,3 +1,8 @@
+## 2026-12-24 - Server (MUT-1926): opening balances no longer reverse income that was never posted
+- Fixed: in the uniform file, a credit note dated before the range on an unsettled tax invoice posts nothing to the opening balances of income, VAT and the customer. Its original was known only when a credit note in the range named the same invoice.
+- Changed on purpose: the golden comparison gives the frozen reference builder the history's originals too (the builder itself is untouched). The committed sample files start on the sample business's first day, so they hold no history.
+- Files: server/src/jurisdictions/il/uniform-file/stream.ts; tests: stream.golden, golden-range, helpers/uniform-reference, uniform-file-source.
+
 ## 2026-12-24 - Server and portal (MUT-2194): a credit note on a tax invoice with no Owed of its own
 - Why: a 305 issued for a receipt or for a transaction invoice's open amount could not be corrected (404).
 - Changed, both stores: a credit note on either is issued and posts nothing to the ledger. A receipt's 305 may be credited in parts; in full, the receipt offers its tax invoice again. A 300's 305 is credited whole, only while unpaid, and the 300 is open again. Its VAT comes off on the credit note's date. ADR-642 point 7.

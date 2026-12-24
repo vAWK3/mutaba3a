@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { collectBytes } from '../../../../http/collect-bytes.js';
 import { DocumentTooLargeError, type UniformFileInput } from '../export.js';
 import { memoryUniformFileSource, prepareUniformFile, type UniformFileStreamBooks } from '../stream.js';
-import { doc, line } from './books-fixtures.js';
+import { CUSTOMER_KEY, doc, line } from './books-fixtures.js';
 import { goldenRange, type GoldenRange } from './golden-range.js';
 import { buildUniformFile as reference } from './reference-export.js';
 
 /**
  * MUT-875 (TD-323), acceptance: the streamed file is byte for byte the file the in-memory builder made. `reference-export.ts`
- * is that builder frozen as it was; the route's own fixtures are held against it too (`uniform-file-fixture*.test.ts`).
+ * is that builder frozen as it was; what it is given changed once, on purpose (MUT-1926: the history's credit notes name
+ * their originals); the route's own fixtures are held against it too (`uniform-file-fixture*.test.ts`).
  */
 
 const issuer = (dealerType: 'COMPANY' | 'EXEMPT' = 'COMPANY') => ({ vatId: '515151515', legalName: 'סטודיו לדוגמה בע״מ', address: 'יפו 1', city: 'ירושלים', dealerType });
@@ -104,5 +105,32 @@ describe('the streamed uniform file is the in-memory file', () => {
     expect(err).toBeInstanceOf(DocumentTooLargeError);
     expect(() => reference({ issuer: issuer(), range: g.range, ...base, documents: [...g.documents, huge], originals: new Map() })).toThrow('TAX_INVOICE 9999 has an amount too large');
     expect((err as Error).message).toBe('uniform file: TAX_INVOICE 9999 has an amount too large for the file');
+  });
+});
+
+describe('opening balances of a credit note dated before the range (MUT-1926)', () => {
+  const invoice = doc('TAX_INVOICE', 1, { documentDate: '2025-11-01' });
+  const credit = doc('CREDIT_NOTE', 1, { documentDate: '2025-11-05', originalId: invoice.id, lines: [line('זיכוי', 100)] });
+  const inRange = doc('TAX_INVOICE_RECEIPT', 1, { documentDate: '2026-03-05' });
+  const openings = async (settled: Set<string>) => {
+    const source = memoryUniformFileSource({ documents: [inRange], originals: new Map([[invoice.id, { docType: 'TAX_INVOICE', number: 1 }]]), historyDocuments: [invoice, credit], settled });
+    const file = await prepareUniformFile({ issuer: issuer(), range: { from: '2026-01-01', to: '2026-12-31' }, ...base, source, books: { expenses: [], categories: new Map(), historyExpenses: [], refunds: new Map() } });
+    const opening = (key: string) => file.trialBalance!.rows.find((r) => r.key === key)?.opening ?? 0n;
+    return { retained: opening('RETAINED'), vat: opening('VATOUT'), customer: opening(CUSTOMER_KEY) };
+  };
+
+  it('posts nothing when its tax invoice is not settled: that invoice never posted income', async () => {
+    expect(await openings(new Set())).toEqual({ retained: 0n, vat: 0n, customer: 0n });
+  });
+
+  it('takes its part off when the tax invoice is settled', async () => {
+    expect(await openings(new Set([invoice.id]))).toEqual({ retained: -90_000n, vat: -16_200n, customer: 106_200n });
+  });
+
+  it('the generated history holds credit notes of both kinds', () => {
+    const { historyDocuments, settled } = goldenRange(700);
+    const notes = historyDocuments.filter((d) => d.docType === 'CREDIT_NOTE');
+    expect(notes.some((d) => settled.has(d.originalId!))).toBe(true);
+    expect(notes.some((d) => !settled.has(d.originalId!))).toBe(true);
   });
 });

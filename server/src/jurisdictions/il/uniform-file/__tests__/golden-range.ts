@@ -68,8 +68,9 @@ export function goldenRange(count: number, historyCount = Math.floor(count / 3))
   const documents = Array.from({ length: count }, (_, i) => make(i + historyCount, 2026));
   const originals = new Map<string, { docType: IssuedDocType; number: number }>();
   const byId = new Map([...historyDocuments, ...documents].map((d) => [d.id, d]));
-  // As the route supplied them: the originals of the range's credit notes only.
-  for (const d of documents) if (d.docType === 'CREDIT_NOTE' && d.originalId) originals.set(d.originalId, { docType: byId.get(d.originalId)!.docType, number: byId.get(d.originalId)!.number });
+  // MUT-1926, changed on purpose: the history's credit notes name their originals too (until then the range's only, which pinned
+  // the reversal of income an unsettled invoice never posted).
+  for (const d of [...historyDocuments, ...documents]) if (d.docType === 'CREDIT_NOTE' && d.originalId) originals.set(d.originalId, { docType: byId.get(d.originalId)!.docType, number: byId.get(d.originalId)!.number });
   const categories = new Map([['11111111-0000-4000-8000-000000000001', 'תוכנה'], ['11111111-0000-4000-8000-000000000002', 'משרד']]);
   const expenseAt = (n: number, year: number) =>
     expense(`e${year}-${String(n).padStart(6, '0')}-0000-4000-8000-000000000000`, {
