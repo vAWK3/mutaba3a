@@ -206,11 +206,14 @@ test('Link to… an existing expense files the receipt on it and says where it w
     await page.getByRole('searchbox').fill('Spin');
     await page.getByRole('button', { name: /Spinneys/ }).first().click();
   });
-  await step('Press Link: the notice reads Linked to the expense, with Show', async () => {
-    await page.getByRole('button', { name: 'Link', exact: true }).click();
+  await step('Say it is a receipt and press Attach as receipt: the notice reads Linked to the expense, with Show', async () => {
+    // Nothing has read the file's kind, so the person picks it before the button can act
+    await page.getByRole('radio', { name: 'Receipt' }).click();
+    await page.getByRole('button', { name: 'Attach as receipt' }).click();
     await expect(page.getByText(/Linked to/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Show' })).toBeVisible();
     await expect.poll(() => api.last('POST', new RegExp(`^/v1/receipts/${note.id}/file$`))?.body).toEqual({ expenseId: spent.id });
+    expect(api.last('PATCH', new RegExp(`^/v1/receipts/${note.id}$`))?.body).toEqual({ documentKind: 'RECEIPT' });
   });
 });
 
@@ -227,8 +230,9 @@ test('Link to… an expense that holds the most files says so, and nothing moves
     await page.getByRole('searchbox').fill('Spin');
     await page.getByRole('button', { name: /Spinneys/ }).first().click();
   });
-  await step('Press Link: the banner names the reason; the file stays in To review', async () => {
-    await page.getByRole('button', { name: 'Link', exact: true }).click();
+  await step('Say it is a receipt and press Attach as receipt: the banner names the reason; the file stays in To review', async () => {
+    await page.getByRole('radio', { name: 'Receipt' }).click();
+    await page.getByRole('button', { name: 'Attach as receipt' }).click();
     await expect(page.getByRole('alert')).toContainText('This expense has the most files it can hold.');
     await expect(page.getByTestId('link-pane')).toBeVisible();
   });
