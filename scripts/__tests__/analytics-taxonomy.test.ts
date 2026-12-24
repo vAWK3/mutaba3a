@@ -558,6 +558,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.281.0': '7593b46d82cceb78e7c1e4ade5703043f06ce4311b2f1240e0f337ea2a7c0d7e',
   // MUT-2525 (epic MUT-2509): moment_shown and moment_answered gain push_approvals_waiting and push_expense_decided. The phone's fixture is re-synced in MUT-2526.
   '2.282.0': '579d87b3fa7fa5e4d6e3324c8fe0bc6c95e52f86add473c55331805b04546e16',
+  // MUT-2528 (epic MUT-2509): moment_shown and moment_answered gain push_member_joined and notice_joined_business. The phone's fixture is re-synced by the welcome's phone part.
+  '2.283.0': 'c5fb866213a0b08752ce1fd5e1c580319e288710897cde4b0eba71c056388674',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

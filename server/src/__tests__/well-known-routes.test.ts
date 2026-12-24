@@ -19,6 +19,11 @@ describe('wellKnownRoutes (MUT-111)', () => {
   const app = wellKnownRoutes(config);
 
   describe('GET /.well-known/apple-app-site-association', () => {
+    it('claims the firm invite only with PHONE_NAV on (MUT-2528)', async () => {
+      const body = await read(await wellKnownRoutes(config, { phoneNav: true }).request('/.well-known/apple-app-site-association'));
+      expect(body.applinks.details[0].paths).toEqual([...ALLOWED_PATHS, '/firm-invite*']);
+    });
+
     it('answers 200, application/json, no redirect, no auth', async () => {
       const res = await app.request('/.well-known/apple-app-site-association');
       expect(res.status).toBe(200);

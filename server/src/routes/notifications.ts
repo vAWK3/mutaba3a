@@ -3,7 +3,7 @@ import type { Context } from 'hono';
 import { personSession, type AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
 import { listNotifications, markNotificationRead, type NotificationContext } from '../notifications/index.js';
-import { knowsApprovalNotices } from '../notifications/context.js';
+import { clientNotices } from '../notifications/context.js';
 import type { LedgerStore } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema } from '../schemas.js';
 
@@ -22,7 +22,7 @@ const errorResponse = (description: string) => ({ description, content: { 'appli
 
 const TargetSchema = z
   .object({
-    type: z.enum(['thread', 'request', 'receipts', 'period', 'accountant', 'document', 'business_papers', 'budget', 'quote', 'expense', 'expense_queue']).openapi({ description: 'MUT-2572: `quote` (with `profileId` and `documentId`) for `quote_changes_asked`, since 1.604.0-mut2572; a type of its own so an installed app that does not know it leaves the row out. MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.605.0-mut2525.' }),
+    type: z.enum(['thread', 'request', 'receipts', 'period', 'accountant', 'document', 'business_papers', 'budget', 'quote', 'expense', 'expense_queue', 'people']).openapi({ description: 'MUT-2528: `people` (with `profileId`) for `member_joined`, since 1.606.0-mut2528: the business’s people. MUT-2572: `quote` (with `profileId` and `documentId`) for `quote_changes_asked`, since 1.604.0-mut2572; a type of its own so an installed app that does not know it leaves the row out. MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.605.0-mut2525.' }),
     threadId: z.string().uuid().optional(),
     requestId: z.string().uuid().optional(),
     profileId: z.string().uuid().optional(),
@@ -36,7 +36,7 @@ const ItemSchema = z
   .object({
     id: z.string().openapi({ description: '`<kind>:<sourceId>`; the id the read route takes.' }),
     kind: z.enum(['message', 'inquiry', 'request', 'reminder']),
-    reminderKind: z.enum(['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'quote_changes_asked', 'business_paper_expiring', 'budget_ready', 'approvals_waiting', 'expense_decided']).nullable().openapi({ description: 'For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote\'s number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don\'t know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper\'s kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.605.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.' }),
+    reminderKind: z.enum(['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'quote_changes_asked', 'business_paper_expiring', 'budget_ready', 'approvals_waiting', 'expense_decided', 'member_joined']).nullable().openapi({ description: 'MUT-2528: `member_joined` (subject null; `profileName` is the business) since 1.606.0-mut2528, left out for a phone that does not send `X-Mutaba3a-Notices: joined`. For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote\'s number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don\'t know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper\'s kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.605.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.' }),
     profileId: z.string().uuid().nullable(),
     profileName: z.string().nullable(),
     subject: z.string().nullable().openapi({ description: 'An accountant’s name (message, inquiry, request, and since MUT-2084 the `accountant_accepted` reminder) or a period key (`period_ready`, `receipts_asked`). Never an amount or a document’s text.' }),
@@ -58,7 +58,7 @@ export function notificationRoutes(options: { store: LedgerStore }): OpenAPIHono
   function contextOf(c: Context<AppEnv>): NotificationContext {
     if (!c.get('businessHome')) throw new ApiError('NOT_FOUND', 'Not found');
     const { user } = personSession(c);
-    return { store, userId: user.id, userEmail: user.email, now: c.get('now')(), accountantRequests: c.get('accountantRequests'), approvalNotices: knowsApprovalNotices((name) => c.req.header(name)) };
+    return { store, userId: user.id, userEmail: user.email, now: c.get('now')(), accountantRequests: c.get('accountantRequests'), ...clientNotices((name) => c.req.header(name)) };
   }
 
   app.openapi(

@@ -21,6 +21,8 @@ import {
   type TeamGateReason,
 } from '../firm.js';
 import { idempotent } from '../idempotency.js';
+import { tellInviterOfJoin } from '../notifications/member-joined.js';
+import { NO_EVENT_PUSH, type EventPush } from '../push/event-push.js';
 import type { CurrentTerms } from '../legal.js';
 import type { Logger } from '../logger.js';
 import { personalProfileFor } from '../personal-profile.js';
@@ -66,6 +68,8 @@ export interface FirmMemberRouteOptions {
   firmLimiter: RateLimiter;
   terms: CurrentTerms;
   mailer: Mailer;
+  /** MUT-2528: the inviter hears of an accept. Absent = nothing. */
+  eventPush?: EventPush;
   logger: Logger;
 }
 
@@ -158,7 +162,7 @@ function teamGateError(reason: TeamGateReason): ApiError {
 }
 
 export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<AppEnv> {
-  const { store, settings, passwordHasher, ipLimiter, ownerLimiter, firmLimiter, terms, mailer, logger } = options;
+  const { store, settings, passwordHasher, ipLimiter, ownerLimiter, firmLimiter, terms, mailer, logger, eventPush = NO_EVENT_PUSH } = options;
   const app = new OpenAPIHono<AppEnv>();
 
   /** The selected firm and its OWNER: team features on and not Malafat's roster, then the role. */
@@ -526,7 +530,7 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
         summary: decision === 'accept' ? 'Join a firm you were invited to (MUT-306)' : 'Decline a firm invitation (MUT-306)',
         description:
           (decision === 'accept'
-            ? 'You become a member with the invited role; the firm is then among /v1/me `profiles`. '
+            ? 'You become a member with the invited role; the firm is then among /v1/me `profiles`. MUT-2528: whoever invited you gets a mail, and a `member_joined` push and bell row (1.606.0-mut2528). '
             : 'The invitation ends and its staff seat is free. ') +
           'Signed in as the invited address only: another address answers 403 INVITE_EMAIL_MISMATCH with details.maskedEmail. A dead invitation: 410 SETUP_LINK_UNUSABLE with details.state. Since 1.261.0-mut306.',
         security: PERSON,
@@ -553,8 +557,11 @@ export function firmMemberRoutes(options: FirmMemberRouteOptions): OpenAPIHono<A
           auditFor: (invitation) => [invitationAudit(invitation, decision === 'accept' ? 'invitation.accepted' : 'invitation.declined', user.id, requestId)],
         });
         switch (result.kind) {
-          case 'accepted':
+          case 'accepted': {
+            const { invitation } = result;
+            await tellInviterOfJoin({ store, mailer, eventPush, logger }, { invitedByUserId: invitation.invitedByUserId, organizationId: invitation.organizationId, accepter: user, locale: invitation.locale, origin: setupLinkOrigin(settings.portalOrigin, c.req.url), mailKey: `member-joined:${invitation.id}` }, c.get('now')());
             return c.json({ profileId: result.membership.organizationId, role: result.membership.role }, 200);
+          }
           case 'declined':
             return c.body(null, 204);
           case 'not_found':

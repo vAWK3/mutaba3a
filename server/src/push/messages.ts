@@ -230,6 +230,12 @@ const COPY: Record<PushKind, Record<UserLocale, (v: Vars, n: Names) => PushCopy>
     en: (v) => ({ title: EN_TITLE, body: expenseDecidedLine('en', v) }),
     he: (v) => ({ title: HE_TITLE, body: expenseDecidedLine('he', v) }),
   },
+  // MUT-2528 (ADR-771): the business's name only, never the person's (ADR-548 covers accountant pushes).
+  member_joined: {
+    ar: (_v, n) => ({ title: AR_TITLE, body: n.profile?.trim() ? `انضم أحدهم إلى «${rtlName(n.profile)}»` : 'انضم أحدهم إلى المصلحة' }),
+    en: (_v, n) => ({ title: EN_TITLE, body: `Someone joined ${n.profile?.trim() || 'your business'}` }),
+    he: (_v, n) => ({ title: HE_TITLE, body: n.profile?.trim() ? `מישהו הצטרף אל ${rtlName(n.profile)}` : 'מישהו הצטרף לעסק' }),
+  },
   // MUT-2012: the paper's kind and the days left; never its number or file name.
   business_paper_expiring: {
     ar: (v) => ({ title: AR_TITLE, body: paperLine('ar', v) }),

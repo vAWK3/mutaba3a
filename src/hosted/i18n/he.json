@@ -9831,7 +9831,8 @@
           "two": "{count} הוצאות אושרו",
           "other": "{count} הוצאות אושרו"
         },
-        "expense_returned": "ההוצאה הוחזרה לתיקון"
+        "expense_returned": "ההוצאה הוחזרה לתיקון",
+        "member_joined": "מישהו הצטרף אל {client}"
       }
     },
     "budget": {

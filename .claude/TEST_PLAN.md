@@ -7298,3 +7298,7 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 ## MUT-2525: approval notices (2026-12-24, ADR-767)
 - Routes (`routes-approval-notices.test.ts`): each recipient, own action, ten in a minute, two windows, five approvals then one sent back, second notice of the day, quiet hours, the switch, an older phone, three languages, the approvers list, flag off.
 - Portal: `notificationRules.test.ts`. Release QA: `portal.notifications.approvals`, `portal.notifications.decided` (written, not run).
+
+## MUT-2528: joined notices (2026-12-24, ADR-771)
+
+`server/src/__tests__/routes-joined-notices.test.ts`: co-owner accept, sign-up and retry; firm accept and retry; declined; the old-phone filter and its dot; the three languages. `well-known-routes.test.ts`: `/firm-invite*` only with PHONE_NAV. Portal: `notificationRules.test.ts`; QA `portal.notifications.joined` (not run).

@@ -1101,7 +1101,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.605.0-mut2525';
+export const API_VERSION = '1.606.0-mut2528';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 
@@ -1535,6 +1535,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       terms,
       mailer,
       logger: deps.logger,
+      eventPush,
     }),
   );
   // MUT-1098 (ADR-387): a main owner's co-owner invites, and the invite a partner accepts, declines or signs up from.
@@ -1549,6 +1550,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
       inviteLimiter: deps.ownerInviteLimiter ?? limiterFor('ownerInvite', OWNER_INVITE_POLICY.perUserPerHour, 3_600_000),
       terms,
       mailer,
+      eventPush,
       logger: deps.logger,
       turnstile: selfService.turnstile,
       trialEvents,
@@ -2420,7 +2422,7 @@ export function createApp(deps: AppDependencies): OpenAPIHono<AppEnv> {
   app.route('/', smsDlrRoutes({ dlr: deps.smsDlr ?? null, store: deps.store, logger: deps.logger }));
   if (deps.devOutbox) app.route('/', devOutboxRoutes(deps.devOutbox));
   if (deps.localAttachments) app.route('/', devAttachmentRoutes(deps.localAttachments));
-  if (deps.appAssociation) app.route('/', wellKnownRoutes(deps.appAssociation));
+  if (deps.appAssociation) app.route('/', wellKnownRoutes(deps.appAssociation, { phoneNav: deps.phoneNav ?? false }));
   // MUT-2244 (RFC 9116): the security contact, always on, ahead of the portal's files.
   app.get('/.well-known/security.txt', (c) => c.text(securityTxt(SUPPORT_ADDRESS, c.get('now')()), 200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' }));
   // MUT-434 (ADR-197): the OAuth server and the MCP endpoint, always mounted so an unconfigured server answers 503, not the SPA.

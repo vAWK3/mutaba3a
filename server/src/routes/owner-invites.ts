@@ -23,6 +23,8 @@ import {
   type OwnerInviteRefusal,
   type UnusableReason,
 } from '../co-owner-invites.js';
+import { tellInviterOfJoin } from '../notifications/member-joined.js';
+import { NO_EVENT_PUSH, type EventPush } from '../push/event-push.js';
 import { domainOf } from '../email/domains/screen.js';
 import type { Mailer } from '../email/ports.js';
 import { ApiError } from '../errors.js';
@@ -108,6 +110,8 @@ export interface OwnerInviteRouteOptions {
   inviteLimiter: RateLimiter;
   terms: CurrentTerms;
   mailer: Mailer;
+  /** MUT-2528: the inviter hears of an accept. Absent = nothing. */
+  eventPush?: EventPush;
   logger: Logger;
   /** The signup bot check (the self-service verifier), action "signup". */
   turnstile: TurnstileVerifier;
@@ -190,7 +194,7 @@ export function handoverRefusalError(refusal: HandoverRefusal | { kind: 'handove
 }
 
 export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono<AppEnv> {
-  const { store, settings, passwordHasher, ipLimiter, inviteLimiter, terms, mailer, logger, turnstile } = options;
+  const { store, settings, passwordHasher, ipLimiter, inviteLimiter, terms, mailer, logger, turnstile, eventPush = NO_EVENT_PUSH } = options;
   const app = new OpenAPIHono<AppEnv>();
 
   const publicGuard = (c: Context<AppEnv>, nativeToo = false): Promise<Date> => publicInviteGuard(c, { settings, ipLimiter, keyPrefix: 'owner-invite', nativeToo });
@@ -225,22 +229,9 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
     }
   }
 
-  /** AC4: the main owner gets one mail when an invite is accepted, in the language the invite was sent in. Never throws. */
+  /** MUT-1098, MUT-2528: the main owner hears the invite was taken. Never throws. */
   async function sendAccepted(c: Context<AppEnv>, invite: OwnerInviteRecord, accepter: Pick<UserRecord, 'displayName' | 'email'>): Promise<void> {
-    try {
-      const [organization, inviter] = await Promise.all([store.organizations.getById(invite.organizationId), invite.invitedByUserId ? store.users.getById(invite.invitedByUserId) : null]);
-      if (!organization || !inviter) return;
-      const result = await mailer.send({
-        to: inviter.email,
-        template: 'owner-invite-accepted',
-        locale: invite.locale,
-        vars: { name: accepter.displayName.trim() || accepter.email, profileName: organization.name, link: `${portalOrigin(c).replace(/\/+$/, '')}/p/${organization.id}` },
-        idempotencyKey: `owner-invite-accepted:${invite.id}`,
-      });
-      if (result.status !== 'sent') logger.info({ template: 'owner-invite-accepted', outcome: result.status }, 'owner invite accepted note not sent');
-    } catch (err) {
-      logger.error({ err, template: 'owner-invite-accepted' }, 'owner invite accepted note failed');
-    }
+    await tellInviterOfJoin({ store, mailer, eventPush, logger }, { invitedByUserId: invite.invitedByUserId, organizationId: invite.organizationId, accepter, locale: invite.locale, origin: portalOrigin(c), mailKey: `owner-invite-accepted:${invite.id}` }, c.get('now')());
   }
 
   /** MUT-834: the request mail to the co-owner asked, in their app language. Never throws (the row shows; cancel and ask again). */
@@ -437,7 +428,7 @@ export function ownerInviteRoutes(options: OwnerInviteRouteOptions): OpenAPIHono
       tags: ['Sessions'],
       summary: 'Accept an owner invite as the signed-in person',
       description:
-        'MUT-1098 (ADR-387). Only the exact invited address (403 INVITE_EMAIL_MISMATCH with details.maskedEmail; no colleague-domain rule). MUT-834: a handover request’s token (check says kind HANDOVER) makes the signed-in co-owner asked the main owner, as POST /v1/owner-invites/{inviteId}/accept-handover does (same refusals: 409 PROFILE_LIMIT, 409 PLAN_LIMIT, 403 INVITE_EMAIL_MISMATCH for anyone else). Makes you an owner of the profile under its row lock; no plan of yours is needed. An accountant grant you held on it ends. 409 CONFLICT ALREADY_OWNER, ROLE_CHANGE_NOT_SUPPORTED or OWNER_LIMIT. A retry after your own accept answers 200 again; a used, cancelled, declined or expired link answers 404 with its details.reason. The main owner gets one mail.',
+        'MUT-1098 (ADR-387). Only the exact invited address (403 INVITE_EMAIL_MISMATCH with details.maskedEmail; no colleague-domain rule). MUT-834: a handover request’s token (check says kind HANDOVER) makes the signed-in co-owner asked the main owner, as POST /v1/owner-invites/{inviteId}/accept-handover does (same refusals: 409 PROFILE_LIMIT, 409 PLAN_LIMIT, 403 INVITE_EMAIL_MISMATCH for anyone else). Makes you an owner of the profile under its row lock; no plan of yours is needed. An accountant grant you held on it ends. 409 CONFLICT ALREADY_OWNER, ROLE_CHANGE_NOT_SUPPORTED or OWNER_LIMIT. A retry after your own accept answers 200 again; a used, cancelled, declined or expired link answers 404 with its details.reason. The main owner gets one mail, and since 1.606.0-mut2528 a `member_joined` push and bell row.',
       security: PERSON,
       middleware: [identityIdempotent(store, 'ownerInvites.accept')] as const,
       request: { headers: IdempotencyHeaderSchema, body: jsonBody(OwnerInviteTokenRequestSchema) },
