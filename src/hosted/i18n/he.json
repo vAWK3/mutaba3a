@@ -6653,7 +6653,6 @@
         "finish": "השלמת הגדרה כדי להפיק"
       },
       "colStatus": "סטטוס",
-      "paymentRequestNote": "לא מסמך מס.",
       "paymentRequest": {
         "issued": "הופקה",
         "status": {

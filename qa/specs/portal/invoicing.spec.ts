@@ -437,13 +437,12 @@ test('a transaction invoice: issued as PR-0001, settled by two tax invoice/recei
   const api = ready();
   const drawer = page.getByRole('dialog', { name: 'Issue a document' });
 
-  await step('Choose Issue a document, Client 1 and the Transaction invoice type: it says it is not a tax document', async () => {
+  await step('Choose Issue a document, Client 1 and the Transaction invoice type', async () => {
     await api.open(page, `/p/${OFFICE_A}/documents/issued`);
     await page.getByTestId('issue-open').click();
     await drawer.getByLabel('Client').fill('Client 1');
     await page.getByRole('listbox').getByRole('option', { name: /Client 1/ }).click();
     await drawer.getByRole('radio', { name: 'Transaction invoice' }).click();
-    await expect(drawer.getByTestId('issue-payment-request-note')).toContainText('Not a tax document');
     await drawer.getByLabel('Description').fill('Website, phase 2');
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('1000');
     await expect(drawer.getByTestId('issue-totals')).toContainText('1,180.00');

@@ -27,7 +27,6 @@ export interface StatementLabels {
   carriedNext: string;
   owedAsOf: (date: string) => string;
   inCreditAsOf: (date: string) => string;
-  qr: string;
   checkedBy: string;
   footer: string;
   page: (n: number, of: number) => string;
@@ -63,7 +62,6 @@ export const STATEMENT_LABELS: Readonly<Record<DocumentLanguage, StatementLabels
     carriedNext: 'מועבר לעמוד הבא',
     owedAsOf: (date) => `יתרה לתשלום נכון ל-${date}`,
     inCreditAsOf: (date) => `יתרת זכות ללקוח נכון ל-${date}`,
-    qr: 'סרקו את הקוד לפתיחת דף החשבון המעודכן',
     checkedBy: 'נבדק על ידי / חותמת',
     footer: 'הופק באמצעות MTB3A',
     page: (n, of) => `עמוד ${n} מתוך ${of}`,
@@ -95,7 +93,6 @@ export const STATEMENT_LABELS: Readonly<Record<DocumentLanguage, StatementLabels
     carriedNext: 'يُنقل إلى الصفحة التالية',
     owedAsOf: (date) => `الرصيد المستحق حتى ${date}`,
     inCreditAsOf: (date) => `رصيد دائن للزبون حتى ${date}`,
-    qr: 'امسح الرمز لفتح الكشف الحي',
     checkedBy: 'دُقّق بواسطة / الختم',
     footer: 'أُعدّ عبر MTB3A',
     page: (n, of) => `صفحة ${n} من ${of}`,
@@ -127,7 +124,6 @@ export const STATEMENT_LABELS: Readonly<Record<DocumentLanguage, StatementLabels
     carriedNext: 'Carried to the next page',
     owedAsOf: (date) => `Balance owed as of ${date}`,
     inCreditAsOf: (date) => `Client in credit as of ${date}`,
-    qr: 'Scan to open the live statement',
     checkedBy: 'Checked by / stamp',
     footer: 'Prepared with MTB3A',
     page: (n, of) => `Page ${n} of ${of}`,

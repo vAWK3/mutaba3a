@@ -130,7 +130,7 @@ features:
       - Issue another payment request of 500 and cancel it with a reason
       - Open the list in Arabic
     expect:
-      - The type says it is not a tax document (no allocation number, not counted in VAT) and the totals show 1,180.00
+      - The type carries no note and the totals show 1,180.00
       - It takes PR-0001 and reads Unpaid
       - The payment is an invoice-receipt that refers to the request (appliesToDocumentId) and the request reads Partly paid, listing it
       - Cancel is not offered while an invoice-receipt refers to it; the panel says to credit the invoice-receipt first

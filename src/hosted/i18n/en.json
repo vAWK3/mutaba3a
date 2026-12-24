@@ -6409,7 +6409,6 @@
         "finish": "Finish setup to issue"
       },
       "colStatus": "Status",
-      "paymentRequestNote": "Not a tax document.",
       "paymentRequest": {
         "issued": "Issued",
         "status": {

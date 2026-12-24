@@ -2766,31 +2766,6 @@
     "note": "The notice under a transaction invoice's title: «فاتورة صفقة · ليست فاتورة ضريبية»."
   },
   {
-    "id": "not-a-tax-document",
-    "en": "Not a tax document",
-    "ar": "ليس مستندًا ضريبيًا",
-    "he": "אינו מסמך מס",
-    "register": "common",
-    "official": "none: product word",
-    "replaces": {
-      "en": [],
-      "ar": [
-        "ليس مستنداً ضريبياً"
-      ],
-      "he": []
-    },
-    "avoid": {
-      "en": [],
-      "ar": [],
-      "he": []
-    },
-    "section": "Documents (official names: S1 to S5)",
-    "heGlossaryTerms": [
-      "Not a tax document"
-    ],
-    "note": "Quotes. One tanween spelling."
-  },
-  {
     "id": "tax-invoice",
     "en": "Tax invoice",
     "ar": "فاتورة ضريبية",

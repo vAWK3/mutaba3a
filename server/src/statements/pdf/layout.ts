@@ -270,7 +270,7 @@ function qrBlock(k: K): Node[] {
   const { vm } = k;
   if (!vm.qrUrl) return [];
   // Basel, 2026-11-29: no live link, no QR block; nothing is printed in its place.
-  return [{ width: 72, qr: vm.qrUrl, fit: 72, foreground: vm.ink }, { width: '*', stack: [k.text(vm.labels.qr, { fontSize: sz(k, 8) })] }];
+  return [{ width: 72, qr: vm.qrUrl, fit: 72, foreground: vm.ink }, { width: '*', text: '' }];
 }
 
 export function accountantLayout(k: K): Node {

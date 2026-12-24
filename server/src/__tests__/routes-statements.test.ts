@@ -75,14 +75,11 @@ describe('the statement PDF (AC1–AC4)', () => {
     expect(accountant).toContain(norm('Checked by / stamp'));
   });
 
-  it('the accountant layout carries the QR caption only when a live link exists; printing never makes one', async () => {
+  it('printing the accountant layout never makes a live link', async () => {
     const h = accountantHarness();
     const f = await fixture(h);
-    const text = async () => norm((await inspectPdf(new Uint8Array(await (await pdfOf(h, f, { layout: 'ACCOUNTANT' })).arrayBuffer()))).pages.map(pageText).join(''));
-    expect(await text()).not.toContain(norm('Scan to open the live statement'));
+    expect((await pdfOf(h, f, { layout: 'ACCOUNTANT' })).status).toBe(200);
     expect((await read(await h.app.request(`/v1/customers/${f.customer.id}/statement-links`, { headers: f.auth }))).links).toEqual([]);
-    expect((await createLink(h, f)).status).toBe(201);
-    expect(await text()).toContain(norm('Scan to open the live statement'));
   });
 
   it('refuses a period that ends before it starts, and an unknown customer', async () => {
