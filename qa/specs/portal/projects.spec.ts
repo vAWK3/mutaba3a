@@ -1,6 +1,6 @@
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
-import { FakeApi, customerSummary, expense, expenseGroup, project, receivable, todayInJerusalem } from '../../support/portalApi';
+import { FakeApi, customerSummary, expense, project, receivable, todayInJerusalem } from '../../support/portalApi';
 
 /**
  * Projects in the portal (MUT-1457, on MUT-1456's API; epic MUT-1462, ADR-475): `projects_v2` among the world's features
