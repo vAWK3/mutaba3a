@@ -24943,7 +24943,79 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        /**
+         * Add a supplier
+         * @description MUT-2551: a supplier added by hand. Matched as a typed vendor is on an expense: its registration number, then its name. An existing one is returned (200) with only its missing details filled; a new one is 201. A submitter is refused (403). 422 VENDOR_NAME_EMPTY when the name is only punctuation. Since 1.581.0-mut2551.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateVendorRequest"];
+                };
+            };
+            responses: {
+                /** @description It was already there */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VendorDetail"];
+                    };
+                };
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VendorDetail"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -25070,6 +25142,91 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["SupplierPage"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/suppliers/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every supplier with what is to pay and what was spent this year, most spent first
+         * @description MUT-2551: every supplier of the profile, one without expenses included. Money is per currency, never summed across; the order compares the profile’s currency first. `toPay` is what is left on open bills (business profiles). A submitter is refused (403). Since 1.581.0-mut2551.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Search the supplier's names, aliases and tax number, matched as in GET /v1/suppliers. */
+                    q?: string;
+                    /** @description Only suppliers with an open bill left to pay. */
+                    filter?: "to-pay";
+                    /** @description Only suppliers whose last expense was in this category. */
+                    categoryId?: string;
+                    limit?: number;
+                    /** @description Opaque `nextCursor` from the previous page. */
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupplierOverviewPage"];
                     };
                 };
                 /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
@@ -95259,6 +95416,13 @@ export interface components {
             lastCategoryId: string | null;
             version: number;
         };
+        CreateVendorRequest: {
+            name: string;
+            registrationNo?: string;
+            phone?: string;
+            /** Format: email */
+            email?: string;
+        };
         SupplierPage: {
             items: components["schemas"]["Supplier"][];
             nextCursor: string | null;
@@ -95272,6 +95436,32 @@ export interface components {
             expenseCount: number;
             /** @description The date of its newest such expense. */
             lastOccurredOn: string;
+        };
+        SupplierOverviewPage: {
+            items: components["schemas"]["SupplierOverviewItem"][];
+            nextCursor: string | null;
+            /** @description Every supplier of the profile, whatever the search and filters. */
+            total: number;
+        };
+        SupplierOverviewItem: {
+            /** Format: uuid */
+            vendorId: string;
+            name: string;
+            /** Format: uuid */
+            categoryId: string | null;
+            /** @description Approved expenses dated this year (the profile's timezone). */
+            expenseCount: number;
+            spentThisYear: {
+                currency: components["schemas"]["Currency"];
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                amount: string;
+            }[];
+            /** @description What is left on its open bills; empty on a personal profile. */
+            toPay: {
+                currency: components["schemas"]["Currency"];
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                amount: string;
+            }[];
         };
         PaymentAccountList: {
             items: components["schemas"]["PaymentAccount"][];

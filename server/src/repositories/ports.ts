@@ -6837,6 +6837,8 @@ export interface ContactImportRepository {
 }
 
 export interface VendorRepository {
+  /** MUT-2551: every vendor of the profile with the keys of its names (the Suppliers list searches and totals them). */
+  listWithNames(organizationId: string): Promise<Array<VendorRecord & { nameKeys: string[] }>>;
   /**
    * Find the vendor a typed name means, or create it — exactly (decision V1), in one transaction retried whole once
    * on a unique violation (a concurrent create of the same name): registration number first, then the normalised
@@ -7055,6 +7057,8 @@ export interface ExpenseRepository {
   totalsByCurrency(organizationId: string, filter: ExpenseFilter): Promise<ExpenseCurrencyTotal[]>;
   /** MUT-964: live expenses matching `filter` per category id (categories with none are absent; uncategorized expenses are not counted). */
   countsByCategory(organizationId: string, filter: ExpenseFilter): Promise<Record<string, number>>;
+  /** MUT-2551: live APPROVED vendor-linked expenses of the filter, summed per vendor and currency. */
+  spentByVendor(organizationId: string, filter: ExpenseFilter): Promise<Array<{ vendorId: string; currency: string; totalMinor: bigint; count: number }>>;
   /**
    * MUT-1990: the profile's suppliers (vendors with at least one live expense), each with its expense count and last
    * expense date, newest last date first (ties by vendor id), keyset-paged. `filter` carries only the role narrowing

@@ -2,17 +2,19 @@ import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
 import { isBusinessProfile } from '../personal-profile.js';
 import type { LedgerStore } from '../repositories/ports.js';
-import { ListVendorsQuerySchema, VendorDetailSchema, VendorIdParamSchema, VendorSuggestionListSchema } from '../schemas.js';
+import { CreateVendorRequestSchema, ListVendorsQuerySchema, VendorDetailSchema, VendorIdParamSchema, VendorSuggestionListSchema } from '../schemas.js';
 import { ApiError } from '../errors.js';
 import { serializeVendorSuggestion } from '../serializers.js';
 import { suggestVendors } from '../vendors/suggest.js';
+import { validationError } from '../agreements/compose.js';
 import { errorResponses, notFoundResponse, validationResponse } from './shared.js';
-import { PERSON_OR_MALAFAT } from './security.js';
+import { PERSON, PERSON_OR_MALAFAT } from './security.js';
+import { roleNotPermitted } from '../auth/firm-roles.js';
 
 
 /**
- * /v1/vendors (MUT-254, ADR-183): the profile's vendors, saved automatically from every typed vendor. Read-only here:
- * a vendor is created or linked by the expense writes themselves. Session-only, in the expenses domain: Malafat's key
+ * /v1/vendors (MUT-254, ADR-183): the profile's vendors, saved automatically from every typed vendor. A vendor is created or linked
+ * by the expense writes themselves, and since MUT-2551 added by hand (POST). Session-only, in the expenses domain: Malafat's key
  * reaches none of it.
  */
 export function vendorRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
@@ -59,6 +61,36 @@ export function vendorRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const vendor = await store.vendors.getById(organization.id, c.req.valid('param').vendorId);
       if (!vendor) throw new ApiError('NOT_FOUND', 'No such vendor');
       return c.json({ id: vendor.id, name: vendor.canonicalName, registrationNo: vendor.registrationNo, phone: vendor.phone, email: vendor.email, lastCategoryId: vendor.lastCategoryId, version: vendor.version }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/vendors',
+      tags: ['Expenses'],
+      summary: 'Add a supplier',
+      description:
+        'MUT-2551: a supplier added by hand. Matched as a typed vendor is on an expense: its registration number, then its name. An existing one is returned (200) with only its missing details filled; a new one is 201. A submitter is refused (403). 422 VENDOR_NAME_EMPTY when the name is only punctuation. Since 1.581.0-mut2551.',
+      security: PERSON,
+      middleware: [requireScope('expenses:write')] as const,
+      request: { body: { required: true, content: { 'application/json': { schema: CreateVendorRequestSchema } } } },
+      responses: {
+        200: { description: 'It was already there', content: { 'application/json': { schema: VendorDetailSchema } } },
+        201: { description: 'Added', content: { 'application/json': { schema: VendorDetailSchema } } },
+        ...validationResponse,
+        ...errorResponses,
+      },
+    }),
+    async (c) => {
+      const { organization, firmRole } = sessionAuth(c);
+      if (firmRole === 'SUBMITTER') throw roleNotPermitted(firmRole, { action: 'suppliers.create' });
+      const body = c.req.valid('json');
+      const before = (body.registrationNo ? await store.vendors.findByRegistration(organization.id, body.registrationNo) : null) ?? (await store.vendors.findByName(organization.id, body.name));
+      const vendor = await store.vendors.resolve({ organizationId: organization.id, name: body.name, registrationNo: body.registrationNo ?? null, phone: body.phone ?? null, email: body.email ?? null }, c.get('now')());
+      if (!vendor) throw validationError('VENDOR_NAME_EMPTY', 'The name has no letters or digits', { field: 'name' });
+      const view = { id: vendor.id, name: vendor.canonicalName, registrationNo: vendor.registrationNo, phone: vendor.phone, email: vendor.email, lastCategoryId: vendor.lastCategoryId, version: vendor.version };
+      return before ? c.json(view, 200) : c.json(view, 201);
     },
   );
 

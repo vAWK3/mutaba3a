@@ -227,6 +227,7 @@ export function ownRowsView(userId: string): (repo: string, method: string, args
       case 'expenses.totalsByCurrency':
       case 'expenses.countsByCategory':
       case 'expenses.supplierSummaries':
+      case 'expenses.spentByVendor':
         return merged(1, own);
       case 'expenses.getById':
         return merged(2, own);
