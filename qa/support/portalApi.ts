@@ -1624,7 +1624,8 @@ export class FakeApi {
     this.expenses = [...(seed.expenses ?? [])];
     this.expenseMoveChanges = seed.expenseMoveChanges ?? [];
     this.conversions = [...(seed.conversions ?? [])];
-    this.groups = [...(seed.groups ?? [])];
+    // Copies: a PATCH changes the group in place, and a spec's seed outlives its test
+    this.groups = (seed.groups ?? []).map((g) => ({ ...g }));
     this.marks = new Map(Object.entries(seed.marks ?? {}));
     this.today = seed.today ?? todayInJerusalem();
     this.fxRates = seed.fxRates ?? FX_RATES_ILS;
@@ -3065,6 +3066,13 @@ export class FakeApi {
     const found = library.find((r) => r.id === id && mine(r));
     if (!found) return notFound();
     if (e.method === 'GET' && !sub) return json({ ...found, ...(this.booksCheck?.checksFor(found.id) ? { checks: this.booksCheck.checksFor(found.id) } : {}), vendorDefaults: this.receiptVendorDefaults(found, here) });
+    if (e.method === 'PATCH' && !sub) {
+      // MUT-1421: the kind as the person says it, To-review files only.
+      if (found.filingStatus === 'FILED') return json({ error: { code: 'CONFLICT', message: 'Already filed', details: { reason: 'RECEIPT_ALREADY_FILED' } } }, 409);
+      if (e.headers['if-match'] !== String(found.version)) return conflict('VERSION_MISMATCH');
+      Object.assign(found, { documentKind: (e.body as { documentKind: string }).documentKind, version: found.version + 1 });
+      return json(found);
+    }
     if (e.method === 'POST' && sub === 'move') return this.moveAnswer(found, here, (e.body as { profileId: string }).profileId);
     if (e.method === 'DELETE' && !sub) {
       library.splice(library.indexOf(found), 1);

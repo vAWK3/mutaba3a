@@ -28,7 +28,7 @@ const rent = expense(2, { amount: '30.000', currency: 'JOD', title: 'Rent Octobe
 const pass = expense(3, { amount: '66.000', currency: 'JOD', title: 'Dead Sea day pass', occurredOn: day(-13) });
 const esim = expense(4, { amount: '40.00', currency: 'USD', title: 'eSIM top-up', occurredOn: day(-13) });
 const deposit = expense(5, { amount: '20.000', currency: 'JOD', title: 'Rent deposit', categoryId: rentCat.id, occurredOn: day(-12) });
-const flight = expense(6, { amount: '120.000', currency: 'JOD', title: 'Flight to Amman', categoryId: travelCat.id, occurredOn: day(-36) });
+const flight = expense(6, { amount: '120.000', currency: 'JOD', title: 'Flight to Amman', categoryId: travelCat.id, occurredOn: day(-22) });
 const lunch = expense(7, { amount: '50.00', title: 'Lunch at home', occurredOn: day(-3) });
 
 const jordan = expenseGroup(1, { name: 'Jordan trip', startOn: START, endOn: END });
@@ -138,7 +138,7 @@ test('Add an expense from before the event: it joins as Kept, counts, and gets i
     await expect(drawer.getByText(`${shown(day(-29))} – ${shown(day(-16))}`)).toBeVisible();
   });
 
-  await step('Tick the flight booked three weeks earlier and add it', async () => {
+  await step('Tick the flight booked a week before the trip and add it', async () => {
     await drawer.getByLabel(/Flight to Amman/).check();
     await drawer.getByRole('button', { name: 'Add (1)' }).click();
     await expect(drawer).toHaveCount(0);
@@ -222,7 +222,8 @@ test('Empty, upcoming and deleted events say what is going on; a failed list off
   await step('Open a group that was deleted', async () => {
     await page.goto(groupPath(uid(0xb, 99)));
     await expect(page.getByRole('heading', { name: 'This event was deleted' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Events' })).toBeVisible();
+    // The card's way back, not the breadcrumb of the same name
+    await expect(page.locator('.hp-empty').getByRole('link', { name: 'Events' })).toHaveAttribute('href', `/p/${OFFICE_A}/events`);
   });
 
   await step('Open Groups while the server is unreachable, then Try again', async () => {
@@ -248,7 +249,7 @@ test("An expense's drawer shows its Event line, next to its project, and adds it
     await expect(drawer.getByRole('link', { name: 'Jordan trip' })).toBeVisible();
     await expect(drawer.locator('.hp-in-groups')).toContainText('Event · Jordan trip');
     await expect(drawer.getByRole('button', { name: 'Leave out: Jordan trip' })).toBeVisible();
-    await expect(drawer.getByText('Orbit Labs booth').first()).toBeVisible();
+    await expect(drawer.getByRole('combobox', { name: 'Project', exact: true })).toHaveValue('Orbit Labs booth');
   });
 
   await step('Choose Add to event… and pick Amman conference', async () => {

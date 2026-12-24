@@ -46,7 +46,7 @@ features:
     tier: secondary
     steps:
       - Open the event and choose Add from before
-      - Tick the flight booked three weeks earlier and add it
+      - Tick the flight booked a week before the trip and add it
     expect:
       - The picker lists the 14 days before the start, minus current members
       - PUT mark included is sent; the flight is listed under "Before" with Kept

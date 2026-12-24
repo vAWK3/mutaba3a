@@ -7,11 +7,18 @@ import { OFFICE_A, customer, office } from '../../support/portal';
 import { FakeApi, customerSummary, payment, receivable, type DueSeed } from '../../support/portalApi';
 import { openOpenProfileSettings, openProfileSheet } from '../../support/you';
 
-/** MUT-2504: the tab goes to the PDF itself. A headless shell has no PDF viewer and hands the same blob over as a file. */
-async function expectPdfIn(tab: Page) {
+/**
+ * MUT-2504: the tab goes to the PDF itself. A headless shell has no PDF viewer and hands the same blob over as a file,
+ * at once: the listener is on the tab from the moment it exists, so it is set up before the click.
+ */
+async function viewPdf(page: Page) {
   let handedOver = '';
-  tab.on('download', (d) => (handedOver = d.url()));
+  page.context().once('page', (opened) => opened.on('download', (d) => (handedOver = d.url())));
+  const popup = page.waitForEvent('popup');
+  await page.getByRole('button', { name: 'View the PDF' }).click();
+  const tab = await popup;
   await expect.poll(() => (tab.url().startsWith('blob:') ? tab.url() : handedOver)).toMatch(/^blob:/);
+  return tab;
 }
 
 /**
@@ -275,10 +282,7 @@ test('document look: a signature and a stamp, each of the three styles in its de
     await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await expect(page.getByTestId('issued-doc-title')).toBeVisible();
     expect(api.last('POST', /^\/v1\/issued-documents$/)?.body).toMatchObject({ docType: 'TAX_INVOICE' });
-    const popup = page.waitForEvent('popup');
-    await page.getByRole('button', { name: 'View the PDF' }).click();
-    const tab = await popup;
-    await expectPdfIn(tab);
+    const tab = await viewPdf(page);
     expect(api.last('GET', /^\/v1\/issued-documents\/[^/]+\/pdf$/)).toBeTruthy();
     await tab.close();
   });
@@ -299,10 +303,7 @@ test('document look: a signature and a stamp, each of the three styles in its de
     await drawer.getByRole('textbox', { name: 'Price', exact: true }).fill('1300');
     await page.getByTestId('issue-submit').and(page.locator(':not([aria-disabled="true"])')).click();
     await expect(page.getByTestId('issued-doc-title')).toContainText('Tax invoice 2');
-    const popup = page.waitForEvent('popup');
-    await page.getByRole('button', { name: 'View the PDF' }).click();
-    const tab = await popup;
-    await expectPdfIn(tab);
+    const tab = await viewPdf(page);
     await tab.close();
   });
 });
@@ -400,10 +401,7 @@ test('issue a tax invoice: client, lines, live totals, then the document with it
   await step('View the PDF (MUT-1583): a new tab goes to the PDF itself, and the page downloads nothing', async () => {
     let downloaded = false;
     page.on('download', () => (downloaded = true));
-    const popup = page.waitForEvent('popup');
-    await page.getByRole('button', { name: 'View the PDF' }).click();
-    const tab = await popup;
-    await expectPdfIn(tab);
+    const tab = await viewPdf(page);
     expect(api.last('GET', /^\/v1\/issued-documents\/[^/]+\/pdf$/)).toBeTruthy();
     expect(downloaded).toBe(false);
     await tab.close();

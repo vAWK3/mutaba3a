@@ -506,11 +506,14 @@ test("the owner's Documents zip of a period that streams is counted and saved at
 
 test('a Documents zip too large to stream is prepared in the background, resumes after a reload and downloads from a fresh link', { tag: '@portal.you.download-documents-background' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Personal'), office(OFFICE_B, 'Studio')], accountants: { [OFFICE_B]: [] }, periodDownloads: true, documentsBackground: { polls: 4 } });
-  await page.context().route('**/documents/**', (route) => route.fulfill({ status: 200, headers: { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="documents.zip"', 'Access-Control-Allow-Origin': '*' }, body: 'PK qa' }));
+  // The stored zip. Routed after api.open's own storage route, so this one answers (the latest route wins).
+  const storedZip = async () => {
+    await page.context().route('**/documents/**', (route) => route.fulfill({ status: 200, headers: { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="documents.zip"', 'Access-Control-Allow-Origin': '*' }, body: 'PK qa' }));
+  };
   const section = periodSection(page);
 
   await step('Press Documents (zip), then Download: the job starts and the row shows Preparing with the count', async () => {
-    await api.open(page, OWNER_PATH);
+    await api.open(page, OWNER_PATH, 'en', { beforeGoto: storedZip });
     await section.getByRole('button', { name: 'Documents (zip)' }).click();
     await expect(section.getByText(/about 12\.3 MB/)).toBeVisible();
     await section.getByRole('button', { name: 'Download', exact: true }).click();

@@ -96,7 +96,7 @@ features:
     steps:
       - Open a To-review file and press Link to…
       - Search an expense and choose it
-      - Press Link
+      - Say it is a receipt and press Attach as receipt
     expect:
       - POST /v1/receipts/{id}/file is sent with the expense
       - The notice reads Linked to the expense with Show
@@ -107,7 +107,7 @@ features:
     steps:
       - Open a To-review file and press Link to…
       - Choose an expense that already holds the maximum number of files
-      - Press Link
+      - Say it is a receipt and press Attach as receipt
     expect:
       - The banner reads "This expense has the most files it can hold." instead of the generic failure
       - The pane stays open and the file stays in To review

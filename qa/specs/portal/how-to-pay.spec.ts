@@ -25,7 +25,9 @@ async function world(page: Page, initial: Kind[]) {
     profiles: [office(OFFICE_A, 'Nour Studio')],
     clients: 1,
     clientNames: ['Sami Khoury'],
-    extraFeatures: ['how_to_pay', 'customer_reminders', 'business_details', 'client_identity'],
+    extraFeatures: ['how_to_pay', 'customer_reminders', 'business_details'],
+    // Business details reads the tax identity, which the server always answers in full (turns client_identity on)
+    identity: { [OFFICE_A]: { legalName: 'Nour Studio', businessType: 'COMPANY', incomeTaxTrack: 'COMPANY', companyNumber: '516123452', version: 1 } },
     receivables: [receivable(1, { customerId: C1, gross: '1200.00', status: 'OVERDUE', dueDate: '2026-11-15' })],
   });
   let version = 1;
