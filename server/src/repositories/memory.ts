@@ -5980,6 +5980,16 @@ export class MemoryLedgerStore implements LedgerStore {
     },
   };
 
+  private activeProjectNamed(organizationId: string, customerId: string | null, name: string, exceptId?: string): ProjectRecord | undefined {
+    const key = name.toLowerCase();
+    return [...this.projs.values()].find((p) => p.organizationId === organizationId && p.customerId === customerId && !this.officeMatters.has(p.id) && p.archivedAt === null && p.id !== exceptId && p.name.toLowerCase() === key);
+  }
+
+  /** MUT-1461: asked with no await before the write, so two writers take turns as under Postgres's customer lock. */
+  private assertProjectNameFree(organizationId: string, customerId: string, name: string, exceptId?: string): void {
+    if (this.activeProjectNamed(organizationId, customerId, name, exceptId)) throw new UniqueViolation('projects.name');
+  }
+
   readonly projects: ProjectRepository = {
     create: async (input: CreateProjectInput, at, reference?: ExternalReferenceInput, capacity?: ProjectCapacity) => {
       if (input.customerId !== null) {
@@ -5992,6 +6002,7 @@ export class MemoryLedgerStore implements LedgerStore {
         if (live.some((p) => p.name.toLowerCase() === input.name.toLowerCase())) throw new UniqueViolation('projects_no_customer_name_key');
         if (capacity && live.length >= capacity.noCustomerCap) throw new InsufficientCapacity(input.organizationId);
       }
+      if (input.nameUnique && input.customerId !== null) this.assertProjectNameFree(input.organizationId, input.customerId, input.name);
       const record: ProjectRecord = {
         id: randomUUID(),
         organizationId: input.organizationId,
@@ -6057,6 +6068,7 @@ export class MemoryLedgerStore implements LedgerStore {
           throw new UniqueViolation('projects_no_customer_name_key');
         }
       }
+      if (patch.nameUnique && patch.name !== undefined && p.customerId !== null) this.assertProjectNameFree(organizationId, p.customerId, patch.name, p.id);
       if (patch.name !== undefined) p.name = patch.name;
       if (patch.currency !== undefined) p.currency = patch.currency;
       if (patch.vatTreatment !== undefined) p.vatTreatment = patch.vatTreatment;
@@ -6083,10 +6095,7 @@ export class MemoryLedgerStore implements LedgerStore {
     hasPostedActivity: async (organizationId, id) =>
       [...this.agrs.values()].some((a) => a.organizationId === organizationId && a.projectId === id),
     findActiveByName: async (organizationId, customerId, name, exceptId) => {
-      const key = name.toLowerCase();
-      const found = [...this.projs.values()].find(
-        (p) => p.organizationId === organizationId && p.customerId === customerId && p.archivedAt === null && p.id !== exceptId && p.name.toLowerCase() === key,
-      );
+      const found = this.activeProjectNamed(organizationId, customerId, name, exceptId);
       return found ? { ...found } : null;
     },
     unarchive: async (organizationId, id, at, capacity) => {
@@ -6097,6 +6106,8 @@ export class MemoryLedgerStore implements LedgerStore {
         const live = [...this.projs.values()].filter((o) => o.organizationId === organizationId && o.customerId === null && o.archivedAt === null);
         if (live.some((o) => o.name.toLowerCase() === p.name.toLowerCase())) throw new UniqueViolation('projects_no_customer_name_key');
         if (live.length >= capacity.noCustomerCap) return null;
+      } else {
+        this.assertProjectNameFree(organizationId, p.customerId, p.name, p.id);
       }
       p.status = 'ACTIVE';
       p.archivedAt = null;

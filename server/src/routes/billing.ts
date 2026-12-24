@@ -44,7 +44,7 @@ import { comebackFactsOf, comebackOfferOrNothing } from '../billing/comeback-rea
 import { entitlementsWithFactsFor } from '../billing/coverage.js';
 import { businessCapView as viewOf } from '../billing/business-cap.js';
 import { profilePlanSubscriptions, trialTimelineOf } from '../billing/entitlement.js';
-import { currentPlanOf, PLAN_NAMES, type PlanName } from '../billing/plans.js';
+import { currentPlanOf, intervalOfLookupKey, PLAN_NAMES, type PlanName } from '../billing/plans.js';
 import type { LimitsTable } from '../billing/plan-limits.js';
 import { limitsOf, planNoticesOf } from '../billing/plan-limits-store.js';
 import { accountantPlanSubscriptions, resolveAccountantPlan } from '../billing/accountant-plan.js';
@@ -899,7 +899,7 @@ export async function auditOn(
 
 
 function subscriptionView(sub: BillingSubscriptionRecord & { tier: Exclude<BillingSubscriptionRecord['tier'], 'ACCOUNTANT'> }, currency: string) {
-  const interval = sub.priceLookupKey?.includes('_yearly_') ? 'year' : sub.priceLookupKey?.includes('_monthly_') ? 'month' : null;
+  const interval = intervalOfLookupKey(sub.priceLookupKey);
   return {
     tier: sub.tier,
     status: sub.status,
@@ -962,7 +962,7 @@ async function accountantPlanView(
     source: plan.source,
     until: plan.until?.toISOString() ?? null,
     cancelAtPeriodEnd: plan.cancelAtPeriodEnd,
-    interval: sub ? intervalOf(sub.priceLookupKey) : null,
+    interval: sub ? intervalOfLookupKey(sub.priceLookupKey) : null,
     currency: summary.account?.currency ?? null,
     catalog: { ILS: catalog.ILS ? { month: catalog.ILS.month.unitAmount } : null, USD: catalog.USD ? { month: catalog.USD.month.unitAmount } : null },
   };
@@ -980,10 +980,6 @@ async function accountantCatalogOrNothing(checkout: CheckoutGateway, logger: Pic
     logger.warn({ code: err.code, type: err.type, stripeRequestId: err.requestId, requestId }, 'accountant plan catalog unavailable; prices hidden');
     return NO_ACCOUNTANT_CATALOG;
   }
-}
-
-function intervalOf(lookupKey: string | null): 'month' | 'year' | null {
-  return lookupKey?.includes('_yearly_') ? 'year' : lookupKey?.includes('_monthly_') ? 'month' : null;
 }
 
 /**

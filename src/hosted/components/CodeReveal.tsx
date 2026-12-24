@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { CheckIcon, CopyIcon } from '../../components/icons/generated';
 import { useT } from '../../lib/i18n/core';
 import { copyToClipboard } from '../../lib/utils';
 import { bareCode, codeGroups, COPIED_HOLD_MS, spokenCode } from './claimCode';
@@ -61,8 +62,8 @@ export function CodeReveal({ code, labelledBy }: { code: string; labelledBy?: st
       </div>
       <button type="button" className="hp-code-reveal-copy press" data-state={copy} onClick={() => void onCopy()} aria-describedby={`${id}-status`}>
         <span className="hp-code-reveal-icon" aria-hidden="true">
-          <CopyGlyph />
-          <CheckGlyph />
+          <CopyIcon size={18} className="hp-code-reveal-copy-glyph" />
+          <CheckIcon size={18} className="hp-code-reveal-check-glyph" />
         </span>
         <span className="hp-code-reveal-labels">
           <span className="hp-code-reveal-copy-label" aria-hidden={copy === 'copied'}>
@@ -77,22 +78,5 @@ export function CodeReveal({ code, labelledBy }: { code: string; labelledBy?: st
         {copy === 'copied' ? t('hosted.copyField.copied') : copy === 'failed' ? t('hosted.accountantChannel.code.copyFailed') : ''}
       </p>
     </div>
-  );
-}
-
-/** Claim-code key frames: the copy glyph (a rounded square) and the check (`M150 126l5 5 10-10`), drawn at 24 px. */
-function CopyGlyph() {
-  return (
-    <svg className="hp-code-reveal-copy-glyph" width="16" height="18" viewBox="0 0 16 18" focusable="false">
-      <rect x="1" y="1" width="14" height="16" rx="3" fill="none" stroke="currentColor" strokeWidth="2" />
-    </svg>
-  );
-}
-
-function CheckGlyph() {
-  return (
-    <svg className="hp-code-reveal-check-glyph" width="18" height="14" viewBox="148 119 19 14" focusable="false">
-      <path d="M150 126l5 5 10-10" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
   );
 }

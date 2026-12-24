@@ -169,6 +169,22 @@ export function describeLedgerStoreProjectsV2Contract(name: string, makeStore: (
       expect(await store.expenses.totalsByCurrency(w.a.id, { projectId: trip.id, ...COUNTED })).toEqual([expect.objectContaining({ currency: 'JOD', totalMinor: 2_000n })]);
     });
   
+    it('MUT-1461: two people naming the same project for one customer at once end with one project; Malafat names may repeat', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const make = (nameUnique: boolean, name = 'Website') => store.projects.create({ organizationId: w.a.id, customerId: w.customer.id, name, currency: 'ILS', nameUnique }, at(3));
+      const race = await Promise.allSettled([make(true), make(true, 'WEBSITE'), make(true, 'website')]);
+      expect(race.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      for (const r of race) if (r.status === 'rejected') expect(r.reason).toBeInstanceOf(UniqueViolation);
+      // A rename and a bring back ask the same; a synced matter does not.
+      const other = await make(true, 'Logo');
+      await expect(store.projects.update(w.a.id, other.id, other.version, { name: 'Website', nameUnique: true }, at(3))).rejects.toBeInstanceOf(UniqueViolation);
+      expect(await store.projects.getById(w.a.id, other.id)).toMatchObject({ name: 'Logo', version: other.version });
+      const synced = await make(false);
+      await store.projects.archive(w.a.id, synced.id, at(3));
+      await expect(store.projects.unarchive(w.a.id, synced.id, at(5), { noCustomerCap: 200 })).rejects.toBeInstanceOf(UniqueViolation);
+    });
+
     it('MUT-1780: an office keeps one matter per client, customer and currency, outside the projects list', async () => {
       const store = await makeStore();
       const w = await world(store);
@@ -195,6 +211,8 @@ export function describeLedgerStoreProjectsV2Contract(name: string, makeStore: (
         expect((await store.projects.list(w.a.id, filter, { limit: 50, cursor: null })).items.map((p) => p.id)).toEqual([own.id]);
       }
       expect(await store.projects.getById(w.a.id, one.id)).toMatchObject({ id: one.id });
+      // A hidden matter holds no name: the office may have a project of its own called that (MUT-1461).
+      expect(await store.projects.create({ organizationId: w.a.id, customerId: w.customer.id, name: 'Renamed', currency: 'ILS', nameUnique: true }, at(8))).toMatchObject({ name: 'Renamed' });
       // Another organization's customer is refused.
       await expect(store.projects.officeMatter({ organizationId: w.b.id, officeClientId: client, customerId: w.customer.id, currency: 'ILS', name: 'Fees' }, at(7))).rejects.toThrow();
     });

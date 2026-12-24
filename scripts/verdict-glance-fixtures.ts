@@ -15,6 +15,9 @@ import type { Verdict } from '../src/hosted/api/client';
 import type { Period } from '../src/hosted/data/reports';
 import { glanceOf, isFirstRun, verdictAllLocked } from '../src/hosted/data/verdict';
 
+/** The generated types drop `null` from this field (MUT-856); the API sends it. */
+const NO_CURRENCY = null as never;
+
 export const CONTRACT_DIR = join(import.meta.dirname, '..', 'docs', 'contracts', 'verdict-glance');
 
 type VerdictProfile = Verdict['profiles'][number];
@@ -63,7 +66,7 @@ const twoProfiles: ContractCase = {
     base: 'ILS',
     rates: RATES,
     profiles: [nal, personal],
-    total: { label: 'kept', currencies: [{ currency: 'ILS', net: '3190.00' }], converted: '3190.00', inCurrencyOnly: null, sharedInFull: false, partial: false },
+    total: { label: 'kept', currencies: [{ currency: 'ILS', net: '3190.00' }], converted: '3190.00', inCurrencyOnly: NO_CURRENCY, sharedInFull: false, partial: false },
     usual: '2590.00',
     owed: { currencies: [{ currency: 'ILS', outstanding: '11500.00', overdue: '3000.00' }], overdueCount: 2, converted: '11500.00' },
     unavailable: [],
@@ -84,7 +87,7 @@ const fiveProfiles: ContractCase = {
     base: 'ILS',
     rates: RATES,
     profiles: [nal, studioNoor, barmajiyat, sader, personal],
-    total: { label: 'kept', currencies: [{ currency: 'ILS', net: '7740.00' }], converted: '7740.00', inCurrencyOnly: null, sharedInFull: true, partial: false },
+    total: { label: 'kept', currencies: [{ currency: 'ILS', net: '7740.00' }], converted: '7740.00', inCurrencyOnly: NO_CURRENCY, sharedInFull: true, partial: false },
     usual: '9100.00',
     owed: NO_OWED,
     unavailable: [],
@@ -113,7 +116,7 @@ const converted: ContractCase = {
     base: 'ILS',
     rates: RATES,
     profiles: [consulting, personal],
-    total: { label: 'kept', currencies: [{ currency: 'USD', net: '3000.00' }, { currency: 'ILS', net: '-6750.00' }], converted: '4350.00', inCurrencyOnly: null, sharedInFull: false, partial: false },
+    total: { label: 'kept', currencies: [{ currency: 'USD', net: '3000.00' }, { currency: 'ILS', net: '-6750.00' }], converted: '4350.00', inCurrencyOnly: NO_CURRENCY, sharedInFull: false, partial: false },
     usual: null,
     owed: { currencies: [{ currency: 'USD', outstanding: '1000.00', overdue: '0.00' }, { currency: 'ILS', outstanding: '2000.00', overdue: '2000.00' }], overdueCount: 1, converted: '5700.00' },
     unavailable: [],
@@ -148,7 +151,7 @@ const partial: ContractCase = {
     base: 'ILS',
     rates: RATES,
     profiles: [nal],
-    total: { label: 'businessNet', currencies: [{ currency: 'ILS', net: '9040.00' }], converted: '9040.00', inCurrencyOnly: null, sharedInFull: false, partial: true },
+    total: { label: 'businessNet', currencies: [{ currency: 'ILS', net: '9040.00' }], converted: '9040.00', inCurrencyOnly: NO_CURRENCY, sharedInFull: false, partial: true },
     usual: null,
     owed: NO_OWED,
     unavailable: [
@@ -173,7 +176,7 @@ const runningMonth: ContractCase = {
     base: 'ILS',
     rates: RATES,
     profiles: [incomeOnly, quiet, personal],
-    total: { label: 'kept', currencies: [{ currency: 'ILS', net: '-4650.00' }], converted: '-4650.00', inCurrencyOnly: null, sharedInFull: false, partial: false },
+    total: { label: 'kept', currencies: [{ currency: 'ILS', net: '-4650.00' }], converted: '-4650.00', inCurrencyOnly: NO_CURRENCY, sharedInFull: false, partial: false },
     usual: '2000.00',
     owed: NO_OWED,
     unavailable: [],
@@ -190,7 +193,7 @@ const allLockedCase: ContractCase = {
     base: 'ILS',
     rates: RATES,
     profiles: [],
-    total: { label: 'kept', currencies: [], converted: '0.00', inCurrencyOnly: null, sharedInFull: false, partial: true },
+    total: { label: 'kept', currencies: [], converted: '0.00', inCurrencyOnly: NO_CURRENCY, sharedInFull: false, partial: true },
     usual: null,
     owed: NO_OWED,
     unavailable: [
@@ -213,7 +216,7 @@ const firstRun: ContractCase = {
     base: 'ILS',
     rates: RATES,
     profiles: [empty(nal), empty(personal)],
-    total: { label: 'kept', currencies: [{ currency: 'ILS', net: '0.00' }], converted: '0.00', inCurrencyOnly: null, sharedInFull: false, partial: false },
+    total: { label: 'kept', currencies: [{ currency: 'ILS', net: '0.00' }], converted: '0.00', inCurrencyOnly: NO_CURRENCY, sharedInFull: false, partial: false },
     usual: null,
     owed: NO_OWED,
     unavailable: [],

@@ -51,9 +51,10 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
     return store.audit.append({ organizationId: organization.id, actorType: actor.actorType, actorId: actor.actorId, action, entityType: 'project', entityId, ...(metadata ? { metadata } : {}), requestId: c.get('requestId') });
   }
 
-  /** A person's name must be free among the active projects of the same customer (or of none); Malafat names its own. */
+  /** A person's name must be free among the active projects of the same customer (or of none); Malafat names its own. The store asks again inside the write (`nameUnique`, MUT-1461). */
+  const namesAreUnique = (c: Context<AppEnv>) => c.get('auth').kind !== 'apiKey' && c.get('projectsV2') === true;
   async function assertNameFree(c: Context<AppEnv>, customerId: string | null, name: string, exceptId?: string) {
-    if (c.get('auth').kind === 'apiKey' || !c.get('projectsV2')) return;
+    if (!namesAreUnique(c)) return;
     if (await store.projects.findActiveByName(c.get('auth').organization.id, customerId, name, exceptId)) throw nameTaken();
   }
 
@@ -123,7 +124,7 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       let project: ProjectRecord;
       try {
         project = await store.projects.create(
-          { organizationId: organization.id, customerId, name, currency: body.currency ?? null, vatTreatment: body.vatTreatment ?? null, ...dates, notes: v2 ? (body.notes ?? null) : null },
+          { organizationId: organization.id, customerId, name, currency: body.currency ?? null, vatTreatment: body.vatTreatment ?? null, ...dates, notes: v2 ? (body.notes ?? null) : null, nameUnique: namesAreUnique(c) },
           now,
           reference,
           v2 ? projectCapacity : undefined,
@@ -223,9 +224,11 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       const current = await mustGet(store, organization.id, id);
 
       const patch: UpdateProjectPatch = { ...patchDates(current, body) };
+      let renamed = false;
       if (body.name !== undefined) {
         patch.name = v2 ? projectName(body.name) : body.name;
-        if (patch.name.toLowerCase() !== current.name.toLowerCase() && current.archivedAt === null) await assertNameFree(c, current.customerId, patch.name, current.id);
+        renamed = patch.name.toLowerCase() !== current.name.toLowerCase() && current.archivedAt === null;
+        if (renamed) await assertNameFree(c, current.customerId, patch.name, current.id);
       }
       if (body.notes !== undefined) patch.notes = body.notes;
       if (body.vatTreatment !== undefined) patch.vatTreatment = body.vatTreatment;
@@ -241,7 +244,7 @@ export function projectRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
 
       let result;
       try {
-        result = await store.projects.update(organization.id, id, c.get('expectedVersion'), patch, c.get('now')());
+        result = await store.projects.update(organization.id, id, c.get('expectedVersion'), renamed ? { ...patch, nameUnique: namesAreUnique(c) } : patch, c.get('now')());
       } catch (err) {
         if (err instanceof UniqueViolation) throw nameTaken();
         throw err;
