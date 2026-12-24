@@ -13,7 +13,7 @@
 ## 2026-12-24 - Upkeep batch 1: release smoke, privacy, sign-in lockout, alerts (MUT-2404, 2384, 1656, 2158, 844, 1898, 2160)
 - MUT-2404: the deploy smoke through the front door runs with `--front-door`: `/openapi.json`, `/admin` and `/jobs` must answer 404 there and the admin round trip is skipped, so a good release no longer fails and skips its post-roll repairs.
 - MUT-2384: the receipts-by-email resources are not in the front-door state, so a full apply can't remove them; DEPLOYMENT.md and the tfvars example say so and warn against setting the two switches before importing.
-- MUT-1656: `GET /v1/expenses/needs-receipt` gives an accountant who only reads the counts and no rows (API 1.562.2-mut1656). A writing office still sees the rows (ADR-512).
+- MUT-1656: `GET /v1/expenses/needs-receipt` gives an accountant who only reads the counts and no rows (API 1.563.0-mut1656). A writing office still sees the rows (ADR-512).
 - MUT-2158: only an owner or co-owner can spend the owner's over-cap gift.
 - MUT-844: alerts when a claim code locks and when more than 30 are created in an hour; new log line `claim_code_issued`.
 - MUT-1898: the sign-in lockout is counted in Upstash across instances (ADR-751).
