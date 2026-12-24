@@ -132,6 +132,36 @@ describe('scripts/lib/rollback.sh', { timeout: 30_000 }, () => {
     });
   });
 
+  describe('rollback_traffic_only on the real plan from Google (MUT-542 rehearsal, run 2)', () => {
+    // The plan after `release-gate rollback --fast` (gcloud update-traffic to the previous revision), made by
+    // terraform 1.15.4 and google 5.45.2 against Cloud Run itself: project mut542-rehearsal-1224-a8d8, 2026-12-24.
+    const REAL = resolve(process.cwd(), 'infrastructure/rehearsal-mut-542/fixtures/google-run2-fast-rollback-plan.json');
+    const withPlan = (plan: unknown) => {
+      writeFileSync(join(dir, 'plan.json'), JSON.stringify(plan));
+      fake('terraform', `[[ "$1" == show ]] && cat "${join(dir, 'plan.json')}"`);
+      return run('rollback_traffic_only fast.tfplan && echo traffic-only || echo refused');
+    };
+    const real = (): Plan => JSON.parse(readFileSync(REAL, 'utf-8'));
+    type Plan = { resource_changes: { address: string; change: { actions: string[]; after: { template: { containers: { image: string }[] }[] } } }[] };
+    const api = (p: Plan) => p.resource_changes.find((r) => r.address === 'google_cloud_run_v2_service.api')!.change;
+
+    it('accepts it: after gcloud update-traffic only the traffic differs, as Terraform sees it', () => {
+      expect(withPlan(real()).out).toBe('traffic-only');
+    });
+
+    it('refuses the same plan when the template would change too (a different image)', () => {
+      const p = real();
+      api(p).after.template[0]!.containers[0]!.image = 'us-docker.pkg.dev/cloudrun/container/other';
+      expect(withPlan(p).out).toBe('refused');
+    });
+
+    it('refuses the same plan when another resource would change too', () => {
+      const p = real();
+      p.resource_changes.find((r) => r.address === 'google_cloud_run_v2_service_iam_member.public')!.change.actions = ['delete', 'create'];
+      expect(withPlan(p).out).toBe('refused');
+    });
+  });
+
   describe('rollback_migration_gate', () => {
     const COMMIT = 'abc1234def5678900000000000000000000000000';
 
