@@ -510,7 +510,7 @@ export const KNOWN_GAPS: Readonly<Record<string, { why: string; only?: 'Prisma' 
   'payroll.recordIdView': { why: 'writes the audit row it is given, on the caller’s own log, without reading the employee. Route: payroll/service.ts employeeOf.' },
   'statementLinks.create (for A’s customer)': { why: 'customerId is not checked. Routes: routes/statements.ts and routes/customer-reminders.ts customerOf.' },
   'quoteLinks.create (for A’s quote)': { why: 'quoteId is not checked. Route: routes/quote-links.ts ownQuote.' },
-  'quoteLinks.accept (A’s quote)': { only: 'Prisma', why: 'quoteId is not checked, and Postgres takes the row the memory store refuses. Routes: routes/quote-links.ts ownQuote, and openLink for the customer’s own link.' },
+  'quoteDrafts.create (for A’s customer)': { why: 'customerId and replacesQuoteId are not checked. Route: routes/quotes.ts draftOf reads both by organization.' },
   'repeatSchedules.create (for A’s customer)': { why: 'customerId is not checked. Route: routes/repeat-schedules.ts reads the customer, or the document it repeats, by organization.' },
   'repeatSchedules.skip': { why: 'scheduleId is not checked. Route: routes/repeat-schedules.ts scheduleOf.' },
   'documentNotes.add (on A’s document)': { why: 'documentId is not checked. Route: routes/issued-document-notes.ts documentOf.' },

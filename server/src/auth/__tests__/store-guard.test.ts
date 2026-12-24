@@ -487,6 +487,7 @@ describe('STORE_ACCESS', () => {
       // MUT-2010: a customer's quote page finds its link by the token's digest and counts the open; the public page runs on the store beneath any guard.
       'quoteLinks.findByTokenDigest',
       'quoteLinks.recordOpen',
+      'quoteLinks.requestChanges',
       'receiptEmailSenders.findByTokenDigest',
       'receiptEmailSenders.findVerifiedByKey',
       'receiptEmailSenders.verify',

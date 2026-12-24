@@ -14,12 +14,13 @@ import { ApiError } from '../errors.js';
 import { deriveStates } from '../issuing/derive-states.js';
 import { documentNumberLabel } from '../issuing/labels.js';
 import { acceptName, daysToAcceptBucket, serializeAcceptance, quoteContentHash, quoteLinkState, uaFamilyOf, type QuoteLinkEvents, type QuoteLinkState } from '../issuing/quote-accept.js';
+import { CHANGE_NOTE_MAX, CHANGE_NOTE_MIN, CHANGE_REQUESTS_PER_ROUND, changeNote, roundBucketOf, type QuoteRoundRow } from '../issuing/quote-rounds.js';
 import { isLinkToken, linkToken, linkUrl } from '../links/token.js';
 import type { Logger } from '../logger.js';
 import { formatMoney, type Currency } from '../money.js';
 import { pushOwnersOf, type EventPush } from '../push/event-push.js';
 import type { RateLimiter } from '../rate-limit.js';
-import type { IssuedDocumentRecord, LedgerStore, Organization, QuoteAcceptanceRecord, QuoteLinkRecord } from '../repositories/ports.js';
+import type { IssuedDocumentRecord, LedgerStore, Organization, QuoteAcceptanceRecord, QuoteChangeRequestRecord, QuoteLinkRecord } from '../repositories/ports.js';
 import { ErrorEnvelopeSchema, IsoDateSchema, IssuedDocumentIdParamSchema, QuoteAcceptanceSchema } from '../schemas.js';
 import { issuingProfileOf, renderIssuedWithLogo, type IssuedPdf } from './issuing.js';
 import { errorResponses, notFoundResponse, validationResponse } from './shared.js';
@@ -34,6 +35,10 @@ import { errorResponses, notFoundResponse, validationResponse } from './shared.j
  *   POST   /v1/issued-documents/{id}/acceptance    Mark as accepted {name, acceptedOn}
  *   DELETE /v1/issued-documents/{id}/acceptance    its undo, while the quote has no conversion
  *   POST   /v1/quote-links/view|accept|pdf         the customer's page: public, POST only, the token in the body
+ *   POST   /v1/quote-links/request-changes         MUT-2545: the customer asks for changes, with a short note
+ *
+ * MUT-2545 (ADR-764): one address follows the whole negotiation. A link made for any round opens the latest one, and only
+ * that one is accepted or answered: the page says which quote it showed (`seen`), and the store decides under its lock.
  */
 export interface QuoteLinkRouteOptions {
   /** The guarded store: the owner's routes. */
@@ -55,7 +60,7 @@ export interface QuoteLinkRouteOptions {
 }
 
 /** The visitor's routes: public, POST only (the token travels in the body, never in a URL a log keeps). */
-export const QUOTE_LINK_PUBLIC_ROUTES: ReadonlySet<string> = new Set(['POST /v1/quote-links/view', 'POST /v1/quote-links/accept', 'POST /v1/quote-links/pdf']);
+export const QUOTE_LINK_PUBLIC_ROUTES: ReadonlySet<string> = new Set(['POST /v1/quote-links/view', 'POST /v1/quote-links/accept', 'POST /v1/quote-links/request-changes', 'POST /v1/quote-links/pdf']);
 
 const PURPOSE = 'quote-link';
 const PAGE_PATH = '/q';
@@ -76,7 +81,15 @@ const QuoteLinkSchema = z
   .openapi('QuoteLink', { description: `MUT-2010: a quote's live public link. ${SINCE}` });
 
 const TokenRequestSchema = z.object({ token: z.string().min(1).max(64) }).openapi('QuoteLinkTokenRequest');
-const AcceptRequestSchema = z.object({ token: z.string().min(1).max(64), name: z.string().max(200).openapi({ description: '2 to 80 characters after trimming.' }) }).openapi('QuoteLinkAcceptRequest');
+const SeenSchema = z
+  .string()
+  .max(20)
+  .optional()
+  .openapi({ description: 'MUT-2545: the `number` the page showed. When a newer round was sent since, or it is missing on a quote with more than one round: 409 CONFLICT (details.reason QUOTE_REPLACED); view the link again.' });
+const ChangesRequestSchema = z
+  .object({ token: z.string().min(1).max(64), note: z.string().max(4000).openapi({ description: `${CHANGE_NOTE_MIN} to ${CHANGE_NOTE_MAX} characters after trimming.` }), seen: SeenSchema })
+  .openapi('QuoteLinkChangesRequest');
+const AcceptRequestSchema = z.object({ token: z.string().min(1).max(64), seen: SeenSchema, name: z.string().max(200).openapi({ description: '2 to 80 characters after trimming.' }) }).openapi('QuoteLinkAcceptRequest');
 const MarkAcceptedRequestSchema = z
   .object({ name: z.string().max(200).openapi({ description: '2 to 80 characters after trimming: who said yes.' }), acceptedOn: IsoDateSchema.openapi({ description: 'The day they said yes: not before the quote\'s date, not after today.' }) })
   .strict()
@@ -88,6 +101,9 @@ const PublicQuoteSchema = z
     language: z.enum(['he', 'ar', 'en']),
     business: z.object({ name: z.string(), logo: z.string().nullable().openapi({ description: 'A data: URL of the logo the quote prints, when it has one.' }) }),
     number: z.string().openapi({ description: 'As printed: QT-0012.' }),
+    round: z.number().int().openapi({ description: 'MUT-2545: which round of the negotiation this is; 1 for a first offer. The link always shows the latest.' }),
+    replaces: z.string().nullable().openapi({ description: 'MUT-2545: the number of the round before it; null on round 1.' }),
+    asked: z.object({ note: z.string(), at: z.string().datetime() }).nullable().openapi({ description: 'MUT-2545: the last changes asked for on this round, from this link; null when none.' }),
     date: IsoDateSchema,
     validUntil: IsoDateSchema,
     customer: z.object({ name: z.string() }),
@@ -101,12 +117,23 @@ const PublicQuoteSchema = z
 
 const unavailable = errorResponse('NOT_FOUND (details.reason QUOTE_LINK_UNAVAILABLE): unknown or turned-off link, a cancelled or fully converted quote, more than 30 days past its valid-until date, a closed or closing account, or QUOTE_ACCEPT off. One answer for every cause.');
 
+/** MUT-2545: what the page says of the negotiation: this round, the one before it, and what was asked on it. */
+interface ShownRound {
+  round: number;
+  replaces: QuoteRoundRow | null;
+  asked: QuoteChangeRequestRecord | null;
+}
+
+/** MUT-2545: every round of a quote's negotiation, oldest first. */
+const chainOf = async (store: LedgerStore, organizationId: string, quoteId: string) => (await store.issuing.quoteRoundsOf(organizationId, [quoteId])).get(quoteId)!;
+
 const sameLink = (l: QuoteLinkRecord, url: string) => ({ id: l.id, url, createdAt: l.createdAt.toISOString(), openCount: l.openCount, lastOpenedAt: l.lastOpenedAt?.toISOString() ?? null });
 
 export function quoteLinkRoutes(options: QuoteLinkRouteOptions): OpenAPIHono<AppEnv> {
   const { store, baseStore, settings, issuedPdf, viewLimiter, acceptLimiter, createLimiter, eventPush, mailer, events, logger } = options;
   const app = new OpenAPIHono<AppEnv>();
   const off = () => new ApiError('NOT_FOUND', 'Not found');
+  const replacedError = () => new ApiError('CONFLICT', 'A newer round of this quote was sent', { reason: 'QUOTE_REPLACED' });
   const unavailableError = () => new ApiError('NOT_FOUND', 'This link is no longer active', { reason: 'QUOTE_LINK_UNAVAILABLE' });
   const urlOf = (c: Context<AppEnv>, link: QuoteLinkRecord) => linkUrl(setupLinkOrigin(settings.portalOrigin, c.req.url), PAGE_PATH, linkToken(settings.pepper, PURPOSE, link.id));
 
@@ -144,12 +171,14 @@ export function quoteLinkRoutes(options: QuoteLinkRouteOptions): OpenAPIHono<App
       security: SESSION_OR_DEVICE,
       middleware: [requireScope('issuing:write')] as const,
       request: { params: IssuedDocumentIdParamSchema },
-      responses: { 200: json('The live link', QuoteLinkSchema), 201: json('Made', QuoteLinkSchema), ...notFoundResponse, ...validationResponse, 409: errorResponse('QUOTE_LINK_CLOSED'), ...errorResponses },
+      responses: { 200: json('The live link', QuoteLinkSchema), 201: json('Made', QuoteLinkSchema), ...notFoundResponse, ...validationResponse, 409: errorResponse('QUOTE_LINK_CLOSED or QUOTE_REPLACED'), ...errorResponses },
     }),
     async (c) => {
       const { organization, doc, facts, today } = await ownQuote(c, c.req.valid('param').documentId);
       if (quoteLinkState(facts, false, today) === 'gone') throw new ApiError('CONFLICT', 'This quote can no longer be accepted', { reason: 'QUOTE_LINK_CLOSED' });
-      const live = await store.quoteLinks.findLive(organization.id, doc.id);
+      const chain = await chainOf(store, organization.id, doc.id);
+      if (chain.at(-1)!.id !== doc.id) throw replacedError();
+      const live = await store.quoteLinks.findLive(organization.id, chain.map((r) => r.id));
       if (live) return c.json(sameLink(live, urlOf(c, live)), 200);
       const now = c.get('now')();
       const { user } = sessionAuth(c);
@@ -176,8 +205,8 @@ export function quoteLinkRoutes(options: QuoteLinkRouteOptions): OpenAPIHono<App
     }),
     async (c) => {
       const { organization, doc } = await ownQuote(c, c.req.valid('param').documentId);
-      const revoked = await store.quoteLinks.revokeLive({ organizationId: organization.id, quoteId: doc.id, at: c.get('now')() });
-      if (!revoked) throw new ApiError('NOT_FOUND', 'This quote has no live link');
+      const revoked = await store.quoteLinks.revokeLive({ organizationId: organization.id, quoteIds: (await chainOf(store, organization.id, doc.id)).map((r) => r.id), at: c.get('now')() });
+      if (revoked === 0) throw new ApiError('NOT_FOUND', 'This quote has no live link');
       await audit(c, 'quote.link_revoked', doc.id);
       return c.json({ revoked: true as const }, 200);
     },
@@ -193,7 +222,7 @@ export function quoteLinkRoutes(options: QuoteLinkRouteOptions): OpenAPIHono<App
       security: SESSION_OR_DEVICE,
       middleware: [requireScope('issuing:write')] as const,
       request: { params: IssuedDocumentIdParamSchema, body: jsonBody(MarkAcceptedRequestSchema) },
-      responses: { 200: json('Already accepted', QuoteAcceptanceSchema), 201: json('Marked', QuoteAcceptanceSchema), ...notFoundResponse, ...validationResponse, 409: errorResponse('QUOTE_CANCELLED'), ...errorResponses },
+      responses: { 200: json('Already accepted', QuoteAcceptanceSchema), 201: json('Marked', QuoteAcceptanceSchema), ...notFoundResponse, ...validationResponse, 409: errorResponse('QUOTE_CANCELLED or QUOTE_REPLACED'), ...errorResponses },
     }),
     async (c) => {
       const { organization, doc, facts, today } = await ownQuote(c, c.req.valid('param').documentId);
@@ -204,6 +233,7 @@ export function quoteLinkRoutes(options: QuoteLinkRouteOptions): OpenAPIHono<App
       if (facts.status === 'CANCELLED') throw new ApiError('CONFLICT', 'This quote is cancelled', { reason: 'QUOTE_CANCELLED' });
       const { user } = sessionAuth(c);
       const result = await store.quoteLinks.accept({ quoteId: doc.id, organizationId: organization.id, source: 'OWNER', name, acceptedAt: c.get('now')(), acceptedOn: body.acceptedOn, contentHash: quoteContentHash(doc), uaFamily: null, linkId: null, recordedByUserId: user.id });
+      if (result.kind === 'refused') throw result.reason === 'QUOTE_REPLACED' ? replacedError() : new ApiError('CONFLICT', 'This quote is cancelled', { reason: 'QUOTE_CANCELLED' });
       if (result.kind === 'created') await audit(c, 'quote.marked_accepted', doc.id);
       return c.json(serializeAcceptance(result.acceptance), result.kind === 'created' ? 201 : 200);
     },
@@ -256,14 +286,17 @@ export function quoteLinkRoutes(options: QuoteLinkRouteOptions): OpenAPIHono<App
     const organization = await baseStore.organizations.getById(link.organizationId);
     if (!organization || (await ownerIsClosing(baseStore, organization))) throw unavailableError();
     if (!(await grantedOnProfile(baseStore, organization, flagOn, 'quote_accept'))) throw unavailableError();
-    const doc = await baseStore.issuing.getById(organization.id, link.quoteId);
-    if (!doc || doc.docType !== 'QUOTE') throw unavailableError();
+    // MUT-2545: whichever round it was made for, the link opens the latest.
+    const chain = (await baseStore.issuing.quoteRoundsOf(organization.id, [link.quoteId])).get(link.quoteId);
+    const doc = chain ? await baseStore.issuing.getById(organization.id, chain.at(-1)!.id) : null;
+    if (!chain || !doc) throw unavailableError();
     const today = todayFor(organization, now);
     const [derived] = await deriveStates(baseStore, organization.id, [doc], today);
     const acceptance = (await baseStore.quoteLinks.acceptancesOf(organization.id, [doc.id])).get(doc.id) ?? null;
     const state = quoteLinkState(derived!.quote!, acceptance !== null, today);
     if (state === 'gone') throw unavailableError();
-    return { link, organization, doc, state, acceptance, today, now, tokenKey };
+    const asked = (await baseStore.quoteLinks.changeRequestsOf(organization.id, [doc.id])).get(doc.id)?.at(-1) ?? null;
+    return { link, organization, doc, state, acceptance, today, now, tokenKey, round: { round: chain.at(-1)!.round, replaces: chain.at(-2) ?? null, asked } };
   }
 
   async function logoOf(doc: IssuedDocumentRecord): Promise<string | null> {
@@ -274,7 +307,20 @@ export function quoteLinkRoutes(options: QuoteLinkRouteOptions): OpenAPIHono<App
     return `data:image/${bytes[0] === 0x89 ? 'png' : 'jpeg'};base64,${Buffer.from(bytes).toString('base64')}`;
   }
 
-  async function publicQuote(doc: IssuedDocumentRecord, state: QuoteLinkState, acceptance: QuoteAcceptanceRecord | null) {
+  /** MUT-2545: the page showed another round than the one that would be answered now. */
+  function assertSeen(doc: IssuedDocumentRecord, seen: string | undefined) {
+    if (seen === undefined ? doc.quoteReplacesId : seen !== documentNumberLabel('QUOTE', doc.number)) throw replacedError();
+  }
+
+  async function answerBudget(c: Context<AppEnv>, purpose: 'quote-accept' | 'quote-ask', tokenKey: string, now: Date) {
+    const ipKey = sessionDigest(settings.pepper, `${purpose}-ip:${requestClientIp((h) => c.req.header(h), settings)}`);
+    for (const key of [`${purpose}:${tokenKey}`, `${purpose}-ip:${ipKey}`]) {
+      const budget = await acceptLimiter.check(key, now);
+      if (!budget.allowed) throw rateLimited(c, budget.retryAfterSeconds);
+    }
+  }
+
+  async function publicQuote(doc: IssuedDocumentRecord, state: QuoteLinkState, acceptance: QuoteAcceptanceRecord | null, round: ShownRound) {
     const currency = doc.currency as Currency;
     const money = (minor: bigint) => formatMoney({ minor, currency });
     const quantity = (milli: bigint) => {
@@ -287,6 +333,9 @@ export function quoteLinkRoutes(options: QuoteLinkRouteOptions): OpenAPIHono<App
       language,
       business: { name: String(doc.issuer.legalName ?? ''), logo: await logoOf(doc) },
       number: documentNumberLabel('QUOTE', doc.number),
+      round: round.round,
+      replaces: round.replaces ? documentNumberLabel('QUOTE', round.replaces.number) : null,
+      asked: round.asked ? { note: round.asked.note, at: round.asked.createdAt.toISOString() } : null,
       date: doc.documentDate,
       validUntil: doc.validUntil ?? doc.documentDate,
       customer: { name: String((doc.customer as { name?: unknown }).name ?? '') },
@@ -312,10 +361,10 @@ export function quoteLinkRoutes(options: QuoteLinkRouteOptions): OpenAPIHono<App
       responses: { 200: json('The quote', PublicQuoteSchema), ...publicErrors },
     }),
     async (c) => {
-      const { link, doc, state, acceptance, now } = await openLink(c, c.req.valid('json').token);
+      const { link, doc, state, acceptance, now, round } = await openLink(c, c.req.valid('json').token);
       await baseStore.quoteLinks.recordOpen({ id: link.id, at: now });
       events.viewed({ state });
-      return c.json(await publicQuote(doc, state, acceptance), 200);
+      return c.json(await publicQuote(doc, state, acceptance, round), 200);
     },
   );
 
@@ -328,18 +377,15 @@ export function quoteLinkRoutes(options: QuoteLinkRouteOptions): OpenAPIHono<App
       description: `MUT-2010. Public. The typed name (2 to 80 characters). Only while the quote is open: past its valid-until date 409 CONFLICT (details.reason QUOTE_EXPIRED); partly invoiced 409 CONFLICT (QUOTE_CLOSED). Once accepted, any later call answers the first acceptance (idempotent). Records the name, the server time, a SHA-256 of the quote's content and the browser family; never the address. The owners are told (push with the quote's number only, mail, the bell). 5 accepts an hour per link and per address. ${SINCE}`,
       security: [],
       request: { body: jsonBody(AcceptRequestSchema) },
-      responses: { 200: json('Accepted (now or before)', PublicQuoteSchema), 409: errorResponse('QUOTE_EXPIRED or QUOTE_CLOSED'), ...publicErrors },
+      responses: { 200: json('Accepted (now or before)', PublicQuoteSchema), 409: errorResponse('QUOTE_EXPIRED, QUOTE_CLOSED or QUOTE_REPLACED'), ...publicErrors },
     }),
     async (c) => {
       const body = c.req.valid('json');
       const opened = await openLink(c, body.token);
-      const { link, organization, doc, today, now, tokenKey } = opened;
-      if (opened.state === 'accepted') return c.json(await publicQuote(doc, 'accepted', opened.acceptance), 200);
-      const ipKey = sessionDigest(settings.pepper, `quote-accept-ip:${requestClientIp((h) => c.req.header(h), settings)}`);
-      for (const key of [`quote-accept:${tokenKey}`, `quote-accept-ip:${ipKey}`]) {
-        const budget = await acceptLimiter.check(key, now);
-        if (!budget.allowed) throw rateLimited(c, budget.retryAfterSeconds);
-      }
+      const { link, organization, doc, today, now, tokenKey, round } = opened;
+      assertSeen(doc, body.seen);
+      if (opened.state === 'accepted') return c.json(await publicQuote(doc, 'accepted', opened.acceptance, round), 200);
+      await answerBudget(c, 'quote-accept', tokenKey, now);
       if (opened.state === 'expired') {
         events.accepted({ days_to_accept_bucket: daysToAcceptBucket(doc.documentDate, today), expired_attempt: true });
         throw new ApiError('CONFLICT', 'This quote has expired', { reason: 'QUOTE_EXPIRED' });
@@ -348,11 +394,43 @@ export function quoteLinkRoutes(options: QuoteLinkRouteOptions): OpenAPIHono<App
       const name = acceptName(body.name);
       if (!name) throw validationError('NAME_INVALID', 'Type a name of 2 to 80 characters', { field: 'name' });
       const result = await baseStore.quoteLinks.accept({ quoteId: doc.id, organizationId: organization.id, source: 'CUSTOMER', name, acceptedAt: now, acceptedOn: today, contentHash: quoteContentHash(doc), uaFamily: uaFamilyOf(c.req.header('user-agent')), linkId: link.id, recordedByUserId: null });
+      if (result.kind === 'refused') throw result.reason === 'QUOTE_REPLACED' ? replacedError() : unavailableError();
       if (result.kind === 'created') {
         events.accepted({ days_to_accept_bucket: daysToAcceptBucket(doc.documentDate, today), expired_attempt: false });
         await notifyOwners(c, organization, doc, result.acceptance, now);
       }
-      return c.json(await publicQuote(doc, 'accepted', result.acceptance), 200);
+      return c.json(await publicQuote(doc, 'accepted', result.acceptance, round), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/v1/quote-links/request-changes',
+      tags: ['Quote links'],
+      summary: 'Ask for changes to the quote',
+      description: `MUT-2545 (ADR-764). Public. A short note (${CHANGE_NOTE_MIN} to ${CHANGE_NOTE_MAX} characters) on the round the page shows, kept with the time and nothing about who wrote it; no mail or push goes out. Only while the quote is open, limited like accepting; the same note again answers the first. 409 CONFLICT (details.reason): QUOTE_REPLACED, QUOTE_EXPIRED, QUOTE_ACCEPTED, QUOTE_CLOSED (partly invoiced), TOO_MANY_REQUESTS (${CHANGE_REQUESTS_PER_ROUND} on this round already). Since 1.596.0-mut2545.`,
+      security: [],
+      request: { body: jsonBody(ChangesRequestSchema) },
+      responses: { 200: json('Kept', PublicQuoteSchema), 409: errorResponse('QUOTE_REPLACED, QUOTE_EXPIRED, QUOTE_ACCEPTED, QUOTE_CLOSED or TOO_MANY_REQUESTS'), ...publicErrors },
+    }),
+    async (c) => {
+      const body = c.req.valid('json');
+      const { link, organization, doc, state, now, tokenKey, round } = await openLink(c, body.token);
+      assertSeen(doc, body.seen);
+      await answerBudget(c, 'quote-ask', tokenKey, now);
+      const refused = (reason: string) => new ApiError('CONFLICT', 'This quote no longer takes changes', { reason });
+      if (state !== 'open') throw refused(state === 'accepted' ? 'QUOTE_ACCEPTED' : state === 'expired' ? 'QUOTE_EXPIRED' : 'QUOTE_CLOSED');
+      const note = changeNote(body.note);
+      if (!note) throw validationError('NOTE_INVALID', `Write ${CHANGE_NOTE_MIN} to ${CHANGE_NOTE_MAX} characters`, { field: 'note' });
+      const result = await baseStore.quoteLinks.requestChanges({ id: randomUUID(), organizationId: organization.id, quoteId: doc.id, note, linkId: link.id, createdAt: now });
+      if (result.kind === 'refused') {
+        if (result.reason === 'QUOTE_REPLACED') throw replacedError();
+        if (result.reason === 'QUOTE_CANCELLED') throw unavailableError();
+        throw refused(result.reason === 'QUOTE_INVOICED' ? 'QUOTE_CLOSED' : result.reason);
+      }
+      if (result.kind === 'created') events.changesAsked({ round: roundBucketOf(round.round) });
+      return c.json(await publicQuote(doc, state, null, { ...round, asked: result.request }), 200);
     },
   );
 

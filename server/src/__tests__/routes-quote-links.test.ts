@@ -87,7 +87,7 @@ describe('the customer page (AC2, AC3)', () => {
     expect(page.headers.get('cache-control')).toBe('no-store');
     const body = await read(page);
     expect(body).toMatchObject({ state: 'open', language: 'ar', business: { name: 'Barmajiyat Ltd.' }, number: 'QT-0001', date: '2026-11-06', validUntil: '2026-12-06', customer: { name: 'Acme Digital Ltd.' }, currency: 'ILS', totals: { gross: '4720.00' }, acceptance: null });
-    expect(Object.keys(body).sort()).toEqual(['acceptance', 'business', 'currency', 'customer', 'date', 'language', 'lines', 'number', 'pdf', 'state', 'totals', 'validUntil']);
+    expect(Object.keys(body).sort()).toEqual(['acceptance', 'asked', 'business', 'currency', 'customer', 'date', 'language', 'lines', 'number', 'pdf', 'replaces', 'round', 'state', 'totals', 'validUntil']);
     expect((await view(h, w.tokenOf(url), { origin: 'https://evil.example' })).status).toBe(403);
     expect((await view(h, 'not-a-token')).status).toBe(404);
     const live = await read(await w.link(quote.id));

@@ -97,6 +97,7 @@ import { prismaRecordsExport } from './prisma-records-export.js';
 import { prismaScans, RESCAN_AFTER_COPY } from './prisma-scans.js';
 import { prismaBusinessPapers } from './prisma-business-papers.js';
 import { prismaRepeatSchedules, recordRepeatIssueTx } from './prisma-repeat.js';
+import { prismaQuoteDrafts } from './prisma-quote-drafts.js';
 import { PURGE_PROFILE_TABLES, PURGE_UNKEYED_USER_COLUMNS, PURGE_USER_COLUMNS, RETAINED_ISSUING_DOCUMENT_TABLES, RETAINED_ISSUING_PROFILE_TABLES, RETAINED_ISSUING_TABLES } from './prisma-purge-tables.js';
 import { handsOverArchive, retentionSweepMetadata } from '../issuing/retention.js';
 import { GRACE_MS, isDueForPurge } from '../accounts/closure.js';
@@ -240,6 +241,8 @@ import type {
   StatementLinkRecord,
   StatementLinkRepository,
   QuoteAcceptanceRecord,
+  QuoteChangeRequestRecord,
+  QuotePlaceFilter,
   QuoteLinkRecord,
   QuoteLinkRepository,
   ShareLinkViewerRecord,
@@ -484,6 +487,7 @@ import { lockedShareOf, quoteFacts, QUOTE_STATUS_OF_FILTER, type QuoteStateFilte
 import { blocksCancel, isLive, paymentRequestFacts, referringToRequest, requestCoverRefusal, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference, type DuePaymentInput, type DueReceivableInput } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
+import { acceptRefusal, changeRequestRefusal, roundRefusal, type QuoteRoundRow, type SentQuoteState } from '../issuing/quote-rounds.js';
 import { DOC_TYPE_RANK, NO_MONEY_DOC_TYPES, SIGN_IMAGE_SLOT, type IssuedDocType, type SignImageKind } from '../issuing/types.js';
 import { NO_SIGNALS, parseSwitches, withSwitches } from '../issuing/document-switches.js';
 import { subscriptionChangeAudit, subscriptionChanged } from './billing-audit.js';
@@ -3002,6 +3006,42 @@ export class PrismaLedgerStore implements LedgerStore {
       ]);
       return counters.map((c) => numberGaps(c, numbers.filter((n) => n.docType === c.docType).map((n) => n.number)));
     },
+    quoteRoundsOf: async (organizationId, quoteIds) => {
+      const out = new Map<string, QuoteRoundRow[]>();
+      if (quoteIds.length === 0) return out;
+      const asked = await this.prisma.issuedDocument.findMany({ where: { organizationId, id: { in: [...quoteIds] }, docType: 'QUOTE' }, select: { id: true, quoteRootId: true } });
+      const roots = [...new Set(asked.map((q) => q.quoteRootId ?? q.id))];
+      if (roots.length === 0) return out;
+      const rows = await this.prisma.issuedDocument.findMany({
+        where: { organizationId, docType: 'QUOTE', OR: [{ id: { in: roots } }, { quoteRootId: { in: roots } }] },
+        select: { id: true, number: true, documentDate: true, issuedAt: true, currency: true, grossMinor: true, quoteRootId: true, quoteRound: true },
+      });
+      const chains = new Map<string, QuoteRoundRow[]>();
+      for (const { quoteRootId, quoteRound, ...row } of rows) chains.set(quoteRootId ?? row.id, [...(chains.get(quoteRootId ?? row.id) ?? []), { ...row, round: quoteRound ?? 1 }]);
+      for (const chain of chains.values()) chain.sort((x, y) => x.round - y.round);
+      for (const q of asked) out.set(q.id, chains.get(q.quoteRootId ?? q.id)!);
+      return out;
+    },
+    quotePlace: async (organizationId, filter, page) => {
+      const ids = await this.prisma.$queryRaw<Array<{ documentId: string; issuedAt: Date; documentDate: string; currency: string; grossMinor: bigint }>>`
+        SELECT s."documentId", s."issuedAt", s."documentDate", s."currency", d."grossMinor"
+        FROM "issued_document_states" s JOIN "issued_documents" d ON d."id" = s."documentId"
+        WHERE ${quotePlaceWhere(organizationId, filter)}
+          ${filter.state ? Prisma.sql`AND ${quotePlaceSql(filter.today)} = ${filter.state}` : Prisma.empty}
+          ${page.cursor ? issuedCursorWhere('date_desc', page.cursor) : Prisma.empty}
+        ORDER BY s."documentDate" DESC, s."issuedAt" DESC, s."documentId" DESC
+        LIMIT ${page.limit + 1}`;
+      return this.issuedPageOf(organizationId, ids, page.limit, 'date_desc');
+    },
+    quotePlaceCounts: async (organizationId, filter) => {
+      const rows = await this.prisma.$queryRaw<Array<{ state: SentQuoteState; n: number }>>`
+        SELECT ${quotePlaceSql(filter.today)} AS "state", COUNT(*)::int AS "n"
+        FROM "issued_document_states" s JOIN "issued_documents" d ON d."id" = s."documentId"
+        WHERE ${quotePlaceWhere(organizationId, filter)} GROUP BY 1`;
+      const counts: Record<SentQuoteState, number> = { with_customer: 0, changes_asked: 0, confirmed: 0, closed: 0 };
+      for (const r of rows) counts[r.state] = r.n;
+      return counts;
+    },
     cancelPaymentRequest: async (organizationId, documentId, cancel, at) =>
       this.prisma.$transaction(async (tx): Promise<CancelPaymentRequestResult> => {
         const replay = await tx.issuedDocumentCancellation.findFirst({ where: { organizationId, requestKey: cancel.requestKey } });
@@ -3018,6 +3058,8 @@ export class PrismaLedgerStore implements LedgerStore {
         const existing = await tx.issuedDocumentCancellation.findUnique({ where: { documentId } });
         if (existing) return { kind: 'already_cancelled', cancellation: existing };
         if (d.docType === 'QUOTE') {
+          // MUT-2545: under the same lock a new round takes.
+          if (await isReplacedTx(tx, documentId)) return { kind: 'quote_replaced' };
           const rows = (await quoteRowsOf(tx, organizationId, [documentId])).get(documentId);
           if (quoteFacts({ grossMinor: d.grossMinor, validUntil: d.validUntil ?? d.documentDate }, rows?.conversions ?? [], null, d.documentDate).status === 'CONVERTED') return { kind: 'quote_converted' };
         } else if (d.docType === 'PAYMENT_REQUEST' && blocksCancel(await referringDocumentsOf(tx, organizationId, [documentId]).then((m) => m.get(documentId) ?? []))) return { kind: 'has_documents' };
@@ -3167,7 +3209,12 @@ export class PrismaLedgerStore implements LedgerStore {
         ${keyset}
       ORDER BY ${orderBy}
       LIMIT ${page.limit + 1}`;
-    const kept = ids.slice(0, page.limit);
+    return this.issuedPageOf(organizationId, ids, page.limit, sort);
+  }
+
+  /** The documents behind a page of ids (one more than `limit` says there is a next page), in the ids' order. */
+  private async issuedPageOf(organizationId: string, ids: ReadonlyArray<{ documentId: string; issuedAt: Date; documentDate: string; currency: string; grossMinor: bigint }>, limit: number, sort: IssuedSort): Promise<Page<IssuedDocumentRecord>> {
+    const kept = ids.slice(0, limit);
     const [rows, lines, paymentLines] = await Promise.all([
       this.prisma.issuedDocument.findMany({ where: { organizationId, id: { in: kept.map((r) => r.documentId) } } }),
       this.prisma.issuedDocumentLine.findMany({ where: { documentId: { in: kept.map((r) => r.documentId) } }, orderBy: [{ documentId: 'asc' }, { index: 'asc' }] }),
@@ -3177,7 +3224,7 @@ export class PrismaLedgerStore implements LedgerStore {
     const items = kept.map((k) => issuedRecord(byId.get(k.documentId)!, lines.filter((l) => l.documentId === k.documentId), paymentLines.get(k.documentId) ?? []));
     const last = kept[kept.length - 1];
     const next = last ? { createdAt: last.issuedAt, id: last.documentId, key: cursorKeyOf(sort, { documentDate: last.documentDate, issuedAt: last.issuedAt, id: last.documentId, currency: last.currency, grossMinor: BigInt(last.grossMinor) }) } : null;
-    return { items, nextCursor: ids.length > page.limit ? next : null };
+    return { items, nextCursor: ids.length > limit ? next : null };
   }
 
   /**
@@ -3270,20 +3317,16 @@ export class PrismaLedgerStore implements LedgerStore {
         throw err;
       }
     },
-    findLive: async (organizationId, quoteId) => {
-      const row = await this.prisma.quoteLink.findFirst({ where: { organizationId, quoteId, revokedAt: null } });
+    findLive: async (organizationId, quoteIds) => {
+      const row = await this.prisma.quoteLink.findFirst({ where: { organizationId, quoteId: { in: [...quoteIds] }, revokedAt: null }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] });
       return row ? toQuoteLink(row) : null;
     },
     findByTokenDigest: async (tokenDigest) => {
       const row = await this.prisma.quoteLink.findUnique({ where: { tokenDigest } });
       return row ? toQuoteLink(row) : null;
     },
-    revokeLive: async ({ organizationId, quoteId, at }) => {
-      const row = await this.prisma.quoteLink.findFirst({ where: { organizationId, quoteId, revokedAt: null } });
-      if (!row) return null;
-      const { count } = await this.prisma.quoteLink.updateMany({ where: { id: row.id, revokedAt: null }, data: { revokedAt: at } });
-      return count === 0 ? null : toQuoteLink({ ...row, revokedAt: at });
-    },
+    revokeLive: async ({ organizationId, quoteIds, at }) =>
+      (await this.prisma.quoteLink.updateMany({ where: { organizationId, quoteId: { in: [...quoteIds] }, revokedAt: null }, data: { revokedAt: at } })).count,
     recordOpen: async ({ id, at }) => {
       await this.prisma.quoteLink.updateMany({ where: { id }, data: { openCount: { increment: 1 }, lastOpenedAt: at } });
     },
@@ -3292,29 +3335,42 @@ export class PrismaLedgerStore implements LedgerStore {
       const rows = await this.prisma.quoteAcceptance.findMany({ where: { organizationId, quoteId: { in: [...quoteIds] } } });
       return new Map(rows.map((r) => [r.quoteId, toQuoteAcceptance(r)]));
     },
-    accept: async (input) => {
-      const read = () => this.prisma.quoteAcceptance.findUnique({ where: { quoteId: input.quoteId } });
-      const existing = await read();
-      if (existing) return { kind: 'existing', acceptance: toQuoteAcceptance(existing) };
-      try {
-        const row = await translate(() =>
-          this.prisma.quoteAcceptance.create({
-            data: { quoteId: input.quoteId, organizationId: input.organizationId, source: input.source, name: input.name, acceptedAt: input.acceptedAt, acceptedOn: input.acceptedOn, contentHash: input.contentHash, uaFamily: input.uaFamily, linkId: input.linkId, recordedByUserId: input.recordedByUserId },
-          }),
-        );
-        return { kind: 'created', acceptance: toQuoteAcceptance(row) };
-      } catch (err) {
-        // A racing accept won (the primary key): answer the first acceptance.
-        if (err instanceof UniqueViolation) {
-          const winner = await read();
-          if (winner) return { kind: 'existing', acceptance: toQuoteAcceptance(winner) };
-        }
-        throw err;
-      }
-    },
+    // MUT-2545: under the quote's row lock, the one a new round, a conversion and a cancellation take: exactly one wins.
+    accept: async (input) =>
+      this.prisma.$transaction(async (tx) => {
+        const quote = await lockedQuoteTx(tx, input.organizationId, input.quoteId);
+        if (!quote) throw new ForeignKeyViolation('quote_acceptances.quoteId');
+        const existing = await tx.quoteAcceptance.findUnique({ where: { quoteId: input.quoteId } });
+        if (existing) return { kind: 'existing' as const, acceptance: toQuoteAcceptance(existing) };
+        const refused = acceptRefusal(quote);
+        if (refused) return { kind: 'refused' as const, reason: refused };
+        const row = await tx.quoteAcceptance.create({
+          data: { quoteId: input.quoteId, organizationId: input.organizationId, source: input.source, name: input.name, acceptedAt: input.acceptedAt, acceptedOn: input.acceptedOn, contentHash: input.contentHash, uaFamily: input.uaFamily, linkId: input.linkId, recordedByUserId: input.recordedByUserId },
+        });
+        return { kind: 'created' as const, acceptance: toQuoteAcceptance(row) };
+      }),
     removeOwnerAcceptance: async (organizationId, quoteId) => {
       const { count } = await this.prisma.quoteAcceptance.deleteMany({ where: { organizationId, quoteId, source: 'OWNER' } });
       return count > 0;
+    },
+    requestChanges: async (input) =>
+      this.prisma.$transaction(async (tx) => {
+        const quote = await lockedQuoteTx(tx, input.organizationId, input.quoteId);
+        if (!quote) throw new ForeignKeyViolation('quote_change_requests.quoteId');
+        const before = await tx.quoteChangeRequest.findMany({ where: { organizationId: input.organizationId, quoteId: input.quoteId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+        const same = before.find((r) => r.note === input.note);
+        if (same) return { kind: 'existing' as const, request: same };
+        const accepted = (await tx.quoteAcceptance.count({ where: { quoteId: input.quoteId } })) > 0;
+        const refused = changeRequestRefusal({ ...quote, accepted, requests: before.length });
+        if (refused) return { kind: 'refused' as const, reason: refused };
+        return { kind: 'created' as const, request: await tx.quoteChangeRequest.create({ data: { ...input } }) };
+      }),
+    changeRequestsOf: async (organizationId, quoteIds) => {
+      const out = new Map<string, QuoteChangeRequestRecord[]>();
+      if (quoteIds.length === 0) return out;
+      const rows = await this.prisma.quoteChangeRequest.findMany({ where: { organizationId, quoteId: { in: [...quoteIds] } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] });
+      for (const row of rows) out.set(row.quoteId, [...(out.get(row.quoteId) ?? []), row]);
+      return out;
     },
   };
 
@@ -7911,6 +7967,7 @@ export class PrismaLedgerStore implements LedgerStore {
   readonly caseEvidence = prismaCaseEvidence(() => this.prisma);
   /** MUT-2008: repeat schedules. */
   readonly repeatSchedules = prismaRepeatSchedules(() => this.prisma);
+  readonly quoteDrafts = prismaQuoteDrafts(() => this.prisma);
   /** MUT-1882 (ADR-543): the people directory, the same rows payroll's employees are. */
   readonly directory = prismaPeople(() => this.prisma);
   /** MUT-1901 (epic MUT-1884): Form 101 versions, children and attachments. */
@@ -11260,6 +11317,42 @@ function quoteStatusSql(today: string): Prisma.Sql {
     ELSE 'OPEN' END)`;
 }
 
+/** MUT-2545 (ADR-764): `quotePlaceStateOf` on a chain's latest round (`s`, `d`); change both together (the store contract compares them). */
+function quotePlaceSql(today: string): Prisma.Sql {
+  return Prisma.sql`(CASE WHEN s."quoteCancelled" OR s."quoteConvertedMinor" >= d."grossMinor" THEN 'closed'
+    WHEN s."quoteConvertedMinor" > 0 OR EXISTS (SELECT 1 FROM "quote_acceptances" qa WHERE qa."quoteId" = d."id") THEN 'confirmed'
+    WHEN EXISTS (SELECT 1 FROM "quote_change_requests" qr WHERE qr."organizationId" = d."organizationId" AND qr."quoteId" = d."id") THEN 'changes_asked'
+    WHEN s."validUntil" < ${today} THEN 'closed'
+    ELSE 'with_customer' END)`;
+}
+
+/** MUT-2545: the latest round of every chain under the page's filters, the state aside. */
+function quotePlaceWhere(organizationId: string, filter: Omit<QuotePlaceFilter, 'state'>): Prisma.Sql {
+  return Prisma.sql`s."organizationId" = ${organizationId}::uuid AND s."docType" = 'QUOTE'
+    AND NOT EXISTS (SELECT 1 FROM "issued_documents" n WHERE n."quoteReplacesId" = d."id")
+    ${filter.customerId ? Prisma.sql`AND s."customerId" = ${filter.customerId}::uuid` : Prisma.empty}
+    ${filter.from ? Prisma.sql`AND s."documentDate" >= ${filter.from}` : Prisma.empty}
+    ${filter.to ? Prisma.sql`AND s."documentDate" <= ${filter.to}` : Prisma.empty}
+    ${filter.validFrom ? Prisma.sql`AND s."validUntil" >= ${filter.validFrom}` : Prisma.empty}
+    ${filter.validTo ? Prisma.sql`AND s."validUntil" <= ${filter.validTo}` : Prisma.empty}
+    ${quoteSearchWhere(filter.q)}`;
+}
+
+function quoteSearchWhere(q: string | undefined): Prisma.Sql {
+  const search = parseSearch(q);
+  if (!search) return Prisma.empty;
+  const like = `%${escapeLike(search.text)}%`;
+  const amounts = search.amountsMinor.map((a) => Prisma.sql`${a}::bigint`);
+  return Prisma.sql`AND (
+    d."customer"->>'name' ILIKE ${like} ESCAPE '\\'
+    OR d."customerOrderRef" ILIKE ${like} ESCAPE '\\'
+    OR EXISTS (SELECT 1 FROM "issued_document_lines" l WHERE l."documentId" = d."id" AND l."description" ILIKE ${like} ESCAPE '\\')
+    OR EXISTS (SELECT 1 FROM "issued_documents" r WHERE r."organizationId" = d."organizationId" AND (r."id" = COALESCE(d."quoteRootId", d."id") OR r."quoteRootId" = d."quoteRootId")
+      AND (r."number"::text = ${search.numberTerm} OR 'QT-' || lpad(r."number"::text, 4, '0') = ${search.numberTerm}))
+    ${amounts.length ? Prisma.sql`OR d."grossMinor" IN (${Prisma.join(amounts)})` : Prisma.empty}
+  )`;
+}
+
 /**
  * MUT-1975: each quote's cancellation and conversions, batched (one read per table). A share stands (N4) while its payment
  * request is not cancelled or its invoice not fully credited.
@@ -11840,6 +11933,8 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
   // MUT-1975 (ADR-627): a conversion locks its quote (after the counter, the order cancelling takes) and re-derives its
   // share from the quote's live conversions now, so two racing conversions can't both take what remains.
   const quoteCovers = input.fromQuote ? await lockQuoteShareTx(tx, organizationId, input.fromQuote) : null;
+  // MUT-2545 (ADR-764): a new round locks the quote it replaces, the lock its acceptance takes: exactly one of the two lands.
+  const round = input.replacesQuoteId ? await lockRoundTx(tx, input, input.replacesQuoteId) : null;
   // MUT-572 (ADR-264): every check has passed and the counter is locked; the Tax Authority is asked now, so a refusal
   // rolls the whole issue back and takes no number.
   let allocationNumber = input.allocationNumber;
@@ -12000,6 +12095,8 @@ async function issueTx(tx: Tx, input: IssueDocumentInput, at: Date): Promise<Iss
       dueDate: input.dueDate,
       // MUT-1975: a quote's valid-until date (the CHECK keeps it on quotes only).
       validUntil: input.validUntil ?? null,
+      // MUT-2545: the round's place in its chain (the CHECK keeps the three together, on quotes only).
+      ...round,
       // MUT-2143: a delivery note's exit time (the CHECK keeps it on delivery notes only).
       exitTime: input.exitTime ?? null,
       // MUT-2056: the customer's order number (the CHECK keeps it off receipts).
@@ -12073,13 +12170,38 @@ async function lockDeliveryNoteTx(tx: Tx, input: IssueDocumentInput, noteId: str
   if (refusal) throw new IssueRefused(refusal);
 }
 
+/** MUT-2545: a newer round names this quote (read under the quote's lock). */
+async function isReplacedTx(tx: Tx, quoteId: string): Promise<boolean> {
+  return (await tx.issuedDocument.count({ where: { quoteReplacesId: quoteId } })) > 0;
+}
+
+/** MUT-2545 (ADR-764): locks a quote's row (FOR UPDATE, as a conversion and a cancellation do) and reads what decides who wins; null when it is not this profile's quote. */
+async function lockedQuoteTx(tx: Tx, organizationId: string, quoteId: string) {
+  const [locked] = await tx.$queryRaw<Array<{ id: string }>>`
+    SELECT "id" FROM "issued_documents" WHERE "id" = ${quoteId}::uuid AND "organizationId" = ${organizationId}::uuid AND "docType" = 'QUOTE' FOR UPDATE`;
+  if (!locked) return null;
+  const [rows, replaced] = [(await quoteRowsOf(tx, organizationId, [quoteId])).get(quoteId), await isReplacedTx(tx, quoteId)];
+  return { replaced, cancelled: !!rows?.cancellation, convertedMinor: (rows?.conversions ?? []).reduce((sum, c) => sum + (c.live ? c.coversMinor : 0n), 0n) };
+}
+
+/** MUT-2545: the quote a new round replaces, locked; the chain's columns the new quote is written with. */
+async function lockRoundTx(tx: Tx, input: IssueDocumentInput, quoteId: string): Promise<{ quoteReplacesId: string; quoteRootId: string; quoteRound: number }> {
+  const facts = await lockedQuoteTx(tx, input.organizationId, quoteId);
+  if (!facts) throw new IssueRefused({ kind: 'round_refused', reason: 'QUOTE_NOT_FOUND' });
+  const previous = await tx.issuedDocument.findUniqueOrThrow({ where: { id: quoteId }, select: { customerId: true, currency: true, quoteRootId: true, quoteRound: true } });
+  const accepted = (await tx.quoteAcceptance.count({ where: { quoteId } })) > 0;
+  const refused = roundRefusal({ ...previous, ...facts, accepted }, input);
+  if (refused) throw new IssueRefused({ kind: 'round_refused', reason: refused });
+  return { quoteReplacesId: quoteId, quoteRootId: previous.quoteRootId ?? quoteId, quoteRound: (previous.quoteRound ?? 1) + 1 };
+}
+
 async function lockQuoteShareTx(tx: Tx, organizationId: string, from: QuoteConversionInput): Promise<bigint> {
   const [quote] = await tx.$queryRaw<Array<{ id: string; grossMinor: bigint }>>`
     SELECT "id", "grossMinor" FROM "issued_documents" WHERE "id" = ${from.quoteId}::uuid AND "organizationId" = ${organizationId}::uuid AND "docType" = 'QUOTE' FOR UPDATE`;
   if (!quote) throw new IssueRefused({ kind: 'quote_refused', reason: 'QUOTE_NOT_FOUND' });
   const rows = (await quoteRowsOf(tx, organizationId, [quote.id])).get(quote.id);
   const convertedMinor = (rows?.conversions ?? []).reduce((sum, c) => sum + (c.live ? c.coversMinor : 0n), 0n);
-  const share = lockedShareOf(from, { grossMinor: BigInt(quote.grossMinor), cancelled: !!rows?.cancellation, convertedMinor });
+  const share = lockedShareOf(from, { grossMinor: BigInt(quote.grossMinor), cancelled: !!rows?.cancellation, replaced: await isReplacedTx(tx, quote.id), convertedMinor });
   if ('coversMinor' in share) return share.coversMinor;
   throw new IssueRefused(share.refused === 'SHARE_EXCEEDS_REMAINING' ? { kind: 'quote_share_exceeds', remainingMinor: share.remainingMinor } : { kind: 'quote_refused', reason: share.refused });
 }

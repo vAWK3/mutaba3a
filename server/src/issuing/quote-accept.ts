@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { IssuedDocumentRecord, QuoteAcceptanceRecord } from '../repositories/ports.js';
 import type { DocumentEvent } from './document-events.js';
 import type { QuoteFacts } from './quote.js';
+import type { RoundBucket } from './quote-rounds.js';
 
 /**
  * MUT-2010 (epic MUT-2005, ADR-655): a customer accepts a quote on its public link by typing a name. The acceptance is a
@@ -101,12 +102,15 @@ export function daysToAcceptBucket(documentDate: string, today: string): DaysToA
 export interface QuoteLinkEvents {
   viewed(event: { state: QuoteLinkState }): void;
   accepted(event: { days_to_accept_bucket: DaysToAcceptBucket; expired_attempt: boolean }): void;
+  /** MUT-2545: a customer asked for changes on the link; which round they were reading, never what they wrote. */
+  changesAsked(event: { round: RoundBucket }): void;
 }
 
 export function loggedQuoteLinkEvents(logger: { info(obj: object, msg: string): void }): QuoteLinkEvents {
   return {
     viewed: (e) => logger.info({ event: 'quote_link_viewed', ...e }, 'quote_link_viewed'),
     accepted: (e) => logger.info({ event: 'quote_accepted', ...e }, 'quote_accepted'),
+    changesAsked: (e) => logger.info({ event: 'quote_changes_asked', ...e }, 'quote_changes_asked'),
   };
 }
 
@@ -119,4 +123,4 @@ export function withAcceptedEvent(events: readonly DocumentEvent[], acceptance: 
   return [...events, accepted].sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 
-export const SILENT_QUOTE_LINK_EVENTS: QuoteLinkEvents = { viewed: () => {}, accepted: () => {} };
+export const SILENT_QUOTE_LINK_EVENTS: QuoteLinkEvents = { viewed: () => {}, accepted: () => {}, changesAsked: () => {} };

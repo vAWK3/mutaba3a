@@ -250,6 +250,7 @@ describe('no self-registration route exists (MUT-37)', () => {
       // token's view budget and the accept budget, same origin only. Accepting records a name on the quote; it creates no account.
       'POST /v1/quote-links/accept',
       'POST /v1/quote-links/pdf',
+      'POST /v1/quote-links/request-changes',
       'POST /v1/quote-links/view',
       // MUT-1072: a receipts-by-email sender's confirm link (the token in the body, 72 h, single use). Creates no account.
       'POST /v1/receipt-email/verify',
