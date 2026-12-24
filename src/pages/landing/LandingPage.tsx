@@ -40,7 +40,7 @@ const HERO_CTA_ROOT_MARGIN = '-72px 0px 0px 0px';
 
 /**
  * One idea per chapter (MUT-75, brief L7). MUT-1668, share-first: the hero, then the share story (receipts shared
- * in, receipts by email, the Books check, invoices (only while the free Starter plan is on: MUT-736), the
+ * in, receipts by email, bank and card statements (MUT-2372), the Books check, invoices (only while the free Starter plan is on: MUT-736), the
  * accountant card), then the client page, recording a payment, many businesses, the plans and prices (MUT-365, once
  * GET /v1/plans answers), privacy said once, how to get it, the phone and the portal (MUT-173), Malafat (MUT-174),
  * the answers (MUT-2260: after the features) and the plan-aware FAQ. No "Soon" strip: nothing is announced before it is live.
@@ -86,6 +86,12 @@ export function LandingPage() {
         />
         {/* MUT-1080: "Just forward.", only once the server opens receipts by email to every paid account (stage 3). */}
         {emailReceipts && <ForwardSection />}
+        {/* MUT-2372: bank and card statements. No art: none is delivered for it. */}
+        <ChapterSection
+          part="chapter-statements"
+          title={t('landing.chapters.statements.title')}
+          body={t('landing.chapters.statements.body')}
+        />
         {/* MUT-1064: the Books check block, only once the server publishes it (BOOKS_CHECK_PUBLIC). */}
         {booksCheck && <BooksCheckSection />}
         {starter && (

@@ -83,6 +83,7 @@ describe('LandingPage structure', () => {
       'hero',
       'tools',
       'chapter-receipts',
+      'chapter-statements',
       'chapter-accountant',
       'chapter-clients',
       'chapter-payment',

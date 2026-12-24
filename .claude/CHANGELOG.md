@@ -1,3 +1,8 @@
+## 2026-12-24 - Landing: a chapter for bank and card statements (MUT-2372)
+- Why: statements are live for everyone and the landing did not say so.
+- Added: one chapter after receipts, ar/en/he, no art (none delivered). Claims only upload, row by row reading, a business per row and Confirm.
+- Files: src/pages/landing/{LandingPage.tsx,__tests__/LandingPage.test.tsx}, src/lib/i18n/translations/*/landing.json.
+
 ## 2026-12-24 - On-demand database backups are deleted within 14 days (MUT-2476, ADR-753)
 - Why: every production release now takes one (MUT-543), Google never expires them, and the terms promise 14 days.
 - Added: a daily Cloud Run job that deletes them at 13 days, under its own list-and-delete identity; alerts when it fails or does not start. Automatic backups are never touched.
