@@ -34,7 +34,10 @@ export function ClientPeriodStrip({ profileId, name, item, next, onNext, onAsk, 
   const [failed, setFailed] = useState(false);
   const period = item.period;
   const reviewable = confirming || (period !== null && canReview(period.state));
-  const missing = useMissingReceipts(profileId, period?.periodKey ?? null, reviewable).data?.count;
+  const receipts = useMissingReceipts(profileId, period?.periodKey ?? null, reviewable);
+  const missing = receipts.data?.count;
+  // Confirm brings the next client under the same button: it waits for what is missing there, so a second press can't pass a client unseen
+  const unread = reviewable && receipts.isLoading;
 
   if (!period) {
     return (
@@ -90,7 +93,7 @@ export function ClientPeriodStrip({ profileId, name, item, next, onNext, onAsk, 
             <Button type="button" variant={askFirst ? 'primary' : 'secondary'} onClick={onAsk} disabled={!asksLeft || confirming} title={asksLeft ? undefined : t('hosted.vat.askLimit')}>
               {t('hosted.vat.askMissing')}
             </Button>
-            <Button type="button" variant={askFirst ? 'secondary' : 'primary'} onClick={() => void confirm()} isLoading={confirming} keepLabelWhileLoading>
+            <Button type="button" variant={askFirst ? 'secondary' : 'primary'} onClick={() => void confirm()} disabled={unread} isLoading={confirming} keepLabelWhileLoading>
               {t(next ? 'hosted.vat.confirmNext' : 'hosted.vat.confirm')}
             </Button>
           </>

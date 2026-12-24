@@ -81,6 +81,12 @@ const table = () => screen.findByRole('table', { name: 'Client books' });
 const names = async () => within(await table()).getAllByRole('link', { name: /^Open / }).map((link) => link.textContent);
 const heading = (name: string) => screen.findByRole('heading', { level: 1, name: new RegExp(name) });
 const strip = () => screen.findByTestId('client-period-strip');
+/** Confirm, once the client's missing receipts are known. */
+const confirmButton = async (name: string) => {
+  const button = await within(await strip()).findByRole('button', { name });
+  await waitFor(() => expect(button).toBeEnabled());
+  return button;
+};
 
 beforeEach(() => {
   forgetDeskPlace();
@@ -118,22 +124,32 @@ describe('the VAT period in the client’s book', () => {
     const { user, router, api } = portal('/client-books?vatStatus=sent');
     expect(await names()).toEqual(['Cafe', 'Studio']);
     await user.click(within(await table()).getByRole('link', { name: 'Open Cafe' }));
-    await user.click(await within(await strip()).findByRole('button', { name: 'Confirm and next client' }));
+    await user.click(await confirmButton('Confirm and next client'));
     await heading('Studio');
     expect(locationOf(router)).toBe(`/client-books/${STUDIO}`);
     expect(api.calls.find((c) => c.url.pathname.endsWith('/review'))!.body).toEqual({ decision: 'CONFIRMED' });
     expect(trackPortal).toHaveBeenCalledWith('client_period_reviewed', { place: 'book', decision: 'confirmed', next: true });
     // The last one ready says Confirm alone, and the book stays
-    await user.click(await within(await strip()).findByRole('button', { name: 'Confirm' }));
+    await user.click(await confirmButton('Confirm'));
     expect(await screen.findByText('Nothing here. All done.')).toBeInTheDocument();
     expect(locationOf(router)).toBe(`/client-books/${STUDIO}`);
     expect(await strip()).toHaveTextContent('Filed');
     expect(within(await strip()).queryByRole('button', { name: /Confirm/ })).toBeNull();
   });
 
+  it('the next client can’t be confirmed before what they miss is known; a count that can’t be read doesn’t hold it', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const { user } = portal(`/client-books/${CAFE}`, { routes: { [`GET /v1/clients/${STUDIO}/vat-periods/${KEY}/missing-receipts`]: () => new Promise<Response>((resolve) => (answer = resolve)) } });
+    await user.click(await confirmButton('Confirm and next client'));
+    await heading('Studio');
+    expect(await within(await strip()).findByRole('button', { name: 'Confirm' })).toBeDisabled();
+    answer(fail(500, 'INTERNAL'));
+    await confirmButton('Confirm');
+  });
+
   it('a refused Confirm says so and stays on the client', async () => {
     const { user, router } = portal(`/client-books/${CAFE}`, { routes: { [REVIEW(CAFE)]: () => fail(403, 'FORBIDDEN') } });
-    await user.click(await within(await strip()).findByRole('button', { name: 'Confirm and next client' }));
+    await user.click(await confirmButton('Confirm and next client'));
     expect(await within(await strip()).findByRole('alert')).toHaveTextContent("Couldn't save. Try again.");
     expect(locationOf(router)).toBe(`/client-books/${CAFE}`);
     expect(trackPortal).not.toHaveBeenCalledWith('client_period_reviewed', expect.anything());
