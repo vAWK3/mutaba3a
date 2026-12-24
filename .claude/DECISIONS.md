@@ -13480,6 +13480,21 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Consequences.** News takes up to a minute; opening a request older than a minute reads it at once. How long our copies stay, and telling Makhzan when a client is deleted, is MUT-2579. Signing (MUT-2396) uses the same client: it already sends a document to sign and fetches the sealed one.
 
+## ADR-775: You is a sidebar of its own, always in the switcher; Goals and the new Home come before Your year (MUT-2455, epic MUT-2445; amends ADR-638 d4 and ADR-757), 2026-12-25
+
+**Status:** Accepted (Basel, 2026-12-25). Behind `portal_nav`.
+
+**Decision.**
+1. **You is the built-in Personal** (`isPersonalDefault`), a kind of its own (`navKindOf` = `you`). Another profile typed Personal keeps its sidebar. The switcher lists You first, then Businesses, then Add a business.
+2. **Reports stays for everyone; Customers and Projects show only where You already holds some**, in the sidebar and in +. Their addresses always open.
+3. **Nothing hides You.** With the sidebar on, the Hide switch and "Show personal expenses" are gone and You is listed though it was hidden before. `personalHidden` is kept: business lists, totals and the landing order still read it.
+4. **Your year does not hold the rest back.** Budget stays in You's sidebar until that page is built.
+5. **"Left this month" on Home A = came in − spent − set aside**, actual figures, per currency, from the server.
+6. **The glossary's words for setting aside** (توفير / לחסוך), not the wireframe's.
+7. **Goals turn on for the phone and the portal together** (`savings_goals`).
+
+**Consequences.** + on You makes only the person's own records: no documents, bills, cheques, suppliers or employees. Switching from a business's Customers or Projects opens You's Home, because what You holds isn't known before it opens.
+
 ## ADR-780: An approved month of hours is filed to one accountant's access, sealed, and never shown to the business (MUT-2431, epic MUT-1747; builds on ADR-395, ADR-396, ADR-518, ADR-547, ADR-565, ADR-628), 2026-12-25
 
 **Status:** Proposed (planner, MUT-2431). The number is re-checked at merge.

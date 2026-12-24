@@ -1,4 +1,4 @@
-import type { NavKind } from '../places';
+import type { NavKind, YouRecords } from '../places';
 
 /**
  * The + menu (MUT-2541, ADR-757): everything a person can make new, in the approved design's groups and order. It opens
@@ -43,12 +43,20 @@ export interface CreateFacts {
   addsCustomers: boolean;
   addsEmployees: boolean;
   projects: boolean;
+  /** What You already holds; not read on another profile. */
+  records: YouRecords;
   /** The lapse gate is open. */
   writable: boolean;
 }
 
+/** What You makes (MUT-2455): its own money and events; a customer or a project only where it already has some. */
+const YOU_IDS: ReadonlySet<CreateId> = new Set(['income', 'expense', 'conversion', 'statement', 'receipt', 'customer', 'project', 'event']);
+
 function shows(id: CreateId, f: CreateFacts): boolean {
   if (!f.writable) return false;
+  if (f.kind === 'you' && !YOU_IDS.has(id)) return false;
+  if (f.kind === 'you' && id === 'customer' && !f.records.customers) return false;
+  if (f.kind === 'you' && id === 'project' && !f.records.projects) return false;
   // A firm submitter records their own expenses, nothing else (DR2)
   if (f.kind === 'submitter' && id !== 'expense' && id !== 'cheque_out' && id !== 'receipt') return false;
   switch (id) {

@@ -1,3 +1,12 @@
+## 2026-12-25 - You in the portal's sidebar (MUT-2455 piece 1, epic MUT-2445, ADR-775), behind `portal_nav`
+- Why: the personal side still had a business's sidebar and could be hidden.
+- Added: You's own places, narrow bar and + entries; Customers and Projects only where it has some; the switcher lists You, then Businesses, then Add a business.
+- Removed with the sidebar on: Hide personal expenses and Show personal expenses. Off: nothing changes.
+- Words: hosted.nav.{you,businesses,addBusiness} in ar, en, he. Glossary: English is "Late", not "Overdue" (Basel); older strings are MUT-2581.
+- No server work, migration or analytics change. Not built yet: Goals, the new Home, Your year.
+- QA `portal.navigation.you` written, not run.
+- Files: src/hosted/shell/{places.ts,ProfileSheet.tsx,ProfileChip.tsx,NewProfileRow.tsx,nav/useNavSections.ts,create/**,search/searchRules.ts}, src/hosted/data/youRecords.ts, src/hosted/components/HidePersonalRow.tsx.
+
 ## 2026-12-25 - An accountant's office asks a client for documents through Makhzan (MUT-2398 server part, epic MUT-1840, ADR-774), off
 - Why: MUT-1850 (the screens) and MUT-2396 (signing a quote) both need MTB3A's server to talk to Makhzan, so it is built once.
 - Added: `/v1/clients/{profileId}/document-requests` (ask, link and code, remind, cancel, send back, open a file, add to business papers, add all) and `/v1/clients/document-requests` for the desk; `POST /webhooks/makhzan`; the every-minute sweep `POST /jobs/v1/makhzan/sweep`, which reads the request, fetches each file and has it scanned.
