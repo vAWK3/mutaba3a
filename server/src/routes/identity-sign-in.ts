@@ -2,7 +2,8 @@ import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import { setCookie } from 'hono/cookie';
 import type { AppEnv, SessionSettings } from '../auth/middleware.js';
-import { isSamePortalOrigin, requestClientIp, sessionCookieName, sessionLifetime, type SignInThrottle } from '../auth/sessions.js';
+import { isSamePortalOrigin, requestClientIp, sessionCookieName, sessionLifetime } from '../auth/sessions.js';
+import type { SignInLockout } from '../auth/sign-in-lockout.js';
 import { browserFamilyOf } from '../analytics/sign-in-events.js';
 import { beginOrIssue, invalidCredentials, verifyPassword } from '../auth/sign-in.js';
 import type { TwoFactorFlow } from '../auth/two-factor-flow.js';
@@ -45,7 +46,7 @@ export interface IdentitySignInRouteOptions {
   store: LedgerStore;
   passwordHasher: PasswordHasher;
   settings: SessionSettings;
-  throttle: SignInThrottle;
+  throttle: SignInLockout;
   ipLimiter: RateLimiter;
   terms: CurrentTerms;
   twoFactor: TwoFactorFlow;

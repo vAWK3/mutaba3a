@@ -115,6 +115,7 @@ import type { ApiKeyEnvironment } from './auth/api-key.js';
 import { type AuthenticateOptions, authenticate, buildRouteAccessIndex, endpointKey, type AppEnv, type RouteAccessIndex, type SessionSettings } from './auth/middleware.js';
 import { requireMinimumBuild, type MinimumBuildConfig } from './auth/minimum-build.js';
 import { requireNotInMaintenance } from './auth/maintenance.js';
+import type { SignInLockout } from './auth/sign-in-lockout.js';
 import { DEFAULT_DEVICE_ABSOLUTE_DAYS, DEFAULT_DEVICE_IDLE_DAYS, LEGACY_CARRY_OVER_PATH, SIGN_IN_POLICY, SignInThrottle, isViaFrontDoor, requestClientIp } from './auth/sessions.js';
 import { SCOPES } from './auth/scopes.js';
 import { requestScopedStore } from './auth/store-guard.js';
@@ -385,7 +386,7 @@ export interface AppDependencies {
   /** MUT-1151: the attack detector, built by the app when absent (index.ts passes it so the hourly prune reaches it). */
   securityAlerts?: SecurityAlerts;
   /** Sign-in lockout state (in process, one instance until TD-017). */
-  signInThrottle?: SignInThrottle;
+  signInThrottle?: SignInLockout;
   /** Per-IP sign-in attempt budget. */
   signInIpLimiter?: RateLimiter;
   /** MUT-115: the WebAuthn relying party (WEBAUTHN_RP_ID). Null or absent = no passkeys: every passkey route answers 404. */
@@ -1076,7 +1077,7 @@ function defaultSessionSettings(): SessionSettings {
 }
 
 export const API_TITLE = 'MTB3A Financial API';
-export const API_VERSION = '1.562.1-mut2470';
+export const API_VERSION = '1.562.2-mut1656';
 /** MUT-1408: GET /v1/clients?idNumber= lookups per person per minute. */
 const CLIENT_ID_LOOKUPS_PER_MINUTE = 30;
 

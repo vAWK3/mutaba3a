@@ -5,7 +5,8 @@ import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { AppEnv, SessionSettings } from '../auth/middleware.js';
 import { defaultDisplayName } from '../auth/self-service.js';
-import { isSamePortalOrigin, requestClientIp, sessionCookieName, sessionDigest, sessionLifetime, type SignInThrottle } from '../auth/sessions.js';
+import { isSamePortalOrigin, requestClientIp, sessionCookieName, sessionDigest, sessionLifetime } from '../auth/sessions.js';
+import type { SignInLockout } from '../auth/sign-in-lockout.js';
 import { auditToMembers, beginOrIssue, invalidCredentials, verifyPasskey, verifyPassword, type PassedSecondStep } from '../auth/sign-in.js';
 import { challengeExpired, twoFactorRequired, type TwoFactorFlow } from '../auth/two-factor-flow.js';
 import { normalizeEmail, type PasswordHasher } from '../auth/users.js';
@@ -70,7 +71,7 @@ export interface MalafatSignInRouteOptions {
   store: LedgerStore;
   passwordHasher: PasswordHasher;
   settings: SessionSettings;
-  throttle: SignInThrottle;
+  throttle: SignInLockout;
   ipLimiter: RateLimiter;
   terms: CurrentTerms;
   webauthn: WebauthnConfig | null;
@@ -355,7 +356,7 @@ export function malafatSignInRoutes(options: MalafatSignInRouteOptions): OpenAPI
         const issued = await options.twoFactor.challenge(c, store, target, state, { purpose: 'link', sessionKind, linkId: flow.id });
         throw twoFactorRequired(issued);
       }
-      options.throttle.clear(normalizeEmail(target.email));
+      await options.throttle.clear(normalizeEmail(target.email));
       await store.malafatSignIns.proveLink({ id: flow.id, userId: target.id, at: now });
       return c.json(ticketState({ ...flow, linkProvenAt: now }, 'needs_consent', body.ticket), 200);
     },
@@ -391,7 +392,7 @@ export function malafatSignInRoutes(options: MalafatSignInRouteOptions): OpenAPI
       if (verified.used === 'recovery_code') {
         await auditToMembers(c, store, target, 'user.two_factor_recovery_code_used', { sessionKind: flow.client === 'app' ? 'device' : 'cookie', method: 'malafat', codesLeft: verified.recoveryCodesLeft ?? 0 });
       }
-      options.throttle.clear(normalizeEmail(target.email));
+      await options.throttle.clear(normalizeEmail(target.email));
       await store.malafatSignIns.proveLink({ id: flow.id, userId: target.id, at: now, secondStep: verified.used });
       return c.json(ticketState({ ...flow, linkProvenAt: now, linkSecondStep: verified.used }, 'needs_consent', body.ticket), 200);
     },

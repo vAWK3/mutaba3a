@@ -3,7 +3,8 @@ import type { Context } from 'hono';
 import { renderSVG } from 'uqr';
 import { verifyCurrentPassword } from '../auth/current-password.js';
 import { personSession, type AppEnv, type SessionSettings } from '../auth/middleware.js';
-import { isSamePortalOrigin, requestClientIp, type SignInThrottle } from '../auth/sessions.js';
+import { isSamePortalOrigin, requestClientIp } from '../auth/sessions.js';
+import type { SignInLockout } from '../auth/sign-in-lockout.js';
 import { generateTotpSecret, otpauthUri } from '../auth/totp.js';
 import type { TwoFactorAuditAction, TwoFactorFlow } from '../auth/two-factor-flow.js';
 import { generateRecoveryCodes, maskEmail } from '../auth/two-factor.js';
@@ -37,7 +38,7 @@ export interface TwoFactorRouteOptions {
   ipLimiter: RateLimiter;
   twoFactor: TwoFactorFlow;
   passwordHasher: PasswordHasher;
-  throttle: SignInThrottle;
+  throttle: SignInLockout;
   mailer: Mailer;
   logger: Logger;
 }

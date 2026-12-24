@@ -9,7 +9,8 @@ import { claimContextOf, claimOfLink, isClaimCodeLocked, verifyClaimCode } from 
 import { defaultDisplayName, signupAccountOutcome, signupLinkState } from '../auth/self-service.js';
 import { personalProfileFor } from '../personal-profile.js';
 import type { AppEnv, SessionSettings } from '../auth/middleware.js';
-import { isSamePortalOrigin, requestClientIp, sessionDigest, type SignInThrottle } from '../auth/sessions.js';
+import { isSamePortalOrigin, requestClientIp, sessionDigest } from '../auth/sessions.js';
+import type { SignInLockout } from '../auth/sign-in-lockout.js';
 import { normalizeEmail, type PasswordHasher } from '../auth/users.js';
 import { ApiError } from '../errors.js';
 import type { CurrentTerms } from '../legal.js';
@@ -53,7 +54,7 @@ export interface AccountSetupRouteOptions {
   settings: SessionSettings;
   ipLimiter: RateLimiter;
   /** The sign-in throttle (shared with both sign-in routes); a successful redeem clears the person's lock in it. */
-  throttle: SignInThrottle;
+  throttle: SignInLockout;
   /** MUT-324: the terms a person must accept to finish setting up. */
   terms: CurrentTerms;
   /** MUT-359: mails "your password is set/changed" after a redeem (never changes the answer). */
@@ -333,7 +334,7 @@ export function accountSetupRoutes(options: AccountSetupRouteOptions): OpenAPIHo
     twoFactor.log(c, 'password.reset', person.id, { outcome: link.purpose });
     if (claim) await verifiedAddressToStripe(person.id, redeemed.email);
     // The database lockout is cleared by the redeem; the in-process sign-in throttle is cleared here, so the sign-in that follows works.
-    throttle.clear(normalizeEmail(redeemed.email));
+    await throttle.clear(normalizeEmail(redeemed.email));
     // MUT-359 (A5): after the commit, and never able to change this answer. "Set" when the person had no password.
     // MUT-469: with WELCOME_MAIL on, the first password's mail is the welcome (once per account: an approved person who
     // already had theirs gets nothing); a later change is still told "changed".
