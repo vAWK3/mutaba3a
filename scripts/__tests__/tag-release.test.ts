@@ -317,10 +317,14 @@ describe('deploy.sh never overwrites an image, and ROLLBACK_TO builds nothing (M
     expect(run).toMatch(/apply_release[\s\S]*smoke_release/);
   });
 
-  it('make rollback-server runs deploy.sh with ROLLBACK_TO, without the HEAD preflight', () => {
-    const body = makefile.slice(makefile.indexOf('\nrollback-server:'), makefile.indexOf('\n\n', makefile.indexOf('\nrollback-server:') + 1));
+  it('make rollback-server goes through release-gate rollback, which runs _rollback-server: deploy.sh with ROLLBACK_TO, without the HEAD preflight', () => {
+    const target = (name: string) => makefile.slice(makefile.indexOf(`\n${name}:`), makefile.indexOf('\n\n', makefile.indexOf(`\n${name}:`) + 1));
+    // MUT-542 (WR-2): the gate records the rollback and is never blocked; SHA is optional (the last switch's revision).
+    expect(target('rollback-server')).toContain("$(RELEASE_GATE) rollback mini-crm api $(if $(SHA),--to '$(SHA)')");
+    const body = target('_rollback-server');
     expect(body).toContain("ROLLBACK_TO='$(SHA)' ./scripts/deploy.sh");
     expect(body).not.toContain('preflight');
+    expect(target('rollback-web')).toContain('$(RELEASE_GATE) rollback mini-crm web');
   });
 
   it('no doc teaches IMAGE_TAG=<old sha> as a rollback any more; DEPLOYMENT.md names make rollback-server', () => {

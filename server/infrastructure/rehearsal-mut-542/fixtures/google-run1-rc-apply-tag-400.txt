@@ -1,0 +1,81 @@
+# MUT-542 rehearsal on Google, run 1, 2026-12-24, project mut542-rehearsal-1224-d255 (deleted after).
+# Step 4, the rc apply (terraform 1.15.4, google 5.45.2), main.tf with tag "rc". R1 kept 100%; no revision was made.
+
+
+Warning: Deprecated flag: -state
+
+Use the "path" attribute within the "local" backend to specify a file for
+state storage
+google_cloud_run_v2_service.api: Refreshing state... [id=projects/mut542-rehearsal-1224-d255/locations/europe-west1/services/rehearsal]
+google_cloud_run_v2_service_iam_member.public: Refreshing state... [id=projects/mut542-rehearsal-1224-d255/locations/europe-west1/services/rehearsal/roles/run.invoker/allUsers]
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  ~ update in-place
+
+Terraform will perform the following actions:
+
+  # google_cloud_run_v2_service.api will be updated in-place
+  ~ resource "google_cloud_run_v2_service" "api" {
+        id                      = "projects/mut542-rehearsal-1224-d255/locations/europe-west1/services/rehearsal"
+        name                    = "rehearsal"
+        # (30 unchanged attributes hidden)
+
+      ~ template {
+          ~ labels                           = {
+              + "release-gate" = "run2aaaa"
+            }
+            # (8 unchanged attributes hidden)
+
+          ~ containers {
+                name        = null
+                # (5 unchanged attributes hidden)
+
+              ~ env {
+                    name  = "SERVICE_VERSION"
+                  ~ value = "v1" -> "v2"
+                }
+
+                # (3 unchanged blocks hidden)
+            }
+
+            # (1 unchanged block hidden)
+        }
+
+      ~ traffic {
+          + revision = "rehearsal-00001-srl"
+          ~ type     = "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST" -> "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION"
+            # (2 unchanged attributes hidden)
+        }
+      + traffic {
+          + percent = 0
+          + tag     = "rc"
+          + type    = "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST"
+        }
+    }
+
+Plan: 0 to add, 1 to change, 0 to destroy.
+
+Changes to Outputs:
+  + rc_url      = "https://rc---rehearsal-j2ghjxvjvq-ew.a.run.app"
+google_cloud_run_v2_service.api: Modifying... [id=projects/mut542-rehearsal-1224-d255/locations/europe-west1/services/rehearsal]
+
+Error: Error updating Service "projects/mut542-rehearsal-1224-d255/locations/europe-west1/services/rehearsal": googleapi: Error 400: Violation in UpdateServiceRequest.service.traffic[1].tag: length must be between 3 and 47 characters.
+Details:
+[
+  {
+    "@type": "type.googleapis.com/google.rpc.BadRequest",
+    "fieldViolations": [
+      {
+        "description": "length must be between 3 and 47 characters.",
+        "field": "Violation in UpdateServiceRequest.service.traffic[1].tag"
+      }
+    ]
+  }
+]
+
+  with google_cloud_run_v2_service.api,
+  on main.tf line 82, in resource "google_cloud_run_v2_service" "api":
+  82: resource "google_cloud_run_v2_service" "api" {
+
+# exit 1
