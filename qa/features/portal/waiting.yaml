@@ -61,3 +61,15 @@ features:
       - Rows name the client, with one next action each
       - The client's book opens on asking for the receipts (MUT-2543)
       - Back returns to the page with VAT still chosen
+  - id: takeover-offer
+    title: "A takeover offer waits on the co-owner it names and opens Owners (MUT-2553)"
+    tier: secondary
+    tickets: [MUT-2553]
+    paths:
+      - src/hosted/pages/waiting/waitingRules.ts
+    steps:
+      - As the co-owner asked, open Waiting for you
+      - Open the takeover offer
+    expect:
+      - The sidebar counts it
+      - The profile's Owners section opens

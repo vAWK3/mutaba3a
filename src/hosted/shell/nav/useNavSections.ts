@@ -8,9 +8,10 @@ import { useUnassignedCount } from '../../data/unassignedQueries';
 import { useDeskWaitingList, useWaitingList } from '../../data/waitingQueries';
 import { billingGateOf } from '../../data/trialPrompt';
 import { isAccountantRole } from '../../pages/client-books/clientBooksRules';
-import { officeOf } from '../../pages/client-books/managerRules';
+import { officeOf, onlySubmitsToOffice } from '../../pages/client-books/managerRules';
 import { useUnreadConversations } from '../../pages/client-books/messages/useUnreadConversations';
 import { useIsReviewer } from '../../reviews/useReviews';
+import { usePortalNav } from '../../session/features';
 import { useMe } from '../../session/me';
 import { deskPlaceOf, deskPlacesFor, isDeskPath, navKindOf, placeOf, placePath, placesFor, type PlaceGroup, type PlaceIcon } from '../places';
 
@@ -42,6 +43,8 @@ const BAR = { business: ['home', 'income', 'expenses'], personal: ['home', 'expe
 /** The accountant's desk belongs to the role, or to a member of an accounting office. */
 export function useDeskOpen(): boolean {
   const me = useMe();
+  const nav = usePortalNav();
+  if (nav && onlySubmitsToOffice(me)) return false;
   return isAccountantRole(me) || officeOf(me) !== null;
 }
 

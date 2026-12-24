@@ -291,3 +291,15 @@ features:
       - Open Books check and check again
     expect:
       - The Books group shows "Balance differs" with its currency; a record not in the books offers Update the books
+  - id: fix-business-details
+    title: "Business type not set is fixed over Books check, and the list is still there (MUT-2553, portal_nav on)"
+    tier: secondary
+    tickets: [MUT-2553]
+    steps:
+      - Open Books check with the sidebar on and choose Business type not set
+      - Press Set, then the browser's Back
+      - Press Set again, type the legal name and Save
+    expect:
+      - Business details opens over the list and the address carries it
+      - Back closes it and the same list is there
+      - The save asks for a new check and the page never leaves Books check

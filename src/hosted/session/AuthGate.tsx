@@ -18,7 +18,7 @@ import { MeProvider, ProfileProvider, meQuery, useMe } from './me';
 import { BusinessTermsOverlay } from '../i18n/BusinessTerms';
 import { ProjectsTermsOverlay } from '../i18n/ProjectsTerms';
 import { isAccountantRole } from '../pages/client-books/clientBooksRules';
-import { officeOf } from '../pages/client-books/managerRules';
+import { officeOf, onlySubmitsToOffice } from '../pages/client-books/managerRules';
 import { useLostAccess } from './lostAccess';
 import { LapseBanner, LockedScreen } from '../components/LapseGate';
 import { PickActiveBusinessDialog } from '../components/PickActiveBusinessDialog';
@@ -129,10 +129,18 @@ function landingProfileOf(me: Me): string {
 export function HomeRedirect() {
   const me = useMe();
   const overlay = pickShellOverlay(useSearch({ strict: false }) as Record<string, unknown>);
+  // MUT-2553: with the sidebar on, office staff who only submit expenses land like anyone else
+  const noDesk = usePortalNav() && onlySubmitsToOffice(me);
   // An accountant lands on the desk; their own books sit behind the desk's "My books". A mail's drawer link keeps its profile.
   // MUT-1552: an office member lands on the desk as well, whatever their role; the office is one of their profiles.
-  if ((isAccountantRole(me) || officeOf(me) !== null) && Object.keys(overlay).length === 0) return <Navigate to="/client-books" replace />;
+  if (!noDesk && (isAccountantRole(me) || officeOf(me) !== null) && Object.keys(overlay).length === 0) return <Navigate to="/client-books" replace />;
   return <FirstProfileRedirect to="" />;
+}
+
+/** MUT-2553: the desk's own address, from an old link or the address bar, for someone with nothing to work there. */
+export function DeskGate({ children }: { children: ReactNode }) {
+  const me = useMe();
+  return usePortalNav() && onlySubmitsToOffice(me) ? <Navigate to="/" replace /> : children;
 }
 
 /**
