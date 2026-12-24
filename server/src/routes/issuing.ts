@@ -99,6 +99,7 @@ import {
   SentIssuedDocumentSchema,
   IssuedDocTypeParamSchema,
   IssuedDocumentIdParamSchema,
+  SetNotForInvoiceRequestSchema,
   QuoteConvertStartQuerySchema,
   QuoteConvertStartResponseSchema,
   IssuedDocumentViewLinkSchema,
@@ -2405,6 +2406,34 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           return c.json((await withState(c, organization, [document]))[0]!, 200);
         }
       }
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: '/v1/issued-documents/{documentId}/not-for-invoice',
+      tags: ['Issuing'],
+      summary: 'Mark a delivery note not for invoice, or bring it back (MUT-2568)',
+      description:
+        'MUT-2568 (ADR-770, since 1.600.0-mut2568): a delivery note that was invoiced another way leaves To issue (`value` true) and can be brought back (false). The note itself never changes and no money figure moves; the mark is kept beside it, and making its invoice clears it. Owner or bookkeeper. Setting the value it already has answers 200 unchanged. 409 DELIVERY_NOTE_CANCELLED or DELIVERY_NOTE_INVOICED; 404 for a document that is not a delivery note of this profile.',
+      security: [{ session: [] }, { deviceSession: [] }],
+      middleware: [requireScope('issuing:write')] as const,
+      request: { params: IssuedDocumentIdParamSchema, body: jsonBody(SetNotForInvoiceRequestSchema) },
+      responses: { 200: json('The note', IssuedDocumentSchema), ...conflictResponse, ...validationResponse, ...notFoundResponse, ...errorResponses },
+    }),
+    async (c) => {
+      const organization = await issuingProfile(c, 'issue');
+      const { user } = sessionAuth(c);
+      const { documentId } = c.req.valid('param');
+      const { value } = c.req.valid('json');
+      const result = await store.issuing.setNoteNotForInvoice(organization.id, documentId, value, user.id, c.get('now')());
+      if (result.kind === 'not_found') throw new ApiError('NOT_FOUND', 'No such delivery note');
+      if (result.kind === 'cancelled') throw new ApiError('CONFLICT', 'This delivery note is cancelled', { reason: 'DELIVERY_NOTE_CANCELLED' });
+      if (result.kind === 'invoiced') throw new ApiError('CONFLICT', 'This delivery note already has its invoice', { reason: 'DELIVERY_NOTE_INVOICED' });
+      if (result.changed) await audit(c, value ? 'issued_document.marked_not_for_invoice' : 'issued_document.unmarked_not_for_invoice', 'issued_document', documentId);
+      const document = (await store.issuing.getById(organization.id, documentId))!;
+      return c.json((await withState(c, organization, [document]))[0]!, 200);
     },
   );
 

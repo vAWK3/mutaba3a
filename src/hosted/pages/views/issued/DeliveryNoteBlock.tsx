@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Badge } from '../../../../components/ui/Badge';
 import { Button } from '../../../../components/ui/Button';
 import { Input } from '../../../../components/ui/Input';
 import { useLanguage } from '../../../../lib/i18n/core';
@@ -7,6 +8,7 @@ import { StateChip } from '../../../components/StateChip';
 import { useToast } from '../../../components/Toast';
 import { useAttemptKey } from '../../../data/attemptKey';
 import { quantitySummary } from '../../../data/deliveryNote';
+import { useNoteMark } from '../../../data/noteMark';
 import { useCancelPaymentRequest } from '../../../data/issuedQueries';
 import { formatDay, formatInstant } from '../../../format/dates';
 
@@ -108,5 +110,29 @@ export function DeliveryNoteCancelledLine({ doc }: { doc: IssuedDocument }) {
       {t('hosted.issue.paymentRequest.cancelledLine', { number: c.displayNumber, date: formatInstant(c.cancelledAt, language) })}
       {c.reason ? ` · ${c.reason}` : ''}
     </p>
+  );
+}
+
+/** MUT-2568: a note marked not for invoice says so, and can be brought back or invoiced from here. */
+export function DeliveryNoteMarkLine({ profileId, doc, canIssue, onMakeInvoice }: { profileId: string; doc: IssuedDocument; canIssue: boolean; onMakeInvoice?: (() => void) | undefined }) {
+  const { t } = useLanguage();
+  const mark = useNoteMark(profileId);
+  if (!doc.deliveryNote?.notForInvoice || doc.deliveryNote.status === 'CANCELLED') return null;
+  return (
+    <div className="hp-issued-actions" data-testid="delivery-note-mark">
+      <Badge variant="neutral">{t('hosted.documentsDue.notForInvoice')}</Badge>
+      {canIssue && (
+        <>
+          <button type="button" className="hp-link-button press" disabled={mark.busy} onClick={() => mark.set(doc.id, false, 'note_page')} data-testid="delivery-note-back-to-invoice">
+            {t('hosted.documentsDue.back')}
+          </button>
+          {onMakeInvoice && (
+            <Button size="sm" variant="secondary" onClick={onMakeInvoice} data-testid="delivery-note-make-invoice">
+              {t('hosted.moneyPages.makeInvoice')}
+            </Button>
+          )}
+        </>
+      )}
+    </div>
   );
 }

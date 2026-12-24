@@ -11,6 +11,9 @@ paths:
   - src/hosted/pages/income/IncomeViewSwitch.tsx
   - src/hosted/pages/income/{IncomeListPage,IncomeListRows,IncomeHeaderActions}.tsx
   - src/hosted/pages/income/{incomePlace,startFromNote,useNoteInvoice}.ts
+  - src/hosted/data/noteMark.ts
+  - src/hosted/analytics/noteMark.ts
+  - src/hosted/pages/views/issued/DeliveryNoteBlock.tsx
   - src/hosted/pages/income/incomeList.css
   - src/hosted/pages/views/dueFilter.ts
   - src/hosted/data/useIssuedBulkSend.ts
@@ -178,6 +181,18 @@ features:
       - The note reads not invoiced yet
       - The form opens with the note's lines, and the invoice names the note it bills
       - The note is gone from To issue
+  - id: income-note-not-for-invoice
+    title: A delivery note invoiced another way leaves To issue, with Undo, and comes back from its own page
+    tier: secondary
+    tickets: [MUT-2568]
+    steps:
+      - Open To issue with a delivery note no invoice bills and press Not for invoice
+      - Press Undo, then Not for invoice again
+      - Open the note's page and press Back to invoice
+    expect:
+      - The note leaves To issue and the totals stay as they were
+      - Undo brings the note back to To issue
+      - The note's page says Not for invoice, and after Back to invoice it is under To issue again
   - id: income-external-written-off
     title: Another program's invoice is marked and has a filter; what was written off has a state and Undo
     tier: secondary
