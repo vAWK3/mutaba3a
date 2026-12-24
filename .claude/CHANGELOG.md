@@ -1,3 +1,8 @@
+## 2026-12-24 - A due date on money already received is refused (MUT-821, API 1.565.0-mut821)
+- Why: `POST /v1/income` and filing an inbox entry accepted `dueDate` with `kind: received` and dropped it silently.
+- Changed: 422 VALIDATION_FAILED on `dueDate`. No client sends the pair. Removed two exports only tests used (`sessionScopes`, `sessionAccess`).
+- Files: server/src/{schemas,app}.ts, auth/writability.ts and tests.
+
 ## 2026-12-24 - An entry's drawer lists every payment on it (MUT-883, API 1.564.0-mut883)
 - Why: the portal read the client's first 50 payments, oldest first, and filtered them in the browser, so past 50 the newest went missing.
 - Added: `receivableId` on `GET /v1/payments` (live allocations only). The drawer pages through it.

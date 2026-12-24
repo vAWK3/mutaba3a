@@ -5804,6 +5804,11 @@ export const NextStepSchema = z
 /** MUT-1957: the client's "Offer to issue after saving"; off keeps the place and drops the offer. Absent is on. */
 const offerAfterSavingInput = z.boolean().optional().openapi({ description: 'MUT-1957: the "Offer to issue after saving" setting. false answers `next` with WAITS (OFFER_OFF) instead of OFFER. Absent is true.' });
 
+/** MUT-821: money already in has no due date; refused rather than dropped. */
+const noDueDateOnReceived = (body: { kind: string; dueDate?: string | undefined }, ctx: z.RefinementCtx) => {
+  if (body.kind === 'received' && body.dueDate !== undefined) ctx.addIssue({ code: 'custom', path: ['dueDate'], message: 'Only `owed` has a due date' });
+};
+
 export const CreateIncomeRequestSchema = z
   .object({
     kind: IncomeKindSchema,
@@ -5819,7 +5824,7 @@ export const CreateIncomeRequestSchema = z
     /** `received` only. */
     notes: incomeNotes.optional(),
     /** `owed` only; defaults to EOM_15 of occurredOn. */
-    dueDate: IsoDateSchema.optional(),
+    dueDate: IsoDateSchema.optional().openapi({ description: '`owed` only; defaults to the 15th of the month after `occurredOn`\'s. On `received` it is 422 VALIDATION_FAILED. Since 1.565.0-mut821.' }),
     /** `received` only; defaults CASH. */
     method: PaymentMethodSchema.optional(),
     paymentAccountId: paymentAccountIdInput.openapi({ description: 'MUT-1472: `received` only: the bank account the money went into (BANK and CARD methods; card income settles into a bank account). Absent takes the BANK default for those methods; null names none. Since 1.337.0-mut1472.' }),
@@ -5832,6 +5837,7 @@ export const CreateIncomeRequestSchema = z
     offerAfterSaving: offerAfterSavingInput,
   })
   .strict()
+  .superRefine(noDueDateOnReceived)
   .openapi('CreateIncomeRequest');
 
 export const IncomeResponseSchema = z
@@ -7646,11 +7652,12 @@ export const FileAsIncomeRequestSchema = z
     /** `owed` only. */
     title: incomeText.optional(),
     /** `owed` only; defaults to EOM_15 of the entry's occurredOn. */
-    dueDate: IsoDateSchema.optional(),
+    dueDate: IsoDateSchema.optional().openapi({ description: '`owed` only; defaults to the 15th of the month after the entry\'s. On `received` it is 422 VALIDATION_FAILED. Since 1.565.0-mut821.' }),
     /** `received` only; defaults CASH. */
     method: PaymentMethodSchema.optional(),
   })
   .strict()
+  .superRefine(noDueDateOnReceived)
   .openapi('FileAsIncomeRequest');
 
 // ---- MUT-270: the entries feed (session-only, no profile header) ------------
