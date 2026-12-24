@@ -260,10 +260,20 @@ LOCAL_DATABASE_URL="$(terraform output -raw local_database_url)"
 SQL_CONNECTION="$(terraform output -raw cloud_sql_connection_name)"
 popd >/dev/null
 
+# MUT-2532: the signed-out portal's switches follow the tfvars this release applies. An exported VITE_ value wins. The
+# list is PORTAL_BUILD_FLAGS in src/env/prod-flags.ts (a test compares them).
+PORTAL_SWITCHES="business_details cheques tax_details_required payment_lines projects_v2 budget savings_goals own_withdrawals"
+for portal_switch in ${PORTAL_SWITCHES}; do
+  portal_flag="VITE_$(printf '%s' "${portal_switch}" | tr '[:lower:]' '[:upper:]')"
+  export "${portal_flag}=${!portal_flag:-$(tfvars_true "${TF_DIR}/${TFVARS_FILE}" "${portal_switch}")}"
+done
+# MUT-1033: the portal ships in Hebrew too (picker ar, he, en). VITE_HEBREW_UI=false builds it without Hebrew.
+export VITE_HEBREW_UI="${VITE_HEBREW_UI:-true}"
+
 # MUT-347: never push over a tag. A tag that already holds this clean HEAD (a re-run), built with the same portal
 # settings, is reused as it is; a tag that holds anything else is refused (src/scripts/release-image.ts). The portal
-# bundle bakes in ENVIRONMENT and deploy.env's MUTABA3A_* settings, so their hash is part of what an image holds.
-PORTAL_CONFIG="$({ printf 'ENVIRONMENT=%s\n' "${ENVIRONMENT}"; { env | LC_ALL=C grep '^MUTABA3A_' || true; } | LC_ALL=C sort; } | shasum -a 256 | cut -d' ' -f1)"
+# bundle bakes in ENVIRONMENT, deploy.env's MUTABA3A_* settings and the VITE_* switches above, so their hash is part of what an image holds.
+PORTAL_CONFIG="$({ printf 'ENVIRONMENT=%s\n' "${ENVIRONMENT}"; { env | LC_ALL=C grep -E '^(MUTABA3A|VITE)_' || true; } | LC_ALL=C sort; } | shasum -a 256 | cut -d' ' -f1)"
 IMAGE_PLAN="$(REGISTRY_TOKEN="$(gcloud auth print-access-token)" npm --prefix "${SERVER_DIR}" run --silent release-image -- deploy-plan --image "${IMAGE}" --head "${HEAD_SHA}" --dirty "$([[ "${TREE_DIRTY}" == "true" ]] && echo 1 || echo 0)" --config "${PORTAL_CONFIG}")" \
   || die "refusing to deploy ${IMAGE} (above)"
 if [[ "${IMAGE_PLAN}" == "reuse" ]]; then
@@ -286,14 +296,7 @@ else
   pushd "${REPO_ROOT}" >/dev/null
   info "building the hosted-portal bundle (npm run build:hosted)"
   npm ci --no-audit --no-fund
-  # MUT-1033: the portal ships in Hebrew too (picker ar, he, en). VITE_HEBREW_UI=false builds it without Hebrew.
-  # MUT-1853: VITE_TAX_DETAILS_REQUIRED=true with tax_details_required in Terraform, so signed-out mode matches.
-  # MUT-1578: VITE_BUSINESS_DETAILS=true turns the business's details on in the signed-out portal; set it when business_details is on in Terraform.
-  # MUT-1415: VITE_CHEQUES=true turns cheques on in the signed-out portal; set it when cheques is on in Terraform.
-  # MUT-1456: VITE_PROJECTS_V2=true shows projects instead of groups in the signed-out portal; set it when projects_v2 is on in Terraform.
-  # MUT-1518: budgets in the signed-out portal follow `budget` in the tfvars this release applies; VITE_BUDGET overrides it.
-  # MUT-2456: goals signed out follow `savings_goals` the same way; MUT-2452: Pay yourself follows `own_withdrawals`.
-  VITE_HEBREW_UI="${VITE_HEBREW_UI:-true}" VITE_BUSINESS_DETAILS="${VITE_BUSINESS_DETAILS:-false}" VITE_CHEQUES="${VITE_CHEQUES:-false}" VITE_TAX_DETAILS_REQUIRED="${VITE_TAX_DETAILS_REQUIRED:-false}" VITE_PROJECTS_V2="${VITE_PROJECTS_V2:-false}" VITE_BUDGET="${VITE_BUDGET:-$(tfvars_true "${TF_DIR}/${TFVARS_FILE}" budget)}" VITE_SAVINGS_GOALS="${VITE_SAVINGS_GOALS:-$(tfvars_true "${TF_DIR}/${TFVARS_FILE}" savings_goals)}" VITE_OWN_WITHDRAWALS="${VITE_OWN_WITHDRAWALS:-$(tfvars_true "${TF_DIR}/${TFVARS_FILE}" own_withdrawals)}" npm run --silent build:hosted
+  npm run --silent build:hosted
   # TD-084: prove the bundle this release ships (no Sentry in the entry, no maps, no fixtures or tokens, no new origin)
   info "checking the hosted-portal bundle (check-bundles --dist dist-hosted)"
   npx --no-install tsx scripts/check-bundles.ts --dist dist-hosted

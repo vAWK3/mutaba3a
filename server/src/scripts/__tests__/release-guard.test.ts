@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { PORTAL_BUILD_FLAGS } from '../../env/prod-flags.js';
 
 /**
  * deploy.sh's release guards (lib/release-guard.sh), driven through a fake terraform (console) and gcloud on PATH,
@@ -859,10 +860,31 @@ describe('tfvars_true: a portal build switch read from the tfvars the release ap
     expect(read('budget_amount = 25\nbudget_currency = "GBP"\n')).toBe('false');
     expect(read(null)).toBe('false');
   });
+});
 
-  it('is what deploy.sh builds the signed-out portal with', () => {
-    expect(readFileSync(DEPLOY, 'utf8')).toContain('VITE_BUDGET="${VITE_BUDGET:-$(tfvars_true "${TF_DIR}/${TFVARS_FILE}" budget)}"');
-    expect(readFileSync(DEPLOY, 'utf8')).toContain('VITE_SAVINGS_GOALS="${VITE_SAVINGS_GOALS:-$(tfvars_true "${TF_DIR}/${TFVARS_FILE}" savings_goals)}"');
-    expect(readFileSync(DEPLOY, 'utf8')).toContain('VITE_OWN_WITHDRAWALS="${VITE_OWN_WITHDRAWALS:-$(tfvars_true "${TF_DIR}/${TFVARS_FILE}" own_withdrawals)}"');
+describe('the signed-out portal follows the release (MUT-2532)', { timeout: 30_000 }, () => {
+  const src = readFileSync(DEPLOY, 'utf-8');
+  const block = /^PORTAL_SWITCHES=[\s\S]*?^done$/m.exec(src)?.[0] ?? '';
+
+  it('reads every portal switch from the tfvars, so none can be forgotten', () => {
+    const listed = /^PORTAL_SWITCHES="([^"]*)"/.exec(block)?.[1]?.split(' ') ?? [];
+    expect([...listed].sort()).toEqual(Object.keys(PORTAL_BUILD_FLAGS).map((flag) => flag.toLowerCase()).sort());
+    for (const [flag, vite] of Object.entries(PORTAL_BUILD_FLAGS)) expect(vite).toBe(`VITE_${flag}`);
+  });
+
+  it('turns on what the tfvars turn on, and an exported value wins', () => {
+    writeFileSync(join(dir, 'x.tfvars'), 'projects_v2 = true # MUT-2472\npayment_lines        = true\ncheques = true\nbudget = false\nbudget_amount = 25\n');
+    const env = { PATH: process.env.PATH, TF_DIR: dir, TFVARS_FILE: 'x.tfvars', VITE_CHEQUES: 'false' };
+    const out = spawnSync('bash', ['-euo', 'pipefail', '-c', `source "${LIB}"\n${block}\nenv | grep ^VITE_ | sort`], { env, encoding: 'utf-8' });
+    expect(out.stdout.trim().split('\n')).toEqual([
+      'VITE_BUDGET=false', 'VITE_BUSINESS_DETAILS=false', 'VITE_CHEQUES=false', 'VITE_OWN_WITHDRAWALS=false',
+      'VITE_PAYMENT_LINES=true', 'VITE_PROJECTS_V2=true', 'VITE_SAVINGS_GOALS=false', 'VITE_TAX_DETAILS_REQUIRED=false',
+    ]);
+  });
+
+  it('sets them before the image is named, so a changed switch never reuses an older portal', () => {
+    expect(src.indexOf('PORTAL_SWITCHES=')).toBeLessThan(src.indexOf('PORTAL_CONFIG='));
+    expect(src.indexOf('PORTAL_SWITCHES=')).toBeGreaterThan(src.indexOf('lib/release-guard.sh"'));
+    expect(src).toMatch(/^PORTAL_CONFIG=.*\(MUTABA3A\|VITE\)_/m);
   });
 });
