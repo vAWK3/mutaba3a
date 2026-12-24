@@ -1936,7 +1936,7 @@ export const api = {
   /** MUT-1827 (G6): cheque details for a CHEQUE expense saved without them; If-Match is that expense's version. */
   attachChequeToExpense: (profileId: string, body: ChequeInput, expenseId: string, version: number) =>
     request<Cheque>('POST', '/v1/cheques', { profileId, body: { ...body, expenseId }, ifMatchVersion: String(version) }),
-  payablesSummary: (profileId: string) => request<PayablesSummary>('GET', '/v1/summaries/payables', { profileId }),
+  payablesSummary: (profileId: string, query: Query<'/v1/summaries/payables'> = {}) => request<PayablesSummary>('GET', '/v1/summaries/payables', { profileId, query }),
 
   // Linked papers (MUT-2175, ADR-643): papers from outside MTB3A beside an issued document, a bill or an expense; 404 while LINKED_PAPERS is off.
   linkBillPaper: (profileId: string, billId: string, receiptId: string) =>

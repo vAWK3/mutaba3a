@@ -359,6 +359,9 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       const reviewOn = useReviewInbox();
       // MUT-2227 (ADR-603): on a business profile whose Income is Documents, the inbox is its State filter's To review, in place.
       const facts = useIncomeViewFacts();
+      const onBusiness = usePortalNav() && navKindOf(profile) === 'business';
+      // MUT-2539: the copies address has its place on Business; its old address opens it there.
+      if (onBusiness && search.copies) return <Navigate to={`/p/${profile.id}/business`} search={{ copies: 1 } as never} replace />;
       if (useBusinessTerms(profile) && !facts.ready) return <Skeleton />;
       if (facts.documents) {
         const { view: registered, ...inbox } = search;
@@ -1084,10 +1087,14 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     getParentRoute: () => profileRoute,
     ...PAGE_CRASH,
     path: '/business',
+    // MUT-2539: Copies from another program opens here (`?copies=1`)
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...(parseInvoicesPage(raw).copies ? { copies: 1 as const } : {}) }),
     component: function Business() {
+      const setSearch = useReplaceSearch<{ copies?: 1 }>();
+      const { copies } = businessRoute.useSearch();
       const profile = useProfile();
       if (!usePortalNav() || navKindOf(profile) !== 'business') return <Navigate to={`/p/${profile.id}`} replace />;
-      return <BusinessPage profile={profile} />;
+      return <BusinessPage profile={profile} copiesOpen={copies === 1} setCopiesOpen={(open) => setSearch(open ? { copies: 1 } : {})} />;
     },
   });
 

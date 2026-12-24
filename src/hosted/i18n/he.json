@@ -1393,7 +1393,7 @@
       }
     },
     "moneyPages": {
-      "filter": "הצגה",
+      "copies": "העתקים מתוכנה אחרת",
       "totals": "סיכומים",
       "toCollectState": "לגבייה",
       "collected": "התקבל",
@@ -1425,7 +1425,6 @@
       "noExpenses": "אין הוצאות עדיין.",
       "uploadReceipt": "העלאת קבלה",
       "nothing": "אין כאן כלום.",
-      "move": "העברה לעסק אחר",
       "openFailed": "הפתיחה נכשלה. נסו שוב."
     },
     "chequesPage": {

@@ -12,7 +12,9 @@ import { expenseViewShown, legacyDocumentState } from './expensesViews';
 import { ExpenseDocumentsList } from '../views/ExpenseDocumentsList';
 import { useExpenseViewOpened } from '../../analytics/expenseViewOpened';
 import { useReviewInbox } from '../../data/reviewQueries';
+import { usePortalNav } from '../../session/features';
 import { useProfile } from '../../session/me';
+import { ExpensesListPage } from './ExpensesListPage';
 
 /**
  * MUT-1418 (ADR-486): Expenses, one page at `/p/:id/expenses`. To review · Bills · Receipts · Needs receipt are its views
@@ -31,6 +33,7 @@ export function ExpensesPage({ search, setSearch }: ExpensesPageProps) {
   const profile = useProfile();
   const reviewOn = useReviewInbox();
   const chequesPlace = useChequesPlace(profile);
+  const place = usePortalNav();
   // Until the receipts library has answered, a bare /expenses shows the expenses list (the library may be off).
   // The expense drawer lives on the expenses list: a link to one record (`?expense=`, `?newExpense=`, `?moveExpense=`, `?allocationCheck=`) opens there, not on To review.
   const drawerLink = Boolean(search.expense || search.newExpense || search.moveExpense || search.allocationCheck);
@@ -47,6 +50,7 @@ export function ExpensesPage({ search, setSearch }: ExpensesPageProps) {
   if (view === 'documents' && !grid) {
     // An old Bills or Receipts link lands on its segment.
     const state = legacyDocumentState(search.view, search.state);
+    if (place) return <ExpensesListPage search={search} setSearch={setSearch} />;
     return <ExpenseDocumentsList search={rest as ExpensesViewSearch} state={state} setSearch={keep} />;
   }
   if (view === 'review' || grid) {

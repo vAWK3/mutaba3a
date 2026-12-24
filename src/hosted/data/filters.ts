@@ -141,6 +141,9 @@ export interface ExpenseFilters {
   to?: string;
   /** Start the list at this expense (MUT-91): set by Show after a save the list didn't show. */
   anchor?: string;
+  /** MUT-2539: the words typed and one supplier (Expenses with `portal_nav`). */
+  q?: string;
+  vendorId?: string;
 }
 export const parseExpenses = (raw: Raw): ExpenseFilters =>
   compact({
@@ -152,6 +155,8 @@ export const parseExpenses = (raw: Raw): ExpenseFilters =>
     to: day(raw.to),
     // Lowercased: the saved-flash store compares ids exactly, and the server's are lowercase (MUT-901).
     anchor: id(raw.anchor)?.toLowerCase(),
+    q: text(raw.q),
+    vendorId: id(raw.vendorId),
   });
 
 /** MUT-1942: the one value of `by` (income drawer) and `paidBy` (expense drawer): the drawer opens on the Cheque method. */
@@ -590,7 +595,7 @@ export function parseIncomePage(raw: Raw): IncomePageSearch {
     const { view: _inboxView, ...inbox } = parseInvoicesPage(raw); // eslint-disable-line @typescript-eslint/no-unused-vars
     return compact({ view, state: 'to-review', ...inbox, item: id(raw.item), ...parseIncomeDrawer(raw) }) as IncomePageSearch;
   }
-  const own = view === 'owed' ? { ...parseReceivables(raw), writtenOff: raw.writtenOff === '1' || raw.writtenOff === true ? (true as const) : undefined } : view === 'received' ? parsePayments(raw) : view === 'documents' ? { ...parseIncomeList(raw), ...parseDocumentsList(raw), withoutDocument: raw.withoutDocument === '1' || raw.withoutDocument === true ? (true as const) : undefined } : {};
+  const own = view === 'owed' ? { ...parseReceivables(raw), late: flag(raw.late), writtenOff: raw.writtenOff === '1' || raw.writtenOff === true ? (true as const) : undefined } : view === 'received' ? parsePayments(raw) : view === 'documents' ? { ...parseIncomeList(raw), ...parseDocumentsList(raw), withoutDocument: raw.withoutDocument === '1' || raw.withoutDocument === true ? (true as const) : undefined } : {};
   // MUT-2073: a bare address is Income's own opening view (Documents on a business profile); `?view=owed` is kept, it is what an old Receivables link names.
   return compact({ view: view === DEFAULT_INCOME_VIEW && raw.view !== DEFAULT_INCOME_VIEW ? undefined : view, ...own, ...parseIncomeDrawer(raw) }) as IncomePageSearch;
 }

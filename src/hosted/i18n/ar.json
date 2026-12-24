@@ -1462,7 +1462,7 @@
       }
     },
     "moneyPages": {
-      "filter": "عرض",
+      "copies": "نسخ من برنامج آخر",
       "totals": "المجاميع",
       "toCollectState": "للتحصيل",
       "collected": "محصَّل",
@@ -1494,7 +1494,6 @@
       "noExpenses": "لا مصاريف بعد.",
       "uploadReceipt": "رفع إيصال",
       "nothing": "لا شيء هنا.",
-      "move": "نقل إلى مصلحة أخرى",
       "openFailed": "تعذّر فتحه. حاول مجدداً."
     },
     "chequesPage": {

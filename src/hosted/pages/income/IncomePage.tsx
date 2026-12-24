@@ -69,7 +69,7 @@ function IncomeViewsPage({ search, setSearch }: IncomePageProps) {
   const businessTerms = useBusinessTerms(profile);
   const docState = incomeDocumentState(requested, (INCOME_DOC_STATES as readonly string[]).includes(search.state ?? '') ? (search.state as (typeof INCOME_DOC_STATES)[number]) : undefined);
   const { filters: listSearch, drawer } = splitIncomeDrawer(search);
-  const { view: _view, ...filters } = listSearch; // eslint-disable-line @typescript-eslint/no-unused-vars
+  const { view: _view, late: _late, ...filters } = listSearch; // eslint-disable-line @typescript-eslint/no-unused-vars
   // Every write to the URL keeps the view; the shell's keys travel with `setSearch` itself.
   const go = (next: IncomePageSearch) => setSearch({ ...(view === 'owed' ? {} : { view }), ...next });
   // MUT-361: nothing to add, settle or re-date on a read-only profile.

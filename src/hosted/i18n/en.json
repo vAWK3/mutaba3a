@@ -1370,7 +1370,7 @@
       }
     },
     "moneyPages": {
-      "filter": "Show",
+      "copies": "Copies from another program",
       "totals": "Totals",
       "toCollectState": "To collect",
       "collected": "Collected",
@@ -1402,7 +1402,6 @@
       "noExpenses": "No expenses yet.",
       "uploadReceipt": "Upload a receipt",
       "nothing": "Nothing here.",
-      "move": "Move to another business",
       "openFailed": "Couldn't open it. Try again."
     },
     "chequesPage": {
