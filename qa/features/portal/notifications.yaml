@@ -29,3 +29,14 @@ features:
     expect:
       - The row has no amount and no reason
       - The expense opens with "Rejected:" and the reason
+  - id: joined
+    title: Someone accepted the owner's invite; the bell's row opens the business's settings
+    tier: secondary
+    tickets: [MUT-2528]
+    steps:
+      - As the owner, open Home after someone joined the business
+      - Press the bell
+      - Press the joined row
+    expect:
+      - The row reads "Someone joined Haddad & Partners", with no person's name
+      - The business's settings open

@@ -56,3 +56,27 @@ test('A sent-back expense opens with its reason', { tag: '@portal.notifications.
     await expect(page.getByTestId('expense-rejected-banner')).toHaveText('Rejected: Receipt unreadable');
   });
 });
+
+/** MUT-2528 (ADR-771): not yet run. */
+test('Someone joined is one row that opens the business’s settings', { tag: '@portal.notifications.joined' }, async ({ page, step }) => {
+  const api = new ApprovalApi({
+    viewer: 'OWNER',
+    expenses: [],
+    bell: [{ ...row, id: 'reminder:j1', reminderKind: 'member_joined', target: { type: 'people', profileId: FIRM } }],
+  });
+
+  await step('As the owner, open Home after someone joined the business', async () => {
+    await api.open(page, `/p/${FIRM}`);
+    await expect(page.getByTestId('bell-dot')).toBeVisible();
+  });
+
+  await step('Press the bell', async () => {
+    await page.getByRole('button', { name: /^Notifications/ }).click();
+    await expect(page.getByRole('dialog', { name: 'Notifications' }).getByText(/^Someone joined/)).toBeVisible();
+  });
+
+  await step('Press the joined row', async () => {
+    await page.getByRole('button', { name: /Someone joined/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${FIRM}/profiles/${FIRM}$`));
+  });
+});
