@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { CloseIcon } from '../../components/icons/generated';
 import { useT } from '../../lib/i18n/core';
 import { useMomentRendered } from './momentGate';
 import './TipCard.css';
@@ -17,14 +18,6 @@ function useEntered(): boolean {
     return () => cancelAnimationFrame(frame);
   }, []);
   return entered;
-}
-
-function CloseIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
 }
 
 export type TipVariant = 'card' | 'notice';
@@ -90,7 +83,7 @@ export function TipFrame({ variant, momentId, leaving, title, art, body, actions
           </div>
           {variant === 'card' && (
             <button type="button" className="hp-tip-close press" aria-label={t('hosted.tips.close')} onClick={onClose}>
-              <CloseIcon />
+              <CloseIcon size={20} />
             </button>
           )}
           {variant === 'card' && (

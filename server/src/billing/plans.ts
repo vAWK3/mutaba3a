@@ -224,6 +224,12 @@ export function listLookupKey(plan: PlanName, interval: ListInterval, currency: 
   return `${plan}_list_${interval === 'month' ? 'monthly' : 'yearly'}_${currency.toLowerCase()}`;
 }
 
+/** MUT-929: the interval every price we sell names in its lookup key (list, founder and Accountant alike; `plans.test.ts` holds them to it). */
+export function intervalOfLookupKey(lookupKey: string | null): ListInterval | null {
+  if (lookupKey?.includes('_monthly_')) return 'month';
+  return lookupKey?.includes('_yearly_') ? 'year' : null;
+}
+
 /** Every plan's four list keys, cheapest plan first. */
 export const ALL_PLAN_LOOKUP_KEYS: readonly string[] = PLAN_NAMES.flatMap((plan) =>
   (['month', 'year'] as const).flatMap((interval) => (['ILS', 'USD'] as const).map((currency) => listLookupKey(plan, interval, currency))),

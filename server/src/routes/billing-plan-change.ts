@@ -6,7 +6,7 @@ import { profilePlanSubscriptions } from '../billing/entitlement.js';
 import { changeView, planChangeOf, type PlanChangeCurrent, type PlanChangeDecision, type PlanChangeTarget } from '../billing/plan-change.js';
 import { OFFERS, offerOfCoupon, type OfferEntry } from '../billing/offer.js';
 import { highWaterLimitsOf, limitsOf } from '../billing/plan-limits-store.js';
-import { planOfLookupKey, TIER_OF, type PlanName } from '../billing/plans.js';
+import { intervalOfLookupKey, planOfLookupKey, TIER_OF, type PlanName } from '../billing/plans.js';
 import type { CheckoutGateway } from '../billing/stripe/checkout-gateway.js';
 import type { LivePlan, PlanGateway } from '../billing/stripe/plan-gateway.js';
 import { stripeProvider } from '../billing/stripe/provider.js';
@@ -190,7 +190,7 @@ export function billingPlanChangeRoutes(store: LedgerStore, options: BillingPlan
   /** The target plan's price in the subscription's own currency and interval. */
   function targetPrice(live: LivePlan, catalogs: PlanCatalogs, target: PlanName) {
     const currency = (live.price?.currency ?? '').toUpperCase() as keyof Catalog;
-    const interval = intervalOf(live.lookupKey);
+    const interval = intervalOfLookupKey(live.lookupKey);
     const prices = catalogs[target]?.[currency];
     if (!prices || !interval) throw refuse('PRICES_NOT_SET');
     return { price: interval === 'month' ? prices.month : prices.year, interval, currency };
@@ -428,13 +428,6 @@ function currentOf(shown: BillingSubscriptionRecord, live: LivePlan, scheduled: 
     managedBySchedule: live.managedBySchedule,
     scheduled,
   };
-}
-
-function intervalOf(lookupKey: string | null): 'month' | 'year' | null {
-  if (!lookupKey) return null;
-  if (lookupKey.includes('_monthly_')) return 'month';
-  if (lookupKey.includes('_yearly_')) return 'year';
-  return null;
 }
 
 function requirePlan(plan: PlanGateway | null): PlanGateway {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { CheckIcon } from '../../../components/icons/generated';
 import { createPortal } from 'react-dom';
 import { useLanguage } from '../../../lib/i18n/core';
 import { focusablesWithin } from '../../../lib/dom/focusable';
@@ -33,14 +34,6 @@ function useSecondsLeft(startedAt: number, running: boolean): number {
     return () => cancelAnimationFrame(frame);
   }, [startedAt, running]);
   return seconds;
-}
-
-function CheckIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
 }
 
 function SaveMomentView({ moment }: { moment: ActiveSaveMoment }) {

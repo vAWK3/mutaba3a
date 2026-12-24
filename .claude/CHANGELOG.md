@@ -5,7 +5,7 @@
 ## 2026-12-24 - Server: MTB3A knows Makhzan and can turn it on for a business (MUT-1843, ADR-755)
 - Why: Makhzan refuses every business until MTB3A says which ones have document requests.
 - Added: provider `DOCS`, catalog keys `docs.requests` and `docs.signatures`, `DOCS_SERVICE_TOKEN` (Terraform `docs_service_token_secret`), `DELETE /v1/operator/organizations/{id}/integrations/{provider}` for DOCS, `partner:connect -- --provider DOCS` and `--disconnect`. Dark behind `PARTNER_APPS` and `ENTITLEMENTS_API`. API 1.576.0-mut1843.
-- Migration: `20261224150000_mut1843_docs_provider` adds the enum value `DOCS`. No table or row changes; it can't be rolled back.
+- Migration: `20261224160000_mut1843_docs_provider` adds the enum value `DOCS`. No table or row changes; it can't be rolled back.
 - Unchanged: Malafat's, Mthool's and Sondok's answers, held by `partner-apps-golden.test.ts`.
 - Files: server/src/platform/{partner-apps,entitlements/*}.ts, server/src/operator/actions/partnerConnection.ts, server/src/routes/{operator,partner-provisioning,admin-oauth-clients}.ts, server/src/scripts/partner-connect.ts, server/src/repositories/*partner-events.ts, server/prisma, server/infrastructure/terraform.
 
@@ -20,6 +20,19 @@
 - Why: `POST /v1/receipts/{id}/approve` took `cheque` and `paymentAccountId` and dropped both, while the portal's review counted the cheque as saved.
 - Changed: the cheque is checked before any write and saved in the filing's transaction, alone or with `fileWith`; a refused one leaves the receipt To review. `paymentAccountId` is resolved as `POST /v1/expenses` does. The answer carries `expense.cheque`. API 1.574.0-mut2410, no migration.
 - Files: server/src/receipts/approve-core.ts, server/src/routes/receipts.ts, server/src/repositories/{ports,prisma,memory}.ts and tests.
+
+## 2026-12-24 - Upkeep batch 3, first half (MUT-945, 913, 817, 1461, 929, 1471)
+- MUT-945: migration 20261224150000_mut945_drop_receivable_number_trigger drops the trigger that numbered receivables for the revision before MUT-478. A missing number is now refused.
+- MUT-913: `npm run typecheck` also checks `scripts/*.ts` (tsconfig.scripts.json).
+- MUT-817: `.nvmrc` and `engines` say Node 22; on Node 25+ the root tests turn off Node's own localStorage, which hid jsdom's.
+- MUT-1461: a person's project name is checked again inside the write, under the customer's row lock (`nameUnique`; create, rename, bring back), so two people can't make "Website" twice for one customer. Malafat's names may still repeat. An office's hidden fee matter no longer holds a name.
+- MUT-929: one `intervalOfLookupKey` (billing/plans.ts) instead of three copies; a test holds every price we sell to it.
+- MUT-1471: the portal's inline chevrons, copy, check and close glyphs come from the icon set. Left: the passkey mark, which the set doesn't have yet.
+
+## 2026-12-24 - Analytics contract 2.260.0: the phone's statements archive events (MUT-2347)
+- `statement_view_changed`, `statement_preview_opened`, `statement_file_opened`, `statement_deleted` gain `ios` and `android`; views `shelves` and `page`; `place` and `source` gain `page`. The phone's screens (MUT-1497) send them.
+- Files: docs/analytics/events.json, scripts/__tests__/analytics-taxonomy.test.ts.
+
 ## 2026-12-24 - Server and local store (MUT-2452, epic MUT-2445, ADR-750): Pay yourself, dark
 - Why: a sole trader's personal income is what they take from the business, and nothing recorded it.
 - Added: `/v1/own-withdrawals` (list, record, read, correct, undo), behind `OWN_WITHDRAWALS` (Terraform `own_withdrawals`, off by default; `VITE_OWN_WITHDRAWALS` signed out). API 1.573.0-mut2452, `own_withdrawals` in `/v1/me`. ⚠️ Migration `20261224143000_mut2452_own_withdrawals`: one new table.

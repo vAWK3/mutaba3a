@@ -1,4 +1,5 @@
 import { issuableCurrency, useIssuingRules } from '../data/issuingRules';
+import { ChevronIcon } from '../../components/icons/generated';
 import { markQuickEntrySaved } from '../analytics/quickEntryAnalytics';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
@@ -580,9 +581,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, d
             aria-controls="hosted-income-details"
             onClick={() => setDetailsToggled(!detailsOpen)}
           >
-            <svg className="form-disclosure-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="m9 5 7 7-7 7" />
-            </svg>
+            <ChevronIcon size={12} className="form-disclosure-chevron" />
             <span className="form-disclosure-label">{t(detailsOpen ? 'hosted.income.fewerDetails' : 'hosted.income.moreDetails')}</span>
             {!detailsOpen && (
               <span className="form-disclosure-summary" data-testid="income-defaults">
