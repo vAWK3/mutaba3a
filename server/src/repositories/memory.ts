@@ -469,6 +469,7 @@ import { clearanceOf } from '../issuing/clearance.js';
 import { DOC_TYPE_RANK, isNoMoneyDocType, SIGN_IMAGE_SLOT, type DealerType } from '../issuing/types.js';
 import { withSwitches, type DocumentTypeSwitches } from '../issuing/document-switches.js';
 import { pickOffice } from '../accountants/office.js';
+import { documentMatch } from '../accountants/document-search.js';
 
 /**
  * Bumped whenever a field below changes shape; the portal's local-mode migrations (Phase B) key off it.
@@ -2950,6 +2951,13 @@ export class MemoryLedgerStore implements LedgerStore {
       const candidates = this.moneyDocumentsOf(organizationId);
       const owedOfPayment = this.liveOwedOfPayment(organizationId);
       return new Map(documents.map((d) => [d.id, paidByOf(d, candidates, owedOfPayment)]));
+    },
+    searchAcross: async (organizationIds, search, limit) => {
+      const ids = new Set(organizationIds);
+      const rows = [...this.issuedDocMap.values()]
+        .filter((d) => ids.has(d.organizationId) && documentMatch(search, { ...d, customerName: d.customer.name }) !== null)
+        .sort((a, b) => compareIssued('date_desc', a, b));
+      return { items: rows.slice(0, limit).map(cloneIssued), more: rows.length > limit };
     },
     list: async (organizationId, filter, page) => {
       const { status } = filter;

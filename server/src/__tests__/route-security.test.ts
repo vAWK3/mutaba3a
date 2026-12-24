@@ -568,6 +568,8 @@ const ACCOUNTANT_OPERATIONS = [
   'POST /v1/profiles/{profileId}/tax-identity/remind',
   // MUT-1407: an accountant's client numbering and record (session-only, the client named in the path).
   'GET /v1/clients/numbering',
+  // MUT-1837: an accountant searches their client books' issued documents (session-only, no profile header).
+  'GET /v1/clients/documents',
   'PUT /v1/clients/numbering',
   'GET /v1/clients/{profileId}/next-number',
   'PUT /v1/clients/{profileId}/record',

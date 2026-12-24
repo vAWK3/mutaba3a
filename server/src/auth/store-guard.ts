@@ -818,6 +818,8 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-646: the invoicing setup.
     getSetup: { read: 'issuing' },
     logoOrganizationIds: { read: 'issuing' },
+    // MUT-1837: an accountant's search over the client books of their own session, like entries.clientDeskCounts.
+    searchAcross: 'sessionOnly',
     offerSendOrganizationIds: { read: 'issuing' },
     // MUT-2143 (ADR-639): the document-type switches (read with the rules, written by the owner), the learned signals, cancellations.
     documentTypeSwitches: { read: 'issuing' },

@@ -2055,6 +2055,12 @@ export const AccountantClientWithStatsSchema = AccountantClientSchema.extend({
 }).openapi('AccountantClientWithStats');
 
 export const AccountantClientListSchema = z.object({ items: z.array(AccountantClientWithStatsSchema) }).openapi('AccountantClientList');
+/** MUT-1837: GET /v1/clients/documents. */
+export const ClientDocumentSearchQuerySchema = z.object({
+  q: z.string().trim().min(1).max(80).openapi({ description: 'A document number, a total or a customer’s name' }),
+  limit: z.coerce.number().int().min(1).max(20).default(8),
+  mine: z.enum(['true', 'false']).optional().openapi({ description: '`true`: only the clients you manage in your office (the desk’s My clients); no effect without an office' }),
+});
 /** MUT-1408: GET /v1/clients?idNumber= (CLIENT_IDENTITY on): the readable clients whose profile holds this ID, matched on its digest. */
 export const ClientBooksQuerySchema = z.object({ idNumber: z.string().regex(/^\d{8,9}$/, 'An ID number is 8 or 9 digits').optional().openapi({ description: 'MUT-1408: only the readable clients whose profile holds this ID number (digest match; 30 a minute per person). Since 1.343.0-mut1408.' }) });
 
@@ -9199,6 +9205,32 @@ export const QuoteAcceptanceSchema = z
     source: z.enum(['CUSTOMER', 'OWNER']).openapi({ description: 'CUSTOMER: typed on the link. OWNER: marked by the business.' }),
   })
   .openapi('QuoteAcceptance', { description: `MUT-2010 (ADR-655): a quote's acceptance, a recorded fact beside its derived status (never a status of its own). Since 1.477.0-mut2005.` });
+
+/** MUT-1837: one document an accountant's search found, with the client it belongs to. */
+export const ClientDocumentSearchSchema = z
+  .object({
+    items: z.array(
+      z
+        .object({
+          profileId: uuid,
+          clientName: z.string().openapi({ description: 'The client as GET /v1/clients names it' }),
+          documentId: uuid,
+          docType: IssuedDocTypeSchema,
+          number: z.number().int(),
+          displayNumber: z.string().openapi({ description: 'The number as shown: PR-0007 for a payment request' }),
+          documentDate: IsoDateSchema,
+          customerName: z.string(),
+          total: AmountSchema,
+          currency: CurrencySchema,
+          state: z.enum(['OPEN', 'PARTLY_PAID', 'PAID', 'CANCELLED']).nullable().openapi({ description: '`settlement` of GET /v1/issued-documents' }),
+          dueDate: IsoDateSchema.nullable(),
+          matched: z.enum(['number', 'total', 'customer']).openapi({ description: 'What the search matched: the first of these three that did' }),
+        })
+        .openapi('ClientDocumentMatch'),
+    ),
+    more: z.boolean().openapi({ description: 'Other documents match too; type more to narrow' }),
+  })
+  .openapi('ClientDocumentSearch');
 
 export const IssuedDocumentSchema = IssuedDocumentBaseSchema.extend({
   openInquiry: OpenInquirySchema.optional(),

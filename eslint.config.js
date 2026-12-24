@@ -290,7 +290,7 @@ export default defineConfig([
             // MUT-1115: the consent catalog and its pure rule are the one contract the portal shares with the server and the phone.
             // MUT-1606 (ADR-488): so are the Israeli bank list and the transfer-details checks (pure TS, no imports).
             // MUT-1901 (epic MUT-1884): the Form 101 field table, its rules engine and carry-over (pure TS; the server is the authority).
-            { regex: '(^|/)server/src(/|$)(?!consent/(rules|catalog\\.json)$|banking/(israeli-banks|transfer-details)(\\.js)?$|payroll/form101/(types|fields|rules|carry-over|declaration-text)(\\.js)?$)', message: 'Only src/hosted/local runs server code in the page (ADR-097); the consent catalog and its rule, the bank list and transfer checks (MUT-1606), and the Form 101 rules (MUT-1901) are the exceptions.' },
+            { regex: '(^|/)server/src(/|$)(?!consent/(rules|catalog\\.json)$|banking/(israeli-banks|transfer-details)(\\.js)?$|text/search-fold(\\.js)?$|payroll/form101/(types|fields|rules|carry-over|declaration-text)(\\.js)?$)', message: 'Only src/hosted/local runs server code in the page (ADR-097); the consent catalog and its rule, the bank list and transfer checks (MUT-1606), and the Form 101 rules (MUT-1901) are the exceptions.' },
           ],
         },
       ],
