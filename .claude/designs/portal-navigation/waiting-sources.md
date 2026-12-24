@@ -28,6 +28,7 @@ Filters are the phone's (MUT-2515): Check, Approve, Documents, Pay, Messages, Ne
 | 15 | A budget prepared for the owner (`budget`) | Approve | Open | Owner and co-owner, budgets on, when someone else prepared it | Missing |
 | 16 | Documents to issue (`to_issue`) | Documents | Invoice | Whoever may issue | Missing |
 | 17 | Documents to attach (`to_attach`) | Documents | Attach | Same, when the business issues elsewhere | Missing |
+| 17b | Quotes whose customer asked for changes, until a new round, a yes or closing (`quote_changes_asked`, MUT-2572) | Documents | Answer | Whoever may issue, quotes and acceptance on | New |
 | 18 | Accepted quotes with no invoice (`quote_accepted`) | Documents | Invoice | Whoever may issue, quotes and acceptance on | Missing |
 | 19 | Expenses that need a receipt (`needs_receipt`) | Documents | Attach | Business, not a submitter | Missing |
 | 20 | VAT period to send (`vat_period`) | Documents | Open | Owner and co-owner | Missing |

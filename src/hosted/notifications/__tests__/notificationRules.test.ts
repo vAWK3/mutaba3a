@@ -29,6 +29,7 @@ describe('where a notification row leads', () => {
   });
   it('knows the pushed reminders only', () => {
     expect(isReminderKind('quote_accepted')).toBe(true);
+    expect(isReminderKind('quote_changes_asked')).toBe(true);
     expect(isReminderKind('period_ready')).toBe(true);
     expect(isReminderKind('later_kind')).toBe(false);
     expect(isReminderKind(null)).toBe(false);
@@ -47,6 +48,7 @@ describe('with Waiting for you (MUT-2542)', () => {
   it('leaves the rows that already open their item as they were', () => {
     const quote = { reminderKind: 'quote_accepted', target: { type: 'document', profileId: P, documentId: 'd1' } } as const;
     expect(to(quote)).toEqual(destinationOf(item(quote)));
+    expect(to({ reminderKind: 'quote_changes_asked', target: { type: 'quote', profileId: P, documentId: 'd1' } })).toEqual({ kind: 'page', to: `/p/${P}/documents/issued/d1` });
   });
   it('News holds only what needs no answer, on its own profile', () => {
     expect(isNews(item({ reminderKind: 'accountant_accepted' }), P)).toBe(true);

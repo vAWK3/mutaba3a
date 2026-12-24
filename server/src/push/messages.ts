@@ -191,6 +191,12 @@ const COPY: Record<PushKind, Record<UserLocale, (v: Vars, n: Names) => PushCopy>
     en: (v) => ({ title: EN_TITLE, body: `Quote ${quoteLabel(v)} was accepted` }),
     he: (v) => ({ title: HE_TITLE, body: `הצעת המחיר ${quoteLabel(v)} התקבלה` }),
   },
+  // MUT-2572: as above; never what the customer wrote.
+  quote_changes_asked: {
+    ar: (v) => ({ title: AR_TITLE, body: `طلب زبون تعديل عرض السعر ${quoteLabel(v)}` }),
+    en: (v) => ({ title: EN_TITLE, body: `A customer asked for changes to quote ${quoteLabel(v)}` }),
+    he: (v) => ({ title: HE_TITLE, body: `לקוח ביקש שינויים בהצעת המחיר ${quoteLabel(v)}` }),
+  },
   // MUT-1391 (ux.md 11.7): how many lines and nothing else. The mark keeps «Claude» from pulling the number to its side.
   claude_review: {
     ar: (v) => ({ title: AR_TITLE, body: `أرسل Claude \u200f${arSentRows(v.count ?? 0)} للمراجعة` }),

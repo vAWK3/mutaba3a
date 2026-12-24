@@ -47467,7 +47467,7 @@ export interface paths {
         put?: never;
         /**
          * Ask for changes to the quote
-         * @description MUT-2545 (ADR-764). Public. A short note (2 to 500 characters) on the round the page shows, kept with the time and nothing about who wrote it; no mail or push goes out. Only while the quote is open, limited like accepting; the same note again answers the first. 409 CONFLICT (details.reason): QUOTE_REPLACED, QUOTE_EXPIRED, QUOTE_ACCEPTED, QUOTE_CLOSED (partly invoiced), CHANGES_OFF (canAskChanges is false), TOO_MANY_REQUESTS (5 on this round already). Since 1.596.0-mut2545.
+         * @description MUT-2545 (ADR-764). Public. A short note (2 to 500 characters) on the round the page shows, kept with the time and nothing about who wrote it. Since 1.604.0-mut2572 each owner gets a push, a bell row and a mail, never with the note. Only while the quote is open, limited like accepting; the same note again answers the first. 409 CONFLICT (details.reason): QUOTE_REPLACED, QUOTE_EXPIRED, QUOTE_ACCEPTED, QUOTE_CLOSED (partly invoiced), CHANGES_OFF (canAskChanges is false), TOO_MANY_REQUESTS (5 on this round already). Since 1.596.0-mut2545.
          */
         post: {
             parameters: {
@@ -91909,10 +91909,10 @@ export interface components {
             /** @enum {string} */
             kind: "message" | "inquiry" | "request" | "reminder";
             /**
-             * @description For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005.
+             * @description For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005.
              * @enum {string|null}
              */
-            reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | "quote_accepted" | "business_paper_expiring" | "budget_ready" | null;
+            reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | "quote_accepted" | "quote_changes_asked" | "business_paper_expiring" | "budget_ready" | null;
             /** Format: uuid */
             profileId: string | null;
             profileName: string | null;
@@ -91925,10 +91925,10 @@ export interface components {
         };
         NotificationTarget: {
             /**
-             * @description MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005.
+             * @description MUT-2572: `quote` (with `profileId` and `documentId`) for `quote_changes_asked`, since 1.604.0-mut2572; a type of its own so an installed app that does not know it leaves the row out. MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005.
              * @enum {string}
              */
-            type: "thread" | "request" | "receipts" | "period" | "accountant" | "document" | "business_papers" | "budget";
+            type: "thread" | "request" | "receipts" | "period" | "accountant" | "document" | "business_papers" | "budget" | "quote";
             /** Format: uuid */
             threadId?: string;
             /** Format: uuid */
@@ -110128,7 +110128,7 @@ export interface components {
             /** @description The sources that could not be read this time: say so, never "nothing waits". */
             failed: {
                 /** @enum {string} */
-                source: "review" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_accepted" | "allocation_hold" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
+                source: "review" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_changes_asked" | "quote_accepted" | "allocation_hold" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
                 /** @enum {string} */
                 filter: "CHECK" | "APPROVE" | "DOCUMENTS" | "PAY" | "MESSAGES" | "VAT" | "CLIENTS";
             }[];
@@ -110140,7 +110140,7 @@ export interface components {
         };
         WaitingGroup: {
             /** @enum {string} */
-            source: "review" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_accepted" | "allocation_hold" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
+            source: "review" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_changes_asked" | "quote_accepted" | "allocation_hold" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
             /** @enum {string} */
             filter: "CHECK" | "APPROVE" | "DOCUMENTS" | "PAY" | "MESSAGES" | "VAT" | "CLIENTS";
             count: number;

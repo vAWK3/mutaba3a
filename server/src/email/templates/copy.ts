@@ -1108,6 +1108,46 @@ const quoteAccepted: Copy<'quote-accepted'> = {
   }),
 };
 
+/** MUT-2572: a customer asked for changes on a quote's link. Which quote, which profile, one button to it; the note is read there. */
+const quoteChangesAsked: Copy<'quote-changes-asked'> = {
+  ar: ({ quoteNumber, profileName, link, offLink }) => ({
+    subject: `طُلب تعديل عرض السعر ${quoteNumber}`,
+    preheader: `طلب الزبون تعديلًا من الرابط.`,
+    headline: `طُلب تعديل عرض السعر ${quoteNumber}`,
+    intro: [[`طلب الزبون تعديلًا من الرابط.`]],
+    details: [
+      { label: 'عرض السعر', value: quoteNumber },
+      { label: 'الملف', value: profileName },
+    ],
+    action: { label: 'افتح عرض السعر', href: link },
+    optOut: categoryOptOut('ar', offLink),
+  }),
+  en: ({ quoteNumber, profileName, link, offLink }) => ({
+    subject: `Changes asked on quote ${quoteNumber}`,
+    preheader: `The customer asked for changes from the link.`,
+    headline: `Changes asked on quote ${quoteNumber}`,
+    intro: [[`The customer asked for changes from the link.`]],
+    details: [
+      { label: 'Quote', value: quoteNumber },
+      { label: 'Profile', value: profileName },
+    ],
+    action: { label: 'Open the quote', href: link },
+    optOut: categoryOptOut('en', offLink),
+  }),
+  he: ({ quoteNumber, profileName, link, offLink }) => ({
+    subject: `התבקשו שינויים בהצעת המחיר ${quoteNumber}`,
+    preheader: `הלקוח ביקש שינויים מהקישור.`,
+    headline: `התבקשו שינויים בהצעת המחיר ${quoteNumber}`,
+    intro: [[`הלקוח ביקש שינויים מהקישור.`]],
+    details: [
+      { label: 'הצעת מחיר', value: quoteNumber },
+      { label: 'פרופיל', value: profileName },
+    ],
+    action: { label: 'פתיחת הצעת המחיר', href: link },
+    optOut: categoryOptOut('he', offLink),
+  }),
+};
+
 /**
  * MUT-1410 (epic MUT-1400, ADR-474 d5): the accountant changed the owner's business details. Who, which profile, which
  * fields by name (never a value), one button to Business details. Labels as the portal's (ux.md §5 `tax.*`). The footer
@@ -2815,6 +2855,7 @@ export const COPY: { [T in MailTemplateId]: Copy<T> } = {
   'receipts-requested': receiptsRequested,
   'accountant-accepted': accountantAccepted,
   'quote-accepted': quoteAccepted,
+  'quote-changes-asked': quoteChangesAsked,
   'vat-period-accountant-digest': vatPeriodAccountantDigest,
   'receipt-sender-verify': receiptSenderVerify,
   'daily-checkin': dailyCheckin,

@@ -36,7 +36,7 @@ import type { PushService } from './service.js';
  * MUT-2083 (ADR-631): before the decision, the four reminder kinds (`NOTIFICATION_REMINDER_KINDS`) are also stored as the
  * person's bell events, whatever the push's outcome: the bell lists what happened, and a skipped or dark push is still news.
  */
-export type EventPushKind = Extract<PushKind, 'receipts_ready' | 'accountant_accepted' | 'accountant_request' | 'accountant_request_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent' | 'quote_accepted' | 'business_paper_expiring' | 'claude_review'>;
+export type EventPushKind = Extract<PushKind, 'receipts_ready' | 'accountant_accepted' | 'accountant_request' | 'accountant_request_accepted' | 'receipts_asked' | 'period_ready' | 'form101_sent' | 'quote_accepted' | 'quote_changes_asked' | 'business_paper_expiring' | 'claude_review'>;
 
 export type EventPushSkip = 'off' | 'moment_off' | 'no_person' | 'switch_off' | 'quiet_hours' | 'day_off' | 'outside_slot' | 'budget' | 'no_device';
 export type EventPushResult = { status: 'sent' } | { status: 'failed' } | { status: 'skipped'; reason: EventPushSkip };
@@ -64,6 +64,7 @@ export const EVENT_PUSH: Readonly<Record<EventPushKind, EventSpec>> = {
   period_ready: { momentId: 'push.period_ready', replaces: 'period', nudge: false },
   form101_sent: { momentId: 'push.form101_sent', replaces: null, nudge: false },
   quote_accepted: { momentId: 'push.quote_accepted', replaces: null, nudge: false, mail: 'documentNotices' },
+  quote_changes_asked: { momentId: 'push.quote_changes_asked', replaces: null, nudge: false, mail: 'documentNotices' },
   business_paper_expiring: { momentId: 'push.business_paper_expiring', replaces: null, nudge: false, mail: 'documentNotices' },
   claude_review: { momentId: 'push.claude_review', replaces: null, nudge: false, reminder: 'receipts', capped: true },
 };

@@ -185,6 +185,22 @@ const dueEntries = (id: 'to_issue' | 'to_attach', wanted: 'ISSUE' | 'ATTACH'): W
   },
 });
 
+/** MUT-2572: a quote whose latest round the customer asked to change, with their words. A new round, a yes, an invoice or closing it takes it off. */
+const quoteChangesAsked: WaitingSource<Ctx> = {
+  id: 'quote_changes_asked',
+  filter: 'DOCUMENTS',
+  open: (ctx) => ctx.business && ctx.canIssue && ctx.on.quoteAccept && ctx.organization.issuesInvoicesElsewhere !== true,
+  async find(ctx) {
+    const { items } = await ctx.store.issuing.quotePlace(ctx.organization.id, { state: 'changes_asked', today: ctx.today }, all);
+    if (items.length === 0) return EMPTY;
+    const asked = await ctx.store.quoteLinks.changeRequestsOf(ctx.organization.id, items.map((q) => q.id));
+    return found(items.map((q) => {
+      const last = asked.get(q.id)?.at(-1);
+      return item({ id: `quote_changes_asked:${q.id}`, action: 'ANSWER', opens: { kind: 'DOCUMENT', id: q.id }, party: typeof q.customer.name === 'string' ? q.customer.name : null, number: documentNumberLabel(q.docType, q.number), amountMinor: q.grossMinor.toString(), currency: q.currency, at: last?.createdAt.toISOString() ?? null, note: last?.note ?? null });
+    }));
+  },
+};
+
 /** A quote the customer said yes to and no document was issued from. MUT-2545: past its date too, since a yes doesn't expire; it leaves when it is invoiced or closed. */
 const quoteAccepted: WaitingSource<Ctx> = {
   id: 'quote_accepted',
@@ -264,7 +280,7 @@ const threads = (id: 'conversation' | 'inquiry', kind: 'accountant' | 'document_
 export const PROFILE_WAITING_SOURCES: readonly WaitingSource<Ctx>[] = [
   review, sentBack, chequeIntake, form101, booksCheck,
   expenseApproval, handover, accountantRequest, budget,
-  vatPeriod, periodRequest, dueEntries('to_issue', 'ISSUE'), dueEntries('to_attach', 'ATTACH'), quoteAccepted, needsReceipt, monthOpen,
+  vatPeriod, periodRequest, dueEntries('to_issue', 'ISSUE'), dueEntries('to_attach', 'ATTACH'), quoteChangesAsked, quoteAccepted, needsReceipt, monthOpen,
   bill, cheques('cheque_out', 'ISSUED'), cheques('cheque_in', 'RECEIVED'),
   threads('conversation', 'accountant'), threads('inquiry', 'document_inquiry'),
 ];

@@ -65,6 +65,7 @@ export const MAIL_KINDS = {
   'receipts-requested': optional('accountant-notices'),
   'accountant-accepted': optional('accountant-notices'),
   'quote-accepted': optional('document-notices'),
+  'quote-changes-asked': optional('document-notices'),
   'daily-checkin': optional('daily-checkin'),
   'receipt-email-cap-reached': essential('own-action'),
   'receipt-email-no-plan': essential('own-action'),

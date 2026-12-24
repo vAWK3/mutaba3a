@@ -144,6 +144,7 @@ export const LOOK: Record<CustomerTemplateId, Look> = {
   // MUT-612: the invite's own art, the loop closing.
   'accountant-accepted': { mood: 'hello', header: 'spot-email', chip: 'success' },
   'quote-accepted': { mood: 'hello', header: 'spot-email', chip: 'success' },
+  'quote-changes-asked': { mood: 'hello', header: 'spot-email', chip: 'success' },
   'vat-period-client': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   'vat-period-accountant-digest': { mood: 'trial', header: 'spot-calendar', chip: 'calendar' },
   // MUT-1072: confirm an address for receipts by email; the existing email art only (D3's header is MUT-1071's brief).

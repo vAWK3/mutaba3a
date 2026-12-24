@@ -554,6 +554,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.279.0': '466ede54f8a61f03ebb72e8cadd47bb6d0cfafb2230e9862e0c41a11ebd77a34',
   // MUT-2400: business_paper_saved, _shared and _link_viewed take kind `custom` for a type the accountant named. The phone's fixture must carry the same bytes.
   '2.280.0': 'ee12f7641eb1475dcc7ffef50410ee627b836c2453c6653cb94954abae7e2331',
+  // MUT-2572: quote_changes_asked as a waiting source, a notification kind and a push moment. The phone's fixture must carry the same bytes.
+  '2.281.0': '7593b46d82cceb78e7c1e4ade5703043f06ce4311b2f1240e0f337ea2a7c0d7e',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
