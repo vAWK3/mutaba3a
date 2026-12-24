@@ -133,8 +133,8 @@ export function ChequesPage({ profile, search, setSearch }: { profile: HostedPro
           value={search.state ?? 'all'}
           onChange={(next) => patch({ state: next === 'all' ? undefined : next })}
         />
-        <DateFilter label={t('hosted.bills.dueFrom')} value={search.dueFrom} onChange={(dueFrom) => patch({ dueFrom })} />
-        <DateFilter label={t('hosted.bills.dueTo')} value={search.dueTo} onChange={(dueTo) => patch({ dueTo })} />
+        <DateFilter label={t('hosted.receivables.dueFrom')} value={search.dueFrom} onChange={(dueFrom) => patch({ dueFrom })} />
+        <DateFilter label={t('hosted.receivables.dueTo')} value={search.dueTo} onChange={(dueTo) => patch({ dueTo })} />
       </FilterBar>
       {(totals.inHand.length > 0 || totals.dueThisWeek.length > 0) && (
         <p className="hp-cheque-sum" data-testid="cheque-totals">
