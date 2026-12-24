@@ -3177,20 +3177,9 @@ export class PrismaLedgerStore implements LedgerStore {
    * on issued_documents_organizationId_documentDate_issuedAt_id_idx, and stops at `limit + 1`; then the pages merge.
    */
   private async issuedSearchAcross(organizationIds: readonly string[], search: DocumentSearch, limit: number): Promise<{ items: IssuedDocumentRecord[]; more: boolean }> {
-    const matches = documentSearchWhere(search);
-    if (organizationIds.length === 0 || !matches) return { items: [], more: false };
-    const found = await this.prisma.$queryRaw<Array<{ id: string }>>`
-      SELECT m."id"
-      FROM unnest(${[...organizationIds]}::uuid[]) AS o("id")
-      CROSS JOIN LATERAL (
-        SELECT d."id", d."documentDate", d."issuedAt"
-        FROM "issued_documents" d
-        WHERE d."organizationId" = o."id" AND (${matches})
-        ORDER BY d."documentDate" DESC, d."issuedAt" DESC, d."id" DESC
-        LIMIT ${limit + 1}
-      ) m
-      ORDER BY m."documentDate" DESC, m."issuedAt" DESC, m."id" DESC
-      LIMIT ${limit + 1}`;
+    const query = documentSearchSql(organizationIds, search, limit);
+    if (!query) return { items: [], more: false };
+    const found = await this.prisma.$queryRaw<Array<{ id: string }>>(query);
     const ids = found.slice(0, limit).map((r) => r.id);
     const [rows, lines, paymentLines] = await Promise.all([
       this.prisma.issuedDocument.findMany({ where: { organizationId: { in: [...organizationIds] }, id: { in: ids } } }),
@@ -11260,6 +11249,24 @@ function documentSearchWhere(search: DocumentSearch): Prisma.Sql | null {
     ...(search.customer !== null ? [Prisma.sql`position(${search.customer} in ${foldSql(Prisma.sql`d."customer"->>'name'`)}) > 0`] : []),
   ];
   return any.length > 0 ? Prisma.join(any, ' OR ') : null;
+}
+
+/** MUT-1837: the ids `searchAcross` finds, one more than `limit`; null when nothing can match (no profile, or nothing to look for). */
+export function documentSearchSql(organizationIds: readonly string[], search: DocumentSearch, limit: number): Prisma.Sql | null {
+  const matches = documentSearchWhere(search);
+  if (organizationIds.length === 0 || !matches) return null;
+  return Prisma.sql`
+    SELECT m."id"
+    FROM unnest(${[...organizationIds]}::uuid[]) AS o("id")
+    CROSS JOIN LATERAL (
+      SELECT d."id", d."documentDate", d."issuedAt"
+      FROM "issued_documents" d
+      WHERE d."organizationId" = o."id" AND (${matches})
+      ORDER BY d."documentDate" DESC, d."issuedAt" DESC, d."id" DESC
+      LIMIT ${limit + 1}
+    ) m
+    ORDER BY m."documentDate" DESC, m."issuedAt" DESC, m."id" DESC
+    LIMIT ${limit + 1}`;
 }
 
 /** MUT-1635: the rows after a cursor in the sort's order (the keyset of `compareIssued`). */

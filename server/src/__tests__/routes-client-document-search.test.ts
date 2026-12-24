@@ -52,9 +52,11 @@ async function client(h: H, accountant?: Person, over: Parameters<typeof issued>
   const acc = await shared(h, owner, profileId, accountant);
   return { owner, profileId, accountant: acc, document: await issued(h, profileId, owner.userId, over) };
 }
-const revoke = async (h: H, owner: Person, profileId: string) => {
-  const [grant] = (await read(await h.app.request(`/v1/profiles/${profileId}/accountants`, { headers: owner.auth }))).items;
+/** Ends this accountant's own grant (a pending invite may stand beside it), and checks that it is gone. */
+const revoke = async (h: H, owner: Person, profileId: string, accountant: Person) => {
+  const grant = (await read(await h.app.request(`/v1/profiles/${profileId}/accountants`, { headers: owner.auth }))).items.find((g: Loose) => g.email === accountant.email);
   expect((await h.app.request(`/v1/profiles/${profileId}/accountants/${grant.id}`, { method: 'DELETE', headers: owner.auth })).status).toBeLessThan(300);
+  expect(await h.store.accountantGrants.findActive(accountant.userId, profileId)).toBeNull();
 };
 const officeOf = async (h: H, p: Person) => (await read(await h.app.request('/v1/accountant-office', json({ name: 'Dar Accounting', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem' }, p.auth, 'PUT')))).office.profileId as string;
 const member = async (h: H, officeId: string, role: 'BOOKKEEPER' | 'SUBMITTER') => {
@@ -84,7 +86,7 @@ describe('GET /v1/clients/documents: who sees what (MUT-1837)', () => {
     expect((await h.app.request(`/v1/profiles/${profileId}/accountants`, json({ email: invited.email }, owner.auth))).status).toBe(201);
     expect(await ids(h, invited, 'Acme')).toEqual([]);
     expect(await ids(h, accountant, 'Acme')).toHaveLength(1);
-    await revoke(h, owner, profileId);
+    await revoke(h, owner, profileId, accountant);
     expect(await ids(h, accountant, 'Acme')).toEqual([]);
 
     const left = await client(h);
