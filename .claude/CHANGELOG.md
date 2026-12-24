@@ -1,3 +1,14 @@
+## 2026-12-24 - Upkeep batch 1: release smoke, privacy, sign-in lockout, alerts (MUT-2404, 2384, 1656, 2158, 844, 1898, 2160)
+- MUT-2404: the deploy smoke through the front door runs with `--front-door`: `/openapi.json`, `/admin` and `/jobs` must answer 404 there and the admin round trip is skipped, so a good release no longer fails and skips its post-roll repairs.
+- MUT-2384: the receipts-by-email resources are not in the front-door state, so a full apply can't remove them; DEPLOYMENT.md and the tfvars example say so and warn against setting the two switches before importing.
+- MUT-1656: `GET /v1/expenses/needs-receipt` gives an accountant who only reads the counts and no rows (API 1.562.2-mut1656). A writing office still sees the rows (ADR-512).
+- MUT-2158: only an owner or co-owner can spend the owner's over-cap gift.
+- MUT-844: alerts when a claim code locks and when more than 30 are created in an hour; new log line `claim_code_issued`.
+- MUT-1898: the sign-in lockout is counted in Upstash across instances (ADR-750).
+- MUT-2160: the admin token's limits, rotation steps and what still needs it, in INFRA.md.
+- Files: server/src/{smoke,app,index}.ts, server/src/scripts/smoke.ts, server/scripts/deploy.sh, server/src/auth/{sign-in-lockout,sign-in-lockout-upstash,sessions,sign-in,current-password}.ts, server/src/routes/{needs-receipt,billing-gift,accountant-customers,...sign-in routes}.ts, server/infrastructure/terraform/{monitoring,variables}.tf
+- Tests: smoke, sign-in-lockout, sessions, routes-document-first, routes-accountant-write, paid-caps-gift; Terraform claim_code_alerts.
+
 ## 2026-12-24 - Server and local store (MUT-2470, epic MUT-1462, ADR-749): groups become Events, beside projects
 - Why: Basel, 2026-12-24: a group is the spending of a set of dates; a project doesn't replace it. Name: Event (comment 21552).
 - Changed: `/v1/expense-groups*` no longer answers 410 with `PROJECTS_V2` on; `/v1/me` names `expense_events` always; OpenAPI descriptions say "An event (formerly a group)" (API 1.562.1-mut2470, wire unchanged); unused `expenseGroups.projectMap` removed. `projects:migrate-groups` deleted (script, SQL, `projects/groups-to-projects.ts`, runbook step); local mode keeps groups with `VITE_PROJECTS_V2=true` (`groupsBecomeProjects` deleted, format unchanged). Analytics contract 2.259.0 (`expense_event_*`, `more_item_opened.item` += events, `expense_group_created` deprecated). Glossary row `event` (مناسبة / אירוע proposed, waiting for Basel's pick). ADR-749 overrides ADR-475 d7 and d8's 410; ADR-094/095 Active again.
