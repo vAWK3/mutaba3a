@@ -73,6 +73,17 @@ describe('the menu', () => {
     expect(button).toHaveFocus();
   });
 
+  it('makes on You only what is the person’s own, and a customer where it has some (MUT-2455)', async () => {
+    const you = { ...OWNER, name: 'Nour', type: 'PERSONAL', isPersonalDefault: true, access: { ...OWNER.access, bills: 'read-write' } } as HostedProfile;
+    const { user } = portal(`/p/${ORG_A}/budget`, { open: you, features: ['budget', 'bills', 'cheques', 'projects_v2'], routes: { 'GET /v1/customers': () => ok({ items: [{ id: 'c' }], nextCursor: null }) } });
+    await user.click(await screen.findByRole('button', { name: 'New' }));
+    const menu = await screen.findByRole('menu', { name: 'New' });
+    await within(menu).findByRole('menuitem', { name: 'Customer' });
+    const shown = within(menu).getAllByRole('menuitem').map((item) => item.textContent);
+    expect(shown).toEqual(expect.arrayContaining(['Income', 'Expense', 'Currency exchange', 'Event']));
+    for (const name of ['Invoice or receipt', 'Bill', 'Cheque in', 'Cheque out', 'Supplier', 'Employee', 'Project', 'Allocation number', 'From another program']) expect(shown, name).not.toContain(name);
+  });
+
   it('is not offered on a read-only profile, nor on the person’s pages without one', async () => {
     portal(`/p/${ORG_A}/owed`, { open: { ...OWNER, billing: { state: 'READ_ONLY', source: 'TRIAL', tier: 'FREELANCER', until: null } }, standing: 'read_only' });
     await screen.findByRole('navigation', { name: 'Sections' });

@@ -21,7 +21,8 @@ const PEOPLE: Array<[string, HostedProfile]> = [
   ['the owner of a business without a team', profile({ owned: true, type: 'BUSINESS' })],
   ['a bookkeeper', profile({ role: 'BOOKKEEPER' })],
   ['a submitter', profile({ role: 'SUBMITTER' })],
-  ['Personal', profile({ type: 'PERSONAL', isPersonalDefault: true, owned: true })],
+  ['You, with customers and projects', profile({ type: 'PERSONAL', isPersonalDefault: true, owned: true })],
+  ['another Personal', profile({ type: 'PERSONAL', owned: true })],
 ];
 
 describe('every route of a profile', () => {
@@ -37,7 +38,7 @@ describe('every route of a profile', () => {
 describe.each(PEOPLE)('%s', (_who, open) => {
   const account = me([open]);
   account.user.features = FEATURES;
-  const places = placesFor({ profile: open, features: FEATURES }).flatMap((section) => section.places).map((place) => placePath(open.id, place));
+  const places = placesFor({ profile: open, features: FEATURES, records: { customers: true, projects: true } }).flatMap((section) => section.places).map((place) => placePath(open.id, place));
   const rows = profilePageRows(account, open, { writable: true, invoicing: true, issuing: true });
 
   it('still reaches every page of the pill and the ✦ menu', () => {
@@ -105,6 +106,9 @@ describe('navSwitchTarget', () => {
     expect(go(`/p/${ORG_A}/budget`, profile({ id: ORG_B, role: 'SUBMITTER' }))).toBe(`/p/${ORG_B}`);
     expect(go(`/p/${ORG_A}/budget`, business, [])).toBe(`/p/${ORG_B}`);
     expect(go('/client-books')).toBe(`/p/${ORG_B}`);
+    const you = profile({ id: ORG_B, type: 'PERSONAL', isPersonalDefault: true });
+    for (const path of ['/cheques', '/quotes', '/vendors/x', '/unassigned', '/clients/x', '/business']) expect(go(`/p/${ORG_A}${path}`, you), path).toBe(`/p/${ORG_B}`);
+    for (const path of ['/expenses', '/owed', '/budget', '/reports', '/statements']) expect(go(`/p/${ORG_A}${path}`, you), path).toBe(`/p/${ORG_B}${path}`);
   });
   it('opens Business instead of a team the other business does not have', () => {
     expect(go(`/p/${ORG_A}/firm/close`, profile({ id: ORG_B }))).toBe(`/p/${ORG_B}/business`);

@@ -6,6 +6,7 @@ import { useStatementsAvailability } from '../../data/bankStatementQueries';
 import { useClientBilling } from '../../data/clientFeesQueries';
 import { useUnassignedCount } from '../../data/unassignedQueries';
 import { useDeskWaitingList, useWaitingList } from '../../data/waitingQueries';
+import { useYouRecords } from '../../data/youRecords';
 import { billingGateOf } from '../../data/trialPrompt';
 import { isAccountantRole } from '../../pages/client-books/clientBooksRules';
 import { officeOf, onlySubmitsToOffice } from '../../pages/client-books/managerRules';
@@ -38,7 +39,7 @@ export interface NavModel {
 }
 
 /** The narrow bar: the design's picks per kind of person. Entries the person doesn't have are skipped. */
-const BAR = { business: ['home', 'income', 'expenses'], personal: ['home', 'expenses', 'income'], submitter: ['expenses'], desk: ['clients', 'messages'] } as const;
+const BAR = { business: ['home', 'income', 'expenses'], you: ['home', 'goals', 'expenses'], personal: ['home', 'expenses', 'income'], submitter: ['expenses'], desk: ['clients', 'messages'] } as const;
 
 /** The accountant's desk belongs to the role, or to a member of an accounting office. */
 export function useDeskOpen(): boolean {
@@ -83,11 +84,15 @@ export function useNavSections(profile: HostedProfile | null): NavModel {
   // MUT-2542: the page's own read, a submitter's included (what came back to them)
   const waiting = useWaitingList(profile?.id ?? '', !desk && profile !== null && !locked).data?.total ?? 0;
   const unassigned = useUnassignedCount(profile?.id ?? '', reads && kind === 'business');
+  const records = useYouRecords(profile?.id ?? '', !desk && kind === 'you');
   if (desk) return { sections: deskSections, lit: deskPlaceOf(pathname, view), bar: [...BAR.desk], desk };
   if (!profile || !kind) return { sections: [], lit: null, bar: [], desk };
-  const sections = placesFor({ profile, features: me.user.features, locked, statements }).map(({ group, places }) => ({
+  const sections = placesFor({ profile, features: me.user.features, locked, statements, records }).map(({ group, places }) => ({
     group,
     items: places.map((place) => ({ id: place.id, to: placePath(profile.id, place), label: place.label, icon: place.icon, count: place.id === 'waiting' ? waiting : place.id === 'unassigned' ? unassigned : 0 })),
   }));
-  return { sections, lit: placeOf(pathname), bar: locked ? ['business'] : [...BAR[kind]], desk };
+  // Without Goals, You's bar has Income in its place
+  const has = (id: string) => sections.some((section) => section.items.some((item) => item.id === id));
+  const bar = kind === 'you' ? BAR.you.map((id) => (id === 'goals' && !has(id) ? 'income' : id)) : locked ? ['business'] : [...BAR[kind]];
+  return { sections, lit: placeOf(pathname), bar, desk };
 }

@@ -16,7 +16,7 @@ import { NewProfileRow } from './NewProfileRow';
 import { switchTarget } from './profileSwitch';
 import { navSwitchTarget } from './nav/navSwitch';
 import { useDeskOpen } from './nav/useNavSections';
-import { isDeskPath } from './places';
+import { isDeskPath, navKindOf } from './places';
 import { usePortalNav } from '../session/features';
 import { officeOf } from '../pages/client-books/managerRules';
 import { profilePagePath } from './youRoutes';
@@ -95,7 +95,11 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
   };
   // MUT-2125: a hidden Personal is not listed (the open one stays, so a direct link still reads), and its last row brings it back.
   const personalVisibility = usePersonalVisibility();
-  const listedProfiles = me.profiles.filter((profile) => isVisibleProfile(me, profile) || profile.id === active?.id);
+  const listedProfiles = me.profiles.filter((profile) => nav || isVisibleProfile(me, profile) || profile.id === active?.id);
+  // MUT-2455: with the sidebar on, You comes first, hidden before or not, then the businesses
+  const you = nav ? listedProfiles.find((profile) => navKindOf(profile) === 'you') : undefined;
+  const businesses = listedProfiles.filter((profile) => profile !== you);
+  const others = !you || businesses.length > 0 || deskOpen || (me.invitations ?? []).length > 0 || (me.teamNoAccess ?? []).length > 0;
 
   const dismiss = useCallback(() => {
     drawers.close();
@@ -131,6 +135,45 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
     }
   };
 
+  const profileRow = (profile: HostedProfile) => {
+    const current = profile.id === active?.id;
+    const row = (
+      <RowButton
+        key={profile.id}
+        current={current}
+        lead={
+          <span className="hp-check" aria-hidden="true">
+            {current ? '✓' : ''}
+          </span>
+        }
+        label={
+          <span className="hp-option-line">
+            <ProfileLogo profile={profile} />
+            <span dir="auto">{nav && navKindOf(profile) === 'you' ? t('hosted.nav.you') : profile.name}</span>
+          </span>
+        }
+        tail={
+          <>
+            {(unread.get(profile.id) ?? 0) > 0 && !current && <ConversationDot />}
+            <span className="hp-profile-mark">{t(`hosted.shell.chip.mark.${profileMarkOf(profile)}`)}</span>
+          </>
+        }
+        profileRow
+        onClick={() => void navigate({ to: nav ? navSwitchTarget(pathname, profile, me.user.features) : switchTarget(pathname, profile.id, profile) })}
+      />
+    );
+    if (current || !active || nav) return row;
+    // MUT-1658: a quiet gear opens that profile's settings without switching the work profile.
+    return (
+      <div key={profile.id} className="hp-profile-row-gear">
+        {row}
+        <button type="button" className="hp-profile-gear press" aria-label={t('hosted.shell.chip.settingsOf', { name: profile.name })} onClick={() => openSettings(profile, 'gear')}>
+          <SettingsIcon size={20} />
+        </button>
+      </div>
+    );
+  };
+
   return (
     <div className="hp-sheet-layer">
       <div className="hp-sheet-scrim" onClick={dismiss} aria-hidden="true" />
@@ -145,93 +188,59 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
         style={anchor}
         onKeyDown={onKeyDown}
       >
-        <RowGroup>
-          {listedProfiles.map((profile) => {
-            const current = profile.id === active?.id;
-            const row = (
+        {you && <RowGroup>{profileRow(you)}</RowGroup>}
+        {others && (
+          <RowGroup label={you && businesses.length > 0 ? t('hosted.nav.businesses') : undefined}>
+            {businesses.map(profileRow)}
+            {deskOpen && (
               <RowButton
-                key={profile.id}
-                current={current}
+                current={isDeskPath(pathname)}
                 lead={
                   <span className="hp-check" aria-hidden="true">
-                    {current ? '✓' : ''}
+                    {isDeskPath(pathname) ? '✓' : ''}
                   </span>
                 }
+                label={<span dir="auto">{office?.name ?? t('hosted.clientBooks.title')}</span>}
+                tail={<span className="hp-profile-mark">{t('hosted.nav.office')}</span>}
+                profileRow
+                onClick={() => void navigate({ to: '/client-books' })}
+              />
+            )}
+            {/* MUT-1130 (MUT-306): a firm that invited this person; the row reopens "Join {firm}?" */}
+            {(me.invitations ?? []).map((invitation) => (
+              <RowButton
+                key={invitation.id}
+                lead={<span className="hp-check" aria-hidden="true" />}
                 label={
                   <span className="hp-option-line">
-                    <ProfileLogo profile={profile} />
-                    <span dir="auto">{profile.name}</span>
+                    <span dir="auto">{invitation.firmName}</span>
                   </span>
                 }
-                tail={
-                  <>
-                    {(unread.get(profile.id) ?? 0) > 0 && !current && <ConversationDot />}
-                    <span className="hp-profile-mark">{t(`hosted.shell.chip.mark.${profileMarkOf(profile)}`)}</span>
-                  </>
-                }
-                profileRow
-                onClick={() => void navigate({ to: nav ? navSwitchTarget(pathname, profile, me.user.features) : switchTarget(pathname, profile.id, profile) })}
+                tail={<span className="hp-profile-mark">{t('hosted.members.invited')}</span>}
+                onClick={() => void navigate({ to: '/firm-invite', search: { id: invitation.id } })}
               />
-            );
-            if (current || !active || nav) return row;
-            // MUT-1658: a quiet gear opens that profile's settings without switching the work profile.
-            return (
-              <div key={profile.id} className="hp-profile-row-gear">
-                {row}
-                <button type="button" className="hp-profile-gear press" aria-label={t('hosted.shell.chip.settingsOf', { name: profile.name })} onClick={() => openSettings(profile, 'gear')}>
-                  <SettingsIcon size={20} />
-                </button>
-              </div>
-            );
-          })}
-          {deskOpen && (
-            <RowButton
-              current={isDeskPath(pathname)}
-              lead={
-                <span className="hp-check" aria-hidden="true">
-                  {isDeskPath(pathname) ? '✓' : ''}
-                </span>
-              }
-              label={<span dir="auto">{office?.name ?? t('hosted.clientBooks.title')}</span>}
-              tail={<span className="hp-profile-mark">{t('hosted.nav.office')}</span>}
-              profileRow
-              onClick={() => void navigate({ to: '/client-books' })}
-            />
-          )}
-          {/* MUT-1130 (MUT-306): a firm that invited this person; the row reopens "Join {firm}?" */}
-          {(me.invitations ?? []).map((invitation) => (
-            <RowButton
-              key={invitation.id}
-              lead={<span className="hp-check" aria-hidden="true" />}
-              label={
-                <span className="hp-option-line">
-                  <span dir="auto">{invitation.firmName}</span>
-                </span>
-              }
-              tail={<span className="hp-profile-mark">{t('hosted.members.invited')}</span>}
-              onClick={() => void navigate({ to: '/firm-invite', search: { id: invitation.id } })}
-            />
-          ))}
-          {/* BAR-69 (ux.md §3.2): a business whose team the person is on with no MTB3A role stays in view, greyed, never opened. */}
-          {(me.teamNoAccess ?? []).map((row) => (
-            <RowButton
-              key={`team-${row.id}`}
-              inert
-              className="hp-profile-no-access"
-              lead={<span className="hp-check" aria-hidden="true" />}
-              label={
-                <span className="hp-option-line">
-                  <span dir="auto">{row.name ?? t('hosted.shell.chip.unnamed')}</span>
-                </span>
-              }
-              tail={<span className="hp-profile-mark">{t('hosted.shell.chip.noAccess')}</span>}
-              onClick={() => undefined}
-            />
-          ))}
-          {personalVisibility.hidden && (
-            <RowButton tone="action" label={t('hosted.personalVisibility.show')} inert={personalVisibility.show.isPending} onClick={() => personalVisibility.show.mutate()} />
-          )}
-        </RowGroup>
+            ))}
+            {/* BAR-69 (ux.md §3.2): a business whose team the person is on with no MTB3A role stays in view, greyed, never opened. */}
+            {(me.teamNoAccess ?? []).map((row) => (
+              <RowButton
+                key={`team-${row.id}`}
+                inert
+                className="hp-profile-no-access"
+                lead={<span className="hp-check" aria-hidden="true" />}
+                label={
+                  <span className="hp-option-line">
+                    <span dir="auto">{row.name ?? t('hosted.shell.chip.unnamed')}</span>
+                  </span>
+                }
+                tail={<span className="hp-profile-mark">{t('hosted.shell.chip.noAccess')}</span>}
+                onClick={() => undefined}
+              />
+            ))}
+            {!nav && personalVisibility.hidden && (
+              <RowButton tone="action" label={t('hosted.personalVisibility.show')} inert={personalVisibility.show.isPending} onClick={() => personalVisibility.show.mutate()} />
+            )}
+          </RowGroup>
+        )}
         <RowGroup>
           {!nav && active && door.kind !== 'none' && (
             <RowButton

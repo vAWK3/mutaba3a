@@ -1,4 +1,5 @@
 import { useT } from '../../lib/i18n/core';
+import { usePortalNav } from '../session/features';
 import { usePersonalVisibility } from '../session/personalVisibility';
 import { trackSettingInfoOpened } from '../analytics/settingsAnalytics';
 import { InfoToggleHint } from './InfoToggleHint';
@@ -11,8 +12,10 @@ import { RowGroup, RowSwitch } from './YouRows';
  */
 export function HidePersonalRow() {
   const t = useT();
+  const nav = usePortalNav();
   const { canHide, hidden, hide, show } = usePersonalVisibility();
-  if (!canHide && !hidden) return null;
+  // MUT-2455: with the sidebar on, You is always there and nothing hides it
+  if (nav || (!canHide && !hidden)) return null;
   const busy = hide.isPending || show.isPending;
   return (
     <>

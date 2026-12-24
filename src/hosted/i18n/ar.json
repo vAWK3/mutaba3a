@@ -11055,6 +11055,9 @@
         "issuing": "الإصدار"
       },
       "allBusinesses": "كل مصالحي",
+      "you": "أنت",
+      "businesses": "المصالح",
+      "addBusiness": "إضافة مصلحة",
       "create": {
         "issue_document": "فاتورة أو إيصال",
         "quote": "عرض سعر",
