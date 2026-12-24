@@ -16,7 +16,7 @@ const write = (name, body) => { const f = path.join(tmp, name); fs.writeFileSync
 const msgs = (p) => p.map((x) => x.message).join('\n');
 
 test('"לא מוכר לי" (I don’t know this one) is not the avoided "מוכר" (supplier)', () => {
-  const words = (text) => lintFile(write('unknown.json', JSON.stringify({ a: text })), loadGlossary()).map((p) => p.word);
+  const words = (text) => lintFile(write('unknown.json', JSON.stringify({ a: text })), glossary).map((p) => p.word);
   assert.ok(!words('לא מוכר לי').includes('מוכר'));
   assert.ok(words('מוכר חדש').includes('מוכר'));
 });
