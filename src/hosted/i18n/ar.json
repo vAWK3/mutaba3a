@@ -10355,7 +10355,8 @@
           "other": "اعتُمد {count} مصروف"
         },
         "expense_returned": "أُعيد المصروف للتصحيح",
-        "member_joined": "انضم أحدهم إلى «{client}»"
+        "member_joined": "انضم أحدهم إلى «{client}»",
+        "period_taken": "استلمه المحاسب"
       }
     },
     "budget": {

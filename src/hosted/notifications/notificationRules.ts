@@ -15,7 +15,7 @@ export type NotificationDestination =
   | null;
 
 /** The reminders the server pushes, worded as the push (ADR-531); an unknown kind from a newer server has no sentence. */
-const REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'quote_changes_asked', 'business_paper_expiring', 'budget_ready', 'approvals_waiting', 'expense_decided', 'member_joined'] as const;
+const REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'quote_changes_asked', 'business_paper_expiring', 'budget_ready', 'approvals_waiting', 'expense_decided', 'member_joined', 'period_taken'] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 export const isReminderKind = (value: string | null): value is ReminderKind => REMINDER_KINDS.includes(value as ReminderKind);
@@ -30,7 +30,8 @@ export function destinationOf(item: NotificationItem, waiting = false): Notifica
   if (waiting && profileId) {
     if (target.type === 'thread' && target.threadId) return { kind: 'page', to: `/p/${profileId}`, search: item.kind === 'inquiry' ? { inquiry: target.threadId } : { thread: target.threadId } };
     if (target.type === 'receipts') return { kind: 'page', to: `/p/${profileId}/waiting`, search: { filter: item.reminderKind === 'receipts_asked' ? 'documents' : 'check' } };
-    if (target.type === 'period') return item.reminderKind === 'period_ready' ? { kind: 'page', to: '/client-books', search: { vat: profileId } } : { kind: 'page', to: `/p/${profileId}/waiting`, search: { filter: 'documents' } };
+    // MUT-2519: a taken period asks for nothing: it opens the business, below.
+    if (target.type === 'period' && item.reminderKind !== 'period_taken') return item.reminderKind === 'period_ready' ? { kind: 'page', to: '/client-books', search: { vat: profileId } } : { kind: 'page', to: `/p/${profileId}/waiting`, search: { filter: 'documents' } };
   }
   switch (target.type) {
     case 'request':
@@ -72,7 +73,7 @@ export function destinationOf(item: NotificationItem, waiting = false): Notifica
 }
 
 /** MUT-2542: News holds what needs no answer; the rest of the bell's rows are waiting items under their own filter. */
-const NEWS_KINDS: ReadonlySet<string> = new Set(['accountant_accepted', 'business_paper_expiring', 'member_joined']);
+const NEWS_KINDS: ReadonlySet<string> = new Set(['accountant_accepted', 'business_paper_expiring', 'member_joined', 'period_taken']);
 export const isNews = (item: NotificationItem, profileId: string): boolean => item.kind === 'reminder' && (NEWS_KINDS.has(item.reminderKind ?? '') || item.decision === 'APPROVED') && (item.target.profileId ?? item.profileId) === profileId;
 
 /** The `kind` the contract's `bell_item_opened` carries (the row's own kind, never its text). */

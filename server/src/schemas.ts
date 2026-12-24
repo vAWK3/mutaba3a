@@ -10036,6 +10036,48 @@ export const VatPeriodViewSchema = z
   })
   .openapi('VatPeriodView');
 
+/** MUT-2519 (ADR-773): Books by month. */
+export const BOOKS_FIRST_YEAR = 2000;
+const BOOKS_LAST_YEAR = 2100;
+export const BooksYearQuerySchema = z.object({
+  year: z.coerce.number().int().min(BOOKS_FIRST_YEAR).max(BOOKS_LAST_YEAR).optional().openapi({ description: 'The calendar year the financial year starts in. Absent = the one today is in.', example: 2026 }),
+});
+export const BooksYearSchema = z
+  .object({
+    year: z.number().int(),
+    startMonth: z.number().int().min(1).max(12).openapi({ description: 'The month the business’s financial year starts in; 1 until set.' }),
+    currentYear: z.number().int().openapi({ description: 'The financial year today is in.' }),
+    hasAccountant: z.boolean().openapi({ description: 'An accountant has access now. Without one, done answers 409 NO_ACCOUNTANT: offer the download.' }),
+    undatedToCheck: z.number().int().openapi({ description: 'Receipts to check with no date read yet, so in no month (GET /v1/receipts with invoice=none).' }),
+    periods: z.array(
+      z.object({
+        periodKey: z.string().openapi({ example: '2026-B5' }),
+        kind: z.enum(['MONTHLY', 'BIMONTHLY']),
+        year: z.number().int(),
+        firstMonth: z.number().int().min(1).max(12),
+        lastMonth: z.number().int().min(1).max(12),
+        startDate: z.string().openapi({ example: '2026-09-01' }),
+        endDate: z.string().openapi({ example: '2026-10-31' }),
+        ended: z.boolean().openapi({ description: 'Its last day has passed: it can be handed over.' }),
+        due: z.string().nullable().openapi({ description: 'The VAT filing day; null for a business that does not file by month or by pair.' }),
+        state: VatPeriodStateSchema.nullable().openapi({ description: 'null or OPEN: not handed over. CLIENT_DONE: handed over. MORE_NEEDED: the accountant asked for more. CONFIRMED: taken.' }),
+        note: z.string().nullable().openapi({ description: 'The accountant’s note on Ask for more.' }),
+        doneAt: z.string().datetime().nullable(),
+        reviewedAt: z.string().datetime().nullable(),
+        closed: z.boolean().openapi({ description: 'The books are closed through its last month. Handing over never closes.' }),
+        open: z
+          .object({
+            toCheck: z.number().int().openapi({ description: 'Receipts to check, by the date read on them.' }),
+            needsReceipt: z.number().int().openapi({ description: 'Expenses that need a receipt, by their date.' }),
+            booksCheck: z.number().int().openapi({ description: 'Open findings of the latest books check, by their day, without its own list of expenses with no receipt (R4, counted in needsReceipt). 0 before the first check.' }),
+            total: z.number().int(),
+          })
+          .openapi({ description: 'What is left. Never stops a hand-over.' }),
+      }),
+    ),
+  })
+  .openapi('BooksYear');
+
 export const CurrentVatPeriodResponseSchema = z.object({ period: VatPeriodViewSchema.nullable() }).openapi('CurrentVatPeriodResponse');
 
 export const VatPeriodKeyParamSchema = ProfileIdParamSchema.extend({ periodKey: z.string().min(1).max(16).openapi({ param: { name: 'periodKey', in: 'path' }, example: '2026-B5' }) });

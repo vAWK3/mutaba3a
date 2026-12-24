@@ -7307,3 +7307,7 @@ MUT-1783: `routes-partner-webhooks.test.ts` (signature vector, what is sent, ret
 ## MUT-2514: how a push arrives, server part (2026-12-25, ADR-772)
 
 `server/src/push/__tests__/presentation.test.ts`: every push kind's sound and channel, a phone without the channels, the collapse and stacking keys and their length, no amount in any text (ar, en, he). `routes-push-devices.test.ts` and the push-devices store contract: the phone's word is kept as it last said it. `routes-approval-notices.test.ts`: a sent-back expense keeps its own key. The phone's landing and Back tests come with the phone part.
+
+## MUT-2519: Books by month, server part (2026-12-25, ADR-773)
+
+`server/src/vat-periods/__tests__/books-year.test.ts`: months and pairs, an April start, a pair across the year's edge, a changed rhythm. `routes-books-year.test.ts`: the year, its counts, closed, who may read it; handing over a month nobody announced, a wrong rhythm's key, no accountant, a taken period; one notice per confirm and the old-phone filter. `run.test.ts`: a December by hand and the year's notice, the year's reminder, nobody mailed twice. Store contracts: periods, receipts, needs receipt. Portal: `notificationRules.test.ts`; QA `portal.notifications.taken` (not run).

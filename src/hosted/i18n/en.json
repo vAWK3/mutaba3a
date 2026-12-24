@@ -9659,7 +9659,8 @@
           "other": "{count} expenses approved"
         },
         "expense_returned": "Expense sent back",
-        "member_joined": "Someone joined {client}"
+        "member_joined": "Someone joined {client}",
+        "period_taken": "Taken by your accountant"
       }
     },
     "budget": {
