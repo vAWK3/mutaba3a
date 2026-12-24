@@ -1,5 +1,4 @@
 import { ApiError } from '../errors.js';
-import type { Logger } from '../logger.js';
 import { ownedProfilesOf } from '../personal-profile.js';
 import type { AuditActorType, JsonObject, LedgerStore, UserLocale } from '../repositories/ports.js';
 import { replyBy, workingMinutesBetween, type SupportPriorityLevel } from './clock.js';
@@ -7,6 +6,7 @@ import { contextPackJson, contextPackOf } from './context-pack.js';
 import { incidentLinkOf, priorityOf, type SupportCategory } from './priority.js';
 import type { SupportCallKind, SupportCallOutcome, SupportChannel, SupportMessageRecord, SupportOutcome, SupportStatus, SupportThreadPatch, SupportThreadRecord } from './records.js';
 import type { SupportSettingsRecord } from './settings.js';
+import type { ServerEvents } from '../analytics/server-events.js';
 
 /**
  * MUT-1240 (epic MUT-1238, ADR-470): the desk's rules, shared by the person's, the public and the operator's routes.
@@ -29,9 +29,8 @@ export type SupportStore = Pick<LedgerStore, 'support' | 'audit' | 'memberships'
 // ---- telemetry (D14) ---------------------------------------------------------------------------------------------
 
 /**
- * The desk's product events: counts and codes only, never a message's text or an address. The API has no PostHog client
- * (observability/telemetry-gate.ts), so, as `receipt_ai_read`, the default sink is a structured log line with the
- * event's name; a PostHog sink plugs in here, behind the server telemetry gate, when one exists.
+ * The desk's product events: counts and codes only, never a message's text or an address. They go to the server's own
+ * sink (analytics/server-events.ts, MUT-1396): PostHog from a production API, a log line anywhere else (ADR-236).
  */
 export interface SupportEvents {
   threadOpened(event: { channel: SupportChannel; category: SupportCategory; has_context: boolean }): void;
@@ -49,16 +48,18 @@ export interface SupportEvents {
   callOutcome(event: { kind: SupportCallKind; outcome: SupportCallOutcome }): void;
 }
 
-export function loggedSupportEvents(logger: Pick<Logger, 'info'>): SupportEvents {
+export function supportServerEvents(sink: ServerEvents): SupportEvents {
   return {
-    threadOpened: (e) => logger.info({ event: 'support_thread_opened', ...e }, 'support_thread_opened'),
-    firstReply: (e) => logger.info({ event: 'support_first_reply', ...e }, 'support_first_reply'),
-    threadClosed: (e) => logger.info({ event: 'support_thread_closed', ...e }, 'support_thread_closed'),
-    draftRequested: (e) => logger.info({ event: 'support_draft_requested', ...e }, 'support_draft_requested'),
-    draftUsed: () => logger.info({ event: 'support_draft_used' }, 'support_draft_used'),
-    callOffered: (e) => logger.info({ event: 'support_call_offered', ...e }, 'support_call_offered'),
-    callPicked: (e) => logger.info({ event: 'support_call_picked', ...e }, 'support_call_picked'),
-    callOutcome: (e) => logger.info({ event: 'support_call_outcome', ...e }, 'support_call_outcome'),
+    threadOpened: (e) => sink.emit('support_thread_opened', e),
+    // The contract's enum values are snake_case: P2 is sent as p2.
+    firstReply: (e) => sink.emit('support_first_reply', { ...e, priority: e.priority.toLowerCase() }),
+    threadClosed: (e) => sink.emit('support_thread_closed', e),
+    draftRequested: (e) => sink.emit('support_draft_requested', e),
+    draftUsed: () => sink.emit('support_draft_used', {}),
+    callOffered: (e) => sink.emit('support_call_offered', e),
+    // The apps send `support_call_picked` themselves (the contract's `events`): a second one here would count it twice.
+    callPicked: () => {},
+    callOutcome: (e) => sink.emit('support_call_outcome', e),
   };
 }
 

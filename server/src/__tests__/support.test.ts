@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { OPERATOR_STEP_UP_WINDOW_MS } from '../auth/step-up.js';
 import { ownedProfilesOf } from '../personal-profile.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
+import { memoryServerEvents } from '../analytics/server-events.js';
 import type { SupportEvents } from '../support/service.js';
 import { get, harness, json, minutes, operator, passwordSignIn, person, post, read, SAME_ORIGIN, stepUp, withSession, type Harness, type Loose } from './helpers/operator-harness.js';
 
@@ -486,6 +487,25 @@ describe('Support desk: step-up, audit, events (MUT-1240 AC 8, 9, 12)', () => {
     ]);
     const text = JSON.stringify(seen);
     for (const secret of ['secret words', 'reply words', 'example.test', p.email]) expect(text).not.toContain(secret);
+  });
+
+  it('reach the server’s own event sink, codes and counts only (MUT-1396)', async () => {
+    const sink = memoryServerEvents();
+    const h = harness({ ...ON, serverEvents: sink });
+    const p = await signedIn(h);
+    const op = await operator(h);
+    const { id } = await read(await ask(h, p.token, { category: 'how_to', body: 'secret words', context: { route: '/x' } }));
+    minutes(h, 30);
+    await staff(h, op.token, id, { kind: 'reply', body: 'reply words' });
+    await status(h, op.token, id, { status: 'closed', outcome: 'guide' });
+    const support = sink.events.filter((e) => e.name.startsWith('support_'));
+    expect(support).toEqual([
+      { name: 'support_thread_opened', properties: { channel: 'web', category: 'how_to', has_context: true } },
+      { name: 'support_first_reply', properties: { working_minutes: 30, within_promise: true, priority: 'p2' } },
+      { name: 'support_thread_closed', properties: { outcome: 'guide' } },
+    ]);
+    const text = JSON.stringify(support);
+    for (const secret of ['secret words', 'reply words', p.email]) expect(text).not.toContain(secret);
   });
 });
 

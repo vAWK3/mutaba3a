@@ -1,5 +1,5 @@
 {
-  "version": "2.262.0",
+  "version": "2.263.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -4361,6 +4361,52 @@
       "properties": {
         "reason": { "type": "enum", "values": ["new_item", "new_version", "meeting_answer", "reminder"], "description": "What made it due: the newest item that opened since the last mail, or the one reminder after three days." },
         "open": { "type": "integer", "description": "Items open for him when it was sent." }
+      }
+    },
+    "support_thread_opened": {
+      "description": "MUT-1396 (contract 2.263.0): A support question was received. Sent by the API, only from a production API (ADR-236), elsewhere a log line. Codes and counts only, never a text, an address or a name.",
+      "properties": {
+        "channel": { "type": "enum", "values": ["web", "ios", "android", "email"] },
+        "category": { "type": "enum", "values": ["signin", "money", "tax_authority", "security", "how_to", "billing", "idea", "other"] },
+        "has_context": { "type": "boolean" }
+      }
+    },
+    "support_first_reply": {
+      "description": "MUT-1396 (contract 2.263.0): The team answered a thread for the first time. Sent by the API, only from a production API (ADR-236), elsewhere a log line. Codes and counts only, never a text, an address or a name.",
+      "properties": {
+        "working_minutes": { "type": "integer" },
+        "within_promise": { "type": "boolean" },
+        "priority": { "type": "enum", "values": ["p1", "p2", "p3"] }
+      }
+    },
+    "support_thread_closed": {
+      "description": "MUT-1396 (contract 2.263.0): A thread was closed. Sent by the API, only from a production API (ADR-236), elsewhere a log line. Codes and counts only, never a text, an address or a name.",
+      "properties": {
+        "outcome": { "type": "enum", "values": ["product_fix", "guide", "answer"] }
+      }
+    },
+    "support_draft_requested": {
+      "description": "MUT-1396 (contract 2.263.0): Staff asked for an AI draft. Sent by the API, only from a production API (ADR-236), elsewhere a log line. Codes and counts only, never a text, an address or a name.",
+      "properties": {
+        "refused": { "type": "boolean" }
+      }
+    },
+    "support_draft_used": {
+      "description": "MUT-1396 (contract 2.263.0): A reply was sent from an AI draft. Sent by the API, only from a production API (ADR-236), elsewhere a log line. Codes and counts only, never a text, an address or a name.",
+      "properties": {}
+    },
+    "support_call_offered": {
+      "description": "MUT-1396 (contract 2.263.0): Staff offered a call. Sent by the API, only from a production API (ADR-236), elsewhere a log line. Codes and counts only, never a text, an address or a name.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["online", "callback", "onsite"] },
+        "exception": { "type": "boolean" }
+      }
+    },
+    "support_call_outcome": {
+      "description": "MUT-1396 (contract 2.263.0): Staff recorded how a call ended. Sent by the API, only from a production API (ADR-236), elsewhere a log line. Codes and counts only, never a text, an address or a name.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["online", "callback", "onsite"] },
+        "outcome": { "type": "enum", "values": ["held", "no_show", "cancelled"] }
       }
     }
   }
