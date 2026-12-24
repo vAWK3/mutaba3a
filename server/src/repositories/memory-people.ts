@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { peopleEventOfChange } from '../platform/people/events.js';
-import type { AuditEventInput, DirectoryEmployeeRecord, DirectoryWriteResult, EmployeeRecord, PeopleEventRecord, PeopleEventType, PeopleRepository } from './ports.js';
+import { PEOPLE_EVENT_NAMES, peopleEventOfChange } from '../platform/people/events.js';
+import type { AuditEventInput, DirectoryEmployeeRecord, DirectoryWriteResult, EmployeeRecord, PartnerEventType, PeopleEventRecord, PeopleEventType, PeopleRepository } from './ports.js';
 
 const REPOSITORY_METHODS = ['create', 'update', 'get', 'list', 'listEvents'] as const satisfies ReadonlyArray<keyof PeopleRepository>;
 
@@ -10,6 +10,8 @@ export function toDirectoryEmployee(row: EmployeeRecord): DirectoryEmployeeRecor
   void _position;
   return { ...directory };
 }
+
+type Announce = (event: { organizationId: string; type: PartnerEventType; version: number; entityId: string; at: Date }) => void;
 
 /**
  * MUT-1882: the people directory in memory, one definition with the Postgres one (the shared contract tests). It owns
@@ -23,13 +25,19 @@ export class MemoryPeople implements PeopleRepository {
   #seq = 0;
   readonly #appendAudit: (rows: readonly AuditEventInput[], at: Date) => void;
 
-  constructor(appendAudit: (rows: readonly AuditEventInput[], at: Date) => void) {
+  readonly #announce: Announce;
+
+  /** `announce` is the partner outbox: connected apps' notices, written with the feed row (MUT-1822). */
+  constructor(appendAudit: (rows: readonly AuditEventInput[], at: Date) => void, announce: Announce) {
     this.#appendAudit = appendAudit;
+    this.#announce = announce;
     for (const name of REPOSITORY_METHODS) Object.defineProperty(this, name, { value: (this[name] as (...args: never[]) => unknown).bind(this), enumerable: true, writable: true, configurable: true });
   }
 
   record(organizationId: string, employeeId: string, type: PeopleEventType, at: Date): void {
-    this.events.push({ seq: ++this.#seq, organizationId, employeeId, type, occurredAt: at });
+    const seq = ++this.#seq;
+    this.events.push({ seq, organizationId, employeeId, type, occurredAt: at });
+    this.#announce({ organizationId, type: PEOPLE_EVENT_NAMES[type], version: seq, entityId: employeeId, at });
   }
 
   /** The profile purge (ON DELETE CASCADE): the deleted profiles' rows and feed. */
@@ -51,13 +59,16 @@ export class MemoryPeople implements PeopleRepository {
     return row && row.organizationId === organizationId && !row.deletedAt ? row : null;
   }
 
-  duplicate(organizationId: string, digest: string | null | undefined, except: string | null): boolean {
-    if (!digest) return false;
-    return [...this.rows.values()].some((e) => e.organizationId === organizationId && e.idNumberDigest === digest && e.id !== except);
+  /** Who else in the business holds this ID number. */
+  holderOf(organizationId: string, digest: string | null | undefined, except: string | null): DirectoryEmployeeRecord | null {
+    if (!digest) return null;
+    const row = [...this.rows.values()].find((e) => e.organizationId === organizationId && e.idNumberDigest === digest && e.id !== except);
+    return row ? toDirectoryEmployee(row) : null;
   }
 
   async create(input: Parameters<PeopleRepository['create']>[0]): Promise<DirectoryWriteResult> {
-    if (this.duplicate(input.organizationId, input.idNumberDigest, null)) return { kind: 'duplicate_id' };
+    const existing = this.holderOf(input.organizationId, input.idNumberDigest, null);
+    if (existing) return { kind: 'duplicate_id', existing };
     const { at, audit, ...fields } = input;
     const employee: EmployeeRecord = { id: randomUUID(), ...fields, position: null, createdAt: at, updatedAt: at, deletedAt: null };
     this.rows.set(employee.id, employee);
@@ -69,7 +80,8 @@ export class MemoryPeople implements PeopleRepository {
   async update(input: Parameters<PeopleRepository['update']>[0]): Promise<DirectoryWriteResult> {
     const row = this.live(input.organizationId, input.employeeId);
     if (!row) return { kind: 'not_found' };
-    if ('idNumberDigest' in input.patch && this.duplicate(input.organizationId, input.patch.idNumberDigest, row.id)) return { kind: 'duplicate_id' };
+    const existing = 'idNumberDigest' in input.patch ? this.holderOf(input.organizationId, input.patch.idNumberDigest, row.id) : null;
+    if (existing) return { kind: 'duplicate_id', existing };
     const event = peopleEventOfChange(row, input.patch);
     Object.assign(row, input.patch, { updatedAt: input.at });
     if (event) this.record(row.organizationId, row.id, event, input.at);

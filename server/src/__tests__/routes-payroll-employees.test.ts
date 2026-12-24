@@ -41,7 +41,8 @@ describe('adding an employee', () => {
     await addEmployee(h, owner.auth, ownerBase(profileId), { idNumber: IL_ID_1 });
     const again = await call(h, 'POST', `${ownerBase(profileId)}/employees`, owner.auth, { firstName: 'Dup', lastName: 'X', startOn: '2026-11-01', idNumber: ` ${IL_ID_1.slice(0, 4)}-${IL_ID_1.slice(4)} ` });
     expect(again.status).toBe(409);
-    expect((await read(again)).error.details).toEqual({ reason: 'ID_NUMBER_TAKEN' });
+    // MUT-1822: the answer names who has it.
+    expect((await read(again)).error.details).toEqual({ reason: 'ID_NUMBER_TAKEN', employeeId: expect.any(String), status: 'ACTIVE' });
     const { businessOf } = await import('./helpers/accountants.js');
     const other = await businessOf(h, owner, 'Second Shop');
     expect((await call(h, 'POST', `${ownerBase(other)}/employees`, owner.auth, { firstName: 'Same', lastName: 'Person', startOn: '2026-11-01', idNumber: IL_ID_1 })).status).toBe(201);

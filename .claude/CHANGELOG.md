@@ -1,3 +1,11 @@
+## 2026-12-24 - Platform: connected apps are told when the people directory changes (MUT-1822, ADR-547 amendment)
+- Why: the directory had a pull feed only; Mthool needs to hear of a change within a minute, and to find the existing employee when an ID number is taken.
+- Added: `employee.created|updated|ended` as MUT-1783 webhooks and in the app's change feed, to apps that may read the directory, from the directory's doors and payroll's. `version` is the change's `seq`.
+- Added: an optional `Idempotency-Key` on the app door's add.
+- Changed: `409 ID_NUMBER_TAKEN` carries `details.employeeId` and `details.status`, on the directory and in payroll.
+- API 1.597.0-mut1822, additive, no migration, no new switch.
+- Files: server/src/platform/{partner-apps,people,webhooks}, repositories/{prisma,memory}-{people,payroll,partner-events}, business-identity/schemas.ts.
+
 ## 2026-12-24 - Portal: Quotes have their own page, with rounds until confirmed (MUT-2545, ADR-764), behind `portal_nav`, off
 - Why: a quote sat among Income's documents, and changing an offer meant a copy and a cancel, with nothing joining the two.
 - Added: `/p/:id/quotes` (Drafts, With the customer, Changes asked, Confirmed, Closed; search, customer, date, valid until; counts from the server); Save draft in the issue drawer; Send a new round, Deliver first and the rounds on a quote's page.
