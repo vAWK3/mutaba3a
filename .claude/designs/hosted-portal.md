@@ -259,6 +259,8 @@ Tests generated from the table (MUT-39):
 
 ### 7.1 Shell, routes, state
 
+- **With `portal_nav` on (MUT-2540, MUT-2541, ADR-757; design `portal-navigation/sidebar.html`):** a top bar (switcher, +, bell, person) and a sidebar of places; below 900 px a bottom bar with + and All places. `shell/places.ts` is the list of places and what lights them, `shell/nav/` draws it, `shell/create/` is + and its forms (`?create=`), `pages/business/` is `/p/$profileId/business`. The page still scrolls the document and reads the chrome's room from `--hp-chrome-top` and `--hp-chrome-bottom`. A test walks every route under `/p/$profileId`, and another holds that every role still reaches what the pill, ✦ and the profile's settings gave it. Off, the rest of this section is what shows.
+
 - **`HostedShell`:** no sidebar or header bar (MUT-426, ADR-195). Three glass objects float over the page: the Reports corner icon, the pill with the four destinations **Owed · Paid · Spent · Clients** (MUT-424, ADR-192) and the You island (the profile's name and your avatar ringed in its colour). Desktop: Reports top start, pill top centre, island top end; phone: pill and island circle at the bottom, Reports top end. Pages slide by depth (`shell/pageMotion.ts`, router view transitions). Everything else sits one level below a destination, at the URL it always had:
 
   | Destination | Its page | One level in |

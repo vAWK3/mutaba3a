@@ -1,3 +1,11 @@
+## 2026-12-24 - Portal: the sidebar, Business, and + (MUT-2540, MUT-2541, ADR-757), behind `portal_nav`, off
+- Why: four places were in the pill, everything else sat in ✦ beside buttons that create, and a business's settings opened only from its name.
+- Added: `shell/places.ts` (places, groups, roles, what each page lights), `shell/nav/` (top bar, sidebar, bottom bar, All places, where Back goes, where a switch lands), `/p/:id/business` (one card per settings page, the team, the price list), `shell/create/` (+ and `?create=`, each form over the open page), `InvoicingSetupDrawer` (the setup over the issue form).
+- Changed, with the switch on only: the switcher only switches and has the accountant's desk; Settings has Back, Sign out in one press, and Personal's own settings; Reports links to all businesses; Help, two-step sign-in and Upgrade opened inside a + form leave it as it was; + works on the Reports of every business.
+- Not built, so left out (`PAGE_BUILT`): Waiting for you (To review stands in), Unassigned, Quotes, Cheques, Statements (today's page stands in), Suppliers, Goals, Your year. The supplier form: `SUPPLIER_FORM_BUILT`.
+- Analytics contract 2.266.0: `nav_place_opened`, `create_menu_opened`; `more_item_opened` and `quick_entry_completed` gain the + entries. The phone's fixture needs the same bytes.
+- QA `portal.navigation.*` written, not run.
+
 ## 2026-12-24 - The portal needs an account: local mode is gone, Sign out goes to the website, every link asks to sign in and returns (MUT-2544, MUT-2548, ADR-756)
 - Why: Basel, 2026-12-24. A mail's link opened a portal with no records in it when nobody was signed in, and a sign-out turned the page into another app.
 - Removed: `src/hosted/local/` (the server's routes over IndexedDB, Restore, migrations, shims), the welcome, the carry-over pages, the signed-out bar, Continue on this device, the mode hint, `VITE_*` twins of the API's flags (`PORTAL_BUILD_FLAGS`, deploy.sh) and their tests and QA. Records kept in a browser are no longer read; there is no offer to download them.

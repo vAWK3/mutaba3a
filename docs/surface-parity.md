@@ -7,6 +7,7 @@ How to read this file:
 - **Ticket** is the Jira key that closes the row (epic MUT-2343, label `phone-parity`; "existing" means an older ticket already covers it). A gap with no ticket, or an exemption with no reason, fails the future `parity:check`.
 - **Keep it current:** a change that adds, moves or removes an action updates its row in the same commit; closing a gap changes the row to `both`.
 - **Scope:** person-facing actions on the portal and the phone. Out of scope: actions only available through the API or an integration (Malafat agreements, retainers, fee proposals) until MTB3A gets a screen for them, and recipient pages opened from a link (share, statement, quote, paper, upload, Form 101, mail-off, sender check), which are web by design; the actions that create and manage those links are in the matrix. Non-goal: a signed-out mode on the phone.
+- **Navigation (MUT-2540, ADR-757):** with `portal_nav` on, a business's settings, team and price list open from P/business and the addresses below don't change. Where a place sits is layout, not an action, so it has no row.
 - Decision: ADR-744 in `.claude/DECISIONS.md`.
 - Confluence copy (summary, every gap, the both-surface actions, open questions): https://barmajiyat.atlassian.net/wiki/spaces/MTB3A/pages/46792705 . Update it in the same change as this file.
 
@@ -48,7 +49,7 @@ How to read this file:
 | Home | Show Home totals behind a privacy reveal | Home reveal (ADR-641) | none | both | Re-audited 2026-12-22: lib/presentation/providers/month_figures_providers.dart, event home_figures_revealed (emitters portal, ios, android, contract 2.190.0); Jira MUT-2166 is Done. | MUT-2166 Done, MUT-2146 Done |
 | Home | Ask for the missing business type on Home | Home card (ADR-474) | none | both | Re-audited 2026-12-22: Phone has moment presenter ask.business_type in lib/presentation/moments/moment_host.dart (BusinessTypePresenter, showBusinessTypePromptSheet in screens/settings/business_type_prompt_sheet.dart) and analytics event ask_business_type in analytics_contract.dart; matrix note "portal only" is wrong. | MUT-1437 (Done, phone), MUT-1409 (Done, portal) |
 | Home | Drop or pick a receipt on Home | Home drop zone | Quick actions > Add receipt | both |  | |
-| Home | Add a quick entry (income, expense, receipt, cheque, invoice, statement) | Add menu | More sheet and section Add | both |  | |
+| Home | Add a quick entry (income, expense, receipt, cheque, invoice, statement) | Add menu (with `portal_nav` on, + over any page, `?create=`: also bill, currency exchange, quote, delivery note, customer, employee, project, event; MUT-2541) | More sheet and section Add | both |  | |
 | Home | Accept an accountant's request to share a profile | ?request= AcceptRequestDrawer | Request card / sheet on Home | both |  | |
 | Home | Decline an accountant's request | AcceptRequestDrawer | Request card / sheet | both |  | |
 | Home | Answer the daily check-in offer | CheckinOfferCard (Home To-do) | Check-in moment sheet (moment_host, daily_checkin_sheet) | both | Portal pages/home/CheckinOfferCard.tsx answers via useAnswerCheckinPrompt (POST /v1/me/prompts/dailyCheckin/answer); phone presentation/moments/moment_host.dart ask.daily_checkin + reminders/daily_checkin_sheet.dart answer through domain/services/moments/prompt_answers.dart. |  |
@@ -324,7 +325,7 @@ Planned, ADR-750. The phone comes first; the portal's tickets are filed.
 | Area | Action | Portal (route/drawer) | Phone (screen) | Status | Notes | Ticket |
 |---|---|---|---|---|---|---|
 | Profile settings | Create a profile (type) and preview a type change | ProfileCreateDrawer, ProfileEditForm | Profile new, Profile details | both |  | |
-| Profile settings | Switch the current profile | ProfileChip | Profile chip | both |  | |
+| Profile settings | Switch the current profile | ProfileChip (with `portal_nav` on, the name in the top bar only switches; MUT-2540) | Profile chip | both |  | |
 | Profile settings | Manage and hide profiles (hide Personal) | ?manageProfiles | Hide Personal switch | both |  | |
 | Profile settings | Set the default profile | Logging starts in (LoggingStartsInRows, WhereLoggingStartsDialog) | Account > Ways (setDefaultProfile) | both | Portal components/LoggingStartsInRows.tsx calls api.updateProfilePreferences({defaultProfileId}); phone providers/profile_preference_providers.dart setDefaultProfile (Account > Ways). |  |
 | Profile settings | Edit profile details (name, logo, currency, type) | P/profiles/$id | Profile > Details | both |  | |
@@ -417,7 +418,7 @@ Planned, ADR-750. The phone comes first; the portal's tickets are filed.
 | Account and security | Download my data | HostedYourDataDrawer | Opens the web | partial | Phone hands off to the web Related: none found | MUT-2355 |
 | Account and security | Download the phone apps | AppDownloadRows | none | exempt: hardware | Link to the store apps; meaningless on the phone itself | |
 | Account and security | Accept updated terms | /terms-update | Terms update screen | both |  | |
-| Account and security | Sign out | Settings End | Account > End | both |  | |
+| Account and security | Sign out | Settings End (with `portal_nav` on, a row of Settings itself; MUT-2540) | Account > End | both |  | |
 | Account and security | Close account | ?closeAccount | Close account screen | both |  | |
 | Account and security | Keep the account (undo closure) | AccountClosingPage | Account closing screen | both |  | |
 | Account and security | Turn app lock on or off | none | App lock tile | exempt: hardware | Biometrics | |
@@ -473,7 +474,7 @@ Planned, ADR-750. The phone comes first; the portal's tickets are filed.
 | Support and messages | Answer the accountant's question on a record (line, file, add as receipt, I don't have it) | inquiries/RecordQuestionSection (expense, Received and document pages; ?inquiry) | record_question_section on the expense, Received and issued document; a push, Home, the bell and Messages open it (photo or file) | both | Portal MUT-2439, phone MUT-1565, dark behind DOCUMENT_INQUIRIES | |
 | Support and messages | Ask a client about a record, add a reason, close | inquiries/RecordQuestionSection (client book panes, gallery, Books check) | record_question_section on the client entry sheet, and the inbox’s question row | both | Portal MUT-1564, MUT-2440, phone MUT-2441, dark behind DOCUMENT_INQUIRIES | |
 | Support and messages | Mute or block a conversation | ConversationDrawer (⋯ menu: Mute, Block) + AccountantMessageMutes | conversation_thread_screen.dart (overflow: Mute, Block, Unblock) | both | Portal conversations/ConversationDrawer.tsx has the client's mute switch (useSetMessageMute) and Block/Unblock (useBlockAccountant > conversationsApi.block); phone screens/conversations/conversation_thread_screen.dart has muteKey, blockKey, unblockKey; mutes also listed in portal components/AccountantMessageMutes.tsx (YouNotifications) |  |
-| Support and messages | Start a conversation as the owner | ?talk (ConversationDrawer from ProfileSheet) | Conversation start (_StartRow, profile chip) | both | Portal conversations/ConversationDrawer.tsx opened from shell/ProfileSheet.tsx and ClientConversationRow/ProfileConversationRow (?talk); phone screens/conversations/conversation_list_screen.dart _StartRow and widgets/profile_chip.dart route to AppRoutes.startConversation. |  |
+| Support and messages | Start a conversation as the owner | ?talk (ConversationDrawer from ProfileSheet; with `portal_nav` on, from Business, P/business) | Conversation start (_StartRow, profile chip) | both | Portal conversations/ConversationDrawer.tsx opened from shell/ProfileSheet.tsx and ClientConversationRow/ProfileConversationRow (?talk); phone screens/conversations/conversation_list_screen.dart _StartRow and widgets/profile_chip.dart route to AppRoutes.startConversation. |  |
 
 ## Accountant desk
 

@@ -152,7 +152,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-192 | The Portal Is Four Destinations — Owed, Paid, Spent, Clients — With Every URL Unchanged (MUT-424, epic MUT-423) | Partly superseded — E1 (the four destinations) by ADR-269 (Home takes `/p/:id`, Owed moves to `/owed`) and then ADR-426 d2 (nav: Home, Income, Received, Spent,… | 2026-10-25 |
 | ADR-193 | Portal Receipts Show Their Original Inline — Storage Origin in img-src/frame-src, an Inline Download Disposition, and a Shared Expense Form (MUT-260) | Accepted (2026-10-25, MUT-260, plan `.claude/designs/mut-260-receipts-portal.md` D1–D12 with eng-review amendments A1–A14). Builds on ADR-167 (the receipts lib… | 2026-12-15 |
 | ADR-194 | A Password Change Rotates the Caller's Own Session (MUT-262, TD-158) | Accepted (2026-10-25, MUT-262; plan `.claude/designs/mut-262-rotate-token-on-password-change.md`, eng review D1–D4 answered by Basel). Amends ADR-088's MUT-237… | 2026-10-25 |
-| ADR-195 | The Portal's Chrome Floats Over the Page — the Pill, the You Island and Reports, With Depth-Driven View Transitions (MUT-426, epic MUT-423) | Accepted (2026-10-25, MUT-426; plan `.claude/designs/mut-426-floating-shell-plan.md`, eng review D1–D9 answered by Basel). The last step of the MUT-423 shell (… | 2026-10-25 |
+| ADR-195 | The Portal's Chrome Floats Over the Page — the Pill, the You Island and Reports, With Depth-Driven View Transitions (MUT-426, epic MUT-423) | With `portal_nav` on, partly superseded by ADR-757 (2026-12-24): the pill, the You island and the corners go; the motion rules stay. Accepted (2026-10-25, MUT-… | 2026-10-25 |
 | ADR-196 | Per-User Feature Flags Are Operator Grants in Their Own Table, Read Fresh on Every Request (MUT-433, epic MUT-432) | Partly superseded — `agent_access` by ADR-539 (on for everyone; the person's own switch is the only gate); the closed feature list amended by ADR-374. Rest Acc… | 2026-10-25 |
 | ADR-197 | MTB3A Is Its Own OAuth 2.1 Authorization Server for MCP Agents; MTB3A Still Sends Nothing to an LLM (MUT-434, epic MUT-432) | Amended — decision 1 ("MTB3A never sends data to an LLM") by ADR-371, amended by ADR-464: for a person who opted in to AI receipt reading, the API may send a r… | 2026-10-25 |
 | ADR-198 | A Rollback Deploys the Commit's Existing Image, Never Rebuilds, and Never Pushes Over a Tag (MUT-347) | Accepted (2026-10-25, MUT-347; plan `.claude/designs/mut-347-terms-guard-env-rollback.md`, D1 = A by Basel; outside-voice findings folded in). | 2026-10-25 |
@@ -351,7 +351,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-469 | An approved accountant gives the customer a free trial at set-up: Business 1–60 days in the pilot (the operator lifts one customer to 90), a chosen plan 1–30 days after it (MUT-1352, epic MUT-1351; overrides ADR-296 decision 5, narrows ADR-295), 2026-12-07 | Active (Basel, 2026-12-07), dark behind `ACCOUNTANT_TRIALS`; overrides ADR-296 d5, narrows ADR-295. (Cleanup 2026-12-15.) | 2026-12-07 |
 | ADR-470 | The support desk is its own data model, person-scoped; support writes are exempt from the operator step-up by one prefix; the context pack is an allow-list (MUT-1240, epic MUT-1238), 2026-12-07 | Partly superseded by ADR-508 d1/d2 (accountant, inquiry and access-request kinds share this model) and ADR-484 d4 (retention needs a step-up). The rest Active,… | 2026-12-07 |
 | ADR-471 | AI drafts of support replies are grounded only in the thread, its context pack and the published guides; two refusal doors; never sent on their own (MUT-1244, epic MUT-1238), 2026-12-07 | Active (dark behind `SUPPORT_AI_DRAFTS_ENABLED`). (Cleanup 2026-12-15.) | 2026-12-07 |
-| ADR-472 | Two handles: the You island is the person, the profile chip is the profile (MUT-1389, epic MUT-1238), 2026-12-07 | Partly superseded by ADR-499 (d1 placements: the chip sheet's «This profile» group is gone, a profile's settings are one page; d6: the You addresses redirect) … | 2026-12-07 |
+| ADR-472 | Two handles: the You island is the person, the profile chip is the profile (MUT-1389, epic MUT-1238), 2026-12-07 | With `portal_nav` on, ADR-757 (2026-12-24) narrows the second handle: the name only switches. Partly superseded by ADR-499 (d1 placements: the chip sheet's «Th… | 2026-12-07 |
 | ADR-473 | Issuing is owner or bookkeeper; issuer settings stay with the owner (MUT-1260), 2026-12-07 | Active (Basel, 2026-12-04, MUT-1260). (Cleanup 2026-12-15.) | 2026-12-07 |
 | ADR-474 | A business profile has one tax identity; issuer details mirror it; the ID number is sealed; the accountant edits under /v1/clients; client numbers are the accountant's (MUT-1406, MUT-1407, MUT-1410, epic MUT-1400), 2026-12-08 | Active (Basel's layout pick, 2026-12-08), dark behind `CLIENT_IDENTITY`; d2's mirror overridden by ADR-554 when `ONE_BUSINESS_IDENTITY` is on. (Cleanup 2026-12… | 2026-12-08 |
 | ADR-475 | Projects replace expense groups and matters: one Project, the customer optional, figures per currency (MUT-1456, epic MUT-1404; overrides ADR-094 and ADR-095, amends ADR-218, ADR-021 and ADR-034), 2026-12-08 |  | 2026-12-08 |
@@ -365,7 +365,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-483 | The six catalog tips come only through the moments engine; a used feature is never tipped (MUT-1209, epic MUT-1222; builds on ADR-441, ADR-615), 2026-12-08 | Active (dark with the moments engine). (Cleanup 2026-12-15.) | 2026-12-08 |
 | ADR-484 | The support desk trusts a mail sender only when it authenticates, and caps what it takes in (MUT-1510, MUT-1511, epic MUT-1238), 2026-12-08 | Active; amends ADR-477, ADR-476 and ADR-470 d3. (Cleanup 2026-12-15.) | 2026-12-08 |
 | ADR-485 | The portal's support desk opens over any page by URL key; the signed-out door waits for the server to name it (MUT-1384, epic MUT-1238), 2026-12-08 | Active; d4 and the follow-up are done: ADR-470 d9 (MUT-1467) publishes `support` in `GET /v1/self-service` while the desk is on. (Cleanup 2026-12-15.) | 2026-12-08 |
-| ADR-486 | Shell v1: the pill is Home · Income · Expenses · Customers, ✦ Special is a corner menu, Firm lives in the profile chip (MUT-1430, epic MUT-1404; overrides ADR-426 decisions 2-3), 2026-12-08 | Partly superseded by ADR-499 (d5: Firm no longer sits in a «This profile» group) and, for d2's tab order and Income's target, by ADR-603 (Income always opens o… | 2026-12-08 |
+| ADR-486 | Shell v1: the pill is Home · Income · Expenses · Customers, ✦ Special is a corner menu, Firm lives in the profile chip (MUT-1430, epic MUT-1404; overrides ADR-426 decisions 2-3), 2026-12-08 | With `portal_nav` on, superseded by ADR-757 (2026-12-24): the sidebar replaces the pill, + replaces ✦, the team sits on Business. Partly superseded by ADR-499 … | 2026-12-08 |
 | ADR-487 | Phone page profiles: Capture records, each page browses its own profile, one top-bar chip switches both (MUT-1532, epic MUT-1530), 2026-12-09 | Active (Basel, 2026-12-09); point 5's bar is replaced by ADR-532, which ADR-601 amends for business and firm bars. (Cleanup 2026-12-15.) Points 1-3 superseded … | 2026-12-09 |
 | ADR-488 | The business's printed receiving account keeps its full transfer details; "customers pay by transfer" is a per-profile answer (MUT-1606, plan mut-1580-1578, epic MUT-566; overrides ADR-482 decision 2 for that one account), 2026-12-09 | Active (Basel, 2026-12-09); overrides ADR-482 d2 for the printed account. A cheque row's whole account number is an accepted exception (ADR-493). (Cleanup 2026… | 2026-12-09 |
 | ADR-489 | To review is one read model over every intake source; before the books = To review, in the books = Books check (MUT-1489, epic MUT-1402, plan MUT-1444; amends ADR-048 and ADR-448), 2026-12-09 | Active (dark behind `REVIEW_INBOX`); amends ADR-048 and ADR-448. (Cleanup 2026-12-15.) | 2026-12-09 |
@@ -378,7 +378,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-496 | An issued document's state is derived from its insert-only rows: one definition (the pure `stateOf` / `deliveryOf`), mirrored by one SQL view and held to it by a parity test; the document log is a read over the same rows; one send action writes every SEND (MUT-1641, epic MUT-1585), 2026-12-10 | Active; amended by ADR-549 (the log also reads audit rows where the fact is a mutable column). A write-off (ADR-537) falls under this view parity. (Cleanup 202… | 2026-12-10 |
 | ADR-497 | Document-first money pages: Needs receipt has no start date, "No receipt" is a bucket by currency and category, income mirrors it (MUT-1651, epic MUT-1650 under MUT-1402; overrides ADR-391 d8's since-date scope for direct expenses; amends ADR-480, ADR-457, ADR-258), 2026-12-10 | Amended: d2 by its own addendum (Books check period picker, MUT-1654); d7 by Basel's ruling of 2026-12-15 (a writing accountant office also sees the no-receipt… | 2026-12-10 |
 | ADR-498 | Issued documents are kept for 7 full tax years after the end of the year they were issued (MUT-1450, epic MUT-566; overrides ADR-277 D1 as amended 2026-11-25 and the issuing-retention rule "7 years from each document's date"), 2026-12-10 | Active; overrides ADR-277 D1 (7 years from each document's date). (Cleanup 2026-12-15.) | 2026-12-10 |
-| ADR-499 | You is only the person; a profile's settings live on one page behind its chip (MUT-1657, epic MUT-1404; amends ADR-494 and the You pages of MUT-425/MUT-1389), 2026-12-10 | Active; amended by MUT-1658 (inline, 2026-12-10). (Cleanup 2026-12-15.) | 2026-12-10 |
+| ADR-499 | You is only the person; a profile's settings live on one page behind its chip (MUT-1657, epic MUT-1404; amends ADR-494 and the You pages of MUT-425/MUT-1389), 2026-12-10 | With `portal_nav` on, partly superseded by ADR-757 (2026-12-24): a profile's settings open from Business, not from its name; You stays only the person. Active;… | 2026-12-10 |
 | ADR-500 | Calls from a support thread: a staff reply with the times or a Google link, entitlements are support-desk data, never plan limits (MUT-1245, epic MUT-1238), 2026-12-10 | Accepted (Basel, 2026-12-08: the booking tool is a Google Calendar appointment-page link staff send; 2026-12-10: the times go inside the staff reply). Behind `… | 2026-12-10 |
 | ADR-501 | One payment-account entity serves "how was it paid", cheques, cheque books and feeds; a card names its issuer (MUT-1639, epic MUT-1402; builds on ADR-482, ADR-488), 2026-12-11 | Active (Basel, 2026-12-10); consumers attach by `paymentAccountId`, none wired this release. (Cleanup 2026-12-15.) | 2026-12-11 |
 | ADR-502 | Books check and To review may read the person's other profiles, only their own, by name only (MUT-1363, MUT-1364; epic MUT-1362; amends ADR-432, ADR-099, ADR-163), 2026-12-11 | Active (Basel, 2026-12-07); amends ADR-432, ADR-099 and ADR-163 (header). (Cleanup 2026-12-15.) | 2026-12-11 |
@@ -444,7 +444,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-600 | Starter gets 3 AI reads a week; the AI-reading nudge has no permanent never-ask, at most 3 asks per person per year (MUT-1647; amends ADR-371 plan gate and ADR-386 d5 for this nudge only), 2026-12-15 | Accepted (Basel, 2026-12-14, MUT-1647 planning answers; written into the log 2026-12-15). Ask design approved 2026-12-14 (wireframe option A + C). | 2026-12-15 |
 | ADR-601 | Business and firm phone bar: Home, Income, Log, Expenses, More; Messages moves into More; a notification bell with an unread dot (MUT-2041, MUT-2061; amends ADR-532 and ADR-487 point 5), 2026-12-15 | Accepted (Basel, 2026-12-15: epic MUT-2041 intake; the bell and Messages-in-More approved the same day, filed as MUT-2061). Not built (epic Backlog; flag `busi… | 2026-12-15 |
 | ADR-602 | The weekly guide mail and the monthly summary are sent without the advertisement label; every owner gets the summary, Starter and Solo with a reason to upgrade (MUT-2048; amends ADR-259; relates to ADR-540, ADR-446), 2026-12-15 | Accepted (Basel, 2026-12-15, MUT-2048 intake and the ADR review). Not built (epic MUT-2048, tickets 2049 to 2055). Basel checked with a lawyer. The risk (Commu… | 2026-12-15 |
-| ADR-603 | Income always opens on Documents, then split or filtered (overrides ADR-457 d7 and ADR-486 d2), 2026-12-15 | Accepted (Basel, 2026-12-15, ADR review D6). Portal built (MUT-2073, 2026-12-18, no QA); phone not built. | 2026-12-15 |
+| ADR-603 | Income always opens on Documents, then split or filtered (overrides ADR-457 d7 and ADR-486 d2), 2026-12-15 | Stands under ADR-757 (2026-12-24): Income still opens on Documents; To review leaves its State filter when Waiting for you ships (MUT-2542). Accepted (Basel, 2… | 2026-12-15 |
 | ADR-604 | One checkout for the suite: one Stripe account, Barmajiyat Ltd sells, MTB3A's billing is the suite checkout (overrides ADR-547 d12; confirms ADR-514 d6 and ADR-543 d2), 2026-12-15 | Accepted (Basel, 2026-12-15, ADR review D7). Not built. | 2026-12-15 |
 | ADR-605 | Basel personally is the Tax Authority software house and the PDF signer; Barmajiyat Ltd is the seller; Narabnd Studio Ltd has no role (supersedes ADR-286 d1, d4, d5 in part and the Narabnd mentions in ADR-265 d6, ADR-275, ADR-279, ADR-422, ADR-446 d2), 2026-12-15 | Accepted (Basel, 2026-12-08: no company split; restated 2026-12-13 on MUT-1885 and confirmed 2026-12-15, ADR review D15). | 2026-12-15 |
 | ADR-606 | Barmajiyat Identity MFA: Identity Platform is upgraded; Firebase MFA is on for Mthool; MTB3A (MUT-2063) and Malafat (MAL-1708) follow (closes the open note of ADR-541 Identity), 2026-12-15 | Accepted (Basel, 2026-12-15, ADR review D17g). Mthool done; MTB3A and Malafat not built. | 2026-12-15 |
@@ -541,6 +541,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-754 | An accountant's document search reuses the desk's access rule, matches numbers exactly and folds names in SQL (MUT-1837, epic MUT-1540), 2026-12-24 | Accepted (technical, MUT-1837). The number is re-checked at merge. | 2026-12-24 |
 | ADR-755 | Makhzan is a connected app that may only ask what a business has (MUT-1843, epic MUT-1840; builds on ADR-518 and ADR-519), 2026-12-24 | Accepted (technical, MUT-1843). The number is re-checked at merge. | 2026-12-24 |
 | ADR-756 | The portal needs an account: no records in the browser, and a sign-out ends on the website (MUT-2544, MUT-2548; overrides ADR-097, ADR-100 and ADR-230), 2026-12-24 | Accepted. Basel, 2026-12-24: the portal does not work without an account; remove everything related to local mode; Sign out signs out completely and goes to th… | 2026-12-24 |
+| ADR-757 | The portal's navigation is a sidebar of places, + only creates, and Business holds the organization (MUT-2540, MUT-2541, epic MUT-2445; overrides ADR-195 and ADR-486, amends ADR-472 and ADR-499), 2026-12-24 | Accepted. Basel, 2026-12-24: the sidebar, its order and its words (`.claude/designs/portal-navigation/sidebar.html`, `words.tsv`). Built behind `portal_nav`, o… | 2026-12-24 |
 <!-- index:end -->
 
 ---
@@ -1157,6 +1158,7 @@ The superseded ADRs keep their text in place, so numbers and links stay stable; 
 | ADR-220 §5, "the server fills only the fields the stored suggestion lacks … never replaces a server-read one" (for totals only) | ADR-371 | 2026-12-02 | MUT-1006, Basel: an OCR total below the re-check threshold may be replaced by the AI's total while the receipt is To-review, unapproved and still holding the OCR value. Every other field stays fill-absent |
 | ADR-371 (2026-12-02), "Claude Haiku 5.5 and Sonnet 5.5 on Google Cloud Vertex AI in the `eu` multi-region", its EU wording (decision 9, the privacy policy's "Google Cloud's Vertex AI in the EU", the `receipt_ai` agreement's "Google Cloud's AI in the EU") and its alternative "Anthropic API direct … Rejected"; ADR-433 decision 4 (receipt AI stays on Vertex `eu` after the Tel Aviv move) for the default provider | ADR-464 | 2026-12-06 | MUT-1319, Basel: AI reading is the person's own choice and needs their agreement, so it runs on Anthropic's own API, in whatever region Anthropic uses; the policy and the agreement say so and that AI features are off by default. Vertex stays a config option (`RECEIPT_AI_PROVIDER=vertex`) |
 | ADR-097 (all but §10), ADR-100, ADR-230, ADR-185, ADR-511 | ADR-756 | 2026-12-24 | MUT-2548, Basel: the portal does not work without an account |
+| ADR-195 (the floating pill, the You island, the corners), ADR-486 (four places and ✦), ADR-499 and ADR-472 (a business's settings open from its name), while `portal_nav` is on | ADR-757 | 2026-12-24 | MUT-2540, MUT-2541, Basel: a sidebar, + that only creates, and Business |
 
 ---
 
@@ -5790,7 +5792,7 @@ pass and a red team) found that billing could fail open. Accepted fixes:
 - Filing onto an existing expense (MUT-389's `/file`) and deleting from the gallery are not in the portal yet.
 ## ADR-195: The Portal's Chrome Floats Over the Page — the Pill, the You Island and Reports, With Depth-Driven View Transitions (MUT-426, epic MUT-423)
 
-**Status:** Accepted (2026-10-25, MUT-426; plan `.claude/designs/mut-426-floating-shell-plan.md`, eng review D1–D9 answered by Basel). The last step of the MUT-423 shell (round 4 variation 3). Supersedes ADR-192 §6 (the interim Reports link) and the sidebar in `hosted-portal.md` §7.1. MUT-426 D8 (a profile switch keeps the section) was replaced by ADR-269 (a switch lands on home), then by ADR-472 d3 (a switch keeps the section).
+**Status:** With `portal_nav` on, partly superseded by ADR-757 (2026-12-24): the pill, the You island and the corners go; the motion rules stay. Accepted (2026-10-25, MUT-426; plan `.claude/designs/mut-426-floating-shell-plan.md`, eng review D1–D9 answered by Basel). The last step of the MUT-423 shell (round 4 variation 3). Supersedes ADR-192 §6 (the interim Reports link) and the sidebar in `hosted-portal.md` §7.1. MUT-426 D8 (a profile switch keeps the section) was replaced by ADR-269 (a switch lands on home), then by ADR-472 d3 (a switch keeps the section).
 
 **Context:** the 240 px sidebar took room from every page and read like an admin dashboard; MUT-424 and MUT-425 left it as an interim home for the four destinations and two links into the You page.
 
@@ -9646,7 +9648,7 @@ Basel, 2026-12-07 (MUT-1351 shape; Q1–Q4 answered in session mini-crm-d1, MUT-
 **Consequences:** `givenBy.name` is the accountant's display name (the plan's office-name fallback needs a profile choice that doesn't exist; revisit if accountants ask). API 1.324.0-mut1352.
 
 ## ADR-472: Two handles: the You island is the person, the profile chip is the profile (MUT-1389, epic MUT-1238), 2026-12-07
-**Status:** Partly superseded by ADR-499 (d1 placements: the chip sheet's «This profile» group is gone, a profile's settings are one page; d6: the You addresses redirect) and by ADR-508 d10 (d7). d3 (switching keeps the section) stands. (Cleanup 2026-12-15.)
+**Status:** With `portal_nav` on, ADR-757 (2026-12-24) narrows the second handle: the name only switches. Partly superseded by ADR-499 (d1 placements: the chip sheet's «This profile» group is gone, a profile's settings are one page; d6: the You addresses redirect) and by ADR-508 d10 (d7). d3 (switching keeps the section) stands. (Cleanup 2026-12-15.)
 
 Basel, 2026-12-07, Model 2 from the epic inbox (study `ia.html`).
 
@@ -9663,7 +9665,7 @@ Basel, 2026-12-07, Model 2 from the epic inbox (study `ia.html`).
 
 
 ## ADR-486: Shell v1: the pill is Home · Income · Expenses · Customers, ✦ Special is a corner menu, Firm lives in the profile chip (MUT-1430, epic MUT-1404; overrides ADR-426 decisions 2-3), 2026-12-08
-**Status:** Partly superseded by ADR-499 (d5: Firm no longer sits in a «This profile» group) and, for d2's tab order and Income's target, by ADR-603 (Income always opens on Documents; not built). Overrides ADR-426 d2-d3. Basel, 2026-12-08. (Cleanup 2026-12-15.)
+**Status:** With `portal_nav` on, superseded by ADR-757 (2026-12-24): the sidebar replaces the pill, + replaces ✦, the team sits on Business. Partly superseded by ADR-499 (d5: Firm no longer sits in a «This profile» group) and, for d2's tab order and Income's target, by ADR-603 (Income always opens on Documents; not built). Overrides ADR-426 d2-d3. Basel, 2026-12-08. (Cleanup 2026-12-15.)
 
 Renumbered from ADR-474 at the release integration of 2026-12-08 (ADR-474 is MUT-1406's tax identity, written first).
 Basel, 2026-12-08, shell B refined (artifact Vn3ZiiwWgZjNDrvURFCPas, `.claude/designs/nav-shell/plan.md`).
@@ -10259,7 +10261,7 @@ The gate is at issuing, not at `PUT /v1/issuer`: `setupMissing` returns `DETAILS
 
 ## ADR-499: You is only the person; a profile's settings live on one page behind its chip (MUT-1657, epic MUT-1404; amends ADR-494 and the You pages of MUT-425/MUT-1389), 2026-12-10
 
-**Status:** Active; amended by MUT-1658 (inline, 2026-12-10). (Cleanup 2026-12-15.)
+**Status:** With `portal_nav` on, partly superseded by ADR-757 (2026-12-24): a profile's settings open from Business, not from its name; You stays only the person. Active; amended by MUT-1658 (inline, 2026-12-10). (Cleanup 2026-12-15.)
 
 **Context:** after ADR-494 Settings held only the person, yet a profile's Sharing, Invoicing and Employees were still You pages, and its details, schedule and business details were drawers over any page.
 
@@ -11481,7 +11483,7 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 
 ## ADR-603: Income always opens on Documents, then split or filtered (overrides ADR-457 d7 and ADR-486 d2), 2026-12-15
 
-**Status:** Accepted (Basel, 2026-12-15, ADR review D6). Portal built (MUT-2073, 2026-12-18, no QA); phone not built.
+**Status:** Stands under ADR-757 (2026-12-24): Income still opens on Documents; To review leaves its State filter when Waiting for you ships (MUT-2542). Accepted (Basel, 2026-12-15, ADR review D6). Portal built (MUT-2073, 2026-12-18, no QA); phone not built.
 
 **Override log.**
 - *What changes:* ADR-457 d7 (while the profile issues elsewhere and the invoice inbox answers, Income's tabs read Invoices · N, Owed and the pill's Income opens `/owed/invoices`) and ADR-486 d2 (Income's tabs Owed · Invoices · Received · To issue · Documents, with the pill's Income at `/owed`). *What replaces it:* d1 to d2. *Why:* Basel, 2026-12-15: where the business issues does not change what Income is. *Who/when:* Basel, 2026-12-15.
@@ -13163,3 +13165,29 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 | ADR-185, ADR-511 | The carry-over's receiver; the signed-out bar's clicks | Nothing: both went with what they served | Follow from the above |
 
 **Consequences.** Someone who used the portal signed out can no longer reach those records through it. The server's `PORTAL_ROUTES`, `records-file/local-person` and the store's snapshot existed for the browser; the first is only a route list now, the other two still serve the export. The old host's redirect (ADR-155 stage `redirect`, not on) still names `/carry-over` and must point at the new host before that stage is turned on.
+
+## ADR-757: The portal's navigation is a sidebar of places, + only creates, and Business holds the organization (MUT-2540, MUT-2541, epic MUT-2445; overrides ADR-195 and ADR-486, amends ADR-472 and ADR-499), 2026-12-24
+
+**Status:** Accepted. Basel, 2026-12-24: the sidebar, its order and its words (`.claude/designs/portal-navigation/sidebar.html`, `words.tsv`). Built behind `portal_nav`, off by default; with it off nothing changes. The number is re-checked at merge.
+
+**Context.** Four places were in the pill and everything else was behind ✦, beside buttons that create, or behind the business's name. Lists had no place at all. The settings of a business were three to five clicks deep.
+
+**Decision.**
+1. **Places are data.** `src/hosted/shell/places.ts` holds every place: its group, address, name, icon, who sees it and which pages light it. The shell draws what `placesFor` says and knows no role. A page is turned on with one line (`PAGE_BUILT`). A place that isn't built is left out, except two that show today's page until theirs lands: To review for Waiting for you, and today's address for Statements.
+2. **The frame.** A bar on top with the switcher, +, the bell and the person; a sidebar from 900 px; below that a bar at the bottom with the first places, + and All places.
+3. **The name only switches,** and the place stays. A record's page falls back to its list, and a place the other business lacks to its Home. The accountant's desk is one more row in the switcher and has a sidebar of its own.
+4. **Business** (`/business`) holds what is about the organization, one card per page that already exists, from the same rule as the settings page. Settings holds the person's own. A profile with no Business (Personal, a submitter's view) keeps its settings as a row there.
+5. **Back returns.** The shell remembers the page left for Settings or for a profile's settings, filters included, in memory. A cold link falls back to the parent page.
+6. **+ only creates.** `?create=<entry>` puts the page's own form over whatever is open. The drawers opened from inside a form (Help, two-step sign-in, Upgrade) keep that key, so the form stays mounted with what was typed. The invoicing setup opens over the issue form for the same reason.
+7. **What a role can't use is absent,** never greyed. The server stays the authority.
+
+**Override log**
+
+| Overridden | What | Replaced by | Why |
+|---|---|---|---|
+| ADR-195 | The pill, the You island and Reports float over the page | Decision 2 | Basel, 2026-12-24 |
+| ADR-486 | Four places in the pill; ✦ holds pages and Add tiles; Firm behind the profile's name | Decisions 1, 4 and 6 | Basel, 2026-12-24 |
+| ADR-499, ADR-472 | A business's settings open from its name, and a gear opens another profile's | Decisions 3 and 4 | Basel, 2026-12-24 |
+| ADR-603 | Nothing yet. Income opens on Documents; To review leaves its filter with MUT-2542 | | |
+
+**Consequences.** A bookkeeper sees Business, which the design leaves out for them: the team, VAT, month close and the exports have no other way in until Reports takes them. The two frames live side by side until the switch is on for everyone; then the pill, ✦, `destinations.ts`, `specialItems.ts` and `quickEntries.ts` go. Personal keeps today's pages in the new frame until You (MUT-2455).
