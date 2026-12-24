@@ -97,7 +97,7 @@ export const receiptSource: ReviewSource = {
     // The kind (a bill, a tax invoice) is the row's, not a column the store can filter by: page until the page is full.
     const items = await collect(
       async (next: { createdAt: Date; id: string } | null) => {
-        const page = await scope.store.expenseReceipts.list(scope.organization.id, { filingStatus: 'TO_REVIEW' }, { limit: limit + 1, cursor: next });
+        const page = await scope.store.expenseReceipts.list(scope.organization.id, { filingStatus: 'TO_REVIEW', unknown: false }, { limit: limit + 1, cursor: next });
         for (const r of page.items) {
           if (r.contentSha256) hashes.set(`${RECEIPT_PREFIX}:${r.id}`, r.contentSha256);
           if (r.supplierCreditId) credits.set(`${RECEIPT_PREFIX}:${r.id}`, r.supplierCreditId);
@@ -112,7 +112,9 @@ export const receiptSource: ReviewSource = {
     return withCreditLeft(scope, await withAlsoIn(scope, items, hashes), credits);
   },
   async count(scope) {
-    const { toReview } = await scope.store.expenseReceipts.countByFilingStatus(scope.organization.id);
+    // MUT-2547: a file a person doesn't know is in Unassigned, not here.
+    const [filing, unknown] = await Promise.all([scope.store.expenseReceipts.countByFilingStatus(scope.organization.id), scope.store.expenseReceipts.countUnknown(scope.organization.id)]);
+    const toReview = Math.max(0, filing.toReview - unknown);
     return toReview === 0 ? NO_COUNTS : { total: toReview, unknownDirection: 0, byDirection: { IN: 0, OUT: toReview } };
   },
 };

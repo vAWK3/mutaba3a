@@ -7,6 +7,21 @@
 - Analytics contract 2.271.0: `money_list_viewed` states `to_issue` and `written_off`; `list_filtered` from the portal. The phone's fixture needs the same bytes.
 - Files: server/src/income/, server/src/issuing/delivery-note-invoice.ts, src/hosted/pages/income/{IncomeListPage,incomePlace}, src/hosted/pages/expenses/{ExpensesListPage,expensesPlace}, pages/business, router.tsx, i18n `hosted.moneyPages`. QA `portal.income-documents.income-*`, `portal.expenses-documents.expenses-*`, `portal.invoices.copies-on-business` written, not run.
 
+## 2026-12-24 - Portal: Unassigned, one inbox for files nobody recognised (MUT-2547, ADR-762), behind `portal_nav`, off
+- Why: a file nobody knew stayed in Waiting for you for good, and a file taken off its document was on no list at all.
+- Added: "I don't know this one" in the review drawer; `/p/:id/unassigned` with its count; a suggested customer, supplier or business with the reason, or that there is none; assign, choose, add as new, move, delete (each with Undo), for many at once with what failed.
+- Added: `server/src/unassigned/`, `GET /v1/unassigned`, `GET /v1/unassigned/count`, `POST /v1/unassigned/{mark,assign,move,delete}` (API 1.593.0-mut2547).
+- Migration `20261224180000_mut2547_unassigned`: a nullable `unknownAt` on `expense_receipts` and `income_invoices`, and two partial indexes. No row is changed.
+- Changed: a file marked unknown leaves To review's list and counts, and an accountant's receipts. It stays To review, so no total, report or export has it.
+- Analytics contract 2.270.0: `unassigned_opened`, `unassigned_marked`, `unassigned_files_assigned`, `unassigned_files_moved`, `unassigned_files_deleted`. The phone's fixture needs the same bytes.
+- QA `portal.unassigned.*` written, not run.
+
+## 2026-12-24 — MUT-2553 (three items, portal_nav on)
+- Books check: "Business type not set" opens Business details over the list (`?fix=business`), and a save checks again.
+- Office staff who only submit expenses (no accountant role, no client book) no longer land on, or see, the accountant desk.
+- The co-owner takeover offer already waits in Waiting for you (MUT-2542); only tests added.
+- Files: `pages/check/{BooksCheck.tsx,recordSearch.ts}`, `session/AuthGate.tsx`, `shell/nav/useNavSections.ts`, `pages/client-books/managerRules.ts`, `router.tsx`.
+
 ## 2026-12-24 - Portal: the accountant confirms VAT in the client's book, and the desk keeps its place (MUT-2543, ADR-761), behind `portal_nav`, off
 - Why: a round over the clients went list, book, back, drawer, close for each one, and every return dropped the filter.
 - Added: the VAT period above the entries of a client's book, with Confirm and next client, and Ask for what is missing; the book opens on that period; ‹ › for every client, a reading share included; Message, Details and Contact beside the book.

@@ -69,7 +69,7 @@ function useItemProps(item: NavItem, current: boolean, layout: 'sidebar' | 'bar'
       activeOptions: { exact: true, includeSearch: item.to.startsWith('/client-books') },
       className: `hp-nav-link press${current ? ' hp-nav-on' : ''}`,
       'aria-current': current ? ('page' as const) : undefined,
-      'aria-label': item.count > 0 ? (item.id === 'waiting' ? `${label}, ${item.count}` : `${label}, ${item.count} ${t('hosted.msg.client.unread')}`) : undefined,
+      'aria-label': item.count > 0 ? (item.id === 'waiting' || item.id === 'unassigned' ? `${label}, ${item.count}` : `${label}, ${item.count} ${t('hosted.msg.client.unread')}`) : undefined,
       'data-place': item.id,
       onClick: () => trackNavPlaceOpened(item.id, layout),
     },

@@ -530,3 +530,16 @@ features:
     expect:
       - The clients are listed by name
       - Their conversation opens over the page
+  - id: office-submitter-no-desk
+    title: "Office staff who only submit expenses don't land on the desk (MUT-2553, portal_nav on)"
+    tier: secondary
+    tickets: [MUT-2553]
+    paths:
+      - src/hosted/session/AuthGate.tsx
+      - src/hosted/pages/client-books/managerRules.ts
+    steps:
+      - Sign in as office staff whose role only submits expenses
+      - Open /client-books
+    expect:
+      - A profile opens, not the desk
+      - The desk's address leads back to a profile

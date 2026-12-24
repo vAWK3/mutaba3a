@@ -10275,6 +10275,38 @@
         }
       }
     },
+    "unassigned": {
+      "unknown": "I don’t know this one",
+      "marked": "Moved to Unassigned.",
+      "empty": "No unassigned files.",
+      "acceptAll": "Accept all suggestions",
+      "search": "Search files",
+      "cameFrom": "Came from",
+      "none": "No suggestion",
+      "noneFile": "No suggestion for this one.",
+      "tie": "More than one fits.",
+      "total": "Total {amount}",
+      "reason": {
+        "TAX_NUMBER": "Same tax number as {name}",
+        "PHONE": "Same phone number as {name}",
+        "NAME": "Same name as {name}",
+        "FILED_THERE": "You filed this sender under {name}",
+        "ASSIGNED_BEFORE": {
+          "one": "You filed this sender under {name} once",
+          "other": "You filed this sender under {name} {count} times"
+        }
+      },
+      "assignTo": "Assign to {name}",
+      "choose": "Choose a customer or supplier",
+      "newSupplier": "Add as a new supplier",
+      "newCustomer": "Add as a new customer",
+      "move": "Move to another business",
+      "assigned": {
+        "one": "{count} assigned.",
+        "other": "{count} assigned."
+      },
+      "failed": "Not done: {count}"
+    },
     "waiting": {
       "filter": {
         "all": "All",

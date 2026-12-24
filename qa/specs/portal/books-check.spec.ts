@@ -717,3 +717,29 @@ test('Undo after an edit or a delete from a finding', { tag: '@portal.books-chec
     await expect(drawer.getByRole('button', { name: 'Delete' })).toHaveCount(0);
   });
 });
+
+test('Business type not set is fixed over Books check, and the list is still there', { tag: '@portal.books-check.fix-business-details' }, async ({ page, step }) => {
+  const r9: StubFinding = { id: 'aaaaaaaa-0000-4000-8000-000000000009', rule: 'R9', confidence: 'SUGGESTED', action: 'NONE', actionArgs: {}, receiptIds: [], expenseIds: [], candidates: [], subjectOn: null };
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], categories: [groceries], receipts: [], extraFeatures: ['portal_nav'], identity: { [OFFICE_A]: { businessType: 'LICENSED', incomeTaxTrack: 'REGULAR', idNumber: '123456782', version: 3 } }, booksCheck: booksCheckWorld({ findings: [r9] }) });
+  const set = page.getByRole('complementary').getByRole('button', { name: 'Set', exact: true });
+  const drawer = page.getByRole('dialog');
+
+  await step('Press Set: Business details opens over the list', async () => {
+    await api.open(page, `${BASE}/check`);
+    await set.click();
+    await expect(drawer).toBeVisible();
+    await expect(page).toHaveURL(/check\?.*fix=business/);
+  });
+  await step('Back closes it and the list is there', async () => {
+    await page.goBack();
+    await expect(drawer).toHaveCount(0);
+    await expect(set).toBeVisible();
+  });
+  await step('Save the legal name: a new check is asked for, on the same page', async () => {
+    await set.click();
+    await drawer.getByLabel('Legal name').fill('Nour Studio Ltd');
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect.poll(() => api.calls('POST', /^\/v1\/books-check\/runs$/).length).toBe(1);
+    await expect(page).toHaveURL(new RegExp(`${BASE}/check`));
+  });
+});

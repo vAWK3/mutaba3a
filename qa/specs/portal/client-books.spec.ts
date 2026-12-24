@@ -958,3 +958,15 @@ test("The desk's search also finds the clients' documents", { tag: '@portal.clie
     expect(asked.every((q) => q.get('mine') === 'true')).toBe(true);
   });
 });
+
+test('Office staff who only submit expenses open a profile, not the desk', { tag: '@portal.client-books.office-submitter-no-desk' }, async ({ page, step }) => {
+  const api = new ClientBooksApi({ clients: [], features: ['portal_nav'], roles: { business: false, accountant: false }, office: { role: 'SUBMITTER', members: TEAM, managers: {} } });
+  await step('Open the portal', async () => {
+    await api.open(page, '/');
+    await expect(page).toHaveURL(/\/p\//);
+  });
+  await step('The desk’s address leads back to a profile', async () => {
+    await page.goto('/client-books');
+    await expect(page).toHaveURL(/\/p\//);
+  });
+});

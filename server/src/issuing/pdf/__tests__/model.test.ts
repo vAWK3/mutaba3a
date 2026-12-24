@@ -81,3 +81,16 @@ describe('view model: signature area (MUT-1618)', () => {
     expect(s).toEqual({ digital: { state: 'signed', label: 'Digitally signed', name: 'Barmajiyat Ltd.', date: '08/12/2026' }, image: null, signerName: null, stamp: null, handLine: null, receiverLine: null });
   });
 });
+
+describe('view model: the document this one stands on', () => {
+  const lineOf = (docType: string, originalNumber: string, language = 'en') =>
+    buildViewModel({ ...doc(language), docType } as IssuedDocumentRecord, INKS.BLACK, options({ originalNumber })).meta.find((m) => m.value === originalNumber)?.label;
+
+  it.each(['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT'])('MUT-2539: a %s made from a delivery note names the note, never a receipt', (docType) => {
+    expect([lineOf(docType, '200-0007', 'he'), lineOf(docType, '200-0007', 'ar'), lineOf(docType, '200-0007')]).toEqual(['תעודת משלוח', 'سند تسليم', 'Delivery note']);
+  });
+
+  it('a tax invoice for a receipt or a transaction invoice keeps its own line', () => {
+    expect([lineOf('TAX_INVOICE', '7'), lineOf('TAX_INVOICE', 'PR-0007')]).toEqual(['For receipt', 'For transaction invoice']);
+  });
+});

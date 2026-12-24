@@ -96,6 +96,7 @@ import { KeyedQueue } from './keyed-queue.js';
 import { handsOverArchive, retentionDateOf, retentionSweepMetadata } from '../issuing/retention.js';
 import { editRatesOf } from '../receipts/edit-rates.js';
 import { receiptInvoiceOn } from '../receipts/facts.js';
+import { backToReview, withParty } from '../receipts/unknown.js';
 import { compareInLibrary } from '../receipts/library-order.js';
 import { fillAbsent, isCompleteSuggestion } from '../receipts/extract/merge.js';
 import { applyMalafatChange } from '../malafat-suggestions.js';
@@ -407,6 +408,7 @@ import type {
   ExpenseGroupRecord,
   ExpenseGroupRepository,
   UpdateExpenseGroupPatch,
+  UpdateResult,
   EntriesRepository,
   EntryRow,
   ExportPage,
@@ -5395,6 +5397,11 @@ export class MemoryLedgerStore implements LedgerStore {
       this.events.filter((e) => e.entityType === filter.entityType && e.entityId === filter.entityId && e.action === filter.action && e.createdAt.getTime() >= since.getTime()).length,
   };
 
+  /** MUT-2547: a live, uploaded paper on no issued document (never a cheque's photo or an attached invoice, which others point at). */
+  private isUnplaced(f: AttachmentRecord, organizationId: string): boolean {
+    return f.organizationId === organizationId && !notApiFile(f.kind) && f.status === 'READY' && !f.deletedAt && !!f.paperKind && !f.customerId && !f.projectId && !f.paymentId && !f.issuedDocumentId;
+  }
+
   readonly attachments: AttachmentRepository = {
     create: async (input: Omit<CreateAttachmentInput, 'storageKey'>, at) => {
       const record: AttachmentRecord = { id: randomUUID(), ...input, storageKey: '', status: 'PENDING_UPLOAD', createdAt: at, completedAt: null, deletedAt: null };
@@ -5450,6 +5457,25 @@ export class MemoryLedgerStore implements LedgerStore {
       return (await this.attachments.setKey(created.organizationId, created.id, storageKey(created.organizationId, created.id))) ?? created;
     },
     completePaper: (organizationId, id, at, generation) => this.attachments.complete(organizationId, id, at, generation),
+    listUnplaced: async (organizationId, limit) =>
+      [...this.files.values()]
+        .filter((f) => this.isUnplaced(f, organizationId))
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1))
+        .slice(0, limit)
+        .map((f) => ({ ...f })),
+    countUnplaced: async (organizationId) => [...this.files.values()].filter((f) => this.isUnplaced(f, organizationId)).length,
+    placeOnCustomer: async (organizationId, id, customerId) => {
+      const f = this.files.get(id);
+      if (!f || !this.isUnplaced(f, organizationId)) return null;
+      Object.assign(f, { customerId, paperKind: null });
+      return { ...f };
+    },
+    removeUnplaced: async (organizationId, id, at) => {
+      const f = this.files.get(id);
+      if (!f || !this.isUnplaced(f, organizationId)) return null;
+      f.deletedAt = at;
+      return { ...f };
+    },
     papersOf: async (organizationId, issuedDocumentId, limit) =>
       [...this.files.values()]
         .filter((f) => f.organizationId === organizationId && f.issuedDocumentId === issuedDocumentId && !f.deletedAt && !notApiFile(f.kind))
@@ -7243,7 +7269,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (b.creditedMinor > 0n) return { kind: 'has_credits' };
       Object.assign(b, { deletedAt: at, version: b.version + 1, updatedAt: at });
       // D8: deleting the record frees its receipt, back under To review.
-      for (const r of this.expReceipts.values()) if (r.organizationId === organizationId && r.billId === id && !r.deletedAt) Object.assign(r, { billId: null, filingStatus: 'TO_REVIEW', version: r.version + 1 });
+      for (const r of this.expReceipts.values()) if (r.organizationId === organizationId && r.billId === id && !r.deletedAt) Object.assign(r, { billId: null, ...backToReview(r), version: r.version + 1 });
       await this.appendAudit(audit);
       return { kind: 'deleted', bill: { ...b }, changed: true };
     },
@@ -7266,7 +7292,7 @@ export class MemoryLedgerStore implements LedgerStore {
     unfileReceipt: async (organizationId, billId, receiptId) => {
       const r = this.expReceipts.get(receiptId);
       if (!r || r.organizationId !== organizationId || r.billId !== billId || r.deletedAt) return { kind: 'not_found' as const };
-      Object.assign(r, { billId: null, filingStatus: 'TO_REVIEW', version: r.version + 1 });
+      Object.assign(r, { billId: null, ...backToReview(r), version: r.version + 1 });
       return { kind: 'unfiled' as const, receipt: { ...r } };
     },
     receiptIdsOf: async (organizationId, billIds) => {
@@ -7764,7 +7790,7 @@ export class MemoryLedgerStore implements LedgerStore {
         if (r.organizationId !== organizationId || r.expenseId !== id || r.deletedAt) continue;
         if (receipts === 'unlink' && r.status === 'READY') {
           r.expenseId = null;
-          r.filingStatus = 'TO_REVIEW';
+          Object.assign(r, backToReview(r));
           r.version += 1;
         } else {
           r.deletedAt = at;
@@ -8501,6 +8527,13 @@ export class MemoryLedgerStore implements LedgerStore {
         .slice(0, cap)
         .map((e) => ({ vendorId: e.vendorId!, occurredOn: e.occurredOn, occurredTime: e.occurredTime ?? null, createdAt: e.createdAt, amountMinor: e.amountMinor, currency: e.currency, categoryId: e.categoryId }));
     },
+    learnName: async (organizationId, vendorId, name, at) => {
+      const v = this.vendorMap.get(vendorId);
+      const nameKey = vendorNameKey(name);
+      if (!nameKey || !v || v.organizationId !== organizationId || [...this.vendorNames.values()].some((n) => n.organizationId === organizationId && n.nameKey === nameKey)) return false;
+      this.addVendorName(v, name.trim(), nameKey, at);
+      return true;
+    },
     listWithNames: async (organizationId) =>
       [...this.vendorMap.values()]
         .filter((v) => v.organizationId === organizationId)
@@ -8536,6 +8569,16 @@ export class MemoryLedgerStore implements LedgerStore {
   private addVendorName(v: VendorRecord, name: string, nameKey: string, at: Date): void {
     const row: VendorNameRecord = { id: randomUUID(), organizationId: v.organizationId, vendorId: v.id, name, nameKey, createdAt: at };
     this.vendorNames.set(row.id, row);
+  }
+
+  /** MUT-2547: a person's write on a live To-review receipt at `expectedVersion`. */
+  private writeToReviewReceipt(organizationId: string, id: string, expectedVersion: number, data: (stored: ExpenseReceiptRecord) => Partial<ExpenseReceiptRecord>): UpdateResult<ExpenseReceiptRecord> | { kind: 'filed' } {
+    const r = this.expReceipts.get(id);
+    if (!r || r.organizationId !== organizationId || r.deletedAt || r.status !== 'READY') return { kind: 'not_found' };
+    if (r.filingStatus === 'FILED') return { kind: 'filed' };
+    if (r.version !== expectedVersion) return { kind: 'stale', record: { ...r } };
+    Object.assign(r, data(r), { version: r.version + 1 });
+    return { kind: 'updated', record: { ...r } };
   }
 
   readonly expenseReceipts: ExpenseReceiptRepository = {
@@ -8822,6 +8865,7 @@ export class MemoryLedgerStore implements LedgerStore {
             r.status === 'READY' &&
             !r.deletedAt &&
             (!filter.filingStatus || r.filingStatus === filter.filingStatus) &&
+            (filter.unknown === undefined || filter.unknown === Boolean(r.unknownAt)) &&
             uploadedBy(r, filter) &&
             (!filter.ids || filter.ids.includes(r.id)) &&
             (!filter.from || r.receivedOn >= filter.from) &&
@@ -8889,6 +8933,9 @@ export class MemoryLedgerStore implements LedgerStore {
       r.version += 1;
       return { kind: 'updated', record: { ...r } };
     },
+    countUnknown: async (organizationId) => [...this.expReceipts.values()].filter((r) => r.organizationId === organizationId && r.status === 'READY' && !r.deletedAt && r.filingStatus === 'TO_REVIEW' && r.unknownAt).length,
+    setUnknown: async (organizationId, id, expectedVersion, at) => this.writeToReviewReceipt(organizationId, id, expectedVersion, () => ({ unknownAt: at })),
+    setParty: async (organizationId, id, expectedVersion, party) => this.writeToReviewReceipt(organizationId, id, expectedVersion, (r) => ({ suggested: withParty(r.suggested, party), unknownAt: null })),
     setDraft: async (organizationId, id, expectedVersion, draft) => {
       const r = this.expReceipts.get(id);
       if (!r || r.organizationId !== organizationId || r.deletedAt) return { kind: 'not_found' };
@@ -8980,7 +9027,7 @@ export class MemoryLedgerStore implements LedgerStore {
         if (held >= params.maxReceipts) return { kind: 'too_many_receipts' };
       }
       r.expenseId = target ? target.id : null;
-      r.filingStatus = target ? 'FILED' : 'TO_REVIEW';
+      Object.assign(r, target ? { filingStatus: 'FILED' } : backToReview(r));
       r.version += 1;
       return { kind: 'refiled', receipt: { ...r }, fromExpenseId, changed: true };
     },
@@ -8989,7 +9036,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const refused = toReviewRefusal(r, params.organizationId);
       if (refused || !r) return refused ?? { kind: 'not_found' };
       const previousStorageKey = r.storageKey;
-      Object.assign(r, { organizationId: params.targetOrganizationId, storageKey: params.storageKey, approved: null, approvedAt: null, approvedByUserId: null, draft: null }, rescanFields(r), thumbnailFields(r));
+      Object.assign(r, { organizationId: params.targetOrganizationId, storageKey: params.storageKey, approved: null, approvedAt: null, approvedByUserId: null, draft: null, ...backToReview(r) }, rescanFields(r), thumbnailFields(r));
       r.version += 1;
       return { kind: 'moved', receipt: { ...r }, previousStorageKey };
     },
@@ -9846,7 +9893,7 @@ export class MemoryLedgerStore implements LedgerStore {
         p.status !== 'POSTED' || p.origin !== 'CAPTURE' || p.version !== 1 || p.allocatedMinor !== 0n ||
         [...this.externalInvoiceMap.values()].some((x) => x.organizationId === p.organizationId && x.entryKind === 'RECEIVED' && x.entryId === p.id && !x.removedAt);
       if (expenses.some(touchedExpense) || payments.some(touchedPayment) || approvedHere.some(movedReceipt)) return { kind: 'too_late', record: this.statementReadCopy(r) };
-      for (const x of approvedHere) Object.assign(x, { expenseId: null, filingStatus: 'TO_REVIEW', approved: null, approvedAt: null, approvedByUserId: null, statementConfirmId: null, version: x.version + 1 });
+      for (const x of approvedHere) Object.assign(x, { expenseId: null, ...backToReview(x), approved: null, approvedAt: null, approvedByUserId: null, statementConfirmId: null, version: x.version + 1 });
       for (const e of expenses) Object.assign(e, { deletedAt: at, version: e.version + 1, updatedAt: at });
       for (const p of payments) Object.assign(p, { status: 'REVERSED', reversedAt: at, reversalReason: CAPTURE_UNDO_REASON, reversalReasonCode: null, version: p.version + 1, updatedAt: at });
       const linked = [...this.exps.values()].filter((e) => e.statementLinkConfirmId === confirmId);
@@ -11741,8 +11788,8 @@ function ownExpenseRow(row: EntryRow, restrict: FeedPageRequest['ownExpensesOnly
 }
 
 /** MUT-305 (O7): whether a receipt passes an uploaded-by scope (absent = any receipt). Prisma: `uploadedByUserId` in the where. */
-function uploadedBy(r: { uploadedByUserId: string | null }, scope: UploadedRows | undefined): boolean {
-  return !scope?.uploadedByUserId || r.uploadedByUserId === scope.uploadedByUserId;
+function uploadedBy(r: { uploadedByUserId: string | null; unknownAt?: Date | null }, scope: UploadedRows | undefined): boolean {
+  return (!scope?.uploadedByUserId || r.uploadedByUserId === scope.uploadedByUserId) && (scope?.unknown !== false || !r.unknownAt);
 }
 
 /** MUT-305 (O7): whether a row passes an own-rows scope (absent = any row). Prisma: `createdByUserId` in the where. */

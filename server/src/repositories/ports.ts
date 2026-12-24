@@ -1025,6 +1025,16 @@ export interface AttachmentRepository {
   linkPaper(organizationId: string, id: string, link: { issuedDocumentId: string; paperKind: string; number: string | null; date: IsoDate | null; userId: string; at: Date }): Promise<{ kind: 'linked'; paper: AttachmentRecord } | { kind: 'not_found' }>;
   /** MUT-2176: take a paper off an issued document; the file and its row stay, unlinked. `not_found` when it was not linked to that document. */
   unlinkPaper(organizationId: string, id: string, issuedDocumentId: string): Promise<{ kind: 'unlinked'; paper: AttachmentRecord } | { kind: 'not_found' }>;
+  /**
+   * MUT-2547: READY live files on nothing: no customer, project, payment or issued document (a paper someone unlinked).
+   * Newest first, at most `limit`. No list showed them before.
+   */
+  listUnplaced(organizationId: string, limit: number): Promise<AttachmentRecord[]>;
+  countUnplaced(organizationId: string): Promise<number>;
+  /** MUT-2547: such a file becomes the customer's document (`paperKind` cleared, so the customer's list shows it); null when it is no longer on nothing. */
+  placeOnCustomer(organizationId: string, id: string, customerId: string): Promise<AttachmentRecord | null>;
+  /** MUT-2547: soft-deletes such a file; null when it is no longer on nothing. The caller removes the object. */
+  removeUnplaced(organizationId: string, id: string, at: Date): Promise<AttachmentRecord | null>;
 }
 
 /** MUT-56: which table a scan row lives in. */
@@ -6915,6 +6925,8 @@ export interface VendorRepository {
    * statement, so an expense linked meanwhile keeps it. True when it was deleted. For a vendor a failed write just made.
    */
   removeIfUnused(organizationId: string, id: string): Promise<boolean>;
+  /** MUT-2547: this name means this vendor from now on: an alias, unless a vendor of the profile already has the name (or it normalises to nothing). True when it was added. */
+  learnName(organizationId: string, vendorId: string, name: string, at: Date): Promise<boolean>;
 }
 
 
@@ -6972,6 +6984,8 @@ export interface OwnRows {
 /** MUT-305 (O7): a receipt read limited to the receipts this person uploaded; absent = any receipt of the profile. */
 export interface UploadedRows {
   uploadedByUserId?: string;
+  /** MUT-2547: false leaves out the files a person said they don't know (an accountant's view of the profile). */
+  unknown?: boolean;
 }
 
 /** What `withReceipt` reads as a receipted expense: one READY receipt on it, not deleted. */
@@ -8013,6 +8027,8 @@ export interface ExpenseReceiptRecord extends ReceiptReadState, ScanState {
   documentKind?: ReceiptDocumentKind | null;
   /** MUT-1421: who set `documentKind`. A PERSON value is never overwritten by a read. */
   documentKindSource?: ReceiptDocumentKindSource | null;
+  /** MUT-2547 (ADR-762): when a person said they don't know this file; still To review, listed in Unassigned. Optional: a local-mode record never carries it. */
+  unknownAt?: Date | null;
   /** MUT-970. */
   draft?: ReceiptDraft | null;
   /** MUT-1831: the statement Confirm that approved it as a row's expense (its Undo puts it back To review). Never on the wire. */
@@ -8032,6 +8048,13 @@ export type ReceiptDocumentKind = (typeof RECEIPT_DOCUMENT_KINDS)[number];
 export interface ReceiptDraft {
   categoryId?: string | undefined;
   customerId?: string | undefined;
+}
+
+/** MUT-2547: who a receipt is from, as a person said (`setParty`). */
+export interface ReceiptParty {
+  name: string;
+  registrationNo?: string | null;
+  phone?: string | null;
 }
 
 /** MUT-2029: one READY live receipt's owner and kind (`kindsOf`). */
@@ -8084,6 +8107,8 @@ export interface CreateExpenseReceiptInput {
 
 export interface ReceiptLibraryFilter {
   filingStatus?: ReceiptFilingStatus;
+  /** MUT-2547: true = only the files a person said they don't know, false = without them; absent = both. */
+  unknown?: boolean;
   /** MUT-305 (O7): only receipts this person uploaded (a firm SUBMITTER's library). */
   uploadedByUserId?: string;
   /** Inclusive, on `receivedOn`. */
@@ -8375,6 +8400,12 @@ export interface ExpenseReceiptRepository {
   listThumbnailBacklog(limit: number): Promise<ExpenseReceiptRecord[]>;
   /** MUT-255: READY, live receipts per filing status (one grouped count). */
   countByFilingStatus(organizationId: string, scope?: UploadedRows): Promise<{ toReview: number; filed: number }>;
+  /** MUT-2547: READY, live, To-review receipts a person said they don't know. */
+  countUnknown(organizationId: string): Promise<number>;
+  /** MUT-2547: "I don't know this one" (`at`), or back to Waiting for you (null). To review and live only, at `expectedVersion`; the version moves. */
+  setUnknown(organizationId: string, id: string, expectedVersion: number, at: Date | null): Promise<UpdateResult<ExpenseReceiptRecord> | { kind: 'filed' }>;
+  /** MUT-2547: the person said who a To-review receipt is from: the party of its suggestion is replaced (a number or phone only when given) and it is no longer unknown. */
+  setParty(organizationId: string, id: string, expectedVersion: number, party: ReceiptParty): Promise<UpdateResult<ExpenseReceiptRecord> | { kind: 'filed' }>;
   /** MUT-255: live PENDING_UPLOAD receipts created at or after `since` (the per-profile upload cap). */
   countPendingSince(organizationId: string, since: Date): Promise<number>;
   /** MUT-818: live receipts still PENDING_UPLOAD created before `before`, oldest first (the daily prune). */
@@ -12684,6 +12715,8 @@ export interface IncomeInvoiceRecord {
   readNumber: string | null;
   /** MUT-1297: DUPLICATE when the read job closed an emailed copy as a duplicate; null for a person's discard. */
   discardReason: string | null;
+  /** MUT-2547 (ADR-762): when a person said they don't know this file; still To review, listed in Unassigned. */
+  unknownAt: Date | null;
 }
 
 /** One file of an upload: the caller mints both ids and derives `storageKey` from the attachment id. */
@@ -12851,9 +12884,13 @@ export interface IncomeInvoiceRepository extends IncomeInvoiceAiReadRepository {
    * The profile's items in one status (absent: To review), or in any of a set of them (MUT-509's "All"), newest first,
    * keyset-paged. Never PENDING_UPLOAD unless asked.
    */
-  list(organizationId: string, filter: { status?: IncomeInvoiceStatus | readonly IncomeInvoiceStatus[] }, page: { cursor: IncomeInvoiceCursor | null; limit: number }): Promise<IncomeInvoicePage>;
+  list(organizationId: string, filter: { status?: IncomeInvoiceStatus | readonly IncomeInvoiceStatus[]; unknown?: boolean }, page: { cursor: IncomeInvoiceCursor | null; limit: number }): Promise<IncomeInvoicePage>;
   counts(organizationId: string): Promise<IncomeInvoiceCounts>;
-  /** MUT-1489: To-review items by direction, from the effective document type (`edited ?? read`), in one read of three columns. */
+  /** MUT-2547: To-review items a person said they don't know. */
+  countUnknown(organizationId: string): Promise<number>;
+  /** MUT-2547: "I don't know this one" (`at`), or back to Waiting for you (null). Only while TO_REVIEW, at `expectedVersion`; the version moves. */
+  setUnknown(organizationId: string, id: string, expectedVersion: number, at: Date | null): Promise<IncomeInvoiceWriteResult>;
+  /** MUT-1489: To-review items by direction (MUT-2547: without the ones a person said they don't know), from the effective document type (`edited ?? read`), in one read of three columns. */
   directionCounts(organizationId: string): Promise<IncomeInvoiceDirectionCounts>;
   /** A person's corrections replace `edited`, only at `expectedVersion` and while TO_REVIEW; the version moves. */
   saveEdited(organizationId: string, id: string, expectedVersion: number, edited: JsonObject, at: Date): Promise<IncomeInvoiceWriteResult>;

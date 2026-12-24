@@ -60,6 +60,9 @@ describe('placesFor', () => {
     // Events stands where Groups did
     expect(shown).toContain('events');
     expect(ids(facts({}, { features: [], built: { ...PAGE_BUILT, waiting: false } }))).not.toContain('waiting');
+    // MUT-2547: its files come through To review's inbox
+    expect(ids(facts({}, { features: [] }))).not.toContain('unassigned');
+    expect(ids(facts({}, { features: ['review_inbox'] }))).toContain('unassigned');
   });
 
   it('leaves a locked profile only its Business page', () => {

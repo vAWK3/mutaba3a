@@ -66,6 +66,9 @@ const REPOSITORY_METHODS = [
   'closeAsDuplicate',
   // MUT-1489: To review counts by direction.
   'directionCounts',
+  // MUT-2547: Unassigned.
+  'countUnknown',
+  'setUnknown',
 ] as const satisfies ReadonlyArray<keyof IncomeInvoiceRepository>;
 
 /** MUT-507: the usage key of an item's scan, so a retried complete never counts twice. */
@@ -115,6 +118,7 @@ export function freshIncomeInvoiceFields(): Omit<IncomeInvoiceRecord, 'id' | 'or
     copyEmailId: null,
     readNumber: null,
     discardReason: null,
+    unknownAt: null,
   };
 }
 
@@ -220,9 +224,9 @@ export class MemoryIncomeInvoices implements IncomeInvoiceRepository {
     return r && r.organizationId === organizationId ? copy(r) : null;
   }
 
-  async list(organizationId: string, filter: { status?: IncomeInvoiceStatus | readonly IncomeInvoiceStatus[] }, page: { cursor: IncomeInvoiceCursor | null; limit: number }): Promise<IncomeInvoicePage> {
+  async list(organizationId: string, filter: { status?: IncomeInvoiceStatus | readonly IncomeInvoiceStatus[]; unknown?: boolean }, page: { cursor: IncomeInvoiceCursor | null; limit: number }): Promise<IncomeInvoicePage> {
     const statuses: readonly IncomeInvoiceStatus[] = typeof filter.status === 'string' ? [filter.status] : (filter.status ?? ['TO_REVIEW']);
-    const rows = [...this.rows.values()].filter((r) => r.organizationId === organizationId && statuses.includes(r.status) && (!page.cursor || before(r, page.cursor))).sort(newestFirst);
+    const rows = [...this.rows.values()].filter((r) => r.organizationId === organizationId && statuses.includes(r.status) && (filter.unknown === undefined || filter.unknown === (r.unknownAt !== null)) && (!page.cursor || before(r, page.cursor))).sort(newestFirst);
     const items = rows.slice(0, page.limit).map(copy);
     const last = items.at(-1);
     return { items, nextCursor: rows.length > page.limit && last ? { createdAt: last.createdAt, id: last.id } : null };
@@ -234,7 +238,19 @@ export class MemoryIncomeInvoices implements IncomeInvoiceRepository {
   }
 
   async directionCounts(organizationId: string): Promise<IncomeInvoiceDirectionCounts> {
-    return directionCountsOf([...this.rows.values()].filter((r) => r.organizationId === organizationId && r.status === 'TO_REVIEW'));
+    return directionCountsOf([...this.rows.values()].filter((r) => r.organizationId === organizationId && r.status === 'TO_REVIEW' && r.unknownAt === null));
+  }
+
+  async countUnknown(organizationId: string): Promise<number> {
+    return [...this.rows.values()].filter((r) => r.organizationId === organizationId && r.status === 'TO_REVIEW' && r.unknownAt !== null).length;
+  }
+
+  async setUnknown(organizationId: string, id: string, expectedVersion: number, at: Date | null): Promise<IncomeInvoiceWriteResult> {
+    return this.write(organizationId, id, (r) => {
+      if (r.version !== expectedVersion) return { kind: 'stale', record: copy(r) };
+      Object.assign(r, { unknownAt: at, version: r.version + 1 });
+      return { kind: 'updated', record: copy(r) };
+    });
   }
 
   async saveEdited(organizationId: string, id: string, expectedVersion: number, edited: JsonObject): Promise<IncomeInvoiceWriteResult> {

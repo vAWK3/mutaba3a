@@ -15,6 +15,12 @@ const write = (name, body) => { const f = path.join(tmp, name); fs.writeFileSync
 
 const msgs = (p) => p.map((x) => x.message).join('\n');
 
+test('"לא מוכר לי" (I don’t know this one) is not the avoided "מוכר" (supplier)', () => {
+  const words = (text) => lintFile(write('unknown.json', JSON.stringify({ a: text })), glossary).map((p) => p.word);
+  assert.ok(!words('לא מוכר לי').includes('מוכר'));
+  assert.ok(words('מוכר חדש').includes('מוכר'));
+});
+
 test('"בעלות" (ownership) is not the ruled-out "עלות" (cost)', () => {
   const f = write('own.json', JSON.stringify({ a: 'להעביר אליך את הבעלות על הפרופיל', b: 'עלות החודש' }));
   const p = lintFile(f, glossary);

@@ -2570,8 +2570,9 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
           ...fxColumnsOf(composed, vatTreatment),
           lines: composed.lines.map((l, i) => ({ index: l.index, description: l.description.trim(), kind: l.kind, quantityMilli: l.quantityMilli, unitPriceMinor: l.unitPriceMinor, discountMinor: l.discountMinor, netMinor: l.netMinor, pricesIncludeVat: l.pricesIncludeVat, vatRateBasisPoints: l.vatRateBasisPoints, vatMinor: l.vatMinor, netBaseMinor: lineBaseOf(composed, i) })),
         };
-        const paid = body.appliesToDocumentId ? await store.issuing.getById(organization.id, body.appliesToDocumentId) : null;
-        const bytes = await renderPdf(renderIssuedDocumentPdf, draft, { mark: 'DRAFT', originalNumber: original?.number ?? paid?.number ?? null });
+        const refersTo = body.appliesToDocumentId ?? body.fromDeliveryNote;
+        const referred = refersTo ? await store.issuing.getById(organization.id, refersTo) : null;
+        const bytes = await renderPdf(renderIssuedDocumentPdf, draft, { mark: 'DRAFT', originalNumber: original?.number ?? (referred ? documentNumberLabel(referred.docType, referred.number) : null) });
         return pdf(c, bytes, 'draft.pdf');
       },
     );

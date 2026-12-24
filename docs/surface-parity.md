@@ -10,6 +10,7 @@ How to read this file:
 - **Navigation (MUT-2540, ADR-757):** with `portal_nav` on, a business's settings, team and price list open from P/business and the addresses below don't change. Where a place sits is layout, not an action, so it has no row.
 - **Waiting for you (MUT-2542, ADR-758):** with `portal_nav` on, the portal's review, approve, documents due, needs receipt and bills due lists open from P/waiting, and an accountant's from /client-books/waiting. The phone's page is MUT-2515. The actions are the ones listed below.
 - **The accountant's round (MUT-2543, ADR-761):** with `portal_nav` on, a client's VAT period, contact, details and conversation open from their book, and the desk keeps its filters and place. The actions are the ones listed below.
+- **Unassigned (MUT-2547, ADR-762):** with `portal_nav` on, a business's files nobody recognised open from P/unassigned.
 - **Income and Expenses (MUT-2539, ADR-763):** with `portal_nav` on, a business's written-off amounts and another program's invoices are in P/owed, and the copies address opens from P/business. The actions are the ones listed below.
 - Decision: ADR-744 in `.claude/DECISIONS.md`.
 - Confluence copy (summary, every gap, the both-surface actions, open questions): https://barmajiyat.atlassian.net/wiki/spaces/MTB3A/pages/46792705 . Update it in the same change as this file.
@@ -120,6 +121,8 @@ How to read this file:
 | Customers | Add a client | ?newClient | Client form | both |  | |
 | Customers | List suppliers with what is to pay and spent this year (portal_nav) | P/suppliers | Expenses > Suppliers | partial | phone list shows expense counts only | MUT-2551 |
 | Customers | Add a supplier by hand (portal_nav) | P/suppliers ?newSupplier=1 | none | gap: phone |  | MUT-2551 |
+| Customers | Say "I don't know this one" on a file to review (portal_nav) | P/waiting review drawer | none | gap: phone |  | MUT-2547 |
+| Customers | See, assign, move or delete unassigned files, one or many (portal_nav) | P/unassigned | none | gap: phone |  | MUT-2547 |
 | Customers | Edit a client (details, contact, tax) | CustomerForm | Client > Details > Edit | both |  | |
 | Customers | Look up a client business by number | AddClientView | Client form registry lookup | both |  | |
 | Customers | View client detail (owed, payments, documents) | P/clients/$id | Client screen | both |  | |

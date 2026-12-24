@@ -185,7 +185,7 @@ type UnlockAnswer = 'ok' | 'wrong' | 'locked' | 'limit' | 'gone';
 
 /** MUT-1552 (ADR-512 d4): the person works in an accountant office; the desk rows carry `managerUserId`, the members route lists the team. */
 export interface StubOffice {
-  role: 'OWNER' | 'BOOKKEEPER';
+  role: 'OWNER' | 'BOOKKEEPER' | 'SUBMITTER';
   members: Array<{ userId: string; name: string; role: 'OWNER' | 'BOOKKEEPER' }>;
   /** Client profile id -> the manager's user id (absent / null: the partners). */
   managers: Record<string, string | null>;

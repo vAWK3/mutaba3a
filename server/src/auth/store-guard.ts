@@ -577,6 +577,11 @@ export const STORE_ACCESS: StoreAccess = {
     countPapers: 'read',
     linkPaper: { write: 'issuing' },
     unlinkPaper: { write: 'issuing' },
+    // MUT-2547 (ADR-762): Unassigned's files on nothing, for the people of the profile.
+    listUnplaced: 'read',
+    countUnplaced: 'read',
+    placeOnCustomer: { write: 'issuing' },
+    removeUnplaced: { write: 'issuing' },
   },
   // MUT-56: the scan sweep's and the operator's: jobs run on the unguarded store, so no key or session ever reaches these.
   scans: { claimNext: 'operator', failExhausted: 'operator', pinGeneration: 'operator', applyVerdict: 'operator', markFailed: 'operator', rescan: 'operator', report: 'operator' },
@@ -724,6 +729,8 @@ export const STORE_ACCESS: StoreAccess = {
     history: { read: 'expenses' },
     listByIds: { read: 'expenses' },
     listWithNames: { read: 'expenses' },
+    // MUT-2547: a name a person put on a vendor is that vendor's from then on.
+    learnName: { write: 'expenses' },
     // MUT-441: the read job fills a receipt's vendor by registration no. (it runs unguarded; a session may read it too).
     findByRegistration: { read: 'expenses' }, findByName: { read: 'expenses' },
     // MUT-589 TD-308: a failed move takes back the vendor it just made.
@@ -754,6 +761,10 @@ export const STORE_ACCESS: StoreAccess = {
     setSuggested: { write: 'expenses' },
     // MUT-1421: a person's correction of the document kind.
     setDocumentKind: { write: 'expenses' },
+    // MUT-2547 (ADR-762): Unassigned.
+    countUnknown: { read: 'expenses' },
+    setUnknown: { write: 'expenses' },
+    setParty: { write: 'expenses' },
     // MUT-970: the category and customer filled in before review.
     setDraft: { write: 'expenses' },
     fileAsExpense: { write: 'expenses' },
@@ -1706,6 +1717,9 @@ export const STORE_ACCESS: StoreAccess = {
     list: { read: 'payments' },
     counts: { read: 'payments' },
     directionCounts: { read: 'payments' },
+    // MUT-2547 (ADR-762): Unassigned.
+    countUnknown: { read: 'payments' },
+    setUnknown: { write: 'payments' },
     saveEdited: { write: 'payments' },
     discard: { write: 'payments' },
     markMoved: { write: 'payments' },
@@ -1796,6 +1810,12 @@ export function accountantExpenseView(repo: string, method: string, args: readon
       return withArg(1, { expensesWithReceipt: true });
     case 'booksCheck.subjects':
       return [args[0], args[1], args[2], { ...(args[3] as object | undefined), expensesWithReceipt: true }];
+    // MUT-2547 (ADR-762): a file nobody recognised is no document of the books until it is assigned.
+    case 'expenseReceipts.list':
+    case 'expenseReceipts.countByFilingStatus':
+      return [args[0], { ...(args[1] as object | undefined), unknown: false }, ...args.slice(2)];
+    case 'expenseReceipts.getById':
+      return [args[0], args[1], { ...(args[2] as object | undefined), unknown: false }];
     default:
       return [...args];
   }
