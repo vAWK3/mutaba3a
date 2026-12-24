@@ -5,16 +5,22 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
 import { AddEntriesDrawer } from '../../components/AddEntriesDrawer';
 import { MoreActionsMenu, type MoreAction } from '../../components/MoreActionsMenu';
+import { IncomeDrawerHost } from '../../components/IncomeDrawerHost';
+import { PageExpenseDrawer } from '../../components/PageExpenseDrawer';
 import { ProjectDrawer } from '../../components/ProjectDrawer';
 import { Empty, QueryView, Skeleton } from '../../components/QueryView';
 import { useToast } from '../../components/Toast';
 import { useProjectActions } from '../../components/useProjectActions';
 import { pickedOne, useProjectEntries, type ProjectEntry } from '../../data/projectEntries';
 import { useAddProjectEntries, useProject, useProjectFigures, useRemoveProjectEntries } from '../../data/projectQueries';
+import type { ExpenseDrawerSearch, IncomeDrawerSearch } from '../../data/filters';
+import { redateAffordancesFor } from '../../data/incomeAffordances';
+import { isMalafatMoney } from '../../data/profileRules';
 import { figureRows, primaryAction } from '../../data/projects';
 import { useCustomerDirectory } from '../../data/queries';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay } from '../../format/dates';
+import { usePortalNav } from '../../session/features';
 import { useProfile, useWriteGate } from '../../session/me';
 import { isSubmitter } from '../../data/roleAccess';
 import { PageHeader } from './shared';
@@ -26,7 +32,7 @@ import { PageHeader } from './shared';
  * a customer's project, else Log expense), Add entries beside it, the rest under ⋯. Edit and Add entries open as drawers
  * by URL (`?edit=1`, `?add=1`).
  */
-export interface ProjectPageSearch {
+export interface ProjectPageSearch extends ExpenseDrawerSearch, IncomeDrawerSearch {
   from?: 'customer';
   edit?: true;
   add?: true;
@@ -55,6 +61,20 @@ export function ProjectPage({ projectId, search, setSearch }: { projectId: strin
   const mayWrite = writable && !isSubmitter(profile);
   const visible = useMemo(() => (entries.data?.entries ?? []).filter((e) => show === 'all' || (show === 'income' ? e.direction === 'in' : e.direction === 'out')), [entries.data, show]);
   const dates = p ? [p.startOn, p.endOn].filter(Boolean).map((d) => formatDay(d!, language)).join(' – ') : '';
+
+  // MUT-2553: with the sidebar on, a row opens and a new entry is recorded without leaving the project.
+  const nav = usePortalNav();
+  const redate = redateAffordancesFor(profile, writable);
+  const { expense, newExpense, income, payment, settle, writeOff, newIncome, forProject, ...page } = search;
+  const drawer: IncomeDrawerSearch = { income, payment, settle, writeOff, newIncome, forProject };
+  const closeEntry = () => setSearch(page);
+  const openEntry = (entry: ProjectEntry): (() => void) | null => {
+    if (!nav) return null;
+    if (entry.kind === 'expense') return () => setSearch({ ...page, expense: entry.id });
+    // A Malafat installment or retainer charge, and a receipt document's money, have no drawer of their own.
+    if (entry.kind === 'receivable') return redate.owed && (entry.origin === 'ADJUSTMENT' || entry.origin === 'ISSUED_DOCUMENT') ? () => setSearch({ ...page, income: entry.id }) : null;
+    return redate.payments && (entry.origin === 'capture' || isMalafatMoney(profile)) ? () => setSearch({ ...page, payment: entry.id }) : null;
+  };
 
   const goBack = `/p/${profile.id}/projects`;
   const primary = p ? primaryAction(p) : 'expense';
@@ -200,10 +220,7 @@ export function ProjectPage({ projectId, search, setSearch }: { projectId: strin
               <ul className="hp-project-entries" aria-label={t('hosted.projects.entries')}>
                 {rows.map((entry) => (
                   <li key={entry.key} className="hp-project-entry" data-testid="project-entry">
-                    <span>
-                      <span dir="auto">{entry.title || t(`hosted.projects.kind.${entry.kind}`)}</span>
-                      <span className="hp-project-entry-meta"> {formatDay(entry.date, language)}</span>
-                    </span>
+                    <EntryName entry={entry} onOpen={openEntry(entry)} />
                     <DecimalAmount value={entry.direction === 'out' ? `-${entry.amount}` : entry.amount} currency={entry.currency} />
                     {mayWrite && !archived ? (
                       <MoreActionsMenu label={t('hosted.projects.moreActions')} buttonClassName="btn btn-secondary btn-sm" panelClassName="hp-group-menu" actions={[{ label: t('hosted.projects.remove'), onSelect: () => removeEntry(entry) }]} />
@@ -224,8 +241,29 @@ export function ProjectPage({ projectId, search, setSearch }: { projectId: strin
           )}
           {search.edit && mayWrite && <ProjectDrawer profileId={profile.id} project={proj} onClose={() => setSearch({ ...search, edit: undefined })} onSaved={() => setSearch({ ...search, edit: undefined })} />}
           {search.add && mayWrite && !archived && <AddEntriesDrawer project={proj} onClose={() => setSearch({ ...search, add: undefined })} />}
+          {nav && (expense || (newExpense && mayWrite)) && (
+            <PageExpenseDrawer profile={profile} expenseId={expense} initialProjectId={forProject} onCreated={(id) => setSearch({ ...page, expense: id })} onClose={closeEntry} />
+          )}
+          {nav && <IncomeDrawerHost profile={profile} drawer={drawer} defaultCustomerId={newIncome ? (proj.customerId ?? undefined) : undefined} onClose={closeEntry} onOpen={(next) => setSearch({ ...page, ...next })} />}
         </>
       )}
     </QueryView>
+  );
+}
+
+function EntryName({ entry, onOpen }: { entry: ProjectEntry; onOpen: (() => void) | null }) {
+  const { t, language } = useLanguage();
+  const name = (
+    <>
+      <span dir="auto">{entry.title || t(`hosted.projects.kind.${entry.kind}`)}</span>
+      <span className="hp-project-entry-meta"> {formatDay(entry.date, language)}</span>
+    </>
+  );
+  return onOpen ? (
+    <button type="button" className="hp-entry-open press" onClick={onOpen}>
+      {name}
+    </button>
+  ) : (
+    <span>{name}</span>
   );
 }

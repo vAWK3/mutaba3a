@@ -306,8 +306,18 @@ export const parseGroupsPage = (raw: Raw): GroupsPageSearch => compact({ newGrou
 
 /** MUT-1457 (ADR-475): Projects. `?newProject=1` opens New project; on a project's page `?edit=1` and `?add=1` open its drawers, `from=customer` says the crumb. */
 export const parseProjectsPage = (raw: Raw): { newProject?: true } => compact({ newProject: one(raw.newProject) });
-export const parseProjectPage = (raw: Raw): { from?: 'customer'; edit?: true; add?: true; show?: 'income' | 'expenses' } =>
-  compact({ from: oneOf(raw.from, ['customer'] as const), edit: one(raw.edit), add: one(raw.add), show: oneOf(raw.show, ['income', 'expenses'] as const) });
+// MUT-2553: an entry opens, and a new one is recorded, over the project's page.
+export const parseProjectPage = (raw: Raw): { from?: 'customer'; edit?: true; add?: true; show?: 'income' | 'expenses' } & ExpenseDrawerSearch & IncomeDrawerSearch => {
+  const expense = parseExpenseDrawer(raw);
+  const income = parseIncomeDrawer(raw);
+  return {
+    ...expense,
+    ...income,
+    // Either drawer may carry the project; each parser drops it without its own "new" key.
+    ...compact({ forProject: expense.forProject ?? income.forProject }),
+    ...compact({ from: oneOf(raw.from, ['customer'] as const), edit: one(raw.edit), add: one(raw.add), show: oneOf(raw.show, ['income', 'expenses'] as const) }),
+  };
+};
 
 /**
  * One group's page: the currency tab (5A), the category filter (13A; `none` is
@@ -318,6 +328,8 @@ export interface GroupDetailSearch {
   category?: string;
   editGroup?: true;
   addToGroup?: true;
+  /** MUT-2553: a member open over the event. */
+  expense?: string;
 }
 export const parseGroupDetail = (raw: Raw): GroupDetailSearch =>
   compact({
@@ -325,6 +337,7 @@ export const parseGroupDetail = (raw: Raw): GroupDetailSearch =>
     category: raw.category === 'none' ? 'none' : id(raw.category),
     editGroup: one(raw.editGroup),
     addToGroup: one(raw.addToGroup),
+    expense: id(raw.expense),
   });
 
 /**
