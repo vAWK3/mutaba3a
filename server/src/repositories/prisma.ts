@@ -480,7 +480,7 @@ import { documentEventsOf, WRITE_OFF_AUDIT_ACTIONS, writeOffOfAudit } from '../i
 import type { ListSearch } from '../search/list-search.js';
 import { THREE_DECIMAL_CURRENCIES, type DocumentSearch } from '../accountants/document-search.js';
 import { readsEntitlementsOnly } from '../platform/partner-apps.js';
-import { foldSql } from './fold-sql.js';
+import { foldedContains } from './fold-sql.js';
 import { prismaSearch } from './prisma-search.js';
 import { cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, isAmountSort, parseSearch, type IssuedSort } from '../issuing/list-filter.js';
 import type { IssuedDocumentCounts, IssuedMonthCount } from '../issuing/document-states.js';
@@ -11488,8 +11488,8 @@ function documentSearchWhere(search: DocumentSearch): Prisma.Sql | null {
     ...search.labels.map((l) => Prisma.sql`(d."docType"::text = ${l.docType} AND d."number" = ${l.number})`),
     ...(search.totalTwo !== null ? [Prisma.sql`(d."grossMinor" = ${search.totalTwo}::bigint AND NOT (d."currency" = ANY(${three}::text[])))`] : []),
     ...(search.totalThree !== null ? [Prisma.sql`(d."grossMinor" = ${search.totalThree}::bigint AND d."currency" = ANY(${three}::text[]))`] : []),
-    // `position`, not LIKE: `%` and `_` are ordinary characters.
-    ...(search.customer !== null ? [Prisma.sql`position(${search.customer} in ${foldSql(Prisma.sql`d."customer"->>'name'`)}) > 0`] : []),
+    // MUT-2546: every character of the term is escaped, so `%` and `_` are ordinary ones.
+    ...(search.customer !== null ? [foldedContains(Prisma.sql`(d."customer"->>'name')`, search.customer)] : []),
   ];
   return any.length > 0 ? Prisma.join(any, ' OR ') : null;
 }

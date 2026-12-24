@@ -119,9 +119,9 @@ export function nameRank(term: SearchTerm, name: string): 0 | 1 | 2 {
 
 const byCode = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
-/** People and projects: the closest name first, then by name, then id. */
+/** People and projects: the closest name first, then by name as written, then id. */
 export function compareNamed(term: SearchTerm): (a: SearchHit, b: SearchHit) => number {
-  return (a, b) => nameRank(term, a.name ?? '') - nameRank(term, b.name ?? '') || byCode(foldText(a.name ?? ''), foldText(b.name ?? '')) || byCode(a.id, b.id);
+  return (a, b) => nameRank(term, a.name ?? '') - nameRank(term, b.name ?? '') || byCode(a.name ?? '', b.name ?? '') || byCode(a.id, b.id);
 }
 
 /** Records: the newest first, then id. */

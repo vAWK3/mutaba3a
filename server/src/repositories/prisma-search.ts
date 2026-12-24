@@ -1,7 +1,7 @@
 import { Prisma, type PrismaClient } from '@prisma/client';
 import { THREE_DECIMAL_CURRENCIES } from '../accountants/document-search.js';
 import { FIELD_SEPARATOR, type SearchBalance, type SearchHit, type SearchRepository, type SearchScope, type SearchTerm } from '../search/global-search.js';
-import { foldSql } from './fold-sql.js';
+import { digitsWithin, foldedContains, foldedIs, foldedStarts } from './fold-sql.js';
 
 /**
  * MUT-2546 (ADR-765): the one search on Postgres. Each kind is one statement: a LATERAL per profile, so each profile is
@@ -20,16 +20,17 @@ const any = (conditions: readonly Condition[]): Condition => {
 
 /** One fold over the row's fields together, with a character between them that no typed text holds. */
 const textIn = (term: SearchTerm, ...fields: Prisma.Sql[]): Condition =>
-  term.text === null ? null : sql`position(${term.text} in ${foldSql(fields.length === 1 ? fields[0]! : sql`concat_ws(${FIELD_SEPARATOR}, ${Prisma.join(fields)})`)}) > 0`;
+  term.text === null ? null : sql`(${foldedContains(fields.length === 1 ? fields[0]! : sql`concat_ws(${FIELD_SEPARATOR}, ${Prisma.join(fields)})`, term.text)})`;
 
 /** `phoneDigits` (text/search-fold.ts). */
 function phoneIn(term: SearchTerm, phone: Prisma.Sql): Condition {
   if (term.phone === null) return null;
   const digits = sql`regexp_replace(translate(${phone}, ${ASCII_DIGITS[0]}, ${ASCII_DIGITS[1]}), '[^0-9]', '', 'g')`;
-  return sql`position(${term.phone} in regexp_replace(${digits}, '^(00972|972)', '0')) > 0`;
+  // Its own first 0 may be written +972.
+  return sql`(${digitsWithin(phone, term.phone.replace(/^0/, ''))} AND position(${term.phone} in regexp_replace(${digits}, '^(00972|972)', '0')) > 0)`;
 }
 
-const idNumberIn = (term: SearchTerm, value: Prisma.Sql): Condition => (term.idNumber === null ? null : sql`starts_with(regexp_replace(${value}, '[^0-9]', '', 'g'), ${term.idNumber})`);
+const idNumberIn = (term: SearchTerm, value: Prisma.Sql): Condition => (term.idNumber === null ? null : sql`(${digitsWithin(value, term.idNumber)} AND starts_with(regexp_replace(${value}, '[^0-9]', '', 'g'), ${term.idNumber}))`);
 
 function amountIs(term: SearchTerm, minor: Prisma.Sql, currency: Prisma.Sql): Condition {
   const { totalTwo, totalThree } = term.document;
@@ -43,7 +44,7 @@ function amountIs(term: SearchTerm, minor: Prisma.Sql, currency: Prisma.Sql): Co
 function chequeNumberIs(term: SearchTerm, number: Prisma.Sql): Condition {
   if (!term.cheque) return null;
   const stored = sql`ltrim(regexp_replace(${number}, '[^0-9]', '', 'g'), '0')`;
-  return term.cheque.prefix ? sql`starts_with(${stored}, ${term.cheque.digits})` : sql`${stored} = ${term.cheque.digits}`;
+  return sql`(${digitsWithin(number, term.cheque.digits)} AND ${term.cheque.prefix ? sql`starts_with(${stored}, ${term.cheque.digits})` : sql`${stored} = ${term.cheque.digits}`})`;
 }
 
 function documentNumberIs(term: SearchTerm, docType: Prisma.Sql, number: Prisma.Sql): Condition {
@@ -52,18 +53,19 @@ function documentNumberIs(term: SearchTerm, docType: Prisma.Sql, number: Prisma.
 
 /** Who and what each profile is read for, as rows: `o."id"`, `o."own"`, `o."receipted"`. */
 const scopesSql = (scopes: readonly SearchScope[]): Prisma.Sql =>
-  sql`unnest(${scopes.map((s) => s.organizationId)}::uuid[], ${scopes.map((s) => s.createdByUserId ?? null)}::uuid[], ${scopes.map((s) => s.withReceipt ?? false)}::boolean[]) AS o("id", "own", "receipted")`;
+  // '' for "anyone's": an array of nothing but nulls has no type Prisma can send.
+  sql`(SELECT u."id", NULLIF(u."own", '')::uuid AS "own", u."receipted" FROM unnest(${scopes.map((s) => s.organizationId)}::uuid[], ${scopes.map((s) => s.createdByUserId ?? '')}::text[], ${scopes.map((s) => s.withReceipt ?? false)}::boolean[]) AS u("id", "own", "receipted")) o`;
 
 const RECEIPT_READY = sql`EXISTS (SELECT 1 FROM "expense_receipts" r WHERE r."expenseId" = e."id" AND r."status" = 'READY' AND r."deletedAt" IS NULL)`;
 
 const rankSql = (term: SearchTerm, name: Prisma.Sql): Prisma.Sql =>
-  term.text === null ? sql`2` : sql`CASE WHEN ${foldSql(name)} = ${term.text} THEN 0 WHEN starts_with(${foldSql(name)}, ${term.text}) THEN 1 ELSE 2 END`;
+  term.text === null ? sql`2` : sql`CASE WHEN ${foldedIs(name, term.text)} THEN 0 WHEN ${foldedStarts(name, term.text)} THEN 1 ELSE 2 END`;
 
 /** People and projects: `compareNamed`. */
 function named(scopes: readonly SearchScope[], limit: number, term: SearchTerm, name: Prisma.Sql, inner: Prisma.Sql): Prisma.Sql {
   return sql`
     SELECT m.* FROM ${scopesSql(scopes)} CROSS JOIN LATERAL (
-      SELECT x.*, ${rankSql(term, name)} AS "rank", ${foldSql(name)} COLLATE "C" AS "sortName" FROM (${inner}) x
+      SELECT x.*, ${rankSql(term, name)} AS "rank", ${name} COLLATE "C" AS "sortName" FROM (${inner}) x
       ORDER BY "rank", "sortName", x."id" LIMIT ${limit}
     ) m ORDER BY m."rank", m."sortName", m."id" LIMIT ${limit}`;
 }
@@ -109,7 +111,7 @@ export const SEARCH_SQL: Readonly<Record<Kind, Build>> = {
   quotes: (scopes, term, limit) => {
     const number = documentNumberIs(term, sql`r."docType"`, sql`r."number"`);
     const match = any([
-      textIn(term, sql`d."customer"->>'name'`, sql`d."customerOrderRef"`),
+      textIn(term, sql`(d."customer"->>'name')`, sql`d."customerOrderRef"`),
       term.text === null ? null : sql`EXISTS (SELECT 1 FROM "issued_document_lines" l WHERE l."documentId" = d."id" AND ${textIn(term, sql`l."description"`)!})`,
       amountIs(term, sql`d."grossMinor"`, sql`d."currency"`),
       number && sql`EXISTS (SELECT 1 FROM "issued_documents" r WHERE r."organizationId" = d."organizationId" AND r."docType" = 'QUOTE' AND (r."id" = COALESCE(d."quoteRootId", d."id") OR r."quoteRootId" = COALESCE(d."quoteRootId", d."id")) AND ${number})`,
@@ -136,7 +138,7 @@ export const SEARCH_SQL: Readonly<Record<Kind, Build>> = {
     );
   },
   documents: (scopes, term, limit) => {
-    const match = any([textIn(term, sql`d."customer"->>'name'`, sql`d."customerOrderRef"`), documentNumberIs(term, sql`d."docType"`, sql`d."number"`), amountIs(term, sql`d."grossMinor"`, sql`d."currency"`)]);
+    const match = any([textIn(term, sql`(d."customer"->>'name')`, sql`d."customerOrderRef"`), documentNumberIs(term, sql`d."docType"`, sql`d."number"`), amountIs(term, sql`d."grossMinor"`, sql`d."currency"`)]);
     return (
       match &&
       dated(
