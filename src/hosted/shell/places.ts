@@ -222,6 +222,8 @@ export type DeskPlaceId = 'waiting' | 'clients' | 'messages' | 'fees' | 'reviews
 export type DeskGroup = 'top' | 'office';
 
 export interface DeskFacts {
+  /** MUT-2542: false where the server has accountant access off, so the page would have nothing to read. */
+  waiting: boolean;
   /** Accountant messages are on for this person. */
   messages: boolean;
   /** Client fees are on (an office member). */
@@ -241,7 +243,7 @@ const DESK_PLACES: { readonly [Id in Exclude<DeskPlaceId, 'team'>]: Place<Id> } 
 };
 
 export function deskPlacesFor(facts: DeskFacts): PlaceSection<DeskPlaceId, DeskGroup>[] {
-  const top: Place<DeskPlaceId>[] = [DESK_PLACES.waiting, DESK_PLACES.clients, ...(facts.messages ? [DESK_PLACES.messages] : [])];
+  const top: Place<DeskPlaceId>[] = [...(facts.waiting ? [DESK_PLACES.waiting] : []), DESK_PLACES.clients, ...(facts.messages ? [DESK_PLACES.messages] : [])];
   const office: Place<DeskPlaceId>[] = [
     ...(facts.fees ? [DESK_PLACES.fees] : []),
     ...(facts.reviewer ? [DESK_PLACES.reviews] : []),

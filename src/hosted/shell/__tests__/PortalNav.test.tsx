@@ -9,6 +9,7 @@ import { resetCameFrom } from '../nav/cameFrom';
 const NAV = ['portal_nav', 'review_inbox', 'budget', 'projects_v2', 'expense_events'];
 const EMPTY = ok({ items: [], nextCursor: null });
 const LOCKED: BillingEntitlement = { state: 'LOCKED', source: 'TRIAL', tier: 'FREELANCER', until: null };
+const waiting = (total: number) => ({ status: 'ok', failed: [], total, groups: [], generatedAt: '2026-12-24T08:00:00.000Z' });
 const studio = profile({ id: ORG_A, name: 'Rimal Studio', owned: true, type: 'BUSINESS', writerOfRecord: null });
 const other = profile({ id: ORG_B, name: 'Nasser Law', owned: true, type: 'BUSINESS', writerOfRecord: null });
 
@@ -34,6 +35,7 @@ function portal(path: string, body: Me = person([studio, other]), routes: Record
     'GET /v1/bank-statements': () => ok({ items: [] }),
     'GET /v1/review/counts': () => ok({ total: 0 }),
     'GET /v1/review': () => EMPTY.clone(),
+    'GET /v1/waiting': () => ok(waiting(0)),
     ...routes,
   });
   return renderPortal(path);
@@ -55,7 +57,7 @@ describe('the sidebar', () => {
   it('lists the places in groups, lights the open one, and replaces the pill and ✦', async () => {
     portal(`/p/${ORG_A}/projects`);
     const nav = await sidebar();
-    expect(names(nav)).toEqual(['Home', 'To review', 'Income', 'Expenses', 'Statements', 'Currency exchange', 'Customers', 'Suppliers', 'Reports', 'Budget', 'Projects', 'Events', 'Business']);
+    expect(names(nav)).toEqual(['Home', 'Waiting for you', 'Income', 'Expenses', 'Statements', 'Currency exchange', 'Customers', 'Suppliers', 'Reports', 'Budget', 'Projects', 'Events', 'Business']);
     expect(within(nav).getAllByRole('heading').map((h) => h.textContent)).toEqual(['Money', 'People', 'Plan']);
     expect(within(nav).getAllByRole('link').filter((l) => l.getAttribute('aria-current') === 'page').map((l) => l.textContent)).toEqual(['Projects']);
     expect(screen.queryByRole('button', { name: 'Special features' })).toBeNull();
@@ -63,13 +65,13 @@ describe('the sidebar', () => {
   });
 
   it('counts what waits, and says the count', async () => {
-    portal(`/p/${ORG_A}/owed`, undefined, { 'GET /v1/review/counts': () => ok({ total: 4 }) });
-    expect(await within(await sidebar()).findByRole('link', { name: 'To review, 4 to review' })).toHaveAttribute('href', `/p/${ORG_A}/review`);
+    portal(`/p/${ORG_A}/owed`, undefined, { 'GET /v1/waiting': () => ok(waiting(4)) });
+    expect(await within(await sidebar()).findByRole('link', { name: 'Waiting for you, 4' })).toHaveAttribute('href', `/p/${ORG_A}/waiting`);
   });
 
   it('shows no count when the count cannot be read, and the places stay', async () => {
-    portal(`/p/${ORG_A}/owed`, undefined, { 'GET /v1/review/counts': () => fail(500, 'INTERNAL') });
-    expect(await within(await sidebar()).findByRole('link', { name: 'To review' })).toBeInTheDocument();
+    portal(`/p/${ORG_A}/owed`, undefined, { 'GET /v1/waiting': () => fail(500, 'INTERNAL') });
+    expect(await within(await sidebar()).findByRole('link', { name: 'Waiting for you' })).toBeInTheDocument();
   });
 
   it('leaves Statements out where the server has them off', async () => {
@@ -77,9 +79,9 @@ describe('the sidebar', () => {
     await waitFor(async () => expect(names(await sidebar())).not.toContain('Statements'));
   });
 
-  it('gives a submitter only their expenses', async () => {
+  it('gives a submitter their expenses and what came back to them', async () => {
     portal(`/p/${ORG_A}/expenses`, person([profile({ role: 'SUBMITTER' })]));
-    expect(names(await sidebar())).toEqual(['Expenses']);
+    expect(names(await sidebar())).toEqual(['Expenses', 'Waiting for you']);
   });
 
   it('gives a locked profile only Business, and its page still opens', async () => {
@@ -131,11 +133,12 @@ describe('the switcher', () => {
   it('has the accountant’s desk, whose sidebar is its own', async () => {
     const body = person([studio]);
     body.user.roles = { business: true, accountant: true };
-    const { user, router } = portal(`/p/${ORG_A}/owed`, body, { 'GET /v1/accountant-clients': () => ok({ items: [] }) });
+    const { user, router } = portal(`/p/${ORG_A}/owed`, body, { 'GET /v1/accountant-clients': () => ok({ items: [] }), 'GET /v1/clients/waiting': () => ok(waiting(2)) });
     await user.click(await screen.findByRole('button', { name: 'Profile: Rimal Studio' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Switch' })).getByRole('button', { name: /Client books/ }));
     await waitFor(() => expect(locationOf(router)).toBe('/client-books'));
-    await waitFor(async () => expect(names(await sidebar())).toEqual(['Clients']));
+    await waitFor(async () => expect(names(await sidebar())).toEqual(['Waiting for you', 'Clients']));
+    expect(within(await sidebar()).getByRole('link', { name: 'Waiting for you, 2' })).toHaveAttribute('href', '/client-books/waiting');
   });
 });
 

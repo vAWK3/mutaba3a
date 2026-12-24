@@ -52,15 +52,15 @@ function useDeskSections(on: boolean): NavSection[] {
   const unread = useUnreadConversations(on && messages);
   const billing = useClientBilling(on && office !== null).query.data != null;
   const reviewer = useIsReviewer();
-  const waiting = useDeskWaitingList(on).data?.total ?? 0;
+  const waiting = useDeskWaitingList(on).data;
   if (!on) return [];
   const teamOf = office && office.role !== 'SUBMITTER' ? office.profileId : null;
-  return deskPlacesFor({ messages, fees: billing && office !== null, reviewer, teamOf }).map(({ group, places }) => ({
+  return deskPlacesFor({ waiting: waiting !== null, messages, fees: billing && office !== null, reviewer, teamOf }).map(({ group, places }) => ({
     group,
     items: places.map((place) => {
       const [to, query] = place.path.split('?');
       const search = query ? { ...Object.fromEntries(new URLSearchParams(query)), ...(place.id === 'messages' ? { tab: conversations ? 'conversations' : 'templates' } : {}) } : undefined;
-      return { id: place.id, to, ...(search ? { search } : {}), label: place.label, icon: place.icon, count: place.id === 'messages' ? unread : place.id === 'waiting' ? waiting : 0 };
+      return { id: place.id, to, ...(search ? { search } : {}), label: place.label, icon: place.icon, count: place.id === 'messages' ? unread : place.id === 'waiting' ? (waiting?.total ?? 0) : 0 };
     }),
   }));
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { destinationOf, isReminderKind, type NotificationItem } from '../notificationRules';
+import { destinationOf, isNews, isReminderKind, type NotificationItem } from '../notificationRules';
 
 const P = '11111111-1111-4111-8111-111111111111';
 const item = (over: Partial<NotificationItem>): NotificationItem => ({
@@ -32,5 +32,26 @@ describe('where a notification row leads', () => {
     expect(isReminderKind('period_ready')).toBe(true);
     expect(isReminderKind('later_kind')).toBe(false);
     expect(isReminderKind(null)).toBe(false);
+  });
+});
+
+describe('with Waiting for you (MUT-2542)', () => {
+  const to = (over: Partial<NotificationItem>) => destinationOf(item(over), true);
+  it('opens the item itself: the conversation, the question, the receipts, the period', () => {
+    expect(to({ kind: 'message', target: { type: 'thread', threadId: 't1', profileId: P } })).toEqual({ kind: 'page', to: `/p/${P}`, search: { thread: 't1' } });
+    expect(to({ kind: 'inquiry', target: { type: 'thread', threadId: 't2', profileId: P } })).toEqual({ kind: 'page', to: `/p/${P}`, search: { inquiry: 't2' } });
+    expect(to({ reminderKind: 'receipts_ready', target: { type: 'receipts', profileId: P } })).toEqual({ kind: 'page', to: `/p/${P}/waiting`, search: { filter: 'check' } });
+    expect(to({ reminderKind: 'receipts_asked', target: { type: 'period', profileId: P } })).toEqual({ kind: 'page', to: `/p/${P}/waiting`, search: { filter: 'documents' } });
+    expect(to({ reminderKind: 'period_ready', target: { type: 'period', profileId: P, periodKey: '2026-10' } })).toEqual({ kind: 'page', to: '/client-books', search: { vat: P } });
+  });
+  it('leaves the rows that already open their item as they were', () => {
+    const quote = { reminderKind: 'quote_accepted', target: { type: 'document', profileId: P, documentId: 'd1' } } as const;
+    expect(to(quote)).toEqual(destinationOf(item(quote)));
+  });
+  it('News holds only what needs no answer, on its own profile', () => {
+    expect(isNews(item({ reminderKind: 'accountant_accepted' }), P)).toBe(true);
+    expect(isNews(item({ reminderKind: 'accountant_accepted' }), 'other')).toBe(false);
+    expect(isNews(item({ reminderKind: 'receipts_ready' }), P)).toBe(false);
+    expect(isNews(item({ kind: 'message' }), P)).toBe(false);
   });
 });

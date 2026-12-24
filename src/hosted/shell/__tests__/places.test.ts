@@ -23,12 +23,11 @@ describe('placesFor', () => {
     ]);
   });
 
-  it('leaves out a page that is not built, and keeps today’s To review and Statements in their places', () => {
+  it('leaves out a page that is not built, and keeps today’s Statements in its place', () => {
     const none = Object.fromEntries(Object.keys(PAGE_BUILT).map((id) => [id, false]));
     const sections = placesFor(facts({}, { built: none }));
     const all = sections.flatMap((s) => s.places);
-    expect(all.map((p) => p.id)).toEqual(['home', 'waiting', 'income', 'expenses', 'statements', 'exchange', 'customers', 'reports', 'budget', 'projects', 'events', 'business']);
-    expect(all.find((p) => p.id === 'waiting')).toMatchObject({ path: '/review', label: 'hosted.review.title' });
+    expect(all.map((p) => p.id)).toEqual(['home', 'income', 'expenses', 'statements', 'exchange', 'customers', 'reports', 'budget', 'projects', 'events', 'business']);
     expect(all.find((p) => p.id === 'statements')?.path).toBe('/expenses/statements');
   });
 
@@ -44,7 +43,7 @@ describe('placesFor', () => {
     expect(ids(facts({ role: 'BOOKKEEPER' }, { features: [] }))).not.toContain('ledger');
   });
 
-  it('gives a submitter Expenses, and Waiting for you only once it is built (To review is not theirs)', () => {
+  it('gives a submitter Expenses and Waiting for you (what came back to them)', () => {
     expect(ids(facts({ role: 'SUBMITTER' }, { built: { ...PAGE_BUILT, waiting: false } }))).toEqual(['expenses']);
     expect(ids(facts({ role: 'SUBMITTER' }, { built: BUILT }))).toEqual(['expenses', 'waiting']);
   });
@@ -85,6 +84,7 @@ describe('placeOf', () => {
     ['/owed/invoices', 'income'],
     ['/documents/issued/x', 'income'],
     ['/review', 'waiting'],
+    ['/waiting', 'waiting'],
     ['/expenses', 'expenses'],
     ['/expenses/receipts/x', 'expenses'],
     ['/expenses/statements', 'statements'],
@@ -116,15 +116,19 @@ describe('placeOf', () => {
 });
 
 describe('the desk', () => {
-  const desk = (f: Partial<Parameters<typeof deskPlacesFor>[0]> = {}) => deskPlacesFor({ messages: false, fees: false, reviewer: false, teamOf: null, ...f });
-  it('starts with Clients, and adds what is on for the person', () => {
-    expect(desk().map((s) => [s.group, s.places.map((p) => p.id)])).toEqual([['top', ['clients']]]);
+  const desk = (f: Partial<Parameters<typeof deskPlacesFor>[0]> = {}) => deskPlacesFor({ waiting: true, messages: false, fees: false, reviewer: false, teamOf: null, ...f });
+  it('starts with Waiting for you and Clients, and adds what is on for the person', () => {
+    expect(desk().map((s) => [s.group, s.places.map((p) => p.id)])).toEqual([['top', ['waiting', 'clients']]]);
     expect(desk({ messages: true, fees: true, reviewer: true, teamOf: ORG_A }).map((s) => [s.group, s.places.map((p) => p.id)])).toEqual([
-      ['top', ['clients', 'messages']],
+      ['top', ['waiting', 'clients', 'messages']],
       ['office', ['fees', 'reviews', 'team']],
     ]);
   });
+  it('leaves Waiting for you out where the server has accountant access off', () => {
+    expect(desk({ waiting: false })[0].places.map((p) => p.id)).toEqual(['clients']);
+  });
   it('lights the open page', () => {
+    expect(deskPlaceOf('/client-books/waiting', undefined)).toBe('waiting');
     expect(deskPlaceOf('/client-books', undefined)).toBe('clients');
     expect(deskPlaceOf('/client-books', 'messages')).toBe('messages');
     expect(deskPlaceOf('/client-books', 'invites')).toBe('clients');

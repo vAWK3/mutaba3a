@@ -8,7 +8,7 @@ import { Empty, Unreachable } from '../../components/QueryView';
 import { useConversationDrawers } from '../../conversations/useConversationDrawers';
 import { WAITING_FILTER_KEYS, clearOverlay, type WaitingFilterKey, type WaitingPageSearch } from '../../data/filters';
 import { usePeriodStatus } from '../../data/periodStatusQueries';
-import { mayApproveExpenses } from '../../data/roleAccess';
+import { isSubmitter, mayApproveExpenses, roleLandingPath } from '../../data/roleAccess';
 import { useCurrentVatPeriod } from '../../data/vatPeriodQueries';
 import { useWaitingList, useWaitingOn, type WaitingGroup, type WaitingItem } from '../../data/waitingQueries';
 import { todayInZone } from '../../format/dates';
@@ -48,8 +48,8 @@ export interface WaitingPageProps {
  */
 export function WaitingPage({ search = {}, setSearch = () => undefined }: WaitingPageProps) {
   const profile = useProfile();
-  // Without the sidebar To review is still the page
-  return useWaitingOn() ? <WaitingBody profile={profile} search={search} setSearch={setSearch} /> : <Navigate to={`/p/${profile.id}/review`} replace />;
+  // Without the sidebar To review is still the page, and a submitter has only their expenses
+  return useWaitingOn() ? <WaitingBody profile={profile} search={search} setSearch={setSearch} /> : <Navigate to={isSubmitter(profile) ? roleLandingPath(profile) : `/p/${profile.id}/review`} replace />;
 }
 
 function WaitingBody({ profile, search, setSearch }: { profile: HostedProfile; search: WaitingPageSearch; setSearch: (next: WaitingPageSearch) => void }) {

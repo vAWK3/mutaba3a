@@ -535,6 +535,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.265.0': 'e84a1c93c066f7d17d3a2386d1dc5a077a99ad3e759737d80c58d3d32141c273',
   // MUT-2540, MUT-2541: the portal's sidebar and + menu (nav_place_opened, create_menu_opened; more_item_opened and quick_entry_completed gain the + entries and entry_point plus; profile_settings_opened.entry gains business).
   '2.266.0': '926c02fb428e6a9088dc4349e24260e88bf981844063f303a95e48c7e1923d40',
+  // MUT-2542 (epic MUT-2445): Waiting for you (waiting_opened, waiting_item_opened, waiting_next_taken), portal only. The phone's fixture must carry the same bytes.
+  '2.267.0': 'a1d591dbc0e49383c74a004afc8bf7f524e5d39b59c4a1cb79eea4616f1134e4',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -747,6 +749,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-2540, MUT-2541 (contract 2.266.0): the portal's sidebar and + menu.
       nav_place_opened: ['portal'],
       create_menu_opened: ['portal'],
+      // MUT-2542 (contract 2.267.0): Waiting for you.
+      waiting_opened: ['portal'],
+      waiting_item_opened: ['portal'],
+      waiting_next_taken: ['portal'],
       special_sheet_opened: ['ios', 'android'],
       // MUT-1537 (contract 2.60.0): the MUT-1530 navigation round.
       page_profile_switched: ['ios', 'android'],
