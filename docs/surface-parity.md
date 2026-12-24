@@ -25,6 +25,7 @@ How to read this file:
 | Conversions | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 3 |
 | Documents and issuing | 34 | 1 | 0 | 0 | 0 | 0 | 0 | 35 |
 | Budget | 0 | 7 | 0 | 0 | 0 | 0 | 0 | 7 |
+| You and goals | 0 | 0 | 0 | 10 | 0 | 0 | 0 | 10 |
 | Reports and VAT | 10 | 4 | 0 | 0 | 0 | 0 | 0 | 14 |
 | Profile settings | 17 | 3 | 0 | 1 | 1 | 0 | 0 | 22 |
 | Sharing and owners | 11 | 0 | 0 | 0 | 0 | 0 | 0 | 11 |
@@ -36,7 +37,7 @@ How to read this file:
 | Support and messages | 12 | 1 | 0 | 0 | 0 | 0 | 0 | 13 |
 | Accountant desk | 14 | 15 | 1 | 0 | 3 | 1 | 0 | 34 |
 | Operator | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 1 |
-| **All** | **273** | **51** | **3** | **3** | **11** | **13** | **2** | **356** |
+| **All** | **273** | **51** | **3** | **13** | **11** | **13** | **2** | **366** |
 
 ## Home
 
@@ -274,13 +275,30 @@ How to read this file:
 
 | Area | Action | Portal (route/drawer) | Phone (screen) | Status | Notes | Ticket |
 |---|---|---|---|---|---|---|
-| Budget | See the month's budget against what was spent and received | P/budget | none | gap: phone | Dark behind `budget` (MUT-1513) | MUT-2296 |
+| Budget | See the month's budget against what was spent and received | P/budget | none | gap: phone | Dark behind `budget` (MUT-1513). On You: MUT-2465 | MUT-2296, MUT-2465 |
 | Budget | Build a budget from suggestions and questions | P/budget, BudgetBuilderDrawer | none | gap: phone | Dark behind `budget` (MUT-1513) | MUT-2296 |
 | Budget | Add, change, remove or restore a budget line, transfers between own profiles included | P/budget, BudgetLineDrawer | none | gap: phone | Dark behind `budget` (MUT-1513) | MUT-2296 |
 | Budget | Approve a budget, and undo | P/budget | none | gap: phone | Dark behind `budget` (MUT-1513) | MUT-2296 |
 | Budget | Read spending by category against the approved budget | P/expenses?view=categories | none | gap: phone | Dark behind `budget` (MUT-1513) | MUT-2296 |
 | Budget | Set the month the financial year starts in | P/profiles/$editId, FiscalYearRow | none | gap: phone | Dark behind `budget` (MUT-1513) | MUT-2296 |
 | Budget | Prepare or read a client's budget (accountant) | /client-books/$profileId?view=budget | none | gap: phone | Dark behind `budget` (MUT-1513) | MUT-2296 |
+
+## You and goals
+
+Planned, ADR-750. The phone comes first; the portal's tickets are filed.
+
+| Area | Action | Portal (route/drawer) | Phone (screen) | Status | Notes | Ticket |
+|---|---|---|---|---|---|---|
+| You and goals | Open You apart from the businesses | none | none | not built | Phone MUT-2450, portal MUT-2455 | MUT-2450, MUT-2455 |
+| You and goals | Choose whether an entry goes to You or a business | none | none | not built | Phone MUT-2451, portal MUT-2455 | MUT-2451, MUT-2455 |
+| You and goals | Pay yourself from a business: record, edit, undo | none | none | not built | Phone MUT-2453, portal MUT-2454 | MUT-2453, MUT-2454 |
+| You and goals | Set, edit, pause or delete a goal; choose the main one | none | none | not built | Phone MUT-2457, portal MUT-2461 | MUT-2457, MUT-2461 |
+| You and goals | Set aside, change or skip the month's amount; add or take out money | none | none | not built | Phone MUT-2458, portal MUT-2461 | MUT-2458, MUT-2461 |
+| You and goals | Mark a goal bought and link the expense | none | none | not built | Phone MUT-2458, portal MUT-2461 | MUT-2458, MUT-2461 |
+| You and goals | Answer whether the money is still set aside | none | none | not built | Phone MUT-2458, portal MUT-2461 | MUT-2458, MUT-2461 |
+| You and goals | Turn goal reminders off | none | none | not built | Phone MUT-2459, portal MUT-2461 | MUT-2459, MUT-2461 |
+| You and goals | Confirm regular income and costs for the year | none | none | not built | Phone MUT-2464, portal MUT-2466 | MUT-2464, MUT-2466 |
+| You and goals | See the next 12 months, a month's costs and the income needed | none | none | not built | Phone MUT-2465, portal MUT-2466 | MUT-2465, MUT-2466 |
 
 ## Reports and VAT
 

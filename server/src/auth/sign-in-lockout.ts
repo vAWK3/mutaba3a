@@ -2,7 +2,7 @@ import { hashRateLimitKey } from '../rate-limit-shared.js';
 import { SIGN_IN_POLICY, SignInThrottle } from './sessions.js';
 
 /**
- * MUT-1898 (ADR-750): wrong passwords are counted across Cloud Run instances. Five in fifteen minutes lock an address for
+ * MUT-1898 (ADR-751): wrong passwords are counted across Cloud Run instances. Five in fifteen minutes lock an address for
  * fifteen, whichever instance answered each of them; before this, every instance counted alone.
  *
  * Keys are normalised emails, whether or not an account exists. What reaches the shared store is their HMAC, never the

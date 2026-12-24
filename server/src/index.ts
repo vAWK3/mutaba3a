@@ -134,7 +134,7 @@ const sharedRateLimits = config.UPSTASH_REDIS_REST_URL && config.UPSTASH_REDIS_R
   : null;
 useSharedRateLimits(sharedRateLimits);
 const rateLimiter = limiterFor('rate', config.RATE_LIMIT_PER_MINUTE);
-// MUT-1898 (ADR-750): wrong passwords are counted in Upstash with the rate limits, so the lockout holds across instances.
+// MUT-1898 (ADR-751): wrong passwords are counted in Upstash with the rate limits, so the lockout holds across instances.
 const signInThrottle: SignInLockout = config.UPSTASH_REDIS_REST_URL && config.UPSTASH_REDIS_REST_TOKEN
   ? createSharedSignInLockout({ store: createUpstashLockoutStore({ url: config.UPSTASH_REDIS_REST_URL, token: config.UPSTASH_REDIS_REST_TOKEN }), pepper: config.SESSION_TOKEN_PEPPER, logger })
   : new SignInThrottle();

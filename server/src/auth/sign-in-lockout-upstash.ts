@@ -3,7 +3,7 @@ import { Redis } from '@upstash/redis';
 import type { SharedLockoutStore } from './sign-in-lockout.js';
 
 /**
- * MUT-1898 (ADR-750): `SharedLockoutStore` on Upstash Redis over its REST API, beside the rate limits (ADR-550). Two keys
+ * MUT-1898 (ADR-751): `SharedLockoutStore` on Upstash Redis over its REST API, beside the rate limits (ADR-550). Two keys
  * per address digest: the failures' times (a sorted set that expires a window after the last one) and the lock (expires
  * when it ends). A failure is added and counted in one transaction, so of two instances at least one sees the fifth.
  */

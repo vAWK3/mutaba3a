@@ -101,8 +101,8 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-091 | Error Reports Go to a Mutaba3a-Only Sentry EU Org From the Server, Portal, Landing and Phone; Never From the Local App | Active (reaffirms ADR-024 and ADR-090; closes ADR-090 rule 2's open half). Amendments 1–14 below replace the body sentences they name: rule 2's new org by Amen… | 2026-10-17 |
 | ADR-092 | The Phone Sends Its Opt-In Counts Through Its Own Small Dart Client, Not posthog_flutter | Accepted (2026-10-17, MUT-157; auto-decided on the recommended option at Basel's request, C1) | 2026-10-17 |
 | ADR-093 | One Newest-First Entries Feed Across a Person's Profiles, Read-Only and Index-Bounded | Accepted (2026-10-18, MUT-270; decisions D1–D6 from the eng review, Basel's answers) | 2026-10-18 |
-| ADR-094 | Expense Groups Are Date Ranges Whose Members Are Computed When Read; Per-Currency Only, No Server Conversion | Active, as Events (ADR-749, MUT-2470, 2026-12-24): groups stay date ranges beside projects, whatever `PROJECTS_V2` says. | 2026-10-18 |
-| ADR-095 | The Portal Derives Group Figures and Mark Verbs Itself; Changes Show at Once and Yield to the Next Load | Active, as Events (ADR-749, MUT-2470, 2026-12-24). | 2026-10-18 |
+| ADR-094 | Expense Groups Are Date Ranges Whose Members Are Computed When Read; Per-Currency Only, No Server Conversion | Active, as Events (ADR-749, MUT-2470, 2026-12-24): a group stays a date range beside projects, whatever `PROJECTS_V2` says. ADR-475 d7 no longer supersedes it. | 2026-10-18 |
+| ADR-095 | The Portal Derives Group Figures and Mark Verbs Itself; Changes Show at Once and Yield to the Next Load | Active, as Events (ADR-749, MUT-2470, 2026-12-24). ADR-475 d7 no longer supersedes it. | 2026-10-18 |
 | ADR-096 | An Expense's Currency Changes Only Together With Its Amount (the ADR-075 Pair Rule on Expenses) | Active | 2026-10-18 |
 | ADR-097 | One App — Signed Out, the Portal Runs the Server's Own Routes in the Browser over a Persisted MemoryLedgerStore (Partial Override of ADR-037 §2; Overrides MUT-185 Decision 1) | Partly superseded — §6 (netlify handoff bridge, 90-day retirement) by ADR-203 (`/app` deleted, MUT-292 folded in); the first-visit rule (§2.6 as amended by ADR… | 2026-10-18 |
 | ADR-098 | Gulf Currencies Come From Their USD Pegs; Every Currency the ECB Doesn't Price Must Have One | Partly superseded by ADR-166 (MUT-388): the five Gulf currencies are removed; the peg table, USD crossing, `derived` rule and `currencies` list stay (extends A… | 2026-10-18 |
@@ -354,7 +354,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-472 | Two handles: the You island is the person, the profile chip is the profile (MUT-1389, epic MUT-1238), 2026-12-07 | Partly superseded by ADR-499 (d1 placements: the chip sheet's «This profile» group is gone, a profile's settings are one page; d6: the You addresses redirect) … | 2026-12-07 |
 | ADR-473 | Issuing is owner or bookkeeper; issuer settings stay with the owner (MUT-1260), 2026-12-07 | Active (Basel, 2026-12-04, MUT-1260). (Cleanup 2026-12-15.) | 2026-12-07 |
 | ADR-474 | A business profile has one tax identity; issuer details mirror it; the ID number is sealed; the accountant edits under /v1/clients; client numbers are the accountant's (MUT-1406, MUT-1407, MUT-1410, epic MUT-1400), 2026-12-08 | Active (Basel's layout pick, 2026-12-08), dark behind `CLIENT_IDENTITY`; d2's mirror overridden by ADR-554 when `ONE_BUSINESS_IDENTITY` is on. (Cleanup 2026-12… | 2026-12-08 |
-| ADR-475 | Projects replace expense groups and matters: one Project, the customer optional, figures per currency (MUT-1456, epic MUT-1404; overrides ADR-094 and ADR-095, amends ADR-218, ADR-021 and ADR-034), 2026-12-08 | d7 and d8's 410 overridden by ADR-749 (2026-12-24): groups stay, as events beside projects. | 2026-12-08 |
+| ADR-475 | Projects replace expense groups and matters: one Project, the customer optional, figures per currency (MUT-1456, epic MUT-1404; overrides ADR-094 and ADR-095, amends ADR-218, ADR-021 and ADR-034), 2026-12-08 |  | 2026-12-08 |
 | ADR-476 | Support mail names a reply-by time and never the person's text; alerts carry no text; the sweep claims before it sends (MUT-1374, epic MUT-1238), 2026-12-08 | Active; acknowledgements and P1 alerts amended by ADR-484 d2-d3. (Cleanup 2026-12-15.) | 2026-12-08 |
 | ADR-477 | Reply by email joins a thread only by token and a matching sender; the desk's mail rides the receipts door (MUT-1242, epic MUT-1238), 2026-12-08 | Partly superseded by ADR-484 d1-d2 (a sender must authenticate; d4's «no DMARC check» is reversed). The rest Active. (Cleanup 2026-12-15.) | 2026-12-08 |
 | ADR-478 | Support numbers are counts over local days; active = a usage payer; staff cost is 10 minutes a reply until time tracking (MUT-1246, epic MUT-1238), 2026-12-08 | Active. (Cleanup 2026-12-15.) | 2026-12-08 |
@@ -531,10 +531,11 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-742 | Long work runs in steps from a Postgres queue the Scheduler works every minute; each step saves its cursor under a lease (MUT-1640; first consumer the ledger's replay, MUT-1283; the daily exchange rate, MUT-2407), 2026-12-23 | Accepted (technical choice, epic-ops builder). | 2026-12-23 |
 | ADR-743 | Planning family: one budget per profile per financial year, four views, Draft → Approved, read-only glimpses (MUT-1513, overrides parts of ADR-609), decided 2026-12-19 (filed as ADR-701) | Accepted (decided 2026-12-19). The month view, building and approving are built (MUT-1513, ADR-748, 2026-12-23), dark behind `BUDGET`; the year, cash flow, pro… | 2026-12-19 |
 | ADR-746 | What a person's Claude sends at once is a statement read with no file, seen by its sender only, and one group of To review (MUT-1391, epic MUT-432, 2026-12-23) | Accepted (Basel: pick B, 2026-12-07; "a group of rows in the one To review", 2026-12-10; the rest technical, RULES §3). Dark behind `AGENT_REVIEWS`. Amends ADR… | 2026-12-23 |
-| ADR-747 | A document inquiry is a `document_inquiry` thread on one record: one open per record, state from the last author plus a close, exempt from starter cadence and counted in the monthly cap (MUT-1561; builds on ADR-508, amends ADR-393 for this kind), 2026-12-23 | Proposed (epic-ops planner, plan branch `plan/mut-1561`; technical choices under Basel's MUT-1561 decisions of 2026-12-09, 2026-12-10 and 2026-12-23: layout A,… | 2026-12-23 |
+| ADR-747 | A document inquiry is a `document_inquiry` thread on one record: one open per record, state from the last author plus a close, exempt from starter cadence and counted in the monthly cap (MUT-1561; builds on ADR-508, amends ADR-393 for this kind), 2026-12-23 | Accepted (Basel's rules, 2026-12-23; built in MUT-1563, where the state is answered as `inquiry.state` and over the cap is the existing 409 PLAN_LIMIT) (epic-o… | 2026-12-23 |
 | ADR-748 | The budget as built: one plan of lines in their own currencies, read against the books each time; a transfer is one line both budgets read (MUT-1513; builds ADR-743), 2026-12-23 | Accepted; built on the server and the portal, dark behind `BUDGET` / `VITE_BUDGET`, with the per-person operator grant `budget`. | 2026-12-23 |
-| ADR-749 | Events are expense groups, beside projects (MUT-2470, epic MUT-1462; overrides ADR-475 d7 and the 410 of d8; ADR-094 and ADR-095 back in force), 2026-12-24 | Accepted (Basel, 2026-12-24; name comment 21552). Server and local store built; portal MUT-2472 and phone MUT-2473 wait for the layout pick. | 2026-12-24 |
-| ADR-750 | The Sign-in Lockout Is Counted in Upstash, So It Holds Across Instances; an Outage Falls Back to Each Instance's Own Count (MUT-1898; replaces ADR-697 point 1, builds on ADR-550) | Accepted | 2026-12-24 |
+| ADR-749 | Events are expense groups, beside projects (MUT-2470, epic MUT-1462; overrides ADR-475 d7 and the 410 of d8; ADR-094 and ADR-095 back in force), 2026-12-24 | Accepted (Basel, 2026-12-24). Server and local store built (MUT-2470); the portal (MUT-2472) and the phone (MUT-2473) wait for the layout pick. | 2026-12-24 |
+| ADR-750 | On the phone Personal is You, the person, and profiles are only businesses; goals lead personal finance, and all of it is free (MUT-2445, MUT-2446, MUT-2447; amends ADR-638, ADR-722, ADR-726, ADR-743 and ADR-748), 2026-12-24 | Accepted (Basel, 2026-12-24). Layout picked from three wireframes ("A with B's road"). Not built. Number re-checked at merge. | 2026-12-24 |
+| ADR-751 | The Sign-in Lockout Is Counted in Upstash, So It Holds Across Instances; an Outage Falls Back to Each Instance's Own Count (MUT-1898; replaces ADR-697 point 1, builds on ADR-550) | Accepted | 2026-12-24 |
 <!-- index:end -->
 
 ---
@@ -12415,7 +12416,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Status:** Accepted (technical, MUT-2244, 2026-12-19; Basel approved the pen-test hardening plan).
 **Decision.** Built: a local common-password list on every set and change (NIST 800-63B; no password leaves the server to a breach API); HSTS `includeSubDomains` (the API and portal host has no subdomains; no preload: it cannot be undone quickly); security.txt on the API/portal host; unknown `/assets/*` answers 404; the formula guard on operator CSVs; at most 3 redirects in the signer's HTTP.
-**Not built, recorded.** (1) (Built 2026-12-24, ADR-750.) The per-email failure counter stays in process memory: Cloud Run runs `max_instances` 1, and moving it needs `SignInThrottle` async at about twenty call sites; revisit before raising `max_instances` (Jira tech-debt). `users.failedSignIns` stays informational; the persisted `lockedUntil` already holds across instances. (2) The 15-minute lock after five wrong passwords stays (it is the guard against guessing); whether passkey and email code still work during it is Basel's decision (inbox). (3) Optional 2FA stays optional; a nudge for owners and bookkeepers is Basel's decision (inbox). (4) The website's security.txt needs a mailbox and a build step that writes it from `config/hosts.json` (hosts may not be hard-coded); waits on the mailbox answer.
+**Not built, recorded.** (1) (Built 2026-12-24, ADR-751.) The per-email failure counter stays in process memory: Cloud Run runs `max_instances` 1, and moving it needs `SignInThrottle` async at about twenty call sites; revisit before raising `max_instances` (Jira tech-debt). `users.failedSignIns` stays informational; the persisted `lockedUntil` already holds across instances. (2) The 15-minute lock after five wrong passwords stays (it is the guard against guessing); whether passkey and email code still work during it is Basel's decision (inbox). (3) Optional 2FA stays optional; a nudge for owners and bookkeepers is Basel's decision (inbox). (4) The website's security.txt needs a mailbox and a build step that writes it from `config/hosts.json` (hosts may not be hard-coded); waits on the mailbox answer.
 **Consequences.** A common password is refused with the schema's generic VALIDATION_FAILED; a worded message needs ar/en/he copy approved by Basel. Number may collide: renumber at integration.
 
 ## ADR-703: Site sign-ups are attributed from the link only: enums on the SIGNUP link and the account, one server event, no cookie (MUT-2266, MUT-2268, epic MUT-2248, 2026-12-19)
@@ -12991,7 +12992,32 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 **Consequences.** Turning `PROJECTS_V2` on no longer breaks the live phone builds' Groups. It still waits for MUT-2472 and MUT-2473. MUT-1460 (dropping the group tables) is on hold and rescoped to the map table.
 
-## ADR-750: The sign-in lockout is counted in Upstash, so it holds across instances; an outage falls back to each instance's own count (MUT-1898, epic MUT-804; replaces ADR-697 "not built" point 1, builds on ADR-550), 2026-12-24
+## ADR-750: On the phone Personal is You, the person, and profiles are only businesses; goals lead personal finance, and all of it is free (MUT-2445, MUT-2446, MUT-2447; amends ADR-638, ADR-722, ADR-726, ADR-743 and ADR-748), 2026-12-24
+**Status:** Accepted (Basel, 2026-12-24). Layout picked from three wireframes ("A with B's road"). Not built. Number re-checked at merge.
+
+**Context.** Personal sits in the profile switcher as if it were a business. It has no home, it catches entries meant for a business, and a person with no business has little to do in the app. Basel: Barmajiyat Identity is for everyone, and goals should be the focus of personal finance. Brief: `.claude/designs/mut-2445/brief.md`.
+
+**Decision.**
+1. **You is the person.** The built-in Personal profile (`personalOwnerUserId`) stays as its storage; no record moves. Other profiles typed PERSONAL are not You and stay in the list. Phone first; the portal keeps Personal as a profile until MUT-2455.
+2. **The switcher lists You apart, then the businesses.** The app opens where the person left off; with no business it opens on You.
+3. **You opens on one main goal**, a picture that colours in with the share saved. Your year is a road of the next 12 months under the income a month that covers it. Budget is a view in Money.
+4. **Goal money moves only on a tap.** The app suggests the month's amount. Money set aside is never spending, and a purchase linked to its goal counts once.
+5. **A business owner's personal income is what they pay themselves**, one stored record both sides read, never a business expense. The business's profit is never personal income.
+6. **Goals are private to the person:** never shown to a co-owner, staff or an accountant.
+7. **Everything on You is free**, with no limit on goals or budget lines.
+8. **Amounts on You's home are hidden until tapped**, except the amount being asked about.
+9. **The app never suggests an investment, a pension product or where to keep money.** Suggested amounts and dates ship only after the legal check (MUT-2460).
+
+**Override log** (Basel, 2026-12-24).
+- **ADR-743 point 5** ("Personal profiles: monthly budget only"). *Why:* next year and its goals are the point of the personal side. *What replaces it:* d3 and d7. Business profiles are unchanged.
+- **ADR-748 point 9** (Starter: 25 lines and the current year). *What replaces it:* no limit on You. Businesses keep theirs.
+- **ADR-726** (the switcher treats Personal as one of the profiles). *What replaces it:* d2. One current profile, its order and intake's own chooser stand.
+- **ADR-638 d4** (Hide Personal), on the phone once You is on: the switch goes away, since You is always there. For someone who hid it, business lists, totals and counts still leave it out. The portal keeps the switch until MUT-2455.
+- **ADR-722 d1** calls Personal "a free starter side-feature". It is now a main part of the app. The rule stands: it has no team and never reaches the Team service, Malafat or Mthool.
+
+**Consequences.** Until the portal follows, the phone says You where the portal says Personal; the gaps are ticketed (MUT-2455, MUT-2461, MUT-2466). With no bank feed the saved amount is the person's word, so the goal's page asks every three months whether the money is still there.
+
+## ADR-751: The sign-in lockout is counted in Upstash, so it holds across instances; an outage falls back to each instance's own count (MUT-1898, epic MUT-804; replaces ADR-697 "not built" point 1, builds on ADR-550), 2026-12-24
 
 **Status:** Accepted (technical, MUT-1898). The number is re-checked at merge.
 
