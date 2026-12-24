@@ -13453,7 +13453,7 @@ export interface CustomerReminderLogRecord {
 // ---- MUT-2083 (epic MUT-2041, ADR-631): the bell's own rows --------------------------------------------------------
 
 /** The server pushes the bell lists as reminders (ADR-531); an accountant's request is its own source. */
-export const NOTIFICATION_REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'business_paper_expiring', 'budget_ready', 'approvals_waiting', 'expense_decided'] as const;
+export const NOTIFICATION_REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'quote_changes_asked', 'business_paper_expiring', 'budget_ready', 'approvals_waiting', 'expense_decided'] as const;
 export type NotificationReminderKind = (typeof NOTIFICATION_REMINDER_KINDS)[number];
 
 export interface NotificationEventRecord {

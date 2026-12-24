@@ -402,7 +402,7 @@ export function quoteLinkRoutes(options: QuoteLinkRouteOptions): OpenAPIHono<App
       if (result.kind === 'refused') throw result.reason === 'QUOTE_REPLACED' ? replacedError() : unavailableError();
       if (result.kind === 'created') {
         events.accepted({ days_to_accept_bucket: daysToAcceptBucket(doc.documentDate, today), expired_attempt: false });
-        await notifyOwners(c, organization, doc, result.acceptance, now);
+        await notifyOwners(c, organization, doc, { kind: 'accepted', acceptedName: result.acceptance.name }, now);
       }
       return c.json(await publicQuote(doc, 'accepted', result.acceptance, round), 200);
     },
@@ -414,7 +414,7 @@ export function quoteLinkRoutes(options: QuoteLinkRouteOptions): OpenAPIHono<App
       path: '/v1/quote-links/request-changes',
       tags: ['Quote links'],
       summary: 'Ask for changes to the quote',
-      description: `MUT-2545 (ADR-764). Public. A short note (${CHANGE_NOTE_MIN} to ${CHANGE_NOTE_MAX} characters) on the round the page shows, kept with the time and nothing about who wrote it; no mail or push goes out. Only while the quote is open, limited like accepting; the same note again answers the first. 409 CONFLICT (details.reason): QUOTE_REPLACED, QUOTE_EXPIRED, QUOTE_ACCEPTED, QUOTE_CLOSED (partly invoiced), CHANGES_OFF (canAskChanges is false), TOO_MANY_REQUESTS (${CHANGE_REQUESTS_PER_ROUND} on this round already). Since 1.596.0-mut2545.`,
+      description: `MUT-2545 (ADR-764). Public. A short note (${CHANGE_NOTE_MIN} to ${CHANGE_NOTE_MAX} characters) on the round the page shows, kept with the time and nothing about who wrote it. Since 1.604.0-mut2572 each owner gets a push, a bell row and a mail, never with the note. Only while the quote is open, limited like accepting; the same note again answers the first. 409 CONFLICT (details.reason): QUOTE_REPLACED, QUOTE_EXPIRED, QUOTE_ACCEPTED, QUOTE_CLOSED (partly invoiced), CHANGES_OFF (canAskChanges is false), TOO_MANY_REQUESTS (${CHANGE_REQUESTS_PER_ROUND} on this round already). Since 1.596.0-mut2545.`,
       security: [],
       request: { body: jsonBody(ChangesRequestSchema) },
       responses: { 200: json('Kept', PublicQuoteSchema), 409: errorResponse('QUOTE_REPLACED, QUOTE_EXPIRED, QUOTE_ACCEPTED, QUOTE_CLOSED, CHANGES_OFF or TOO_MANY_REQUESTS'), ...publicErrors },
@@ -435,15 +435,21 @@ export function quoteLinkRoutes(options: QuoteLinkRouteOptions): OpenAPIHono<App
         if (result.reason === 'QUOTE_CANCELLED') throw unavailableError();
         throw refused(result.reason === 'QUOTE_INVOICED' ? 'QUOTE_CLOSED' : result.reason);
       }
-      if (result.kind === 'created') events.changesAsked({ round: roundBucketOf(round.round) });
+      if (result.kind === 'created') {
+        events.changesAsked({ round: roundBucketOf(round.round) });
+        await notifyOwners(c, organization, doc, { kind: 'changes', requestId: result.request.id }, now);
+      }
       return c.json(await publicQuote(doc, state, null, { ...round, asked: result.request }), 200);
     },
   );
 
-  /** Push (the quote's number only, ADR-352) and the bell to every owner; the mail (the typed name inside) too. Never throws. */
-  async function notifyOwners(c: Context<AppEnv>, organization: Organization, doc: IssuedDocumentRecord, acceptance: QuoteAcceptanceRecord, now: Date) {
+  /** Push (the quote's number only, ADR-352) and the bell to every owner; the mail (the typed name inside) too. MUT-2572: also when the customer asks for changes, once per request, never with the note. Never throws. */
+  async function notifyOwners(c: Context<AppEnv>, organization: Organization, doc: IssuedDocumentRecord, news: { kind: 'accepted'; acceptedName: string } | { kind: 'changes'; requestId: string }, now: Date) {
     const quoteNumber = documentNumberLabel('QUOTE', doc.number);
-    await pushOwnersOf({ store: baseStore, eventPush }, organization.id, 'quote_accepted', { eventKey: `quote-accepted:${doc.id}`, data: { profileId: organization.id, documentId: doc.id }, vars: { number: doc.number }, subjectRef: quoteNumber }, now);
+    const accepted = news.kind === 'accepted';
+    const template = accepted ? 'quote-accepted' : 'quote-changes-asked';
+    const eventKey = accepted ? `quote-accepted:${doc.id}` : `quote-changes:${doc.id}:${news.requestId}`;
+    await pushOwnersOf({ store: baseStore, eventPush }, organization.id, accepted ? 'quote_accepted' : 'quote_changes_asked', { eventKey, data: { profileId: organization.id, documentId: doc.id }, vars: { number: doc.number }, subjectRef: quoteNumber }, now);
     if (!mailer) return;
     try {
       const origin = setupLinkOrigin(settings.portalOrigin, c.req.url).replace(/\/+$/, '');
@@ -451,18 +457,18 @@ export function quoteLinkRoutes(options: QuoteLinkRouteOptions): OpenAPIHono<App
       for (const entry of owners) {
         const owner = await baseStore.users.getById(entry.userId);
         if (!owner || owner.status !== 'ACTIVE' || !mailWanted(owner.mailPrefs, 'documentNotices')) continue;
+        const vars = { quoteNumber, profileName: organization.name, link: `${origin}/p/${organization.id}/documents/issued/${doc.id}`, offLink: `${origin}/mail-off?mail=document-notices#${mailOffToken(settings.pepper, owner.id)}` };
         const sent = await mailer.send({
           to: owner.email,
-          template: 'quote-accepted',
+          ...(news.kind === 'accepted' ? { template: 'quote-accepted' as const, vars: { ...vars, acceptedName: news.acceptedName } } : { template: 'quote-changes-asked' as const, vars }),
           locale: owner.locale,
-          vars: { quoteNumber, acceptedName: acceptance.name, profileName: organization.name, link: `${origin}/p/${organization.id}/documents/issued/${doc.id}`, offLink: `${origin}/mail-off?mail=document-notices#${mailOffToken(settings.pepper, owner.id)}` },
           headers: unsubscribeHeaders(origin, 'document-notices', settings.pepper, owner.id),
-          idempotencyKey: `quote-accepted:${doc.id}:${owner.id}`,
+          idempotencyKey: `${eventKey}:${owner.id}`,
         });
-        if (sent.status !== 'sent') logger.info({ template: 'quote-accepted', outcome: sent.status }, 'quote accepted mail not sent');
+        if (sent.status !== 'sent') logger.info({ template, outcome: sent.status }, 'quote mail not sent');
       }
     } catch (err) {
-      logger.error({ err, template: 'quote-accepted' }, 'quote accepted mail failed');
+      logger.error({ err, template }, 'quote mail failed');
     }
   }
 

@@ -183,7 +183,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.604.0-mut2525
+  version: 1.605.0-mut2525
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -6846,12 +6846,13 @@ components:
             - period_ready
             - accountant_accepted
             - quote_accepted
+            - quote_changes_asked
             - business_paper_expiring
             - budget_ready
             - approvals_waiting
             - expense_decided
             - null
-          description: "For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.604.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`."
+          description: "For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.605.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`."
         profileId:
           type: string
           nullable: true
@@ -6867,13 +6868,13 @@ components:
           type: integer
           minimum: 0
           exclusiveMinimum: true
-          description: "MUT-2525: how many expenses (`approvals_waiting`, `expense_decided`). Since 1.604.0-mut2525."
+          description: "MUT-2525: how many expenses (`approvals_waiting`, `expense_decided`). Since 1.605.0-mut2525."
         decision:
           type: string
           enum:
             - APPROVED
             - REJECTED
-          description: "MUT-2525: `expense_decided` only. Since 1.604.0-mut2525."
+          description: "MUT-2525: `expense_decided` only. Since 1.605.0-mut2525."
         at:
           type: string
           format: date-time
@@ -6905,9 +6906,10 @@ components:
             - document
             - business_papers
             - budget
+            - quote
             - expense
             - expense_queue
-          description: "MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.604.0-mut2525."
+          description: "MUT-2572: `quote` (with `profileId` and `documentId`) for `quote_changes_asked`, since 1.604.0-mut2572; a type of its own so an installed app that does not know it leaves the row out. MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.605.0-mut2525."
         threadId:
           type: string
           format: uuid
@@ -47617,7 +47619,7 @@ components:
         teamNotices:
           allOf:
             - $ref: "#/components/schemas/OfferMail"
-            - description: "MUT-2525: approval notices (to approvers and senders), push only. Absent while APPROVAL_NOTICES is off. Since 1.604.0-mut2525."
+            - description: "MUT-2525: approval notices (to approvers and senders), push only. Absent while APPROVAL_NOTICES is off. Since 1.605.0-mut2525."
         documentNotices:
           allOf:
             - $ref: "#/components/schemas/OfferMail"
@@ -47651,7 +47653,7 @@ components:
             - documentNotices
             - weeklyGuide
             - teamNotices
-          description: "MUT-2525: `teamNotices` (approval notices, push only) since 1.604.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053."
+          description: "MUT-2525: `teamNotices` (approval notices, push only) since 1.605.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053."
         on:
           type: boolean
         marketingEmail:
@@ -47675,7 +47677,7 @@ components:
             - documentNotices
             - weeklyGuide
             - teamNotices
-          description: "MUT-2525: `teamNotices` (approval notices, push only) since 1.604.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053."
+          description: "MUT-2525: `teamNotices` (approval notices, push only) since 1.605.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053."
         on:
           type: boolean
       required:
@@ -47700,7 +47702,7 @@ components:
             - documentNotices
             - weeklyGuide
             - teamNotices
-          description: "MUT-2525: `teamNotices` (approval notices, push only) since 1.604.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053."
+          description: "MUT-2525: `teamNotices` (approval notices, push only) since 1.605.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053."
         on:
           type: boolean
       required:
@@ -52629,6 +52631,7 @@ components:
                   - period_request
                   - to_issue
                   - to_attach
+                  - quote_changes_asked
                   - quote_accepted
                   - allocation_hold
                   - needs_receipt
@@ -52691,6 +52694,7 @@ components:
             - period_request
             - to_issue
             - to_attach
+            - quote_changes_asked
             - quote_accepted
             - allocation_hold
             - needs_receipt
@@ -72266,7 +72270,7 @@ paths:
       tags:
         - Expenses
       summary: Who approves expenses on the selected firm, by name (MUT-2525)
-      description: "APPROVAL_NOTICES only (404 off). The owners, co-owners and bookkeepers, active people, by name; every member reads it, a SUBMITTER included, so the phone can say who their expense waits for. Names only: no ids, emails or roles (GET /v1/members stays closed to a SUBMITTER). 409 CONFLICT NOT_FIRM on a profile without team features. Since 1.604.0-mut2525."
+      description: "APPROVAL_NOTICES only (404 off). The owners, co-owners and bookkeepers, active people, by name; every member reads it, a SUBMITTER included, so the phone can say who their expense waits for. Names only: no ids, emails or roles (GET /v1/members stays closed to a SUBMITTER). 409 CONFLICT NOT_FIRM on a profile without team features. Since 1.605.0-mut2525."
       security:
         - session: []
         - deviceSession: []
@@ -88781,7 +88785,7 @@ paths:
       tags:
         - Quote links
       summary: Ask for changes to the quote
-      description: "MUT-2545 (ADR-764). Public. A short note (2 to 500 characters) on the round the page shows, kept with the time and nothing about who wrote it; no mail or push goes out. Only while the quote is open, limited like accepting; the same note again answers the first. 409 CONFLICT (details.reason): QUOTE_REPLACED, QUOTE_EXPIRED, QUOTE_ACCEPTED, QUOTE_CLOSED (partly invoiced), CHANGES_OFF (canAskChanges is false), TOO_MANY_REQUESTS (5 on this round already). Since 1.596.0-mut2545."
+      description: "MUT-2545 (ADR-764). Public. A short note (2 to 500 characters) on the round the page shows, kept with the time and nothing about who wrote it. Since 1.604.0-mut2572 each owner gets a push, a bell row and a mail, never with the note. Only while the quote is open, limited like accepting; the same note again answers the first. 409 CONFLICT (details.reason): QUOTE_REPLACED, QUOTE_EXPIRED, QUOTE_ACCEPTED, QUOTE_CLOSED (partly invoiced), CHANGES_OFF (canAskChanges is false), TOO_MANY_REQUESTS (5 on this round already). Since 1.596.0-mut2545."
       security: []
       requestBody:
         required: true

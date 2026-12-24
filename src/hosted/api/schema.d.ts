@@ -24290,7 +24290,7 @@ export interface paths {
         };
         /**
          * Who approves expenses on the selected firm, by name (MUT-2525)
-         * @description APPROVAL_NOTICES only (404 off). The owners, co-owners and bookkeepers, active people, by name; every member reads it, a SUBMITTER included, so the phone can say who their expense waits for. Names only: no ids, emails or roles (GET /v1/members stays closed to a SUBMITTER). 409 CONFLICT NOT_FIRM on a profile without team features. Since 1.604.0-mut2525.
+         * @description APPROVAL_NOTICES only (404 off). The owners, co-owners and bookkeepers, active people, by name; every member reads it, a SUBMITTER included, so the phone can say who their expense waits for. Names only: no ids, emails or roles (GET /v1/members stays closed to a SUBMITTER). 409 CONFLICT NOT_FIRM on a profile without team features. Since 1.605.0-mut2525.
          */
         get: {
             parameters: {
@@ -47551,7 +47551,7 @@ export interface paths {
         put?: never;
         /**
          * Ask for changes to the quote
-         * @description MUT-2545 (ADR-764). Public. A short note (2 to 500 characters) on the round the page shows, kept with the time and nothing about who wrote it; no mail or push goes out. Only while the quote is open, limited like accepting; the same note again answers the first. 409 CONFLICT (details.reason): QUOTE_REPLACED, QUOTE_EXPIRED, QUOTE_ACCEPTED, QUOTE_CLOSED (partly invoiced), CHANGES_OFF (canAskChanges is false), TOO_MANY_REQUESTS (5 on this round already). Since 1.596.0-mut2545.
+         * @description MUT-2545 (ADR-764). Public. A short note (2 to 500 characters) on the round the page shows, kept with the time and nothing about who wrote it. Since 1.604.0-mut2572 each owner gets a push, a bell row and a mail, never with the note. Only while the quote is open, limited like accepting; the same note again answers the first. 409 CONFLICT (details.reason): QUOTE_REPLACED, QUOTE_EXPIRED, QUOTE_ACCEPTED, QUOTE_CLOSED (partly invoiced), CHANGES_OFF (canAskChanges is false), TOO_MANY_REQUESTS (5 on this round already). Since 1.596.0-mut2545.
          */
         post: {
             parameters: {
@@ -91993,19 +91993,19 @@ export interface components {
             /** @enum {string} */
             kind: "message" | "inquiry" | "request" | "reminder";
             /**
-             * @description For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.604.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.
+             * @description For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.605.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.
              * @enum {string|null}
              */
-            reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | "quote_accepted" | "business_paper_expiring" | "budget_ready" | "approvals_waiting" | "expense_decided" | null;
+            reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | "quote_accepted" | "quote_changes_asked" | "business_paper_expiring" | "budget_ready" | "approvals_waiting" | "expense_decided" | null;
             /** Format: uuid */
             profileId: string | null;
             profileName: string | null;
             /** @description An accountant’s name (message, inquiry, request, and since MUT-2084 the `accountant_accepted` reminder) or a period key (`period_ready`, `receipts_asked`). Never an amount or a document’s text. */
             subject: string | null;
-            /** @description MUT-2525: how many expenses (`approvals_waiting`, `expense_decided`). Since 1.604.0-mut2525. */
+            /** @description MUT-2525: how many expenses (`approvals_waiting`, `expense_decided`). Since 1.605.0-mut2525. */
             count?: number;
             /**
-             * @description MUT-2525: `expense_decided` only. Since 1.604.0-mut2525.
+             * @description MUT-2525: `expense_decided` only. Since 1.605.0-mut2525.
              * @enum {string}
              */
             decision?: "APPROVED" | "REJECTED";
@@ -92016,10 +92016,10 @@ export interface components {
         };
         NotificationTarget: {
             /**
-             * @description MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.604.0-mut2525.
+             * @description MUT-2572: `quote` (with `profileId` and `documentId`) for `quote_changes_asked`, since 1.604.0-mut2572; a type of its own so an installed app that does not know it leaves the row out. MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.605.0-mut2525.
              * @enum {string}
              */
-            type: "thread" | "request" | "receipts" | "period" | "accountant" | "document" | "business_papers" | "budget" | "expense" | "expense_queue";
+            type: "thread" | "request" | "receipts" | "period" | "accountant" | "document" | "business_papers" | "budget" | "quote" | "expense" | "expense_queue";
             /** Format: uuid */
             threadId?: string;
             /** Format: uuid */
@@ -108280,7 +108280,7 @@ export interface components {
         };
         MailCategoryState: {
             /**
-             * @description MUT-2525: `teamNotices` (approval notices, push only) since 1.604.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053.
+             * @description MUT-2525: `teamNotices` (approval notices, push only) since 1.605.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053.
              * @enum {string}
              */
             category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews" | "documentNotices" | "weeklyGuide" | "teamNotices";
@@ -108289,7 +108289,7 @@ export interface components {
         };
         MailPrefChange: {
             /**
-             * @description MUT-2525: `teamNotices` (approval notices, push only) since 1.604.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053.
+             * @description MUT-2525: `teamNotices` (approval notices, push only) since 1.605.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053.
              * @enum {string}
              */
             category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews" | "documentNotices" | "weeklyGuide" | "teamNotices";
@@ -108298,7 +108298,7 @@ export interface components {
         MailCategoryOffRequest: {
             token: string;
             /**
-             * @description MUT-2525: `teamNotices` (approval notices, push only) since 1.604.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053.
+             * @description MUT-2525: `teamNotices` (approval notices, push only) since 1.605.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053.
              * @enum {string}
              */
             category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews" | "documentNotices" | "weeklyGuide" | "teamNotices";
@@ -110227,7 +110227,7 @@ export interface components {
             /** @description The sources that could not be read this time: say so, never "nothing waits". */
             failed: {
                 /** @enum {string} */
-                source: "review" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_accepted" | "allocation_hold" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
+                source: "review" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_changes_asked" | "quote_accepted" | "allocation_hold" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
                 /** @enum {string} */
                 filter: "CHECK" | "APPROVE" | "DOCUMENTS" | "PAY" | "MESSAGES" | "VAT" | "CLIENTS";
             }[];
@@ -110239,7 +110239,7 @@ export interface components {
         };
         WaitingGroup: {
             /** @enum {string} */
-            source: "review" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_accepted" | "allocation_hold" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
+            source: "review" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_changes_asked" | "quote_accepted" | "allocation_hold" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
             /** @enum {string} */
             filter: "CHECK" | "APPROVE" | "DOCUMENTS" | "PAY" | "MESSAGES" | "VAT" | "CLIENTS";
             count: number;

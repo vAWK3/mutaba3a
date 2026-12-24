@@ -554,8 +554,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.279.0': '466ede54f8a61f03ebb72e8cadd47bb6d0cfafb2230e9862e0c41a11ebd77a34',
   // MUT-2400: business_paper_saved, _shared and _link_viewed take kind `custom` for a type the accountant named. The phone's fixture must carry the same bytes.
   '2.280.0': 'ee12f7641eb1475dcc7ffef50410ee627b836c2453c6653cb94954abae7e2331',
+  // MUT-2572: quote_changes_asked as a waiting source, a notification kind and a push moment. The phone's fixture must carry the same bytes.
+  '2.281.0': '7593b46d82cceb78e7c1e4ade5703043f06ce4311b2f1240e0f337ea2a7c0d7e',
   // MUT-2525 (epic MUT-2509): moment_shown and moment_answered gain push_approvals_waiting and push_expense_decided. The phone's fixture is re-synced in MUT-2526.
-  '2.281.0': '62faa00405035bea6d82998075ddba352f5e14f04690a4cd16a0e1a468fbef0b',
+  '2.282.0': '579d87b3fa7fa5e4d6e3324c8fe0bc6c95e52f86add473c55331805b04546e16',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

@@ -18,7 +18,7 @@ export type WaitingFilter = (typeof WAITING_FILTERS)[number];
 export const WAITING_SOURCES = [
   'review', 'sent_back', 'cheque_intake', 'form_101', 'books_check',
   'expense_approval', 'handover', 'accountant_request', 'budget',
-  'vat_period', 'period_request', 'to_issue', 'to_attach', 'quote_accepted', 'allocation_hold', 'needs_receipt', 'month_not_closed',
+  'vat_period', 'period_request', 'to_issue', 'to_attach', 'quote_changes_asked', 'quote_accepted', 'allocation_hold', 'needs_receipt', 'month_not_closed',
   'bill', 'cheque_out', 'cheque_in',
   'conversation', 'inquiry',
   'vat_ready', 'vat_missing',

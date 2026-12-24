@@ -15,7 +15,7 @@ export type NotificationDestination =
   | null;
 
 /** The reminders the server pushes, worded as the push (ADR-531); an unknown kind from a newer server has no sentence. */
-const REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'business_paper_expiring', 'budget_ready', 'approvals_waiting', 'expense_decided'] as const;
+const REMINDER_KINDS = ['receipts_ready', 'receipts_asked', 'period_ready', 'accountant_accepted', 'quote_accepted', 'quote_changes_asked', 'business_paper_expiring', 'budget_ready', 'approvals_waiting', 'expense_decided'] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 export const isReminderKind = (value: string | null): value is ReminderKind => REMINDER_KINDS.includes(value as ReminderKind);
@@ -47,7 +47,9 @@ export function destinationOf(item: NotificationItem, waiting = false): Notifica
     case 'accountant':
       return profileId ? { kind: 'page', to: `/p/${profileId}` } : null;
     // MUT-2010, MUT-2214: a quote accepted on its link opens that quote.
+    // MUT-2572: one the customer asked to change, too.
     case 'document':
+    case 'quote':
       if (!profileId) return null;
       return { kind: 'page', to: target.documentId ? `/p/${profileId}/documents/issued/${target.documentId}` : `/p/${profileId}/documents` };
     // MUT-1515: a budget waiting for the owner's approval.

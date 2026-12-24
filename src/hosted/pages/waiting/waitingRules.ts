@@ -53,6 +53,7 @@ export function doorOf(source: WaitingSource, item: WaitingItem, profileId: stri
       return { at: 'overlay', search: { request: item.opens.id } };
     case 'budget':
       return { at: 'page', to: `${base}/budget` };
+    case 'quote_changes_asked':
     case 'quote_accepted':
       return { at: 'page', to: `${base}/documents/issued/${item.opens.id}` };
     case 'allocation_hold':
