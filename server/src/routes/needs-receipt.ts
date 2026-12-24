@@ -204,6 +204,15 @@ export function needsReceiptRoutes(store: LedgerStore, vatAtRisk: NeedsReceiptVa
     if (firmRole === 'SUBMITTER') throw roleNotPermitted(firmRole, { action: 'bank-statements' });
   }
 
+  /**
+   * MUT-1656 (ADR-258): an accountant who only reads sees how many paid expenses miss a receipt, never which. One who
+   * writes for the client sees the rows (ADR-512, Basel 2026-12-11 and 2026-12-15).
+   */
+  const seesRows = (c: Context<AppEnv>): boolean => {
+    const { access, writingFor } = sessionAuth(c);
+    return access !== 'accountant' || writingFor !== undefined;
+  };
+
   app.openapi(
     createRoute({
       method: 'get',
@@ -212,7 +221,7 @@ export function needsReceiptRoutes(store: LedgerStore, vatAtRisk: NeedsReceiptVa
       summary: 'Paid expenses that still need a receipt (MUT-1135, MUT-1448)',
       description:
         'Paid expenses with no receipt attached and not marked No receipt, grouped by month (newest first): those a statement’s Confirm made, those a bill payment posted (the bill’s own document never counts), and direct expenses (since 1.330.0-mut1448 those entered since a switch date; since 1.361.0-mut1651 every one, whenever it was entered). Business profiles only: a personal profile lists nothing. Rejected expenses never list. Attaching a receipt (MUT-436 `target {kind:\'expense\'}`) or a receipt matched later takes a row off. ' +
-        'Where invoicing is off, or the profile issues its invoices in another system (MUT-1296), `needsInvoice` lists the statement’s income with no invoice attached. 403 ROLE_NOT_PERMITTED for a firm’s submitter.',
+        'Where invoicing is off, or the profile issues its invoices in another system (MUT-1296), `needsInvoice` lists the statement’s income with no invoice attached. 403 ROLE_NOT_PERMITTED for a firm’s submitter. An accountant who only reads the profile gets `counts` with no rows (`groups` empty, `needsInvoice` null).',
       security: PERSON,
       middleware: [requireScope('expenses:read')] as const,
       request: { query: NeedsReceiptQuerySchema },
@@ -225,7 +234,8 @@ export function needsReceiptRoutes(store: LedgerStore, vatAtRisk: NeedsReceiptVa
       const cursor = q.cursor ? decodeCursor(q.cursor) : null;
       for (const key of ['from', 'to'] as const) if (q[key] !== undefined && !isIsoDate(q[key]!)) throw new ApiError('VALIDATION_FAILED', `${key} is not a date (YYYY-MM-DD)`, { field: key });
       if (q.from && q.to && q.from > q.to) throw new ApiError('VALIDATION_FAILED', 'The range ends before it starts', { reason: 'END_BEFORE_START', field: 'to' });
-      const page = await store.expenses.needsReceipt(
+      const rows = seesRows(c);
+      const page = !rows ? { items: [], nextCursor: null } : await store.expenses.needsReceipt(
         organization.id,
         { limit: q.limit ?? 50, cursor },
         { ...(q.vendorId ? { vendorId: q.vendorId } : {}), ...(q.from ? { from: q.from as IsoDate } : {}), ...(q.to ? { to: q.to as IsoDate } : {}) },
@@ -234,7 +244,7 @@ export function needsReceiptRoutes(store: LedgerStore, vatAtRisk: NeedsReceiptVa
       const firstPage = cursor === null;
       // MUT-1296 (Q9): also while the profile issues its invoices in another system: that money needs one from there.
       const listsInvoices = organization.issuesInvoicesElsewhere === true || !(await invoicingOn(store, organization, c.get('invoicingForAll') ?? false, c.get('malafatFirmIssuing') ?? false));
-      const income = firstPage && listsInvoices ? await store.payments.statementIncomeWithoutInvoice(organization.id, MAX_PAGE) : null;
+      const income = rows && firstPage && listsInvoices ? await store.payments.statementIncomeWithoutInvoice(organization.id, MAX_PAGE) : null;
       const receiptCounts = await store.expenses.needsReceiptCounts(organization.id);
       const incomeCounts = listsInvoices ? await store.payments.statementIncomeWithoutInvoiceCounts(organization.id) : [];
       const byCurrency = tallyCounts([...receiptCounts, ...incomeCounts]);
