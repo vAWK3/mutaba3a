@@ -46,7 +46,7 @@ if [[ "$1 $2 $3" == "run services describe" ]]; then
   case "$s" in
     missing) echo "ERROR: (gcloud.run.services.describe) Cannot find service [mutaba3a-api]: could not be found" >&2; exit 1 ;;
     old) echo '{"spec":{"template":{"metadata":{"labels":{}}}},"status":{"traffic":[{"revisionName":"mutaba3a-api-00041-old","percent":100,"latestRevision":true}]}}' ;;
-    rc) echo '{"spec":{"template":{"metadata":{"labels":{"release-gate":"a1b2c3d4e5"}}}},"status":{"traffic":[{"revisionName":"mutaba3a-api-00041-old","percent":100},{"revisionName":"mutaba3a-api-00042-new","percent":0,"tag":"rc","url":"https://rc---api.run.app"}]}}' ;;
+    rc) echo '{"spec":{"template":{"metadata":{"labels":{"release-gate":"a1b2c3d4e5"}}}},"status":{"traffic":[{"revisionName":"mutaba3a-api-00041-old","percent":100},{"revisionName":"mutaba3a-api-00042-new","percent":0,"tag":"candidate","url":"https://candidate---api.run.app"}]}}' ;;
     new) echo '{"spec":{"template":{"metadata":{"labels":{"release-gate":"a1b2c3d4e5"}}}},"status":{"traffic":[{"revisionName":"mutaba3a-api-00042-new","percent":100,"latestRevision":true}]}}' ;;
     pinned) echo '{"spec":{"template":{"metadata":{"labels":{"release-gate":"a1b2c3d4e5"}}}},"status":{"traffic":[{"revisionName":"mutaba3a-api-00041-old","percent":100}]}}' ;;
   esac
@@ -70,7 +70,7 @@ if [[ "$1 $2" == "output -raw" ]]; then
     public_portal_origin) echo "https://mutaba3a-api.run.app" ;;
     # TF_OUTPUT_LAGS: what google 5.45.2 really does (MUT-542 rehearsal): traffic_statuses is planned as known, so the
     # output is the one from before the apply: null right after the rc apply.
-    rc_url) [[ -n "\${TF_OUTPUT_LAGS:-}" ]] && exit 1; [[ "$(cat "${state}")" == "rc" ]] && echo "https://rc---api.run.app" || exit 1 ;;
+    rc_url) [[ -n "\${TF_OUTPUT_LAGS:-}" ]] && exit 1; [[ "$(cat "${state}")" == "rc" ]] && echo "https://candidate---api.run.app" || exit 1 ;;
   esac
   exit 0
 fi
@@ -126,12 +126,12 @@ describe('scripts/lib/release-gate.sh', { timeout: 30_000 }, () => {
       // Order: guards, read what serves, rc apply, smoke the rc URL, gate rc, gate switch, then the switch apply.
       const i = (re: RegExp) => r.calls.findIndex((c) => re.test(c));
       expect(i(/^guard_release/)).toBeLessThan(i(/^gcloud run services describe/));
-      expect(i(/serving_revision=/)).toBeLessThan(i(/^npm run --silent smoke -- --url https:\/\/rc---api\.run\.app --expect-version c0ffee0 --expect-error-reporting on/));
-      expect(i(/^npm run --silent smoke -- --url https:\/\/rc---/)).toBeLessThan(i(/^FACTS rc /));
+      expect(i(/serving_revision=/)).toBeLessThan(i(/^npm run --silent smoke -- --url https:\/\/candidate---api\.run\.app --expect-version c0ffee0 --expect-error-reporting on/));
+      expect(i(/^npm run --silent smoke -- --url https:\/\/candidate---/)).toBeLessThan(i(/^FACTS rc /));
       expect(i(/^FACTS rc /)).toBeLessThan(i(/^FACTS switch /));
       expect(i(/^FACTS switch /)).toBeLessThan(r.calls.lastIndexOf(a[1]));
       expect(phases(r.calls)).toEqual(['rc', 'switch']);
-      expect(facts(r.calls, 'rc')).toEqual({ rc: { id: 'mutaba3a-api-00042-new', url: 'https://rc---api.run.app', sha: HEAD, image: 'c0ffee0' } });
+      expect(facts(r.calls, 'rc')).toEqual({ rc: { id: 'mutaba3a-api-00042-new', url: 'https://candidate---api.run.app', sha: HEAD, image: 'c0ffee0' } });
       expect(facts(r.calls, 'switch')).toEqual({ previous: { id: 'mutaba3a-api-00041-old', version: '0ld0ld0' }, current: { id: 'mutaba3a-api-00042-new', version: 'c0ffee0' } });
       expect(r.calls.find((c) => c.startsWith('release-gate web'))).toMatch(/^release-gate web phase mini-crm api,portal rc --run a1b2c3d4e5 --dir /);
       expect(r.out).toBe('url=https://mutaba3a-api.run.app rc=');
@@ -142,13 +142,13 @@ describe('scripts/lib/release-gate.sh', { timeout: 30_000 }, () => {
       const r = run('gate_init; apply_release', { env: { TF_OUTPUT_LAGS: '1' } });
       expect(r.status, r.err).toBe(0);
       expect(r.state).toBe('new');
-      expect(r.calls.some((c) => /^npm run --silent smoke -- --url https:\/\/rc---api\.run\.app /.test(c))).toBe(true);
-      expect(facts(r.calls, 'rc')).toEqual({ rc: { id: 'mutaba3a-api-00042-new', url: 'https://rc---api.run.app', sha: HEAD, image: 'c0ffee0' } });
+      expect(r.calls.some((c) => /^npm run --silent smoke -- --url https:\/\/candidate---api\.run\.app /.test(c))).toBe(true);
+      expect(facts(r.calls, 'rc')).toEqual({ rc: { id: 'mutaba3a-api-00042-new', url: 'https://candidate---api.run.app', sha: HEAD, image: 'c0ffee0' } });
     });
 
     it('a failing rc smoke stops before the switch: what served keeps 100%, the gate is not asked to switch', () => {
       fakeCloud();
-      const r = run('gate_init; apply_release', { env: { SMOKE_FAILS: 'https://rc---api.run.app' } });
+      const r = run('gate_init; apply_release', { env: { SMOKE_FAILS: 'https://candidate---api.run.app' } });
       expect(r.status).not.toBe(0);
       expect(r.state).toBe('rc');
       expect(applies(r.calls)).toHaveLength(1);
@@ -168,7 +168,7 @@ describe('scripts/lib/release-gate.sh', { timeout: 30_000 }, () => {
     // Review S2: every stop between the two applies leaves Terraform's template on the unsmoked image. The message says
     // so, names the re-run and the reconcile, and forbids a plain apply (which would send 100% to that image).
     it.each([
-      ['the rc smoke fails', { SMOKE_FAILS: 'https://rc---api.run.app' }, 'rc', 1],
+      ['the rc smoke fails', { SMOKE_FAILS: 'https://candidate---api.run.app' }, 'rc', 1],
       ['the gate blocks rc', { GATE_BLOCKS: 'rc' }, 'rc', 1],
       ['the gate blocks switch', { GATE_BLOCKS: 'switch' }, 'rc', 1],
       ['the switch apply fails', { TF_SWITCH_FAILS: '1' }, 'rc', 2],
@@ -197,12 +197,12 @@ describe('scripts/lib/release-gate.sh', { timeout: 30_000 }, () => {
       fakeCloud();
       const r = run('gate_init; apply_release', { env: { TREE_DIRTY: 'true' } });
       expect(r.status, r.err).toBe(0);
-      expect(facts(r.calls, 'rc').rc).toEqual({ id: 'mutaba3a-api-00042-new', url: 'https://rc---api.run.app', sha: `${HEAD}+dirty`, image: 'c0ffee0' });
+      expect(facts(r.calls, 'rc').rc).toEqual({ id: 'mutaba3a-api-00042-new', url: 'https://candidate---api.run.app', sha: `${HEAD}+dirty`, image: 'c0ffee0' });
     });
 
     it('resume: a re-run after a failed rc reads the old revision (still at 100%) and goes again', () => {
       fakeCloud();
-      run('gate_init; apply_release', { env: { SMOKE_FAILS: 'https://rc---api.run.app' } });
+      run('gate_init; apply_release', { env: { SMOKE_FAILS: 'https://candidate---api.run.app' } });
       rmSync(join(dir, 'calls.log'));
       const r = run('gate_init; apply_release');
       expect(r.status, r.err).toBe(0);
@@ -243,7 +243,7 @@ describe('scripts/lib/release-gate.sh', { timeout: 30_000 }, () => {
 
     // Review 21378 note: a rollback that stops between its two applies is re-run as the rollback, not as a release.
     it.each([
-      ['the rc smoke fails', { SMOKE_FAILS: 'https://rc---api.run.app' }],
+      ['the rc smoke fails', { SMOKE_FAILS: 'https://candidate---api.run.app' }],
       ['the switch apply fails', { TF_SWITCH_FAILS: '1' }],
     ])('a rollback (ROLLBACK_TO) that stops half-rolled (%s) names the rollback again, not a forward release', (_, env) => {
       fakeCloud();

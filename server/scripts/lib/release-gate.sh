@@ -7,7 +7,7 @@
 # A production release of the normal stack runs, under one gate run id (RELEASE_GATE_RUN):
 #   preflight    before anything builds (WD-1 the serving revision's label, WD-2, WD-3)
 #   db           before `prisma migrate deploy` (MUT-543 adds the backup, the clone dry run and contract-after here)
-#   rc           the new revision at 0% under the tag rc, smoked on its own URL (WS-1, WS-2)
+#   rc           the new revision at 0% under the tag candidate, smoked on its own URL (WS-1, WS-2)
 #   switch       the serving revision saved for `release-gate rollback` (WR-2), then traffic to 100%
 #   post_deploy  WD-1 and WR-3 on what serves now; a failure prints the rollback, nothing rolls back on its own
 # Every revision it makes carries the label release-gate=<run> (Terraform var release_gate_run).
@@ -71,7 +71,7 @@ gate_phase() {
 }
 
 # gate_half_rolled: what to do when a release stops between its two applies (MUT-542 review S2). Terraform's template
-# then holds the new, unsmoked image at 0% under the tag rc while SERVING_REVISION keeps 100%. A plain apply (no
+# then holds the new, unsmoked image at 0% under the tag candidate while SERVING_REVISION keeps 100%. A plain apply (no
 # serving_revision) would send 100% to that image, so none may run until a re-run or the reconcile.
 # Review 21378: when the run that stopped was a rollback (ROLLBACK_TO), the next step is that rollback again.
 gate_half_rolled() {
@@ -81,7 +81,7 @@ gate_half_rolled() {
   else
     next="Next: fix it and re-run ./scripts/deploy.sh (it starts again from what serves), or put Terraform back on what serves with make rollback-server SHA=${SERVING_VERSION:-<its version>}."
   fi
-  printf '%s is half-rolled: %s still serves 100%%, and the new revision%s sits at 0%% under the tag rc (the template holds %s). %s Until then run no plain terraform apply in server/infrastructure/terraform: without serving_revision it sends 100%% to the unsmoked revision.' \
+  printf '%s is half-rolled: %s still serves 100%%, and the new revision%s sits at 0%% under the tag candidate (the template holds %s). %s Until then run no plain terraform apply in server/infrastructure/terraform: without serving_revision it sends 100%% to the unsmoked revision.' \
     "${SERVICE_NAME}" "${SERVING_REVISION}" "${RC_REVISION:+ ${RC_REVISION}}" "${SHORT_SHA}" "${next}"
 }
 
@@ -121,13 +121,16 @@ gate_read_serving() {
   info "serving now: ${SERVING_REVISION} (${SERVING_VERSION:-no SERVICE_VERSION})"
 }
 
-# gate_rc_target: sets RC_REVISION and RC_URL to the revision under the tag rc and its URL, read from the service
+# gate_rc_target: sets RC_REVISION and RC_URL to the revision under the tag candidate and its URL, read from the service
 # (after the rc apply). MUT-542 rehearsal: not from `terraform output rc_url`, which lags one apply with google 5.45.2.
+# The traffic tag main.tf puts the new revision under at 0% (google_cloud_run_v2_service.api traffic). Cloud Run refuses
+# a tag outside 3-47 characters: the MUT-542 rehearsal on Google got 400 for "rc".
+GATE_CANDIDATE_TAG="candidate"
 gate_rc_target() {
   local json
   json="$(gcloud run services describe "${SERVICE_NAME}" --region="${GCP_REGION}" --project="${GCP_PROJECT_ID}" --format=json)" || return 1
-  RC_REVISION="$(printf '%s' "${json}" | node -e 'let s="";process.stdin.on("data",(d)=>(s+=d)).on("end",()=>{const t=(JSON.parse(s).status?.traffic??[]).find((x)=>x.tag==="rc");process.stdout.write(t?.revisionName??"")})')"
-  RC_URL="$(printf '%s' "${json}" | node -e 'let s="";process.stdin.on("data",(d)=>(s+=d)).on("end",()=>{const t=(JSON.parse(s).status?.traffic??[]).find((x)=>x.tag==="rc");process.stdout.write(t?.url??"")})')"
+  RC_REVISION="$(printf '%s' "${json}" | GATE_CANDIDATE_TAG="${GATE_CANDIDATE_TAG}" node -e 'let s="";process.stdin.on("data",(d)=>(s+=d)).on("end",()=>{const t=(JSON.parse(s).status?.traffic??[]).find((x)=>x.tag===process.env.GATE_CANDIDATE_TAG);process.stdout.write(t?.revisionName??"")})')"
+  RC_URL="$(printf '%s' "${json}" | GATE_CANDIDATE_TAG="${GATE_CANDIDATE_TAG}" node -e 'let s="";process.stdin.on("data",(d)=>(s+=d)).on("end",()=>{const t=(JSON.parse(s).status?.traffic??[]).find((x)=>x.tag===process.env.GATE_CANDIDATE_TAG);process.stdout.write(t?.url??"")})')"
 }
 
 # ---------------------------------------------------------------------------
@@ -170,13 +173,13 @@ apply_release() {
     apply_stack ${gate[@]+"${gate[@]}"}
     return 0
   fi
-  info "applying the full stack at ${SHORT_SHA}; the new revision takes no traffic yet (tag rc), ${SERVING_REVISION} keeps 100%"
+  info "applying the full stack at ${SHORT_SHA}; the new revision takes no traffic yet (tag candidate), ${SERVING_REVISION} keeps 100%"
   RC_REVISION=""
   RC_URL=""
   APPLY_FAILED="the rc apply failed (above). ${SERVING_REVISION} should still serve 100% (check: gcloud run services describe ${SERVICE_NAME}); if the apply got as far as the new revision, $(gate_half_rolled) Otherwise fix it and $(gate_rerun), and run no plain terraform apply meanwhile either"
   apply_stack "${gate[@]}" -var "serving_revision=${SERVING_REVISION}"
   gate_rc_target || die "could not read the rc revision of ${SERVICE_NAME} (above). $(gate_half_rolled)"
-  [[ -n "${RC_REVISION}" && -n "${RC_URL}" ]] || die "${SERVICE_NAME} has no revision under the tag rc after the rc apply. $(gate_half_rolled)"
+  [[ -n "${RC_REVISION}" && -n "${RC_URL}" ]] || die "${SERVICE_NAME} has no revision under the tag candidate after the rc apply. $(gate_half_rolled)"
   smoke_url "${RC_URL}" || die "the smoke on the rc revision failed (above). $(gate_half_rolled)"
   if [[ -z "${ROLLBACK_TO}" ]]; then
     # WS-1 (review note): the commit the image was built from. IMAGE_TAG only renames the tag: release-image's deploy-plan

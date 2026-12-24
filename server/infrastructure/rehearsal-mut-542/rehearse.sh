@@ -145,7 +145,7 @@ svc_json() { gcloud run services describe "${SERVICE}" --region="${REGION}" --pr
 jq_node() { node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);const f=$1;process.stdout.write(String(f(j)??''))})"; }
 traffic() { svc_json | jq_node '(j)=>(j.status?.traffic??[]).map(t=>`${t.latestRevision?"LATEST:":""}${t.revisionName}=${t.percent??0}${t.tag?":"+t.tag:""}`).join(" ")'; }
 serving_rev() { svc_json | jq_node '(j)=>(j.status?.traffic??[]).filter(t=>t.percent>0).sort((a,b)=>b.percent-a.percent)[0]?.revisionName'; }
-rc_tag_url() { svc_json | jq_node '(j)=>(j.status?.traffic??[]).find(t=>t.tag==="rc")?.url'; }
+rc_tag_url() { svc_json | jq_node '(j)=>(j.status?.traffic??[]).find(t=>t.tag==="candidate")?.url'; }
 latest_serves() { svc_json | jq_node '(j)=>(j.status?.traffic??[]).some(t=>t.latestRevision&&t.percent>0)'; }
 rev_count() { gcloud run revisions list --service="${SERVICE}" --region="${REGION}" --project="${PROJECT}" --format='value(metadata.name)' 2>/dev/null | grep -c .; }
 rev_label() { gcloud run revisions describe "$1" --region="${REGION}" --project="${PROJECT}" --format=json 2>/dev/null | jq_node '(j)=>j.metadata?.labels?.["release-gate"]'; }
@@ -341,7 +341,7 @@ if step 3 "a first deploy: terraform apply -var image_tag=v1"; then
 fi
 
 # ================================================================== 4. the rc apply
-if step 4 "the rc apply: R1 keeps 100%, the new revision at 0% under the tag rc"; then
+if step 4 "the rc apply: R1 keeps 100%, the new revision at 0% under the tag candidate"; then
   [[ "${FAULT}" == rc-apply ]] && arm '{"when":"v2.patch","status":400,"message":"rehearsal fault: the rc apply fails"}'
   if ! run apply-rc "${APPLY[@]}" -var image_tag=v2 -var release_gate_run=run2aaaa -var serving_revision="${R1:-<R1>}"; then
     observe "the rc apply failed: traffic now $(traffic)"
@@ -350,14 +350,14 @@ if step 4 "the rc apply: R1 keeps 100%, the new revision at 0% under the tag rc"
     exit 1
   fi
   observe "traffic: $(traffic)"
-  [[ "${DRY}" == 1 ]] || { R2="$(svc_json | jq_node '(j)=>(j.status?.traffic??[]).find(t=>t.tag==="rc")?.revisionName')"; save_state; }
-  check "R1 at 100% and a new revision (R2=${R2:-<R2>}) at 0% under rc" bash -c "[[ \$(serving_rev) == '${R1}' && -n '${R2}' && '${R2}' != '${R1}' ]]"
+  [[ "${DRY}" == 1 ]] || { R2="$(svc_json | jq_node '(j)=>(j.status?.traffic??[]).find(t=>t.tag==="candidate")?.revisionName')"; save_state; }
+  check "R1 at 100% and a new revision (R2=${R2:-<R2>}) at 0% under candidate" bash -c "[[ \$(serving_rev) == '${R1}' && -n '${R2}' && '${R2}' != '${R1}' ]]"
   check "R2 carries release-gate=run2aaaa and runs v2" bash -c "[[ \$(rev_label '${R2}') == run2aaaa && \$(rev_version '${R2}') == v2 ]]"
   run gate-rc-target deploy_fn 'gate_rc_target; echo "RC_REVISION=${RC_REVISION} RC_URL=${RC_URL}"'
   check "deploy.sh's gate_rc_target reads R2 and the rc URL from the service" bash -c "grep -q 'RC_REVISION=${R2} RC_URL=http' '${RUN_DIR}'/04-*-gate-rc-target.out"
   run output-rc-url "${TF[@]}" output "${TFSTATE[@]}" -raw rc_url
   observe "terraform output rc_url: $(out output-rc-url); the service's rc URL: $(rc_tag_url)"
-  [[ "${TARGET}" == google ]] && check "terraform output rc_url is the service's rc URL (https://rc---<service host>)" bash -c "[[ \"\$(rc_tag_url)\" == \"$(out output-rc-url)\" ]]"
+  [[ "${TARGET}" == google ]] && check "terraform output rc_url is the service's rc URL (https://candidate---<service host>)" bash -c "[[ \"\$(rc_tag_url)\" == \"$(out output-rc-url)\" ]]"
   [[ "${FAULT}" == smoke ]] && arm '{"when":"run.rc","times":1}'
   check "the rc URL answers (the rc smoke)" http_ok "$(rc_tag_url)"
   if [[ -n "${FAILED}" && "${FAULT}" == smoke ]]; then
@@ -468,8 +468,8 @@ if step 9 "the reconcile: apply image_tag=v1 with serving_revision=R1, then with
   run apply-rc "${APPLY[@]}" -var image_tag=v1 -var release_gate_run=rb3aaaaa -var serving_revision="${R1:-<R1>}" || check "the reconcile's rc apply" false
   stop_if_failed
   observe "traffic: $(traffic)"
-  [[ "${DRY}" == 1 ]] || { R3="$(svc_json | jq_node '(j)=>(j.status?.traffic??[]).find(t=>t.tag==="rc")?.revisionName')"; save_state; }
-  check "R1 still 100%, a new v1 revision (R3=${R3:-<R3>}) at 0% under rc" bash -c "[[ \$(serving_rev) == '${R1}' && -n '${R3}' && \$(rev_version '${R3}') == v1 ]]"
+  [[ "${DRY}" == 1 ]] || { R3="$(svc_json | jq_node '(j)=>(j.status?.traffic??[]).find(t=>t.tag==="candidate")?.revisionName')"; save_state; }
+  check "R1 still 100%, a new v1 revision (R3=${R3:-<R3>}) at 0% under candidate" bash -c "[[ \$(serving_rev) == '${R1}' && -n '${R3}' && \$(rev_version '${R3}') == v1 ]]"
   check "the rc URL answers" http_ok "$(rc_tag_url)"
   run apply-switch "${APPLY[@]}" -var image_tag=v1 -var release_gate_run=rb3aaaaa || check "the reconcile's switch apply" false
   stop_if_failed

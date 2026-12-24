@@ -10,7 +10,7 @@ output "rc_url" {
   # from it lagged one apply: null after the rc apply, the old rc URL after the switch, and an output change in every
   # later plan. A tagged revision's URL is https://<tag>---<the service's host> (Cloud Run "Testing with tags"); uri and
   # serving_revision are both known when the plan is made, so this changes exactly when the traffic split does.
-  value = var.serving_revision == null ? null : "https://rc---${trimprefix(google_cloud_run_v2_service.api.uri, "https://")}"
+  value = var.serving_revision == null ? null : "https://candidate---${trimprefix(google_cloud_run_v2_service.api.uri, "https://")}"
 }
 
 output "service_name" {

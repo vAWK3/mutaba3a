@@ -15,7 +15,7 @@ mock_provider "google" {
       uri = "https://mutaba3a-api-test.a.run.example"
       traffic_statuses = [
         { type = "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision = "mutaba3a-api-00041-old", percent = 100, tag = "", uri = "" },
-        { type = "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST", revision = "", percent = 0, tag = "rc", uri = "https://rc---mutaba3a-api-test.a.run.example" },
+        { type = "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST", revision = "", percent = 0, tag = "candidate", uri = "https://candidate---mutaba3a-api-test.a.run.example" },
       ]
     }
   }
@@ -74,9 +74,13 @@ run "rc_at_zero_while_the_old_revision_serves" {
     condition = (
       google_cloud_run_v2_service.api.traffic[1].type == "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST" &&
       google_cloud_run_v2_service.api.traffic[1].percent == 0 &&
-      google_cloud_run_v2_service.api.traffic[1].tag == "rc"
+      google_cloud_run_v2_service.api.traffic[1].tag == "candidate"
     )
-    error_message = "The new revision (LATEST) takes 0% under the tag rc."
+    error_message = "The new revision (LATEST) takes 0% under the tag candidate."
+  }
+  assert {
+    condition     = length(google_cloud_run_v2_service.api.traffic[1].tag) >= 3 && length(google_cloud_run_v2_service.api.traffic[1].tag) <= 47
+    error_message = "Cloud Run refuses a traffic tag outside 3-47 characters (MUT-542 rehearsal: `rc` gave 400 on the rc apply)."
   }
   assert {
     condition     = google_cloud_run_v2_service.api.template[0].labels["release-gate"] == "a1b2c3d4e5"
@@ -110,8 +114,8 @@ run "rc_url_reads_the_rc_tag" {
   }
 
   assert {
-    condition     = output.rc_url == "https://rc---mutaba3a-api-test.a.run.example"
-    error_message = "rc_url is the URL of the rc-tagged revision."
+    condition     = output.rc_url == "https://candidate---mutaba3a-api-test.a.run.example"
+    error_message = "rc_url is the URL of the revision under the tag candidate."
   }
 }
 

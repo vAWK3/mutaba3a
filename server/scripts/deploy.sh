@@ -31,7 +31,7 @@
 #   4. terraform apply -var image_tag=<sha>: the service rolls to the new
 #      image with SERVICE_VERSION=<sha>. Everything else is reconciled too.
 #      MUT-542 (WR-1): in two applies once a revision serves. The first keeps
-#      that revision at 100% and starts the new one at 0% under the tag rc;
+#      that revision at 100% and starts the new one at 0% under the tag candidate;
 #      scripts/smoke.ts and the release gate's rc phase check the rc URL; the
 #      gate's switch phase saves the serving revision for rollback (WR-2); the
 #      second apply sends 100% to the new revision. Terraform asks before each.

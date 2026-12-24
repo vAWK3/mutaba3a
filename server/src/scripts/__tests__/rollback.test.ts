@@ -188,7 +188,7 @@ describe('rollback_main', { timeout: 30_000 }, () => {
     const pinned = o.pinned
       ? `[[ "$*" == *"revisions describe ${o.pinned.revision}"* ]] && { echo '{"spec":{"containers":[{"env":[{"name":"SERVICE_VERSION","value":"${o.pinned.version()}"}]}]}}'; exit 0; }`
       : '';
-    const status = o.pinned ? `,"status":{"traffic":[{"revisionName":"${o.pinned.revision}","percent":100},{"latestRevision":true,"percent":0,"tag":"rc"}]}` : '';
+    const status = o.pinned ? `,"status":{"traffic":[{"revisionName":"${o.pinned.revision}","percent":100},{"latestRevision":true,"percent":0,"tag":"candidate"}]}` : '';
     fake('gcloud', `[[ "$*" == *"print-access-token"* ]] && { echo tok; exit 0; }\n[[ "$*" == *"describe receipt-ocr"* ]] && { ${ocrDescribe}; }\n${pinned}\necho '{"spec":{"template":{"spec":{"containers":[{"env":[{"name":"SERVICE_VERSION","value":"${(o.deployed ?? (() => git('rev-parse', '--short', 'HEAD')))()}"}]}]}}}${status}}'`);
     fake('npm', `case "$*" in *receipt-ocr*) ${ocr.image === false ? 'echo "[image] no image" >&2; exit 1' : `echo ${TAG}`} ;; *release-image*) echo ${TAG} ;; *rollback:check*) exit ${o.gate ?? 0} ;; esac\nexit 0`);
     const stubs = ['tf_init', 'start_proxy', 'stop_proxy', 'guard_release']

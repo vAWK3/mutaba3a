@@ -53,7 +53,7 @@ rollback_deployed_label() {
 
 # rollback_pinned_revision: "<revision> <SERVICE_VERSION>" when the service's traffic is on a revision by name and LATEST
 # takes none (MUT-542 review S2, S4): a release stopped between its two applies (Terraform's split, the new image at 0%
-# under the tag rc), or the incident fast path moved traffic by name. Empty when LATEST serves, as after every
+# under the tag candidate), or the incident fast path moved traffic by name. Empty when LATEST serves, as after every
 # finished apply.
 rollback_pinned_revision() {
   local json rev ver

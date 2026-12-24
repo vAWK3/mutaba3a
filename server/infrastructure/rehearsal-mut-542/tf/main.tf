@@ -118,7 +118,7 @@ resource "google_cloud_run_v2_service" "api" {
 
   # ---- copied from mini-crm main.tf ----
   # MUT-542 (WR-1): deploy before traffic. scripts/deploy.sh applies twice. First with serving_revision = the
-  # revision that serves now: it keeps 100% and the new revision (LATEST) starts at 0% under the tag "rc", whose
+  # revision that serves now: it keeps 100% and the new revision (LATEST) starts at 0% under the tag "candidate" (Cloud Run refuses a tag under 3 characters: the MUT-542 rehearsal got 400 for "rc"), whose
   # URL (output rc_url) the smoke and the release gate's rc phase check. Then without it: LATEST takes 100%. The
   # template is the same in both applies, so the second makes no new revision. Unset (first deploys, the legacy
   # forwarder, project-move.sh, a plain apply) is the one-step LATEST at 100% it always was.
@@ -133,7 +133,7 @@ resource "google_cloud_run_v2_service" "api" {
   traffic {
     type    = "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST"
     percent = var.serving_revision == null ? 100 : 0
-    tag     = var.serving_revision == null ? null : "rc"
+    tag     = var.serving_revision == null ? null : "candidate"
   }
 
   lifecycle {
@@ -157,7 +157,7 @@ output "rc_url" {
   # from it lagged one apply: null after the rc apply, the old rc URL after the switch, and an output change in every
   # later plan. A tagged revision's URL is https://<tag>---<the service's host> (Cloud Run "Testing with tags"); uri and
   # serving_revision are both known when the plan is made, so this changes exactly when the traffic split does.
-  value = var.serving_revision == null ? null : "https://rc---${trimprefix(google_cloud_run_v2_service.api.uri, "https://")}"
+  value = var.serving_revision == null ? null : "https://candidate---${trimprefix(google_cloud_run_v2_service.api.uri, "https://")}"
 }
 # ---- end of the copy ----
 

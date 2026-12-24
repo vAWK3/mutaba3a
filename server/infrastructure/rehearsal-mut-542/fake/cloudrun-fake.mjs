@@ -192,6 +192,12 @@ function upsert(name, body, { create }) {
   if (create && old) throw new ApiError(409, 'ALREADY_EXISTS', `Resource '${name.split('/').pop()}' already exists.`);
   if (!create && !old) throw notFound(`Resource '${name}' was not found`);
   if (!body.template?.containers?.length) throw bad('template.containers: at least one container is required.');
+  // Observed on Google, not in the reference (MUT-542 rehearsal, 2026-12-24, project mut542-rehearsal-1224-d255): the
+  // rc apply with tag "rc" got 400 INVALID_ARGUMENT, BadRequest fieldViolation "Violation in
+  // UpdateServiceRequest.service.traffic[1].tag: length must be between 3 and 47 characters.", before any revision.
+  (body.traffic ?? []).forEach((t, i) => {
+    if (t.tag && (t.tag.length < 3 || t.tag.length > 47)) throw bad(`Violation in ${create ? 'Create' : 'Update'}ServiceRequest.service.traffic[${i}].tag: length must be between 3 and 47 characters.`);
+  });
   for (const c of body.template.containers) for (const e of c.env ?? []) if (e.name === 'PORT') throw bad('The following reserved env names were provided: PORT.');
   const svc = old ? clone(old) : { name, uid: uid(), generationNum: 0, createTime: now(), creator: 'rehearsal@example.com', launchStage: 'GA', etagSeed: uid() };
   const template = fillTemplate(body.template);
