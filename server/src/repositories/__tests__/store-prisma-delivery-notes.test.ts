@@ -135,6 +135,54 @@ function describeDeliveryNoteStore(name: string, makeStore: () => Promise<Ledger
       expect(due.receivables.every((r) => r.projectId === null)).toBe(true);
     });
 
+    // MUT-2568 (ADR-770): the mark beside a note, and the race with making its invoice.
+    it('marks a note not for invoice and back; its invoice clears the mark, and a refused one keeps it', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      const toInvoice = async () => (await store.issuing.list(w.org.id, { notesToInvoice: 'only' }, { limit: 50, cursor: null })).items.map((d) => d.id);
+      const mark = (id: string, value: boolean) => store.issuing.setNoteNotForInvoice(w.org.id, id, value, w.user.id, at(60));
+      const marks = async (id: string) => (await store.issuing.noteMarksOf(w.org.id, [id])).has(id);
+      const note = await w.issued();
+      expect(await mark(note.id, true)).toEqual({ kind: 'done', changed: true });
+      expect(await mark(note.id, true)).toEqual({ kind: 'done', changed: false });
+      expect(await toInvoice()).toEqual([]);
+      expect(await marks(note.id)).toBe(true);
+      expect(await mark(note.id, false)).toEqual({ kind: 'done', changed: true });
+      expect(await mark(note.id, false)).toEqual({ kind: 'done', changed: false });
+      expect(await toInvoice()).toEqual([note.id]);
+
+      await mark(note.id, true);
+      const refused = await store.issuing.issue(w.input({ docType: 'TAX_INVOICE', price: 10_00n, deliveryNoteId: note.id, customerId: null, customer: { name: 'Someone' } }), at(61));
+      expect(refused.kind).not.toBe('issued');
+      expect(await marks(note.id)).toBe(true);
+      await w.issued({ docType: 'TAX_INVOICE', price: 100_00n, deliveryNoteId: note.id });
+      expect(await marks(note.id)).toBe(false);
+      expect(await mark(note.id, true)).toEqual({ kind: 'invoiced' });
+
+      const cancelled = await w.issued();
+      await store.issuing.cancelPaymentRequest(w.org.id, cancelled.id, { reason: null, requestKey: `c-${unique()}`, userId: w.user.id }, at(62));
+      expect(await mark(cancelled.id, true)).toEqual({ kind: 'cancelled' });
+      const invoice = await w.issued({ docType: 'TAX_INVOICE', price: 10_00n });
+      expect(await mark(invoice.id, true)).toEqual({ kind: 'not_found' });
+      const other = await world(store);
+      expect(await other.issued()).toBeTruthy();
+      expect(await store.issuing.setNoteNotForInvoice(other.org.id, note.id, true, other.user.id, at(63))).toEqual({ kind: 'not_found' });
+    });
+
+    it('marking and invoicing the same note at once never leaves it both invoiced and marked', async () => {
+      const store = await makeStore();
+      const w = await world(store);
+      for (let i = 0; i < 5; i += 1) {
+        const note = await w.issued();
+        const [, issued] = await Promise.all([
+          store.issuing.setNoteNotForInvoice(w.org.id, note.id, true, w.user.id, at(70)),
+          store.issuing.issue(w.input({ docType: 'TAX_INVOICE', price: 10_00n, deliveryNoteId: note.id }), at(71 + i)),
+        ]);
+        expect(issued.kind).toBe('issued');
+        expect((await store.issuing.noteMarksOf(w.org.id, [note.id])).size).toBe(0);
+      }
+    });
+
     it('keeps the switches on the issuer details and learns from the documents', async () => {
       const store = await makeStore();
       const w = await world(store);

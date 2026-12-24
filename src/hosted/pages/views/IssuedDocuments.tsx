@@ -46,7 +46,9 @@ import { documentTabs } from './issuedTabs';
 import { DocumentHistory } from './issued/DocumentHistory';
 import { DocumentNotes } from './issued/DocumentNotes';
 import { DeliveryNoteMonthLine } from './issued/DeliveryNoteMonthLine';
-import { DeliveryNoteCancelledLine, DeliveryNoteCancelPanel, DeliveryNoteQuantities, DeliveryNoteStatusLine } from './issued/DeliveryNoteBlock';
+import { DeliveryNoteCancelledLine, DeliveryNoteCancelPanel, DeliveryNoteMarkLine, DeliveryNoteQuantities, DeliveryNoteStatusLine } from './issued/DeliveryNoteBlock';
+import { startFromNote } from '../income/startFromNote';
+import { usePortalNav } from '../../session/features';
 import { typeOffered } from '../../data/documentTypes';
 import { issuableTypesOf } from '../../data/issueFirst';
 import { useIssuingRules } from '../../data/issuingRules';
@@ -254,6 +256,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
   const queryClient = useQueryClient();
   // MUT-2171: a delivery note's cancel panel, and whether its Document types switch still offers the type (Issue a similar document).
   const [noteCancelOpen, setNoteCancelOpen] = useState(false);
+  const portalNav = usePortalNav();
   const issuingRules = useIssuingRules(profile.id);
   // MUT-1589: the new page (PDF first, a status line, a Delivery fact) behind the DOCUMENT_ACTIONS switch.
   const statusRef = useRef<HTMLParagraphElement>(null);
@@ -651,6 +654,14 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
               {roundsOn && <QuoteRounds profileId={profile.id} doc={d} onOpen={openDocument} />}
               {d.quote && <QuoteCancelledLine quote={d.quote} />}
               {d.docType === 'DELIVERY_NOTE' && <DeliveryNoteCancelledLine doc={d} />}
+              {portalNav && d.docType === 'DELIVERY_NOTE' && (
+                <DeliveryNoteMarkLine
+                  profileId={profile.id}
+                  doc={d}
+                  canIssue={writable}
+                  onMakeInvoice={issuesElsewhere(profile) ? undefined : () => setDrawer(startFromNote(d, issuer.data?.dealerType === 'EXEMPT' ? 'PAYMENT_REQUEST' : 'TAX_INVOICE'))}
+                />
+              )}
               {d.quote && <QuoteConversions quote={d.quote} currency={cur} onOpen={openDocument} />}
               <DocumentNotes profile={profile} doc={d} />
               <div ref={historyBox}>

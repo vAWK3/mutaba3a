@@ -21,12 +21,13 @@ function rowsOf(docs: readonly Doc[], entries: readonly IncomeEntrySeed[]): Row[
     const note = d.docType === 'DELIVERY_NOTE';
     const billed = note && docs.some((x) => x.docType !== 'CREDIT_NOTE' && x.originalId === d.id);
     const creditNotes = docs.filter((x) => x.docType === 'CREDIT_NOTE' && x.originalId === d.id).map((x) => ({ id: x.id, number: x.number, displayNumber: String(x.displayNumber ?? x.number), documentDate: x.documentDate, amount: x.gross }));
-    const state = note ? (billed ? 'other' : 'to-issue') : d.settlement === 'PAID' ? 'paid' : d.settlement === 'OPEN' || d.settlement === 'PARTLY_PAID' ? 'unpaid' : 'other';
+    const marked = note && (d.deliveryNote as { notForInvoice?: boolean } | undefined)?.notForInvoice === true;
+    const state = note ? (billed || marked ? 'other' : 'to-issue') : d.settlement === 'PAID' ? 'paid' : d.settlement === 'OPEN' || d.settlement === 'PARTLY_PAID' ? 'unpaid' : 'other';
     return {
       date: d.documentDate, state, late: d.overdue === true, docType: d.docType, external: false, customerId: (d.customerId as string | null) ?? null, currency: d.currency,
       words: `${String(d.displayNumber ?? d.number)} ${(d.customer as { name?: string } | undefined)?.name ?? ''}`.toLowerCase(), notSent: (d.delivery as { state?: string } | undefined)?.state === 'NOT_SENT',
       amount: cents(d.gross), left: state === 'unpaid' ? cents(d.outstanding ?? d.gross) : 0,
-      item: { source: 'document', document: d, ...(creditNotes.length > 0 ? { creditNotes } : {}), ...(note && !billed ? { toInvoice: true } : {}) },
+      item: { source: 'document', document: d, ...(creditNotes.length > 0 ? { creditNotes } : {}), ...(note && !billed && !marked ? { toInvoice: true } : {}), ...(marked ? { notForInvoice: true } : {}) },
     };
   });
   const fromEntries = entries.map((x): Row => ({

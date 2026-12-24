@@ -65,6 +65,33 @@ test('A delivery note waits under To issue until its invoice is made', { tag: '@
   });
 });
 
+test('A delivery note invoiced another way leaves To issue and comes back', { tag: '@portal.income-documents.income-note-not-for-invoice' }, async ({ page, step }) => {
+  const api = world([...DOCS, NOTE], { documentTypes: { offer: 'CHIP' } });
+  let noteId = '';
+  await step('Open To issue with a delivery note no invoice bills and press Not for invoice', async () => {
+    await api.open(page, `${INCOME}?view=documents&state=to-issue`, 'en');
+    const totals = await page.getByTestId('income-totals').textContent();
+    noteId = (await page.getByTestId('income-row').locator('[data-doc-id]').getAttribute('data-doc-id'))!;
+    await page.getByTestId('income-not-for-invoice').click();
+    await expect(page.getByTestId('income-row')).toHaveCount(0);
+    await expect(page.getByTestId('income-totals')).toHaveText(totals!);
+  });
+  await step('Press Undo, then Not for invoice again', async () => {
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByTestId('income-row')).toHaveCount(1);
+    await page.getByTestId('income-not-for-invoice').click();
+    await expect(page.getByTestId('income-row')).toHaveCount(0);
+  });
+  await step('Open the note’s page and press Back to invoice', async () => {
+    await api.open(page, `/p/${OFFICE_A}/documents/issued/${noteId}`, 'en');
+    await expect(page.getByTestId('delivery-note-mark')).toContainText('Not for invoice');
+    await page.getByTestId('delivery-note-back-to-invoice').click();
+    await expect(page.getByTestId('delivery-note-mark')).toHaveCount(0);
+    await api.open(page, `${INCOME}?view=documents&state=to-issue`, 'en');
+    await expect(page.getByTestId('income-row')).toHaveCount(1);
+  });
+});
+
 test('Another program’s invoice is marked, and what was written off comes back with Undo', { tag: '@portal.income-documents.income-external-written-off' }, async ({ page, step }) => {
   const off = { ...receivable(1, { customerId: C1, gross: '450.00' }), writtenOff: { amount: '450.00', on: '2026-12-05', reason: null } };
   const entry = { customerId: C1, client: 'Client 1', dueDate: null, overdue: false, currency: 'ILS' as const };

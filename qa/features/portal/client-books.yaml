@@ -533,13 +533,15 @@ features:
   - id: office-submitter-no-desk
     title: "Office staff who only submit expenses don't land on the desk (MUT-2553, portal_nav on)"
     tier: secondary
-    tickets: [MUT-2553]
+    tickets: [MUT-2553, MUT-2569]
     paths:
       - src/hosted/session/AuthGate.tsx
       - src/hosted/pages/client-books/managerRules.ts
     steps:
-      - Sign in as office staff whose role only submits expenses
+      - Sign in as office staff whose role only submits expenses, with no business of their own
       - Open /client-books
+      - Open the Personal profile from the profile switcher
     expect:
-      - A profile opens, not the desk
-      - The desk's address leads back to a profile
+      - The office's Expenses opens, not the desk
+      - The desk's address leads back to the office's Expenses
+      - Personal opens and stays open

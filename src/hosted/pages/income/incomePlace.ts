@@ -79,6 +79,8 @@ export interface IncomeListRow extends IncomeDocumentRow {
   customerId: string | null;
   /** A delivery note no invoice bills yet. */
   toInvoice: boolean;
+  /** MUT-2568: a delivery note marked not for invoice. */
+  notForInvoice: boolean;
   /** Issued in another program: its type (null when unknown) and number. */
   external: { docType: string | null; number: string } | null;
   creditNotes: { id: string; number: string; amount: string }[];
@@ -94,6 +96,7 @@ export function incomeListRow(item: IncomeAmountItem, words: { today: string; wa
       kind: item.source,
       customerId: item.customerId,
       toInvoice: false,
+      notForInvoice: false,
       external: item.external ? { docType: item.external.docType, number: item.external.number } : null,
       creditNotes: [],
       writtenOff: item.writtenOff?.receivableId ?? null,
@@ -109,6 +112,7 @@ export function incomeListRow(item: IncomeAmountItem, words: { today: string; wa
     kind: 'document',
     customerId: item.document.customerId,
     toInvoice: item.toInvoice === true,
+    notForInvoice: item.notForInvoice === true,
     external: null,
     creditNotes: (item.creditNotes ?? []).map((n) => ({ id: n.id, number: n.displayNumber, amount: n.amount })),
     writtenOff: item.writtenOff?.receivableId ?? null,
@@ -116,7 +120,8 @@ export function incomeListRow(item: IncomeAmountItem, words: { today: string; wa
 }
 
 /** The state word a calm row says: the page's own words, so a row and its tab read the same. */
-export function incomeWordKey(row: Pick<IncomeListRow, 'word' | 'toInvoice'>): string {
+export function incomeWordKey(row: Pick<IncomeListRow, 'word' | 'toInvoice'> & { notForInvoice?: boolean }): string {
+  if (row.notForInvoice) return 'hosted.documentsDue.notForInvoice';
   if (row.toInvoice) return 'hosted.moneyPages.toIssue';
   if (row.word === 'UNPAID') return 'hosted.moneyPages.toCollectState';
   if (row.word === 'PAID') return 'hosted.moneyPages.collected';

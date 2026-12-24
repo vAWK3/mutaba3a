@@ -213,6 +213,9 @@ export async function seedWorld(store: LedgerStore) {
   const quote = must(await store.issuing.issue(make.document(customer.id, { docType: 'QUOTE', validUntil: '2027-02-01' }), at(2)), 'issued').document;
   const spareQuote = must(await store.issuing.issue(make.document(customer.id, { docType: 'QUOTE', validUntil: '2027-02-01' }), at(3)), 'issued').document;
   const paymentRequest = must(await store.issuing.issue(make.document(customer.id, { docType: 'PAYMENT_REQUEST' }), at(2)), 'issued').document;
+  // MUT-2568: a delivery note marked not for invoice.
+  const note = must(await store.issuing.issue(make.document(customer.id, { docType: 'DELIVERY_NOTE' }), at(2)), 'issued').document;
+  await store.issuing.setNoteNotForInvoice(A, note.id, true, user.id, at(2));
   const receiptDoc = must(await store.issuing.issue(make.document(customer.id, { docType: 'TAX_INVOICE_RECEIPT' }), at(2)), 'issued').document;
   const externalFile = randomUUID();
   const external = (await store.issuing.attachExternal({ organizationId: A, entryKind: 'OWED', entryId: partPaid.id, attachmentId: externalFile, number: MARK, documentDate: TODAY, createdByUserId: user.id, createdAt: at(3) }, { filename: `${MARK}.pdf`, mimeType: 'application/pdf', sizeBytes: 1, storageKey: `k/${externalFile}`, customerId: customer.id, paymentId: null, requestId: null })).record;
@@ -251,7 +254,7 @@ export async function seedWorld(store: LedgerStore) {
     customer, emptyCustomer, project, emptyProject, proposed, archivedProject, category, vendor, unusedVendor, account, agreement, installments, owed, invoiceable, partPaid, credited, writtenOff,
     allocated, unallocated: allocatedLater.payment, captured, anonymous, byCheque, bareCheque, chequeIn, bounced, chequeOut, chequeExpense, chequeIntake, replaced,
     expense, bareExpense, waivedExpense, filedReceipt, looseReceipt, pendingReceipt, pendingOnExpense, batchId, bill, unpaidBill, billReceipt, billPayment, supplierCredit: (await store.supplierCredits.getById(A, supplierCredit.view.credit.id))!, creditNote, looseCreditNote, external, glSpare,
-    attachment, conversion, group, budget: budget.budget, lines: budget.lines, goal, goalEntry, boughtGoal, withdrawal, readId, statementConfirm, invoice, quote, spareQuote, paymentRequest, receiptDoc, saved, books, glAccounts, entry, run, finding: foundFinding!,
+    attachment, conversion, group, budget: budget.budget, lines: budget.lines, goal, goalEntry, boughtGoal, withdrawal, readId, statementConfirm, invoice, quote, spareQuote, paymentRequest, note, receiptDoc, saved, books, glAccounts, entry, run, finding: foundFinding!,
     bCustomer, bProject, bVendor, bPayment, bExpense, bReceipt, bBill,
   };
 }

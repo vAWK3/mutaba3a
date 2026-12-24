@@ -3,7 +3,7 @@
 - Added: `employee.created|updated|ended` as MUT-1783 webhooks and in the app's change feed, to apps that may read the directory, from the directory's doors and payroll's. `version` is the change's `seq`.
 - Added: an optional `Idempotency-Key` on the app door's add.
 - Changed: `409 ID_NUMBER_TAKEN` carries `details.employeeId` and `details.status`, on the directory and in payroll.
-- API 1.597.0-mut1822, additive, no migration, no new switch.
+- API 1.601.0-mut1822, additive, no migration, no new switch.
 - Files: server/src/platform/{partner-apps,people,webhooks}, repositories/{prisma,memory}-{people,payroll,partner-events}, business-identity/schemas.ts.
 
 ## 2026-12-24 - Phone navigation: the `phone_nav` flag, the epic's analytics contract and words (MUT-2510, epic MUT-2509, ADR-759), off
@@ -11,6 +11,19 @@
 - Analytics contract 2.276.0: every event of the epic. `waiting_opened` reaches the phone (with `opened_from`); 16 new phone events; nothing removed. The phone's fixture needs the same bytes.
 - Glossary: draft rows for the bars, + menu and Business page; Needs you becomes Waiting for you (draft); مناسبة approved. Surface parity: the phone's way in with the flag on.
 - Files: server config, app, routes/me, terraform, `docs/analytics/events.json`, `docs/i18n/glossary.{md,json}`, `docs/surface-parity.md`, `docs/operations/before-release.md`.
+
+## 2026-12-24 - Portal: someone who only submits expenses to an office lands on its Expenses (MUT-2569), behind `portal_nav`, off
+- Why: they landed on their Personal profile, not where their work is.
+- `/` opens the office's Expenses for a person whose only work is submitting there (no business of their own or anyone else's). Personal while the office is locked or has removed them. A link they opened, and a default profile they chose, still win.
+- No API or data change. QA `portal.client-books.office-submitter-no-desk` updated, not run.
+
+## 2026-12-24 - Portal: a delivery note invoiced another way can be taken off To issue (MUT-2568, ADR-770), behind `portal_nav`, off
+- Why: a note invoiced by hand, or before MUT-2539, stayed under Income's To issue for good.
+- Added: Not for invoice on the To issue row, with Undo; on the note's page Not for invoice, Back to invoice and Make invoice. The words are MUT-660's; no new strings.
+- API 1.600.0-mut2568, additive: `PUT /v1/issued-documents/{id}/not-for-invoice`; `deliveryNote.notForInvoice` on a read; `notForInvoice` on an income row. The note never changes and no money figure moves.
+- Migration `20261224200000_mut2568_delivery_note_marks`, additive: one table. Making the invoice clears the mark, under the note's lock.
+- Audit: `issued_document.marked_not_for_invoice`, `issued_document.unmarked_not_for_invoice`. Analytics 2.278.0: `delivery_note_mark_changed`.
+- QA `portal.income-documents.income-note-not-for-invoice` written, not run. Phone: no way yet (surface parity).
 
 ## 2026-12-24 - Portal: Quotes have their own page, with rounds until confirmed (MUT-2545, ADR-764), behind `portal_nav`, off
 - Why: a quote sat among Income's documents, and changing an offer meant a copy and a cancel, with nothing joining the two.

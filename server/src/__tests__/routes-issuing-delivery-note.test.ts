@@ -42,7 +42,7 @@ describe('issuing a delivery note (MUT-2143)', () => {
     expect(res.status).toBe(201);
     const note = await read(res);
     expect(note).toMatchObject({ docType: 'DELIVERY_NOTE', number: 1, displayNumber: '200-0001', exitTime: '05:40', allocationNumber: null, receivableId: null, paymentId: null, settlement: null, settled: null, outstanding: null, gross: '0.00', vat: '0.00' });
-    expect(note.deliveryNote).toEqual({ pricesShown: false, status: 'ISSUED', cancellation: null });
+    expect(note.deliveryNote).toEqual({ pricesShown: false, status: 'ISSUED', cancellation: null, notForInvoice: false });
     expect(note.lines.map((l: { quantity: string; unit: string; unitPrice: string }) => [l.quantity, l.unit, l.unitPrice])).toEqual([['12', 'head', '0.00'], ['486.5', 'kg', '0.00']]);
     // Its own series: a tax invoice still starts at 1.
     const invoice = await read(await w.post('/v1/issued-documents', w.noteBody({ docType: 'TAX_INVOICE', lines: [{ description: 'Ram', kind: 'GOODS', quantity: '1', unitPrice: '100.00' }] })));
