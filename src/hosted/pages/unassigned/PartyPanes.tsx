@@ -102,21 +102,39 @@ export function NewParty({ kind, initial, formId, onSubmit }: NewPartyProps) {
           <label className="form-label" htmlFor={`${id}-${field.key}`}>
             {t(field.label)}
           </label>
-          <input
-            id={`${id}-${field.key}`}
-            className="input"
-            type="text"
-            dir={field.dir}
-            maxLength={field.max}
-            autoComplete="off"
-            aria-invalid={(field.key === 'name' && missing) || undefined}
-            aria-describedby={field.key === 'name' && missing ? `${id}-error` : undefined}
-            value={values[field.key]}
-            onChange={(e) => {
-              setValues({ ...values, [field.key]: e.target.value });
-              if (field.key === 'name') setMissing(false);
-            }}
-          />
+          {field.dir === 'ltr' ? (
+            <input
+              dir="ltr"
+              id={`${id}-${field.key}`}
+              className="input"
+              type="text"
+              maxLength={field.max}
+              autoComplete="off"
+              aria-invalid={(field.key === 'name' && missing) || undefined}
+              aria-describedby={field.key === 'name' && missing ? `${id}-error` : undefined}
+              value={values[field.key]}
+              onChange={(e) => {
+                setValues({ ...values, [field.key]: e.target.value });
+                if (field.key === 'name') setMissing(false);
+              }}
+            />
+          ) : (
+            <input
+              dir="auto"
+              id={`${id}-${field.key}`}
+              className="input"
+              type="text"
+              maxLength={field.max}
+              autoComplete="off"
+              aria-invalid={(field.key === 'name' && missing) || undefined}
+              aria-describedby={field.key === 'name' && missing ? `${id}-error` : undefined}
+              value={values[field.key]}
+              onChange={(e) => {
+                setValues({ ...values, [field.key]: e.target.value });
+                if (field.key === 'name') setMissing(false);
+              }}
+            />
+          )}
           {field.key === 'name' && missing && (
             <p className="form-error" id={`${id}-error`} role="alert">
               {t('hosted.suppliers.errors.name')}

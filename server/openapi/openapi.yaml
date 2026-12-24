@@ -183,7 +183,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.603.0-mut2525
+  version: 1.604.0-mut2525
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -6851,7 +6851,7 @@ components:
             - approvals_waiting
             - expense_decided
             - null
-          description: "For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.603.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`."
+          description: "For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.604.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`."
         profileId:
           type: string
           nullable: true
@@ -6867,13 +6867,13 @@ components:
           type: integer
           minimum: 0
           exclusiveMinimum: true
-          description: "MUT-2525: how many expenses (`approvals_waiting`, `expense_decided`). Since 1.603.0-mut2525."
+          description: "MUT-2525: how many expenses (`approvals_waiting`, `expense_decided`). Since 1.604.0-mut2525."
         decision:
           type: string
           enum:
             - APPROVED
             - REJECTED
-          description: "MUT-2525: `expense_decided` only. Since 1.603.0-mut2525."
+          description: "MUT-2525: `expense_decided` only. Since 1.604.0-mut2525."
         at:
           type: string
           format: date-time
@@ -6907,7 +6907,7 @@ components:
             - budget
             - expense
             - expense_queue
-          description: "MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.603.0-mut2525."
+          description: "MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.604.0-mut2525."
         threadId:
           type: string
           format: uuid
@@ -32411,6 +32411,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BusinessPaperRow"
+        custom:
+          type: array
+          items:
+            $ref: "#/components/schemas/BusinessPaperCustomRow"
       required:
         - items
     BusinessPaperRow:
@@ -32515,6 +32519,105 @@ components:
         - mimeType
         - sizeBytes
         - ready
+    BusinessPaperCustomRow:
+      type: object
+      properties:
+        kind:
+          $ref: "#/components/schemas/BusinessPaperCustomKind"
+        name:
+          type: string
+        labels:
+          type: object
+          properties:
+            he:
+              type: string
+            ar:
+              type: string
+            en:
+              type: string
+          required:
+            - he
+            - ar
+            - en
+          description: The name in every language, so a row reads like a fixed one.
+        expires:
+          type: string
+          enum:
+            - typical
+            - never
+        state:
+          type: string
+          enum:
+            - ok
+            - expiring
+            - expired
+            - missing
+        paper:
+          $ref: "#/components/schemas/BusinessPaperVersion"
+      required:
+        - kind
+        - name
+        - labels
+        - expires
+        - state
+        - paper
+    BusinessPaperCustomKind:
+      type: string
+      pattern: ^custom_[0-9a-f]{12}$
+      description: "MUT-2400: a custom document type the profile uses."
+    BusinessPaperTypes:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                description: Makhzan's id of the type.
+              name:
+                type: string
+              kind:
+                $ref: "#/components/schemas/BusinessPaperCustomKind"
+              used:
+                type: boolean
+                description: Already on this client.
+            required:
+              - id
+              - name
+              - kind
+              - used
+        manageUrl:
+          type: string
+          nullable: true
+          description: Makhzan's page where types are renamed and removed; null where there is none yet.
+      required:
+        - items
+        - manageUrl
+    BusinessPaperTypeAdded:
+      type: object
+      properties:
+        kind:
+          $ref: "#/components/schemas/BusinessPaperCustomKind"
+        name:
+          type: string
+      required:
+        - kind
+        - name
+    BusinessPaperTypeRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 200
+          description: A new name, up to 60 characters; the same name (letter case aside) is the same type.
+        typeId:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: One from GET /v1/business-papers/types.
+      additionalProperties: false
     BusinessPaperUpload:
       type: object
       properties:
@@ -32606,14 +32709,12 @@ components:
       required:
         - url
         - expiresAt
-    BusinessPaperLink:
+    BusinessPaperAnyLink:
       type: object
       properties:
         id:
           type: string
           format: uuid
-        kind:
-          $ref: "#/components/schemas/BusinessPaperKind"
         url:
           type: string
         expiresAt:
@@ -32628,14 +32729,18 @@ components:
           type: string
           nullable: true
           format: date-time
+        kind:
+          anyOf:
+            - $ref: "#/components/schemas/BusinessPaperKind"
+            - $ref: "#/components/schemas/BusinessPaperCustomKind"
       required:
         - id
-        - kind
         - url
         - expiresAt
         - createdAt
         - openCount
         - lastOpenedAt
+        - kind
     BusinessPaperLinkRequest:
       type: object
       properties:
@@ -32652,6 +32757,66 @@ components:
                 - 30
           description: 1, 7 or 30; 7 when absent.
       additionalProperties: false
+    BusinessPaperLink:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        openCount:
+          type: integer
+        lastOpenedAt:
+          type: string
+          nullable: true
+          format: date-time
+        kind:
+          $ref: "#/components/schemas/BusinessPaperKind"
+      required:
+        - id
+        - url
+        - expiresAt
+        - createdAt
+        - openCount
+        - lastOpenedAt
+        - kind
+    BusinessPaperCustomLink:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        openCount:
+          type: integer
+        lastOpenedAt:
+          type: string
+          nullable: true
+          format: date-time
+        kind:
+          $ref: "#/components/schemas/BusinessPaperCustomKind"
+      required:
+        - id
+        - url
+        - expiresAt
+        - createdAt
+        - openCount
+        - lastOpenedAt
+        - kind
     PublicBusinessPaper:
       type: object
       properties:
@@ -47452,7 +47617,7 @@ components:
         teamNotices:
           allOf:
             - $ref: "#/components/schemas/OfferMail"
-            - description: "MUT-2525: approval notices (to approvers and senders), push only. Absent while APPROVAL_NOTICES is off. Since 1.603.0-mut2525."
+            - description: "MUT-2525: approval notices (to approvers and senders), push only. Absent while APPROVAL_NOTICES is off. Since 1.604.0-mut2525."
         documentNotices:
           allOf:
             - $ref: "#/components/schemas/OfferMail"
@@ -47486,7 +47651,7 @@ components:
             - documentNotices
             - weeklyGuide
             - teamNotices
-          description: "MUT-2525: `teamNotices` (approval notices, push only) since 1.603.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053."
+          description: "MUT-2525: `teamNotices` (approval notices, push only) since 1.604.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053."
         on:
           type: boolean
         marketingEmail:
@@ -47510,7 +47675,7 @@ components:
             - documentNotices
             - weeklyGuide
             - teamNotices
-          description: "MUT-2525: `teamNotices` (approval notices, push only) since 1.603.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053."
+          description: "MUT-2525: `teamNotices` (approval notices, push only) since 1.604.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053."
         on:
           type: boolean
       required:
@@ -47535,7 +47700,7 @@ components:
             - documentNotices
             - weeklyGuide
             - teamNotices
-          description: "MUT-2525: `teamNotices` (approval notices, push only) since 1.603.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053."
+          description: "MUT-2525: `teamNotices` (approval notices, push only) since 1.604.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053."
         on:
           type: boolean
       required:
@@ -72101,7 +72266,7 @@ paths:
       tags:
         - Expenses
       summary: Who approves expenses on the selected firm, by name (MUT-2525)
-      description: "APPROVAL_NOTICES only (404 off). The owners, co-owners and bookkeepers, active people, by name; every member reads it, a SUBMITTER included, so the phone can say who their expense waits for. Names only: no ids, emails or roles (GET /v1/members stays closed to a SUBMITTER). 409 CONFLICT NOT_FIRM on a profile without team features. Since 1.603.0-mut2525."
+      description: "APPROVAL_NOTICES only (404 off). The owners, co-owners and bookkeepers, active people, by name; every member reads it, a SUBMITTER included, so the phone can say who their expense waits for. Names only: no ids, emails or roles (GET /v1/members stays closed to a SUBMITTER). 409 CONFLICT NOT_FIRM on a profile without team features. Since 1.604.0-mut2525."
       security:
         - session: []
         - deviceSession: []
@@ -88711,7 +88876,7 @@ paths:
       tags:
         - Business papers
       summary: The profile's business papers, one row per kind
-      description: MUT-2012 (flag BUSINESS_PAPERS). Every kind of the pack in its order, with the current file or none, its dates and state in the profile's day. Owners and co-owners; an accountant reads. Since 1.477.0-mut2005.
+      description: "MUT-2012 (flag BUSINESS_PAPERS). Every kind of the pack in its order, with the current file or none, its dates and state in the profile's day. Owners and co-owners; an accountant reads. Since 1.477.0-mut2005. MUT-2400: `custom` holds the custom types this profile uses, apart so that an older app reads `items` as before; absent when there are none. Since 1.603.0-mut2400."
       security:
         - session: []
         - deviceSession: []
@@ -88746,6 +88911,110 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/business-papers/types:
+    get:
+      tags:
+        - Business papers
+      summary: The accountant's own custom document types, to pick one for this client
+      description: "MUT-2400 (ADR-766). The types of the accountant's office (Makhzan's list), for an accountant whose grant can write and whose office has Makhzan on; anyone else, the client's owner included: 404. Removed types are left out. Since 1.603.0-mut2400."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The types
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPaperTypes"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      tags:
+        - Business papers
+      summary: Add a custom document type to this client, saving it for reuse
+      description: "MUT-2400 (ADR-766). Give `name` (saved in the office's list, or the one already of that name) or `typeId` from the list: it is put on this client in the same step (201; 200 when it was there). At most 20 per client (409 CONFLICT reason TYPE_CAP). 422 TYPE_NAME_INVALID. An accountant whose grant can write and whose office has Makhzan on; else 404 (403 for a grant that only reads). 503 reason DOCUMENT_TYPES_UNAVAILABLE. Since 1.603.0-mut2400."
+      security:
+        - session: []
+        - deviceSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BusinessPaperTypeRequest"
+      responses:
+        "200":
+          description: Already on the client
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPaperTypeAdded"
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessPaperTypeAdded"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: No such entity in this organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: TYPE_CAP
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {}
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/business-papers/{kind}/upload:
     post:
       tags:
@@ -88757,9 +89026,10 @@ paths:
         - deviceSession: []
       parameters:
         - schema:
-            $ref: "#/components/schemas/BusinessPaperKind"
+            anyOf:
+              - $ref: "#/components/schemas/BusinessPaperKind"
+              - $ref: "#/components/schemas/BusinessPaperCustomKind"
           required: true
-          description: A standard paper of the jurisdiction pack (Israel first).
           name: kind
           in: path
       requestBody:
@@ -88869,9 +89139,10 @@ paths:
         - deviceSession: []
       parameters:
         - schema:
-            $ref: "#/components/schemas/BusinessPaperKind"
+            anyOf:
+              - $ref: "#/components/schemas/BusinessPaperKind"
+              - $ref: "#/components/schemas/BusinessPaperCustomKind"
           required: true
-          description: A standard paper of the jurisdiction pack (Israel first).
           name: kind
           in: path
       requestBody:
@@ -88933,9 +89204,10 @@ paths:
         - deviceSession: []
       parameters:
         - schema:
-            $ref: "#/components/schemas/BusinessPaperKind"
+            anyOf:
+              - $ref: "#/components/schemas/BusinessPaperKind"
+              - $ref: "#/components/schemas/BusinessPaperCustomKind"
           required: true
-          description: A standard paper of the jurisdiction pack (Israel first).
           name: kind
           in: path
       requestBody:
@@ -88991,9 +89263,10 @@ paths:
         - deviceSession: []
       parameters:
         - schema:
-            $ref: "#/components/schemas/BusinessPaperKind"
+            anyOf:
+              - $ref: "#/components/schemas/BusinessPaperKind"
+              - $ref: "#/components/schemas/BusinessPaperCustomKind"
           required: true
-          description: A standard paper of the jurisdiction pack (Israel first).
           name: kind
           in: path
       responses:
@@ -89038,9 +89311,10 @@ paths:
         - deviceSession: []
       parameters:
         - schema:
-            $ref: "#/components/schemas/BusinessPaperKind"
+            anyOf:
+              - $ref: "#/components/schemas/BusinessPaperKind"
+              - $ref: "#/components/schemas/BusinessPaperCustomKind"
           required: true
-          description: A standard paper of the jurisdiction pack (Israel first).
           name: kind
           in: path
       responses:
@@ -89092,9 +89366,10 @@ paths:
         - deviceSession: []
       parameters:
         - schema:
-            $ref: "#/components/schemas/BusinessPaperKind"
+            anyOf:
+              - $ref: "#/components/schemas/BusinessPaperKind"
+              - $ref: "#/components/schemas/BusinessPaperCustomKind"
           required: true
-          description: A standard paper of the jurisdiction pack (Israel first).
           name: kind
           in: path
       responses:
@@ -89146,9 +89421,10 @@ paths:
         - deviceSession: []
       parameters:
         - schema:
-            $ref: "#/components/schemas/BusinessPaperKind"
+            anyOf:
+              - $ref: "#/components/schemas/BusinessPaperKind"
+              - $ref: "#/components/schemas/BusinessPaperCustomKind"
           required: true
-          description: A standard paper of the jurisdiction pack (Israel first).
           name: kind
           in: path
       responses:
@@ -89200,9 +89476,10 @@ paths:
         - deviceSession: []
       parameters:
         - schema:
-            $ref: "#/components/schemas/BusinessPaperKind"
+            anyOf:
+              - $ref: "#/components/schemas/BusinessPaperKind"
+              - $ref: "#/components/schemas/BusinessPaperCustomKind"
           required: true
-          description: A standard paper of the jurisdiction pack (Israel first).
           name: kind
           in: path
       requestBody:
@@ -89217,7 +89494,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BusinessPaperLink"
+                $ref: "#/components/schemas/BusinessPaperAnyLink"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:
@@ -89276,6 +89553,11 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/BusinessPaperLink"
+                  custom:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/BusinessPaperCustomLink"
+                    description: "MUT-2400: links to custom types' papers, apart so that an older app reads `items` as before. Since 1.603.0-mut2400."
                 required:
                   - items
         "401":
@@ -89324,7 +89606,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/BusinessPaperLink"
+                $ref: "#/components/schemas/BusinessPaperAnyLink"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:

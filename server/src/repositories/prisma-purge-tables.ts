@@ -71,6 +71,8 @@ export const PURGE_PROFILE_TABLES = [
   // MUT-2012: business papers and their links go with the profile (also ON DELETE CASCADE); the files with the bucket prefix.
   'business_paper_links',
   'business_papers',
+  // MUT-2400: the profile's copies of the custom document types it uses (also ON DELETE CASCADE).
+  'business_paper_kinds',
   // MUT-2008: repeat schedules and their occurrence facts go with the profile (also ON DELETE CASCADE); issued documents are retained.
   'repeat_occurrences',
   'repeat_schedules',
@@ -461,6 +463,8 @@ export const PURGE_UNKEYED_USER_COLUMNS = [
   // MUT-2012: who saved a business paper or shared it; plain ids.
   'business_papers.createdByUserId',
   'business_paper_links.createdByUserId',
+  // MUT-2400: who added a custom document type to a profile; a plain id.
+  'business_paper_kinds.createdByUserId',
   // MUT-2008: who made a repeat schedule; a plain id.
   'repeat_schedules.createdByUserId',
   'receivables.createdByUserId',

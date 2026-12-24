@@ -682,6 +682,8 @@ const envSchema = z.object({
   CUSTOMER_REMINDERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-2012: standard business papers with expiry reminders and share links (the business paper routes, the daily sweep). Off (the default): its routes answer 404 and /v1/me never names `business_papers`. */
   BUSINESS_PAPERS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /** MUT-2400: the in-memory stand-in for Makhzan's list of custom document types (development and QA only, refused in production and staging) until MUT-2398 connects the real one. Unset = no custom types anywhere. */
+  DOCUMENT_TYPES_STAND_IN: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-2010: a customer accepts a quote on its public link (the quote link routes, `acceptance` on quotes); needs QUOTES on. Off (the default): its routes answer 404 and /v1/me never names `quote_accept`. */
   QUOTE_ACCEPT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /** MUT-2008: documents repeated on a schedule (the repeat routes, REPEAT items in To issue, fromRepeat on the issue). Off (the default): its routes answer 404 and /v1/me never names `repeat_documents`. */
@@ -1347,6 +1349,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   receiptReadingConfig(config);
   issuingSignerConfig(config);
   collectionsConfig(config);
+  if (config.DOCUMENT_TYPES_STAND_IN && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging')) {
+    throw new ConfigError(`Invalid configuration:\n  DOCUMENT_TYPES_STAND_IN: the stand-in forgets on restart; development and local QA only, never ${config.NODE_ENV}`);
+  }
   if (config.QA_MAX_OWNED_PROFILES !== undefined && (config.NODE_ENV === 'production' || config.NODE_ENV === 'staging')) {
     throw new ConfigError(`Invalid configuration:\n  QA_MAX_OWNED_PROFILES: the profile cap override is for the dev server and local QA only, never ${config.NODE_ENV}`);
   }

@@ -56,17 +56,31 @@ export function AddSupplierDrawer({ profileId, onClose, onAdded }: { profileId: 
             <label className="form-label" htmlFor={`${FORM_ID}-${f.name}`}>
               {t(f.label)}
             </label>
-            <input
-              id={`${FORM_ID}-${f.name}`}
-              className="input"
-              type="text"
-              dir={'ltr' in f ? 'ltr' : 'auto'}
-              maxLength={f.maxLength}
-              autoComplete="off"
-              aria-invalid={error?.field === f.name || undefined}
-              value={values[f.name]}
-              onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}
-            />
+            {'ltr' in f ? (
+              <input
+                dir="ltr"
+                id={`${FORM_ID}-${f.name}`}
+                className="input"
+                type="text"
+                maxLength={f.maxLength}
+                autoComplete="off"
+                aria-invalid={error?.field === f.name || undefined}
+                value={values[f.name]}
+                onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}
+              />
+            ) : (
+              <input
+                dir="auto"
+                id={`${FORM_ID}-${f.name}`}
+                className="input"
+                type="text"
+                maxLength={f.maxLength}
+                autoComplete="off"
+                aria-invalid={error?.field === f.name || undefined}
+                value={values[f.name]}
+                onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}
+              />
+            )}
             {error?.field === f.name && <p className="form-error">{t(error.key)}</p>}
           </div>
         ))}

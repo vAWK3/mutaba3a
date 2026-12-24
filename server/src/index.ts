@@ -1,4 +1,5 @@
 // MUT-1950: first, so the local flag layers are in process.env before anything reads it (dev and local QA only).
+import { MemoryDocumentTypeLibrary } from './business-papers/type-library.js';
 import { flagStartupLine } from './env/bootstrap.js';
 import { momentsSettingsFrom } from './moments/settings.js';
 import { trialPilotEndsAtOf } from './billing/accountant-trial.js';
@@ -543,6 +544,8 @@ const app = createApp({
   customerReminders: config.CUSTOMER_REMINDERS,
   // MUT-2012: dark unless BUSINESS_PAPERS.
   businessPapers: config.BUSINESS_PAPERS,
+  // MUT-2400: the stand-in only, until MUT-2398 connects Makhzan.
+  ...(config.DOCUMENT_TYPES_STAND_IN ? { documentTypes: new MemoryDocumentTypeLibrary() } : {}),
   // MUT-2010: dark unless QUOTE_ACCEPT.
   quoteAccept: config.QUOTE_ACCEPT,
   // MUT-2008: dark unless REPEAT_DOCUMENTS.

@@ -1,6 +1,6 @@
 /* MUT-2545: a quote's rounds. Tokens only; logical properties, so right-to-left mirrors. */
 .hp-quote-rounds { display: grid; gap: var(--space-2); margin-block: var(--space-4); }
-.hp-quote-rounds h2 { margin: 0; font-size: inherit; font-weight: var(--weight-medium); }
+.hp-quote-rounds h2 { margin: 0; font-size: inherit; font-weight: var(--weight-normal); }
 .hp-quote-rounds ol { list-style: none; margin: 0; padding: 0; }
 .hp-quote-rounds li { border-block-start: 1px solid var(--border); padding-block: var(--space-1); }
 .hp-quote-round { display: grid; gap: var(--space-1); align-content: center; inline-size: 100%; min-block-size: 44px; padding: var(--space-1) var(--space-2); background: none; border: 0; color: inherit; font: inherit; text-align: start; }

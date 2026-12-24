@@ -141,4 +141,20 @@ describe('Business papers', () => {
     await findProfilePage();
     await waitFor(() => expect(screen.queryByTestId('papers-section')).toBeNull());
   });
+
+  it('MUT-2400: the owner sees a custom type after the fixed ones, can add its file, and its link by name', async () => {
+    const kind = 'custom_0123456789ab';
+    portal({
+      routes: {
+        'GET /v1/business-papers': () => ok({ items: ROWS(), custom: [row(kind, 'Lease', 'missing')] }),
+        'GET /v1/business-papers/links': () => ok({ items: [], custom: [{ id: LINK_ID, kind, url: 'https://app.test/bp#tok', expiresAt: '2026-12-25T10:00:00.000Z', createdAt: '2026-12-18T10:00:00.000Z', openCount: 1, lastOpenedAt: null }] }),
+      },
+    });
+    await findProfilePage();
+    const custom = await screen.findByTestId(`paper-${kind}`);
+    expect(custom).toHaveTextContent('Lease');
+    expect(within(custom).getByTestId('paper-add')).toBeInTheDocument();
+    expect(await screen.findByTestId('paper-link')).toHaveTextContent('Lease');
+    expect(screen.queryByTestId('paper-add-type')).toBeNull();
+  });
 });

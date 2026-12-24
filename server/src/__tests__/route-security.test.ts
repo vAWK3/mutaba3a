@@ -632,6 +632,8 @@ const STATEMENT_LINK_OPERATIONS = [
   'GET /v1/quotes', 'GET /v1/issued-documents/{documentId}/rounds', 'POST /v1/quote-drafts', 'GET /v1/quote-drafts/{draftId}', 'PUT /v1/quote-drafts/{draftId}', 'DELETE /v1/quote-drafts/{draftId}',
   // MUT-2012: business papers and their links, the same way.
   'GET /v1/business-papers', 'POST /v1/business-papers/{kind}/upload', 'POST /v1/business-papers/files/{fileId}/complete', 'PUT /v1/business-papers/{kind}', 'PATCH /v1/business-papers/{kind}', 'DELETE /v1/business-papers/{kind}', 'POST /v1/business-papers/{kind}/restore', 'GET /v1/business-papers/{kind}/history', 'GET /v1/business-papers/{kind}/file', 'POST /v1/business-papers/{kind}/links', 'GET /v1/business-papers/links', 'DELETE /v1/business-paper-links/{linkId}',
+  // MUT-2400: the accountant's custom document types: the office's list, and adding one to the client.
+  'GET /v1/business-papers/types', 'POST /v1/business-papers/types',
   // MUT-2057: the bank's cheque return reasons; MUT-2009: contact imports; MUT-2211: a list export (the same way).
   'GET /v1/cheques/return-reasons', 'POST /v1/contact-imports', 'POST /v1/contact-imports/{importId}/preview', 'POST /v1/contact-imports/{importId}/commit', 'POST /v1/list-exports',
 ];

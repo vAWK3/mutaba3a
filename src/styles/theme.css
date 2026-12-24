@@ -95,6 +95,7 @@
 
   /* Layout: the only definition (MUT-103 removed index.css's copy) */
   --sidebar-width: 240px;
+  --nav-side-width: 224px;
   --topbar-height: 56px;
   --drawer-width: 480px;
   --consent-width: 390px;

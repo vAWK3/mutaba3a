@@ -32,6 +32,25 @@ type Kind = 'ltr' | 'rtl' | 'auto';
  * classified here; see the brief's §3.2 for each site's reason.
  */
 const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
+  // MUT-2445: the portal's new pages, each checked by eye 2026-12-24. B: numbers, codes and phones; D: names and typed text
+  'src/hosted/pages/business/BusinessPage.tsx': { ltr: 1 }, // MUT-2551: the address copies are sent to (B)
+  'src/hosted/pages/cheques/ChequeDrawer.tsx': { ltr: 2, auto: 1 }, // MUT-2541: the other side's name (D); the bank code and the account's last digits (B)
+  'src/hosted/pages/cheques/ChequeLink.tsx': { ltr: 1 }, // MUT-2541: a cheque's number (B)
+  'src/hosted/pages/cheques/ChequesPage.tsx': { ltr: 1, auto: 1 }, // MUT-2541: the other side's name (D); the number (B)
+  'src/hosted/pages/client-books/messages/NewConversationDrawer.tsx': { auto: 2 }, // MUT-2553: a client's and its owner's name (D)
+  'src/hosted/pages/conversions/ConversionsPlacePage.tsx': { ltr: 1 }, // MUT-2550: a rate (B)
+  'src/hosted/pages/income/IncomeListRows.tsx': { auto: 2 }, // MUT-2539: a row's name and its customer (D)
+  'src/hosted/pages/quotes/QuoteRounds.tsx': { auto: 1 }, // MUT-2545: what the customer asked to change (D)
+  'src/hosted/pages/quotes/QuotesPage.tsx': { ltr: 1, auto: 2 }, // MUT-2545: the customer and the quote's title (D); its number (B)
+  'src/hosted/pages/statements/StatementRows.tsx': { auto: 2 }, // MUT-2550: a row's text and its record's name (D)
+  'src/hosted/pages/suppliers/SuppliersPage.tsx': { auto: 2 }, // MUT-2549: a supplier's name and category (D)
+  'src/hosted/pages/suppliers/AddSupplierDrawer.tsx': { ltr: 1, auto: 1 }, // MUT-2549: the name (D); registration number, phone and email (B)
+  'src/hosted/pages/unassigned/PartyPanes.tsx': { ltr: 1, auto: 2 }, // MUT-2547: a customer's or supplier's name, listed and typed (D); tax number and phone (B)
+  'src/hosted/pages/unassigned/UnassignedDrawer.tsx': { ltr: 1, auto: 2 }, // MUT-2547: who a file goes to (D); a number read from it (B)
+  'src/hosted/pages/unassigned/UnassignedPage.tsx': { auto: 1 }, // MUT-2547: a file's name (D)
+  'src/hosted/pages/waiting/WaitingPage.tsx': { auto: 1 }, // MUT-2543: a waiting item's name (D)
+  'src/hosted/pages/waiting/WaitingParts.tsx': { auto: 2 }, // MUT-2543: a waiting item's name (D)
+  'src/hosted/shell/search/PortalSearch.tsx': { ltr: 1, auto: 5 }, // MUT-2546: the search box and the names found (D); a record's number (B)
   // MUT-2334: sites added since the last re-baseline. ltr: numbers, codes, phones, emails and currency codes (B); auto: names and file names the person typed (D)
   'src/hosted/conversations/ThreadBubble.tsx': { auto: 1 }, // MUT-1564: a message's body (D)
   'src/hosted/inquiries/InquiryDrawer.tsx': { auto: 1 }, // MUT-2439: the record's party (D)
@@ -121,7 +140,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/operator/OperatorYouPage.tsx': { auto: 1 }, // MUT-1385: the name on support replies, in any script (D)
   'src/hosted/support/YourQuestions.tsx': { auto: 1 }, // MUT-1384: a question's preview (D)
   'src/hosted/pages/profile/ProfilePage.tsx': { auto: 4, ltr: 1 }, // MUT-1657: the profile's name (D) in the heading, eyebrow, back link and facts; its currency code
-  'src/hosted/shell/ProfileSheet.tsx': { auto: 3 }, // MUT-425: each profile's name (D); MUT-1130: an invited firm's name (moved from You › Profiles by MUT-1389)
+  'src/hosted/shell/ProfileSheet.tsx': { auto: 4 }, // MUT-425: each profile's name (D); MUT-1130: an invited firm's name (moved from You › Profiles by MUT-1389); MUT-2553: the office's name (D)
   'src/hosted/shell/ProfileChip.tsx': { auto: 1 }, // MUT-1389: the open profile's name (D)
   'src/hosted/pages/settings/YouHelp.tsx': { auto: 1 }, // MUT-1389: a guide's title, in the page's or the guide's own script (D)
   'src/hosted/components/ReceiptEmailDrawer.tsx': { ltr: 2 }, // MUT-1075: the receipts address and the added email (always left to right)
@@ -143,7 +162,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   // MUT-570: the issue drawer. Numbers, dates and the reference (B); line descriptions and notes in any script (D)
   // MUT-643: + the refund reference. MUT-1967: + the picked client's number under the field.
   // MUT-1975: + a quote's difference amount and its share input (B); the outcome note (D)
-  'src/hosted/components/IssueDocumentDrawer.tsx': { ltr: 12, auto: 3 }, // MUT-2171: the delivery note's footer number (auto) and its First number field (ltr); MUT-2217: the customer's order number (B), and a line's description moved to LineDescription (D)
+  'src/hosted/components/IssueDocumentDrawer.tsx': { ltr: 13, auto: 3 }, // MUT-2171: the delivery note's footer number (auto) and its First number field (ltr); MUT-2217: the customer's order number (B), and a line's description moved to LineDescription (D); MUT-2545: the number of the quote a round replaces (B)
   'src/hosted/components/issuing/DeliveryNoteFields.tsx': { auto: 3, ltr: 3 }, // MUT-2171: address, description and unit are typed in any script (D); quantity, price and the exit time are digits (B)
   'src/hosted/pages/views/issued/DeliveryNoteBlock.tsx': { auto: 3, ltr: 1 }, // MUT-2171: the address, the quantities with their typed units and the cancel reason (D); the exit time is digits (B)
   'src/hosted/pages/views/issued/DeliveryNoteMonthLine.tsx': { auto: 1 }, // MUT-2171: the month line mixes a count, digits and typed units (D)
@@ -220,7 +239,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/pages/home/StatementGroups.tsx': { auto: 1 }, // MUT-794: a statement's name
   'src/hosted/pages/statements/NeedsReceiptPage.tsx': { auto: 2 }, // MUT-794: a vendor and a description
   'src/hosted/pages/statements/StatementAccountLine.tsx': { ltr: 1 }, // MUT-1473: the card's last 4 digits
-  'src/hosted/pages/statements/StatementPage.tsx': { auto: 4 }, // MUT-793: a row's description, vendor and file name // MUT-1800: a vendor name beside a credit note row (D)
+  'src/hosted/pages/statements/StatementPage.tsx': { auto: 7 }, // MUT-793: a row's description, vendor and file name // MUT-1800: a vendor name beside a credit note row (D); MUT-2550: a transfer's text, a payment's customer and an expense's supplier (D)
   'src/hosted/pages/statements/VatAtRiskLine.tsx': { ltr: 1 }, // MUT-1796: the ₪ figure inside the VAT line's sentence (B)
   'src/hosted/components/invoices/InvoiceSheet.tsx': { ltr: 1 }, // MUT-509: an invoice number, as issued (B)
   'src/hosted/components/invoices/InvoiceCell.tsx': { ltr: 1 }, // MUT-509: the invoice number's input (B)
@@ -299,7 +318,7 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/components/categoryPicker/CategorySuggested.tsx': { auto: 1 }, // MUT-2139: a suggested category's name (D)
   'src/hosted/components/paymentAccounts/AccountName.tsx': { ltr: 1 }, // MUT-1473: the last 4 digits (B)
   'src/hosted/pages/home/BillsDueGroup.tsx': { auto: 1 },
-  'src/hosted/pages/views/ApprovalQueue.tsx': { auto: 1 }, // MUT-307: the submitter's name
+  'src/hosted/pages/views/ApprovalQueue.tsx': { auto: 2 }, // MUT-307: the submitter's name; MUT-2553: the name when it opens nothing (D)
   'src/hosted/pages/views/BillsList.tsx': { auto: 2 },
   'src/hosted/components/expenseForm/ExpenseVatRow.tsx': { ltr: 1 },
   // D: a title that takes its direction from its own first letter
@@ -340,11 +359,11 @@ const DIR_SITES: Record<string, Partial<Record<Kind, number>>> = {
   'src/hosted/components/repeat/RepeatFields.tsx': { ltr: 1 }, // MUT-2219: the repeat count (B)
   'src/hosted/components/transfer/ContactImportSection.tsx': { auto: 3 }, // MUT-2005: a file's column header and a contact's name, text from the person's own file (D)
   'src/hosted/pages/business-paper-link/BusinessPaperLinkPage.tsx': { rtl: 1, ltr: 1 }, // MUT-2224: the public paper reads in the link's language, whatever the portal's (as the statement link)
-  'src/hosted/pages/expenses/VendorPage.tsx': { auto: 2, ltr: 3 }, // MUT-2251: the vendor's entry titles and category (D); registration number, phone and email (B)
+  'src/hosted/pages/expenses/VendorPage.tsx': { ltr: 4, auto: 4 }, // MUT-2251: the vendor's entry titles and category (D); registration number, phone and email (B); MUT-2549 / MUT-2541: a bill's and an expense's title (D), a cheque's number (B)
   'src/hosted/pages/home/LateToPayCard.tsx': { auto: 1 }, // MUT-2085: a customer's name (D)
   'src/hosted/pages/price-list/PriceItemDrawer.tsx': { ltr: 2, rtl: 1, auto: 1 }, // MUT-2217: an item's name in its own language (English ltr, Arabic and Hebrew rtl; two literal branches, none computed), its price (B), its unit (D)
   'src/hosted/pages/price-list/PriceListPage.tsx': { auto: 3 }, // MUT-2217: a suggestion's description, the search box and an item's names (D)
-  'src/hosted/pages/quote-link/QuoteLinkPage.tsx': { rtl: 1, ltr: 1, auto: 1 }, // MUT-2010: the public quote reads in the link's language, whatever the portal's (as the statement link); the customer's typed name (D)
+  'src/hosted/pages/quote-link/QuoteLinkPage.tsx': { rtl: 1, ltr: 1, auto: 3 }, // MUT-2010: the public quote reads in the link's language, whatever the portal's (as the statement link); the customer's typed name (D); MUT-2545: what the customer asked to change, typed and shown (D)
   'src/hosted/pages/views/ClientMatters.tsx': { auto: 2 }, // MUT-2253: a matter's name and an entry's title (D)
   'src/hosted/pages/views/issued/QuoteAcceptBlock.tsx': { ltr: 1, auto: 1 }, // MUT-2010: the quote link's address (B); the name the business marks it accepted by (D)
   'src/pages/landing/site/Calculators.tsx': { ltr: 6 }, // site tools: the amount and date inputs and the shekel results (B)

@@ -24290,7 +24290,7 @@ export interface paths {
         };
         /**
          * Who approves expenses on the selected firm, by name (MUT-2525)
-         * @description APPROVAL_NOTICES only (404 off). The owners, co-owners and bookkeepers, active people, by name; every member reads it, a SUBMITTER included, so the phone can say who their expense waits for. Names only: no ids, emails or roles (GET /v1/members stays closed to a SUBMITTER). 409 CONFLICT NOT_FIRM on a profile without team features. Since 1.603.0-mut2525.
+         * @description APPROVAL_NOTICES only (404 off). The owners, co-owners and bookkeepers, active people, by name; every member reads it, a SUBMITTER included, so the phone can say who their expense waits for. Names only: no ids, emails or roles (GET /v1/members stays closed to a SUBMITTER). 409 CONFLICT NOT_FIRM on a profile without team features. Since 1.604.0-mut2525.
          */
         get: {
             parameters: {
@@ -47716,7 +47716,7 @@ export interface paths {
         };
         /**
          * The profile's business papers, one row per kind
-         * @description MUT-2012 (flag BUSINESS_PAPERS). Every kind of the pack in its order, with the current file or none, its dates and state in the profile's day. Owners and co-owners; an accountant reads. Since 1.477.0-mut2005.
+         * @description MUT-2012 (flag BUSINESS_PAPERS). Every kind of the pack in its order, with the current file or none, its dates and state in the profile's day. Owners and co-owners; an accountant reads. Since 1.477.0-mut2005. MUT-2400: `custom` holds the custom types this profile uses, apart so that an older app reads `items` as before; absent when there are none. Since 1.603.0-mut2400.
          */
         get: {
             parameters: {
@@ -47782,6 +47782,171 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/business-papers/types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The accountant's own custom document types, to pick one for this client
+         * @description MUT-2400 (ADR-766). The types of the accountant's office (Makhzan's list), for an accountant whose grant can write and whose office has Makhzan on; anyone else, the client's owner included: 404. Removed types are left out. Since 1.603.0-mut2400.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The types */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessPaperTypes"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a custom document type to this client, saving it for reuse
+         * @description MUT-2400 (ADR-766). Give `name` (saved in the office's list, or the one already of that name) or `typeId` from the list: it is put on this client in the same step (201; 200 when it was there). At most 20 per client (409 CONFLICT reason TYPE_CAP). 422 TYPE_NAME_INVALID. An accountant whose grant can write and whose office has Makhzan on; else 404 (403 for a grant that only reads). 503 reason DOCUMENT_TYPES_UNAVAILABLE. Since 1.603.0-mut2400.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BusinessPaperTypeRequest"];
+                };
+            };
+            responses: {
+                /** @description Already on the client */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessPaperTypeAdded"];
+                    };
+                };
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessPaperTypeAdded"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description TYPE_CAP */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/business-papers/{kind}/upload": {
         parameters: {
             query?: never;
@@ -47800,8 +47965,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description A standard paper of the jurisdiction pack (Israel first). */
-                    kind: components["schemas"]["BusinessPaperKind"];
+                    kind: components["schemas"]["BusinessPaperKind"] | components["schemas"]["BusinessPaperCustomKind"];
                 };
                 cookie?: never;
             };
@@ -47976,8 +48140,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description A standard paper of the jurisdiction pack (Israel first). */
-                    kind: components["schemas"]["BusinessPaperKind"];
+                    kind: components["schemas"]["BusinessPaperKind"] | components["schemas"]["BusinessPaperCustomKind"];
                 };
                 cookie?: never;
             };
@@ -48062,8 +48225,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description A standard paper of the jurisdiction pack (Israel first). */
-                    kind: components["schemas"]["BusinessPaperKind"];
+                    kind: components["schemas"]["BusinessPaperKind"] | components["schemas"]["BusinessPaperCustomKind"];
                 };
                 cookie?: never;
             };
@@ -48127,8 +48289,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description A standard paper of the jurisdiction pack (Israel first). */
-                    kind: components["schemas"]["BusinessPaperKind"];
+                    kind: components["schemas"]["BusinessPaperKind"] | components["schemas"]["BusinessPaperCustomKind"];
                 };
                 cookie?: never;
             };
@@ -48214,8 +48375,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description A standard paper of the jurisdiction pack (Israel first). */
-                    kind: components["schemas"]["BusinessPaperKind"];
+                    kind: components["schemas"]["BusinessPaperKind"] | components["schemas"]["BusinessPaperCustomKind"];
                 };
                 cookie?: never;
             };
@@ -48299,8 +48459,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description A standard paper of the jurisdiction pack (Israel first). */
-                    kind: components["schemas"]["BusinessPaperKind"];
+                    kind: components["schemas"]["BusinessPaperKind"] | components["schemas"]["BusinessPaperCustomKind"];
                 };
                 cookie?: never;
             };
@@ -48379,8 +48538,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description A standard paper of the jurisdiction pack (Israel first). */
-                    kind: components["schemas"]["BusinessPaperKind"];
+                    kind: components["schemas"]["BusinessPaperKind"] | components["schemas"]["BusinessPaperCustomKind"];
                 };
                 cookie?: never;
             };
@@ -48468,8 +48626,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description A standard paper of the jurisdiction pack (Israel first). */
-                    kind: components["schemas"]["BusinessPaperKind"];
+                    kind: components["schemas"]["BusinessPaperKind"] | components["schemas"]["BusinessPaperCustomKind"];
                 };
                 cookie?: never;
             };
@@ -48485,7 +48642,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["BusinessPaperLink"];
+                        "application/json": components["schemas"]["BusinessPaperAnyLink"];
                     };
                 };
                 /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
@@ -48578,6 +48735,8 @@ export interface paths {
                     content: {
                         "application/json": {
                             items: components["schemas"]["BusinessPaperLink"][];
+                            /** @description MUT-2400: links to custom types' papers, apart so that an older app reads `items` as before. Since 1.603.0-mut2400. */
+                            custom?: components["schemas"]["BusinessPaperCustomLink"][];
                         };
                     };
                 };
@@ -48658,7 +48817,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["BusinessPaperLink"];
+                        "application/json": components["schemas"]["BusinessPaperAnyLink"];
                     };
                 };
                 /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
@@ -91834,7 +91993,7 @@ export interface components {
             /** @enum {string} */
             kind: "message" | "inquiry" | "request" | "reminder";
             /**
-             * @description For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.603.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.
+             * @description For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.604.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.
              * @enum {string|null}
              */
             reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | "quote_accepted" | "business_paper_expiring" | "budget_ready" | "approvals_waiting" | "expense_decided" | null;
@@ -91843,10 +92002,10 @@ export interface components {
             profileName: string | null;
             /** @description An accountant’s name (message, inquiry, request, and since MUT-2084 the `accountant_accepted` reminder) or a period key (`period_ready`, `receipts_asked`). Never an amount or a document’s text. */
             subject: string | null;
-            /** @description MUT-2525: how many expenses (`approvals_waiting`, `expense_decided`). Since 1.603.0-mut2525. */
+            /** @description MUT-2525: how many expenses (`approvals_waiting`, `expense_decided`). Since 1.604.0-mut2525. */
             count?: number;
             /**
-             * @description MUT-2525: `expense_decided` only. Since 1.603.0-mut2525.
+             * @description MUT-2525: `expense_decided` only. Since 1.604.0-mut2525.
              * @enum {string}
              */
             decision?: "APPROVED" | "REJECTED";
@@ -91857,7 +92016,7 @@ export interface components {
         };
         NotificationTarget: {
             /**
-             * @description MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.603.0-mut2525.
+             * @description MUT-2010: `document` (with `profileId` and `documentId`) for `quote_accepted`, since 1.477.0-mut2005. MUT-2012: `business_papers` (with `profileId`) for `business_paper_expiring`, since 1.477.0-mut2005. MUT-2525: `expense` (with `profileId`, and `expenseId` when the row is one expense) for `expense_decided`, `expense_queue` (with `profileId`) for `approvals_waiting`, since 1.604.0-mut2525.
              * @enum {string}
              */
             type: "thread" | "request" | "receipts" | "period" | "accountant" | "document" | "business_papers" | "budget" | "expense" | "expense_queue";
@@ -102183,6 +102342,7 @@ export interface components {
         };
         BusinessPapers: {
             items: components["schemas"]["BusinessPaperRow"][];
+            custom?: components["schemas"]["BusinessPaperCustomRow"][];
         };
         BusinessPaperRow: {
             kind: components["schemas"]["BusinessPaperKind"];
@@ -102231,6 +102391,45 @@ export interface components {
             /** @description Uploaded, scanned and clean: it can be opened and shared. */
             ready: boolean;
         } | null;
+        BusinessPaperCustomRow: {
+            kind: components["schemas"]["BusinessPaperCustomKind"];
+            name: string;
+            /** @description The name in every language, so a row reads like a fixed one. */
+            labels: {
+                he: string;
+                ar: string;
+                en: string;
+            };
+            /** @enum {string} */
+            expires: "typical" | "never";
+            /** @enum {string} */
+            state: "ok" | "expiring" | "expired" | "missing";
+            paper: components["schemas"]["BusinessPaperVersion"];
+        };
+        /** @description MUT-2400: a custom document type the profile uses. */
+        BusinessPaperCustomKind: string;
+        BusinessPaperTypes: {
+            items: {
+                /** @description Makhzan's id of the type. */
+                id: string;
+                name: string;
+                kind: components["schemas"]["BusinessPaperCustomKind"];
+                /** @description Already on this client. */
+                used: boolean;
+            }[];
+            /** @description Makhzan's page where types are renamed and removed; null where there is none yet. */
+            manageUrl: string | null;
+        };
+        BusinessPaperTypeAdded: {
+            kind: components["schemas"]["BusinessPaperCustomKind"];
+            name: string;
+        };
+        BusinessPaperTypeRequest: {
+            /** @description A new name, up to 60 characters; the same name (letter case aside) is the same type. */
+            name?: string;
+            /** @description One from GET /v1/business-papers/types. */
+            typeId?: string;
+        };
         BusinessPaperUpload: {
             /** Format: uuid */
             fileId: string;
@@ -102272,10 +102471,9 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
-        BusinessPaperLink: {
+        BusinessPaperAnyLink: {
             /** Format: uuid */
             id: string;
-            kind: components["schemas"]["BusinessPaperKind"];
             url: string;
             /** Format: date-time */
             expiresAt: string;
@@ -102284,10 +102482,37 @@ export interface components {
             openCount: number;
             /** Format: date-time */
             lastOpenedAt: string | null;
+            kind: components["schemas"]["BusinessPaperKind"] | components["schemas"]["BusinessPaperCustomKind"];
         };
         BusinessPaperLinkRequest: {
             /** @description 1, 7 or 30; 7 when absent. */
             expiresInDays?: 1 | 7 | 30;
+        };
+        BusinessPaperLink: {
+            /** Format: uuid */
+            id: string;
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            createdAt: string;
+            openCount: number;
+            /** Format: date-time */
+            lastOpenedAt: string | null;
+            kind: components["schemas"]["BusinessPaperKind"];
+        };
+        BusinessPaperCustomLink: {
+            /** Format: uuid */
+            id: string;
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            createdAt: string;
+            openCount: number;
+            /** Format: date-time */
+            lastOpenedAt: string | null;
+            kind: components["schemas"]["BusinessPaperCustomKind"];
         };
         /** @description MUT-2012: what a business paper's link shows. Nothing else of the profile. Since 1.477.0-mut2005. */
         PublicBusinessPaper: {
@@ -108055,7 +108280,7 @@ export interface components {
         };
         MailCategoryState: {
             /**
-             * @description MUT-2525: `teamNotices` (approval notices, push only) since 1.603.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053.
+             * @description MUT-2525: `teamNotices` (approval notices, push only) since 1.604.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053.
              * @enum {string}
              */
             category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews" | "documentNotices" | "weeklyGuide" | "teamNotices";
@@ -108064,7 +108289,7 @@ export interface components {
         };
         MailPrefChange: {
             /**
-             * @description MUT-2525: `teamNotices` (approval notices, push only) since 1.603.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053.
+             * @description MUT-2525: `teamNotices` (approval notices, push only) since 1.604.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053.
              * @enum {string}
              */
             category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews" | "documentNotices" | "weeklyGuide" | "teamNotices";
@@ -108073,7 +108298,7 @@ export interface components {
         MailCategoryOffRequest: {
             token: string;
             /**
-             * @description MUT-2525: `teamNotices` (approval notices, push only) since 1.603.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053.
+             * @description MUT-2525: `teamNotices` (approval notices, push only) since 1.604.0-mut2525. MUT-2010: `documentNotices` (a quote accepted, a business paper expiring) since 1.477.0-mut2005. MUT-2053: `weeklyGuide` since 1.555.0-mut2053.
              * @enum {string}
              */
             category: "accountantNotices" | "periodNotices" | "dailyCheckin" | "pilotEnd" | "productNews" | "documentNotices" | "weeklyGuide" | "teamNotices";

@@ -308,6 +308,11 @@
         "failed": "Not saved. Try again."
       },
       "papers": {
+        "addType": "Add document",
+        "typeName": "Document name",
+        "typeErr": "The document was not added",
+        "typeCap": "20 added documents is the limit",
+        "manageTypes": "Manage in Makhzan",
         "whatsapp": "WhatsApp",
         "mail": "Mail",
         "copyLink": "Copy link",

@@ -1,5 +1,5 @@
 import { ForeignKeyViolation, UniqueViolation } from './memory.js';
-import type { AttachmentRecord, BusinessPaperLinkRecord, BusinessPaperRecord, BusinessPaperRepository, Organization } from './ports.js';
+import type { AttachmentRecord, BusinessPaperLinkRecord, BusinessPaperRecord, BusinessPaperRepository, BusinessPaperTypeRecord, Organization } from './ports.js';
 
 const PAPER_FILE = 'BUSINESS_PAPER';
 const isPaperFile = (f: AttachmentRecord | undefined): f is AttachmentRecord => f !== undefined && (f.kind as string) === PAPER_FILE;
@@ -12,6 +12,8 @@ const live = (p: BusinessPaperRecord) => p.replacedAt === null && p.deletedAt ==
 export class MemoryBusinessPapers implements BusinessPaperRepository {
   readonly #papers = new Map<string, BusinessPaperRecord>();
   readonly #links = new Map<string, BusinessPaperLinkRecord>();
+  /** MUT-2400: by profile and kind. */
+  readonly #types = new Map<string, BusinessPaperTypeRecord>();
 
   constructor(
     private readonly files: Map<string, AttachmentRecord>,
@@ -22,13 +24,35 @@ export class MemoryBusinessPapers implements BusinessPaperRepository {
   dropOrganizations(ids: ReadonlySet<string>): void {
     for (const [id, p] of this.#papers) if (ids.has(p.organizationId)) this.#papers.delete(id);
     for (const [id, l] of this.#links) if (ids.has(l.organizationId)) this.#links.delete(id);
+    for (const [key, t] of this.#types) if (ids.has(t.organizationId)) this.#types.delete(key);
   }
 
   /** A deleted person's id leaves the rows (PURGE_UNKEYED_USER_COLUMNS). */
   forgetUser(userId: string): void {
     for (const p of this.#papers.values()) if (p.createdByUserId === userId) p.createdByUserId = null;
     for (const l of this.#links.values()) if (l.createdByUserId === userId) l.createdByUserId = null;
+    for (const t of this.#types.values()) if (t.createdByUserId === userId) t.createdByUserId = null;
   }
+
+  types: BusinessPaperRepository['types'] = async (organizationId) => {
+    return [...this.#types.values()]
+      .filter((t) => t.organizationId === organizationId)
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.kind.localeCompare(b.kind))
+      .map((t) => ({ ...t }));
+  };
+
+  saveType: BusinessPaperRepository['saveType'] = async (input, max) => {
+    if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('business_paper_kinds.organizationId');
+    const key = `${input.organizationId}:${input.kind}`;
+    const known = this.#types.get(key);
+    if (known) {
+      Object.assign(known, { name: input.name, removedAt: input.removedAt });
+      return { kind: 'saved', type: { ...known }, added: false };
+    }
+    if ([...this.#types.values()].filter((t) => t.organizationId === input.organizationId && t.removedAt === null).length >= max) return { kind: 'cap' };
+    this.#types.set(key, { ...input });
+    return { kind: 'saved', type: { ...input }, added: true };
+  };
 
   startFile: BusinessPaperRepository['startFile'] = async (input) => {
     if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('attachments.organizationId');
