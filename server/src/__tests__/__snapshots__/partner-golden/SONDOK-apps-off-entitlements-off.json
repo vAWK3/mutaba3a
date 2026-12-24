@@ -1,0 +1,14 @@
+{
+ "not connected": {
+  "status": 404,
+  "etag": null,
+  "body": {
+   "error": {
+    "code": "NOT_FOUND",
+    "message": "Not found",
+    "requestId": "<id>"
+   }
+  }
+ },
+ "bind": 404
+}
