@@ -541,6 +541,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.268.0': 'bbd38b88d1fcf99186fffc1eacdb06c0ab5970fa33916accb8dd43f7db7059a3',
   // MUT-2543 (epic MUT-2445): client_period_reviewed, client_book_panel_opened, portal only. The phone's fixture must carry the same bytes.
   '2.269.0': '27dd8912ae45f65eef151704abffc9bbd7b3d6280ac5d85cc64ed912652ac1d9',
+  // MUT-2547 (epic MUT-2445): Unassigned (unassigned_opened, _marked, _files_assigned, _files_moved, _files_deleted), portal only. The phone's fixture must carry the same bytes.
+  '2.270.0': '0d8ece3f48b7ce71ba8cab0e505b28c6211f7bd18670b914341bebe77677e0cf',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -760,6 +762,12 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-2543 (contract 2.269.0): the accountant's round.
       client_period_reviewed: ['portal'],
       client_book_panel_opened: ['portal'],
+      // MUT-2547: Unassigned.
+      unassigned_opened: ['portal'],
+      unassigned_marked: ['portal'],
+      unassigned_files_assigned: ['portal'],
+      unassigned_files_moved: ['portal'],
+      unassigned_files_deleted: ['portal'],
       special_sheet_opened: ['ios', 'android'],
       // MUT-1537 (contract 2.60.0): the MUT-1530 navigation round.
       page_profile_switched: ['ios', 'android'],

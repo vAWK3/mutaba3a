@@ -40,7 +40,7 @@
 .hp-review-route { border: 0; padding: 0; margin: var(--space-2) 0 0; min-inline-size: 0; animation: hp-review-fade 150ms ease-out; }
 .hp-review-route legend { font-size: var(--text-label); color: var(--muted); padding: 0; margin-block-end: var(--space-1); }
 .hp-review-route-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.hp-review-drawer-foot { display: flex; gap: var(--space-2); justify-content: flex-end; }
+.hp-review-drawer-foot { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: flex-end; }
 .hp-review-original { min-inline-size: 0; }
 .hp-review-row { animation: hp-review-fade 150ms ease-out; }
 .hp-review-row[data-leaving='true'] { animation: hp-review-leave 180ms ease-in forwards; pointer-events: none; }

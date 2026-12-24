@@ -183,7 +183,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.591.0-mut2542
+  version: 1.593.0-mut2547
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -36634,6 +36634,490 @@ components:
             required:
               - id
               - version
+          minItems: 1
+          maxItems: 50
+      required:
+        - items
+      additionalProperties: false
+    UnassignedList:
+      type: object
+      properties:
+        total:
+          type: integer
+          minimum: 0
+          description: Every file here; `items` holds the newest.
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/UnassignedItem"
+          maxItems: 200
+        profiles:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              takesInvoices:
+                type: boolean
+            required:
+              - id
+              - name
+              - takesInvoices
+          description: Your other profiles a file can move to; an invoice copy only where `takesInvoices`.
+      required:
+        - total
+        - items
+        - profiles
+    UnassignedItem:
+      type: object
+      properties:
+        id:
+          type: string
+          description: "`receipt:<id>`, `invoice:<id>` (as in To review) or `file:<id>` (a file on nothing)."
+        version:
+          type: integer
+          minimum: 0
+          exclusiveMinimum: true
+        filename:
+          type: string
+        mimeType:
+          type: string
+        source:
+          type: string
+          enum:
+            - EMAIL
+            - SCAN
+            - UPLOAD
+        arrivedAt:
+          type: string
+          format: date-time
+        opens:
+          type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - RECEIPT
+                - INVOICE_COPY
+                - FILE
+            id:
+              type: string
+              format: uuid
+          required:
+            - kind
+            - id
+        readState:
+          type: string
+          enum:
+            - READING
+            - READ
+            - FAILED
+        read:
+          type: object
+          properties:
+            party:
+              type: string
+              nullable: true
+            taxNumber:
+              type: string
+              nullable: true
+            phone:
+              type: string
+              nullable: true
+            number:
+              type: string
+              nullable: true
+            amountMinor:
+              type: string
+              nullable: true
+              description: Minor units of `currency` (ADR-004). Never add two currencies.
+            currency:
+              allOf:
+                - $ref: "#/components/schemas/Currency"
+                - nullable: true
+            date:
+              type: string
+              nullable: true
+          required:
+            - party
+            - taxNumber
+            - phone
+            - number
+            - amountMinor
+            - currency
+            - date
+        suggestion:
+          type: object
+          nullable: true
+          properties:
+            kind:
+              type: string
+              enum:
+                - CUSTOMER
+                - SUPPLIER
+                - BUSINESS
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            reason:
+              type: string
+              enum:
+                - TAX_NUMBER
+                - PHONE
+                - ASSIGNED_BEFORE
+                - NAME
+                - FILED_THERE
+            count:
+              type: integer
+              nullable: true
+              minimum: 0
+              exclusiveMinimum: true
+              description: "ASSIGNED_BEFORE: how many earlier files."
+            categoryId:
+              type: string
+              nullable: true
+              format: uuid
+              description: "SUPPLIER: the category it usually gets."
+          required:
+            - kind
+            - id
+            - name
+            - reason
+            - count
+            - categoryId
+          description: "A suggestion only: nothing is applied until someone assigns the file."
+        none:
+          type: string
+          nullable: true
+          enum:
+            - NOTHING_READ
+            - NO_MATCH
+            - TIE
+            - null
+          description: "Why there is no suggestion. TIE: several fit equally."
+        matches:
+          type: array
+          items:
+            $ref: "#/components/schemas/UnassignedMatch"
+          description: The picker’s first rows, best first.
+        can:
+          type: object
+          properties:
+            customer:
+              type: boolean
+            supplier:
+              type: boolean
+            addNew:
+              type: boolean
+            move:
+              type: boolean
+          required:
+            - customer
+            - supplier
+            - addNew
+            - move
+          description: What this caller can do with this file.
+      required:
+        - id
+        - version
+        - filename
+        - mimeType
+        - source
+        - arrivedAt
+        - opens
+        - readState
+        - read
+        - suggestion
+        - none
+        - matches
+        - can
+    UnassignedMatch:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - CUSTOMER
+            - SUPPLIER
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        reason:
+          type: string
+          nullable: true
+          enum:
+            - TAX_NUMBER
+            - PHONE
+            - ASSIGNED_BEFORE
+            - NAME
+            - FILED_THERE
+            - null
+          description: "Null: only a similar name."
+      required:
+        - kind
+        - id
+        - name
+        - reason
+    UnassignedCount:
+      type: object
+      properties:
+        total:
+          type: integer
+          minimum: 0
+      required:
+        - total
+    UnassignedResults:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/UnassignedResult"
+        done:
+          type: integer
+          minimum: 0
+      required:
+        - results
+        - done
+    UnassignedResult:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum:
+            - done
+            - filed
+            - waiting
+            - refused
+          description: "filed: in the books now. waiting: its customer or supplier is set and it is back in Waiting for you for what is `missing`. refused: nothing changed, it is still here."
+        reason:
+          type: string
+          nullable: true
+          enum:
+            - NOT_FOUND
+            - CHANGED
+            - NOT_ALLOWED
+            - STILL_READING
+            - REFUSED
+            - null
+        code:
+          type: string
+          nullable: true
+          description: The rule that refused it, e.g. PERIOD_CLOSED.
+        missing:
+          type: array
+          items:
+            type: string
+        entry:
+          type: object
+          nullable: true
+          properties:
+            kind:
+              type: string
+              enum:
+                - EXPENSE
+                - OWED
+                - RECEIVED
+                - FILE
+            id:
+              type: string
+              format: uuid
+          required:
+            - kind
+            - id
+        version:
+          type: integer
+          nullable: true
+          minimum: 0
+          exclusiveMinimum: true
+          description: "mark: the version the file has now."
+      required:
+        - id
+        - status
+        - reason
+        - code
+        - missing
+        - entry
+        - version
+    UnassignedMarkRequest:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                pattern: ^(receipt|invoice|file):[0-9a-f-]{36}$
+              version:
+                type: integer
+                minimum: 0
+                exclusiveMinimum: true
+            required:
+              - id
+              - version
+            additionalProperties: false
+          minItems: 1
+          maxItems: 50
+        unknown:
+          type: boolean
+      required:
+        - items
+        - unknown
+      additionalProperties: false
+    UnassignedAssignRequest:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                pattern: ^(receipt|invoice|file):[0-9a-f-]{36}$
+              version:
+                type: integer
+                minimum: 0
+                exclusiveMinimum: true
+              to:
+                $ref: "#/components/schemas/UnassignedAssignTo"
+            required:
+              - id
+              - version
+              - to
+            additionalProperties: false
+          minItems: 1
+          maxItems: 50
+      required:
+        - items
+      additionalProperties: false
+    UnassignedAssignTo:
+      anyOf:
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - CUSTOMER
+            id:
+              type: string
+              format: uuid
+          required:
+            - kind
+            - id
+          additionalProperties: false
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - SUPPLIER
+            id:
+              type: string
+              format: uuid
+          required:
+            - kind
+            - id
+          additionalProperties: false
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - CUSTOMER
+            name:
+              type: string
+              minLength: 1
+              maxLength: 200
+            taxNumber:
+              type: string
+              nullable: true
+              maxLength: 32
+          required:
+            - kind
+            - name
+          additionalProperties: false
+        - type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - SUPPLIER
+            name:
+              type: string
+              minLength: 1
+              maxLength: 200
+            taxNumber:
+              type: string
+              nullable: true
+              maxLength: 32
+            phone:
+              type: string
+              nullable: true
+              maxLength: 32
+          required:
+            - kind
+            - name
+          additionalProperties: false
+    UnassignedMoveRequest:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                pattern: ^(receipt|invoice|file):[0-9a-f-]{36}$
+              version:
+                type: integer
+                minimum: 0
+                exclusiveMinimum: true
+            required:
+              - id
+              - version
+            additionalProperties: false
+          minItems: 1
+          maxItems: 50
+        profileId:
+          type: string
+          format: uuid
+      required:
+        - items
+        - profileId
+      additionalProperties: false
+    UnassignedDeleteRequest:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                pattern: ^(receipt|invoice|file):[0-9a-f-]{36}$
+              version:
+                type: integer
+                minimum: 0
+                exclusiveMinimum: true
+            required:
+              - id
+              - version
+            additionalProperties: false
           minItems: 1
           maxItems: 50
       required:
@@ -90950,6 +91434,298 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReviewConfirmResponse"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/unassigned:
+    get:
+      tags:
+        - Unassigned
+      summary: The files nobody recognised, each with a suggestion or why there is none (MUT-2547)
+      description: The files a person said they don't know, and the files on no customer, payment or document; newest first, at most 200. A suggestion is an exact tax number, else an exact phone, else what was assigned before, else an exact name, else the one other business this supplier is filed in; when two fit equally there is none (`none` TIE). Nothing here counts anywhere until it is assigned. 403 for an accountant or a submitter, and on a Personal profile. Since 1.593.0-mut2547.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The files
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnassignedList"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/unassigned/count:
+    get:
+      tags:
+        - Unassigned
+      summary: How many files are unassigned (MUT-2547)
+      description: The number beside the place. Since 1.593.0-mut2547.
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: The count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnassignedCount"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/unassigned/mark:
+    post:
+      tags:
+        - Unassigned
+      summary: '"I don’t know this one": from Waiting for you to Unassigned, or back (MUT-2547)'
+      description: "`unknown` true moves each To-review receipt or invoice copy here; false puts it back in Waiting for you. It stays To review either way. Since 1.593.0-mut2547."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnassignedMarkRequest"
+      responses:
+        "200":
+          description: Per file
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnassignedResults"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/unassigned/assign:
+    post:
+      tags:
+        - Unassigned
+      summary: Assign files to a customer or a supplier, one you have or a new one (MUT-2547)
+      description: At most 50, each with its own `to`. A supplier's file is recorded as an expense, a customer's as income, by the approvals To review uses (closed periods, roles, plan limits); when something it needs was not read it goes back to Waiting for you with its party filled in (`waiting`, `missing`). A file on nothing becomes the customer's document. What the file said is remembered for the next one. Since 1.593.0-mut2547.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnassignedAssignRequest"
+      responses:
+        "200":
+          description: Per file
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnassignedResults"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/unassigned/move:
+    post:
+      tags:
+        - Unassigned
+      summary: Move files to another business of yours (MUT-2547)
+      description: By the move rules of a To-review receipt (MUT-503) and an invoice copy (MUT-1490). It waits in that business’s Waiting for you. Since 1.593.0-mut2547.
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnassignedMoveRequest"
+      responses:
+        "200":
+          description: Per file
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnassignedResults"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: Validation or idempotency-key failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/unassigned/delete:
+    post:
+      tags:
+        - Unassigned
+      summary: Delete files from Unassigned (MUT-2547)
+      description: "As each is deleted where it came from: a receipt with its file, an invoice copy discarded (its file goes after 30 days), a file on nothing removed. Since 1.593.0-mut2547."
+      security:
+        - session: []
+        - deviceSession: []
+      parameters:
+        - schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+            description: Client-generated key, unique per operation attempt (plan §14.2).
+          required: true
+          description: Client-generated key, unique per operation attempt (plan §14.2).
+          name: idempotency-key
+          in: header
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnassignedDeleteRequest"
+      responses:
+        "200":
+          description: Per file
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnassignedResults"
         "401":
           description: Missing, malformed, unknown, revoked, expired or wrong-environment key
           content:

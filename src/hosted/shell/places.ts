@@ -18,7 +18,7 @@ import { EXPENSE_EVENTS_FEATURE, PROJECTS_FEATURE } from '../session/features';
  */
 export const PAGE_BUILT = {
   waiting: true,
-  unassigned: false,
+  unassigned: true,
   quotes: false,
   cheques: true,
   statements: true,
@@ -124,6 +124,9 @@ function allowed(id: PlaceId, { profile, features, statements = true }: PlaceFac
   switch (id) {
     case 'statements':
       return statements;
+    case 'unassigned':
+      // Its files come through To review's inbox: without it the server has nothing to read
+      return has('review_inbox');
     case 'cheques':
       return has('cheques');
     case 'budget':

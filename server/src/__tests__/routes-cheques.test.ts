@@ -380,8 +380,7 @@ describe('MUT-1825: what MUT-1415 left unbuilt, on the server', () => {
 
   it('an issued cheque cleared can be undone to issued', async () => {
     const { post, act } = await setup();
-    const vendor = await read(await post('/v1/vendors', { name: 'Supplier' }));
-    const expense = await read(await post('/v1/expenses', { amount: '50.00', currency: 'ILS', occurredOn: '2026-12-08', vendorId: vendor.id, paidWith: 'CHEQUE', cheque: cheque({ drawerName: undefined, payeeName: 'Supplier' }) }));
+    const expense = await read(await post('/v1/expenses', { amount: '50.00', currency: 'ILS', occurredOn: '2026-12-08', vendor: 'Supplier', paidWith: 'CHEQUE', cheque: cheque({ drawerName: undefined, payeeName: 'Supplier' }) }));
     expect(expense.cheque?.direction).toBe('ISSUED');
     const cleared = (await read(await act(expense.cheque, 'clear'))).cheque;
     expect((await read(await act(cleared, 'undo-clear'))).cheque.state).toBe('ISSUED');

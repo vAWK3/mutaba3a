@@ -135,8 +135,9 @@ const EXPENSE_CATEGORY = cols<ExpenseCategoryRecord>()({ id: true, organizationI
 // MUT-1332: the thumbnail is derived from the file, kept on the server only (the file itself exports).
 // MUT-1421: the document kind is the server's reading (and a person's correction of it); it stays on the server like the reading state.
 // MUT-970: the draft filled in before review is review bookkeeping; it stays on the server.
+// MUT-2547: so is a person's "I don't know this one".
 // MUT-1831: the statement Confirm that approved a receipt is the server's Undo bookkeeping; it stays on the server too.
-const EXPENSE_RECEIPT = cols<Omit<ExpenseReceiptRecord, keyof ReceiptReadState | keyof ScanState | 'billId' | 'supplierCreditId' | 'thumbnailKey' | 'thumbnailStatus' | 'thumbnailAt' | 'documentKind' | 'documentKindSource' | 'statementConfirmId' | 'draft'>>()({
+const EXPENSE_RECEIPT = cols<Omit<ExpenseReceiptRecord, keyof ReceiptReadState | keyof ScanState | 'billId' | 'supplierCreditId' | 'thumbnailKey' | 'thumbnailStatus' | 'thumbnailAt' | 'documentKind' | 'documentKindSource' | 'statementConfirmId' | 'draft' | 'unknownAt'>>()({
   id: true, organizationId: true, expenseId: true, filename: true, mimeType: true, sizeBytes: true, status: true, storageKey: true, uploadedByUserId: true,
   requestId: true, createdAt: true, completedAt: true, deletedAt: true,
   // MUT-255: the receipts library — To-review receipts (no expense) export too, with what was read and approved.

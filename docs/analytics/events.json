@@ -1,5 +1,5 @@
 {
-  "version": "2.269.0",
+  "version": "2.270.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -964,6 +964,49 @@
       "properties": {
         "destination": { "type": "enum", "values": ["income", "expenses", "customers", "clients", "messages", "home"], "description": "Which bar item was tapped. `clients` (MUT-1819) is Client books on an accountant's bar; `messages` is the Messages item every bar has. `home` (MUT-2043, contract 2.172.0) is the business and firm bar's Home." },
         "profile_kind": { "type": "enum", "values": ["personal", "business", "firm", "signed_out"], "description": "MUT-1537 (contract 2.60.0): the kind of Capture's recording profile when the bar item was tapped; signed_out when nobody is signed in. Additive: `destination` keeps its values." }
+      }
+    },
+    "unassigned_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-2547 (epic MUT-2445, contract 2.270.0): Unassigned was opened, once per opening, when its list had loaded. Counts only; never a name, an amount or an id.",
+      "properties": {
+        "count": { "type": "integer", "description": "How many files were there." },
+        "suggested": { "type": "integer", "description": "How many of the files shown came with a suggestion." }
+      }
+    },
+    "unassigned_marked": {
+      "emitters": ["portal"],
+      "description": "MUT-2547 (contract 2.270.0): \"I don't know this one\" moved a file from Waiting for you to Unassigned, or its Undo put it back.",
+      "properties": {
+        "file_kind": { "type": "enum", "values": ["receipt", "invoice_copy"], "description": "What the file was read as." },
+        "undone": { "type": "boolean", "description": "True: Undo put it back in Waiting for you." }
+      }
+    },
+    "unassigned_files_assigned": {
+      "emitters": ["portal"],
+      "description": "MUT-2547 (contract 2.270.0): files got a customer or a supplier, sent when their Undo had gone and the server had answered. One event per press.",
+      "properties": {
+        "way": { "type": "enum", "values": ["suggestion", "all_suggestions", "chosen", "new"], "description": "The suggestion of one file, Accept all suggestions, the picker, or a new customer or supplier." },
+        "count": { "type": "integer", "description": "How many files were sent." },
+        "waiting": { "type": "integer", "description": "How many went back to Waiting for you because something is missing." },
+        "refused": { "type": "integer", "description": "How many stayed, with the reason on the row." }
+      }
+    },
+    "unassigned_files_moved": {
+      "emitters": ["portal"],
+      "description": "MUT-2547 (contract 2.270.0): files moved to another business of the person's, sent when their Undo had gone and the server had answered.",
+      "properties": {
+        "way": { "type": "enum", "values": ["suggestion", "all_suggestions", "chosen"], "description": "As in `unassigned_files_assigned`." },
+        "count": { "type": "integer", "description": "How many files were sent." },
+        "refused": { "type": "integer", "description": "How many stayed, with the reason on the row." }
+      }
+    },
+    "unassigned_files_deleted": {
+      "emitters": ["portal"],
+      "description": "MUT-2547 (contract 2.270.0): files were deleted from Unassigned, sent when their Undo had gone and the server had answered.",
+      "properties": {
+        "count": { "type": "integer", "description": "How many files were sent." },
+        "refused": { "type": "integer", "description": "How many stayed." }
       }
     },
     "waiting_opened": {

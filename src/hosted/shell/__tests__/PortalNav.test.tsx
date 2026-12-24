@@ -57,7 +57,7 @@ describe('the sidebar', () => {
   it('lists the places in groups, lights the open one, and replaces the pill and ✦', async () => {
     portal(`/p/${ORG_A}/projects`);
     const nav = await sidebar();
-    expect(names(nav)).toEqual(['Home', 'Waiting for you', 'Income', 'Expenses', 'Statements', 'Currency exchange', 'Customers', 'Suppliers', 'Reports', 'Budget', 'Projects', 'Events', 'Business']);
+    expect(names(nav)).toEqual(['Home', 'Waiting for you', 'Unassigned', 'Income', 'Expenses', 'Statements', 'Currency exchange', 'Customers', 'Suppliers', 'Reports', 'Budget', 'Projects', 'Events', 'Business']);
     expect(within(nav).getAllByRole('heading').map((h) => h.textContent)).toEqual(['Money', 'People', 'Plan']);
     expect(within(nav).getAllByRole('link').filter((l) => l.getAttribute('aria-current') === 'page').map((l) => l.textContent)).toEqual(['Projects']);
     expect(screen.queryByRole('button', { name: 'Special features' })).toBeNull();

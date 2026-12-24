@@ -44,12 +44,14 @@ export interface ReviewDrawerProps {
   onCreditDone?: () => void;
   /** MUT-2542: a receipt can be corrected or deleted before Confirm, a cleanly read one too. Absent: as before. */
   onDelete?: () => void;
+  /** MUT-2547: "I don't know this one": the file goes to Unassigned. Absent where the person has no Unassigned. */
+  onUnknown?: () => void;
 }
 
 /** The keys that walk the list must not fire while someone types or picks in a field. */
 const inField = (target: EventTarget | null): boolean => target instanceof HTMLElement && ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName);
 
-export function ReviewDrawer({ profileId, item, items, busy, onWalk, onClose, onConfirm, onFile, onRemove, onRoute, onKind, onCreditDone, onDelete }: ReviewDrawerProps) {
+export function ReviewDrawer({ profileId, item, items, busy, onWalk, onClose, onConfirm, onFile, onRemove, onRoute, onKind, onCreditDone, onDelete, onUnknown }: ReviewDrawerProps) {
   const { t, language } = useLanguage();
   const me = useMe();
   const profile = useProfile();
@@ -123,6 +125,11 @@ export function ReviewDrawer({ profileId, item, items, busy, onWalk, onClose, on
     </div>
   ) : (
     <div className="hp-review-drawer-foot">
+      {onUnknown && (item.opens.kind === 'RECEIPT' || item.opens.kind === 'INVOICE_COPY') && action !== 'wait' && (
+        <Button variant="secondary" onClick={onUnknown} disabled={busy}>
+          {t('hosted.unassigned.unknown')}
+        </Button>
+      )}
       {onDelete && item.opens.kind === 'RECEIPT' && action !== 'wait' && (
         <Button variant="secondary" onClick={onDelete} disabled={busy}>
           {t('common.delete')}

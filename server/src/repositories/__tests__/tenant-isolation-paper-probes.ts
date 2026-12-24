@@ -159,6 +159,8 @@ write('incomeInvoices.complete', ({ s, org, user, w }) => s.incomeInvoices.compl
 read('incomeInvoices.getById', ({ s, org, w }) => s.incomeInvoices.getById(org, w.papers.incomeInvoice.id));
 read('incomeInvoices.list', ({ s, org }) => s.incomeInvoices.list(org, {}, PAGE));
 read('incomeInvoices.counts', ({ s, org }) => s.incomeInvoices.counts(org));
+write('incomeInvoices.setUnknown', ({ s, org, w }) => s.incomeInvoices.setUnknown(org, w.papers.incomeInvoice.id, w.papers.incomeInvoice.version, at(20)));
+write('incomeInvoices.countUnknown', async ({ s, org, w }) => (await s.incomeInvoices.setUnknown(org, w.papers.incomeInvoice.id, w.papers.incomeInvoice.version, at(20)), s.incomeInvoices.countUnknown(org)));
 write('incomeInvoices.saveEdited', ({ s, org, w }) => s.incomeInvoices.saveEdited(org, w.papers.incomeInvoice.id, w.papers.incomeInvoice.version, { number: '1' }, at(20)));
 write('incomeInvoices.discard', ({ s, org, w }) => s.incomeInvoices.discard(org, w.papers.incomeInvoice.id, at(21), at(9_999)));
 read('incomeInvoices.approvalClients', ({ s, org }) => s.incomeInvoices.approvalClients(org, { taxIds: [TAX_ID], byName: true }));
@@ -228,6 +230,16 @@ write('attachments.completePaper', ({ s, org, w }) => s.attachments.completePape
 read('attachments.papersOf', ({ s, org, w }) => s.attachments.papersOf(org, w.invoice.id, 50));
 read('attachments.countPapers', ({ s, org, w }) => s.attachments.countPapers(org, w.invoice.id));
 write('attachments.unlinkPaper', ({ s, org, w }) => s.attachments.unlinkPaper(org, w.papers.linked.id, w.invoice.id));
+// MUT-2547: Unassigned's files on nothing. Each needs A's paper taken off its document first, which B is refused.
+const unplaced = async ({ s, org, w }: Call) => {
+  await s.attachments.completePaper(org, w.papers.linked.id, at(20), null);
+  await s.attachments.unlinkPaper(org, w.papers.linked.id, w.invoice.id);
+  return w.papers.linked.id;
+};
+write('attachments.listUnplaced', async (c) => (await unplaced(c), c.s.attachments.listUnplaced(c.org, 50)));
+write('attachments.countUnplaced', async (c) => (await unplaced(c), c.s.attachments.countUnplaced(c.org)));
+write('attachments.placeOnCustomer', async (c) => c.s.attachments.placeOnCustomer(c.org, await unplaced(c), c.w.customer.id));
+write('attachments.removeUnplaced', async (c) => c.s.attachments.removeUnplaced(c.org, await unplaced(c), at(21)));
 
 // Reports and runs over the ledger
 read('expenses.spentByVendor', ({ s, org }) => s.expenses.spentByVendor(org, {}));
