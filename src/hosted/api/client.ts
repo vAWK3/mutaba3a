@@ -2240,6 +2240,8 @@ export const api = {
   signupFromOwnerInvite: (body: OwnerInviteSignupRequest) => request<OwnerInviteSignup>('POST', '/v1/owner-invites/signup', { body }),
   // MUT-562 (MUT-575, ADR-249): the accountant's client books, with this month's stats; DELETE removes an ended one.
   clientBooks: (signal?: AbortSignal) => request<Schemas['AccountantClientList']>('GET', '/v1/clients', { signal }),
+  // MUT-1838 (server MUT-1837): the issued documents of your client books that match a number, a total or a customer.
+  searchClientDocuments: (query: { q: string; mine?: 'true' | undefined }, signal?: AbortSignal) => request<Schemas['ClientDocumentSearch']>('GET', '/v1/clients/documents', { query: { ...query }, signal }),
   // MUT-1408: the readable clients whose profile holds this full ID number (8 or 9 digits; a digest match on the server, 30 a minute).
   clientBooksWithId: (idNumber: string, signal?: AbortSignal) => request<Schemas['AccountantClientList']>('GET', '/v1/clients', { signal, query: { idNumber } }),
   // MUT-1412 (server MUT-1407, MUT-1410): a client's identity through the accountant's door, the client number and notes, the ranges.

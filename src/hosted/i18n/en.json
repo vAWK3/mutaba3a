@@ -5050,7 +5050,7 @@
       "corner": "Client books",
       "myBooks": "My books",
       "deskNav": "Client books or my books",
-      "search": "Search owner or profile",
+      "search": "Client, document number, customer or amount",
       "searchEmpty": "No client book matches “{query}”.",
       "cols": {
         "owner": "Owner",
@@ -7182,6 +7182,10 @@
       }
     },
     "desk": {
+      "documents": {
+        "title": "Documents",
+        "empty": "No documents"
+      },
       "marketingAgreed": "Client agreed to marketing emails",
       "add": "Add client",
       "filters": {
@@ -7379,7 +7383,7 @@
           "otherGrant": "Another free period covers this client."
         }
       },
-      "search": "Name, number, ID or phone",
+      "search": "Client, document number, customer or amount",
       "lookingUp": "Looking up ID…",
       "identity": {
         "cols": {

@@ -635,6 +635,17 @@ html:has(.hp-chrome) { scroll-padding-block: var(--hp-chrome-top) var(--hp-chrom
 /* A text link: classed links own their hover (TD-122) */
 .hp-back:hover { color: var(--link-hover); text-decoration: underline; }
 .hp-search { min-width: 240px; }
+/* MUT-1838: the desk search's results, dropped from the box; in the page at phone width */
+.hp-desk-search { position: relative; min-width: 320px; }
+.hp-desk-results { text-align: start; }
+.hp-desk-results-drop { position: absolute; z-index: 20; inset-block-start: calc(100% + var(--space-1)); inset-inline-start: 0; inline-size: min(640px, calc(100vw - 32px)); max-block-size: 70vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-3); padding: var(--space-2); }
+.hp-desk-results-group { margin: var(--space-2) var(--space-2) var(--space-1); font-size: var(--text-label); font-weight: var(--weight-medium); color: var(--muted); }
+.hp-desk-result { display: flex; align-items: center; gap: var(--space-3); min-block-size: 44px; padding: var(--space-1-5) var(--space-2); border-radius: var(--radius-lg); cursor: pointer; }
+.hp-desk-result:hover, .hp-desk-result.is-active { background: var(--surface-2); }
+.hp-desk-result-main { display: flex; flex-direction: column; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.hp-desk-result-main > span { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5); }
+.hp-desk-result-end { display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; }
+.hp-desk-results-note { margin: 0; padding: var(--space-2); }
 .hp-tabs { margin: 0 0 var(--space-4); }
 
 .hp-strip-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }

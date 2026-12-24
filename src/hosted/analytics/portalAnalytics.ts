@@ -178,13 +178,17 @@ export type InvoicingIdentityEvent = 'invoicing_identity_shown' | 'invoicing_ide
 export type TaxIdentityEvent = 'tax_identity_answered' | 'tax_identity_later' | 'tax_details_required_shown' | 'tax_details_owner_reminded';
 /* MUT-1856 (contract 2.140.0): `tax_details_required_shown` (role, missing_count, malafat) and `tax_details_owner_reminded` (missing_count); never a number or a name. */
 /** MUT-1408 (contract 2.58.0): the desk or the Who step's search found a client. Which field matched, never the query. */
-export type ClientSearchEvent = 'client_search_used';
+export type ClientSearchEvent = 'client_search_used' | 'desk_search_result_opened';
 /** MUT-1412 (contract 2.69.0): the accountant's client drawer and Full details (clientIdentityAnalytics.ts). */
 /** MUT-1552: an office partner's manager changes (contract 2.110.0). */
 export type ClientManagerEvent = 'client_manager_set' | 'client_manager_reassigned' | 'office_set_up' | 'office_member_invited' | 'office_member_joined';
 export type ClientIdentityEvent = 'client_drawer_opened' | 'client_details_opened' | 'client_number_set' | 'tax_identity_edited' | 'value_copied';
 export function trackClientSearch(matchedField: string, place: 'desk' | 'who'): void {
   void trackPortal('client_search_used', { matched_field: matchedField, place });
+}
+/** MUT-1838 (contract 2.262.0): a result of the desk's search was opened. Never the query, a name, a number or an amount. */
+export function trackDeskResultOpened(kind: 'client' | 'document', matchedField: string): void {
+  void trackPortal('desk_search_result_opened', { kind, matched_field: matchedField });
 }
 /** MUT-1806 (contract 2.120.0): a step link of the welcome mail was opened. The step only: no id, no profile. */
 export type WelcomeStep = 'client' | 'income' | 'owed';
