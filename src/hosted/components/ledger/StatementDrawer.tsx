@@ -79,7 +79,7 @@ export function StatementDrawer({ profileId, customerId, clientName, currencies,
   const showToast = useToast();
   const signedOut = useIsLocalMode();
   const ids = useId();
-  const projects = useProjectDirectory(profileId, customerId);
+  const projects = useProjectDirectory(profileId, customerId, 'all');
   const balances = useCustomerBalances(profileId);
   const userId = useMeOrNull()?.user.id;
   // Signed out there is no person to keep a format for, and only the spreadsheet anyway.
