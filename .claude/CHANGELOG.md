@@ -2,9 +2,19 @@
 - Why: an accountant often needs a paper outside the six fixed types; they name it once and reuse it (Basel, 2026-12-24).
 - Added: `GET`/`POST /v1/business-papers/types` (the accountant's office's list; add by name or id, in one step); `custom` beside `items` on the list and links replies, absent when empty, so installed apps read what they read; table `business_paper_kinds` (the profile's copy); the interface to Makhzan's list with an in-memory stand-in (`DOCUMENT_TYPES_STAND_IN`, refused in production and staging).
 - Portal: custom rows in Business papers; the accountant's client Full details now shows the client's Business papers, with "Add document" for a writing grant and a link to Makhzan to manage types.
-- API 1.601.0-mut2400, additive. Analytics contract 2.279.0: the business paper events take kind `custom`; the phone's fixture needs the same bytes.
+- API 1.602.0-mut2400, additive. Analytics contract 2.280.0: the business paper events take kind `custom`; the phone's fixture needs the same bytes.
 - Migration `20261224230000_mut2400_business_paper_kinds`, additive.
 - Not built: the phone's screens; anything that talks to Makhzan (MUT-2398), including renames and removals reaching a client's copy.
+
+## 2026-12-24 - Portal: one search at the top of every page (MUT-2546, ADR-765), behind `portal_nav`, off
+- Why: each list searched only itself, so finding a cheque or a supplier meant knowing which page it was on.
+- Added: Search everything in the top bar and on `/`: customers, suppliers, quotes, documents, expenses, bills, cheques, projects and pages, by name, number, amount or phone, in Arabic, Hebrew and Latin letters and digits. The open business, or All my businesses with each row naming its own. On the accountant's desk, clients and their documents.
+- A record opens over the page (`?found=<kind>:<id>`); a customer, a supplier and a project open their page. Back, Escape and Close return to where the person was.
+- API 1.601.0-mut2546, additive: `POST /v1/search`, `POST /v1/me/search`, `POST /v1/clients/search`. What is typed goes in the body: never in an address, a log or an event. 120 searches a minute per person. No migration and no index.
+- Customers: All, Owe money, Late with their counts, and search by phone and any spelling, in the address. Cheques' own search takes any spelling and digits.
+- Also with the switch off: the accountant's desk search over documents (`GET /v1/clients/documents`) compares text faster; the same matches.
+- Analytics contract 2.279.0: `portal_search_opened`, `portal_search_answered`, `portal_search_result_opened`. The phone's fixture needs the same bytes.
+- QA `portal.search.*` written, not run.
 
 ## 2026-12-24 - Phone navigation: the `phone_nav` flag, the epic's analytics contract and words (MUT-2510, epic MUT-2509, ADR-759), off
 - Added: `PHONE_NAV` / terraform `phone_nav` (default false) puts `phone_nav` in `/v1/me` features; never in a delegated Me. No route, no migration, no API version change.

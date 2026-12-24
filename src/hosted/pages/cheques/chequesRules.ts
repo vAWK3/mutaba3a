@@ -1,3 +1,4 @@
+import { foldText } from '../../../lib/text/searchFold';
 import type { ChequeRow, Currency } from '../../api/client';
 import { addDays } from '../../data/billRules';
 import { sumsByCurrency } from '../../components/cheques/toClear';
@@ -76,13 +77,15 @@ export function chequeStateKey(row: Pick<ChequeRow, 'state'>): string {
 export const chequeName = (row: ChequeRow): string => row.counterparty?.name ?? row.drawerName ?? row.payeeName ?? '—';
 
 export function filterCheques(rows: readonly ChequeRow[], search: ChequesSearch): ChequeRow[] {
-  const needle = search.q?.trim().toLocaleLowerCase();
+  // MUT-2546: any spelling and any digits, as the search at the top; "8,300" finds 8300.00
+  const needle = foldText(search.q ?? '');
+  const amount = /^[\d.,]+$/.test(needle) ? needle.replace(/,/g, '') : null;
   return rows.filter(
     (r) =>
       (!search.state || filterStateOf(r) === search.state) &&
       (!search.dueFrom || r.maturityOn >= search.dueFrom) &&
       (!search.dueTo || r.maturityOn <= search.dueTo) &&
-      (!needle || [chequeName(r), r.drawerName, r.payeeName, r.number, r.amount].some((v) => v?.toLocaleLowerCase().includes(needle))),
+      (!needle || [chequeName(r), r.drawerName, r.payeeName, r.number].some((v) => !!v && foldText(v).includes(needle)) || (amount !== null && r.amount.includes(amount))),
   );
 }
 

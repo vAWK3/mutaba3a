@@ -5,12 +5,14 @@ import { Button } from '../../../components/ui/Button';
 import { AddClientDrawer } from '../../components/AddClientDrawer';
 import { useMemo, useState, useRef } from 'react';
 import { Link } from '@tanstack/react-router';
+import { SegmentedTabs } from '../../../components/filters/SegmentedTabs';
+import { foldText, numberQueryOf, phoneDigits } from '../../../lib/text/searchFold';
 import { SearchInput } from '../../../components/filters/SearchInput';
 import { useLanguage } from '../../../lib/i18n/core';
 import type { Currency, Customer, OrganizationSummary } from '../../api/client';
 import { HostedTable, type Column } from '../../components/HostedTable';
 import { Empty, QueryView } from '../../components/QueryView';
-import type { ClientsFilters } from '../../data/filters';
+import { CLIENT_STATES, type ClientsFilters } from '../../data/filters';
 import { useCustomerDirectory, useOrganizationSummary } from '../../data/queries';
 import { useCustomerBalances, type ClientBalances } from '../../data/statementQueries';
 import { ClientBalance } from '../../components/ledger/ClientBalance';
@@ -22,7 +24,7 @@ import { writerOf, type OfficeWriterOf } from '../client-books/clientBookWriteRu
 import { minorOf } from '../../data/entityHomes';
 import { useProfile, useWriteGate } from '../../session/me';
 import { usePortalNav } from '../../session/features';
-import { PageHeader, ShowMore, StatusBadge, laterDay } from './shared';
+import { NoMatch, PageHeader, ShowMore, StatusBadge, laterDay } from './shared';
 
 /**
  * Clients (hosted-portal.md §7.3): every client of the profile with what it owes
@@ -33,6 +35,7 @@ import { PageHeader, ShowMore, StatusBadge, laterDay } from './shared';
 interface ClientRow {
   id: string;
   name: string;
+  phone: string | null;
   /** MUT-1777: the accountant's office added or amended this client (customers carry no creator, so always «Added by»). */
   writer: OfficeWriterOf | null;
   amounts: { currency: Currency; outstanding: string; overdue: string }[];
@@ -46,7 +49,7 @@ const STATUS_WEIGHT: Record<string, number> = { OVERDUE: 3, OUTSTANDING: 2, UP_T
 function shape(customers: Map<string, Customer>, summary: OrganizationSummary, locale: string): ClientRow[] {
   const rows = new Map<string, ClientRow>();
   for (const customer of customers.values()) {
-    rows.set(customer.id, { id: customer.id, name: customer.name, writer: writerOf(customer, null), amounts: [], lastPaymentOn: null, status: null });
+    rows.set(customer.id, { id: customer.id, name: customer.name, phone: customer.phone ?? null, writer: writerOf(customer, null), amounts: [], lastPaymentOn: null, status: null });
   }
   for (const block of summary.currencies) {
     for (const line of block.customers) {
@@ -60,6 +63,19 @@ function shape(customers: Map<string, Customer>, summary: OrganizationSummary, l
     }
   }
   return [...rows.values()].sort((a, b) => a.name.localeCompare(b.name, locale));
+}
+
+type ClientState = 'all' | NonNullable<ClientsFilters['state']>;
+const STATE_LABEL: Record<ClientState, string> = { all: 'hosted.moneyPages.all', owe: 'hosted.clients.owe', late: 'hosted.moneyPages.lateFilter' };
+const inState = (row: ClientRow, state: ClientState = 'all'): boolean =>
+  state === 'all' || row.amounts.some((a) => !isZeroDecimal(state === 'late' ? a.overdue : a.outstanding));
+
+/** MUT-2546: by name or phone, compared as the search at the top does: any spelling, digits and spacing. */
+function found(row: ClientRow, query = ''): boolean {
+  if (!query.trim()) return true;
+  if (foldText(row.name).includes(foldText(query))) return true;
+  const digits = numberQueryOf(query) === null ? '' : phoneDigits(query);
+  return digits.length >= 4 && row.phone !== null && phoneDigits(row.phone).includes(digits);
 }
 
 /** Most owed first: the profile's currency, then each other currency in turn, then the name (never summed, ADR-004). */
@@ -112,7 +128,7 @@ export function ClientsPage({ filters, setFilters }: { filters: ClientsFilters; 
           <>
             {/* One Malafat suggestion beside a loaded list, never while searching (MUT-191) */}
             <MalafatClientsCard customers={customers} query={filters.q} onGone={() => searchBox.current?.querySelector('input')?.focus()} />
-            <ClientsTable customers={customers} summary={s} balances={b} query={filters.q} />
+            <ClientsTable customers={customers} summary={s} balances={b} filters={filters} setFilters={setFilters} />
           </>
         )}
       </QueryView>
@@ -122,7 +138,8 @@ export function ClientsPage({ filters, setFilters }: { filters: ClientsFilters; 
   );
 }
 
-function ClientsTable({ customers, summary, balances, query }: { customers: Map<string, Customer>; summary: OrganizationSummary; balances: ClientBalances; query?: string }) {
+function ClientsTable({ customers, summary, balances, filters, setFilters }: { customers: Map<string, Customer>; summary: OrganizationSummary; balances: ClientBalances; filters: ClientsFilters; setFilters: (next: ClientsFilters) => void }) {
+  const query = filters.q;
   const profile = useProfile();
   const { t, language } = useLanguage();
   const [shown, setShown] = useState(CHUNK);
@@ -134,9 +151,10 @@ function ClientsTable({ customers, summary, balances, query }: { customers: Map<
     return nav ? mostOwedFirst(rows, profile.defaultCurrency) : rows;
   }, [customers, summary, language, nav, profile.defaultCurrency]);
   const rows = useMemo(() => {
+    if (nav) return all.filter((row) => inState(row, filters.state) && found(row, query));
     const needle = query?.trim().toLocaleLowerCase(language);
     return needle ? all.filter((row) => row.name.toLocaleLowerCase(language).includes(needle)) : all;
-  }, [all, query, language]);
+  }, [all, query, language, nav, filters.state]);
 
   const columns = useMemo<Column<ClientRow>[]>(
     () => [
@@ -180,9 +198,18 @@ function ClientsTable({ customers, summary, balances, query }: { customers: Map<
     [t, language, profile.id, balances],
   );
 
-  if (rows.length === 0) return <Empty title={t('hosted.clients.noMatch', { query: query ?? '' })} />;
+  if (rows.length === 0 && !nav) return <Empty title={t('hosted.clients.noMatch', { query: query ?? '' })} />;
   return (
     <>
+      {nav && (
+        <SegmentedTabs<ClientState>
+          className="hp-tabs"
+          label={t('hosted.nav.places.customers')}
+          options={(['all', ...CLIENT_STATES] as const).map((value) => ({ value, label: t(STATE_LABEL[value]), count: all.filter((row) => inState(row, value)).length }))}
+          value={filters.state ?? 'all'}
+          onChange={(next) => setFilters({ ...filters, state: next === 'all' ? undefined : next })}
+        />
+      )}
       {nav && (
         <div className="hp-strip" role="group" aria-label={t('hosted.clients.columns.outstanding')} data-testid="customers-owed-total">
           {summary.currencies
@@ -197,7 +224,7 @@ function ClientsTable({ customers, summary, balances, query }: { customers: Map<
             ))}
         </div>
       )}
-      <HostedTable label={t('hosted.clients.title')} columns={columns} rows={rows.slice(0, shown)} rowKey={(row) => row.id} />
+      {rows.length === 0 ? <NoMatch onClear={() => setFilters({})} /> : <HostedTable label={t('hosted.clients.title')} columns={columns} rows={rows.slice(0, shown)} rowKey={(row) => row.id} />}
       <ShowMore hasMore={rows.length > shown} loading={false} onMore={() => setShown((n) => n + CHUNK)} />
     </>
   );

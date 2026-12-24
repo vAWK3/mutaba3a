@@ -1,5 +1,5 @@
 {
-  "version": "2.279.0",
+  "version": "2.280.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1097,6 +1097,30 @@
       "description": "MUT-2541 (epic MUT-2445, contract 2.266.0): the portal's + menu was opened. What was picked in it is more_item_opened with entry_point plus.",
       "properties": {
         "place": { "type": "enum", "values": ["home", "waiting", "unassigned", "income", "quotes", "cheques", "expenses", "statements", "exchange", "customers", "suppliers", "goals", "year", "reports", "ledger", "budget", "projects", "events", "business", "none"], "description": "The place it was opened over; none on the person's Settings." }
+      }
+    },
+    "portal_search_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-2546 (epic MUT-2445, contract 2.279.0): the search at the top of every page was opened. Never what was typed.",
+      "properties": {
+        "by": { "type": "enum", "values": ["button", "key"], "description": "Its button, or the / key." },
+        "scope": { "type": "enum", "values": ["business", "all", "clients"], "description": "Where it looked: the open business, every business of the person, or an accountant’s clients." }
+      }
+    },
+    "portal_search_answered": {
+      "emitters": ["portal"],
+      "description": "MUT-2546 (epic MUT-2445, contract 2.279.0): the search answered what the person had typed when they paused. Never the words, their length or what was found.",
+      "properties": {
+        "scope": { "type": "enum", "values": ["business", "all", "clients"], "description": "Where it looked: the open business, every business of the person, or an accountant’s clients." },
+        "results": { "type": "enum", "values": ["none", "few", "many"], "description": "How many rows: none, 1 to 5, or more." }
+      }
+    },
+    "portal_search_result_opened": {
+      "emitters": ["portal"],
+      "description": "MUT-2546 (epic MUT-2445, contract 2.279.0): a result of the search was opened. Never the words, a name, a number, an amount or an id.",
+      "properties": {
+        "kind": { "type": "enum", "values": ["customers", "suppliers", "quotes", "documents", "expenses", "bills", "cheques", "projects", "clients", "page"], "description": "What was opened: a record of that kind, an accountant’s client, or a page." },
+        "scope": { "type": "enum", "values": ["business", "all", "clients"], "description": "Where it looked: the open business, every business of the person, or an accountant’s clients." }
       }
     },
     "team_access_lost": {
@@ -3694,7 +3718,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-2012 (epic MUT-2005, ADR-656; contract 2.204.0): a business paper was saved (PUT /v1/business-papers/{kind} answered). Never the file name, a number or the paper's contents.",
       "properties": {
-        "kind": { "type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence", "custom"], "description": "The paper's kind; custom = a type the accountant named (MUT-2400, 2.279.0), never its name." },
+        "kind": { "type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence", "custom"], "description": "The paper's kind; custom = a type the accountant named (MUT-2400, 2.280.0), never its name." },
         "has_expiry": { "type": "boolean", "description": "An expiry date was given." },
         "replaced": { "type": "boolean", "description": "It replaced the kind's earlier paper (200), not a first one (201)." }
       }
@@ -3703,7 +3727,7 @@
       "emitters": ["portal", "ios", "android"],
       "description": "MUT-2012 (contract 2.204.0): a share link to a business paper was made. Never the link, the file name or a number.",
       "properties": {
-        "kind": { "type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence", "custom"], "description": "The paper's kind; custom = a type the accountant named (MUT-2400, 2.279.0), never its name." },
+        "kind": { "type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence", "custom"], "description": "The paper's kind; custom = a type the accountant named (MUT-2400, 2.280.0), never its name." },
         "expires_days": { "type": "integer", "description": "How long the link works, in days: 1, 7 or 30." },
         "channel": { "type": "enum", "values": ["whatsapp", "email", "copy"], "description": "Where the link was handed (2.204.0, MUT-2224): the person's own WhatsApp, mail app or the clipboard." }
       }
@@ -4602,7 +4626,7 @@
     "business_paper_link_viewed": {
       "description": "MUT-2012 (contract 2.204.0): sent by the API when a business paper's share link opens. No identifiers.",
       "properties": {
-        "kind": { "type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence", "custom"], "description": "The paper's kind; custom = a type the accountant named (MUT-2400, 2.279.0), never its name." },
+        "kind": { "type": "enum", "values": ["books_approval", "withholding_certificate", "incorporation_certificate", "owner_id", "bank_account_approval", "business_licence", "custom"], "description": "The paper's kind; custom = a type the accountant named (MUT-2400, 2.280.0), never its name." },
         "environment": { "type": "enum", "values": ["production", "development"], "description": "Where the API runs (ADR-236)." }
       }
     },

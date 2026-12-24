@@ -2137,6 +2137,10 @@ export const api = {
   clientBooks: (signal?: AbortSignal) => request<Schemas['AccountantClientList']>('GET', '/v1/clients', { signal }),
   // MUT-1838 (server MUT-1837): the issued documents of your client books that match a number, a total or a customer.
   searchClientDocuments: (query: { q: string; mine?: 'true' | undefined }, signal?: AbortSignal) => request<Schemas['ClientDocumentSearch']>('GET', '/v1/clients/documents', { query: { ...query }, signal }),
+  // MUT-2546: the one search. What is typed goes in the body, never in an address.
+  search: (profileId: string, body: Schemas['SearchRequest'], signal?: AbortSignal) => request<Schemas['SearchResults']>('POST', '/v1/search', { profileId, body, signal }),
+  searchMyBusinesses: (body: Schemas['SearchRequest'], signal?: AbortSignal) => request<Schemas['SearchResults']>('POST', '/v1/me/search', { body, signal }),
+  searchClients: (body: Schemas['ClientsSearchRequest'], signal?: AbortSignal) => request<Schemas['ClientsSearchResults']>('POST', '/v1/clients/search', { body, signal }),
   // MUT-1408: the readable clients whose profile holds this full ID number (8 or 9 digits; a digest match on the server, 30 a minute).
   clientBooksWithId: (idNumber: string, signal?: AbortSignal) => request<Schemas['AccountantClientList']>('GET', '/v1/clients', { signal, query: { idNumber } }),
   // MUT-1412 (server MUT-1407, MUT-1410): a client's identity through the accountant's door, the client number and notes, the ranges.

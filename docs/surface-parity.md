@@ -12,6 +12,7 @@ How to read this file:
 - **The accountant's round (MUT-2543, ADR-761):** with `portal_nav` on, a client's VAT period, contact, details and conversation open from their book, and the desk keeps its filters and place. The actions are the ones listed below.
 - **Unassigned (MUT-2547, ADR-762):** with `portal_nav` on, a business's files nobody recognised open from P/unassigned.
 - **Quotes (MUT-2545, ADR-764):** with `portal_nav` on, quotes and their rounds open from P/quotes.
+- **Search (MUT-2546, ADR-765):** with `portal_nav` on, Search everything is in the top bar of every page.
 - **Income and Expenses (MUT-2539, ADR-763):** with `portal_nav` on, a business's written-off amounts and another program's invoices are in P/owed, and the copies address opens from P/business. The actions are the ones listed below.
 - **The phone's two bars (MUT-2509, ADR-759):** with `phone_nav` on, the phone's way in changes and nothing a person can do is added or removed; its bars, + menu, Waiting for you and Business page replace the Capture bar and More. The rows below say "with `phone_nav` on" where the way in moves. Home totals stay on Home.
 - Decision: ADR-744 in `.claude/DECISIONS.md`.
@@ -21,10 +22,10 @@ How to read this file:
 
 | Area | both | gap: phone | gap: portal | not built | partial | exempt | n/a | Total |
 |---|---|---|---|---|---|---|---|---|
-| Home | 16 | 0 | 1 | 0 | 1 | 0 | 0 | 18 |
+| Home | 16 | 1 | 1 | 0 | 1 | 0 | 0 | 19 |
 | Owed and income | 22 | 0 | 0 | 1 | 1 | 0 | 0 | 24 |
 | Payments and cheques | 11 | 0 | 0 | 0 | 1 | 0 | 0 | 12 |
-| Customers | 14 | 2 | 0 | 1 | 2 | 0 | 0 | 19 |
+| Customers | 14 | 3 | 0 | 1 | 2 | 0 | 0 | 20 |
 | Expenses | 25 | 1 | 0 | 0 | 0 | 1 | 0 | 27 |
 | Bills | 9 | 3 | 0 | 0 | 0 | 0 | 0 | 12 |
 | Receipts | 21 | 1 | 0 | 0 | 1 | 3 | 0 | 26 |
@@ -42,9 +43,9 @@ How to read this file:
 | Auth and onboarding | 11 | 2 | 0 | 0 | 0 | 1 | 1 | 15 |
 | Billing | 4 | 0 | 0 | 0 | 0 | 1 | 0 | 5 |
 | Support and messages | 12 | 1 | 0 | 0 | 0 | 0 | 0 | 13 |
-| Accountant desk | 14 | 15 | 1 | 0 | 3 | 1 | 0 | 34 |
+| Accountant desk | 14 | 16 | 1 | 0 | 3 | 1 | 0 | 35 |
 | Operator | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 1 |
-| **All** | **275** | **52** | **3** | **13** | **12** | **13** | **2** | **370** |
+| **All** | **275** | **56** | **3** | **13** | **14** | **13** | **2** | **376** |
 
 ## Home
 
@@ -52,6 +53,7 @@ How to read this file:
 |---|---|---|---|---|---|---|
 | Home | Open Home to-do groups (review, approve, issue, overdue, bills due, VAT period, not closed, books check, no tax ID) | P/ Home | Home > Needs you; with `phone_nav` on, the same cards open Waiting for you with the filter on (MUT-2515) | partial | phone lacks to-approve, not-closed and clients-without-tax-ID groups. Phone Needs you covers confirm, issue, undo, cheques, late, statements; no to-approve, not-closed or no-tax-ID groups Related: MUT-2085/2131 Done (Home Add lane/layout A); no ticket for the three missing groups | MUT-2362 |
 | Home | Switch Home view (Receipts & to-dos / In & out) | P/?view= (HomeViewSwitch, HomeInOut) | Home month section (month_section.dart) + needs_you_section; no switch, both on one page | both | Portal pages/home/HomeViewSwitch.tsx + HomeInOut.tsx (?view=in-out: received, owed now); phone screens/home/sections/month_section.dart shows the month's income/expenses on Home (reveal, GET /v1/summaries/activity) with the to-dos on the same page, so no switch but the same facts are reachable; depth differs (portal has the explicit switch) |  |
+| Home | Find any record or page of a business, or of all of them, from one search (portal_nav) | top bar, `/` | none | gap: phone | No ticket yet (MUT-2546's report) | |
 | Home | Show Home totals behind a privacy reveal | Home reveal (ADR-641) | none | both | Re-audited 2026-12-22: lib/presentation/providers/month_figures_providers.dart, event home_figures_revealed (emitters portal, ios, android, contract 2.190.0); Jira MUT-2166 is Done. | MUT-2166 Done, MUT-2146 Done |
 | Home | Ask for the missing business type on Home | Home card (ADR-474) | none | both | Re-audited 2026-12-22: Phone has moment presenter ask.business_type in lib/presentation/moments/moment_host.dart (BusinessTypePresenter, showBusinessTypePromptSheet in screens/settings/business_type_prompt_sheet.dart) and analytics event ask_business_type in analytics_contract.dart; matrix note "portal only" is wrong. | MUT-1437 (Done, phone), MUT-1409 (Done, portal) |
 | Home | Drop or pick a receipt on Home | Home drop zone | Quick actions > Add receipt | both |  | |
@@ -121,6 +123,7 @@ How to read this file:
 |---|---|---|---|---|---|---|
 | Customers | List and search clients | P/clients | Customers pane; with `phone_nav` on, Income > Customers (MUT-2517) | both |  | |
 | Customers | Add a client | ?newClient | Client form | both |  | |
+| Customers | List customers who owe money or are late (portal_nav) | P/clients ?state= | none | gap: phone | No ticket yet (MUT-2546's report); not checked on the phone | |
 | Customers | List suppliers with what is to pay and spent this year (portal_nav) | P/suppliers | Expenses > Suppliers | partial | phone list shows expense counts only | MUT-2551 |
 | Customers | Add a supplier by hand (portal_nav) | P/suppliers ?newSupplier=1 | none | gap: phone |  | MUT-2551 |
 | Customers | Say "I don't know this one" on a file to review (portal_nav) | P/waiting review drawer | none | gap: phone |  | MUT-2547 |
@@ -502,6 +505,7 @@ Planned, ADR-750. The phone comes first; the portal's tickets are filed.
 | Area | Action | Portal (route/drawer) | Phone (screen) | Status | Notes | Ticket |
 |---|---|---|---|---|---|---|
 | Accountant desk | List client books | /client-books | Client books | both |  | |
+| Accountant desk | Search clients and their documents from any page of the desk (portal_nav) | top bar, `/` | none | gap: phone | No ticket yet (MUT-2546's report) | |
 | Accountant desk | Add a customer of the office | AddCustomerDrawer | Desk customers | both |  | |
 | Accountant desk | Edit a customer of the office | EditCustomerDrawer | none (add and resend link only) | gap: phone | portal client-books/EditCustomerDrawer.tsx; phone accountant_customers_repository.dart has list, add, freshLink only (no edit) | MUT-2358 |
 | Accountant desk | Resend a customer link, change email, extend trial | CustomerDrawer | Resend link, copy code | partial | phone lacks change email and extend trial. Phone has link and code; no email change or trial Related: MUT-1353 Done (portal trial), MUT-1351 Done (epic), MUT-2001 | MUT-2358 |

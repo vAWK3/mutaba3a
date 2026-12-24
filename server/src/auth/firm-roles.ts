@@ -235,6 +235,9 @@ export function ownRowsView(userId: string): (repo: string, method: string, args
         return merged(1, own);
       case 'expenses.getById':
         return merged(2, own);
+      // MUT-2546: every profile the search is given.
+      case 'search.expenses':
+        return [(args[0] as readonly object[]).map((scope) => ({ ...scope, ...own })), ...args.slice(1)];
       // MUT-1472: a submitter's "As last time" is from their own expenses.
       case 'expenses.lastPaymentForVendor':
         return merged(2, own);

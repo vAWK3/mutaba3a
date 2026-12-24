@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { ENGINE_VERSION } from '../../books-check/types.js';
 import { Form101Sealer } from '../../payroll/form101/seal.js';
 import { FORM_101_RULES_VERSION } from '../../payroll/form101/types.js';
-import { FROM, PAGE, TO, TODAY, at, noAudit } from './tenant-isolation-values.js';
+import { parseSearchTerm } from '../../search/global-search.js';
+import { FROM, MARK, PAGE, TO, TODAY, at, noAudit } from './tenant-isolation-values.js';
 import { DAY_START, allocationGrant, allocationHold, auditRow, checklist, digest, employee, consent, device, image, importFile, paperFile, paperType, payMethod, payrollFile, policy, quoteDraft, schedule, stamp, taxConnection, taxIdentity, uniformFile, upload } from './tenant-isolation-papers.js';
 import { collector, type Call } from './tenant-isolation-probe.js';
 import { TAX_ID } from './tenant-isolation-world.js';
@@ -87,6 +88,12 @@ write('quoteLinks.requestChanges', ({ s, org, w }) => s.quoteLinks.requestChange
 read('quoteLinks.changeRequestsOf', ({ s, org, w }) => s.quoteLinks.changeRequestsOf(org, [w.quote.id]));
 read('quoteDrafts.get', ({ s, org, w }) => s.quoteDrafts.get(org, w.papers.quoteDraft.id));
 read('quoteDrafts.list', ({ s, org }) => s.quoteDrafts.list(org));
+// MUT-2546: the one search, found by A's own mark and by its ids.
+for (const kind of ['customers', 'suppliers', 'projects', 'quotes', 'quoteDrafts', 'documents', 'expenses', 'bills', 'cheques'] as const) {
+  read(`search.${kind}`, ({ s, org }) => s.search[kind]([{ organizationId: org }], parseSearchTerm(MARK)!, 20));
+}
+read('search.owedBy', ({ s, org, w }) => s.search.owedBy([{ organizationId: org, id: w.customer.id, asOf: '2027-12-31' }]));
+read('search.toPayTo', ({ s, org, w }) => s.search.toPayTo([{ organizationId: org, id: w.vendor.id }]));
 write('quoteDrafts.create', ({ s, org, user, w }) => s.quoteDrafts.create({ ...quoteDraft(org, w.customer.id, user), id: randomUUID() }), 'for A’s customer');
 write('quoteDrafts.update', ({ s, org, w }) => s.quoteDrafts.update(org, w.papers.quoteDraft.id, { customerId: null, replacesQuoteId: null, currency: 'ILS', title: 'x', grossMinor: null, validUntil: null, body: {} }, at(20), 1));
 write('quoteDrafts.remove', ({ s, org, w }) => s.quoteDrafts.remove(org, w.papers.quoteDraft.id));
