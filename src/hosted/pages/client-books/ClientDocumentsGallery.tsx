@@ -138,7 +138,7 @@ function DocumentCard({ profileId, doc, onOpen }: { profileId: string; doc: Clie
   const issued = doc.kind === 'issued';
   const type = issued ? t(`hosted.issue.types.${doc.item.docType}`) : '';
   const number = issued ? (doc.item.displayNumber ?? doc.item.number) : doc.item.number;
-  const customer = issued ? buyerName(doc.item, t('hosted.common.walkInCustomer')) : '';
+  const customer = issued ? buyerName(doc.item, t('common.walkInCustomer')) : '';
   return (
     <li className="hp-receipt-card hp-client-doc-tile" data-doc-kind={doc.kind}>
       <button type="button" className="hp-receipt-card-link hp-client-doc-tile-button press" onClick={onOpen}>

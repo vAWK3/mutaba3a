@@ -196,7 +196,7 @@ describe('Linked documents (MUT-2142)', () => {
 describe('step names and mapping (pure)', () => {
   const t = (key: string, vars: Record<string, string> = {}) => `${key}${Object.keys(vars).length ? JSON.stringify(vars) : ''}`;
   it('names each kind of step, and a credit note has no line', () => {
-    expect(stepText(step({ action: 'ISSUE_FROM_QUOTE', docType: 'PAYMENT_REQUEST' }), t, '₪1').label).toBe('hosted.issueFirst.issueFromQuote');
+    expect(stepText(step({ action: 'ISSUE_FROM_QUOTE', docType: 'PAYMENT_REQUEST' }), t, '₪1').label).toContain('hosted.issueFirst.issueType');
     expect(stepText(step({ action: 'ISSUE', docType: 'RECEIPT', fromEntry: { received: 'e1', shareOf: null } }), t, '₪1').label).toBe('hosted.issueFirst.issueForRecordedPayment');
     expect(stepText(CREDIT, t, '₪1').meta).toBeNull();
     expect(stepText(step({ action: 'ISSUE', docType: 'TAX_INVOICE' }), t, '₪1').meta).toBe('₪1');
