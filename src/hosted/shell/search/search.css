@@ -9,8 +9,8 @@
 
 .hp-nav-sheet.hp-search-panel { inset-inline: 0; margin-inline: auto; display: flex; flex-direction: column; gap: var(--space-2); overflow: hidden; }
 .hp-search-head { display: flex; align-items: center; gap: var(--space-2); }
-/* 16px: a smaller field makes iOS zoom the page */
-.hp-search-input { flex: 1; min-width: 0; min-height: 44px; padding-inline: var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); font: inherit; font-size: 16px; }
+/* 16px (--text-body): a smaller field makes iOS zoom the page */
+.hp-search-input { flex: 1; min-width: 0; min-height: 44px; padding-inline: var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); font: inherit; font-size: var(--text-body); }
 .hp-search-input:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .hp-search-scopes { display: flex; flex-wrap: wrap; gap: var(--space-1-5); }
 .hp-search-scope { min-height: 36px; padding-inline: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-pill); background: transparent; color: var(--text); font: inherit; cursor: pointer; }

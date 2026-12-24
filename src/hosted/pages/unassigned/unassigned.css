@@ -7,7 +7,7 @@
 .hp-una-name { font-weight: 600; overflow-wrap: anywhere; }
 .hp-una-read, .hp-una-no { color: var(--muted); font-size: var(--text-label); overflow-wrap: anywhere; }
 .hp-una-refusal { color: var(--error); font-size: var(--text-label); }
-.hp-una-for { color: var(--success-text); font-weight: 600; overflow-wrap: anywhere; }
+.hp-una-for { color: var(--success); font-weight: 600; overflow-wrap: anywhere; }
 .hp-una-arrow { display: inline-block; }
 [dir='rtl'] .hp-una-arrow { transform: scaleX(-1); }
 .hp-una-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-block-end: var(--space-3); }
