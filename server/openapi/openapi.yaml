@@ -177,7 +177,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.573.0-mut2452
+  version: 1.575.0-mut821
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -12164,7 +12164,7 @@ components:
         dueDate:
           type: string
           pattern: ^\d{4}-\d{2}-\d{2}$
-          description: Calendar date in the organization timezone, YYYY-MM-DD
+          description: "`owed` only; defaults to the 15th of the month after the entry's. On `received` it is 422 VALIDATION_FAILED. Since 1.565.0-mut821."
         method:
           $ref: "#/components/schemas/PaymentMethod"
       required:
@@ -21739,7 +21739,7 @@ components:
         dueDate:
           type: string
           pattern: ^\d{4}-\d{2}-\d{2}$
-          description: Calendar date in the organization timezone, YYYY-MM-DD
+          description: "`owed` only; defaults to the 15th of the month after `occurredOn`'s. On `received` it is 422 VALIDATION_FAILED. Since 1.565.0-mut821."
         method:
           $ref: "#/components/schemas/PaymentMethod"
         paymentAccountId:
@@ -67704,6 +67704,13 @@ paths:
           required: false
           description: Payments with an allocation on this project, or captured against it while they have no allocations at all (a captured matter is a hint until Malafat allocates).
           name: projectId
+          in: query
+        - schema:
+            type: string
+            format: uuid
+          required: false
+          description: Payments with a live allocation on this receivable (an Owed entry). Another profile’s id, or an unknown one, gives an empty page.
+          name: receivableId
           in: query
         - schema:
             $ref: "#/components/schemas/PaymentStatus"

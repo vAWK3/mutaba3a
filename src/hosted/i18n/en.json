@@ -6039,7 +6039,6 @@
     },
     "issue": {
       "quote": {
-        "notTax": "Not a tax document.",
         "validUntil": "Valid until",
         "convert": "Issue from quote",
         "fromQuote": "Issued from quote {number}",

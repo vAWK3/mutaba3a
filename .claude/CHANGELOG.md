@@ -1,4 +1,13 @@
+<<<<<<< HEAD
 ## 2026-12-24 - A due date on money already received is refused (MUT-821, API 1.575.0-mut821)
+=======
+## 2026-12-24 - Quotes and statements drop the "not a tax document" line (MUT-2098)
+- Why: the reader already knows what the document is, and no law asks for the line there.
+- Removed: the quote's PDF notice, share page line and issue-drawer note; the statement PDF's and share page's lines (ar, en, he). The transaction invoice keeps its notice.
+- Files: server/src/issuing, server/src/statements/pdf, src/hosted (issue drawer, quote and statement pages, i18n), qa specs.
+
+## 2026-12-24 - A due date on money already received is refused (MUT-821, API 1.569.0-mut821)
+>>>>>>> feature/mut-2098-notice-lines
 - Why: `POST /v1/income` and filing an inbox entry accepted `dueDate` with `kind: received` and dropped it silently.
 - Changed: 422 VALIDATION_FAILED on `dueDate`. No client sends the pair. Removed two exports only tests used (`sessionScopes`, `sessionAccess`).
 - Files: server/src/{schemas,app}.ts, auth/writability.ts and tests.

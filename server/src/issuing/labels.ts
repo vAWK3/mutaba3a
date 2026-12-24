@@ -48,13 +48,6 @@ export const LEGACY_PAYMENT_REQUEST_NOTICE: Readonly<Record<DocumentLanguage, st
   en: 'Payment request · not a tax invoice',
 };
 
-/** MUT-1975 (ADR-627): the framed notice under a quote's title. Arabic is a draft until the arabic-copy-pass. */
-export const QUOTE_NOTICE: Readonly<Record<DocumentLanguage, string>> = {
-  he: 'הצעת מחיר · אינה חשבונית מס',
-  ar: 'عرض سعر · ليس فاتورة ضريبية',
-  en: 'Quote · not a tax invoice',
-};
-
 /**
  * MUT-1975 (N1, N2): the one line a share of a quote starts as, in the quote's language. It names the quote, never the
  * document it becomes (the type's own name stays in DOC_TYPE_TITLES alone). Arabic is a draft until the arabic-copy-pass.

@@ -3,7 +3,7 @@ import { percentText } from '../withholding.js';
 import { israeliBankByCode } from '../../banking/israeli-banks.js';
 import { roundHalfUpDiv } from '../../vat.js';
 import { HOME_COUNTRY } from '../export.js';
-import { CANCELLED_MARK, DELIVERY_NOTE_NOTICE, DOCUMENT_LANGUAGES, docTypeTitle, documentNumberLabel, EXPIRED_MARK, LEGACY_PAYMENT_REQUEST_NOTICE, packBefore, PAYMENT_REQUEST_NOTICE, QUOTE_NOTICE, TITLES_RENAMED_IN_PACK, type DocumentLanguage } from '../labels.js';
+import { CANCELLED_MARK, DELIVERY_NOTE_NOTICE, DOCUMENT_LANGUAGES, docTypeTitle, documentNumberLabel, EXPIRED_MARK, LEGACY_PAYMENT_REQUEST_NOTICE, packBefore, PAYMENT_REQUEST_NOTICE, TITLES_RENAMED_IN_PACK, type DocumentLanguage } from '../labels.js';
 import { PDF_LABELS, type PdfLabels } from './labels.js';
 import { accentOf, type AccentKey } from '../types.js';
 import { changeMinorOf, linesOfDocument } from '../payment-lines.js';
@@ -294,12 +294,12 @@ export function buildViewModel(doc: IssuedDocumentRecord, ink: string, options: 
   // MUT-1867: a foreign-currency total names its currency, so it is never read as the shekel figure.
   const grandLabel = foreign ? `${grandKind} (${doc.currency})` : grandKind;
   const cancelled = options.cancelledAs ? [`${CANCELLED_MARK[language]} · ${documentNumberLabel('CANCELLATION', options.cancelledAs)}`] : [];
-  // MUT-1975 (ADR-627): a quote's notice; a copy after its valid-until date adds the expired mark. Never its conversions (N7).
+  // MUT-2098: a quote has no notice line, only its expired (copy after valid-until) and cancelled marks. Never its conversions (N7).
   const notice =
     doc.docType === 'PAYMENT_REQUEST'
       ? [(packBefore(doc.jurisdictionPackVersion, TITLES_RENAMED_IN_PACK) ? LEGACY_PAYMENT_REQUEST_NOTICE : PAYMENT_REQUEST_NOTICE)[language], ...cancelled].join(' · ')
       : doc.docType === 'QUOTE'
-        ? [QUOTE_NOTICE[language], ...(options.expired ? [EXPIRED_MARK[language]] : []), ...cancelled].join(' · ')
+        ? [...(options.expired ? [EXPIRED_MARK[language]] : []), ...cancelled].join(' · ') || null
         : doc.docType === 'DELIVERY_NOTE'
           ? [DELIVERY_NOTE_NOTICE[language], ...cancelled].join(' · ')
           : null;

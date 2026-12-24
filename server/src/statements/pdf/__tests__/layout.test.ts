@@ -28,7 +28,7 @@ describe.each(['ar', 'he', 'en'] as const)('%s', (language) => {
     const l = STATEMENT_LABELS[language];
     const text = norm(pdf.pages.map(pageText).join(''));
     // pdfjs hands back a right-to-left line in drawn (visual) order, so a phrase is checked word by word.
-    const words = [...l.title.split(/\s+/), ...l.notTaxShort.split(/\s+/), '4,500.00', '9,400.00', '4,900.00'].filter((w) => /[\p{L}\d]/u.test(w));
+    const words = [...l.title.split(/\s+/), '4,500.00', '9,400.00', '4,900.00'].filter((w) => /[\p{L}\d]/u.test(w));
     for (const word of words) expect(text).toContain(norm(word));
     if (language !== 'en') {
       // Right to left: the date column (first in logical order) sits right of the balance column.
