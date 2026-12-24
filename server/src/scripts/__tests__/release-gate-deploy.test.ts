@@ -129,7 +129,7 @@ describe('scripts/lib/release-gate.sh', { timeout: 30_000 }, () => {
       expect(i(/serving_revision=/)).toBeLessThan(i(/^npm run --silent smoke -- --url https:\/\/candidate---api\.run\.app --expect-version c0ffee0 --expect-error-reporting on/));
       expect(i(/^npm run --silent smoke -- --url https:\/\/candidate---/)).toBeLessThan(i(/^FACTS rc /));
       expect(i(/^FACTS rc /)).toBeLessThan(i(/^FACTS switch /));
-      expect(i(/^FACTS switch /)).toBeLessThan(r.calls.lastIndexOf(a[1]));
+      expect(i(/^FACTS switch /)).toBeLessThan(r.calls.lastIndexOf(a[1]!));
       expect(phases(r.calls)).toEqual(['rc', 'switch']);
       expect(facts(r.calls, 'rc')).toEqual({ rc: { id: 'mutaba3a-api-00042-new', url: 'https://candidate---api.run.app', sha: HEAD, image: 'c0ffee0' } });
       expect(facts(r.calls, 'switch')).toEqual({ previous: { id: 'mutaba3a-api-00041-old', version: '0ld0ld0' }, current: { id: 'mutaba3a-api-00042-new', version: 'c0ffee0' } });

@@ -4,6 +4,26 @@
 - Fixed: on Postgres, `payments.allocate`, `create` and `createMany` could pay another organization's receivable (memory refused). `budgets.linesOf` read a budget's lines by the budget's id alone, in both stores. Memory only: `receivables.createAdjustment` took another organization's customer or project, and `booksCheck.createFixAll` marked its findings. The routes check first, so no request reached any of them.
 - Known gaps, pinned: 27 calls store a link to another organization's record as given (an expense's customer, a bill's vendor, a quote's link); the routes check each one.
 - Files: server/src/repositories/{memory,memory-budgets,memory-books-check,prisma,prisma-budgets}.ts, server/src/repositories/__tests__/{store-contract,store-memory,store-prisma}-tenant-isolation*, tenant-isolation-*.ts.
+## 2026-12-24 - Portal Events (MUT-2472, epic MUT-1462): groups become Events beside Projects
+- Why: Basel, 2026-12-24 (layout A, word «مناسبة» / Event / אירוע). The expense groups return as Events in a place of their own, after Projects; the next phone release waits for them.
+- Changed: ✦ Special row Events (`TripIcon`, after Projects, or where Groups was with `projects_v2` off; firm submitters none); pages `/p/:id/events` (Now and upcoming · Ended) and `/events/:eventId`; `/expenses/groups*` redirect there whatever `projects_v2` says (GroupsGone removed); New event is Name, From, To (optional), Next, then an Offered step (the range's expenses by day, all ticked, "Add n"; unticked become left-out marks one call each); delete from ⋯ with no confirm and an Undo that holds the DELETE until the toast goes; the expense drawer's Event line sits under the Project field; picker window 14 days; every group string reads event (ar/en/he). Telemetry: `expense_event_created {has_end}`, `expense_event_viewed`, `expense_event_entry_marked {mark}`, `more_item_opened {item: events}`. Data layer keeps its group names (wire `/v1/expense-groups`).
+- Files: src/hosted/{router.tsx,shell/{specialItems,SpecialCorner,destinations}.ts*,session/features.ts,pages/views/{ExpenseGroupsList,ExpenseGroupDetail}.tsx,components/groups/*,components/expenseForm/HostedExpenseFields.tsx,components/ExpenseDrawer.tsx,data/{expenseGroups,expenseGroupQueries}.ts,analytics/*,i18n/*.json}, qa/features/portal/events.yaml and qa/specs/portal/events.spec.ts (were expense-groups), qa/support/portalApi.ts, server/.env.next-release-flags (`PROJECTS_V2=true`).
+- Tests: ExpenseGroups (list sections, New event, Offered step, old links, delete Undo, Event line), specialItems, destinations, Projects; QA flows portal.events.* (create, leave-out-undo, add-from-outside, currencies-converted, category-prune, states, in-groups-line, edit-delete, arabic-375, special-row, old-group-link); portal.projects.groups-redirect retired.
+
+## 2026-12-24 - Upkeep batch 1: release smoke, privacy, sign-in lockout, alerts (MUT-2404, 2384, 1656, 2158, 844, 1898, 2160)
+- MUT-2404: the deploy smoke through the front door runs with `--front-door`: `/openapi.json`, `/admin` and `/jobs` must answer 404 there and the admin round trip is skipped, so a good release no longer fails and skips its post-roll repairs.
+- MUT-2384: the receipts-by-email resources are not in the front-door state, so a full apply can't remove them; DEPLOYMENT.md and the tfvars example say so and warn against setting the two switches before importing.
+- MUT-1656: `GET /v1/expenses/needs-receipt` gives an accountant who only reads the counts and no rows (API 1.562.2-mut1656). A writing office still sees the rows (ADR-512).
+- MUT-2158: only an owner or co-owner can spend the owner's over-cap gift.
+- MUT-844: alerts when a claim code locks and when more than 30 are created in an hour; new log line `claim_code_issued`.
+- MUT-1898: the sign-in lockout is counted in Upstash across instances (ADR-751).
+- MUT-2160: the admin token's limits, rotation steps and what still needs it, in INFRA.md.
+- Files: server/src/{smoke,app,index}.ts, server/src/scripts/smoke.ts, server/scripts/deploy.sh, server/src/auth/{sign-in-lockout,sign-in-lockout-upstash,sessions,sign-in,current-password}.ts, server/src/routes/{needs-receipt,billing-gift,accountant-customers,...sign-in routes}.ts, server/infrastructure/terraform/{monitoring,variables}.tf
+- Tests: smoke, sign-in-lockout, sessions, routes-document-first, routes-accountant-write, paid-caps-gift; Terraform claim_code_alerts.
+## 2026-12-24 - Design (MUT-2448, epics MUT-2445, MUT-2446, MUT-2447, ADR-750): You, Goals and Your year on the phone
+- Why: Personal is the person, not another profile, and goals lead personal finance (Basel, 2026-12-24).
+- What: the picked wireframes (phone, iPhone SE, iPad), the design brief, the test plan and the brief for the goal pictures. ADR-750 with its override log. Draft words in the glossary. Ten planned rows in the parity matrix. No code.
+- Files: .claude/designs/mut-2445/**, .claude/DECISIONS.md, docs/i18n/glossary.{md,json}, docs/surface-parity.md.
 
 ## 2026-12-24 - Server and local store (MUT-2470, epic MUT-1462, ADR-749): groups become Events, beside projects
 - Why: Basel, 2026-12-24: a group is the spending of a set of dates; a project doesn't replace it. Name: Event (comment 21552).

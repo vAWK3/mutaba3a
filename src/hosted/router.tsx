@@ -44,8 +44,6 @@ import { ExpenseGroupsPage } from './pages/views/ExpenseGroupsList';
 import { ExpenseGroupDetail } from './pages/views/ExpenseGroupDetail';
 import { ProjectsList } from './pages/views/ProjectsList';
 import { ProjectPage } from './pages/views/ProjectPage';
-import { GroupsGone } from './pages/views/GroupsGone';
-import { useProjectsV2 } from './session/features';
 import { BooksCheckPage, ClientBooksCheckPage } from './pages/check/BooksCheckPage';
 import { parseBooksCheckSearch } from './pages/check/recordSearch';
 import { ReviewPage } from './pages/review/ReviewPage';
@@ -515,35 +513,42 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       },
     });
 
-  /** Expenses › Groups (MUT-268, 1A): a tab inside Expenses, so the pill's Spent stays lit. */
-  const groupsRoute = createRoute({
+  /** ✦ Special › Events (MUT-2472, MUT-2470): the expense groups under their new name, a page of their own (not a tab of Expenses). */
+  const eventsRoute = createRoute({
     getParentRoute: () => profileRoute,
     ...PAGE_CRASH,
-    path: '/expenses/groups',
+    path: '/events',
     validateSearch: parseGroupsPage,
-    component: function Groups() {
-      // MUT-1457 (ADR-475): with projects_v2 on, the groups became projects; off, the pages work as before (MUT-1460 removes them)
-      const projectsOn = useProjectsV2();
-      const search = omitShellOverlay(groupsRoute.useSearch());
-      const setSearch = useReplaceSearch();
-      if (projectsOn) return <GroupsGone />;
-      return <ExpenseGroupsPage search={search} setSearch={setSearch} />;
+    component: function Events() {
+      return <ExpenseGroupsPage search={omitShellOverlay(eventsRoute.useSearch())} setSearch={useReplaceSearch()} />;
     },
   });
 
-  const groupRoute = createRoute({
+  const eventRoute = createRoute({
     getParentRoute: () => profileRoute,
     ...PAGE_CRASH,
-    path: '/expenses/groups/$groupId',
+    path: '/events/$eventId',
     validateSearch: parseGroupDetail,
-    component: function Group() {
-      const { groupId } = groupRoute.useParams();
-      const projectsOn = useProjectsV2();
-      const search = omitShellOverlay(groupRoute.useSearch());
-      const setSearch = useReplaceSearch();
-      if (projectsOn) return <GroupsGone groupId={groupId} />;
-      // Keyed: a different group starts with fresh marks, currency and filter (eng R9)
-      return <ExpenseGroupDetail key={groupId} groupId={groupId} search={search} setSearch={setSearch} />;
+    component: function EventDetail() {
+      const { eventId } = eventRoute.useParams();
+      // Keyed: a different event starts with fresh marks, currency and filter (eng R9)
+      return <ExpenseGroupDetail key={eventId} groupId={eventId} search={omitShellOverlay(eventRoute.useSearch())} setSearch={useReplaceSearch()} />;
+    },
+  });
+
+  /** The old group addresses (MUT-268) open the event, whatever `projects_v2` says (MUT-2472, replaces MUT-1457's GroupsGone). */
+  const groupsRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    path: '/expenses/groups',
+    beforeLoad: ({ location, params }) => {
+      throw redirect({ to: '/p/$profileId/events', params, search: { ...pickShellOverlay(location.search as Raw), ...parseGroupsPage(location.search as Raw) } as never, replace: true });
+    },
+  });
+  const groupRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    path: '/expenses/groups/$groupId',
+    beforeLoad: ({ location, params }) => {
+      throw redirect({ to: '/p/$profileId/events/$eventId', params: { profileId: params.profileId, eventId: params.groupId }, search: { ...pickShellOverlay(location.search as Raw), ...parseGroupDetail(location.search as Raw) } as never, replace: true });
     },
   });
 
@@ -1243,6 +1248,8 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         issuedDocumentRoute,
         toIssueRoute,
         expensesRoute,
+        eventsRoute,
+        eventRoute,
         groupsRoute,
         groupRoute,
         projectsRoute,

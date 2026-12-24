@@ -73,7 +73,7 @@ const applied = (finding: BooksCheckFinding) => ok({ finding: { ...finding, stat
 
 describe('the tab and the route', () => {
   it('Books check follows the views in the one row, with what needs the person (the possible one: 1)', async () => {
-    portal(`/p/${ORG_A}/expenses/groups`, { routes: { 'GET /v1/expense-groups': () => ok({ items: [] }) } });
+    portal(`/p/${ORG_A}/expenses/statements`, { routes: { 'GET /v1/expense-groups': () => ok({ items: [] }) } });
     const tabs = await screen.findByRole('navigation', { name: 'Expenses pages' });
     const link = await within(tabs).findByRole('link', { name: /^Books check\s*1$/ });
     expect(link).toHaveAttribute('href', CHECK);
@@ -83,13 +83,13 @@ describe('the tab and the route', () => {
   });
 
   it('at zero it shows no number', async () => {
-    portal(`/p/${ORG_A}/expenses/groups`, { latest: latest({ findings: [exactMatch(1, 1, 1)] }), routes: { 'GET /v1/expense-groups': () => ok({ items: [] }) } });
+    portal(`/p/${ORG_A}/expenses/statements`, { latest: latest({ findings: [exactMatch(1, 1, 1)] }), routes: { 'GET /v1/expense-groups': () => ok({ items: [] }) } });
     const tabs = await screen.findByRole('navigation', { name: 'Expenses pages' });
     expect(await within(tabs).findByRole('link', { name: 'Books check' })).toBeInTheDocument();
   });
 
   it('no tab, no request, when the server switch is off (Me.booksCheck is absent)', async () => {
-    const { api } = portal(`/p/${ORG_A}/expenses/groups`, { booksCheck: null, routes: { 'GET /v1/expense-groups': () => ok({ items: [] }) } });
+    const { api } = portal(`/p/${ORG_A}/expenses/statements`, { booksCheck: null, routes: { 'GET /v1/expense-groups': () => ok({ items: [] }) } });
     await screen.findByRole('navigation', { name: 'Expenses pages' });
     expect(screen.queryByRole('link', { name: /Books check/ })).toBeNull();
     expect(api.count('GET /v1/books-check/latest')).toBe(0);
@@ -183,7 +183,7 @@ describe('MUT-1654: the period picker (ADR-497 D11)', () => {
   });
 
   it('Home\'s count and the tab always ask for M3, whatever the person chose', async () => {
-    const { api } = portal(`/p/${ORG_A}/expenses/groups`, { routes: { 'GET /v1/expense-groups': () => ok({ items: [] }) } });
+    const { api } = portal(`/p/${ORG_A}/expenses/statements`, { routes: { 'GET /v1/expense-groups': () => ok({ items: [] }) } });
     await screen.findByRole('link', { name: /Books check/ });
     await waitFor(() => expect(api.calls.some((c) => c.url.pathname === '/v1/books-check/latest')).toBe(true));
     for (const call of api.calls.filter((c) => c.url.pathname === '/v1/books-check/latest')) expect(call.url.searchParams.get('window')).toBe('M3');

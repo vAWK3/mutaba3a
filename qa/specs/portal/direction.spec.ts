@@ -334,7 +334,7 @@ test('Arabic: dates name the Levantine months (كانون الثاني, not ين
       expenses: [expense(1, { amount: '18.000', currency: 'JOD', title: 'Airport taxi', occurredOn: day(-15) }), expense(2, { amount: '66.000', currency: 'JOD', title: 'Dead Sea day pass', occurredOn: day(-13) })],
       groups: [trip],
     });
-    await api.open(page, `/p/${OFFICE_A}/expenses/groups/${trip.id}`, 'ar');
+    await api.open(page, `/p/${OFFICE_A}/events/${trip.id}`, 'ar');
     await expect(page.getByRole('group', { name: 'إجمالي المصروف' })).toBeVisible();
     await expectLevantineDates(page, 'ar-portal-group-months');
   });

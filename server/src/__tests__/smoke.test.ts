@@ -4,12 +4,14 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import pino from 'pino';
 import { createApp } from '../app.js';
+import type { SessionSettings } from '../auth/middleware.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import { ACCOUNTANT_INVITE_APPLINK, OWNER_INVITE_APPLINK, parseBaseUrl, runSmoke, type Fetch } from '../smoke.js';
 
 const ADMIN_TOKEN = 'test-admin-token-with-at-least-32-characters';
 const BASE = 'https://mutaba3a-api.example';
+const SESSIONS: SessionSettings = { pepper: 'p'.repeat(64), idleMinutes: 120, absoluteHours: 12, secureCookie: true, trustedProxyHops: 1 };
 
 // A real deployment always bakes a portal build into the image (MUT-45), so
 // every harness here gets one too, the same way scripts/deploy.sh does.
@@ -65,6 +67,37 @@ describe('post-deploy smoke checks', () => {
     const results = await runSmoke({ baseUrl: BASE, fetch: fetchApiOnly });
     const portal = results.find((r) => r.name === 'GET / (hosted portal)');
     expect(portal?.ok).toBe(false);
+  });
+
+  describe('through the front door (MUT-2404)', () => {
+    const FRONT_DOOR_TOKEN = 'front-door-token-with-at-least-32-characters';
+    const closedNames = ['GET /openapi.json', 'POST /admin/v1/organizations', 'POST /jobs/v1/billing/monthly-summary-mail'].map((p) => `${p} is closed through the front door → 404`);
+    /** The Worker adds its token to every request; `edgeClosed` false = a server that forgot the rule. */
+    function frontDoorFetch(edgeClosed = true): Fetch {
+      const app = createApp({
+        store: new MemoryLedgerStore(),
+        logger: pino({ level: 'silent' }),
+        rateLimiter: new SlidingWindowRateLimiter(1000),
+        adminToken: ADMIN_TOKEN,
+        keyEnvironment: 'test',
+        version: '0.1.0-test',
+        portal: { distDir: portalDistDir },
+        sessions: { ...SESSIONS, ...(edgeClosed ? { frontDoorToken: FRONT_DOOR_TOKEN } : {}) },
+      });
+      return async (input, init) => app.request(input.slice(BASE.length), { ...init, headers: { ...(init?.headers as Record<string, string> | undefined), 'x-mutaba3a-front-door': FRONT_DOOR_TOKEN } });
+    }
+
+    it('passes with the operator paths closed, and skips the admin round trip even with a token', async () => {
+      const results = await runSmoke({ baseUrl: BASE, fetch: frontDoorFetch(), frontDoor: true, adminToken: ADMIN_TOKEN });
+      expect(results.filter((r) => !r.ok)).toEqual([]);
+      expect(results.map((r) => r.name)).toEqual(expect.arrayContaining(closedNames));
+      expect(results.some((r) => r.name.startsWith('admin:'))).toBe(false);
+    });
+
+    it('fails when one of them is reachable', async () => {
+      const results = await runSmoke({ baseUrl: BASE, fetch: frontDoorFetch(false), frontDoor: true });
+      expect(results.filter((r) => !r.ok).map((r) => r.name)).toEqual(closedNames);
+    });
   });
 
   it('fails the version check when the deployed tag is not the expected one', async () => {

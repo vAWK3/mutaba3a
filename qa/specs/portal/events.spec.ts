@@ -1,11 +1,11 @@
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, office } from '../../support/portal';
-import { FakeApi, apiError, category, expense, expenseGroup, todayInJerusalem, uid, dmy } from '../../support/portalApi';
+import { FakeApi, apiError, category, expense, expenseGroup, project, todayInJerusalem, uid, dmy } from '../../support/portalApi';
 
 /**
- * Expense groups in the portal (MUT-268, on MUT-267's API): Expenses › Groups,
- * a trip's page (headline per currency, ≈ converted, day and category charts,
- * members by day, Left out), its drawers, and "In groups" on an expense. The
+ * Events in the portal (MUT-2472; MUT-268's groups, renamed): ✦ Special › Events,
+ * an event's page (headline per currency, ≈ converted, day and category charts,
+ * members by day, Left out), its drawers, and the Event line on an expense. The
  * in-memory API (qa/support/portalApi.ts) computes membership the way the
  * server does: dated in the window and not left out, or kept. Dates are
  * relative to today, so every group's status reads the same on any day.
@@ -32,64 +32,68 @@ const flight = expense(6, { amount: '120.000', currency: 'JOD', title: 'Flight t
 const lunch = expense(7, { amount: '50.00', title: 'Lunch at home', occurredOn: day(-3) });
 
 const jordan = expenseGroup(1, { name: 'Jordan trip', startOn: START, endOn: END });
-const groupPath = (id: string) => `/p/${OFFICE_A}/expenses/groups/${id}`;
+const groupPath = (id: string) => `/p/${OFFICE_A}/events/${id}`;
 
 function world(extra: Partial<ConstructorParameters<typeof FakeApi>[0]> = {}) {
   return new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], categories: [rentCat, travelCat], expenses: [taxi, rent, pass, esim, flight, lunch], groups: [jordan], ...extra });
 }
 
-test('Create a trip group and land on it with every expense in its dates, oldest first', { tag: '@portal.expense-groups.create' }, async ({ page, step }) => {
+test('Create an event from two dates: the Offered step lists what the dates hold, an untick is a left-out mark, and the page opens', { tag: '@portal.events.create' }, async ({ page, step }) => {
   const api = world({ groups: [] });
-  const drawer = page.getByRole('dialog', { name: 'New group' });
+  const drawer = page.getByRole('dialog', { name: 'New event' });
 
-  await step('Open Expenses and choose Groups from the ✦ menu', async () => {
+  await step('Open Events from the ✦ menu', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses`);
     await page.getByRole('button', { name: 'Special features' }).click();
-    await page.getByRole('menuitem', { name: /^Groups/ }).click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/expenses/groups$`));
-    await expect(page.getByRole('heading', { name: "Group a trip's spending" })).toBeVisible();
+    await page.getByRole('menuitem', { name: /^Events/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/events$`));
+    await expect(page.getByRole('heading', { name: 'No events yet' })).toBeVisible();
   });
 
-  await step('Choose New group and save it empty', async () => {
-    await page.getByRole('button', { name: 'New group' }).first().click();
+  await step('Choose New event and press Next on an empty form', async () => {
+    await page.getByRole('button', { name: 'New event' }).first().click();
     await expect(drawer).toBeVisible();
     await expect(drawer.getByRole('textbox', { name: /^From\b/ })).toHaveValue(dmy(todayInJerusalem()));
-    await drawer.getByRole('button', { name: 'Create group' }).click();
-    await expect(drawer.getByText('Give the group a name')).toBeVisible();
-    await expect(drawer.getByText('Pick an end date, or tick Still going')).toBeVisible();
+    await expect(drawer.getByPlaceholder('Trip to Istanbul')).toBeVisible();
+    await drawer.getByRole('button', { name: 'Next' }).click();
+    await expect(drawer.getByText('Add a name')).toBeVisible();
   });
 
-  await step('Name it Jordan trip, pick its five days, and create it', async () => {
+  await step('Name it Jordan trip, pick its five days, and press Next: the dates already hold expenses', async () => {
     await drawer.getByLabel('Name').fill('Jordan trip');
     await drawer.getByRole('textbox', { name: /^From\b/ }).fill(START);
     await drawer.getByRole('textbox', { name: /^To\b/ }).fill(END);
-    await drawer.getByRole('button', { name: 'Create group' }).click();
+    await drawer.getByRole('button', { name: 'Next' }).click();
+    await expect(drawer.getByText(/4 in these dates/)).toBeVisible();
+    await expect(drawer.getByLabel(/Dead Sea day pass/)).toBeChecked();
+  });
+
+  await step('Untick the Dead Sea day pass and add the rest', async () => {
+    await drawer.getByLabel(/Dead Sea day pass/).uncheck();
+    await expect(drawer.getByText(/3 in these dates/)).toBeVisible();
+    await drawer.getByRole('button', { name: 'Add 3' }).click();
     await expect(drawer).toHaveCount(0);
   });
 
-  await step('The server got the group once, keyed for a safe retry', async () => {
+  await step('The server got the event once, keyed for a safe retry, then one left-out mark for the unticked expense', async () => {
     const post = api.last('POST', /^\/v1\/expense-groups$/);
     expect(post?.body).toEqual({ name: 'Jordan trip', startOn: START, endOn: END });
     expect(post?.headers['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/);
+    const marks = api.calls('PUT', /\/expense-groups\/.*\/expenses\//);
+    expect(marks).toHaveLength(1);
+    expect(marks[0]?.body).toEqual({ mode: 'excluded' });
   });
 
-  await step('The group page shows each currency and every expense in its dates by day', async () => {
+  await step('The event page opens without the unticked expense, which is under Left out, and the toast offers Undo', async () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Jordan trip' })).toBeVisible();
     const headline = page.getByRole('group', { name: 'Total spent' });
-    await expect(headline).toContainText('JOD 114.000');
-    await expect(headline).toContainText('3 expenses');
-    await expect(headline).toContainText('$40.00');
-    const table = page.getByRole('table', { name: 'Expenses in this group' });
-    const rows = await table.getByRole('row').allTextContents();
-    const at = (title: string) => rows.findIndex((r) => r.includes(title));
-    for (const later of ['Dead Sea day pass', 'eSIM top-up']) for (const earlier of ['Airport taxi', 'Rent October']) expect(at(earlier)).toBeLessThan(at(later));
-    expect(at('Airport taxi')).toBeGreaterThan(0);
-    await expect(table).not.toContainText('Lunch at home');
-    await expect(table).not.toContainText('Flight to Amman');
+    await expect(headline).toContainText('JOD 48.000');
+    await expect(page.getByText('Left out · 1')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
   });
 });
 
-test('Leave an expense out: it leaves the totals at once and moves to Left out; Undo and Bring back restore it', { tag: '@portal.expense-groups.leave-out-undo' }, async ({ page, step }) => {
+test('Leave an expense out: it leaves the totals at once and moves to Left out; Undo and Bring back restore it', { tag: '@portal.events.leave-out-undo' }, async ({ page, step }) => {
   const api = world();
   const headline = page.getByRole('group', { name: 'Total spent' });
 
@@ -101,7 +105,7 @@ test('Leave an expense out: it leaves the totals at once and moves to Left out; 
   await step('Leave out the Dead Sea day pass', async () => {
     await page.getByRole('button', { name: 'Leave out: Dead Sea day pass' }).click();
     await expect(headline).toContainText('JOD 48.000');
-    await expect(page.getByText('Left out (1)')).toBeVisible();
+    await expect(page.getByText('Left out · 1')).toBeVisible();
     await expect.poll(() => api.markOf(jordan.id, pass.id)).toBe('excluded');
   });
 
@@ -115,7 +119,7 @@ test('Leave an expense out: it leaves the totals at once and moves to Left out; 
   await step('Leave it out again, open Left out and Bring back', async () => {
     await page.getByRole('button', { name: 'Leave out: Dead Sea day pass' }).click();
     await expect.poll(() => api.markOf(jordan.id, pass.id)).toBe('excluded');
-    await page.getByText('Left out (1)').click();
+    await page.getByText('Left out · 1').click();
     await page.getByRole('button', { name: 'Bring back: Dead Sea day pass' }).click();
     await expect.poll(() => api.markOf(jordan.id, pass.id)).toBeUndefined();
     await expect(headline).toContainText('JOD 114.000');
@@ -123,15 +127,15 @@ test('Leave an expense out: it leaves the totals at once and moves to Left out; 
   });
 });
 
-test('Keep an expense from before the trip: it joins as Kept, counts, and gets its own bar', { tag: '@portal.expense-groups.add-from-outside' }, async ({ page, step }) => {
+test('Add an expense from before the event: it joins as Kept, counts, and gets its own bar', { tag: '@portal.events.add-from-outside' }, async ({ page, step }) => {
   const api = world();
-  const drawer = page.getByRole('dialog', { name: 'Add to Jordan trip' });
+  const drawer = page.getByRole('dialog', { name: 'Add from before' });
 
   await step('Open the group and choose Add from outside these dates', async () => {
     await api.open(page, groupPath(jordan.id));
-    await page.getByRole('button', { name: 'Add from outside these dates' }).click();
+    await page.getByRole('button', { name: 'Add from before' }).click();
     await expect(drawer).toBeVisible();
-    await expect(drawer.getByText(`${shown(day(-45))} – ${shown(day(-16))}, not already in this group.`)).toBeVisible();
+    await expect(drawer.getByText(`${shown(day(-29))} – ${shown(day(-16))}`)).toBeVisible();
   });
 
   await step('Tick the flight booked three weeks earlier and add it', async () => {
@@ -143,14 +147,14 @@ test('Keep an expense from before the trip: it joins as Kept, counts, and gets i
 
   await step('It is listed before the trip as Kept, counted, and has its own bar', async () => {
     await expect(page.getByRole('group', { name: 'Total spent' })).toContainText('JOD 234.000');
-    const table = page.getByRole('table', { name: 'Expenses in this group' });
+    const table = page.getByRole('table', { name: 'By day' });
     await expect(table.getByRole('row', { name: /Flight to Amman/ })).toContainText('Kept');
-    await expect(table.getByRole('rowheader', { name: /before the trip/ })).toBeVisible();
-    await expect(page.getByRole('group', { name: /JOD per day/ }).getByRole('button', { name: /JOD 120\.000.*before the trip/ })).toBeVisible();
+    await expect(table.getByRole('rowheader', { name: /^Before/ })).toBeVisible();
+    await expect(page.getByRole('group', { name: /JOD per day/ }).getByRole('button', { name: /JOD 120\.000.*Before/ })).toBeVisible();
   });
 });
 
-test('Totals never add currencies; ≈ names the profile currency and rate date; the tab scopes chart and categories', { tag: '@portal.expense-groups.currencies-converted' }, async ({ page, step }) => {
+test('Totals never add currencies; ≈ names the profile currency and rate date; the tab scopes chart and categories', { tag: '@portal.events.currencies-converted' }, async ({ page, step }) => {
   const api = world();
   const headline = page.getByRole('group', { name: 'Total spent' });
 
@@ -172,9 +176,9 @@ test('Totals never add currencies; ≈ names the profile currency and rate date;
   });
 });
 
-test('Filter by a category and leave all of it out in one go, with one Undo', { tag: '@portal.expense-groups.category-prune' }, async ({ page, step }) => {
+test('Filter by a category and leave all of it out in one go, with one Undo', { tag: '@portal.events.category-prune' }, async ({ page, step }) => {
   const api = world({ expenses: [taxi, rent, pass, esim, deposit, flight, lunch] });
-  const table = page.getByRole('table', { name: 'Expenses in this group' });
+  const table = page.getByRole('table', { name: 'By day' });
 
   await step('Open the group and click Rent in By category', async () => {
     await api.open(page, groupPath(jordan.id));
@@ -199,15 +203,15 @@ test('Filter by a category and leave all of it out in one go, with one Undo', { 
   });
 });
 
-test('Empty, upcoming and deleted groups say what is going on; a failed list offers Try again', { tag: '@portal.expense-groups.states' }, async ({ page, step }) => {
+test('Empty, upcoming and deleted events say what is going on; a failed list offers Try again', { tag: '@portal.events.states' }, async ({ page, step }) => {
   const quiet = expenseGroup(2, { name: 'Quiet week', startOn: day(-60), endOn: day(-55) });
   const istanbul = expenseGroup(3, { name: 'Istanbul', startOn: day(20), endOn: day(26) });
   const api = world({ groups: [jordan, quiet, istanbul] });
 
   await step('Open a past group with nothing in its dates', async () => {
     await api.open(page, groupPath(quiet.id));
-    await expect(page.getByRole('heading', { name: 'Nothing dated in these days yet' })).toBeVisible();
-    await expect(page.getByRole('main').getByRole('button', { name: 'Add from outside these dates' }).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Nothing in these dates yet' })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('button', { name: 'Add from before' }).first()).toBeVisible();
   });
 
   await step('Open an upcoming group', async () => {
@@ -217,34 +221,38 @@ test('Empty, upcoming and deleted groups say what is going on; a failed list off
 
   await step('Open a group that was deleted', async () => {
     await page.goto(groupPath(uid(0xb, 99)));
-    await expect(page.getByRole('heading', { name: 'This group was deleted' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Back to Groups' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'This event was deleted' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Events' })).toBeVisible();
   });
 
   await step('Open Groups while the server is unreachable, then Try again', async () => {
     // Twice: the portal retries a failed read once before it shows the card
     api.once('GET', /^\/v1\/expense-groups$/, apiError(503, 'UNAVAILABLE'));
     api.once('GET', /^\/v1\/expense-groups$/, apiError(503, 'UNAVAILABLE'));
-    await page.goto(`/p/${OFFICE_A}/expenses/groups`);
+    await page.goto(`/p/${OFFICE_A}/events`);
     await page.getByRole('button', { name: 'Try again' }).click();
-    await expect(page.getByRole('list', { name: 'Expense groups' })).toContainText('Quiet week');
+    await expect(page.getByRole('list', { name: 'Now and upcoming' })).toContainText('Quiet week');
   });
 });
 
-test("An expense's drawer lists its groups and adds it to another", { tag: '@portal.expense-groups.in-groups-line' }, async ({ page, step }) => {
+test("An expense's drawer shows its Event line, next to its project, and adds it to another event", { tag: '@portal.events.in-groups-line' }, async ({ page, step }) => {
   const amman = expenseGroup(4, { name: 'Amman conference', startOn: day(-5), endOn: day(-4) });
-  const api = world({ groups: [jordan, amman] });
+  // The pass is on a project and in an event: both show, neither hides the other
+  const booth = project(1, null, 'Orbit Labs booth', 'JOD');
+  const api = world({ groups: [jordan, amman], projects: [booth], expenses: [taxi, rent, { ...pass, projectId: booth.id }, esim, flight, lunch], extraFeatures: ['projects_v2'] });
   const drawer = page.getByRole('dialog', { name: 'Edit expense' });
 
   await step('Open an expense from the Expenses list', async () => {
     await api.open(page, `/p/${OFFICE_A}/expenses`);
     await page.getByRole('table', { name: 'Expenses' }).getByRole('row', { name: /Dead Sea day pass/ }).click();
     await expect(drawer.getByRole('link', { name: 'Jordan trip' })).toBeVisible();
+    await expect(drawer.locator('.hp-in-groups')).toContainText('Event · Jordan trip');
     await expect(drawer.getByRole('button', { name: 'Leave out: Jordan trip' })).toBeVisible();
+    await expect(drawer.getByText('Orbit Labs booth').first()).toBeVisible();
   });
 
-  await step('Choose Add to group… and pick Amman conference', async () => {
-    await drawer.getByRole('button', { name: 'Add to group…' }).click();
+  await step('Choose Add to event… and pick Amman conference', async () => {
+    await drawer.getByRole('button', { name: 'Add to event…' }).click();
     const menu = drawer.getByRole('menu');
     await expect(menu.getByRole('menuitem')).toHaveText(['Amman conference']);
     await menu.getByRole('menuitem', { name: 'Amman conference' }).click();
@@ -253,13 +261,15 @@ test("An expense's drawer lists its groups and adds it to another", { tag: '@por
   });
 });
 
-test('Edit a group with If-Match, then delete it after a confirm that says its expenses stay', { tag: '@portal.expense-groups.edit-delete' }, async ({ page, step }) => {
+test('Edit an event with If-Match, then delete it from the ⋯ menu: no confirm, Undo brings it back', { tag: '@portal.events.edit-delete' }, async ({ page, step }) => {
   const api = world();
-  const drawer = page.getByRole('dialog', { name: 'Edit group' });
+  const drawer = page.getByRole('dialog', { name: 'Edit event' });
+  const more = page.getByRole('button', { name: 'More actions' }).first();
 
-  await step('Choose Edit, rename the group and save', async () => {
+  await step('Choose Edit from ⋯, rename the event and save', async () => {
     await api.open(page, groupPath(jordan.id));
-    await page.getByRole('button', { name: 'Edit' }).click();
+    await more.click();
+    await page.getByRole('menuitem', { name: 'Edit' }).click();
     await drawer.getByLabel('Name').fill('Amman and the Dead Sea');
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Amman and the Dead Sea' })).toBeVisible();
@@ -268,18 +278,63 @@ test('Edit a group with If-Match, then delete it after a confirm that says its e
     expect(patch?.body).toMatchObject({ name: 'Amman and the Dead Sea' });
   });
 
-  await step('Choose Edit, Delete group, and confirm', async () => {
-    await page.getByRole('button', { name: 'Edit' }).click();
-    await drawer.getByRole('button', { name: 'Delete group' }).click();
-    await expect(drawer.getByText('Its 4 expenses stay in Expenses.')).toBeVisible();
-    await drawer.getByRole('button', { name: 'Delete group' }).last().click();
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/expenses/groups$`));
-    await expect(page.getByRole('heading', { name: "Group a trip's spending" })).toBeVisible();
-    expect(api.calls('DELETE', new RegExp(`/expense-groups/${jordan.id}$`))).toHaveLength(1);
+  await step('Choose Delete event: Events opens at once with an Undo, and no DELETE has gone yet', async () => {
+    await more.click();
+    await page.getByRole('menuitem', { name: 'Delete event' }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/events$`));
+    await expect(page.getByText(/ deleted$/)).toBeVisible();
+    expect(api.calls('DELETE', new RegExp(`/expense-groups/${jordan.id}$`))).toHaveLength(0);
+  });
+
+  await step('Undo brings the event back; nothing was deleted', async () => {
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/events/${jordan.id}$`));
+    expect(api.calls('DELETE', new RegExp(`/expense-groups/${jordan.id}$`))).toHaveLength(0);
   });
 });
 
-test('In Arabic on a 375 px phone the group page reads right to left without sideways scrolling', { tag: '@portal.expense-groups.arabic-375' }, async ({ page, step }) => {
+test('The ✦ Special menu shows Events after Projects with projects_v2 on, and where Groups was with it off', { tag: '@portal.events.special-row' }, async ({ page, step }) => {
+  const row = (name: string) => page.getByRole('menu', { name: 'Special features' }).getByRole('menuitem', { name });
+
+  await step('With projects_v2 off the row sits where Groups was', async () => {
+    await world().open(page, `/p/${OFFICE_A}/expenses`);
+    await page.getByRole('button', { name: 'Special features' }).click();
+    await expect(row('Events')).toBeVisible();
+    await expect(row('Projects')).toHaveCount(0);
+    await expect(row('Groups')).toHaveCount(0);
+    await row('Events').click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/events$`));
+  });
+
+  await step('With projects_v2 on, Events follows Projects', async () => {
+    await world({ extraFeatures: ['projects_v2'] }).open(page, `/p/${OFFICE_A}/expenses`);
+    await page.getByRole('button', { name: 'Special features' }).click();
+    const names = await page.getByRole('menu', { name: 'Special features' }).getByRole('menuitem').allTextContents();
+    const at = (name: string) => names.findIndex((n) => n.startsWith(name));
+    expect(at('Projects')).toBeGreaterThan(-1);
+    expect(at('Events')).toBe(at('Projects') + 1);
+  });
+});
+
+test('An old group address opens the event, with projects_v2 on or off', { tag: '@portal.events.old-group-link' }, async ({ page, step }) => {
+  await step('Off: the old list and the old group open Events', async () => {
+    const api = world();
+    await api.open(page, `/p/${OFFICE_A}/expenses/groups`);
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/events$`));
+    await page.goto(`/p/${OFFICE_A}/expenses/groups/${jordan.id}`);
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/events/${jordan.id}$`));
+    await expect(page.getByRole('heading', { level: 1, name: 'Jordan trip' })).toBeVisible();
+  });
+
+  await step('On: the same, never Projects', async () => {
+    const api = world({ extraFeatures: ['projects_v2'] });
+    await api.open(page, `/p/${OFFICE_A}/expenses/groups/${jordan.id}`);
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/events/${jordan.id}$`));
+    await expect(page.getByRole('heading', { level: 1, name: 'Jordan trip' })).toBeVisible();
+  });
+});
+
+test('In Arabic on a 375 px phone the event page reads right to left without sideways scrolling', { tag: '@portal.events.arabic-375' }, async ({ page, step }) => {
   const api = world();
 
   await step('Open the group in Arabic on a 375 px wide screen', async () => {
@@ -292,7 +347,7 @@ test('In Arabic on a 375 px phone the group page reads right to left without sid
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expect(page.getByRole('button', { name: 'إجراءات أخرى' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'تعديل', exact: true })).toBeHidden();
-    const table = page.getByRole('table', { name: 'المصاريف في هذه المجموعة' });
+    const table = page.getByRole('table', { name: 'حسب اليوم' });
     await expect(table.getByRole('columnheader', { name: 'التصنيف' })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });

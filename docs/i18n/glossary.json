@@ -7802,5 +7802,131 @@
     "section": "Budget (MUT-1513)",
     "personal": "shared",
     "note": "Shown only when a line is over. Draft until Basel approves."
+  },
+  {
+    "id": "you-place",
+    "en": "You",
+    "ar": "أنت",
+    "he": "אני",
+    "register": "common",
+    "official": "none: MUT-2445",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "You and goals (MUT-2445)",
+    "personal": "shared",
+    "note": "The person's own place in the app: goals, money, year. Not a profile. The profile is Personal until each surface moves. Draft until Basel approves."
+  },
+  {
+    "id": "savings-goal",
+    "en": "Goal",
+    "ar": "هدف",
+    "he": "יעד",
+    "register": "common",
+    "official": "none: MUT-2445",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "You and goals (MUT-2445)",
+    "personal": "shared",
+    "note": "Something a person saves for. Draft until Basel approves."
+  },
+  {
+    "id": "set-aside",
+    "en": "Set aside",
+    "ar": "توفير",
+    "he": "לחסוך",
+    "register": "common",
+    "official": "none: MUT-2445",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "You and goals (MUT-2445)",
+    "personal": "shared",
+    "note": "Put money toward a goal. Never spending. Not «تخصيص»: that is the allocation number. Draft until Basel approves."
+  },
+  {
+    "id": "pay-yourself",
+    "en": "Pay yourself",
+    "ar": "سحب شخصي",
+    "he": "משיכה פרטית",
+    "register": "common",
+    "official": "none: MUT-2445",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "You and goals (MUT-2445)",
+    "personal": "shared",
+    "note": "Money an owner takes from the business. Never an expense. Draft until Basel approves."
+  },
+  {
+    "id": "your-year",
+    "en": "Your year",
+    "ar": "سنتك",
+    "he": "השנה שלך",
+    "register": "common",
+    "official": "none: MUT-2445",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "You and goals (MUT-2445)",
+    "personal": "shared",
+    "note": "The next 12 months and the income that covers them. Draft until Basel approves."
+  },
+  {
+    "id": "safety-cushion",
+    "en": "Safety cushion",
+    "ar": "مبلغ للطوارئ",
+    "he": "כרית ביטחון",
+    "register": "common",
+    "official": "none: MUT-2445",
+    "replaces": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "avoid": {
+      "en": [],
+      "ar": [],
+      "he": []
+    },
+    "section": "You and goals (MUT-2445)",
+    "personal": "shared",
+    "note": "A goal kind: money kept for the unexpected. Draft until Basel approves."
   }
 ]

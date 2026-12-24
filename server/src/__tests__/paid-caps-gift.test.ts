@@ -5,6 +5,7 @@ import { MemoryLedgerStore } from '../repositories/memory.js';
 import type { UsageMeter } from '../usage/kinds.js';
 import { usageMonthOf } from '../usage/month.js';
 import { ADMIN, businessOf, idem, issuingHarness, json, person, read, type AccountantHarness, type Person } from './helpers/accountants.js';
+import { reroleMember } from './helpers/roles.js';
 
 /**
  * MUT-733 (ADR-293): with PAID_HARD_CAPS on, Solo's and Business's monthly meters refuse at the cap; the first refusal
@@ -184,5 +185,21 @@ describe('MUT-733 the scans meter and a partner', () => {
     expect((await h.store.billing.overCapGiftOf(partner.userId))?.usedAt).toBeNull();
     expect((await issue(h, asPartner)).status).toBe(201);
     expect((await read(await takeGift(h, w.who, { meter: 'scans' }))).error.code).toBe('GIFT_USED');
+  });
+
+  it('MUT-2158: a bookkeeper or a submitter can’t spend the owner’s gift; it stays unused', async () => {
+    const h = harness();
+    const w = await onPlan(h, 'BUSINESS');
+    await seed(h, w.who.userId, 'DOCUMENTS', 250, 'business');
+    for (const role of ['BOOKKEEPER', 'SUBMITTER'] as const) {
+      const member = await person(h);
+      await h.store.memberships.grant(member.userId, w.profileId, h.now());
+      await reroleMember(h.store as MemoryLedgerStore, member.userId, w.profileId, role);
+      const res = await takeGift(h, member, { meter: 'documents', organizationId: w.profileId });
+      expect(res.status, role).toBe(404);
+      expect((await read(res)).error.code).toBe('NOT_FOUND');
+    }
+    expect((await h.store.billing.overCapGiftOf(w.who.userId))?.usedAt).toBeNull();
+    expect((await takeGift(h, w.who, { meter: 'documents', organizationId: w.profileId })).status).toBe(200);
   });
 });

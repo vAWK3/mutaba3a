@@ -12,7 +12,8 @@ import { signupRiskOf } from './account-setup.js';
 import type { TwoFactorFlow } from '../auth/two-factor-flow.js';
 import type { WebauthnConfig } from '../auth/webauthn.js';
 import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
-import { requestClientIp, sessionLifetime, type SignInThrottle } from '../auth/sessions.js';
+import { requestClientIp, sessionLifetime } from '../auth/sessions.js';
+import type { SignInLockout } from '../auth/sign-in-lockout.js';
 import type { PasswordHasher } from '../auth/users.js';
 import { ApiError } from '../errors.js';
 import { CLIENT_RELEASE_MAX, CLIENT_RELEASE_PATTERN, type CurrentTerms } from '../legal.js';
@@ -37,7 +38,7 @@ export interface DeviceSessionRouteOptions {
   store: LedgerStore;
   passwordHasher: PasswordHasher;
   settings: SessionSettings;
-  throttle: SignInThrottle;
+  throttle: SignInLockout;
   ipLimiter: RateLimiter;
   /** MUT-324: the current terms, reported in the signed-in Me. */
   terms: CurrentTerms;

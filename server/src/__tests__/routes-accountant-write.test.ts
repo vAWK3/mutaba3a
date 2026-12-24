@@ -64,6 +64,14 @@ describe('recording and amending for a client (MUT-1725 AC2, AC3)', () => {
     expect((await h.app.request(`/v1/expenses/${id}`, { headers: accountant.on(profileId) })).status).toBe(200);
   });
 
+  it('MUT-1656: a writing office also sees which expenses need a receipt', async () => {
+    const h = harness();
+    const { owner, profileId, accountant } = await officeClient(h);
+    const id = await expenseOn(h, owner, profileId, 'No paper');
+    const body = await read(await h.app.request('/v1/expenses/needs-receipt', { headers: accountant.on(profileId) }));
+    expect(body.groups.flatMap((g: { items: Array<{ id: string }> }) => g.items.map((e) => e.id))).toEqual([id]);
+  });
+
   it('records income received and owed, and a customer, each Added by the office', async () => {
     const h = harness();
     const { owner, profileId, accountant } = await officeClient(h);
