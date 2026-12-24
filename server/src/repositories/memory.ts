@@ -9231,7 +9231,7 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-1882 (ADR-543): the people directory; payroll's employees are its rows. */
   readonly directory: MemoryPeople = new MemoryPeople((rows, at) => {
     for (const event of rows) this.events.push({ id: randomUUID(), createdAt: at, ...event });
-  });
+  }, (event) => this.partnerEventRows.record(event));
   /** MUT-2012: business papers over the same files map. */
   readonly businessPapers: MemoryBusinessPapers = new MemoryBusinessPapers(this.files, this.orgs);
   /** MUT-2323: collection files' decisions and their evidence (files in the shared files map). */

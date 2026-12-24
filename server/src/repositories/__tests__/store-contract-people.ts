@@ -154,5 +154,41 @@ export function describeLedgerStorePeopleContract(name: string, makeStore: () =>
       const unlinked = await store.directory.update({ organizationId, employeeId: created.employee.id, patch: { linkedUserId: null }, at: T0, audit: [] });
       expect(unlinked.kind === 'ok' && unlinked.employee.linkedUserId).toBeNull();
     });
+
+    it('records the change for the connected apps that read the directory, in the outbox, with the feed’s seq as the version (MUT-1822)', async () => {
+      const store = await makeStore();
+      const { organizationId } = await business(store);
+      for (const provider of ['MTHOOL', 'MALAFAT', 'SONDOK'] as const) {
+        await store.integrations.connect({ organizationId, provider, externalTenantId: `t-${unique()}`, displayName: provider, connectedByApiKeyId: null, at: T0 });
+      }
+      const created = await store.directory.create(newOne(organizationId));
+      if (created.kind !== 'ok') throw new Error('create');
+      await store.payroll.updateEmployee({ organizationId, employeeId: created.employee.id, patch: { endOn: '2026-12-01' }, addItems: [], at: T0, audit: [] });
+      const outbox = async (provider: 'MTHOOL' | 'MALAFAT' | 'SONDOK') =>
+        (await store.partnerEvents.feed(provider, { afterSeq: 0, limit: 10_000, at: T0 })).filter((e) => e.organizationId === organizationId && e.type.startsWith('employee.'));
+      const feed = await store.directory.listEvents(organizationId, { afterSeq: 0, limit: 10 });
+      expect((await outbox('MTHOOL')).map((e) => [e.type, e.entityId, e.version])).toEqual([
+        ['employee.created', created.employee.id, feed[0]!.seq],
+        ['employee.ended', created.employee.id, feed[1]!.seq],
+      ]);
+      expect(await outbox('MALAFAT')).toEqual([]);
+      expect(await outbox('SONDOK')).toEqual([]);
+    });
+
+    it('names who already holds a taken ID number, in the same business only (MUT-1822)', async () => {
+      const store = await makeStore();
+      const a = await business(store);
+      const b = await business(store);
+      const withId = { idNumberSealed: 'v1.sealed', idNumberDigest: digest(), idNumberLast4: '6782' };
+      const first = await store.directory.create(newOne(a.organizationId, withId));
+      const elsewhere = await store.directory.create(newOne(b.organizationId, withId));
+      if (first.kind !== 'ok' || elsewhere.kind !== 'ok') throw new Error('create');
+      expect(await store.directory.create(newOne(a.organizationId, withId))).toMatchObject({ kind: 'duplicate_id', existing: { id: first.employee.id } });
+      const other = await store.directory.create(newOne(a.organizationId));
+      if (other.kind !== 'ok') throw new Error('create');
+      expect(await store.directory.update({ organizationId: a.organizationId, employeeId: other.employee.id, patch: withId, at: T0, audit: [] })).toMatchObject({ kind: 'duplicate_id', existing: { id: first.employee.id } });
+      expect(await store.payroll.createEmployee({ ...newOne(a.organizationId, withId), position: null, createdByUserId: a.user.id, items: [] })).toMatchObject({ kind: 'duplicate_id', existing: { id: first.employee.id } });
+      expect(await store.payroll.updateEmployee({ organizationId: a.organizationId, employeeId: other.employee.id, patch: withId, addItems: [], at: T0, audit: [] })).toMatchObject({ kind: 'duplicate_id', existing: { id: first.employee.id } });
+    });
   });
 }

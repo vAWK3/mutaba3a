@@ -7,6 +7,7 @@ import { verifyUploadedObject } from '../attachments/verify.js';
 import { nextPlanFor, planLimitError } from '../billing/plan-limit.js';
 import { todayIn } from '../dates.js';
 import { ApiError } from '../errors.js';
+import { idNumberTaken } from '../platform/people/id-taken.js';
 import type {
   AuditEventInput,
   EmployeeChecklistItemRecord,
@@ -201,7 +202,7 @@ export class PayrollService {
       // entityId is filled with the new employee's id by the store.
       audit: [this.audit(req, 'payroll.employee.created', 'employee', null, { templateVersion: template.version })],
     });
-    if (result.kind === 'duplicate_id') throw new ApiError('CONFLICT', 'This profile already has an employee with this ID number', { reason: 'ID_NUMBER_TAKEN' });
+    if (result.kind === 'duplicate_id') throw idNumberTaken('This profile already has an employee with this ID number', result.existing, this.today(req));
     if (result.kind !== 'ok') throw notFound();
     return this.detail(req, result.employee, false);
   }
@@ -256,7 +257,7 @@ export class PayrollService {
       at: req.now,
       audit,
     });
-    if (result.kind === 'duplicate_id') throw new ApiError('CONFLICT', 'This profile already has an employee with this ID number', { reason: 'ID_NUMBER_TAKEN' });
+    if (result.kind === 'duplicate_id') throw idNumberTaken('This profile already has an employee with this ID number', result.existing, this.today(req));
     if (result.kind === 'not_found') throw notFound();
     return this.detail(req, result.employee, false);
   }

@@ -12438,7 +12438,7 @@ export interface NewEmployee extends SealedIdNumber {
 
 export type EmployeePatch = Partial<SealedIdNumber & { firstName: string; lastName: string; position: string | null; startOn: IsoDate; endOn: IsoDate | null }>;
 
-export type EmployeeWriteResult = { kind: 'ok'; employee: EmployeeRecord } | { kind: 'not_found' } | { kind: 'duplicate_id' };
+export type EmployeeWriteResult = { kind: 'ok'; employee: EmployeeRecord } | { kind: 'not_found' } | DuplicateEmployeeId;
 
 /** A payroll file: a row of `attachments` with one of the payroll kinds and its employee. */
 export interface PayrollFileRecord extends ScanState {
@@ -12462,7 +12462,7 @@ export interface PayrollFileRecord extends ScanState {
 /** MUT-1899 (ADR-662 d5): `customer.changed` and `matter.created` go to Malafat only, for a profile whose money MTB3A owns. */
 /** MUT-1783: `entitlements.changed` carries the version of the profile's entitlements (GET /v1/entitlements). */
 /** MUT-1290 (ADR-565 d9): `ledger_event.*` names an event the app itself posted (`entityId`) and carries its version. */
-export type PartnerEventType = 'business_identity.changed' | 'customer.changed' | 'matter.created' | 'entitlements.changed' | 'ledger_event.posted' | 'ledger_event.held' | 'ledger_event.reversed';
+export type PartnerEventType = 'business_identity.changed' | 'customer.changed' | 'matter.created' | 'entitlements.changed' | 'ledger_event.posted' | 'ledger_event.held' | 'ledger_event.reversed' | 'employee.created' | 'employee.updated' | 'employee.ended';
 
 export interface PartnerEventRecord {
   /** Orders the feed, per server; an app keeps the last one it handled. */
@@ -12471,7 +12471,7 @@ export interface PartnerEventRecord {
   integrationId: string;
   organizationId: string;
   type: PartnerEventType;
-  /** The business identity's version the change produced; for an entity event, the entity's version. */
+  /** The business identity's version the change produced; for an entity event, the entity's version; for `employee.*`, the change's `seq` in the directory's feed. */
   version: number;
   /** MUT-1899: the customer or project an entity event names; null for `business_identity.changed`. */
   entityId: string | null;
@@ -12502,6 +12502,7 @@ export interface PartnerEventRepository {
    */
   feed(provider: IntegrationProvider, page: { afterSeq: number; limit: number; at: Date }): Promise<PartnerEventRecord[]>;
   /** Per app, the CONNECTED connections holding an event recorded before `before` and still undelivered (the daily drift count). */
+  /** `employee.*` is not counted: the directory has its own feed, and an app may read that instead (MUT-1822). */
   laggingConnections(before: Date): Promise<Record<IntegrationProvider, number>>;
   /**
    * MUT-1899 (ADR-662 d5): records an entity event for the profile's CONNECTED Malafat connection (none: nothing). The
@@ -12559,7 +12560,13 @@ export interface NewDirectoryEmployee extends SealedIdNumber {
 
 export type DirectoryPatch = Partial<SealedIdNumber & { firstName: string; lastName: string; startOn: IsoDate; endOn: IsoDate | null; linkedUserId: string | null }>;
 
-export type DirectoryWriteResult = { kind: 'ok'; employee: DirectoryEmployeeRecord } | { kind: 'not_found' } | { kind: 'duplicate_id' };
+export type DirectoryWriteResult = { kind: 'ok'; employee: DirectoryEmployeeRecord } | { kind: 'not_found' } | DuplicateEmployeeId;
+
+/** The business already has this ID number: `existing` holds it, ended or not (MUT-1822). Null if it went meanwhile. */
+export interface DuplicateEmployeeId {
+  kind: 'duplicate_id';
+  existing: DirectoryEmployeeRecord | null;
+}
 
 /**
  * The directory beside payroll: the same rows payroll's employees are (the id is the one payslips already carry). A

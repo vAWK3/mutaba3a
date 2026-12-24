@@ -1,5 +1,5 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
-import { EVENT_PROVIDERS } from '../platform/partner-apps.js';
+import { EVENT_PROVIDERS, eventAudience } from '../platform/partner-apps.js';
 import type { DueWebhook } from '../platform/webhooks/records.js';
 import type { IntegrationProvider, PartnerEventRecord, PartnerEventRepository, PartnerEventType, PushedEventRecord } from './ports.js';
 import { auditRows } from './prisma.js';
@@ -10,7 +10,7 @@ import { auditRows } from './prisma.js';
  * MUT-1783: an event of a connection with a registered address is also queued for sending (`nextAttemptAt`).
  */
 
-/** Records one event per CONNECTED app of the profile that reads events (MUT-1843: EVENT_PROVIDERS), or for the one app named. */
+/** Records one event per CONNECTED app of the profile the type is for (eventAudience), or for the one app named. */
 export async function recordPartnerEvents(tx: Pick<Prisma.TransactionClient, '$executeRaw'>, event: { organizationId: string; type: PartnerEventType; version: number; entityId?: string | null; provider?: IntegrationProvider; at: Date }): Promise<void> {
   const only = event.provider ?? null;
   await tx.$executeRaw`
@@ -18,7 +18,7 @@ export async function recordPartnerEvents(tx: Pick<Prisma.TransactionClient, '$e
     SELECT "provider", "id", "organizationId", ${event.type}, ${event.version}, ${event.entityId ?? null}::uuid, ${event.at},
       CASE WHEN "webhookUrl" IS NULL THEN NULL ELSE ${event.at}::timestamp END, CASE WHEN "webhookUrl" IS NULL THEN NULL ELSE ${event.at}::timestamp END
     FROM "integrations"
-    WHERE "organizationId" = ${event.organizationId}::uuid AND "status" = 'CONNECTED' AND "provider"::text = ANY(${[...EVENT_PROVIDERS]}::text[]) AND (${only}::text IS NULL OR "provider"::text = ${only}::text)`;
+    WHERE "organizationId" = ${event.organizationId}::uuid AND "status" = 'CONNECTED' AND "provider"::text = ANY(${[...eventAudience(event.type)]}::text[]) AND (${only}::text IS NULL OR "provider"::text = ${only}::text)`;
 }
 
 /** Moves the profile's business identity version by one and records the change for each CONNECTED partner app. */
@@ -75,7 +75,7 @@ export function prismaPartnerEvents(db: () => PrismaClient): PartnerEventReposit
       const rows = await db().$queryRaw<Array<{ provider: IntegrationProvider; n: bigint }>>`
         SELECT e."provider", COUNT(DISTINCT e."integrationId") AS n FROM "partner_events" e
         JOIN "integrations" i ON i."id" = e."integrationId" AND i."status" = 'CONNECTED'
-        WHERE e."deliveredAt" IS NULL AND e."createdAt" < ${before}
+        WHERE e."deliveredAt" IS NULL AND e."createdAt" < ${before} AND e."type" NOT LIKE 'employee.%'
         GROUP BY e."provider"`;
       const out = Object.fromEntries(EVENT_PROVIDERS.map((p) => [p, 0])) as Record<IntegrationProvider, number>;
       for (const r of rows) out[r.provider] = Number(r.n);
