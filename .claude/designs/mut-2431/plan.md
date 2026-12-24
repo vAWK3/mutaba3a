@@ -7,11 +7,11 @@ Planner plan-mut-2431, 2026-12-25. One ticket of MUT-1747, split in six. Contrac
 | # | Ticket | Surface | Build | Waits for |
 |---|---|---|---|---|
 | 1 | MUT-2431 | Server: contract, storage, events | opus | nothing |
-| 2 | Office staff open payroll only when granted | Server and portal | opus | nothing |
-| 3 | The hours for the accountant: read, notice, Waiting | Server | opus | 1, 2 |
-| 4 | The month in the client's Payroll | Portal | sonnet | 3, Basel's pick |
-| 5 | The month on the accountant's phone | Phone | sonnet | 3, Basel's pick |
-| 6 | Remove `PAYROLL_HOURS` | Server, portal, phone | sonnet | on for everyone and QA passed |
+| 2 | MUT-2574 Office staff open payroll only when granted | Server and portal | opus | nothing |
+| 3 | MUT-2575 The hours for the accountant: read, notice, Waiting | Server | opus | 1, 2 |
+| 4 | MUT-2576 The month in the client's Payroll | Portal | sonnet | 3, Basel's pick |
+| 5 | MUT-2577 The month on the accountant's phone | Phone | sonnet | 3, Basel's pick |
+| 6 | MUT-2578 Remove `PAYROLL_HOURS` | Server, portal, phone | sonnet | on for everyone and QA passed |
 
 MTHOOL-38 can be built once 1 is merged. `PAYROLL_HOURS` goes on only after 3 and 4: before that a month would land where nobody can read it.
 
@@ -130,6 +130,6 @@ Arabic and Hebrew plurals go through the portal's plural keys. The 125% and 150%
 
 ## Review of this plan
 
-Checked against `/plan-eng-review`'s list, by the planner alone. Changed because of it: hiding only sick fields (leaks by subtraction); an accountant swap (4); API keys (5); events hooked on expense writes (replaced by a comparison); the reconcile sat behind `PARTNER_WEBHOOKS`, which would have left the feed empty with it off; the 1 MiB body cap (300 employees); scan state (an infected payslip must not read as filed); a reconnect losing changes (announced values move only when an event was recorded).
+Checked against `/plan-eng-review`'s list, by the planner alone. Changed because of it: hiding only sick fields (leaks by subtraction); an accountant swap (4); API keys (5); events hooked on expense writes (replaced by a comparison); the per-minute job exists only with `PARTNER_WEBHOOKS` on, so reads compare first and the switch needs it in production; the 1 MiB body cap (300 employees); scan state (an infected payslip must not read as filed); a reconnect losing changes (announced values move only when an event was recorded).
 
 Not verified: how many businesses use Payroll in production, and whether `PAYROLL` and `PARTNER_WEBHOOKS` are on there.
