@@ -56,6 +56,10 @@ const scopesSql = (scopes: readonly SearchScope[]): Prisma.Sql =>
   // '' for "anyone's": an array of nothing but nulls has no type Prisma can send.
   sql`(SELECT u."id", NULLIF(u."own", '')::uuid AS "own", u."receipted" FROM unnest(${scopes.map((s) => s.organizationId)}::uuid[], ${scopes.map((s) => s.createdByUserId ?? '')}::text[], ${scopes.map((s) => s.withReceipt ?? false)}::boolean[]) AS u("id", "own", "receipted")) o`;
 
+/** Its supplier's name matches: the suppliers are read once, not once a row. */
+const ofSupplier = (term: SearchTerm, vendorId: Prisma.Sql): Condition =>
+  term.text === null ? null : sql`${vendorId} IN (SELECT v."id" FROM "vendors" v WHERE v."organizationId" = o."id" AND ${textIn(term, sql`v."canonicalName"`)!})`;
+
 const RECEIPT_READY = sql`EXISTS (SELECT 1 FROM "expense_receipts" r WHERE r."expenseId" = e."id" AND r."status" = 'READY' AND r."deletedAt" IS NULL)`;
 
 const rankSql = (term: SearchTerm, name: Prisma.Sql): Prisma.Sql =>
@@ -84,21 +88,21 @@ export const SEARCH_SQL: Readonly<Record<Kind, Build>> = {
     return match && named(scopes, limit, term, sql`x."name"`, sql`SELECT c."organizationId", c."id", c."name" FROM "customers" c WHERE c."organizationId" = o."id" AND ${match}`);
   },
   suppliers: (scopes, term, limit) => {
-    const match = any([
-      textIn(term, sql`v."canonicalName"`),
-      term.text === null ? null : sql`EXISTS (SELECT 1 FROM "vendor_names" n WHERE n."vendorId" = v."id" AND n."name" <> v."canonicalName" AND ${textIn(term, sql`n."name"`)!})`,
-      phoneIn(term, sql`v."phone"`),
-      idNumberIn(term, sql`v."registrationNo"`),
-    ]);
-    return (
-      match &&
-      named(
-        scopes, limit, term, sql`x."name"`,
-        sql`SELECT v."organizationId", v."id", v."canonicalName" AS "name" FROM "vendors" v WHERE v."organizationId" = o."id" AND ${match}
-          AND (NOT o."receipted"
+    const own = any([textIn(term, sql`v."canonicalName"`), phoneIn(term, sql`v."phone"`), idNumberIn(term, sql`v."registrationNo"`)]);
+    const alias = textIn(term, sql`n."name"`);
+    if (!own) return null;
+    // Said only when asked: Postgres would price every search as if it read these, and compile it first (JIT).
+    const evidenced = scopes.some((s) => s.withReceipt)
+      ? sql`AND (NOT o."receipted"
             OR EXISTS (SELECT 1 FROM "bills" b WHERE b."organizationId" = v."organizationId" AND b."vendorId" = v."id" AND b."status" = 'OPEN' AND b."deletedAt" IS NULL)
-            OR EXISTS (SELECT 1 FROM "expenses" e WHERE e."organizationId" = v."organizationId" AND e."vendorId" = v."id" AND e."deletedAt" IS NULL AND ${RECEIPT_READY}))`,
-      )
+            OR EXISTS (SELECT 1 FROM "expenses" e WHERE e."organizationId" = v."organizationId" AND e."vendorId" = v."id" AND e."deletedAt" IS NULL AND ${RECEIPT_READY}))`
+      : Prisma.empty;
+    return named(
+      scopes, limit, term, sql`x."name"`,
+      sql`SELECT v."organizationId", v."id", v."canonicalName" AS "name" FROM "vendors" v
+          WHERE v."organizationId" = o."id" AND v."id" IN (
+            SELECT v."id" FROM "vendors" v WHERE v."organizationId" = o."id" AND ${own}
+            ${alias ? sql`UNION SELECT n."vendorId" FROM "vendor_names" n WHERE n."organizationId" = o."id" AND ${alias}` : Prisma.empty}) ${evidenced}`,
     );
   },
   projects: (scopes, term, limit) => {
@@ -109,10 +113,11 @@ export const SEARCH_SQL: Readonly<Record<Kind, Build>> = {
     );
   },
   quotes: (scopes, term, limit) => {
+    // The profile's lines read once, in one pass: quote by quote cost three times as much on a large book.
     const number = documentNumberIs(term, sql`r."docType"`, sql`r."number"`);
     const match = any([
       textIn(term, sql`(d."customer"->>'name')`, sql`d."customerOrderRef"`),
-      term.text === null ? null : sql`EXISTS (SELECT 1 FROM "issued_document_lines" l WHERE l."documentId" = d."id" AND ${textIn(term, sql`l."description"`)!})`,
+      term.text === null ? null : sql`d."id" IN (SELECT l."documentId" FROM "issued_document_lines" l WHERE l."organizationId" = o."id" AND ${textIn(term, sql`l."description"`)!})`,
       amountIs(term, sql`d."grossMinor"`, sql`d."currency"`),
       number && sql`EXISTS (SELECT 1 FROM "issued_documents" r WHERE r."organizationId" = d."organizationId" AND r."docType" = 'QUOTE' AND (r."id" = COALESCE(d."quoteRootId", d."id") OR r."quoteRootId" = COALESCE(d."quoteRootId", d."id")) AND ${number})`,
     ]);
@@ -150,44 +155,51 @@ export const SEARCH_SQL: Readonly<Record<Kind, Build>> = {
     );
   },
   expenses: (scopes, term, limit) => {
-    const match = any([textIn(term, sql`e."title"`, sql`e."vendor"`, sql`v."canonicalName"`), amountIs(term, sql`e."amountMinor"`, sql`e."currency"`)]);
+    const match = any([textIn(term, sql`e."title"`, sql`e."vendor"`), ofSupplier(term, sql`e."vendorId"`), amountIs(term, sql`e."amountMinor"`, sql`e."currency"`)]);
     return (
       match &&
       dated(
         scopes, limit,
-        sql`SELECT e."organizationId", e."id", COALESCE(v."canonicalName", e."vendor") AS "name", e."title" AS "detail", e."amountMinor", e."currency", e."occurredOn" AS "on"
-          FROM "expenses" e LEFT JOIN "vendors" v ON v."id" = e."vendorId"
-          WHERE e."organizationId" = o."id" AND e."deletedAt" IS NULL AND (o."own" IS NULL OR e."createdByUserId" = o."own") AND (NOT o."receipted" OR ${RECEIPT_READY}) AND ${match}
+        sql`SELECT e."organizationId", e."id", COALESCE((SELECT v."canonicalName" FROM "vendors" v WHERE v."id" = e."vendorId"), e."vendor") AS "name", e."title" AS "detail", e."amountMinor", e."currency", e."occurredOn" AS "on"
+          FROM "expenses" e
+          WHERE e."organizationId" = o."id" AND e."deletedAt" IS NULL AND (o."own" IS NULL OR e."createdByUserId" = o."own")
+            ${scopes.some((s) => s.withReceipt) ? sql`AND (NOT o."receipted" OR ${RECEIPT_READY})` : Prisma.empty} AND ${match}
           ORDER BY e."occurredOn" DESC, e."id" DESC LIMIT ${limit}`,
       )
     );
   },
   bills: (scopes, term, limit) => {
-    const match = any([textIn(term, sql`b."title"`, sql`b."vendor"`, sql`b."reference"`, sql`v."canonicalName"`), amountIs(term, sql`b."grossMinor"`, sql`b."currency"`)]);
+    const match = any([textIn(term, sql`b."title"`, sql`b."vendor"`, sql`b."reference"`), ofSupplier(term, sql`b."vendorId"`), amountIs(term, sql`b."grossMinor"`, sql`b."currency"`)]);
     return (
       match &&
       dated(
         scopes, limit,
-        sql`SELECT b."organizationId", b."id", v."canonicalName" AS "name", b."title" AS "detail", b."reference" AS "number", b."grossMinor" AS "amountMinor", b."currency", b."dueDate" AS "on"
-          FROM "bills" b JOIN "vendors" v ON v."id" = b."vendorId" WHERE b."organizationId" = o."id" AND b."deletedAt" IS NULL AND ${match}
+        sql`SELECT b."organizationId", b."id", (SELECT v."canonicalName" FROM "vendors" v WHERE v."id" = b."vendorId") AS "name", b."title" AS "detail", b."reference" AS "number", b."grossMinor" AS "amountMinor", b."currency", b."dueDate" AS "on"
+          FROM "bills" b WHERE b."organizationId" = o."id" AND b."deletedAt" IS NULL AND ${match}
           ORDER BY b."dueDate" DESC, b."id" DESC LIMIT ${limit}`,
       )
     );
   },
   cheques: (scopes, term, limit) => {
-    // The other side as the Cheques list names it (`toChequeRow`): the customer of the payment, the supplier paid.
-    const side = sql`COALESCE(CASE WHEN q."billPaymentId" IS NOT NULL THEN bv."canonicalName" WHEN q."expenseId" IS NOT NULL THEN COALESCE(ev."canonicalName", e."vendor") ELSE c."name" END, q."drawerName", q."payeeName")`;
-    const match = any([textIn(term, side, sql`q."drawerName"`, sql`q."payeeName"`), chequeNumberIs(term, sql`q."number"`), amountIs(term, sql`q."amountMinor"`, sql`q."currency"`)]);
+    const own = any([textIn(term, sql`q."drawerName"`, sql`q."payeeName"`), chequeNumberIs(term, sql`q."number"`), amountIs(term, sql`q."amountMinor"`, sql`q."currency"`)]);
+    if (!own) return null;
+    // The other side as the Cheques list names it (`toChequeRow`): the customer of the payment, the supplier paid. Each
+    // is reached from its own few matches, inside the profile: without its id Postgres reads every business's expenses.
+    const sides = term.text === null ? Prisma.empty : sql`
+      UNION SELECT q."id" FROM "customers" c JOIN "payments" p ON p."customerId" = c."id" AND p."organizationId" = o."id" JOIN "cheques" q ON q."paymentId" = p."id" WHERE c."organizationId" = o."id" AND ${textIn(term, sql`c."name"`)!}
+      UNION SELECT q."id" FROM "vendors" v JOIN "bill_payments" bp ON bp."vendorId" = v."id" AND bp."organizationId" = o."id" JOIN "cheques" q ON q."billPaymentId" = bp."id" WHERE v."organizationId" = o."id" AND ${textIn(term, sql`v."canonicalName"`)!}
+      UNION SELECT q."id" FROM "cheques" q JOIN "expenses" e ON e."id" = q."expenseId" AND e."organizationId" = o."id" LEFT JOIN "vendors" v ON v."id" = e."vendorId" AND v."organizationId" = o."id" WHERE q."organizationId" = o."id" AND ${textIn(term, sql`COALESCE(v."canonicalName", e."vendor")`)!}`;
+    const match = sql`q."id" IN (SELECT q."id" FROM "cheques" q WHERE q."organizationId" = o."id" AND ${own}${sides})`;
     return (
-      match &&
       dated(
         scopes, limit,
-        sql`SELECT q."organizationId", q."id", ${side} AS "name", q."number", q."amountMinor", q."currency", q."maturityOn" AS "on", q."direction"::text AS "direction"
-          FROM "cheques" q
-          LEFT JOIN "payments" p ON p."id" = q."paymentId" LEFT JOIN "customers" c ON c."id" = p."customerId"
-          LEFT JOIN "bill_payments" bp ON bp."id" = q."billPaymentId" LEFT JOIN "vendors" bv ON bv."id" = bp."vendorId"
-          LEFT JOIN "expenses" e ON e."id" = q."expenseId" LEFT JOIN "vendors" ev ON ev."id" = e."vendorId"
-          WHERE q."organizationId" = o."id" AND ${match}
+        sql`SELECT q."organizationId", q."id",
+            COALESCE(CASE
+              WHEN q."billPaymentId" IS NOT NULL THEN (SELECT v."canonicalName" FROM "bill_payments" bp JOIN "vendors" v ON v."id" = bp."vendorId" WHERE bp."id" = q."billPaymentId")
+              WHEN q."expenseId" IS NOT NULL THEN (SELECT COALESCE(v."canonicalName", e."vendor") FROM "expenses" e LEFT JOIN "vendors" v ON v."id" = e."vendorId" WHERE e."id" = q."expenseId")
+              ELSE (SELECT c."name" FROM "payments" p JOIN "customers" c ON c."id" = p."customerId" WHERE p."id" = q."paymentId") END, q."drawerName", q."payeeName") AS "name",
+            q."number", q."amountMinor", q."currency", q."maturityOn" AS "on", q."direction"::text AS "direction"
+          FROM "cheques" q WHERE q."organizationId" = o."id" AND ${match}
           ORDER BY q."maturityOn" DESC, q."id" DESC LIMIT ${limit}`,
       )
     );

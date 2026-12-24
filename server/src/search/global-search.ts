@@ -15,7 +15,7 @@ export type SearchKind = (typeof SEARCH_KINDS)[number];
 export const SEARCH_MAX_QUERY = 80;
 /** Fewer letters answer nothing. */
 export const SEARCH_MIN_TEXT = 2;
-/** Digits typed before they are looked for inside a name or a reference. */
+/** Digits typed before they are looked for inside a name or a reference ("Studio 547"). */
 const MIN_DIGITS_IN_TEXT = 3;
 const MIN_PHONE_DIGITS = 4;
 const MIN_ID_DIGITS = 4;
@@ -27,7 +27,7 @@ const CONTROL = /[\u0000-\u0008\u000e-\u001f\u007f]/g;
 const CURRENCY_SIGNS = /[₪$€£]/g;
 
 export interface SearchTerm {
-  /** Folded, for a contains; null when what was typed is too short for one. */
+  /** Folded, for a contains; null for an amount (1,250.50) and for a number too short to look for inside a name. */
   text: string | null;
   /** The document's number (plain or as shown) and the exact amount in minor units, two and three decimals. */
   document: Pick<DocumentSearch, 'number' | 'labels' | 'totalTwo' | 'totalThree'>;
@@ -52,7 +52,7 @@ export function parseSearchTerm(q: string): SearchTerm | null {
   const phone = digits === null ? '' : phoneDigits(typed);
   const cheque = digits === null ? '' : foldNumber(typed);
   return {
-    text: !figure || count >= MIN_DIGITS_IN_TEXT ? folded : null,
+    text: !figure || (count >= MIN_DIGITS_IN_TEXT && !/[.,٫٬]/.test(typed)) ? folded : null,
     document: { number: document?.number ?? null, labels: document?.labels ?? [], totalTwo: document?.totalTwo ?? null, totalThree: document?.totalThree ?? null },
     phone: phone.length >= MIN_PHONE_DIGITS ? phone : null,
     idNumber: digits !== null && digits.length >= MIN_ID_DIGITS ? digits : null,

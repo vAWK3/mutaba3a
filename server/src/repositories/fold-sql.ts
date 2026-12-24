@@ -23,8 +23,19 @@ const hex = (ch: string): string => {
   const code = ch.codePointAt(0)!;
   return code > 0xffff ? `\\U${code.toString(16).padStart(8, '0')}` : `\\u${code.toString(16).padStart(4, '0')}`;
 };
-const DROPPED = [...FOLD_DROPPED].map(hex).join('');
-const SPACES = [' ', '\t', '\n', '\v', '\f', '\r'].map(hex).join('');
+/** The characters as ranges: Postgres matches a class of a hundred listed characters three times slower than its ranges. */
+function classOf(chars: string): string {
+  const codes = [...chars].map((ch) => ch.codePointAt(0)!).sort((a, b) => a - b);
+  const runs: Array<[number, number]> = [];
+  for (const code of codes) {
+    const last = runs.at(-1);
+    if (last && code <= last[1] + 1) last[1] = code;
+    else runs.push([code, code]);
+  }
+  return runs.map(([from, to]) => (from === to ? hex(String.fromCodePoint(from)) : `${hex(String.fromCodePoint(from))}-${hex(String.fromCodePoint(to))}`)).join('');
+}
+const DROPPED = classOf(FOLD_DROPPED);
+const SPACES = classOf(' \t\n\v\f\r');
 const UNCOMMON = '[^\\u0001-\\u007f\\u00c0-\\u00ff\\u0591-\\u05f4\\u0600-\\u0652\\u0656-\\u0674\\u0679-\\u06ff\\u2013\\u2014\\u2018\\u2019\\u201c\\u201d\\u20aa\\u20ac]';
 
 /** Every PLAIN character that folds to `ch`, as a bracket expression. */
@@ -38,7 +49,9 @@ function writtenAs(ch: string): string {
 const patternOf = (folded: string): string => [...folded].map((ch) => (ch === ' ' ? `[${SPACES}][${SPACES}${DROPPED}]*` : writtenAs(ch))).join(`[${DROPPED}]*`);
 const EDGE = `[${SPACES}${DROPPED}]*`;
 
-const matches = (column: Prisma.Sql, pattern: string, folded: Prisma.Sql): Prisma.Sql => Prisma.sql`CASE WHEN ${column} ~ ${UNCOMMON} THEN ${folded} ELSE ${column} ~ ${pattern} END`;
+// Most rows are neither the term nor uncommon, and one pattern says so.
+const matches = (column: Prisma.Sql, pattern: string, folded: Prisma.Sql): Prisma.Sql =>
+  Prisma.sql`(${column} ~ ${`${UNCOMMON}|${pattern}`} AND CASE WHEN ${column} ~ ${UNCOMMON} THEN ${folded} ELSE ${column} ~ ${pattern} END)`;
 
 /** `foldText(column).includes(folded)`; `folded` is `foldText`'s answer and not empty. */
 export const foldedContains = (column: Prisma.Sql, folded: string): Prisma.Sql => matches(column, patternOf(folded), Prisma.sql`position(${folded} in ${foldSql(column)}) > 0`);

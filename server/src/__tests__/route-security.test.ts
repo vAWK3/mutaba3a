@@ -173,6 +173,8 @@ const INCOME_INVOICE_OPERATIONS = [
   'GET /v1/review', 'GET /v1/review/counts',
   // MUT-2542: everything waiting on a person.
   'GET /v1/waiting',
+  // MUT-2546: the one search, on a profile and over a person's businesses.
+  'POST /v1/search', 'POST /v1/me/search',
   // MUT-1490: re-route and bulk confirm.
   'POST /v1/review/{itemId}/route', 'POST /v1/review/confirm',
   // MUT-2547: Unassigned.
@@ -586,6 +588,8 @@ const ACCOUNTANT_OPERATIONS = [
   'GET /v1/clients/documents',
   // MUT-2542: what waits across an accountant's clients (session-only, no profile header).
   'GET /v1/clients/waiting',
+  // MUT-2546: an accountant searches their clients and their documents (session-only, no profile header).
+  'POST /v1/clients/search',
   'PUT /v1/clients/numbering',
   'GET /v1/clients/{profileId}/next-number',
   'PUT /v1/clients/{profileId}/record',
