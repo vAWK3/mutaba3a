@@ -12989,3 +12989,19 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 **Override log.** ADR-475 d7 (groups become no-customer projects) and d8's 410 on the group routes: overridden 2026-12-24 by decisions 1, 3 and 5, because Basel decided that groups become Events, kept beside Projects. ADR-094 and ADR-095 go back to Active.
 
 **Consequences.** Turning `PROJECTS_V2` on no longer breaks the live phone builds' Groups. It still waits for MUT-2472 and MUT-2473. MUT-1460 (dropping the group tables) is on hold and rescoped to the map table.
+
+## ADR-751: Before a production migration: a backup, a dry run on a throwaway clone, and a named release for destructive SQL (MUT-543; web release standard WM-1, WM-3, WM-4), 2026-12-24
+
+**Status.** Active.
+
+**Context.** deploy.sh ran `prisma migrate deploy` on production with only the nightly backup and point-in-time recovery behind it. Migrations are forward-only, and the old revision keeps serving while they run.
+
+**Decision.**
+1. **The checks live in the release gate, not here.** This repo names its database in `release/gate.config.mjs` (`db`, on `api` only: one backup and one clone per release) and passes the instance from Terraform's state. deploy.sh refuses a gate that lacks them.
+2. **Always a backup; a clone only when a migration is pending.** Pending means a migration folder the newest `api-v*` tag before HEAD doesn't have. The tag is made after a release succeeds, so a failed release's migrations stay pending.
+3. **The gate changes only instances named `throwaway-gate-clone-<time>-<run>`,** asserted in code, never the source. It reports a leftover clone and does not delete it: another Mac may be using it.
+4. **Destructive means what breaks the revision still serving:** dropping a table, column, type, function or another object code names, any rename, a column type change, SET NOT NULL on a column the file gives no default. Dropping an index, constraint, default, trigger or NOT NULL is allowed, and so is changing a table that a pending migration creates.
+5. **`-- contract-after: api@<version>` is checked:** the tag must exist, be in HEAD's history and be 24 hours old.
+6. **The gate does not delete its backups.** Cloud SQL never expires on-demand ones, so WM-1 names those older than 14 days, the time the terms give backups.
+
+**Consequences.** A release with migrations takes about 45 minutes longer on `db-f1-micro`. An emergency skips one check through a signed exemption.

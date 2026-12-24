@@ -9,7 +9,7 @@
 // portal  the hosted portal and
 // api     the API, both one Cloud Run service. server/scripts/deploy.sh deploys it
 //         and runs `release-gate web phase mini-crm api,portal <phase>` at each step
-//         (MUT-542, lib/release-gate.sh): preflight, db, rc (the new revision at 0%
+//         (MUT-542, lib/release-gate.sh): preflight, db (MUT-543: backup, clone dry run), rc (the new revision at 0%
 //         under the tag rc, smoked on its own URL), switch (the serving revision
 //         saved for rollback), post_deploy. The gate's cloudrun adapter only reads
 //         the service; `release-gate web mini-crm api --env production --dry-run`
@@ -110,6 +110,9 @@ export default {
         version: 'server/package.json',
         openapi: 'server/openapi/openapi.yaml',
         tagFormat: 'api-v{version}',
+        // MUT-543: what the db phase rehearses on a throwaway clone (user and name as in infrastructure/terraform/main.tf).
+        // Only here, not on portal: one database, one backup, one clone per release.
+        db: { engine: 'prisma', migrations: 'server/prisma/migrations', cwd: 'server', migrate: ['npx', 'prisma', 'migrate', 'deploy'], user: 'mutaba3a_api', name: 'mutaba3a' },
         wrappers: ['server/scripts/deploy.sh'],
         smoke: [
           { path: '/health', status: 200, text: '"status":"ok"', header: APP_HEADERS },
