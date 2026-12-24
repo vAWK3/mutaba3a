@@ -33,6 +33,8 @@ export function StatementsPlacePage({ search, setSearch }: { search: StatementsS
   const profile = useProfile();
   const { t } = useLanguage();
   const { availability } = useStatementsAvailability(profile.id);
+  // Watched from here: a second watcher mounting under a failed list would ask again and never settle.
+  const list = useStatementList(profile.id);
   const { writable: gateOpen } = useWriteGate();
   const writable = canWriteStatements(profile, gateOpen);
   const patch = (change: Partial<StatementsSearch>) => setSearch({ ...search, ...change });
@@ -54,7 +56,7 @@ export function StatementsPlacePage({ search, setSearch }: { search: StatementsS
       <ReadOnlyNotice profile={profile} />
       {availability === 'checking' && <Skeleton rows={SKELETON_ROWS} />}
       {availability === 'off' && <Empty title={t('hosted.receipts.unavailable.title')} />}
-      {availability === 'on' && <Statements search={search} setSearch={setSearch} writable={writable} addButton={addButton} />}
+      {availability === 'on' && <Statements list={list} search={search} setSearch={setSearch} writable={writable} addButton={addButton} />}
       {search.add && writable && availability === 'on' && (
         <Drawer title={t('hosted.statementsPlace.add')} onClose={() => patch({ add: undefined })} closeLabel={t('common.close')}>
           <StatementDrop />
@@ -64,11 +66,10 @@ export function StatementsPlacePage({ search, setSearch }: { search: StatementsS
   );
 }
 
-function Statements({ search, setSearch, writable, addButton }: { search: StatementsSearch; setSearch: (next: StatementsSearch) => void; writable: boolean; addButton: React.ReactNode }) {
+function Statements({ list, search, setSearch, writable, addButton }: { list: ReturnType<typeof useStatementList>; search: StatementsSearch; setSearch: (next: StatementsSearch) => void; writable: boolean; addButton: React.ReactNode }) {
   const profile = useProfile();
   const { t, language } = useLanguage();
   const tp = useTp();
-  const list = useStatementList(profile.id);
   const patch = (change: Partial<StatementsSearch>) => setSearch({ ...search, ...change });
 
   const tab = search.tab ?? 'all';
