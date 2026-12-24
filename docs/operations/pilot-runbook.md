@@ -653,7 +653,7 @@ gcloud scheduler jobs pause mutaba3a-stripe-reconcile --location=$GCP_REGION --p
 gcloud run services update mutaba3a-api --region=$GCP_REGION --project=$GCP_PROJECT_ID --ingress=internal                       # stop portal, phone and Malafat traffic
 ```
 
-Delete the undo point within 14 days of a confirmed restore, because the privacy policy says backups clear within 14 days and an on-demand backup never expires by itself (MUT-382): run `gcloud sql backups list --instance="$INSTANCE" --project=$GCP_PROJECT_ID --filter="type=ON_DEMAND"`, then `gcloud sql backups delete <id> --instance="$INSTANCE" --project=$GCP_PROJECT_ID`.
+The undo point is deleted by itself at 13 days, like every on-demand backup of the instance (the daily job `mutaba3a-backup-cleanup`, MUT-2476), because the privacy policy says backups clear within 14 days. Finish checking the restore before then. To delete it sooner: `gcloud sql backups list --instance="$INSTANCE" --project=$GCP_PROJECT_ID --filter="type=ON_DEMAND"`, then `gcloud sql backups delete <id> --instance="$INSTANCE" --project=$GCP_PROJECT_ID`.
 
 Pause the nightly Stripe reconcile first: Cloud Scheduler counts as internal traffic, so it still reaches a closed
 API and would write while you restore.
