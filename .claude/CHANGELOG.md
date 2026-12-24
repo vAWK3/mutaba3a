@@ -1,3 +1,8 @@
+## 2026-12-24 - Server (MUT-2307): the records file carries a payment's withheld tax
+- Why: the download from an account left out `withheldMinor` and `withholdingRateBp`, so a restored payment lost what was withheld and the withholding report missed it.
+- Changed: both columns are in the export. They are optional in the file, as `privateSale` is: absent reads none, so older files restore and the format version stays 47.
+- Files: server/src/repositories/prisma-records-export.ts; tests: store-records-export-parity (both stores), src/hosted/local/__tests__/withholding.test.ts.
+
 ## 2026-12-24 - Server (MUT-1926): opening balances no longer reverse income that was never posted
 - Fixed: in the uniform file, a credit note dated before the range on an unsettled tax invoice posts nothing to the opening balances of income, VAT and the customer. Its original was known only when a credit note in the range named the same invoice.
 - Changed on purpose: the golden comparison gives the frozen reference builder the history's originals too (the builder itself is untouched). The committed sample files start on the sample business's first day, so they hold no history.
