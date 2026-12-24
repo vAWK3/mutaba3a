@@ -121,10 +121,13 @@ gate_read_serving() {
   info "serving now: ${SERVING_REVISION} (${SERVING_VERSION:-no SERVICE_VERSION})"
 }
 
-# gate_rc_revision: the revision under the tag rc (after the rc apply).
-gate_rc_revision() {
-  gcloud run services describe "${SERVICE_NAME}" --region="${GCP_REGION}" --project="${GCP_PROJECT_ID}" --format=json \
-    | node -e 'let s="";process.stdin.on("data",(d)=>(s+=d)).on("end",()=>{const t=(JSON.parse(s).status?.traffic??[]).find((x)=>x.tag==="rc");process.stdout.write(t?.revisionName??"")})'
+# gate_rc_target: sets RC_REVISION and RC_URL to the revision under the tag rc and its URL, read from the service
+# (after the rc apply). MUT-542 rehearsal: not from `terraform output rc_url`, which lags one apply with google 5.45.2.
+gate_rc_target() {
+  local json
+  json="$(gcloud run services describe "${SERVICE_NAME}" --region="${GCP_REGION}" --project="${GCP_PROJECT_ID}" --format=json)" || return 1
+  RC_REVISION="$(printf '%s' "${json}" | node -e 'let s="";process.stdin.on("data",(d)=>(s+=d)).on("end",()=>{const t=(JSON.parse(s).status?.traffic??[]).find((x)=>x.tag==="rc");process.stdout.write(t?.revisionName??"")})')"
+  RC_URL="$(printf '%s' "${json}" | node -e 'let s="";process.stdin.on("data",(d)=>(s+=d)).on("end",()=>{const t=(JSON.parse(s).status?.traffic??[]).find((x)=>x.tag==="rc");process.stdout.write(t?.url??"")})')"
 }
 
 # ---------------------------------------------------------------------------
@@ -132,8 +135,8 @@ gate_rc_revision() {
 # EXPECT_ERROR_REPORTING; lib/rollback.sh calls apply_release too.
 # ---------------------------------------------------------------------------
 
-# apply_stack [<extra terraform args>…]: one full apply at TF_ARGS. Sets SERVICE_URL, PUBLIC_PORTAL_ORIGIN and RC_URL.
-# shellcheck disable=SC2034 # SERVICE_URL, PUBLIC_PORTAL_ORIGIN and RC_URL are read by deploy.sh's smoke and apply_release
+# apply_stack [<extra terraform args>…]: one full apply at TF_ARGS. Sets SERVICE_URL and PUBLIC_PORTAL_ORIGIN.
+# shellcheck disable=SC2034 # SERVICE_URL and PUBLIC_PORTAL_ORIGIN are read by deploy.sh's smoke
 # APPLY_FAILED, when set, is the message for a failed apply (apply_release's two-step: what serves, what to do).
 apply_stack() {
   pushd "${TF_DIR}" >/dev/null || die "cannot enter ${TF_DIR}"
@@ -145,8 +148,6 @@ apply_stack() {
   SERVICE_URL="$(terraform output -raw service_url 2>/dev/null || true)"
   # MUT-326: where users reach the portal (the custom domain from config/hosts.json's stage "live" on).
   PUBLIC_PORTAL_ORIGIN="$(terraform output -raw public_portal_origin 2>/dev/null || true)"
-  # MUT-542: the rc-tagged revision's URL while it takes no traffic (null, so empty here, after the switch).
-  RC_URL="$(terraform output -raw rc_url 2>/dev/null || true)"
   popd >/dev/null || die "cannot leave ${TF_DIR}"
   [[ -n "${SERVICE_URL}" ]] || die "terraform did not create the Cloud Run service (no service_url output); fix the error above and re-run this script — everything already created is kept"
 }
@@ -171,10 +172,11 @@ apply_release() {
   fi
   info "applying the full stack at ${SHORT_SHA}; the new revision takes no traffic yet (tag rc), ${SERVING_REVISION} keeps 100%"
   RC_REVISION=""
+  RC_URL=""
   APPLY_FAILED="the rc apply failed (above). ${SERVING_REVISION} should still serve 100% (check: gcloud run services describe ${SERVICE_NAME}); if the apply got as far as the new revision, $(gate_half_rolled) Otherwise fix it and $(gate_rerun), and run no plain terraform apply meanwhile either"
   apply_stack "${gate[@]}" -var "serving_revision=${SERVING_REVISION}"
-  [[ -n "${RC_URL}" ]] || die "terraform made no rc revision (no rc_url output). $(gate_half_rolled)"
-  RC_REVISION="$(gate_rc_revision)" || die "could not read the rc revision of ${SERVICE_NAME} (above). $(gate_half_rolled)"
+  gate_rc_target || die "could not read the rc revision of ${SERVICE_NAME} (above). $(gate_half_rolled)"
+  [[ -n "${RC_REVISION}" && -n "${RC_URL}" ]] || die "${SERVICE_NAME} has no revision under the tag rc after the rc apply. $(gate_half_rolled)"
   smoke_url "${RC_URL}" || die "the smoke on the rc revision failed (above). $(gate_half_rolled)"
   if [[ -z "${ROLLBACK_TO}" ]]; then
     # WS-1 (review note): the commit the image was built from. IMAGE_TAG only renames the tag: release-image's deploy-plan
@@ -188,6 +190,7 @@ apply_release() {
   APPLY_FAILED="the switch apply failed (above). If ${SERVING_REVISION} still serves (gcloud run services describe ${SERVICE_NAME}), $(gate_half_rolled)"
   apply_stack "${gate[@]}"
   APPLY_FAILED=""
+  RC_URL=""
 }
 # smoke_url <url>: server/src/smoke.ts on one URL. An empty EXPECT_ERROR_REPORTING skips that check.
 smoke_url() {

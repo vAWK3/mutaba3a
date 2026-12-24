@@ -68,7 +68,9 @@ if [[ "$1 $2" == "output -raw" ]]; then
   case "$3" in
     service_url) echo "https://mutaba3a-api.run.app" ;;
     public_portal_origin) echo "https://mutaba3a-api.run.app" ;;
-    rc_url) [[ "$(cat "${state}")" == "rc" ]] && echo "https://rc---api.run.app" || exit 1 ;;
+    # TF_OUTPUT_LAGS: what google 5.45.2 really does (MUT-542 rehearsal): traffic_statuses is planned as known, so the
+    # output is the one from before the apply: null right after the rc apply.
+    rc_url) [[ -n "\${TF_OUTPUT_LAGS:-}" ]] && exit 1; [[ "$(cat "${state}")" == "rc" ]] && echo "https://rc---api.run.app" || exit 1 ;;
   esac
   exit 0
 fi
@@ -133,6 +135,15 @@ describe('scripts/lib/release-gate.sh', { timeout: 30_000 }, () => {
       expect(facts(r.calls, 'switch')).toEqual({ previous: { id: 'mutaba3a-api-00041-old', version: '0ld0ld0' }, current: { id: 'mutaba3a-api-00042-new', version: 'c0ffee0' } });
       expect(r.calls.find((c) => c.startsWith('release-gate web'))).toMatch(/^release-gate web phase mini-crm api,portal rc --run a1b2c3d4e5 --dir /);
       expect(r.out).toBe('url=https://mutaba3a-api.run.app rc=');
+    });
+
+    it('takes the rc revision and its URL from the service, not from terraform output rc_url, which lags one apply (MUT-542 rehearsal)', () => {
+      fakeCloud();
+      const r = run('gate_init; apply_release', { env: { TF_OUTPUT_LAGS: '1' } });
+      expect(r.status, r.err).toBe(0);
+      expect(r.state).toBe('new');
+      expect(r.calls.some((c) => /^npm run --silent smoke -- --url https:\/\/rc---api\.run\.app /.test(c))).toBe(true);
+      expect(facts(r.calls, 'rc')).toEqual({ rc: { id: 'mutaba3a-api-00042-new', url: 'https://rc---api.run.app', sha: HEAD, image: 'c0ffee0' } });
     });
 
     it('a failing rc smoke stops before the switch: what served keeps 100%, the gate is not asked to switch', () => {

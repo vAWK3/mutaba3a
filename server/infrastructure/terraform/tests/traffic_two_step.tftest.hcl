@@ -115,6 +115,23 @@ run "rc_url_reads_the_rc_tag" {
   }
 }
 
+# MUT-542 rehearsal: google 5.45.2 plans traffic_statuses as known (its value from before the apply), so an output read
+# from it lags one apply: null right after the rc apply, still the rc URL after the switch (and every later plan then
+# shows an output change, which the rollback drift gate reads as drift). The mock keeps an rc status here, as the state
+# does right after the switch: the output follows serving_revision instead.
+run "rc_url_follows_serving_revision_not_the_stale_status" {
+  command = apply
+
+  variables {
+    release_gate_run = "a1b2c3d4e5"
+  }
+
+  assert {
+    condition     = output.rc_url == null
+    error_message = "rc_url is null once serving_revision is unset (after the switch), whatever traffic_statuses still says."
+  }
+}
+
 run "rejects_a_bad_run_id" {
   command = plan
 
