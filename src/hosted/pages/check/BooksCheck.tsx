@@ -169,7 +169,7 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
   const recordRef = recordOf(search.record);
   const record = recordRef && !heldIds.has(recordRef.id) ? recordRef : null;
   const nav = usePortalNav();
-  const fixingBusiness = nav && !accountant && search.fix === 'business';
+  const fixingBusiness = nav && !accountant && !readOnly && search.fix === 'business';
   const recordRow = search.finding ? (allGroups.flatMap((g) => g.rows).find((r) => r.id === search.finding) ?? null) : null;
   // Whether this page pushed the open record's history entry: closing then goes back, leaving no entry behind.
   const pushed = useRef(false);
