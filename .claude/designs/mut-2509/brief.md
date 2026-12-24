@@ -15,7 +15,7 @@ The bar is on two pages only. Everything else is stacked over the first page, so
 | Business or firm: owner, co-owner, staff, bookkeeper | Home, Income, +, Expenses, Business | Home |
 | You | Goals, Money, +, Events, Your year | Goals |
 | Firm submitter | Home, +, Expenses | Home |
-| Accountant with client books | waits for Basel's pick (https://claude.ai/artifact/VYMGu53qct2UJjj6BudSSU); keeps today's app until then | as today |
+| Client books, a row of its own in an accountant's switcher | Home, +, Clients (https://claude.ai/artifact/VYMGu53qct2UJjj6BudSSU, option B) | Home. Today's app until MUT-2527 is built |
 
 - A place a person can't use is left out, never greyed. + stays in the centre.
 - **Your year** shows once its flag is on (MUT-2447).
@@ -70,8 +70,8 @@ Ships whole in MUT-2510, so no builder waits for a contract change. No names, id
 | Event | Change |
 |---|---|
 | `nav_bar_opened` | `destination` gains `business`, `goals`, `money`, `events`, `year`, `add`. New `reselected` (boolean): the lit place was tapped. Old values stay for older apps. |
-| `add_menu_opened` (new) | `profile_kind`, `opened_with` tap or hold. Replaces `special_sheet_opened` in the new app. |
-| `add_menu_item_opened` (new) | `item`: scan_receipt, record, issue_document, invoice, statement, cheque, exchange, allocation_check, goal. |
+| `add_menu_opened` (new) | `profile_kind` (also `client_books`, `client`), `opened_with` tap or hold. Replaces `special_sheet_opened` in the new app. |
+| `add_menu_item_opened` (new) | `item`: scan_receipt, record, issue_document, invoice, statement, cheque, exchange, allocation_check, goal; for accountants record_for_client, add_client, record_expense, record_income. |
 | `quick_entry_completed` | `item` gains `scan_receipt`, `record`, `exchange`, `goal`; `entry_point` gains `add_menu`. |
 | `app_opened` | `first_page` gains `goals`, `money`. |
 | `waiting_opened` (new) | `opened_from` bell, home, push; `filter` all, check, approve, documents, pay, messages, news; `waiting` (count). |
@@ -79,7 +79,7 @@ Ships whole in MUT-2510, so no builder waits for a contract change. No names, id
 | `current_profile_switched` | `source` gains `switcher`. |
 | `bell_opened` | Not sent by the new app: `waiting_opened` replaces it. |
 | `notification_opened` (new) | `kind`, `opened_from` push or list, `app_was_closed`, `other_profile`. MUT-2514. |
-| `current_profile_switched` | `profile_kind` gains `you`. MUT-2450. |
+| `current_profile_switched` | `profile_kind` gains `you` (MUT-2450) and `client_books` (MUT-2527). |
 | `expense_recorded` and the other save events | gain `went_to` you, business, unsorted; `target_changed`. MUT-2451. |
 | `own_withdrawal_recorded`, `own_withdrawal_changed` (new) | `place`, `used_last_amount`, `businesses`, `offline`; `action`, `place`. MUT-2453. |
 | `waiting_item_finished` (new) | `filter`, `action`, `was_next`, `list_cleared`. MUT-2515. |

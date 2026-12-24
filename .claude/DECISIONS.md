@@ -540,7 +540,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-753 | On-demand database backups are deleted at 13 days by a daily job with its own identity (MUT-2476, epic MUT-804; amends ADR-752 point 6), 2026-12-24 |  | 2026-12-24 |
 | ADR-754 | An accountant's document search reuses the desk's access rule, matches numbers exactly and folds names in SQL (MUT-1837, epic MUT-1540), 2026-12-24 | Accepted (technical, MUT-1837). The number is re-checked at merge. | 2026-12-24 |
 | ADR-755 | Makhzan is a connected app that may only ask what a business has (MUT-1843, epic MUT-1840; builds on ADR-518 and ADR-519), 2026-12-24 | Accepted (technical, MUT-1843). The number is re-checked at merge. | 2026-12-24 |
-| ADR-759 | The phone has two bars that stay on every main page: business and You (MUT-2509, MUT-2510; overrides parts of ADR-487, ADR-532, ADR-601, ADR-726 and ADR-750), 2026-12-24 | Accepted (Basel, 2026-12-24, epic MUT-2509). The labels and the accountant's bar wait for Basel. Not built. Number re-checked at merge. | 2026-12-24 |
+| ADR-759 | The phone has two bars that stay on every main page: business and You (MUT-2509, MUT-2510; overrides parts of ADR-487, ADR-532, ADR-601, ADR-726 and ADR-750), 2026-12-24 | Accepted (Basel, 2026-12-24, epic MUT-2509). The labels wait for Basel. Not built. Number re-checked at merge. | 2026-12-24 |
 <!-- index:end -->
 
 ---
@@ -13139,7 +13139,7 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 
 ## ADR-759: The phone has two bars that stay on every main page: business and You (MUT-2509, MUT-2510; overrides parts of ADR-487, ADR-532, ADR-601, ADR-726 and ADR-750), 2026-12-24
 
-**Status:** Accepted (Basel, 2026-12-24, epic MUT-2509). The labels and the accountant's bar wait for Basel. Not built. Number re-checked at merge.
+**Status:** Accepted (Basel, 2026-12-24, epic MUT-2509). The labels wait for Basel. Not built. Number re-checked at merge.
 
 **Context.** The bar is on two pages, everything else is stacked over the first page, and what waits for the person is on five pages. Prototype: https://claude.ai/artifact/C2d6KyR1CQDDeB16NAe6xw. Brief: `.claude/designs/mut-2509/brief.md`.
 
@@ -13153,14 +13153,15 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 7. **A place whose feature is off is left out** (technical): Goals follows `savings_goals`, Your year its own flag.
 8. **Routing (technical).** Each place has its own page stack. Old `/capture/...` locations stay valid and are mapped in one function, so links, widgets and call sites keep working.
 9. **Flag** `phone_nav` (`PHONE_NAV`, default false), used only with `one_profile` and `business_home`. On with the phone build that has the whole epic.
-10. **Someone with client books keeps today's app** until Basel picks their bar.
+10. **An accountant's clients are apart from their own books** (Basel, 2026-12-24: "B, clients apart"). Client books is its own row in the switcher, with the bar Home, +, Clients; the office's own money is a business like any other. Until MUT-2527 is built, someone with client books keeps today's app.
 
 **Override log** (Basel, 2026-12-24, unless marked).
-- **ADR-532** (Messages in every bar; the keypad in the centre). *Why:* Messages is one of the things that wait. *What replaces it:* d1, d3, d4. Its accountant's bar stands until the pick (d10).
+- **ADR-532** (Messages in every bar; the keypad in the centre). *Why:* Messages is one of the things that wait. *What replaces it:* d1, d3, d4. Its accountant's bar goes with d10.
 - **ADR-601 d1, d2, d6** (More on the business bar; Messages and Customers in More; "Opens on"). *Why:* More held whatever had no place. *What replaces it:* d1, d4, d6; Customers go inside Income (MUT-2517). d5's order on Home and "no amounts" stand.
 - **ADR-601 d3** (a bell on Home). *What replaces it:* d4.
 - **ADR-487 point 6** (the feed on a swipe up from the bar). *Why:* Income and Expenses hold the same entries. *What replaces it:* nothing.
 - **ADR-726 d7** (switched on the Account page). *Why:* people switch several times a day and open settings rarely. *What replaces it:* d5. One current profile, its order and intake's own chooser stand.
+- **Decision 2 of epic MUT-2509** (a role only gets fewer places on the same bar), for accountants only. *Why:* a client's money and the accountant's own never share a bar, and an accountant with no business still gets a full one. *What replaces it:* d10: they get a place, Clients, that the business bar doesn't have.
 - **ADR-726 d6** (opening another profile's page switches to it), for notifications only. *Why:* a glance at a notice shouldn't change where the next entry goes. *What replaces it:* a notification opens on top, in its own business, named on the page; the current profile stays (technical, MUT-2514).
 - **ADR-531** (one push a day). *Pending Basel.* *Why:* a colleague is waiting for the answer. *What would replace it:* approval notices aren't counted in the daily limit; quiet hours and the person's switch still hold (MUT-2525).
 - **ADR-750** and the You brief: You's bar had More, and nothing on it moved by itself. *What replaces it:* d1, and a goal picture that is alive (MUT-2529).

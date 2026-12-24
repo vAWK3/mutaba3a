@@ -99,3 +99,22 @@ In place: https://claude.ai/artifact/C2d6KyR1CQDDeB16NAe6xw (English). Most are 
 The prototype says Partners. The glossary keeps "Partner" for the partner programme, so the English here is Co-owners.
 The app says موافقة for approval today («بانتظار الموافقة»). If اعتماد is approved, those strings change with it in MUT-2526.
 Longer lines (endings, welcome, refusals) are drafted in each build and go on the Review Desk before the release.
+
+## Client books (draft, option B)
+
+| English | Arabic | Hebrew |
+|---|---|---|
+| Client books | دفاتر العملاء | ספרי לקוחות |
+| Clients | العملاء | לקוחות |
+| Answer first | للرد أولًا | למענה תחילה |
+| Ready to take | جاهز للاستلام | מוכן לקבלה |
+| Next | التالي | הבא בתור |
+| Take the month and next | استلام الشهر والتالي | קבלת החודש והבא |
+| Send and next | إرسال والتالي | שליחה והבא |
+| Record for a client | تسجيل لعميل | רישום עבור לקוח |
+| Add a client | إضافة عميل | הוספת לקוח |
+| Record an expense | تسجيل مصروف | רישום הוצאה |
+| Record income | تسجيل دخل | רישום הכנסה |
+| Nothing is waiting | لا شيء بانتظارك | אין דבר שממתין |
+
+"Client books" is the app's own wording today in all three languages. عميل is the accountant's client, as the glossary says.

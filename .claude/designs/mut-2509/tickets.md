@@ -29,7 +29,7 @@ The plan of each ticket is its comment "Plan (epic-ops planner)" in Jira. Read f
 | 2491 | To pay replaces Bills | M | sonnet | none |
 | 2492 | Bell for accountants | S | sonnet | 2515 |
 | 2516 | Remove the old pages | M | sonnet | all, 2527 |
-| 2527 | Accountant's Home | M | sonnet | Basel's pick, 2511, 2519 server |
+| 2527 | Client books: its own bar and Home | L | opus | 2511, 2512, 2513, 2515, 2542, 2519 server |
 
 ## Two lanes
 
@@ -42,7 +42,7 @@ The plan of each ticket is its comment "Plan (epic-ops planner)" in Jira. Read f
 | 2517, then 2518 | 2523's part |
 | 2491, 2519, 2520 | 2528's part |
 | 2521, then 2522 | |
-| 2523, 2524, 2526, 2528 | |
+| 2527, 2523, 2524, 2526, 2528 | |
 | after the release: 2516 | |
 
 The server parts share `push/event-push.ts`, `push/messages.ts` and `moments/catalog.json`: never two together. A phone builder can run beside any of them. A second phone builder is safe only where the plans say "Runs beside", with one of the two in the `.arb` files at a time.
@@ -55,6 +55,8 @@ The server parts share `push/event-push.ts`, `push/messages.ts` and `moments/cat
 | the three `.arb` files | every phone ticket |
 | `home_screen.dart` and its sections | 2513, 2515, 2521, 2526 |
 | `app.dart` | 2514, 2526, 2528 |
+| `nav_bar.dart` | 2512, 2527 |
+| `current_profile_providers.dart` | 2450, 2513, 2527 |
 | `analytics_contract.dart` | 2512, 2514, 2515 and every ticket with a new event |
 | `special_rows.dart` | 2518 |
 
@@ -66,16 +68,17 @@ Shared between later tickets: `record_sheet.dart` (2451, 2512, 2517, 2524), `inc
 - Handing a month over is today's period record, not closing the books (2519).
 - An event holds expenses by date; only a mark is stored (2524, ADR-749).
 - To pay replaces the Bills page (2491).
+- Client books is a space in the switcher, not a business (2527). Basel picked option B.
 - A notification never switches the current business (2514).
 
 ## Waiting for Basel
 
 1. The words, now with the flows' labels (`words.md`).
-2. The accountant's bar (2527).
+2. What holding + does on Client books outside a client's book (2527). Recommended: the client list, then the record sheet.
 3. Goals in the next release, or You opens on Money.
 4. Approval notices outside the one-a-day limit (2525, ADR-531). Recommended: yes.
 5. One wireframe: add, filters and failed payments in To pay (2491).
-6. The bell on today's Clients page (2492).
+6. The bell on today's Clients page (2492), only if 2527 misses the release.
 7. Where Pay yourself sits on Money, Income, and its list of earlier ones (2453).
 
 ## QA

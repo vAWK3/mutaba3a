@@ -55,3 +55,11 @@ Widget
 ## The other tickets
 
 Unit and widget tests are in each ticket's plan comment; the QA scenarios are in its description and indexed in `tickets.md`. Every phone ticket also covers: flag off unchanged, ar, en and he, iPad in both orientations, text scale 2, and each role that sees the page.
+
+## Client books (MUT-2527, option B)
+
+- The switcher and the bar for an accountant with an office, with a business of their own, and with neither.
+- Which book an entry is written to: each way in, on Client books, in a client's book, in the office, on You. Assert the profile the request names.
+- The + is left out in a read-only book, and when access ends while the book is open.
+- The accountant role ends while the app is open: the app returns to their own business or You.
+- Old addresses and notifications open the client's book inside Clients.
