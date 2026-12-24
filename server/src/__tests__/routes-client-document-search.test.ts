@@ -62,7 +62,7 @@ const officeOf = async (h: H, p: Person) => (await read(await h.app.request('/v1
 const member = async (h: H, officeId: string, role: 'BOOKKEEPER' | 'SUBMITTER') => {
   const p = await person(h);
   await h.store.memberships.grant(p.userId, officeId, h.now());
-  await h.store.memberships.setRole({ organizationId: officeId, userId: p.userId, role, at: h.now(), audit: { organizationId: officeId, actorType: 'ADMIN', action: 'membership.role_changed', entityType: 'User', entityId: p.userId, metadata: {} } });
+  await h.store.memberships.setRole({ organizationId: officeId, userId: p.userId, role, at: h.now(), audit: { organizationId: officeId, actorType: 'ADMIN', actorId: null, requestId: null, action: 'membership.role_changed', entityType: 'User', entityId: p.userId, metadata: {} } });
   expect((await h.store.memberships.listByOrganization(officeId)).find((m) => m.userId === p.userId)?.role).toBe(role);
   return p;
 };

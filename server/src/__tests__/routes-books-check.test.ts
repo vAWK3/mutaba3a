@@ -529,7 +529,7 @@ describe('MUT-1219 the report and receipt checks carry what the views draw', () 
   it('MUT-2410: a pair paid by cheque records one cheque; a refused cheque or a stale finding records nothing', async () => {
     const h = harness();
     const p = await personOn(h, 'SOLO');
-    const { invoice, receipt, pair } = await seedPair(h, p);
+    const { invoice, receipt } = await seedPair(h, p);
     const cheque = { number: '000123', bankCode: '12', branch: '600', account: '987654321' };
     const approve = (over: object) => h.app.request(`/v1/receipts/${invoice}/approve`, json(approveBody({ fileWith: [receipt], paidWith: 'CHEQUE', ...over }), p.as(idem())));
     const on = approveBody({}).occurredOn as string;
