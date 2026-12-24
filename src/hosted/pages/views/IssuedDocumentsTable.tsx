@@ -342,7 +342,7 @@ export function IssuedDocumentsTable({ profile, customerId, base, search, change
                         </div>
                       )}
                     </td>
-                    {!customerId && <td dir="auto">{buyerName(doc, t('hosted.common.walkInCustomer'))}</td>}
+                    {!customerId && <td dir="auto">{buyerName(doc, t('common.walkInCustomer'))}</td>}
                     <td>{formatDay(doc.documentDate, language)}</td>
                     <td>
                       {/* MUT-2171: a delivery note owes nothing: only a cancelled one carries a chip. */}

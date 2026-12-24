@@ -538,7 +538,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
               <dl className="hp-issued-facts">
                 <div>
                   <dt>{t('hosted.issue.colClient')}</dt>
-                  <dd dir="auto">{buyerName(d, t('hosted.common.walkInCustomer')) || '—'}</dd>
+                  <dd dir="auto">{buyerName(d, t('common.walkInCustomer')) || '—'}</dd>
                 </div>
                 <div>
                   <dt>{t('hosted.issue.colDate')}</dt>
@@ -725,7 +725,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
       <dl className="hp-issued-facts">
         <div>
           <dt>{t('hosted.issue.colClient')}</dt>
-          <dd dir="auto">{buyerName(d, t('hosted.common.walkInCustomer')) || '—'}</dd>
+          <dd dir="auto">{buyerName(d, t('common.walkInCustomer')) || '—'}</dd>
         </div>
         <div>
           <dt>{t('hosted.issue.colDate')}</dt>

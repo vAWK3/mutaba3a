@@ -119,7 +119,7 @@ export function PaymentsList({ filters, setFilters, fixedCustomerId, addAction, 
   const rows = useMemo(
     () =>
       list.data && customers.data
-        ? shape(list.data, customers.data, language, (m) => t(`hosted.payments.method.${m}`), (p) => canOpenPayment(profile, p, userId, writable), userId, profile.closedThroughMonth ?? null, t('hosted.common.walkInCustomer'))
+        ? shape(list.data, customers.data, language, (m) => t(`hosted.payments.method.${m}`), (p) => canOpenPayment(profile, p, userId, writable), userId, profile.closedThroughMonth ?? null, t('common.walkInCustomer'))
         : undefined,
     [list.data, customers.data, language, t, profile, userId, writable],
   );
