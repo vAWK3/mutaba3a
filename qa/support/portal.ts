@@ -304,5 +304,30 @@ export async function openSignedInPortal(
   return stub;
 }
 
+const CLOSED_DOORS = { signup: false, recovery: false, malafatSignIn: false, signInCode: false, starterPlan: false, openSignup: false };
+
+export interface SignedOutServer {
+  /** Every /v1 request that reached the "server", as "METHOD /path". */
+  requests: string[];
+}
+
+/** A browser with nobody signed in: the server answers 401 to everything and counts what it was asked (MUT-286). */
+export async function signedOutServer(page: Page, language: 'en' | 'ar' | 'he' | null = 'en'): Promise<SignedOutServer> {
+  const server: SignedOutServer = { requests: [] };
+  await page.context().route('**/v1/**', async (route) => {
+    const request = route.request();
+    // MUT-368 D1 / MUT-737: the sign-in page's public doors check is answered like the real server, which never answers it
+    // 401. It carries no record, so it is not counted.
+    if (request.method() === 'GET' && new URL(request.url()).pathname === '/v1/self-service') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(CLOSED_DOORS) });
+      return;
+    }
+    server.requests.push(`${request.method()} ${new URL(request.url()).pathname}`);
+    await route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: { code: 'UNAUTHENTICATED', message: 'Sign in' } }) });
+  });
+  if (language) await page.context().addInitScript(([key, value]) => localStorage.setItem(key, value), [PORTAL_LANGUAGE_KEY, language] as const);
+  return server;
+}
+
 /** MUT-1334: the Receipts page is a list from 1024 px and the grid of cards below it; a spec about its cards sets this first. */
 export const GRID_VIEWPORT = { width: 820, height: 1100 };
