@@ -82,12 +82,22 @@ describe('a change after the last time-stamp (MUT-2486)', () => {
     ['another /Root', '/Root ', 6, '9'],
     ['a smaller /Size', '/Size ', 6, '1'],
     ['a broken /Prev', '/Prev', 4, 'w'],
-    ['another /Prev', '/Prev ', 6, '9'],
     // Covered by the time-stamp, which is then not seen: intact at a lower level, so the level is asked for too.
     ["a damaged /ByteRange keyword of the time-stamp", '/ByteRange', 9, 'z'],
   ])('%s in the last cross-reference is refused', async (_name, find, skip, value) => {
     const { text, replaced } = await sample();
     expect(passes(replaced(text.lastIndexOf(find) + skip, value))).toBe(false);
+  });
+
+  it('any other digit in the last /Prev is refused', async () => {
+    const { text, replaced } = await sample();
+    const at = text.lastIndexOf('/Prev ') + 6;
+    const digits = /^\d+/.exec(text.slice(at))![0];
+    const passing: string[] = [];
+    for (let i = 0; i < digits.length; i += 1) {
+      for (const value of '0123456789') if (passes(replaced(at + i, value))) passing.push(`${i}:${value}`);
+    }
+    expect(passing).toEqual([...digits].map((digit, i) => `${i}:${digit}`));
   });
 
   it('a subsection that counts fewer entries than it holds is refused', async () => {
