@@ -76,6 +76,11 @@ export function parseDocumentSearch(q: string): DocumentSearch | null {
   };
 }
 
+/** The issued document as the search reads it: its customer's name is in the snapshot taken at issue. */
+export function searchedDocument(d: { docType: IssuedDocType; number: number; customer: Readonly<Record<string, unknown>>; grossMinor: bigint; currency: string }): SearchedDocument {
+  return { docType: d.docType, number: d.number, customerName: String(d.customer.name ?? ''), grossMinor: d.grossMinor, currency: d.currency };
+}
+
 /** What of the document the search matched, or null. */
 export function documentMatch(search: DocumentSearch, d: SearchedDocument): DocumentMatched | null {
   if (search.number === d.number || search.labels.some((l) => l.docType === d.docType && l.number === d.number)) return 'number';

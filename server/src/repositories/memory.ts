@@ -474,7 +474,7 @@ import { clearanceOf } from '../issuing/clearance.js';
 import { DOC_TYPE_RANK, isNoMoneyDocType, SIGN_IMAGE_SLOT, type DealerType } from '../issuing/types.js';
 import { withSwitches, type DocumentTypeSwitches } from '../issuing/document-switches.js';
 import { pickOffice } from '../accountants/office.js';
-import { documentMatch } from '../accountants/document-search.js';
+import { documentMatch, searchedDocument } from '../accountants/document-search.js';
 import { readsEntitlementsOnly } from '../platform/partner-apps.js';
 
 /**
@@ -2970,7 +2970,7 @@ export class MemoryLedgerStore implements LedgerStore {
     searchAcross: async (organizationIds, search, limit) => {
       const ids = new Set(organizationIds);
       const rows = [...this.issuedDocMap.values()]
-        .filter((d) => ids.has(d.organizationId) && documentMatch(search, { ...d, customerName: d.customer.name }) !== null)
+        .filter((d) => ids.has(d.organizationId) && documentMatch(search, searchedDocument(d)) !== null)
         .sort((a, b) => compareIssued('date_desc', a, b));
       return { items: rows.slice(0, limit).map(cloneIssued), more: rows.length > limit };
     },

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import vectors from '../../../../src/lib/text/search-fold.vectors.json' with { type: 'json' };
-import { documentMatch, parseDocumentSearch, type DocumentSearch } from '../../accountants/document-search.js';
+import { documentMatch, parseDocumentSearch, searchedDocument, type DocumentSearch } from '../../accountants/document-search.js';
 import { composeDocument } from '../../issuing/compose.js';
 import { IL_PACK } from '../../jurisdictions/il/index.js';
 import type { IssueDocumentInput, LedgerStore } from '../ports.js';
@@ -85,7 +85,7 @@ export function describeLedgerStoreDocumentSearchContract(name: string, makeStor
       for (const term of terms) {
         const search: DocumentSearch | null = parseDocumentSearch(term);
         if (!search) continue;
-        const expected = docs.filter((d) => documentMatch(search, { ...d, customerName: d.customer.name }) !== null).map((d) => d.id);
+        const expected = docs.filter((d) => documentMatch(search, searchedDocument(d)) !== null).map((d) => d.id);
         expect({ term, found: (await ids(store, [p.organizationId], term)).sort() }).toEqual({ term, found: expected.sort() });
         if (term !== '%_%') expect(expected.length, term).toBeGreaterThan(0);
       }

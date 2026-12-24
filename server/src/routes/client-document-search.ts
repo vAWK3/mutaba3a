@@ -1,6 +1,6 @@
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import { searchableClients } from '../accountants/document-search-access.js';
-import { documentMatch, parseDocumentSearch } from '../accountants/document-search.js';
+import { documentMatch, parseDocumentSearch, searchedDocument } from '../accountants/document-search.js';
 import { todayFor } from '../agreements/compose.js';
 import type { AppEnv } from '../auth/middleware.js';
 import { ACCOUNTANT_PLAN_OFF, type AccountantPlanConfig } from '../billing/accountant-plan.js';
@@ -72,6 +72,7 @@ export function clientDocumentSearchRoutes(options: { store: LedgerStore; limite
         {
           items: items.map((d) => {
             const state = stateOf.get(d.id)!;
+            const searched = searchedDocument(d);
             return {
               profileId: d.organizationId,
               clientName: byClient.get(d.organizationId)!.clientName,
@@ -80,12 +81,12 @@ export function clientDocumentSearchRoutes(options: { store: LedgerStore; limite
               number: d.number,
               displayNumber: documentNumberLabel(d.docType, d.number),
               documentDate: d.documentDate,
-              customerName: d.customer.name,
+              customerName: searched.customerName,
               total: formatMoney({ minor: d.grossMinor, currency: d.currency as Currency }),
               currency: d.currency as Currency,
               state: state.settlement,
               dueDate: state.dueDate,
-              matched: documentMatch(search, { ...d, customerName: d.customer.name }) ?? ('customer' as const),
+              matched: documentMatch(search, searched) ?? ('customer' as const),
             };
           }),
           more,
