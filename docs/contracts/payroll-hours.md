@@ -106,7 +106,7 @@ A higher version is taken in any state. A payslip filed before it stays filed, i
   "accountantCurrent": true,
   "payslipFiledAt": "2026-12-05T08:12:00.000Z", "payslipOutdated": false,
   "paidOn": "2026-12-09",
-  "url": "https://……{employeeId}" }
+  "url": "https://…/p/{profileId}/you/employees?employee={employeeId}" }
 ```
 
 | `state` | When |
