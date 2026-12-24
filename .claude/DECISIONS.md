@@ -535,9 +535,9 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-748 | The budget as built: one plan of lines in their own currencies, read against the books each time; a transfer is one line both budgets read (MUT-1513; builds ADR-743), 2026-12-23 | Accepted; built on the server and the portal, dark behind `BUDGET` / `VITE_BUDGET`, with the per-person operator grant `budget`. | 2026-12-23 |
 | ADR-749 | Events are expense groups, beside projects (MUT-2470, epic MUT-1462; overrides ADR-475 d7 and the 410 of d8; ADR-094 and ADR-095 back in force), 2026-12-24 | Accepted (Basel, 2026-12-24). Server and local store built (MUT-2470); the portal (MUT-2472) and the phone (MUT-2473) wait for the layout pick. | 2026-12-24 |
 | ADR-750 | On the phone Personal is You, the person, and profiles are only businesses; goals lead personal finance, and all of it is free (MUT-2445, MUT-2446, MUT-2447; amends ADR-638, ADR-722, ADR-726, ADR-743 and ADR-748), 2026-12-24 | Accepted (Basel, 2026-12-24). Layout picked from three wireframes ("A with B's road"). Not built. Number re-checked at merge. | 2026-12-24 |
-| ADR-751 | The Sign-in Lockout Is Counted in Upstash, So It Holds Across Instances; an Outage Falls Back to Each Instance's Own Count (MUT-1898; replaces ADR-697 point 1, builds on ADR-550) | Accepted | 2026-12-24 |
-| ADR-752 | Before a Production Migration: a Backup, a Dry Run on a Throwaway Clone, and a Named Release for Destructive SQL (MUT-543; WM-1, WM-3, WM-4) | Accepted | 2026-12-24 |
-| ADR-753 | On-demand Database Backups Are Deleted at 13 Days by a Daily Job With Its Own Identity (MUT-2476; amends ADR-752 point 6) | Accepted (Basel, 2026-12-24) | 2026-12-24 |
+| ADR-751 | The sign-in lockout is counted in Upstash, so it holds across instances; an outage falls back to each instance's own count (MUT-1898, epic MUT-804; replaces ADR-697 "not built" point 1, builds on ADR-550), 2026-12-24 | Accepted (technical, MUT-1898). The number is re-checked at merge. | 2026-12-24 |
+| ADR-752 | Before a production migration: a backup, a dry run on a throwaway clone, and a named release for destructive SQL (MUT-543; web release standard WM-1, WM-3, WM-4), 2026-12-24 |  | 2026-12-24 |
+| ADR-753 | On-demand database backups are deleted at 13 days by a daily job with its own identity (MUT-2476, epic MUT-804; amends ADR-752 point 6), 2026-12-24 |  | 2026-12-24 |
 <!-- index:end -->
 
 ---
@@ -13027,6 +13027,35 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - **ADR-722 d1** calls Personal "a free starter side-feature". It is now a main part of the app. The rule stands: it has no team and never reaches the Team service, Malafat or Mthool.
 
 **Consequences.** Until the portal follows, the phone says You where the portal says Personal; the gaps are ticketed (MUT-2455, MUT-2461, MUT-2466). With no bank feed the saved amount is the person's word, so the goal's page asks every three months whether the money is still there.
+
+**Build notes, MUT-2449 (2026-12-24).**
+- The flag is `PERSONAL_YOU`. On, `/v1/me` carries `you: { profileId }` beside `personal_you` in features; `profiles` keeps its order and content. A delegated (Malafat) Me never carries `you`.
+- d6 closes every door that would give an accountant new access to You: 409, reason `PERSONAL_PROFILE` (the reason the other doors on the built-in profile already use). An invite sent before the flag and not yet accepted counts as new, so accepting it is refused; the invite row is left as it is. An accountant's request answered with You among the profiles grants nothing at all.
+- Grants already active are not touched, and the owner can still end them.
+
+**Build notes, MUT-2456 (2026-12-24).**
+- **The routes take no profile.** They act on the caller's own You, so nobody can name another person's. A header that names any other profile is 404. The flag is `SAVINGS_GOALS`, apart from `PERSONAL_YOU`.
+- **A lapsed subscription never closes goals** (d7: You is free): the endpoints are `open` in the lapse gate.
+- **Months left** counts the current month and not the month the goal is due in: December to an August trip is 8, as in the wireframe. The month's amount is worked out from what was saved when the month began, so it doesn't move once the money is set aside.
+- **A date or a monthly amount, never both.** The one given is stored; the other is computed. Changing the plan, or resuming a paused goal, starts the expected line again from that month.
+- **"Reached" is not stored.** It is what the entries say, so undoing an entry undoes it. Active, paused and closed are stored.
+- **The main goal is the first in the order.** There is no second marker that could disagree with it.
+- **An entry is never edited, only undone.** MONTH is the month's amount, one per goal and calendar month (409 `MONTH_DONE`); ADD and TAKE_OUT are besides it.
+- **What remains** is the approved budget's month (transfers from the person's own business count as income), else the median of up to six full months of income less spending; then less what is set aside. Under three full months, or with income or spending missing from half of them or more, or with no rate for a currency, the answer is a reason and each goal's own amount.
+- **Several goals:** the main one is filled first. A goal that gets less is rounded down to 10, so the sum never passes what remains.
+- **Bought it** links one expense of You, once. What the goal covers is the smaller of the saved amount and the expense, worked out on each read; it is taken off the person's usual spending and off nothing else.
+- **Another currency** is converted at the day's ECB reference rate and kept with the typed amount, the rate, its source and date. With no rate it is refused (503), never guessed.
+
+**Build notes, MUT-2452 (2026-12-24).**
+- **Sole traders only** (Basel, 2026-12-24): the business type is LICENSED or EXEMPT. COMPANY, PARTNERSHIP and NONPROFIT are refused with 409 `NOT_SOLE_TRADER`: a company pays its owner a salary, a dividend or a loan, and we don't go into those yet. With no type given the reason is `BUSINESS_TYPE_MISSING`, so the app can ask. If the type changes later, old records stay and can be corrected or undone; no new ones.
+- The type is the tax identity's. A profile's issuing details alone don't count: they show a partnership as a licensed dealer.
+- **Not posted to the general ledger.** A business with books open has withdrawals its books don't show, until the tech-debt ticket posts them to the owner's drawings account.
+- **The record is on its own table, not a payment or an expense**, so the business's totals leave it out without being told to. What reads it is named: `own-withdrawals/income.ts` for You, `budgets/vs-actual.ts` for the plan.
+- **Views across profiles count it as nothing.** `readActivityWindow` and `readProfileFigures`, which the verdict and the monthly summary read, never see it. The feed across profiles shows it once, on You, and only when asked (`include=own_withdrawals`), so older apps meet no kind they don't know.
+- **A note belongs to the side it was last written on.** One written on You is shown to its writer only, left out of the business's export, and erased with the account.
+- **Only the person changes their record, while they own the business.** An owner who left can't alter what the business shows; the record stays on both sides.
+- **A payroll salary and Pay yourself:** a sole trader is not their own employee, so the two don't meet on a business this allows. Money logged on You by hand within 3 days, same amount and currency, is named in the answer (`similar`), never merged.
+- The planned transfer to You shows the withdrawals as its actual. One nobody planned is on the list only, on no budget line.
 
 ## ADR-751: The sign-in lockout is counted in Upstash, so it holds across instances; an outage falls back to each instance's own count (MUT-1898, epic MUT-804; replaces ADR-697 "not built" point 1, builds on ADR-550), 2026-12-24
 

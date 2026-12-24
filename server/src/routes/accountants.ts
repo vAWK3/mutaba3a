@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import {
   ACCOUNTANT_INVITE_TTL_MS,
   accountantInviteUrl,
+  assertNotYou,
   clientBooksOf,
   clientOf,
   withWriteLevel,
@@ -78,8 +79,8 @@ import { partnerLinkRefereesOf } from '../partners/view.js';
  *     PATCH  /v1/clients/{profileId}         session: set or clear the accountant's phone note for a client (MUT-762)
  *     DELETE /v1/clients/{profileId}         session: leave an active client, or remove an ended one (MUT-575)
  *
- * The token travels in a body, never a path (D3). The routes never call ownedProfileConflict: a personal profile can
- * be shared with an accountant (amends MUT-120 decision 3). Reading the shared profile goes through the ordinary
+ * The token travels in a body, never a path (D3). The routes open every owned profile: a personal profile can
+ * be shared with an accountant (amends MUT-120 decision 3), until PERSONAL_YOU closes the built-in one (assertNotYou, ADR-750). Reading the shared profile goes through the ordinary
  * routes; selectProfile admits the accountant there.
  */
 
@@ -250,14 +251,14 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       path: '/v1/profiles/{profileId}/accountants',
       tags: ['Profiles'],
       summary: 'Invite an accountant to read this profile',
-      description: `MUT-559 (ADR-245). Mails the address a link to accept within 14 days; the accountant then reads this profile's expenses, income, receipts and summaries, and changes nothing. At most ${maxPerProfile} pending and active accountants per profile (409 CONFLICT, details.reason ACCOUNTANT_LIMIT); one invite per address (409 ALREADY_INVITED; an expired one is replaced); never your own address (422 VALIDATION_FAILED, details.reason SELF_INVITE). Any profile you own, your personal one included.`,
+      description: `MUT-559 (ADR-245). Mails the address a link to accept within 14 days; the accountant then reads this profile's expenses, income, receipts and summaries, and changes nothing. At most ${maxPerProfile} pending and active accountants per profile (409 CONFLICT, details.reason ACCOUNTANT_LIMIT); one invite per address (409 ALREADY_INVITED; an expired one is replaced); never your own address (422 VALIDATION_FAILED, details.reason SELF_INVITE). Any profile you own, your personal one included; with personal_you in /v1/me features, never your built-in personal one (409 PERSONAL_PROFILE).`,
       security: PERSON_OR_MALAFAT,
       request: { params: ProfileIdParamSchema, body: jsonBody(InviteAccountantRequestSchema) },
       responses: {
         201: { description: 'Invited (pending)', content: { 'application/json': { schema: AccountantGrantSchema } } },
         403: errorResponse('READ_ONLY_PROFILE, details.reason NOT_OWNER: a profile you belong to but don’t own'),
         404: errorResponse('No such profile for you, or accountant access is off on this server or for your account (the operator’s accountant_access feature, MUT-577)'),
-        409: errorResponse('CONFLICT: details.reason ALREADY_INVITED or ACCOUNTANT_LIMIT'),
+        409: errorResponse('CONFLICT: details.reason ALREADY_INVITED, ACCOUNTANT_LIMIT or PERSONAL_PROFILE (MUT-2449)'),
         422: errorResponse('VALIDATION_FAILED: not an address, or details.reason SELF_INVITE, or INVITE_ADDRESS_REFUSED (a disposable or relay address)'),
         429: errorResponse('RATE_LIMITED: too many invites this hour'),
       },
@@ -269,6 +270,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       const { profileId } = c.req.valid('param');
       const body = c.req.valid('json');
       const organization = await ownedBy(user, profileId);
+      assertNotYou(c.get('personalYou'), organization);
       const now = c.get('now')();
       const budget = await inviteLimiter.check(`accountant-invite:${user.id}`, now);
       if (!budget.allowed) {
@@ -441,7 +443,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
         403: errorResponse('INVITE_EMAIL_MISMATCH'),
         402: errorResponse('ACCOUNTANT_PLAN_REQUIRED (MUT-565): the free client books are used; details {freeLimit, active, inviteExpiresAt}'),
         404: errorResponse('NOT_FOUND: no such invite, used, revoked or expired'),
-        409: errorResponse('CONFLICT, details.reason ALREADY_HAS_ACCESS, or CLIENT_BOOKS_CEILING (MUT-565: the paid plan’s ceiling; contact us)'),
+        409: errorResponse('CONFLICT, details.reason ALREADY_HAS_ACCESS, PERSONAL_PROFILE (MUT-2449), or CLIENT_BOOKS_CEILING (MUT-565: the paid plan’s ceiling; contact us)'),
       },
     }),
     async (c) => {
@@ -452,6 +454,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       if (!mayAcceptInvite(user.email, grant.inviteEmail)) {
         throw new ApiError('INVITE_EMAIL_MISMATCH', 'This invite is for another address; sign in with it to accept', { maskedEmail: maskEmail(grant.inviteEmail) });
       }
+      assertNotYou(c.get('personalYou'), await store.organizations.getById(grant.organizationId));
       const alreadyIn = (await store.memberships.find(user.id, grant.organizationId)) ?? (await store.accountantGrants.findActive(user.id, grant.organizationId));
       if (alreadyIn) throw new ApiError('CONFLICT', 'You can already open this profile', { reason: 'ALREADY_HAS_ACCESS' });
       const requestId = c.get('requestId');
@@ -491,7 +494,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
         201: { description: 'Created and accepted', content: { 'application/json': { schema: AccountantInviteSignupResponseSchema } } },
         403: errorResponse('CROSS_SITE_REQUEST or CHECK_FAILED'),
         404: errorResponse('NOT_FOUND: no such invite, used, revoked or expired'),
-        409: errorResponse('CONFLICT (ACCOUNT_EXISTS), or TERMS_VERSION_STALE'),
+        409: errorResponse('CONFLICT (ACCOUNT_EXISTS, or details.reason PERSONAL_PROFILE, MUT-2449), or TERMS_VERSION_STALE'),
         422: errorResponse('Validation failed (the password is 12 to 128 characters)'),
         429: errorResponse('Too many attempts from this address'),
       },
@@ -509,6 +512,7 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       if (await store.users.findByEmail(grant.inviteEmail)) throw accountExists();
       const organization = await store.organizations.getById(grant.organizationId);
       if (!organization) throw inviteNotFound();
+      assertNotYou(c.get('personalYou'), organization);
       const passwordHash = await passwordHasher.hash(body.password);
       // A fresh instant after the slow hash, as the setup redeem takes.
       const at = c.get('now')();

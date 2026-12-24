@@ -586,9 +586,9 @@ Template entries (wholesale, services, farm) are listed with their three names i
 
 | id | en | ar | he | register | ar source | official source | replaces (ships today) | avoid | note |
 |---|---|---|---|---|---|---|---|---|---|
-| you-place | You | أنت | אני | common | - | none: MUT-2445 | - | - | The person's own place in the app: goals, money, year. Not a profile. The profile is Personal until each surface moves. Draft until Basel approves. |
-| savings-goal | Goal | هدف | יעד | common | - | none: MUT-2445 | - | - | Something a person saves for. Draft until Basel approves. |
-| set-aside | Set aside | توفير | לחסוך | common | - | none: MUT-2445 | - | - | Put money toward a goal. Never spending. Not «تخصيص»: that is the allocation number. Draft until Basel approves. |
-| pay-yourself | Pay yourself | سحب شخصي | משיכה פרטית | common | - | none: MUT-2445 | - | - | Money an owner takes from the business. Never an expense. Draft until Basel approves. |
-| your-year | Your year | سنتك | השנה שלך | common | - | none: MUT-2445 | - | - | The next 12 months and the income that covers them. Draft until Basel approves. |
-| safety-cushion | Safety cushion | مبلغ للطوارئ | כרית ביטחון | common | - | none: MUT-2445 | - | - | A goal kind: money kept for the unexpected. Draft until Basel approves. |
+| you-place | You | أنت | אני | common | - | none: MUT-2445 | - | - | The person's own place in the app: goals, money, year. Not a profile. The profile is Personal until each surface moves. Approved by Basel, 2026-12-24. |
+| savings-goal | Goal | هدف | יעד | common | - | none: MUT-2445 | - | - | Something a person saves for. Approved by Basel, 2026-12-24. |
+| set-aside | Set aside | توفير | לחסוך | common | - | none: MUT-2445 | - | - | Put money toward a goal. Never spending. Not «تخصيص»: that is the allocation number. Approved by Basel, 2026-12-24. |
+| pay-yourself | Pay yourself | سحب شخصي | משיכה פרטית | common | - | none: MUT-2445 | - | - | Money an owner takes from the business. Never an expense. Approved by Basel, 2026-12-24. |
+| your-year | Your year | سنتك | השנה שלך | common | - | none: MUT-2445 | - | - | The next 12 months and the income that covers them. Approved by Basel, 2026-12-24. |
+| safety-cushion | Safety cushion | مبلغ للطوارئ | כרית ביטחון | common | - | none: MUT-2445 | - | - | A goal kind: money kept for the unexpected. Approved by Basel, 2026-12-24. |

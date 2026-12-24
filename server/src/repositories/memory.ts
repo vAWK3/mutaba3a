@@ -13,7 +13,11 @@ import { assertChequeExpense, assertExpenseRowWritable, assertExpensePatchWritab
 import { copyChanges, type IssuerIdentityCopy } from '../business-identity/compose.js';
 import { isProofKind } from '../expenses/backing.js';
 import { MemoryOfficeEntries } from './memory-office-entries.js';
+import { memoryOwnWithdrawals } from './memory-own-withdrawals.js';
+import { memorySavingsGoals, type SavingsGoalMaps } from './memory-savings-goals.js';
 import { memoryBudgets, type BudgetMaps, type BudgetSettingsRecord } from './memory-budgets.js';
+import { withoutYouNote } from '../own-withdrawals/note.js';
+import type { OwnWithdrawalRecord, OwnWithdrawalRepository, SavingsGoalEntryRecord, SavingsGoalRecord, SavingsGoalRepository } from './ports.js';
 import type { BudgetLineChangeRecord, BudgetLineRecord, BudgetRecord, BudgetRepository } from './ports.js';
 import { MemoryDocumentNotes } from './memory-document-notes.js';
 import { fxColumnsOf, lineBaseOf } from '../issuing/legal-amounts.js';
@@ -522,8 +526,10 @@ import { pickOffice } from '../accountants/office.js';
  *    `bankFeeCurrency` and `feeExpenseId` (null on every cheque a device holds).
  * 46 (MUT-1456, ADR-475): a new `groupProjects` map, which project each expense group became (empty until projects are on).
  * 47 (MUT-1515, ADR-743): new `budgets`, `budgetLines`, `budgetLineChanges` and `budgetSettings` maps.
+ * 48 (MUT-2456, ADR-750): new `savingsGoals` and `savingsGoalEntries` maps.
+ * 49 (MUT-2452, ADR-750): a new `ownWithdrawals` map.
  */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 47;
+export const CURRENT_STORE_SNAPSHOT_VERSION = 49;
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
@@ -577,6 +583,11 @@ export interface LocalSnapshotMaps {
   budgetLines: Map<string, BudgetLineRecord>;
   budgetLineChanges: Map<string, BudgetLineChangeRecord>;
   budgetSettings: Map<string, BudgetSettingsRecord>;
+  /** MUT-2456 (format 48): what the person saves for, and the money set aside. */
+  savingsGoals: Map<string, SavingsGoalRecord>;
+  savingsGoalEntries: Map<string, SavingsGoalEntryRecord>;
+  /** MUT-2452 (format 49): what the person took from their businesses. */
+  ownWithdrawals: Map<string, OwnWithdrawalRecord>;
 }
 
 export interface LocalSnapshot {
@@ -5651,6 +5662,15 @@ export class MemoryLedgerStore implements LedgerStore {
   /** MUT-1515 (ADR-743): budgets; the snapshot holds these maps. */
   private readonly budgetMaps: BudgetMaps = { budgets: new Map(), budgetLines: new Map(), budgetLineChanges: new Map(), budgetSettings: new Map() };
   readonly budgets: BudgetRepository = memoryBudgets(this.budgetMaps);
+  /** MUT-2452 (ADR-750 d5): Pay yourself; the snapshot holds this map. */
+  private readonly ownWithdrawalRows = new Map<string, OwnWithdrawalRecord>();
+  readonly ownWithdrawals: OwnWithdrawalRepository = memoryOwnWithdrawals(this.ownWithdrawalRows);
+  /** MUT-2456 (ADR-750): goals; the snapshot holds these maps. */
+  private readonly savingsGoalMaps: SavingsGoalMaps = { savingsGoals: new Map(), savingsGoalEntries: new Map() };
+  readonly savingsGoals: SavingsGoalRepository = memorySavingsGoals(this.savingsGoalMaps, (organizationId, id) => {
+    const expense = this.exps.get(id);
+    return expense?.organizationId === organizationId && expense.deletedAt === null;
+  });
   /** MUT-2007: saved items, newest-used first. */
   private readonly savedItemRows = new Map<string, SavedItemRecord>();
   readonly savedItems: SavedItemRepository = {
@@ -9968,13 +9988,17 @@ export class MemoryLedgerStore implements LedgerStore {
     snapshot: async () => ({ pages: this.recordsExport, close: async () => {} }),
     profilePage: async (organizationId, field, afterKey, limit) => {
       const map = this.exportMaps()[field] as Map<string, unknown>;
+      // MUT-2452: a person's You holds what they took from every business.
+      const you = this.orgs.get(organizationId)?.personalOwnerUserId ?? null;
+      const isPersonsOwn = (row: OwnWithdrawalRecord) => you !== null && row.personUserId === you;
       const owned = field === 'counters'
         ? (key: string) => key.startsWith(`${organizationId}:`)
-        : (_key: string, row: unknown) => (row as { organizationId: string }).organizationId === organizationId;
+        : (_key: string, row: unknown) => (row as { organizationId: string }).organizationId === organizationId || (field === 'ownWithdrawals' && isPersonsOwn(row as OwnWithdrawalRecord));
       const page = pageOfMap(map, (key, row) => owned(key, row), afterKey, limit);
       // MUT-1059: the printed time stays on the server (and in the device's own snapshot); the records file never carried it,
       // exactly as Prisma's export column list leaves it out.
       if (field === 'exps') for (const [, row] of page.entries) delete (row as { occurredTime?: unknown }).occurredTime;
+      if (field === 'ownWithdrawals' && you === null) for (const [, row] of page.entries) withoutYouNote(row as OwnWithdrawalRecord);
       // MUT-1956: `privateSale` is in the file only when true (absent reads false), the same on both stores.
       if (field === 'pays') for (const [, row] of page.entries) if (!(row as { privateSale?: boolean }).privateSale) delete (row as { privateSale?: boolean }).privateSale;
       return page as never;
@@ -10294,6 +10318,7 @@ export class MemoryLedgerStore implements LedgerStore {
       this.billMap, this.billPaymentMap, this.billAllocMap,
       this.contactImportMap,
       this.budgetMaps.budgets, this.budgetMaps.budgetLines, this.budgetMaps.budgetLineChanges, this.budgetMaps.budgetSettings,
+      this.savingsGoalMaps.savingsGoals, this.savingsGoalMaps.savingsGoalEntries, this.ownWithdrawalRows,
     ];
     // MUT-1515: a transfer to a deleted profile goes with it (ON DELETE CASCADE).
     for (const [id, l] of this.budgetMaps.budgetLines) if (l.transferProfileId && deleted.has(l.transferProfileId)) this.budgetMaps.budgetLines.delete(id);
@@ -10363,6 +10388,12 @@ export class MemoryLedgerStore implements LedgerStore {
     }
     for (const c of this.convs.values()) if (c.createdByUserId === userId) c.createdByUserId = null;
     for (const g of this.expGroups.values()) if (g.createdByUserId === userId) g.createdByUserId = null;
+    // MUT-2452: the business keeps what was taken, without who; a note written on their You goes with them.
+    for (const w of this.ownWithdrawalRows.values()) {
+      if (w.personUserId !== userId) continue;
+      if (w.noteFrom === 'YOU') Object.assign(w, { note: null, noteFrom: null });
+      w.personUserId = null;
+    }
     // MUT-1515: who approved, prepared, added or changed a budget (plain ids).
     for (const b of this.budgetMaps.budgets.values()) {
       if (b.approvedByUserId === userId) b.approvedByUserId = null;
@@ -11021,6 +11052,7 @@ export class MemoryLedgerStore implements LedgerStore {
       pays: m.pays, allocs: liveAllocations(m.allocs), credits: m.credits, counters: m.counters, props: m.props, exps: m.exps, expCats: m.expCats, expReceipts: m.expReceipts,
       convs: m.convs, expGroups: m.expGroups, groupMarks: m.groupMarks, groupProjects: m.groupProjects, vendors: m.vendors, vendorNames: m.vendorNames, refunds: m.refunds,
       paymentAccounts: m.paymentAccounts, cheques: m.cheques, budgets: m.budgets, budgetLines: m.budgetLines, budgetLineChanges: m.budgetLineChanges, budgetSettings: m.budgetSettings,
+      savingsGoals: m.savingsGoals, savingsGoalEntries: m.savingsGoalEntries, ownWithdrawals: m.ownWithdrawals,
     };
   }
 
@@ -11371,6 +11403,8 @@ export class MemoryLedgerStore implements LedgerStore {
         groupMarks: this.groupMarks,
         groupProjects: this.groupProjects,
         ...this.budgetMaps,
+        ...this.savingsGoalMaps,
+        ownWithdrawals: this.ownWithdrawalRows,
         inbox: this.inbox,
         vendors: this.vendorMap,
         vendorNames: this.vendorNames,
@@ -11423,6 +11457,9 @@ export class MemoryLedgerStore implements LedgerStore {
     replaceMap(this.budgetMaps.budgetLines, maps.budgetLines);
     replaceMap(this.budgetMaps.budgetLineChanges, maps.budgetLineChanges);
     replaceMap(this.budgetMaps.budgetSettings, maps.budgetSettings);
+    replaceMap(this.savingsGoalMaps.savingsGoals, maps.savingsGoals);
+    replaceMap(this.savingsGoalMaps.savingsGoalEntries, maps.savingsGoalEntries);
+    replaceMap(this.ownWithdrawalRows, maps.ownWithdrawals);
     replaceMap(this.inbox, maps.inbox);
     replaceMap(this.vendorMap, maps.vendors);
     replaceMap(this.vendorNames, maps.vendorNames);

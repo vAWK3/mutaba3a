@@ -55,6 +55,18 @@ describe('a month’s budget against what happened (MUT-1517)', () => {
     expect(march.notBudgeted).toHaveLength(1);
   });
 
+  it('gives a planned transfer to the owner’s You what they paid themselves, in both budgets, and no total (MUT-2452)', () => {
+    const pay = line({ direction: 'TRANSFER', organizationId: 'studio', transferProfileId: 'you', amounts: every(900n) });
+    const dollars = line({ direction: 'TRANSFER', organizationId: 'studio', transferProfileId: 'you', currency: 'USD' });
+    const toShop = line({ direction: 'TRANSFER', organizationId: 'studio', transferProfileId: 'shop' });
+    const row = { organizationId: 'studio', toProfileId: 'you', currency: 'ILS', amountMinor: 400n };
+    const paid = { rows: [row, { ...row, amountMinor: 300n }, { ...row, organizationId: 'other' }, { ...row, toProfileId: 'partner' }], yous: new Set(['you']) };
+    const result = monthVsActual({ lines: [pay, dollars, toShop], month: '2027-03', months: MONTHS, spent: [], received: [], paid });
+    expect(result.lines.map((l) => [l.line.id, l.actualMinor])).toEqual([[pay.id, 700n], [dollars.id, 0n], [toShop.id, null]]);
+    expect(result.totals).toEqual([]);
+    expect(result.notBudgeted).toEqual([]);
+  });
+
   it('never counts a transfer as income or cost, and matches nothing to it', () => {
     const result = run([line({ direction: 'TRANSFER', transferProfileId: 'mine', amounts: every(900n) }), line({ categoryId: 'fuel' })]);
     expect(result.lines.find((l) => l.group === 'transfers')).toMatchObject({ budgetedMinor: 900n, actualMinor: null });

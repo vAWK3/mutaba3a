@@ -3,11 +3,12 @@ import type { AppEnv } from '../auth/middleware.js';
 import { ApiError } from '../errors.js';
 import { lapsedError } from '../billing/gate.js';
 import { ownOnlyProfilesOf } from '../auth/firm-roles.js';
-import { feedPage } from '../entries/feed-page.js';
+import { feedPage, feedPageWithOwnPay } from '../entries/feed-page.js';
 import { decodeFeedCursor } from '../entries/merge.js';
 import { visibleProfileIds } from '../profile-visibility.js';
-import type { LedgerStore } from '../repositories/ports.js';
-import { EntryPageSchema, ListEntriesQuerySchema } from '../schemas.js';
+import { isYou } from '../personal-profile.js';
+import type { FeedPageRequest, LedgerStore } from '../repositories/ports.js';
+import { PersonEntryPageSchema, ListEntriesQuerySchema } from '../schemas.js';
 import { errorResponses, notFoundResponse, validationResponse } from './shared.js';
 
 /** MUT-390 review: how far back `loggedSince` may reach. The phone asks for 7 days; 31 leaves room without a whole-history walk. */
@@ -49,7 +50,7 @@ export function entriesRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         'A settle shows as a received payment with settlesOwedId (its Owed is settled once paid in full, open before); a Malafat correction as a received payment with replacesPaymentId. In the default order each usually sits next to its partner; by money date they can be days apart.',
       security: SESSION_ONLY,
       request: { query: ListEntriesQuerySchema },
-      responses: { 200: { description: 'A page', content: { 'application/json': { schema: EntryPageSchema } } }, ...validationResponse, ...notFoundResponse, ...errorResponses },
+      responses: { 200: { description: 'A page', content: { 'application/json': { schema: PersonEntryPageSchema } } }, ...validationResponse, ...notFoundResponse, ...errorResponses },
     }),
     async (c) => {
       const q = c.req.valid('query');
@@ -78,7 +79,7 @@ export function entriesRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       // MUT-305 (§2.5): on a firm where the person is a SUBMITTER, only their own expenses.
       const ownOnly = await ownOnlyProfilesOf(store, memberships.filter((m) => organizationIds.includes(m.organizationId)));
 
-      const page = await feedPage(store, organizationIds, {
+      const request: FeedPageRequest = {
         limit: q.limit,
         order: q.order,
         cursor,
@@ -86,8 +87,12 @@ export function entriesRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         ...(q.occurredFrom !== undefined && { occurredFrom: q.occurredFrom }),
         ...(q.occurredBefore !== undefined && { occurredBefore: q.occurredBefore }),
         ...(q.loggedSince !== undefined && { loggedSince: new Date(q.loggedSince) }),
-      }, c.get('now')());
-      return c.json(page, 200);
+      };
+      const now = c.get('now')();
+      const { user } = c.get('identity');
+      const you = q.include === 'own_withdrawals' && c.get('ownWithdrawals') ? (await store.organizations.getByIds(organizationIds)).find((o) => isYou(o, user.id)) : undefined;
+      if (you) return c.json(await feedPageWithOwnPay(store, organizationIds, request, now, { profileId: you.id, userId: user.id }), 200);
+      return c.json(await feedPage(store, organizationIds, request, now), 200);
     },
   );
 

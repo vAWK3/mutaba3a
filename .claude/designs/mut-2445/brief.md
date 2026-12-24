@@ -1,6 +1,6 @@
 # MUT-2445, MUT-2446, MUT-2447 · You, Goals and Your year: design brief
 
-**Status:** layout picked by Basel, 2026-12-24 ("A with B's road"). Words are drafts until he approves them.
+**Status:** layout picked by Basel, 2026-12-24 ("A with B's road"). He approved the words the same day (ar and en in full; he: the six main words).
 **Wireframes:** https://claude.ai/artifact/DnkiZxFUbHyZafhNdBeoUa. Source: `template.html`, `strings.json`, built by `build.py`. The three alternatives he chose from are in `alternatives.html`.
 **Decision:** ADR-750. **Tests:** `tests.md`. **Pictures:** `claude-design-brief.md`.
 
@@ -125,7 +125,7 @@ Writes take an Idempotency-Key, as other phone writes do. The code says `savings
 
 ## Open
 
-- Basel: the words, above all You (أنت, אני).
+- The rest of the Hebrew, written with the phone screens.
 - MUT-2460: may the app suggest amounts and dates.
 - MUT-2452: how pay yourself reads for a company, where the owner may take salary or dividends.
 - Claude Design: the pictures.
