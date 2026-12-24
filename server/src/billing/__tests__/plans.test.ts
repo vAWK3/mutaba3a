@@ -17,9 +17,11 @@ import {
   TIER_OF,
   type ProfilePlanTier,
   ALL_PLAN_LOOKUP_KEYS,
+  intervalOfLookupKey,
   listLookupKey,
   planOfLookupKey,
 } from '../plans.js';
+import { ALL_ACCOUNTANT_LOOKUP_KEYS, GA_PRICE_LOOKUP_KEYS } from '../checkout.js';
 
 /** MUT-702 Part A (ADR-275): Solo, Business and Firm as provider-neutral tiers; legacy Freelancer kept. */
 describe('plans', () => {
@@ -199,3 +201,17 @@ describe('plans', () => {
   });
 });
 
+describe('intervalOfLookupKey (MUT-929)', () => {
+  it('reads the interval of every price we sell, and of the founder prices', () => {
+    for (const plan of PLAN_NAMES) for (const interval of ['month', 'year'] as const) for (const currency of ['ILS', 'USD'] as const) expect(intervalOfLookupKey(listLookupKey(plan, interval, currency))).toBe(interval);
+    for (const keys of Object.values(GA_PRICE_LOOKUP_KEYS)) for (const interval of ['month', 'year'] as const) expect(intervalOfLookupKey(keys[interval])).toBe(interval);
+    expect(ALL_ACCOUNTANT_LOOKUP_KEYS.map(intervalOfLookupKey)).toEqual(ALL_ACCOUNTANT_LOOKUP_KEYS.map(() => 'month'));
+    expect(intervalOfLookupKey('freelancer_founder_yearly_ils')).toBe('year');
+    expect(intervalOfLookupKey('firm_founder_monthly_usd')).toBe('month');
+  });
+
+  it('says nothing for a price we did not name', () => {
+    expect(intervalOfLookupKey(null)).toBeNull();
+    expect(intervalOfLookupKey('custom_deal_ils')).toBeNull();
+  });
+});

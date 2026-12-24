@@ -1,3 +1,11 @@
+## 2026-12-24 - Upkeep batch 3, first half (MUT-945, 913, 817, 1461, 929, 1471)
+- MUT-945: migration 20261224150000_mut945_drop_receivable_number_trigger drops the trigger that numbered receivables for the revision before MUT-478. A missing number is now refused.
+- MUT-913: `npm run typecheck` also checks `scripts/*.ts` (tsconfig.scripts.json).
+- MUT-817: `.nvmrc` and `engines` say Node 22; on Node 25+ the root tests turn off Node's own localStorage, which hid jsdom's.
+- MUT-1461: a person's project name is checked again inside the write, under the customer's row lock (`nameUnique`; create, rename, bring back), so two people can't make "Website" twice for one customer. Malafat's names may still repeat. An office's hidden fee matter no longer holds a name.
+- MUT-929: one `intervalOfLookupKey` (billing/plans.ts) instead of three copies; a test holds every price we sell to it.
+- MUT-1471: the portal's inline chevrons, copy, check and close glyphs come from the icon set. Left: the passkey mark, which the set doesn't have yet.
+
 ## 2026-12-24 - Server (MUT-2307): the records file carries a payment's withheld tax
 - Why: the download from an account left out `withheldMinor` and `withholdingRateBp`, so a restored payment lost what was withheld and the withholding report missed it.
 - Changed: both columns are in the export. They are optional in the file, as `privateSale` is: absent reads none, so older files restore and the format version stays 47.

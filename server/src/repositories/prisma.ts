@@ -5056,7 +5056,9 @@ export class PrismaLedgerStore implements LedgerStore {
             await lockOrganization(tx, input.organizationId);
             if ((await tx.project.count({ where: { organizationId: input.organizationId, customerId: null, archivedAt: null } })) >= capacity.noCustomerCap) throw new InsufficientCapacity(input.organizationId);
           }
-          const row = await tx.project.create({ data: { ...input, createdAt: at, updatedAt: at } });
+          const { nameUnique, ...data } = input;
+          if (nameUnique && input.customerId !== null) await claimProjectName(tx, input.organizationId, input.customerId, input.name);
+          const row = await tx.project.create({ data: { ...data, createdAt: at, updatedAt: at } });
           if (reference) {
             await tx.externalReference.create({
               data: { organizationId: input.organizationId, entityType: 'PROJECT', entityId: row.id, ...reference, createdAt: at },
@@ -5111,7 +5113,13 @@ export class PrismaLedgerStore implements LedgerStore {
       if (patch.startOn !== undefined) data.startOn = patch.startOn;
       if (patch.endOn !== undefined) data.endOn = patch.endOn;
       if (patch.notes !== undefined) data.notes = patch.notes;
-      const { count } = await translate(() => this.prisma.project.updateMany({ where: { id, organizationId, version: expectedVersion }, data }));
+      const { count } = await translate(() =>
+        this.prisma.$transaction(async (tx) => {
+          const current = patch.nameUnique && patch.name !== undefined ? await tx.project.findFirst({ where: { id, organizationId }, select: { customerId: true } }) : null;
+          if (current?.customerId) await claimProjectName(tx, organizationId, current.customerId, patch.name!, id);
+          return tx.project.updateMany({ where: { id, organizationId, version: expectedVersion }, data });
+        }),
+      );
       const record = await this.prisma.project.findFirst({ where: { id, organizationId } });
       if (!record) return { kind: 'not_found' };
       return count === 1 ? { kind: 'updated', record } : { kind: 'stale', record };
@@ -5127,7 +5135,7 @@ export class PrismaLedgerStore implements LedgerStore {
     hasPostedActivity: async (organizationId, id) => (await this.prisma.agreement.count({ where: { organizationId, projectId: id } })) > 0,
     findActiveByName: (organizationId, customerId, name, exceptId) =>
       this.prisma.project.findFirst({
-        where: { organizationId, customerId, archivedAt: null, name: { equals: name, mode: 'insensitive' }, ...(exceptId ? { id: { not: exceptId } } : {}) },
+        where: activeProjectNamed(organizationId, customerId, name, exceptId),
       }),
     unarchive: (organizationId, id, at, capacity) =>
       translate(() =>
@@ -5138,6 +5146,8 @@ export class PrismaLedgerStore implements LedgerStore {
           if (project.customerId === null) {
             await lockOrganization(tx, organizationId);
             if ((await tx.project.count({ where: { organizationId, customerId: null, archivedAt: null } })) >= capacity.noCustomerCap) return null;
+          } else {
+            await claimProjectName(tx, organizationId, project.customerId, project.name, id);
           }
           await tx.project.updateMany({ where: { id, organizationId, status: 'ARCHIVED' }, data: { status: 'ACTIVE', archivedAt: null, version: { increment: 1 }, updatedAt: at } });
           return tx.project.findFirst({ where: { id, organizationId } });
@@ -9537,6 +9547,20 @@ async function newMemberRoleIn(tx: Tx, organizationId: string): Promise<Membersh
 
 export async function lockOrganization(tx: Tx, organizationId: string): Promise<void> {
   await tx.$queryRaw`SELECT id FROM organizations WHERE id = ${organizationId}::uuid FOR NO KEY UPDATE`;
+}
+
+/** The active projects of a customer (or of none) with this name, whatever its case. MUT-1780: an office's hidden fee matter holds no name. */
+function activeProjectNamed(organizationId: string, customerId: string | null, name: string, exceptId?: string): Prisma.ProjectWhereInput {
+  return { organizationId, customerId, officeClientId: null, archivedAt: null, name: { equals: name, mode: 'insensitive' }, ...(exceptId ? { id: { not: exceptId } } : {}) };
+}
+
+/**
+ * MUT-1461: a person's project name is free among the customer's active ones, for as long as this transaction runs: the
+ * customer's row lock makes two writers take turns. No unique index can say it, because Malafat's matter names may repeat.
+ */
+async function claimProjectName(tx: Tx, organizationId: string, customerId: string, name: string, exceptId?: string): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM customers WHERE id = ${customerId}::uuid AND "organizationId" = ${organizationId}::uuid FOR NO KEY UPDATE`;
+  if (await tx.project.findFirst({ where: activeProjectNamed(organizationId, customerId, name, exceptId), select: { id: true } })) throw new UniqueViolation('projects.name');
 }
 
 /** A profile `userId` owns, an unstamped MUT-120 one included (qa-reconcile D1; `profileOwnerOf` in SQL). */
