@@ -1,3 +1,12 @@
+## 2026-12-25 - Books by month, and handing any ended month to the accountant (MUT-2519 server part, epic MUT-2509, ADR-773)
+- Why: an owner could only hand over a period the daily job had announced, within ten days of its end, and never heard that the accountant took it.
+- Added: `GET /v1/profiles/{profileId}/books-year`: the financial year's months (pairs for a two-month filer), each with its state, VAT day, closed or not, and counts of what is left.
+- Changed: `POST …/vat-periods/{periodKey}/done` takes any ended period that year lists. It never becomes the current period and starts no reminder. A yearly filer's current period stays its year.
+- Added: when the accountant confirms, every owner gets one push and bell row, `period_taken` (silent, no mail, no names). A phone gets the row only with `X-Mutaba3a-Notices: taken`.
+- API 1.609.0-mut2519, additive; analytics contract 2.285.0 (`push_period_taken`); moments catalog 1.20.0. No migration, no new flag; it rides `VAT_PERIOD_REMINDERS`. Texts in ar, en, he are drafts.
+- QA `portal.notifications.taken` written, not run.
+- Files: server/src/vat-periods/{books-year,pack,run}.ts, server/src/routes/vat-periods.ts, server/src/repositories/{ports,memory,prisma}.ts, server/src/push/**, server/src/notifications/**.
+
 ## 2026-12-25 - Push: a sound only when a person is waiting, and several of one kind as one (MUT-2514 server part, epic MUT-2509, ADR-772)
 - Why: every push made the same sound, so a reminder interrupted like a message, and quick repeats piled up.
 - Changed, for everyone: on iPhone only messages, questions, support, approvals, connection requests and receipts asked make a sound. Pushes of one kind about one profile replace each other and stack.

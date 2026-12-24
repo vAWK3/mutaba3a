@@ -84,6 +84,7 @@ import { MemorySupport } from './memory-support.js';
 import type { SupportMessageFileRecord } from '../support/records.js';
 import { MemorySecurity } from './memory-security.js';
 import { paymentFactsOf } from '../partners/facts.js';
+import { withYearlyLatest, YEARLY_KEY_END } from '../vat-periods/pack.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
 import { cantClaimCount } from '../accountants/desk-counts.js';
 import { withoutReceiptSummariesOf, type WithoutReceiptGroup } from '../expenses/without-receipt.js';
@@ -440,7 +441,7 @@ import type {
 } from './ports.js';
 import { isGroupMember } from '../expenses/groups.js';
 import { allocationCheckColumns, clearsAllocationCheck } from './allocation-check-columns.js';
-import { SCHEDULE_READS_LIMIT, CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, STATEMENT_CAPTURE_SOURCE, MCP_CAPTURE_SOURCE, AGENT_REVIEW_MIME, READY_RECEIPT, pickFirstReceipts, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, holdsPrintedOnlyDetails, transferFieldsOf, definedTransferFields, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES, SENT_REMINDER_CHANNELS } from './ports.js';
+import { SCHEDULE_READS_LIMIT, CAPTURE_UNDO_REASON, CHEQUE_BOUNCED, CHEQUE_BOUNCED_REASON, tallyByCurrency, tallyMonths, STATEMENT_CAPTURE_SOURCE, MCP_CAPTURE_SOURCE, AGENT_REVIEW_MIME, READY_RECEIPT, pickFirstReceipts, NO_TRANSFER_DETAILS, PRINTED_ONLY_CLEARED, holdsPrintedOnlyDetails, transferFieldsOf, definedTransferFields, VAT_ASKS_PER_PERIOD, SETUP_LINK_STATUSES, STRIPE_EVENT_ERROR_MAX, OPEN_ALLOCATION_HOLD_STATUSES, SENT_REMINDER_CHANNELS } from './ports.js';
 import type { ApproveIncomeInvoicesInput, ApproveIncomeInvoicesResult, ExternalEntryKind, InboxApprovalItem, InboxApprovalMade, InboxApprovalRefusal, InboxPaymentFields, IncomeInvoiceApprovalRepository, IncomeInvoiceOutcome } from './ports.js';
 import { isFeature } from '../features.js';
 import { isAutomaticOtherCategory, registrationKey, scoreVendorName, vendorNameKey, VENDOR_NAME_SCAN_CAP } from '../vendors/keys.js';
@@ -2185,11 +2186,12 @@ export class MemoryLedgerStore implements LedgerStore {
       for (const r of this.vatRecords.values()) if (wanted.has(r.organizationId) && r.state === 'CONFIRMED') out.set(r.organizationId, [...(out.get(r.organizationId) ?? []), { ...r }]);
       return out;
     },
-    latestOf: async (organizationIds) => {
+    recordsOf: async (organizationId) => [...this.vatRecords.values()].filter((r) => r.organizationId === organizationId).map((r) => ({ ...r })),
+    latestOf: async (organizationIds, options) => {
       const wanted = new Set(organizationIds);
       const out = new Map<string, VatPeriodRecord>();
       for (const r of this.vatRecords.values()) {
-        if (!wanted.has(r.organizationId)) continue;
+        if (!wanted.has(r.organizationId) || (options?.yearly && !r.periodKey.endsWith(YEARLY_KEY_END))) continue;
         const seen = out.get(r.organizationId);
         if (!seen || r.announcedAt.getTime() > seen.announcedAt.getTime()) out.set(r.organizationId, { ...r });
       }
@@ -2197,11 +2199,12 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     viewsOf: async (organizationIds) => {
       const latest = await this.vatPeriods.latestOf(organizationIds);
+      const yearly = await this.vatPeriods.latestOf(organizationIds, { yearly: true });
       const out = new Map<string, VatClientView>();
       for (const organizationId of organizationIds) {
         const issuer = this.issuerMap.get(organizationId);
         const rhythm = this.vatKinds.get(organizationId);
-        out.set(organizationId, { chosenKind: this.chosenKindOf(organizationId), setBy: rhythm?.setBy ?? null, recordsDueDay: rhythm?.recordsDueDay ?? null, dealerType: this.vatDealerTypeOf(organizationId), country: issuer?.country ?? null, latest: latest.get(organizationId) ?? null });
+        out.set(organizationId, withYearlyLatest({ chosenKind: this.chosenKindOf(organizationId), setBy: rhythm?.setBy ?? null, recordsDueDay: rhythm?.recordsDueDay ?? null, dealerType: this.vatDealerTypeOf(organizationId), country: issuer?.country ?? null, latest: latest.get(organizationId) ?? null }, yearly.get(organizationId)));
       }
       return out;
     },
@@ -7814,6 +7817,7 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       return out;
     },
+    needsReceiptByMonth: async (organizationId, range) => tallyMonths(this.needsReceiptRows(organizationId, range).map((e) => e.occurredOn)),
     waiveNeedsReceiptMonth: async (organizationId, month, at) => {
       const rows = this.needsReceiptRows(organizationId).filter((e) => this.needsReceiptMonthOf(e) === month);
       for (const e of rows) Object.assign(e, { receiptWaived: true, version: e.version + 1, updatedAt: at });
@@ -9037,6 +9041,12 @@ export class MemoryLedgerStore implements LedgerStore {
         else counts.filed += 1;
       }
       return counts;
+    },
+    toReviewByInvoiceMonth: async (organizationId, { from, to }) => {
+      const days = [...this.expReceipts.values()]
+        .filter((r) => r.organizationId === organizationId && r.status === 'READY' && !r.deletedAt && r.filingStatus === 'TO_REVIEW' && !r.unknownAt)
+        .map((r) => receiptInvoiceOn(r, { bill: null, expense: null }));
+      return { months: tallyMonths(days.filter((d): d is string => d !== null && d >= from && d <= to)), undated: days.filter((d) => d === null).length };
     },
     countPendingSince: async (organizationId, since) =>
       [...this.expReceipts.values()].filter((r) => r.organizationId === organizationId && r.status === 'PENDING_UPLOAD' && !r.deletedAt && r.createdAt >= since).length,

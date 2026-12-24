@@ -427,6 +427,8 @@ const ACCOUNTANT_OPERATIONS = [
   // MUT-782 (ADR-343): VAT periods. The client's Done and read, and the accountant's two writes under /v1/clients.
   'GET /v1/profiles/{profileId}/vat-periods/current',
   'POST /v1/profiles/{profileId}/vat-periods/{periodKey}/done',
+  // MUT-2519: Books by month, the owner's.
+  'GET /v1/profiles/{profileId}/books-year',
   'GET /v1/clients/vat-periods',
   'PUT /v1/clients/{profileId}/vat-period',
   'POST /v1/clients/{profileId}/vat-periods/{periodKey}/review',

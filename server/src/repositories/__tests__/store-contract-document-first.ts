@@ -77,6 +77,9 @@ export function describeLedgerStoreDocumentFirstContract(name: string, makeStore
       expect(await store.expenses.needsReceiptIds(p.businessId)).toEqual([fresh.id, old.id]);
       expect(await store.expenses.needsReceiptIds(p.businessId, { from: '2033-01-01', to: '2033-01-31' })).toEqual([fresh.id]);
       expect(await store.expenses.needsReceiptTotals([p.businessId, p.personalId, p.otherId])).toEqual(new Map([[p.businessId, 2]]));
+      expect(await store.expenses.needsReceiptByMonth(p.businessId, { from: '2031-03-01', to: '2033-01-31' })).toEqual(new Map([['2031-03', 1], ['2033-01', 1]]));
+      expect(await store.expenses.needsReceiptByMonth(p.businessId, { from: '2031-03-03', to: '2033-01-04' })).toEqual(new Map([['2033-01', 1]]));
+      expect(await store.expenses.needsReceiptByMonth(p.personalId, { from: '2031-01-01', to: '2035-12-31' })).toEqual(new Map());
       expect(mine.id).not.toBe(fresh.id);
     });
 

@@ -119,6 +119,7 @@ import { grantOwnerRefusal, handoverRefusal, handoverRequestRefusal, ownerIdsOf,
 import { accountantLeftAsOwnerAudit, isInvitedAddress, ownerCapOf, ownerGrantedViaInviteAudit, ownerInviteAudit, ownerInviteRefusal, ownerInviteStateOf, seatsUsed, unusableReasonOf } from '../co-owner-invites.js';
 import type { DealerType } from '../issuing/types.js';
 import { dealerTypeOf } from '../tax-identity/business-type.js';
+import { withYearlyLatest, YEARLY_KEY_END } from '../vat-periods/pack.js';
 import type { VatPeriodKind } from '../vat-periods/types.js';
 import type { LimitedPlan, LimitField, PlanLimitRow } from '../billing/plan-limits.js';
 import type { PlanName } from '../billing/plans.js';
@@ -1943,10 +1944,11 @@ export class PrismaLedgerStore implements LedgerStore {
       for (const row of rows) out.set(row.organizationId, [...(out.get(row.organizationId) ?? []), toVatPeriodRecord(row)]);
       return out;
     },
-    latestOf: async (organizationIds) => {
+    recordsOf: async (organizationId) => (await this.prisma.vatPeriodRecord.findMany({ where: { organizationId } })).map(toVatPeriodRecord),
+    latestOf: async (organizationIds, options) => {
       const out = new Map<string, VatPeriodRecord>();
       if (organizationIds.length === 0) return out;
-      const rows = await this.prisma.vatPeriodRecord.findMany({ where: { organizationId: { in: [...organizationIds] } }, orderBy: [{ organizationId: 'asc' }, { announcedAt: 'desc' }], distinct: ['organizationId'] });
+      const rows = await this.prisma.vatPeriodRecord.findMany({ where: { organizationId: { in: [...organizationIds] }, ...(options?.yearly ? { periodKey: { endsWith: YEARLY_KEY_END } } : {}) }, orderBy: [{ organizationId: 'asc' }, { announcedAt: 'desc' }], distinct: ['organizationId'] });
       for (const row of rows) out.set(row.organizationId, toVatPeriodRecord(row));
       return out;
     },
@@ -1954,10 +1956,11 @@ export class PrismaLedgerStore implements LedgerStore {
       const out = new Map<string, VatClientView>();
       if (organizationIds.length === 0) return out;
       const ids = [...organizationIds];
-      const [settings, issuers, latest, identities] = await Promise.all([
+      const [settings, issuers, latest, yearly, identities] = await Promise.all([
         this.prisma.vatPeriodSetting.findMany({ where: { organizationId: { in: ids } }, select: { organizationId: true, kind: true, setBy: true, recordsDueDay: true } }),
         this.prisma.issuerDetails.findMany({ where: { organizationId: { in: ids } }, select: { organizationId: true, dealerType: true, country: true } }),
         this.vatPeriods.latestOf(ids),
+        this.vatPeriods.latestOf(ids, { yearly: true }),
         // MUT-1406 (ADR-474 d2): the tax identity's business type first, the issuer's dealer type after.
         this.prisma.profileTaxIdentity.findMany({ where: { organizationId: { in: ids }, businessType: { not: null } }, select: { organizationId: true, businessType: true } }),
       ]);
@@ -1967,7 +1970,7 @@ export class PrismaLedgerStore implements LedgerStore {
       for (const organizationId of ids) {
         const issuer = issuerOf.get(organizationId);
         const setting = settingOf.get(organizationId);
-        out.set(organizationId, { chosenKind: setting && setting.setBy !== 'OWNER_UNSURE' ? (setting.kind as VatPeriodKind) : null, setBy: setting?.setBy ?? null, recordsDueDay: setting?.recordsDueDay ?? null, dealerType: typeOf.get(organizationId) ?? (issuer?.dealerType as DealerType | undefined) ?? null, country: issuer?.country ?? null, latest: latest.get(organizationId) ?? null });
+        out.set(organizationId, withYearlyLatest({ chosenKind: setting && setting.setBy !== 'OWNER_UNSURE' ? (setting.kind as VatPeriodKind) : null, setBy: setting?.setBy ?? null, recordsDueDay: setting?.recordsDueDay ?? null, dealerType: typeOf.get(organizationId) ?? (issuer?.dealerType as DealerType | undefined) ?? null, country: issuer?.country ?? null, latest: latest.get(organizationId) ?? null }, yearly.get(organizationId)));
       }
       return out;
     },
@@ -6171,6 +6174,15 @@ export class PrismaLedgerStore implements LedgerStore {
         GROUP BY 1`;
       return new Map(rows.map((r) => [r.organizationId, Number(r.n)]));
     },
+    needsReceiptByMonth: async (organizationId, range) =>
+      new Map(
+        (
+          await this.prisma.$queryRaw<Array<{ month: string; n: bigint }>>`
+            SELECT left(e."occurredOn", 7) AS "month", count(*) AS "n" FROM "expenses" e
+            WHERE ${needsReceiptWhere(organizationId, range)}
+            GROUP BY 1`
+        ).map((r) => [r.month, Number(r.n)]),
+      ),
     waiveNeedsReceiptMonth: (organizationId, month, at) =>
       this.prisma.$transaction(async (tx) => {
         // The one rule body (needsReceiptWhere) picks the rows; FOR UPDATE keeps another write from slipping between pick and mark.
@@ -7754,6 +7766,14 @@ export class PrismaLedgerStore implements LedgerStore {
       const groups = await this.prisma.expenseReceipt.groupBy({ by: ['filingStatus'], where: { organizationId, status: 'READY', deletedAt: null, ...uploadedWhere(scope) }, _count: { _all: true } });
       const of = (status: 'TO_REVIEW' | 'FILED') => groups.find((g) => g.filingStatus === status)?._count._all ?? 0;
       return { toReview: of('TO_REVIEW'), filed: of('FILED') };
+    },
+    toReviewByInvoiceMonth: async (organizationId, { from, to }) => {
+      const rows = await this.prisma.$queryRaw<Array<{ month: string | null; n: bigint }>>`
+        SELECT left(r."invoiceOn", 7) AS "month", count(*) AS "n" FROM "expense_receipts" r
+        WHERE r."organizationId" = ${organizationId}::uuid AND r."status" = 'READY' AND r."deletedAt" IS NULL AND r."filingStatus" = 'TO_REVIEW' AND r."unknownAt" IS NULL
+          AND (r."invoiceOn" IS NULL OR (r."invoiceOn" >= ${from} AND r."invoiceOn" <= ${to}))
+        GROUP BY 1`;
+      return { months: new Map(rows.flatMap((r) => (r.month === null ? [] : [[r.month, Number(r.n)] as const]))), undated: Number(rows.find((r) => r.month === null)?.n ?? 0) };
     },
     countUnknown: (organizationId) => this.prisma.expenseReceipt.count({ where: { organizationId, status: 'READY', deletedAt: null, filingStatus: 'TO_REVIEW', unknownAt: { not: null } } }),
     setUnknown: (organizationId, id, expectedVersion, at) => this.writeToReviewReceipt(organizationId, id, expectedVersion, () => ({ unknownAt: at })),

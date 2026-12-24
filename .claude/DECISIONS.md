@@ -13442,3 +13442,17 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 4. No time-sensitive level: Focus and quiet settings are the person's.
 
 **Why a column.** The plan said no data, and also to name a channel only to app versions that have it. The server did not keep a phone's version, so the phone says it when it registers.
+
+## ADR-773: Books by month is today's period record; any ended month can be handed over, and the owner hears when it is taken (MUT-2519, epic MUT-2509; amends ADR-343), 2026-12-25
+
+**Status:** Accepted (planner's plan on MUT-2519). Server part built. The notice's text is a draft for Basel. Number re-checked at merge.
+
+**Decision.**
+1. No new state. Not handed over = no record or `OPEN`; handed over = `CLIENT_DONE`; asked for more = `MORE_NEEDED`; taken = `CONFIRMED`. Closing the books (ADR-099, ADR-564) is another act: handing over never closes.
+2. The year lists six pairs for a business that files every two months, else twelve months. A pair is in the financial year its last month falls in, so an April start has no month twice. A month recorded under an earlier rhythm keeps that period.
+3. An owner may hand over any ended period the year lists. A missing record is made then, dated the day after the period ended and with no follow-up, so it never becomes the current period and nobody is mailed twice.
+4. A yearly filer's current period is its newest yearly one, whatever months were handed over. In the daily job a month never covers a year; between months and pairs the old rule stays (a rhythm changed right after an announcement mails nobody again).
+5. What is left is counted by each thing's own date: receipts to check by the date read on them, expenses without a receipt, books check findings without R4 (the same expenses). Receipts with no date read are one number for the business, `undatedToCheck`.
+6. When the accountant confirms, each owner gets `period_taken` once: push and bell, silent, no mail, under the accountant-notices switch.
+
+**Not done here.** The accountant's desk and `GET /v1/clients/vat-periods` still show only a client's latest period: an older month reaches the accountant by the mail and the push alone. MUT-2527 lists them.

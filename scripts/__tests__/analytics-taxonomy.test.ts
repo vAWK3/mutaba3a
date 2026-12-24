@@ -562,6 +562,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.283.0': 'c5fb866213a0b08752ce1fd5e1c580319e288710897cde4b0eba71c056388674',
   // MUT-2457, MUT-2458 (epic MUT-2446): eight goal events, `kind` only. The phone's fixture must carry the same bytes.
   '2.284.0': '8388d3d6bc027f24e83f100fa4358e2cedf74d35f35122f6dad258578346d94e',
+  // MUT-2519 (epic MUT-2509): moment_shown and moment_answered gain push_period_taken. The phone's fixture is re-synced by the ticket's phone part.
+  '2.285.0': '51ab22d45737c221dc060198b1555b690c92a897a350d1b4f1e999cfb7113cf0',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

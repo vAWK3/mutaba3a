@@ -679,6 +679,17 @@ export function describeLedgerStoreReceiptsContract(name: string, makeStore: () 
       expect(ids(await list({ invoiceFrom: '2026-09-01', filingStatus: 'TO_REVIEW' }))).toEqual([l.sepTie.id, l.sep.id]);
     });
 
+    it('MUT-2519: counts what is to review per invoice month inside the range, and what has no date; never a filed, unknown or other profile\'s one', async () => {
+      const store = await makeStore();
+      const l = await library(store);
+      expect(await store.expenseReceipts.toReviewByInvoiceMonth(l.w.a.id, { from: '2026-09-01', to: '2026-10-31' })).toEqual({ months: new Map([['2026-09', 2]]), undated: 2 });
+      expect(await store.expenseReceipts.toReviewByInvoiceMonth(l.w.a.id, { from: '2026-08-01', to: '2026-09-14' })).toEqual({ months: new Map([['2026-08', 1], ['2026-09', 2]]), undated: 2 });
+      expect(await store.expenseReceipts.toReviewByInvoiceMonth(l.w.b.id, { from: '2026-01-01', to: '2026-12-31' })).toEqual({ months: new Map(), undated: 0 });
+      await store.expenseReceipts.setUnknown(l.w.a.id, l.sep.id, l.sep.version, at(30));
+      await store.expenseReceipts.setUnknown(l.w.a.id, l.none.id, l.none.version, at(30));
+      expect(await store.expenseReceipts.toReviewByInvoiceMonth(l.w.a.id, { from: '2026-09-01', to: '2026-10-31' })).toEqual({ months: new Map([['2026-09', 1]]), undated: 1 });
+    });
+
     it('narrows to the given ids (MUT-1336): only READY, live receipts of the profile; none of another profile; with the other filters', async () => {
       const store = await makeStore();
       const l = await library(store);

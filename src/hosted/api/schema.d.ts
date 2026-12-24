@@ -7270,7 +7270,7 @@ export interface paths {
         put?: never;
         /**
          * All receipts for this period are sent
-         * @description MUT-782 (ADR-343). OPEN or MORE_NEEDED becomes CLIENT_DONE. A repeat answers 200 and changes nothing. A confirmed period is 409 VAT_PERIOD_STATE. MUT-613 (since 1.247.0): this is the owner's "Send to my accountant": every accountant with an ACTIVE grant gets one mail (counts only, no amounts), at most one per period per day, unless they turned accountant notices off; a repeat the same day mails no one again, a repeat on a later day (after edits) does. With no ACTIVE accountant: 409 CONFLICT, details.reason NO_ACCOUNTANT, and nothing changes. Additive since 1.215.0-mut782.
+         * @description MUT-782 (ADR-343). OPEN or MORE_NEEDED becomes CLIENT_DONE. A repeat answers 200 and changes nothing. A confirmed period is 409 VAT_PERIOD_STATE. MUT-613 (since 1.247.0): this is the owner's "Send to my accountant": every accountant with an ACTIVE grant gets one mail (counts only, no amounts), at most one per period per day, unless they turned accountant notices off; a repeat the same day mails no one again, a repeat on a later day (after edits) does. With no ACTIVE accountant: 409 CONFLICT, details.reason NO_ACCOUNTANT, and nothing changes. MUT-2519 (since 1.609.0-mut2519): also any ended period GET /v1/profiles/{profileId}/books-year lists, announced or not; it never becomes the current period and starts no reminder. Before that, a period never announced was 404. Additive since 1.215.0-mut782.
          */
         post: {
             parameters: {
@@ -7322,6 +7322,68 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profileId}/books-year": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Books by month: the financial year’s periods, where each stands and what is left in it
+         * @description MUT-2519 (ADR-773). The twelve months of the financial year, or its six pairs for a business that files every two months; a pair is in the year its second month falls in. A month already recorded under another rhythm keeps that period. Hand one over with POST /v1/profiles/{profileId}/vat-periods/{periodKey}/done. Counts only, never an amount; nothing left is not required to hand over. Owners only. Additive since 1.609.0-mut2519.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The calendar year the financial year starts in. Absent = the one today is in. */
+                    year?: number;
+                };
+                header?: never;
+                path: {
+                    profileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The year */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BooksYear"];
+                    };
+                };
+                /** @description READ_ONLY_PROFILE, details.reason NOT_OWNER */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such business for you (a personal profile has none), or VAT period reminders are off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7510,7 +7572,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm that the receipts are all in, or ask the client for more
-         * @description MUT-782 (ADR-343). From any state but CONFIRMED. Ask for more takes an optional note (200 characters), re-opens the client's reminder five days out, and lets the client say Done again. MUT-614 (since 1.249.0): Ask for more is "Ask for missing receipts": `missingCount` names how many (default: the period's expenses without a receipt), at most two asks per period (409 CONFLICT, details.reason ASK_LIMIT on the third), and every owner of the profile gets one mail from the accountant's name (counts only, no amounts) unless they turned accountant notices off. Additive since 1.215.0-mut782.
+         * @description MUT-782 (ADR-343). From any state but CONFIRMED. Ask for more takes an optional note (200 characters), re-opens the client's reminder five days out, and lets the client say Done again. MUT-614 (since 1.249.0): Ask for more is "Ask for missing receipts": `missingCount` names how many (default: the period's expenses without a receipt), at most two asks per period (409 CONFLICT, details.reason ASK_LIMIT on the third), and every owner of the profile gets one mail from the accountant's name (counts only, no amounts) unless they turned accountant notices off. MUT-2519 (since 1.609.0-mut2519): confirming tells every owner once, a `period_taken` push and bell row, no mail. Additive since 1.215.0-mut782.
          */
         post: {
             parameters: {
@@ -91075,6 +91137,53 @@ export interface components {
         CurrentVatPeriodResponse: {
             period: components["schemas"]["VatPeriodView"] & unknown;
         };
+        BooksYear: {
+            year: number;
+            /** @description The month the business’s financial year starts in; 1 until set. */
+            startMonth: number;
+            /** @description The financial year today is in. */
+            currentYear: number;
+            /** @description An accountant has access now. Without one, done answers 409 NO_ACCOUNTANT: offer the download. */
+            hasAccountant: boolean;
+            /** @description Receipts to check with no date read yet, so in no month (GET /v1/receipts with invoice=none). */
+            undatedToCheck: number;
+            periods: {
+                /** @example 2026-B5 */
+                periodKey: string;
+                /** @enum {string} */
+                kind: "MONTHLY" | "BIMONTHLY";
+                year: number;
+                firstMonth: number;
+                lastMonth: number;
+                /** @example 2026-09-01 */
+                startDate: string;
+                /** @example 2026-10-31 */
+                endDate: string;
+                /** @description Its last day has passed: it can be handed over. */
+                ended: boolean;
+                /** @description The VAT filing day; null for a business that does not file by month or by pair. */
+                due: string | null;
+                state: components["schemas"]["VatPeriodState"] & unknown;
+                /** @description The accountant’s note on Ask for more. */
+                note: string | null;
+                /** Format: date-time */
+                doneAt: string | null;
+                /** Format: date-time */
+                reviewedAt: string | null;
+                /** @description The books are closed through its last month. Handing over never closes. */
+                closed: boolean;
+                /** @description What is left. Never stops a hand-over. */
+                open: {
+                    /** @description Receipts to check, by the date read on them. */
+                    toCheck: number;
+                    /** @description Expenses that need a receipt, by their date. */
+                    needsReceipt: number;
+                    /** @description Open findings of the latest books check, by their day, without its own list of expenses with no receipt (R4, counted in needsReceipt). 0 before the first check. */
+                    booksCheck: number;
+                    total: number;
+                };
+            }[];
+        };
         ClientVatPeriodsResponse: {
             items: {
                 /** Format: uuid */
@@ -91993,10 +92102,10 @@ export interface components {
             /** @enum {string} */
             kind: "message" | "inquiry" | "request" | "reminder";
             /**
-             * @description MUT-2528: `member_joined` (subject null; `profileName` is the business) since 1.606.0-mut2528, left out for a phone that does not send `X-Mutaba3a-Notices: joined`. For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.605.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.
+             * @description MUT-2519: `period_taken` (subject: the period key; target `period`) since 1.609.0-mut2519, left out for a phone that does not send `X-Mutaba3a-Notices: taken`. MUT-2528: `member_joined` (subject null; `profileName` is the business) since 1.606.0-mut2528, left out for a phone that does not send `X-Mutaba3a-Notices: joined`. For `reminder`: the push it came from, so the client words it. MUT-2010: `quote_accepted` (subject: the quote's number, QT-0012) since 1.477.0-mut2005; clients skip a kind they don't know. MUT-2572: `quote_changes_asked` (same subject) since 1.604.0-mut2572. MUT-2012: `business_paper_expiring` (subject: the paper's kind, e.g. withholding_certificate) since 1.477.0-mut2005. MUT-2525: `approvals_waiting` and `expense_decided` (subject null; `count`, `decision`) since 1.605.0-mut2525, left out for a phone (X-App-Platform) that does not send `X-Mutaba3a-Notices: approvals`.
              * @enum {string|null}
              */
-            reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | "quote_accepted" | "quote_changes_asked" | "business_paper_expiring" | "budget_ready" | "approvals_waiting" | "expense_decided" | "member_joined" | null;
+            reminderKind: "receipts_ready" | "receipts_asked" | "period_ready" | "accountant_accepted" | "quote_accepted" | "quote_changes_asked" | "business_paper_expiring" | "budget_ready" | "approvals_waiting" | "expense_decided" | "member_joined" | "period_taken" | null;
             /** Format: uuid */
             profileId: string | null;
             profileName: string | null;

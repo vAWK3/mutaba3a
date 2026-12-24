@@ -80,3 +80,27 @@ test('Someone joined is one row that opens the business’s settings', { tag: '@
     await expect(page).toHaveURL(new RegExp(`/p/${FIRM}/profiles/${FIRM}$`));
   });
 });
+
+/** MUT-2519 (ADR-773): not yet run. */
+test('Taken by your accountant is one row that opens the business', { tag: '@portal.notifications.taken' }, async ({ page, step }) => {
+  const api = new ApprovalApi({
+    viewer: 'OWNER',
+    expenses: [],
+    bell: [{ ...row, id: 'reminder:t1', reminderKind: 'period_taken', subject: '2026-B5', target: { type: 'period', profileId: FIRM, periodKey: '2026-B5' } }],
+  });
+
+  await step('As the owner, open Expenses after the accountant took a period', async () => {
+    await api.open(page, `/p/${FIRM}/expenses`);
+    await expect(page.getByTestId('bell-dot')).toBeVisible();
+  });
+
+  await step('Press the bell', async () => {
+    await page.getByRole('button', { name: /^Notifications/ }).click();
+    await expect(page.getByRole('dialog', { name: 'Notifications' }).getByText('Taken by your accountant')).toBeVisible();
+  });
+
+  await step('Press the taken row', async () => {
+    await page.getByRole('button', { name: /Taken by your accountant/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${FIRM}$`));
+  });
+});

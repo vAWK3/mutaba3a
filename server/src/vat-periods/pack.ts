@@ -1,5 +1,5 @@
 import { defaultPack, hasPack, packFor, type JurisdictionPack } from '../jurisdictions/index.js';
-import type { VatClientView } from '../repositories/ports.js';
+import type { VatClientView, VatPeriodRecord } from '../repositories/ports.js';
 import type { VatPeriodKind } from './types.js';
 
 /**
@@ -15,4 +15,16 @@ export function vatPackFor(country: string | null): JurisdictionPack {
 export function effectiveKind(view: Pick<VatClientView, 'chosenKind' | 'dealerType' | 'country'>): VatPeriodKind {
   if (view.chosenKind !== null) return view.chosenKind;
   return view.dealerType === null ? 'NONE' : vatPackFor(view.country).vat.periods.defaultKind(view.dealerType);
+}
+
+/** MUT-2519: how every yearly period's key ends (`2026-Y`), so a store can ask for a profile's yearly periods alone. */
+export const YEARLY_KEY_END = '-Y';
+
+/**
+ * MUT-2519 (ADR-773): a yearly filer's current period is its newest yearly one. Books lets it hand over single months, and
+ * a month's record is newer than January's yearly one: without this, handing over March would replace the year on the
+ * owner's page and the accountant's desk.
+ */
+export function withYearlyLatest(view: VatClientView, yearly: VatPeriodRecord | undefined): VatClientView {
+  return yearly && effectiveKind(view) === 'YEARLY' ? { ...view, latest: yearly } : view;
 }

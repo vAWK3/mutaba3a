@@ -195,6 +195,12 @@ const COPY: Record<PushKind, Record<UserLocale, (v: Vars, n: Names) => PushCopy>
     en: () => ({ title: EN_TITLE, body: 'A client sent a period ready for review' }),
     he: () => ({ title: HE_TITLE, body: 'לקוח שלח תקופה מוכנה לבדיקה' }),
   },
+  // MUT-2519 (drafts until Basel approves).
+  period_taken: {
+    ar: () => ({ title: AR_TITLE, body: 'استلم محاسبك سجلات الفترة' }),
+    en: () => ({ title: EN_TITLE, body: 'Your accountant took the period’s records' }),
+    he: () => ({ title: HE_TITLE, body: 'רואה החשבון שלך קיבל את מסמכי התקופה' }),
+  },
   // MUT-1995 (ADR-563; copy MUT-1887): the employee's first name, `names.employee`; no name: the generic line.
   form101_sent: {
     ar: (_v, n) => ({ title: AR_TITLE, body: n.employee?.trim() ? `${rtlName(n.employee)} أرسل/ت نموذج 101` : 'وصل نموذج 101 جديد' }),

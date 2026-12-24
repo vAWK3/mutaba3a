@@ -4,8 +4,8 @@ import type { CalendarDay, Mailer } from '../email/ports.js';
 import { mailWanted, unsubscribeHeaders } from '../email/unsubscribe.js';
 import type { Logger } from '../logger.js';
 import type { AuditEventInput, LedgerStore, VatPeriodRecord, VatSweepPerson, VatSweepTarget } from '../repositories/ports.js';
-import { vatPackFor } from './pack.js';
-import type { VatPeriod, VatPeriodKind } from './types.js';
+import { effectiveKind, vatPackFor } from './pack.js';
+import type { VatPeriod } from './types.js';
 
 /**
  * MUT-782 (ADR-343): the daily VAT period sweep, shaped like MUT-767's unclaimed sweep (keyset pages, a per-run cap, a
@@ -78,6 +78,9 @@ export async function runVatPeriodSweep(options: VatPeriodSweepOptions): Promise
     const targets = await store.vatPeriods.sweepTargets({ limit: VAT_PERIOD_POLICY.batch, after });
     if (targets.length === 0) break;
     const latest = await store.vatPeriods.latestOf(targets.map((t) => t.organizationId));
+    // MUT-2519: a yearly filer's owner can hand over single months; its year is still the period this job follows.
+    const yearlyIds = targets.filter((t) => effectiveKind(t) === 'YEARLY').map((t) => t.organizationId);
+    for (const [id, record] of await store.vatPeriods.latestOf(yearlyIds, { yearly: true })) latest.set(id, record);
     for (const target of targets) {
       summary.looked += 1;
       try {
@@ -100,13 +103,15 @@ export async function runVatPeriodSweep(options: VatPeriodSweepOptions): Promise
 async function sweepOne(options: VatPeriodSweepOptions, target: VatSweepTarget, latest: VatPeriodRecord | null, summary: VatPeriodSweepSummary, tallies: Map<string, AccountantTally>): Promise<void> {
   const { store, now } = options;
   const periods = vatPackFor(target.country).vat.periods;
-  const kind: VatPeriodKind = target.chosenKind ?? (target.dealerType === null ? 'NONE' : periods.defaultKind(target.dealerType));
+  const kind = effectiveKind(target);
   if (kind === 'NONE') return;
   const today = todayIn(target.timezone, now);
   const ended = periods.latestEnded(kind, today);
   // A period already announced that reaches this one's last day covers it: a kind changed right after an announcement
   // (2-monthly to monthly) must not mail the same months again.
-  const covered = latest ? (periods.fromKey(latest.periodKey)?.endDate ?? '') >= (ended?.endDate ?? '9999-12-31') : false;
+  // MUT-2519: a month never covers a year: a December handed over by hand must not swallow the year's own notice.
+  const last = latest ? periods.fromKey(latest.periodKey) : null;
+  const covered = last !== null && ended !== null && last.endDate >= ended.endDate && (ended.kind !== 'YEARLY' || last.kind === 'YEARLY');
   if (ended && !covered && daysBetween(ended.endDate, today) <= VAT_PERIOD_POLICY.announceWindowDays) {
     const followUpDueAt = new Date(now.getTime() + VAT_PERIOD_POLICY.followUpAfterDays * DAY_MS);
     const inserted = await store.vatPeriods.announce({ organizationId: target.organizationId, periodKey: ended.key, at: now, followUpDueAt, audit: [audit(target.organizationId, 'vat_period.announced', ended.key)] });

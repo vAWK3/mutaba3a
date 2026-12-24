@@ -9832,7 +9832,8 @@
           "other": "{count} הוצאות אושרו"
         },
         "expense_returned": "ההוצאה הוחזרה לתיקון",
-        "member_joined": "מישהו הצטרף אל {client}"
+        "member_joined": "מישהו הצטרף אל {client}",
+        "period_taken": "התקבל אצל רואה החשבון"
       }
     },
     "budget": {
