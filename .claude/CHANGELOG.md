@@ -1,3 +1,8 @@
+## 2026-12-24 - Design (MUT-2448, epics MUT-2445, MUT-2446, MUT-2447, ADR-750): You, Goals and Your year on the phone
+- Why: Personal is the person, not another profile, and goals lead personal finance (Basel, 2026-12-24).
+- What: the picked wireframes (phone, iPhone SE, iPad), the design brief, the test plan and the brief for the goal pictures. ADR-750 with its override log. Draft words in the glossary. Ten planned rows in the parity matrix. No code.
+- Files: .claude/designs/mut-2445/**, .claude/DECISIONS.md, docs/i18n/glossary.{md,json}, docs/surface-parity.md.
+
 ## 2026-12-24 - Server and local store (MUT-2470, epic MUT-1462, ADR-749): groups become Events, beside projects
 - Why: Basel, 2026-12-24: a group is the spending of a set of dates; a project doesn't replace it. Name: Event (comment 21552).
 - Changed: `/v1/expense-groups*` no longer answers 410 with `PROJECTS_V2` on; `/v1/me` names `expense_events` always; OpenAPI descriptions say "An event (formerly a group)" (API 1.562.1-mut2470, wire unchanged); unused `expenseGroups.projectMap` removed. `projects:migrate-groups` deleted (script, SQL, `projects/groups-to-projects.ts`, runbook step); local mode keeps groups with `VITE_PROJECTS_V2=true` (`groupsBecomeProjects` deleted, format unchanged). Analytics contract 2.259.0 (`expense_event_*`, `more_item_opened.item` += events, `expense_group_created` deprecated). Glossary row `event` (مناسبة / אירוע proposed, waiting for Basel's pick). ADR-749 overrides ADR-475 d7 and d8's 410; ADR-094/095 Active again.

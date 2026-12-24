@@ -57,7 +57,7 @@
 "fromstudio":["From Lina Studio, today", "من استوديو لينا، اليوم"],
 "asideq":["Set aside for your goals?", "توفير لأهدافك؟"],
 "notnow":["Not now", "ليس الآن"],
-"after":["Remaining this month", "المتبقي هذا الشهر"],
+"after":["Remaining after budget and goals", "المتبقي بعد الموازنة والأهداف"],
 "behindt":["Istanbul needs a small change", "إسطنبول بحاجة إلى تعديل بسيط"],
 "behinds":["₪450 behind", "ينقص ₪450"],
 "opt1":["A little more each month", "مبلغ أكبر قليلًا كل شهر"],
@@ -137,5 +137,17 @@
 "bell":["Notifications", "الإشعارات"],
 "log":["Log", "تسجيل"],
 "settings":["Settings", "الإعدادات"],
-"switch":["Switch", "تبديل"]
+"switch":["Switch", "تبديل"],
+"chgt":["Set aside this month", "توفير هذا الشهر"],
+"skipm":["Skip this month", "تخطي هذا الشهر"],
+"groceries":["Groceries", "مواد غذائية"],
+"carfuel":["Car and fuel", "السيارة والوقود"],
+"bills":["Home bills", "فواتير البيت"],
+"rest":["Everything else", "مصاريف أخرى"],
+"main":["Main goal", "الهدف الرئيسي"],
+"pause":["Pause goal", "إيقاف الهدف مؤقتًا"],
+"del":["Delete goal", "حذف الهدف"],
+"wholeyear":["The whole year", "السنة كلها"],
+"sv":["Save", "حفظ"],
+"edit":["Edit goal", "تعديل الهدف"]
 }
