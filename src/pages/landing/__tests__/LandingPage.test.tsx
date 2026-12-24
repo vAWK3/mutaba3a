@@ -645,7 +645,7 @@ describe('LandingPage free Starter plan (MUT-731)', () => {
 
   it('adds the invoices chapter, after receipts, only while Starter is on', async () => {
     await renderWith({ signup: true, starterPlan: true });
-    expect(pageParts().slice(2, 5)).toEqual(['chapter-receipts', 'chapter-invoices', 'chapter-accountant']);
+    expect(pageParts().slice(2, 6)).toEqual(['chapter-receipts', 'chapter-statements', 'chapter-invoices', 'chapter-accountant']);
     expect(within(part('chapter-invoices')).getByRole('heading', { level: 2 })).toHaveTextContent('Tax invoice, sent from your phone.');
   });
 });
