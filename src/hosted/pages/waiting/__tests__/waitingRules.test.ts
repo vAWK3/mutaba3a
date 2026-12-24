@@ -64,7 +64,7 @@ describe('where a row opens', () => {
     const client = { profileId: ORG_A, name: 'Cedar' };
     expect(deskDoorOf('conversation', item('conversation', 't', { client }))).toEqual({ at: 'overlay', search: { talk: ORG_A } });
     expect(deskDoorOf('inquiry', item('inquiry', 't', { client }))).toEqual({ at: 'page', to: `/client-books/${ORG_A}`, search: { inquiry: 't' } });
-    expect(deskDoorOf('vat_ready', item('vat_ready', '2026-11', { client }))).toEqual({ at: 'page', to: '/client-books', search: { vat: ORG_A } });
+    expect(deskDoorOf('vat_ready', item('vat_ready', '2026-11', { client }))).toEqual({ at: 'page', to: `/client-books/${ORG_A}` });
     expect(deskDoorOf('client_invite', item('client_invite', 'u'))).toEqual({ at: 'page', to: '/client-books', search: { customer: 'u' } });
   });
 });

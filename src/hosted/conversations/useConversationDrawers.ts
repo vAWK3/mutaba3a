@@ -21,6 +21,8 @@ export function useConversationDrawers() {
         return { ...rest, ...next };
       },
       replace,
+      // The page under the drawer stays where it was
+      resetScroll: false,
     } as never);
   return {
     openThread: (id: string, place: ConversationPlace = 'list') => {

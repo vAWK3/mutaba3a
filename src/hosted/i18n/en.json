@@ -4973,6 +4973,7 @@
       }
     },
     "clientBooks": {
+      "backKept": "Clients, as you left them",
       "holds": {
         "title": "Held invoices",
         "review": "Review requested",
@@ -7113,6 +7114,8 @@
       }
     },
     "desk": {
+      "sort": { "label": "Sort", "urgent": "Most urgent first" },
+      "searchClients": "Search clients",
       "documents": {
         "title": "Documents",
         "empty": "No documents",
@@ -7410,6 +7413,9 @@
       }
     },
     "vat": {
+      "confirmNext": "Confirm and next client",
+      "askMissing": "Ask for what is missing",
+      "nextClient": "Next client",
       "title": "VAT · {period}",
       "done": "Done",
       "confirm": "Confirm",
@@ -8988,6 +8994,8 @@
       }
     },
     "conv": {
+      "new": "New message",
+      "message": "Message",
       "write": "Write a message",
       "quiet": "Push and email go at {time}",
       "block": "Block",

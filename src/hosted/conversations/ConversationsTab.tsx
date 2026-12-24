@@ -1,5 +1,5 @@
 import { QuestionLabel } from '../inquiries/QuestionLabel';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useT } from '../../lib/i18n/core';
 import { Button } from '../../components/ui/Button';
 import { QueryView, Skeleton } from '../components/QueryView';
@@ -7,6 +7,7 @@ import { useWhenText } from '../support/useWhenText';
 import { INBOX_FILTERS, inboxCounts, matchesInboxFilter, type InboxFilter } from './conversationRules';
 import { useConversationInbox } from './useConversations';
 import { useConversationDrawers } from './useConversationDrawers';
+import { useDeskPlace } from '../pages/client-books/deskPlace';
 
 /**
  * MUT-1712 (alternative A): the accountant's Conversations, the first subtab of the desk's Messages: every client's
@@ -18,7 +19,9 @@ export function ConversationsTab() {
   const when = useWhenText();
   const drawers = useConversationDrawers();
   const inbox = useConversationInbox(true);
-  const [filter, setFilter] = useState<InboxFilter>('all');
+  // MUT-2543: kept with the desk's place
+  const { place, setPlace } = useDeskPlace();
+  const filter: InboxFilter = place.inbox ?? 'all';
   const items = useMemo(() => inbox.data?.pages.flatMap((page) => page.threads) ?? [], [inbox.data]);
   const counts = inboxCounts(items);
   const shown = items.filter((item) => matchesInboxFilter(item, filter));
@@ -29,7 +32,7 @@ export function ConversationsTab() {
           <>
             <div className="hp-desk-chips" role="group" aria-label={t('hosted.msg.tabs.conversations')}>
               {INBOX_FILTERS.map((key) => (
-                <button key={key} type="button" className="hp-chip" aria-pressed={filter === key} onClick={() => setFilter(key)} data-testid={`conversations-filter-${key}`}>
+                <button key={key} type="button" className="hp-chip" aria-pressed={filter === key} onClick={() => setPlace({ inbox: key === 'all' ? undefined : key })} data-testid={`conversations-filter-${key}`}>
                   {t(key === 'all' ? 'hosted.filters.all' : key === 'unread' ? 'hosted.msg.client.unread' : 'hosted.conv.waiting')} <span className="hp-chip-count">{counts[key]}</span>
                 </button>
               ))}

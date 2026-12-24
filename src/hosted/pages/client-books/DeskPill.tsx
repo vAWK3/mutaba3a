@@ -3,6 +3,7 @@ import { useT } from '../../../lib/i18n/core';
 import { trackAccountantMessage } from '../../analytics/accountantMessageAnalytics';
 import { useConversationsOn } from '../../conversations/useConversations';
 import { useAccountantMessagesOn } from '../../data/accountantMessageQueries';
+import { readLastProfile, resolveLandingProfileId } from '../../session/landingProfile';
 import { useMe } from '../../session/me';
 import { useIsReviewer } from '../../reviews/useReviews';
 import { isAccountantRole } from './clientBooksRules';
@@ -18,7 +19,8 @@ import { useUnreadConversations } from './messages/useUnreadConversations';
 export function DeskPill() {
   const t = useT();
   const me = useMe();
-  const own = me.profiles[0];
+  // MUT-2543: the default business, else the one opened last
+  const own = resolveLandingProfileId(me, readLastProfile(me.user.id));
   const messagesOn = useAccountantMessagesOn(isAccountantRole(me)).data != null;
   const conversationsOn = useConversationsOn();
   const unread = useUnreadConversations(messagesOn);
@@ -64,7 +66,7 @@ export function DeskPill() {
         </Link>
       )}
       {own && (
-        <Link to="/p/$profileId" params={{ profileId: own.id }}>
+        <Link to="/p/$profileId" params={{ profileId: own }}>
           {t('hosted.clientBooks.myBooks')}
         </Link>
       )}

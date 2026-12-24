@@ -81,9 +81,11 @@ export function deskDoorOf(source: WaitingSource, item: WaitingItem): Door {
       return { at: 'overlay', search: { talk: client } };
     case 'inquiry':
       return { at: 'page', to: `/client-books/${client}`, search: { inquiry: item.opens.id } };
+    // MUT-2543: the period is in the client's book, beside its entries; a missing one opens on asking for it
     case 'vat_ready':
+      return { at: 'page', to: `/client-books/${client}` };
     case 'vat_missing':
-      return { at: 'page', to: '/client-books', search: { vat: client } };
+      return { at: 'page', to: `/client-books/${client}`, search: { panel: 'ask' } };
     case 'allocation_hold':
       return { at: 'page', to: `/client-books/${client}` };
     case 'client_invite':

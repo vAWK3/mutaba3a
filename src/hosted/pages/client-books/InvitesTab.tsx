@@ -20,7 +20,7 @@ import { actionOf, filterInvites, INVITE_FILTERS, inviteCounts, retryAfterOf, sh
  * waiting for the accountant, Cancel invite (and Send again after three days) on one the accountant sent, Send again on
  * an expired one. Filters All · For you · Sent. `openId` is the mail link's row (`?invite=<id>`), shown open.
  */
-export function InvitesTab({ approved, openId, onSend }: { approved: boolean; openId?: string; onSend: () => void }) {
+export function InvitesTab({ filter, onFilter, approved, openId, onSend }: { filter: InviteFilter; onFilter: (filter: InviteFilter) => void; approved: boolean; openId?: string; onSend: () => void }) {
   const { t, language } = useLanguage();
   const invites = useDeskInvites(true);
   const online = useOnline();
@@ -29,7 +29,6 @@ export function InvitesTab({ approved, openId, onSend }: { approved: boolean; op
   const resend = useResendRequest();
   const send = useSendRequest();
   const answer = useAnswerOwnerInvite();
-  const [filter, setFilter] = useState<InviteFilter>('all');
   const [planPrompt, setPlanPrompt] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [now] = useState(() => new Date());
@@ -125,7 +124,7 @@ export function InvitesTab({ approved, openId, onSend }: { approved: boolean; op
       {all.length > 0 && (
         <div className="hp-desk-chips" role="group" aria-label={t('hosted.desk.filters.label')}>
           {INVITE_FILTERS.map((key) => (
-            <button key={key} type="button" className="hp-chip" aria-pressed={filter === key} onClick={() => setFilter(key)}>
+            <button key={key} type="button" className="hp-chip" aria-pressed={filter === key} onClick={() => onFilter(key)}>
               {t(`hosted.invites.filters.${key}`)} <span className="hp-chip-count">{counts[key]}</span>
             </button>
           ))}

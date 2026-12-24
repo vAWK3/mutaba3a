@@ -5377,9 +5377,9 @@ export class MemoryLedgerStore implements LedgerStore {
       this.events.filter((e) => e.entityType === filter.entityType && e.entityId === filter.entityId && e.action === filter.action && e.createdAt.getTime() >= since.getTime()).length,
   };
 
-  /** MUT-2547: a live, uploaded file on nothing: no customer, project, payment or issued document. */
+  /** MUT-2547: a live, uploaded paper on no issued document (never a cheque's photo or an attached invoice, which others point at). */
   private isUnplaced(f: AttachmentRecord, organizationId: string): boolean {
-    return f.organizationId === organizationId && !notApiFile(f.kind) && f.status === 'READY' && !f.deletedAt && !f.customerId && !f.projectId && !f.paymentId && !f.issuedDocumentId;
+    return f.organizationId === organizationId && !notApiFile(f.kind) && f.status === 'READY' && !f.deletedAt && !!f.paperKind && !f.customerId && !f.projectId && !f.paymentId && !f.issuedDocumentId;
   }
 
   readonly attachments: AttachmentRepository = {

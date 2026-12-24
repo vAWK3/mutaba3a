@@ -7,6 +7,14 @@
 - Analytics contract 2.270.0: `unassigned_opened`, `unassigned_marked`, `unassigned_files_assigned`, `unassigned_files_moved`, `unassigned_files_deleted`. The phone's fixture needs the same bytes.
 - QA `portal.unassigned.*` written, not run.
 
+## 2026-12-24 - Portal: the accountant confirms VAT in the client's book, and the desk keeps its place (MUT-2543, ADR-761), behind `portal_nav`, off
+- Why: a round over the clients went list, book, back, drawer, close for each one, and every return dropped the filter.
+- Added: the VAT period above the entries of a client's book, with Confirm and next client, and Ask for what is missing; the book opens on that period; ‹ › for every client, a reading share included; Message, Details and Contact beside the book.
+- Added on the desk: the filters, order, My clients and tab are in the address and come back with the scroll position (`deskPlace.ts`, per person, dropped at sign-out); a client on a trial has Resend link, New code, Change email and Change length; held invoices on the row; the narrow list has the wide row's actions; New message on Conversations; header actions stay on Fees and Invites.
+- Also with the switch off, nothing visible: a filter survives a reload and the browser's Back; a drawer leaves the list where it was scrolled; My books opens the default or last used business.
+- No API change and no migration: held invoices come from `GET /v1/clients/waiting`. Analytics contract 2.269.0: `client_period_reviewed`, `client_book_panel_opened`. The phone's fixture needs the same bytes.
+- Files: src/hosted/pages/client-books/{ClientPeriodStrip,ClientBookPanel,DeskRowActions,deskPlace,heldInvoices}, messages/NewConversationDrawer, ClientBooksPage, ClientBookPage, DeskList, data/filters.ts, session/endSession.ts, i18n. QA `portal.client-books.{round,keeps-place,row-actions,new-conversation}` written, not run.
+
 ## 2026-12-24 - Portal: Waiting for you, on a business and on the accountant's desk (MUT-2542, ADR-758), behind `portal_nav`, off
 - Why: what waited on a person sat in some fifteen lists, each with its own count, and an accountant had to open each client.
 - Added: `server/src/waiting/` (one registry of sources), `GET /v1/waiting`, `GET /v1/clients/waiting` (API 1.591.0, no migration), `/p/:id/waiting` and `/client-books/waiting`, the next item after one is finished.

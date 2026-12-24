@@ -102,6 +102,22 @@ export function describeUnassignedContract(name: string, makeStore: () => Promis
       expect(await store.attachments.countUnplaced(org.id)).toBe(0);
     });
 
+    it('a file something else points at is never on nothing: a cheque’s photo, an invoice attached to an income with no customer', async () => {
+      const { store, org } = await world();
+      const file = async (kind: 'OTHER' | 'INVOICE', ms: number) => {
+        const f = await store.attachments.create({ organizationId: org.id, kind, filename: 'cheque.jpg', mimeType: 'image/jpeg', sizeBytes: 10, customerId: null, projectId: null, paymentId: null, invoiceNumber: null, invoiceDate: null, uploadedByKeyId: null, requestId: null }, at(ms));
+        await store.attachments.complete(org.id, f.id, at(ms), null);
+        return f.id;
+      };
+      for (const id of [await file('OTHER', 1), await file('INVOICE', 2)]) {
+        expect((await store.attachments.getById(org.id, id))?.status).toBe('READY');
+        expect(await store.attachments.removeUnplaced(org.id, id, at(9))).toBeNull();
+        expect(await store.attachments.getById(org.id, id)).not.toBeNull();
+      }
+      expect(await store.attachments.listUnplaced(org.id, 10)).toEqual([]);
+      expect(await store.attachments.countUnplaced(org.id)).toBe(0);
+    });
+
     it('a learned name finds its vendor from then on, and never takes another vendor’s name', async () => {
       const { store, org, other } = await world();
       const vendor = (label: string) => store.vendors.resolve({ organizationId: org.id, name: label, registrationNo: null, phone: null, email: null } as never, at(1));

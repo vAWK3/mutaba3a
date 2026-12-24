@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { canWriteClient, clientBookOrder, readClientBookOrder, rememberClientBookOrder, stepOf, travelSide, writerOf } from '../clientBookWriteRules';
+import { canWriteClient, clientBookOrder, forgetClientBookOrder, nextToConfirm, readClientBookOrder, rememberClientBookOrder, stepOf, travelSide, writerOf } from '../clientBookWriteRules';
 
 /** MUT-1728 (ADR-512 d5): the pure rules of working in a client's book. */
 
@@ -35,8 +35,34 @@ describe('the desk order the book steps through', () => {
     expect(readClientBookOrder()).toEqual(['x', 'y']);
     expect(clientBookOrder.current()).toEqual(['x', 'y']);
   });
+  it('is each person’s own, and sign-out drops it', () => {
+    rememberClientBookOrder(['x', 'y'], 'one');
+    expect(readClientBookOrder('two')).toEqual([]);
+    expect(readClientBookOrder('one')).toEqual(['x', 'y']);
+    forgetClientBookOrder();
+    expect(readClientBookOrder('one')).toEqual([]);
+  });
   it('is empty when the desk never showed (a deep link)', () => {
     expect(readClientBookOrder()).toEqual([]);
+  });
+});
+
+describe('nextToConfirm (who follows a confirmed client)', () => {
+  const states = { a: 'CLIENT_DONE', b: 'OPEN', c: 'CLIENT_DONE', d: 'CONFIRMED', e: 'MORE_NEEDED' } as const;
+  const next = (order: string[], from: string) => nextToConfirm(order, from, (id) => states[id as keyof typeof states]);
+  it('is the next ready one down the list, then from the top', () => {
+    expect(next(['a', 'b', 'c', 'd'], 'a')).toBe('c');
+    expect(next(['a', 'b', 'c', 'd'], 'c')).toBe('a');
+    expect(next(['a', 'b', 'c', 'd'], 'b')).toBe('c');
+  });
+  it('is nobody once no one else is ready, or the list holds no one else', () => {
+    expect(next(['a', 'b', 'd'], 'a')).toBeNull();
+    expect(next(['b', 'd'], 'd')).toBeNull();
+    expect(next([], 'a')).toBeNull();
+  });
+  it('goes on through those not in yet, never one already asked', () => {
+    expect(next(['e', 'd', 'b'], 'e')).toBe('b');
+    expect(next(['b', 'd', 'e'], 'b')).toBeNull();
   });
 });
 

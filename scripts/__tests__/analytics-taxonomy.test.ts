@@ -539,8 +539,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.267.0': 'f8f4957f34728495644f4012575c0a0d774de1f90748702b9a10c38552a8044c',
   // MUT-2542 (epic MUT-2445): Waiting for you (waiting_opened, waiting_item_opened, waiting_next_taken), portal only. The phone's fixture must carry the same bytes.
   '2.268.0': 'bbd38b88d1fcf99186fffc1eacdb06c0ab5970fa33916accb8dd43f7db7059a3',
+  // MUT-2543 (epic MUT-2445): client_period_reviewed, client_book_panel_opened, portal only. The phone's fixture must carry the same bytes.
+  '2.269.0': '27dd8912ae45f65eef151704abffc9bbd7b3d6280ac5d85cc64ed912652ac1d9',
   // MUT-2547 (epic MUT-2445): Unassigned (unassigned_opened, _marked, _files_assigned, _files_moved, _files_deleted), portal only. The phone's fixture must carry the same bytes.
-  '2.270.0': 'cabd26367e4fd388c3624c438b00ee8f14c919e54574289e1ddb8f04a7504f92',
+  '2.270.0': '0d8ece3f48b7ce71ba8cab0e505b28c6211f7bd18670b914341bebe77677e0cf',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -757,6 +759,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       waiting_opened: ['portal'],
       waiting_item_opened: ['portal'],
       waiting_next_taken: ['portal'],
+      // MUT-2543 (contract 2.269.0): the accountant's round.
+      client_period_reviewed: ['portal'],
+      client_book_panel_opened: ['portal'],
       // MUT-2547: Unassigned.
       unassigned_opened: ['portal'],
       unassigned_marked: ['portal'],

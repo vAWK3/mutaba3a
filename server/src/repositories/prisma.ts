@@ -11103,8 +11103,12 @@ function toPilotEndNotice(row: Prisma.PilotEndNoticeGetPayload<object>): PilotEn
 // MUT-2012: business papers' files share the table too.
 const API_FILE = { kind: { notIn: [...PAYROLL_FILE_KINDS, 'BUSINESS_PAPER', 'CASE_EVIDENCE'] } } satisfies Prisma.AttachmentWhereInput;
 
-/** MUT-2547: a live, uploaded file on nothing: no customer, project, payment or issued document. */
-const UNPLACED = { ...API_FILE, status: 'READY', deletedAt: null, customerId: null, projectId: null, paymentId: null, issuedDocumentId: null } satisfies Prisma.AttachmentWhereInput;
+/**
+ * MUT-2547: a live, uploaded file on nothing: a paper (MUT-2176) that is on no issued document. Only papers: a cheque's
+ * photo and an invoice attached to an income with no customer have no owner on their own row either, but the cheque and the
+ * link point at them, and Unassigned can delete a file for good.
+ */
+const UNPLACED = { ...API_FILE, status: 'READY', deletedAt: null, paperKind: { not: null }, customerId: null, projectId: null, paymentId: null, issuedDocumentId: null } satisfies Prisma.AttachmentWhereInput;
 
 type AttachmentRow = Omit<AttachmentRecord, 'kind'> & { kind: string; employeeId?: string | null };
 

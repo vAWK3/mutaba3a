@@ -2,23 +2,22 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { SearchInput } from '../../../components/filters/SearchInput';
 import { Button } from '../../../components/ui/Button';
+import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import { useLanguage } from '../../../lib/i18n/core';
 import type { Language } from '../../../lib/i18n/types';
-import { api, type AccountantClientWithStats, type ClientRowWithPlan } from '../../api/client';
-import { trackClientSearch, trackDeskResultOpened, trackPortal } from '../../analytics/portalAnalytics';
+import type { AccountantClientWithStats, ClientRowWithPlan } from '../../api/client';
+import { trackClientSearch, trackDeskResultOpened } from '../../analytics/portalAnalytics';
 import { useOnline } from '../../data/useOnline';
 import { clientIdentityOn } from '../../data/taxIdentityRules';
 import { AccountantPlanOffer, clientBooksOf, planCovers } from '../../components/AccountantPlanOffer';
-import { ProblemText } from '../../components/PeriodDownloads';
-import { downloadProblem, notePressed, submitDownload, takeRefusedDownload, type DownloadProblem } from '../../data/periodDownload';
+import { usePortalNav } from '../../session/features';
 import { useMe } from '../../session/me';
 import { HostedTable, type Column } from '../../components/HostedTable';
-import { InPlaceConfirm } from '../../components/InPlaceConfirm';
 import { QueryView, Skeleton } from '../../components/QueryView';
 import { Scene } from '../../components/Scene';
 import { useAccountantCustomers } from '../../data/accountantCustomersQueries';
 import { activatingIds, activationMarks, clearActivating } from '../../data/activating';
-import { useClientBooks, useClientIdLookup, useRemoveClientBook } from '../../data/clientBooksQueries';
+import { useClientBooks, useClientIdLookup } from '../../data/clientBooksQueries';
 import type { DeskSearch } from '../../data/filters';
 import { PageHeader } from '../views/shared';
 import { AddCustomerDrawer } from './AddCustomerDrawer';
@@ -43,7 +42,7 @@ import { useDeskOrder } from './useDeskOrder';
 import { useMediaQuery } from '../../../lib/motion/mediaQuery';
 import { useTp } from '../../../lib/i18n/plural';
 import { allVatConfirmed, FILING_FILTERS, filingCounts, lastFiledWords, matchesFiling, matchesVatFilter, vatDueWords, vatFilterCounts, vatPeriodWords, VAT_FILTERS, type ClientVat, type FilingFilter, type VatFilter } from './vatPeriodRules';
-import { buildDeskRows, edgeOf, filterCounts, matchDeskRow, matchesDeskFilter, nextActionOf, pillOf, sortByUrgency, type DeskFilter, type DeskRow, type Pill } from './deskRules';
+import { buildDeskRows, edgeOf, filterCounts, matchDeskRow, matchesDeskFilter, pillOf, sortByUrgency, type DeskFilter, type DeskRow, type Pill } from './deskRules';
 import { ClientContactDrawer } from './ClientContactDrawer';
 import { ClientDrawer } from './ClientDrawer';
 import { ClientNumbersRow, NumberRangesDrawer } from './ClientNumbers';
@@ -66,7 +65,11 @@ import { useDeskDocumentSearch } from '../../data/deskDocumentSearchQueries';
 import { documentMatchedField, DOCUMENT_RESULTS, DROPDOWN_CLIENTS } from './deskDocumentSearchRules';
 import { PAYROLL_FEATURE, monthCount, monthName, paidCount } from '../employees/employeeRules';
 import { useMonthStatus } from '../../data/payrollQueries';
-import { addMonths, isAccountantRole, monthOfDate, periodLabel } from './clientBooksRules';
+import { isAccountantRole } from './clientBooksRules';
+import { DeskRowActions, HeldInvoices } from './DeskRowActions';
+import { heldByClient } from './heldInvoices';
+import { useDeskWaitingList } from '../../data/waitingQueries';
+import { useDeskPlace, useKeepDeskTab, useKeptScroll } from './deskPlace';
 
 /**
  * `/client-books` (MUT-562, layout C1): the accountant's desk, every client book shared with them. MUT-768 (accountant
@@ -97,14 +100,18 @@ export function ClientBooksPage() {
   const [remembered, rememberQuery] = useRememberedDeskQuery();
   const [query, setQuery] = useState(remembered);
   const [typed, setTyped] = useState(query);
-  const [filter, setFilter] = useState<DeskFilter>('all');
-  const [vatFilter, setVatFilter] = useState<VatFilter>('all');
-  const [filing, setFiling] = useState<FilingFilter>('all');
+  // MUT-2543: the desk's place is in the address and comes back with the person (deskPlace.ts).
+  const nav = usePortalNav();
+  const { place, setPlace } = useDeskPlace();
+  const filter: DeskFilter = place.show ?? 'all';
+  const vatFilter: VatFilter = place.vatStatus ?? 'all';
+  const filing: FilingFilter = place.files ?? 'all';
   const isPhone = useMediaQuery(PHONE_QUERY);
   const [today] = useState(() => new Date());
   // MUT-1552: an office member's desk: My clients | All clients (staff open on theirs), a Manager column, and a partner's pickers.
   const office = officeOf(me);
-  const [scope, setScope] = useState<ManagerScope>(() => defaultScope(office?.role));
+  const ownScope = defaultScope(office?.role);
+  const scope: ManagerScope = place.scope ?? ownScope;
   const [settingUpOffice, setSettingUpOffice] = useState(false);
   const identityOn = clientIdentityOn(me);
   const summary = clientBooksOf(me);
@@ -145,8 +152,8 @@ export function ClientBooksPage() {
   const managed = office !== null && hasManagers(rows);
   const isPartnerOfOffice = office?.role === 'OWNER';
   const { choices: managers } = useManagerChoices(managed ? office.profileId : null);
-  const goTo = (next: DeskSearch, replace = false) => void navigate({ to: '/client-books', search: next, replace });
-  const closeDrawers = () => goTo({}, true);
+  // A drawer keeps the list where it was; another tab starts at its top.
+  const goTo = (next: DeskSearch, replace = false) => void navigate({ to: '/client-books', search: { ...place, ...next }, replace, resetScroll: next.view !== search.view });
   const customerRow = search.customer ? rows.find((row) => row.customer?.userId === search.customer) : undefined;
   const vatRow = search.vat ? rows.find((row) => row.client?.profileId === search.vat) : undefined;
   const clientRow = identityOn && search.client ? rows.find((row) => row.client?.profileId === search.client && row.state !== 'ended' && !needsPlan(row.client)) : undefined;
@@ -170,6 +177,16 @@ export function ClientBooksPage() {
   const feesOn = office !== null && billing.query.data != null;
   const feesView = feesOn && search.view === 'fees';
   const invitesView = invitesAllowed && search.view === 'invites';
+  // MUT-2543: a header action opens over the tab the person is on, and closing it leaves them there.
+  const tab = invitesView ? ('invites' as const) : feesView ? ('fees' as const) : partnerView ? ('partner' as const) : undefined;
+  const here: DeskSearch = nav && tab ? { view: tab } : {};
+  const open = (drawer: DeskSearch, replace = false) => goTo({ ...here, ...drawer }, replace);
+  const closeDrawers = () => goTo(here, true);
+  useKeepDeskTab(tab, nav && !messagesView);
+  useKeptScroll(messagesView ? `messages:${search.tab ?? ''}` : (tab ?? 'clients'), messagesView || (tab === 'invites' ? deskInvites.data !== undefined : books.data !== undefined));
+  // MUT-2543: held invoices per client, from the desk's own Waiting for you reading
+  const waitingList = useDeskWaitingList(nav).data;
+  const held = useMemo(() => heldByClient(waitingList), [waitingList]);
   // MUT-1838: the search also finds documents. Its clients are the desk's own matches, in the same My clients scope.
   const onClients = !partnerView && !feesView && !invitesView;
   const mine = managed && scope === 'mine';
@@ -203,19 +220,19 @@ export function ClientBooksPage() {
     <DeskSearchResults id={searchBox.id} label={searchLabel} inline={isPhone} clients={clientResults} documents={{ ...documents, items: documents.items.slice(0, DOCUMENT_RESULTS) }} active={searchBox.active} onPick={openResult} />
   ) : null;
   const addButton = approved ? (
-    <Button type="button" onClick={() => goTo({ newCustomer: true })}>
+    <Button type="button" onClick={() => open({ newCustomer: true })}>
       {t('hosted.desk.add')}
     </Button>
   ) : null;
   // MUT-2002: with requests on, Invite a client is the primary and Add client (the sit-together setup) sits beside it.
   const headerAddButton = approved ? (
-    <Button type="button" variant={requestsOn ? 'secondary' : 'primary'} onClick={() => goTo({ newCustomer: true })}>
+    <Button type="button" variant={requestsOn ? 'secondary' : 'primary'} onClick={() => open({ newCustomer: true })}>
       {t('hosted.desk.add')}
     </Button>
   ) : null;
   const inviteButton =
     approved && requestsOn ? (
-      <Button type="button" onClick={() => goTo(invitesView ? { view: 'invites', inviteClient: true } : { inviteClient: true })} data-testid="invite-client-button">
+      <Button type="button" onClick={() => (invitesView ? goTo({ view: 'invites', inviteClient: true }) : open({ inviteClient: true }))} data-testid="invite-client-button">
         {t('hosted.invites.send')}
       </Button>
     ) : null;
@@ -244,11 +261,11 @@ export function ClientBooksPage() {
         searchResults
       ) : (
       <>
-      {identityOn && rows.length > 0 && <ClientNumbersRow onEdit={() => goTo({ ranges: true })} />}
-      {managed && rows.length > 0 && <ManagerBar scope={scope} onScope={setScope} reassign={isPartnerOfOffice ? { choices: managers } : null} />}
-      {approved && rows.length > 0 && <DeskChips rows={rows} filter={filter} onFilter={setFilter} />}
-      {filingChips && vatItems && <FilingChips items={vatItems} filter={filing} onFilter={setFiling} />}
-      {vatChips && vatItems && <VatChips items={vatItems} filter={vatFilter} onFilter={setVatFilter} />}
+      {identityOn && rows.length > 0 && <ClientNumbersRow onEdit={() => open({ ranges: true })} />}
+      {managed && rows.length > 0 && <ManagerBar scope={scope} onScope={(next) => setPlace({ scope: next === ownScope ? undefined : next })} reassign={isPartnerOfOffice ? { choices: managers } : null} />}
+      {approved && rows.length > 0 && <DeskChips rows={rows} filter={filter} onFilter={(next) => setPlace({ show: next === 'all' ? undefined : next })} />}
+      {filingChips && vatItems && <FilingChips items={vatItems} filter={filing} onFilter={(next) => setPlace({ files: next === 'all' ? undefined : next })} />}
+      {vatChips && vatItems && <VatChips items={vatItems} filter={vatFilter} onFilter={(next) => setPlace({ vatStatus: next === 'all' ? undefined : next })} />}
       <QueryView
         queries={[books]}
         data={books.data ? rows : undefined}
@@ -279,6 +296,10 @@ export function ClientBooksPage() {
             vatFilter={vatChips ? vatFilter : 'all'}
             filing={filingChips ? filing : 'all'}
             isPhone={isPhone}
+            nav={nav}
+            held={held}
+            sort={place.sort ?? 'urgency'}
+            onSort={(next) => setPlace({ sort: next === 'urgency' ? undefined : next })}
             now={today}
             onContact={(row) => goTo({ contact: row.client!.profileId })}
             identity={identityOn}
@@ -291,12 +312,17 @@ export function ClientBooksPage() {
       </QueryView>
       </>
       )}
+    </>
+  );
+
+  const drawers = (
+    <>
       {search.newCustomer && approved && <AddCustomerDrawer onClose={closeDrawers} />}
       {vatRow?.client && vatBy?.has(vatRow.client.profileId) && <VatPeriodDrawer profileId={vatRow.client.profileId} name={vatRow.name} item={vatBy?.get(vatRow.client.profileId)} onClose={closeDrawers} />}
       {clientRow?.client && <ClientDrawer key={clientRow.key} row={clientRow} onClose={closeDrawers} manager={managed ? { choices: managers, canEdit: isPartnerOfOffice } : null} />}
       {identityOn && search.ranges && <NumberRangesDrawer onClose={closeDrawers} />}
       {contactRow?.client && <ClientContactDrawer key={contactRow.key} row={contactRow} onClose={closeDrawers} />}
-      {customerRow?.customer && <CustomerDrawer key={customerRow.key} row={customerRow} pane={search.pane} onClose={closeDrawers} onPane={(pane) => goTo({ customer: search.customer!, ...(pane ? { pane } : {}) }, true)} />}
+      {customerRow?.customer && <CustomerDrawer key={customerRow.key} row={customerRow} pane={search.pane} onClose={closeDrawers} onPane={(pane) => open({ customer: search.customer!, ...(pane ? { pane } : {}) }, true)} />}
     </>
   );
 
@@ -323,12 +349,12 @@ export function ClientBooksPage() {
           </div>
         )}
         {!partnerView && messagesOn && (
-          <Button type="button" variant="secondary" onClick={() => goTo({ send: true })} data-testid="send-message-button">
+          <Button type="button" variant="secondary" onClick={() => open({ send: true })} data-testid="send-message-button">
             {t('hosted.msg.send.cta')}
           </Button>
         )}
         {!partnerView && identityOn && rows.length > 0 && (
-          <Button type="button" variant="secondary" onClick={() => goTo({ ranges: true })} data-testid="client-numbers-open">
+          <Button type="button" variant="secondary" onClick={() => open({ ranges: true })} data-testid="client-numbers-open">
             {t('hosted.desk.identity.ranges.title')}
           </Button>
         )}
@@ -358,7 +384,7 @@ export function ClientBooksPage() {
         />
       )}
       {invitesView ? (
-        <InvitesTab approved={approved} openId={search.invite} onSend={() => goTo({ view: 'invites', inviteClient: true })} />
+        <InvitesTab filter={place.invites ?? 'all'} onFilter={(next) => setPlace({ invites: next === 'all' ? undefined : next })} approved={approved} openId={search.invite} onSend={() => goTo({ view: 'invites', inviteClient: true })} />
       ) : feesView && office ? (
         <FeesTab
           officeProfileId={office.profileId}
@@ -369,11 +395,12 @@ export function ClientBooksPage() {
           numbers={new Map(rows.flatMap((row) => (row.client ? [[row.client.profileId, row.client.clientNumber ?? null] as const] : [])))}
         />
       ) : partnerView ? <PartnerTab /> : clientsView}
-      {search.inviteClient && approved && requestsOn && <SendInviteDrawer onClose={() => goTo(invitesView ? { view: 'invites' } : {}, true)} />}
+      {(nav || onClients) && drawers}
+      {search.inviteClient && approved && requestsOn && <SendInviteDrawer onClose={() => goTo(invitesView ? { view: 'invites' } : here, true)} />}
       {messagesOn && search.send && (
         <SendFlow
           tpl={search.tpl}
-          onClose={() => goTo({}, true)}
+          onClose={closeDrawers}
           onSent={(scheduled) => goTo({ view: 'messages', tab: scheduled ? 'scheduled' : 'sent' }, true)}
         />
       )}
@@ -490,6 +517,23 @@ function SortHeader({ label, active, onClick }: { label: string; active: boolean
   );
 }
 
+/** MUT-2543: a narrow desk has no column headers to press, so the same orders are here. */
+function DeskSortControl({ sort, onSort }: { sort: DeskSort; onSort: (sort: DeskSort) => void }) {
+  const { t } = useLanguage();
+  return (
+    <SegmentedControl<DeskSort>
+      ariaLabel={t('hosted.desk.sort.label')}
+      value={sort}
+      onChange={onSort}
+      options={[
+        { value: 'urgency', label: t('hosted.desk.sort.urgent') },
+        { value: 'name', label: t('hosted.desk.cols.client') },
+        { value: 'number', label: t('hosted.desk.identity.cols.no') },
+      ]}
+    />
+  );
+}
+
 /** MUT-1412: a dot beside a registration value the client changed since the accountant last opened them (a label for tooltip and screen readers). */
 function ChangedDot({ label }: { label: string }) {
   return <span className="hp-changed-dot" role="img" aria-label={label} title={label} />;
@@ -510,6 +554,11 @@ interface TableProps {
   vatFilter: VatFilter;
   filing: FilingFilter;
   isPhone: boolean;
+  /** MUT-2543: the sidebar is on: every row carries its setup, its held invoices and its book's period. */
+  nav: boolean;
+  held: ReadonlyMap<string, number>;
+  sort: DeskSort;
+  onSort: (sort: DeskSort) => void;
   now: Date;
   onContact: (row: DeskRow) => void;
   onVat: (row: DeskRow) => void;
@@ -554,11 +603,10 @@ function useDeskMatches(items: readonly DeskRow[], query: string) {
   return { online, idQuery, localHit, lookup, matchOf };
 }
 
-function ClientBooksTable({ identity, onClient, items, query, filter, manager, vatBy, vatFilter, filing, isPhone, now, onContact, onVat, onSubscribe, onOpen }: TableProps) {
+function ClientBooksTable({ identity, onClient, items, query, filter, manager, vatBy, vatFilter, filing, isPhone, nav, held, sort, onSort, now, onContact, onVat, onSubscribe, onOpen }: TableProps) {
   const { t, language } = useLanguage();
   const tp = useTp();
   // MUT-1412: the table sorts by No. or Client name on a tap of the header; a second tap returns to the desk's own order.
-  const [sort, setSort] = useState<DeskSort>('urgency');
   const { online, idQuery, localHit, lookup, matchOf } = useDeskMatches(items, query);
   const rows = useMemo(() => {
     const shown = items.filter(
@@ -572,7 +620,7 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
     return sort === 'urgency' ? sortByUrgency(shown, vatBy, now) : sortRows(shown, sort);
   }, [items, matchOf, filter, manager, vatBy, vatFilter, filing, now, sort]);
   // MUT-1728: a book's ‹ › step through these rows, in this order; Back flashes the row the person finished on.
-  useDeskOrder(rows.flatMap((row) => (row.client && row.state !== 'ended' && !needsPlan(row.client) ? [row.client.profileId] : [])));
+  useDeskOrder(rows.flatMap((row) => (row.client && row.state !== 'ended' && !needsPlan(row.client) ? [row.client.profileId] : [])), useMe().user.id);
   const searched = query.trim() !== '';
   const lookingUp = idQuery !== null && !localHit && online && lookup.isFetching;
   const idOffline = idQuery !== null && !localHit && !online;
@@ -603,7 +651,7 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
     () => [
       {
         key: 'customer', phone: 'title',
-        header: identity ? <SortHeader label={t('hosted.desk.cols.client')} active={sort === 'name'} onClick={() => setSort(sort === 'name' ? 'urgency' : 'name')} /> : t('hosted.desk.cols.client'),
+        header: identity ? <SortHeader label={t('hosted.desk.cols.client')} active={sort === 'name'} onClick={() => onSort(sort === 'name' ? 'urgency' : 'name')} /> : t('hosted.desk.cols.client'),
         cell: (row) => (
           <>
             {row.client && row.state !== 'ended' && !needsPlan(row.client) ? (
@@ -648,6 +696,7 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
             {needsPlan(row.client) && row.state !== 'ended' && <div className="hp-ended-note">{t('hosted.clientBooks.needsPlan')}</div>}
             {(row.client?.overdueBills ?? 0) > 0 && row.state !== 'ended' && <div className="hp-desk-cant">{tp('hosted.desk.overdueBills', row.client!.overdueBills!)}</div>}
             {(row.client?.writtenOffInvoiced ?? 0) > 0 && row.state !== 'ended' && <div className="hp-desk-cant">{t('hosted.desk.writtenOffInvoiced', { count: row.client!.writtenOffInvoiced! })}</div>}
+            <HeldInvoices row={row} held={held} />
           </>
         ),
       },
@@ -655,7 +704,7 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
         ? ([
             {
               key: 'number',
-              header: <SortHeader label={t('hosted.desk.identity.cols.no')} active={sort === 'number'} onClick={() => setSort(sort === 'number' ? 'urgency' : 'number')} />,
+              header: <SortHeader label={t('hosted.desk.identity.cols.no')} active={sort === 'number'} onClick={() => onSort(sort === 'number' ? 'urgency' : 'number')} />,
               cell: (row) => {
                 const n = row.client && row.state !== 'ended' && !needsPlan(row.client) ? row.client.clientNumber : null;
                 return n != null ? (
@@ -820,8 +869,8 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
                 if (needsPlan(row.client)) return '—';
                 const period = itemOf(row)?.period ?? null;
                 const line = period ? dueLine(pillOf(itemOf(row), now), period.due, language, t) : null;
-                return (
-                  <button type="button" className="hp-vat-cell" onClick={() => onVat(row)} aria-label={t('hosted.vat.openAria', { profile: row.name })}>
+                const inside = (
+                  <>
                     {period ? (
                       <>
                         <VatBadge state={period.state} />
@@ -838,6 +887,16 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
                     ) : (
                       <span className="hp-vat-unset-chip">{t('hosted.vat.unset')}</span>
                     )}
+                  </>
+                );
+                // MUT-2543: the period is confirmed in the client's book, beside its entries
+                return nav && period ? (
+                  <Link to="/client-books/$profileId" params={{ profileId: row.client.profileId }} className="hp-vat-cell" aria-label={t('hosted.vat.openAria', { profile: row.name })}>
+                    {inside}
+                  </Link>
+                ) : (
+                  <button type="button" className="hp-vat-cell" onClick={() => onVat(row)} aria-label={t('hosted.vat.openAria', { profile: row.name })}>
+                    {inside}
                   </button>
                 );
               },
@@ -893,32 +952,19 @@ function ClientBooksTable({ identity, onClient, items, query, filter, manager, v
         key: 'action',
         header: t('hosted.clientBooks.cols.action'),
         stickyEnd: true,
-        cell: (row) => {
-          const next = nextActionOf(row);
-          if (row.state === 'ended' && row.client) return <RemoveEnded client={row.client} />;
-          if (needsPlan(row.client) && row.client) {
-            return (
-              <Button variant="ghost" size="sm" onClick={onSubscribe} aria-label={t('hosted.clientBooks.subscribeAria', { profile: row.name })}>
-                {t('hosted.accountantPlan.subscribe')}
-              </Button>
-            );
-          }
-          if (next && row.customer) {
-            return (
-              <Button variant="ghost" size="sm" className="hp-desk-row-action" onClick={() => onOpen(row, next === 'takeCard' ? 'card' : undefined)} aria-label={t('hosted.desk.nextAria', { action: t(`hosted.desk.next.${next}`), profile: row.name })}>
-                {t(`hosted.desk.next.${next}`)}
-              </Button>
-            );
-          }
-          return row.client ? <LastMonthReport client={row.client} /> : null;
-        },
+        cell: (row) => <DeskRowActions row={row} all={nav} onOpen={onOpen} onSubscribe={onSubscribe} />,
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `tp` follows `t`; `itemOf` closes over `vatBy`
-    [t, tp, language, onSubscribe, onOpen, onContact, vatBy, onVat, now, payslips, matchOf, searched, identity, onClient, sort, manager, hasOfficeOwed],
+    [t, tp, language, onSubscribe, onOpen, onContact, vatBy, onVat, now, payslips, matchOf, searched, identity, onClient, sort, onSort, nav, held, manager, hasOfficeOwed],
   );
   if (rows.length === 0) return <p className="hp-muted" role="status">{lookingUp ? t('hosted.desk.lookingUp') : idOffline ? t('hosted.taxIdentity.offline') : query.trim() ? t('hosted.clientBooks.searchEmpty', { query: query.trim() }) : t('hosted.desk.noMatch')}</p>;
-  if (isPhone) return <DeskList rows={rows} vatBy={vatBy} now={now} label={t('hosted.clientBooks.title')} onContact={onContact} payslips={payslips} managers={manager?.choices ?? null} hints={new Map(rows.map((row) => [row.key, searched ? hintOf(row, matchOf.get(row.key)) : null]))} />;
+  if (isPhone) return (
+    <>
+      {nav && identity && <DeskSortControl sort={sort} onSort={onSort} />}
+      <DeskList rows={rows} vatBy={vatBy} now={now} label={t('hosted.clientBooks.title')} onContact={onContact} payslips={payslips} managers={manager?.choices ?? null} hints={new Map(rows.map((row) => [row.key, searched ? hintOf(row, matchOf.get(row.key)) : null]))} more={nav ? { held, vat: vatBy !== null, identity, onClient, onVat, onOpen, onSubscribe } : null} />
+    </>
+  );
   return (
     <HostedTable
       columns={columns}
@@ -938,76 +984,4 @@ function rowClass(row: DeskRow, item: ClientVat | undefined, now: Date): string 
   const edge = edgeOf(row, item, now);
   const calm = !edge && pillOf(item, now).kind === 'filed' && (row.client?.receiptsCantClaim ?? 0) === 0;
   return [edge ? `hp-edge hp-edge-${edge}` : '', calm ? 'hp-row-calm' : ''].filter(Boolean).join(' ') || undefined;
-}
-
-/** AW4: Remove on an ended row, confirmed in place (DESIGN.md › Destructive confirm). */
-function RemoveEnded({ client }: { client: AccountantClientWithStats }) {
-  const { t } = useLanguage();
-  const remove = useRemoveClientBook();
-  const [asking, setAsking] = useState(false);
-  if (asking) {
-    return (
-      <InPlaceConfirm
-        appearance="row"
-        message={t('hosted.clientBooks.removeConfirm', { profile: client.name })}
-        cancelLabel={t('hosted.clientBooks.removeNo')}
-        confirmLabel={t('hosted.clientBooks.removeYes')}
-        busy={remove.isPending}
-        onCancel={() => setAsking(false)}
-        onConfirm={() => remove.mutate(client.profileId)}
-      >
-        {remove.isError && (
-          <p className="hp-field-error" role="alert">
-            {t('hosted.clientBooks.removeFailed')}
-          </p>
-        )}
-      </InPlaceConfirm>
-    );
-  }
-  return (
-    <Button variant="ghost" size="sm" aria-label={t('hosted.clientBooks.removeAria', { profile: client.name })} onClick={() => setAsking(true)}>
-      {t('hosted.clientBooks.remove')}
-    </Button>
-  );
-}
-
-/** Basel 13244: the row's "Download {last month}" is last month's Excel report only, straight to the stream. */
-function LastMonthReport({ client }: { client: AccountantClientWithStats }) {
-  const { t, language } = useLanguage();
-  const [month] = useState(() => addMonths(monthOfDate(new Date()), -1));
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<DownloadProblem | null>(null);
-  const slot = `row:${client.profileId}`;
-  // MUT-578: a post the stream refused comes back here with #download-error=…; the pressed client's row says so.
-  useEffect(() => {
-    const refused = takeRefusedDownload([slot]);
-    if (refused) setProblem(refused.problem);
-  }, [slot]);
-  const label = periodLabel(month, month, language).replace(/\s*\d{4}$/, '');
-  async function download() {
-    setBusy(true);
-    setProblem(null);
-    try {
-      const ticket = await api.periodDownloadTicket(client.profileId, { type: 'report', from: month, to: month, lang: language });
-      notePressed(slot);
-      submitDownload(ticket.ticket);
-      void trackPortal('period_downloaded', { place: 'client_books', file: 'report', months: 1 });
-    } catch (error) {
-      setProblem(downloadProblem(error));
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <span className="hp-row-download">
-      <Button variant="ghost" size="sm" onClick={() => void download()} disabled={busy} aria-label={t('hosted.clientBooks.download.monthAria', { month: label, profile: client.name })}>
-        {t('hosted.clientBooks.download.month', { month: label })}
-      </Button>
-      {problem && (
-        <span className="hp-field-error" role="alert">
-          <ProblemText problem={problem} />
-        </span>
-      )}
-    </span>
-  );
 }
