@@ -78,11 +78,13 @@ export function ProjectPage({ projectId, search, setSearch }: { projectId: strin
 
   const goBack = `/p/${profile.id}/projects`;
   const primary = p ? primaryAction(p) : 'expense';
-  const logPrimary = () =>
+  const logPrimary = () => {
+    if (nav) return setSearch(primary === 'income' ? { ...page, newIncome: 'received', forProject: projectId } : { ...page, newExpense: true, forProject: projectId });
     void navigate({
       to: `/p/${profile.id}/${primary === 'income' ? 'owed' : 'expenses'}`,
       search: primary === 'income' ? { newIncome: 'received', forProject: projectId } : { newExpense: true, forProject: projectId },
     } as never);
+  };
 
   const menu: MoreAction[] = [];
   if (p && mayWrite && !archived) {
