@@ -28,15 +28,13 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true,
 
-    /* MUT-286: the lazy local backend's types, not its code (session/localBackendContract.ts explains the split) */
+    /* MUT-325: the lazy records export's types, not its code (session/recordsExportContract.ts explains the split) */
     "paths": {
-      "@mut/local-backend": ["./src/hosted/session/localBackendContract.ts"],
       "@mut/records-export": ["./src/hosted/session/recordsExportContract.ts"]
     }
   },
   "include": ["src/hosted", "src/vite-env.d.ts"],
-  // src/hosted/local/** (MUT-286) runs the server's own route modules in the page and is checked separately, under
-  // tsconfig.hosted-local.json, whose settings mirror server/tsconfig.json's strictness instead of this program's
-  // (see that file's comment: checking those files here collapses zod's generic `createRoute` types to `never`).
-  "exclude": ["src/**/__tests__/**", "src/**/*.test.ts", "src/**/*.test.tsx", "src/test/**", "src/hosted/local/**"]
+  // src/hosted/recordsExport/** (MUT-325) runs the server's records-file codec in the page and is checked separately,
+  // under tsconfig.hosted-export.json, whose settings mirror server/tsconfig.json's strictness (see that file's comment).
+  "exclude": ["src/**/__tests__/**", "src/**/*.test.ts", "src/**/*.test.tsx", "src/test/**", "src/hosted/recordsExport/**"]
 }

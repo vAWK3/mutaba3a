@@ -1,5 +1,5 @@
 import { RecordQuestionSection } from '../inquiries/RecordQuestionSection';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { markQuickEntrySaved } from '../analytics/quickEntryAnalytics';
 import { useQueryClient } from '@tanstack/react-query';
 import { CaptureSourceBadge } from './CaptureSourceBadge';
@@ -42,6 +42,7 @@ import { InGroupsLine } from './groups/InGroupsLine';
 import { revertBodyOf } from '../lib/expenseRevert';
 import { createExpenseBody, updateExpenseAllocationNumber, updateExpenseMoney, updateExpenseVat, useHostedExpenseForm, vatValuesOf, type HostedExpenseFormValues } from './expenseForm/useHostedExpenseForm';
 import { HostedExpenseFields } from './expenseForm/HostedExpenseFields';
+import { ChequeLink } from '../pages/cheques/ChequeLink';
 import { checkExpenseCheque } from './cheques/chequeForm';
 import { trackChequesSaved } from './cheques/chequeAnalytics';
 import { useAttachExpenseCheque, useChequesOn } from '../data/chequeQueries';
@@ -57,7 +58,6 @@ import { writerOf } from '../pages/client-books/clientBookWriteRules';
 import { closedMonthOf } from '../data/closeRules';
 import { useMeOrNull, useOptionalProfile } from '../session/me';
 import { billingGateOf } from '../data/trialPrompt';
-import { useIsLocalMode } from '../session/mode';
 import { useMakeBill } from '../data/billQueries';
 import { asPaidAnswer, effectiveDueOn, paidAnswerEvent, paidHowAsked, unpaidOffered, updatePaidWith, makeBillRefusalKey } from '../data/paidHow';
 import { termDaysOf } from '../data/billRules';
@@ -135,6 +135,8 @@ export interface ExpenseDrawerProps {
    * delete behind an Undo toast and sends it when the toast goes. The drawer closes through `onDeleted` (else `onClose`).
    */
   holdDelete?: (expense: Expense) => void;
+  /** MUT-2542: an approver looks at the expense and its receipt before deciding: nothing here is edited, and these are the footer. */
+  decision?: ReactNode;
 }
 
 /** MUT-2206: what puts an edit back: the previous values of the fields it changed, against the version it saved. */
@@ -159,7 +161,7 @@ function newExpenseCurrency(profileCurrency: Currency | undefined): Currency {
   return profileCurrency && (HOSTED_CURRENCIES as readonly string[]).includes(profileCurrency) ? profileCurrency : 'USD';
 }
 
-export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, onDeleted, canAddClient = false, initialClientId, initialProjectId, readOnly = false, onCreated, firm = false, startTyping = false, defaultCurrency, onMove, submitter = false, approvalOn = false, officeReopen = false, startUnpaid = false, onBilled, startPaidBy, onSaved, holdDelete }: ExpenseDrawerProps) {
+export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, onDeleted, canAddClient = false, initialClientId, initialProjectId, readOnly = false, onCreated, firm = false, startTyping = false, defaultCurrency, onMove, submitter = false, approvalOn = false, officeReopen = false, startUnpaid = false, onBilled, startPaidBy, onSaved, holdDelete, decision }: ExpenseDrawerProps) {
   // After-save feedback (R1 via HP1, MUT-91): always from the drawer, the one
   // place that knows a save happened (ADR-057 §4). Delete marks nothing.
   const markSaved = (id: string, confirmed = false) => useSavedFlashStore.getState().markSaved({ kind: 'expense', ids: [id], profileId, ...(confirmed ? { confirmed } : {}) });
@@ -175,7 +177,6 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   const updateMutation = useUpdateExpense(profileId);
   const deleteMutation = useDeleteExpense(profileId);
   const makeBill = useMakeBill(profileId);
-  const local = useIsLocalMode();
   const me = useMeOrNull();
 
   // MUT-319: a new expense opens in the profile's currency; an edit refills from the expense, its own currency kept.
@@ -256,7 +257,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   // MUT-1420: "How was it paid?" on business and firm profiles; Not paid yet where bills may be written, signed in.
   const asked = profile ? paidHowAsked(profile) : false;
   const termDays = termDaysOf(profile ?? {});
-  const canUnpaid = profile && me ? unpaidOffered(profile, local, billingGateOf(me, profile) === 'open') : false;
+  const canUnpaid = profile && me ? unpaidOffered(profile, billingGateOf(me, profile) === 'open') : false;
 
   /** Make the saved expense a bill due on the chosen date; false (and the reason on screen) when the server refuses. */
   const toBill = async (saved: Expense, values: HostedExpenseFormValues): Promise<boolean> => {
@@ -465,8 +466,9 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
   const approval = mode === 'edit' ? (existingExpense?.approval ?? 'APPROVED') : 'APPROVED';
   const approvedLock = submitter && approvalOn && approval === 'APPROVED' && mode === 'edit';
   const resubmit = submitter && approval === 'REJECTED';
-  const locked = readOnly || postedBy !== null || approvedLock;
-  // MUT-1328: Move needs the receipts library (hosted, switched on); signed out there is no To review to go back to.
+  const deciding = decision !== undefined;
+  const locked = readOnly || postedBy !== null || approvedLock || deciding;
+  // MUT-1328: Move needs the receipts library (switched on).
   const receiptsLibrary = useReceiptsAvailability(profileId).availability;
   const papersOn = useLinkedPapersOn();
   const creditsOn = useSupplierCreditsOn();
@@ -521,7 +523,7 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
       closeLabel={t('common.close')}
       readOnly={readOnly}
       footer={
-        postedBy || approvedLock ? undefined : confirmingDelete ? (
+        deciding ? decision : postedBy || approvedLock ? undefined : confirmingDelete ? (
           <InPlaceConfirm
             message={deleteMessage}
             cancelLabel={t('common.cancel')}
@@ -632,12 +634,12 @@ export function ExpenseDrawer({ profileId, mode, expenseId, onClose, timezone, o
             currency={existingExpense.currency}
             on="expense"
             handedOn={existingExpense.occurredOn}
-            reader={!local}
             busy={attachCheque.isPending}
             save={(cheque) => attachCheque.mutateAsync({ expenseId: existingExpense.id, cheque, version: existingExpense.version })}
           />
         </div>
       )}
+      {mode === 'edit' && existingExpense?.cheque && chequeProfile && <ChequeLink profile={chequeProfile} cheque={existingExpense.cheque} />}
       {/* MUT-1809: the supplier credits set against it (the server names them only while supplier credits are on). */}
       {mode === 'edit' && existingExpense?.credits && existingExpense.credits.length > 0 && (
         <section className="hp-bill-section">

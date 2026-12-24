@@ -61,6 +61,9 @@ const EXPENSE_OPERATIONS = [
   'GET /v1/vendors',
   'GET /v1/vendors/{vendorId}',
   'GET /v1/suppliers',
+  // MUT-2551: the portal's Suppliers list and Add supplier.
+  'GET /v1/suppliers/overview',
+  'POST /v1/vendors',
   'PUT /v1/expense-groups/{groupId}/expenses/{expenseId}',
   'DELETE /v1/expense-groups/{groupId}/expenses/{expenseId}',
   'GET /v1/expense-groups/{groupId}/summary',
@@ -131,7 +134,7 @@ const BANK_STATEMENT_OPERATIONS = ['POST /v1/bank-statements/reads', 'GET /v1/ba
   // MUT-1135: Confirm, Undo and Needs receipt.
   'POST /v1/bank-statements/reads/{readId}/confirm', 'POST /v1/bank-statements/reads/{readId}/confirm/undo',
   // MUT-1495: a short-lived signed link to the statement's file and to its first page's thumbnail.
-  'GET /v1/bank-statements/reads/{readId}/file', 'GET /v1/bank-statements/reads/{readId}/thumbnail',
+  'GET /v1/bank-statements/reads/{readId}/file', 'GET /v1/bank-statements/reads/{readId}/rows', 'GET /v1/bank-statements/reads/{readId}/thumbnail',
   // MUT-1472: which card or bank account the statement is from.
   'PATCH /v1/bank-statements/reads/{readId}',
   // MUT-2088 (ADR-640): each card or bank account's expected statement day and state.
@@ -168,6 +171,8 @@ const INCOME_INVOICE_OPERATIONS = [
   'GET /v1/invoice-copies/emails',
   // MUT-1489: To review's list and count.
   'GET /v1/review', 'GET /v1/review/counts',
+  // MUT-2542: everything waiting on a person.
+  'GET /v1/waiting',
   // MUT-1490: re-route and bulk confirm.
   'POST /v1/review/{itemId}/route', 'POST /v1/review/confirm',
 ];
@@ -577,6 +582,8 @@ const ACCOUNTANT_OPERATIONS = [
   'GET /v1/clients/numbering',
   // MUT-1837: an accountant searches their client books' issued documents (session-only, no profile header).
   'GET /v1/clients/documents',
+  // MUT-2542: what waits across an accountant's clients (session-only, no profile header).
+  'GET /v1/clients/waiting',
   'PUT /v1/clients/numbering',
   'GET /v1/clients/{profileId}/next-number',
   'PUT /v1/clients/{profileId}/record',

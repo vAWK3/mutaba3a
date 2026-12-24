@@ -8,7 +8,7 @@ import he from '../he.json';
 /**
  * MUT-1206 (ADR-426 amendment): the portal cannot import server code into its bundle, so the statement CSV keeps its own
  * copies of the accounting words (`hosted.ledger.export.kinds.*`, `hosted.ledger.statement.csv.cols.*`). The server's
- * `export-terms/terms.ts` is the source; this root-suite test (it may import server code, as `src/hosted/local` does)
+ * `export-terms/terms.ts` is the source; this root-suite test (it may import server code)
  * fails when a copy drifts. The public statement page's movement words come from the server's statement model, which
  * reads the same map, so they are covered by the PDF label check below.
  */

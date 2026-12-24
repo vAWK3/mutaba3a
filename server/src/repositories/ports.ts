@@ -63,6 +63,7 @@ import type { DocumentEvent } from '../issuing/document-events.js';
 import type { UsageDoor, UsageKind, UsageMeter, UsagePlan } from '../usage/kinds.js';
 import type { StatusClass } from '../usage/route-buckets.js';
 import type { StatementReading, StatementWindow } from '../bank-statements/types.js';
+import type { ConfirmedStatementRow } from '../bank-statements/suggest.js';
 import type { StatementAiSuggestions } from '../bank-statements/ai.js';
 import type { SenderDisabledReason, SenderStatus } from '../receipt-email/senders.js';
 import type { OwnerInviteRefusal, UnusableReason } from '../co-owner-invites.js';
@@ -2131,6 +2132,8 @@ export interface PaymentRecord {
   clientRequestKey?: string | null;
   /** MUT-1135 (epic MUT-790): the statement Confirm that recorded it (captureSource 'statement'); absent or null otherwise. */
   statementConfirmId?: string | null;
+  /** MUT-2558 (ADR-760): the statement Confirm that linked a row to it (recorded by hand, then seen on the statement); absent or null: none. */
+  statementLinkConfirmId?: string | null;
   /** MUT-1472 (ADR-482): the bank account the money went into (card income settles into one); absent or null = none named. */
   paymentAccountId?: string | null;
   /** MUT-1322 (ADR-705): the part of the amount withheld at source; money in = amount − withheld. Absent = 0 (records before it). */
@@ -2313,6 +2316,33 @@ export interface CorrectPaymentInput {
   replacement: Omit<CreatePaymentInput, 'replacesPaymentId'>;
 }
 
+/** MUT-2558: which recorded payments a statement's money in may already be (every bound included). */
+export interface NotOnStatementRange {
+  receivedFrom: IsoDate;
+  receivedTo: IsoDate;
+  chequeFrom: IsoDate;
+  chequeTo: IsoDate;
+  limit: number;
+}
+
+export interface PaymentNotOnStatement {
+  payment: PaymentRecord;
+  customerName: string | null;
+  cheque: { maturityOn: IsoDate; handedOn: IsoDate; state: ChequeState } | null;
+}
+
+/** MUT-2558: the payment a confirmed statement's row is, as it stands now: a corrected one is its replacement. */
+export interface StatementRowPayment {
+  rowKeySha256: string;
+  /** False: the Confirm recorded it. */
+  linked: boolean;
+  paymentId: string;
+  receivedOn: IsoDate;
+  customerName: string | null;
+  /** Reversed since, with nothing in its place. */
+  reversed: boolean;
+}
+
 export interface PaymentRepository {
   /**
    * Payment + allocations + receivable sums/status + number, one transaction.
@@ -2359,6 +2389,11 @@ export interface PaymentRepository {
   statementIncomeWithoutInvoice(organizationId: string, limit: number): Promise<Array<{ payment: PaymentRecord; statementMonth: string }>>;
   /** MUT-1402: how many statement incomes lack an invoice, per currency (the real total, not a page): most first, ties by currency code. */
   statementIncomeWithoutInvoiceCounts(organizationId: string): Promise<Array<{ currency: string; count: number }>>;
+  /**
+   * MUT-2558: POSTED payments no statement recorded or was linked to, received in the range, or by a cheque (not bounced or
+   * returned) handed over or dated in the cheque range; newest first, at most `limit`, each with its client's name.
+   */
+  listNotOnStatement(organizationId: string, range: NotOnStatementRange): Promise<PaymentNotOnStatement[]>;
   /** MUT-709: the payment an earlier attempt of the same request recorded (any status), if any. */
   findByClientRequestKey(organizationId: string, clientRequestKey: string): Promise<PaymentRecord | null>;
   /** The POSTED payment that names this one as replacesPaymentId, if any. */
@@ -6837,6 +6872,8 @@ export interface ContactImportRepository {
 }
 
 export interface VendorRepository {
+  /** MUT-2551: every vendor of the profile with the keys of its names (the Suppliers list searches and totals them). */
+  listWithNames(organizationId: string): Promise<Array<VendorRecord & { nameKeys: string[] }>>;
   /**
    * Find the vendor a typed name means, or create it — exactly (decision V1), in one transaction retried whole once
    * on a unique violation (a concurrent create of the same name): registration number first, then the normalised
@@ -7055,6 +7092,8 @@ export interface ExpenseRepository {
   totalsByCurrency(organizationId: string, filter: ExpenseFilter): Promise<ExpenseCurrencyTotal[]>;
   /** MUT-964: live expenses matching `filter` per category id (categories with none are absent; uncategorized expenses are not counted). */
   countsByCategory(organizationId: string, filter: ExpenseFilter): Promise<Record<string, number>>;
+  /** MUT-2551: live APPROVED vendor-linked expenses of the filter, summed per vendor and currency. */
+  spentByVendor(organizationId: string, filter: ExpenseFilter): Promise<Array<{ vendorId: string; currency: string; totalMinor: bigint; count: number }>>;
   /**
    * MUT-1990: the profile's suppliers (vendors with at least one live expense), each with its expense count and last
    * expense date, newest last date first (ties by vendor id), keyset-paged. `filter` carries only the role narrowing
@@ -9673,6 +9712,8 @@ export interface IssuingRepository {
   allocationHold(organizationId: string, requestKey: string): Promise<AllocationHoldRecord | null>;
   /** MUT-1952: a profile's holds in these statuses, newest first (at most `limit`). */
   allocationHolds(organizationId: string, statuses: readonly AllocationHoldStatus[], limit: number): Promise<AllocationHoldRecord[]>;
+  /** MUT-2542: the same over several profiles (an accountant's client books), newest first; an empty list answers none. */
+  allocationHoldsAcross(organizationIds: readonly string[], statuses: readonly AllocationHoldStatus[], limit: number): Promise<AllocationHoldRecord[]>;
   /** MUT-2004: the open holds (OPEN_ALLOCATION_HOLD_STATUSES) of these entries (by entry id, any kind or share), newest first. */
   openHoldsForEntries(organizationId: string, entryIds: readonly string[]): Promise<AllocationHoldRecord[]>;
   /**
@@ -10998,8 +11039,8 @@ export interface StatementChoiceRecord {
   choice: StatementChoice | null;
   categoryId: string | null;
   customerId: string | null;
-  /** The entry a LINK points to: an expense, or (MUT-1831) a To-review receipt Confirm approves as the row's expense. */
-  link: { kind: 'expense' | 'receipt'; id: string } | null;
+  /** The entry a LINK points to: an expense, or (MUT-1831) a To-review receipt Confirm approves as the row's expense; money in (MUT-2558), a recorded payment. */
+  link: { kind: 'expense' | 'receipt' | 'payment'; id: string } | null;
   description: string | null;
   occurredOn: IsoDate | null;
   /** Only for a row the reader could not sign: IN is money in, OUT money out. */
@@ -11085,6 +11126,11 @@ export type StatementConfirmEntry = { targetProfileId?: string } & (
     }
   | { kind: 'income'; rowKeySha256: string; income: Omit<CaptureReceivedInput, 'organizationId' | 'createdByUserId' | 'captureSource' | 'statementConfirmId' | 'clientRequestKey'> }
   | { kind: 'link'; rowKeySha256: string; expenseId: string }
+  /**
+   * MUT-2558: money in that is a payment already recorded: marked (`statementLinkConfirmId`), nothing else about it changes.
+   * It must still be POSTED, on no statement, and be `receivedMinor` (amount less withheld) of `currency`; else `link_gone`.
+   */
+  | { kind: 'linkPayment'; rowKeySha256: string; paymentId: string; receivedMinor: bigint; currency: string }
   | { kind: 'skip'; rowKeySha256: string }
 );
 
@@ -11094,6 +11140,8 @@ export interface StatementConfirmMade {
   expenseIds: string[];
   paymentIds: string[];
   linkedExpenseIds: string[];
+  /** MUT-2558: the recorded payments rows were linked to. Absent: none. */
+  linkedPaymentIds?: string[];
   /** MUT-1831: the To-review receipts approved as expenses (each on one of `expenseIds`). Absent: none. */
   receiptIds?: string[];
   /** MUT-1358: the profile each entry above is in, by id. Absent: all in the upload's profile. */
@@ -11131,7 +11179,7 @@ export type ConfirmStatementResult =
   | { kind: 'not_ready'; record: BankStatementReadRecord }
   /** The read moved (a choice was saved meanwhile). */
   | { kind: 'stale'; record: BankStatementReadRecord }
-  /** A LINK's expense is no longer a live expense of the profile, or (MUT-1831) its receipt is no longer To review. */
+  /** A LINK's expense is no longer a live expense of the profile, or (MUT-1831) its receipt is no longer To review, or (MUT-2558) its payment is gone, changed or on another statement. */
   | { kind: 'link_gone'; expenseId: string }
   | { kind: 'not_found' };
 
@@ -11211,8 +11259,17 @@ export interface BankStatementReadRepository {
    * REVIEW. The first write moves DONE to REVIEW; every write bumps the version.
    */
   saveChoices(organizationId: string, readId: string, expectedVersion: number, changes: readonly StatementChoiceChange[], by: string, at: Date, agentOf?: string): Promise<SaveStatementChoicesResult>;
+  /** MUT-2558: the payments a Confirm's rows recorded or were linked to, in these profiles only. */
+  confirmPayments(organizationIds: readonly string[], confirmId: string): Promise<StatementRowPayment[]>;
+  /**
+   * MUT-2558: the rows other confirmed uploaded statements brought to the profile in `range` (wherever they were uploaded),
+   * by the day and money the bank printed. Only statements still kept: a deleted one says nothing.
+   */
+  confirmedRows(organizationId: string, range: { from: string; to: string }, exceptReadId: string): Promise<ConfirmedStatementRow[]>;
   /** MUT-792: which of these rows (SHA-256 of the row key) the profile already took from a statement. */
   priorRowKeys(organizationId: string, rowKeySha256s: readonly string[]): Promise<StatementRowKeyRecord[]>;
+  /** MUT-2550: the same rows with the entry each became (null for a skipped row), for a confirmed statement opened again. */
+  rowEntries(organizationId: string, rowKeySha256s: readonly string[]): Promise<Array<{ rowKeySha256: string; entryKind: StatementRowKeyRecord['entryKind']; entryId: string | null }>>;
   /** MUT-792: records rows as taken from a statement (MUT-1135's Confirm writes them; an existing key is replaced). */
   recordRowKeys(organizationId: string, rows: readonly (StatementRowKeyRecord & { entryId: string | null })[], at: Date): Promise<void>;
   /** MUT-792: the account tails of the profile's other reads that are still stored (the accounts it has uploaded). */

@@ -92,6 +92,8 @@ write('payments.create', (c) => c.s.payments.create(c.make.payment({ allocations
 write('payments.createMany', (c) => c.s.payments.createMany([c.make.payment({ allocations: [{ receivableId: c.w.owed.id, amountMinor: 100n }], customerId: ownCustomer(c) })], at(20)), 'allocated to A’s receivable');
 read('payments.getById', ({ s, org, w }) => s.payments.getById(org, w.allocated.id));
 read('payments.list', ({ s, org, w }) => s.payments.list(org, { customerId: w.customer.id }, PAGE));
+// MUT-2558
+read('payments.listNotOnStatement', ({ s, org }) => s.payments.listNotOnStatement(org, { receivedFrom: '2026-01-01', receivedTo: '2027-12-31', chequeFrom: '2026-01-01', chequeTo: '2027-12-31', limit: 100 }));
 read('payments.listAllocations', ({ s, org, w }) => s.payments.listAllocations(org, w.allocated.id));
 read('payments.listAllocationsFor', ({ s, org, w }) => s.payments.listAllocationsFor(org, [w.allocated.id]));
 read('payments.listLiveAllocationsOn', ({ s, org, w }) => s.payments.listLiveAllocationsOn(org, [w.partPaid.id]));
@@ -178,6 +180,7 @@ write('vendors.touch', ({ s, org, w }) => s.vendors.touch(org, w.vendor.id, { ca
 read('vendors.getById', ({ s, org, w }) => s.vendors.getById(org, w.vendor.id));
 read('vendors.search', ({ s, org }) => s.vendors.search(org, MARK, 50));
 read('vendors.history', ({ s, org, w }) => s.vendors.history(org, { since: FROM, cap: 100, vendorIds: [w.vendor.id] }));
+read('vendors.listWithNames', ({ s, org }) => s.vendors.listWithNames(org));
 read('vendors.listByIds', ({ s, org, w }) => s.vendors.listByIds(org, [w.vendor.id]));
 read('vendors.findByRegistration', ({ s, org }) => s.vendors.findByRegistration(org, TAX_ID));
 read('vendors.findByName', ({ s, org }) => s.vendors.findByName(org, MARK));
@@ -313,7 +316,10 @@ read('bankStatementReads.get', ({ s, org, w }) => s.bankStatementReads.get(org, 
 read('bankStatementReads.listFor', ({ s, org }) => s.bankStatementReads.listFor(org, 50));
 read('bankStatementReads.scheduleReads', ({ s, org }) => s.bankStatementReads.scheduleReads(org));
 write('bankStatementReads.saveChoices', async ({ s, org, user, w }) => s.bankStatementReads.saveChoices(org, w.readId, (await s.bankStatementReads.get(w.A, w.readId))!.version, [{ rowKey: 'r1', value: { choice: 'EXPENSE', categoryId: null, customerId: null, link: null, description: 'x', occurredOn: null, sign: null } }], user, at(20)));
+read('bankStatementReads.confirmPayments', ({ s, org, w }) => s.bankStatementReads.confirmPayments([org], w.statementConfirm.id));
+read('bankStatementReads.confirmedRows', ({ s, org }) => s.bankStatementReads.confirmedRows(org, { from: '2026-01-01', to: '2027-12-31' }, randomUUID()));
 read('bankStatementReads.priorRowKeys', ({ s, org }) => s.bankStatementReads.priorRowKeys(org, [ROW_KEY]));
+read('bankStatementReads.rowEntries', ({ s, org }) => s.bankStatementReads.rowEntries(org, [ROW_KEY]));
 write('bankStatementReads.recordRowKeys', ({ s, org }) => s.bankStatementReads.recordRowKeys(org, [{ rowKeySha256: 'd'.repeat(64), statementMonth: '2026-11', entryKind: 'skip', entryId: null }], at(20)));
 read('bankStatementReads.accountTails', ({ s, org }) => s.bankStatementReads.accountTails(org, randomUUID()));
 write('bankStatementReads.setPaymentAccount', ({ s, org, w }) => s.bankStatementReads.setPaymentAccount(org, w.readId, null, at(20)));
@@ -326,6 +332,15 @@ write('bankStatementReads.confirm', async ({ s, org, user, w }) => {
   const version = (await s.bankStatementReads.get(org, id))!.version;
   return s.bankStatementReads.confirm({ organizationId: org, readId: id, expectedVersion: version, confirmId: randomUUID(), statementMonth: '2026-11', requestKey: null, userId: user, at: at(22), entries: entries(w), counts: { addedExpense: 0, addedIncome: 0, linked: 1, skipped: 0, duplicates: 0 }, audit: noAudit });
 }, 'own statement linked to A’s expense', (w) => [w.bareExpense.id]);
+write('bankStatementReads.confirm', async ({ s, org, user, w }) => {
+  const id = randomUUID();
+  const made = await s.bankStatementReads.create({ id, organizationId: org, uploadedByUserId: user, storageKey: `k/${id}`, fileSha256: id.replaceAll('-', '').padEnd(64, '0'), mimeType: 'application/pdf', sizeBytes: 1, expiresAt: at(9_999), at: at(20) });
+  if (made.kind !== 'created') throw new Error(made.kind);
+  await s.bankStatementReads.finish(id, made.record.version, { status: 'DONE', result: { ...statement, accountTail: '0000' }, pagesDone: 1, pagesTotal: 1 }, at(21));
+  const version = (await s.bankStatementReads.get(org, id))!.version;
+  const link: StatementConfirmEntry = { kind: 'linkPayment', rowKeySha256: 'e'.repeat(64), paymentId: w.unallocated.id, receivedMinor: w.unallocated.amountMinor, currency: w.unallocated.currency };
+  return s.bankStatementReads.confirm({ organizationId: org, readId: id, expectedVersion: version, confirmId: randomUUID(), statementMonth: '2026-11', requestKey: null, userId: user, at: at(22), entries: [link], counts: { addedExpense: 0, addedIncome: 0, linked: 1, skipped: 0, duplicates: 0 }, audit: noAudit });
+}, 'own statement linked to A’s payment', (w) => [w.unallocated.id]);
 write('bankStatementReads.remove', ({ s, org, w }) => s.bankStatementReads.remove(org, w.readId));
 
 // Issued documents

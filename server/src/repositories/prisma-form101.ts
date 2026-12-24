@@ -109,6 +109,11 @@ export function prismaForm101(client: () => PrismaClient): Form101Repository {
         })
       ).map(toForm101Version),
 
+    listQueueAcross: async (organizationIds, limit) =>
+      organizationIds.length === 0
+        ? []
+        : (await client().form101Version.findMany({ where: { organizationId: { in: [...organizationIds] }, status: 'EMPLOYEE_SIGNED' }, orderBy: [{ lockedAt: 'asc' }, { id: 'asc' }], take: limit })).map(toForm101Version),
+
     acceptedYears: async (organizationId) => client().form101Version.findMany({ where: { organizationId, status: 'ACCEPTED' }, distinct: ['employeeId', 'taxYear'], select: { employeeId: true, taxYear: true } }),
 
     lastAccepted: async (organizationId, employeeId) => full(client(), await client().form101Version.findFirst({ where: { organizationId, employeeId, status: 'ACCEPTED' }, orderBy: NEWEST })),

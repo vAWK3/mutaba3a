@@ -523,3 +523,56 @@ describe('a row linked to a To-review receipt (MUT-1831)', () => {
     await waitFor(() => expect(sent).toMatchObject({ choices: [{ rowKey: 'k2', choice: 'LINK', linkTo: { kind: 'receipt', id: R1 } }] }));
   });
 });
+
+describe('money in that is a payment already recorded (MUT-2558)', () => {
+  const P1 = 'a1000000-0000-4000-8000-000000000001';
+  const P2 = 'a1000000-0000-4000-8000-000000000002';
+  const pay = (id: string, vendor: string | null, occurredOn: string) => ({ kind: 'payment', id, score: 1, daysApart: 0, reasons: ['amount'], vendorMatch: 'unknown', occurredOn, vendor });
+  const row = (over: object) => ({ page: 1, date: '2026-11-05', description: 'DEPOSIT', category: null, amountMinor: '120000', currency: 'ILS', original: null, installment: null, balanceMinor: null, rowKey: 'in1', suggestion: { choice: 'INCOME', reason: null }, matches: [], choice: null, ...over });
+  const withRows = (rows: object[], over: Partial<StatementRead> = {}): StatementRead => ({ ...read(over), reading: { ...read().reading!, transactions: rows, unreadable: [], undecided: [] } }) as StatementRead;
+
+  it('several fit: the row waits in To decide with the payments listed, and choosing one links it', async () => {
+    let sent: unknown = null;
+    const waiting = withRows([row({ suggestion: { choice: 'SKIP', reason: 'choose' }, matches: [pay(P1, 'Acme', '2026-11-04'), pay(P2, null, '2026-11-05')] })]);
+    const { user } = portal(`${BASE}/statements/${READ}`, { read: waiting, routes: { [`PUT /v1/bank-statements/reads/${READ}/choices`]: (req) => ((sent = req.body), ok(waiting)) } });
+    const decide = await screen.findByRole('region', { name: 'To decide' });
+    expect(within(decide).getByText('Which payment?')).toBeTruthy();
+    const entry = within(decide).getByRole<HTMLSelectElement>('combobox', { name: 'Entry' });
+    expect(entry.value).toBe('');
+    expect(within(entry).getAllByRole('option').map((o) => o.textContent)).toEqual(['Link to existing', expect.stringMatching(/^Acme · /), expect.stringMatching(/^No client · /)]);
+    await user.selectOptions(entry, P2);
+    await waitFor(() => expect(sent).toEqual({ choices: [{ rowKey: 'in1', choice: 'LINK', linkTo: { kind: 'payment', id: P2 } }] }));
+  });
+
+  it('a probable duplicate says so with its month, and a refund names its expense', async () => {
+    portal(`${BASE}/statements/${READ}`, {
+      read: withRows([
+        row({ suggestion: { choice: 'SKIP', reason: 'dup', statementMonth: '2026-10', probable: true } }),
+        row({ rowKey: 'in2', description: 'LMORE', suggestion: { choice: 'EXPENSE', reason: 'refund', refundOf: { kind: 'expense', id: E1 } }, matches: [{ ...pay(E1, 'Lamps & More', '2026-11-04'), kind: 'expense' }] }),
+      ]),
+    });
+    expect(within(await screen.findByRole('region', { name: 'To decide' })).getByText('Probably added from October\'s statement')).toBeTruthy();
+    expect(screen.getByTestId('statement-refunded-expense').textContent).toContain('Lamps & More');
+  });
+
+  it('a refused Confirm reads the rows again, and the next one is a new request', async () => {
+    const keys: Array<string | null> = [];
+    const { api, user } = portal(`${BASE}/statements/${READ}`, { routes: { [`POST /v1/bank-statements/reads/${READ}/confirm`]: ({ headers }) => (keys.push(headers.get('idempotency-key')), fail(422, 'VALIDATION_FAILED', { reason: 'LINK_TARGET_NOT_FOUND' })) } });
+    await screen.findByTestId('statement-confirm');
+    const before = api.count(`GET /v1/bank-statements/reads/${READ}`);
+    await user.click(screen.getByTestId('statement-confirm'));
+    await waitFor(() => expect(api.count(`GET /v1/bank-statements/reads/${READ}`)).toBeGreaterThan(before));
+    await user.click(screen.getByTestId('statement-confirm'));
+    await waitFor(() => expect(keys).toHaveLength(2));
+    expect(keys[0]).not.toBe(keys[1]);
+  });
+
+  it('a confirmed statement shows the payment of each money-in row', async () => {
+    const payment = (over: object) => ({ id: P1, linked: true, receivedOn: '2026-11-04', customerName: 'Acme', reversed: false, ...over });
+    portal(`${BASE}/statements/${READ}`, {
+      read: withRows([row({ payment: payment({}) }), row({ rowKey: 'in2', payment: payment({ id: P2, linked: false, customerName: null }) }), row({ rowKey: 'in3', payment: payment({ reversed: true }) }), row({ rowKey: 'in4', payment: null })], { status: 'CONFIRMED' }),
+    });
+    const cells = (await screen.findAllByTestId('statement-row-payment')).map((c) => c.textContent);
+    expect(cells).toEqual([expect.stringMatching(/^Acme · .*Already in your books$/), expect.stringMatching(/^No client · .*Income$/), expect.stringMatching(/Reversed$/)]);
+  });
+});

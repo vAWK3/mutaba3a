@@ -8,7 +8,6 @@ paths:
   - src/hosted/components/emptyGuide/EmptyGuide.tsx
   - src/hosted/components/emptyGuide/useEmptyGuide.ts
   - src/hosted/components/emptyGuide/pageGuides.ts
-  - src/hosted/components/emptyGuide/localEmptyGuide.ts
   - src/hosted/pages/views/ReceivablesList.tsx
   - src/hosted/pages/views/ReportsPage.tsx
   - server/src/prompts/policy.ts

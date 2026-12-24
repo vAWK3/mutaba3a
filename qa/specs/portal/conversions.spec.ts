@@ -163,3 +163,25 @@ test('Delete a conversion: the in-place confirm names both legs, Cancel keeps it
     await expect(drawer).toHaveCount(0);
   });
 });
+
+test('Currency exchange as a place: gave, got, rate, search, and a delete taken back', { tag: '@portal.conversions.place' }, async ({ page, step }) => {
+  const rent = conversion(1, { amount: '1000.00', currency: 'USD', toAmount: '3700.00', toCurrency: 'ILS', notes: 'Rent transfer' });
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], conversions: [rent], extraFeatures: ['portal_nav'] });
+  const list = page.getByRole('table', { name: 'Currency exchange' });
+
+  await step('Open Currency exchange and search', async () => {
+    await api.open(page, `/p/${OFFICE_A}/conversions`, 'en');
+    await expect(list).toContainText('1 USD = 3.7000 ILS');
+    await page.getByPlaceholder('Search exchanges').fill('rent');
+    await expect(list).toContainText('3,700.00');
+  });
+
+  await step('Delete the exchange, then Undo', async () => {
+    await list.getByRole('button').first().click();
+    await page.getByRole('dialog', { name: 'Edit exchange' }).getByRole('button', { name: 'Delete' }).click();
+    await expect(list).toHaveCount(0);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(list).toContainText('3,700.00');
+    expect(api.calls('DELETE', /^\/v1\/conversions\//)).toHaveLength(0);
+  });
+});

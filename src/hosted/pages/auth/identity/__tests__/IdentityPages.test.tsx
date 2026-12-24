@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import { emptyProfileRoutes, fail, locationOf, me, ok, renderPortal, stubApi, type Handler } from '../../../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../../../i18n/HostedLanguageProvider';
-import { currentMode } from '../../../../session/mode';
 
 /** BAR-38 (ADR-720): the sign-in door, the return from the Barmajiyat page, and the link screens. */
 
@@ -69,7 +68,6 @@ describe('the return: a linked account', () => {
     await waitFor(() => expect(locationOf(router)).not.toMatch(/^\/identity/));
     expect(callsTo(api, SIGN_IN).map((c) => c.body)).toEqual([{ idToken: TOKEN, client: 'web' }]);
     expect(router.history.location.href).not.toContain(TOKEN);
-    expect(currentMode()).toBe('remote');
   });
 
   it('refuses a return whose state is not the one we sent, and asks the server nothing', async () => {

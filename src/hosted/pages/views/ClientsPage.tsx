@@ -19,7 +19,9 @@ import { formatDay } from '../../format/dates';
 import { MalafatClientsCard } from '../../components/MalafatPortal';
 import { OfficeWroteMark } from '../../components/OfficeWroteMark';
 import { writerOf, type OfficeWriterOf } from '../client-books/clientBookWriteRules';
+import { minorOf } from '../../data/entityHomes';
 import { useProfile, useWriteGate } from '../../session/me';
+import { usePortalNav } from '../../session/features';
 import { PageHeader, ShowMore, StatusBadge, laterDay } from './shared';
 
 /**
@@ -58,6 +60,18 @@ function shape(customers: Map<string, Customer>, summary: OrganizationSummary, l
     }
   }
   return [...rows.values()].sort((a, b) => a.name.localeCompare(b.name, locale));
+}
+
+/** Most owed first: the profile's currency, then each other currency in turn, then the name (never summed, ADR-004). */
+function mostOwedFirst(rows: ClientRow[], currency: string): ClientRow[] {
+  const order = [currency, ...[...new Set(rows.flatMap((r) => r.amounts.map((a) => a.currency as string)))].filter((c) => c !== currency).sort()];
+  const owed = (row: ClientRow, code: string) => minorOf(row.amounts.find((a) => a.currency === code)?.outstanding ?? '0');
+  const compare = (a: ClientRow, b: ClientRow, code: string) => {
+    const diff = owed(b, code) - owed(a, code);
+    return diff > 0n ? 1 : diff < 0n ? -1 : 0;
+  };
+  // Stable over the name order `shape` returns, so equal amounts stay by name.
+  return [...rows].sort((a, b) => order.reduce((diff, code) => diff || compare(a, b, code), 0));
 }
 
 export function ClientsPage({ filters, setFilters }: { filters: ClientsFilters; setFilters: (next: ClientsFilters) => void }) {
@@ -113,7 +127,12 @@ function ClientsTable({ customers, summary, balances, query }: { customers: Map<
   const { t, language } = useLanguage();
   const [shown, setShown] = useState(CHUNK);
 
-  const all = useMemo(() => shape(customers, summary, language), [customers, summary, language]);
+  // MUT-2551: with the new navigation, who owes most comes first and each currency's total stands above the list.
+  const nav = usePortalNav() && profile.business;
+  const all = useMemo(() => {
+    const rows = shape(customers, summary, language);
+    return nav ? mostOwedFirst(rows, profile.defaultCurrency) : rows;
+  }, [customers, summary, language, nav, profile.defaultCurrency]);
   const rows = useMemo(() => {
     const needle = query?.trim().toLocaleLowerCase(language);
     return needle ? all.filter((row) => row.name.toLocaleLowerCase(language).includes(needle)) : all;
@@ -164,6 +183,20 @@ function ClientsTable({ customers, summary, balances, query }: { customers: Map<
   if (rows.length === 0) return <Empty title={t('hosted.clients.noMatch', { query: query ?? '' })} />;
   return (
     <>
+      {nav && (
+        <div className="hp-strip" role="group" aria-label={t('hosted.clients.columns.outstanding')} data-testid="customers-owed-total">
+          {summary.currencies
+            .filter((block) => !isZeroDecimal(block.outstanding))
+            .map((block) => (
+              <div className="hp-stat" key={block.currency}>
+                <span className="hp-stat-label">{t('hosted.clients.columns.outstanding')}</span>
+                <span className="hp-stat-value">
+                  <DecimalAmount value={block.outstanding} currency={block.currency} />
+                </span>
+              </div>
+            ))}
+        </div>
+      )}
       <HostedTable label={t('hosted.clients.title')} columns={columns} rows={rows.slice(0, shown)} rowKey={(row) => row.id} />
       <ShowMore hasMore={rows.length > shown} loading={false} onMore={() => setShown((n) => n + CHUNK)} />
     </>

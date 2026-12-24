@@ -3,7 +3,6 @@ import { screen, waitFor } from '@testing-library/react';
 import { fail, renderPortal, stubApi } from '../../../__tests__/harness';
 import { fakeTurnstile } from '../../../__tests__/turnstile';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
-import { setMode } from '../../../session/mode';
 import { deviceCheckReturnUrl } from '../handOff';
 
 /** `/device-check` (MUT-1045, ADR-378 §9): the phone's Turnstile check, its token handed straight back to the app. */
@@ -15,7 +14,6 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
-  setMode('local');
   handOff.mockReset();
 });
 afterEach(() => vi.unstubAllGlobals());

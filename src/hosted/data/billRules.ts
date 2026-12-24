@@ -41,11 +41,11 @@ type BillAccess = Pick<HostedProfile, 'access'>;
 
 /**
  * Bills exist on every business profile whose role may read them, signed in (MUT-1423, ADR-480: the server publishes
- * `access.bills: none` on a personal profile); a device never has them (ADR-360 d8).
+ * `access.bills: none` on a personal profile).
  */
-export function billsVisible(profile: BillAccess, local: boolean): boolean {
+export function billsVisible(profile: BillAccess): boolean {
   const access = profile.access.bills;
-  return !local && (access === 'read' || access === 'read-write');
+  return access === 'read' || access === 'read-write';
 }
 
 /** Adding, paying, editing and reversing need read-write bills on a profile the lapse gate leaves writable. */

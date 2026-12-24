@@ -25,14 +25,13 @@ import { PaymentAccountLine } from './paymentAccounts/PaymentAccountLine';
 import { useCreateChequeBundle } from '../data/chequeQueries';
 import { useIncomeMethods } from '../data/incomeMethods';
 import { useReceiptEmail } from '../data/receiptEmailQueries';
-import { useIsLocalMode } from '../session/mode';
 import { ApiError, apiErrorReason } from '../api/client';
 import { useRecordAsPayment } from './cheques/useRecordAsPayment';
 import { useTp } from '../../lib/i18n/plural';
 import { ChequeBlock } from './cheques/ChequeBlock';
 import { bundleOfferStart, bundleReceiptStart } from './cheques/bundleReceipt';
 import { trackChequesSaved } from './cheques/chequeAnalytics';
-import { chequeReasonKey, chequesTotal, draftErrors, emptyDraft, hasErrors, toBundleRequest, toChequeInput, type ChequeDraft } from './cheques/chequeForm';
+import { chequeReasonKey, chequesTotal, draftErrors, hasErrors, toBundleRequest, toChequeInput, type ChequeDraft } from './cheques/chequeForm';
 import { withholdingTaxOn } from '../data/withholdingQueries';
 import { useMeOrNull } from '../session/me';
 import { WithholdingField } from './WithholdingField';
@@ -184,12 +183,11 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
   const [accountId, setAccountId] = useState<string | null>(null);
   const [closedMonth, setClosedMonth] = useState<string | null>(null);
   // MUT-1415: Cheque takes its cheques (photos read first, typing last); several are one bundle paying this entry.
-  const local = useIsLocalMode();
   const methods = useIncomeMethods();
   const [drafts, setDrafts] = useState<ChequeDraft[]>([]);
   const [chequeBlockError, setChequeBlockError] = useState<string | null>(null);
   const bundle = useCreateChequeBundle(profile.id);
-  const receiptEmail = useReceiptEmail(profile.id, !local);
+  const receiptEmail = useReceiptEmail(profile.id);
   const [submitted, setSubmitted] = useState(false);
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   // MUT-1322 (ADR-705): withholding tax the client kept; the whole amount still settles. Not on a bundle of cheques.
@@ -384,11 +382,7 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
         onPaidAtChange={setPaidAt}
         dateMessage={dateMessage}
         method={method}
-        onMethodChange={(value) => {
-          setMethod(value);
-          // Signed out there is no reader: the block opens on one typed cheque.
-          if (value === 'CHEQUE' && local && drafts.length === 0) setDrafts([emptyDraft('c0')]);
-        }}
+        onMethodChange={setMethod}
         document={offersDocument && !bundleMode ? { label: documentLabel, checked: issueNow, locked: documentRequired, onChange: setIssueChoice } : null}
       />
       {chequeMode && (
@@ -400,7 +394,6 @@ function SettleForm({ profile, receivable, amount, onAmountChange, onSettled, on
           onChange={setDrafts}
           errors={lineErrors}
           blockError={chequeBlockError ?? (submitted && drafts.length === 0 ? 'hosted.cheques.errors.none' : null)}
-          reader={!local}
           forwardTo={receiptEmail.data?.enabled ? receiptEmail.data.address : null}
           customerKnown
           {...recordAsPayment.props}

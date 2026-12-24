@@ -1003,6 +1003,12 @@ variable "budget" {
   default     = false
 }
 
+variable "portal_nav" {
+  description = "MUT-2540 (epic MUT-2445): sets PORTAL_NAV=true: `portal_nav` in /v1/me (the portal's sidebar), for everyone."
+  type        = bool
+  default     = false
+}
+
 variable "saved_items" {
   description = "MUT-2007 (epic MUT-2005): sets SAVED_ITEMS=true: `saved_items` in /v1/me and its routes."
   type        = bool

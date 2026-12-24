@@ -91,7 +91,7 @@ describe('guardEvent: shared and control properties', () => {
     expect(guardEvent(capture('portal_opened'), { ...PORTAL, pilotCohort: 'dec-2026' })?.properties).not.toHaveProperty('pilot_cohort');
     expect(guardEvent(capture('portal_opened'), PORTAL)?.properties).not.toHaveProperty('pilot_cohort');
     expect(guardEvent(capture('portal_opened', { pilot_cohort: 'dec_2026' }), PORTAL)?.properties).not.toHaveProperty('pilot_cohort');
-    expect(guardEvent(capture('portal_welcome_choice', { choice: 'sign_in' }), { ...PORTAL, cookieless: true, pilotCohort: 'dec_2026' })?.properties).not.toHaveProperty('pilot_cohort');
+    expect(guardEvent(capture('sign_in_method_chosen', { method: 'code', again: false }), { ...PORTAL, cookieless: true, pilotCohort: 'dec_2026' })?.properties).not.toHaveProperty('pilot_cohort');
   });
 
   it('always sends $geoip_disable and keeps the routing, identity and control fields', () => {
@@ -186,35 +186,35 @@ describe('guardEvent: the portal allowance', () => {
   });
 });
 
-// MUT-513 (ADR-230): the welcome counts its doors before anyone signs in, the landing's cookieless way: only the
-// fields PostHog's daily hash reads, and the choice. Nothing that tells one browser from another, and no other event.
-describe('guardEvent: the portal welcome (MUT-513)', () => {
-  const WELCOME: GuardContext = { ...PORTAL, cookieless: true };
+// MUT-513, MUT-562 (ADR-230, ADR-250): the public pages count before anyone signs in, the landing's cookieless way: only
+// the fields PostHog's daily hash reads, and the event's own enums. Nothing that tells one browser from another, and no other event.
+describe('guardEvent: the portal pages opened before sign-in (MUT-513, MUT-562)', () => {
+  const PUBLIC_PAGE: GuardContext = { ...PORTAL, cookieless: true };
   const COOKIELESS = { $cookieless_mode: true, $raw_user_agent: 'Mozilla/5.0', $referrer: 'https://elsewhere.example/', utm_source: 'mail' };
 
-  it('keeps the cookieless routing fields and the choice, and drops the rest', () => {
-    const guarded = guardEvent(capture('portal_welcome_choice', { choice: 'local', ...COOKIELESS }), WELCOME);
+  it("keeps the cookieless routing fields and the event's enums, and drops the rest", () => {
+    const guarded = guardEvent(capture('sign_in_method_chosen', { method: 'code', again: false, ...COOKIELESS }), PUBLIC_PAGE);
 
-    expect(guarded?.properties).toMatchObject({ choice: 'local', surface: 'portal', $cookieless_mode: true, $raw_user_agent: 'Mozilla/5.0', $host: 'portal.example' });
+    expect(guarded?.properties).toMatchObject({ method: 'code', again: false, surface: 'portal', $cookieless_mode: true, $raw_user_agent: 'Mozilla/5.0', $host: 'portal.example' });
     for (const field of ['$referrer', 'utm_source', '$browser', '$os', '$session_id', '$pathname']) expect(guarded?.properties).not.toHaveProperty(field);
   });
 
   it('keeps the page address without its query or fragment', () => {
-    const guarded = guardEvent(capture('portal_welcome_choice', { choice: 'sign_in', $current_url: 'https://portal.example/sign-in?next=%2Fp%2F1#x' }), WELCOME);
+    const guarded = guardEvent(capture('sign_in_method_chosen', { method: 'code', $current_url: 'https://portal.example/sign-in?next=%2Fp%2F1#x' }), PUBLIC_PAGE);
     expect(guarded?.properties.$current_url).toBe('https://portal.example/sign-in');
   });
 
-  it('sends nothing but the door count from the welcome, not even another portal event', () => {
-    expect(guardEvent(capture('income_recorded', { currency: 'USD' }), WELCOME)).toBeNull();
-    expect(guardEvent(capture('portal_opened'), WELCOME)).toBeNull();
+  it('sends nothing but the public pages\' own events, not even another portal event', () => {
+    expect(guardEvent(capture('income_recorded', { currency: 'USD' }), PUBLIC_PAGE)).toBeNull();
+    expect(guardEvent(capture('portal_opened'), PUBLIC_PAGE)).toBeNull();
   });
 
-  it('drops an unknown door', () => {
-    expect(guardEvent(capture('portal_welcome_choice', { choice: 'phone' }), WELCOME)?.properties).not.toHaveProperty('choice');
+  it('drops an unknown value', () => {
+    expect(guardEvent(capture('sign_in_method_chosen', { method: 'sms' }), PUBLIC_PAGE)?.properties).not.toHaveProperty('method');
   });
 
   it('a signed-in portal event never carries the cookieless fields', () => {
-    const guarded = guardEvent(capture('portal_welcome_choice', { choice: 'sign_in', ...COOKIELESS }), PORTAL);
+    const guarded = guardEvent(capture('sign_in_method_chosen', { method: 'code', ...COOKIELESS }), PORTAL);
     expect(guarded?.properties).not.toHaveProperty('$cookieless_mode');
     expect(guarded?.properties).not.toHaveProperty('$raw_user_agent');
   });
@@ -236,13 +236,13 @@ describe('the guide events (MUT-674)', () => {
 // MUT-582 (contract 2.19.0): the partner funnel. An unlisted property is dropped on every surface, the two signed-out
 // events pass the cookieless instance, and the code, the partner and the address never get through.
 describe('guardEvent: the partner funnel (MUT-582)', () => {
-  const WELCOME: GuardContext = { ...PORTAL, cookieless: true };
+  const PUBLIC_PAGE: GuardContext = { ...PORTAL, cookieless: true };
   const IOS: GuardContext = { ...PORTAL, surface: 'ios' };
   const ANDROID: GuardContext = { ...PORTAL, surface: 'android' };
   const LEAK = { code: 'ABCDEFGHJK', partner_id: 'p-1', email: 'a@b.example', partnerCode: 'ABCDEFGHJK' };
 
   it('partner_link_opened passes the cookieless instance on the portal with no event properties', () => {
-    const guarded = guardEvent(capture('partner_link_opened', { ...LEAK, $current_url: 'https://portal.example/join/ABCDEFGHJK?x=1' }), WELCOME);
+    const guarded = guardEvent(capture('partner_link_opened', { ...LEAK, $current_url: 'https://portal.example/join/ABCDEFGHJK?x=1' }), PUBLIC_PAGE);
     expect(guarded?.properties).toMatchObject({ surface: 'portal', $host: 'portal.example', $current_url: 'https://portal.example/join/ABCDEFGHJK' });
     for (const field of Object.keys(LEAK)) expect(guarded?.properties).not.toHaveProperty(field);
   });
@@ -254,7 +254,7 @@ describe('guardEvent: the partner funnel (MUT-582)', () => {
   });
 
   it('partner_signup_attributed keeps a boolean referred and drops everything else, on all three surfaces', () => {
-    for (const ctx of [WELCOME, PORTAL, IOS, ANDROID]) {
+    for (const ctx of [PUBLIC_PAGE, PORTAL, IOS, ANDROID]) {
       const guarded = guardEvent(capture('partner_signup_attributed', { referred: true, ...LEAK }), ctx);
       expect(guarded?.properties.referred).toBe(true);
       for (const field of Object.keys(LEAK)) expect(guarded?.properties).not.toHaveProperty(field);
@@ -268,12 +268,12 @@ describe('guardEvent: the partner funnel (MUT-582)', () => {
     const guarded = guardEvent(capture('partner_link_copied', { method: 'email', ...LEAK }), PORTAL);
     expect(guarded?.properties).not.toHaveProperty('method');
     for (const field of Object.keys(LEAK)) expect(guarded?.properties).not.toHaveProperty(field);
-    expect(guardEvent(capture('partner_link_copied', { method: 'copy' }), WELCOME)).toBeNull();
+    expect(guardEvent(capture('partner_link_copied', { method: 'copy' }), PUBLIC_PAGE)).toBeNull();
   });
 
   it('partner_page_viewed carries no event properties and is signed in only', () => {
     const guarded = guardEvent(capture('partner_page_viewed', LEAK), ANDROID);
     for (const field of Object.keys(LEAK)) expect(guarded?.properties).not.toHaveProperty(field);
-    expect(guardEvent(capture('partner_page_viewed'), WELCOME)).toBeNull();
+    expect(guardEvent(capture('partner_page_viewed'), PUBLIC_PAGE)).toBeNull();
   });
 });

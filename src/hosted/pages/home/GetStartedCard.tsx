@@ -4,7 +4,6 @@ import { useLanguage } from '../../../lib/i18n/core';
 import { GetStartedRows } from '../../components/GetStartedRows';
 import { cardVisible, progressOf } from '../../data/getStarted';
 import { useDismissGetStarted, useGetStarted } from '../../data/getStartedQueries';
-import { useIsLocalMode } from '../../session/mode';
 
 /**
  * MUT-676 (ADR-345): the Get started card, above Home's lanes. "2 / 4", a bar, one row per step that applies; each row
@@ -16,11 +15,10 @@ import { useIsLocalMode } from '../../session/mode';
 export function GetStartedCard({ onHidden }: { onHidden?: () => void }) {
   const { t } = useLanguage();
   const id = useId();
-  const local = useIsLocalMode();
   const state = useGetStarted();
   const dismiss = useDismissGetStarted();
   const steps = state.data?.steps;
-  if (!steps || !cardVisible({ steps, dismissed: state.data?.dismissed, local })) return null;
+  if (!steps || !cardVisible({ steps, dismissed: state.data?.dismissed })) return null;
   const { done, total } = progressOf(steps);
   return (
     <section className="hp-getstarted" aria-labelledby={id}>

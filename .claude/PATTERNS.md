@@ -2540,10 +2540,10 @@ When an endpoint has no If-Match and the last arrival wins, chain each entity's 
 ## Patterns added by MUT-286 (2026-10-19, ADR-097, ADR-100)
 
 ### Pattern: A lazy chunk the main program can't type-check is reached through a module alias with a contract file
-When a lazily loaded module can't live in the importer's TypeScript program (the portal can't check `server/src`'s route modules), give it one alias (`@mut/local-backend`). The importer's tsconfig `paths` maps the alias to a small contract file of types plus a `declare const` for the entry. The bundler (and Vitest) maps it to the real module, which implements the same contract type under its own program. ESLint forbids a static import of the alias, so the chunk stays lazy. First instance: `src/hosted/session/localBackendContract.ts`.
+When a lazily loaded module can't live in the importer's TypeScript program (the portal can't check `server/src`'s modules), give it one alias (`@mut/records-export`). The importer's tsconfig `paths` maps the alias to a small contract file of types plus a `declare const` for the entry. The bundler (and Vitest) maps it to the real module, which implements the same contract type under its own program. The bundle check keeps the chunk lazy. Instance: `src/hosted/session/recordsExportContract.ts`.
 
 ### Pattern: After replacing who the person is, navigate to an explicit target read from a fresh answer
-A redirect (`/` → first profile) decides once, from whatever the observer last rendered, and a cache reset reaches observers a tick later. After swapping identity data (Restore), `fetchQuery` the new `/v1/me` and navigate straight to its first profile; pages that read `/v1/me` on every render correct themselves, a redirect doesn't. First instance: `YourDataDrawer.replace`.
+A redirect (`/` → first profile) decides once, from whatever the observer last rendered, and a cache reset reaches observers a tick later. After swapping identity data (Restore), `fetchQuery` the new `/v1/me` and navigate straight to its first profile; pages that read `/v1/me` on every render correct themselves, a redirect doesn't. Its first instance, Restore, went with MUT-2548.
 
 ## Patterns added by MUT-318 (2026-10-19, ADR-100 decision 10)
 
@@ -2577,9 +2577,6 @@ When records (`mut-local`) and their files (`mut-local-blobs`) live apart, never
 ### Pattern: A Node stand-in for server modules is bound per module, never on `globalThis`
 Server code that runs in the page (`server/src` in the local chunk) gets its Node globals as module bindings injected at build time (`scopeServerBufferShim`, like the `node:crypto` alias), not as a global: libraries sniff `typeof Buffer` and take a Node path a partial stand-in can't serve (jszip did). Verify such paths in a real browser (release-QA): unit tests run on Node's real globals and can't see the difference.
 
-### Pattern: Every local IndexedDB database opens through `LocalDatabase` (MUT-287 review D12)
-A database the page owns must let go when a newer build upgrades it (`onversionchange`: close, then refuse further use so the reload screen shows) and must not hang when an older tab won't (`onblocked` rejects). Both rules live in `src/hosted/local/idb.ts`; `persistence.ts` and `blobStore.ts` use it, and so must any later local database. Tabs running a build are the old tabs of the next one.
-
 ## Patterns added by MUT-336 (2026-10-19)
 
 ### Pattern: Generated output is pure logic + a thin fs wrapper, named `<name>.ts` / `check-<name>.ts`
@@ -2609,7 +2606,7 @@ MUT-337 almost evaluated Rive from scratch; `.claude/DECISIONS.md`'s ADR-079/080
 `prisma-records-export.ts` types each `select` as exactly the record's keys (`cols<R>()({...})`: every key, nothing extra), so a column the record lacks never leaks and a field it has is never dropped. Prisma can't check a select passed through a shared delegate, so `prisma-records-export-columns.test.ts` holds every selected column to `Prisma.dmmf` without a database.
 
 ### Pattern: Code that runs server modules in the page is a lazy alias with a contract file
-Like `@mut/local-backend`: `@mut/records-export` maps to `session/recordsExportContract.ts` for the portal's types (tsconfig.hosted.json) and to `src/hosted/local/hostedExport.ts` for code (vite/vitest), so the portal program never type-checks server files and the chunk loads on click. Dependencies the chunk can't import (the portal's `send()`) are injected (`RecordsExportTransport`).
+`@mut/records-export` maps to `session/recordsExportContract.ts` for the portal's types (tsconfig.hosted.json) and to `src/hosted/recordsExport/hostedExport.ts` for code (vite/vitest), so the portal program never type-checks server files and the chunk loads on click. Dependencies the chunk can't import (the portal's `send()`) are injected (`RecordsExportTransport`).
 
 ## Patterns added by MUT-326 (2026-10-20, ADR-155)
 

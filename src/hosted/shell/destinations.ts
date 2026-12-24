@@ -26,12 +26,16 @@ const DESTINATION_OF_SEGMENT: Record<string, Destination> = {
   payments: 'income',
   documents: 'income',
   expenses: 'expenses',
+  // MUT-2550: Statements' own place, in the sidebar; the pill reaches the same list from Expenses
+  statements: 'expenses',
   // MUT-2251: a supplier's page lights Expenses.
   vendors: 'expenses',
   // MUT-1062: Books check is a tab after Receipts, so Expenses stays lit
   check: 'expenses',
   // MUT-1491: To review is a tab beside Books check, so Expenses stays lit
   review: 'expenses',
+  // MUT-2542: To review's page under the sidebar; without it the address leads to /review
+  waiting: 'expenses',
   clients: 'customers',
   // MUT-2217: the price list sits under Income
   'price-list': 'income',
@@ -39,9 +43,9 @@ const DESTINATION_OF_SEGMENT: Record<string, Destination> = {
 
 /**
  * Pages that deliberately light no destination: Reports opens from its own icon (eng review R2, MUT-426), the You
- * page from the You island (MUT-425), Currency exchange, Projects (MUT-1457) and Events (MUT-2472) from the ✦ Special menu, Firm and a profile’s settings (MUT-1657) from the profile chip’s sheet (MUT-1430). A route that is neither here nor mapped above fails the route-walking test.
+ * page from the You island (MUT-425), Currency exchange, Projects (MUT-1457) and Events (MUT-2472) from the ✦ Special menu, Firm and a profile’s settings (MUT-1657) from the profile chip’s sheet (MUT-1430); Business (MUT-2540), Cheques (MUT-2549) and Suppliers (MUT-2551) from the new sidebar only. A route that is neither here nor mapped above fails the route-walking test.
  */
-export const NO_DESTINATION: ReadonlySet<string> = new Set(['reports', 'ledger', 'budget', 'you', 'settings', 'conversions', 'firm', 'profiles', 'projects', 'events']);
+export const NO_DESTINATION: ReadonlySet<string> = new Set(['reports', 'ledger', 'budget', 'you', 'settings', 'conversions', 'firm', 'profiles', 'projects', 'events', 'business', 'cheques', 'suppliers']);
 
 const PROFILE_SEGMENT = 'p';
 

@@ -98,7 +98,7 @@ afterEach(() => {
 
 describe('the acting-for band (AC1)', () => {
   it('names the client, goes back to the desk, and steps ‹ › through the desk’s list, stopping at the ends', async () => {
-    rememberClientBookOrder([STUDIO, BAKERY, CLINIC]);
+    rememberClientBookOrder([STUDIO, BAKERY, CLINIC], me().user.id);
     const { user, router } = portal(`/client-books/${STUDIO}`, [client({ canWrite: true }), { ...bakery, canWrite: true }, { ...clinic, canWrite: true }]);
     const band = await screen.findByTestId('client-book-band');
     expect(within(band).getByRole('heading', { level: 1 })).toHaveTextContent('Rana Haddad · Studio');

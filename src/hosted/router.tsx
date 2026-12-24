@@ -12,20 +12,16 @@ import { ChoosePlanPage } from './pages/auth/ChoosePlanPage';
 import { parseChoosePlan } from './pages/auth/choosePlan';
 import { JoinPage } from './pages/join/JoinPage';
 import { RecoverPage } from './pages/auth/RecoverPage';
-import { CarryOverPage } from './pages/carry-over/CarryOverPage';
-import { ReceivePage } from './pages/carry-over/ReceivePage';
-import { AuthGate, CaptureRedirect, EmailReceiptsRedirect, HomeRedirect, PlansRedirect, ProfileLayout, RedirectToSignIn, StartRedirect } from './session/AuthGate';
+import { AuthGate, CaptureRedirect, EmailReceiptsRedirect, HomeRedirect, PlansRedirect, ProfileLayout, StartRedirect } from './session/AuthGate';
 import { SupportLinkRedirect } from './support/SupportLinkRedirect';
-import { useIsLocalMode, useMode } from './session/mode';
-import { WelcomePage } from './pages/auth/WelcomePage';
 import { SessionBridge } from './session/SessionBridge';
-import { useLocalStop } from './session/localStop';
+import { useLeaving } from './session/landingUrl';
 import { ReloadToContinue } from './pages/auth/BootScreens';
 import { CrashCard, Skeleton } from './components/QueryView';
 import { useIncomeViewFacts } from './pages/views/incomeViews';
 import { useBusinessTerms } from './i18n/BusinessTerms';
 import { reportBoundaryError } from './observability/errorReporting';
-import { type SearchWriteOptions, legacyOwedSearch, omitShellOverlay, type IncomeView, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseReviewPage, parseDeskSearch, parseDocuments, parseExpensesViewPage, parseGroupDetail, parseGroupsPage, parseProjectPage, parseProjectsPage, parseHome, parseIncomePage, parseInvoicesPage, parseReceiptReview, type ExpenseView, parseReports, pickShellOverlay, parseReviewsSearch, type ReviewsSearch } from './data/filters';
+import { type SearchWriteOptions, legacyOwedSearch, omitShellOverlay, type IncomeView, parseClientDetail, parseGlance, parseClients, parseConversionsPage, parseDeskWaiting, parseReviewPage, parseWaitingPage, parseDeskSearch, parseDocuments, parseExpensesViewPage, parseGroupDetail, parseGroupsPage, parseProjectPage, parseProjectsPage, parseHome, parseIncomePage, parseInvoicesPage, parseReceiptReview, type ExpenseView, parseReports, pickShellOverlay, parseReviewsSearch, type ReviewsSearch } from './data/filters';
 import { IncomePage } from './pages/income/IncomePage';
 import { InvoicesPage } from './pages/views/InvoicesPage';
 import { InvoiceCopiesRow } from './components/invoices/InvoiceCopiesRow';
@@ -40,21 +36,30 @@ import { ExpensesPage } from './pages/expenses/ExpensesPage';
 import { LedgerPage } from './pages/ledger/LedgerPage';
 import { parseLedgerPageSearch } from './pages/ledger/ledgerRules';
 import { ConversionsPage } from './pages/views/ConversionsList';
+import { ConversionsPlacePage } from './pages/conversions/ConversionsPlacePage';
+import { parseConversionsPlace, useConversionsPlace, type ConversionsPlaceSearch } from './pages/conversions/conversionsPlace';
 import { ExpenseGroupsPage } from './pages/views/ExpenseGroupsList';
 import { ExpenseGroupDetail } from './pages/views/ExpenseGroupDetail';
 import { ProjectsList } from './pages/views/ProjectsList';
 import { ProjectPage } from './pages/views/ProjectPage';
 import { BooksCheckPage, ClientBooksCheckPage } from './pages/check/BooksCheckPage';
 import { parseBooksCheckSearch } from './pages/check/recordSearch';
+import { DeskWaitingPage } from './pages/waiting/DeskWaitingPage';
+import { WaitingPage } from './pages/waiting/WaitingPage';
+import { useWaitingOn } from './data/waitingQueries';
 import { ReviewPage } from './pages/review/ReviewPage';
 import { StatementPage } from './pages/statements/StatementPage';
 import { StatementsPage } from './pages/statements/StatementsPage';
+import { StatementsPlacePage } from './pages/statements/StatementsPlacePage';
+import { parseStatements, useStatementsPlace, type StatementsSearch } from './pages/statements/statementsPlace';
 import { ApprovalQueuePage } from './pages/views/ApprovalQueue';
 import { ReceiptReviewPage } from './pages/views/ReceiptReview';
 import { SettingsPage } from './pages/settings/SettingsPage';
 import { ProfilePage } from './pages/profile/ProfilePage';
 import { VendorPage } from './pages/expenses/VendorPage';
-import type { VendorTab } from './data/entityHomes';
+import { parseVendorSearch, type VendorSearch } from './pages/suppliers/vendorSearch';
+import { SuppliersPage } from './pages/suppliers/SuppliersPage';
+import { parseSuppliers, useSuppliersPlace, type SuppliersSearch } from './pages/suppliers/suppliersRules';
 import { parseProfilePageSearch } from './pages/profile/profileSections';
 import { IssuedDocumentPage } from './pages/views/IssuedDocuments';
 import { ConsentPage } from './pages/connect/ConsentPage';
@@ -74,9 +79,13 @@ import { ShareLinkPage } from './pages/share-link/ShareLinkPage';
 import { StatementLinkPage } from './pages/statement-link/StatementLinkPage';
 import { QuoteLinkPage } from './pages/quote-link/QuoteLinkPage';
 import { BusinessPaperLinkPage } from './pages/business-paper-link/BusinessPaperLinkPage';
-import { isSubmitter } from './data/roleAccess';
+import { isSubmitter, mayApproveExpenses } from './data/roleAccess';
+import { ChequesPage } from './pages/cheques/ChequesPage';
+import { parseCheques, type ChequesSearch } from './pages/cheques/chequesRules';
+import { useChequesPlace } from './pages/cheques/chequesPlace';
 import { BudgetPage } from './pages/budget/BudgetPage';
 import { BUDGET_FEATURE, parseBudgetSearch } from './pages/budget/budgetRules';
+import { BusinessPage } from './pages/business/BusinessPage';
 import { PriceListPage } from './pages/price-list/PriceListPage';
 import { priceListOn } from './data/priceList';
 import { ClientBooksPage } from './pages/client-books/ClientBooksPage';
@@ -92,7 +101,9 @@ import { supportsViewTransitionTypes, viewTransitionOption } from './shell/pageM
 import { LEGACY_PROFILES_SEGMENT, YOU_PARTS, isProfileSection, isSettingsGroup, legacyYouPath, legacyYouRedirect, parseYouSearch, profilePagePath, profileSheetPath, youPath, type ProfileSection, type SettingsGroup } from './shell/youRoutes';
 import { useMe, useMeOrNull, useProfile } from './session/me';
 import { useReviewInbox } from './data/reviewQueries';
-import { useIsOperator } from './session/features';
+import { useIsOperator, usePortalNav } from './session/features';
+import { navKindOf } from './shell/places';
+import { CreateLayer } from './shell/create/CreateLayer';
 import { OperatorLayout } from './pages/operator/OperatorLayout';
 import { OperatorSignupsPage } from './pages/operator/OperatorSignupsPage';
 import { SignupHistory } from './pages/operator/SignupHistory';
@@ -148,31 +159,23 @@ function useReplaceSearch<T extends object>() {
 }
 
 function RootLayout() {
-  // MUT-286 review: a stopped local backend replaces every route until a reload, so no stale record stays usable
-  const stopped = useLocalStop();
+  // MUT-2548: signed out and on the way to the website, no page of the account stays on screen
+  const leaving = useLeaving((s) => s.leaving);
   return (
     <>
       <SessionBridge />
-      {stopped ? <ReloadToContinue stop={stopped} /> : <Outlet />}
+      {leaving ? null : <Outlet />}
     </>
   );
 }
 
 /** MUT-149 design D3: the frame itself crashed (no shell to keep), so the whole page asks for a reload. */
 function FrameCrash() {
-  return <ReloadToContinue stop="CRASH" />;
+  return <ReloadToContinue />;
 }
 
 /** A page inside a profile crashed: the card takes the page's place; the shell and its navigation stay. */
 const PAGE_CRASH = { errorComponent: CrashCard } as const;
-
-/** `/welcome` (MUT-513): "Continue on this device" when this device is already chosen; otherwise `/` decides. */
-function WelcomeRoute() {
-  const mode = useMode();
-  // Signed in, or not asked yet: `/` asks the server, and shows the welcome there only if nobody is signed in (review)
-  if (mode === 'remote' || mode === 'probe') return <Navigate to="/" replace />;
-  return <WelcomePage variant={mode === 'local' ? 'reopened' : 'first'} />;
-}
 
 export function createPortalRouter(queryClient: QueryClient, history?: RouterHistory) {
   const rootRoute = createRootRoute({ component: RootLayout, notFoundComponent: () => <Navigate to="/" replace /> });
@@ -222,12 +225,18 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
   const joinRoute = createRoute({ getParentRoute: () => rootRoute, path: '/join/$code', component: JoinPage });
   const recoverRoute = createRoute({ getParentRoute: () => rootRoute, path: '/recover', component: RecoverPage });
 
-  /** MUT-291: public like sign-in. The old address's carry-over page, and the new address's receiver. */
-  const carryOverRoute = createRoute({ getParentRoute: () => rootRoute, path: '/carry-over', component: CarryOverPage });
-  const carryOverReceiveRoute = createRoute({ getParentRoute: () => rootRoute, path: '/carry-over/receive', component: ReceivePage });
-
-  /** MUT-513: the welcome, reopened from You › Account on this device. Signed in, there's nothing to choose. */
-  const welcomeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/welcome', component: WelcomeRoute });
+  /** MUT-2548: the welcome and the carry-over went with the records kept in a browser; their old links open the portal. */
+  const retired = (path: string) =>
+    createRoute({
+      getParentRoute: () => rootRoute,
+      path,
+      beforeLoad: () => {
+        throw redirect({ to: '/', replace: true });
+      },
+    });
+  const welcomeRoute = retired('/welcome');
+  const carryOverRoute = retired('/carry-over');
+  const carryOverReceiveRoute = retired('/carry-over/receive');
 
   /**
    * MUT-562: the pages a stranger opens from a mail or a message, public like sign-in and working signed in too. Each
@@ -265,7 +274,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
 
   const authedRoute = createRoute({ getParentRoute: () => rootRoute, id: 'authed', component: AuthGate });
 
-  /** `/`: on to the person's profile (its home) or the welcome. Not the profile's home page, which is `homeRoute`. */
+  /** `/`: on to the person's profile (its home). Not the profile's home page, which is `homeRoute`. */
   const rootRedirectRoute = createRoute({ getParentRoute: () => authedRoute, path: '/', component: HomeRedirect });
 
   /** Web fallback for the iOS/Android universal link when the app isn't installed (MUT-111). */
@@ -439,6 +448,24 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     },
   });
 
+  /** MUT-2549: Cheques, behind portal_nav; where it isn't the profile's, the address opens its home. */
+  const chequesRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/cheques',
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseCheques(raw) }),
+    component: function Cheques() {
+      const profile = useProfile();
+      const me = useMeOrNull();
+      const place = useChequesPlace(profile);
+      const setSearch = useReplaceSearch<ChequesSearch>();
+      const raw = chequesRoute.useSearch() as Raw;
+      if (!me) return null;
+      if (!place) return <Navigate to={`/p/${profile.id}`} replace />;
+      return <ChequesPage key={profile.id} profile={profile} search={parseCheques(raw)} setSearch={setSearch} />;
+    },
+  });
+
   /** MUT-1518 (ADR-743): the Budget page, from ✦ More. */
   const budgetRoute = createRoute({
     getParentRoute: () => profileRoute,
@@ -497,10 +524,27 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     getParentRoute: () => profileRoute,
     ...PAGE_CRASH,
     path: '/vendors/$vendorId',
-    validateSearch: (raw: Raw) => (raw.tab === 'documents' || raw.tab === 'details' ? { tab: raw.tab as VendorTab } : {}),
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseVendorSearch(raw) }),
     component: function Vendor() {
       const { vendorId } = vendorRoute.useParams();
-      return <VendorPage key={vendorId} vendorId={vendorId} tab={vendorRoute.useSearch().tab ?? 'ledger'} setTab={useReplaceSearch()} />;
+      return <VendorPage key={vendorId} vendorId={vendorId} search={parseVendorSearch(vendorRoute.useSearch() as Raw)} setSearch={useReplaceSearch<VendorSearch>()} />;
+    },
+  });
+  /** MUT-2551: the Suppliers list, behind portal_nav; where it isn't the profile's, the address opens its home. */
+  const suppliersRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/suppliers',
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseSuppliers(raw) }),
+    component: function Suppliers() {
+      const profile = useProfile();
+      const me = useMeOrNull();
+      const place = useSuppliersPlace(profile);
+      const setSearch = useReplaceSearch<SuppliersSearch>();
+      const raw = suppliersRoute.useSearch() as Raw;
+      if (!me) return null;
+      if (!place) return <Navigate to={`/p/${profile.id}`} replace />;
+      return <SuppliersPage key={profile.id} profile={profile} search={parseSuppliers(raw)} setSearch={setSearch} />;
     },
   });
   const expensesRoute = createRoute({
@@ -603,7 +647,24 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     path: '/review',
     validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseReviewPage(raw) }),
     component: function Review() {
-      return <ReviewPage search={omitShellOverlay(reviewRoute.useSearch())} setSearch={useReplaceSearch()} />;
+      const profile = useProfile();
+      const setSearch = useReplaceSearch();
+      const search = omitShellOverlay(reviewRoute.useSearch());
+      // MUT-2542: To review is Waiting for you's Check; the open item and the kind come along
+      if (useWaitingOn()) return <Navigate to={`/p/${profile.id}/waiting`} search={(prev: Raw) => ({ ...pickShellOverlay(prev), filter: 'check', ...search })} state={(state) => state} replace />;
+      return <ReviewPage search={search} setSearch={setSearch} />;
+    },
+  });
+
+  /** MUT-2542 (epic MUT-2445): Waiting for you, everything that waits on the person; without the sidebar the page sends them to To review. */
+  const waitingRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/waiting',
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseWaitingPage(raw) }),
+    component: function Waiting() {
+      const profile = useProfile();
+      return <WaitingPage key={profile.id} search={omitShellOverlay(waitingRoute.useSearch())} setSearch={useReplaceSearch()} />;
     },
   });
 
@@ -625,7 +686,9 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     ...PAGE_CRASH,
     path: '/expenses/approve',
     component: function Approve() {
-      return <ApprovalQueuePage />;
+      const profile = useProfile();
+      // MUT-2542: the queue is Waiting for you's Approve
+      return useWaitingOn() && mayApproveExpenses(profile) ? <Navigate to={`/p/${profile.id}/waiting`} search={{ filter: 'approve' }} replace /> : <ApprovalQueuePage />;
     },
   });
 
@@ -639,6 +702,13 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     path: '/expenses/statements',
     validateSearch: (raw: Raw) => pickShellOverlay(raw),
     component: function Statements() {
+      const profile = useProfile();
+      const me = useMeOrNull();
+      // MUT-2550: with the new navigation the old address opens the Statements place.
+      const place = useStatementsPlace(profile);
+      const raw = statementsRoute.useSearch() as Raw;
+      if (!me) return null;
+      if (place) return <Navigate to={`/p/${profile.id}/statements`} search={raw as never} replace />;
       return <StatementsPage />;
     },
   });
@@ -650,6 +720,45 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     validateSearch: (raw: Raw) => pickShellOverlay(raw),
     component: function Statement() {
       const { readId } = statementRoute.useParams();
+      const profile = useProfile();
+      const me = useMeOrNull();
+      const place = useStatementsPlace(profile);
+      const raw = statementRoute.useSearch() as Raw;
+      if (!me) return null;
+      if (place) return <Navigate to={`/p/${profile.id}/statements/${readId}`} search={raw as never} replace />;
+      return <StatementPage key={readId} readId={readId} />;
+    },
+  });
+
+  /** MUT-2550: the Statements place, behind portal_nav; without it the address opens the list under Expenses. */
+  const statementsPlaceRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/statements',
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseStatements(raw) }),
+    component: function StatementsPlace() {
+      const profile = useProfile();
+      const me = useMeOrNull();
+      const place = useStatementsPlace(profile);
+      const setSearch = useReplaceSearch<StatementsSearch>();
+      const raw = statementsPlaceRoute.useSearch() as Raw;
+      if (!me) return null;
+      if (!place) return <Navigate to={`/p/${profile.id}/expenses/statements`} replace />;
+      return <StatementsPlacePage key={profile.id} search={parseStatements(raw)} setSearch={setSearch} />;
+    },
+  });
+  const statementPlaceRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/statements/$readId',
+    validateSearch: (raw: Raw) => pickShellOverlay(raw),
+    component: function StatementInPlace() {
+      const { readId } = statementPlaceRoute.useParams();
+      const profile = useProfile();
+      const me = useMeOrNull();
+      const place = useStatementsPlace(profile);
+      if (!me) return null;
+      if (!place) return <Navigate to={`/p/${profile.id}/expenses/statements/${readId}`} replace />;
       return <StatementPage key={readId} readId={readId} />;
     },
   });
@@ -660,9 +769,17 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     getParentRoute: () => profileRoute,
     ...PAGE_CRASH,
     path: '/conversions',
-    validateSearch: parseConversionsPage,
+    // MUT-2550: `q` is the place's search; the old list ignores it.
+    validateSearch: (raw: Raw) => ({ ...parseConversionsPage(raw), ...parseConversionsPlace(raw) }),
     component: function Conversions() {
-      return <ConversionsPage filters={omitShellOverlay(conversionsRoute.useSearch())} setFilters={useReplaceSearch()} />;
+      const profile = useProfile();
+      const place = useConversionsPlace(profile);
+      const me = useMeOrNull();
+      const setSearch = useReplaceSearch<ConversionsPlaceSearch>();
+      const search = omitShellOverlay(conversionsRoute.useSearch()) as ConversionsPlaceSearch;
+      if (!me) return null;
+      if (place) return <ConversionsPlacePage key={profile.id} profile={profile} search={search} setSearch={setSearch} />;
+      return <ConversionsPage filters={search} setFilters={setSearch} />;
     },
   });
 
@@ -678,10 +795,12 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     component: function Glance() {
       const search = parseGlance(omitShellOverlay(glanceRoute.useSearch()));
       const me = useMe();
+      const nav = usePortalNav();
       const shell = glanceShellProfile(visibleProfiles(me, me.profiles), search.back?.split('/')[2], me);
       return (
         <HostedShell profile={shell}>
           <GlancePage search={search} setSearch={useReplaceSearch()} shell={shell} />
+          {nav && shell && <CreateLayer profile={shell} />}
         </HostedShell>
       );
     },
@@ -718,7 +837,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
 
   /**
    * MUT-1577 (ADR-49x): Settings, `/p/:id/settings[/<group>]` inside the open profile and `/settings[/<group>]` without one
-   * (a person with no profile, one they lost, or this device signed out). An unknown group is the list. `from` and `back`
+   * (a person with no profile, or one they lost). An unknown group is the list. `from` and `back`
    * are the only searches the page reads, parsed again at the page (TanStack carries every raw key into a route's search).
    */
   const settingsRoutes = [undefined, '$group'].map((segment) => {
@@ -771,12 +890,9 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
   });
 
   /**
-   * MUT-562 (layout C): the accountant's Client books desk, outside any profile, with its own pill. Signed out (local
-   * mode) there are no client books: sign in first. Only the desk's own search keys reach the page (AC3: no drawer).
+   * MUT-562 (layout C): the accountant's Client books desk, outside any profile, with its own pill. Only the desk's own search keys reach the page (AC3: no drawer).
    */
   function Desk({ children }: { children: ReactNode }) {
-    const local = useIsLocalMode();
-    if (local) return <RedirectToSignIn />;
     return (
       <HostedShell profile={null} pill={<DeskPill />}>
         {children}
@@ -850,6 +966,21 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       return (
         <Desk>
           <ReviewsPage search={search} setSearch={setSearch} />
+        </Desk>
+      );
+    },
+  });
+
+  /** MUT-2542: the accountant's Waiting for you, across their clients. */
+  const deskWaitingRoute = createRoute({
+    getParentRoute: () => authedRoute,
+    ...PAGE_CRASH,
+    path: '/client-books/waiting',
+    validateSearch: (raw: Raw) => ({ ...pickShellOverlay(raw), ...parseDeskWaiting(raw) }),
+    component: function DeskWaiting() {
+      return (
+        <Desk>
+          <DeskWaitingPage search={omitShellOverlay(deskWaitingRoute.useSearch())} setSearch={useReplaceSearch()} />
         </Desk>
       );
     },
@@ -948,6 +1079,18 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     return route;
   });
 
+  /** MUT-2540: Business, everything about the organization in one place. Off (`portal_nav`) or on a profile without one, the address goes Home. */
+  const businessRoute = createRoute({
+    getParentRoute: () => profileRoute,
+    ...PAGE_CRASH,
+    path: '/business',
+    component: function Business() {
+      const profile = useProfile();
+      if (!usePortalNav() || navKindOf(profile) !== 'business') return <Navigate to={`/p/${profile.id}`} replace />;
+      return <BusinessPage profile={profile} />;
+    },
+  });
+
   /** MUT-1130 (MUT-298 DR1): Firm › Members, for a firm's owner (and, read-only, its bookkeeper). */
   const firmRoute = createRoute({
     getParentRoute: () => profileRoute,
@@ -992,12 +1135,10 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       return <Navigate to={doors.data?.openSignup ? '/operator/accounts' : '/operator/signups'} replace />;
     },
   });
-  /** Every operator page: signed out it asks for a sign-in (local mode never does, 2A); a non-operator goes Home. */
+  /** Every operator page: a non-operator goes Home. */
   function OperatorPage({ children }: { children: (heading: RefObject<HTMLHeadingElement | null>) => ReactNode }) {
     const operator = useIsOperator();
-    const local = useIsLocalMode();
     const heading = useRef<HTMLHeadingElement>(null);
-    if (local) return <RedirectToSignIn />;
     if (!operator) return <Navigate to="/" replace />;
     return (
       <HostedShell profile={null}>
@@ -1220,6 +1361,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
       glanceRoute,
       clientBooksRoute,
       reviewsRoute,
+      deskWaitingRoute,
       clientBookRoute,
       clientBooksCheckRoute,
       clientDetailsRoute,
@@ -1268,6 +1410,7 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         receiptsRoute,
         booksCheckRoute,
         reviewRoute,
+        waitingRoute,
         receiptRoute,
         billsRoute,
         statementsRoute,
@@ -1277,11 +1420,16 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
         conversionsRoute,
         priceListRoute,
     budgetRoute,
+    chequesRoute,
+    suppliersRoute,
+    statementsPlaceRoute,
+    statementPlaceRoute,
         ...youRoutes.map((route) => route.inProfile),
         ...settingsRoutes.map((route) => route.inProfile),
         ...youProfilesRedirects.map((route) => route.inProfile),
         ...legacySectionRoutes,
         ...profilePageRoutes,
+        businessRoute,
         firmRoute,
         firmVatRoute,
         firmCloseRoute,

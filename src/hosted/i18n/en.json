@@ -493,13 +493,6 @@
       "cancelling": "The plan covering this profile ends on {date}: the person who created it cancelled",
       "lapsing": "The plan covering this profile ends on {date}: the person who created it has a payment overdue"
     },
-    "localMarker": {
-      "text": "Saved on this device only, not on your phone",
-      "create": "Create an account",
-      "app": "Get the phone app",
-      "signIn": "Sign in",
-      "dismiss": "Dismiss"
-    },
     "personalVisibility": {
       "hide": "Hide personal expenses",
       "show": "Show personal expenses",
@@ -1365,6 +1358,43 @@
         "title": "Nothing is owed on this profile right now"
       }
     },
+    "suppliers": {
+      "title": "Suppliers",
+      "add": "Add supplier",
+      "search": "Search suppliers",
+      "toPay": "To pay",
+      "empty": "No suppliers yet.",
+      "errors": {
+        "name": "Enter the name",
+        "email": "The email is not valid"
+      }
+    },
+    "chequesPage": {
+      "title": "Cheques",
+      "add": "Add cheque",
+      "fromCustomers": "From customers",
+      "toSuppliers": "To suppliers",
+      "search": "Search cheques",
+      "state": {
+        "in-hand": "In hand",
+        "deposited": "Deposited",
+        "cleared": "Cleared",
+        "returned": "Returned"
+      },
+      "inHandTotal": "in hand",
+      "dueThisWeek": "due this week",
+      "from": "From",
+      "to": "To",
+      "markDeposited": "Mark deposited",
+      "markCleared": "Mark cleared",
+      "returned": "Returned",
+      "opens": {
+        "BILL": "Bill",
+        "EXPENSE": "Expense",
+        "PAYMENT": "Income"
+      },
+      "empty": "No cheques yet."
+    },
     "cheques": {
       "toConfirm": {
         "title": "To confirm",
@@ -1784,6 +1814,37 @@
         "scan": "Scan with the phone",
         "email": "Send by email",
         "label": "Ways to log an expense"
+      }
+    },
+    "conversionsPlace": {
+      "search": "Search exchanges",
+      "add": "Add exchange",
+      "gave": "Gave",
+      "got": "Got",
+      "rate": "Rate",
+      "empty": "No exchanges yet.",
+      "deleted": "Deleted",
+      "undo": "Undo",
+      "deleteFailed": "Couldn't delete. Try again."
+    },
+    "statementsPlace": {
+      "add": "Add statement",
+      "search": "Search statements",
+      "toMatch": "To match",
+      "matched": "Matched",
+      "bankOrCard": "Bank or card",
+      "bank": "Bank",
+      "card": "Credit card",
+      "month": "Month",
+      "empty": "No statements yet.",
+      "openOriginal": "Open the original",
+      "rowsToMatch": {
+        "one": "{count} row to match",
+        "other": "{count} rows to match"
+      },
+      "countToMatch": {
+        "one": "{count} to match",
+        "other": "{count} to match"
       }
     },
     "conversions": {
@@ -2888,47 +2949,6 @@
       "title": "Team",
       "sectionsLabel": "Team sections"
     },
-    "local": {
-      "continueLead": "Or keep your records in this browser, without an account.",
-      "continue": "Continue on this device",
-      "onThisDevice": "On this device",
-      "signIn": "Sign in",
-      "yourData": "Your data",
-      "tooNew": {
-        "title": "Reload to continue",
-        "body": "MTB3A was updated. Reload to keep working."
-      },
-      "data": {
-        "title": "Your data",
-        "body": "Your records are saved in this browser only. Download a copy to keep them safe, or restore a copy you saved.",
-        "download": "Download my records",
-        "restore": "Restore from file",
-        "confirm": {
-          "one": "Replace everything on this device with the {count} record in this file?",
-          "other": "Replace everything on this device with the {count} records in this file?"
-        },
-        "missingReceipts": {
-          "one": "{count} receipt file isn't in this file. That receipt will be restored without its file.",
-          "other": "{count} receipt files aren't in this file. Those receipts will be restored without their files."
-        },
-        "replace": "Replace",
-        "restored": "Records restored.",
-        "notAFile": "This isn't an MTB3A records file.",
-        "tooNew": "This file was saved by a newer version of MTB3A. Reload and try again.",
-        "failed": "Couldn't restore the file. Nothing was changed.",
-        "fromAccount": "This file came from your MTB3A account ({date}). Restoring it here doesn't change the account."
-      },
-      "reload": "Reload",
-      "saveFailed": {
-        "title": "Couldn't save on this device",
-        "body": "Reload to continue. Everything saved before this is safe."
-      },
-      "unavailable": {
-        "title": "This browser won't let MTB3A save here",
-        "body": "Private browsing or a storage setting is blocking it. Turn on storage for this site, or sign in to keep your records in your account.",
-        "retry": "Try again"
-      }
-    },
     "yourData": {
       "title": "Your data",
       "body": "Download a copy of all your records and receipt files.",
@@ -3533,69 +3553,6 @@
       "title": "We're reviewing your account",
       "body": "We'll email you within 2 working days.",
       "help": "Questions? Write to us at"
-    },
-    "carryOver": {
-      "receive": {
-        "waiting": "Getting your records…",
-        "titleOldAddress": "Your records from the old address",
-        "lead": "Check what came over before you save it.",
-        "counts": {
-          "businesses": "Businesses",
-          "clients": "Clients",
-          "projects": "Projects",
-          "income": "Income entries",
-          "payments": "Money in",
-          "expenses": "Expenses",
-          "receipts": "Receipts",
-          "conversions": "Currency exchanges"
-        },
-        "totalsTitle": "Totals by currency",
-        "totals": {
-          "currency": "Currency",
-          "paid": "Received",
-          "outstanding": "Remaining",
-          "expenses": "Expenses",
-          "convertedOut": "Converted out",
-          "convertedIn": "Converted in"
-        },
-        "notCarriedTitle": "Not carried",
-        "everythingCame": "Everything came over as it was.",
-        "existing": {
-          "one": "This device already has {count} record. Saving replaces it.",
-          "other": "This device already has {count} records. Saving replaces them."
-        },
-        "downloadFirst": "Download what's here first",
-        "downloadFailed": "The download didn't work. Nothing was changed; try again before you replace.",
-        "save": "Save on this device",
-        "replace": "Replace with the carried records",
-        "replaceConfirm": "Replace everything on this device with the carried records?",
-        "replaceYes": "Yes, replace everything",
-        "signedIn": "You're signed in. These records will be saved in this browser's signed-out space. Sign out to see them.",
-        "saving": "Saving…",
-        "done": "Your records are here.",
-        "open": "Open MTB3A",
-        "fileTitle": "Bring your records from a file",
-        "fileLead": "On the old page, choose Download my records file. Then choose that file here.",
-        "fileClosed": "The old page closed. Choose your records file instead.",
-        "choose": "Choose file",
-        "failed": "We couldn't check your records, so nothing was changed. Download your records file from the old app and choose it here.",
-        "saveFailed": "Saving didn't finish. Choose your records file to try again.",
-        "cancelled": "Nothing was saved. Your records are still on the old page."
-      },
-      "notCarried": {
-        "receipt-file-unreadable": "Receipt files that were missing or couldn't be read"
-      },
-      "send": {
-        "title": "Your records are moving",
-        "lead": "MTB3A has a new address.",
-        "carry": "Carry my records over",
-        "download": "Download my records file",
-        "waiting": "Finish on the new page that opened…",
-        "fallback": "The new page couldn't be reached. Download your records file, then open the new address and choose Your data › Restore from file.",
-        "failed": "The new address couldn't check or save your records, so nothing was carried. Download your records file, then open the new address and choose Your data › Restore from file.",
-        "openNew": "Open the new address",
-        "done": "Your records are on the new address."
-      }
     },
     "reports": {
       "title": "Reports",
@@ -4785,32 +4742,6 @@
         }
       }
     },
-    "welcome": {
-      "title": "Every amount, accounted for.",
-      "lede": "Who owes you, what came in, what went out, kept apart per currency.",
-      "illustration": "An open doorway with a dotted path leading in",
-      "account": {
-        "eyebrow": "With an account",
-        "line": "Your records on your phone and on any browser.",
-        "signIn": "Sign in",
-        "create": "Create an account"
-      },
-      "offline": "Can't reach MTB3A right now",
-      "retry": "Retry",
-      "retrying": "Trying…",
-      "local": {
-        "eyebrow": "On this device only",
-        "point1": "Stays in this browser only. No account needed.",
-        "point2": "Clearing this site's data erases it.",
-        "point3Lead": "Back it up from ",
-        "point3Path": "Your data › Download my records",
-        "point3End": ".",
-        "point4": "It doesn't move into an account later.",
-        "try": "Try it on this device",
-        "continue": "Continue on this device"
-      },
-      "whatIs": "What is MTB3A?"
-    },
     "invites": {
       "tab": "Invites",
       "send": "Invite a client",
@@ -5042,6 +4973,7 @@
       }
     },
     "clientBooks": {
+      "backKept": "Clients, as you left them",
       "holds": {
         "title": "Held invoices",
         "review": "Review requested",
@@ -7182,6 +7114,8 @@
       }
     },
     "desk": {
+      "sort": { "label": "Sort", "urgent": "Most urgent first" },
+      "searchClients": "Search clients",
       "documents": {
         "title": "Documents",
         "empty": "No documents",
@@ -7479,6 +7413,9 @@
       }
     },
     "vat": {
+      "confirmNext": "Confirm and next client",
+      "askMissing": "Ask for what is missing",
+      "nextClient": "Next client",
       "title": "VAT · {period}",
       "done": "Done",
       "confirm": "Confirm",
@@ -8540,6 +8477,8 @@
         "own": "Between your accounts",
         "cardTotal": "Card total",
         "dup": "Added from {month}'s statement",
+        "probableDup": "Probably added from {month}'s statement",
+        "choose": "Which payment?",
         "refund": "Refund",
         "malafat": "Income comes from Malafat",
         "match": "Same purchase"
@@ -9055,6 +8994,8 @@
       }
     },
     "conv": {
+      "new": "New message",
+      "message": "Message",
       "write": "Write a message",
       "quiet": "Push and email go at {time}",
       "block": "Block",
@@ -10229,6 +10170,124 @@
         "bill-payment": "Bill",
         "settings": "Settings"
       }
+    },
+    "nav": {
+      "places": {
+        "home": "Home",
+        "waiting": "Waiting for you",
+        "unassigned": "Unassigned",
+        "income": "Income",
+        "quotes": "Quotes",
+        "cheques": "Cheques",
+        "expenses": "Expenses",
+        "statements": "Statements",
+        "exchange": "Currency exchange",
+        "customers": "Customers",
+        "suppliers": "Suppliers",
+        "goals": "Goals",
+        "year": "Your year",
+        "reports": "Reports",
+        "budget": "Budget",
+        "projects": "Projects",
+        "events": "Events",
+        "business": "Business",
+        "clients": "Clients",
+        "fees": "Fees"
+      },
+      "groups": {
+        "money": "Money",
+        "people": "People",
+        "plan": "Plan",
+        "office": "Office"
+      },
+      "switch": "Switch",
+      "all": "All places",
+      "allShort": "All",
+      "office": "Accounting office",
+      "new": "New",
+      "business": {
+        "people": "People",
+        "business": "The business",
+        "issuing": "Issuing"
+      },
+      "allBusinesses": "All my businesses",
+      "create": {
+        "issue_document": "Invoice or receipt",
+        "quote": "Quote",
+        "delivery_note": "Delivery note",
+        "invoice": "From another program",
+        "income": "Income",
+        "expense": "Expense",
+        "bill": "Bill",
+        "cheque_in": "Cheque in",
+        "cheque_out": "Cheque out",
+        "conversion": "Currency exchange",
+        "statement": "Bank statement",
+        "receipt": "Upload files",
+        "receiptOnly": "Upload a receipt",
+        "customer": "Customer",
+        "supplier": "Supplier",
+        "employee": "Employee",
+        "project": "Project",
+        "event": "Event",
+        "allocation_check": "Allocation number",
+        "groups": {
+          "documents": "Documents",
+          "money": "Money",
+          "people": "People",
+          "plan": "Plan",
+          "check": "Check"
+        }
+      }
+    },
+    "waiting": {
+      "filter": {
+        "all": "All",
+        "check": "Check",
+        "approve": "Approve",
+        "documents": "Documents",
+        "pay": "Pay",
+        "messages": "Messages",
+        "news": "News",
+        "vat": "VAT",
+        "clients": "Clients"
+      },
+      "action": {
+        "CHECK": "Check",
+        "FIX": "Fix",
+        "APPROVE": "Approve",
+        "OPEN": "Open it",
+        "INVOICE": "Invoice",
+        "ATTACH": "Attach",
+        "PAY": "Pay",
+        "DEPOSIT": "Deposit",
+        "ANSWER": "Answer",
+        "ASK": "Ask",
+        "DECIDE": "Decide",
+        "RESEND": "Resend link"
+      },
+      "source": {
+        "sent_back": "Sent back",
+        "cheque_intake": "Cheques to confirm",
+        "accountant_request": "Connection requests",
+        "vat_period": "VAT period",
+        "quote_accepted": "Accepted quotes",
+        "cheque_out": "Cheques to suppliers",
+        "cheque_in": "Cheques from customers",
+        "inquiry": "Questions",
+        "vat_ready": "Everything is in",
+        "vat_missing": "Missing receipts",
+        "client_invite": "Has not signed in yet"
+      },
+      "nothing": "Nothing is waiting for you.",
+      "allDone": "Nothing here. All done.",
+      "done": "Done.",
+      "next": "Next one",
+      "offline": "No connection. Shown as of {time}.",
+      "missing": "Missing: {count}",
+      "edit": "Edit",
+      "deleted": "Deleted.",
+      "undo": "Undo"
     }
   }
 }

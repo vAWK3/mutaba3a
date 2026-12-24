@@ -9,12 +9,16 @@ import { profileMarkOf } from '../data/profileRules';
 import { useMe } from '../session/me';
 import { isVisibleProfile } from '../data/visibleProfiles';
 import { usePersonalVisibility } from '../session/personalVisibility';
-import { useIsLocalMode } from '../session/mode';
 import { PROFILE_CHIP_ID, PROFILE_SHEET_ID } from './ProfileChip';
 import { useProfileDrawers } from './ProfileDrawers';
 import { keepTabInside } from './focusLoop';
 import { NewProfileRow } from './NewProfileRow';
 import { switchTarget } from './profileSwitch';
+import { navSwitchTarget } from './nav/navSwitch';
+import { useDeskOpen } from './nav/useNavSections';
+import { isDeskPath } from './places';
+import { usePortalNav } from '../session/features';
+import { officeOf } from '../pages/client-books/managerRules';
 import { profilePagePath } from './youRoutes';
 import type { ProfileSettingsEntry } from '../analytics/profileSettingsAnalytics';
 import { doorTarget } from '../conversations/conversationRules';
@@ -55,10 +59,13 @@ export function ProfileSheet({ active }: { active: HostedProfile | null }) {
 function OpenSheet({ active }: { active: HostedProfile | null }) {
   const t = useT();
   const me = useMe();
-  const local = useIsLocalMode();
   const drawers = useProfileDrawers();
   const navigate = useNavigate();
   const pathname = useLocation({ select: (location) => location.pathname });
+  // MUT-2540: with the sidebar on, this sheet only switches: settings live on Business, and the accountant's desk is a row of its own.
+  const nav = usePortalNav();
+  const deskOpen = useDeskOpen() && nav;
+  const office = me.profiles.find((profile) => profile.id === officeOf(me)?.profileId);
   const panelRef = useRef<HTMLDivElement>(null);
   const [anchor] = useState(chipAnchor);
   const conversations = useConversationDrawers();
@@ -132,7 +139,7 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
         id={PROFILE_SHEET_ID}
         role="dialog"
         aria-modal="true"
-        aria-label={t('hosted.shell.chip.sheet')}
+        aria-label={t(nav ? 'hosted.nav.switch' : 'hosted.shell.chip.sheet')}
         className="hp-sheet"
         data-leaving={leaving || undefined}
         style={anchor}
@@ -152,7 +159,7 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
                 }
                 label={
                   <span className="hp-option-line">
-                    {!local && <ProfileLogo profile={profile} />}
+                    <ProfileLogo profile={profile} />
                     <span dir="auto">{profile.name}</span>
                   </span>
                 }
@@ -163,10 +170,10 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
                   </>
                 }
                 profileRow
-                onClick={() => void navigate({ to: switchTarget(pathname, profile.id, profile) })}
+                onClick={() => void navigate({ to: nav ? navSwitchTarget(pathname, profile, me.user.features) : switchTarget(pathname, profile.id, profile) })}
               />
             );
-            if (current || !active) return row;
+            if (current || !active || nav) return row;
             // MUT-1658: a quiet gear opens that profile's settings without switching the work profile.
             return (
               <div key={profile.id} className="hp-profile-row-gear">
@@ -177,51 +184,63 @@ function OpenSheet({ active }: { active: HostedProfile | null }) {
               </div>
             );
           })}
+          {deskOpen && (
+            <RowButton
+              current={isDeskPath(pathname)}
+              lead={
+                <span className="hp-check" aria-hidden="true">
+                  {isDeskPath(pathname) ? '✓' : ''}
+                </span>
+              }
+              label={<span dir="auto">{office?.name ?? t('hosted.clientBooks.title')}</span>}
+              tail={<span className="hp-profile-mark">{t('hosted.nav.office')}</span>}
+              profileRow
+              onClick={() => void navigate({ to: '/client-books' })}
+            />
+          )}
           {/* MUT-1130 (MUT-306): a firm that invited this person; the row reopens "Join {firm}?" */}
-          {!local &&
-            (me.invitations ?? []).map((invitation) => (
-              <RowButton
-                key={invitation.id}
-                lead={<span className="hp-check" aria-hidden="true" />}
-                label={
-                  <span className="hp-option-line">
-                    <span dir="auto">{invitation.firmName}</span>
-                  </span>
-                }
-                tail={<span className="hp-profile-mark">{t('hosted.members.invited')}</span>}
-                onClick={() => void navigate({ to: '/firm-invite', search: { id: invitation.id } })}
-              />
-            ))}
+          {(me.invitations ?? []).map((invitation) => (
+            <RowButton
+              key={invitation.id}
+              lead={<span className="hp-check" aria-hidden="true" />}
+              label={
+                <span className="hp-option-line">
+                  <span dir="auto">{invitation.firmName}</span>
+                </span>
+              }
+              tail={<span className="hp-profile-mark">{t('hosted.members.invited')}</span>}
+              onClick={() => void navigate({ to: '/firm-invite', search: { id: invitation.id } })}
+            />
+          ))}
           {/* BAR-69 (ux.md §3.2): a business whose team the person is on with no MTB3A role stays in view, greyed, never opened. */}
-          {!local &&
-            (me.teamNoAccess ?? []).map((row) => (
-              <RowButton
-                key={`team-${row.id}`}
-                inert
-                className="hp-profile-no-access"
-                lead={<span className="hp-check" aria-hidden="true" />}
-                label={
-                  <span className="hp-option-line">
-                    <span dir="auto">{row.name ?? t('hosted.shell.chip.unnamed')}</span>
-                  </span>
-                }
-                tail={<span className="hp-profile-mark">{t('hosted.shell.chip.noAccess')}</span>}
-                onClick={() => undefined}
-              />
-            ))}
-          {!local && personalVisibility.hidden && (
+          {(me.teamNoAccess ?? []).map((row) => (
+            <RowButton
+              key={`team-${row.id}`}
+              inert
+              className="hp-profile-no-access"
+              lead={<span className="hp-check" aria-hidden="true" />}
+              label={
+                <span className="hp-option-line">
+                  <span dir="auto">{row.name ?? t('hosted.shell.chip.unnamed')}</span>
+                </span>
+              }
+              tail={<span className="hp-profile-mark">{t('hosted.shell.chip.noAccess')}</span>}
+              onClick={() => undefined}
+            />
+          ))}
+          {personalVisibility.hidden && (
             <RowButton tone="action" label={t('hosted.personalVisibility.show')} inert={personalVisibility.show.isPending} onClick={() => personalVisibility.show.mutate()} />
           )}
         </RowGroup>
         <RowGroup>
-          {active && door.kind !== 'none' && (
+          {!nav && active && door.kind !== 'none' && (
             <RowButton
               label={t('hosted.msg.client.title')}
               tail={(unread.get(active.id) ?? 0) > 0 ? <span className="hp-profile-mark" data-testid="sheet-conversations-count">{unread.get(active.id)}</span> : undefined}
               onClick={openDoor}
             />
           )}
-          {active && <RowButton tone="action" label={t('hosted.shell.chip.settingsOf', { name: active.name })} onClick={() => openSettings(active, 'chip')} />}
+          {!nav && active && <RowButton tone="action" label={t('hosted.shell.chip.settingsOf', { name: active.name })} onClick={() => openSettings(active, 'chip')} />}
           <NewProfileRow />
         </RowGroup>
       </div>

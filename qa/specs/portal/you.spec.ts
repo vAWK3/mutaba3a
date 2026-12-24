@@ -1,6 +1,6 @@
 import { test, expect } from '../../support/qa';
 import { attachScreenshot, expectNoHorizontalOverflow } from '../../support/brand';
-import { OFFICE_A, OFFICE_B, office, signedOutServer } from '../../support/portal';
+import { OFFICE_A, OFFICE_B, office } from '../../support/portal';
 import { FakeApi } from '../../support/portalApi';
 import { openYou, openYouEnd, youRow, openProfileSheet } from '../../support/you';
 import { ClientBooksApi } from '../../support/clientBooksApi';
@@ -53,43 +53,6 @@ test('every row on the You page opens its drawer over the page, and Back closes 
       await page.goBack();
       await expect(page.getByRole('dialog', { name: dialog })).toHaveCount(0);
     }
-  });
-});
-
-test('signed out on this device, the You page shows only what needs no account', { tag: '@portal.you.signed-out' }, async ({ page, step }) => {
-  await signedOutServer(page);
-  const main = page.getByRole('main');
-  const rows = main.locator('.hp-settings-pane .hp-you-row');
-
-  await step('Open the portal with nobody signed in', async () => {
-    await page.goto('/');
-    await expect(page.getByRole('navigation', { name: 'Sections' })).toBeVisible();
-  });
-
-  await step('Open Settings: Language, Sign in, Privacy & data, About and Help, and nothing that needs an account', async () => {
-    await page.locator('.hp-island').click();
-    const list = page.locator('nav.hp-settings-list');
-    await expect(list).toBeVisible();
-    await expect(list.getByText('Sign in', { exact: true })).toBeVisible();
-    await expect(list.getByRole('link')).toHaveText([/^Privacy & data/, /^About MTB3A/, /^Help/]);
-    // ADR-354: Arabic, Hebrew and English
-    await expect(list.getByRole('radio')).toHaveText(['العربية', 'עברית', 'English']);
-    await expect(main.getByRole('switch')).toHaveCount(0);
-  });
-
-  await step('Privacy & data holds Your data; About holds What is MTB3A? and the terms', async () => {
-    await expect(rows.filter({ hasText: /^Your data/ })).toBeVisible();
-    await page.locator('nav.hp-settings-list a[href*="/settings/about"]').click();
-    await expect(rows.filter({ hasText: 'What is MTB3A?' })).toBeVisible();
-    await expect(rows.filter({ hasText: 'Terms of service' })).toBeVisible();
-  });
-
-  await step('The profile chip’s sheet: no Hosted chip, no note about the local app, and nothing that needs an account', async () => {
-    await page.goto('/');
-    await openProfileSheet(page);
-    const sheet = page.getByRole('dialog', { name: 'Profiles' });
-    await expect(sheet.getByText('Hosted', { exact: true })).toHaveCount(0);
-    await expect(sheet.getByText(/Billing|Change password|Sign out|Malafat|iPhone|Android|Share usage counts/)).toHaveCount(0);
   });
 });
 

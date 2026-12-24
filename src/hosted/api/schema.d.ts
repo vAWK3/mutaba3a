@@ -24943,7 +24943,79 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        /**
+         * Add a supplier
+         * @description MUT-2551: a supplier added by hand. Matched as a typed vendor is on an expense: its registration number, then its name. An existing one is returned (200) with only its missing details filled; a new one is 201. A submitter is refused (403). 422 VENDOR_NAME_EMPTY when the name is only punctuation. Since 1.581.0-mut2551.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateVendorRequest"];
+                };
+            };
+            responses: {
+                /** @description It was already there */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VendorDetail"];
+                    };
+                };
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VendorDetail"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -25070,6 +25142,91 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["SupplierPage"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/suppliers/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every supplier with what is to pay and what was spent this year, most spent first
+         * @description MUT-2551: every supplier of the profile, one without expenses included. Money is per currency, never summed across; the order compares the profile’s currency first. `toPay` is what is left on open bills (business profiles). A submitter is refused (403); an accountant gets the suppliers with a receipted expense or an open bill. Since 1.581.0-mut2551.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Search the supplier's names, aliases and tax number, matched as in GET /v1/suppliers. */
+                    q?: string;
+                    /** @description Only suppliers with an open bill left to pay. */
+                    filter?: "to-pay";
+                    /** @description Only suppliers whose last expense was in this category. */
+                    categoryId?: string;
+                    limit?: number;
+                    /** @description Opaque `nextCursor` from the previous page. */
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A page */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupplierOverviewPage"];
                     };
                 };
                 /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
@@ -51269,6 +51426,92 @@ export interface paths {
         };
         trace?: never;
     };
+    "/v1/bank-statements/reads/{readId}/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A confirmed statement’s rows and the record each became (MUT-2550)
+         * @description Every row, oldest first: `outcome` is what Confirm did (null when nothing is stored for it) and `record` the expense or income it became or was linked to, null for a skipped row, a record since deleted, an income when the caller may not read payments, and a profile the caller no longer writes expenses in (the upload’s is always read). 409 STATEMENT_NOT_CONFIRMED before Confirm. 403 ROLE_NOT_PERMITTED for a firm’s submitter.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    readId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The rows */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StatementRows"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict; `details.reason` says which (see the API description) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/bank-statements/reads/{readId}/choices": {
         parameters: {
             query?: never;
@@ -51279,7 +51522,7 @@ export interface paths {
         get?: never;
         /**
          * Save the person’s choices for rows of a statement read (MUT-792)
-         * @description A batch of `{rowKey, choice, categoryId?, customerId?, linkTo?, description?, occurredOn?, sign?}`; `choice: null` puts a row back on its suggestion. The read’s `version` goes in If-Match (409 VERSION_MISMATCH when it moved; the same batch sent again answers 200). Amount and currency are the bank’s and cannot be changed. A row whose sign was not read (`undecided`) needs `sign` to become an Expense or an Income. The first save moves DONE to REVIEW. Nothing is written to the books. 409 STATEMENT_NOT_READY while reading, failed or confirmed. 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.
+         * @description A batch of `{rowKey, choice, categoryId?, customerId?, linkTo?, description?, occurredOn?, sign?}`; `choice: null` puts a row back on its suggestion. The read’s `version` goes in If-Match (409 VERSION_MISMATCH when it moved; the same batch sent again answers 200). Amount and currency are the bank’s and cannot be changed. A row whose sign was not read (`undecided`) needs `sign` to become an Expense or an Income. The first save moves DONE to REVIEW. Nothing is written to the books. A payment is linked to one row only (422 LINK_TAKEN). An Income chosen before a payment that fits the row was recorded no longer counts: the row comes back with no `choice` (MUT-2558). 409 STATEMENT_NOT_READY while reading, failed or confirmed. 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.
          */
         put: {
             parameters: {
@@ -51382,7 +51625,7 @@ export interface paths {
         put?: never;
         /**
          * Write a reviewed statement to the books, in one transaction (MUT-1135)
-         * @description Every row as chosen (else as suggested): EXPENSE and INCOME rows become entries made from the statement (`captureSource` `statement`), each in its own currency and amount, never converted; LINK rows mark the chosen expense and attach nothing; SKIP rows write nothing but their row key. An agent’s review (`source` `agent`, MUT-1391) writes each row to its own profile with `captureSource` `mcp` and its receipt attached; 422 TARGET_REQUIRED while a row has no profile, and only the person themself confirms it. Every row’s key is stored hashed, so next month’s statement flags it as a duplicate. A failure anywhere writes nothing. The read, its rows and its file are then kept until you delete them (ADR-510; the file used to go at Confirm), and Undo can still bring the review back. Answers counts only. Needs Idempotency-Key: the same key again answers the same counts and writes nothing. 409 ALREADY_CONFIRMED (another Confirm), STATEMENT_NOT_READY, VERSION_MISMATCH (a choice was saved meanwhile), PERIOD_CLOSED (an expense or income row is dated in a closed month, MUT-1200, MUT-1452: nothing is written; links and skips are never locked); 422 with a `reason` when a row can’t be written as chosen. Entries made here count against no plan cap (the read was counted at upload). 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.
+         * @description Every row as chosen (else as suggested): EXPENSE and INCOME rows become entries made from the statement (`captureSource` `statement`), each in its own currency and amount, never converted; LINK rows mark the chosen expense, or for money in the payment already recorded (MUT-2558: no income is written and nothing about the payment changes; one row per payment), and attach nothing; SKIP rows write nothing but their row key. An agent’s review (`source` `agent`, MUT-1391) writes each row to its own profile with `captureSource` `mcp` and its receipt attached; 422 TARGET_REQUIRED while a row has no profile, and only the person themself confirms it. Every row’s key is stored hashed, so next month’s statement flags it as a duplicate. A failure anywhere writes nothing. The read, its rows and its file are then kept until you delete them (ADR-510; the file used to go at Confirm), and Undo can still bring the review back. Answers counts only. Needs Idempotency-Key: the same key again answers the same counts and writes nothing. 409 ALREADY_CONFIRMED (another Confirm), STATEMENT_NOT_READY, VERSION_MISMATCH (a choice was saved meanwhile), PERIOD_CLOSED (an expense or income row is dated in a closed month, MUT-1200, MUT-1452: nothing is written; links and skips are never locked); 422 with a `reason` when a row can’t be written as chosen, LINK_TARGET_NOT_FOUND when an entry a row links to is gone, changed or taken by another statement meanwhile (nothing is written; read the statement again). Entries made here count against no plan cap (the read was counted at upload). 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.
          */
         post: {
             parameters: {
@@ -78631,6 +78874,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Everything waiting for you on this profile (MUT-2542)
+         * @description One group per list with something in it, in the page’s order: its count and its first 50 rows, from one read. Only what your role can open; a submitter gets their own expenses that came back. A source that fails or runs late is in `failed` and the rest are answered. 403 for an accountant (GET /v1/clients/waiting is theirs). `Cache-Control: private, no-store`. Since 1.591.0-mut2542.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What waits */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Waiting"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Everything waiting for you across your client books (MUT-2542)
+         * @description For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), and the customers they created who have not signed in. Same shape as GET /v1/waiting; each row names its `client`. Empty for a person with neither. 404 while accountant access is off. `Cache-Control: private, no-store`. Since 1.591.0-mut2542.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What waits */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Waiting"];
+                    };
+                };
+                /** @description Accountant access is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/clients/documents": {
         parameters: {
             query?: never;
@@ -95259,6 +95616,13 @@ export interface components {
             lastCategoryId: string | null;
             version: number;
         };
+        CreateVendorRequest: {
+            name: string;
+            registrationNo?: string;
+            phone?: string;
+            /** Format: email */
+            email?: string;
+        };
         SupplierPage: {
             items: components["schemas"]["Supplier"][];
             nextCursor: string | null;
@@ -95272,6 +95636,32 @@ export interface components {
             expenseCount: number;
             /** @description The date of its newest such expense. */
             lastOccurredOn: string;
+        };
+        SupplierOverviewPage: {
+            items: components["schemas"]["SupplierOverviewItem"][];
+            nextCursor: string | null;
+            /** @description Every supplier of the profile, whatever the search and filters. */
+            total: number;
+        };
+        SupplierOverviewItem: {
+            /** Format: uuid */
+            vendorId: string;
+            name: string;
+            /** Format: uuid */
+            categoryId: string | null;
+            /** @description Approved expenses dated this year (the profile's timezone). */
+            expenseCount: number;
+            spentThisYear: {
+                currency: components["schemas"]["Currency"];
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                amount: string;
+            }[];
+            /** @description What is left on its open bills; empty on a personal profile. */
+            toPay: {
+                currency: components["schemas"]["Currency"];
+                /** @description Canonical decimal string; exactly the currency's fractional digits; at most 999999999999999 minor units either sign (9999999999999.99 in a 2-decimal currency), else 422 AMOUNT_INVALID */
+                amount: string;
+            }[];
         };
         PaymentAccountList: {
             items: components["schemas"]["PaymentAccount"][];
@@ -101212,9 +101602,21 @@ export interface components {
             /** @description The same for the same row when the same statement is uploaded again (MUT-792 dedupes on it). */
             rowKey: string;
             suggestion: components["schemas"]["StatementSuggestion"];
-            /** @description Entries that look like the same purchase (MUT-437’s matcher): expenses first, then To-review receipts no earlier row was given (MUT-1831), best first, at most 5. */
+            /** @description Entries that look like the same purchase (MUT-437’s matcher): expenses first, then To-review receipts no earlier row was given (MUT-1831), best first, at most 5. Money in (MUT-2558): the payments it may already be, left out when another row was linked to them; on a refund, the expenses it may be for first. */
             matches: components["schemas"]["StatementRowMatch"][];
             choice: components["schemas"]["StatementChoice"];
+            /** @description MUT-2558, a CONFIRMED statement’s money in only: the payment the row is, as it stands now (a corrected one is its replacement). Null: the row is no payment. Absent: not confirmed, or the caller can’t read payments. Since 1.590.0-mut2558. */
+            payment?: {
+                /** Format: uuid */
+                id: string;
+                /** @description True: recorded before, and the row was linked to it. False: Confirm recorded it. */
+                linked: boolean;
+                /** Format: date */
+                receivedOn: string;
+                customerName: string | null;
+                /** @description Deleted or reversed since, with nothing in its place. */
+                reversed: boolean;
+            } | null;
             /**
              * Format: uuid
              * @description MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358. On an agent’s review (MUT-1391): the profile suggested when the line was sent, whichever it is.
@@ -101230,25 +101632,37 @@ export interface components {
             /** @enum {string} */
             choice: "EXPENSE" | "INCOME" | "LINK" | "SKIP";
             /**
-             * @description Why, when the suggestion is not the plain Expense (money out) or Income (money in). dup: already taken from an earlier statement. cardTotal: the card’s monthly payment. own: a transfer between your accounts. sign: money in or out is not readable. refund: money back for an expense. malafat: income comes from Malafat. match: the same purchase as an entry.
+             * @description Why, when the suggestion is not the plain Expense (money out) or Income (money in). dup: already taken from an earlier statement. cardTotal: the card’s monthly payment. own: a transfer between your accounts. sign: money in or out is not readable. refund: money back for an expense. malafat: income comes from Malafat. match: the same purchase as an entry, or money in already recorded as a payment. choose (MUT-2558, since 1.590.0-mut2558): SKIP until the person says which of `matches` the money in is, or that it is new income.
              * @enum {string|null}
              */
-            reason: "dup" | "cardTotal" | "own" | "sign" | "refund" | "malafat" | "match" | null;
+            reason: "dup" | "cardTotal" | "own" | "sign" | "refund" | "malafat" | "match" | "choose" | null;
             /** Format: uuid */
             categoryId?: string;
             /** Format: uuid */
             customerId?: string;
             link?: {
                 /**
-                 * @description expense: an expense already there. receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review.
+                 * @description expense: an expense already there. receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review. payment (MUT-2558, since 1.590.0-mut2558), money in only: a payment already recorded; Confirm marks it and writes no income. On money in, `expense` is read as `payment` (apps published before it).
                  * @enum {string}
                  */
-                kind: "expense" | "receipt";
+                kind: "expense" | "receipt" | "payment";
                 /** Format: uuid */
                 id: string;
             };
             /** @description For `dup`: YYYY-MM of the statement the row was taken from. */
             statementMonth?: string;
+            /**
+             * @description MUT-2558, for `dup`: another confirmed statement has a row of the same day, amount, currency and direction, printed differently. Ask the person. Absent: the same row. Since 1.590.0-mut2558.
+             * @enum {boolean}
+             */
+            probable?: true;
+            /** @description MUT-2558, for `refund`: the expense the money came back for (listed in `matches`). Absent: no one expense fits; ask the person. Since 1.590.0-mut2558. */
+            refundOf?: {
+                /** @enum {string} */
+                kind: "expense";
+                /** Format: uuid */
+                id: string;
+            };
             /** @description MUT-1361 (ADR-536): the vendor’s clean name, read by AI from the bank text; Confirm writes it as the expense’s vendor unless the person wrote their own text. Since 1.412.0-mut1361. */
             vendor?: string;
             /** @description MUT-1361 (ADR-536): the fields of this suggestion AI chose (show them marked for checking). Absent: none. Since 1.412.0-mut1361. */
@@ -101256,10 +101670,10 @@ export interface components {
         };
         StatementRowMatch: {
             /**
-             * @description receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt, its date and vendor as read.
+             * @description receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt, its date and vendor as read. payment (MUT-2558, since 1.590.0-mut2558): a recorded payment, `vendor` its client. On money in only payments can be linked; an expense there is the one a refund may be for.
              * @enum {string}
              */
-            kind: "expense" | "receipt";
+            kind: "expense" | "receipt" | "payment";
             /** Format: uuid */
             id: string;
             score: number;
@@ -101284,10 +101698,10 @@ export interface components {
             customerId: string | null;
             link: {
                 /**
-                 * @description expense: an expense already there. receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review.
+                 * @description expense: an expense already there. receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review. payment (MUT-2558, since 1.590.0-mut2558), money in only: a payment already recorded; Confirm marks it and writes no income. On money in, `expense` is read as `payment` (apps published before it).
                  * @enum {string}
                  */
-                kind: "expense" | "receipt";
+                kind: "expense" | "receipt" | "payment";
                 /** Format: uuid */
                 id: string;
             } | null;
@@ -101325,9 +101739,21 @@ export interface components {
             currency: "ILS" | "USD" | "EUR" | "JOD";
             rowKey: string;
             suggestion: components["schemas"]["StatementSuggestion"];
-            /** @description Entries that look like the same purchase (MUT-437’s matcher): expenses first, then To-review receipts no earlier row was given (MUT-1831), best first, at most 5. */
+            /** @description Entries that look like the same purchase (MUT-437’s matcher): expenses first, then To-review receipts no earlier row was given (MUT-1831), best first, at most 5. Money in (MUT-2558): the payments it may already be, left out when another row was linked to them; on a refund, the expenses it may be for first. */
             matches: components["schemas"]["StatementRowMatch"][];
             choice: components["schemas"]["StatementChoice"];
+            /** @description MUT-2558, a CONFIRMED statement’s money in only: the payment the row is, as it stands now (a corrected one is its replacement). Null: the row is no payment. Absent: not confirmed, or the caller can’t read payments. Since 1.590.0-mut2558. */
+            payment?: {
+                /** Format: uuid */
+                id: string;
+                /** @description True: recorded before, and the row was linked to it. False: Confirm recorded it. */
+                linked: boolean;
+                /** Format: date */
+                receivedOn: string;
+                customerName: string | null;
+                /** @description Deleted or reversed since, with nothing in its place. */
+                reversed: boolean;
+            } | null;
             /**
              * Format: uuid
              * @description MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358. On an agent’s review (MUT-1391): the profile suggested when the line was sent, whichever it is.
@@ -101393,6 +101819,32 @@ export interface components {
             /** @description The original file is stored (GET …/file). False once deleted, and for a statement confirmed before 1.379.0-mut1495 (its file went at Confirm). */
             hasFile: boolean;
         };
+        StatementRows: {
+            rows: {
+                rowKey: string;
+                date: string;
+                description: string;
+                amountMinor: string;
+                /** @enum {string} */
+                currency: "ILS" | "USD" | "EUR" | "JOD";
+                /** @enum {string|null} */
+                outcome: "expense" | "income" | "link" | "skip" | null;
+                record: components["schemas"]["StatementRowRecord"];
+            }[];
+        };
+        StatementRowRecord: {
+            /** @enum {string} */
+            kind: "expense" | "income";
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            profileId: string;
+            date: string;
+            name: string | null;
+            amountMinor: string;
+            /** @enum {string} */
+            currency: "ILS" | "USD" | "EUR" | "JOD";
+        } | null;
         UpdateStatementReadRequest: {
             /**
              * Format: uuid
@@ -101427,10 +101879,10 @@ export interface components {
                 customerId?: string;
                 linkTo?: {
                     /**
-                     * @description expense: an expense already there. receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review.
+                     * @description expense: an expense already there. receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review. payment (MUT-2558, since 1.590.0-mut2558), money in only: a payment already recorded; Confirm marks it and writes no income. On money in, `expense` is read as `payment` (apps published before it).
                      * @enum {string}
                      */
-                    kind: "expense" | "receipt";
+                    kind: "expense" | "receipt" | "payment";
                     /** Format: uuid */
                     id: string;
                 };
@@ -101458,7 +101910,7 @@ export interface components {
         StatementConfirmCounts: {
             addedExpense: number;
             addedIncome: number;
-            /** @description Rows linked to an entry: an expense already there, or a To-review receipt approved as the row’s expense (MUT-1831). */
+            /** @description Rows linked to an entry: an expense already there, or a To-review receipt approved as the row’s expense (MUT-1831), or, for money in, a payment already recorded (MUT-2558). */
             linked: number;
             /** @description MUT-1831: of `linked`, the rows whose To-review receipt was approved as their expense. Absent: none. Since 1.414.0-mut1831. */
             linkedReceipts?: number;
@@ -107624,6 +108076,77 @@ export interface components {
                 lineHeight: number;
                 /** @enum {string} */
                 headingScale: "COMPACT" | "STANDARD" | "FORMAL";
+            } | null;
+        };
+        Waiting: {
+            /** @enum {string} */
+            status: "ok" | "partial";
+            /** @description The sources that could not be read this time: say so, never "nothing waits". */
+            failed: {
+                /** @enum {string} */
+                source: "review" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_accepted" | "allocation_hold" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
+                /** @enum {string} */
+                filter: "CHECK" | "APPROVE" | "DOCUMENTS" | "PAY" | "MESSAGES" | "VAT" | "CLIENTS";
+            }[];
+            /** @description Every group’s count together: the number beside Waiting for you. */
+            total: number;
+            groups: components["schemas"]["WaitingGroup"][];
+            /** Format: date-time */
+            generatedAt: string;
+        };
+        WaitingGroup: {
+            /** @enum {string} */
+            source: "review" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_accepted" | "allocation_hold" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
+            /** @enum {string} */
+            filter: "CHECK" | "APPROVE" | "DOCUMENTS" | "PAY" | "MESSAGES" | "VAT" | "CLIENTS";
+            count: number;
+            items: components["schemas"]["WaitingItem"][];
+        };
+        WaitingItem: {
+            /** @description `<source>:<id>`: stable across reads, unique in the answer. */
+            id: string;
+            /**
+             * @description The one thing to do about it. A client that does not know the value offers Open.
+             * @enum {string}
+             */
+            action: "CHECK" | "FIX" | "APPROVE" | "OPEN" | "INVOICE" | "ATTACH" | "PAY" | "DEPOSIT" | "ANSWER" | "ASK" | "DECIDE" | "RESEND";
+            /** @description The record to open, with the screen the client already has for it. */
+            opens: {
+                /** @enum {string} */
+                kind: "REVIEW_ITEM" | "EXPENSE" | "CHEQUE_INTAKE" | "FORM_101" | "BOOKS_CHECK" | "HANDOVER" | "ACCOUNTANT_REQUEST" | "BUDGET" | "VAT_PERIOD" | "DUE_ENTRY" | "DOCUMENT" | "ALLOCATION_HOLD" | "INCOME" | "MONTH" | "BILL" | "CHEQUE" | "THREAD" | "CUSTOMER";
+                id: string;
+                params?: {
+                    [key: string]: string;
+                };
+            };
+            party: string | null;
+            number: string | null;
+            /** @description Minor units of `currency` (ADR-004). Never add two currencies. */
+            amountMinor: string | null;
+            currency: components["schemas"]["Currency"] & unknown;
+            /** Format: date */
+            dueOn: string | null;
+            /**
+             * Format: date-time
+             * @description When it started to wait.
+             */
+            at: string | null;
+            /** @description Someone’s own words: why an expense was sent back, what the accountant asked for. */
+            note: string | null;
+            /** @description How many, where one row stands for several. */
+            count: number | null;
+            period: {
+                key: string;
+                /** @enum {string} */
+                kind: "MONTHLY" | "BIMONTHLY" | "YEARLY" | "NONE";
+                year: number;
+                firstMonth: number;
+                lastMonth: number;
+            } | null;
+            /** @description On the desk: whose it is. Null on a profile. */
+            client: {
+                profileId: string;
+                name: string;
             } | null;
         };
         ClientDocumentSearch: {

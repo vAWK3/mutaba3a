@@ -1,13 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ReceiptDocumentKind, type ReviewItem } from '../api/client';
 import { useMeOrNull, profileKey } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 import { directionOfView, kindOfView, type ReviewGroupKey, type ReviewView } from './reviewRows';
 import { useCursorList } from './queries';
 
 /**
- * MUT-1491 (epic MUT-1402): To review's reads and writes. The flag is the server's (`review_inbox` in /v1/me features);
- * signed out nothing is asked. A write moves rows between the receipts library, the invoice inbox, the books and the
+ * MUT-1491 (epic MUT-1402): To review's reads and writes. The flag is the server's (`review_inbox` in /v1/me features).
+ * A write moves rows between the receipts library, the invoice inbox, the books and the
  * unsorted entries, so each refreshes the profile's reads.
  */
 
@@ -19,8 +18,7 @@ export const reviewKey = (profileId: string, ...rest: unknown[]) => profileKey(p
 /** Whether this person has To review: signed in, on a server with `review_inbox`. */
 export function useReviewInbox(): boolean {
   const me = useMeOrNull();
-  const local = useIsLocalMode();
-  return !local && me?.user.features.includes('review_inbox') === true;
+  return me?.user.features.includes('review_inbox') === true;
 }
 
 /**

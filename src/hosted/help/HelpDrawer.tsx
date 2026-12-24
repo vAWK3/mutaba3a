@@ -8,10 +8,8 @@ import type { Guide } from '../../content/guides/types';
 import { useLanguage } from '../../lib/i18n/core';
 import { Drawer } from '../components/Drawer';
 import { useMeOrNull } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 import { useAccountDrawers } from '../shell/AccountDrawers';
 import { SUPPORT_EMAIL } from '../terms';
-import { useSignedOutSupport } from '../support/useSignedOutSupport';
 import { useSupportEnabled } from '../support/useSupport';
 import { useSupportDrawers } from '../support/useSupportDrawers';
 import { trackHelpOpened, trackHelpSearchUsed, trackHelpTopicGap, trackHelpTopicOpened } from './helpTelemetry';
@@ -108,17 +106,14 @@ function TopicRow({ guide, feature }: { guide: Guide; feature: HelpFeature }) {
 }
 
 /**
- * Ask for help: signed in where the desk is on, and on this device where the server takes signed-out questions; where
- * the desk is off it stays the support mail (as a guide's Need help? does).
+ * Ask for help where the desk is on; where it is off it stays the support mail (as a guide's Need help? does).
  */
 function AskRow({ feature }: { feature: HelpFeature }) {
   const { t, language } = useLanguage();
-  const local = useIsLocalMode();
   const support = useSupportEnabled();
-  const signedOutSupport = useSignedOutSupport(local);
   const drawers = useSupportDrawers();
   const Icon = language === 'ar' ? HelpArIcon : HelpIcon;
-  if (!support && !signedOutSupport) {
+  if (!support) {
     return (
       <a className="hp-help-row press" href={`mailto:${SUPPORT_EMAIL}`}>
         <Icon size={20} />

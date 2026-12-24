@@ -12,7 +12,7 @@ const CHOICES: ReadonlyArray<DocumentsPreference | 'DEFAULT'> = ['DEFAULT', 'TAX
 /**
  * MUT-660 (wireframe screen 4): which documents a client is due, on an invoicing profile. A select that saves itself
  * (If-Match), with one line saying what is due for this client and that the choice also changes how their past income
- * counts. Hidden where invoicing is off (the setup answers 404) and on this device. MUT-1296: hidden while the profile
+ * counts. Hidden where invoicing is off (the setup answers 404). MUT-1296: hidden while the profile
  * issues its invoices in another system (it only steers To issue); the stored preference stays.
  */
 export function DocumentsPreferenceField({ profileId, client, writable, profileDefault }: { profileId: string; client: Customer; writable: boolean; profileDefault: DocumentsPreference }) {

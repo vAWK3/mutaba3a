@@ -6,7 +6,6 @@ import { isSellable } from '../data/billingView';
 import { hideNudge, homeNoticeOf, meterWarns, nextPlanOf, nudgeHidden, nudgeHideKey, planUsageOf, starterUsageOf, type StarterMeter } from '../data/planUsage';
 import { formatDay } from '../format/dates';
 import { useMe } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 import { InfoIcon } from '../../components/icons/generated';
 import { UpgradeTo, UpgradeToSolo } from './PlanLimitNotice';
 import { LeftLine } from './StarterPlan';
@@ -19,8 +18,6 @@ import { LeftLine } from './StarterPlan';
  */
 export function UsageNotice() {
   const me = useMe();
-  const local = useIsLocalMode();
-  if (local) return null;
   if (me.plan?.current === 'starter') return <StarterUsageNotice />;
   // MUT-705 (wireframe mut-733 A): on a paid plan, one quiet line from 80%, with Upgrade to <next plan> from 90%.
   if (me.plan?.current === 'solo' || me.plan?.current === 'business' || me.plan?.current === 'firm') return <PaidUsageNotice />;

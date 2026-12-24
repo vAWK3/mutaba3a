@@ -9,8 +9,8 @@ import { useToast } from '../../components/Toast';
 import { mayManageMembers, maySeeTeamPage } from '../../data/roleAccess';
 import { useChangeRole, useMembers, useRemoveMember, useResendInvite, useRevokeInvite, useSeatCap } from '../../data/memberQueries';
 import { useWriteGate } from '../../session/me';
-import { useIsLocalMode } from '../../session/mode';
 import { destinationPath } from '../../shell/destinations';
+import { useBusinessBack } from '../../shell/nav/useBusinessBack';
 import { PageHeader } from '../views/shared';
 import { InviteDrawer } from './InviteDrawer';
 import { useOfficeCounts } from '../../data/clientManagerQueries';
@@ -29,8 +29,7 @@ import { isInvitation, isLastOwner, memberFailure, seatsUsed, type MemberFailure
  */
 
 export function MembersPage({ profile }: { profile: HostedProfile }) {
-  const local = useIsLocalMode();
-  if (local || !maySeeTeamPage(profile)) return <Navigate to={destinationPath(profile.id, 'home')} replace />;
+  if (!maySeeTeamPage(profile)) return <Navigate to={destinationPath(profile.id, 'home')} replace />;
   return <MembersBody profile={profile} />;
 }
 
@@ -39,8 +38,8 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
   const navigate = useNavigate();
   const showToast = useToast();
   const { writable } = useWriteGate();
-  const local = useIsLocalMode();
   const firmTabs = useFirmTabs(profile);
+  const back = useBusinessBack(undefined);
   const members = useMembers(profile.id);
   const cap = useSeatCap(mayManageMembers(profile));
   const changeRole = useChangeRole(profile.id);
@@ -116,7 +115,7 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
 
   return (
     <>
-      <PageHeader title={t('hosted.profilePage.sections.firm')}>
+      <PageHeader title={t('hosted.profilePage.sections.firm')} back={back}>
         {editable && (
           <div className="hp-member-head">
             {cap !== null && <span className="hp-option-sub" data-testid="seat-count">{t('hosted.members.seats', { n: String(used), max: String(cap) })}</span>}
@@ -128,7 +127,7 @@ function MembersBody({ profile }: { profile: HostedProfile }) {
       {!managed && <SectionTabs {...firmTabs} />}
       {!writable && <ReadOnlyNotice profile={profile} />}
       {/* MUT-307 (ux §1.2): the owner's one approval switch, at the top of Members */}
-      {mayManageMembers(profile) && !local && <ApprovalSwitch profile={profile} writable={writable} />}
+      {mayManageMembers(profile) && <ApprovalSwitch profile={profile} writable={writable} />}
       <QueryView queries={[members]} data={members.data} isEmpty={(data) => data.items.length === 0} empty={<Empty title={t('hosted.members.title')} />}>
         {() => (
           <ul className="hp-passkey-list hp-member-list" aria-label={t('hosted.members.title')}>

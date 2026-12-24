@@ -17,8 +17,6 @@ export interface ChequeDetailsAdderProps {
   /** Saves the cheque on its money; a refusal the server named is shown at the block. */
   save: (cheque: ChequeInput) => Promise<unknown>;
   busy?: boolean;
-  /** False where nothing reads a photo (signed out, local mode): typed only. */
-  reader?: boolean;
 }
 
 /**
@@ -26,7 +24,7 @@ export interface ChequeDetailsAdderProps {
  * first. Shared by the bill drawer's payment rows (MUT-1424) and an older CHEQUE expense. The payment is already
  * written, so its account stays as it was.
  */
-export function ChequeDetailsAdder({ profileId, currency, on, handedOn, save, busy = false, reader = true }: ChequeDetailsAdderProps) {
+export function ChequeDetailsAdder({ profileId, currency, on, handedOn, save, busy = false }: ChequeDetailsAdderProps) {
   const { t } = useLanguage();
   const [adding, setAdding] = useState(false);
   const [drafts, setDrafts] = useState<ChequeDraft[]>([]);
@@ -70,7 +68,7 @@ export function ChequeDetailsAdder({ profileId, currency, on, handedOn, save, bu
   }
   return (
     <div className="hp-bill-payment-cheque-add" data-testid="bill-payment-cheque-add">
-      <ChequeBlock profileId={profileId} direction="ISSUED" currency={currency} drafts={drafts} onChange={setDrafts} errors={errors} blockError={block} reader={reader} max={1} disabled={busy || saving} />
+      <ChequeBlock profileId={profileId} direction="ISSUED" currency={currency} drafts={drafts} onChange={setDrafts} errors={errors} blockError={block} max={1} disabled={busy || saving} />
       <div className="hp-cheque-actions">
         <Button type="button" size="sm" isLoading={busy || saving} keepLabelWhileLoading onClick={() => void submit()}>
           {t('hosted.cheques.saveDetails')}

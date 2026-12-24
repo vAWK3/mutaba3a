@@ -8,12 +8,10 @@ import { PhoneRemindersGroup } from '../PhoneRemindersGroup';
 
 vi.mock('../../analytics/portalAnalytics', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../analytics/portalAnalytics')>()), trackTipsLevelChanged: vi.fn() }));
 const api = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), checkin: vi.fn() }));
-const mode = vi.hoisted(() => ({ local: false }));
 vi.mock('../../api/client', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../api/client')>();
   return { ...real, api: { ...real.api, reminderPrefs: api.get, updateReminderPrefs: api.put, dailyCheckin: api.checkin } };
 });
-vi.mock('../../session/mode', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../session/mode')>()), useIsLocalMode: () => mode.local }));
 
 const PREFS = { kinds: { period: true, receipts: true, bankTexts: false, quietDays: true, owed: true, streak: true }, bestTime: 'learn', daysOff: [], tips: true, tipsLevel: 'normal' };
 
@@ -31,7 +29,6 @@ function wrap() {
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
-  mode.local = false;
   for (const fn of Object.values(api)) fn.mockReset();
   api.checkin.mockResolvedValue({ phones: 2 });
   vi.mocked(trackTipsLevelChanged).mockReset();
@@ -139,11 +136,5 @@ describe('PhoneRemindersGroup', () => {
       expect(await screen.findByRole('radio', { name: 'عادي' })).toHaveAttribute('aria-checked', 'true');
       expect(screen.getByRole('radio', { name: 'إيقاف' })).toBeInTheDocument();
     });
-  });
-
-  it('draws nothing on this device\'s local portal', () => {
-    mode.local = true;
-    wrap();
-    expect(screen.queryByRole('switch')).toBeNull();
   });
 });

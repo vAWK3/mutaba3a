@@ -24,7 +24,6 @@ import { mayAskOnMalafatFirm } from '../../data/malafatFirm';
 export type ProfilePageRow = { kind: 'section'; id: ProfileSection } | { kind: 'team' };
 
 export interface ProfileSectionGates {
-  local: boolean;
   writable: boolean;
   invoicing: boolean;
   issuing?: boolean;
@@ -41,23 +40,23 @@ export function profilePageRows(me: Me, profile: HostedProfile, gates: ProfileSe
   const personal = isPersonal(profile);
   const owner = profile.owned === true;
   // Basel 2026-12-10: bookkeepers and accountants keep Business details as they had it (the owner-only rule was only the entry row's)
-  section('business', !gates.local && !personal && !isSubmitter(profile) && businessDetailsOpen(me, profile));
+  section('business', !personal && !isSubmitter(profile) && businessDetailsOpen(me, profile));
   // MUT-2224: the business papers beside Business details, for any role that reads it, on a server with BUSINESS_PAPERS on
-  section('papers', !gates.local && !personal && !isSubmitter(profile) && isBusinessProfile(profile) && papersOn(me.user.features));
-  section('brand', !gates.local && !personal && profile.business === true && (owner || mayAskOnMalafatFirm(profile)) && gates.issuing === true);
-  section('owners', !gates.local && !personal && ownersSectionVisible(profile));
-  section('accountant', !personal && sharingOpen(me, profile, gates.local));
+  section('papers', !personal && !isSubmitter(profile) && isBusinessProfile(profile) && papersOn(me.user.features));
+  section('brand', !personal && profile.business === true && (owner || mayAskOnMalafatFirm(profile)) && gates.issuing === true);
+  section('owners', !personal && ownersSectionVisible(profile));
+  section('accountant', !personal && sharingOpen(me, profile));
   // MUT-727: on a Malafat firm the Invoicing section is read-only for a Bookkeeper too (the server's gate answers).
-  section('invoicing', !gates.local && !personal && (owner || mayAskOnMalafatFirm(profile)) && gates.invoicing);
-  section('employees', employeesOpen(me, profile, gates.local));
+  section('invoicing', !personal && (owner || mayAskOnMalafatFirm(profile)) && gates.invoicing);
+  section('employees', employeesOpen(me, profile));
   section('categories', owner && gates.writable && !isSubmitter(profile));
   // MUT-2252 (pick A): a business profile's cards and bank accounts, each with its own page; its owners, like Categories.
-  section('accounts', !gates.local && !personal && owner && !isSubmitter(profile));
+  section('accounts', !personal && owner && !isSubmitter(profile));
   // MUT-2222: Import from file and Export, two sections (final-w3 = B), each only where its server flag is on.
-  section('import', !gates.local && !personal && owner && gates.writable && !isSubmitter(profile) && featureOn(me, 'contact_import'));
-  section('export', !gates.local && !personal && !isSubmitter(profile) && featureOn(me, 'list_export'));
+  section('import', !personal && owner && gates.writable && !isSubmitter(profile) && featureOn(me, 'contact_import'));
+  section('export', !personal && !isSubmitter(profile) && featureOn(me, 'list_export'));
   if (maySeeTeamPage(profile)) rows.push({ kind: 'team' });
-  section('members', !gates.local && profile.managedInMalafat === true && maySeeMembers(profile));
+  section('members', profile.managedInMalafat === true && maySeeMembers(profile));
   return rows;
 }
 
@@ -73,9 +72,9 @@ export function markRepeatsName(name: string, markLabel: string): boolean {
 /** The page's own search (TanStack carries every raw key, so the page parses again): `back`, the sections' drawer keys, `entry`. */
 export function parseProfilePageSearch(raw: Record<string, unknown>): ProfilePageSearchShape {
   const back = backOf(raw.back);
-  const entry = raw.entry === 'chip' || raw.entry === 'gear' ? raw.entry : undefined;
+  const entry = raw.entry === 'chip' || raw.entry === 'gear' || raw.entry === 'business' ? raw.entry : undefined;
   // MUT-2252: the open account's page in the Payment accounts section.
   const account = typeof raw.account === 'string' && /^[0-9a-f-]{36}$/i.test(raw.account) ? raw.account.toLowerCase() : undefined;
   return { ...parseSharingSearch(raw), ...parseEmployeesSearch(raw), ...parseSetupStepSearch(raw), ...parseBrandTabSearch(raw), ...(back ? { back } : {}), ...(entry ? { entry } : {}), ...(account ? { account } : {}) };
 }
-export type ProfilePageSearchShape = ReturnType<typeof parseSharingSearch> & ReturnType<typeof parseEmployeesSearch> & ReturnType<typeof parseSetupStepSearch> & ReturnType<typeof parseBrandTabSearch> & { back?: string; entry?: 'chip' | 'gear'; account?: string };
+export type ProfilePageSearchShape = ReturnType<typeof parseSharingSearch> & ReturnType<typeof parseEmployeesSearch> & ReturnType<typeof parseSetupStepSearch> & ReturnType<typeof parseBrandTabSearch> & { back?: string; entry?: 'chip' | 'gear' | 'business'; account?: string };

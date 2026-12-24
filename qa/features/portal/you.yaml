@@ -31,19 +31,6 @@ features:
       - The page shows the name and email, and Account · Notifications · App · Help with Account current; the URL keeps from=payments
       - Each row opens its drawer (billing, yourData, changePassword) on the You page's URL, and newProfile on the profile page's own URL
       - Back closes each drawer and leaves the You page as it was
-  - id: signed-out
-    title: Signed out on this device, the You page shows only what needs no account
-    tier: secondary
-    paths:
-      - src/hosted/session/mode.ts
-    steps:
-      - Open the portal with nobody signed in
-      - Open You › Account, then You › App, then the profile chip's sheet
-    expect:
-      - The header reads On this device, with no email
-      - Account has Sign in, Your data and What is MTB3A? (MUT-513) only; App has Language and Terms only
-      - The chip's sheet shows no Hosted chip and no note about the local app
-      - No Billing, Change password, Sign out, usage switch, Malafat or store link anywhere on the page
   - id: phone-rtl
     title: On a 375px phone in Arabic each part of the You page, and the top bar, fit without sideways scroll
     tier: secondary

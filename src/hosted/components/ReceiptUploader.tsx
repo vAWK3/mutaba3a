@@ -70,8 +70,8 @@ export function ReceiptUploader({ profileId, expenseId, receipts, readOnly = fal
   const handleDownload = async (receipt: ExpenseReceipt) => {
     setPreparing(receipt.id);
     try {
-      const { url, filename } = await api.receiptDownload(profileId, expenseId, receipt.id);
-      await downloadNavigator.open(url, filename);
+      const { url } = await api.receiptDownload(profileId, expenseId, receipt.id);
+      downloadNavigator.open(url);
     } catch {
       showToast(t('hosted.expenses.drawer.receipts.downloadFailed'));
     } finally {

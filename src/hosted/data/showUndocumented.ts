@@ -21,7 +21,7 @@ function read(key: string): boolean {
   }
 }
 
-/** `offered` false (signed out, a submitter, a list without the switch) always reads off and writes nothing. */
+/** `offered` false (a submitter, a list without the switch) always reads off and writes nothing. */
 export function useShowUndocumented(page: UndocumentedPage, profileId: string, offered: boolean) {
   const userId = useMeOrNull()?.user.id;
   const key = showUndocumentedKey(userId ?? '', profileId, page);

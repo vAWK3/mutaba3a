@@ -87,8 +87,8 @@ const RETAINER_VERSION = cols<RetainerVersionRecord>()({
   id: true, organizationId: true, agreementId: true, version: true, effectiveMonth: true, endMonth: true, monthlyAmountMinor: true, netMinor: true, vatMinor: true,
   grossMinor: true, pricingBasis: true, vatTreatment: true, rateBasisPoints: true, billingDay: true, paymentTerms: true, reason: true, requestId: true, createdAt: true,
 });
-// MUT-1135: the statement Confirm that recorded a payment stays on the server (the local records format is unchanged).
-const PAYMENT = cols<Omit<PaymentRecord, 'statementConfirmId'>>()({
+// MUT-1135, MUT-2558: the statement Confirms that recorded or linked a payment stay on the server (the local records format is unchanged).
+const PAYMENT = cols<Omit<PaymentRecord, 'statementConfirmId' | 'statementLinkConfirmId'>>()({
   id: true, organizationId: true, customerId: true, projectId: true, number: true, currency: true, amountMinor: true, allocatedMinor: true, receivedOn: true,
   method: true, reference: true, receiptNumber: true, notes: true, origin: true, status: true, replacesPaymentId: true, reversedAt: true, reversalReason: true, reversalReasonCode: true, captureSource: true,
   notForInvoice: true, createdByUserId: true, requestId: true, version: true, createdAt: true, updatedAt: true, clientRequestKey: true,

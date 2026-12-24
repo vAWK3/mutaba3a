@@ -21,7 +21,6 @@ import type { BillPane, BillsPageSearch } from '../../data/filters';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay, todayInZone } from '../../format/dates';
 import { useProfile, useWriteGate } from '../../session/me';
-import { useIsLocalMode } from '../../session/mode';
 import { ExpensesNav } from '../expenses/ExpensesNav';
 import { PageHeader, ShowMore } from './shared';
 
@@ -40,8 +39,7 @@ export interface BillsPageProps {
 export function BillsPage({ search, setSearch }: BillsPageProps) {
   const profile = useProfile();
   const { t } = useLanguage();
-  const local = useIsLocalMode();
-  if (!billsVisible(profile, local)) {
+  if (!billsVisible(profile)) {
     return (
       <>
         <PageHeader help="bills" title={t('hosted.destinations.expenses')} />

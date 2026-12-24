@@ -2389,14 +2389,13 @@ export class FakeApi {
     this.malafatMissing?.delete(item);
   }
 
-  async open(page: Page, path: string, language: 'en' | 'ar' | 'he' = 'en', options: { chooseLanguage?: boolean; mode?: 'remote' | 'local' | null; beforeGoto?: () => Promise<void> } = {}) {
+  async open(page: Page, path: string, language: 'en' | 'ar' | 'he' = 'en', options: { chooseLanguage?: boolean; beforeGoto?: () => Promise<void> } = {}) {
     await page.context().route(`${STORAGE}/**`, (route) => this.serveStorage(route));
     return openSignedInPortal(page, {
       profiles: this.profiles.map((p) => p.stub),
       language,
       path,
       chooseLanguage: options.chooseLanguage,
-      mode: options.mode,
       beforeGoto: options.beforeGoto,
       handle: (route, request, url) => this.handle(route, request, url, language),
     });
@@ -2509,6 +2508,8 @@ export class FakeApi {
         return { status: 204, body: '' };
       }
     }
+    // Nothing waits unless a spec brings reviewApi.ts; Income and Expenses read the counts wherever `review_inbox` is on
+    if (resource === 'review' && id === 'counts' && method === 'GET') return json({ total: 0, unknownDirection: 0, byDirection: { IN: 0, OUT: 0 } });
     if (resource === 'me' && method === 'GET' && !id) return json(this.me(language));
     // MUT-2124: the default profile; a profile the person has, else 422 as the server answers.
     // MUT-2125: personalHidden; hiding needs another owned profile (409 NO_OTHER_PROFILE) and clears a default on Personal.

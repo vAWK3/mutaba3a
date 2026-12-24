@@ -1,4 +1,3 @@
-import { useNavigate } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { EmailInIcon } from '../../../components/icons/generated';
 import { useLanguage, useT } from '../../../lib/i18n/core';
@@ -21,7 +20,6 @@ import { useAgentAccess, useIsOperator } from '../../session/features';
 import { useMe } from '../../session/me';
 import { clientIdentityOn } from '../../data/taxIdentityRules';
 import { isAccountantRole } from '../client-books/clientBooksRules';
-import { useIsLocalMode } from '../../session/mode';
 import { useIsReviewer } from '../../reviews/useReviews';
 import { useSelfServiceDoors } from '../../session/selfServiceDoors';
 import { useAccountDrawers } from '../../shell/AccountDrawers';
@@ -41,11 +39,10 @@ export function SecurityPane() {
   const t = useT();
   const drawers = useAccountDrawers();
   const me = useMe();
-  const local = useIsLocalMode();
   const agentAccess = useAgentAccess();
   const reviewer = useIsReviewer();
   // MUT-596: the row shows only where the server has Malafat access on (the list answers 404 elsewhere).
-  const connectedApps = useQuery({ queryKey: CONNECTED_APPS_KEY, queryFn: ({ signal }) => api.listConnectedApps(signal), enabled: !local, retry: false });
+  const connectedApps = useQuery({ queryKey: CONNECTED_APPS_KEY, queryFn: ({ signal }) => api.listConnectedApps(signal), retry: false });
   return (
     <RowGroup>
       <RowButton label={t('hosted.auth.changePassword')} onClick={drawers.open} />
@@ -56,10 +53,10 @@ export function SecurityPane() {
       {/* MUT-710: after the other ways in; an API older than 1.135.0 sends no twoFactor */}
       {me.user.twoFactor && <RowButton label={t('hosted.twoFactor.title')} sub={twoFactorRowSub(me.user.twoFactor, t)} onClick={drawers.openTwoFactor} />}
       {/* MUT-1158: for everyone signed in; the person's own switch is inside the drawer */}
-      {!local && <RowButton label={t('hosted.connect.title')} sub={<ConnectClaudeRowSub on={agentAccess} />} onClick={drawers.openConnectClaude} />}
+      <RowButton label={t('hosted.connect.title')} sub={<ConnectClaudeRowSub on={agentAccess} />} onClick={drawers.openConnectClaude} />
       {connectedApps.data && <RowButton label={t('hosted.connectedApps.title')} onClick={drawers.openConnectedApps} />}
       {/* MUT-1631: an accountant's client number ranges (the desk's own button opens the same drawer) */}
-      {!local && clientIdentityOn(me) && isAccountantRole(me) && <RowNavLink label={t('hosted.desk.identity.ranges.title')} to="/client-books" search={{ ranges: true }} />}
+      {clientIdentityOn(me) && isAccountantRole(me) && <RowNavLink label={t('hosted.desk.identity.ranges.title')} to="/client-books" search={{ ranges: true }} />}
       {/* MUT-2270 (ux.md R4.5): reviewers only; a change applies to later approvals, a published byline never changes */}
       {reviewer && <RowNavLink label={t('hosted.account.reviewerName')} to="/client-books/reviews" search={{ name: true, via: 'account' }} />}
     </RowGroup>
@@ -77,17 +74,16 @@ export function PlanPane({ profile }: { profile: HostedProfile | null }) {
   );
 }
 
-/** Privacy & data: what is shared, and the person's records (this device's, signed out). */
+/** Privacy & data: what is shared, and the person's records. */
 export function PrivacyPane() {
   const t = useT();
-  const local = useIsLocalMode();
   const drawers = useAccountDrawers();
   return (
     <RowGroup>
-      {!local && <UsageSwitchRow />}
-      {!local && <ReceiptAiSwitchRow />}
-      {/* MUT-325: the account's own Download my records; signed out, this device's (Download and Restore) */}
-      <RowButton label={local ? t('hosted.local.yourData') : t('hosted.yourData.title')} sub={t('hosted.local.data.download')} onClick={drawers.openYourData} />
+      <UsageSwitchRow />
+      <ReceiptAiSwitchRow />
+      {/* MUT-325: the account's own Download my records */}
+      <RowButton label={t('hosted.yourData.title')} sub={t('hosted.yourData.download')} onClick={drawers.openYourData} />
     </RowGroup>
   );
 }
@@ -123,11 +119,9 @@ export function WaysPane({ profile }: { profile: HostedProfile | null }) {
   );
 }
 
-/** About MTB3A: the name, the terms, the version, and (signed out) what MTB3A is. */
+/** About MTB3A: the name, the terms, the version. */
 export function AboutPane() {
   const { t, language } = useLanguage();
-  const local = useIsLocalMode();
-  const navigate = useNavigate();
   const operator = useIsOperator();
   const openSignup = useSelfServiceDoors().openSignup;
   const termsLink = termsHref(language);
@@ -136,8 +130,6 @@ export function AboutPane() {
       <Wordmark className="hp-you-wordmark" markSize={APP_MARK_SIZE} />
       <RowGroup>
         {termsLink && <RowLink label={t('hosted.terms.link')} href={termsLink} />}
-        {/* MUT-513: the welcome again, with Continue on this device */}
-        {local && <RowButton label={t('hosted.welcome.whatIs')} onClick={() => void navigate({ to: '/welcome' })} />}
         <p className="hp-you-row hp-you-row--note">
           <span className="hp-you-row-text">
             <span className="hp-you-row-label">{t('hosted.settings.version')}</span>
@@ -146,7 +138,7 @@ export function AboutPane() {
         </p>
       </RowGroup>
       {/* MUT-460 (6A): the operator console's way in, for operators only; MUT-737: with open sign-up it opens on Accounts. */}
-      {!local && operator && (
+      {operator && (
         <RowGroup>
           <RowNavLink label={t('hosted.operator.title')} to={openSignup ? '/operator/accounts' : '/operator/signups'} />
         </RowGroup>

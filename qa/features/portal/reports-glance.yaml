@@ -36,14 +36,6 @@ features:
     expect:
       - The page is RTL, the hero reads «تبقّى لك» and the caption names the month in Levantine Arabic
       - Each row ends in the › chevron, mirrored by the browser
-  - id: local-mode
-    title: Signed out on this device, the Glance runs on the records kept in the browser
-    tier: secondary
-    steps:
-      - Signed out, record income, then press the Reports icon
-    expect:
-      - The Glance shows the kept figure from the browser's records
-      - No report request reaches the server
   - id: negative-month
     title: A month where more went out than came in says so
     tier: secondary

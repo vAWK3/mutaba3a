@@ -17,6 +17,7 @@ import { memoryOwnWithdrawals } from './memory-own-withdrawals.js';
 import { memorySavingsGoals, type SavingsGoalMaps } from './memory-savings-goals.js';
 import { memoryBudgets, type BudgetMaps, type BudgetSettingsRecord } from './memory-budgets.js';
 import { withoutYouNote } from '../own-withdrawals/note.js';
+import { CURRENT_STORE_SNAPSHOT_VERSION } from '../records-file/format.js';
 import type { OwnWithdrawalRecord, OwnWithdrawalRepository, SavingsGoalEntryRecord, SavingsGoalRecord, SavingsGoalRepository } from './ports.js';
 import type { BudgetLineChangeRecord, BudgetLineRecord, BudgetRecord, BudgetRepository } from './ports.js';
 import { MemoryDocumentNotes } from './memory-document-notes.js';
@@ -106,6 +107,7 @@ import { mergeReminderPrefs, resolveReminderPrefs } from '../reminders/prefs.js'
 import { categoryNameKey } from '../expenses/names.js';
 import { presetKeyForName } from '../expenses/presets.js';
 import { compareByCreatedAtThenId, isAfterCursor } from '../pagination.js';
+import { CONFIRMED_READS_MAX, confirmedRowsFor } from '../bank-statements/confirmed-rows.js';
 import { STATEMENT_RETENTION_MS } from '../bank-statements/retention.js';
 import { statementSummaryOf } from '../bank-statements/summary.js';
 import type { StatementReading } from '../bank-statements/types.js';
@@ -477,61 +479,8 @@ import { pickOffice } from '../accountants/office.js';
 import { documentMatch, searchedDocument } from '../accountants/document-search.js';
 import { readsEntitlementsOnly } from '../platform/partner-apps.js';
 
-/**
- * Bumped whenever a field below changes shape; the portal's local-mode migrations (Phase B) key off it.
- * 2 (MUT-300): `orgs` gained `firmEnabledAt`, `firmRequestedAt` and `firmRequestedByUserId`; `members` gained `role`.
- * 3 (MUT-255): `expReceipts` gained `filingStatus`, `receivedOn`, `suggested`, `approved`, `approvedAt`,
- *   `approvedByUserId` and `version`, and `expenseId` may be null (a To-review receipt).
- * 4 (MUT-366): `people` gained `emailVerifiedAt`.
- * 5 (MUT-418): `people` gained `trialPrompt`.
- * 6 (MUT-254): new `vendors` and `vendorNames` maps; `exps` gained `vendorId`.
- * 7 (MUT-333): `people` gained `closure`.
- * 8 (MUT-459): `people` gained `operatorAt`.
- * 9 (MUT-478): `recs` gained `number`; `counters` gained `${organizationId}:CHG:${year}` keys.
- * 10 (MUT-480): `credits` gained `reasonCode`; `supps` gained `reasonCode`, `appliedGrossMinor` and `creditedMinor`.
- * 11 (MUT-481): `pays` gained `receiptNumber`.
- * 12 (MUT-479): `props` gained `agreementType` and `draft`.
- * 13 (MUT-443): `pays` gained `reversalReasonCode`.
- * 14 (MUT-302): `exps` gained `vatTreatment`, `vatRateBasisPoints`, `netMinor` and `vatMinor`.
- * 15 (MUT-303): `vendors` gained `lastCurrency`, `lastVatTreatment` and `lastVatRateBasisPoints`.
- * 16 (MUT-557): `exps` gained `allocationNumber`.
- * 17 (MUT-593): `ints` gained `delegationEnabledAt` and `delegationEnabledBy`.
- * 18 (MUT-594): `orgs` gained `memberSyncAt`.
- * 19 (MUT-596): `people` gained `passwordChosen`.
- * 20 (MUT-535): `people` gained `monthlySummaryMail`.
- * 21 (MUT-642): `custs` gained `taxId` and `address`.
- * 22 (MUT-660): `custs` gained `documentsPreference`; `recs` and `pays` gained `notForInvoice`.
- *    MUT-643 (same unreleased version): a new `refunds` map.
- * 23 (ADR-279): `people` gained `offerMail`.
- * 24 (MUT-675): `people` gained `getStartedDismissedAt`.
- * 25 (MUT-788, MUT-787 accountantAt): `orgs` gained `addressLine1`, `city`, `postalCode`, `addressCountry`; `people` gained `businessAt` and `accountantAt`.
- * 26 (MUT-787): `people` gained `privateChosenAt`.
- * 27 (MUT-762): `people` gained `phone`.
- * 30 (MUT-1456, ADR-475): `projs` gained `startOn`, `endOn` and `notes`.
- * 31 (MUT-1472, ADR-482): a new `paymentAccounts` map; `exps` and `pays` gained an optional `paymentAccountId`.
- * 32 (MUT-1606, ADR-488): `paymentAccounts` gained `bankName`, `branchCode`, `accountNumber`, `holderName`, `iban` and
- *    `onDocuments`. (`orgs` gained an optional `customersPayByTransfer`, written only once answered.)
- * 33 (MUT-1621): `custs` gained `kind` and `contactName`.
- * 34 (MUT-1443, ADR-493): a new `cheques` map; `recs` gained an optional `bouncedChequeId`.
- * 35 (MUT-1639, ADR-501): `paymentAccounts` gained `issuer`.
- * 36 (MUT-1654): `people` gained `booksCheckWindow`.
- * 37 (MUT-960, ADR-512): `orgs` lost `firmEnabledAt`, `firmRequestedAt` and `firmRequestedByUserId` (the firm flag and
- *    its request are retired), so a build that still reads them refuses a newer file instead of misreading it.
- * 38 (MUT-1727, ADR-512): `agrs` gained `intervalMonths` (1 on every agreement a device holds) and `officeClientId` (null).
- * 39 (MUT-1825): `cheques` gained `bankName` (null on every cheque a device holds).
- * 41 (MUT-1866): `custs` gained `country` (null on every customer a device holds: the issuer's country).
- * 42 (MUT-2088, ADR-640): `paymentAccounts` gained `statementDay` (null on every account a device holds: learning).
- * 43 (MUT-2136, ADR-648): `expCats` gained `groupKey` (null on every category a device holds: resolved
- *    from the preset entry). (`orgs` gained an optional `categoriesReviewedAt`, written only once set.)
- * 44 (MUT-1899, ADR-662 d7): `orgs` gained `moneyOwnerMtb3aAt` (null on every profile a device holds).
- * 45 (MUT-2057, ADR-670): `cheques` gained `returnedOn`, `returnReasonCode`, `returnReasonNote`, `bankFeeMinor`,
- *    `bankFeeCurrency` and `feeExpenseId` (null on every cheque a device holds).
- * 46 (MUT-1456, ADR-475): a new `groupProjects` map, which project each expense group became (empty until projects are on).
- * 47 (MUT-1515, ADR-743): new `budgets`, `budgetLines`, `budgetLineChanges` and `budgetSettings` maps.
- * 48 (MUT-2456, ADR-750): new `savingsGoals` and `savingsGoalEntries` maps.
- * 49 (MUT-2452, ADR-750): a new `ownWithdrawals` map.
- */
-export const CURRENT_STORE_SNAPSHOT_VERSION = 49;
+/** The snapshot's format, with its history: records-file/format.ts. */
+export { CURRENT_STORE_SNAPSHOT_VERSION };
 
 /**
  * The business-data half of a `MemoryLedgerStore`'s fields (MUT-286) — every
@@ -749,7 +698,7 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly expGroups = new Map<string, ExpenseGroupRecord>();
   /** Keyed `${groupId}:${expenseId}` — the Postgres primary key. */
   private readonly groupMarks = new Map<string, ExpenseGroupOverrideRecord>();
-  /** MUT-1456 (ADR-475): which project each group became, keyed by group id (local mode's groups step writes it, src/hosted/local/migrations). */
+  /** MUT-1456 (ADR-475): which project each group became, keyed by group id. */
   private readonly groupProjects = new Map<string, GroupProjectRecord>();
   private readonly inbox = new Map<string, InboxEntryRecord>();
   /** MUT-254: vendors by id, and their names (canonical + aliases) by id; one name key per organization. */
@@ -2896,6 +2845,12 @@ export class MemoryLedgerStore implements LedgerStore {
     allocationHolds: async (organizationId, statuses, limit) =>
       [...this.allocationHolds.values()]
         .filter((h) => h.organizationId === organizationId && statuses.includes(h.status))
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1))
+        .slice(0, limit)
+        .map((h) => ({ ...h })),
+    allocationHoldsAcross: async (organizationIds, statuses, limit) =>
+      [...this.allocationHolds.values()]
+        .filter((h) => organizationIds.includes(h.organizationId) && statuses.includes(h.status))
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1))
         .slice(0, limit)
         .map((h) => ({ ...h })),
@@ -6923,6 +6878,9 @@ export class MemoryLedgerStore implements LedgerStore {
       this.assertOpenMonths(organizationId, [payment.receivedOn, input.receivedOn]);
       this.reverseNow(payment, reason, reasonCode, at);
       const created = this.insertPayment(input, new Date(at.getTime() + 1));
+      // MUT-2558: the statement row stays this money's, so no other row can be linked to the replacement.
+      const onStatement = payment.statementLinkConfirmId ?? payment.statementConfirmId;
+      if (onStatement) for (const p of [this.pays.get(created.payment.id)!, created.payment]) p.statementLinkConfirmId = onStatement;
       return { reversed: { ...payment }, ...created };
     },
     findByClientRequestKey: async (organizationId, clientRequestKey) => clone([...this.pays.values()].find((p) => p.organizationId === organizationId && p.clientRequestKey === clientRequestKey)),
@@ -6936,6 +6894,22 @@ export class MemoryLedgerStore implements LedgerStore {
         .sort((a, b) => (a.receivedOn !== b.receivedOn ? (a.receivedOn < b.receivedOn ? 1 : -1) : a.id < b.id ? 1 : -1))
         .slice(0, limit)
         .map((p) => ({ payment: { ...p }, statementMonth: this.statementConfirmMap.get(p.statementConfirmId!)?.statementMonth ?? '' })),
+    listNotOnStatement: async (organizationId, range) =>
+      [...this.pays.values()]
+        .filter((p) => p.organizationId === organizationId && p.status === 'POSTED' && !p.statementConfirmId && !p.statementLinkConfirmId)
+        .map((payment) => ({ payment, held: [...this.chequeMap.values()].find((c) => c.paymentId === payment.id) }))
+        .filter(({ payment, held }) => {
+          if (held && (held.state === 'BOUNCED' || held.state === 'RETURNED')) return false;
+          const inside = (on: string) => on >= range.chequeFrom && on <= range.chequeTo;
+          return (payment.receivedOn >= range.receivedFrom && payment.receivedOn <= range.receivedTo) || (held?.direction === 'RECEIVED' && (inside(held.maturityOn) || inside(held.handedOn)));
+        })
+        .sort((a, b) => (a.payment.receivedOn !== b.payment.receivedOn ? (a.payment.receivedOn < b.payment.receivedOn ? 1 : -1) : a.payment.id < b.payment.id ? 1 : -1))
+        .slice(0, range.limit)
+        .map(({ payment, held }) => ({
+          payment: { ...payment },
+          customerName: payment.customerId ? (this.custs.get(payment.customerId)?.name ?? null) : null,
+          cheque: held ? { maturityOn: held.maturityOn, handedOn: held.handedOn, state: held.state } : null,
+        })),
     statementIncomeWithoutInvoiceCounts: async (organizationId) =>
       tallyByCurrency(
         [...this.pays.values()].filter(
@@ -7822,6 +7796,16 @@ export class MemoryLedgerStore implements LedgerStore {
       }
       return [...totals.values()].sort((a, b) => (a.currency < b.currency ? -1 : 1));
     },
+    spentByVendor: async (organizationId, filter: ExpenseFilter) => {
+      const totals = new Map<string, { vendorId: string; currency: string; totalMinor: bigint; count: number }>();
+      for (const e of this.exps.values()) {
+        if (e.organizationId !== organizationId || e.deletedAt || !e.vendorId || !matchesExpense(e, { ...filter, approval: 'APPROVED' }) || !this.inReceiptFilter(e, filter)) continue;
+        const key = `${e.vendorId}:${e.currency}`;
+        const t = totals.get(key) ?? { vendorId: e.vendorId, currency: e.currency, totalMinor: 0n, count: 0 };
+        totals.set(key, { ...t, totalMinor: t.totalMinor + e.amountMinor, count: t.count + 1 });
+      }
+      return [...totals.values()];
+    },
     supplierSummaries: async (organizationId, filter: ExpenseFilter, page) => {
       const groups = new Map<string, { count: number; last: string }>();
       for (const e of this.exps.values()) {
@@ -8497,6 +8481,10 @@ export class MemoryLedgerStore implements LedgerStore {
         .slice(0, cap)
         .map((e) => ({ vendorId: e.vendorId!, occurredOn: e.occurredOn, occurredTime: e.occurredTime ?? null, createdAt: e.createdAt, amountMinor: e.amountMinor, currency: e.currency, categoryId: e.categoryId }));
     },
+    listWithNames: async (organizationId) =>
+      [...this.vendorMap.values()]
+        .filter((v) => v.organizationId === organizationId)
+        .map((v) => ({ ...v, nameKeys: [...this.vendorNames.values()].filter((n) => n.vendorId === v.id).map((n) => n.nameKey) })),
     listByIds: async (organizationId, ids) =>
       ids.flatMap((id) => {
         const v = this.vendorMap.get(id);
@@ -9749,6 +9737,12 @@ export class MemoryLedgerStore implements LedgerStore {
         } else if (entry.kind === 'link') {
           const e = this.exps.get(entry.expenseId);
           if (!e || e.organizationId !== targetOf(entry) || e.deletedAt) return { kind: 'link_gone', expenseId: entry.expenseId };
+        } else if (entry.kind === 'linkPayment') {
+          const p = this.pays.get(entry.paymentId);
+          const free = p && p.organizationId === targetOf(entry) && p.status === 'POSTED' && !p.statementConfirmId && !p.statementLinkConfirmId;
+          const same = free && p.currency === entry.currency && p.amountMinor - (p.withheldMinor ?? 0n) === entry.receivedMinor;
+          const twice = input.entries.filter((e) => e.kind === 'linkPayment' && e.paymentId === entry.paymentId).length > 1;
+          if (!same || twice) return { kind: 'link_gone', expenseId: entry.paymentId };
         }
       }
       const made: StatementConfirmMade = { confirmId, expenseIds: [], paymentIds: [], linkedExpenseIds: [], receiptIds: [], profileOf: {} };
@@ -9787,6 +9781,11 @@ export class MemoryLedgerStore implements LedgerStore {
           made.linkedExpenseIds.push(entry.expenseId);
           made.profileOf![entry.expenseId] = target;
           keys.push({ organizationId: target, rowKeySha256: entry.rowKeySha256, entryKind: 'link', entryId: entry.expenseId });
+        } else if (entry.kind === 'linkPayment') {
+          this.pays.get(entry.paymentId)!.statementLinkConfirmId = confirmId;
+          (made.linkedPaymentIds ??= []).push(entry.paymentId);
+          made.profileOf![entry.paymentId] = target;
+          keys.push({ organizationId: target, rowKeySha256: entry.rowKeySha256, entryKind: 'link', entryId: entry.paymentId });
         } else {
           keys.push({ organizationId: target, rowKeySha256: entry.rowKeySha256, entryKind: 'skip', entryId: null });
         }
@@ -9832,14 +9831,18 @@ export class MemoryLedgerStore implements LedgerStore {
       for (const p of payments) Object.assign(p, { status: 'REVERSED', reversedAt: at, reversalReason: CAPTURE_UNDO_REASON, reversalReasonCode: null, version: p.version + 1, updatedAt: at });
       const linked = [...this.exps.values()].filter((e) => e.statementLinkConfirmId === confirmId);
       for (const e of linked) e.statementLinkConfirmId = null;
+      // MUT-2558: whatever happened to a linked payment since, only the mark goes.
+      const linkedPayments = [...this.pays.values()].filter((p) => p.statementLinkConfirmId === confirmId);
+      for (const p of linkedPayments) p.statementLinkConfirmId = null;
       for (const [id, k] of this.statementRowKeyMap) if (k.confirmId === confirmId) this.statementRowKeyMap.delete(id);
       const confirm = this.statementConfirmMap.get(confirmId)!;
       confirm.undoneAt = at;
       Object.assign(r, { status: 'REVIEW', confirmId: null, confirmedAt: null, expiresAt: new Date(at.getTime() + STATEMENT_RETENTION_MS), version: r.version + 1, updatedAt: at });
       const made: StatementConfirmMade = {
         confirmId, expenseIds: expenses.map((e) => e.id).sort(), paymentIds: payments.map((p) => p.id).sort(), linkedExpenseIds: linked.map((e) => e.id).sort(),
+        ...(linkedPayments.length > 0 ? { linkedPaymentIds: linkedPayments.map((p) => p.id).sort() } : {}),
         receiptIds: approvedHere.map((x) => x.id).sort(),
-        profileOf: Object.fromEntries([...expenses, ...payments, ...linked, ...approvedHere].map((e) => [e.id, e.organizationId] as const)),
+        profileOf: Object.fromEntries([...expenses, ...payments, ...linked, ...linkedPayments, ...approvedHere].map((e) => [e.id, e.organizationId] as const)),
       };
       for (const event of input.audit(made)) void this.audit.append(event);
       return { kind: 'undone', record: this.statementReadCopy(r), confirm: structuredClone(confirm), made };
@@ -9863,10 +9866,37 @@ export class MemoryLedgerStore implements LedgerStore {
       Object.assign(r, { status: 'REVIEW', version: r.version + 1, updatedAt: at });
       return { kind: 'saved', record: this.statementReadCopy(r) };
     },
+    confirmPayments: async (organizationIds, confirmId) =>
+      [...this.statementRowKeyMap.values()]
+        .filter((k) => k.confirmId === confirmId && organizationIds.includes(k.organizationId) && (k.entryKind === 'income' || k.entryKind === 'link') && k.entryId)
+        .sort((a, b) => (a.rowKeySha256 < b.rowKeySha256 ? -1 : 1))
+        .flatMap((k) => {
+          let p = this.pays.get(k.entryId!);
+          if (!p || !organizationIds.includes(p.organizationId)) return [];
+          while (p.status === 'REVERSED') {
+            const next = [...this.pays.values()].find((x) => x.replacesPaymentId === p!.id);
+            if (!next) break;
+            p = next;
+          }
+          return [{ rowKeySha256: k.rowKeySha256, linked: k.entryKind === 'link', paymentId: p.id, receivedOn: p.receivedOn, customerName: p.customerId ? (this.custs.get(p.customerId)?.name ?? null) : null, reversed: p.status === 'REVERSED' }];
+        }),
+    confirmedRows: async (organizationId, range, exceptReadId) => {
+      const sent = new Set([...this.statementRowKeyMap.values()].filter((k) => k.organizationId === organizationId && k.confirmId).map((k) => k.confirmId));
+      return [...this.statementReadMap.values()]
+        .filter((r) => r.status === 'CONFIRMED' && r.id !== exceptReadId && statementOwnedBy(r) && (r.organizationId === organizationId || sent.has(r.confirmId)) && !!r.periodFrom && !!r.periodTo && r.periodFrom <= range.to && r.periodTo >= range.from)
+        .sort((a, b) => (b.confirmedAt?.getTime() ?? 0) - (a.confirmedAt?.getTime() ?? 0) || (a.id < b.id ? 1 : -1))
+        .slice(0, CONFIRMED_READS_MAX)
+        .flatMap((r) => confirmedRowsFor(r, [...(this.statementChoiceMap.get(r.id)?.values() ?? [])], this.statementConfirmMap.get(r.confirmId ?? '')?.statementMonth ?? '', organizationId, range));
+    },
     priorRowKeys: async (organizationId, hashes) =>
       hashes.flatMap((h) => {
         const row = this.statementRowKeyMap.get(`${organizationId}:${h}`);
         return row ? [{ rowKeySha256: row.rowKeySha256, statementMonth: row.statementMonth, entryKind: row.entryKind }] : [];
+      }),
+    rowEntries: async (organizationId, hashes) =>
+      hashes.flatMap((h) => {
+        const row = this.statementRowKeyMap.get(`${organizationId}:${h}`);
+        return row ? [{ rowKeySha256: row.rowKeySha256, entryKind: row.entryKind, entryId: row.entryId }] : [];
       }),
     recordRowKeys: async (organizationId, rows, at) => {
       for (const row of rows) this.statementRowKeyMap.set(`${organizationId}:${row.rowKeySha256}`, { ...row, organizationId, confirmedAt: at });

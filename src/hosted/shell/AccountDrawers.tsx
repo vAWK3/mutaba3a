@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { InquiryByAddress } from '../inquiries/InquiryDrawer';
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
-import { omitShellOverlay, parseProfileDrawer, type ProfileDrawerSearch } from '../data/filters';
+import { clearOverlay, parseProfileDrawer, type ProfileDrawerSearch } from '../data/filters';
 import { BillingDrawer } from '../components/BillingDrawer';
 import { ChangePasswordDrawer } from '../components/ChangePasswordDrawer';
 import { CloseAccountDrawer } from '../components/CloseAccountDrawer';
@@ -10,8 +10,6 @@ import { ConnectClaudeDrawer } from '../components/ConnectClaudeDrawer';
 import { ConnectedAppsDrawer } from '../components/ConnectedAppsDrawer';
 import { passkeySupport } from '../passkeys/webauthn';
 import { HostedYourDataDrawer } from '../components/HostedYourDataDrawer';
-import { YourDataDrawer } from '../components/YourDataDrawer';
-import { useIsLocalMode } from '../session/mode';
 import { TwoFactorDrawer } from '../twoFactor/TwoFactorDrawer';
 import { PhoneDrawer } from '../components/PhoneDrawer';
 import { ReceiptEmailDrawer } from '../components/ReceiptEmailDrawer';
@@ -21,7 +19,6 @@ import type { HelpFeature } from '../../content/guides/features';
 import { HelpDrawer } from '../help/HelpDrawer';
 import { SupportDrawers } from '../support/SupportDrawers';
 import { AcceptRequestDrawer } from '../pages/home/AcceptRequestDrawer';
-import { useSignedOutSupport } from '../support/useSignedOutSupport';
 
 /**
  * The shell's account-menu drawers (MUT-237), on every page, beside `ProfileDrawers`.
@@ -38,7 +35,7 @@ export function useAccountDrawers() {
   const navigate = useNavigate();
   const state = parseProfileDrawer(useSearch({ strict: false }) as Raw);
   const go = (next: ProfileDrawerSearch, replace: boolean) =>
-    void navigate({ to: '.', search: (prev: Raw) => ({ ...omitShellOverlay(prev), ...next }), replace } as never);
+    void navigate({ to: '.', search: (prev: Raw) => ({ ...clearOverlay(prev), ...next }), replace } as never);
   return {
     state,
     open: () => go({ changePassword: true }, false),
@@ -81,41 +78,39 @@ export function useAccountDrawers() {
   };
 }
 
-/** Each drawer only in the mode it belongs to: a password is an account's; Your data is this device's signed out (MUT-286) and the account's signed in (MUT-325); billing is the account's (MUT-362). */
+/** The drawers over any page, by their URL keys. */
 export function AccountDrawers() {
   const drawers = useAccountDrawers();
   const router = useRouter();
-  const local = useIsLocalMode();
-  const signedOutAsk = useSignedOutSupport(local && !!drawers.state.ask); // asked only when an Ask is open: this device otherwise never touches the server
   // MUT-1384: Ask for help and a support thread, over any page (signed in, where the server has support on).
   // MUT-1712: and an accountant's conversation (`?talk`) or a client's list of them (`?talks`), which SupportDrawers also draws.
-  if (drawers.state.inquiry && !local) return <InquiryByAddress threadId={drawers.state.inquiry} onClose={drawers.close} />;
-  if (drawers.state.ask || drawers.state.thread || drawers.state.talk || drawers.state.talks) return <SupportDrawers state={drawers.state} signedOutAsk={signedOutAsk} />;
-  // MUT-674: a guide is static content, so it opens signed out too. Keyed by id: Back between two guides starts the second afresh.
+  if (drawers.state.inquiry) return <InquiryByAddress threadId={drawers.state.inquiry} onClose={drawers.close} />;
+  if (drawers.state.ask || drawers.state.thread || drawers.state.talk || drawers.state.talks) return <SupportDrawers state={drawers.state} />;
+  // MUT-674: a guide is static content. Keyed by id: Back between two guides starts the second afresh.
   // MUT-1243: a guide opened from Help goes back to Help (its history entry), not to the page.
   if (drawers.state.guide) return <GuideDrawer key={drawers.state.guide} id={drawers.state.guide} onClose={drawers.state.help ? () => router.history.back() : drawers.close} />;
   if (drawers.state.help) return <HelpDrawer key={drawers.state.help} feature={drawers.state.help} onClose={drawers.close} />;
   // MUT-2002 (MUT-1425 R2): a person's, over any page; the drawer says so when the request has ended.
-  if (drawers.state.request && !local) return <AcceptRequestDrawer key={drawers.state.request} id={drawers.state.request} onClose={drawers.close} />;
-  if (drawers.state.changePassword && !local) return <ChangePasswordDrawer onClose={drawers.close} onReviewPasskeys={drawers.reviewPasskeys} />;
-  if (drawers.state.yourData) return local ? <YourDataDrawer onClose={drawers.close} /> : <HostedYourDataDrawer onClose={drawers.close} />;
-  // MUT-333: an account's, never this device's; Download my records opens Your data in its place.
-  if (drawers.state.closeAccount && !local) return <CloseAccountDrawer onClose={drawers.close} onDownload={drawers.openYourData} />;
+  if (drawers.state.request) return <AcceptRequestDrawer key={drawers.state.request} id={drawers.state.request} onClose={drawers.close} />;
+  if (drawers.state.changePassword) return <ChangePasswordDrawer onClose={drawers.close} onReviewPasskeys={drawers.reviewPasskeys} />;
+  if (drawers.state.yourData) return <HostedYourDataDrawer onClose={drawers.close} />;
+  // MUT-333: Download my records opens Your data in its place.
+  if (drawers.state.closeAccount) return <CloseAccountDrawer onClose={drawers.close} onDownload={drawers.openYourData} />;
   // MUT-115: an account's, and only where passkeys work on this host (never the legacy run.app portal).
-  if (drawers.state.passkeys && !local && passkeySupport()) return <PasskeysDrawer review={drawers.state.review} onClose={drawers.close} />;
+  if (drawers.state.passkeys && passkeySupport()) return <PasskeysDrawer review={drawers.state.review} onClose={drawers.close} />;
   // MUT-434: an account's, and only with agent_access (the drawer checks; the server refuses its list without it).
-  if (drawers.state.connectClaude && !local) return <ConnectClaudeDrawer onClose={drawers.close} />;
+  if (drawers.state.connectClaude) return <ConnectClaudeDrawer onClose={drawers.close} />;
   // MUT-596: an account's; the drawer says so when the server has Malafat access off.
-  if (drawers.state.connectedApps && !local) return <ConnectedAppsDrawer onClose={drawers.close} />;
+  if (drawers.state.connectedApps) return <ConnectedAppsDrawer onClose={drawers.close} />;
   // MUT-710: an account's.
-  if (drawers.state.twoFactor && !local) return <TwoFactorDrawer onClose={drawers.close} />;
+  if (drawers.state.twoFactor) return <TwoFactorDrawer onClose={drawers.close} />;
   // MUT-762: an account's.
-  if (drawers.state.phone && !local) return <PhoneDrawer onClose={drawers.close} />;
+  if (drawers.state.phone) return <PhoneDrawer onClose={drawers.close} />;
   // MUT-1075: an account's; the drawer closes itself where the server says receipts by email is off for the person.
-  if (drawers.state.emailReceipts && !local) return <ReceiptEmailDrawer onClose={drawers.close} />;
+  if (drawers.state.emailReceipts) return <ReceiptEmailDrawer onClose={drawers.close} />;
   // MUT-755: an account's, on a pilot (the drawer closes itself otherwise).
-  if (drawers.state.pilotWelcome && !local) return <PilotWelcomeDrawer onClose={drawers.close} />;
-  if (drawers.state.billing && !local) {
+  if (drawers.state.pilotWelcome) return <PilotWelcomeDrawer onClose={drawers.close} />;
+  if (drawers.state.billing) {
     return <BillingDrawer step={drawers.state.step} wantedPlan={drawers.state.billingPlan} wantedInterval={drawers.state.billingInterval} checkout={drawers.state.checkout} portalReturned={drawers.state.portal !== undefined} cardUpdated={drawers.state.portal === 'card'} pilotMail={drawers.state.pilot_mail} onStep={(step, replace) => (step ? drawers.openBilling(step, replace) : drawers.leaveBillingStep())} onClose={drawers.close} />;
   }
   return null;

@@ -33,7 +33,7 @@ export function PortalProviders({
         <ThemeProvider>
           <ToastProvider>
             {/* MUT-149: a crash outside the router's own boundaries, shown translated and reported */}
-            <ErrorBoundary fallback={<ReloadToContinue stop="CRASH" />} onError={(error, info) => reportBoundaryError(error, info.componentStack ?? undefined)}>
+            <ErrorBoundary fallback={<ReloadToContinue />} onError={(error, info) => reportBoundaryError(error, info.componentStack ?? undefined)}>
               <RouterProvider router={router} />
             </ErrorBoundary>
           </ToastProvider>

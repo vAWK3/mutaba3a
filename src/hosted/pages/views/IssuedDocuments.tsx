@@ -249,7 +249,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
   // MUT-1589: the new page (PDF first, a status line, a Delivery fact) behind the DOCUMENT_ACTIONS switch.
   const statusRef = useRef<HTMLParagraphElement>(null);
   const documentActions = useMeOrNull()?.user.features.includes('document_actions') === true;
-  // MUT-1411 (DOCUMENT_SEND): Send is on the new page only, for who may issue, and never in the signed-out portal (the server names the feature only when it can mail).
+  // MUT-1411 (DOCUMENT_SEND): Send is on the new page only, for who may issue (the server names the feature only when it can mail).
   const documentSend = useMeOrNull()?.user.features.includes('document_send') === true;
   const canSend = documentActions && documentSend && writable;
   const [sending, setSending] = useState(false);
@@ -538,7 +538,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
               <dl className="hp-issued-facts">
                 <div>
                   <dt>{t('hosted.issue.colClient')}</dt>
-                  <dd dir="auto">{buyerName(d, t('hosted.common.walkInCustomer')) || '—'}</dd>
+                  <dd dir="auto">{buyerName(d, t('common.walkInCustomer')) || '—'}</dd>
                 </div>
                 <div>
                   <dt>{t('hosted.issue.colDate')}</dt>
@@ -725,7 +725,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
       <dl className="hp-issued-facts">
         <div>
           <dt>{t('hosted.issue.colClient')}</dt>
-          <dd dir="auto">{buyerName(d, t('hosted.common.walkInCustomer')) || '—'}</dd>
+          <dd dir="auto">{buyerName(d, t('common.walkInCustomer')) || '—'}</dd>
         </div>
         <div>
           <dt>{t('hosted.issue.colDate')}</dt>

@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ENGINE_VERSION } from '../../books-check/types.js';
+import { Form101Sealer } from '../../payroll/form101/seal.js';
+import { FORM_101_RULES_VERSION } from '../../payroll/form101/types.js';
 import { FROM, PAGE, TO, TODAY, at, noAudit } from './tenant-isolation-values.js';
 import { DAY_START, allocationGrant, allocationHold, auditRow, checklist, digest, employee, consent, device, image, importFile, paperFile, payMethod, payrollFile, policy, schedule, stamp, taxConnection, taxIdentity, uniformFile, upload } from './tenant-isolation-papers.js';
 import { collector, type Call } from './tenant-isolation-probe.js';
@@ -8,9 +10,17 @@ import { TAX_ID } from './tenant-isolation-world.js';
 /** MUT-2161: the probes of what hangs off a profile beside its ledger: staff, tax identity, links, collections, papers, grants, issuing's side tables. */
 const { probes, read, write } = collector();
 export { probes as PAPER_PROBES };
+const FORMS = new Form101Sealer('test-payroll-pii-key-0123456789abcdef');
 
 // Payroll and people
 const person = (c: Call) => ({ organizationId: c.org, employeeId: c.w.papers.staff.id });
+// The queue needs a sent form, so the probe sends one first: on A's employee, which B is refused, and B's queue stays empty.
+write('form101.listQueueAcross', async (c) => {
+  const id = randomUUID();
+  const made = await c.s.form101.createVersion({ ...person(c), id, taxYear: 2027, supersedesId: null, rulesVersion: FORM_101_RULES_VERSION, ...FORMS.seal({ employee: { firstName: 'Lina' }, children: [] }), carriedParts: [], createdByUserId: null, at: at(20) });
+  if (made.kind === 'created') await c.s.form101.lock(c.org, id, { declarationText: 'x', declarationLocale: 'en', declarationHash: 'a'.repeat(64), employeePdfAttachmentId: null, toSignPdfAttachmentId: null, at: at(20) });
+  return c.s.form101.listQueueAcross([c.org], 50);
+});
 write('payroll.createEmployee', ({ s, org, user }) => s.payroll.createEmployee({ ...employee(org, user, 'New'), position: null, items: checklist, audit: [] }));
 write('payroll.updateEmployee', (c) => c.s.payroll.updateEmployee({ ...person(c), patch: { firstName: 'Changed' }, addItems: [], at: at(20), audit: [] }));
 write('payroll.deleteEmployee', (c) => c.s.payroll.deleteEmployee({ ...person(c), at: at(20), audit: [] }));
@@ -203,6 +213,7 @@ write('issuing.saveAllocationGrant', ({ s, org }) => s.issuing.saveAllocationGra
 read('issuing.allocationGrant', ({ s, org }) => s.issuing.allocationGrant(org, 'shared'));
 write('issuing.saveAllocationHold', ({ s, org, user }) => s.issuing.saveAllocationHold({ ...allocationHold(org, user), requestKey: randomUUID() }, at(20)));
 read('issuing.allocationHold', ({ s, org }) => s.issuing.allocationHold(org, 'shared'));
+read('issuing.allocationHoldsAcross', ({ s, org }) => s.issuing.allocationHoldsAcross([org], ['HELD'], 50));
 read('issuing.allocationHolds', ({ s, org }) => s.issuing.allocationHolds(org, ['HELD'], 50));
 write('issuing.decideAllocationHold', ({ s, org, user }) => s.issuing.decideAllocationHold({ organizationId: org, requestKey: 'shared', from: ['HELD'], to: 'CANCELLED', decision: { byUserId: user, via: 'OWNER' }, at: at(20) }));
 write('issuing.recordConsent', ({ s, org, user }) => s.issuing.recordConsent(org, { ...consent(user), requestKey: randomUUID(), state: 'WITHDRAWN' }, at(20)));
@@ -219,6 +230,7 @@ read('attachments.countPapers', ({ s, org, w }) => s.attachments.countPapers(org
 write('attachments.unlinkPaper', ({ s, org, w }) => s.attachments.unlinkPaper(org, w.papers.linked.id, w.invoice.id));
 
 // Reports and runs over the ledger
+read('expenses.spentByVendor', ({ s, org }) => s.expenses.spentByVendor(org, {}));
 read('expenses.supplierSummaries', ({ s, org }) => s.expenses.supplierSummaries(org, {}, { limit: 50, cursor: null, nameKey: null }));
 write('expenses.waiveNeedsReceiptMonth', ({ s, org }) => s.expenses.waiveNeedsReceiptMonth(org, '2026-12', at(20)));
 write('booksCheck.startRun', ({ s, org }) => s.booksCheck.startRun({ organizationId: org, trigger: 'ON_DEMAND', uploadBatchId: null, engineVersion: ENGINE_VERSION, requestedByUserId: null, startedAt: at(20) }, at(0)));

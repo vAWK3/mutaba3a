@@ -1,8 +1,6 @@
 import type { components, paths } from './schema';
 import { recordRequestId } from '../support/requestIds';
-import type { LocalBackend } from '../session/localBackendContract';
 import type { ServerErrorCode } from './serverErrorCodes';
-import { currentMode, setMode, setUnhintedMode } from '../session/mode';
 import type { Language } from '../../lib/i18n/types';
 
 /**
@@ -10,9 +8,6 @@ import type { Language } from '../../lib/i18n/types';
  * with the session cookie, typed by `schema.d.ts` (generated from the server's
  * OpenAPI document; `npm run hosted:types:check` fails on drift). The active
  * hosted profile travels as `X-Mutaba3a-Profile`; the identity routes carry none.
- *
- * Signed out (MUT-286, ADR-097), the same requests go to the local backend, the
- * server's own routes running in this page: see `routeOf()` and `sendLocal()` below.
  */
 
 export type Schemas = components['schemas'];
@@ -40,6 +35,8 @@ export type ChequeReturnReasons = Schemas['ChequeReturnReasons'];
 /** MUT-2057 (MUT-2216): what a bounce records of the return; the whole body is optional. */
 export type BounceChequeRequest = Schemas['BounceChequeRequest'];
 /** MUT-2009 (MUT-2222): customers and suppliers imported from a CSV or Excel file. */
+/** MUT-2551. */
+export type SupplierOverviewItem = Schemas['SupplierOverviewItem'];
 export type ContactImportKind = Schemas['ContactImportKind'];
 export type ContactImportField = NonNullable<Schemas['ContactImportField']>;
 export type ContactImportMapping = Partial<Record<ContactImportField, number>>;
@@ -465,6 +462,8 @@ export type ReceiptDisposition = 'attachment' | 'inline';
 export type ReceiptVariant = 'original' | 'thumbnail';
 /** MUT-793 (epic MUT-790): a bank or card statement read into rows, reviewed here, confirmed once. */
 export type StatementRead = Schemas['StatementRead'];
+/** MUT-2550: a confirmed statement's row and the record it became. */
+export type StatementRow = Schemas['StatementRows']['rows'][number];
 export type StatementList = Schemas['StatementList'];
 export type StatementScheduleItem = Schemas['StatementScheduleItem'];
 export type StatementSchedule = Schemas['StatementSchedule'];
@@ -688,14 +687,7 @@ export type UsageCsvView = 'overview' | 'people' | 'routes';
 /** Why a setup link can't be used (MUT-235): the check's non-valid states, and `details.state` on a 410. */
 export type SetupLinkRefusal = Exclude<SetupLinkCheck['state'], 'valid'>;
 
-/**
- * Signed out (MUT-286), the local backend's own failures, never dressed up as NETWORK:
- * - `LOCAL_FORMAT_TOO_NEW`: another tab saved this device's records with a newer build; reload (D1);
- * - `LOCAL_SAVE_FAILED`: the browser refused a save (storage full); this page stops until a reload;
- * - `LOCAL_UNAVAILABLE`: the local backend can't run here (storage blocked, private browsing).
- */
-export type LocalStopCode = 'LOCAL_FORMAT_TOO_NEW' | 'LOCAL_SAVE_FAILED';
-export type ApiErrorCode = ServerErrorCode | 'NETWORK' | 'UNKNOWN' | LocalStopCode | 'LOCAL_UNAVAILABLE';
+export type ApiErrorCode = ServerErrorCode | 'NETWORK' | 'UNKNOWN';
 
 type Query<P extends keyof paths> = paths[P] extends { get: { parameters: { query?: infer Q } } } ? NonNullable<Q> : never;
 type OkJson<P extends keyof paths, M extends 'get' | 'post'> = paths[P][M] extends {
@@ -779,7 +771,7 @@ export function retryMinutes(error: ApiError): number {
 
 /**
  * MUT-464: the language the portal shows, sent as `Accept-Language` on every call so the server names seeded expense
- * categories in it (local mode too: the local backend runs the same routes). Set by HostedLanguageProvider.
+ * categories in it. Set by HostedLanguageProvider.
  */
 let requestLanguage: Language | null = null;
 
@@ -865,122 +857,10 @@ const OPERATOR_ACCOUNTS_PAGE = 50;
 const SIGN_IN_PATHS: ReadonlySet<string> = new Set([SIGN_IN_PATH, PASSKEY_SIGN_IN_PATH, CODE_SIGN_IN_PATH, TWO_FACTOR_SIGN_IN_PATH]);
 const CHANGE_PASSWORD_PATH = '/v1/me/password';
 /**
- * Signing in and redeeming a setup link always talk to the server, whatever the mode (brief §2.6). So do the
- * self-service doors, signup and recovery (MUT-368): the in-page backend has no mailer to send their links. And the
- * passkey sign-in challenge (MUT-115), asked for while signed out.
- */
-// MUT-434: connecting an agent (/v1/oauth) is the server's alone: the agent talks to the hosted service, never this page.
-// MUT-562: an accountant invite and a share link are the server's too: public pages a stranger opens, signed in or not.
-// MUT-1130: a firm invitation's check, redeem, accept and decline are the server's too (the same public page, signed in or not).
-// MUT-596: Sign in with Malafat (office, exchange, link, consent) is the server's: the page is signed out while it runs.
-// MUT-618: asking for an emailed sign-in code is the server's: the in-page backend has no mailer.
-// MUT-535: the monthly summary's opt-out page is the server's: it changes an account's mail, signed in here or not.
-// MUT-2052: where a campaign mail's link leads is the server's: it records the open, signed in here or not.
-// MUT-710: mailing a new second-step code is the server's: the page is signed out while it runs.
-// MUT-1384 (ADR-470 §8): a signed-out question goes to the server, never the in-page backend.
-// MUT-2214: a customer opens a quote link signed out; its view, accept and PDF are the server's, never the in-page backend's (release QA found the page "couldn't be opened").
-const ALWAYS_REMOTE = /^\/v1\/(upload-links|sessions|account-setup|self-service|signups|account-recovery|sign-in-codes|passkey-challenges|oauth|accountant-invites|invitations|share-links|business-paper-links|quote-links|form-101|join|auth\/malafat|mail-preferences|mail-links|two-factor|receipt-email\/verify|support\/public)(\/|\?|$)/;
-/**
  * MUT-562: a share link's visitor routes answer 401 SHARE_VIEW_EXPIRED when the visitor's 8 hours end. That is the
  * link page's own PIN-again state, never the end of whoever is signed in on this browser.
  */
 const SESSIONLESS_401 = /^\/v1\/(share-links|form-101)\//;
-/** The local backend's errors that stop the page, by class name: the classes live in the lazy chunk (transport.ts). */
-const LOCAL_STOPS: Readonly<Record<string, LocalStopCode>> = {
-  LocalFormatTooNewError: 'LOCAL_FORMAT_TOO_NEW',
-  // MUT-287 review D12: a newer build upgraded a local database under this page (src/hosted/local/idb.ts); same screen.
-  LocalDatabaseSupersededError: 'LOCAL_FORMAT_TOO_NEW',
-  LocalSaveFailedError: 'LOCAL_SAVE_FAILED',
-};
-
-type LocalStopHandler = (code: LocalStopCode) => void;
-let localStopHandler: LocalStopHandler | null = null;
-
-/** Registers the one place a stopped local backend is shown (SessionBridge); returns the unregister function. */
-export function setLocalStopHandler(handler: LocalStopHandler): () => void {
-  localStopHandler = handler;
-  return () => {
-    if (localStopHandler === handler) localStopHandler = null;
-  };
-}
-
-/** What a thrown local-backend error means to the portal. */
-function localFailure(cause: unknown): ApiError {
-  const code = cause instanceof Error ? LOCAL_STOPS[cause.name] : undefined;
-  if (code) {
-    localStopHandler?.(code);
-    return new ApiError(0, code, cause instanceof Error ? cause.message : code);
-  }
-  return new ApiError(0, 'LOCAL_UNAVAILABLE', 'The records on this device could not be opened');
-}
-
-let localBackendPromise: Promise<LocalBackend> | null = null;
-
-/** The lazy local chunk (brief §2.7): imported on the first signed-out request, never by a signed-in page. */
-export function localBackend(): Promise<LocalBackend> {
-  localBackendPromise ??= import('@mut/local-backend')
-    .then((module) => module.bootLocalBackend())
-    .catch((error: unknown) => {
-      localBackendPromise = null;
-      throw error;
-    });
-  return localBackendPromise;
-}
-
-/** MUT-291: this origin's signed-out records, counted from disk without booting a session (the old address's /carry-over). */
-export async function localRecordCount(): Promise<number> {
-  return (await import('@mut/local-backend')).countRecordsOnThisDevice();
-}
-
-/** Where a request goes: the server, this page's backend, or nowhere yet (`undecided`: nobody signed in, no choice). */
-type Route = 'remote' | 'local' | 'undecided';
-
-let unhintedProbe: Promise<Route> | null = null;
-
-/**
- * No mode hint (first visit, or a session from before local mode): ask the
- * server once whether this browser is signed in. A 200 saves `remote`. A 401
- * saves nothing: the browser is undecided until the welcome's doors choose
- * (MUT-513, ADR-230), so no local database opens before a choice. Anything
- * else uses the server for this request and asks again next time, so an
- * outage never sends a signed-in person to an empty local app.
- */
-function probeRemote(): Promise<Route> {
-  unhintedProbe ??= fetch('/v1/me', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
-    .then((response) => {
-      // Only the request in flight is shared; once answered, the saved hint (or the undecided mode) is the answer.
-      unhintedProbe = null;
-      // A late answer never overwrites a choice made meanwhile (Try while a Retry was in flight, review): it settles the
-      // mode only while the page is still asking.
-      const stillAsking = currentMode() === 'probe';
-      if (response.status === 200 && stillAsking) setMode('remote');
-      if (response.status !== 401) return 'remote';
-      if (stillAsking) setUnhintedMode('undecided');
-      return 'undecided';
-    })
-    .catch((error: unknown) => {
-      unhintedProbe = null;
-      throw error;
-    });
-  return unhintedProbe;
-}
-
-/**
- * Where a request goes, by mode. Decided at once whenever the mode is known, so a request starts in the same tick it
- * always did; a promise only during the first-visit check, which rejects when that check can't reach the server.
- */
-function routeOf(url: string): Route | Promise<Route> {
-  const mode = currentMode();
-  if (ALWAYS_REMOTE.test(url) || mode === 'remote') return 'remote';
-  if (mode === 'probe') return probeRemote();
-  return mode;
-}
-
-async function sendLocal(url: string, init: RequestInit): Promise<Response> {
-  const backend = await localBackend();
-  return backend.fetch(new Request(new URL(url, window.location.origin), init));
-}
-
 function withQuery(path: string, query?: Record<string, QueryValue | readonly QueryValue[]>): string {
   const params = new URLSearchParams();
   for (const [key, given] of Object.entries(query ?? {})) {
@@ -1028,7 +908,7 @@ async function toApiError(response: Response): Promise<ApiError> {
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /**
- * The request, its routing and its errors, without reading the body: `request` reads it as JSON; MUT-325's export
+ * The request and its errors, without reading the body: `request` reads it as JSON; MUT-325's export
  * reads a records file and receipt bytes as they stream. Throws `ApiError` for any non-2xx, as `request` always has.
  */
 export async function send(method: Method, path: string, options: RequestOptions & { accept?: string } = {}): Promise<Response> {
@@ -1052,39 +932,20 @@ export async function send(method: Method, path: string, options: RequestOptions
     signal: options.signal,
     ...(options.keepalive ? { keepalive: true } : {}),
   };
-  const isAbort = (cause: unknown) => cause instanceof DOMException && cause.name === 'AbortError';
-  const unreachable = () => new ApiError(0, 'NETWORK', 'The request did not reach the server');
-
-  const decided = routeOf(url);
-  let route: Route;
-  if (typeof decided === 'string') {
-    route = decided;
-  } else {
-    try {
-      route = await decided;
-    } catch (cause) {
-      if (isAbort(cause)) throw cause;
-      throw unreachable();
-    }
-  }
-  // Nobody signed in and nothing chosen: answered here, like the server would, with no request and no session ended.
-  if (route === 'undecided') throw new ApiError(401, 'UNAUTHENTICATED', 'Nobody is signed in on this device yet');
-  const wentRemote = route === 'remote';
 
   let response: Response;
   try {
-    response = await (wentRemote ? fetch(url, init) : sendLocal(url, init));
+    response = await fetch(url, init);
   } catch (cause) {
-    if (isAbort(cause)) throw cause;
-    throw wentRemote ? unreachable() : localFailure(cause);
+    if (cause instanceof DOMException && cause.name === 'AbortError') throw cause;
+    throw new ApiError(0, 'NETWORK', 'The request did not reach the server');
   }
 
   if (!response.ok) {
     const error = await toApiError(response);
     const isSignIn = method === 'POST' && SIGN_IN_PATHS.has(path);
-    // A local 401 is the local backend's own business (it re-mints its session); only the server's ends a session.
     // The change itself never waits on itself.
-    if (error.status === 401 && !isSignIn && wentRemote && !SESSIONLESS_401.test(path)) await reportUnauthorised(error, sentUnder, !(method === 'POST' && path === CHANGE_PASSWORD_PATH));
+    if (error.status === 401 && !isSignIn && !SESSIONLESS_401.test(path)) await reportUnauthorised(error, sentUnder, !(method === 'POST' && path === CHANGE_PASSWORD_PATH));
     throw error;
   }
   return response;
@@ -1460,10 +1321,10 @@ export const api = {
   /** MUT-642: a client's VAT or company number and address, with the version read (If-Match). */
   updateCustomer: (profileId: string, customerId: string, version: number, body: UpdateCustomerRequest) =>
     request<Customer>('PATCH', `/v1/customers/${encodeURIComponent(customerId)}`, { profileId, body, ifMatchVersion: String(version) }),
-  /** MUT-642: a company or nonprofit by its number (hosted only: the signed-out portal has no lookup). */
+  /** MUT-642: a company or nonprofit by its number. */
   businessLookup: (profileId: string, number: string) =>
     request<BusinessLookup>('GET', '/v1/business-lookup', { profileId, query: { number } }),
-  /** MUT-646: the invoicing setup. Every call is 404 where issuing is off for the profile (and always signed out). */
+  /** MUT-646: the invoicing setup. Every call is 404 where issuing is off for the profile. */
   /** MUT-727: `returnTo` (a page of this portal) rides on a Partner's Fix in Malafat links, so Malafat can send the person back. */
   issuingSetup: (profileId: string, signal?: AbortSignal, returnTo?: string) => request<IssuingSetup>('GET', '/v1/issuing/setup', { profileId, signal, ...(returnTo ? { query: { returnTo } } : {}) }),
   issuingIntroSeen: (profileId: string) => request<IssuingSetup>('POST', '/v1/issuing/setup/intro-seen', { profileId }),
@@ -1739,7 +1600,7 @@ export const api = {
     request<ChequeIntakeOutcome>('POST', `/v1/cheques/to-confirm/${encodeURIComponent(intakeId)}/confirm`, { profileId, body, ifMatchVersion: String(version) }),
   dismissChequeIntake: (profileId: string, intakeId: string, version: number) =>
     request<ChequeIntakeOutcome>('POST', `/v1/cheques/to-confirm/${encodeURIComponent(intakeId)}/dismiss`, { profileId, ifMatchVersion: String(version) }),
-  /** MUT-1478: the raw photo in, the fields it read out (nothing saved but the photo). Signed out: 404, the person types. */
+  /** MUT-1478: the raw photo in, the fields it read out (nothing saved but the photo). */
   readCheque: (profileId: string, file: Blob) => request<ChequeRead>('POST', '/v1/cheques/read', { profileId, file }),
   /** MUT-1443: deposit, clear, bounce, return or their undo; If-Match is the cheque's version. */
   changeCheque: (profileId: string, chequeId: string, action: ChequeAction, version: number, dueDate?: string, body?: BounceChequeRequest) =>
@@ -1820,6 +1681,11 @@ export const api = {
   updatePaymentAccount: (profileId: string, accountId: string, body: UpdatePaymentAccountRequest, version: number) =>
     request<PaymentAccount>('PATCH', `/v1/payment-accounts/${encodeURIComponent(accountId)}`, { profileId, body, ifMatchVersion: String(version) }),
   /** MUT-2251: the vendor page's details. */
+  /** MUT-2551: every supplier with what is to pay and what was spent this year, most spent first. */
+  supplierOverview: (profileId: string, query: Query<'/v1/suppliers/overview'> = {}, signal?: AbortSignal) =>
+    request<Get<'/v1/suppliers/overview'>>('GET', '/v1/suppliers/overview', { profileId, query, signal }),
+  /** MUT-2551: add a supplier by hand; the same one again is returned, not doubled. */
+  createVendor: (profileId: string, body: Schemas['CreateVendorRequest']) => request<Schemas['VendorDetail']>('POST', '/v1/vendors', { profileId, body }),
   vendor: (profileId: string, vendorId: string) => request<Schemas['VendorDetail']>('GET', `/v1/vendors/${encodeURIComponent(vendorId)}`, { profileId }),
   vendorLastPayment: (profileId: string, vendorId: string) => request<VendorLastPayment>('GET', `/v1/vendors/${encodeURIComponent(vendorId)}/last-payment`, { profileId }),
   /** MUT-1468: an expense that was not paid yet becomes a bill, atomically (the expense is deleted, its receipts move). */
@@ -1996,6 +1862,7 @@ export const api = {
   statements: (profileId: string) => request<StatementList>('GET', '/v1/bank-statements/reads', { profileId }),
   statement: (profileId: string, readId: string) => request<StatementRead>('GET', `/v1/bank-statements/reads/${encodeURIComponent(readId)}`, { profileId }),
   /** MUT-1472: link the statement's card or bank account, or add it from the suggestion and link it. */
+  statementRows: (profileId: string, readId: string) => request<Schemas['StatementRows']>('GET', `/v1/bank-statements/reads/${encodeURIComponent(readId)}/rows`, { profileId }),
   updateStatementRead: (profileId: string, readId: string, body: UpdateStatementReadRequest) =>
     request<StatementRead>('PATCH', `/v1/bank-statements/reads/${encodeURIComponent(readId)}`, { profileId, body }),
   /** MUT-2180: `paymentAccountId` is the card or bank account the person pressed Add on; the server uses it only when the statement prints no digits. */
@@ -2021,6 +1888,10 @@ export const api = {
   /** MUT-2145 (MUT-2163): the business Home's read. The route names the profile, so no profile header. */
   profileHome: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/profiles/{profileId}/home'>>('GET', `/v1/profiles/${encodeURIComponent(profileId)}/home`, { signal }),
   reviewCounts: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/review/counts'>>('GET', '/v1/review/counts', { profileId, signal }),
+  /** MUT-2542: everything that waits on the person on this profile, by filter and source; each group's first rows. */
+  waiting: (profileId: string, signal?: AbortSignal) => request<Get<'/v1/waiting'>>('GET', '/v1/waiting', { profileId, signal }),
+  /** MUT-2542: the same across the accountant's clients (no profile header). 404 while accountant access is off. */
+  clientsWaiting: (signal?: AbortSignal) => request<Get<'/v1/clients/waiting'>>('GET', '/v1/clients/waiting', { signal }),
   reviewRoute: (profileId: string, itemId: string, version: number, body: Schemas['ReviewRouteRequest'], idempotencyKey: string) =>
     request<Schemas['ReviewItem']>('POST', `/v1/review/${encodeURIComponent(itemId)}/route`, { profileId, body, idempotencyKey, ifMatchVersion: String(version) }),
   reviewConfirm: (profileId: string, items: Array<{ id: string; version: number }>, idempotencyKey: string) =>
@@ -2431,7 +2302,7 @@ export const api = {
   revokeBusinessPaperLink: (profileId: string, linkId: string) => request<BusinessPaperLink>('DELETE', `/v1/business-paper-links/${encodeURIComponent(linkId)}`, { profileId }),
   viewBusinessPaperLink: (token: string, signal?: AbortSignal) => request<Schemas['PublicBusinessPaper']>('POST', '/v1/business-paper-links/view', { body: { token }, signal }),
 
-  // MUT-995 (epic MUT-989): payroll, both doors. Nothing here is signed out (the signed-out portal never holds employees).
+  // MUT-995 (epic MUT-989): payroll, both doors.
   payrollEmployees: (door: PayrollDoor, signal?: AbortSignal) => request<Schemas['EmployeeList']>('GET', `${payrollBase(door)}/employees`, { signal }),
   payrollEmployee: (door: PayrollDoor, employeeId: string, signal?: AbortSignal) => request<Employee>('GET', employeePath(door, employeeId), { signal }),
   createPayrollEmployee: (door: PayrollDoor, body: CreateEmployeeRequest) => request<Employee>('POST', `${payrollBase(door)}/employees`, { body }),
@@ -2489,7 +2360,7 @@ export const api = {
   uploadLinkStart: (body: Schemas['UploadLinkStartRequest']) => request<Schemas['StartPayrollUploadResponse']>('POST', '/v1/upload-links/uploads', { body }),
   uploadLinkComplete: (body: Schemas['UploadLinkCompleteRequest']) => request<Schemas['UploadLinkComplete']>('POST', '/v1/upload-links/uploads/complete', { body }),
 
-  // MUT-1288 (epic MUT-1277): the books, both doors. Nothing here is signed out (a signed-out profile keeps no books).
+  // MUT-1288 (epic MUT-1277): the books, both doors.
   ledgerBooks: (door: LedgerDoor, signal?: AbortSignal) => request<LedgerBooksState>('GET', ledgerPath(door, '/books'), { ...ledgerOn(door), signal }),
   ledgerBooksPreview: (door: LedgerDoor, signal?: AbortSignal) => request<Schemas['LedgerBooksPreview']>('GET', ledgerPath(door, '/books/preview'), { ...ledgerOn(door), signal }),
   openLedgerBooks: (door: LedgerDoor) => request<Schemas['LedgerBooks']>('POST', ledgerPath(door, '/books'), { ...ledgerOn(door), body: {} }),

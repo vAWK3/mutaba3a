@@ -17,6 +17,7 @@ import { DecimalAmount } from '../../format/DecimalAmount';
 import { minorStringToDecimal } from '../../format/minor';
 import { attentionOf, issuedOf, readStatementView, writeStatementView, type StatementView } from './statementList';
 import { HostedTable, type Column } from '../../components/HostedTable';
+import { statementPath, toMatchOf } from './statementsPlace';
 
 /**
  * MUT-1496 (epic MUT-1493, ADR-510): the statements archive. A table (Issued · Period · Account · Total) or a grid of
@@ -50,7 +51,7 @@ function useAccountTitle() {
 }
 
 /** The mark for a statement that needs attention; nothing for a confirmed one. */
-export function StatementMark({ item }: { item: StatementListItem }) {
+export function StatementMark({ item, place = false }: { item: StatementListItem; place?: boolean }) {
   const { t } = useLanguage();
   const tp = useTp();
   const attention = attentionOf(item);
@@ -69,10 +70,18 @@ export function StatementMark({ item }: { item: StatementListItem }) {
       </Badge>
     );
   }
+  // MUT-2550: in the Statements place a statement says whether its rows have their records.
+  if (place && item.status === 'CONFIRMED') {
+    return (
+      <Badge variant="success" size="sm">
+        {t('hosted.statementsPlace.matched')}
+      </Badge>
+    );
+  }
   if (attention === 'review') {
     return (
       <Badge variant="warning" size="sm">
-        <NeedsReviewIcon className="hp-stmt-mark-icon" aria-hidden="true" /> {tp('hosted.statements.rowsToReview', item.rows ?? 0)}
+        <NeedsReviewIcon className="hp-stmt-mark-icon" aria-hidden="true" /> {place ? tp('hosted.statementsPlace.countToMatch', toMatchOf(item) ?? 0) : tp('hosted.statements.rowsToReview', item.rows ?? 0)}
       </Badge>
     );
   }
@@ -186,9 +195,11 @@ export interface StatementsArchiveProps {
   profileId: string;
   items: StatementListItem[];
   writable: boolean;
+  /** MUT-2550: inside the Statements place: its addresses and its matched / to match marks. */
+  place?: boolean;
 }
 
-export function StatementsArchive({ profileId, items, writable }: StatementsArchiveProps) {
+export function StatementsArchive({ profileId, items, writable, place = false }: StatementsArchiveProps) {
   const { t } = useLanguage();
   const [view, setView] = useState<StatementView>(readStatementView);
   const [asking, setAsking] = useState<string | null>(null);
@@ -219,11 +230,11 @@ export function StatementsArchive({ profileId, items, writable }: StatementsArch
         />
       </div>
       {view === 'table' ? (
-        <StatementsTable profileId={profileId} items={items} writable={writable} asking={asking} setAsking={setAsking} onPreview={openPreview} />
+        <StatementsTable place={place} profileId={profileId} items={items} writable={writable} asking={asking} setAsking={setAsking} onPreview={openPreview} />
       ) : (
-        <StatementsGrid profileId={profileId} items={items} writable={writable} asking={asking} setAsking={setAsking} onPreview={openPreview} />
+        <StatementsGrid place={place} profileId={profileId} items={items} writable={writable} asking={asking} setAsking={setAsking} onPreview={openPreview} />
       )}
-      {preview && <StatementPreview profileId={profileId} item={preview} writable={writable} onClose={() => setPreviewId(null)} />}
+      {preview && <StatementPreview place={place} profileId={profileId} item={preview} writable={writable} onClose={() => setPreviewId(null)} />}
     </>
   );
 }
@@ -235,9 +246,10 @@ interface ViewProps {
   asking: string | null;
   setAsking: (id: string | null) => void;
   onPreview: (id: string) => void;
+  place: boolean;
 }
 
-function StatementsTable({ profileId, items, writable, asking, setAsking, onPreview }: ViewProps) {
+function StatementsTable({ profileId, items, writable, asking, setAsking, onPreview, place }: ViewProps) {
   const { t, language } = useLanguage();
   const title = useAccountTitle();
   const columns = useMemo<Column<StatementListItem>[]>(
@@ -250,7 +262,7 @@ function StatementsTable({ profileId, items, writable, asking, setAsking, onPrev
             <button type="button" className="hp-stmt-thumb-button press" aria-label={t('hosted.statements.preview')} onClick={() => onPreview(item.id)}>
               <StatementThumb profileId={profileId} item={item} />
             </button>
-            <Link to={`/p/${profileId}/expenses/statements/${item.id}`} className="hp-stmt-link">
+            <Link to={statementPath(profileId, item.id, place)} className="hp-stmt-link">
               {formatDay(issuedOf(item), language)}
             </Link>
           </span>
@@ -263,7 +275,7 @@ function StatementsTable({ profileId, items, writable, asking, setAsking, onPrev
         cell: (item) => (
           <span className="hp-stmt-account">
             <bdi>{title(item)}</bdi>
-            <StatementMark item={item} />
+            <StatementMark item={item} place={place} />
           </span>
         ),
       },
@@ -276,12 +288,12 @@ function StatementsTable({ profileId, items, writable, asking, setAsking, onPrev
           asking === item.id ? <DeleteConfirm profileId={profileId} id={item.id} source="list" onDone={() => setAsking(null)} /> : <RowActions profileId={profileId} item={item} writable={writable} onAskDelete={setAsking} />,
       },
     ],
-    [t, language, profileId, title, writable, asking, setAsking, onPreview],
+    [t, language, profileId, title, writable, asking, setAsking, onPreview, place],
   );
   return <HostedTable columns={columns} rows={items} rowKey={(item) => item.id} label={t('hosted.statements.listLabel')} />;
 }
 
-function StatementsGrid({ profileId, items, writable, asking, setAsking, onPreview }: ViewProps) {
+function StatementsGrid({ profileId, items, writable, asking, setAsking, onPreview, place }: ViewProps) {
   const { t, language } = useLanguage();
   const title = useAccountTitle();
   return (
@@ -292,11 +304,11 @@ function StatementsGrid({ profileId, items, writable, asking, setAsking, onPrevi
             <StatementThumb profileId={profileId} item={item} large />
           </button>
           <div className="hp-stmt-card-body">
-            <Link to={`/p/${profileId}/expenses/statements/${item.id}`} className="hp-stmt-link">
+            <Link to={statementPath(profileId, item.id, place)} className="hp-stmt-link">
               <bdi className="hp-stmt-title">{title(item)}</bdi>
               <span className="hp-stmt-sub">{formatDay(issuedOf(item), language)}</span>
             </Link>
-            <StatementMark item={item} />
+            <StatementMark item={item} place={place} />
             <span className="hp-stmt-sub">
               <Period item={item} />
             </span>
@@ -312,7 +324,7 @@ function StatementsGrid({ profileId, items, writable, asking, setAsking, onPrevi
 }
 
 /** The preview drawer (drawer-first): a larger first page, the facts, and the actions. */
-function StatementPreview({ profileId, item, writable, onClose }: { profileId: string; item: StatementListItem; writable: boolean; onClose: () => void }) {
+function StatementPreview({ profileId, item, writable, place, onClose }: { profileId: string; item: StatementListItem; writable: boolean; place: boolean; onClose: () => void }) {
   const { t, language } = useLanguage();
   const title = useAccountTitle();
   const open = useOpenStatementFile(profileId);
@@ -333,10 +345,10 @@ function StatementPreview({ profileId, item, writable, onClose }: { profileId: s
             <Total item={item} />
           </dd>
         </dl>
-        <StatementMark item={item} />
+        <StatementMark item={item} place={place} />
         {!item.hasFile && <p className="hp-stmt-sub">{t('hosted.statements.noFile')}</p>}
         <div className="hp-stmt-preview-actions">
-          <Link to={`/p/${profileId}/expenses/statements/${item.id}`} className="btn btn-primary btn-md">
+          <Link to={statementPath(profileId, item.id, place)} className="btn btn-primary btn-md">
             {t('hosted.statements.openStatement')}
           </Link>
           {item.hasFile && (

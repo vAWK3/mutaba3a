@@ -280,7 +280,7 @@ function CollectionFileSection({ profile, customerId, customerName, entry, owner
   const openEvidence = async (paper: CollectionEvidence) => {
     try {
       const { url } = await api.collectionEvidenceFile(profile.id, customerId, currency, paper.id);
-      await downloadNavigator.open(url, paper.file.name);
+      downloadNavigator.open(url);
     } catch (error) {
       showToast(error instanceof ApiError ? error.message : t('hosted.remind.linkErr'));
     }

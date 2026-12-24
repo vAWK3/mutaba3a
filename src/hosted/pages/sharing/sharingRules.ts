@@ -17,9 +17,9 @@ export const ACCOUNTANT_ACCESS_FEATURE = 'accountant_access';
  * (`/v1/me.clients`), and the person's own `accountant_access` feature. Read defensively: a server that doesn't name
  * features yet (or not this one) keeps the page hidden.
  */
-export function sharingOpen(me: { clients?: Me['clients']; user?: { features?: readonly string[] } }, profile: { owned?: boolean }, local: boolean): boolean {
+export function sharingOpen(me: { clients?: Me['clients']; user?: { features?: readonly string[] } }, profile: { owned?: boolean }): boolean {
   const featured = Array.isArray(me.user?.features) && me.user.features.includes(ACCOUNTANT_ACCESS_FEATURE);
-  return !local && featured && me.clients !== undefined && profile.owned === true;
+  return featured && me.clients !== undefined && profile.owned === true;
 }
 
 /** The page's own search: `?invite=true` and `?newLink=true` open its drawers (the shell's drawer-key style, DESIGN.md). */

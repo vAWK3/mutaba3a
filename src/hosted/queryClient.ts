@@ -1,5 +1,6 @@
 import { MutationCache, QueryCache, QueryClient, type DefaultOptions } from '@tanstack/react-query';
 import { ApiError, apiErrorReason } from './api/client';
+import { WAITING_KEY } from './data/waitingQueries';
 import { useLostAccess } from './session/lostAccess';
 import { ME_KEY } from './session/me';
 
@@ -53,7 +54,8 @@ export function createPortalQueryClient(defaultOptions?: DefaultOptions): QueryC
   };
   const client: QueryClient = new QueryClient({
     queryCache: new QueryCache({ onError: rereadMe }),
-    mutationCache: new MutationCache({ onError: rereadMe }),
+    // MUT-2542: a write that went through may have finished something that waited, whichever page it was on
+    mutationCache: new MutationCache({ onError: rereadMe, onSuccess: () => void client.invalidateQueries({ predicate: (query) => query.queryKey.includes(WAITING_KEY) }) }),
     defaultOptions: defaultOptions ?? {
       queries: { staleTime: STALE_MS, retry: retryTransient },
       mutations: { retry: false },

@@ -1,5 +1,5 @@
 import { useNavigate } from '@tanstack/react-router';
-import { omitShellOverlay, type ProfileDrawerSearch } from '../data/filters';
+import { clearOverlay, type ProfileDrawerSearch } from '../data/filters';
 import type { ConversationSource } from './ConversationDrawer';
 
 type Raw = Record<string, unknown>;
@@ -16,11 +16,13 @@ export function useConversationDrawers() {
     void navigate({
       to: '.',
       search: (prev: Raw) => {
-        const rest = { ...omitShellOverlay(prev) } as Raw;
+        const rest = { ...clearOverlay(prev) } as Raw;
         for (const key of drop) delete rest[key];
         return { ...rest, ...next };
       },
       replace,
+      // The page under the drawer stays where it was
+      resetScroll: false,
     } as never);
   return {
     openThread: (id: string, place: ConversationPlace = 'list') => {

@@ -1,6 +1,6 @@
 import { test, expect } from '../../support/qa';
 import { expectNoHorizontalOverflow } from '../../support/brand';
-import { OFFICE_A, OFFICE_B, office, signedOutServer } from '../../support/portal';
+import { OFFICE_A, OFFICE_B, office } from '../../support/portal';
 import { FakeApi } from '../../support/portalApi';
 
 /** MUT-1577 (ADR-49x): Settings. Written for QA to record; none of it has been run yet. */
@@ -73,15 +73,6 @@ test('In Arabic the arrows follow the visual direction', { tag: '@portal.setting
     await group.getByRole('radio', { name: 'English' }).click();
     await page.keyboard.press('ArrowRight');
     await expect(group.getByRole('radio', { name: 'العربية' })).toHaveAttribute('aria-checked', 'true');
-  });
-});
-
-test('Signed out on this device Settings shows only what needs no account', { tag: '@portal.settings.settings-local-mode' }, async ({ page, step }) => {
-  await signedOutServer(page);
-  await page.goto('/settings');
-  await step('Open Settings with nobody signed in', async () => {
-    await expect(list(page).getByRole('radiogroup')).toBeVisible();
-    await expect(list(page).locator('a')).toHaveCount(3);
   });
 });
 

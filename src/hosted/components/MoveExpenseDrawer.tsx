@@ -131,9 +131,11 @@ export function ExpenseMoveChanges({ changes, receiptCount, currency, target }: 
           ))}
         </ul>
       )}
-      <p className="hp-move-changes-none">
-        <InfoIcon className="hp-banner-icon" /> {receiptCount === 0 ? t('hosted.expenses.move.keeps') : tp('hosted.expenses.move.receipts', receiptCount)}
-      </p>
+      {receiptCount > 0 && (
+        <p className="hp-move-changes-none">
+          <InfoIcon className="hp-banner-icon" /> {tp('hosted.expenses.move.receipts', receiptCount)}
+        </p>
+      )}
     </div>
   );
 }

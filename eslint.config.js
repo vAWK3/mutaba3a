@@ -26,8 +26,8 @@ const SERVER_SENTRY_CONTRACT_ONLY = {
   message: 'The browser Sentry setup imports only the contract and the scrubber from the server (ADR-091 am.6).',
 }
 
-/** The portal's import bans (MUT-43, hosted-portal.md §8), shared by the portal and its local backend (ADR-097). */
-const PORTAL_RESTRICTED_PATHS = [{ name: 'dexie', message: 'The portal never uses Dexie; local mode stores API-shaped records itself (ADR-097).' }]
+/** The portal's import bans (MUT-43, hosted-portal.md §8), shared by the portal and its records export. */
+const PORTAL_RESTRICTED_PATHS = [{ name: 'dexie', message: 'The portal keeps no database in the browser (ADR-756).' }]
 const PORTAL_RESTRICTED_PATTERNS = [
   { regex: '(^|/)(db|sync|hooks)(/|$)', message: 'The portal never imports the local data layer, sync or local hooks (hosted-portal.md §8).' },
   { regex: '(^|/)components/(layout|drawers)(/|$)', message: 'The portal has its own shell and no drawers (hosted-portal.md §2).' },
@@ -59,37 +59,9 @@ const DATE_LOCALE_SYNTAX = [
     message: 'Use DateField (src/components/ui/DateField; mode="month" for a month) or <Input type="date">: a native date or month input draws the browser\'s calendar in the browser\'s language, not the page\'s (MUT-588).',
   },
 ]
-/** The server modules src/hosted/local may import (ADR-097 §9). Everything they import in turn is the server's business. */
-const LOCAL_SERVER_ALLOWLIST = [
-  'app-shell',
-  'attachments/rules',
-  'attachments/storage',
-  'auth/middleware',
-  'auth/sessions',
-  'auth/store-guard',
-  // MUT-464: carry-over matches a backup category by its preset key; pure, and already in the chunk through repositories/memory
-  'expenses/presets',
-  'fx-rates',
-  'logger',
-  // MUT-291: the carry-over formats amounts as the routes do (already in the chunk through them); pure, no I/O
-  'money',
-  // MUT-478: the local migration numbers a device's receivables the way the server's migration does; pure, and already in the chunk through repositories/memory
-  'payments/numbering',
-  'personal-profile',
-  'rate-limit',
-  // MUT-325: the records file's text and the device person's address, shared with the hosted export
-  'records-file/codec',
-  'records-file/local-person',
-  'repositories/memory',
-  'repositories/ports',
-  'routes/fx-rates',
-  'routes/me',
-  'routes/portal-routes',
-  'routes/profiles',
-  // MUT-447: the verdict's organization-independent route set; summaryRoutes is already in the chunk through portal-routes
-  'routes/summaries',
-  'schemas',
-]
+/** The server modules the records export runs (MUT-325); the stores give it types only, so no server store reaches the page. */
+const EXPORT_SERVER_MODULES = 'records-file/(codec|format)'
+const EXPORT_SERVER_TYPES = 'repositories/(memory|ports)'
 
 export default defineConfig([
   globalIgnores(['dist', 'server', '.claude/worktrees', 'coverage']),
@@ -272,40 +244,10 @@ export default defineConfig([
     // only: nothing from the local data layer, sync, local hooks, shell,
     // drawers or stores, and not the app's i18n provider (it carries the app's
     // full dictionaries). Amounts are decimal strings end to end.
-    // Since ADR-097 (MUT-286) the server's own routes run in the page signed
-    // out, but only from src/hosted/local (next block); everything else reaches
-    // them lazily through client.ts's dynamic import of @mut/local-backend.
+    // The records export (next block) is the one part that runs a server
+    // module, the records-file codec.
     files: ['src/hosted/**/*.{ts,tsx}'],
-    ignores: ['src/hosted/**/__tests__/**', 'src/hosted/local/**'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [
-            ...PORTAL_RESTRICTED_PATHS,
-            { name: '@mut/local-backend', message: 'Load the local backend only through client.ts localBackend(): a static import puts it in every signed-in page (ADR-097 §2.7).' },
-          ],
-          patterns: [
-            ...PORTAL_RESTRICTED_PATTERNS,
-            // MUT-1115: the consent catalog and its pure rule are the one contract the portal shares with the server and the phone.
-            // MUT-1606 (ADR-488): so are the Israeli bank list and the transfer-details checks (pure TS, no imports).
-            // MUT-946: the CSV writer (period-pack/csv, the file itself and never the index; pure TS, no imports).
-            // MUT-1901 (epic MUT-1884): the Form 101 field table, its rules engine and carry-over (pure TS; the server is the authority).
-            { regex: '(^|/)server/src(/|$)(?!consent/(rules|catalog\\.json)$|banking/(israeli-banks|transfer-details)(\\.js)?$|text/search-fold(\\.js)?$|payroll/form101/(types|fields|rules|carry-over|declaration-text)(\\.js)?$|period-pack/csv(\\.js)?$)', message: 'Only src/hosted/local runs server code in the page (ADR-097); the consent catalog and its rule, the bank list and transfer checks (MUT-1606), the Form 101 rules (MUT-1901) and the CSV writer (MUT-946) are the exceptions.' },
-          ],
-        },
-      ],
-      'no-restricted-syntax': ['error', ...PORTAL_DECIMAL_SYNTAX, ...DATE_LOCALE_SYNTAX],
-    },
-  },
-  {
-    // The portal's local backend (MUT-286, ADR-097 §9): the portal's rules,
-    // plus an allowlist of server modules — the route list, the in-memory
-    // store, the auth middleware, the shell, and the session-token
-    // primitives. Anything else in server/src (Prisma, argon2, Node-only I/O)
-    // stays out of the browser.
-    files: ['src/hosted/local/**/*.ts'],
-    ignores: ['src/hosted/local/**/__tests__/**'],
+    ignores: ['src/hosted/**/__tests__/**', 'src/hosted/recordsExport/**'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -313,10 +255,33 @@ export default defineConfig([
           paths: PORTAL_RESTRICTED_PATHS,
           patterns: [
             ...PORTAL_RESTRICTED_PATTERNS,
-            {
-              regex: `(^|/)server/src/(?!(${LOCAL_SERVER_ALLOWLIST.join('|')})\\.js$)`,
-              message: 'The local backend imports only the allowlisted server modules (eslint.config.js LOCAL_SERVER_ALLOWLIST, ADR-097 §9).',
-            },
+            // MUT-1115: the consent catalog and its pure rule are the one contract the portal shares with the server and the phone.
+            // MUT-1606 (ADR-488): so are the Israeli bank list and the transfer-details checks (pure TS, no imports).
+            // MUT-946: the CSV writer (period-pack/csv, the file itself and never the index; pure TS, no imports).
+            // MUT-1901 (epic MUT-1884): the Form 101 field table, its rules engine and carry-over (pure TS; the server is the authority).
+            { regex: '(^|/)server/src(/|$)(?!consent/(rules|catalog\\.json)$|banking/(israeli-banks|transfer-details)(\\.js)?$|text/search-fold(\\.js)?$|payroll/form101/(types|fields|rules|carry-over|declaration-text)(\\.js)?$|period-pack/csv(\\.js)?$)', message: 'The portal runs no server code but the codec of the records export; the consent catalog and its rule, the bank list and transfer checks (MUT-1606), the Form 101 rules (MUT-1901) and the CSV writer (MUT-946) are the exceptions.' },
+          ],
+        },
+      ],
+      'no-restricted-syntax': ['error', ...PORTAL_DECIMAL_SYNTAX, ...DATE_LOCALE_SYNTAX],
+    },
+  },
+  {
+    // The records export (MUT-325): the portal's rules, plus the records-file
+    // codec it shares with the server. Anything else in server/src stays out of
+    // the browser; the TypeScript variant lets the stores' types through.
+    files: ['src/hosted/recordsExport/**/*.ts'],
+    ignores: ['src/hosted/recordsExport/**/__tests__/**'],
+    rules: {
+      'no-restricted-imports': ['error', { paths: PORTAL_RESTRICTED_PATHS, patterns: PORTAL_RESTRICTED_PATTERNS }],
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [{ name: 'posthog-js', allowTypeImports: true, message: 'Only src/hosted/analytics may load PostHog in the portal (ADR-090).' }, SENTRY_SDK_PATH],
+          patterns: [
+            PDFJS_PATTERN,
+            { regex: `(^|/)server/src/(?!(${EXPORT_SERVER_MODULES}|${EXPORT_SERVER_TYPES})\\.js$)`, message: 'The records export runs only the records-file codec from the server (eslint.config.js EXPORT_SERVER_MODULES).' },
+            { regex: `(^|/)server/src/${EXPORT_SERVER_TYPES}\\.js$`, allowTypeImports: true, message: "The records export takes the stores' types only: a value would put the server's store in the page." },
           ],
         },
       ],

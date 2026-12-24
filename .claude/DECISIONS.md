@@ -104,10 +104,10 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-094 | Expense Groups Are Date Ranges Whose Members Are Computed When Read; Per-Currency Only, No Server Conversion | Active, as Events (ADR-749, MUT-2470, 2026-12-24): a group stays a date range beside projects, whatever `PROJECTS_V2` says. ADR-475 d7 no longer supersedes it. | 2026-10-18 |
 | ADR-095 | The Portal Derives Group Figures and Mark Verbs Itself; Changes Show at Once and Yield to the Next Load | Active, as Events (ADR-749, MUT-2470, 2026-12-24). ADR-475 d7 no longer supersedes it. | 2026-10-18 |
 | ADR-096 | An Expense's Currency Changes Only Together With Its Amount (the ADR-075 Pair Rule on Expenses) | Active | 2026-10-18 |
-| ADR-097 | One App — Signed Out, the Portal Runs the Server's Own Routes in the Browser over a Persisted MemoryLedgerStore (Partial Override of ADR-037 §2; Overrides MUT-185 Decision 1) | Partly superseded — §6 (netlify handoff bridge, 90-day retirement) by ADR-203 (`/app` deleted, MUT-292 folded in); the first-visit rule (§2.6 as amended by ADR… | 2026-10-18 |
+| ADR-097 | One App — Signed Out, the Portal Runs the Server's Own Routes in the Browser over a Persisted MemoryLedgerStore (Partial Override of ADR-037 §2; Overrides MUT-185 Decision 1) | Superseded by ADR-756 (2026-12-24: the portal needs an account; only §10's "nothing signed out is reported" stands). Before that partly superseded — §6 (netlif… | 2026-10-18 |
 | ADR-098 | Gulf Currencies Come From Their USD Pegs; Every Currency the ECB Doesn't Price Must Have One | Partly superseded by ADR-166 (MUT-388): the five Gulf currencies are removed; the peg table, USD crossing, `derived` rule and `currencies` list stay (extends A… | 2026-10-18 |
 | ADR-099 | Firm Books — Firms Are Flagged Organizations With Roles, Approval, Bills and a Month Lock; Receipts Are Read on the Device (Partial Overrides of ADR-037 Decision 1 and Its MUT-182 Amendment, MUT-252 Decision 5, Minimize-to-Core Decision 3) | Partly superseded — d1 (operator-enabled firm, `firmEnabledAt`) by ADR-512 (a team opens by the owner's `team_access` flag); D11 and ID9 (income and payments n… | 2026-10-19 |
-| ADR-100 | How the Portal Chooses Local or Remote, and Where the Local Backend Shows (MUT-286 Phase C; Amends ADR-097 §9) | Partly superseded — the first-visit probe rule (a 401 saves `local`) by ADR-230 (an unhinted 401 saves nothing; the welcome shows on `/`). Rest Active; amends … | 2026-10-19 |
+| ADR-100 | How the Portal Chooses Local or Remote, and Where the Local Backend Shows (MUT-286 Phase C; Amends ADR-097 §9) | Superseded by ADR-756 (2026-12-24: there is no mode). Before that partly superseded — the first-visit probe rule (a 401 saves `local`) by ADR-230 (an unhinted … | 2026-10-19 |
 | ADR-101 | Direction Comes From `<html dir>` and the `dir` Attribute Only; a Locale-Formatted Amount Is a Plain `<bdi>` (MUT-109) | Active (amends MUT-110's note that a standalone amount uses `<bdi dir="ltr">`) | 2026-10-19 |
 | ADR-102 | Terms of Service Are Frozen, Versioned Texts; Acceptance Is Recorded at Setup and Re-asked on the Portal (MUT-324) | Active (amends ADR-088: a setup-link redeem also records the terms the person accepted; addendum 2026-10-20, MUT-348). The override log's mention of the local … | 2026-10-19 |
 | ADR-151 | Release Notes Live in One File; "What's new" Shows What This Browser Has Not Dismissed | Active | 2026-10-16 |
@@ -142,7 +142,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-181 | The Lapse Gate Is Enforced Once, at the Door: READ_ONLY Takes Reads Only, LOCKED Only the Records Export; 402 SUBSCRIPTION_LAPSED (MUT-361) (Amends ADR-160 Decision 4) | Partly superseded — an unpaid trial no longer locks while `STARTER_PLAN` is on, and a failed payment past grace drops to Starter (ADR-284, noted inline). Rest … | 2026-10-24 |
 | ADR-183 | Vendors Are Saved Per Profile From Every Typed Vendor; Saving Matches Exactly, the Typeahead Fuzzily (MUT-254) | Accepted (2026-10-24, MUT-254; Basel's V1/V2). Plan and review amendments A1–A19: `.claude/designs/mut-254-vendors.md`. ADR-182 is held for MUT-253's OCR engin… | 2026-10-24 |
 | ADR-184 | Trial Reminder Mails Are Daily Stage Windows, Sent Only Where the Trial Alone Decides the Account (MUT-419) | Partly superseded — the day-27 "locking soon" stage by ADR-284 while Starter is on; the trial is 30 days (MUT-1721 addendum). Rest Accepted (build choices conf… | 2026-10-24 |
-| ADR-185 | The Carry-Over Maps the Old Web App's Backup on the New Address, Replays It Through a Throwaway Local App, and Lands It Through Restore (MUT-291) | Partly superseded — ADR-203 d3 deleted the carry-over's sender (the old app's screen); the receiver reads a records file only. MUT-1259 (2026-12-17) deleted de… | 2026-12-15 |
+| ADR-185 | The Carry-Over Maps the Old Web App's Backup on the New Address, Replays It Through a Throwaway Local App, and Lands It Through Restore (MUT-291) | Superseded by ADR-756 (2026-12-24: the receiver is gone). Before that partly superseded — ADR-203 d3 deleted the carry-over's sender (the old app's screen); th… | 2026-12-15 |
 | ADR-186 | The Landing Asks the Server Whether Signup Is Open; the Privacy Policy Is Revised as Copy, Approved by Basel (MUT-369) | Accepted (build choices confirmed by Basel 2026-12-15), except the privacy-policy wording: still a draft that Basel must approve before any release (before-rel… | 2026-10-24 |
 | ADR-187 | Account and Profile Settings Are a Page, Not Menus: the You Page (MUT-425, epic MUT-423) | Accepted (2026-10-24, MUT-425; plan `.claude/designs/mut-425-you-page-plan.md`, eng review D1–D9 answered by Basel). The first step of the MUT-423 shell (round… | 2026-10-24 |
 | ADR-188 | Closing an Account Is 30 Days of Grace on the User Row, Then an Hourly Hard Delete That Claims First, Passes Shared Profiles On and Anonymizes the Rest (MUT-333, Web Half) | Accepted (build choices confirmed by Basel 2026-12-15). Built 2026-10-24, MUT-333, unattended run on Basel's "go". Decisions D1–D20 and review R1–R24 in `.clau… | 2026-10-24 |
@@ -152,7 +152,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-192 | The Portal Is Four Destinations — Owed, Paid, Spent, Clients — With Every URL Unchanged (MUT-424, epic MUT-423) | Partly superseded — E1 (the four destinations) by ADR-269 (Home takes `/p/:id`, Owed moves to `/owed`) and then ADR-426 d2 (nav: Home, Income, Received, Spent,… | 2026-10-25 |
 | ADR-193 | Portal Receipts Show Their Original Inline — Storage Origin in img-src/frame-src, an Inline Download Disposition, and a Shared Expense Form (MUT-260) | Accepted (2026-10-25, MUT-260, plan `.claude/designs/mut-260-receipts-portal.md` D1–D12 with eng-review amendments A1–A14). Builds on ADR-167 (the receipts lib… | 2026-12-15 |
 | ADR-194 | A Password Change Rotates the Caller's Own Session (MUT-262, TD-158) | Accepted (2026-10-25, MUT-262; plan `.claude/designs/mut-262-rotate-token-on-password-change.md`, eng review D1–D4 answered by Basel). Amends ADR-088's MUT-237… | 2026-10-25 |
-| ADR-195 | The Portal's Chrome Floats Over the Page — the Pill, the You Island and Reports, With Depth-Driven View Transitions (MUT-426, epic MUT-423) | Accepted (2026-10-25, MUT-426; plan `.claude/designs/mut-426-floating-shell-plan.md`, eng review D1–D9 answered by Basel). The last step of the MUT-423 shell (… | 2026-10-25 |
+| ADR-195 | The Portal's Chrome Floats Over the Page — the Pill, the You Island and Reports, With Depth-Driven View Transitions (MUT-426, epic MUT-423) | With `portal_nav` on, partly superseded by ADR-757 (2026-12-24): the pill, the You island and the corners go; the motion rules stay. Accepted (2026-10-25, MUT-… | 2026-10-25 |
 | ADR-196 | Per-User Feature Flags Are Operator Grants in Their Own Table, Read Fresh on Every Request (MUT-433, epic MUT-432) | Partly superseded — `agent_access` by ADR-539 (on for everyone; the person's own switch is the only gate); the closed feature list amended by ADR-374. Rest Acc… | 2026-10-25 |
 | ADR-197 | MTB3A Is Its Own OAuth 2.1 Authorization Server for MCP Agents; MTB3A Still Sends Nothing to an LLM (MUT-434, epic MUT-432) | Amended — decision 1 ("MTB3A never sends data to an LLM") by ADR-371, amended by ADR-464: for a person who opted in to AI receipt reading, the API may send a r… | 2026-10-25 |
 | ADR-198 | A Rollback Deploys the Commit's Existing Image, Never Rebuilds, and Never Pushes Over a Tag (MUT-347) | Accepted (2026-10-25, MUT-347; plan `.claude/designs/mut-347-terms-guard-env-rollback.md`, D1 = A by Basel; outside-voice findings folded in). | 2026-10-25 |
@@ -186,7 +186,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-227 | Period Totals Are the Statement's Lines Summed Across the Organization; Closed Months Still Move (MUT-483) | Amended — decision 7 ("closed months still move") by ADR-564: a closed month closes everything in it, income and payments included (Basel 2026-12-10, ruling D1… | 2026-10-29 |
 | ADR-228 | A To-review Receipt Moves Between Profiles by Copy-then-Re-home, Under a Key of Its Own (MUT-503) | Amended — "filed receipts stay out" by ADR-255 (MUT-589): a filed receipt still never moves alone; it moves with its expense. Rest Accepted (2026-10-29, MUT-50… | 2026-10-29 |
 | ADR-229 | Real Receipts Read Field by Field: Each Value at Its Own Box's Confidence, Hebrew Digits From RapidOCR, a Scanner's OCR Layer Re-Read, and Bills and Statements Left Empty Rather Than Guessed (MUT-504) | Accepted (2026-10-29, MUT-504; amends ADR-220's reader). "Still dark" is history: reading is live for everyone while `SERVER_OCR` is on (ADR-220, MUT-659 amend… | 2026-12-15 |
-| ADR-230 | A First Visit Is Undecided Until a Door Chooses: the Portal Welcome, a 401 That Saves Nothing, and a Cookieless Door Count (MUT-513) | Accepted (2026-10-30, MUT-513; epic MUT-284; amends ADR-100's first-visit probe rule and ADR-097 §2.6 as amended, and makes one exception to `docs/analytics/RE… | 2026-10-30 |
+| ADR-230 | A First Visit Is Undecided Until a Door Chooses: the Portal Welcome, a 401 That Saves Nothing, and a Cookieless Door Count (MUT-513) | Superseded by ADR-756 (2026-12-24: no welcome; the public pages' cookieless counts stay, ADR-250). Was Accepted (2026-10-30, MUT-513; epic MUT-284; amends ADR-… | 2026-10-30 |
 | ADR-231 | An Expense's VAT Is Split Out of Its Amount by the Server; No VAT Is Four Nulls, Never a Guess (MUT-302) | Accepted (2026-10-30, MUT-302; epic MUT-298, firm books v2; amends brief `firm-books.md` §7 and ADR-099's data-model row). Plan, eng review and Basel's decisio… | 2026-10-30 |
 | ADR-232 | MTB3A Runs in Its Own GCP Project, Moved by a Restore-Based Cutover; the Old run.app Host Becomes a Forwarder (MUT-487) | Accepted (2026-10-27 plan and eng review, Basel's D1–D11; built 2026-10-30, not yet run). Supersedes ADR-164. Plan: `~/.gstack/projects/vAWK3-mutaba3a-flutter/… | 2026-10-30 |
 | ADR-233 | MTB3A's Database Runs in One Zone on db-f1-micro Until MUT-512's Triggers; Cloud Run Scales to Zero (MUT-511) | Accepted (Basel, 2026-10-29 and 2026-10-30; built with MUT-487, applied at its C1). Ticket MUT-511; scaling back up is MUT-512. | 2026-10-30 |
@@ -351,7 +351,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-469 | An approved accountant gives the customer a free trial at set-up: Business 1–60 days in the pilot (the operator lifts one customer to 90), a chosen plan 1–30 days after it (MUT-1352, epic MUT-1351; overrides ADR-296 decision 5, narrows ADR-295), 2026-12-07 | Active (Basel, 2026-12-07), dark behind `ACCOUNTANT_TRIALS`; overrides ADR-296 d5, narrows ADR-295. (Cleanup 2026-12-15.) | 2026-12-07 |
 | ADR-470 | The support desk is its own data model, person-scoped; support writes are exempt from the operator step-up by one prefix; the context pack is an allow-list (MUT-1240, epic MUT-1238), 2026-12-07 | Partly superseded by ADR-508 d1/d2 (accountant, inquiry and access-request kinds share this model) and ADR-484 d4 (retention needs a step-up). The rest Active,… | 2026-12-07 |
 | ADR-471 | AI drafts of support replies are grounded only in the thread, its context pack and the published guides; two refusal doors; never sent on their own (MUT-1244, epic MUT-1238), 2026-12-07 | Active (dark behind `SUPPORT_AI_DRAFTS_ENABLED`). (Cleanup 2026-12-15.) | 2026-12-07 |
-| ADR-472 | Two handles: the You island is the person, the profile chip is the profile (MUT-1389, epic MUT-1238), 2026-12-07 | Partly superseded by ADR-499 (d1 placements: the chip sheet's «This profile» group is gone, a profile's settings are one page; d6: the You addresses redirect) … | 2026-12-07 |
+| ADR-472 | Two handles: the You island is the person, the profile chip is the profile (MUT-1389, epic MUT-1238), 2026-12-07 | With `portal_nav` on, ADR-757 (2026-12-24) narrows the second handle: the name only switches. Partly superseded by ADR-499 (d1 placements: the chip sheet's «Th… | 2026-12-07 |
 | ADR-473 | Issuing is owner or bookkeeper; issuer settings stay with the owner (MUT-1260), 2026-12-07 | Active (Basel, 2026-12-04, MUT-1260). (Cleanup 2026-12-15.) | 2026-12-07 |
 | ADR-474 | A business profile has one tax identity; issuer details mirror it; the ID number is sealed; the accountant edits under /v1/clients; client numbers are the accountant's (MUT-1406, MUT-1407, MUT-1410, epic MUT-1400), 2026-12-08 | Active (Basel's layout pick, 2026-12-08), dark behind `CLIENT_IDENTITY`; d2's mirror overridden by ADR-554 when `ONE_BUSINESS_IDENTITY` is on. (Cleanup 2026-12… | 2026-12-08 |
 | ADR-475 | Projects replace expense groups and matters: one Project, the customer optional, figures per currency (MUT-1456, epic MUT-1404; overrides ADR-094 and ADR-095, amends ADR-218, ADR-021 and ADR-034), 2026-12-08 |  | 2026-12-08 |
@@ -365,7 +365,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-483 | The six catalog tips come only through the moments engine; a used feature is never tipped (MUT-1209, epic MUT-1222; builds on ADR-441, ADR-615), 2026-12-08 | Active (dark with the moments engine). (Cleanup 2026-12-15.) | 2026-12-08 |
 | ADR-484 | The support desk trusts a mail sender only when it authenticates, and caps what it takes in (MUT-1510, MUT-1511, epic MUT-1238), 2026-12-08 | Active; amends ADR-477, ADR-476 and ADR-470 d3. (Cleanup 2026-12-15.) | 2026-12-08 |
 | ADR-485 | The portal's support desk opens over any page by URL key; the signed-out door waits for the server to name it (MUT-1384, epic MUT-1238), 2026-12-08 | Active; d4 and the follow-up are done: ADR-470 d9 (MUT-1467) publishes `support` in `GET /v1/self-service` while the desk is on. (Cleanup 2026-12-15.) | 2026-12-08 |
-| ADR-486 | Shell v1: the pill is Home · Income · Expenses · Customers, ✦ Special is a corner menu, Firm lives in the profile chip (MUT-1430, epic MUT-1404; overrides ADR-426 decisions 2-3), 2026-12-08 | Partly superseded by ADR-499 (d5: Firm no longer sits in a «This profile» group) and, for d2's tab order and Income's target, by ADR-603 (Income always opens o… | 2026-12-08 |
+| ADR-486 | Shell v1: the pill is Home · Income · Expenses · Customers, ✦ Special is a corner menu, Firm lives in the profile chip (MUT-1430, epic MUT-1404; overrides ADR-426 decisions 2-3), 2026-12-08 | With `portal_nav` on, superseded by ADR-757 (2026-12-24): the sidebar replaces the pill, + replaces ✦, the team sits on Business. Partly superseded by ADR-499 … | 2026-12-08 |
 | ADR-487 | Phone page profiles: Capture records, each page browses its own profile, one top-bar chip switches both (MUT-1532, epic MUT-1530), 2026-12-09 | Active (Basel, 2026-12-09); point 5's bar is replaced by ADR-532, which ADR-601 amends for business and firm bars. (Cleanup 2026-12-15.) Points 1-3 superseded … | 2026-12-09 |
 | ADR-488 | The business's printed receiving account keeps its full transfer details; "customers pay by transfer" is a per-profile answer (MUT-1606, plan mut-1580-1578, epic MUT-566; overrides ADR-482 decision 2 for that one account), 2026-12-09 | Active (Basel, 2026-12-09); overrides ADR-482 d2 for the printed account. A cheque row's whole account number is an accepted exception (ADR-493). (Cleanup 2026… | 2026-12-09 |
 | ADR-489 | To review is one read model over every intake source; before the books = To review, in the books = Books check (MUT-1489, epic MUT-1402, plan MUT-1444; amends ADR-048 and ADR-448), 2026-12-09 | Active (dark behind `REVIEW_INBOX`); amends ADR-048 and ADR-448. (Cleanup 2026-12-15.) | 2026-12-09 |
@@ -378,7 +378,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-496 | An issued document's state is derived from its insert-only rows: one definition (the pure `stateOf` / `deliveryOf`), mirrored by one SQL view and held to it by a parity test; the document log is a read over the same rows; one send action writes every SEND (MUT-1641, epic MUT-1585), 2026-12-10 | Active; amended by ADR-549 (the log also reads audit rows where the fact is a mutable column). A write-off (ADR-537) falls under this view parity. (Cleanup 202… | 2026-12-10 |
 | ADR-497 | Document-first money pages: Needs receipt has no start date, "No receipt" is a bucket by currency and category, income mirrors it (MUT-1651, epic MUT-1650 under MUT-1402; overrides ADR-391 d8's since-date scope for direct expenses; amends ADR-480, ADR-457, ADR-258), 2026-12-10 | Amended: d2 by its own addendum (Books check period picker, MUT-1654); d7 by Basel's ruling of 2026-12-15 (a writing accountant office also sees the no-receipt… | 2026-12-10 |
 | ADR-498 | Issued documents are kept for 7 full tax years after the end of the year they were issued (MUT-1450, epic MUT-566; overrides ADR-277 D1 as amended 2026-11-25 and the issuing-retention rule "7 years from each document's date"), 2026-12-10 | Active; overrides ADR-277 D1 (7 years from each document's date). (Cleanup 2026-12-15.) | 2026-12-10 |
-| ADR-499 | You is only the person; a profile's settings live on one page behind its chip (MUT-1657, epic MUT-1404; amends ADR-494 and the You pages of MUT-425/MUT-1389), 2026-12-10 | Active; amended by MUT-1658 (inline, 2026-12-10). (Cleanup 2026-12-15.) | 2026-12-10 |
+| ADR-499 | You is only the person; a profile's settings live on one page behind its chip (MUT-1657, epic MUT-1404; amends ADR-494 and the You pages of MUT-425/MUT-1389), 2026-12-10 | With `portal_nav` on, partly superseded by ADR-757 (2026-12-24): a profile's settings open from Business, not from its name; You stays only the person. Active;… | 2026-12-10 |
 | ADR-500 | Calls from a support thread: a staff reply with the times or a Google link, entitlements are support-desk data, never plan limits (MUT-1245, epic MUT-1238), 2026-12-10 | Accepted (Basel, 2026-12-08: the booking tool is a Google Calendar appointment-page link staff send; 2026-12-10: the times go inside the staff reply). Behind `… | 2026-12-10 |
 | ADR-501 | One payment-account entity serves "how was it paid", cheques, cheque books and feeds; a card names its issuer (MUT-1639, epic MUT-1402; builds on ADR-482, ADR-488), 2026-12-11 | Active (Basel, 2026-12-10); consumers attach by `paymentAccountId`, none wired this release. (Cleanup 2026-12-15.) | 2026-12-11 |
 | ADR-502 | Books check and To review may read the person's other profiles, only their own, by name only (MUT-1363, MUT-1364; epic MUT-1362; amends ADR-432, ADR-099, ADR-163), 2026-12-11 | Active (Basel, 2026-12-07); amends ADR-432, ADR-099 and ADR-163 (header). (Cleanup 2026-12-15.) | 2026-12-11 |
@@ -389,7 +389,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-507 | The website's prerender is React's server render, and the browser hydrates it (MUT-1043, epic MUT-1373; amends ADR-377) | Accepted (builder's technical choice within the ticket's stated fix). | 2026-12-11 |
 | ADR-508 | Accountant–client conversations, document inquiries and access requests are thread kinds on the support thread model; MUT-977's messages migrate onto it (MUT-1446, epic MUT-1403; builds MUT-1427, MUT-1561, MUT-1426; overrides ADR-424 d1 and ADR-470 d1's "not the accountant-messages model" for these kinds only; amends ADR-472 d7, ADR-394), 2026-12-11 | Accepted (Basel, 2026-12-11, MUT-1711), amended 2026-12-11 and 2026-12-14 (below). Overrides ADR-424 d1 and ADR-470 d1 for these kinds only; d2 and d8 clarifie… | 2026-12-11 |
 | ADR-510 | A confirmed statement (its file, rows and summary) is kept until the person deletes it; an unconfirmed read keeps the 7-day rule (MUT-1494, epic MUT-1493; overrides ADR-362 D4 and ADR-391 d7) | Accepted by Basel (2026-12-08 for the rule, 2026-12-11 for this ADR); the privacy wording waits for his read on the Review Desk (text review `mut-1494`). Code … | 2026-12-11 |
-| ADR-511 | The signed-out bar's clicks are counted cookieless, like the welcome (MUT-289, epic MUT-1373; extends ADR-230) | Accepted (builder's choice; the ticket said "through the MUT-155 consent flow"). | 2026-12-11 |
+| ADR-511 | The signed-out bar's clicks are counted cookieless, like the welcome (MUT-289, epic MUT-1373; extends ADR-230) | Superseded by ADR-756 (2026-12-24: the bar is gone). Was Accepted (builder's choice; the ticket said "through the MUT-155 consent flow"). | 2026-12-11 |
 | ADR-512 | One account for the accountant: the office is a Business profile, its staff are members, the office writes in clients' books and bills them through a linked customer; plans rest on limits (MUT-1428, epic MUT-1368; overrides ADR-099 d1, ADR-245 d3, ADR-251 d2–d4, ADR-258 for writing grants; absorbs MUT-1540), 2026-12-11 | Accepted (built; plan branch `plan/mut-1368`; D18, 2026-12-15). (Cleanup 2026-12-15.) Brief: `.claude/designs/unify-business-firm.md` Part II. Product decision… | 2026-12-11 |
 | ADR-513 | Invoicing on Malafat firms: MTB3A issues and stores, Malafat edits setup and shows documents; Partners and Bookkeepers issue; delegated issuing needs a signed Malafat step-up (MUT-713, MUT-723; overrides MUT-568 D1 / ADR-260's Malafat exclusion, amends ADR-254, ADR-274 d5, ADR-367), 2026-12-11 | Accepted (built); d5 amended by ADR-557. (Cleanup 2026-12-15.) Earlier: d5 amended 2026-12-14 by ADR-557 (MUT-1970): with ONE_BUSINESS_IDENTITY on, the brand p… | 2026-12-11 |
 | ADR-514 | MTB3A is the suite's core: it hosts partner apps (Malafat, Sondok, HR) through one provider list, one scope model, one add-on catalog, one sign-in and one billing (suite plan, epics MUT-1747 and MUT-1748), 2026-12-12 | Amended: d2 by ADR-557; d5 overridden by ADR-541 (Barmajiyat Identity); d6 confirmed by ADR-604; d1 names SONDOK and HR, but Mthool is the provider (ADR-547 d1… | 2026-12-12 |
@@ -444,7 +444,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-600 | Starter gets 3 AI reads a week; the AI-reading nudge has no permanent never-ask, at most 3 asks per person per year (MUT-1647; amends ADR-371 plan gate and ADR-386 d5 for this nudge only), 2026-12-15 | Accepted (Basel, 2026-12-14, MUT-1647 planning answers; written into the log 2026-12-15). Ask design approved 2026-12-14 (wireframe option A + C). | 2026-12-15 |
 | ADR-601 | Business and firm phone bar: Home, Income, Log, Expenses, More; Messages moves into More; a notification bell with an unread dot (MUT-2041, MUT-2061; amends ADR-532 and ADR-487 point 5), 2026-12-15 | Accepted (Basel, 2026-12-15: epic MUT-2041 intake; the bell and Messages-in-More approved the same day, filed as MUT-2061). Not built (epic Backlog; flag `busi… | 2026-12-15 |
 | ADR-602 | The weekly guide mail and the monthly summary are sent without the advertisement label; every owner gets the summary, Starter and Solo with a reason to upgrade (MUT-2048; amends ADR-259; relates to ADR-540, ADR-446), 2026-12-15 | Accepted (Basel, 2026-12-15, MUT-2048 intake and the ADR review). Not built (epic MUT-2048, tickets 2049 to 2055). Basel checked with a lawyer. The risk (Commu… | 2026-12-15 |
-| ADR-603 | Income always opens on Documents, then split or filtered (overrides ADR-457 d7 and ADR-486 d2), 2026-12-15 | Accepted (Basel, 2026-12-15, ADR review D6). Portal built (MUT-2073, 2026-12-18, no QA); phone not built. | 2026-12-15 |
+| ADR-603 | Income always opens on Documents, then split or filtered (overrides ADR-457 d7 and ADR-486 d2), 2026-12-15 | Stands under ADR-757 (2026-12-24): Income still opens on Documents; d3's To review entry goes with ADR-758 (MUT-2542) while `portal_nav` is on. Accepted (Basel… | 2026-12-15 |
 | ADR-604 | One checkout for the suite: one Stripe account, Barmajiyat Ltd sells, MTB3A's billing is the suite checkout (overrides ADR-547 d12; confirms ADR-514 d6 and ADR-543 d2), 2026-12-15 | Accepted (Basel, 2026-12-15, ADR review D7). Not built. | 2026-12-15 |
 | ADR-605 | Basel personally is the Tax Authority software house and the PDF signer; Barmajiyat Ltd is the seller; Narabnd Studio Ltd has no role (supersedes ADR-286 d1, d4, d5 in part and the Narabnd mentions in ADR-265 d6, ADR-275, ADR-279, ADR-422, ADR-446 d2), 2026-12-15 | Accepted (Basel, 2026-12-08: no company split; restated 2026-12-13 on MUT-1885 and confirmed 2026-12-15, ADR review D15). | 2026-12-15 |
 | ADR-606 | Barmajiyat Identity MFA: Identity Platform is upgraded; Firebase MFA is on for Mthool; MTB3A (MUT-2063) and Malafat (MAL-1708) follow (closes the open note of ADR-541 Identity), 2026-12-15 | Accepted (Basel, 2026-12-15, ADR review D17g). Mthool done; MTB3A and Malafat not built. | 2026-12-15 |
@@ -540,7 +540,12 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-753 | On-demand database backups are deleted at 13 days by a daily job with its own identity (MUT-2476, epic MUT-804; amends ADR-752 point 6), 2026-12-24 |  | 2026-12-24 |
 | ADR-754 | An accountant's document search reuses the desk's access rule, matches numbers exactly and folds names in SQL (MUT-1837, epic MUT-1540), 2026-12-24 | Accepted (technical, MUT-1837). The number is re-checked at merge. | 2026-12-24 |
 | ADR-755 | Makhzan is a connected app that may only ask what a business has (MUT-1843, epic MUT-1840; builds on ADR-518 and ADR-519), 2026-12-24 | Accepted (technical, MUT-1843). The number is re-checked at merge. | 2026-12-24 |
+| ADR-756 | The portal needs an account: no records in the browser, and a sign-out ends on the website (MUT-2544, MUT-2548; overrides ADR-097, ADR-100 and ADR-230), 2026-12-24 | Accepted. Basel, 2026-12-24: the portal does not work without an account; remove everything related to local mode; Sign out signs out completely and goes to th… | 2026-12-24 |
+| ADR-757 | The portal's navigation is a sidebar of places, + only creates, and Business holds the organization (MUT-2540, MUT-2541, epic MUT-2445; overrides ADR-195 and ADR-486, amends ADR-472 and ADR-499), 2026-12-24 | Accepted. Basel, 2026-12-24: the sidebar, its order and its words (`.claude/designs/portal-navigation/sidebar.html`, `words.tsv`). Built behind `portal_nav`, o… | 2026-12-24 |
+| ADR-758 | Everything that waits on a person is one page, Waiting for you, read from one registry (MUT-2542, epic MUT-2445; amends ADR-603 d3, applies ADR-630), 2026-12-24 | Accepted. Basel, 2026-12-24: Waiting for you is the one place for everything that waits, for a business and for its accountant; the portal need not lay it out … | 2026-12-24 |
 | ADR-759 | The phone has two bars that stay on every main page: business and You (MUT-2509, MUT-2510; overrides parts of ADR-487, ADR-532, ADR-601, ADR-726 and ADR-750), 2026-12-24 | Accepted (Basel, 2026-12-24, epic MUT-2509). The labels wait for Basel. Not built. Number re-checked at merge. | 2026-12-24 |
+| ADR-760 | A statement's money in is matched to recorded payments; a card's money in is a refund; the same money from two statements is asked about (MUT-2558, epic MUT-790; amends ADR-362's rules 6 and 9), 2026-12-24 | Accepted (technical, MUT-2558). The number is re-checked at merge. | 2026-12-24 |
+| ADR-761 | An accountant confirms a client's VAT in the client's book and moves on in one press; the desk's place is its address (MUT-2543, epic MUT-2445; applies ADR-343 and ADR-758), 2026-12-24 | Accepted. Basel, 2026-12-24: put the VAT period in the client's book; no friction for the accountant. The rest is technical (MUT-2543). Built behind `portal_na… | 2026-12-24 |
 <!-- index:end -->
 
 ---
@@ -1156,6 +1161,9 @@ The superseded ADRs keep their text in place, so numbers and links stay stable; 
 | ADR-199 §2, "self-hosted only … no third-party OCR or document API and no LLM", ADR-220 (its "still self-hosted, no LLM, no third party") and the alternative "an LLM or a third-party OCR API. Rejected" | ADR-371 | 2026-12-02 | MUT-1006, Basel: for a person who turned AI reading on, on a paid plan and under its monthly cap, the API may send a receipt's downscaled original or PDF text and the profile's category names to Claude Haiku 5.5 (Sonnet 5.5 for fields Haiku left empty) on Google Cloud Vertex AI, `eu`, when OCR leaves date, total or vendor empty or reads the total unsure. Default off; receipt-ocr keeps no egress |
 | ADR-220 §5, "the server fills only the fields the stored suggestion lacks … never replaces a server-read one" (for totals only) | ADR-371 | 2026-12-02 | MUT-1006, Basel: an OCR total below the re-check threshold may be replaced by the AI's total while the receipt is To-review, unapproved and still holding the OCR value. Every other field stays fill-absent |
 | ADR-371 (2026-12-02), "Claude Haiku 5.5 and Sonnet 5.5 on Google Cloud Vertex AI in the `eu` multi-region", its EU wording (decision 9, the privacy policy's "Google Cloud's Vertex AI in the EU", the `receipt_ai` agreement's "Google Cloud's AI in the EU") and its alternative "Anthropic API direct … Rejected"; ADR-433 decision 4 (receipt AI stays on Vertex `eu` after the Tel Aviv move) for the default provider | ADR-464 | 2026-12-06 | MUT-1319, Basel: AI reading is the person's own choice and needs their agreement, so it runs on Anthropic's own API, in whatever region Anthropic uses; the policy and the agreement say so and that AI features are off by default. Vertex stays a config option (`RECEIPT_AI_PROVIDER=vertex`) |
+| ADR-097 (all but §10), ADR-100, ADR-230, ADR-185, ADR-511 | ADR-756 | 2026-12-24 | MUT-2548, Basel: the portal does not work without an account |
+| ADR-195 (the floating pill, the You island, the corners), ADR-486 (four places and ✦), ADR-499 and ADR-472 (a business's settings open from its name), while `portal_nav` is on | ADR-757 | 2026-12-24 | MUT-2540, MUT-2541, Basel: a sidebar, + that only creates, and Business |
+| ADR-603 d3 (To review is an entry of Income's State filter), while `portal_nav` and To review are on | ADR-758 | 2026-12-24 | MUT-2542, Basel: Waiting for you is the one place for what waits |
 
 ---
 
@@ -4220,7 +4228,7 @@ The owner decided on 2026-10-15 to remove both, quote: "drop data it's ok, remov
 - **Config.** The DSN comes from `deploy.env` (`MUTABA3A_SENTRY_DSN`; no `VITE_` variables). The build refuses a DSN on any host but `SENTRY_INGEST_ORIGIN` (`server/src/observability/sentry-ingest.ts`), the one origin `PORTAL_CSP` adds, so they cannot drift. Release `mutaba3a-portal@<server version>+<sha>`: the portal ships inside the API image.
 - **Source maps.** Hidden maps, uploaded by `@sentry/vite-plugin` and then deleted, only when `SENTRY_AUTH_TOKEN` is set (the shell, else Keychain `release-kit` / `barmajiyat/SENTRY_AUTH_TOKEN`, D6). a failed upload fails the build (`errorHandler` throws; the plugin only logs by default), `make release server` stops before committing or pushing on a DSN without the token (deploy.sh checks again), `check-bundles --dist dist-hosted` fails on any `.map`, and the server answers 404 for `*.map`.
 - **Crash screens.** A page crash shows the inline `CrashCard` and the shell stays; a frame crash shows `ReloadToContinue` with the `CRASH` stop; a crash above every provider shows a static Arabic-then-English screen. None shows the error's own text.
-- **Expired session.** The mode stays `remote` after a session expires, so the sign-in page a returning person lands on still reports crashes, with no user attached. Basel accepted this on 2026-10-23: it is the same person in the same browser, the reports are crash-only, and a crash on the sign-in page is worth knowing about. ADR-097 §10's "signed out" means local mode.
+- **Expired session.** The mode stays `remote` after a session expires, so the sign-in page a returning person lands on still reports crashes, with no user attached (since MUT-2548 `session/signedIn.ts` holds this for the tab, not a stored mode: a new visit with a dead session reports nothing). Basel accepted this on 2026-10-23: it is the same person in the same browser, the reports are crash-only, and a crash on the sign-in page is worth knowing about. ADR-097 §10's "signed out" means local mode.
 - **Known gap.** Ad blockers that block `*.ingest.sentry.io` lose those reports. A tunnel through our server was weighed and rejected at pilot volume.
 - **Bundle rule.** The `HOSTED_RULES` ban on `اشترك` is retired (Basel, 2026-10-23): MUT-362's billing copy (ADR-170) says «الاشتراك», which made `test:bundles` fail on main, and deploy.sh now runs the hosted check.
 
@@ -4409,7 +4417,7 @@ The owner decided on 2026-10-15 to remove both, quote: "drop data it's ok, remov
 
 ## ADR-097: One App — Signed Out, the Portal Runs the Server's Own Routes in the Browser over a Persisted MemoryLedgerStore (Partial Override of ADR-037 §2; Overrides MUT-185 Decision 1)
 
-**Status**: Partly superseded — §6 (netlify handoff bridge, 90-day retirement) by ADR-203 (`/app` deleted, MUT-292 folded in); the first-visit rule (§2.6 as amended by ADR-100) by ADR-230 (an unhinted 401 saves nothing). Rest Active; built by MUT-286..292; partial override of ADR-037 §2; overrides MUT-185's epic decision 1. (Cleanup 2026-12-15.)
+**Status**: Superseded by ADR-756 (2026-12-24: the portal needs an account; only §10's "nothing signed out is reported" stands). Before that partly superseded — §6 (netlify handoff bridge, 90-day retirement) by ADR-203 (`/app` deleted, MUT-292 folded in); the first-visit rule (§2.6 as amended by ADR-100) by ADR-230 (an unhinted 401 saves nothing). Rest Active; built by MUT-286..292; partial override of ADR-037 §2; overrides MUT-185's epic decision 1. (Cleanup 2026-12-15.)
 **Date**: 2026-10-18
 **Context**: Epic MUT-284. The free local web app (Dexie, `mutaba3a.netlify.app/app`) and the hosted portal (`src/hosted`, served by the API) are two apps, so every feature is built twice and the free app can't reach the phone. On 2026-10-18 Basel decided to retire the web app and keep one portal: signed out it works on this device, signed in it is the hosted account, and the screens are the same either way. The one difference, no phone sync, is accented as the hosted + phone upsell. Brief: `.claude/designs/mut-285-portal-local-mode.md`; plan and eng review: `.claude/designs/mut-285-local-mode-plan.md` (owner decisions D1–D3).
 
@@ -4643,7 +4651,7 @@ The owner decided on 2026-10-15 to remove both, quote: "drop data it's ok, remov
 
 ## ADR-100: How the Portal Chooses Local or Remote, and Where the Local Backend Shows (MUT-286 Phase C; Amends ADR-097 §9)
 
-**Status**: Partly superseded — the first-visit probe rule (a 401 saves `local`) by ADR-230 (an unhinted 401 saves nothing; the welcome shows on `/`). Rest Active; amends ADR-097 §9 and the brief's "first visit / no hint → LOCAL", `.claude/designs/mut-285-portal-local-mode.md` §2.6. (Cleanup 2026-12-15.)
+**Status**: Superseded by ADR-756 (2026-12-24: there is no mode). Before that partly superseded — the first-visit probe rule (a 401 saves `local`) by ADR-230 (an unhinted 401 saves nothing; the welcome shows on `/`). Rest Active; amends ADR-097 §9 and the brief's "first visit / no hint → LOCAL", `.claude/designs/mut-285-portal-local-mode.md` §2.6. (Cleanup 2026-12-15.)
 **Date**: 2026-10-19
 **Context**: MUT-286 Phase C wires ADR-097's local backend into the portal. Three things the brief left open or got wrong surfaced while building it. First, a person signed in before this release has a live cookie but no mode hint, so "no hint → local" would show them an empty device app instead of their account. Second, the portal has no Settings page for "Settings › Your data". Third, the portal's TypeScript program can't type-check the server's route modules (`erasableSyntaxOnly`, zod route generics). Numbered 100 because MUT-299's plan reserves 099.
 
@@ -5572,7 +5580,7 @@ pass and a red team) found that billing could fail open. Accepted fixes:
 
 ## ADR-185: The Carry-Over Maps the Old Web App's Backup on the New Address, Replays It Through a Throwaway Local App, and Lands It Through Restore (MUT-291)
 
-**Status:** Partly superseded — ADR-203 d3 deleted the carry-over's sender (the old app's screen); the receiver reads a records file only. MUT-1259 (2026-12-17) deleted decisions 2–4 and 6's backup file: the free app's backup is no longer read anywhere (Restore and the receive page refuse it as not a records file), so the mapping, the throwaway replay, the totals gate and the no-limit rate option are gone; D2–D4 went with them. Rest Accepted (2026-10-24, MUT-291). Owner decisions D1–D4 and D10, and eng review D1–D9, are Basel's (`.claude/designs/mut-291-carry-over.md` §4, §11). Builds on ADR-097 (local mode), ADR-155 (the staged domain move) and ADR-156/MUT-287 (the records file and Restore). (Cleanup 2026-12-15.)
+**Status:** Superseded by ADR-756 (2026-12-24: the receiver is gone). Before that partly superseded — ADR-203 d3 deleted the carry-over's sender (the old app's screen); the receiver reads a records file only. MUT-1259 (2026-12-17) deleted decisions 2–4 and 6's backup file: the free app's backup is no longer read anywhere (Restore and the receive page refuse it as not a records file), so the mapping, the throwaway replay, the totals gate and the no-limit rate option are gone; D2–D4 went with them. Rest Accepted (2026-10-24, MUT-291). Owner decisions D1–D4 and D10, and eng review D1–D9, are Basel's (`.claude/designs/mut-291-carry-over.md` §4, §11). Builds on ADR-097 (local mode), ADR-155 (the staged domain move) and ADR-156/MUT-287 (the records file and Restore). (Cleanup 2026-12-15.)
 
 **Context:** the free web app's records live in IndexedDB on `mutaba3a.netlify.app`, and the run.app portal's signed-out records on run.app. The new address can read neither. Stage `redirect` needs the run.app `/carry-over` page the server already sends visits to.
 
@@ -5789,7 +5797,7 @@ pass and a red team) found that billing could fail open. Accepted fixes:
 - Filing onto an existing expense (MUT-389's `/file`) and deleting from the gallery are not in the portal yet.
 ## ADR-195: The Portal's Chrome Floats Over the Page — the Pill, the You Island and Reports, With Depth-Driven View Transitions (MUT-426, epic MUT-423)
 
-**Status:** Accepted (2026-10-25, MUT-426; plan `.claude/designs/mut-426-floating-shell-plan.md`, eng review D1–D9 answered by Basel). The last step of the MUT-423 shell (round 4 variation 3). Supersedes ADR-192 §6 (the interim Reports link) and the sidebar in `hosted-portal.md` §7.1. MUT-426 D8 (a profile switch keeps the section) was replaced by ADR-269 (a switch lands on home), then by ADR-472 d3 (a switch keeps the section).
+**Status:** With `portal_nav` on, partly superseded by ADR-757 (2026-12-24): the pill, the You island and the corners go; the motion rules stay. Accepted (2026-10-25, MUT-426; plan `.claude/designs/mut-426-floating-shell-plan.md`, eng review D1–D9 answered by Basel). The last step of the MUT-423 shell (round 4 variation 3). Supersedes ADR-192 §6 (the interim Reports link) and the sidebar in `hosted-portal.md` §7.1. MUT-426 D8 (a profile switch keeps the section) was replaced by ADR-269 (a switch lands on home), then by ADR-472 d3 (a switch keeps the section).
 
 **Context:** the 240 px sidebar took room from every page and read like an admin dashboard; MUT-424 and MUT-425 left it as an interim home for the four destinations and two links into the You page.
 
@@ -6627,7 +6635,7 @@ pass and a red team) found that billing could fail open. Accepted fixes:
 
 ## ADR-230: A First Visit Is Undecided Until a Door Chooses: the Portal Welcome, a 401 That Saves Nothing, and a Cookieless Door Count (MUT-513)
 
-**Status:** Accepted (2026-10-30, MUT-513; epic MUT-284; amends ADR-100's first-visit probe rule and ADR-097 §2.6 as amended, and makes one exception to `docs/analytics/README.md` rule 4). Plan and eng review: `.claude/designs/mut-513-portal-welcome-plan.md` (D1–D7, O1–O9).
+**Status:** Superseded by ADR-756 (2026-12-24: no welcome; the public pages' cookieless counts stay, ADR-250). Was Accepted (2026-10-30, MUT-513; epic MUT-284; amends ADR-100's first-visit probe rule and ADR-097 §2.6 as amended, and makes one exception to `docs/analytics/README.md` rule 4). Plan and eng review: `.claude/designs/mut-513-portal-welcome-plan.md` (D1–D7, O1–O9).
 
 **Context:** since MUT-286 the first-visit check saved `mut-mode=local` the moment the server answered 401, so a newcomer from the landing landed in an empty local app with no word on what MTB3A is, that they weren't signed in, or that their records would stay in this browser.
 
@@ -9645,7 +9653,7 @@ Basel, 2026-12-07 (MUT-1351 shape; Q1–Q4 answered in session mini-crm-d1, MUT-
 **Consequences:** `givenBy.name` is the accountant's display name (the plan's office-name fallback needs a profile choice that doesn't exist; revisit if accountants ask). API 1.324.0-mut1352.
 
 ## ADR-472: Two handles: the You island is the person, the profile chip is the profile (MUT-1389, epic MUT-1238), 2026-12-07
-**Status:** Partly superseded by ADR-499 (d1 placements: the chip sheet's «This profile» group is gone, a profile's settings are one page; d6: the You addresses redirect) and by ADR-508 d10 (d7). d3 (switching keeps the section) stands. (Cleanup 2026-12-15.)
+**Status:** With `portal_nav` on, ADR-757 (2026-12-24) narrows the second handle: the name only switches. Partly superseded by ADR-499 (d1 placements: the chip sheet's «This profile» group is gone, a profile's settings are one page; d6: the You addresses redirect) and by ADR-508 d10 (d7). d3 (switching keeps the section) stands. (Cleanup 2026-12-15.)
 
 Basel, 2026-12-07, Model 2 from the epic inbox (study `ia.html`).
 
@@ -9662,7 +9670,7 @@ Basel, 2026-12-07, Model 2 from the epic inbox (study `ia.html`).
 
 
 ## ADR-486: Shell v1: the pill is Home · Income · Expenses · Customers, ✦ Special is a corner menu, Firm lives in the profile chip (MUT-1430, epic MUT-1404; overrides ADR-426 decisions 2-3), 2026-12-08
-**Status:** Partly superseded by ADR-499 (d5: Firm no longer sits in a «This profile» group) and, for d2's tab order and Income's target, by ADR-603 (Income always opens on Documents; not built). Overrides ADR-426 d2-d3. Basel, 2026-12-08. (Cleanup 2026-12-15.)
+**Status:** With `portal_nav` on, superseded by ADR-757 (2026-12-24): the sidebar replaces the pill, + replaces ✦, the team sits on Business. Partly superseded by ADR-499 (d5: Firm no longer sits in a «This profile» group) and, for d2's tab order and Income's target, by ADR-603 (Income always opens on Documents; not built). Overrides ADR-426 d2-d3. Basel, 2026-12-08. (Cleanup 2026-12-15.)
 
 Renumbered from ADR-474 at the release integration of 2026-12-08 (ADR-474 is MUT-1406's tax identity, written first).
 Basel, 2026-12-08, shell B refined (artifact Vn3ZiiwWgZjNDrvURFCPas, `.claude/designs/nav-shell/plan.md`).
@@ -10258,7 +10266,7 @@ The gate is at issuing, not at `PUT /v1/issuer`: `setupMissing` returns `DETAILS
 
 ## ADR-499: You is only the person; a profile's settings live on one page behind its chip (MUT-1657, epic MUT-1404; amends ADR-494 and the You pages of MUT-425/MUT-1389), 2026-12-10
 
-**Status:** Active; amended by MUT-1658 (inline, 2026-12-10). (Cleanup 2026-12-15.)
+**Status:** With `portal_nav` on, partly superseded by ADR-757 (2026-12-24): a profile's settings open from Business, not from its name; You stays only the person. Active; amended by MUT-1658 (inline, 2026-12-10). (Cleanup 2026-12-15.)
 
 **Context:** after ADR-494 Settings held only the person, yet a profile's Sharing, Invoicing and Employees were still You pages, and its details, schedule and business details were drawers over any page.
 
@@ -10446,7 +10454,7 @@ Context: MUT-1663 put `cohort` on the eleven pilot events, but the pilot dashboa
 
 ## ADR-511: The signed-out bar's clicks are counted cookieless, like the welcome (MUT-289, epic MUT-1373; extends ADR-230)
 
-**Date:** 2026-12-11. **Status:** Accepted (builder's choice; the ticket said "through the MUT-155 consent flow").
+**Date:** 2026-12-11. **Status:** Superseded by ADR-756 (2026-12-24: the bar is gone). Was Accepted (builder's choice; the ticket said "through the MUT-155 consent flow").
 
 **Decisions:**
 1. MUT-155's usage consent is asked and kept only for a signed-in person (HostedShell: "Never signed out"). A signed-out person has no consent to give, so routing the bar's clicks through it would count nothing.
@@ -11480,7 +11488,7 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 
 ## ADR-603: Income always opens on Documents, then split or filtered (overrides ADR-457 d7 and ADR-486 d2), 2026-12-15
 
-**Status:** Accepted (Basel, 2026-12-15, ADR review D6). Portal built (MUT-2073, 2026-12-18, no QA); phone not built.
+**Status:** Stands under ADR-757 (2026-12-24): Income still opens on Documents; d3's To review entry goes with ADR-758 (MUT-2542) while `portal_nav` is on. Accepted (Basel, 2026-12-15, ADR review D6). Portal built (MUT-2073, 2026-12-18, no QA); phone not built.
 
 **Override log.**
 - *What changes:* ADR-457 d7 (while the profile issues elsewhere and the invoice inbox answers, Income's tabs read Invoices · N, Owed and the pill's Income opens `/owed/invoices`) and ADR-486 d2 (Income's tabs Owed · Invoices · Received · To issue · Documents, with the pill's Income at `/owed`). *What replaces it:* d1 to d2. *Why:* Basel, 2026-12-15: where the business issues does not change what Income is. *Who/when:* Basel, 2026-12-15.
@@ -13136,6 +13144,114 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 7. **Only Makhzan and the operator see a `docs.*` key.** To Malafat, Mthool, Sondok and a member's own session it is unknown, as it was. A snapshot written by the code before this change holds their answers.
 
 **Consequences.** Makhzan is told yes only with both `PARTNER_APPS` and `ENTITLEMENTS_API` on. With the second off the route answers `granted: false` for everything and the operator's grant route is 404. Turning it on also changes what Mthool and Malafat are sent, so it is Basel's release decision.
+
+## ADR-760: A statement's money in is matched to recorded payments; a card's money in is a refund; the same money from two statements is asked about (MUT-2558, epic MUT-790; amends ADR-362's rules 6 and 9), 2026-12-24
+
+**Status:** Accepted (technical, MUT-2558). The number is re-checked at merge.
+
+**Context.** Money out was matched to expenses, money in to nothing, so confirming a statement added income a second time. Two more doubles were found: money back on a card with a differently printed vendor became income, and overlapping statements brought one row twice when its text or the account's digits were read differently.
+
+**Decision.**
+1. **One row is one payment.** Same currency, exactly what reached the bank (amount less withheld), within 7 days, a cheque in the books check's own window. It is preselected only when it is the only fit within 3 days (a cheque: once deposited), or the only one whose client or reference the row prints. Otherwise the row is Skip with reason `choose` and the person picks.
+2. **A link is a mark:** `payments.statementLinkConfirmId`. No income, no version move, no change to the payment. Marking is one conditional write that re-checks everything, so two people or two statements can't take one payment. A correction carries the mark; Undo clears it.
+3. **Confirm works the suggestions out again.** A payment recorded since the review is linked. An Income chosen before that payment existed no longer counts. A chosen payment that is gone refuses the whole Confirm (422) and never becomes income.
+4. **Money in on a card is never income by itself.** It is a refund, stored as before: a negative expense. The one expense that fits is named, whatever its vendor, within 3 days. The person can still choose Income. A statement of unknown kind follows the account it was linked to, else the words for a refund.
+5. **Same profile, day, amount, currency and direction on another confirmed statement is a probable duplicate:** Skip, asked. Counted per statement, so two equal purchases in one statement stay two.
+6. **Payments follow `payments:read`.** Without it none is loaded, suggested or shown.
+7. **Published phones keep working.** A money-in link sent as `expense` is read as `payment`.
+
+**Consequences.** One deposit for several payments is suggested as income, as before: no single payment equals it. Nothing stores which expense a refund is for. A payment recorded in the instant between Confirm's check and its write can still double. A deleted statement no longer tells probable duplicates; its exact row keys still do.
+
+## ADR-756: The portal needs an account: no records in the browser, and a sign-out ends on the website (MUT-2544, MUT-2548; overrides ADR-097, ADR-100 and ADR-230), 2026-12-24
+
+**Status:** Accepted. Basel, 2026-12-24: the portal does not work without an account; remove everything related to local mode; Sign out signs out completely and goes to the landing page; no goodbye page and no download offer for records kept in a browser.
+
+**Context.** Signed out, the portal ran the server's own routes in the browser over IndexedDB (ADR-097). A mail's link opened by someone signed out landed on that empty app instead of the page it named. A sign-out turned the tab into it. Every feature carried a second path, a second set of flags and a snapshot migration.
+
+**Decision.**
+1. **One backend.** Every request goes to the API. The portal keeps no records in the browser, and the bundle check refuses IndexedDB anywhere in it.
+2. **Signed out, every address asks to sign in** and then opens exactly what it named, the query included. A bare `/` carries no `next`. When `/v1/me` can't be reached, the can't-connect screen shows, with a retry.
+3. **Sign out** ends the session on the server first. Then the tab clears what it holds, tells the other tabs, and leaves for the website's home in the person's language, replacing the page. If the server can't be reached the person is told and stays signed in. A build that names no website ends on sign-in.
+4. **Two things are not a sign-out to the website:** an expired session, and "use another account" on an invitation. Both go to sign-in and come back.
+5. **Records already in someone's browser are left where they are,** unread. The website and the portal say nothing about them.
+6. **Download my records stays** as it was for an account (ADR-156). Restore is gone, so the file is for keeping, not for loading.
+7. **Crash reports** (ADR-091 am.11) follow `/v1/me` instead of the stored mode: held until it answers, sent while someone is signed in and after their session expires, dropped once signed out.
+
+**Override log**
+
+| Overridden | What | Replaced by | Why |
+|---|---|---|---|
+| ADR-097 | Signed out, the portal runs the server's routes in the browser; IndexedDB in one lazy chunk (§2, §9). §10, nothing signed out is reported, stands | Decisions 1, 2 and 7 | Basel, 2026-12-24 |
+| ADR-100 | The mode hint, `ALWAYS_REMOTE`, the local backend's screens | Decision 1: there is no mode | Basel, 2026-12-24 |
+| ADR-230 | The welcome on a first visit, `undecided`, its door count | Decision 2; the public pages' cookieless counts stay under ADR-250 | Basel, 2026-12-24 |
+| ADR-185, ADR-511 | The carry-over's receiver; the signed-out bar's clicks | Nothing: both went with what they served | Follow from the above |
+
+**Consequences.** Someone who used the portal signed out can no longer reach those records through it. The server's `PORTAL_ROUTES`, `records-file/local-person` and the store's snapshot existed for the browser; the first is only a route list now, the other two still serve the export. The old host's redirect (ADR-155 stage `redirect`, not on) still names `/carry-over` and must point at the new host before that stage is turned on.
+
+## ADR-757: The portal's navigation is a sidebar of places, + only creates, and Business holds the organization (MUT-2540, MUT-2541, epic MUT-2445; overrides ADR-195 and ADR-486, amends ADR-472 and ADR-499), 2026-12-24
+
+**Status:** Accepted. Basel, 2026-12-24: the sidebar, its order and its words (`.claude/designs/portal-navigation/sidebar.html`, `words.tsv`). Built behind `portal_nav`, off by default; with it off nothing changes. The number is re-checked at merge.
+
+**Context.** Four places were in the pill and everything else was behind ✦, beside buttons that create, or behind the business's name. Lists had no place at all. The settings of a business were three to five clicks deep.
+
+**Decision.**
+1. **Places are data.** `src/hosted/shell/places.ts` holds every place: its group, address, name, icon, who sees it and which pages light it. The shell draws what `placesFor` says and knows no role. A page is turned on with one line (`PAGE_BUILT`). A place that isn't built is left out, except two that show today's page until theirs lands: To review for Waiting for you, and today's address for Statements.
+2. **The frame.** A bar on top with the switcher, +, the bell and the person; a sidebar from 900 px; below that a bar at the bottom with the first places, + and All places.
+3. **The name only switches,** and the place stays. A record's page falls back to its list, and a place the other business lacks to its Home. The accountant's desk is one more row in the switcher and has a sidebar of its own.
+4. **Business** (`/business`) holds what is about the organization, one card per page that already exists, from the same rule as the settings page. Settings holds the person's own. A profile with no Business (Personal, a submitter's view) keeps its settings as a row there.
+5. **Back returns.** The shell remembers the page left for Settings or for a profile's settings, filters included, in memory. A cold link falls back to the parent page.
+6. **+ only creates.** `?create=<entry>` puts the page's own form over whatever is open. The drawers opened from inside a form (Help, two-step sign-in, Upgrade) keep that key, so the form stays mounted with what was typed. The invoicing setup opens over the issue form for the same reason.
+7. **What a role can't use is absent,** never greyed. The server stays the authority.
+
+**Override log**
+
+| Overridden | What | Replaced by | Why |
+|---|---|---|---|
+| ADR-195 | The pill, the You island and Reports float over the page | Decision 2 | Basel, 2026-12-24 |
+| ADR-486 | Four places in the pill; ✦ holds pages and Add tiles; Firm behind the profile's name | Decisions 1, 4 and 6 | Basel, 2026-12-24 |
+| ADR-499, ADR-472 | A business's settings open from its name, and a gear opens another profile's | Decisions 3 and 4 | Basel, 2026-12-24 |
+| ADR-603 | Nothing yet. Income opens on Documents; To review leaves its filter with MUT-2542 | | |
+
+**Consequences.** A bookkeeper sees Business, which the design leaves out for them: the team, VAT, month close and the exports have no other way in until Reports takes them. The two frames live side by side until the switch is on for everyone; then the pill, ✦, `destinations.ts`, `specialItems.ts` and `quickEntries.ts` go. Personal keeps today's pages in the new frame until You (MUT-2455).
+
+## ADR-758: Everything that waits on a person is one page, Waiting for you, read from one registry (MUT-2542, epic MUT-2445; amends ADR-603 d3, applies ADR-630), 2026-12-24
+
+**Status:** Accepted. Basel, 2026-12-24: Waiting for you is the one place for everything that waits, for a business and for its accountant; the portal need not lay it out as the phone does. Built behind `portal_nav`, off by default. The number is re-checked at merge.
+
+**Context.** Fifteen lists waited on a person in as many places, each with its own count. An accountant had to open every client to see what their book needed.
+
+**Decision.**
+1. **One registry.** `server/src/waiting/` holds each source: its filter, its next action, who may see it, and one count and one list read. `GET /v1/waiting` answers for a profile, `GET /v1/clients/waiting` for the desk. The sidebar, the page and its filters read that answer, so they cannot disagree.
+2. **Access is the source's own.** A source a role can't open is neither listed nor counted. The desk answers only for books the accountant holds now, within the periods they may see. A submitter sees only what came back to them.
+3. **A source that fails says so.** The rest still answers, `failed` names it, and the page never says that nothing waits.
+4. **Nothing is written here.** Each row opens the drawer or the page that already does the work.
+5. **The next one.** When the item that was opened has left a newer reading, the page offers the next of its kind. It knows this from the reading, not from each drawer.
+6. **To review becomes the Check filter.** `/review` and `/expenses/approve` lead to the page and keep the item. To review leaves Income's State filter. `GET /v1/review/counts` is unchanged for the clients that read it.
+7. **Source list:** `.claude/designs/portal-navigation/waiting-sources.md`, with what is left out and why.
+
+**Override log**
+
+| Overridden | What | Replaced by | Why |
+|---|---|---|---|
+| ADR-603 d3 | To review shows in place under Income's State filter | Decision 6 | One place for what waits (Basel, 2026-12-24) |
+
+**Consequences.** Every write in the portal re-reads the list, one request each. Files that were looked at and still have no customer move to Unassigned with MUT-2547, which takes them from the review source. The phone keeps its own reads until it adopts this one (MUT-2515).
+
+## ADR-761: An accountant confirms a client's VAT in the client's book and moves on in one press; the desk's place is its address (MUT-2543, epic MUT-2445; applies ADR-343 and ADR-758), 2026-12-24
+
+**Status:** Accepted. Basel, 2026-12-24: put the VAT period in the client's book; no friction for the accountant. The rest is technical (MUT-2543). Built behind `portal_nav`, off by default. The number is re-checked at merge.
+
+**Context.** Confirming a client meant reading the book in one place and pressing Confirm in a drawer in another. The desk kept its filters in the page's memory, so each return started over.
+
+**Decision.**
+1. **The period sits in the book.** Its status, Confirm and Ask are above the entries, and the book opens on the client's latest period. A period in the address wins.
+2. **Same writes, same rights.** Confirm and Ask call `POST /v1/clients/{id}/vat-periods/{key}/review`, as the desk's drawer does. A client's book stays read-only.
+3. **Who is next.** The next client down the desk's list, as filtered and sorted, whose documents are all in, then from the top. Someone confirming a client who hasn't said so goes on through those not in yet. Nobody left: the book stays.
+4. **A list for every book.** A book opened from a link steps through every client, most urgent first.
+5. **The address is the desk's place.** Filters, order, whose clients and tab are search keys. The scroll position, the tab to return to and the search text, which can be a customer's name, stay in the browser tab under the person's id and go at sign-out.
+6. **Held invoices on a row** are counted from the desk's Waiting for you reading, not a second read. That reading lists the first fifty across all clients, and leaves out one the accountant already approved.
+
+**Consequences.** The desk's VAT drawer stays for old addresses, the bell, and how often a client files. With the switch off, only what was lost silently changes: a filter survives a reload and Back.
 
 ## ADR-759: The phone has two bars that stay on every main page: business and You (MUT-2509, MUT-2510; overrides parts of ADR-487, ADR-532, ADR-601, ADR-726 and ADR-750), 2026-12-24
 

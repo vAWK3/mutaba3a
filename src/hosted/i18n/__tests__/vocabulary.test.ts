@@ -35,7 +35,6 @@ const EXPECTED: Record<string, [string, string, string]> = {
   'hosted.client.documentsTab.settlement.PAID': ['Paid', 'دُفع بالكامل', 'שולם'],
   'hosted.issue.paymentRequest.status.PAID': ['Paid', 'دُفع بالكامل', 'שולם'],
   'hosted.redate.payments': ['Received on this entry', 'المستلَم على هذا القيد', 'התקבל ברשומה הזו'],
-  'hosted.carryOver.receive.counts.payments': ['Money in', 'الداخل', 'התקבל'],
   'hosted.booksCheck.cause.R5x': ['By recorded exchange', 'بالصرف المسجّل', 'לפי החלפת המטבע שנרשמה'],
 };
 
@@ -57,7 +56,6 @@ describe('the business-seat vocabulary (ADR-426)', () => {
       'hosted.conversions.drawer.gone',
       'hosted.conversions.errors.conflict',
       'hosted.savedFlash.conversionSaved',
-      'hosted.carryOver.receive.counts.conversions',
     ];
     for (const [tree, retired] of [[en, /onversion/], [ar, /تحويل|التحويل/], [he, /המרה|המרות/]] as const) {
       for (const key of keys) expect(pick(tree as Tree, key), key).not.toMatch(retired);

@@ -18,15 +18,19 @@ import './cheques.css';
  * Dismiss; one the reader could not sort offers "Income or expense?" with Income (the review) and Expense (filed on the
  * Out side, for MUT-1424). Only the person sees it: the accountant never does.
  */
-export function ToConfirmGroup({ profile, writable }: { profile: HostedProfile; writable: boolean }) {
+/** MUT-2542: `opened` hands the open cheque to the page, which keeps it in its address. */
+export function ToConfirmGroup({ profile, writable, opened }: { profile: HostedProfile; writable: boolean; opened?: { id: string | undefined; set: (id: string | undefined) => void } }) {
   const { t, language } = useLanguage();
   const showToast = useToast();
   const list = useToConfirm(profile.id, writable);
   const customers = useCustomerDirectory(profile.id);
   const { confirm, dismiss } = useResolveIntake(profile.id);
-  const [open, setOpen] = useState<ChequeIntake | null>(null);
+  const [picked, setPicked] = useState<ChequeIntake | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const rows = useMemo(() => (list.data ?? []).filter((i) => i.classifiedAs !== 'CHEQUE_ISSUED'), [list.data]);
+
+  const open = opened ? (rows.find((row) => row.id === opened.id) ?? null) : picked;
+  const setOpen = (row: ChequeIntake | null) => (opened ? opened.set(row?.id) : setPicked(row));
 
   const failed = (error: unknown) => {
     const resolved = error instanceof ApiError && ['CHEQUE_INTAKE_RESOLVED', 'VERSION_MISMATCH'].includes(apiErrorReason(error) ?? '');

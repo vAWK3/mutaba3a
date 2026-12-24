@@ -257,6 +257,36 @@ export interface ReviewPageSearch {
 }
 export const parseReviewPage = (raw: Raw): ReviewPageSearch => compact({ view: oneOf(raw.view, ['income', 'expenses', 'unknown', 'statements'] as const), item: reviewItemId(raw.item) });
 
+/**
+ * MUT-2542: Waiting for you: the filter, and the row open over the list (`<source>:<id>`; a To review item keeps its own
+ * id, `receipt:<uuid>`, so an old link needs only its filter). `view` narrows Check to one kind, as To review's did.
+ */
+export const WAITING_FILTER_KEYS = ['check', 'approve', 'documents', 'pay', 'messages', 'news'] as const;
+export type WaitingFilterKey = (typeof WAITING_FILTER_KEYS)[number];
+export interface WaitingPageSearch {
+  filter?: WaitingFilterKey;
+  view?: ReviewPageSearch['view'];
+  item?: string;
+}
+const WAITING_ITEM_ID = /^[a-z][a-z0-9_]{2,30}:[\w:.-]{1,120}$/;
+const waitingItemId = (value: unknown): string | undefined => {
+  const v = text(value);
+  return v && WAITING_ITEM_ID.test(v) ? v : undefined;
+};
+export const parseWaitingPage = (raw: Raw): WaitingPageSearch => {
+  const filter = oneOf(raw.filter, WAITING_FILTER_KEYS);
+  return compact({ filter, view: filter === 'check' ? parseReviewPage(raw).view : undefined, item: waitingItemId(raw.item) });
+};
+
+/** The accountant's desk has its own filters over the same page (MUT-2542). */
+export const DESK_WAITING_FILTER_KEYS = ['check', 'messages', 'vat', 'documents', 'clients'] as const;
+export type DeskWaitingFilterKey = (typeof DESK_WAITING_FILTER_KEYS)[number];
+export interface DeskWaitingSearch {
+  filter?: DeskWaitingFilterKey;
+  item?: string;
+}
+export const parseDeskWaiting = (raw: Raw): DeskWaitingSearch => compact({ filter: oneOf(raw.filter, DESK_WAITING_FILTER_KEYS), item: waitingItemId(raw.item) });
+
 /** The /conversions route's full search: the list's own filters plus the drawer's open state. */
 export type ConversionsPageSearch = ConversionFilters & ConversionDrawerSearch;
 export const parseConversionsPage = (raw: Raw): ConversionsPageSearch => ({ ...parseConversions(raw), ...parseConversionDrawer(raw) });
@@ -616,6 +646,8 @@ export interface ProfileDrawerSearch {
   profiles?: true | 1;
   /** MUT-1430: the ✦ Special corner's menu (`?special=1`), so Back closes it. The menu is not a page. */
   special?: true | 1;
+  /** MUT-2541: a form of the + menu over any page (`?create=expense`). It stays while a drawer opened from inside the form is over it (`clearOverlay`). */
+  create?: string;
   /** MUT-1935: the issue drawer over any page of a profile (`?issueDocument=1`), the ✦ corner's Issue document tile. */
   issueDocument?: true;
   /** MUT-1941: the Add invoices drawer over any page of a profile (`?addInvoices=1`), the ✦ corner's Invoice tile. */
@@ -633,7 +665,7 @@ export interface ProfileDrawerSearch {
    * shell's one shared overlay-key set — every page's `useReplaceSearch` (via `pickShellOverlay`) must carry it
    * forward across a filter change the same way it already does for the profile drawers. */
   changePassword?: true;
-  /** MUT-286: the account menu's Your data drawer (signed out only), carried the same way as Change password. */
+  /** MUT-286: the account menu's Your data drawer, carried the same way as Change password. */
   yourData?: true;
   /** MUT-362: the account menu's Billing drawer (signed in only); Stripe's return URLs open it too. */
   billing?: true;
@@ -703,7 +735,7 @@ export interface ProfileDrawerSearch {
   /** MUT-2324: `?chase=<customerId>:<currency>`, the collections chase drawer. */
   chase?: string;
 }
-export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'issueDocument', 'addInvoices', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'businessDetails', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'help', 'askFeature', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'askSubject', 'thread', 'talk', 'talks', 'inquiry', 'request', 'chase'] as const;
+export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'create', 'issueDocument', 'addInvoices', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'businessDetails', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'help', 'askFeature', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'askSubject', 'thread', 'talk', 'talks', 'inquiry', 'request', 'chase'] as const;
 
 /** MUT-1384: the server's support categories (server/src/support/priority.ts), for `?askCategory=`. */
 const SUPPORT_CATEGORY_KEYS = ['signin', 'money', 'tax_authority', 'security', 'how_to', 'billing', 'idea', 'other'] as const;
@@ -752,7 +784,27 @@ export interface DeskSearch {
   msg?: string;
   /** MUT-1818: the accountant's conversation with one client (the client's profile id), the shell's `?talk=` kept through a desk navigation. */
   talk?: string;
+  /** MUT-2543: the desk's place, in the address so reload and Back find it: the state, VAT and filing filters, whose clients, the order, and the Invites and Conversations filters. Absent: the default. */
+  show?: 'awaiting' | 'needcard' | 'active';
+  vatStatus?: 'waiting' | 'sent' | 'filed';
+  files?: 'MONTHLY' | 'BIMONTHLY' | 'YEARLY';
+  scope?: 'mine' | 'all';
+  sort?: 'name' | 'number';
+  invites?: 'in' | 'out';
+  inbox?: 'unread' | 'waiting';
 }
+/** MUT-2543: only the keys that say where the desk stands, never a drawer or a tab. */
+export const parseDeskPlace = (raw: Raw) =>
+  compact({
+    show: oneOf(raw.show, ['awaiting', 'needcard', 'active'] as const),
+    vatStatus: oneOf(raw.vatStatus, ['waiting', 'sent', 'filed'] as const),
+    files: oneOf(raw.files, ['MONTHLY', 'BIMONTHLY', 'YEARLY'] as const),
+    scope: oneOf(raw.scope, ['mine', 'all'] as const),
+    sort: oneOf(raw.sort, ['name', 'number'] as const),
+    invites: oneOf(raw.invites, ['in', 'out'] as const),
+    inbox: oneOf(raw.inbox, ['unread', 'waiting'] as const),
+  });
+export type DeskPlace = Pick<DeskSearch, 'show' | 'vatStatus' | 'files' | 'scope' | 'sort' | 'invites' | 'inbox'>;
 const MESSAGE_TABS = ['conversations', 'scheduled', 'sent', 'templates'] as const;
 export const parseDeskSearch = (raw: Raw): DeskSearch => {
   const view = raw.view === 'partner' ? ('partner' as const) : raw.view === 'messages' ? ('messages' as const) : raw.view === 'fees' ? ('fees' as const) : raw.view === 'invites' ? ('invites' as const) : undefined;
@@ -776,6 +828,7 @@ export const parseDeskSearch = (raw: Raw): DeskSearch => {
     msg: view === 'messages' ? id(raw.msg) : undefined,
     talk: id(raw.talk),
     tpl: /^starter:[a-zA-Z]{1,40}$/.test(text(raw.tpl) ?? '') ? text(raw.tpl) : id(raw.tpl),
+    ...parseDeskPlace(raw),
   });
 };
 
@@ -790,6 +843,7 @@ export const parseProfileDrawer = (raw: Raw): ProfileDrawerSearch =>
   compact({
     profiles: flag(raw.profiles),
     special: flag(raw.special),
+    create: typeof raw.create === 'string' && /^[a-z_]{1,24}$/.test(raw.create) ? raw.create : undefined,
     issueDocument: flag(raw.issueDocument),
     addInvoices: flag(raw.addInvoices),
     newProfile: flag(raw.newProfile),
@@ -840,6 +894,11 @@ export function omitShellOverlay<T extends object>(search: T): T {
 }
 
 /** The shell's own keys out of a raw search, so a page rewrite can carry them forward untouched. */
+/** MUT-2541: what a shell drawer clears as it opens or closes: every overlay but the + form it may be standing on, which keeps what was typed. */
+export function clearOverlay(search: Raw): Raw {
+  return { ...omitShellOverlay(search), ...(search.create !== undefined ? { create: search.create } : {}) };
+}
+
 export function pickShellOverlay(search: Raw): Partial<ProfileDrawerSearch> {
   const picked: Raw = {};
   for (const key of SHELL_OVERLAY_KEYS) if (search[key] !== undefined) picked[key] = search[key];

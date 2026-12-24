@@ -14,7 +14,7 @@ const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: '
 const LINES = [{ description: 'Website', kind: 'SERVICE', quantity: '1', unitPrice: '4000.00' }];
 /** The features a client reads in /v1/me (the server-only grants are never named there). */
 const CLIENT_FEATURES = GRANTABLE_FEATURES.filter((f) => !(SERVER_ONLY_GRANTS as readonly string[]).includes(f));
-const ALL_ON = { savedItems: true, customerReminders: true, quoteAccept: true, businessPapers: true, repeatDocuments: true, contactImport: true, listExport: true, howToPay: true, budget: true };
+const ALL_ON = { savedItems: true, customerReminders: true, quoteAccept: true, businessPapers: true, repeatDocuments: true, contactImport: true, listExport: true, howToPay: true, budget: true, portalNav: true };
 
 function harness(flagsOn: boolean): AccountantHarness {
   return issuingHarness({ store: new MemoryLedgerStore(), quotes: true, ...(flagsOn ? ALL_ON : {}) });

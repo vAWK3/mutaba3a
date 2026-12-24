@@ -7,7 +7,6 @@ import { trackTipsLevelChanged, type TipsLevelName } from '../analytics/portalAn
 import { useDailyCheckin } from '../data/dailyCheckinQueries';
 import { useReminderPrefs, useUpdateReminderPrefs, type ReminderPrefs } from '../data/periodStatusQueries';
 import { useOnline } from '../data/useOnline';
-import { useIsLocalMode } from '../session/mode';
 import { InfoToggleHint } from './InfoToggleHint';
 import { trackSettingInfoOpened } from '../analytics/settingsAnalytics';
 import { RowGroup, RowSwitch } from './YouRows';
@@ -84,16 +83,15 @@ function TipsLevelRow({ prefs }: { prefs: ReminderPrefs }) {
 /**
  * MUT-604 (MUT-601, ux.md F7, option A): You › Notifications' Phone reminders group. One switch per kind, mirroring the phone's
  * (the server holds them), the Tips level (MUT-1248), and a read-only line with the phones they reach ("On for 1 phone", "No phone").
- * Hidden on this device's local portal and until the server answers; a failed save says so in place and keeps the server's value.
+ * Hidden until the server answers; a failed save says so in place and keeps the server's value.
  */
 export function PhoneRemindersGroup() {
   const { t } = useLanguage();
   const tp = useTp();
-  const local = useIsLocalMode();
-  const prefs = useReminderPrefs(!local);
-  const checkin = useDailyCheckin(!local);
+  const prefs = useReminderPrefs(true);
+  const checkin = useDailyCheckin();
   const update = useUpdateReminderPrefs();
-  if (local || !prefs.data) return null;
+  if (!prefs.data) return null;
   const data: ReminderPrefs = prefs.data;
   const phones = checkin.data?.phones;
   return (

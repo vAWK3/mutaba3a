@@ -14,8 +14,7 @@ import type { Customer } from '../api/client';
  * is Dexie-backed.
  *
  * MUT-286: where the person may add clients (`canCreate`, from
- * `canAddClient(profile)`: a profile they own, which every profile signed out
- * is), a typed name no client has gets an "Add client: «name»" row. MUT-1969: picking it opens the full Add client form
+ * `canAddClient(profile)`: a profile they own), a typed name no client has gets an "Add client: «name»" row. MUT-1969: picking it opens the full Add client form
  * (AddClientDrawer, over the host, whose draft stays under it) instead of creating the client by name only; saving
  * selects the new client here. Elsewhere (a Malafat-fed profile, a firm) the row never appears:
  * Malafat or the firm owns the client list.

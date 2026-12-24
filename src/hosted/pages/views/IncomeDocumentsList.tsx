@@ -65,7 +65,7 @@ export function IncomeDocumentsList({ profile, state, search, onChange, customer
         : documents.data?.pages.flatMap((page) => page.items).map((document) => ({ source: 'document' as const, document })),
     [showUndocumented, amounts.data, documents.data],
   );
-  const walkInLabel = t('hosted.common.walkInCustomer');
+  const walkInLabel = t('common.walkInCustomer');
   const rows = useMemo<Row[] | undefined>(() => items?.map((item) => (item.source === 'document' ? incomeRow(item.document, today, walkInLabel) : entryRow(item, today, noClient))), [items, today, noClient, walkInLabel]);
   const buckets = !customerId && incomeBucketsShown(state);
   const due = useDocumentsDue(profile.id, 'to-issue', 0, buckets && !stateMenu);

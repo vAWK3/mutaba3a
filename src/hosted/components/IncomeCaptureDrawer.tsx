@@ -30,14 +30,13 @@ import { useIncomeMethods } from '../data/incomeMethods';
 import { useCreateChequeBundle } from '../data/chequeQueries';
 import { useCreateCustomer } from '../data/customerQueries';
 import { useReceiptEmail } from '../data/receiptEmailQueries';
-import { useIsLocalMode } from '../session/mode';
 import { useTp } from '../../lib/i18n/plural';
 import { ChequeBlock } from './cheques/ChequeBlock';
 import { useRecordAsPayment } from './cheques/useRecordAsPayment';
 import { ChequePays } from './cheques/ChequePays';
 import { bundleOfferStart, bundleReceiptStart } from './cheques/bundleReceipt';
 import { trackChequesSaved } from './cheques/chequeAnalytics';
-import { chequeReasonKey, chequesTotal, draftErrors, emptyDraft, hasErrors, toBundleRequest, toChequeInput, type ChequeDraft } from './cheques/chequeForm';
+import { chequeReasonKey, chequesTotal, draftErrors, hasErrors, toBundleRequest, toChequeInput, type ChequeDraft } from './cheques/chequeForm';
 import { apiErrorReason, ApiError } from '../api/client';
 import { PaymentAccountLine } from './paymentAccounts/PaymentAccountLine';
 import { useCreateIncome } from '../data/incomeQueries';
@@ -170,12 +169,11 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, d
   const [accountId, setAccountId] = useState<string | null>(null);
   const [closedMonth, setClosedMonth] = useState<string | null>(null);
   // MUT-1415: a Received paid by cheque takes its cheques (photos read first, typing last); several become one bundle.
-  const local = useIsLocalMode();
   const [drafts, setDrafts] = useState<ChequeDraft[]>([]);
   const [chequeBlockError, setChequeBlockError] = useState<string | null>(null);
   const bundle = useCreateChequeBundle(profile.id);
   const createCustomer = useCreateCustomer(profile.id);
-  const receiptEmail = useReceiptEmail(profile.id, !local);
+  const receiptEmail = useReceiptEmail(profile.id);
   const clientFlash = useMatterCascade(form, profile.id, 'customerId');
   const picks = usePendingPicks();
   const [kind, currency, occurredOn, customerId, dueDate, method, amount, projectId] = useWatch({
@@ -651,11 +649,7 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, d
                       <SegmentedControl
                         labelledBy="hosted-income-method-label"
                         value={field.value}
-                        onChange={(value) => {
-                          field.onChange(value);
-                          // Signed out there is no reader: the block opens on one typed cheque.
-                          if (value === 'CHEQUE' && local && drafts.length === 0) setDrafts([emptyDraft('c0')]);
-                        }}
+                        onChange={field.onChange}
                         options={methods.map((value) => ({ value, label: t(`hosted.payments.method.${value}`) }))}
                       />
                     )}
@@ -671,7 +665,6 @@ export function IncomeCaptureDrawer({ profile, initialKind, defaultCustomerId, d
                   onChange={setDrafts}
                   errors={lineErrors}
                   blockError={chequeBlockError ?? (formState.submitCount > 0 && drafts.length === 0 ? 'hosted.cheques.errors.none' : null)}
-                  reader={!local}
                   forwardTo={receiptEmail.data?.enabled ? receiptEmail.data.address : null}
                   customerKnown={!!customerId}
                   {...recordAsPayment.props}

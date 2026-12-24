@@ -2,12 +2,13 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
 import { FakeApi, payment, receivable } from '../../support/portalApi';
+import { LANDING_HOME } from '../../support/landing';
 import { openYouEnd, youRow } from '../../support/you';
 
 /**
  * The portal session (mut-43-auth-states.md): AuthGate sends a signed-out
  * visitor to sign-in and back to a safe `next`; sign-out, an expired session
- * and a sign-out in another tab all end on sign-in with no figure left behind.
+ * ends on sign-in, a sign-out (here or in another tab) on the website, with no figure left behind.
  * The in-memory API (qa/support/portalApi.ts) answers 401 to everything while
  * signed out, as the server does.
  */
@@ -83,22 +84,17 @@ test('Sign out: a failure keeps you signed in and says so; then it ends the sess
     await expect(youRow(page, 'Sign out')).toBeEnabled();
   });
 
-  await step('Sign out again from You › Account, still open: sign-in says you signed out', async () => {
+  await step('Sign out again from You › Account, still open: the website opens in English', async () => {
     await youRow(page, 'Sign out').click();
-    await expect(page).toHaveURL(/\/sign-in\?reason=signed_out$/);
-    await expect(page.getByRole('note')).toHaveText("You've signed out.");
+    await expect(page).toHaveURL(LANDING_HOME.en);
     expect(api.calls('DELETE', /^\/v1\/sessions\/current$/)).toHaveLength(2);
   });
 
-  await step('Opening the payments page again opens this device on its own, with none of the account\'s figures', async () => {
-    // MUT-286: signed out, the portal is this device's own app; the account's profile isn't one of its profiles
-    const before = api.calls('GET', /^\/v1\//).length;
+  await step('Opening the payments page again asks to sign in, with none of the account\'s figures', async () => {
     await page.goto(`/p/${OFFICE_A}/payments`);
-    await expect(page.getByRole('heading', { name: "This profile isn't available" })).toBeVisible();
-    // No profile is open on this device, so the island is only You (MUT-426)
-    await expect(page.locator('.hp-island')).toHaveAttribute('aria-label', 'Settings');
+    await expect(page).toHaveURL(/\/sign-in\?next=/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
     await expect(page.getByText('PAY-0001')).toHaveCount(0);
-    expect(api.calls('GET', /^\/v1\//)).toHaveLength(before);
   });
 
   await step('After a sign-out, the next sign-in starts at the portal’s home, not where the last person was', async () => {
@@ -123,13 +119,12 @@ test('Signing out in one tab signs the other tab out at once', { tag: '@portal.s
   await step('Sign out in the other tab', async () => {
     await openYouEnd(other);
     await youRow(other, 'Sign out').click();
-    await expect(other).toHaveURL(/\/sign-in\?reason=signed_out$/);
+    await expect(other).toHaveURL(LANDING_HOME.en);
   });
 
-  await step('This tab is on sign-in too, with no figure left on screen', async () => {
+  await step('This tab is on the website too, with no figure left on screen', async () => {
     await page.bringToFront();
-    await expect(page).toHaveURL(/\/sign-in\?reason=signed_out$/);
-    await expect(page.getByRole('note')).toHaveText("You've signed out.");
+    await expect(page).toHaveURL(LANDING_HOME.en);
     await expect(page.getByText('PAY-0001')).toHaveCount(0);
     expect(api.calls('DELETE', /^\/v1\/sessions\/current$/)).toHaveLength(1);
   });

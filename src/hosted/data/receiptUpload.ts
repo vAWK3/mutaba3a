@@ -1,7 +1,5 @@
 import { ApiError, api, type CreateReceiptUploadResponse, type ExpenseReceipt } from '../api/client';
 import { trackPortal } from '../analytics/portalAnalytics';
-import { localFiles } from './download';
-import { isLocalBlobUrl } from '../session/localBackendContract';
 import type { ReceiptMimeType } from './receiptFileRules';
 
 /**
@@ -19,15 +17,6 @@ import type { ReceiptMimeType } from './receiptFileRules';
  * the portal's eventual `connect-src` (MUT-45, not yet drafted).
  */
 export async function putToSignedUrl(url: string, headers: Record<string, string>, file: File): Promise<void> {
-  // Signed out (MUT-287): the server's routes run in the page and signed a local-blob URL; the bytes go to this device's IndexedDB.
-  if (isLocalBlobUrl(url)) {
-    try {
-      await localFiles.put(url, file);
-    } catch {
-      throw new ApiError(0, 'UNKNOWN', 'The receipt could not be saved on this device');
-    }
-    return;
-  }
   let response: Response;
   try {
     response = await fetch(url, { method: 'PUT', headers, body: file, credentials: 'omit' });
@@ -42,7 +31,6 @@ export async function putToSignedUrl(url: string, headers: Record<string, string
  * the one place an XMLHttpRequest is used. No credentials, as above; a non-2xx answer or a network failure is an ApiError.
  */
 export function putWithProgress(url: string, headers: Record<string, string>, file: File, onProgress: (percent: number) => void): Promise<void> {
-  if (isLocalBlobUrl(url)) return putToSignedUrl(url, headers, file);
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('PUT', url);

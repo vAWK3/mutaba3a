@@ -3,7 +3,6 @@ import { screen, within } from '@testing-library/react';
 import { fail, ok, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
 import { fakeTurnstile } from '../../../__tests__/turnstile';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
-import { setMode } from '../../../session/mode';
 
 /**
  * MUT-365: the /signup plan picker under the form. Prices are the server's (GET /v1/plans), before VAT, with the one
@@ -34,7 +33,6 @@ const routes = (extra: Record<string, Handler> = {}) => ({
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
-  setMode('local');
   // Israel's zone: the prices open in shekels.
   vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({ timeZone: 'Asia/Jerusalem' } as Intl.ResolvedDateTimeFormatOptions);
 });

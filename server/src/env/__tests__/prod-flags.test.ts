@@ -12,7 +12,6 @@ import {
   NOT_API_FLAGS,
   parseTfvarsBooleans,
   parseVariables,
-  PORTAL_BUILD_FLAGS,
   productionFlags,
   renderEnvFile,
   REQUIRES,
@@ -169,10 +168,6 @@ describe('the generated file', () => {
     for (const standIn of LOCAL_STAND_INS.filter((s) => s.when !== undefined && production.effective[s.when])) {
       for (const [name, value] of Object.entries(standIn.env)) expect(env[name]).toBe(value);
     }
-  });
-
-  it('mirrors the portal build flags from the same values', () => {
-    for (const [apiFlag, viteFlag] of Object.entries(PORTAL_BUILD_FLAGS)) expect(env[viteFlag]).toBe(production.flags[apiFlag]);
   });
 
   it('carries only flag names and local stand-in values: no URL, key or token from production', () => {

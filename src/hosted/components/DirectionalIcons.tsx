@@ -1,4 +1,4 @@
-import { BudgetIcon, BudgetRtlIcon, GeneralLedgerIcon, GeneralLedgerRtlIcon, PriceListIcon, PriceListRtlIcon, DeliveryNoteIcon, DeliveryNoteRtlIcon, OrderIcon, OrderRtlIcon, IssueDocumentIcon, IssueDocumentRtlIcon, QuoteIcon, QuoteRtlIcon, SuggestedIcon, SuggestedRtlIcon, TransactionInvoiceIcon, TransactionInvoiceRtlIcon, RepeatIcon, RepeatRtlIcon } from '../../components/icons/generated';
+import { BudgetIcon, BudgetRtlIcon, GeneralLedgerIcon, GeneralLedgerRtlIcon, PriceListIcon, PriceListRtlIcon, DeliveryNoteIcon, DeliveryNoteRtlIcon, OrderIcon, OrderRtlIcon, IssueDocumentIcon, IssueDocumentRtlIcon, QuoteIcon, QuoteRtlIcon, SuggestedIcon, SuggestedRtlIcon, TransactionInvoiceIcon, TransactionInvoiceRtlIcon, RepeatIcon, RepeatRtlIcon, MissingIcon, MissingRtlIcon, TruckIcon, TruckRtlIcon, FeesIcon, FeesRtlIcon } from '../../components/icons/generated';
 import type { IconProps } from '../../components/icons/generated/types';
 import { useDirection } from '../../lib/i18n/core';
 
@@ -45,4 +45,17 @@ export function GeneralLedgerGlyph(props: IconProps) {
 /** MUT-1519 (Claude Design D1, MUT-1513, pick B): the budget's icon, with its own right-to-left drawing. */
 export function BudgetGlyph(props: IconProps) {
   return useDirection() === 'rtl' ? <BudgetRtlIcon {...props} /> : <BudgetIcon {...props} />;
+}
+
+/** MUT-2540: the sidebar's Unassigned, Suppliers and Fees, mirrored in Arabic and Hebrew. */
+export function MissingGlyph(props: IconProps) {
+  return useDirection() === 'rtl' ? <MissingRtlIcon {...props} /> : <MissingIcon {...props} />;
+}
+
+export function TruckGlyph(props: IconProps) {
+  return useDirection() === 'rtl' ? <TruckRtlIcon {...props} /> : <TruckIcon {...props} />;
+}
+
+export function FeesGlyph(props: IconProps) {
+  return useDirection() === 'rtl' ? <FeesRtlIcon {...props} /> : <FeesIcon {...props} />;
 }

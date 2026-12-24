@@ -57,7 +57,7 @@ async function openYourData(page: Page) {
   return dialog;
 }
 
-test('Signed in, download my records from Your data, with progress, as one export file local mode restores', { tag: '@portal.your-data.download-signed-in' }, async ({ page, step }) => {
+test('Signed in, download my records from Your data, with progress, as one export file', { tag: '@portal.your-data.download-signed-in' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio'), office(OFFICE_B, 'Haddad Law')] });
   let server: Awaited<ReturnType<typeof serveExport>> = { release: () => {}, asked: [] };
   let dialog = page.getByRole('dialog', { name: 'Your data' });

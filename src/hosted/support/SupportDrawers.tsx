@@ -19,7 +19,7 @@ import { useSupportDrawers } from './useSupportDrawers';
 /**
  * MUT-1384: the support drawers by their URL keys, mounted once by the shell's account drawers (the one hook the plan
  * names). Signed in they need the server's `support` feature; signed out only Ask opens, where a page offers it (the
- * sign-in page), and it posts over the network.
+ * sign-in page).
  */
 export function SupportDrawers({ state, signedOutAsk = false }: { state: ProfileDrawerSearch; signedOutAsk?: boolean }) {
   const enabled = useSupportEnabled();

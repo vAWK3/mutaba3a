@@ -113,7 +113,7 @@ function GuideBody({ guide, line }: { guide: Guide; line: (text: LocalizedText) 
 
 /**
  * MUT-1384 (AC10b): «تحتاج مساعدة؟» opens Ask over the guide with the guide attached and How do I… chosen; its › comes
- * back here. Where the desk is off (or signed out) it stays the support mail.
+ * back here. Where the desk is off it stays the support mail.
  */
 function NeedHelp({ guideId }: { guideId: string }) {
   const t = useT();

@@ -14,6 +14,7 @@ import { PeriodCard } from '../PeriodCard';
 import { ReviewGroup } from '../ReviewGroup';
 import { RhythmCard } from '../RhythmCard';
 import { VatPeriodGroup } from '../VatPeriodGroup';
+import { useWaitingDoor } from '../../waiting/useWaitingDoor';
 import { otherLines, useFilingLate, type Waiting } from '../useWaiting';
 
 /**
@@ -114,8 +115,9 @@ function OtherLines({ profile, w, filing }: { profile: HostedProfile; w: Waiting
 
 /** One kind that waits: its name, how many and where it opens. The count is a number to the eye and a sentence to a screen reader. */
 function NeedsLine({ to, search, title, count, label }: { to: string; search?: Record<string, string>; title: string; count?: number | string; label?: string }): ReactNode {
+  const door = useWaitingDoor()({ to, search });
   return (
-    <Link to={to} {...(search ? { search } : {})} className="hp-home-line">
+    <Link to={door.to} {...(door.search ? { search: door.search } : {})} className="hp-home-line">
       <span className="hp-home-line-title">
         <bdi>{title}</bdi>
       </span>

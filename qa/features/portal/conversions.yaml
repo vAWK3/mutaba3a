@@ -8,7 +8,18 @@ paths:
   - src/hosted/components/conversionFormSchema.ts
   - src/hosted/components/conversionApiErrors.ts
   - src/hosted/data/conversionQueries.ts
+  - src/hosted/pages/conversions/**
 features:
+  - id: place
+    title: With the new navigation, Currency exchange shows gave, got, rate and date, searches, and deletes with Undo (MUT-2550)
+    tier: secondary
+    tickets: [MUT-2550]
+    steps:
+      - Open Currency exchange with the new navigation on and search
+      - Open an exchange, choose Delete, then Undo
+    expect:
+      - Each exchange shows Gave, Got, Rate and Date
+      - The row leaves at once and comes back with Undo, with nothing deleted
   - id: log
     title: Log a conversion; the drawer shows the implied rate, refuses a currency to itself, and the conversion is listed and filterable (MUT-161)
     tier: secondary

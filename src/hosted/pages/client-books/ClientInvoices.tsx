@@ -50,7 +50,7 @@ export function ClientInvoices({ profileId, period, openId, onOpen }: { profileI
                   </button>
                 </td>
                 <td>
-                  <bdi dir="auto">{buyerName(doc, t('hosted.common.walkInCustomer'))}</bdi>
+                  <bdi dir="auto">{buyerName(doc, t('common.walkInCustomer'))}</bdi>
                 </td>
                 <td>{moneyDay(doc.documentDate, language)}</td>
                 <td className="hp-num">
@@ -97,7 +97,7 @@ function ClientInvoicePane({ profileId, documentId, onClose }: { profileId: stri
       ) : (
         <>
           <p className="hp-receipt-pane-line">
-            <bdi dir="auto">{buyerName(doc.data, t('hosted.common.walkInCustomer'))}</bdi> · {moneyDay(doc.data.documentDate, language)}
+            <bdi dir="auto">{buyerName(doc.data, t('common.walkInCustomer'))}</bdi> · {moneyDay(doc.data.documentDate, language)}
           </p>
           <dl className="hp-client-book-currency">
             <dt>{t('hosted.clientBooks.invoices.subtotal')}</dt>

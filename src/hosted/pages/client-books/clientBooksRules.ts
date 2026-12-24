@@ -94,7 +94,11 @@ export interface ClientBookSearch extends LedgerSearch, Omit<BudgetSearch, 'mont
   /** MUT-1451: Entries as a gallery of the client's documents (absent: the table), and the open document (`kind:id`). */
   layout?: 'gallery';
   doc?: string;
+  /** MUT-2543: what is open beside the book: the client's details, their contact, the VAT period, or asking for its receipts. */
+  panel?: BookPanelKey;
 }
+export type BookPanelKey = 'details' | 'contact' | 'period' | 'ask';
+const PANELS: readonly BookPanelKey[] = ['details', 'contact', 'period', 'ask'];
 
 const PRESETS: readonly Preset[] = ['month', 'quarter', 'year', 'custom'];
 const ENTRY_ID = /^[0-9a-f-]{36}$/i;
@@ -106,6 +110,7 @@ export function parseClientBookSearch(raw: Record<string, unknown>): ClientBookS
   const entry = typeof raw.entry === 'string' && ENTRY_ID.test(raw.entry) ? raw.entry : undefined;
   const invoice = typeof raw.invoice === 'string' && ENTRY_ID.test(raw.invoice) ? raw.invoice : undefined;
   const doc = parseDocumentKey(raw.doc);
+  const panel = PANELS.find((key) => key === raw.panel);
   return {
     ...(preset ? { preset } : {}),
     ...(isMonth(raw.from) ? { from: raw.from } : {}),
@@ -113,6 +118,7 @@ export function parseClientBookSearch(raw: Record<string, unknown>): ClientBookS
     ...(kind ? { kind } : {}),
     ...(raw.receipts === 'only' ? { receipts: 'only' as const } : {}),
     ...(entry ? { entry } : {}),
+    ...(panel ? { panel } : {}),
     ...(raw.view === 'invoices' ? { view: 'invoices' as const } : {}),
     ...(raw.view === 'invoices' && invoice ? { invoice } : {}),
     ...(raw.layout === 'gallery' && raw.view === undefined ? { layout: 'gallery' as const } : {}),

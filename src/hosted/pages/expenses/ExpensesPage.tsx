@@ -6,13 +6,13 @@ import { ExpensesList } from '../views/ExpensesList';
 import { ReceiptsGallery } from '../views/ReceiptsGallery';
 import { ExpenseCategoriesPage } from './ExpenseCategoriesPage';
 import { ToClearPage } from './ToClearPage';
+import { useChequesPlace } from '../cheques/chequesPlace';
 import { useExpenseViewFacts } from './useExpenseViewFacts';
 import { expenseViewShown, legacyDocumentState } from './expensesViews';
 import { ExpenseDocumentsList } from '../views/ExpenseDocumentsList';
 import { useExpenseViewOpened } from '../../analytics/expenseViewOpened';
 import { useReviewInbox } from '../../data/reviewQueries';
 import { useProfile } from '../../session/me';
-import { useIsLocalMode } from '../../session/mode';
 
 /**
  * MUT-1418 (ADR-486): Expenses, one page at `/p/:id/expenses`. To review · Bills · Receipts · Needs receipt are its views
@@ -28,17 +28,19 @@ interface ExpensesPageProps {
 
 export function ExpensesPage({ search, setSearch }: ExpensesPageProps) {
   const facts = useExpenseViewFacts();
-  const local = useIsLocalMode();
   const profile = useProfile();
   const reviewOn = useReviewInbox();
+  const chequesPlace = useChequesPlace(profile);
   // Until the receipts library has answered, a bare /expenses shows the expenses list (the library may be off).
   // The expense drawer lives on the expenses list: a link to one record (`?expense=`, `?newExpense=`, `?moveExpense=`, `?allocationCheck=`) opens there, not on To review.
   const drawerLink = Boolean(search.expense || search.newExpense || search.moveExpense || search.allocationCheck);
   const view = expenseViewShown(search.view ?? (drawerLink ? 'receipts' : undefined), facts);
   const { view: _view, layout, ...rest } = search; // eslint-disable-line @typescript-eslint/no-unused-vars
-  useExpenseViewOpened(facts.ready ? view : null, layout === 'grid' && (view === 'documents' || view === 'receipts') ? 'grid' : 'list', local);
+  useExpenseViewOpened(facts.ready ? view : null, layout === 'grid' && (view === 'documents' || view === 'receipts') ? 'grid' : 'list');
   // Every write to the URL keeps the view the person chose (none while it is the default one) and the layout.
   const keep = (next: object, options?: SearchWriteOptions) => setSearch({ ...(search.view ? { view: search.view } : {}), ...(layout ? { layout } : {}), ...next } as ExpensesViewSearch, options);
+  // MUT-2549: with the Cheques page, the old To clear address opens its list to suppliers.
+  if (search.view === 'clear' && chequesPlace) return <Navigate to={`/p/${profile.id}/cheques` as never} search={{ list: 'to' } as never} replace />;
   // MUT-2150: where To review is the inbox, the old receipts To review address (`?view=review`) opens it, filtered to expenses.
   if (search.view === 'review' && reviewOn) return <Navigate to={`/p/${profile.id}/review`} search={{ view: 'expenses' } as never} replace />;
   const grid = layout === 'grid' && (view === 'documents' || view === 'receipts');

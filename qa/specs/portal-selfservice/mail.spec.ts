@@ -88,7 +88,7 @@ test('The Arabic signup mail is on brand, its pictures load from the portal, and
     expect(news.subject).not.toContain('פרסומת');
     await page.setContent(news.html, { waitUntil: 'load' });
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(page.getByText('Narabnd Studio Ltd')).toBeVisible();
+    await expect(page.getByText(/Barmajiyat Ltd/)).toBeVisible();
     await expect(page.getByRole('link', { name: /ألغِ الاشتراك/ })).toHaveAttribute('href', /\/mail-off\?mail=product-news#/);
     await expect(page.getByRole('link', { name: BUTTON })).toHaveCount(0);
   });

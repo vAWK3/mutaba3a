@@ -3,7 +3,7 @@ import * as Sentry from '@sentry/browser';
 import type { Envelope, ErrorEvent } from '@sentry/browser';
 import { ApiError } from '../../api/client';
 import { startPortalSentry, type PortalReporter } from '../portalSentry';
-import { MODE_KEY, setMode } from '../../session/mode';
+import { setSignedIn } from '../../session/signedIn';
 
 /**
  * The live wiring (MUT-149 T3): the real SDK, a recording transport, and the
@@ -28,6 +28,7 @@ function recordingTransport() {
 
 /** `allowUrls: ['']` takes every frame (the test files' paths aren't this origin); `own` uses the production default. */
 function start(own = false) {
+  setSignedIn('in');
   reporter = startPortalSentry(
     { currentRouteId: () => routeId },
     { dsn: DSN, release: 'mutaba3a-portal@1.0.0+abc1234', environment: 'test', transport: recordingTransport, ...(own ? {} : { allowUrls: [''] }) },
@@ -47,7 +48,6 @@ afterEach(async () => {
   routeId = '/authed/p/$profileId/clients/$customerId';
   document.documentElement.lang = 'en';
   window.history.replaceState(null, '', '/');
-  localStorage.removeItem(MODE_KEY);
   await Sentry.flush(100);
 });
 
@@ -135,9 +135,9 @@ describe('portalSentry (MUT-149 D2, D4, D5)', () => {
     expect(event.request?.url).toBe('http://localhost:3000/setup');
   });
 
-  it("sends nothing the SDK itself catches once this browser is signed out, as by another tab's sign-out", async () => {
+  it("sends nothing the SDK itself catches once the session is over, as by another tab's sign-out", async () => {
     start();
-    setMode('local');
+    setSignedIn('out');
     Sentry.captureException(new Error('after another tab signed out'));
     expect(await delivered()).toEqual([]);
   });

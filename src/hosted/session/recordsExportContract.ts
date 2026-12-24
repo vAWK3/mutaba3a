@@ -1,17 +1,34 @@
 /**
- * The portal's view of the signed-in records export (MUT-325, ADR-156). The
- * export builds the local-mode records file, so it lives with local mode in
- * `src/hosted/local/hostedExport.ts` and runs server code (the records-file
- * codec) checked under tsconfig.hosted-local.json. The portal reaches it the
- * way it reaches the local backend (localBackendContract.ts):
+ * The portal's view of the records export (MUT-325, ADR-156). The export
+ * lives in `src/hosted/recordsExport/` and runs server code (the records-file
+ * codec) checked under its own program (tsconfig.hosted-export.json, the
+ * server's strictness). The portal reaches it through a module alias:
  *
  *  - for types, tsconfig.hosted.json maps `@mut/records-export` to this file;
  *  - for code, vite.config.ts (hosted) and vitest.config.ts map it to
- *    `src/hosted/local/hostedExport.ts`, loaded only when someone presses
- *    Download.
+ *    `src/hosted/recordsExport/hostedExport.ts`, loaded only when someone
+ *    presses Download.
  *
  * Never import `exportHostedRecords` from this file: it is a declaration only.
  */
+
+export type RecordsFileError = 'not-a-records-file' | 'too-new';
+
+/** A profile's file from the server that can't be used: cut off or not a records file, or written by a newer build than this page. */
+export class RecordsFileRefused extends Error {
+  readonly reason: RecordsFileError;
+
+  constructor(reason: RecordsFileError) {
+    super(`The records file can't be read: ${reason}`);
+    this.name = 'RecordsFileRefused';
+    this.reason = reason;
+  }
+}
+
+/** By name, not `instanceof`: the class can reach the portal from the lazy chunk's own module instance. */
+export function isRecordsFileRefused(error: unknown): error is RecordsFileRefused {
+  return error instanceof Error && error.name === 'RecordsFileRefused';
+}
 
 /** How the export reaches the two routes; the portal passes its own `send()`-based one, tests a fake. */
 export interface RecordsExportTransport {
@@ -51,5 +68,5 @@ export interface HostedExport {
 
 export type ExportHostedRecords = (options: ExportHostedRecordsOptions) => Promise<HostedExport>;
 
-/** Implemented by `src/hosted/local/hostedExport.ts`; reached only through `@mut/records-export` (see above). */
+/** Implemented by `src/hosted/recordsExport/hostedExport.ts`; reached only through `@mut/records-export` (see above). */
 export declare const exportHostedRecords: ExportHostedRecords;

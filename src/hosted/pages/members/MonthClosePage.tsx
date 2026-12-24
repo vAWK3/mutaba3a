@@ -14,8 +14,8 @@ import { useCloseMonth, useMonthClose, useReopenMonth } from '../../data/closeQu
 import { maySeeTeamPage } from '../../data/roleAccess';
 import { formatMonth } from '../../format/ledger';
 import { useWriteGate } from '../../session/me';
-import { useIsLocalMode } from '../../session/mode';
 import { destinationPath } from '../../shell/destinations';
+import { useBusinessBack } from '../../shell/nav/useBusinessBack';
 import { PageHeader } from '../views/shared';
 import { useFirmTabs } from './firmTabs';
 
@@ -25,8 +25,7 @@ import { useFirmTabs } from './firmTabs';
  * closed month carries a lavender Closed pill; an owner reopens it with a reason. Nothing here is an amount.
  */
 export function MonthClosePage({ profile }: { profile: HostedProfile }) {
-  const local = useIsLocalMode();
-  if (local || !maySeeTeamPage(profile)) return <Navigate to={destinationPath(profile.id, 'home')} replace />;
+  if (!maySeeTeamPage(profile)) return <Navigate to={destinationPath(profile.id, 'home')} replace />;
   return <MonthCloseBody profile={profile} />;
 }
 
@@ -36,6 +35,7 @@ function MonthCloseBody({ profile }: { profile: HostedProfile }) {
   const showToast = useToast();
   const { writable } = useWriteGate();
   const tabs = useFirmTabs(profile);
+  const back = useBusinessBack(undefined);
   const view = useMonthClose(profile.id);
   const close = useCloseMonth(profile.id);
   const reopen = useReopenMonth(profile.id);
@@ -73,7 +73,7 @@ function MonthCloseBody({ profile }: { profile: HostedProfile }) {
 
   return (
     <>
-      <PageHeader title={t('hosted.close.tab')} />
+      <PageHeader title={t('hosted.close.tab')} back={back} />
       <SectionTabs {...tabs} />
       <QueryView queries={[view]} data={view.data}>
         {(data) => (

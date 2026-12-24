@@ -15,8 +15,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export interface SuggestionContext {
   /** `passkeySupport()`: a WebAuthn browser on a host under the build's relying party. */
   supported: boolean;
-  /** The portal's signed-out local mode has no passkeys. */
-  local: boolean;
   now: Date;
 }
 
@@ -25,21 +23,21 @@ export interface SuggestionContext {
  * and has a sign-in of its own. MUT-370's Home card and MUT-619's setup step both ask this. A Not now written a moment
  * ago (optimistic, `due: false`) answers no before the server's answer arrives.
  */
-export function passkeyOfferable(me: Me, { supported, local }: Pick<SuggestionContext, 'supported' | 'local'>): boolean {
+export function passkeyOfferable(me: Me, { supported }: Pick<SuggestionContext, 'supported'>): boolean {
   const prompt = me.user.passkeyPrompt;
   // MUT-596: an account with no way in of its own gets the second-way-in card instead (its password note would be untrue).
   // BAR-77: a linked account whose Barmajiyat passkey count is not zero (or not known) is never offered one; the server already says due: false.
   const identity = me.user.identity;
   const barmajiyatPasskeyKnownNone = identity === undefined || identity.passkeys === 0;
-  return supported && !local && Boolean(prompt?.due) && !me.user.closure && me.user.ownSignIn !== false && barmajiyatPasskeyKnownNone;
+  return supported && Boolean(prompt?.due) && !me.user.closure && me.user.ownSignIn !== false && barmajiyatPasskeyKnownNone;
 }
 
 /**
  * Show the card: a passkey is offerable, and MUT-418's first-run trial step has been answered (D4: the trial step
  * comes first; the card then sits under the trial banner).
  */
-export function passkeySuggestionShows(me: Me, { supported, local, now }: SuggestionContext): boolean {
-  return passkeyOfferable(me, { supported, local }) && !trialWelcomeDue(me, now);
+export function passkeySuggestionShows(me: Me, { supported, now }: SuggestionContext): boolean {
+  return passkeyOfferable(me, { supported }) && !trialWelcomeDue(me, now);
 }
 
 /**

@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, screen, waitFor } from '@testing-library/react';
 import { focusManager } from '@tanstack/react-query';
 import { ORG_A, ORG_B, emptyProfileRoutes, fail, locationOf, me, never, ok, profile, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
-import { setMode } from '../../../session/mode';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
 import { SESSION_CHANNEL, SIGNED_OUT } from '../../../session/channel';
 
@@ -523,7 +522,6 @@ describe('a signup link (MUT-368)', () => {
 
   it('Sign out there ends a session someone already had on this browser (D16)', async () => {
     chooseEnglish();
-    setMode('remote');
     const { api, user } = await openSignup(signupRoutes({ 'GET /v1/me': () => ok(me()), [REDEEM]: () => ok({ email: EMAIL, status: 'PENDING_REVIEW' }), 'DELETE /v1/sessions/current': () => new Response(null, { status: 204 }) }));
     await createAccount(user);
     await user.click(await screen.findByRole('button', { name: 'Sign out' }));

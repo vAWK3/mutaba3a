@@ -1,18 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { request, type Schemas } from '../api/client';
 import { ME_KEY, useMeOrNull } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 
 /**
  * MUT-2084: the bell. The server answers 404 and sends no `notificationsUnread` while BUSINESS_HOME is off, so the bell
- * needs the `business_home` feature and a signed-in person; signed out on this device there are no notifications.
+ * needs the `business_home` feature and a signed-in person.
  */
 export const NOTIFICATIONS_KEY = ['notifications'] as const;
 
 export function useBellOn(): boolean {
   const me = useMeOrNull();
-  const local = useIsLocalMode();
-  return !local && !!me?.user.features.includes('business_home');
+  return !!me?.user.features.includes('business_home');
 }
 
 export function useUnreadDot(): boolean {

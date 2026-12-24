@@ -36,7 +36,13 @@ export type ReviewDeskEvent = 'review_list_opened' | 'review_desk_item_opened' |
 export type FeatureUseEvent = 'conversion_recorded' | 'expense_group_created' | 'bill_created' | 'invoicing_setup_completed' | 'home_view_changed' | 'connect_approved' | 'two_factor_enabled';
 /** MUT-1564 / MUT-2439 (contract 2.258.0, epic MUT-1561): a question about one record. Closed lists and booleans only; never the text, the record, a name or an amount. */
 export type DocumentInquiryEvent = 'document_inquiry_composer_opened' | 'document_inquiry_sent' | 'document_inquiry_opened' | 'document_inquiry_replied' | 'document_inquiry_closed';
-export type PortalEvent = DocumentInquiryEvent | BudgetEvent | FeatureUseEvent | LedgerEvent | ReviewEvent | ReviewDeskEvent | PageLayoutEvent | SupplierCreditEvent | 'receipt_kind_corrected' | 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | 'coverage_ending_viewed' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | PasskeyOfferEvent | 'accountant_plan_offer_shown' | 'accountant_plan_subscribed' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | InvoiceCopiesEvent | CoOwnerEvent | PayrollEvent | 'expense_decided' | 'month_closed' | 'month_reopened' | AccountantMessageEvent | AccountantThreadEvent | 'vat_summary_opened' | StatementEvent | 'save_moment_closed' | MomentEvent | BooksCheckEvent | 'receipt_preview_opened' | ReceiptsLibraryEvent | AccountantTrialEvent | 'income_view_opened' | 'expense_view_opened' | 'suggestion_shown' | 'suggestion_accepted' | 'expense_paid_answered' | 'bill_term_days_changed' | 'payment_account_added' | 'payment_account_picked' | 'bill_receipt_asked' | 'bill_receipt_added' | 'bill_receipt_later' | EmptyGuideEvent | SupportEvent | TaxIdentityEvent | ClientSearchEvent | 'issued_document_action' | ClientIdentityEvent | ClientManagerEvent | 'document_sent' | BusinessDetailsEvent | HelpEvent | 'settings_opened' | 'setting_info_opened' | 'customer_saved' | 'send_after_issue_opened' | 'send_after_issue_closed' | 'language_changed' | ClientDocumentsEvent | AllocationStepEvent | PilotReadEvent | DocumentFirstEvent | DocumentsListEvent | 'profile_settings_opened' | 'more_item_opened' | 'quick_entry_completed' | LetterheadEvent | MalafatIssuingEvent | 'brand_saved' | 'welcome_mail_step_opened' | ChequeEvent | Form101Event | DocumentHistoryEvent | InvoicingIdentityEvent | MoneyNextStepEvent | IssueHelpEvent | IssueFirstEvent | MoneyListEvent | AccountantRequestEvent | AllocationCheckEvent | BellEvent | VatAtRiskEvent | HomeEvent | 'default_profile_chosen' | 'personal_hidden' | 'personal_shown' | LinkedPapersEvent | CategoryEvent | ReminderEvent | CollectionEvent | 'pay_methods_changed' | QuoteAcceptEvent | BusinessPaperEvent | PriceListEvent | RepeatEvent | CustomerStepEvent | DocumentCurrencyEvent | 'entity_home_opened' | 'team_access_lost' | BillChangeEvent | TaxAuthorityEvent | 'mail_prefs_changed' | ProjectEvent | ExpenseEventEvent | MyDocumentsEvent;
+/** MUT-2540 (contract 2.266.0, epic MUT-2445): the sidebar. Closed lists only; never the profile, its name or an id. */
+export type NavEvent = 'nav_place_opened' | 'create_menu_opened';
+/* MUT-2542 (contract 2.268.0): Waiting for you, analytics/waitingAnalytics.ts. */
+export type WaitingEvent = 'waiting_opened' | 'waiting_item_opened' | 'waiting_next_taken';
+/* MUT-2543 (contract 2.269.0): the accountant's round, analytics/clientBookAnalytics.ts. */
+export type ClientRoundEvent = 'client_period_reviewed' | 'client_book_panel_opened';
+export type PortalEvent = NavEvent | WaitingEvent | ClientRoundEvent | DocumentInquiryEvent | BudgetEvent | FeatureUseEvent | LedgerEvent | ReviewEvent | ReviewDeskEvent | PageLayoutEvent | SupplierCreditEvent | 'receipt_kind_corrected' | 'income_recorded' | 'expense_recorded' | 'payment_recorded' | 'payment_applied' | 'bill_payment_recorded' | 'report_viewed' | 'statement_made' | 'coverage_ending_viewed' | TrialCardPromptEvent | BillingOfferEvent | AccountantEvent | SetupPasskeyEvent | PasskeyOfferEvent | 'accountant_plan_offer_shown' | 'accountant_plan_subscribed' | PlanEvent | PilotEvent | GuideEvent | PartnerEvent | PromptEvent | CheckinEvent | RhythmEvent | MemberEvent | ReceiptEmailEvent | InvoiceCopiesEvent | CoOwnerEvent | PayrollEvent | 'expense_decided' | 'month_closed' | 'month_reopened' | AccountantMessageEvent | AccountantThreadEvent | 'vat_summary_opened' | StatementEvent | 'save_moment_closed' | MomentEvent | BooksCheckEvent | 'receipt_preview_opened' | ReceiptsLibraryEvent | AccountantTrialEvent | 'income_view_opened' | 'expense_view_opened' | 'suggestion_shown' | 'suggestion_accepted' | 'expense_paid_answered' | 'bill_term_days_changed' | 'payment_account_added' | 'payment_account_picked' | 'bill_receipt_asked' | 'bill_receipt_added' | 'bill_receipt_later' | EmptyGuideEvent | SupportEvent | TaxIdentityEvent | ClientSearchEvent | 'issued_document_action' | ClientIdentityEvent | ClientManagerEvent | 'document_sent' | BusinessDetailsEvent | HelpEvent | 'settings_opened' | 'setting_info_opened' | 'customer_saved' | 'send_after_issue_opened' | 'send_after_issue_closed' | 'language_changed' | ClientDocumentsEvent | AllocationStepEvent | PilotReadEvent | DocumentFirstEvent | DocumentsListEvent | 'profile_settings_opened' | 'more_item_opened' | 'quick_entry_completed' | LetterheadEvent | MalafatIssuingEvent | 'brand_saved' | 'welcome_mail_step_opened' | ChequeEvent | Form101Event | DocumentHistoryEvent | InvoicingIdentityEvent | MoneyNextStepEvent | IssueHelpEvent | IssueFirstEvent | MoneyListEvent | AccountantRequestEvent | AllocationCheckEvent | BellEvent | VatAtRiskEvent | HomeEvent | 'default_profile_chosen' | 'personal_hidden' | 'personal_shown' | LinkedPapersEvent | CategoryEvent | ReminderEvent | CollectionEvent | 'pay_methods_changed' | QuoteAcceptEvent | BusinessPaperEvent | PriceListEvent | RepeatEvent | CustomerStepEvent | DocumentCurrencyEvent | 'entity_home_opened' | 'team_access_lost' | BillChangeEvent | TaxAuthorityEvent | 'mail_prefs_changed' | ProjectEvent | ExpenseEventEvent | MyDocumentsEvent | SupplierListEvent;
 /** MUT-1457 (epic MUT-1462, ADR-475): projects. Never a name, a date, an amount or an id. */
 /** MUT-2472 (MUT-2470, contract 2.259.0): events (the expense groups). Never a name, a date or an id. */
 export type ExpenseEventEvent = 'expense_event_created' | 'expense_event_viewed' | 'expense_event_entry_marked';
@@ -90,6 +96,9 @@ export type DocumentHistoryEvent = 'document_history_opened' | 'document_note_ad
 
 /** MUT-1415 (the entries MUT-1443, MUT-1478 and MUT-1623 added to the contract, epic MUT-1401): cheques. Closed lists and counts only; never a number, bank, branch, account, name or amount. */
 export type ChequeEvent = 'cheque_recorded' | 'cheque_read' | 'cheque_state_changed' | 'cheques_to_clear_opened' | 'cheque_own_recorded' | 'cheque_details_added';
+
+/** MUT-2551 (contract 2.265.0, epic MUT-2445): the Suppliers list. A closed list and a boolean; never a name or a number. */
+export type SupplierListEvent = 'suppliers_list_opened' | 'supplier_added';
 
 /** MUT-1809 (contract 2.125.0, epic MUT-1402): applying a supplier credit note. Closed lists, counts and booleans only; never an amount, a supplier or a number. */
 export type SupplierCreditEvent = 'supplier_credit_suggested' | 'supplier_credit_applied' | 'credit_note_kept' | 'supplier_credit_unapplied' | 'supplier_credit_refused';
@@ -283,7 +292,9 @@ export type ReceiptEmailEvent = 'receipt_email_sheet_opened' | 'receipt_email_ad
 /** MUT-1297 (contract 2.42.0): the invoice copies address copied (`place`: row | drawer) and turned on or off (`on`). Never the address. */
 export type InvoiceCopiesEvent = 'invoice_copies_address_copied' | 'invoice_copies_switched';
 /** MUT-793/794 (contract 2.24.0, MUT-1135): a statement's Confirm (row counts only), its Undo, and an expense marked No receipt. */
-export type StatementEvent = 'statement_confirmed' | 'statement_confirm_undone' | 'needs_receipt_waived' | 'statement_rows_moved' | StatementArchiveEvent;
+export type StatementEvent = 'statement_confirmed' | 'statement_confirm_undone' | 'needs_receipt_waived' | 'statement_rows_moved' | StatementArchiveEvent | StatementPlaceEvent;
+/** MUT-2550 (contract 2.267.0, epic MUT-2445): the Statements and Currency exchange places. A closed list only; never an amount, a name or a file. */
+export type StatementPlaceEvent = 'statements_list_opened' | 'statement_rows_opened' | 'conversion_delete_undone';
 /** MUT-1496 (contract 2.104.0, epic MUT-1493): the statements archive. A closed list each; never an amount, a name or a file. */
 export type StatementArchiveEvent = 'statement_view_changed' | 'statement_file_opened' | 'statement_preview_opened' | 'statement_deleted';
 
@@ -373,47 +384,28 @@ function loadSdk(): Promise<PostHogLike | null> {
   return loading;
 }
 
-/** MUT-513: the doors of the portal's first-visit welcome, as the contract names them. */
-export type WelcomeChoice = 'sign_in' | 'signup' | 'local';
+/** posthog-js's name for the public pages' own instance: never the consented default one, whatever happens on this page. */
+const PUBLIC_INSTANCE = 'public';
+let publicLoading: Promise<PostHogLike | null> | null = null;
 
-/** posthog-js's name for the welcome's own instance: never the consented default one, whatever happens on this page. */
-const WELCOME_INSTANCE = 'welcome';
-let welcomeLoading: Promise<PostHogLike | null> | null = null;
-
-/** The welcome's instance, once per page: cookieless (the landing's way), so it stores nothing and needs no consent. */
-function loadWelcomeInstance(): Promise<PostHogLike | null> {
-  welcomeLoading ??= (async () => {
+/** The public pages' instance, once per page: cookieless (the landing's way), so it stores nothing and needs no consent. */
+function loadPublicInstance(): Promise<PostHogLike | null> {
+  publicLoading ??= (async () => {
     try {
       const [sdkModule, { documentLocale, posthogInitOptions }] = await Promise.all([import('posthog-js'), import('../../lib/analytics/posthogConfig')]);
       const posthog = sdkModule.default as unknown as PostHogLike;
       const options = posthogInitOptions(() => ({ surface: 'portal', appVersion: APP_VERSION, locale: documentLocale(), cookieless: true }));
-      return (posthog.init(POSTHOG_KEY, options, WELCOME_INSTANCE) as PostHogLike | undefined) ?? null;
+      return (posthog.init(POSTHOG_KEY, options, PUBLIC_INSTANCE) as PostHogLike | undefined) ?? null;
     } catch {
       return null;
     }
   })();
-  return welcomeLoading;
+  return publicLoading;
 }
 
 /**
- * Counts a door on the welcome (MUT-513, ADR-230): the one portal event sent before anyone signs in, and so before any
- * consent, the landing's cookieless way and nothing else about the visitor. Fire and forget: the door never waits on
- * it, and an ad blocker or a failed load sends nothing and breaks nothing.
- */
-export function countWelcomeChoice(choice: WelcomeChoice): void {
-  if (!POSTHOG_KEY) return;
-  void loadWelcomeInstance().then((instance) => {
-    try {
-      instance?.capture('portal_welcome_choice', { choice });
-    } catch {
-      // Counting must never break a door
-    }
-  });
-}
-
-/**
- * MUT-562 (ADR-250): the public pages' counts, a share link's page and an accountant invite's page, sent the welcome's
- * cookieless way (its own instance, nothing stored, no person id, no consent prompt) and only from a release build
+ * MUT-562 (ADR-250): the public pages' counts, a share link's page and an accountant invite's page, sent the
+ * landing's cookieless way (their own instance, nothing stored, no person id, no consent prompt) and only from a release build
  * (the gate behind POSTHOG_KEY). Never a token, PIN, email, name or profile id: only the contract's enums.
  */
 export type PublicPageEvent =
@@ -436,8 +428,6 @@ export type PublicPageEvent =
   // MUT-365 (contract 2.44.0): the /signup plan picker. Only the contract's enums; never the email.
   | { event: 'pricing_viewed'; properties: { offer: boolean } }
   | { event: 'pricing_period_switched'; properties: { period: 'month' | 'year' } }
-  // MUT-289 (contract 2.105.0): the signed-out bar and its Settings rows (ADR-511)
-  | { event: 'local_marker_clicked'; properties: { action: 'signup' | 'app' | 'sign_in' | 'dismiss'; place: 'bar' | 'settings' } }
   | { event: 'pricing_plan_chosen'; properties: { plan: 'starter' | 'solo' | 'business' | 'firm'; period: 'month' | 'year'; currency: 'ILS' | 'USD'; offer: boolean } }
   // MUT-2319 (contract 2.220.0, epic MUT-2316): the email-first sign-in's method buttons and the sign-up's Next. Never the address.
   | { event: 'sign_in_method_chosen'; properties: { method: 'code' | 'passkey' | 'password'; again: boolean } }
@@ -447,7 +437,7 @@ export type PublicPageEvent =
 
 export function countPublicPage({ event, properties }: PublicPageEvent): void {
   if (!POSTHOG_KEY) return;
-  void loadWelcomeInstance().then((instance) => {
+  void loadPublicInstance().then((instance) => {
     try {
       instance?.capture(event, properties);
     } catch {
@@ -835,7 +825,7 @@ export function resetPortalUsageForTests() {
   sdk = null;
   testerCohort = undefined;
   loading = null;
-  welcomeLoading = null;
+  publicLoading = null;
   openedCounted = false;
   silencedInThisPage = false;
   if (listening) window.removeEventListener('storage', onStorage);

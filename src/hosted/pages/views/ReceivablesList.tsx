@@ -177,7 +177,7 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
   const customers = useCustomerDirectory(profile.id);
   const projects = useProjectDirectory(profile.id, undefined, 'all');
 
-  const walkInLabel = t('hosted.common.walkInCustomer');
+  const walkInLabel = t('common.walkInCustomer');
   const rows = useMemo(
     () => (list.data && customers.data && projects.data ? shape(list.data, customers.data, projects.data, language, profile, userId, writable, walkInLabel) : undefined),
     [list.data, customers.data, projects.data, language, profile, userId, writable, walkInLabel],

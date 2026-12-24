@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui/Button';
@@ -76,7 +76,10 @@ import { formatInstant } from '../format/dates';
 import { PlanLimitNotice, UpgradeTo, UpgradeToSolo } from './PlanLimitNotice';
 import { LeftLine } from './StarterPlan';
 import { isTwoFactorRefusal } from '../twoFactor/twoFactor';
-import { stepTitleKey } from '../pages/invoicing/setupSteps';
+import { stepTitleKey, type SetupStep } from '../pages/invoicing/setupSteps';
+import { InvoicingSetupDrawer } from '../pages/invoicing/InvoicingSetupDrawer';
+import { BusinessDetailsDrawer } from './BusinessDetailsDrawer';
+import { usePortalNav } from '../session/features';
 
 /**
  * MUT-570 (direction B, P1/P2/P4): issue a tax invoice, invoice-receipt, receipt or credit note from a drawer over the
@@ -346,6 +349,17 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
   const [incomeLinkedTo, setIncomeLinkedTo] = useState<string | null>(null);
   const [linking, setLinking] = useState(false);
   const [linkFailed, setLinkFailed] = useState(false);
+  // MUT-2541: the invoicing setup (or the business details) open over this form; what it lacked is read again on the way back.
+  const [setupOpen, setSetupOpen] = useState<SetupStop | null>(null);
+  const nav = usePortalNav();
+  const openSetup = (stop: SetupStop) => {
+    void queryClient.invalidateQueries({ queryKey: setupKey(profile.id) });
+    if (nav) setSetupOpen(stop);
+  };
+  const closeSetup = () => {
+    void queryClient.invalidateQueries({ queryKey: setupKey(profile.id) });
+    setSetupOpen(null);
+  };
   const awaitingIncomeLink = entryNoCustomer && customerId !== '' && incomeLinkedTo !== customerId;
   const customerSettled = customerId !== '' || skipped;
   // MUT-2141: opened from an Issue document start with no client yet, the drawer opens on the client field (the customer step).
@@ -1035,6 +1049,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
     );
   }
   return (
+    <>
     <Drawer
       help="issue-document"
       title={clientView ? (clientView.customer?.name ?? t('hosted.issue.newClient.title')) : t('hosted.issue.title')}
@@ -1129,13 +1144,13 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
       {closed ? (
         <div className="hp-issue-blocked" role="status" data-testid="issue-blocked">
           <p>{t('hosted.invoicing.blocked', { steps: setup.data!.missing.map((m) => m === 'TAX_IDENTITY' ? t('hosted.taxIdentity.title') : t(stepTitleKey(m === 'DETAILS' ? 'details' : 'numbering', setup.data!))).join(' · ') })}</p>
-          <Link className="hp-link" to={`/p/${profile.id}/you/invoicing`}>
+          <SetupLink profile={profile} over={nav} onOpen={openSetup}>
             {t('hosted.issue.openSetup')}
-          </Link>
+          </SetupLink>
           {setup.data!.missing.includes('TAX_IDENTITY') && taxRole !== null && taxRole !== 'bookkeeper' && (
-            <Link className="hp-link" to={profilePagePath(profile.id, profile.id, 'business')} data-testid="open-business-details">
+            <SetupLink profile={profile} step="business" over={nav} onOpen={openSetup} testId="open-business-details">
               {t('hosted.taxIdentity.title')}
-            </Link>
+            </SetupLink>
           )}
         </div>
       ) : (
@@ -1682,14 +1697,43 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           )}
           {/* MUT-1617: the details the server still lacks (`fields`) are flagged on the Details step it opens. */}
           {!managed && !taxIdentityRefusal(refusal) && refusal instanceof ApiError && ['ISSUING_SETUP_INCOMPLETE', 'ISSUER_DETAILS_REQUIRED', 'VAT_ID_INVALID'].includes(refusalCode) && (
-            <Link className="hp-link" to={`/p/${profile.id}/you/invoicing`} search={{ step: 'details' }} onClick={() => void queryClient.invalidateQueries({ queryKey: setupKey(profile.id) })}>
+            <SetupLink profile={profile} step="details" over={nav} onOpen={openSetup}>
               {t('hosted.issue.openSetup')}
-            </Link>
+            </SetupLink>
           )}
         </form>
         </>
       )}
     </Drawer>
+    {/* Beside the drawer, never inside its form: closing it is back in the document as it was typed. */}
+    {setupOpen === 'business' ? (
+      <BusinessDetailsDrawer profileId={profile.id} onClose={closeSetup} />
+    ) : (
+      setupOpen && <InvoicingSetupDrawer profile={profile} {...(setupOpen === 'first' ? {} : { step: setupOpen })} onClose={closeSetup} />
+    )}
+    </>
+  );
+}
+
+type SetupStop = SetupStep | 'business' | 'first';
+
+/**
+ * The way to the invoicing setup from inside the form. MUT-2541: with the sidebar on it opens over the form, so the
+ * document keeps what was typed; off, it is the link it was. `first`: the setup's own first step still to do.
+ */
+function SetupLink({ profile, step, over, onOpen, testId, children }: { profile: HostedProfile; step?: SetupStep | 'business'; over: boolean; onOpen: (step: SetupStop) => void; testId?: string; children: ReactNode }) {
+  if (over) {
+    return (
+      <button type="button" className="hp-link-button" onClick={() => onOpen(step ?? 'first')} data-testid={testId}>
+        {children}
+      </button>
+    );
+  }
+  const refresh = step === 'details' ? { onClick: () => onOpen(step) } : {};
+  return (
+    <Link className="hp-link" to={step === 'business' ? profilePagePath(profile.id, profile.id, 'business') : `/p/${profile.id}/you/invoicing`} {...(step && step !== 'business' ? { search: { step } } : {})} {...refresh} data-testid={testId}>
+      {children}
+    </Link>
   );
 }
 

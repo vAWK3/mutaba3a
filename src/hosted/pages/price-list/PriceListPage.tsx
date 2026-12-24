@@ -13,6 +13,7 @@ import { useIssuer } from '../../data/issuingQueries';
 import { allNames, recentLinesOf, type DocLanguage, type SavedItem } from '../../data/priceList';
 import { useSavedItemMutations, useSavedItems } from '../../data/savedItemQueries';
 import { formatDecimal } from '../../format/DecimalAmount';
+import { useBusinessBack } from '../../shell/nav/useBusinessBack';
 import { PageHeader, useBackTo } from '../views/shared';
 import { PriceItemDrawer } from './PriceItemDrawer';
 import './priceList.css';
@@ -26,7 +27,7 @@ export function PriceListPage({ profile }: { profile: HostedProfile }) {
   const { t, language } = useLanguage();
   const tp = useTp();
   const toast = useToast();
-  const back = useBackTo('income');
+  const back = useBusinessBack(useBackTo('income'));
   const writable = useCanIssue(profile);
   const issuer = useIssuer(profile.id);
   const docLanguage = (issuer.data?.defaultLanguage ?? 'he') as DocLanguage;

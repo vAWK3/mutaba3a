@@ -3,8 +3,8 @@ import { defineConfig, mergeConfig, searchForWorkspaceRoot, type ConfigEnv, type
 import base from '../../vite.config';
 
 /**
- * Every Vite dev server a release-QA app starts goes through this config (MUT-440; MUT-291 did it for the
- * carry-over app first). A QA env runs several at once (web, portal, portal-live, the carry-over's three):
+ * Every Vite dev server a release-QA app starts goes through this config (MUT-440).
+ * A QA env runs several at once (web, portal, portal-live):
  * sharing one dependency cache, each re-optimised the others' dependencies and reloaded their pages mid-test,
  * or loaded chunks from two optimiser generations (two Reacts: "Cannot read properties of null (reading
  * 'useState')" on every second run). Each server gets its own cache, named by QA_VITE_ROLE, and ignores the

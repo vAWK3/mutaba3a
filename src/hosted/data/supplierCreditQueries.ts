@@ -2,12 +2,10 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 import { api, type ApplySupplierCreditRequest, type CreateSupplierCreditRequest, type Currency } from '../api/client';
 import type { CreditOverrides } from './supplierCreditRules';
 import { profileKey, useMeOrNull } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 
 /**
  * MUT-1809 (epic MUT-1402, ADR-529): the portal's supplier-credit reads and writes. The switch is the server's
- * (`supplier_credits` in /v1/me features, SUPPLIER_CREDITS); signed out nothing is asked (bills and To review are server
- * records, not on this device). A credit moves bills, expenses, To review and the receipts library, so a write refreshes
+ * (`supplier_credits` in /v1/me features, SUPPLIER_CREDITS). A credit moves bills, expenses, To review and the receipts library, so a write refreshes
  * the profile's reads, as To review's writes do.
  */
 
@@ -18,8 +16,7 @@ export const SUPPLIER_CREDITS_FEATURE = 'supplier_credits';
 /** Whether this person's server has supplier credits on: signed in, and `/v1/me` names it. */
 export function useSupplierCreditsOn(): boolean {
   const me = useMeOrNull();
-  const local = useIsLocalMode();
-  return !local && me?.user.features.includes(SUPPLIER_CREDITS_FEATURE) === true;
+  return me?.user.features.includes(SUPPLIER_CREDITS_FEATURE) === true;
 }
 
 export const creditsKey = (profileId: string, ...rest: unknown[]) => profileKey(profileId, 'supplier-credits', ...rest);

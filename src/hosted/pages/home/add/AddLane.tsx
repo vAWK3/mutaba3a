@@ -1,12 +1,10 @@
 import { useId, type ReactNode } from 'react';
-import { Link } from '@tanstack/react-router';
 import { useLanguage } from '../../../../lib/i18n/core';
 import type { HostedProfile } from '../../../api/client';
 import { useStatementSchedule } from '../../../data/statementScheduleQueries';
 import type { ReceiptsAvailability } from '../../../data/receiptQueries';
 import { todayInZone } from '../../../format/dates';
 import { useWriteGate } from '../../../session/me';
-import { useIsLocalMode } from '../../../session/mode';
 import { ReceiptsUnavailable } from '../../views/ReceiptsGallery';
 import { canWriteStatements } from '../../statements/rules';
 import { IncomeAction } from './IncomeAction';
@@ -35,7 +33,6 @@ export function AddLane({
   const { t } = useLanguage();
   const id = useId();
   const { writable } = useWriteGate();
-  const local = useIsLocalMode();
   const receipts = writable && availability === 'on';
   const statementsOn = receipts && statements && canWriteStatements(profile, writable);
   const schedule = useStatementSchedule(profile, statementsOn);
@@ -51,23 +48,13 @@ export function AddLane({
         {receipts && <ReceiptsAction profileId={profile.id} />}
         {/* MUT-793: Add statement under Add receipt, where the server has statements on; absent when it is off for this person */}
         {statementsOn && schedule.status !== 'off' && <StatementsAction profile={profile} schedule={schedule} today={todayInZone(profile.timezone)} />}
-        {availability === 'off' && <UnavailableAction local={local} />}
+        {availability === 'off' && (
+          <div className="hp-home-action">
+            <ReceiptsUnavailable />
+          </div>
+        )}
         {onAddIncome && !lead && <IncomeAction onAddIncome={onAddIncome} />}
       </section>
     </>
-  );
-}
-
-function UnavailableAction({ local }: { local: boolean }) {
-  const { t } = useLanguage();
-  return (
-    <div className="hp-home-action">
-      <ReceiptsUnavailable />
-      {local && (
-        <Link to="/sign-in" className="hp-link-button">
-          {t('hosted.local.signIn')}
-        </Link>
-      )}
-    </div>
   );
 }

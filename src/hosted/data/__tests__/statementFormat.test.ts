@@ -47,24 +47,19 @@ describe('remember and read', () => {
 });
 
 describe('initialStatementFormat', () => {
-  it('signed out, only the spreadsheet, whatever was kept', () => {
-    expect(initialStatementFormat({ signedOut: true, owner: true, remembered: 'CLIENT' })).toBe('CSV');
-    expect(initialStatementFormat({ signedOut: true, owner: false, remembered: null })).toBe('CSV');
-  });
-
   it('nothing kept: the owner starts on For the client, anyone else on For the accountant', () => {
-    expect(initialStatementFormat({ signedOut: false, owner: true, remembered: null })).toBe('CLIENT');
-    expect(initialStatementFormat({ signedOut: false, owner: false, remembered: null })).toBe('ACCOUNTANT');
+    expect(initialStatementFormat({ owner: true, remembered: null })).toBe('CLIENT');
+    expect(initialStatementFormat({ owner: false, remembered: null })).toBe('ACCOUNTANT');
   });
 
   it('signed in, the kept format wins for every role that has it', () => {
-    expect(initialStatementFormat({ signedOut: false, owner: true, remembered: 'ACCOUNTANT' })).toBe('ACCOUNTANT');
-    expect(initialStatementFormat({ signedOut: false, owner: true, remembered: 'CSV' })).toBe('CSV');
-    expect(initialStatementFormat({ signedOut: false, owner: false, remembered: 'CLIENT' })).toBe('CLIENT');
-    expect(initialStatementFormat({ signedOut: false, owner: false, remembered: 'CSV' })).toBe('CSV');
+    expect(initialStatementFormat({ owner: true, remembered: 'ACCOUNTANT' })).toBe('ACCOUNTANT');
+    expect(initialStatementFormat({ owner: true, remembered: 'CSV' })).toBe('CSV');
+    expect(initialStatementFormat({ owner: false, remembered: 'CLIENT' })).toBe('CLIENT');
+    expect(initialStatementFormat({ owner: false, remembered: 'CSV' })).toBe('CSV');
   });
 
   it('a kept format outside the formats offered falls back to the default', () => {
-    expect(initialStatementFormat({ signedOut: false, owner: false, remembered: 'CLIENT', offered: ['ACCOUNTANT', 'CSV'] })).toBe('ACCOUNTANT');
+    expect(initialStatementFormat({ owner: false, remembered: 'CLIENT', offered: ['ACCOUNTANT', 'CSV'] })).toBe('ACCOUNTANT');
   });
 });

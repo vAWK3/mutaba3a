@@ -8,13 +8,13 @@ import { useSignedOutSupport } from '../useSignedOutSupport';
 
 /** MUT-1467 (AC16 of MUT-1384): the signed-out Ask shows only when /v1/self-service says `support: true`. */
 
-function shows(doors: Partial<SelfServiceDoors> | null, enabled = true) {
+function shows(doors: Partial<SelfServiceDoors> | null) {
   const spy = vi.spyOn(api, 'selfService');
   if (doors) spy.mockResolvedValue({ ...CLOSED_DOORS, ...doors });
   else spy.mockRejectedValue(new Error('offline'));
   const client = new QueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  return { spy, hook: renderHook(() => useSignedOutSupport(enabled), { wrapper }) };
+  return { spy, hook: renderHook(() => useSignedOutSupport(), { wrapper }) };
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -39,11 +39,5 @@ describe('useSignedOutSupport', () => {
     const older = shows({ support: undefined } as unknown as Partial<SelfServiceDoors>);
     await waitFor(() => expect(older.spy).toHaveBeenCalled());
     expect(older.hook.result.current).toBe(false);
-  });
-
-  it('asks nothing while disabled', () => {
-    const { spy, hook } = shows({ support: true }, false);
-    expect(hook.result.current).toBe(false);
-    expect(spy).not.toHaveBeenCalled();
   });
 });

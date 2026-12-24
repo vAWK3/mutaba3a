@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StatementRead } from '../../api/client';
-import { applyOptimistic, countsOf, effectiveChoice, groupRows, itemFor, optionsOf, patchItem, rowsOf, totalMismatch, waitsForDecision } from '../statementReview';
+import { applyOptimistic, choosesPayment, countsOf, effectiveChoice, groupRows, itemFor, linkable, optionsOf, patchItem, rowsOf, sectionOf, totalMismatch, waitsForDecision } from '../statementReview';
 
 const base = { page: 1, category: null, currency: 'ILS', original: null, installment: null, balanceMinor: null, matches: [], choice: null };
 const read = {
@@ -60,5 +60,46 @@ describe('statement review rules (MUT-793)', () => {
 
   it('reads the first section total that does not match', () => {
     expect(totalMismatch(read)).toEqual({ read: '900', printed: '1000', currency: 'ILS' });
+  });
+});
+
+describe('money in and recorded payments (MUT-2558)', () => {
+  const match = (kind: string, id: string) => ({ kind, id, score: 1, daysApart: 0, reasons: [], vendorMatch: 'unknown', occurredOn: '2026-11-03', vendor: 'Acme' });
+  const one = (amountMinor: string, suggestion: object, matches: object[] = [], choice: object | null = null) =>
+    rowsOf({ ...read, reading: { ...read.reading!, undecided: [], transactions: [{ ...base, date: '2026-11-03', description: 'X', amountMinor, rowKey: 'x', suggestion, matches, choice }] } } as unknown as StatementRead)[0]!;
+  const choose = { choice: 'SKIP', reason: 'choose' };
+
+  it('a linked payment sits in the books; what needs the person’s word waits in To decide, until they answer', () => {
+    const linked = one('300', { choice: 'LINK', reason: 'match', link: { kind: 'payment', id: 'p1' } }, [match('payment', 'p1')]);
+    expect([sectionOf(linked), waitsForDecision(linked)]).toEqual(['inBooks', false]);
+    for (const row of [one('300', choose, [match('payment', 'p1')]), one('-300', { choice: 'SKIP', reason: 'dup', statementMonth: '2026-10', probable: true }), one('300', { choice: 'EXPENSE', reason: 'refund' })]) {
+      expect([sectionOf(row), waitsForDecision(row)]).toEqual(['decide', true]);
+      expect(waitsForDecision({ ...row, choice: { choice: 'SKIP' } as never })).toBe(false);
+    }
+    const refund = one('300', { choice: 'EXPENSE', reason: 'refund', refundOf: { kind: 'expense', id: 'e1' } }, [match('expense', 'e1')]);
+    expect([sectionOf(refund), waitsForDecision(refund)]).toEqual(['add', false]);
+  });
+
+  it('Link points money in at payments only and money out at expenses only', () => {
+    const refund = one('300', { choice: 'EXPENSE', reason: 'refund' }, [match('expense', 'e1'), match('payment', 'p1')]);
+    expect(linkable(refund).map((m) => m.id)).toEqual(['p1']);
+    expect(itemFor(refund, 'LINK')).toEqual({ rowKey: 'x', choice: 'LINK', linkTo: { kind: 'payment', id: 'p1' } });
+    expect(optionsOf(one('300', { choice: 'EXPENSE', reason: 'refund' }, [match('expense', 'e1')]), true).link).toBe(false);
+  });
+
+  it('with several payments Link never picks one for the person; with one it does', () => {
+    const several = one('300', choose, [match('payment', 'p1'), match('payment', 'p2')]);
+    expect([choosesPayment(several), optionsOf(several, true).link]).toEqual([true, false]);
+    const single = one('300', choose, [match('payment', 'p1')]);
+    expect([choosesPayment(single), optionsOf(single, true).link]).toEqual([true, true]);
+  });
+
+  it('a row with no sign linked to a payment is money in', () => {
+    const u = { ...one('300', { choice: 'SKIP', reason: 'sign' }, [match('payment', 'p1')]), undecided: true, moneyIn: null };
+    expect(itemFor(u, 'LINK')).toEqual({ rowKey: 'x', choice: 'LINK', sign: 'IN', linkTo: { kind: 'payment', id: 'p1' } });
+  });
+
+  it('a chosen payment that is gone waits for the person again', () => {
+    expect(waitsForDecision(one('300', { choice: 'INCOME', reason: null }, [], { choice: 'LINK', link: { kind: 'payment', id: 'p1' } }))).toBe(true);
   });
 });

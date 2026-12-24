@@ -1,6 +1,6 @@
 import type { Language } from '../../../lib/i18n/types';
 import type { Schemas } from '../../api/client';
-import { moneyDay, periodLabel } from './clientBooksRules';
+import { moneyDay, periodLabel, type Month } from './clientBooksRules';
 
 /**
  * MUT-783 (MUT-782, ADR-343): the VAT period rules the desk and the client's home share, pure so each is a unit test.
@@ -30,10 +30,13 @@ const DAY_MS = 86_400_000;
 const month = (year: number, m: number) => `${year}-${String(m).padStart(2, '0')}`;
 
 /** "Jan – Feb 2026", "Oct 2026", or the year for a yearly period. */
-export function vatPeriodWords(period: Pick<VatPeriodView, 'kind' | 'year' | 'firstMonth' | 'lastMonth'>, language: Language): string {
+export function vatPeriodWords(period: Pick<VatPeriodView, 'year' | 'firstMonth' | 'lastMonth'> & { kind: string }, language: Language): string {
   if (period.kind === 'YEARLY') return String(period.year);
   return periodLabel(month(period.year, period.firstMonth), month(period.year, period.lastMonth), language);
 }
+
+/** MUT-2543: the period's months as a client book's own search. */
+export const vatPeriodSearch = (period: Pick<VatPeriodView, 'year' | 'firstMonth' | 'lastMonth'>) => ({ preset: 'custom' as const, from: month(period.year, period.firstMonth) as Month, to: month(period.year, period.lastMonth) as Month });
 
 /** The filing day as "Mar 15" (the language's own order), or null where none is stated (a yearly period). */
 export function vatDueWords(due: string | null, language: Language): string | null {
@@ -49,6 +52,9 @@ export function clientVatVisible(period: VatPeriodView | null, now: Date): boole
 
 /** The client can say Done on a period that is open, or that the accountant asked more for; never twice. */
 export const canSayDone = (state: VatState): boolean => state === 'OPEN' || state === 'MORE_NEEDED';
+
+/** How often the accountant can ask for one period's receipts (the server's limit, ASK_LIMIT). */
+export const MAX_ASKS = 2;
 
 /** The accountant can confirm or ask for more on any period not yet confirmed. */
 export const canReview = (state: VatState): boolean => state !== 'CONFIRMED';

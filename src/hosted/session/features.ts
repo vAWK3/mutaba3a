@@ -22,7 +22,7 @@ export function useIsOperator(): boolean {
   return useMe().user.operator === true;
 }
 
-/** MUT-1457 (ADR-475, MUT-1456): `projects_v2` in /v1/me's features, set with the server's PROJECTS_V2 (signed out: VITE_PROJECTS_V2). Off = groups and matters as before. */
+/** MUT-1457 (ADR-475, MUT-1456): `projects_v2` in /v1/me's features, set with the server's PROJECTS_V2. Off = groups and matters as before. */
 export const PROJECTS_FEATURE = 'projects_v2';
 export function useProjectsV2(): boolean {
   // `OrNull`: shared fields (the Project picker, the Project filter) also mount in tests and drawers outside the authenticated routes
@@ -33,4 +33,10 @@ export function useProjectsV2(): boolean {
 export const EXPENSE_EVENTS_FEATURE = 'expense_events';
 export function useExpenseEvents(): boolean {
   return useMeOrNull()?.user.features.includes(EXPENSE_EVENTS_FEATURE) === true;
+}
+
+/** MUT-2540 (epic MUT-2445): `portal_nav` in /v1/me's features, set with the server's PORTAL_NAV or a grant: the sidebar and its places. Off = the pill and the ✦ menu as before. */
+export const PORTAL_NAV_FEATURE = 'portal_nav';
+export function usePortalNav(): boolean {
+  return useMeOrNull()?.user.features.includes(PORTAL_NAV_FEATURE) === true;
 }

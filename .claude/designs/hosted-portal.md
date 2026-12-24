@@ -196,7 +196,7 @@ An API key still implies its organization, and no API-key request accepts an org
 | attachments | attachments:read, attachments:write | /v1/attachments* | read-write | read | MALAFAT | device |
 | summaries | summaries:read | /v1/summaries/* (except expenses, payables) | read | read | — | device |
 | audit | audit:read | /v1/audit | read | none | — | device |
-| expenses | expenses:read, expenses:write | /v1/expenses*, /v1/expense-categories*, /v1/expense-groups*, /v1/vendors*, /v1/suppliers, /v1/payment-accounts*, /v1/summaries/expenses | read | read-write | USER | device |
+| expenses | expenses:read, expenses:write | /v1/expenses*, /v1/expense-categories*, /v1/expense-groups*, /v1/vendors*, /v1/suppliers*, /v1/payment-accounts*, /v1/summaries/expenses | read | read-write | USER | device |
 | capture | capture:write | /v1/income* | none | read-write | USER | device |
 | identity | — | /v1/me, /v1/me/*, /v1/sessions/current, /v1/profiles* | none | read-write | USER | device |
 | conversions | conversions:read, conversions:write | /v1/conversions* | none | read-write | USER | device |
@@ -258,6 +258,8 @@ Tests generated from the table (MUT-39):
 > **As built (MUT-43, 2026-10-11).** Auth states follow `mut-43-auth-states.md` (approved). The portal's strings live in `src/hosted/i18n/{en,ar}.json`, not in the app's files. It is its own TypeScript program (`tsconfig.hosted.json`). Cursor lists use "Show more" instead of `Pagination`. See the ADR-037 MUT-43 amendment.
 
 ### 7.1 Shell, routes, state
+
+- **With `portal_nav` on (MUT-2540, MUT-2541, ADR-757; design `portal-navigation/sidebar.html`):** a top bar (switcher, +, bell, person) and a sidebar of places; below 900 px a bottom bar with + and All places. `shell/places.ts` is the list of places and what lights them, `shell/nav/` draws it, `shell/create/` is + and its forms (`?create=`), `pages/business/` is `/p/$profileId/business`. The page still scrolls the document and reads the chrome's room from `--hp-chrome-top` and `--hp-chrome-bottom`. A test walks every route under `/p/$profileId`, and another holds that every role still reaches what the pill, ✦ and the profile's settings gave it. Off, the rest of this section is what shows.
 
 - **`HostedShell`:** no sidebar or header bar (MUT-426, ADR-195). Three glass objects float over the page: the Reports corner icon, the pill with the four destinations **Owed · Paid · Spent · Clients** (MUT-424, ADR-192) and the You island (the profile's name and your avatar ringed in its colour). Desktop: Reports top start, pill top centre, island top end; phone: pill and island circle at the bottom, Reports top end. Pages slide by depth (`shell/pageMotion.ts`, router view transitions). Everything else sits one level below a destination, at the URL it always had:
 

@@ -29,18 +29,15 @@ export function rememberStatementFormat(key: string, format: StatementFormat): v
 }
 
 export interface InitialStatementFormatInput {
-  /** Signed out the server's PDF routes do not exist: the spreadsheet only. */
-  signedOut: boolean;
   /** The owner starts on For the client; anyone else on For the accountant. */
   owner: boolean;
   remembered: StatementFormat | null;
-  /** The formats this viewer is offered; every one when signed in today. */
+  /** The formats this viewer is offered; every one today. */
   offered?: readonly StatementFormat[];
 }
 
 /** The format the drawer opens on: the one last used when this viewer has it, else the role's default. */
-export function initialStatementFormat({ signedOut, owner, remembered, offered = STATEMENT_FORMATS }: InitialStatementFormatInput): StatementFormat {
-  if (signedOut) return 'CSV';
+export function initialStatementFormat({ owner, remembered, offered = STATEMENT_FORMATS }: InitialStatementFormatInput): StatementFormat {
   if (remembered && offered.includes(remembered)) return remembered;
   return owner ? 'CLIENT' : 'ACCOUNTANT';
 }

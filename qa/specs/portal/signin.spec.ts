@@ -5,9 +5,11 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../support/qa';
 import { expectOnlyKnownAxeViolations } from '../../support/axe';
 import { CANVAS_HEX, SCHEMES, bootMarkBox, computedFont, hexToRgb, loadedFaces, watchFontRequests } from '../../support/brand';
-import { MODE_KEY, OFFICE_A, meBody, office, openSignedInPortal } from '../../support/portal';
+import { OFFICE_A, meBody, office, openSignedInPortal } from '../../support/portal';
 import { FakeApi, apiError } from '../../support/portalApi';
 import { stubTurnstile } from '../../support/turnstile';
+import { LANDING_HOME } from '../../support/landing';
+import { openYouEnd, youRow } from '../../support/you';
 
 /**
  * The hosted portal's sign-in page in Brand v2 (MUT-102). Every /v1 call is
@@ -192,8 +194,6 @@ async function openWithSlowSession(page: Page, ms: number) {
     await route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: { code: 'UNAUTHENTICATED', message: 'Sign in' } }) });
   });
   await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [PORTAL_LANGUAGE_KEY, 'en'] as const);
-  // A browser that has used an account here (MUT-286): its 401 means "sign in again". A first visit opens local mode.
-  await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [MODE_KEY, 'remote'] as const);
   return () => cspErrors;
 }
 
@@ -388,7 +388,7 @@ const EMAIL_FIRST_DOORS = { signup: true, recovery: true, malafatSignIn: true, s
 
 async function openEmailFirst(page: Page, api: FakeApi) {
   await stubTurnstile(page, 'pass');
-  await api.open(page, '/sign-in', 'en', { chooseLanguage: true, mode: 'remote' });
+  await api.open(page, '/sign-in', 'en', { chooseLanguage: true });
   await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
 }
 
@@ -449,5 +449,41 @@ test('Email-first sign-in: Password opens its field in the card; a wrong passwor
     await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}$`));
     expect(api.last('POST', /^\/v1\/sessions$/)?.body).toEqual({ email: 'nour@office.ps', password: 'a long enough passphrase' });
+  });
+});
+
+/** MUT-2544, MUT-2548: written for QA to record; not run yet. The website is a stand-in page (qa/support/landing.ts). */
+test('Sign out opens the website; a mail link then asks to sign in and opens what it named', { tag: '@portal.signin.sign-out' }, async ({ page, step }) => {
+  const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], signedIn: true });
+
+  await step('Open the portal signed in and sign out from Settings', async () => {
+    await api.open(page, `/p/${OFFICE_A}/payments`);
+    await openYouEnd(page);
+    await youRow(page, 'Sign out').click();
+  });
+
+  await step('The website opens, in English', async () => {
+    await expect(page).toHaveURL(LANDING_HOME.en);
+    await expect(page.getByRole('heading', { name: 'The website' })).toBeVisible();
+    expect(api.calls('DELETE', /^\/v1\/sessions\/current$/)).toHaveLength(1);
+  });
+
+  await step('Back shows no page of the account', async () => {
+    await page.goBack();
+    await expect(page.getByText('Nour Studio')).toHaveCount(0);
+  });
+
+  await step("Open a mail's link to Billing: it asks to sign in", async () => {
+    await page.goto('/?billing=true');
+    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+    expect(new URL(page.url()).searchParams.get('next')).toBe('/?billing=true');
+  });
+
+  await step('Sign in: Billing is open over the profile', async () => {
+    await page.getByLabel('Email').fill('nour@office.ps');
+    await page.getByLabel('Password', { exact: true }).fill('qa-password');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}\\?billing=true`));
+    await expect(page.getByRole('dialog', { name: 'Billing' })).toBeVisible();
   });
 });

@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { trackPortal, type ReviewDeskEvent } from '../analytics/portalAnalytics';
 import type { Me } from '../api/client';
 import { ME_KEY, useMeOrNull } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 import { reviewsApi, type DecisionRequest, type ReviewDetail, type ReviewText } from './reviewsApi';
 
 /** MUT-2270 (epic MUT-2250): the reviewer's queries. Keys under `['reviews']`; the operator's are under `['operatorReviews']`. */
@@ -19,8 +18,7 @@ export function reviewerOf(me: Me | null | undefined): { open: number } | null {
 
 export function useIsReviewer(): boolean {
   const me = useMeOrNull();
-  const local = useIsLocalMode();
-  return !local && reviewerOf(me) !== null;
+  return reviewerOf(me) !== null;
 }
 
 export function trackReviewDesk(event: ReviewDeskEvent, properties: Record<string, unknown>): void {

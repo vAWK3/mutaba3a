@@ -42,12 +42,12 @@ export const LOCAL_RULES: Rule[] = [
  * `اشترك` is allowed since MUT-362 (ADR-170): a firm subscribes from Settings › Billing. Since MUT-368 (ADR-159) the
  * portal has its two self-service doors, /signup and /recover, so "sign up", "create an account", "forgot" and "reset
  * password" (and إنشاء حساب, نسيت, إعادة تعيين) are allowed on purpose; the server's no-self-registration test still pins
- * that those are the only two. IndexedDB is allowed since ADR-097, but only in the lazy local backend: see
- * `localBackendInEntryGraph`.
+ * that those are the only two. IndexedDB is forbidden again since the portal keeps no records in the browser (MUT-2548).
  */
 export const HOSTED_RULES: Rule[] = [
   { name: 'Dexie', pattern: /\bDexie\b/ },
   { name: 'service worker', pattern: /serviceWorker/ },
+  { name: 'IndexedDB', pattern: /indexedDB/i },
   // MUT-91: the portal imports the app's after-save store; nothing of the app's
   // profile store or its Show routes may come along with it.
   { name: 'app profile store', pattern: /mutaba3a-active-profile/ },
@@ -370,46 +370,17 @@ export function posthogInEntryGraph(html: string, read: (path: string) => string
   return staticGraph(html, read).filter((path) => POSTHOG_MARKER.test(read(path)));
 }
 
-/** What only the portal's local backend (ADR-097) does: open IndexedDB. */
-export const LOCAL_BACKEND_MARKER = /indexedDB/i;
-
-/**
- * The statically loaded portal files that touch IndexedDB. The local backend
- * is the portal's one IndexedDB user and a lazy chunk, loaded only signed out
- * (MUT-285 brief §2.7, §9): a hit means a signed-in page would download it, or
- * that something else in the portal stores data on the device. Empty when clean.
- */
-export function localBackendInEntryGraph(html: string, read: (path: string) => string): string[] {
-  return staticGraph(html, read).filter((path) => LOCAL_BACKEND_MARKER.test(read(path)));
-}
-
 /** jszip's own documentation link, inside its minified error messages: what marks its chunk. */
 export const JSZIP_MARKER = /stuk\.github\.io\/jszip/;
 
 /**
  * The statically loaded portal files that carry jszip. The portal loads it
- * only when someone presses Download or Restore in Your data (MUT-287, eng
+ * only when someone presses Download in Your data (MUT-287, eng
  * review R2): a hit means every page load would download ~30 KB gzip for a
  * button almost nobody presses. Empty when clean.
  */
 export function jszipInEntryGraph(html: string, read: (path: string) => string): string[] {
   return staticGraph(html, read).filter((path) => JSZIP_MARKER.test(read(path)));
-}
-
-/** The local backend's own database name (src/hosted/local/persistence.ts): what marks its chunk. */
-export const LOCAL_BACKEND_DATABASE = 'mut-local';
-
-/**
- * Built files that touch IndexedDB but are not the local backend: only the
- * chunk that opens its own `mut-local` database may (ADR-100). With
- * `localBackendInEntryGraph`, this holds the whole promise: IndexedDB in one
- * lazy chunk, and nowhere else in the portal. Empty when clean.
- */
-export function indexedDbOutsideLocalBackend(paths: readonly string[], read: (path: string) => string): string[] {
-  return paths.filter((path) => {
-    const text = read(path);
-    return LOCAL_BACKEND_MARKER.test(text) && !text.includes(LOCAL_BACKEND_DATABASE);
-  });
 }
 
 /**

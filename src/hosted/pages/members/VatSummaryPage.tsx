@@ -18,7 +18,6 @@ import { useCurrentVatPeriod } from '../../data/vatPeriodQueries';
 import { DecimalAmount } from '../../format/DecimalAmount';
 import { formatDay, todayLocalISO } from '../../format/dates';
 import { formatMonth } from '../../format/ledger';
-import { useIsLocalMode } from '../../session/mode';
 import { destinationPath } from '../../shell/destinations';
 import { PageHeader } from '../views/shared';
 import { useFirmTabs } from './firmTabs';
@@ -33,8 +32,7 @@ type VatRow = Schemas['VatSummaryRow'];
  * below, by side; an expense or a bill opens its own drawer. Titled for the accountant: never a return, a filing or "final".
  */
 export function VatSummaryPage({ profile }: { profile: HostedProfile }) {
-  const local = useIsLocalMode();
-  if (local || !maySeeTeamPage(profile)) return <Navigate to={destinationPath(profile.id, 'home')} replace />;
+  if (!maySeeTeamPage(profile)) return <Navigate to={destinationPath(profile.id, 'home')} replace />;
   return <VatSummaryBody profile={profile} />;
 }
 

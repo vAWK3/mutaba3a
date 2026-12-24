@@ -493,6 +493,16 @@ Columns: register `common` (owner screens) or `accountant` (desk, ledger, export
 | matches (P) | Matches | يطابق | תואם | common | - | none: product word |  | - | Picker group heading. |
 | order (P) | Order | طلبية | הזמנה | common | - | none: product word |  | ar: أمر شراء | A buyer's order (purchase order). Avoid «أمر شراء» (formal, rare) and «طلب» (also request). |
 
+## Navigation (MUT-2445)
+
+| id | en | ar | he | register | ar source | official source | replaces (ships today) | avoid | note |
+|---|---|---|---|---|---|---|---|---|---|
+| nav-unassigned | Unassigned | غير مصنّفة | לא משויכים | common | - | none: MUT-2445 | - | - | Files nobody recognised. A client with no manager keeps بلا مسؤول / ללא אחראי. Approved by Basel, 2026-12-24. |
+| nav-money | Money | المال | כספים | common | - | none: MUT-2445 | - | - | A group in the sidebar. Approved by Basel, 2026-12-24. |
+| nav-plan | Plan | التخطيط | תכנון | common | - | none: MUT-2445 | - | - | A group in the sidebar, never the subscription. Approved by Basel, 2026-12-24. |
+| nav-business | Business | المصلحة | העסק | common | - | none: MUT-2445 | - | - | The page about the organization. Approved by Basel, 2026-12-24. |
+| nav-all-places | All places | كل الصفحات | כל העמודים | common | - | none: MUT-2445 | - | - | The narrow screen's menu of pages. Approved by Basel, 2026-12-24. |
+
 ## Personal profiles (MUT-2031, ADR-644)
 
 A personal profile keeps the words below, with the `business_terms` flag on or off. Every wording is one the portal's `en`/`ar`/`he` dictionaries (`src/hosted/i18n/{en,ar,he}.json`) ship today; nothing here is new. Not counted in the term count. `glossary.json` carries no rows for it, so the lint never reads these words as variants. Pinned by `src/hosted/pages/__tests__/PersonalUnchanged.test.tsx`. The business word for each row is the one named in its row above (S6b, S8).

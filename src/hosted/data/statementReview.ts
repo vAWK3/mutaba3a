@@ -32,6 +32,8 @@ export interface ReviewRow {
   suggestedProfileId: string | null;
   /** MUT-1391: on what Claude sent, the profile the row goes to now; null: the person chooses one. Absent on an uploaded statement. */
   profileId?: string | null;
+  /** MUT-2558: on a confirmed statement, the payment a money-in row is. */
+  payment?: Decided['payment'];
 }
 
 export function rowsOf(read: StatementRead): ReviewRow[] {
@@ -52,6 +54,7 @@ export function rowsOf(read: StatementRead): ReviewRow[] {
     choice: t.choice,
     suggestedProfileId: t.suggestedProfileId ?? null,
     ...(t.profileId !== undefined ? { profileId: t.profileId } : {}),
+    ...(t.payment ? { payment: t.payment } : {}),
   }));
   const unsigned = reading.undecided.map((u): ReviewRow => ({
     rowKey: u.rowKey,
@@ -67,12 +70,28 @@ export function rowsOf(read: StatementRead): ReviewRow[] {
     matches: u.matches,
     choice: u.choice,
     suggestedProfileId: u.suggestedProfileId ?? null,
+    ...(u.payment ? { payment: u.payment } : {}),
   }));
   return [...unsigned, ...signed];
 }
 
+/** MUT-2558: the suggestion is a guess the person settles: which payment, a row another statement probably brought, or a refund no expense was found for. */
+function asks({ suggestion }: ReviewRow): boolean {
+  return suggestion.reason === 'choose' || suggestion.probable === true || (suggestion.reason === 'refund' && suggestion.choice === 'EXPENSE' && !suggestion.refundOf);
+}
+
+/** MUT-2558: the matches Link may point at: a payment for money in, an expense or a receipt for money out. */
+export function linkable(row: ReviewRow): ReviewRow['matches'] {
+  return row.matches.filter((m) => (m.kind === 'payment') === (row.moneyIn !== false));
+}
+
+/** MUT-2558: several payments fit and none is chosen yet: the row lists them, and Link alone would pick one for the person. */
+export function choosesPayment(row: ReviewRow): boolean {
+  return effectiveChoice(row) === 'SKIP' && !row.choice?.choice && linkable(row).some((m) => m.kind === 'payment');
+}
+
 export function sectionOf(row: ReviewRow): StatementSection {
-  if (row.undecided) return 'decide';
+  if (row.undecided || asks(row)) return 'decide';
   // MUT-1391: no profile was suggested. It stays here once one is chosen, as every row stays in its section.
   if (row.profileId !== undefined && row.suggestedProfileId === null && row.suggestion.choice === 'EXPENSE') return 'decide';
   if (row.suggestion.choice === 'LINK') return 'inBooks';
@@ -97,8 +116,8 @@ export function effectiveLink(row: ReviewRow): string | null {
 }
 
 /** MUT-1831: the entry a Link row points at with its kind (an expense, or a To-review receipt): as `effectiveLink`, else the best match. */
-export function linkTargetOf(row: ReviewRow, id: string | null = effectiveLink(row)): { kind: 'expense' | 'receipt'; id: string } | null {
-  const match = id ? row.matches.find((m) => m.id === id) : row.matches[0];
+export function linkTargetOf(row: ReviewRow, id: string | null = effectiveLink(row)): { kind: 'expense' | 'receipt' | 'payment'; id: string } | null {
+  const match = id ? row.matches.find((m) => m.id === id) : linkable(row)[0];
   if (match) return { kind: match.kind, id: match.id };
   const link = row.choice?.choice ? row.choice.link : row.suggestion.link;
   return link && (!id || link.id === id) ? { kind: link.kind, id: link.id } : null;
@@ -137,9 +156,14 @@ export function lacksProfile(row: ReviewRow): boolean {
   return row.profileId === null && effectiveChoice(row) !== 'SKIP';
 }
 
-/** An undecided row without a stored choice, or one with no profile, still waits for the person. */
+/** MUT-2558: money in linked to a payment that is no longer there to link: Confirm refuses it until the person chooses again. */
+function lostPayment(row: ReviewRow): boolean {
+  return row.moneyIn !== false && effectiveChoice(row) === 'LINK' && !row.matches.some((m) => m.id === effectiveLink(row));
+}
+
+/** An undecided or guessed row without a stored choice, one with no profile, or one whose payment is gone, still waits for the person. */
 export function waitsForDecision(row: ReviewRow): boolean {
-  return (row.undecided && !row.choice?.choice) || lacksProfile(row);
+  return ((row.undecided || asks(row)) && !row.choice?.choice) || lacksProfile(row) || lostPayment(row);
 }
 
 export interface ReviewCounts {
@@ -178,11 +202,11 @@ export interface ChoiceOptions {
 
 /** Which choices the row's own money direction allows (the server checks the same rules). */
 export function optionsOf(row: ReviewRow, profileHasIncome: boolean): ChoiceOptions {
-  const outOrUnknown = row.moneyIn !== true;
   return {
     expense: true,
     income: profileHasIncome && row.moneyIn !== false,
-    link: outOrUnknown && row.moneyIn === false && row.matches.length > 0,
+    // Several payments and none chosen: the row's own list links one, never this.
+    link: linkable(row).length > 0 && !(choosesPayment(row) && linkable(row).length > 1),
     skip: true,
   };
 }
@@ -196,7 +220,7 @@ export function itemFor(row: ReviewRow, choice: StatementChoiceKind): ChoiceItem
   const target = row.profileId ?? row.choice?.targetProfileId;
   if (target) item.targetProfileId = target;
   if (row.undecided && choice === 'EXPENSE') item.sign = 'OUT';
-  if (row.undecided && choice === 'INCOME') item.sign = 'IN';
+  if (row.undecided && (choice === 'INCOME' || choice === 'LINK')) item.sign = 'IN';
   if (choice === 'LINK') {
     const link = linkTargetOf(row);
     if (link) item.linkTo = link;

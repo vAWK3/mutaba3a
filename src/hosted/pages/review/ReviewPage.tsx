@@ -11,6 +11,7 @@ import { useToast } from '../../components/Toast';
 import { REVIEW_VIEWS, afterConfirm, groupCounts, groupReview, isClaudeBatch, isConfirmable, reviewPathOf, walkTo, type ReviewView } from '../../data/reviewRows';
 import { useConfirmItems, useDeleteAgentExpense, useFileEntry, useRemoveItem, useReview, useReviewCounts, useReviewInbox, useRouteItem, useSetDocumentKind } from '../../data/reviewQueries';
 import { useCheckAfterApprove } from '../../data/allocationCheckQueries';
+import { useWaitingOn } from '../../data/waitingQueries';
 import { useOnline } from '../../data/useOnline';
 import { useProfile, useWriteGate } from '../../session/me';
 import { PageHeader } from '../views/shared';
@@ -48,7 +49,12 @@ export function ReviewInline({ open, setOpen }: { open: string | undefined; setO
   return <ReviewBody view="income" open={open} setView={() => undefined} setOpen={setOpen} embedded />;
 }
 
-function ReviewBody({ view, open, setView, setOpen, embedded }: { view: ReviewView; open: string | undefined; setView: (view: ReviewView) => void; setOpen: (id: string | undefined) => void; embedded?: boolean }) {
+/** MUT-2542: To review as Waiting for you's Check part: its kinds, rows and drawer, under that page's own header. */
+export function ReviewPart({ view, open, setView, setOpen }: { view: ReviewView; open: string | undefined; setView: (view: ReviewView) => void; setOpen: (id: string | undefined) => void }) {
+  return <ReviewBody view={view} open={open} setView={setView} setOpen={setOpen} part />;
+}
+
+function ReviewBody({ view, open, setView, setOpen, embedded, part }: { view: ReviewView; open: string | undefined; setView: (view: ReviewView) => void; setOpen: (id: string | undefined) => void; embedded?: boolean; part?: boolean }) {
   const profile = useProfile();
   const { t } = useLanguage();
   const tp = useTp();
@@ -79,7 +85,11 @@ function ReviewBody({ view, open, setView, setOpen, embedded }: { view: ReviewVi
     void trackPortal('review_opened', { place: door, count: counts.data.total, unknown_count: counts.data.unknownDirection });
   }, [counts.data, door]);
 
-  const items = list.data ?? [];
+  // MUT-2542: a deleted receipt leaves at once and is deleted when its Undo goes
+  const mayDelete = useWaitingOn();
+  const [held, setHeld] = useState<ReadonlySet<string>>(new Set());
+  const shown = list.data?.filter((i) => !held.has(i.id));
+  const items = shown ?? [];
   const openItem = open ? items.find((i) => i.id === open) : undefined;
 
   // MUT-1365: the «Also in» notice was seen in the drawer: once per item, never its profile or file.
@@ -171,6 +181,34 @@ function ReviewBody({ view, open, setView, setOpen, embedded }: { view: ReviewVi
       onError: () => showToast(t('hosted.review.failed')),
     });
   };
+  const deleteItem = (item: ReviewItem) => {
+    const next = afterConfirm(items, item.id);
+    let undone = false;
+    const release = () => setHeld((prev) => new Set([...prev].filter((id) => id !== item.id)));
+    setHeld((prev) => new Set(prev).add(item.id));
+    setOpen(next?.id);
+    showToast(t('hosted.waiting.deleted'), {
+      tone: 'info',
+      motion: 'undo',
+      action: {
+        label: t('hosted.waiting.undo'),
+        onAction: () => {
+          undone = true;
+          release();
+        },
+      },
+      onClose: () => {
+        if (undone) return;
+        remove.mutate(item, {
+          onSuccess: () => void trackPortal('review_item_dismissed', { source: eventSource(item) }),
+          onError: () => {
+            release();
+            showToast(t('hosted.review.failed'));
+          },
+        });
+      },
+    });
+  };
   const changeKind = (item: ReviewItem, documentKind: NonNullable<ReviewItem['documentKind']>) =>
     setKind.mutate(
       { item, documentKind },
@@ -195,7 +233,7 @@ function ReviewBody({ view, open, setView, setOpen, embedded }: { view: ReviewVi
 
   return (
     <>
-      {!embedded && <PageHeader title={t('hosted.review.title')} />}
+      {!embedded && !part && <PageHeader title={t('hosted.review.title')} />}
       {openItem && (
         <ReviewDrawer
           profileId={profile.id}
@@ -215,6 +253,7 @@ function ReviewBody({ view, open, setView, setOpen, embedded }: { view: ReviewVi
           onRemove={() => removeItem(openItem)}
           onRoute={(change) => routeItem(openItem, change)}
           onKind={(next) => changeKind(openItem, next)}
+          {...(mayDelete ? { onDelete: () => deleteItem(openItem) } : {})}
           onCreditDone={() => setOpen(afterConfirm(items, openItem.id)?.id)}
         />
       )}
@@ -229,7 +268,7 @@ function ReviewBody({ view, open, setView, setOpen, embedded }: { view: ReviewVi
       )}
       <QueryView
         queries={[list]}
-        data={list.data}
+        data={shown}
         isEmpty={(rows) => rows.length === 0}
         loading={<Skeleton rows={4} />}
         empty={<Empty title={t('hosted.review.empty')} />}

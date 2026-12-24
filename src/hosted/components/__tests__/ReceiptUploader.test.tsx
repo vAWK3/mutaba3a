@@ -162,66 +162,23 @@ describe('ReceiptUploader', () => {
     try {
       renderUploader([receipt()]);
       await user.click(screen.getByRole('button', { name: 'Download' }));
-      await waitFor(() => expect(openSpy).toHaveBeenCalledWith('https://bucket.test/dl', 'receipt.pdf'));
+      await waitFor(() => expect(openSpy).toHaveBeenCalledWith('https://bucket.test/dl'));
     } finally {
       downloadNavigator.open = original;
     }
   });
 
-  it('stores the file on this device when the receipt was signed with a local-blob URL (MUT-287)', async () => {
+  it('says the upload failed when the storage server refuses the file', async () => {
     const user = userEvent.setup();
-    const { localFiles } = await import('../../data/download');
-    const original = localFiles.put;
-    const putLocal = vi.fn(async () => undefined);
-    localFiles.put = putLocal;
     const remote = fetchMock.getMockImplementation()!;
-    fetchMock.mockImplementation(async (input: RequestInfo | URL, init: RequestInit = {}) => {
-      const path = new URL(String(input), 'http://portal.test').pathname;
-      if ((init.method ?? 'GET').toUpperCase() === 'POST' && path === '/v1/expenses/e1/receipts') {
-        return ok({ receipt: receipt({ status: 'PENDING_UPLOAD' }), upload: { url: 'local-blob:org/o1/expense-receipts/r1', method: 'PUT', headers: { 'Content-Type': 'application/pdf' }, expiresAt: '' } }, 201);
-      }
-      return remote(input, init);
-    });
-    try {
-      renderUploader([]);
-      const file = pdfFile();
-      await user.upload(document.querySelector('input[type="file"]') as HTMLInputElement, file);
+    fetchMock.mockImplementation(async (input: RequestInfo | URL, init: RequestInit = {}) =>
+      (init.method ?? 'GET').toUpperCase() === 'PUT' ? new Response(null, { status: 500 }) : remote(input, init),
+    );
+    renderUploader([]);
+    await user.upload(document.querySelector('input[type="file"]') as HTMLInputElement, pdfFile());
 
-      await waitFor(() => expect(putLocal).toHaveBeenCalledWith('local-blob:org/o1/expense-receipts/r1', file));
-      expect(putMock).not.toHaveBeenCalled();
-      expect(fetchMock.mock.calls.some(([u]) => String(u).startsWith('local-blob:'))).toBe(false);
-      await waitFor(() =>
-        expect(fetchMock.mock.calls.some(([u, i]) => String(u).includes('/receipts/r1/complete') && (i as RequestInit).method === 'POST')).toBe(true),
-      );
-    } finally {
-      localFiles.put = original;
-    }
-  });
-
-  it('says the upload failed when this device refuses to store the file', async () => {
-    const user = userEvent.setup();
-    const { localFiles } = await import('../../data/download');
-    const original = localFiles.put;
-    localFiles.put = vi.fn(async () => {
-      throw new DOMException('full', 'QuotaExceededError');
-    });
-    const remote = fetchMock.getMockImplementation()!;
-    fetchMock.mockImplementation(async (input: RequestInfo | URL, init: RequestInit = {}) => {
-      const path = new URL(String(input), 'http://portal.test').pathname;
-      if ((init.method ?? 'GET').toUpperCase() === 'POST' && path === '/v1/expenses/e1/receipts') {
-        return ok({ receipt: receipt({ status: 'PENDING_UPLOAD' }), upload: { url: 'local-blob:k', method: 'PUT', headers: {}, expiresAt: '' } }, 201);
-      }
-      return remote(input, init);
-    });
-    try {
-      renderUploader([]);
-      await user.upload(document.querySelector('input[type="file"]') as HTMLInputElement, pdfFile());
-
-      expect(await screen.findByText("Couldn't upload the receipt. Try again.")).toBeInTheDocument();
-      expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/complete'))).toBe(false);
-    } finally {
-      localFiles.put = original;
-    }
+    expect(await screen.findByText("Couldn't upload the receipt. Try again.")).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/complete'))).toBe(false);
   });
 
   it('deletes a receipt', async () => {

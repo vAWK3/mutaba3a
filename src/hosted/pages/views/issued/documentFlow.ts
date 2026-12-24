@@ -17,7 +17,6 @@ type Translate = (key: string, vars?: Record<string, string>) => string;
 export function stepText(step: FlowStep, t: Translate, amount: string): { label: string; meta: string | null } {
   const type = t(`hosted.issue.types.${step.docType}`);
   const typed = t('hosted.issueFirst.stepMeta', { type, amount });
-  if (step.action === 'ISSUE_FROM_QUOTE') return { label: t('hosted.issueFirst.issueFromQuote'), meta: typed };
   if (step.action === 'RECORD_PAYMENT') return { label: t('hosted.issue.action.recordPayment'), meta: typed };
   if (step.fromEntry) return { label: t('hosted.issueFirst.issueForRecordedPayment'), meta: typed };
   if (step.docType === 'CREDIT_NOTE') return { label: t('hosted.issue.creditNote'), meta: null };

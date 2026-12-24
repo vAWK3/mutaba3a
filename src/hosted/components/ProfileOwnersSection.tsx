@@ -9,7 +9,6 @@ import { ownerActions, ownerLabel, ownersSectionVisible } from '../data/profileR
 import { handoverOfferFor, inviteDay, inviteRefusal, ownersView, takeOverRefusal, type TakeOverRefusal } from '../data/ownerInvites';
 import { useAnswerHandover, useCancelHandover, useEndOwnerInvite, useInviteOwner, useRemoveProfileOwner, useRequestHandover, withOwnerRemoved } from '../data/profileQueries';
 import { ME_KEY, useMe } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 import { useSupportDrawers } from '../support/useSupportDrawers';
 import { ProfileBanner } from './ProfileBanner';
 import { mapOwnerError, type ProfileBanner as Banner } from './profileApiErrors';
@@ -20,7 +19,6 @@ import { useToast } from './Toast';
  * review DR1). The main owner removes a co-owner from that person's row; a co-owner leaves from the foot of the section
  * (AD1). Both confirm in place, under what they act on, with the person or profile named in full (AD2, AD3). It
  * reads the profile from `/v1/me`, so an owner removed elsewhere drops out at the next read.
- * Hidden signed out (one person owns everything on this device).
  *
  * MUT-1099 (layout A, "Owners, in place"; MUT-1098, MUT-834 Q2 = B): with OWNER_INVITES on (`ownerInvites` is an array)
  * the main owner invites a partner in place, sees pending rows with Cancel and declined or ended rows with Invite again
@@ -66,7 +64,6 @@ export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveC
   const me = useMe();
   const queryClient = useQueryClient();
   const showToast = useToast();
-  const local = useIsLocalMode();
   const remove = useRemoveProfileOwner(profileId);
   const invite = useInviteOwner(profileId);
   const endInvite = useEndOwnerInvite(profileId);
@@ -92,7 +89,7 @@ export function ProfileOwnersSection({ profileId, onLeft, onBusyChange, onLeaveC
     return () => onBusyChange(false);
   }, [busy, onBusyChange]);
 
-  if (!profile || local || !ownersSectionVisible(profile)) return null;
+  if (!profile || !ownersSectionVisible(profile)) return null;
   const owners = profile.owners ?? [];
   const viewer = me.user.id;
   const actions = ownerActions(profile, viewer);

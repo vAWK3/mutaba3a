@@ -18,9 +18,10 @@ MTB3A (Arabic **متابعة**; English is always "MTB3A", ADR-173) tracks who o
 
 `src/lib/**` and `src/components/**` hold what the portal and the website share. The portal may not import server code (`src/hosted` ⊄ `server/src`, an ESLint guard), and the website build carries no portal code.
 
-### The portal's two modes (ADR-097, ADR-100)
-- **Signed in:** every read and write goes to the API.
-- **Signed out:** the same portal runs on this device. The server's own Hono routes run in the browser over IndexedDB (`src/hosted/local/`, a lazy chunk). Records leave the device only as a file (Your data › Download and Restore). Nothing moves signed-out records into an account (MUT-290, won't do).
+### The portal needs an account (ADR-756)
+- Every read and write goes to the API. Nothing is kept in the browser but small conveniences (the language, a dismissed card): no records, no IndexedDB (`scripts/bundle-rules.ts` refuses it).
+- **Signed out**, every address asks to sign in and then opens exactly what it named (`AuthGate`, `?next=`).
+- **Sign out** ends the session on the server, clears the page and leaves for the website in the person's language (`session/landingUrl.ts`). An expired session asks to sign in again instead.
 
 ### Non-negotiable rules
 - **Drawer-first:** no "create pages". Adding and editing happen in drawers over the page.
@@ -34,8 +35,8 @@ MTB3A (Arabic **متابعة**; English is always "MTB3A", ADR-173) tracks who o
 - **Telemetry is release-only** (ADR-236): Sentry and PostHog send only from a production build on the production host (web) or a production API. Every Sentry or PostHog start goes through `src/lib/telemetry/telemetryGate.ts` (web) or `server/src/observability/telemetry-gate.ts` (API). `SENTRY_ENABLED` / `POSTHOG_ENABLED`: `false` forces off (dev, QA, e2e, local release builds), `true` forces on only to check the integration.
 
 ### Portal routes (`src/hosted/router.tsx`)
-- Pages that need no sign-in: `/sign-in`, `/signup`, `/recover`, `/setup`, `/carry-over`, `/carry-over/receive`, `/welcome` (MUT-513; a first visit to `/` shows the same welcome), `/accountant-invite`, `/owner-invite` (MUT-1099) and `/share` (MUT-562, public; they work signed in too), `/mail-off` (MUT-535, the monthly summary's turn-it-off page).
-- Under a profile, `/p/$profileId`: `/` (home, MUT-657: Receipts & to-dos, `?view=in-out` for In & out; a bare `?currency=` redirects to Owed), `/owed` (Owed's overview), `/receivables`, `/payments`, `/clients`, `/clients/$customerId`, `/expenses` (with `/groups` and `/receipts`), `/projects` and `/projects/$projectId` (MUT-1457; with `projects_v2` on they replace Groups, whose addresses then open Projects), `/budget` (MUT-1513, behind `budget`), `/vendors/$vendorId` (a supplier's page, MUT-2251), `/conversions`, `/documents`, `/reports`, `/profiles/$editId[/$section]` (a profile's settings page, MUT-1657; `/you/sharing|invoicing|employees` redirect there).
+- Pages that need no sign-in: `/sign-in`, `/signup`, `/recover`, `/setup`, `/accountant-invite`, `/owner-invite` (MUT-1099) and `/share` (MUT-562, public; they work signed in too), `/mail-off` (MUT-535, the monthly summary's turn-it-off page). `/welcome` and `/carry-over` are old links and open `/`.
+- Under a profile, `/p/$profileId`: `/` (home, MUT-657: Receipts & to-dos, `?view=in-out` for In & out; a bare `?currency=` redirects to Owed), `/owed` (Owed's overview), `/receivables`, `/payments`, `/clients`, `/clients/$customerId`, `/expenses` (with `/groups` and `/receipts`), `/projects` and `/projects/$projectId` (MUT-1457; with `projects_v2` on they replace Groups, whose addresses then open Projects), `/budget` (MUT-1513, behind `budget`), `/vendors/$vendorId` (a supplier's page, MUT-2251), `/conversions`, `/documents`, `/reports`, `/business` (everything about the organization, MUT-2540, with `portal_nav` on), `/profiles/$editId[/$section]` (a profile's settings page, MUT-1657; `/you/sharing|invoicing|employees` redirect there).
 - Also `/reports` (the Glance across profiles, ADR-204), `/capture`, `/connect/approve`, `/client-books` and `/client-books/$profileId` (an accountant's desk, outside any profile, MUT-562).
 
 ---
@@ -146,7 +147,7 @@ npm run test:run
 npm run build
 ```
 
-`test:run` is the whole Vitest suite once (unit and the portal's local-mode integration tests, over fake IndexedDB, live side by side; `npm run test` is watch mode).
+`test:run` is the whole Vitest suite once (`npm run test` is watch mode).
 Changes under `server/` also run what server CI runs: `npm --prefix server run typecheck`, `npm --prefix server run lint`, `npm --prefix server run openapi:check` and `npm --prefix server test`. CI additionally runs `test:db` against Postgres (see `.github/workflows/server-ci.yml`); TODOS #8 is a known audit-ordering flake there.
 
 No task is “done” until all pass.

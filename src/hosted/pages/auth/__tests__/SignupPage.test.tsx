@@ -3,7 +3,6 @@ import { act, fireEvent, screen, within } from '@testing-library/react';
 import { fail, locationOf, never, ok, renderPortal, stubApi, type Handler } from '../../../__tests__/harness';
 import { fakeTurnstile } from '../../../__tests__/turnstile';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
-import { setMode } from '../../../session/mode';
 
 /** `/signup` (MUT-368), mut-368-portal-signup-recover.md §3.2–§3.3, one block per state. */
 
@@ -20,7 +19,6 @@ const open = (extra: Record<string, Handler> = {}) => ({
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem(PORTAL_LANGUAGE_KEY, 'en');
-  setMode('local');
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -198,7 +196,6 @@ describe('/signup closed or unknown', () => {
   });
 
   it('a signed-in person who opens /signup goes Home', async () => {
-    setMode('remote');
     fakeTurnstile();
     stubApi(open({ 'GET /v1/me': never }));
     renderPortal('/signup');
@@ -207,7 +204,7 @@ describe('/signup closed or unknown', () => {
 });
 
 describe('the doors request', () => {
-  it('goes to the server even signed out, and only once per page', async () => {
+  it('is asked only once per page', async () => {
     const view = await showForm();
     await ask(view, 'rana@studio.example');
     await screen.findByRole('heading', { name: 'Check your email' });

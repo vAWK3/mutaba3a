@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, type AllocationCheck, type AllocationCheckRequest, type HostedProfile } from '../api/client';
 import { profileKey } from '../session/me';
-import { useIsLocalMode } from '../session/mode';
 import { trackAllocationChecked } from '../analytics/allocationAnalytics';
 import { expenseKey, invalidateExpenses } from './expenseQueries';
 
@@ -13,8 +12,7 @@ import { expenseKey, invalidateExpenses } from './expenseQueries';
 
 /** True only when the profile's Tax Authority connection is live; off (404), signed out, personal and any error read false. */
 export function useTaxAuthorityConnected(profile: Pick<HostedProfile, 'id' | 'business'> | null | undefined): boolean {
-  const local = useIsLocalMode();
-  const enabled = Boolean(profile?.business) && !local;
+  const enabled = Boolean(profile?.business);
   const id = profile?.id ?? '';
   const query = useQuery({
     queryKey: profileKey(id, 'issuing', 'tax-authority'),

@@ -1,0 +1,108 @@
+app: portal
+area: navigation
+title: The portal's sidebar, Business and + (portal_nav on)
+tier: secondary
+# MUT-2540, MUT-2541 (epic MUT-2445, ADR-757). Off, the shell area's flows are what shows.
+paths:
+  - src/hosted/shell/places.ts
+  - src/hosted/shell/nav/PortalNav.tsx
+  - src/hosted/shell/nav/useNavSections.ts
+  - src/hosted/shell/nav/placeIcons.tsx
+  - src/hosted/shell/nav/nav.css
+  - src/hosted/analytics/navAnalytics.ts
+features:
+  - id: sidebar
+    title: "The sidebar lists every place in its group, lights the open one and counts what waits; a submitter has Expenses and Waiting for you (MUT-2540)"
+    tier: secondary
+    tickets: [MUT-2540]
+    paths:
+      - src/hosted/shell/HostedShell.tsx
+    steps:
+      - Open the portal at Home
+      - Open Projects, then Reports, from the sidebar
+      - Open the portal as a firm submitter
+    expect:
+      - Money, People and Plan head their places, Business is last, and there is no pill and no ✦
+      - The open place is lit, one at a time, and Waiting for you carries its count
+      - The submitter's sidebar holds Expenses and Waiting for you only
+  - id: narrow
+    title: "On a phone the first places sit in a bar with +, and All places opens the rest (MUT-2540)"
+    tier: secondary
+    tickets: [MUT-2540]
+    paths:
+      - src/hosted/shell/nav/nav.css
+    steps:
+      - Open Income at 375 px
+      - Press All places, then Escape
+      - Press All places and choose Budget
+    expect:
+      - The bar holds Home, Income, +, Expenses and All, and nothing scrolls sideways
+      - Escape closes the sheet with focus back on All places
+      - Budget opens and the sheet is gone
+  - id: switch
+    title: "The name in the top bar only switches business, and the place stays; a project falls back to the other business's projects (MUT-2540)"
+    tier: secondary
+    tickets: [MUT-2540]
+    paths:
+      - src/hosted/shell/nav/navSwitch.ts
+      - src/hosted/shell/ProfileSheet.tsx
+      - src/hosted/shell/ProfileChip.tsx
+    steps:
+      - Open Events of the first business
+      - Press the name and choose the second business
+    expect:
+      - The list has no settings row and no gear
+      - Events of the second business opens
+  - id: business
+    title: "Business holds the organization's pages, and Back returns to where the person came from (MUT-2540)"
+    tier: secondary
+    tickets: [MUT-2540]
+    paths:
+      - src/hosted/pages/business/BusinessPage.tsx
+      - src/hosted/pages/business/businessCards.ts
+      - src/hosted/pages/business/business.css
+      - src/hosted/pages/profile/useProfileRows.ts
+      - src/hosted/shell/nav/cameFrom.ts
+      - src/hosted/shell/nav/useBusinessBack.ts
+    steps:
+      - Open Business from the sidebar and open Owners
+      - Press Back
+      - Open Income filtered to USD, open Settings from the avatar and press Back
+    expect:
+      - Business groups its cards as People, The business and Issuing
+      - Back from Owners is Business
+      - Settings shows Sign out and nothing of the business, and Back is Income still on USD
+  - id: create
+    title: "+ opens a form over the page and closing it is back there; Help inside the form keeps what was typed (MUT-2541)"
+    tier: secondary
+    tickets: [MUT-2541]
+    paths:
+      - src/hosted/shell/create/PlusMenu.tsx
+      - src/hosted/shell/create/CreateHost.tsx
+      - src/hosted/shell/create/createEntries.ts
+      - src/hosted/shell/create/useCreateFacts.ts
+      - src/hosted/pages/statements/StatementDrop.tsx
+    steps:
+      - Open Events and press +
+      - Choose Customer and type a name
+      - Open Help in the form, then close it
+      - Close the form
+    expect:
+      - The menu holds only things to make, no pages
+      - The name is still in the form after Help
+      - Events is under the form throughout and is what is left when it closes
+  - id: create-anywhere
+    title: "On the Reports of every business, + opens its form over the page (MUT-2541)"
+    tier: secondary
+    tickets: [MUT-2541]
+    paths:
+      - src/hosted/shell/create/CreateLayer.tsx
+      - src/hosted/pages/invoicing/InvoicingSetupDrawer.tsx
+      - src/hosted/components/IssueDocumentDrawer.tsx
+    steps:
+      - Open Reports, then All my businesses
+      - Press + and choose Expense
+      - Close the form
+    expect:
+      - The form opens over the Reports of every business
+      - Closing it leaves that page as it was
