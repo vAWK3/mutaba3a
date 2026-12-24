@@ -1,3 +1,7 @@
+## 2026-12-24 - Analytics contract 2.261.0: the phone's Statements row (MUT-1497)
+- `expenses_place_opened.place` gains `statements`. Surface parity: delete and open file are now on both surfaces.
+- Files: docs/analytics/events.json, docs/surface-parity.md, scripts/__tests__/analytics-taxonomy.test.ts.
+
 ## 2026-12-24 - A due date on money already received is refused (MUT-821, API 1.575.0-mut821)
 ## 2026-12-24 - Quotes and statements drop the "not a tax document" line (MUT-2098)
 - Why: the reader already knows what the document is, and no law asks for the line there.
