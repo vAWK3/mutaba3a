@@ -183,7 +183,7 @@ export function isSamePortalOrigin(
 }
 
 /**
- * In-process failure counter and lock per key (one instance until TD-017).
+ * In-process failure counter and lock per key: dev, tests, and what `createSharedSignInLockout` falls back on (MUT-1898).
  * A real account's lock is also persisted on the user row by the caller.
  */
 export class SignInThrottle {
@@ -192,7 +192,7 @@ export class SignInThrottle {
 
   constructor(private readonly policy: { maxFailures: number; windowMs: number; lockMs: number } = SIGN_IN_POLICY) {}
 
-  isLocked(key: string, now: Date): boolean {
+  async isLocked(key: string, now: Date): Promise<boolean> {
     const until = this.locks.get(key);
     if (until === undefined) return false;
     if (now.getTime() < until) return true;
@@ -201,7 +201,7 @@ export class SignInThrottle {
   }
 
   /** Records a failure; returns the lock-until time when this failure triggers a lock, else null. */
-  recordFailure(key: string, now: Date): Date | null {
+  async recordFailure(key: string, now: Date): Promise<Date | null> {
     const t = now.getTime();
     const recent = (this.failures.get(key) ?? []).filter((s) => s > t - this.policy.windowMs);
     recent.push(t);
@@ -215,7 +215,7 @@ export class SignInThrottle {
     return new Date(until);
   }
 
-  clear(key: string): void {
+  async clear(key: string): Promise<void> {
     this.failures.delete(key);
     this.locks.delete(key);
   }

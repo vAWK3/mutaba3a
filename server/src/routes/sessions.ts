@@ -8,16 +8,8 @@ import { finishTwoFactor, signIn, signInWithCode, signInWithPasskey, warmDummyHa
 import type { TwoFactorFlow } from '../auth/two-factor-flow.js';
 import type { WebauthnConfig } from '../auth/webauthn.js';
 import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
-import {
-  generateDeviceSessionToken,
-  generateSessionToken,
-  isSamePortalOrigin,
-  requestClientIp,
-  sessionCookieName,
-  sessionDigest,
-  sessionLifetime,
-  type SignInThrottle,
-} from '../auth/sessions.js';
+import { generateDeviceSessionToken, generateSessionToken, isSamePortalOrigin, requestClientIp, sessionCookieName, sessionDigest, sessionLifetime } from '../auth/sessions.js';
+import type { SignInLockout } from '../auth/sign-in-lockout.js';
 import type { PasswordHasher } from '../auth/users.js';
 import { ApiError } from '../errors.js';
 import type { CurrentTerms } from '../legal.js';
@@ -65,7 +57,7 @@ export interface SessionRouteOptions {
   store: LedgerStore;
   passwordHasher: PasswordHasher;
   settings: SessionSettings;
-  throttle: SignInThrottle;
+  throttle: SignInLockout;
   ipLimiter: RateLimiter;
   /** MUT-324: the current terms, reported by sign-in's Me and accepted through POST /v1/me/terms-acceptance. */
   terms: CurrentTerms;

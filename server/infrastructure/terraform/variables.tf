@@ -307,7 +307,7 @@ variable "min_instances" {
 }
 
 variable "max_instances" {
-  description = "Cloud Run maximum instances. MUT-872 (ADR-550): the rate limits are counted in Upstash Redis (upstash.tf), so more than one instance no longer multiplies them. Still one by default, and raised only on Basel's word: sign-in lockout counters (SignInThrottle) and the in-process timers (TD-215) are per instance, and 2 × db_pool_size × max_instances + reserved must fit db_max_connections (main.tf precondition)."
+  description = "Cloud Run maximum instances. MUT-872 (ADR-550): the rate limits are counted in Upstash Redis (upstash.tf), so more than one instance no longer multiplies them. Still one by default, and raised only on Basel's word (MUT-1898, ADR-750: the sign-in lockout is shared in Upstash too, and the in-process timers only delete expired rows, except the sign-up review digest, which runs only with open_signup off): 2 × db_pool_size × max_instances + reserved must fit db_max_connections (main.tf precondition)."
   type        = number
   default     = 1
   validation {

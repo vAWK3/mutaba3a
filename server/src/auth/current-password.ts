@@ -1,6 +1,6 @@
 import { ApiError } from '../errors.js';
 import type { AuditEventInput, LedgerStore, UserRecord } from '../repositories/ports.js';
-import type { SignInThrottle } from './sessions.js';
+import type { SignInLockout } from './sign-in-lockout.js';
 import { normalizeEmail, type PasswordHasher } from './users.js';
 
 /**
@@ -14,25 +14,25 @@ import { normalizeEmail, type PasswordHasher } from './users.js';
 export interface CurrentPasswordDeps {
   store: LedgerStore;
   passwordHasher: PasswordHasher;
-  throttle: SignInThrottle;
+  throttle: SignInLockout;
 }
 
 export async function verifyCurrentPassword(deps: CurrentPasswordDeps, user: UserRecord, password: string, now: Date, requestId: string | null): Promise<string> {
   const { store, passwordHasher, throttle } = deps;
   const key = normalizeEmail(user.email);
-  const locked = throttle.isLocked(key, now) || (user.lockedUntil ? user.lockedUntil.getTime() > now.getTime() : false);
+  const locked = (await throttle.isLocked(key, now)) || (user.lockedUntil ? user.lockedUntil.getTime() > now.getTime() : false);
   const verifiedPasswordHash = user.passwordHash;
   const matches = !locked && verifiedPasswordHash !== null && (await passwordHasher.verify(verifiedPasswordHash, password));
   if (locked || !matches || verifiedPasswordHash === null) {
     if (!locked) {
-      const lockUntil = throttle.recordFailure(key, now);
+      const lockUntil = await throttle.recordFailure(key, now);
       await store.users.recordFailedSignIn(user.id, now, lockUntil);
       // ADR-037 decision 4: a real lockout is always written to the audit log too, whichever route trips it.
       if (lockUntil) for (const event of await lockedOutAudit(store, requestId, user)) await store.audit.append(event);
     }
     throw new ApiError('CURRENT_PASSWORD_WRONG', 'Current password is wrong');
   }
-  throttle.clear(key);
+  await throttle.clear(key);
   return verifiedPasswordHash;
 }
 

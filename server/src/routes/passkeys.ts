@@ -5,7 +5,8 @@ import { verifyCurrentPassword } from '../auth/current-password.js';
 import { personSession, type AppEnv, type SessionSettings } from '../auth/middleware.js';
 import { passkeyNameFor } from '../auth/passkey-names.js';
 import { passkeyPromptView } from '../auth/passkey-prompt.js';
-import { requestClientIp, type SignInThrottle } from '../auth/sessions.js';
+import { requestClientIp } from '../auth/sessions.js';
+import type { SignInLockout } from '../auth/sign-in-lockout.js';
 import { assertOperatorStepUp } from '../auth/step-up.js';
 import type { PasswordHasher } from '../auth/users.js';
 import { CHALLENGE_TTL_MS, creationOptions, PASSKEY_LIMIT, signInOptions, STEP_UP_WINDOW_MS, verifyCreation, type WebauthnConfig } from '../auth/webauthn.js';
@@ -51,7 +52,7 @@ export const NO_PASSKEY_EVENTS: PasskeyEvents = { added: async () => {} };
 export interface PasskeyRouteOptions {
   store: LedgerStore;
   passwordHasher: PasswordHasher;
-  throttle: SignInThrottle;
+  throttle: SignInLockout;
   settings: SessionSettings;
   /** The sign-in IP limiter, under its own `passkey-challenge:` key (an unauthenticated challenge writes a row). */
   ipLimiter: RateLimiter;
