@@ -7,7 +7,7 @@ import type { IntegrationProvider } from '../repositories/ports.js';
  *
  * `HR` in ADR-514 and ADR-518 is Mthool, the provider value `MTHOOL` since ADR-547 d1.
  */
-export const INTEGRATION_PROVIDERS = ['MALAFAT', 'MTHOOL', 'SONDOK'] as const satisfies readonly IntegrationProvider[];
+export const INTEGRATION_PROVIDERS = ['MALAFAT', 'MTHOOL', 'SONDOK', 'DOCS'] as const satisfies readonly IntegrationProvider[];
 
 /**
  * What an app may do beyond binding, reading and ending its own connection:
@@ -27,7 +27,7 @@ export interface PartnerApp {
   label: string;
   capabilities: ReadonlySet<PartnerCapability>;
   /** The namespace of the add-on keys that are the app's own (MUT-1751). */
-  catalogNamespace: 'legal' | 'hr' | 'pos';
+  catalogNamespace: 'legal' | 'hr' | 'pos' | 'docs';
   /** What GET /v1/integration reports as needed and as used when present. */
   scopes: { required: readonly KeyScope[]; optional: readonly KeyScope[] };
   /**
@@ -71,7 +71,30 @@ export const PARTNER_APPS: Readonly<Record<IntegrationProvider, PartnerApp>> = {
     grants: { apiKey: SONDOK_KEY, service: SONDOK_KEY, delegated: PERSON, device: ['issuing:device', 'entitlements:read', 'ledger:post'] },
     behindFlag: true,
   },
+  // MUT-1843 (ADR-755): Makhzan only asks what a business has, by its service token. It binds nothing (the operator connects
+  // a business), holds no key, device or person's token, and hears no events. More than that is MUT-2399.
+  DOCS: {
+    label: 'Makhzan',
+    capabilities: new Set<PartnerCapability>(),
+    catalogNamespace: 'docs',
+    scopes: { required: [], optional: [] },
+    grants: { apiKey: [], service: ['entitlements:read'], delegated: [], device: [] },
+    behindFlag: true,
+  },
 };
+
+/**
+ * MUT-1843 (ADR-755): an app that may only read what a business has: its entitlements read is its one door. Every other
+ * partner route refuses it, the operator connects and disconnects it, no person's or device's token is made for it, and
+ * no event is kept for it (it reads none, so they would only pile up).
+ */
+export function readsEntitlementsOnly(provider: IntegrationProvider): boolean {
+  const { service, apiKey, delegated, device } = PARTNER_APPS[provider].grants;
+  return apiKey.length === 0 && delegated.length === 0 && device.length === 0 && service.length === 1 && service[0] === 'entitlements:read';
+}
+
+/** The apps told about changes (the partner outbox). */
+export const EVENT_PROVIDERS: readonly IntegrationProvider[] = INTEGRATION_PROVIDERS.filter((p) => !readsEntitlementsOnly(p));
 
 export function hasCapability(provider: IntegrationProvider, capability: PartnerCapability): boolean {
   return PARTNER_APPS[provider].capabilities.has(capability);

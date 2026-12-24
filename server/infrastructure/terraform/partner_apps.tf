@@ -62,6 +62,27 @@ resource "google_secret_manager_secret_iam_member" "api_reads_sondok_service_tok
   member    = "serviceAccount:${google_service_account.api.email}"
 }
 
+# MUT-1843 (ADR-755): the service token Makhzan's server sends to /partner/v1/DOCS/entitlements. Created by hand and only referenced
+# here, as the others. Not required on production until Makhzan is live (then add it to partner_tokens_missing below).
+
+locals {
+  docs_service_token_enabled = var.docs_service_token_secret != ""
+}
+
+data "google_secret_manager_secret" "docs_service_token" {
+  count     = local.docs_service_token_enabled ? 1 : 0
+  project   = var.project_id
+  secret_id = var.docs_service_token_secret
+}
+
+resource "google_secret_manager_secret_iam_member" "api_reads_docs_service_token" {
+  count     = local.docs_service_token_enabled ? 1 : 0
+  project   = var.project_id
+  secret_id = data.google_secret_manager_secret.docs_service_token[0].secret_id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.api.email}"
+}
+
 # 2026-12-17 Mthool outage: the production project must never apply without its partner doors' tokens. A tfvars that lacks one drops the
 # env var from the next revision and the door answers 503 (Mthool, 2026-12-15 to 2026-12-17: production.tfvars never
 # carried mthool_service_token_secret, so the release apply removed the hand-attached MTHOOL_SERVICE_TOKEN). The project

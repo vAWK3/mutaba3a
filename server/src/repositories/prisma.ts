@@ -470,6 +470,7 @@ import type { Currency } from '../money.js';
 import { documentEventsOf, WRITE_OFF_AUDIT_ACTIONS, writeOffOfAudit } from '../issuing/document-events.js';
 import type { ListSearch } from '../search/list-search.js';
 import { THREE_DECIMAL_CURRENCIES, type DocumentSearch } from '../accountants/document-search.js';
+import { readsEntitlementsOnly } from '../platform/partner-apps.js';
 import { FOLD_DROPPED, FOLD_LETTERS, FOLD_SPACES } from '../text/search-fold.js';
 import { cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, isAmountSort, parseSearch, type IssuedSort } from '../issuing/list-filter.js';
 import type { IssuedDocumentCounts, IssuedMonthCount } from '../issuing/document-states.js';
@@ -4402,7 +4403,8 @@ export class PrismaLedgerStore implements LedgerStore {
         await tx.integration.updateMany({ where: { id }, data: { status: 'DISCONNECTED', disconnectedAt: at } });
         const integration = await tx.integration.findUnique({ where: { id } });
         // MUT-593 (ADR-254 §4.7): every person's delegated access to the tenant ends with the connection.
-        if (integration) await revokeOAuthGrantsWhereInTx(tx, { tenantId: integration.externalTenantId }, 'integration_disconnected', at, []);
+        // MUT-1843: none is ever made for an app that only reads, and its tenant id is the profile's own: never end another app's.
+        if (integration && !readsEntitlementsOnly(integration.provider)) await revokeOAuthGrantsWhereInTx(tx, { tenantId: integration.externalTenantId }, 'integration_disconnected', at, []);
         return integration;
       }),
     setDelegation: ({ id, enabled, by, at, audit }) =>

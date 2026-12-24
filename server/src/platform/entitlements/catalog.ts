@@ -2,11 +2,12 @@ import type { LimitField } from '../../billing/plan-limits.js';
 import type { PlanFeatures } from '../../billing/plans.js';
 import type { Feature } from '../../features.js';
 import type { IntegrationProvider } from '../../repositories/ports.js';
+import { readsEntitlementsOnly } from '../partner-apps.js';
 
 /**
  * MUT-1751 (ADR-519): the suite's one catalog. An item is something a business profile may have, by a key every app reads:
- * `mtb3a.*` is this product's own, derived from its plans, limits and grants as they resolve today; `legal.*`, `hr.*` and
- * `pos.*` are the connected apps' (platform/partner-apps.ts `catalogNamespace`), and are on only by a stored entitlement.
+ * `mtb3a.*` is this product's own, derived from its plans, limits and grants as they resolve today; `legal.*`, `hr.*`,
+ * `pos.*` and `docs.*` are the connected apps' (platform/partner-apps.ts `catalogNamespace`), and are on only by a stored entitlement.
  * No prices here (MUT-1748). A key that is not in the catalog grants nothing.
  */
 export type CatalogApp = 'MTB3A' | IntegrationProvider;
@@ -61,9 +62,21 @@ export const CATALOG: Readonly<Record<string, CatalogItem>> = {
   'hr.work_hours': { app: 'MTHOOL', kind: 'feature', limits: ['employees'], sellers: ['MTB3A', 'MALAFAT', 'MTHOOL'] },
   'pos.issuing': { app: 'SONDOK', kind: 'feature', limits: ['devices'], sellers: ['MTB3A', 'SONDOK'] },
   'legal.case_management': { app: 'MALAFAT', kind: 'feature', limits: [], sellers: ['MALAFAT'] },
+  /** MUT-1843: Makhzan's document requests and signatures. Only MTB3A sells them: Makhzan cannot switch itself on. */
+  'docs.requests': { app: 'DOCS', kind: 'feature', limits: [], sellers: ['MTB3A'] },
+  'docs.signatures': { app: 'DOCS', kind: 'feature', limits: [], sellers: ['MTB3A'] },
 };
 
 export const CATALOG_KEYS: readonly string[] = Object.keys(CATALOG);
+
+/**
+ * MUT-1843 (ADR-755): whether an app sees the item at all. An item of an app that only reads (Makhzan) is that app's alone:
+ * to Malafat, Mthool and Sondok it is an unknown key, so their answers are what they were before it.
+ */
+export function visibleTo(app: IntegrationProvider, key: string): boolean {
+  const item = catalogItem(key);
+  return item === null || item.app === 'MTB3A' || item.app === app || !readsEntitlementsOnly(item.app);
+}
 
 export function catalogItem(key: string): CatalogItem | null {
   return Object.hasOwn(CATALOG, key) ? CATALOG[key]! : null;

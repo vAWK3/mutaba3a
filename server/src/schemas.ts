@@ -120,7 +120,7 @@ export const UpdateOrganizationRequestSchema = z
 export const OrganizationResponseSchema = z.object({ organization: AdminOrganizationSchema }).openapi('OrganizationResponse');
 
 /** MUT-1881, MUT-1750: the partner apps this core hosts (platform/partner-apps.ts). External references carry any provider (ProviderSchema); only Malafat has entities to link today. */
-export const IntegrationProviderSchema = z.enum(INTEGRATION_PROVIDERS).openapi('IntegrationProvider', { description: 'The partner app: MALAFAT, MTHOOL (HR; since MUT-1881) or SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off).' });
+export const IntegrationProviderSchema = z.enum(INTEGRATION_PROVIDERS).openapi('IntegrationProvider', { description: 'The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.571.0-mut1843).' });
 
 /** Never includes the secret or its hash. */
 export const ApiKeySummarySchema = z
@@ -8033,6 +8033,10 @@ export const OperatorConnectPartnerRequestSchema = z
 export const OperatorConnectPartnerResponseSchema = z
   .object({ integration: IntegrationSchema, created: z.boolean().openapi({ description: 'False when this tenant was already connected (idempotent).' }) })
   .openapi('OperatorConnectPartnerResponse');
+
+export const OperatorDisconnectPartnerResponseSchema = z
+  .object({ integration: IntegrationSchema, changed: z.boolean().openapi({ description: 'False when it was already disconnected (idempotent).' }) })
+  .openapi('OperatorDisconnectPartnerResponse');
 
 /** MUT-1881 (ADR-543 d1): a partner app's backend, at its first sign-up, asks for the business's profile. */
 /** MUT-1881: the provisioning body; the route's schema (business-identity/schemas.ts) adds MUT-1970's business identity. */

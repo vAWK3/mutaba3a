@@ -7,7 +7,7 @@ import type { IntegrationProvider, LedgerStore, Organization } from '../../repos
 import { ErrorEnvelopeSchema, IntegrationProviderSchema } from '../../schemas.js';
 import { partnerMayHold } from '../partner-apps.js';
 import { endItem, grantItem, type GrantActor, type Granter } from './grant.js';
-import { connectedProfile } from './read.js';
+import { connectedProfile, itemsFor } from './read.js';
 import { ProfileEntitlementsSchema, serializeEntitlements } from './schemas.js';
 import type { EntitlementService } from './service.js';
 
@@ -70,19 +70,19 @@ export function entitlementGrantRoutes(options: EntitlementGrantOptions): OpenAP
   const { store, baseStore, service } = options;
   const app = new OpenAPIHono<AppEnv>();
   const actorOf = (c: Context<AppEnv>, actorType: GrantActor['actorType'], actorId: string | null): GrantActor => ({ actorType, actorId, requestId: c.get('requestId') ?? null });
-  const answer = async (c: Context<AppEnv>, organization: Organization) => {
+  const answer = async (c: Context<AppEnv>, organization: Organization, by: Granter) => {
     const read = await service.of(organization, c.get('now')());
     if (read.changed) options.announce?.(organization.id);
-    return serializeEntitlements(read);
+    return serializeEntitlements(by === 'OPERATOR' ? read : { ...read, items: itemsFor(by.app, read.items) });
   };
 
   async function grant(c: Context<AppEnv>, organization: Organization, key: string, by: Granter, body: z.infer<typeof OperatorBody>, grantedBy: string, actor: GrantActor) {
     await grantItem(baseStore, { organizationId: organization.id, key, by, limits: body.limits, endsAt: body.endsAt ? new Date(body.endsAt) : null, sourceRef: body.sourceRef, grantedBy, actor, at: c.get('now')() });
-    return answer(c, organization);
+    return answer(c, organization, by);
   }
   async function end(c: Context<AppEnv>, organization: Organization, key: string, by: Granter, actor: GrantActor) {
     await endItem(baseStore, { organizationId: organization.id, key, by, actor, at: c.get('now')() });
-    return answer(c, organization);
+    return answer(c, organization, by);
   }
 
   // ---- the profile's API key ---------------------------------------------------------------------------------------
@@ -154,7 +154,7 @@ export function entitlementGrantRoutes(options: EntitlementGrantOptions): OpenAP
 
   app.openapi(
     createRoute({ method: 'get', path: '/admin/v1/organizations/{organizationId}/entitlements', tags: ['Admin'], summary: 'What a profile has, as the operator (MUT-1782)', security: [{ adminToken: [] }], request: { params: AdminParams.omit({ key: true }) }, responses: { ...ok, 401: adminResponses[401], 404: errorResponse('Unknown organization'), 422: refusals[422] } }),
-    async (c) => c.json(await answer(c, await adminDoor(c.req.valid('param').organizationId)), 200),
+    async (c) => c.json(await answer(c, await adminDoor(c.req.valid('param').organizationId), 'OPERATOR'), 200),
   );
   app.openapi(
     createRoute({ method: 'post', path: '/admin/v1/organizations/{organizationId}/entitlements/{key}', tags: ['Admin'], summary: 'Switch on a sold item for a profile, as the operator (MUT-1782)', description: GRANT_DESCRIPTION, security: [{ adminToken: [] }], request: { params: AdminParams, body: { required: true, content: { 'application/json': { schema: OperatorBody } } } }, responses: adminResponses }),

@@ -1,4 +1,4 @@
-import { INTEGRATION_PROVIDERS } from '../platform/partner-apps.js';
+import { EVENT_PROVIDERS, INTEGRATION_PROVIDERS } from '../platform/partner-apps.js';
 import type { AuditEventInput, IntegrationProvider, IntegrationRecord, PartnerEventRecord, PartnerEventRepository, PartnerEventType, PushedEventRecord } from './ports.js';
 
 interface Webhook {
@@ -30,10 +30,10 @@ export class MemoryPartnerEvents implements PartnerEventRepository {
     return this.#integration(integrationId)?.status === 'CONNECTED';
   }
 
-  /** One event per CONNECTED app of the profile, or for the one app named; queued for sending where an address is registered. */
+  /** One event per CONNECTED app of the profile that reads events (MUT-1843: EVENT_PROVIDERS), or for the one app named; queued for sending where an address is registered. */
   record(event: { organizationId: string; type: PartnerEventType; version: number; entityId?: string | null; provider?: IntegrationProvider; at: Date }): void {
     for (const i of this.integrations()) {
-      if (i.organizationId !== event.organizationId || i.status !== 'CONNECTED' || (event.provider && i.provider !== event.provider)) continue;
+      if (i.organizationId !== event.organizationId || i.status !== 'CONNECTED' || !EVENT_PROVIDERS.includes(i.provider) || (event.provider && i.provider !== event.provider)) continue;
       const queued = this.#webhooks.has(i.id) ? event.at : null;
       this.#rows.push({ seq: ++this.#seq, provider: i.provider, integrationId: i.id, organizationId: event.organizationId, type: event.type, version: event.version, entityId: event.entityId ?? null, createdAt: event.at, deliveredAt: null, attempts: 0, queuedAt: queued, nextAttemptAt: queued, deadAt: null, lastStatus: null, lastError: null });
     }

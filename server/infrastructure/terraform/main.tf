@@ -1883,6 +1883,19 @@ resource "google_cloud_run_v2_service" "api" {
             }
           }
         }
+        # MUT-1843 (ADR-755): Makhzan's service token for /partner/v1/DOCS/entitlements; only when docs_service_token_secret names the secret (partner_apps.tf).
+        dynamic "env" {
+          for_each = local.docs_service_token_enabled ? [var.docs_service_token_secret] : []
+          content {
+            name = "DOCS_SERVICE_TOKEN"
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
+            }
+          }
+        }
         dynamic "env" {
           for_each = local.front_door_enabled ? [local.front_door_token_secret] : []
           content {
@@ -2108,6 +2121,7 @@ resource "google_cloud_run_v2_service" "api" {
     google_secret_manager_secret_iam_member.api_reads_mthool_service_token,
     google_secret_manager_secret_iam_member.api_reads_malafat_service_token,
     google_secret_manager_secret_iam_member.api_reads_sondok_service_token,
+    google_secret_manager_secret_iam_member.api_reads_docs_service_token,
     google_secret_manager_secret_iam_member.api_reads_passkey_service_secret,
     google_secret_manager_secret_iam_member.api_reads_email_code_service_secret,
     google_secret_manager_secret_iam_member.api_reads_team_service_secret,

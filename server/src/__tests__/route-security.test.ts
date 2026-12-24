@@ -717,6 +717,8 @@ const OPERATOR_OPERATIONS = [
   'GET /v1/operator/moments',
   'PUT /v1/operator/moments/{momentId}',
   'PUT /v1/operator/organizations/{organizationId}/integrations/{provider}',
+  // MUT-1843: ends Makhzan's connection (it has no door to end its own).
+  'DELETE /v1/operator/organizations/{organizationId}/integrations/{provider}',
   // MUT-1230: one person's learned moments profile, read-only.
   'GET /v1/operator/moments/person',
   // MUT-1233: the monthly product news (draft, approve, send).

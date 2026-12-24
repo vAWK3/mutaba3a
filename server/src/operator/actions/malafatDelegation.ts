@@ -1,4 +1,5 @@
 import { ApiError } from '../../errors.js';
+import { readsEntitlementsOnly } from '../../platform/partner-apps.js';
 import type { IntegrationProvider, LedgerStore } from '../../repositories/ports.js';
 import { auditActorIdOf, type ActionContext } from '../actor.js';
 
@@ -9,6 +10,8 @@ import { auditActorIdOf, type ActionContext } from '../actor.js';
  */
 export function malafatDelegationActions({ store }: { store: LedgerStore }) {
   async function set(organizationId: string, enabled: boolean, ctx: ActionContext, returnHosts?: readonly string[], provider: IntegrationProvider = 'MALAFAT') {
+    // MUT-1843: no person's token is made for an app that only reads.
+    if (readsEntitlementsOnly(provider)) throw new ApiError('CONFLICT', 'This app takes no delegated access', { reason: 'NO_DELEGATION' });
     const integration = await store.integrations.findByOrganizationAndProvider(organizationId, provider);
     if (!integration || integration.status !== 'CONNECTED') {
       if (!(await store.organizations.getById(organizationId))) throw new ApiError('NOT_FOUND', 'No such organization');

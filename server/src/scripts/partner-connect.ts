@@ -17,10 +17,13 @@ import type { IntegrationProvider, LedgerStore } from '../repositories/ports.js'
  *   DATABASE_URL=… npm run partner:connect -- --org <profileId> --provider MTHOOL --tenant <uuid> [--delegation on|off]           # dry run
  *   DATABASE_URL=… npm run partner:connect -- --org <profileId> --provider MTHOOL --tenant <uuid> [--delegation on|off] --apply   # writes
  *
+ *   … --provider DOCS --org <profileId> --tenant <the same profileId>            connects Makhzan, which knows a business by its profile id
+ *   … --provider DOCS --org <profileId> --disconnect [--apply]                   ends it (MUT-1843; only DOCS: the others end their own)
+ *
  * DATABASE_URL is the Cloud SQL proxy's (`npm run db:proxy`). Idempotent: running it again changes nothing and says so.
  * Output is ids and states only: the script never reads or prints a service token, a key or an address.
  */
-export const PARTNER_PROVIDERS = ['MTHOOL', 'MALAFAT', 'SONDOK'] as const satisfies readonly IntegrationProvider[];
+export const PARTNER_PROVIDERS = ['MTHOOL', 'MALAFAT', 'SONDOK', 'DOCS'] as const satisfies readonly IntegrationProvider[];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TAG = '[partner:connect]';
 
@@ -30,6 +33,8 @@ export interface PartnerConnectOptions {
   tenantId: string;
   /** null = leave the switch as it is. */
   delegation: 'on' | 'off' | null;
+  /** MUT-1843: end the connection instead of making it; `tenantId` is not read. */
+  disconnect?: boolean;
   apply: boolean;
 }
 
@@ -42,7 +47,7 @@ export interface PartnerConnectDeps {
 
 export async function runPartnerConnect(deps: PartnerConnectDeps, options: PartnerConnectOptions): Promise<number> {
   const { out, err } = deps;
-  if (!UUID_RE.test(options.orgId) || !UUID_RE.test(options.tenantId) || !(PARTNER_PROVIDERS as readonly string[]).includes(options.provider)) {
+  if (!UUID_RE.test(options.orgId) || (!options.disconnect && !UUID_RE.test(options.tenantId)) || !(PARTNER_PROVIDERS as readonly string[]).includes(options.provider)) {
     err(`${TAG} --org and --tenant are uuids and --provider is one of ${PARTNER_PROVIDERS.join(', ')}`);
     return 2;
   }
@@ -51,6 +56,17 @@ export async function runPartnerConnect(deps: PartnerConnectDeps, options: Partn
   const delegation = malafatDelegationActions({ store: deps.store });
   const label = `${options.provider} tenant ${options.tenantId} on profile ${options.orgId}`;
   try {
+    if (options.disconnect) {
+      const { outcome } = await connection.inspectDisconnect(options.orgId, options.provider);
+      if (outcome === 'unchanged') out(`${TAG} already disconnected: ${options.provider} on profile ${options.orgId}`);
+      else out(`${TAG} ${options.apply ? 'disconnecting' : 'would disconnect'}: ${options.provider} on profile ${options.orgId}`);
+      if (options.apply && outcome !== 'unchanged') {
+        await connection.disconnect(options.orgId, options.provider, ctx);
+        out(`${TAG} disconnected; what the profile was granted stays`);
+      }
+      if (!options.apply) out(`${TAG} dry run: nothing written. Add --apply to write.`);
+      return 0;
+    }
     const { outcome, integration } = await connection.inspect(options.orgId, options.provider, { externalTenantId: options.tenantId });
     if (outcome === 'unchanged') out(`${TAG} already connected: ${label}`);
     else out(`${TAG} ${options.apply ? 'connecting' : 'would connect'}${outcome === 'reconnect' ? ' (again, it was disconnected)' : ''}: ${label}`);
@@ -80,7 +96,7 @@ export async function runPartnerConnect(deps: PartnerConnectDeps, options: Partn
 }
 
 async function main(argv: string[]): Promise<number> {
-  const { values } = parseArgs({ args: argv, options: { org: { type: 'string' }, provider: { type: 'string' }, tenant: { type: 'string' }, delegation: { type: 'string' }, apply: { type: 'boolean', default: false } }, strict: true });
+  const { values } = parseArgs({ args: argv, options: { org: { type: 'string' }, provider: { type: 'string' }, tenant: { type: 'string' }, delegation: { type: 'string' }, disconnect: { type: 'boolean', default: false }, apply: { type: 'boolean', default: false } }, strict: true });
   if (values.delegation !== undefined && values.delegation !== 'on' && values.delegation !== 'off') {
     console.error(`${TAG} --delegation is on or off`);
     return 2;
@@ -98,7 +114,7 @@ async function main(argv: string[]): Promise<number> {
   const store = PrismaLedgerStore.connect(url);
   return runPartnerConnect(
     { store, now: () => new Date(), out: (l) => console.log(l), err: (l) => console.error(l) },
-    { orgId: values.org ?? '', provider: (values.provider ?? '') as IntegrationProvider, tenantId: values.tenant ?? '', delegation: (values.delegation as 'on' | 'off' | undefined) ?? null, apply: values.apply ?? false },
+    { orgId: values.org ?? '', provider: (values.provider ?? '') as IntegrationProvider, tenantId: values.tenant ?? '', delegation: (values.delegation as 'on' | 'off' | undefined) ?? null, disconnect: values.disconnect ?? false, apply: values.apply ?? false },
   );
 }
 

@@ -539,6 +539,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-752 | Before a Production Migration: a Backup, a Dry Run on a Throwaway Clone, and a Named Release for Destructive SQL (MUT-543; WM-1, WM-3, WM-4) | Accepted | 2026-12-24 |
 | ADR-753 | On-demand Database Backups Are Deleted at 13 Days by a Daily Job With Its Own Identity (MUT-2476; amends ADR-752 point 6) | Accepted (Basel, 2026-12-24) | 2026-12-24 |
 | ADR-754 | An Accountant's Document Search Reuses the Desk's Access Rule, Matches Numbers Exactly and Folds Names in SQL (MUT-1837) | Accepted | 2026-12-24 |
+| ADR-755 | Makhzan Is a Connected App That May Only Ask What a Business Has (MUT-1843; builds on ADR-518 and ADR-519) | Accepted | 2026-12-24 |
 <!-- index:end -->
 
 ---
@@ -13079,3 +13080,20 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 5. **Each profile is read on its date index and stops at the cap,** then the pages merge. No cursor and no total.
 
 **Consequences.** A search with few matches folds every name in the accountant's own books. A trigram index waits for its trigger (MUT-2475): p95 above 300 ms, or an accountant with 100,000 documents.
+
+## ADR-755: Makhzan is a connected app that may only ask what a business has (MUT-1843, epic MUT-1840; builds on ADR-518 and ADR-519), 2026-12-24
+
+**Status:** Accepted (technical, MUT-1843). The number is re-checked at merge.
+
+**Context.** Makhzan (document requests) refuses every business until MTB3A tells it which ones have the feature. The registry of connected apps, the catalog and the operator's grants exist; `DOCS` was not in them.
+
+**Decision.**
+1. **`DOCS` is a provider with one scope,** `entitlements:read`, on its service token. No key, device or person's token is made for it. More is MUT-2399.
+2. **One door.** `GET /partner/v1/DOCS/entitlements`. A gate in front of `/partner/v1/{provider}/*` refuses it everywhere else, whatever a route checks itself.
+3. **`docs.requests` and `docs.signatures` are sold by MTB3A only,** so Makhzan cannot switch itself on. The operator does, per business.
+4. **The tenant id is the profile id.** Makhzan knows a business by it.
+5. **The operator disconnects it,** since it has no door to do so. Grants stay, so connecting again brings them back.
+6. **No events are kept for it.** It reads none.
+7. **Malafat, Mthool and Sondok see no `docs.*` key.** To them it is unknown, as it was. A snapshot written by the code before this change holds their answers.
+
+**Consequences.** Makhzan is told yes only with both `PARTNER_APPS` and `ENTITLEMENTS_API` on. With the second off the route answers `granted: false` for everything and the operator's grant route is 404. Turning it on also changes what Mthool and Malafat are sent, so it is Basel's release decision.
