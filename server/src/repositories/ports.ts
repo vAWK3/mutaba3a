@@ -188,7 +188,7 @@ export interface CreateApiKeyInput {
 }
 
 /** MUT-1881: the partner apps this core hosts (ADR-514, ADR-543). */
-export type IntegrationProvider = 'MALAFAT' | 'MTHOOL' | 'SONDOK';
+export type IntegrationProvider = 'MALAFAT' | 'MTHOOL' | 'SONDOK' | 'DOCS';
 export type IntegrationStatus = 'CONNECTED' | 'DISCONNECTED';
 
 export interface IntegrationRecord {

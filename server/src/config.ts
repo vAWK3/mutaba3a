@@ -1063,6 +1063,8 @@ const envSchema = z.object({
   MALAFAT_SERVICE_TOKEN: secret('MALAFAT_SERVICE_TOKEN').optional(),
   /** MUT-1750 (ADR-518): Sondok's backend calls /partner/v1/SONDOK/* with this as X-Service-Token. Secret Manager. Unset = those calls answer 503 (404 while PARTNER_APPS is off). */
   SONDOK_SERVICE_TOKEN: secret('SONDOK_SERVICE_TOKEN').optional(),
+  /** MUT-1843 (ADR-755): Makhzan's backend reads /partner/v1/DOCS/entitlements with this as X-Service-Token. Secret Manager. Unset = 503 (404 while PARTNER_APPS is off). */
+  DOCS_SERVICE_TOKEN: secret('DOCS_SERVICE_TOKEN').optional(),
   /**
    * MUT-434 (D19): the secret an agent's renewed tokens are derived under, so a retried refresh gets the same pair.
    * Secret Manager. Needs PORTAL_ORIGIN (the issuer). Unset = the OAuth endpoints and /mcp answer 503. Rotating it

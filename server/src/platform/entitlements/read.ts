@@ -1,5 +1,5 @@
 import type { IntegrationProvider, LedgerStore } from '../../repositories/ports.js';
-import { CATALOG_KEYS, catalogItem } from './catalog.js';
+import { CATALOG_KEYS, catalogItem, visibleTo } from './catalog.js';
 import type { EntitlementItem } from './resolve.js';
 
 /**
@@ -21,9 +21,12 @@ export async function connectedProfile(store: LedgerStore, provider: Integration
   return integration?.status === 'CONNECTED' ? integration : null;
 }
 
-/** `key` given: just that key (unknown grants nothing); absent: every known key, in catalog order. */
-export function answersOf(items: readonly EntitlementItem[] | null, key?: string): EntitlementAnswer[] {
+/** MUT-1843: the items as this app sees them (`visibleTo`). */
+export const itemsFor = (app: IntegrationProvider, items: readonly EntitlementItem[]): EntitlementItem[] => items.filter((i) => visibleTo(app, i.key));
+
+/** `items` as the app sees them. `key` given: just that key (unknown grants nothing); absent: every known key, in catalog order. */
+export function answersOf(app: IntegrationProvider, items: readonly EntitlementItem[] | null, key?: string): EntitlementAnswer[] {
   const granted = new Set((items ?? []).filter((i) => i.on).map((i) => i.key));
-  const keys = key !== undefined ? [key] : items ? SOLD_KEYS : PARTNER_ENTITLEMENT_KEYS;
+  const keys = key !== undefined ? [key] : items ? SOLD_KEYS.filter((k) => visibleTo(app, k)) : PARTNER_ENTITLEMENT_KEYS;
   return keys.map((k) => ({ key: k, granted: granted.has(k) }));
 }

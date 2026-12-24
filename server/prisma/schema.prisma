@@ -50,6 +50,8 @@ enum IntegrationProvider {
   MTHOOL
   /// MUT-1750 (ADR-518): Sondok, the points-of-sale product; connected only while PARTNER_APPS is on.
   SONDOK
+  /// MUT-1843 (ADR-755): Makhzan, the document requests product; connected only while PARTNER_APPS is on, by the operator.
+  DOCS
 }
 
 enum IntegrationStatus {

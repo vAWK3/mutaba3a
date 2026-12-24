@@ -15,6 +15,8 @@ describe('the scope table', () => {
       MALAFAT: { apiKey: malafat, service: malafat, delegated: person, device: [] },
       MTHOOL: { apiKey: keyOf('MTHOOL'), service: keyOf('MTHOOL'), delegated: person, device: [] },
       SONDOK: { apiKey: keyOf('SONDOK'), service: keyOf('SONDOK'), delegated: person, device: ['issuing:device', 'entitlements:read', 'ledger:post'] },
+      // MUT-1843 (ADR-755): Makhzan asks what a business has, and nothing else.
+      DOCS: { apiKey: [], service: ['entitlements:read'], delegated: [], device: [] },
     });
   });
 

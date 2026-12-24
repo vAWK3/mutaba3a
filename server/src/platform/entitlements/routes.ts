@@ -5,7 +5,7 @@ import type { LedgerStore } from '../../repositories/ports.js';
 import { ErrorEnvelopeSchema, IntegrationProviderSchema } from '../../schemas.js';
 import { DEVICE_ONLY, PERSON_OR_MALAFAT_KEY_READ } from '../../routes/security.js';
 import { partnerMayHold } from '../partner-apps.js';
-import { answersOf, connectedProfile } from './read.js';
+import { answersOf, connectedProfile, itemsFor } from './read.js';
 import { EntitlementItemSchema, entitlementsEtag, ProfileEntitlementsSchema, serializeEntitlements } from './schemas.js';
 import type { EntitlementService } from './service.js';
 
@@ -63,7 +63,10 @@ export function entitlementRoutes(options: { store: LedgerStore; service: Entitl
     async (c) => {
       const auth = c.get('auth');
       if (auth.kind === 'apiKey' && !(await connectedProfile(options.store, auth.apiKey.provider, auth.organization.id))) throw new ApiError('CONFLICT', 'Connect this app to the profile first', { reason: 'NOT_CONNECTED' });
-      const answer = await options.service.of(auth.organization, c.get('now')());
+      const whole = await options.service.of(auth.organization, c.get('now')());
+      // MUT-1843: a connected app's credential sees the catalog as its app does; a member's own session, all of it.
+      const app = auth.kind === 'apiKey' ? auth.apiKey.provider : auth.kind === 'device' ? auth.device.app : (auth.via ?? null);
+      const answer = app ? { ...whole, items: itemsFor(app, whole.items) } : whole;
       const etag = entitlementsEtag(answer);
       c.header('ETag', etag);
       if (c.req.header('if-none-match') === etag) return c.body(null, 304);
@@ -97,12 +100,13 @@ export function partnerEntitlementsRoutes(store: LedgerStore, service: Entitleme
       const { profileId, key } = c.req.valid('query');
       const organization = (await connectedProfile(store, provider, profileId)) ? await store.organizations.getById(profileId) : null;
       if (!organization) throw new ApiError('NOT_FOUND', 'Not found');
-      if (!service || !partnerMayHold(provider, 'service', 'entitlements:read')) return c.json({ profileId, entitlements: answersOf(null, key) }, 200);
-      const answer = await service.of(organization, c.get('now')());
+      if (!service || !partnerMayHold(provider, 'service', 'entitlements:read')) return c.json({ profileId, entitlements: answersOf(provider, null, key) }, 200);
+      const whole = await service.of(organization, c.get('now')());
+      const answer = { ...whole, items: itemsFor(provider, whole.items) };
       const etag = entitlementsEtag(answer);
       c.header('ETag', etag);
       if (c.req.header('if-none-match') === etag) return c.body(null, 304);
-      return c.json({ ...serializeEntitlements(answer), entitlements: answersOf(answer.items, key) }, 200);
+      return c.json({ ...serializeEntitlements(answer), entitlements: answersOf(provider, answer.items, key) }, 200);
     },
   );
   return app;

@@ -471,6 +471,7 @@ import { DOC_TYPE_RANK, isNoMoneyDocType, SIGN_IMAGE_SLOT, type DealerType } fro
 import { withSwitches, type DocumentTypeSwitches } from '../issuing/document-switches.js';
 import { pickOffice } from '../accountants/office.js';
 import { documentMatch } from '../accountants/document-search.js';
+import { readsEntitlementsOnly } from '../platform/partner-apps.js';
 
 /**
  * Bumped whenever a field below changes shape; the portal's local-mode migrations (Phase B) key off it.
@@ -5205,7 +5206,8 @@ export class MemoryLedgerStore implements LedgerStore {
       if (!i) return null;
       i.status = 'DISCONNECTED';
       i.disconnectedAt = at;
-      this.revokeOAuthGrantsWhere((g) => g.tenantId === i.externalTenantId, 'integration_disconnected', at);
+      // MUT-1843: no grant is ever made for such an app, and its tenant id is the profile's own: never end another app's.
+      if (!readsEntitlementsOnly(i.provider)) this.revokeOAuthGrantsWhere((g) => g.tenantId === i.externalTenantId, 'integration_disconnected', at);
       return { ...i };
     },
     setDelegation: async ({ id, enabled, by, at, audit }) => {

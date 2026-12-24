@@ -52,6 +52,26 @@ describe('partner:connect', () => {
     expect((await store.integrations.findByOrganizationAndProvider(org.id, 'MTHOOL'))?.externalTenantId).toBe(TENANT);
   });
 
+  it('MUT-1843: connects Makhzan by the profile id only, and ends it with --disconnect, once; the others end their own', async () => {
+    const { store, org, run, lines, errs } = await setup();
+    const docs = { provider: 'DOCS' as const, tenantId: org.id };
+    expect(await run({ ...docs, tenantId: TENANT, apply: true })).toBe(1);
+    expect(errs.join('\n')).toContain('profile id');
+    expect(await run({ ...docs, disconnect: true, apply: true })).toBe(1);
+    expect(await run({ ...docs, apply: true })).toBe(0);
+    expect(await run({ ...docs, disconnect: true })).toBe(0);
+    expect(lines.join('\n')).toContain('would disconnect');
+    expect((await store.integrations.findByOrganizationAndProvider(org.id, 'DOCS'))?.status).toBe('CONNECTED');
+    expect(await run({ ...docs, tenantId: '', disconnect: true, apply: true })).toBe(0);
+    expect(await run({ ...docs, tenantId: '', disconnect: true, apply: true })).toBe(0);
+    expect((await store.integrations.findByOrganizationAndProvider(org.id, 'DOCS'))?.status).toBe('DISCONNECTED');
+    expect((await store.audit.listByOrganization(org.id, 20)).filter((e) => e.action === 'organization.partner_disconnected')).toHaveLength(1);
+    await run({ apply: true });
+    errs.length = 0;
+    expect(await run({ disconnect: true, apply: true })).toBe(1);
+    expect(errs.join('\n')).toContain('ends its own connection');
+  });
+
   it('refuses an unknown profile and a bad tenant id or provider', async () => {
     const { run, errs } = await setup();
     expect(await run({ orgId: '00000000-0000-4000-8000-000000000001', apply: true })).toBe(1);

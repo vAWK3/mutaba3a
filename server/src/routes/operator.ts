@@ -26,6 +26,7 @@ import {
   IntegrationProviderSchema,
   OperatorConnectPartnerRequestSchema,
   OperatorConnectPartnerResponseSchema,
+  OperatorDisconnectPartnerResponseSchema,
   OperatorMalafatDelegationRequestSchema,
   OperatorMoneyOwnerRequestSchema,
   OperatorMoneyOwnerSchema,
@@ -556,6 +557,29 @@ export function operatorRoutes(options: OperatorRouteOptions): OpenAPIHono<AppEn
       if (!partnerAppOpen(provider, c.get('partnerApps'))) throw new ApiError('NOT_FOUND', 'Not found');
       const result = await partners.connect(organizationId, provider, c.req.valid('json'), contextOf(c));
       return c.json({ integration: serializeIntegration(result.integration), created: result.created }, result.created ? 201 : 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'delete',
+      path: '/v1/operator/organizations/{organizationId}/integrations/{provider}',
+      tags: ['Operator'],
+      summary: 'Disconnect a profile from an app that cannot do it itself (MUT-1843)',
+      description: 'Only for DOCS (Makhzan): the other apps end their own connections. Its next entitlements read answers 404. What the profile was granted stays, so connecting it again brings it back. Idempotent. Audited. Since 1.575.0-mut1843.',
+      security: SESSION,
+      request: { params: PartnerParams },
+      responses: {
+        200: { description: 'Disconnected, or already', content: { 'application/json': { schema: OperatorDisconnectPartnerResponseSchema } } },
+        409: errorResponse('CONFLICT with details.reason DISCONNECTED_BY_APP'),
+        ...operatorErrors,
+      },
+    }),
+    async (c) => {
+      const { organizationId, provider } = c.req.valid('param');
+      if (!partnerAppOpen(provider, c.get('partnerApps'))) throw new ApiError('NOT_FOUND', 'Not found');
+      const result = await partners.disconnect(organizationId, provider, contextOf(c));
+      return c.json({ integration: serializeIntegration(result.integration), changed: result.changed }, 200);
     },
   );
 

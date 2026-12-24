@@ -1,3 +1,10 @@
+## 2026-12-24 - Server: MTB3A knows Makhzan and can turn it on for a business (MUT-1843, ADR-755)
+- Why: Makhzan refuses every business until MTB3A says which ones have document requests.
+- Added: provider `DOCS`, catalog keys `docs.requests` and `docs.signatures`, `DOCS_SERVICE_TOKEN` (Terraform `docs_service_token_secret`), `DELETE /v1/operator/organizations/{id}/integrations/{provider}` for DOCS, `partner:connect -- --provider DOCS` and `--disconnect`. Dark behind `PARTNER_APPS` and `ENTITLEMENTS_API`. API 1.575.0-mut1843.
+- Migration: `20261224150000_mut1843_docs_provider` adds the enum value `DOCS`. No table or row changes; it can't be rolled back.
+- Unchanged: Malafat's, Mthool's and Sondok's answers, held by `partner-apps-golden.test.ts`.
+- Files: server/src/platform/{partner-apps,entitlements/*}.ts, server/src/operator/actions/partnerConnection.ts, server/src/routes/{operator,partner-provisioning,admin-oauth-clients}.ts, server/src/scripts/partner-connect.ts, server/src/repositories/*partner-events.ts, server/prisma, server/infrastructure/terraform.
+
 ## 2026-12-24 - Server: search issued documents across an accountant's client books (MUT-1837, ADR-754)
 - Why: an accountant who needs one invoice had to open the client first, then search. The desk's box (portal MUT-1838, phone MUT-1839) will find it directly.
 - Added: `GET /v1/clients/documents?q=&limit=&mine=` (session only, 120 a minute, never cached). Exact number (as stored or PR-0007), exact total in any currency, or the customer's name folded; at least 3 characters or 2 digits. Rows only from books the desk shows as readable, less profiles with no documents page. API 1.574.0-mut1837, no migration. Analytics contract 2.260.0 registers `desk_search_result_opened`.
