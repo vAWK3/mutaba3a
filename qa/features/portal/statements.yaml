@@ -19,6 +19,7 @@ paths:
   - src/hosted/pages/statements/StatementDrop.tsx
   - src/hosted/pages/statements/StatementRows.tsx
   - src/hosted/pages/statements/statementsPlace.ts
+  - src/hosted/pages/statements/statements.css
 features:
   - id: place
     title: With the new navigation, Statements is a place with tabs and filters; a matched statement opens again with each row and its record (MUT-2550)

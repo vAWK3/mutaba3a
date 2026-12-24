@@ -1,4 +1,5 @@
 import type { IsoDate } from '../dates.js';
+import type { Currency } from '../money.js';
 import type { LedgerStore, StatementChoiceRecord, StatementRowKeyRecord } from '../repositories/ports.js';
 import { rowKeyHash } from './suggest.js';
 import type { StatementReading } from './types.js';
@@ -16,7 +17,7 @@ export interface StatementRecord {
   date: IsoDate;
   name: string | null;
   amountMinor: bigint;
-  currency: string;
+  currency: Currency;
 }
 
 export interface StatementRowOutcome {
@@ -25,7 +26,7 @@ export interface StatementRowOutcome {
   description: string;
   /** Signed from the account holder's side; a row whose sign the reader could not read takes the person's choice, else is as read. */
   amountMinor: bigint;
-  currency: string;
+  currency: Currency;
   /** What Confirm did with the row; null when nothing is stored for it. */
   outcome: StatementRowKeyRecord['entryKind'] | null;
   record: StatementRecord | null;
@@ -39,11 +40,11 @@ async function recordOf(store: LedgerStore, profileId: string, kind: StatementRo
     const payment = await store.payments.getById(profileId, id);
     if (!payment || payment.status !== 'POSTED') return null;
     const customer = payment.customerId ? await store.customers.getById(profileId, payment.customerId) : null;
-    return { kind: 'income', id, profileId, date: payment.receivedOn, name: customer?.name ?? payment.notes, amountMinor: payment.amountMinor, currency: payment.currency };
+    return { kind: 'income', id, profileId, date: payment.receivedOn, name: customer?.name ?? payment.notes, amountMinor: payment.amountMinor, currency: payment.currency as Currency };
   }
   const expense = await store.expenses.getById(profileId, id);
   if (!expense) return null;
-  return { kind: 'expense', id, profileId, date: expense.occurredOn, name: expense.vendor, amountMinor: expense.amountMinor, currency: expense.currency };
+  return { kind: 'expense', id, profileId, date: expense.occurredOn, name: expense.vendor, amountMinor: expense.amountMinor, currency: expense.currency as Currency };
 }
 
 export async function statementRows(
