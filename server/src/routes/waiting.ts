@@ -1,0 +1,185 @@
+import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import { readableBooksOf } from '../accountant-messages/recipients.js';
+import { clientBooksOf } from '../accountants/grants.js';
+import { requireScope, sessionAuth, type AppEnv } from '../auth/middleware.js';
+import { ACCOUNTANT_PLAN_OFF, clientCapOf, resolveAccountantPlan, type AccountantPlanConfig } from '../billing/accountant-plan.js';
+import { ApiError } from '../errors.js';
+import { featureOn } from '../feature-grants.js';
+import { invoicingOn } from '../issuing/invoicing-on.js';
+import { isBusinessProfile } from '../personal-profile.js';
+import type { LedgerStore, VatClientView } from '../repositories/ports.js';
+import { CurrencySchema, ErrorEnvelopeSchema } from '../schemas.js';
+import { VAT_PERIOD_KINDS } from '../vat-periods/types.js';
+import { buildWaiting } from '../waiting/build.js';
+import { DESK_WAITING_SOURCES } from '../waiting/desk-sources.js';
+import { PROFILE_WAITING_SOURCES } from '../waiting/profile-sources.js';
+import { WAITING_ACTIONS, WAITING_FILTERS, WAITING_ITEMS, WAITING_OPENS, WAITING_SOURCES, type WaitingPayload } from '../waiting/types.js';
+import { homeContextFor } from './profile-home.js';
+import { reviewScopeOf, type ReviewRouteOptions } from './review.js';
+import { PERSON } from './security.js';
+import { errorResponses } from './shared.js';
+
+/**
+ * MUT-2542 (epic MUT-2445, ADR-758): Waiting for you, everything that waits on a person, with its count and first rows.
+ *
+ *   GET /v1/waiting            on one profile (X-Mutaba3a-Profile), for its members; an accountant is refused
+ *   GET /v1/clients/waiting    across the accountant's client books (session only, no profile header)
+ *
+ * `/v1/review` and `/v1/review/counts` are untouched: a client that reads those counts gets what it always got.
+ */
+export const WAITING_ENDPOINTS: ReadonlySet<string> = new Set(['GET /v1/waiting']);
+export const CLIENTS_WAITING_ORGANIZATION_INDEPENDENT_ROUTES: ReadonlySet<string> = new Set(['GET /v1/clients/waiting']);
+
+const SINCE = 'Since 1.582.0-mut2542.';
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).openapi({ format: 'date' });
+const errorResponse = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
+
+export const WaitingItemSchema = z
+  .object({
+    id: z.string().openapi({ description: '`<source>:<id>`: stable across reads, unique in the answer.' }),
+    action: z.enum(WAITING_ACTIONS).openapi({ description: 'The one thing to do about it. A client that does not know the value offers Open.' }),
+    opens: z.object({ kind: z.enum(WAITING_OPENS), id: z.string(), params: z.record(z.string(), z.string()).optional() }).openapi({ description: 'The record to open, with the screen the client already has for it.' }),
+    party: z.string().nullable(),
+    number: z.string().nullable(),
+    amountMinor: z.string().nullable().openapi({ description: 'Minor units of `currency` (ADR-004). Never add two currencies.' }),
+    currency: CurrencySchema.nullable(),
+    dueOn: isoDate.nullable(),
+    at: z.string().datetime().nullable().openapi({ description: 'When it started to wait.' }),
+    note: z.string().nullable().openapi({ description: 'Someone’s own words: why an expense was sent back, what the accountant asked for.' }),
+    count: z.number().int().nonnegative().nullable().openapi({ description: 'How many, where one row stands for several.' }),
+    period: z.object({ key: z.string(), kind: z.enum(VAT_PERIOD_KINDS), year: z.number().int(), firstMonth: z.number().int(), lastMonth: z.number().int() }).nullable(),
+    client: z.object({ profileId: z.string(), name: z.string() }).nullable().openapi({ description: 'On the desk: whose it is. Null on a profile.' }),
+  })
+  .openapi('WaitingItem');
+
+export const WaitingSchema = z
+  .object({
+    status: z.enum(['ok', 'partial']),
+    failed: z.array(z.object({ source: z.enum(WAITING_SOURCES), filter: z.enum(WAITING_FILTERS) })).openapi({ description: 'The sources that could not be read this time: say so, never "nothing waits".' }),
+    total: z.number().int().nonnegative().openapi({ description: 'Every group’s count together: the number beside Waiting for you.' }),
+    groups: z.array(
+      z.object({
+        source: z.enum(WAITING_SOURCES),
+        filter: z.enum(WAITING_FILTERS),
+        count: z.number().int().positive(),
+        items: z.array(WaitingItemSchema).max(WAITING_ITEMS),
+      }).openapi('WaitingGroup'),
+    ),
+    generatedAt: z.string().datetime(),
+  })
+  .openapi('Waiting');
+
+export interface WaitingRouteOptions {
+  store: LedgerStore;
+  review: ReviewRouteOptions;
+  reviewInbox: boolean;
+  form101: boolean;
+  accountantPlan?: AccountantPlanConfig | undefined;
+  /** VAT periods are followed here. */
+  vatPeriods: boolean;
+  /** A Tax Authority connection is configured. */
+  taxAuthority: boolean;
+}
+
+export function waitingRoutes(options: WaitingRouteOptions): OpenAPIHono<AppEnv> {
+  const { store } = options;
+  const plan = options.accountantPlan ?? ACCOUNTANT_PLAN_OFF;
+  const app = new OpenAPIHono<AppEnv>();
+  const report = (c: { get(key: 'reportError'): (err: Error) => void }) => (source: string, reason: 'error' | 'timeout', err: unknown) =>
+    c.get('reportError')(reason === 'timeout' ? new Error(`waiting source ${source} ran out of time`) : new Error(`waiting source ${source} failed`, { cause: err }));
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/waiting',
+      tags: ['Waiting for you'],
+      summary: 'Everything waiting for you on this profile (MUT-2542)',
+      description: `One group per list with something in it, in the page’s order: its count and its first ${WAITING_ITEMS} rows, from one read. Only what your role can open; a submitter gets their own expenses that came back. A source that fails or runs late is in \`failed\` and the rest are answered. 403 for an accountant (GET /v1/clients/waiting is theirs). \`Cache-Control: private, no-store\`. ${SINCE}`,
+      security: PERSON,
+      middleware: [requireScope('expenses:read')] as const,
+      responses: { 200: { description: 'What waits', content: { 'application/json': { schema: WaitingSchema } } }, ...errorResponses },
+    }),
+    async (c) => {
+      const { organization, user, membershipRole } = sessionAuth(c);
+      if (!membershipRole) throw new ApiError('ROLE_NOT_PERMITTED', 'Waiting for you is for the people of the profile', { action: 'waiting', role: 'ACCOUNTANT' });
+      const home = await homeContextFor(c, store, organization, { role: membershipRole });
+      const business = isBusinessProfile(organization);
+      const payload = await buildWaiting(
+        {
+          ...home,
+          userId: user.id,
+          business,
+          review: options.reviewInbox ? await reviewScopeOf(c, store, options.review) : null,
+          on: {
+            form101: options.form101,
+            budget: await featureOn(c, store, 'budget'),
+            quoteAccept: await featureOn(c, store, 'quote_accept'),
+            ownerInvites: c.get('ownerInvites'),
+            conversations: c.get('accountantThreads'),
+            needsInvoices: business && (organization.issuesInvoicesElsewhere === true || !(await invoicingOn(store, organization, c.get('invoicingForAll') ?? false, c.get('malafatFirmIssuing') ?? false))),
+          },
+        },
+        PROFILE_WAITING_SOURCES,
+        { onSourceFailed: report(c) },
+      );
+      c.header('Cache-Control', 'private, no-store');
+      return c.json(payload as WaitingPayload as z.infer<typeof WaitingSchema>, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/clients/waiting',
+      tags: ['Waiting for you'],
+      summary: 'Everything waiting for you across your client books (MUT-2542)',
+      description: `For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), and the customers they created who have not signed in. Same shape as GET /v1/waiting; each row names its \`client\`. Empty for a person with neither. 404 while accountant access is off. \`Cache-Control: private, no-store\`. ${SINCE}`,
+      security: [{ session: [] }, { deviceSession: [] }],
+      responses: { 200: { description: 'What waits', content: { 'application/json': { schema: WaitingSchema } } }, 404: errorResponse('Accountant access is off on this server') },
+    }),
+    async (c) => {
+      const userId = c.get('identity').user.id;
+      const now = c.get('now')();
+      const resolved = plan.on ? resolveAccountantPlan(userId, await store.billing.factsFor({ ownerUserIds: [userId], organizationIds: [] }), now) : null;
+      // The desk's own rows (GET /v1/clients): an ended grant, a closing owner, a book past the plan and a client staff don't manage are out.
+      const books = await clientBooksOf(store, userId, resolved ? clientCapOf(resolved, plan) : null, undefined, undefined, false, c.get('accountantOffice'));
+      const rows = books.rows.filter((r) => r.status === 'active' && !r.needsPlan);
+      const ids = rows.map((r) => r.profileId);
+      const conversations = c.get('accountantThreads');
+      const [organizations, approval, conversationBooks] = await Promise.all([
+        ids.length > 0 ? store.organizations.getByIds(ids) : [],
+        store.provision.approvalOf(userId),
+        conversations ? readableBooksOf({ store, accountantPlan: plan, pushEnabled: false }, userId, now) : [],
+      ]);
+      const byId = new Map(organizations.map((o) => [o.id, o]));
+      let views: Promise<Map<string, VatClientView>> | null = null;
+      const payload = await buildWaiting(
+        {
+          store,
+          userId,
+          now,
+          clients: rows.flatMap((r) => {
+            const o = byId.get(r.profileId);
+            return o ? [{ profileId: r.profileId, name: r.name, business: o.personalOwnerUserId === null, timezone: o.timezone }] : [];
+          }),
+          conversationBooks,
+          vatViews: () => (views ??= store.vatPeriods.viewsOf(ids)),
+          on: {
+            conversations,
+            conversationKinds: c.get('documentInquiries') ? ['accountant', 'document_inquiry'] : ['accountant'],
+            vatPeriods: options.vatPeriods,
+            holds: options.taxAuthority,
+            form101: options.form101,
+            customers: approval?.enabled === true,
+          },
+        },
+        DESK_WAITING_SOURCES,
+        { onSourceFailed: report(c) },
+      );
+      c.header('Cache-Control', 'private, no-store');
+      return c.json(payload as z.infer<typeof WaitingSchema>, 200);
+    },
+  );
+
+  return app;
+}

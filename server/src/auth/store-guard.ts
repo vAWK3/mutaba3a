@@ -905,6 +905,8 @@ export const STORE_ACCESS: StoreAccess = {
     saveAllocationHold: { write: 'issuing' },
     allocationHold: { read: 'issuing' },
     allocationHolds: { read: 'issuing' },
+    // MUT-2542: the desk's Waiting for you, over the client books of the accountant's own session, like searchAcross.
+    allocationHoldsAcross: 'sessionOnly',
     openHoldsForEntries: { read: 'issuing' },
     decideAllocationHold: { write: 'issuing' },
     // MUT-709: whether a receipt stands on a payment; asked by every route that may reverse one, whoever calls it.
@@ -1320,6 +1322,8 @@ export const STORE_ACCESS: StoreAccess = {
     // MUT-1903's review (the owner's and the accountant's doors check payroll access first).
     decide: 'sessionOnly',
     listQueue: 'sessionOnly',
+    // MUT-2542: the desk's Waiting for you, over the client books of the accountant's own session.
+    listQueueAcross: 'sessionOnly',
     // MUT-1903: the Books check's MISSING_FORM_101 reads which years are covered, under whatever guard runs the check.
     acceptedYears: 'read',
     putAttachment: 'operator',

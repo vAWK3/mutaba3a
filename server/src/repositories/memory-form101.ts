@@ -2,7 +2,7 @@ import type { Form101AttachmentRecord, Form101Full, Form101InvitationRecord, For
 import type { AttachmentRecord } from './ports.js';
 
 /** The repository's methods, as own properties (the store guard's catalog test reads them). */
-export const FORM_101_REPOSITORY_METHODS = ['createVersion', 'getVersion', 'listVersions', 'listQueue', 'acceptedYears', 'lastAccepted', 'updateDraft', 'lock', 'decide', 'putAttachment', 'listAttachments', 'completeFiles', 'createInvitation', 'currentInvitation', 'revokeInvitations', 'findInvitationByDigest', 'getInvitation', 'updateInvitation'] as const satisfies ReadonlyArray<keyof Form101Repository>;
+export const FORM_101_REPOSITORY_METHODS = ['createVersion', 'getVersion', 'listVersions', 'listQueue', 'listQueueAcross', 'acceptedYears', 'lastAccepted', 'updateDraft', 'lock', 'decide', 'putAttachment', 'listAttachments', 'completeFiles', 'createInvitation', 'currentInvitation', 'revokeInvitations', 'findInvitationByDigest', 'getInvitation', 'updateInvitation'] as const satisfies ReadonlyArray<keyof Form101Repository>;
 
 const newestFirst = (a: Form101VersionRecord, b: Form101VersionRecord) => b.taxYear - a.taxYear || b.versionNo - a.versionNo;
 const copyVersion = (v: Form101VersionRecord): Form101VersionRecord => structuredClone(v);
@@ -120,6 +120,15 @@ export class MemoryForm101 implements Form101Repository {
       .filter((v) => v.organizationId === organizationId && v.status === 'EMPLOYEE_SIGNED' && (after === null || key(v) > after))
       .sort((a, b) => (key(a) < key(b) ? -1 : 1))
       .slice(0, page.limit)
+      .map(copyVersion);
+  }
+
+  async listQueueAcross(organizationIds: readonly string[], limit: number): Promise<Form101VersionRecord[]> {
+    const key = (v: Form101VersionRecord) => `${v.lockedAt!.toISOString()}|${v.id}`;
+    return [...this.#versions.values()]
+      .filter((v) => organizationIds.includes(v.organizationId) && v.status === 'EMPLOYEE_SIGNED')
+      .sort((a, b) => (key(a) < key(b) ? -1 : 1))
+      .slice(0, limit)
       .map(copyVersion);
   }
 

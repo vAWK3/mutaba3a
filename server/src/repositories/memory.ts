@@ -2847,6 +2847,12 @@ export class MemoryLedgerStore implements LedgerStore {
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1))
         .slice(0, limit)
         .map((h) => ({ ...h })),
+    allocationHoldsAcross: async (organizationIds, statuses, limit) =>
+      [...this.allocationHolds.values()]
+        .filter((h) => organizationIds.includes(h.organizationId) && statuses.includes(h.status))
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1))
+        .slice(0, limit)
+        .map((h) => ({ ...h })),
     openHoldsForEntries: async (organizationId, entryIds) =>
       [...this.allocationHolds.values()]
         .filter((h) => h.organizationId === organizationId && h.entry !== null && entryIds.includes(h.entry.id) && OPEN_ALLOCATION_HOLD_STATUSES.includes(h.status))

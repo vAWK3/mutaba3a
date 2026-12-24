@@ -171,6 +171,8 @@ const INCOME_INVOICE_OPERATIONS = [
   'GET /v1/invoice-copies/emails',
   // MUT-1489: To review's list and count.
   'GET /v1/review', 'GET /v1/review/counts',
+  // MUT-2542: everything waiting on a person.
+  'GET /v1/waiting',
   // MUT-1490: re-route and bulk confirm.
   'POST /v1/review/{itemId}/route', 'POST /v1/review/confirm',
 ];
@@ -580,6 +582,8 @@ const ACCOUNTANT_OPERATIONS = [
   'GET /v1/clients/numbering',
   // MUT-1837: an accountant searches their client books' issued documents (session-only, no profile header).
   'GET /v1/clients/documents',
+  // MUT-2542: what waits across an accountant's clients (session-only, no profile header).
+  'GET /v1/clients/waiting',
   'PUT /v1/clients/numbering',
   'GET /v1/clients/{profileId}/next-number',
   'PUT /v1/clients/{profileId}/record',

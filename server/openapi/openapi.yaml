@@ -183,7 +183,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.581.0-mut2551
+  version: 1.582.0-mut2542
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -51218,6 +51218,273 @@ components:
           description: "MUT-2298: the whole layout (saved, `pageLayoutCustomised` true), or null to reset (Malafat’s defaults, `pageLayoutCustomised` false). 422 PAGE_LAYOUT_OFF while the page layout is off."
       additionalProperties: false
       description: "A field left out keeps its value; null clears it (`pageLayout`: null resets it). MUT-1883 (ADR-542). Since 1.457.0-mut1883."
+    Waiting:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+            - partial
+        failed:
+          type: array
+          items:
+            type: object
+            properties:
+              source:
+                type: string
+                enum:
+                  - review
+                  - sent_back
+                  - cheque_intake
+                  - form_101
+                  - books_check
+                  - expense_approval
+                  - handover
+                  - accountant_request
+                  - budget
+                  - vat_period
+                  - period_request
+                  - to_issue
+                  - to_attach
+                  - quote_accepted
+                  - allocation_hold
+                  - needs_receipt
+                  - month_not_closed
+                  - bill
+                  - cheque_out
+                  - cheque_in
+                  - conversation
+                  - inquiry
+                  - vat_ready
+                  - vat_missing
+                  - client_invite
+              filter:
+                type: string
+                enum:
+                  - CHECK
+                  - APPROVE
+                  - DOCUMENTS
+                  - PAY
+                  - MESSAGES
+                  - VAT
+                  - CLIENTS
+            required:
+              - source
+              - filter
+          description: 'The sources that could not be read this time: say so, never "nothing waits".'
+        total:
+          type: integer
+          minimum: 0
+          description: "Every group’s count together: the number beside Waiting for you."
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/WaitingGroup"
+        generatedAt:
+          type: string
+          format: date-time
+      required:
+        - status
+        - failed
+        - total
+        - groups
+        - generatedAt
+    WaitingGroup:
+      type: object
+      properties:
+        source:
+          type: string
+          enum:
+            - review
+            - sent_back
+            - cheque_intake
+            - form_101
+            - books_check
+            - expense_approval
+            - handover
+            - accountant_request
+            - budget
+            - vat_period
+            - period_request
+            - to_issue
+            - to_attach
+            - quote_accepted
+            - allocation_hold
+            - needs_receipt
+            - month_not_closed
+            - bill
+            - cheque_out
+            - cheque_in
+            - conversation
+            - inquiry
+            - vat_ready
+            - vat_missing
+            - client_invite
+        filter:
+          type: string
+          enum:
+            - CHECK
+            - APPROVE
+            - DOCUMENTS
+            - PAY
+            - MESSAGES
+            - VAT
+            - CLIENTS
+        count:
+          type: integer
+          minimum: 0
+          exclusiveMinimum: true
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WaitingItem"
+          maxItems: 50
+      required:
+        - source
+        - filter
+        - count
+        - items
+    WaitingItem:
+      type: object
+      properties:
+        id:
+          type: string
+          description: "`<source>:<id>`: stable across reads, unique in the answer."
+        action:
+          type: string
+          enum:
+            - CHECK
+            - FIX
+            - APPROVE
+            - OPEN
+            - INVOICE
+            - ATTACH
+            - PAY
+            - DEPOSIT
+            - ANSWER
+            - ASK
+            - DECIDE
+            - RESEND
+          description: The one thing to do about it. A client that does not know the value offers Open.
+        opens:
+          type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - REVIEW_ITEM
+                - EXPENSE
+                - CHEQUE_INTAKE
+                - FORM_101
+                - BOOKS_CHECK
+                - HANDOVER
+                - ACCOUNTANT_REQUEST
+                - BUDGET
+                - VAT_PERIOD
+                - DUE_ENTRY
+                - DOCUMENT
+                - ALLOCATION_HOLD
+                - INCOME
+                - MONTH
+                - BILL
+                - CHEQUE
+                - THREAD
+                - CUSTOMER
+            id:
+              type: string
+            params:
+              type: object
+              additionalProperties:
+                type: string
+          required:
+            - kind
+            - id
+          description: The record to open, with the screen the client already has for it.
+        party:
+          type: string
+          nullable: true
+        number:
+          type: string
+          nullable: true
+        amountMinor:
+          type: string
+          nullable: true
+          description: Minor units of `currency` (ADR-004). Never add two currencies.
+        currency:
+          allOf:
+            - $ref: "#/components/schemas/Currency"
+            - nullable: true
+        dueOn:
+          type: string
+          nullable: true
+          format: date
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        at:
+          type: string
+          nullable: true
+          format: date-time
+          description: When it started to wait.
+        note:
+          type: string
+          nullable: true
+          description: "Someone’s own words: why an expense was sent back, what the accountant asked for."
+        count:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: How many, where one row stands for several.
+        period:
+          type: object
+          nullable: true
+          properties:
+            key:
+              type: string
+            kind:
+              type: string
+              enum:
+                - MONTHLY
+                - BIMONTHLY
+                - YEARLY
+                - NONE
+            year:
+              type: integer
+            firstMonth:
+              type: integer
+            lastMonth:
+              type: integer
+          required:
+            - key
+            - kind
+            - year
+            - firstMonth
+            - lastMonth
+        client:
+          type: object
+          nullable: true
+          properties:
+            profileId:
+              type: string
+            name:
+              type: string
+          required:
+            - profileId
+            - name
+          description: "On the desk: whose it is. Null on a profile."
+      required:
+        - id
+        - action
+        - opens
+        - party
+        - number
+        - amountMinor
+        - currency
+        - dueOn
+        - at
+        - note
+        - count
+        - period
+        - client
     ClientDocumentSearch:
       type: object
       properties:
@@ -107433,6 +107700,62 @@ paths:
                 $ref: "#/components/schemas/ErrorEnvelope"
         "422":
           description: "VALIDATION_FAILED: If-Match, or a field (details.field); PAGE_LAYOUT_OFF"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/waiting:
+    get:
+      tags:
+        - Waiting for you
+      summary: Everything waiting for you on this profile (MUT-2542)
+      description: "One group per list with something in it, in the page’s order: its count and its first 50 rows, from one read. Only what your role can open; a submitter gets their own expenses that came back. A source that fails or runs late is in `failed` and the rest are answered. 403 for an accountant (GET /v1/clients/waiting is theirs). `Cache-Control: private, no-store`. Since 1.582.0-mut2542."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: What waits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Waiting"
+        "401":
+          description: Missing, malformed, unknown, revoked, expired or wrong-environment key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Key lacks the required scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: Rate limited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/clients/waiting:
+    get:
+      tags:
+        - Waiting for you
+      summary: Everything waiting for you across your client books (MUT-2542)
+      description: "For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), and the customers they created who have not signed in. Same shape as GET /v1/waiting; each row names its `client`. Empty for a person with neither. 404 while accountant access is off. `Cache-Control: private, no-store`. Since 1.582.0-mut2542."
+      security:
+        - session: []
+        - deviceSession: []
+      responses:
+        "200":
+          description: What waits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Waiting"
+        "404":
+          description: Accountant access is off on this server
           content:
             application/json:
               schema:

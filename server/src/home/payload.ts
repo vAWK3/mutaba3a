@@ -59,9 +59,9 @@ export interface HomeDeps {
   onSourceFailed?: (source: string, reason: 'error' | 'timeout', err: unknown) => void;
 }
 
-class SourceTimeout extends Error {}
+export class SourceTimeout extends Error {}
 
-function withBudget<T>(run: Promise<T>, ms: number): Promise<T> {
+export function withBudget<T>(run: Promise<T>, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new SourceTimeout()), ms);

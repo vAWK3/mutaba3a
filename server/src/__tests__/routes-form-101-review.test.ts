@@ -67,6 +67,13 @@ describe('the queue and the read', () => {
     const f = await sentForm(h, sms);
     const queue = await read(await call(h, 'GET', `${ownerBase(f.profileId)}/form-101/queue`, f.owner.auth));
     expect(queue).toMatchObject({ items: [{ versionId: f.versionId, employeeId: f.employeeId, firstName: 'Lina', lastName: 'Khoury', taxYear: f.year, versionNo: 1 }], next: null });
+    // MUT-2542: it waits on the owner and, with the client's name, on the accountant; never with an ID number.
+    const form = { source: 'form_101', filter: 'CHECK', count: 1, items: [{ action: 'CHECK', party: 'Lina Khoury', opens: { kind: 'FORM_101', id: f.versionId, params: { employeeId: f.employeeId, taxYear: String(f.year) } } }] };
+    const mine = await read(await h.app.request('/v1/waiting', { headers: f.owner.on(f.profileId) }));
+    expect(mine.groups.find((g: { source: string }) => g.source === 'form_101')).toMatchObject(form);
+    const desk = await read(await h.app.request('/v1/clients/waiting', { headers: f.accountant.auth }));
+    expect(desk.groups.find((g: { source: string }) => g.source === 'form_101')).toMatchObject({ ...form, items: [{ ...form.items[0], client: { profileId: f.profileId } }] });
+    expect(JSON.stringify([mine, desk])).not.toContain(KNOWN_ID);
     const view = await read(await call(h, 'GET', `${f.base}/versions/${f.versionId}`, f.owner.auth));
     expect(view.data.employee.idNumber).toBe('•••••6782');
     expect(view.attachments).toEqual([expect.objectContaining({ kind: 'ID_CARD', row: null })]);

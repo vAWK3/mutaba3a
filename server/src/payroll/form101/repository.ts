@@ -168,6 +168,8 @@ export interface Form101Repository {
   /** Every version of an employee (one tax year, or all), newest year first, then newest version first. */
   listVersions(organizationId: string, employeeId: string, taxYear?: number): Promise<Form101VersionRecord[]>;
   /** MUT-1903: the review queue: EMPLOYEE_SIGNED versions of the profile, oldest sent first, a page at a time. */
+  /** MUT-2542: the same queue over several profiles (an accountant's client books), oldest first; an empty list answers none. */
+  listQueueAcross(organizationIds: readonly string[], limit: number): Promise<Form101VersionRecord[]>;
   listQueue(organizationId: string, page: { limit: number; after?: { lockedAt: Date; id: string } | undefined }): Promise<Form101VersionRecord[]>;
   /** MUT-1903 (Books check): the (employee, tax year) pairs of the profile that have an ACCEPTED version. */
   acceptedYears(organizationId: string): Promise<Array<{ employeeId: string; taxYear: number }>>;

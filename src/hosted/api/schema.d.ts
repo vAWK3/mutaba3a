@@ -78788,6 +78788,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Everything waiting for you on this profile (MUT-2542)
+         * @description One group per list with something in it, in the page’s order: its count and its first 50 rows, from one read. Only what your role can open; a submitter gets their own expenses that came back. A source that fails or runs late is in `failed` and the rest are answered. 403 for an accountant (GET /v1/clients/waiting is theirs). `Cache-Control: private, no-store`. Since 1.582.0-mut2542.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What waits */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Waiting"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clients/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Everything waiting for you across your client books (MUT-2542)
+         * @description For an accountant: the client books GET /v1/clients lists as active and readable (staff: the clients they manage), and the customers they created who have not signed in. Same shape as GET /v1/waiting; each row names its `client`. Empty for a person with neither. 404 while accountant access is off. `Cache-Control: private, no-store`. Since 1.582.0-mut2542.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What waits */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Waiting"];
+                    };
+                };
+                /** @description Accountant access is off on this server */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/clients/documents": {
         parameters: {
             query?: never;
@@ -107814,6 +107928,77 @@ export interface components {
                 lineHeight: number;
                 /** @enum {string} */
                 headingScale: "COMPACT" | "STANDARD" | "FORMAL";
+            } | null;
+        };
+        Waiting: {
+            /** @enum {string} */
+            status: "ok" | "partial";
+            /** @description The sources that could not be read this time: say so, never "nothing waits". */
+            failed: {
+                /** @enum {string} */
+                source: "review" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_accepted" | "allocation_hold" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
+                /** @enum {string} */
+                filter: "CHECK" | "APPROVE" | "DOCUMENTS" | "PAY" | "MESSAGES" | "VAT" | "CLIENTS";
+            }[];
+            /** @description Every group’s count together: the number beside Waiting for you. */
+            total: number;
+            groups: components["schemas"]["WaitingGroup"][];
+            /** Format: date-time */
+            generatedAt: string;
+        };
+        WaitingGroup: {
+            /** @enum {string} */
+            source: "review" | "sent_back" | "cheque_intake" | "form_101" | "books_check" | "expense_approval" | "handover" | "accountant_request" | "budget" | "vat_period" | "period_request" | "to_issue" | "to_attach" | "quote_accepted" | "allocation_hold" | "needs_receipt" | "month_not_closed" | "bill" | "cheque_out" | "cheque_in" | "conversation" | "inquiry" | "vat_ready" | "vat_missing" | "client_invite";
+            /** @enum {string} */
+            filter: "CHECK" | "APPROVE" | "DOCUMENTS" | "PAY" | "MESSAGES" | "VAT" | "CLIENTS";
+            count: number;
+            items: components["schemas"]["WaitingItem"][];
+        };
+        WaitingItem: {
+            /** @description `<source>:<id>`: stable across reads, unique in the answer. */
+            id: string;
+            /**
+             * @description The one thing to do about it. A client that does not know the value offers Open.
+             * @enum {string}
+             */
+            action: "CHECK" | "FIX" | "APPROVE" | "OPEN" | "INVOICE" | "ATTACH" | "PAY" | "DEPOSIT" | "ANSWER" | "ASK" | "DECIDE" | "RESEND";
+            /** @description The record to open, with the screen the client already has for it. */
+            opens: {
+                /** @enum {string} */
+                kind: "REVIEW_ITEM" | "EXPENSE" | "CHEQUE_INTAKE" | "FORM_101" | "BOOKS_CHECK" | "HANDOVER" | "ACCOUNTANT_REQUEST" | "BUDGET" | "VAT_PERIOD" | "DUE_ENTRY" | "DOCUMENT" | "ALLOCATION_HOLD" | "INCOME" | "MONTH" | "BILL" | "CHEQUE" | "THREAD" | "CUSTOMER";
+                id: string;
+                params?: {
+                    [key: string]: string;
+                };
+            };
+            party: string | null;
+            number: string | null;
+            /** @description Minor units of `currency` (ADR-004). Never add two currencies. */
+            amountMinor: string | null;
+            currency: components["schemas"]["Currency"] & unknown;
+            /** Format: date */
+            dueOn: string | null;
+            /**
+             * Format: date-time
+             * @description When it started to wait.
+             */
+            at: string | null;
+            /** @description Someone’s own words: why an expense was sent back, what the accountant asked for. */
+            note: string | null;
+            /** @description How many, where one row stands for several. */
+            count: number | null;
+            period: {
+                key: string;
+                /** @enum {string} */
+                kind: "MONTHLY" | "BIMONTHLY" | "YEARLY" | "NONE";
+                year: number;
+                firstMonth: number;
+                lastMonth: number;
+            } | null;
+            /** @description On the desk: whose it is. Null on a profile. */
+            client: {
+                profileId: string;
+                name: string;
             } | null;
         };
         ClientDocumentSearch: {
