@@ -4,7 +4,7 @@ import { createApp } from '../app.js';
 import { SCOPES } from '../auth/scopes.js';
 import { SIGN_IN_POLICY, isDeviceSessionToken, sessionDigest } from '../auth/sessions.js';
 import { ARGON2_MINIMUMS, createArgon2Hasher, type PasswordHasher } from '../auth/users.js';
-import { sessionAccess } from '../auth/writability.js';
+import { WRITABILITY_MATRIX } from '../auth/writability.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
 import { SUPPORTED_CURRENCIES } from '../money.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
@@ -247,7 +247,7 @@ describe('GET /v1/me', () => {
     expect(byId[a.org.id]).toMatchObject({ name: a.org.name, source: 'hosted', defaultCurrency: 'ILS', timezone: 'Asia/Jerusalem', writerOfRecord: 'MALAFAT' });
     expect(byId[b.org.id]).toMatchObject({ source: 'hosted', writerOfRecord: null });
     // MUT-712: payments (and capture) on a Malafat firm follow the person's role; this person is its OWNER, so they are open.
-    expect(byId[a.org.id].access).toEqual({ ...sessionAccess(), payments: 'read-write' });
+    expect(byId[a.org.id].access).toEqual({ ...Object.fromEntries(WRITABILITY_MATRIX.map((row) => [row.domain, row.session])), payments: 'read-write' });
     expect(byId[a.org.id].access).toMatchObject({ customers: 'read', payments: 'read-write', expenses: 'read-write', integration: 'none' });
     // MUT-65: org b has no Malafat integration (a personal profile) — the three profile-dependent rows are read-write there, unlike org a.
     expect(byId[b.org.id].access).toMatchObject({ customers: 'read-write', projects: 'read-write', payments: 'read-write', expenses: 'read-write', integration: 'none' });

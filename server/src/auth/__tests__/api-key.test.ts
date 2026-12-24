@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { generateApiKey, hashApiKey, hashesMatch, maskApiKey, parseApiKey } from '../api-key.js';
 import { hasScope, MALAFAT_REQUIRED_SCOPES, missingScopes, parseScopes, SCOPES, SESSION_ONLY_SCOPES } from '../scopes.js';
-import { sessionScopes } from '../writability.js';
+import { sessionScopesFor } from '../writability.js';
 
 describe('generateApiKey', () => {
   it('produces the documented format and a hash that is not the secret', () => {
@@ -89,11 +89,11 @@ describe('session-only scopes (MUT-42 D4)', () => {
 
   it('grants both expense scopes to a session, from the matrix', () => {
     expect(SESSION_ONLY_SCOPES).toEqual(['expenses:write', 'capture:write', 'conversions:read', 'conversions:write', 'issuing:read', 'issuing:write', 'bills:read', 'bills:write', 'ledger:write', 'budgets:read', 'budgets:write']);
-    expect(sessionScopes()).toEqual(expect.arrayContaining(['expenses:read', 'expenses:write']));
+    expect(sessionScopesFor(null)).toEqual(expect.arrayContaining(['expenses:read', 'expenses:write']));
   });
 
   it('never issues capture:write to a key (MUT-61: capturing is a person’s act)', () => {
     expect(parseScopes(['capture:write'])).toEqual({ ok: false, invalid: ['capture:write'] });
-    expect(sessionScopes()).toContain('capture:write');
+    expect(sessionScopesFor(null)).toContain('capture:write');
   });
 });
