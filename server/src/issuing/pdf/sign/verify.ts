@@ -277,8 +277,11 @@ function checkAfter(pdf: Uint8Array, reader: ObjectReader, revisions: readonly R
   const last = revisions.at(-1);
   if (index < 0 || !last || last.end !== pdf.length) return [NOT_WHOLE];
   const problems: string[] = [];
+  // MUT-2486: what an update changes can't be judged against a revision this parser can't read.
+  if (index + 1 < revisions.length && revisions.slice(0, index + 1).some((r) => r.opaque)) return [NOT_WHOLE];
   for (let i = index + 1; i < revisions.length; i += 1) {
-    if (revisions[i]!.objects.size === 0) return [NOT_WHOLE];
+    // MUT-2486: an update a reader would have to repair is one it may show differently.
+    if (revisions[i]!.objects.size === 0 || !revisions[i]!.sound) return [NOT_WHOLE];
     problems.push(...changedObjects(reader, revisions, i));
   }
   return problems;
