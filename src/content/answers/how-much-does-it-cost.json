@@ -3,19 +3,19 @@
   "status": "reviewed",
   "ar": {
     "q": "كم تكلّف متابعة؟",
-    "a": "تُعرض برامج الاشتراك بسعر شهري أو سنوي، وبعملتك، قبل أن تدفع شيئًا. الأسعار المعروضة في الموقع لا تشمل ضريبة القيمة المضافة، وتُضاف عند الدفع حيث تنطبق. ويمكنك تجربة متابعة على جهازك دون حساب، ثم تختار البرنامج الذي يناسب عملك."
+    "a": "تُعرض برامج الاشتراك بسعر شهري أو سنوي، وبعملتك، قبل أن تدفع شيئًا. الأسعار المعروضة في الموقع لا تشمل ضريبة القيمة المضافة، وتُضاف عند الدفع حيث تنطبق. وتحتاج إلى حساب، وبرنامج «البداية» مجاني."
   },
   "en": {
     "q": "How much does MTB3A cost?",
-    "a": "Plans are monthly or yearly, and the price is shown in your currency before you pay anything. Prices on the site do not include VAT, which is added at checkout where it applies. You can try MTB3A on your own device without an account, then choose the plan that fits your business."
+    "a": "Plans are monthly or yearly, and the price is shown in your currency before you pay anything. Prices on the site do not include VAT, which is added at checkout where it applies. You need an account, and Starter is free."
   },
   "he": {
     "q": "כמה עולה MTB3A?",
-    "a": "המסלולים הם חודשיים או שנתיים, והמחיר מוצג במטבע שלכם לפני שמשלמים משהו. המחירים באתר אינם כוללים מע״מ, והוא מתווסף בתשלום במקום שבו הוא חל. אפשר לנסות את MTB3A על המכשיר שלכם בלי חשבון, ואז לבחור את המסלול שמתאים לעסק."
+    "a": "המסלולים הם חודשיים או שנתיים, והמחיר מוצג במטבע שלכם לפני שמשלמים משהו. המחירים באתר אינם כוללים מע״מ, והוא מתווסף בתשלום במקום שבו הוא חל. צריך חשבון, ומסלול Starter חינם."
   },
   "sources": [],
   "reviewer": null,
-  "lastReviewed": "2026-12-18",
+  "lastReviewed": "2026-12-24",
   "linksTo": {
     "section": "features"
   }
