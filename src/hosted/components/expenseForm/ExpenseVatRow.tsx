@@ -1,11 +1,10 @@
 import { useState, type ReactNode } from 'react';
-import type { UseControllerReturn } from 'react-hook-form';
 import { Select } from '../../../components/ui/Input';
 import { useLanguage } from '../../../lib/i18n/core';
 import { formatDecimal } from '../../format/DecimalAmount';
 import { basisPointsToPercent, percentToBasisPoints, vatPreview, VAT_TREATMENTS } from '../../lib/expenseVat';
 import { VAT_RATE_INVALID } from './useHostedExpenseForm';
-import type { VatFormFields } from './vatFormFields';
+import type { VatField, VatFormFields } from './vatFormFields';
 
 /**
  * MUT-302 (ADR-231, DR14): the VAT row on a firm profile's expense form, a collapsed `.form-disclosure` (as the
@@ -16,8 +15,8 @@ import type { VatFormFields } from './vatFormFields';
 export interface ExpenseVatRowProps {
   amount: VatFormFields['amount'];
   currency: VatFormFields['currency'];
-  treatmentField: UseControllerReturn<VatFormFields, 'vatTreatment'>['field'];
-  rateField: UseControllerReturn<VatFormFields, 'vatRate'>['field'];
+  treatmentField: VatField<'vatTreatment'>;
+  rateField: VatField<'vatRate'>;
   rateError?: string;
   onRemove: () => void;
   idPrefix: string;
