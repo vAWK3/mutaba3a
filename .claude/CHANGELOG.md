@@ -4,6 +4,11 @@
 - Glossary: draft rows for the bars, + menu and Business page; Needs you becomes Waiting for you (draft); مناسبة approved. Surface parity: the phone's way in with the flag on.
 - Files: server config, app, routes/me, terraform, `docs/analytics/events.json`, `docs/i18n/glossary.{md,json}`, `docs/surface-parity.md`, `docs/operations/before-release.md`.
 
+## 2026-12-24 - Portal: someone who only submits expenses to an office lands on its Expenses (MUT-2569), behind `portal_nav`, off
+- Why: they landed on their Personal profile, not where their work is.
+- `/` opens the office's Expenses for a person whose only work is submitting there (no business of their own or anyone else's). Personal while the office is locked or has removed them. A link they opened, and a default profile they chose, still win.
+- No API or data change. QA `portal.client-books.office-submitter-no-desk` updated, not run.
+
 ## 2026-12-24 - Portal: a delivery note invoiced another way can be taken off To issue (MUT-2568, ADR-770), behind `portal_nav`, off
 - Why: a note invoiced by hand, or before MUT-2539, stayed under Income's To issue for good.
 - Added: Not for invoice on the To issue row, with Undo; on the note's page Not for invoice, Back to invoice and Make invoice. The words are MUT-660's; no new strings.
