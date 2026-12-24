@@ -191,6 +191,17 @@ export function describeListSearchContract(name: string, makeStore: () => Promis
       const own = await store.expenses.supplierSummaries(w.a.id, { createdByUserId: second.id }, { limit: 100, cursor: null, nameKey: null });
       expect(own.items.map((s) => [s.name, s.expenseCount])).toEqual([['Beta Print', 1]]);
       expect((await store.expenses.supplierSummaries(w.a.id, { withReceipt: true }, { limit: 100, cursor: null, nameKey: null })).items).toEqual([]);
+
+      // MUT-2551: the Suppliers list's reads: every vendor with its name keys, and live spend per vendor and currency in a range.
+      const vendors = await store.vendors.listWithNames(w.a.id);
+      expect(vendors.map((v) => v.canonicalName).sort()).toEqual(['Alpha Supplies', 'Beta Print', 'Gamma Ltd', 'Never Used', 'Tie One', 'Tie Two']);
+      expect(vendors.every((v) => v.nameKeys.length > 0)).toBe(true);
+      await store.expenses.create(w.expense({ title: 'usd', vendorId: alpha.id, occurredOn: '2026-10-02', currency: 'USD' }), at(10));
+      const spent = async (filter: Parameters<typeof store.expenses.spentByVendor>[1]) => (await store.expenses.spentByVendor(w.a.id, filter)).map((s) => [s.vendorId, s.currency, s.count]).sort((x, y) => (`${x}` < `${y}` ? -1 : 1));
+      const sorted = (rows: unknown[][]) => rows.sort((x, y) => (`${x}` < `${y}` ? -1 : 1));
+      expect(await spent({ from: '2026-10-01', to: '2026-10-31' })).toEqual(sorted([[alpha.id, 'ILS', 2], [alpha.id, 'USD', 1], [beta.id, 'ILS', 1]]));
+      expect(await spent({ createdByUserId: second.id })).toEqual([[beta.id, 'ILS', 1]]);
+      expect(await spent({ withReceipt: true })).toEqual([]);
     });
 
     it('searches by name key: case, tashkeel, hamza forms and a legal suffix fold; punctuation never acts as a wildcard', async () => {

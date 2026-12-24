@@ -49,22 +49,27 @@ export function supplierRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
       tags: ['Expenses'],
       summary: 'Every supplier with what is to pay and what was spent this year, most spent first',
       description:
-        'MUT-2551: every supplier of the profile, one without expenses included. Money is per currency, never summed across; the order compares the profile’s currency first. `toPay` is what is left on open bills (business profiles). A submitter is refused (403). Since 1.581.0-mut2551.',
+        'MUT-2551: every supplier of the profile, one without expenses included. Money is per currency, never summed across; the order compares the profile’s currency first. `toPay` is what is left on open bills (business profiles). A submitter is refused (403); an accountant gets the suppliers with a receipted expense or an open bill. Since 1.581.0-mut2551.',
       security: PERSON,
       middleware: [requireScope('expenses:read')] as const,
       request: { query: SupplierOverviewQuerySchema },
       responses: { 200: { description: 'A page', content: { 'application/json': { schema: SupplierOverviewPageSchema } } }, ...validationResponse, ...errorResponses },
     }),
     async (c) => {
-      const { organization, firmRole } = sessionAuth(c);
+      const { organization, firmRole, access } = sessionAuth(c);
       if (firmRole === 'SUBMITTER') throw roleNotPermitted(firmRole, { action: 'suppliers.overview' });
       const q = c.req.valid('query');
       const year = todayFor(organization, c.get('now')()).slice(0, 4);
-      const [vendors, spent, bills] = await Promise.all([
+      const [everyVendor, spent, bills, evidenced] = await Promise.all([
         store.vendors.listWithNames(organization.id),
         store.expenses.spentByVendor(organization.id, { from: `${year}-01-01`, to: `${year}-12-31` }),
         isBusinessProfile(organization) ? store.bills.openBills(organization.id) : Promise.resolve([]),
+        // The store narrows an accountant's expenses to the receipted ones, whatever the year.
+        access === 'accountant' ? store.expenses.spentByVendor(organization.id, {}) : null,
       ]);
+      // An accountant sees a supplier only through a receipted expense or an open bill, as in GET /v1/suppliers.
+      const seen = evidenced && new Set([...evidenced, ...bills].map((r) => r.vendorId));
+      const vendors = seen ? everyVendor.filter((v) => seen.has(v.id)) : everyVendor;
       const key = q.q ? vendorNameKey(q.q) : '';
       const typed = q.q?.toLocaleLowerCase() ?? '';
       const rows = supplierRows(vendors, spent, bills, organization.defaultCurrency).filter(

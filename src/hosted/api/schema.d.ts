@@ -25199,7 +25199,7 @@ export interface paths {
         };
         /**
          * Every supplier with what is to pay and what was spent this year, most spent first
-         * @description MUT-2551: every supplier of the profile, one without expenses included. Money is per currency, never summed across; the order compares the profile’s currency first. `toPay` is what is left on open bills (business profiles). A submitter is refused (403). Since 1.581.0-mut2551.
+         * @description MUT-2551: every supplier of the profile, one without expenses included. Money is per currency, never summed across; the order compares the profile’s currency first. `toPay` is what is left on open bills (business profiles). A submitter is refused (403); an accountant gets the suppliers with a receipted expense or an open bill. Since 1.581.0-mut2551.
          */
         get: {
             parameters: {

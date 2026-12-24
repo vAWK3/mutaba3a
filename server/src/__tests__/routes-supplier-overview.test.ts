@@ -39,6 +39,16 @@ describe('GET /v1/suppliers/overview (MUT-2551)', () => {
     expect((await w.h.app.request('/v1/suppliers/overview?limit=101', { headers: w.owner.on(w.profileId) })).status).toBe(422);
   });
 
+  it('shows an accountant only the suppliers with a receipted expense or an open bill', async () => {
+    const w = await world();
+    await w.spend('No Receipt Co', '100.00');
+    expect((await w.post('/v1/bills', { vendor: 'Billed Co', currency: 'ILS', amount: '117.00', issueDate: '2026-11-01', dueDate: '2026-12-01', title: 'Fuel' })).status).toBe(201);
+    expect((await w.get()).total).toBe(2);
+    const accountant = await shared(w.h, w.owner, w.profileId);
+    const theirs = await w.get('', accountant.on(w.profileId));
+    expect([theirs.total, theirs.items.map((s: Loose) => s.name)]).toEqual([1, ['Billed Co']]);
+  });
+
   it('adds a supplier by hand; the same one again is returned, not doubled; an accountant cannot add', async () => {
     const w = await world();
     const made = await w.post('/v1/vendors', { name: 'Gulf Feed', registrationNo: '515000001', phone: '050-5550142' });
