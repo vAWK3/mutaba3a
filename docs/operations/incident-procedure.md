@@ -5,7 +5,8 @@ regulation 11(c) asks to review every year. It covers MTB3A: the API, the portal
 connection.
 
 - **Owner:** Basel Sader, as the software house.
-- **Deputy:** _to be named by Basel_ (acts when the owner can't be reached within 1 hour).
+- **Deputy:** none (Basel, 2026-12-23). Neither SHAAM document asks for one; it was our own addition. Alerts reach the
+  owner by mail and SMS. Name one before the owner is away and unreachable for more than a day, or when someone joins.
 - **Last reviewed:** 2026-12-04 (first version). **Next review: 2027-12-03.** At each review run the tabletop drill (§8),
   update this file, and write the date here.
 
