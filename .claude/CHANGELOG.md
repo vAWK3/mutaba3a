@@ -1,3 +1,9 @@
+## 2026-12-24 - Server (MUT-1785): a client fee's price change is a new version of the same fee (ADR-512)
+- Why: MUT-1727 asked for one fee with its price history; every change made another agreement.
+- Changed: `PUT /v1/clients/{id}/fee` with another amount, billing day or pricing basis (same cadence, start month and currency) appends a version from the next uncharged period. It was 422 START_MONTH_COVERED unless the start month moved. Cadence or start changes still stop and replace. 409 when the fee changed meanwhile. API 1.564.0-mut1785.
+- Files: server/src/client-fees/fees.ts, server/src/routes/client-fees.ts, server/src/app.ts, server/openapi.yaml, src/hosted/api/schema.d.ts, .claude/DECISIONS.md.
+- Tests: routes-client-fees (monthly, every two months, yearly, before the first charge, pricing basis, new cadence, relinked customer).
+
 ## 2026-12-24 - Server (MUT-1779): the desk row and the Fees tab show the same owed figure
 - Why: `GET /v1/clients` read `officeOwed` without posting the fees that had come due, so it read lower than the Fees tab.
 - Changed: with CLIENT_FEES on, the desk posts them first, as `GET /v1/clients/billing` does (same `billDue`, `client_fee_billed` once per charge). Cost per desk read: one read of the office's fees, two per client with a running fee.

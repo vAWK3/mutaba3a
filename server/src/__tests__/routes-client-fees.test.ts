@@ -187,3 +187,89 @@ describe('GET /v1/clients: what a client owes the office (MUT-1779)', () => {
     expect(await chargesOf(h, officeId, agreement.agreement.id)).toEqual([]);
   });
 });
+
+describe('PUT /v1/clients/{id}/fee: a price change is a new version of the same fee (MUT-1785, ADR-512)', () => {
+  const agreementsOf = async (h: H, officeId: string) => (await h.store.agreements.list(officeId, { type: 'RECURRING' }, { limit: 50, cursor: null })).items;
+  const versionsOf = async (h: H, officeId: string, agreementId: string) => (await h.store.agreements.listVersions(officeId, agreementId)).map((v) => [v.version, v.effectiveMonth, v.netMinor, v.grossMinor, v.billingDay, v.pricingBasis]);
+  const chargedNet = async (h: H, officeId: string, agreementId: string) => (await h.store.agreements.listCharges(officeId, agreementId)).map((c) => [c.serviceMonth, c.netMinor, c.version]);
+  const readFee = async (h: H, p: Person, profileId: string) => (await read(await h.app.request(`/v1/clients/${profileId}/fee`, { headers: p.auth }))).fee;
+
+  it('a new amount mid-period keeps one fee: charged months keep the old price, the next one takes the new one; the same change again is a no-op', async () => {
+    const h = harness();
+    const { profileId, accountant, officeId } = await officeClient(h);
+    const first = await read(await putFee(h, accountant, profileId, fee('1000.00', 'MONTHLY', '2026-10')));
+    const id = first.fee.agreementId as string;
+    const res = await putFee(h, accountant, profileId, fee('1500.00', 'MONTHLY', '2026-10'));
+    expect(res.status).toBe(200);
+    const changed = { agreementId: id, amount: '1500.00', startMonth: '2026-10', nextBillingDate: '2026-12-01' };
+    expect((await read(res)).fee).toMatchObject(changed);
+    expect((await read(await putFee(h, accountant, profileId, fee('1500.00', 'MONTHLY', '2026-10')))).fee).toMatchObject(changed);
+    expect(await readFee(h, accountant, profileId)).toMatchObject(changed);
+    expect((await agreementsOf(h, officeId)).map((a) => [a.id, a.status])).toEqual([[id, 'ACTIVE']]);
+    expect(await versionsOf(h, officeId, id)).toEqual([[2, '2026-12', 150000n, 177000n, 1, 'VAT_EXCLUSIVE']]);
+    h.setNow(new Date('2027-01-02T09:00:00Z'));
+    await billing(h, accountant);
+    await billing(h, accountant);
+    expect(await chargedNet(h, officeId, id)).toEqual([['2026-10', 100000n, 1], ['2026-11', 100000n, 1], ['2026-12', 150000n, 2], ['2027-01', 150000n, 2]]);
+    expect(h.events).toEqual(['set:monthly', 'billed:monthly', 'billed:monthly', 'set:monthly', 'billed:monthly', 'billed:monthly']);
+  });
+
+  it.each([
+    ['every two months', 'BIMONTHLY', '2026-09', 1, '2027-01', new Date('2027-03-02T09:00:00Z'), [['2026-09', 100000n, 1], ['2026-11', 100000n, 1], ['2027-01', 150000n, 2], ['2027-03', 150000n, 2]]],
+    ['yearly', 'YEARLY', '2025-12', 10, '2026-12', new Date('2027-12-10T09:00:00Z'), [['2025-12', 100000n, 1], ['2026-12', 150000n, 2], ['2027-12', 150000n, 2]]],
+  ])('%s: the version takes effect at the next period, not the next month', async (_name, cadence, start, day, effective, later, charges) => {
+    const h = harness();
+    const { profileId, accountant, officeId } = await officeClient(h);
+    const id = (await read(await putFee(h, accountant, profileId, fee('1000.00', cadence, start, day)))).fee.agreementId as string;
+    expect((await read(await putFee(h, accountant, profileId, fee('1500.00', cadence, start, day)))).fee.agreementId).toBe(id);
+    expect((await versionsOf(h, officeId, id)).map((v) => v[1])).toEqual([effective]);
+    h.setNow(later);
+    await billing(h, accountant);
+    expect(await chargedNet(h, officeId, id)).toEqual(charges);
+  });
+
+  it('before anything is charged the version takes effect at the start month; the last of two changes wins', async () => {
+    const h = harness();
+    const { profileId, accountant, officeId } = await officeClient(h);
+    const id = (await read(await putFee(h, accountant, profileId, fee('1000.00', 'MONTHLY', '2027-01')))).fee.agreementId as string;
+    await putFee(h, accountant, profileId, fee('1500.00', 'MONTHLY', '2027-01'));
+    const last = await read(await putFee(h, accountant, profileId, fee('1600.00', 'MONTHLY', '2027-01', 5)));
+    expect(last.fee).toMatchObject({ agreementId: id, amount: '1600.00', billingDay: 5, nextBillingDate: '2027-01-05' });
+    expect((await versionsOf(h, officeId, id)).map((v) => [v[0], v[1]])).toEqual([[2, '2027-01'], [3, '2027-01']]);
+    h.setNow(new Date('2027-01-06T09:00:00Z'));
+    await billing(h, accountant);
+    expect(await chargedNet(h, officeId, id)).toEqual([['2027-01', 160000n, 3]]);
+  });
+
+  it('the pricing basis alone is a version too: the next period splits the same amount VAT included', async () => {
+    const h = harness();
+    const { profileId, accountant, officeId } = await officeClient(h);
+    const id = (await read(await putFee(h, accountant, profileId, fee('1180.00', 'MONTHLY', '2026-11')))).fee.agreementId as string;
+    const res = await putFee(h, accountant, profileId, { fee: { ...fee('1180.00', 'MONTHLY', '2026-11').fee, pricingBasis: 'VAT_INCLUSIVE' } });
+    expect((await read(res)).fee).toMatchObject({ agreementId: id, pricingBasis: 'VAT_INCLUSIVE' });
+    expect(await versionsOf(h, officeId, id)).toEqual([[2, '2026-12', 100000n, 118000n, 1, 'VAT_INCLUSIVE']]);
+  });
+
+  it('a new cadence still stops the fee and starts another: no period charged twice', async () => {
+    const h = harness();
+    const { profileId, accountant, officeId } = await officeClient(h);
+    const id = (await read(await putFee(h, accountant, profileId, fee('1000.00', 'MONTHLY', '2026-11')))).fee.agreementId as string;
+    const next = await read(await putFee(h, accountant, profileId, fee('1800.00', 'BIMONTHLY', '2026-12')));
+    expect(next.fee.agreementId).not.toBe(id);
+    h.setNow(new Date('2027-02-02T09:00:00Z'));
+    await billing(h, accountant);
+    expect(await chargesOf(h, officeId, id)).toEqual(['2026-11']);
+    expect(await chargesOf(h, officeId, next.fee.agreementId)).toEqual(['2026-12', '2027-02']);
+  });
+
+  it('after the client is linked to another customer, a change starts a new fee on that customer', async () => {
+    const h = harness();
+    const { profileId, accountant, officeId } = await officeClient(h);
+    const id = (await read(await putFee(h, accountant, profileId, fee('1000.00', 'MONTHLY', '2026-11')))).fee.agreementId as string;
+    const other = await h.store.customers.create({ organizationId: officeId, name: 'Other payer', email: null, phone: null, notes: null }, h.now());
+    expect((await h.app.request(`/v1/clients/${profileId}/customer-link`, json({ customerId: other.id }, accountant.auth, 'PUT'))).status).toBe(200);
+    const next = await read(await putFee(h, accountant, profileId, fee('1500.00', 'MONTHLY', '2026-12')));
+    expect(next.fee.agreementId).not.toBe(id);
+    expect((await h.store.agreements.getById(officeId, next.fee.agreementId))!.customerId).toBe(other.id);
+  });
+});
