@@ -108,13 +108,15 @@ export class FcmPushSender implements PushSender {
 export function fcmMessage(delivery: PushDelivery): Record<string, unknown> {
   // MUT-1984: a collapse key makes quick follow-ups one notification that updates in place (Android: the tag replaces a shown one,
   // collapse_key replaces an undelivered one; iOS: apns-collapse-id, 64 bytes at most).
-  const key = delivery.collapseKey;
+  // MUT-2514: iOS sound per kind; on Android the channel decides it, sent only to a phone that has the channels.
+  const { collapseKey: key, channel, sound, threadId } = delivery;
+  const androidNotification = { ...(key ? { tag: key } : {}), ...(channel ? { channel_id: channel } : {}) };
   return {
     token: delivery.token,
     notification: { title: delivery.title, body: delivery.body },
     data: delivery.data,
-    android: { priority: 'HIGH', ...(key ? { collapse_key: key, notification: { tag: key } } : {}) },
-    apns: { headers: { 'apns-priority': '10', ...(key ? { 'apns-collapse-id': key } : {}) }, payload: { aps: { sound: 'default' } } },
+    android: { priority: 'HIGH', ...(key ? { collapse_key: key } : {}), ...(key || channel ? { notification: androidNotification } : {}) },
+    apns: { headers: { 'apns-priority': '10', ...(key ? { 'apns-collapse-id': key } : {}) }, payload: { aps: { ...(sound ? { sound: 'default' } : {}), 'thread-id': threadId } } },
   };
 }
 

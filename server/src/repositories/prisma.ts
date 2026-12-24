@@ -8061,11 +8061,11 @@ export class PrismaLedgerStore implements LedgerStore {
 
   // ---- MUT-780 (ADR-351): phone push tokens ----
   readonly pushDevices: PushDeviceRepository = {
-    register: async ({ userId, sessionId, platform, token, environment, at }) => {
+    register: async ({ userId, sessionId, platform, token, environment, channels = false, at }) => {
       try {
         await this.prisma.$transaction([
           this.prisma.pushDevice.deleteMany({ where: { OR: [{ token }, { sessionId }] } }),
-          this.prisma.pushDevice.create({ data: { userId, sessionId, platform, token, environment, createdAt: at, updatedAt: at } }),
+          this.prisma.pushDevice.create({ data: { userId, sessionId, platform, token, environment, channels, createdAt: at, updatedAt: at } }),
         ]);
       } catch (err) {
         if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2003') throw new ForeignKeyViolation('push_devices.sessionId');
@@ -8079,7 +8079,7 @@ export class PrismaLedgerStore implements LedgerStore {
         where: { userId, session: { revokedAt: null, idleExpiresAt: { gt: now }, absoluteExpiresAt: { gt: now } } },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       });
-      return rows.map((r) => ({ id: r.id, userId: r.userId, sessionId: r.sessionId, platform: r.platform as PushPlatform, token: r.token, environment: r.environment as PushEnvironment, createdAt: r.createdAt, updatedAt: r.updatedAt }));
+      return rows.map((r) => ({ id: r.id, userId: r.userId, sessionId: r.sessionId, platform: r.platform as PushPlatform, token: r.token, environment: r.environment as PushEnvironment, channels: r.channels, createdAt: r.createdAt, updatedAt: r.updatedAt }));
     },
     removeByIds: async (ids) => (ids.length === 0 ? 0 : (await this.prisma.pushDevice.deleteMany({ where: { id: { in: [...ids] } } })).count),
   };

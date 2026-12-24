@@ -5455,6 +5455,8 @@ model PushDevice {
   token       String   @unique @db.VarChar(4096)
   /// 'production' | 'sandbox': the app's build, kept for diagnostics.
   environment String   @db.VarChar(16)
+  /// MUT-2514 (ADR-772): the app said it has the Android channels `people` and `reminders`; without them FCM's default is used.
+  channels    Boolean  @default(false)
   createdAt   DateTime
   updatedAt   DateTime
 

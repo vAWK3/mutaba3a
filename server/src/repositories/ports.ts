@@ -10364,6 +10364,8 @@ export interface PushDeviceRecord {
   platform: PushPlatform;
   token: string;
   environment: PushEnvironment;
+  /** MUT-2514: the app has the Android channels `people` and `reminders`. */
+  channels: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -10374,6 +10376,8 @@ export interface RegisterPushDeviceInput {
   platform: PushPlatform;
   token: string;
   environment: PushEnvironment;
+  /** Absent = false: an app from before the channels. */
+  channels?: boolean;
   at: Date;
 }
 

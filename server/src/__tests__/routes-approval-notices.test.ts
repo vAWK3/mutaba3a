@@ -163,6 +163,8 @@ describe('the sender is told the decision (MUT-2525)', () => {
     expect(t.to(t.omar).at(-1)!.data.expenseId).toBeUndefined();
     await t.decide(t.rana, rows[5]!, 'REJECTED', 'Private trip');
     expect(t.to(t.omar).at(-1)).toMatchObject({ body: 'Expense sent back', data: { expenseId: rows[5]!.id } });
+    // MUT-2514: kinds collapse by default, so a sent-back one names its own key (ADR-767 d2).
+    expect(t.to(t.omar).at(-1)!.collapseKey).toMatch(/^returned-/);
     expect(JSON.stringify(t.sender.deliveries)).not.toContain('Private');
     const bell = await t.bell(t.omar);
     expect(bell).toHaveLength(2);

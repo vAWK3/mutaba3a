@@ -552,6 +552,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-766 | Custom document types: Makhzan owns one list per business that asks (the accountant's office, `AccountantGrant.officeOrganizationId`); a profile keeps a copy of the types it uses (MUT-2400, epic MUT-1840), 2026-12-24 | Accepted. Basel, 2026-12-24. Dark until MUT-2398 connects Makhzan. The number is re-checked at merge (765 is MUT-2546's). | 2026-12-24 |
 | ADR-767 | Approval notices to approvers and to the sender, outside the one-a-day push limit (MUT-2525, epic MUT-2509; amends ADR-531), 2026-12-24 | Accepted (daily-limit exception: Basel, 2026-12-24). Built, off. The texts wait for Basel. The number is re-checked at merge. | 2026-12-24 |
 | ADR-770 | A delivery note marked "not for invoice" is a row beside the note, cleared by its invoice (MUT-2568, epic MUT-2445; applies ADR-763), 2026-12-24 | Accepted. Basel, 2026-12-24. Built behind `portal_nav`, off by default. | 2026-12-24 |
+| ADR-772 | A push makes a sound only when a person is waiting; several of one kind arrive as one (MUT-2514, epic MUT-2509; amends ADR-350 and ADR-559), 2026-12-25 | Accepted (planner's plan and correction on MUT-2514). Server part built. For everyone, no flag. Number re-checked at merge. | 2026-12-25 |
 <!-- index:end -->
 
 ---
@@ -13429,3 +13430,15 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 5. `/firm-invite*` joins the iOS association file only with `PHONE_NAV` on: an installed app without the route would swallow the link.
 
 **Override log.** **ADR-352** (no names on the lock screen): this push names the business, never the person. *Why:* "Someone joined" alone does not say where, for someone with two businesses.
+
+## ADR-772: A push makes a sound only when a person is waiting; several of one kind arrive as one (MUT-2514, epic MUT-2509; amends ADR-350 and ADR-559), 2026-12-25
+
+**Status:** Accepted (planner's plan and correction on MUT-2514). Server part built. For everyone, no flag. Number re-checked at merge.
+
+**Decision.**
+1. One table, `PUSH_SOUND` in `server/src/push/presentation.ts`, lists every push kind; a new kind does not compile until it is decided. Sound: messages, document questions, support replies and alerts, approvals and their answer, requests to connect, receipts asked, and the operator's test. Everything else is silent.
+2. On Android the channel decides the sound: `people` (sound) or `reminders` (silent). The server names a channel only to a phone that said it has them, with `X-Mutaba3a-Notices: channels` when it registers its token (`push_devices.channels`). Other phones stay on the app's default channel, as before.
+3. Pushes of one kind about one profile replace each other and stack together (`pushGroupOf`: collapse key, Android tag, iOS `thread-id`). With no profile, by conversation, else by kind. A push may name its own key: conversations, approvals, and a sent-back expense, which is always its own (ADR-767 d2).
+4. No time-sensitive level: Focus and quiet settings are the person's.
+
+**Why a column.** The plan said no data, and also to name a channel only to app versions that have it. The server did not keep a phone's version, so the phone says it when it registers.

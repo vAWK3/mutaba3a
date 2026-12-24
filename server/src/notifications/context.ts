@@ -25,9 +25,12 @@ export type ClientNotices = Pick<NotificationContext, 'approvalNotices' | 'joinN
  */
 export function clientNotices(header: (name: string) => string | undefined): ClientNotices {
   const portal = !header('x-app-platform');
-  const named = new Set((header('x-mutaba3a-notices') ?? '').split(',').map((v) => v.trim()));
+  const named = namedNotices(header);
   return { approvalNotices: portal || named.has('approvals'), joinNotices: portal || named.has('joined') };
 }
+
+/** What the client names in `X-Mutaba3a-Notices`. MUT-2514: `channels` on `POST /v1/push-devices` = it has the Android channels. */
+export const namedNotices = (header: (name: string) => string | undefined): ReadonlySet<string> => new Set((header('x-mutaba3a-notices') ?? '').split(',').map((v) => v.trim()));
 
 export const windowStart = (now: Date): Date => new Date(now.getTime() - NOTIFICATION_WINDOW_DAYS * 86_400_000);
 

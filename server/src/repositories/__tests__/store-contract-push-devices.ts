@@ -40,6 +40,17 @@ export function describeLedgerStorePushDevicesContract(name: string, makeStore: 
       expect(live[0]).toMatchObject({ userId: user.id, sessionId: s.id, platform: 'ios', token: next, environment: 'production' });
     });
 
+    it('keeps whether the app has the Android channels; an app that says nothing has none (MUT-2514)', async () => {
+      const store = await makeStore();
+      const user = await person(store);
+      const s = await session(store, user.id);
+      const row = { userId: user.id, sessionId: s.id, platform: 'android' as const, token: `t-${unique()}`, environment: 'production' as const, at: at(2) };
+      await store.pushDevices.register(row);
+      expect((await store.pushDevices.listLive(user.id, at(4)))[0]?.channels).toBe(false);
+      await store.pushDevices.register({ ...row, channels: true });
+      expect((await store.pushDevices.listLive(user.id, at(4)))[0]?.channels).toBe(true);
+    });
+
     it('lets one person hold a token per session, and moves a token to the session that registers it last', async () => {
       const store = await makeStore();
       const a = await person(store);
