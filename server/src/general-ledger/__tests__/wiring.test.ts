@@ -27,6 +27,9 @@ const POSTS_NOTHING: Record<string, string> = {
   BankStatementRead: 'a reading; its Confirm creates expenses and payments',
   SavedItem: 'a price list',
   IssuedDayClose: 'totals of documents that already post; the counted cash is what was seen, no adjustment is booked (ADR-740)',
+  SavingsGoal: 'a target on the personal profile; no money moves',
+  SavingsGoalEntry: 'a note of what was set aside; no money moves',
+  OwnWithdrawal: 'dark (own_withdrawals off); it needs an owner drawings rule before it and the ledger are both on (MUT-2452)',
 };
 
 type Delegates = Record<string, Record<string, (args: unknown) => Promise<unknown>>>;
