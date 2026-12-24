@@ -25,7 +25,7 @@ import { ClientMatters, MatterDrawer } from './ClientMatters';
 import { ClientProjects } from './ClientProjects';
 import { ProjectDrawer } from '../../components/ProjectDrawer';
 import { customerProjectRows } from '../../data/projects';
-import { useProjectsV2 } from '../../session/features';
+import { usePortalNav, useProjectsV2 } from '../../session/features';
 import { hasMatterMoney, matterMoneyRows } from '../../data/entityHomes';
 import { LedgerCard } from '../../components/ledger/LedgerCard';
 import { StatementDrawer } from '../../components/ledger/StatementDrawer';
@@ -79,6 +79,7 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
   const features = useMe().user.features;
   const { kinds, canSettle } = incomeAffordancesFor(profile, writable);
   const redate = redateAffordancesFor(profile, writable);
+  const nav = usePortalNav();
   // The header copy carries ADD_BUTTON_ATTR (focus returns there after a save); the empty state reuses it without.
   const openAdd = () => setSearch({ ...rest, newIncome: kinds.includes('owed') ? 'owed' : kinds[0] });
   const ledgerCurrency = search.currency as Currency | undefined;
@@ -176,7 +177,9 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
                   loose={canSettle ? looseFor : undefined}
                   openLine={(line) => {
                     // A row opens what can be done with it here: record a payment on what is still owed, else re-date it.
-                    if (line.kind === 'CHARGE' && canSettle && !isZeroDecimal(line.outstanding)) return () => setSearch({ ...rest, settle: line.receivableId });
+                    // MUT-2553: with the sidebar on an unpaid entry opens as it does in Income: its date, Reduce, Won't be paid and Record payment.
+                    const asInIncome = nav && line.kind === 'CHARGE' && redate.owed && line.origin.type === 'ADJUSTMENT';
+                    if (line.kind === 'CHARGE' && canSettle && !asInIncome && !isZeroDecimal(line.outstanding)) return () => setSearch({ ...rest, settle: line.receivableId });
                     if (line.kind === 'CHARGE' && redate.owed) return () => setSearch({ ...rest, income: line.receivableId });
                     if (line.kind === 'PAYMENT' && redate.payments) return () => setSearch({ ...rest, payment: line.paymentId });
                     return null;

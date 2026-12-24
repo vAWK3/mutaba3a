@@ -27,7 +27,7 @@ export type OwnerInviteView =
   /** 409 ACCOUNT_EXISTS from the signup: sign in and accept instead. */
   | { kind: 'exists' }
   /** The account was made but signing in after failed: sign in to continue, never a second signup. */
-  | { kind: 'signInToContinue' };
+  | { kind: 'signInToContinue'; profileId: string };
 
 export type OwnerInviteOutcome = Exclude<OwnerInviteView, { kind: 'checking' | 'invite' | 'signup' | 'accept' | 'unreachable' }> | null;
 

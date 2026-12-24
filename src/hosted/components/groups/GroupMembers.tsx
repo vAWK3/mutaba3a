@@ -44,6 +44,8 @@ export interface GroupMembersProps {
   fallbackFocus: RefObject<HTMLElement | null>;
   /** MUT-361: a read-only profile (lapse gate) lists members with no Leave out / Put back. */
   readOnly?: boolean;
+  /** MUT-2553: opens the member; absent, the title is plain text. */
+  onOpen?: (row: Expense) => void;
 }
 
 const dayId = (groupId: string, date: string) => `group-${groupId}-day-${date}`;
@@ -151,7 +153,7 @@ function nextAction(row: HTMLElement): HTMLElement | null {
 
 const focusIsLost = () => document.activeElement === null || document.activeElement === document.body;
 
-function MemberRow({ row, list, group, narrow, categoryName, verbLabel, onAct, motion, labels, container, fallbackFocus, readOnly = false }: GroupMembersProps & { row: Expense; list: RowList; container: RefObject<HTMLElement | null> }) {
+function MemberRow({ row, list, group, narrow, categoryName, verbLabel, onAct, motion, labels, container, fallbackFocus, readOnly = false, onOpen }: GroupMembersProps & { row: Expense; list: RowList; container: RefObject<HTMLElement | null> }) {
   const element = useRef<HTMLTableRowElement>(null);
   const reducedMotion = usePrefersReducedMotion();
   const verb = verbFor(list, row.occurredOn, group);
@@ -194,7 +196,13 @@ function MemberRow({ row, list, group, narrow, categoryName, verbLabel, onAct, m
   return (
     <tr ref={element} className={list === 'excluded' ? 'hp-member hp-member-out' : 'hp-member'}>
       <td>
-        <span className="hp-member-title">{title}</span>
+        {onOpen ? (
+          <button type="button" className="hp-entry-open press hp-member-title" onClick={() => onOpen(row)}>
+            {title}
+          </button>
+        ) : (
+          <span className="hp-member-title">{title}</span>
+        )}
         {kept && <span className="hp-kept">{labels.kept}</span>}
         {narrow && <span className="hp-member-sub">{categoryName(row)}</span>}
       </td>

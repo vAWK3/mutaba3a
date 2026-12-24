@@ -13,6 +13,7 @@ import { useOperatorUsageOverview, useOperatorUsagePeople, useOperatorUsageRoute
 import { formatMonth } from '../../format/reportFormat';
 import { formatDay } from '../../format/dates';
 import { StepUpFailureBanner, useOperatorRun } from '../../operator/OperatorStepUp';
+import type { UsageSearch, UsageView } from '../../operator/reportSearch';
 import { usageMonths } from '../../operator/usageMonths';
 
 /**
@@ -22,17 +23,21 @@ import { usageMonths } from '../../operator/usageMonths';
  * CSV export of the view on screen goes through the operator step-up (the data leaves the system). House recipes only
  * (MUT-458 §3b): list rows, `--text-label` meta, numbers in <bdi>, a month Select, no new component.
  */
-type View = 'plans' | 'people' | 'routes';
+type View = UsageView;
 const SKELETON_ROWS = 4;
 const CSV_VIEW: Record<View, UsageCsvView> = { plans: 'overview', people: 'people', routes: 'routes' };
 
-export function OperatorUsagePage() {
+export function OperatorUsagePage({ search, setSearch }: { search: UsageSearch; setSearch: (next: UsageSearch) => void }) {
   const t = useT();
   const { language } = useLanguage();
   const months = usageMonths(new Date());
-  const [view, setView] = useState<View>('plans');
-  const [month, setMonth] = useState(months[0]!);
-  const [filter, setFilter] = useState<UsagePeopleFilter | 'all'>('near');
+  const view: View = search.view ?? 'plans';
+  // A month the select no longer offers reads as this one.
+  const month = search.month && months.includes(search.month) ? search.month : months[0]!;
+  const filter: UsagePeopleFilter | 'all' = search.filter ?? 'near';
+  const setView = (next: View) => setSearch({ ...search, view: next === 'plans' ? undefined : next });
+  const setMonth = (next: string) => setSearch({ ...search, month: next === months[0] ? undefined : next });
+  const setFilter = (next: UsagePeopleFilter | 'all') => setSearch({ ...search, filter: next === 'near' ? undefined : next });
   const viewLabel = useId();
 
   return (

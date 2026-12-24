@@ -582,6 +582,7 @@
       }
     },
     "profilePage": {
+      "noAccess": "You can't open this page",
       "sections": {
         "details": "Details",
         "business": "Business details",

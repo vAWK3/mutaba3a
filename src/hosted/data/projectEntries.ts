@@ -22,21 +22,23 @@ export interface ProjectEntry {
   currency: Currency;
   customerId: string | null;
   projectId: string | null;
+  /** Where an Owed or a Received came from (MUT-2553: what opens). */
+  origin?: string;
 }
 
 const LIMIT = 100;
 
 interface Rows {
   expenses: Array<{ id: string; occurredOn: string; title?: string | null; vendor?: string | null; amount: string; currency: Currency; customerId?: string | null; projectId?: string | null }>;
-  receivables: Array<{ id: string; dueDate: string; title: string | null; gross: string; currency: Currency; customerId: string; projectId: string | null }>;
-  payments: Array<{ id: string; receivedOn: string; reference: string | null; amount: string; currency: Currency; customerId: string | null; projectId: string | null; status?: string }>;
+  receivables: Array<{ id: string; origin?: string; dueDate: string; title: string | null; gross: string; currency: Currency; customerId: string; projectId: string | null }>;
+  payments: Array<{ id: string; origin?: string; receivedOn: string; reference: string | null; amount: string; currency: Currency; customerId: string | null; projectId: string | null; status?: string }>;
 }
 
 export function entriesOf(rows: Rows): ProjectEntry[] {
   const out: ProjectEntry[] = [
     ...rows.expenses.map((e): ProjectEntry => ({ key: `e:${e.id}`, kind: 'expense', id: e.id, direction: 'out', date: e.occurredOn, title: e.title ?? e.vendor ?? '', amount: e.amount, currency: e.currency, customerId: e.customerId ?? null, projectId: e.projectId ?? null })),
-    ...rows.receivables.map((r): ProjectEntry => ({ key: `r:${r.id}`, kind: 'receivable', id: r.id, direction: 'in', date: r.dueDate, title: r.title ?? '', amount: r.gross, currency: r.currency, customerId: r.customerId, projectId: r.projectId })),
-    ...rows.payments.filter((p) => p.status !== 'REVERSED').map((p): ProjectEntry => ({ key: `p:${p.id}`, kind: 'payment', id: p.id, direction: 'in', date: p.receivedOn, title: p.reference ?? '', amount: p.amount, currency: p.currency, customerId: p.customerId, projectId: p.projectId })),
+    ...rows.receivables.map((r): ProjectEntry => ({ key: `r:${r.id}`, kind: 'receivable', id: r.id, direction: 'in', date: r.dueDate, title: r.title ?? '', amount: r.gross, currency: r.currency, customerId: r.customerId, projectId: r.projectId, origin: r.origin })),
+    ...rows.payments.filter((p) => p.status !== 'REVERSED').map((p): ProjectEntry => ({ key: `p:${p.id}`, kind: 'payment', id: p.id, direction: 'in', date: p.receivedOn, title: p.reference ?? '', amount: p.amount, currency: p.currency, customerId: p.customerId, projectId: p.projectId, origin: p.origin })),
   ];
   return out.sort((a, b) => (a.date === b.date ? a.key.localeCompare(b.key) : b.date.localeCompare(a.date)));
 }
