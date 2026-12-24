@@ -9,6 +9,7 @@ import type { AttachmentStorage } from '../attachments/storage.js';
 import { statementStorageKey, type StatementReader } from '../bank-statements/job.js';
 import { STATEMENT_RETENTION_MS, statementThumbnailKey } from '../bank-statements/retention.js';
 import type { RenderInWorker } from '../receipts/thumbnails/sandbox.js';
+import { serializeRowOutcome, statementRows } from '../bank-statements/records.js';
 import { suggest, type RowResult } from '../bank-statements/suggest.js';
 import { applyAi } from '../bank-statements/ai.js';
 import { loadProfileContext } from '../bank-statements/context.js';
@@ -335,6 +336,18 @@ const ReadJobResultSchema = z
     enqueueErrors: z.number().int().optional(),
   })
   .openapi('StatementReadJobResult');
+
+/** MUT-2550: a confirmed statement's rows, each with what Confirm did and the record it became. */
+const StatementRowRecordSchema = z
+  .object({ kind: z.enum(['expense', 'income']), id: z.string().uuid(), profileId: z.string().uuid(), date: z.string(), name: z.string().nullable(), amountMinor: z.string(), currency: z.enum(['ILS', 'USD', 'EUR', 'JOD']) })
+  .openapi('StatementRowRecord');
+const StatementRowsSchema = z
+  .object({
+    rows: z.array(
+      z.object({ rowKey: z.string(), date: z.string(), description: z.string(), amountMinor: z.string(), currency: z.enum(['ILS', 'USD', 'EUR', 'JOD']), outcome: z.enum(['expense', 'income', 'link', 'skip']).nullable(), record: StatementRowRecordSchema.nullable() }),
+    ),
+  })
+  .openapi('StatementRows');
 
 const json = <T>(description: string, schema: T) => ({ description, content: { 'application/json': { schema } } });
 const errorOf = (description: string) => ({ description, content: { 'application/json': { schema: ErrorEnvelopeSchema } } });
@@ -710,6 +723,36 @@ export function bankStatementRoutes(store: LedgerStore, options: BankStatementRo
       // MUT-1391: opened on any device: its push is not needed any more.
       if (agentOf && !read.openedAt) await store.bankStatementReads.markAgentReviewOpened(agentOf, read.id, c.get('now')());
       return c.json(await present(c, read), 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/v1/bank-statements/reads/{readId}/rows',
+      tags: ['Bank statements'],
+      summary: 'A confirmed statement’s rows and the record each became (MUT-2550)',
+      description:
+        'Every row, oldest first: `outcome` is what Confirm did (null when nothing is stored for it) and `record` the expense or income it became or was linked to, ' +
+        'null for a skipped row, a record since deleted, and a profile the caller no longer writes expenses in (the upload’s is always read). 409 STATEMENT_NOT_CONFIRMED before Confirm. 403 ROLE_NOT_PERMITTED for a firm’s submitter.',
+      security: PERSON,
+      middleware: [requireScope('expenses:read')] as const,
+      request: { params: ReadIdParamSchema },
+      responses: { 200: json('The rows', StatementRowsSchema), ...conflictResponse, ...notFoundResponse, ...errorResponses },
+    }),
+    async (c) => {
+      assertStatementRole(c);
+      const { read, home, agentOf } = await findRead(c, c.req.valid('param').readId);
+      if (read.status !== 'CONFIRMED' || !read.result) throw new ApiError('CONFLICT', 'This statement is not confirmed', { reason: 'STATEMENT_NOT_CONFIRMED' });
+      const [stored, { writableIds }] = await Promise.all([store.bankStatementReads.choices(read.id), targetsOf(c)]);
+      const rows = await statementRows(store, {
+        uploadProfileId: home.id,
+        reading: read.result,
+        choices: new Map(stored.map((x) => [x.rowKey, x] as const)),
+        // The upload's own profile was checked by findRead (an accountant reads it); others need the person's write.
+        readableProfileIds: new Set([...(agentOf ? [] : [home.id]), ...writableIds]),
+      });
+      return c.json({ rows: rows.map(serializeRowOutcome) }, 200);
     },
   );
 

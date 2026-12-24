@@ -11217,6 +11217,8 @@ export interface BankStatementReadRepository {
   saveChoices(organizationId: string, readId: string, expectedVersion: number, changes: readonly StatementChoiceChange[], by: string, at: Date, agentOf?: string): Promise<SaveStatementChoicesResult>;
   /** MUT-792: which of these rows (SHA-256 of the row key) the profile already took from a statement. */
   priorRowKeys(organizationId: string, rowKeySha256s: readonly string[]): Promise<StatementRowKeyRecord[]>;
+  /** MUT-2550: the same rows with the entry each became (null for a skipped row), for a confirmed statement opened again. */
+  rowEntries(organizationId: string, rowKeySha256s: readonly string[]): Promise<Array<{ rowKeySha256: string; entryKind: StatementRowKeyRecord['entryKind']; entryId: string | null }>>;
   /** MUT-792: records rows as taken from a statement (MUT-1135's Confirm writes them; an existing key is replaced). */
   recordRowKeys(organizationId: string, rows: readonly (StatementRowKeyRecord & { entryId: string | null })[], at: Date): Promise<void>;
   /** MUT-792: the account tails of the profile's other reads that are still stored (the accounts it has uploaded). */

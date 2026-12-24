@@ -313,3 +313,43 @@ async function harnessWithExpense() {
   await dispatcher.idle();
   return { h, on, id: started.id as string };
 }
+
+describe('a confirmed statement opened again (MUT-2550)', () => {
+  const rowsOfRead = (h: AccountantHarness, on: Record<string, string>, id: string) => h.app.request(`/v1/bank-statements/reads/${id}/rows`, { headers: on });
+
+  it('answers every row with what Confirm did and the record it became; an accountant reads it', async () => {
+    const { h, owner, on, id, profileId } = await opened();
+    const before = await rowsOfRead(h, on, id);
+    expect(before.status).toBe(409);
+    expect((await read(before)).error.details.reason).toBe('STATEMENT_NOT_CONFIRMED');
+    await confirm(h, on, id);
+    const res = await rowsOfRead(h, on, id);
+    expect(res.status, await res.clone().text()).toBe(200);
+    const { rows } = (await read(res)) as Loose;
+    expect(rows).toHaveLength(4);
+    const [coffee] = await expenses(h, on);
+    expect(rows.find((r: Loose) => r.description === 'Coffee shop')).toMatchObject({
+      outcome: 'expense', amountMinor: '-450', currency: 'USD',
+      record: { kind: 'expense', id: coffee.id, profileId, amountMinor: '450', currency: 'USD', name: 'Coffee shop' },
+    });
+    expect(rows.find((r: Loose) => r.description === 'Refund from store')).toMatchObject({ outcome: 'income', record: { kind: 'income' } });
+    expect(rows.filter((r: Loose) => r.outcome === 'skip').map((r: Loose) => r.record)).toEqual([null, null]);
+
+    // An accountant reads the statement; an expense their books don't show (no receipt) is not named.
+    const accountant = await shared(h, owner, profileId);
+    const theirs = (await read(await rowsOfRead(h, accountant.on(profileId), id))) as Loose;
+    expect(theirs.rows.find((r: Loose) => r.description === 'Coffee shop')).toMatchObject({ outcome: 'expense', record: null });
+    expect(theirs.rows.find((r: Loose) => r.description === 'Refund from store').record.kind).toBe('income');
+
+    // Deleted since: the row stays, with no record.
+    await h.app.request(`/v1/expenses/${coffee.id}`, { method: 'DELETE', headers: { ...on, 'if-match': String(coffee.version) } });
+    const after = (await read(await rowsOfRead(h, on, id))) as Loose;
+    expect(after.rows.find((r: Loose) => r.description === 'Coffee shop')).toMatchObject({ outcome: 'expense', record: null });
+  });
+
+  it('another profile’s statement is 404', async () => {
+    const { h, owner, id } = await opened();
+    const other = owner.on(await businessOf(h, owner, 'Second'));
+    expect((await rowsOfRead(h, other, id)).status).toBe(404);
+  });
+});
