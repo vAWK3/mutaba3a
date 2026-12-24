@@ -546,6 +546,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.271.0': 'e37737a114fb86ee4d9f7d502952652b54843c5329430af6357cc58b6ca0f1fa',
   // MUT-2545 (epic MUT-2445): Quotes and its rounds (quotes_viewed, quote_draft_saved, quote_round_sent; server quote_changes_asked; issued_document_action gains new_round and deliver_first), portal only. The phone's fixture must carry the same bytes.
   '2.273.0': 'a3be3129350ddb9021da46c0419b3072efd3a071776968bcc197c20a20743ae4',
+  // MUT-2546 (epic MUT-2445): the search over every page (portal_search_opened, _answered, _result_opened), portal only. The phone's fixture must carry the same bytes.
+  '2.274.0': '73fb5680f18d1ef58b2a6a6e96f2eb546db13d3ee58412ddc77b7e766c65a091',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -758,6 +760,10 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       // MUT-2540, MUT-2541 (contract 2.266.0): the portal's sidebar and + menu.
       nav_place_opened: ['portal'],
       create_menu_opened: ['portal'],
+      // MUT-2546 (contract 2.274.0): the search over every page.
+      portal_search_opened: ['portal'],
+      portal_search_answered: ['portal'],
+      portal_search_result_opened: ['portal'],
       // MUT-2542 (contract 2.268.0): Waiting for you.
       waiting_opened: ['portal'],
       waiting_item_opened: ['portal'],

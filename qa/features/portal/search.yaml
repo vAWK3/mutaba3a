@@ -1,0 +1,74 @@
+app: portal
+area: search
+title: Search everything, from the top of every page (portal_nav on)
+tier: secondary
+# MUT-2546 (epic MUT-2445, ADR-765). Off, there is no search in the top bar and `/` types a slash.
+paths:
+  - src/hosted/shell/search/**
+  - src/hosted/analytics/searchAnalytics.ts
+  - server/src/search/**
+  - server/src/routes/search.ts
+features:
+  - id: find
+    title: "A record is found from any page, opens over it, and closing it is the page as it was (MUT-2546)"
+    tier: secondary
+    tickets: [MUT-2546]
+    steps:
+      - Open Budget and press /
+      - Type part of a customer's name
+      - Choose the customer, then press Back
+      - Search again, choose a quote, then press Escape
+    expect:
+      - The search opens with the cursor in it
+      - Results are grouped, each customer with what they owe, and the address holds none of the words
+      - The customer's page opens, and Back is Budget
+      - The quote opens over Budget, and Escape is Budget
+  - id: businesses
+    title: "The search looks in every business when asked, and each result names its business (MUT-2546)"
+    tier: secondary
+    tickets: [MUT-2546]
+    steps:
+      - Search a name in one business
+      - Press All my businesses
+      - Choose the result of the other business
+    expect:
+      - Only this business's results are listed
+      - Both businesses' results are listed, each with its business
+      - It opens in its own business
+  - id: narrow
+    title: "On a phone the search fills the screen, in Arabic too, and says when there is nothing (MUT-2546)"
+    tier: secondary
+    tickets: [MUT-2546]
+    steps:
+      - Open the search at 375 px in Arabic
+      - Type a name that nobody has
+      - Press Close
+    expect:
+      - The search fills the screen and nothing scrolls sideways
+      - It says there is nothing
+      - The page is as it was
+  - id: accountant
+    title: "An accountant searches their clients and their documents (MUT-2546)"
+    tier: secondary
+    tickets: [MUT-2546]
+    steps:
+      - Open the desk and press Search clients and documents
+      - Type a client's name
+      - Choose the client
+    expect:
+      - The client and its documents are listed, and nothing else
+      - The client's book opens
+  - id: customers-filter
+    title: "Customers lists who owes and who is late, and a filter from a link is shown and cleared (MUT-2546)"
+    tier: secondary
+    tickets: [MUT-2546]
+    paths:
+      - src/hosted/pages/views/ClientsPage.tsx
+    steps:
+      - Open Customers from a link to Late with a search that matches nobody
+      - Press Clear filters
+      - Choose Owe money
+    expect:
+      - Late is chosen, the search is in its box, and the page says nothing matches
+      - Every customer is listed
+      - Only those who owe are listed

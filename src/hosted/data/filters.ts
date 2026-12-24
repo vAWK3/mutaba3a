@@ -79,12 +79,15 @@ export interface GlanceSearch {
 }
 export const parseGlance = (raw: Raw): GlanceSearch => compact({ period: oneOf(raw.period, PERIODS), at: day(raw.at), back: backOf(raw.back) });
 
+export const CLIENT_STATES = ['owe', 'late'] as const;
 export interface ClientsFilters {
   q?: string;
+  /** MUT-2546: with the new navigation: who owes money, or who is late. Absent: everyone. */
+  state?: (typeof CLIENT_STATES)[number];
   /** MUT-788: the add-client drawer, opened from Get started (`?newClient=1`). */
   newClient?: true;
 }
-export const parseClients = (raw: Raw): ClientsFilters => compact({ q: text(raw.q), newClient: flag(raw.newClient) });
+export const parseClients = (raw: Raw): ClientsFilters => compact({ q: text(raw.q), state: oneOf(raw.state, CLIENT_STATES), newClient: flag(raw.newClient) });
 
 export const RECEIVABLE_STATUSES = ['OPEN', 'SETTLED', 'ALL'] as const;
 export type ReceivableStatusFilter = (typeof RECEIVABLE_STATUSES)[number];
@@ -694,6 +697,10 @@ export interface ProfileDrawerSearch {
   special?: true | 1;
   /** MUT-2541: a form of the + menu over any page (`?create=expense`). It stays while a drawer opened from inside the form is over it (`clearOverlay`). */
   create?: string;
+  /** MUT-2546: the search over any page (`?find=1`), so Back closes it. What is typed is never in the address. */
+  find?: true | 1;
+  /** MUT-2546: the record a search result opened over the page (`?found=expense:<id>`). Kept under a drawer opened from inside it, as `create` is. */
+  found?: string;
   /** MUT-1935: the issue drawer over any page of a profile (`?issueDocument=1`), the ✦ corner's Issue document tile. */
   issueDocument?: true;
   /** MUT-1941: the Add invoices drawer over any page of a profile (`?addInvoices=1`), the ✦ corner's Invoice tile. */
@@ -781,7 +788,7 @@ export interface ProfileDrawerSearch {
   /** MUT-2324: `?chase=<customerId>:<currency>`, the collections chase drawer. */
   chase?: string;
 }
-export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'create', 'issueDocument', 'addInvoices', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'businessDetails', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'help', 'askFeature', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'askSubject', 'thread', 'talk', 'talks', 'inquiry', 'request', 'chase'] as const;
+export const SHELL_OVERLAY_KEYS = ['profiles', 'special', 'create', 'find', 'found', 'issueDocument', 'addInvoices', 'newProfile', 'manageProfiles', 'editProfile', 'schedule', 'businessDetails', 'categories', 'changePassword', 'yourData', 'billing', 'closeAccount', 'passkeys', 'review', 'connectClaude', 'connectedApps', 'twoFactor', 'phone', 'emailReceipts', 'pilotWelcome', 'guide', 'help', 'askFeature', 'step', 'billingPlan', 'billingInterval', 'checkout', 'portal', 'pilot_mail', 'ask', 'askGuide', 'askError', 'askCategory', 'askSubject', 'thread', 'talk', 'talks', 'inquiry', 'request', 'chase'] as const;
 
 /** MUT-1384: the server's support categories (server/src/support/priority.ts), for `?askCategory=`. */
 const SUPPORT_CATEGORY_KEYS = ['signin', 'money', 'tax_authority', 'security', 'how_to', 'billing', 'idea', 'other'] as const;
@@ -885,11 +892,15 @@ export const CATEGORIES_NEW = 'new';
 export const CATEGORIES_REVIEW = 'review';
 const categoriesPane = (value: unknown): string | undefined => (value === true || value === 'true' || value === 1 || value === CATEGORIES_LIST ? CATEGORIES_LIST : value === CATEGORIES_NEW ? CATEGORIES_NEW : value === CATEGORIES_REVIEW ? CATEGORIES_REVIEW : id(value));
 
+const FOUND_SHAPE = /^[a-z_]{1,16}:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 export const parseProfileDrawer = (raw: Raw): ProfileDrawerSearch =>
   compact({
     profiles: flag(raw.profiles),
     special: flag(raw.special),
     create: typeof raw.create === 'string' && /^[a-z_]{1,24}$/.test(raw.create) ? raw.create : undefined,
+    find: flag(raw.find),
+    found: typeof raw.found === 'string' && FOUND_SHAPE.test(raw.found) ? raw.found : undefined,
     issueDocument: flag(raw.issueDocument),
     addInvoices: flag(raw.addInvoices),
     newProfile: flag(raw.newProfile),
@@ -942,7 +953,7 @@ export function omitShellOverlay<T extends object>(search: T): T {
 /** The shell's own keys out of a raw search, so a page rewrite can carry them forward untouched. */
 /** MUT-2541: what a shell drawer clears as it opens or closes: every overlay but the + form it may be standing on, which keeps what was typed. */
 export function clearOverlay(search: Raw): Raw {
-  return { ...omitShellOverlay(search), ...(search.create !== undefined ? { create: search.create } : {}) };
+  return { ...omitShellOverlay(search), ...(search.create !== undefined ? { create: search.create } : {}), ...(search.found !== undefined ? { found: search.found } : {}) };
 }
 
 export function pickShellOverlay(search: Raw): Partial<ProfileDrawerSearch> {

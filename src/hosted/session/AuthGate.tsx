@@ -11,6 +11,7 @@ import { AccountClosingPage } from '../pages/auth/AccountClosingPage';
 import { HostedShell } from '../shell/HostedShell';
 import { isProfilePagePath, isYouPath } from '../shell/youRoutes';
 import { placeOf } from '../shell/places';
+import { FoundHost } from '../shell/search/FoundHost';
 import { CreateHost } from '../shell/create/CreateHost';
 import { usePortalNav } from './features';
 import { useProfileDrawers } from '../shell/ProfileDrawers';
@@ -279,6 +280,7 @@ export function ProfileLayout({ profileId }: { profileId: string }) {
                 <Outlet />
                 <WhereLoggingStartsDialog profile={profile} />
                 {nav && <CreateHost profile={profile} />}
+                {nav && <FoundHost profile={profile} />}
               </IssueOfferProvider>
             )}
           </Fragment>
