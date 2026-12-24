@@ -16,6 +16,11 @@ export interface SmokeOptions {
   expectVersion?: string | undefined;
   /** MUT-148 D4: when set, /health must report exactly this, which proves the DSN reached (or stayed off) the instance. */
   expectErrorReporting?: 'on' | 'off' | undefined;
+  /**
+   * MUT-2404: `baseUrl` is the public front door. Operators' and jobs' paths are closed there by design (MUT-2233), so
+   * they must answer 404 and the admin round trip is skipped: it runs against the service URL.
+   */
+  frontDoor?: boolean | undefined;
   log?: ((line: string) => void) | undefined;
 }
 
@@ -37,6 +42,13 @@ const AASA_PATH = '/.well-known/apple-app-site-association';
 export const ACCOUNTANT_INVITE_APPLINK = '/accountant-invite*';
 /** MUT-1098: the co-owner invite path the phone app claims (routes/well-known.ts). */
 export const OWNER_INVITE_APPLINK = '/owner-invite*';
+
+/** MUT-2404: closed to the public through the front door; the paths of scripts/check-edge-closed.sh (http/edge-closed.ts). */
+export const FRONT_DOOR_CLOSED: ReadonlyArray<{ method: 'GET' | 'POST'; path: string }> = [
+  { method: 'GET', path: '/openapi.json' },
+  { method: 'POST', path: '/admin/v1/organizations' },
+  { method: 'POST', path: '/jobs/v1/billing/monthly-summary-mail' },
+];
 
 /** A syntactically valid key whose prefix no deployment has issued. */
 export const FORGED_KEY = 'mut_test_00000000_notarealkeynotarealkeynotarealkeynotareal';
@@ -69,7 +81,7 @@ export function parseBaseUrl(raw: string): string {
 export async function runSmoke(options: SmokeOptions): Promise<SmokeResult[]> {
   const ctx = new SmokeContext(options);
   await ctx.unauthenticatedChecks();
-  if (options.adminToken) await ctx.provisioningRoundTrip(options.adminToken);
+  if (options.adminToken && !options.frontDoor) await ctx.provisioningRoundTrip(options.adminToken);
   return ctx.results;
 }
 
@@ -119,8 +131,15 @@ class SmokeContext {
     const ready = await this.request('/ready');
     this.record(ready.status === 200 && ready.body.status === 'ready', 'GET /ready (database reachable)', `status ${ready.status}`);
 
-    const contract = await this.request('/openapi.json');
-    this.record(contract.status === 200 && typeof contract.body.openapi === 'string', 'GET /openapi.json', `openapi ${String(contract.body.openapi)}`);
+    if (this.options.frontDoor) {
+      for (const { method, path } of FRONT_DOOR_CLOSED) {
+        const closed = await this.request(path, { method });
+        this.record(closed.status === 404, `${method} ${path} is closed through the front door → 404`, `status ${closed.status}`);
+      }
+    } else {
+      const contract = await this.request('/openapi.json');
+      this.record(contract.status === 200 && typeof contract.body.openapi === 'string', 'GET /openapi.json', `openapi ${String(contract.body.openapi)}`);
+    }
 
     await this.appLinksCheck();
 
@@ -130,6 +149,7 @@ class SmokeContext {
     const forged = await this.request('/v1/integration', { headers: { authorization: `Bearer ${FORGED_KEY}` } });
     this.record(forged.status === 401, 'GET /v1/integration with a forged key → 401', `${forged.status} ${errorCode(forged)}`);
 
+    if (this.options.frontDoor) return;
     const noAdmin = await this.request('/admin/v1/organizations', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
     this.record(noAdmin.status === 401, 'POST /admin/v1/organizations without X-Admin-Token → 401', `${noAdmin.status} ${errorCode(noAdmin)}`);
   }
