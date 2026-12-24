@@ -8471,6 +8471,8 @@
         "own": "Between your accounts",
         "cardTotal": "Card total",
         "dup": "Added from {month}'s statement",
+        "probableDup": "Probably added from {month}'s statement",
+        "choose": "Which payment?",
         "refund": "Refund",
         "malafat": "Income comes from Malafat",
         "match": "Same purchase"

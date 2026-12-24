@@ -535,6 +535,13 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-748 | The budget as built: one plan of lines in their own currencies, read against the books each time; a transfer is one line both budgets read (MUT-1513; builds ADR-743), 2026-12-23 | Accepted; built on the server and the portal, dark behind `BUDGET` / `VITE_BUDGET`, with the per-person operator grant `budget`. | 2026-12-23 |
 | ADR-749 | Events are expense groups, beside projects (MUT-2470, epic MUT-1462; overrides ADR-475 d7 and the 410 of d8; ADR-094 and ADR-095 back in force), 2026-12-24 | Accepted (Basel, 2026-12-24). Server and local store built (MUT-2470); the portal (MUT-2472) and the phone (MUT-2473) wait for the layout pick. | 2026-12-24 |
 | ADR-750 | On the phone Personal is You, the person, and profiles are only businesses; goals lead personal finance, and all of it is free (MUT-2445, MUT-2446, MUT-2447; amends ADR-638, ADR-722, ADR-726, ADR-743 and ADR-748), 2026-12-24 | Accepted (Basel, 2026-12-24). Layout picked from three wireframes ("A with B's road"). Not built. Number re-checked at merge. | 2026-12-24 |
+| ADR-751 | The Sign-in Lockout Is Counted in Upstash, So It Holds Across Instances; an Outage Falls Back to Each Instance's Own Count (MUT-1898; replaces ADR-697 point 1, builds on ADR-550) | Accepted | 2026-12-24 |
+| ADR-752 | Before a Production Migration: a Backup, a Dry Run on a Throwaway Clone, and a Named Release for Destructive SQL (MUT-543; WM-1, WM-3, WM-4) | Accepted | 2026-12-24 |
+| ADR-753 | On-demand Database Backups Are Deleted at 13 Days by a Daily Job With Its Own Identity (MUT-2476; amends ADR-752 point 6) | Accepted (Basel, 2026-12-24) | 2026-12-24 |
+| ADR-754 | An Accountant's Document Search Reuses the Desk's Access Rule, Matches Numbers Exactly and Folds Names in SQL (MUT-1837) | Accepted | 2026-12-24 |
+| ADR-755 | Makhzan Is a Connected App That May Only Ask What a Business Has (MUT-1843; builds on ADR-518 and ADR-519) | Accepted | 2026-12-24 |
+| ADR-760 | A statement's money in is matched to recorded payments; a card's money in is a refund; the same money from two statements is asked about (MUT-2558, epic MUT-790; amends ADR-362's rules 6 and 9), 2026-12-24 | Accepted (technical, MUT-2558). The number is re-checked at merge. | 2026-12-24 |
+
 | ADR-751 | The sign-in lockout is counted in Upstash, so it holds across instances; an outage falls back to each instance's own count (MUT-1898, epic MUT-804; replaces ADR-697 "not built" point 1, builds on ADR-550), 2026-12-24 | Accepted (technical, MUT-1898). The number is re-checked at merge. | 2026-12-24 |
 | ADR-752 | Before a production migration: a backup, a dry run on a throwaway clone, and a named release for destructive SQL (MUT-543; web release standard WM-1, WM-3, WM-4), 2026-12-24 |  | 2026-12-24 |
 | ADR-753 | On-demand database backups are deleted at 13 days by a daily job with its own identity (MUT-2476, epic MUT-804; amends ADR-752 point 6), 2026-12-24 |  | 2026-12-24 |
@@ -13139,6 +13146,23 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 7. **Only Makhzan and the operator see a `docs.*` key.** To Malafat, Mthool, Sondok and a member's own session it is unknown, as it was. A snapshot written by the code before this change holds their answers.
 
 **Consequences.** Makhzan is told yes only with both `PARTNER_APPS` and `ENTITLEMENTS_API` on. With the second off the route answers `granted: false` for everything and the operator's grant route is 404. Turning it on also changes what Mthool and Malafat are sent, so it is Basel's release decision.
+
+## ADR-760: A statement's money in is matched to recorded payments; a card's money in is a refund; the same money from two statements is asked about (MUT-2558, epic MUT-790; amends ADR-362's rules 6 and 9), 2026-12-24
+
+**Status:** Accepted (technical, MUT-2558). The number is re-checked at merge.
+
+**Context.** Money out was matched to expenses, money in to nothing, so confirming a statement added income a second time. Two more doubles were found: money back on a card with a differently printed vendor became income, and overlapping statements brought one row twice when its text or the account's digits were read differently.
+
+**Decision.**
+1. **One row is one payment.** Same currency, exactly what reached the bank (amount less withheld), within 7 days, a cheque in the books check's own window. It is preselected only when it is the only fit within 3 days (a cheque: once deposited), or the only one whose client or reference the row prints. Otherwise the row is Skip with reason `choose` and the person picks.
+2. **A link is a mark:** `payments.statementLinkConfirmId`. No income, no version move, no change to the payment. Marking is one conditional write that re-checks everything, so two people or two statements can't take one payment. A correction carries the mark; Undo clears it.
+3. **Confirm works the suggestions out again.** A payment recorded since the review is linked. An Income chosen before that payment existed no longer counts. A chosen payment that is gone refuses the whole Confirm (422) and never becomes income.
+4. **Money in on a card is never income by itself.** It is a refund, stored as before: a negative expense. The one expense that fits is named, whatever its vendor, within 3 days. The person can still choose Income. A statement of unknown kind follows the account it was linked to, else the words for a refund.
+5. **Same profile, day, amount, currency and direction on another confirmed statement is a probable duplicate:** Skip, asked. Counted per statement, so two equal purchases in one statement stay two.
+6. **Payments follow `payments:read`.** Without it none is loaded, suggested or shown.
+7. **Published phones keep working.** A money-in link sent as `expense` is read as `payment`.
+
+**Consequences.** One deposit for several payments is suggested as income, as before: no single payment equals it. Nothing stores which expense a refund is for. A payment recorded in the instant between Confirm's check and its write can still double. A deleted statement no longer tells probable duplicates; its exact row keys still do.
 
 ## ADR-756: The portal needs an account: no records in the browser, and a sign-out ends on the website (MUT-2544, MUT-2548; overrides ADR-097, ADR-100 and ADR-230), 2026-12-24
 

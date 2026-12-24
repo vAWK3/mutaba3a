@@ -1,3 +1,10 @@
+## 2026-12-24 - A statement never adds the same income twice (MUT-2558)
+- Why: money in was suggested as new income even when the payment was already recorded. Money back on a card, and rows from overlapping statements, were added as income or twice.
+- Money in is linked to the recorded payment when one clearly fits; when several do, the person chooses. Confirm writes no income for it and counts it as linked, and the confirmed statement shows each deposit's payment.
+- A card's money in is a refund, with the expense it is for when one fits. A row another confirmed statement probably brought is skipped and asked about.
+- API 1.590.0-mut2558. Migration `20261224170000_mut2558_payment_statement_link`: one nullable column and a partial index on `payments`. ADR-760.
+- Files: server/src/bank-statements/{suggest,context,confirm,confirmed-rows}.ts, routes/bank-statements.ts, repositories, src/hosted/pages/statements/StatementPage.tsx, data/statementReview.ts, qa portal.statements.payment-link (written, not run).
+
 ## 2026-12-24 - Portal: Statements and Currency exchange get their own places (MUT-2550)
 - Behind `portal_nav`. `/p/:id/statements`: tabs All / To match / Matched, search, bank or card, account and month filters, Add statement in a drawer; a matched statement opens again with every row and the record it became, and the original file. `/expenses/statements[/:id]` open it. Matching is the existing review (row choices, one Confirm); money in is never matched to income already recorded.
 - `/p/:id/conversions`: Gave, Got, Rate, Date, search, currency and date filters; delete is held until the Undo goes (MUT-2206).

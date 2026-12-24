@@ -15,6 +15,7 @@ import { assertOpenPeriod, CLOSE_PENDING_IDS, closeAuditRow, periodLockApplies, 
 import type { StatementScheduleReadRecord, ContactImportRepository } from './ports.js';
 import type { ContactImportRecord, ImportMapping, ImportResult } from '../contact-import/types.js';
 import type { ReceiptAiState } from '../receipts/ai/consent.js';
+import { CONFIRMED_READS_MAX, confirmedRowsFor } from '../bank-statements/confirmed-rows.js';
 import { STATEMENT_RETENTION_MS } from '../bank-statements/retention.js';
 import { statementSummaryOf } from '../bank-statements/summary.js';
 import type { StatementReading } from '../bank-statements/types.js';
@@ -309,6 +310,7 @@ import type {
   StatementConfirmCounts,
   StatementConfirmMade,
   StatementConfirmRecord,
+  StatementRowPayment,
   ConfirmStatementInput,
   ConfirmStatementResult,
   UndoStatementConfirmInput,
@@ -5867,7 +5869,11 @@ export class PrismaLedgerStore implements LedgerStore {
           await releaseAllocationsTx(tx, released);
           // R8: a millisecond after the reversal, so the replacement's statement line sorts after it on the same day.
           const created = await insertPaymentTx(tx, input, number, new Date(at.getTime() + 1));
-          return { reversed: await tx.payment.findUniqueOrThrow({ where: { id: paymentId } }), ...created };
+          const reversed = await tx.payment.findUniqueOrThrow({ where: { id: paymentId } });
+          // MUT-2558: the statement row stays this money's, so no other row can be linked to the replacement.
+          const onStatement = reversed.statementLinkConfirmId ?? reversed.statementConfirmId;
+          if (onStatement) created.payment = await tx.payment.update({ where: { id: created.payment.id }, data: { statementLinkConfirmId: onStatement } });
+          return { reversed, ...created };
         }, CORRECT_TX_OPTIONS),
       ).catch((err: unknown) => {
         // Review 1: both halves' locks and writes, and a racing correction's wait on the original's row, can outlast
@@ -5887,6 +5893,23 @@ export class PrismaLedgerStore implements LedgerStore {
         const payment = payments.get(r.id);
         return payment ? [{ payment, statementMonth: r.statementMonth }] : [];
       });
+    },
+    listNotOnStatement: async (organizationId, range) => {
+      const rows = await this.prisma.payment.findMany({
+        where: {
+          organizationId, status: 'POSTED', statementConfirmId: null, statementLinkConfirmId: null,
+          OR: [
+            { receivedOn: { gte: range.receivedFrom, lte: range.receivedTo } },
+            { cheque: { direction: 'RECEIVED', state: { notIn: ['BOUNCED', 'RETURNED'] }, OR: [{ maturityOn: { gte: range.chequeFrom, lte: range.chequeTo } }, { handedOn: { gte: range.chequeFrom, lte: range.chequeTo } }] } },
+          ],
+        },
+        include: { customer: { select: { name: true } }, cheque: { select: { maturityOn: true, handedOn: true, state: true } } },
+        orderBy: [{ receivedOn: 'desc' }, { id: 'desc' }],
+        take: range.limit,
+      });
+      return rows
+        .filter((r) => !r.cheque || (r.cheque.state !== 'BOUNCED' && r.cheque.state !== 'RETURNED'))
+        .map(({ customer, cheque, ...payment }) => ({ payment, customerName: customer?.name ?? null, cheque }));
     },
     statementIncomeWithoutInvoiceCounts: async (organizationId) =>
       tallyByCurrency(
@@ -8026,6 +8049,24 @@ export class PrismaLedgerStore implements LedgerStore {
         const updated = await tx.bankStatementRead.update({ where: { id: readId }, data: { status: 'REVIEW', version: { increment: 1 }, updatedAt: at } });
         return { kind: 'saved' as const, record: toStatementRead(updated) };
       }),
+    confirmPayments: async (organizationIds, confirmId) => {
+      const keys = await this.prisma.bankStatementRowKey.findMany({ where: { organizationId: { in: [...organizationIds] }, confirmId, entryKind: { in: ['income', 'link'] }, entryId: { not: null } }, orderBy: { rowKeySha256: 'asc' } });
+      return statementRowPayments(keys, (where) => this.prisma.payment.findMany({ where: { organizationId: { in: [...organizationIds] }, ...where }, include: { customer: { select: { name: true } } } }));
+    },
+    confirmedRows: async (organizationId, range, exceptReadId) => {
+      const sent = await this.prisma.bankStatementRowKey.findMany({ where: { organizationId, confirmId: { not: null } }, distinct: ['confirmId'], select: { confirmId: true } });
+      const reads = await this.prisma.bankStatementRead.findMany({
+        where: {
+          ...statementOwnedBy(), status: 'CONFIRMED', id: { not: exceptReadId }, periodFrom: { lte: new Date(`${range.to}T00:00:00Z`) }, periodTo: { gte: new Date(`${range.from}T00:00:00Z`) },
+          OR: [{ organizationId }, { confirmId: { in: sent.map((k) => k.confirmId!) } }],
+        },
+        include: { choices: true },
+        orderBy: [{ confirmedAt: 'desc' }, { id: 'desc' }],
+        take: CONFIRMED_READS_MAX,
+      });
+      const confirms = new Map((await this.prisma.bankStatementConfirm.findMany({ where: { id: { in: reads.flatMap((r) => r.confirmId ?? []) } }, select: { id: true, statementMonth: true } })).map((c) => [c.id, c.statementMonth] as const));
+      return reads.flatMap(({ choices, ...r }) => confirmedRowsFor(toStatementRead(r), choices.map(toStatementChoice), confirms.get(r.confirmId ?? '') ?? '', organizationId, range));
+    },
     priorRowKeys: async (organizationId, hashes) => {
       if (hashes.length === 0) return [];
       const rows = await this.prisma.bankStatementRowKey.findMany({ where: { organizationId, rowKeySha256: { in: [...hashes] } } });
@@ -12139,7 +12180,7 @@ function toStatementChoice(row: Prisma.BankStatementChoiceGetPayload<object>): S
     choice: row.choice as StatementChoiceRecord['choice'],
     categoryId: row.categoryId,
     customerId: row.customerId,
-    link: (row.linkKind === 'expense' || row.linkKind === 'receipt') && row.linkId ? { kind: row.linkKind, id: row.linkId } : null,
+    link: (row.linkKind === 'expense' || row.linkKind === 'receipt' || row.linkKind === 'payment') && row.linkId ? { kind: row.linkKind, id: row.linkId } : null,
     description: row.description,
     occurredOn: row.occurredOn as StatementChoiceRecord['occurredOn'],
     sign: row.sign as StatementChoiceRecord['sign'],
@@ -12240,6 +12281,28 @@ async function lockStatementRead(tx: Tx, organizationId: string, readId: string,
   return tx.bankStatementRead.findFirst({ where: { id: readId, organizationId, ...statementOwnedBy(agentOf) } });
 }
 
+/**
+ * MUT-2558: the payment each row key of a Confirm stands for. `entryId` of a `link` may be an expense: it finds no payment
+ * and is left out. A reversed payment is followed to the one that replaced it.
+ */
+async function statementRowPayments(
+  keys: ReadonlyArray<{ rowKeySha256: string; entryKind: string; entryId: string | null }>,
+  find: (where: { id: { in: string[] } } | { replacesPaymentId: { in: string[] } }) => Promise<Array<PaymentRecord & { customer: { name: string } | null }>>,
+): Promise<StatementRowPayment[]> {
+  if (keys.length === 0) return [];
+  const current = new Map((await find({ id: { in: keys.map((k) => k.entryId!) } })).map((p) => [p.id, p] as const));
+  for (;;) {
+    const reversed = [...current].filter(([, p]) => p.status === 'REVERSED');
+    const next = reversed.length > 0 ? new Map((await find({ replacesPaymentId: { in: reversed.map(([, p]) => p.id) } })).map((p) => [p.replacesPaymentId!, p] as const)) : new Map<string, never>();
+    if (next.size === 0) break;
+    for (const [entryId, p] of reversed) if (next.has(p.id)) current.set(entryId, next.get(p.id)!);
+  }
+  return keys.flatMap((k) => {
+    const p = current.get(k.entryId!);
+    return p ? [{ rowKeySha256: k.rowKeySha256, linked: k.entryKind === 'link', paymentId: p.id, receivedOn: p.receivedOn, customerName: p.customer?.name ?? null, reversed: p.status === 'REVERSED' }] : [];
+  });
+}
+
 /** MUT-1135 (ports.ts `bankStatementReads.confirm`). */
 async function confirmStatementTx(tx: Tx, input: ConfirmStatementInput): Promise<ConfirmStatementResult> {
   const { organizationId, readId, confirmId, userId, at } = input;
@@ -12298,6 +12361,16 @@ async function confirmStatementTx(tx: Tx, input: ConfirmStatementInput): Promise
       made.linkedExpenseIds.push(entry.expenseId);
       made.profileOf![entry.expenseId] = target;
       keys.push({ organizationId: target, rowKeySha256: entry.rowKeySha256, entryKind: 'link', entryId: entry.expenseId });
+    } else if (entry.kind === 'linkPayment') {
+      // MUT-2558: the mark and its checks are one conditional write: two rows, or two people, can't both take the payment. No version move.
+      const marked = await tx.$executeRaw`
+        UPDATE "payments" SET "statementLinkConfirmId" = ${confirmId}::uuid
+        WHERE "id" = ${entry.paymentId}::uuid AND "organizationId" = ${target}::uuid AND "status" = 'POSTED' AND "currency" = ${entry.currency}
+          AND "amountMinor" - "withheldMinor" = ${entry.receivedMinor} AND "statementConfirmId" IS NULL AND "statementLinkConfirmId" IS NULL`;
+      if (marked !== 1) throw new StatementLinkGone(entry.paymentId);
+      (made.linkedPaymentIds ??= []).push(entry.paymentId);
+      made.profileOf![entry.paymentId] = target;
+      keys.push({ organizationId: target, rowKeySha256: entry.rowKeySha256, entryKind: 'link', entryId: entry.paymentId });
     } else {
       keys.push({ organizationId: target, rowKeySha256: entry.rowKeySha256, entryKind: 'skip', entryId: null });
     }
@@ -12353,15 +12426,18 @@ async function undoStatementConfirmTx(tx: Tx, input: UndoStatementConfirmInput):
   // MUT-1358: the Confirm's entries may be in several profiles; its id is unique to this read, so no profile filter.
   const linked = await tx.expense.findMany({ where: { statementLinkConfirmId: confirmId }, select: { id: true, organizationId: true }, orderBy: { id: 'asc' } });
   await tx.expense.updateMany({ where: { statementLinkConfirmId: confirmId }, data: { statementLinkConfirmId: null } });
+  // MUT-2558: whatever happened to a linked payment since, it was the person's own: only the mark goes.
+  const linkedPayments = await tx.payment.findMany({ where: { statementLinkConfirmId: confirmId }, select: { id: true, organizationId: true }, orderBy: { id: 'asc' } });
+  if (linkedPayments.length > 0) await tx.payment.updateMany({ where: { statementLinkConfirmId: confirmId }, data: { statementLinkConfirmId: null } });
   await tx.bankStatementRowKey.deleteMany({ where: { confirmId } });
   const confirm = await tx.bankStatementConfirm.update({ where: { id: confirmId }, data: { undoneAt: at } });
   const updated = await tx.bankStatementRead.update({ where: { id: readId }, data: { status: 'REVIEW', confirmId: null, confirmedAt: null, expiresAt: new Date(at.getTime() + STATEMENT_RETENTION_MS), version: { increment: 1 }, updatedAt: at } });
   const profileOf: Record<string, string> = {};
   for (const e of expenses) profileOf[e.id] = e.organizationId;
   for (const p of payments) profileOf[p.id] = p.organizationId;
-  for (const l of linked) profileOf[l.id] = l.organizationId;
+  for (const l of [...linked, ...linkedPayments]) profileOf[l.id] = l.organizationId;
   for (const x of approvedHere) profileOf[x.id] = x.organizationId;
-  const made: StatementConfirmMade = { confirmId, expenseIds, paymentIds, linkedExpenseIds: linked.map((l) => l.id), receiptIds: approvedHere.map((x) => x.id), profileOf };
+  const made: StatementConfirmMade = { confirmId, expenseIds, paymentIds, linkedExpenseIds: linked.map((l) => l.id), ...(linkedPayments.length > 0 ? { linkedPaymentIds: linkedPayments.map((p) => p.id) } : {}), receiptIds: approvedHere.map((x) => x.id), profileOf };
   const events = input.audit(made);
   if (events.length > 0) await tx.auditEvent.createMany({ data: auditRows(events, at) });
   return { kind: 'undone', record: toStatementRead(updated), confirm: toStatementConfirm(confirm), made };

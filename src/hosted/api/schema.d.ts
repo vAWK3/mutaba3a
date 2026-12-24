@@ -51435,7 +51435,7 @@ export interface paths {
         };
         /**
          * A confirmed statement’s rows and the record each became (MUT-2550)
-         * @description Every row, oldest first: `outcome` is what Confirm did (null when nothing is stored for it) and `record` the expense or income it became or was linked to, null for a skipped row, a record since deleted, and a profile the caller no longer writes expenses in (the upload’s is always read). 409 STATEMENT_NOT_CONFIRMED before Confirm. 403 ROLE_NOT_PERMITTED for a firm’s submitter.
+         * @description Every row, oldest first: `outcome` is what Confirm did (null when nothing is stored for it) and `record` the expense or income it became or was linked to, null for a skipped row, a record since deleted, an income when the caller may not read payments, and a profile the caller no longer writes expenses in (the upload’s is always read). 409 STATEMENT_NOT_CONFIRMED before Confirm. 403 ROLE_NOT_PERMITTED for a firm’s submitter.
          */
         get: {
             parameters: {
@@ -51522,7 +51522,7 @@ export interface paths {
         get?: never;
         /**
          * Save the person’s choices for rows of a statement read (MUT-792)
-         * @description A batch of `{rowKey, choice, categoryId?, customerId?, linkTo?, description?, occurredOn?, sign?}`; `choice: null` puts a row back on its suggestion. The read’s `version` goes in If-Match (409 VERSION_MISMATCH when it moved; the same batch sent again answers 200). Amount and currency are the bank’s and cannot be changed. A row whose sign was not read (`undecided`) needs `sign` to become an Expense or an Income. The first save moves DONE to REVIEW. Nothing is written to the books. 409 STATEMENT_NOT_READY while reading, failed or confirmed. 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.
+         * @description A batch of `{rowKey, choice, categoryId?, customerId?, linkTo?, description?, occurredOn?, sign?}`; `choice: null` puts a row back on its suggestion. The read’s `version` goes in If-Match (409 VERSION_MISMATCH when it moved; the same batch sent again answers 200). Amount and currency are the bank’s and cannot be changed. A row whose sign was not read (`undecided`) needs `sign` to become an Expense or an Income. The first save moves DONE to REVIEW. Nothing is written to the books. A payment is linked to one row only (422 LINK_TAKEN). An Income chosen before a payment that fits the row was recorded no longer counts: the row comes back with no `choice` (MUT-2558). 409 STATEMENT_NOT_READY while reading, failed or confirmed. 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.
          */
         put: {
             parameters: {
@@ -51625,7 +51625,7 @@ export interface paths {
         put?: never;
         /**
          * Write a reviewed statement to the books, in one transaction (MUT-1135)
-         * @description Every row as chosen (else as suggested): EXPENSE and INCOME rows become entries made from the statement (`captureSource` `statement`), each in its own currency and amount, never converted; LINK rows mark the chosen expense and attach nothing; SKIP rows write nothing but their row key. An agent’s review (`source` `agent`, MUT-1391) writes each row to its own profile with `captureSource` `mcp` and its receipt attached; 422 TARGET_REQUIRED while a row has no profile, and only the person themself confirms it. Every row’s key is stored hashed, so next month’s statement flags it as a duplicate. A failure anywhere writes nothing. The read, its rows and its file are then kept until you delete them (ADR-510; the file used to go at Confirm), and Undo can still bring the review back. Answers counts only. Needs Idempotency-Key: the same key again answers the same counts and writes nothing. 409 ALREADY_CONFIRMED (another Confirm), STATEMENT_NOT_READY, VERSION_MISMATCH (a choice was saved meanwhile), PERIOD_CLOSED (an expense or income row is dated in a closed month, MUT-1200, MUT-1452: nothing is written; links and skips are never locked); 422 with a `reason` when a row can’t be written as chosen. Entries made here count against no plan cap (the read was counted at upload). 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.
+         * @description Every row as chosen (else as suggested): EXPENSE and INCOME rows become entries made from the statement (`captureSource` `statement`), each in its own currency and amount, never converted; LINK rows mark the chosen expense, or for money in the payment already recorded (MUT-2558: no income is written and nothing about the payment changes; one row per payment), and attach nothing; SKIP rows write nothing but their row key. An agent’s review (`source` `agent`, MUT-1391) writes each row to its own profile with `captureSource` `mcp` and its receipt attached; 422 TARGET_REQUIRED while a row has no profile, and only the person themself confirms it. Every row’s key is stored hashed, so next month’s statement flags it as a duplicate. A failure anywhere writes nothing. The read, its rows and its file are then kept until you delete them (ADR-510; the file used to go at Confirm), and Undo can still bring the review back. Answers counts only. Needs Idempotency-Key: the same key again answers the same counts and writes nothing. 409 ALREADY_CONFIRMED (another Confirm), STATEMENT_NOT_READY, VERSION_MISMATCH (a choice was saved meanwhile), PERIOD_CLOSED (an expense or income row is dated in a closed month, MUT-1200, MUT-1452: nothing is written; links and skips are never locked); 422 with a `reason` when a row can’t be written as chosen, LINK_TARGET_NOT_FOUND when an entry a row links to is gone, changed or taken by another statement meanwhile (nothing is written; read the statement again). Entries made here count against no plan cap (the read was counted at upload). 403 ROLE_NOT_PERMITTED for a firm’s submitter; 403 READ_ONLY_PROFILE for an accountant.
          */
         post: {
             parameters: {
@@ -101488,9 +101488,21 @@ export interface components {
             /** @description The same for the same row when the same statement is uploaded again (MUT-792 dedupes on it). */
             rowKey: string;
             suggestion: components["schemas"]["StatementSuggestion"];
-            /** @description Entries that look like the same purchase (MUT-437’s matcher): expenses first, then To-review receipts no earlier row was given (MUT-1831), best first, at most 5. */
+            /** @description Entries that look like the same purchase (MUT-437’s matcher): expenses first, then To-review receipts no earlier row was given (MUT-1831), best first, at most 5. Money in (MUT-2558): the payments it may already be, left out when another row was linked to them; on a refund, the expenses it may be for first. */
             matches: components["schemas"]["StatementRowMatch"][];
             choice: components["schemas"]["StatementChoice"];
+            /** @description MUT-2558, a CONFIRMED statement’s money in only: the payment the row is, as it stands now (a corrected one is its replacement). Null: the row is no payment. Absent: not confirmed, or the caller can’t read payments. Since 1.590.0-mut2558. */
+            payment?: {
+                /** Format: uuid */
+                id: string;
+                /** @description True: recorded before, and the row was linked to it. False: Confirm recorded it. */
+                linked: boolean;
+                /** Format: date */
+                receivedOn: string;
+                customerName: string | null;
+                /** @description Deleted or reversed since, with nothing in its place. */
+                reversed: boolean;
+            } | null;
             /**
              * Format: uuid
              * @description MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358. On an agent’s review (MUT-1391): the profile suggested when the line was sent, whichever it is.
@@ -101506,25 +101518,37 @@ export interface components {
             /** @enum {string} */
             choice: "EXPENSE" | "INCOME" | "LINK" | "SKIP";
             /**
-             * @description Why, when the suggestion is not the plain Expense (money out) or Income (money in). dup: already taken from an earlier statement. cardTotal: the card’s monthly payment. own: a transfer between your accounts. sign: money in or out is not readable. refund: money back for an expense. malafat: income comes from Malafat. match: the same purchase as an entry.
+             * @description Why, when the suggestion is not the plain Expense (money out) or Income (money in). dup: already taken from an earlier statement. cardTotal: the card’s monthly payment. own: a transfer between your accounts. sign: money in or out is not readable. refund: money back for an expense. malafat: income comes from Malafat. match: the same purchase as an entry, or money in already recorded as a payment. choose (MUT-2558, since 1.590.0-mut2558): SKIP until the person says which of `matches` the money in is, or that it is new income.
              * @enum {string|null}
              */
-            reason: "dup" | "cardTotal" | "own" | "sign" | "refund" | "malafat" | "match" | null;
+            reason: "dup" | "cardTotal" | "own" | "sign" | "refund" | "malafat" | "match" | "choose" | null;
             /** Format: uuid */
             categoryId?: string;
             /** Format: uuid */
             customerId?: string;
             link?: {
                 /**
-                 * @description expense: an expense already there. receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review.
+                 * @description expense: an expense already there. receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review. payment (MUT-2558, since 1.590.0-mut2558), money in only: a payment already recorded; Confirm marks it and writes no income. On money in, `expense` is read as `payment` (apps published before it).
                  * @enum {string}
                  */
-                kind: "expense" | "receipt";
+                kind: "expense" | "receipt" | "payment";
                 /** Format: uuid */
                 id: string;
             };
             /** @description For `dup`: YYYY-MM of the statement the row was taken from. */
             statementMonth?: string;
+            /**
+             * @description MUT-2558, for `dup`: another confirmed statement has a row of the same day, amount, currency and direction, printed differently. Ask the person. Absent: the same row. Since 1.590.0-mut2558.
+             * @enum {boolean}
+             */
+            probable?: true;
+            /** @description MUT-2558, for `refund`: the expense the money came back for (listed in `matches`). Absent: no one expense fits; ask the person. Since 1.590.0-mut2558. */
+            refundOf?: {
+                /** @enum {string} */
+                kind: "expense";
+                /** Format: uuid */
+                id: string;
+            };
             /** @description MUT-1361 (ADR-536): the vendor’s clean name, read by AI from the bank text; Confirm writes it as the expense’s vendor unless the person wrote their own text. Since 1.412.0-mut1361. */
             vendor?: string;
             /** @description MUT-1361 (ADR-536): the fields of this suggestion AI chose (show them marked for checking). Absent: none. Since 1.412.0-mut1361. */
@@ -101532,10 +101556,10 @@ export interface components {
         };
         StatementRowMatch: {
             /**
-             * @description receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt, its date and vendor as read.
+             * @description receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt, its date and vendor as read. payment (MUT-2558, since 1.590.0-mut2558): a recorded payment, `vendor` its client. On money in only payments can be linked; an expense there is the one a refund may be for.
              * @enum {string}
              */
-            kind: "expense" | "receipt";
+            kind: "expense" | "receipt" | "payment";
             /** Format: uuid */
             id: string;
             score: number;
@@ -101560,10 +101584,10 @@ export interface components {
             customerId: string | null;
             link: {
                 /**
-                 * @description expense: an expense already there. receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review.
+                 * @description expense: an expense already there. receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review. payment (MUT-2558, since 1.590.0-mut2558), money in only: a payment already recorded; Confirm marks it and writes no income. On money in, `expense` is read as `payment` (apps published before it).
                  * @enum {string}
                  */
-                kind: "expense" | "receipt";
+                kind: "expense" | "receipt" | "payment";
                 /** Format: uuid */
                 id: string;
             } | null;
@@ -101601,9 +101625,21 @@ export interface components {
             currency: "ILS" | "USD" | "EUR" | "JOD";
             rowKey: string;
             suggestion: components["schemas"]["StatementSuggestion"];
-            /** @description Entries that look like the same purchase (MUT-437’s matcher): expenses first, then To-review receipts no earlier row was given (MUT-1831), best first, at most 5. */
+            /** @description Entries that look like the same purchase (MUT-437’s matcher): expenses first, then To-review receipts no earlier row was given (MUT-1831), best first, at most 5. Money in (MUT-2558): the payments it may already be, left out when another row was linked to them; on a refund, the expenses it may be for first. */
             matches: components["schemas"]["StatementRowMatch"][];
             choice: components["schemas"]["StatementChoice"];
+            /** @description MUT-2558, a CONFIRMED statement’s money in only: the payment the row is, as it stands now (a corrected one is its replacement). Null: the row is no payment. Absent: not confirmed, or the caller can’t read payments. Since 1.590.0-mut2558. */
+            payment?: {
+                /** Format: uuid */
+                id: string;
+                /** @description True: recorded before, and the row was linked to it. False: Confirm recorded it. */
+                linked: boolean;
+                /** Format: date */
+                receivedOn: string;
+                customerName: string | null;
+                /** @description Deleted or reversed since, with nothing in its place. */
+                reversed: boolean;
+            } | null;
             /**
              * Format: uuid
              * @description MUT-1358 (ADR-503): another of the person’s profiles where they write expenses, when this row’s vendor was filed only there (their own history; no AI). Null: no suggestion, or only one profile to write in. Since 1.380.0-mut1358. On an agent’s review (MUT-1391): the profile suggested when the line was sent, whichever it is.
@@ -101729,10 +101765,10 @@ export interface components {
                 customerId?: string;
                 linkTo?: {
                     /**
-                     * @description expense: an expense already there. receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review.
+                     * @description expense: an expense already there. receipt (MUT-1831, since 1.414.0-mut1831): a To-review receipt; Confirm approves it as the row’s expense and Undo puts it back To review. payment (MUT-2558, since 1.590.0-mut2558), money in only: a payment already recorded; Confirm marks it and writes no income. On money in, `expense` is read as `payment` (apps published before it).
                      * @enum {string}
                      */
-                    kind: "expense" | "receipt";
+                    kind: "expense" | "receipt" | "payment";
                     /** Format: uuid */
                     id: string;
                 };
@@ -101760,7 +101796,7 @@ export interface components {
         StatementConfirmCounts: {
             addedExpense: number;
             addedIncome: number;
-            /** @description Rows linked to an entry: an expense already there, or a To-review receipt approved as the row’s expense (MUT-1831). */
+            /** @description Rows linked to an entry: an expense already there, or a To-review receipt approved as the row’s expense (MUT-1831), or, for money in, a payment already recorded (MUT-2558). */
             linked: number;
             /** @description MUT-1831: of `linked`, the rows whose To-review receipt was approved as their expense. Absent: none. Since 1.414.0-mut1831. */
             linkedReceipts?: number;

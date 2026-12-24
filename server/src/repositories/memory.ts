@@ -107,6 +107,7 @@ import { mergeReminderPrefs, resolveReminderPrefs } from '../reminders/prefs.js'
 import { categoryNameKey } from '../expenses/names.js';
 import { presetKeyForName } from '../expenses/presets.js';
 import { compareByCreatedAtThenId, isAfterCursor } from '../pagination.js';
+import { CONFIRMED_READS_MAX, confirmedRowsFor } from '../bank-statements/confirmed-rows.js';
 import { STATEMENT_RETENTION_MS } from '../bank-statements/retention.js';
 import { statementSummaryOf } from '../bank-statements/summary.js';
 import type { StatementReading } from '../bank-statements/types.js';
@@ -6871,6 +6872,9 @@ export class MemoryLedgerStore implements LedgerStore {
       this.assertOpenMonths(organizationId, [payment.receivedOn, input.receivedOn]);
       this.reverseNow(payment, reason, reasonCode, at);
       const created = this.insertPayment(input, new Date(at.getTime() + 1));
+      // MUT-2558: the statement row stays this money's, so no other row can be linked to the replacement.
+      const onStatement = payment.statementLinkConfirmId ?? payment.statementConfirmId;
+      if (onStatement) for (const p of [this.pays.get(created.payment.id)!, created.payment]) p.statementLinkConfirmId = onStatement;
       return { reversed: { ...payment }, ...created };
     },
     findByClientRequestKey: async (organizationId, clientRequestKey) => clone([...this.pays.values()].find((p) => p.organizationId === organizationId && p.clientRequestKey === clientRequestKey)),
@@ -6884,6 +6888,22 @@ export class MemoryLedgerStore implements LedgerStore {
         .sort((a, b) => (a.receivedOn !== b.receivedOn ? (a.receivedOn < b.receivedOn ? 1 : -1) : a.id < b.id ? 1 : -1))
         .slice(0, limit)
         .map((p) => ({ payment: { ...p }, statementMonth: this.statementConfirmMap.get(p.statementConfirmId!)?.statementMonth ?? '' })),
+    listNotOnStatement: async (organizationId, range) =>
+      [...this.pays.values()]
+        .filter((p) => p.organizationId === organizationId && p.status === 'POSTED' && !p.statementConfirmId && !p.statementLinkConfirmId)
+        .map((payment) => ({ payment, held: [...this.chequeMap.values()].find((c) => c.paymentId === payment.id) }))
+        .filter(({ payment, held }) => {
+          if (held && (held.state === 'BOUNCED' || held.state === 'RETURNED')) return false;
+          const inside = (on: string) => on >= range.chequeFrom && on <= range.chequeTo;
+          return (payment.receivedOn >= range.receivedFrom && payment.receivedOn <= range.receivedTo) || (held?.direction === 'RECEIVED' && (inside(held.maturityOn) || inside(held.handedOn)));
+        })
+        .sort((a, b) => (a.payment.receivedOn !== b.payment.receivedOn ? (a.payment.receivedOn < b.payment.receivedOn ? 1 : -1) : a.payment.id < b.payment.id ? 1 : -1))
+        .slice(0, range.limit)
+        .map(({ payment, held }) => ({
+          payment: { ...payment },
+          customerName: payment.customerId ? (this.custs.get(payment.customerId)?.name ?? null) : null,
+          cheque: held ? { maturityOn: held.maturityOn, handedOn: held.handedOn, state: held.state } : null,
+        })),
     statementIncomeWithoutInvoiceCounts: async (organizationId) =>
       tallyByCurrency(
         [...this.pays.values()].filter(
@@ -9711,6 +9731,12 @@ export class MemoryLedgerStore implements LedgerStore {
         } else if (entry.kind === 'link') {
           const e = this.exps.get(entry.expenseId);
           if (!e || e.organizationId !== targetOf(entry) || e.deletedAt) return { kind: 'link_gone', expenseId: entry.expenseId };
+        } else if (entry.kind === 'linkPayment') {
+          const p = this.pays.get(entry.paymentId);
+          const free = p && p.organizationId === targetOf(entry) && p.status === 'POSTED' && !p.statementConfirmId && !p.statementLinkConfirmId;
+          const same = free && p.currency === entry.currency && p.amountMinor - (p.withheldMinor ?? 0n) === entry.receivedMinor;
+          const twice = input.entries.filter((e) => e.kind === 'linkPayment' && e.paymentId === entry.paymentId).length > 1;
+          if (!same || twice) return { kind: 'link_gone', expenseId: entry.paymentId };
         }
       }
       const made: StatementConfirmMade = { confirmId, expenseIds: [], paymentIds: [], linkedExpenseIds: [], receiptIds: [], profileOf: {} };
@@ -9749,6 +9775,11 @@ export class MemoryLedgerStore implements LedgerStore {
           made.linkedExpenseIds.push(entry.expenseId);
           made.profileOf![entry.expenseId] = target;
           keys.push({ organizationId: target, rowKeySha256: entry.rowKeySha256, entryKind: 'link', entryId: entry.expenseId });
+        } else if (entry.kind === 'linkPayment') {
+          this.pays.get(entry.paymentId)!.statementLinkConfirmId = confirmId;
+          (made.linkedPaymentIds ??= []).push(entry.paymentId);
+          made.profileOf![entry.paymentId] = target;
+          keys.push({ organizationId: target, rowKeySha256: entry.rowKeySha256, entryKind: 'link', entryId: entry.paymentId });
         } else {
           keys.push({ organizationId: target, rowKeySha256: entry.rowKeySha256, entryKind: 'skip', entryId: null });
         }
@@ -9794,14 +9825,18 @@ export class MemoryLedgerStore implements LedgerStore {
       for (const p of payments) Object.assign(p, { status: 'REVERSED', reversedAt: at, reversalReason: CAPTURE_UNDO_REASON, reversalReasonCode: null, version: p.version + 1, updatedAt: at });
       const linked = [...this.exps.values()].filter((e) => e.statementLinkConfirmId === confirmId);
       for (const e of linked) e.statementLinkConfirmId = null;
+      // MUT-2558: whatever happened to a linked payment since, only the mark goes.
+      const linkedPayments = [...this.pays.values()].filter((p) => p.statementLinkConfirmId === confirmId);
+      for (const p of linkedPayments) p.statementLinkConfirmId = null;
       for (const [id, k] of this.statementRowKeyMap) if (k.confirmId === confirmId) this.statementRowKeyMap.delete(id);
       const confirm = this.statementConfirmMap.get(confirmId)!;
       confirm.undoneAt = at;
       Object.assign(r, { status: 'REVIEW', confirmId: null, confirmedAt: null, expiresAt: new Date(at.getTime() + STATEMENT_RETENTION_MS), version: r.version + 1, updatedAt: at });
       const made: StatementConfirmMade = {
         confirmId, expenseIds: expenses.map((e) => e.id).sort(), paymentIds: payments.map((p) => p.id).sort(), linkedExpenseIds: linked.map((e) => e.id).sort(),
+        ...(linkedPayments.length > 0 ? { linkedPaymentIds: linkedPayments.map((p) => p.id).sort() } : {}),
         receiptIds: approvedHere.map((x) => x.id).sort(),
-        profileOf: Object.fromEntries([...expenses, ...payments, ...linked, ...approvedHere].map((e) => [e.id, e.organizationId] as const)),
+        profileOf: Object.fromEntries([...expenses, ...payments, ...linked, ...linkedPayments, ...approvedHere].map((e) => [e.id, e.organizationId] as const)),
       };
       for (const event of input.audit(made)) void this.audit.append(event);
       return { kind: 'undone', record: this.statementReadCopy(r), confirm: structuredClone(confirm), made };
@@ -9824,6 +9859,28 @@ export class MemoryLedgerStore implements LedgerStore {
       this.statementChoiceMap.set(readId, rows);
       Object.assign(r, { status: 'REVIEW', version: r.version + 1, updatedAt: at });
       return { kind: 'saved', record: this.statementReadCopy(r) };
+    },
+    confirmPayments: async (organizationIds, confirmId) =>
+      [...this.statementRowKeyMap.values()]
+        .filter((k) => k.confirmId === confirmId && organizationIds.includes(k.organizationId) && (k.entryKind === 'income' || k.entryKind === 'link') && k.entryId)
+        .sort((a, b) => (a.rowKeySha256 < b.rowKeySha256 ? -1 : 1))
+        .flatMap((k) => {
+          let p = this.pays.get(k.entryId!);
+          if (!p || !organizationIds.includes(p.organizationId)) return [];
+          while (p.status === 'REVERSED') {
+            const next = [...this.pays.values()].find((x) => x.replacesPaymentId === p!.id);
+            if (!next) break;
+            p = next;
+          }
+          return [{ rowKeySha256: k.rowKeySha256, linked: k.entryKind === 'link', paymentId: p.id, receivedOn: p.receivedOn, customerName: p.customerId ? (this.custs.get(p.customerId)?.name ?? null) : null, reversed: p.status === 'REVERSED' }];
+        }),
+    confirmedRows: async (organizationId, range, exceptReadId) => {
+      const sent = new Set([...this.statementRowKeyMap.values()].filter((k) => k.organizationId === organizationId && k.confirmId).map((k) => k.confirmId));
+      return [...this.statementReadMap.values()]
+        .filter((r) => r.status === 'CONFIRMED' && r.id !== exceptReadId && statementOwnedBy(r) && (r.organizationId === organizationId || sent.has(r.confirmId)) && !!r.periodFrom && !!r.periodTo && r.periodFrom <= range.to && r.periodTo >= range.from)
+        .sort((a, b) => (b.confirmedAt?.getTime() ?? 0) - (a.confirmedAt?.getTime() ?? 0) || (a.id < b.id ? 1 : -1))
+        .slice(0, CONFIRMED_READS_MAX)
+        .flatMap((r) => confirmedRowsFor(r, [...(this.statementChoiceMap.get(r.id)?.values() ?? [])], this.statementConfirmMap.get(r.confirmId ?? '')?.statementMonth ?? '', organizationId, range));
     },
     priorRowKeys: async (organizationId, hashes) =>
       hashes.flatMap((h) => {

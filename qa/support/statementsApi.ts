@@ -19,6 +19,9 @@ const OTHER_CATEGORY = 'c0000000-0000-4000-8000-00000000000b';
 const EXPENSE = 'e0000000-0000-4000-8000-000000000001';
 /** MUT-1831: a To-review receipt PAPER SHOP may be (with `receipt`). */
 export const RECEIPT_ID = 'f0000000-0000-4000-8000-000000000001';
+/** MUT-2558: two payments of the same amount recorded before the statement (with `payments`). */
+export const PAYMENT_A = 'a1000000-0000-4000-8000-000000000001';
+export const PAYMENT_B = 'a1000000-0000-4000-8000-000000000002';
 const STAMP = '2026-12-03T09:00:00.000Z';
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -30,7 +33,7 @@ export interface Logged {
   body: Record<string, unknown> | null;
 }
 
-type Choice = { choice: string | null; categoryId: string | null; customerId: string | null; link: { kind: 'expense' | 'receipt'; id: string } | null; description: string | null; occurredOn: string | null; sign: 'IN' | 'OUT' | null; targetProfileId: string | null; updatedAt: string };
+type Choice = { choice: string | null; categoryId: string | null; customerId: string | null; link: { kind: 'expense' | 'receipt' | 'payment'; id: string } | null; description: string | null; occurredOn: string | null; sign: 'IN' | 'OUT' | null; targetProfileId: string | null; updatedAt: string };
 
 const row = (n: number, description: string, minor: string, suggestion: Record<string, unknown>, matches: unknown[] = []) => ({
   page: 1, date: `2026-11-0${n}`, description, category: null, amountMinor: minor, currency: 'ILS', original: null, installment: null, balanceMinor: null, rowKey: `row${n}`, suggestion, matches,
@@ -55,6 +58,8 @@ export interface StatementsOptions {
   receipt?: boolean;
   /** MUT-2550: the new navigation (`portal_nav`), and the confirmed statement's rows with their records. */
   nav?: boolean;
+  /** MUT-2558: money in: a deposit already recorded, one that two payments fit, a refund, and a row another statement probably brought. */
+  payments?: boolean;
 }
 
 const CONFIRMED_ROWS = [
@@ -132,7 +137,27 @@ export class StatementsApi {
     return this.choices.get(key) ?? null;
   }
 
+  /** MUT-2558: a confirmed statement names the payment of each money-in row. */
+  private moneyInReading() {
+    const pay = (id: string, vendor: string, occurredOn: string) => ({ kind: 'payment', id, score: 1, daysApart: 0, reasons: ['currency', 'amount', 'date'], vendorMatch: 'unknown', occurredOn, vendor });
+    const chosen = this.choiceOf('row2')?.link?.id;
+    const transactions = [
+      row(1, 'TRANSFER CEDAR', '120000', { choice: 'LINK', reason: 'match', link: { kind: 'payment', id: PAYMENT_A } }, [pay(PAYMENT_A, 'Cedar Studio', '2026-11-01')]),
+      row(2, 'DEPOSIT', '50000', { choice: 'SKIP', reason: 'choose' }, [pay(PAYMENT_B, 'Olive House', '2026-11-02'), pay('a1000000-0000-4000-8000-000000000003', 'Fig Bakery', '2026-11-03')]),
+      row(3, 'LMORE ONLINE', '8990', { choice: 'EXPENSE', reason: 'refund', refundOf: { kind: 'expense', id: EXPENSE } }, [{ kind: 'expense', id: EXPENSE, score: 0.7, daysApart: 1, reasons: ['amount'], vendorMatch: 'different', occurredOn: '2026-11-02', vendor: 'Lamps & More' }]),
+      row(4, 'BAKERY', '-1200', { choice: 'SKIP', reason: 'dup', statementMonth: '2026-10', probable: true }),
+    ].map((t) => ({ ...t, choice: this.choiceOf(t.rowKey), suggestedProfileId: null }));
+    const payment = (id: string, customerName: string, receivedOn: string) => ({ id, linked: true, receivedOn, customerName, reversed: false });
+    if (this.status === 'CONFIRMED') {
+      Object.assign(transactions[0]!, { payment: payment(PAYMENT_A, 'Cedar Studio', '2026-11-01') });
+      Object.assign(transactions[1]!, { payment: chosen ? payment(chosen, 'Olive House', '2026-11-02') : null });
+      Object.assign(transactions[2]!, { payment: null });
+    }
+    return { kind: 'bank', accountTail: '4821', statementDate: '2026-12-02', currency: 'ILS', transactions, unreadable: [], undecided: [], checks: [] };
+  }
+
   private reading() {
+    if (this.options.payments) return this.moneyInReading();
     const ai = this.options.ai;
     const transactions = [
       row(1, ai ? 'PAYPAL *ADOBE 4029357733' : 'SUPER-PHARM', '-4500', { choice: 'EXPENSE', reason: null, categoryId: CATEGORY, ...(ai ? { vendor: 'Adobe', ai: ['vendor', 'category'] } : {}) }),
@@ -202,6 +227,7 @@ export class StatementsApi {
         const moved = [...this.choices.values()].some((c) => c.targetProfileId);
         // MUT-1358: with a row moved, SUPER-PHARM's expense went to the other profile.
         const profiles = moved ? [{ profileId: PROFILE, addedExpense: 0, addedIncome: 0, linked: 1, skipped: 2 }, { profileId: OTHER_PROFILE, addedExpense: 1, addedIncome: 0, linked: 0, skipped: 0 }] : undefined;
+        if (this.options.payments) return json({ readId: id, confirmId: 'c0000000-0000-4000-8000-0000000000c1', status: 'CONFIRMED', statementMonth: '2026-11', counts: { addedExpense: 1, addedIncome: 0, linked: this.choices.get('row2')?.choice === 'LINK' ? 2 : 1, skipped: this.choices.get('row2')?.choice === 'LINK' ? 1 : 2, duplicates: 1 } });
         const receipts = this.choices.get('row2')?.link?.kind === 'receipt' ? 1 : 0;
         return json({ readId: id, confirmId: 'c0000000-0000-4000-8000-0000000000c1', status: 'CONFIRMED', statementMonth: '2026-11', counts: { addedExpense: 1, addedIncome: moved ? 0 : 1, linked: 1, skipped: 2, duplicates: 0, ...(receipts ? { linkedReceipts: receipts } : {}), ...(profiles ? { profiles } : {}) } });
       }

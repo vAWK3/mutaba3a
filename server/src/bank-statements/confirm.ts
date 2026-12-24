@@ -180,9 +180,17 @@ export function planConfirm(
     if (row.amountMinor === 0n) return refuse('AMOUNT_INVALID');
     const occurredOn = (choice?.occurredOn ?? row.date) as IsoDate;
     if (decided === 'LINK') {
-      if (direction !== -1) return refuse('CHOICE_NOT_ALLOWED');
       const link = explicit ? explicit.link : suggestion.link;
       if (!link) return refuse('LINK_REQUIRED');
+      // MUT-2558: money in is a recorded payment, money out an expense or a receipt; never the other way.
+      if ((direction === 1) !== (link.kind === 'payment')) return refuse('CHOICE_NOT_ALLOWED');
+      if (link.kind === 'payment') {
+        if (malafat) return refuse('INCOME_NOT_ALLOWED');
+        entries.push({ kind: 'linkPayment', rowKeySha256, paymentId: link.id, receivedMinor: row.amountMinor, currency: row.currency, ...here });
+        counts.linked += 1;
+        profileCounts(where).linked += 1;
+        continue;
+      }
       if (link.kind === 'receipt') {
         // MUT-1831: the receipt approved as the row's expense: what was read off it, the bank's amount and the statement's account.
         const read = options.receipts?.get(link.id);

@@ -193,6 +193,19 @@ export async function seedWorld(store: LedgerStore) {
   await store.bankStatementReads.setPaymentAccount(A, readId, account.id, at(2));
   await store.bankStatementReads.recordRowKeys(A, [{ rowKeySha256: ROW_KEY, statementMonth: '2026-11', entryKind: 'skip', entryId: null }], at(2));
 
+  // MUT-2558: a confirmed statement whose one row is a recorded payment.
+  const paidIn = (await store.payments.create(make.payment({ customerId: customer.id, amountMinor: 4_321n }), at(2))).payment;
+  const confirmedId = randomUUID();
+  const toConfirm = must(await store.bankStatementReads.create({ id: confirmedId, organizationId: A, uploadedByUserId: user.id, storageKey: `k/${MARK}/${confirmedId}`, fileSha256: unique().padEnd(64, '1'), mimeType: 'application/pdf', sizeBytes: 10, expiresAt: at(9_999), at: at(1) }), 'created').record;
+  await store.bankStatementReads.finish(confirmedId, toConfirm.version, { status: 'DONE', result: { ...statement, transactions: [{ page: 1, rowKey: 'paid-in', date: TODAY, description: MARK, category: null, amountMinor: '4321', currency: 'ILS', original: null, installment: null, balanceMinor: null }] }, pagesDone: 1, pagesTotal: 1 }, at(2));
+  const statementConfirm = must(
+    await store.bankStatementReads.confirm({
+      organizationId: A, readId: confirmedId, expectedVersion: (await store.bankStatementReads.get(A, confirmedId))!.version, confirmId: randomUUID(), statementMonth: '2026-11', requestKey: null, userId: user.id, at: at(3),
+      entries: [{ kind: 'linkPayment', rowKeySha256: '9'.repeat(64), paymentId: paidIn.id, receivedMinor: 4_321n, currency: 'ILS' }], counts: { addedExpense: 0, addedIncome: 0, linked: 1, skipped: 0, duplicates: 0 }, audit: () => [],
+    }),
+    'confirmed',
+  ).confirm;
+
   await store.issuing.putIssuer(A, issuerDetails, null, at(1));
   const invoice = must(await store.issuing.issue(make.document(customer.id, { customerOrderRef: MARK, allocationNumber: '123456789' }), at(2)), 'issued').document;
   await store.issuing.recordCopy(A, invoice.id, { producedByUserId: user.id, channel: 'DOWNLOAD' }, at(3));
@@ -238,7 +251,7 @@ export async function seedWorld(store: LedgerStore) {
     customer, emptyCustomer, project, emptyProject, proposed, archivedProject, category, vendor, unusedVendor, account, agreement, installments, owed, invoiceable, partPaid, credited, writtenOff,
     allocated, unallocated: allocatedLater.payment, captured, anonymous, byCheque, bareCheque, chequeIn, bounced, chequeOut, chequeExpense, chequeIntake, replaced,
     expense, bareExpense, waivedExpense, filedReceipt, looseReceipt, pendingReceipt, pendingOnExpense, batchId, bill, unpaidBill, billReceipt, billPayment, supplierCredit: (await store.supplierCredits.getById(A, supplierCredit.view.credit.id))!, creditNote, looseCreditNote, external, glSpare,
-    attachment, conversion, group, budget: budget.budget, lines: budget.lines, goal, goalEntry, boughtGoal, withdrawal, readId, invoice, quote, spareQuote, paymentRequest, receiptDoc, saved, books, glAccounts, entry, run, finding: foundFinding!,
+    attachment, conversion, group, budget: budget.budget, lines: budget.lines, goal, goalEntry, boughtGoal, withdrawal, readId, statementConfirm, invoice, quote, spareQuote, paymentRequest, receiptDoc, saved, books, glAccounts, entry, run, finding: foundFinding!,
     bCustomer, bProject, bVendor, bPayment, bExpense, bReceipt, bBill,
   };
 }

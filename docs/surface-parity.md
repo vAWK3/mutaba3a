@@ -220,6 +220,7 @@ How to read this file:
 | Statements | Upload a bank or card statement | P/expenses/statements | Statement screen | both |  | |
 | Statements | Review and edit a statement's rows and account | StatementPage | Statement screen | both |  | |
 | Statements | Confirm a statement (rows to profiles) | StatementPage | Statement screen | both |  | |
+| Statements | Link money in to a recorded payment, choose which when several fit | StatementPage (Entry) | - | web only | The phone follows a suggested link and Confirm counts it; it can't change it, choose among several, or show the payment afterwards. Follow-up to file. | MUT-2558 |
 | Statements | Save a statement schedule | PaymentAccountLine / StatementsAction (useSetStatementDay) | statement_actions.dart + payment_accounts_sheet.dart (statement_day_actions.dart) | both | The schedule is each account's expected statement day: portal components/paymentAccounts/PaymentAccountLine.tsx + pages/home/add/StatementsAction.tsx use useSetStatementDay (data/statementScheduleQueries.ts); phone providers/statement_day_actions.dart (used by home/sections/statement_actions.dart and widgets/payment_accounts_sheet.dart) PATCHes statementDay via payment_accounts_repository.dart |  |
 | Statements | Undo a confirmed statement | StatementsArchive | Statement screen | both |  | |
 | Statements | Delete a statement | StatementsArchive (Delete with confirm) | Statements screen, large page | both | phone screens/statements/statements_large_page.dart (MUT-1497) |  |

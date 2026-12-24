@@ -35,12 +35,14 @@ export interface StatementRowOutcome {
 /** Looked up this many at a time: a statement has up to 2,000 rows. */
 const LOOKUP_BATCH = 25;
 
-async function recordOf(store: LedgerStore, profileId: string, kind: StatementRowKeyRecord['entryKind'], id: string): Promise<StatementRecord | null> {
+async function recordOf(store: LedgerStore, profileId: string, kind: StatementRecord['kind'], id: string): Promise<StatementRecord | null> {
   if (kind === 'income') {
-    const payment = await store.payments.getById(profileId, id);
-    if (!payment || payment.status !== 'POSTED') return null;
+    // MUT-2558: a corrected payment is its replacement, however many times it was corrected.
+    let payment = await store.payments.getById(profileId, id);
+    while (payment?.status === 'REVERSED') payment = await store.payments.findReplacedBy(profileId, payment.id);
+    if (!payment) return null;
     const customer = payment.customerId ? await store.customers.getById(profileId, payment.customerId) : null;
-    return { kind: 'income', id, profileId, date: payment.receivedOn, name: customer?.name ?? payment.notes, amountMinor: payment.amountMinor, currency: payment.currency as Currency };
+    return { kind: 'income', id: payment.id, profileId, date: payment.receivedOn, name: customer?.name ?? payment.notes, amountMinor: payment.amountMinor, currency: payment.currency as Currency };
   }
   const expense = await store.expenses.getById(profileId, id);
   if (!expense) return null;
@@ -49,9 +51,9 @@ async function recordOf(store: LedgerStore, profileId: string, kind: StatementRo
 
 export async function statementRows(
   store: LedgerStore,
-  input: { uploadProfileId: string; reading: StatementReading; choices: ReadonlyMap<string, StatementChoiceRecord>; readableProfileIds: ReadonlySet<string> },
+  input: { uploadProfileId: string; reading: StatementReading; choices: ReadonlyMap<string, StatementChoiceRecord>; readableProfileIds: ReadonlySet<string>; canReadPayments: boolean },
 ): Promise<StatementRowOutcome[]> {
-  const { uploadProfileId, reading, choices, readableProfileIds } = input;
+  const { uploadProfileId, reading, choices, readableProfileIds, canReadPayments } = input;
   const rows = [
     ...reading.transactions.map((t) => ({ rowKey: t.rowKey, date: t.date, description: t.description, amountMinor: BigInt(t.amountMinor), currency: t.currency })),
     ...(reading.undecided ?? []).map((u) => ({
@@ -75,7 +77,10 @@ export async function statementRows(
         rows.slice(at, at + LOOKUP_BATCH).map(async (row): Promise<StatementRowOutcome> => {
           const profileId = profileOf(row.rowKey);
           const entry = entries.get(`${profileId}:${rowKeyHash(row.rowKey)}`);
-          const record = entry?.entryId && readableProfileIds.has(profileId) ? await recordOf(store, profileId, entry.entryKind, entry.entryId) : null;
+          // MUT-2558: money in that was linked is a recorded payment, money out an expense.
+          const kind = entry?.entryKind === 'income' || (entry?.entryKind === 'link' && row.amountMinor > 0n) ? 'income' : 'expense';
+          const readable = readableProfileIds.has(profileId) && (kind === 'expense' || canReadPayments);
+          const record = entry?.entryId && readable ? await recordOf(store, profileId, kind, entry.entryId) : null;
           return { ...row, outcome: entry?.entryKind ?? null, record };
         }),
       )),
