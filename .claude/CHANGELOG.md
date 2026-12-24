@@ -1,3 +1,10 @@
+## 2026-12-24 - Server: search issued documents across an accountant's client books (MUT-1837, ADR-754)
+- Why: an accountant who needs one invoice had to open the client first, then search. The desk's box (portal MUT-1838, phone MUT-1839) will find it directly.
+- Added: `GET /v1/clients/documents?q=&limit=&mine=` (session only, 120 a minute, never cached). Exact number (as stored or PR-0007), exact total in any currency, or the customer's name folded; at least 3 characters or 2 digits. Rows only from books the desk shows as readable, less profiles with no documents page. API 1.574.0-mut1837, no migration. Analytics contract 2.260.0 registers `desk_search_result_opened`.
+- Changed: the search fold moved to server/src/text/search-fold.ts; src/lib/text/searchFold.ts re-exports it. `readsIssuedDocuments` (server/src/issuing-profile.ts) is the one test for "this profile has documents to read", used by the issuing routes and the search.
+- Tests: leaks (another accountant, ended grant, closing owner, plan-locked book, unassigned or departed staff, Submitter, Personal, invoicing off, Malafat firm), matching, minimums, cap; the store contract on memory and Postgres with the shared fold vectors; the date index.
+- Files: server/src/{accountants/document-search*,routes/client-document-search,issuing-profile,text/search-fold}.ts, server/src/repositories/{ports,memory,prisma}.ts, server/src/{app,schemas}.ts, server/src/auth/store-guard.ts, docs/analytics/events.json.
+
 ## 2026-12-24 - Approving a receipt records its cheque and payment account (MUT-2410)
 - Why: `POST /v1/receipts/{id}/approve` took `cheque` and `paymentAccountId` and dropped both, while the portal's review counted the cheque as saved.
 - Changed: the cheque is checked before any write and saved in the filing's transaction, alone or with `fileWith`; a refused one leaves the receipt To review. `paymentAccountId` is resolved as `POST /v1/expenses` does. The answer carries `expense.cheque`. API 1.573.0-mut2410, no migration.

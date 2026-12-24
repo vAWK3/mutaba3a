@@ -1,3 +1,4 @@
+import type { DocumentSearch } from '../accountants/document-search.js';
 import type { CollectionPushLogRepository } from '../collections/push.js';
 import type { InquiryLabel, InquiryReason } from '../support/records.js';
 import type { EntitlementRepository } from '../platform/entitlements/records.js';
@@ -9760,6 +9761,12 @@ export interface IssuingRepository {
    * referring to it and those whose money pays its Owed (`paidByOf`), oldest first, in a fixed number of reads. Every
    * listed id is in the answer; anything but a bill has [].
    */
+  /**
+   * MUT-1837: the documents of these profiles a search matches (`documentMatch`), newest first across all of them, at most
+   * `limit`; `more` when others were left out. `organizationIds` is the access decision, made by the caller on this
+   * request (accountants/document-search-access.ts): the store filters on it and knows no person. Empty: nothing.
+   */
+  searchAcross(organizationIds: readonly string[], search: DocumentSearch, limit: number): Promise<{ items: IssuedDocumentRecord[]; more: boolean }>;
   paidByOf(organizationId: string, documents: ReadonlyArray<Pick<IssuedDocumentRecord, 'id' | 'docType' | 'receivableId'>>): Promise<Map<string, PaidByRef[]>>;
   /** MUT-569: every document dated `from`…`to` (both inclusive), with its lines, by type code then number (the uniform file). */
   inRange(organizationId: string, from: IsoDate, to: IsoDate): Promise<IssuedDocumentRecord[]>;
