@@ -132,7 +132,7 @@ function runningHeader(k: K, margins: Margins, width: number, withPrinted: boole
 function pageFooter(k: K, margins: Margins) {
   const { vm } = k;
   return (page: number, of: number): Node => {
-    const made = k.text(`${vm.labels.footer} · ${vm.labels.notTaxShort}`, { fontSize: FURNITURE.meta });
+    const made = k.text(vm.labels.footer, { fontSize: FURNITURE.meta });
     const count = k.text(vm.labels.page(page, of), { fontSize: FURNITURE.meta, bold: true, alignment: k.end });
     return { ...sideBySide(k, { width: '*', ...made }, { width: 'auto', ...count }, 12), margin: [margins[0], 14, margins[2], 0] };
   };
@@ -251,7 +251,7 @@ export function clientLayout(k: K): Node {
   const cells = (line: StatementPdfLine): Node[] => [k.num(line.date, { fontSize: f, alignment: k.start }), k.text(line.movement, { fontSize: f }), k.text(line.document, { fontSize: f, color: '#4A4A4A' }), k.num(line.debit, { fontSize: f }), k.num(line.credit, { fontSize: f }), k.num(line.balance, { fontSize: f })];
   const toBlock = { stack: [k.text(l.to, { bold: true, fontSize: sz(k, 8), color: '#5F5F64' }), k.heading.text(vm.client.name, { bold: true, fontSize: hz(k, 12) }), ...(vm.client.idLine ? [k.text(vm.client.idLine, { fontSize: f })] : []), ...(vm.client.address ? [k.text(vm.client.address, { fontSize: f })] : [])] };
   const periodBlock = { stack: [k.text(l.period, { bold: true, fontSize: sz(k, 8), color: '#5F5F64' }), k.text(vm.period, { fontSize: f }), k.text(vm.currencyLine, { fontSize: f }), k.text(vm.issued, { fontSize: f })] };
-  const title = [k.heading.text(l.title, { bold: true, fontSize: hz(k, 20), ...(vm.look ? { color: accentInk(k), margin: [0, 12, 0, 0] } : {}) }), k.text(l.notTax, { fontSize: f, color: '#4A4A4A', margin: [0, 0, 0, 10] })];
+  const title = [k.heading.text(l.title, { bold: true, fontSize: hz(k, 20), ...(vm.look ? { color: accentInk(k), margin: [0, 12, 0, 10] } : { margin: [0, 0, 0, 10] }) })];
   const opening: Node[] = vm.look
     ? [sideRule(k, [ruledBusiness(k, hz(k, 15)), k.rule(0.5, [0, 8, 0, 8], Math.round(ruleLength(k.L) - 25)), ...clientDetails(k)]), ...title, { ...periodBlock, margin: [0, 0, 0, 6] }]
     : [letterhead(k), k.rule(2, [0, 10, 0, 10], ruleLength(k.L)), ...title, { ...sideBySide(k, { width: '*', ...toBlock }, { width: '*', ...periodBlock }, 24), margin: [0, 0, 0, 6] }];
@@ -293,7 +293,7 @@ export function accountantLayout(k: K): Node {
   const logo = logoNode(k, [80, 40]);
   const business = { width: '*', ...businessBlock(k, hz(k, 13)) };
   const title = { width: '*', stack: [k.heading.text(l.title, { bold: true, fontSize: hz(k, 16), alignment: 'center' }), k.text([vm.client.name, vm.client.idLine].filter(Boolean).join(' · '), { fontSize: sz(k, 9), alignment: 'center' })] };
-  const facts = { width: '*', stack: [k.text(vm.period, { fontSize: r, alignment: k.end }), k.text(`${vm.currencyLine} · ${l.notTaxShort}`, { fontSize: r, alignment: k.end }), k.text(vm.printed, { fontSize: r, alignment: k.end })] };
+  const facts = { width: '*', stack: [k.text(vm.period, { fontSize: r, alignment: k.end }), k.text(vm.currencyLine, { fontSize: r, alignment: k.end }), k.text(vm.printed, { fontSize: r, alignment: k.end })] };
   const top = [...(logo ? [{ width: 90, stack: [logo] }] : []), business, title, facts];
   const line = fw(k, 220);
   const signature = { width: line, stack: [{ canvas: [{ type: 'line', x1: 0, y1: 0, x2: line, y2: 0, lineWidth: 1, lineColor: vm.ink }], margin: [0, 24, 0, 4] }, k.text(l.checkedBy, { fontSize: r })] };

@@ -2282,6 +2282,8 @@ export interface PaymentFilter {
    * latter only while it has no allocations at all (MUT-61 D2): a captured matter is a hint until Malafat allocates.
    */
   projectId?: string;
+  /** MUT-883: a payment with a live allocation on this receivable. */
+  receivableId?: string;
   /** MUT-61. */
   origin?: PaymentOrigin;
   /** MUT-61: implies status POSTED. */

@@ -13,7 +13,6 @@ export interface StatementLinkCopy {
   asOf: (date: string) => string;
   download: string;
   downloading: string;
-  notTax: string;
   made: string;
   opening: string;
   earlierHidden: string;
@@ -34,7 +33,6 @@ export const STATEMENT_LINK_COPY: Readonly<Record<StatementLinkLanguage, Stateme
     asOf: (date) => `محدّث حتى ${date}`,
     download: 'تحميل PDF',
     downloading: 'يُنشأ الملف…',
-    notTax: 'كشف حساب للاطلاع · ليس مستنداً ضريبياً',
     made: 'أُعدّ عبر MTB3A',
     opening: 'رصيد افتتاحي',
     earlierHidden: 'الحركات الأقدم ضمن الرصيد الافتتاحي',
@@ -53,7 +51,6 @@ export const STATEMENT_LINK_COPY: Readonly<Record<StatementLinkLanguage, Stateme
     asOf: (date) => `מעודכן ל-${date}`,
     download: 'הורדת PDF',
     downloading: 'הקובץ נוצר…',
-    notTax: 'דף חשבון לעיון · אינו מסמך מס',
     made: 'הופק באמצעות MTB3A',
     opening: 'יתרת פתיחה',
     earlierHidden: 'תנועות מוקדמות יותר כלולות ביתרת הפתיחה',
@@ -72,7 +69,6 @@ export const STATEMENT_LINK_COPY: Readonly<Record<StatementLinkLanguage, Stateme
     asOf: (date) => `Up to date as of ${date}`,
     download: 'Download PDF',
     downloading: 'Making the file…',
-    notTax: 'Statement for information · not a tax document',
     made: 'Prepared with MTB3A',
     opening: 'Opening balance',
     earlierHidden: 'Earlier movements are in the opening balance',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CANCELLED_MARK, DOC_TYPE_TITLES, documentNumberLabel, EXPIRED_MARK, QUOTE_NOTICE } from '../labels.js';
+import { CANCELLED_MARK, DOC_TYPE_TITLES, documentNumberLabel, EXPIRED_MARK } from '../labels.js';
 import { amendmentOf, convertRefusal, convertStartOf, defaultValidUntil, matchesQuoteState, parsePercent, QUOTE_STATUSES, QUOTE_VALIDITY_DAYS, quoteFacts, shareOf, validUntilRefusal, type ConvertLine } from '../quote.js';
 
 /** MUT-1975 (ADR-627): a quote's own facts, derived and never stored (as a payment request's, MUT-662). */
@@ -70,11 +70,10 @@ describe('labels', () => {
     expect(documentNumberLabel('CANCELLATION', 2)).toBe('CX-0002');
   });
 
-  it('its title, notice and expired mark in he, ar and en', () => {
+  it('its title and expired mark in he, ar and en', () => {
     expect(DOC_TYPE_TITLES.he.QUOTE).toBe('הצעת מחיר');
     expect(DOC_TYPE_TITLES.ar.QUOTE).toBe('عرض سعر');
     expect(DOC_TYPE_TITLES.en.QUOTE).toBe('Quote');
-    expect(QUOTE_NOTICE).toEqual({ he: 'הצעת מחיר · אינה חשבונית מס', ar: 'عرض سعر · ليس فاتورة ضريبية', en: 'Quote · not a tax invoice' });
     expect(EXPIRED_MARK).toEqual({ he: 'פג תוקף', ar: 'منتهي', en: 'Expired' });
     expect(CANCELLED_MARK.he).toBe('בוטל');
   });

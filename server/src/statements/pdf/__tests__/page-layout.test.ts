@@ -163,7 +163,7 @@ describe.each(['ar', 'he', 'en'] as const)('%s with a layout', (language) => {
       expect(pdf.notdefGlyphs).toEqual([]);
       const l = STATEMENT_LABELS[language];
       const text = norm(pdf.pages.map(pageText).join(''));
-      const words = [...l.title.split(/\s+/), ...l.notTaxShort.split(/\s+/), '4,500.00', '9,400.00', '4,900.00'].filter((w) => /[\p{L}\d]/u.test(w));
+      const words = [...l.title.split(/\s+/), '4,500.00', '9,400.00', '4,900.00'].filter((w) => /[\p{L}\d]/u.test(w));
       for (const word of words) expect(text).toContain(norm(word));
       const size = (await PDFDocument.load(bytes)).getPage(0).getSize();
       expect(Math.round(layout === 'CLIENT' ? size.width : size.height)).toBe(612);

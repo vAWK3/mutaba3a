@@ -48,13 +48,13 @@ describe('the quote link page', () => {
     expect(countPublicPage).toHaveBeenCalledWith({ event: 'quote_page_viewed', properties: { state: 'open' } });
   });
 
-  it('shows the business, the lines, the total and "Not a tax document"; no checkbox', async () => {
+  it('shows the business, the lines, the total; no notice line, no checkbox', async () => {
     stubApi(routes());
     renderPortal(`/q#${TOKEN}`);
     expect(await screen.findByText('Nour Design Studio')).toBeInTheDocument();
     expect(screen.getAllByText('₪4,720.00').length).toBeGreaterThan(0);
     expect(screen.getByText('Website · phase 1')).toBeInTheDocument();
-    expect(screen.getByText('Not a tax document')).toBeInTheDocument();
+    expect(screen.queryByText('Not a tax document')).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 

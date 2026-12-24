@@ -10,7 +10,6 @@ export type QuoteLinkLanguage = StatementLinkLanguage;
 export interface QuoteLinkCopy {
   dir: 'rtl' | 'ltr';
   title: string;
-  notTaxDoc: string;
   validUntil: (date: string) => string;
   yourName: string;
   nameShort: string;
@@ -38,7 +37,6 @@ export const QUOTE_LINK_COPY: Readonly<Record<QuoteLinkLanguage, QuoteLinkCopy>>
   ar: {
     dir: 'rtl',
     title: 'عرض سعر',
-    notTaxDoc: 'ليس مستندًا ضريبيًا',
     validUntil: (date) => `ساري حتى ${date}`,
     yourName: 'اسمك',
     nameShort: 'اكتب الاسم كاملًا',
@@ -64,7 +62,6 @@ export const QUOTE_LINK_COPY: Readonly<Record<QuoteLinkLanguage, QuoteLinkCopy>>
   he: {
     dir: 'rtl',
     title: 'הצעת מחיר',
-    notTaxDoc: 'אינו מסמך מס',
     validUntil: (date) => `בתוקף עד ${date}`,
     yourName: 'השם שלך',
     nameShort: 'נא להקליד שם מלא',
@@ -90,7 +87,6 @@ export const QUOTE_LINK_COPY: Readonly<Record<QuoteLinkLanguage, QuoteLinkCopy>>
   en: {
     dir: 'ltr',
     title: 'Quote',
-    notTaxDoc: 'Not a tax document',
     validUntil: (date) => `Valid until ${date}`,
     yourName: 'Your name',
     nameShort: 'Type your full name',

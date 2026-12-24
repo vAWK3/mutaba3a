@@ -75,7 +75,7 @@ function stub(routes: Routes = {}) {
 
 function renderDrawer(kind: 'owed' | 'payment', id = kind === 'owed' ? R : P) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  const props = { onClose: vi.fn(), onOpenPayment: vi.fn(), onSeePayments: vi.fn() };
+  const props = { onClose: vi.fn(), onOpenPayment: vi.fn() };
   const view = render(
     <QueryClientProvider client={queryClient}>
       <HostedLanguageProvider>
@@ -97,7 +97,7 @@ function renderBusinessDrawer(kind: 'owed' | 'payment', features: string[]) {
         <MeProvider me={{ user: { features } } as unknown as Me}>
           <BusinessTermsOverlay profile={business}>
             <ToastProvider>
-              <RedateDrawer kind={kind} profile={business} id={kind === 'owed' ? R : P} userId={ME} onClose={vi.fn()} onOpenPayment={vi.fn()} onSeePayments={vi.fn()} />
+              <RedateDrawer kind={kind} profile={business} id={kind === 'owed' ? R : P} userId={ME} onClose={vi.fn()} onOpenPayment={vi.fn()} />
             </ToastProvider>
           </BusinessTermsOverlay>
         </MeProvider>
@@ -311,24 +311,28 @@ describe('RedateDrawer — an Owed entry (?income=)', () => {
 
   it('lists the payments applied to a settled entry; a line opens that payment (eng review R4)', async () => {
     const applied = mine({ id: P2, receivedOn: '2026-10-10', amount: '500.00', allocations: [{ ...payment(P2, 'x').allocations[0]!, receivableId: R }] });
-    const other = mine({ id: P, allocations: [] });
-    const api = stub({ getOwed: () => json(owed({ status: 'PAID', paid: '500.00', outstanding: '0.00' })), listPayments: () => json({ items: [applied, other], nextCursor: null }) });
-    const { user, onOpenPayment, onSeePayments } = renderDrawer('owed');
+    const api = stub({ getOwed: () => json(owed({ status: 'PAID', paid: '500.00', outstanding: '0.00' })), listPayments: () => json({ items: [applied], nextCursor: null }) });
+    const { user, onOpenPayment } = renderDrawer('owed');
     const line = await screen.findByRole('button', { name: /Oct 10, 2026/ });
-    expect(screen.queryAllByRole('button', { name: /Oct 8, 2026/ })).toHaveLength(0);
     const list = api.calls.find((c) => c.url.pathname === '/v1/payments')!;
-    expect(list.url.searchParams.get('customerId')).toBe(C1);
+    expect(list.url.searchParams.get('receivableId')).toBe(R);
+    expect(list.url.searchParams.get('status')).toBe('POSTED');
     await user.click(line);
     expect(onOpenPayment).toHaveBeenCalledWith(P2);
-    expect(screen.queryByRole('button', { name: /See this client’s payments/ })).toBeNull();
-    expect(onSeePayments).not.toHaveBeenCalled();
   });
 
-  it('offers the client’s payments when the first page may not hold them all', async () => {
-    stub({ getOwed: () => json(owed({ status: 'PAID', paid: '500.00', outstanding: '0.00' })), listPayments: () => json({ items: [], nextCursor: 'next' }) });
-    const { user, onSeePayments } = renderDrawer('owed');
-    await user.click(await screen.findByRole('button', { name: /See this client’s payments/ }));
-    expect(onSeePayments).toHaveBeenCalledWith(C1);
+  it('reads every page of the entry’s payments (MUT-883)', async () => {
+    const applied = (id: string, receivedOn: string) => mine({ id, receivedOn, amount: '250.00' });
+    const pages = [
+      { items: [applied(P, '2026-10-09')], nextCursor: 'next' },
+      { items: [applied(P2, '2026-10-10')], nextCursor: null },
+    ];
+    let served = 0;
+    const api = stub({ getOwed: () => json(owed({ status: 'PAID', paid: '500.00', outstanding: '0.00' })), listPayments: () => json(pages[served++]!) });
+    renderDrawer('owed');
+    expect(await screen.findByRole('button', { name: /Oct 10, 2026/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Oct 9, 2026/ })).toBeInTheDocument();
+    expect(api.calls.filter((c) => c.url.pathname === '/v1/payments').map((c) => c.url.searchParams.get('cursor'))).toEqual([null, 'next']);
   });
 });
 
@@ -499,7 +503,7 @@ describe('RedateDrawer — corrections (MUT-453)', () => {
       <QueryClientProvider client={queryClient}>
         <HostedLanguageProvider>
           <ToastProvider>
-            <RedateDrawer kind="payment" profile={malafat} id={P} userId={ME} onClose={vi.fn()} onOpenPayment={vi.fn()} onSeePayments={vi.fn()} />
+            <RedateDrawer kind="payment" profile={malafat} id={P} userId={ME} onClose={vi.fn()} onOpenPayment={vi.fn()} />
           </ToastProvider>
         </HostedLanguageProvider>
       </QueryClientProvider>,
@@ -558,7 +562,7 @@ describe('RedateDrawer — the owed item drawer footer (MUT-1662)', () => {
       <QueryClientProvider client={queryClient}>
         <HostedLanguageProvider>
           <ToastProvider>
-            <RedateDrawer kind="owed" profile={PERSONAL} id={R} userId={ME} onClose={vi.fn()} onOpenPayment={vi.fn()} onSeePayments={vi.fn()} onRecordPayment={onRecordPayment} onWriteOff={onWriteOff} />
+            <RedateDrawer kind="owed" profile={PERSONAL} id={R} userId={ME} onClose={vi.fn()} onOpenPayment={vi.fn()} onRecordPayment={onRecordPayment} onWriteOff={onWriteOff} />
           </ToastProvider>
         </HostedLanguageProvider>
       </QueryClientProvider>,
@@ -588,7 +592,7 @@ describe('RedateDrawer — the owed item drawer footer (MUT-1662)', () => {
       <QueryClientProvider client={queryClient}>
         <HostedLanguageProvider>
           <ToastProvider>
-            <RedateDrawer kind="owed" profile={PERSONAL} id={R} userId={ME} onClose={vi.fn()} onOpenPayment={vi.fn()} onSeePayments={vi.fn()} onRecordPayment={vi.fn()} />
+            <RedateDrawer kind="owed" profile={PERSONAL} id={R} userId={ME} onClose={vi.fn()} onOpenPayment={vi.fn()} onRecordPayment={vi.fn()} />
           </ToastProvider>
         </HostedLanguageProvider>
       </QueryClientProvider>,

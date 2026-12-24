@@ -79,16 +79,6 @@ function granted(access: Access, scope: string): boolean {
   return access === 'read-write' || scope.endsWith(':read');
 }
 
-/** The scopes a user session holds on any hosted profile, in the closed vocabulary. */
-export function sessionScopes(): readonly Scope[] {
-  return WRITABILITY_MATRIX.flatMap((row) => row.scopes.filter((s) => granted(row.session, s))).filter(isScope);
-}
-
-/** The session column, as the `access` map GET /v1/me publishes per profile. */
-export function sessionAccess(): Record<Domain, Access> {
-  return Object.fromEntries(WRITABILITY_MATRIX.map((row) => [row.domain, row.session])) as Record<Domain, Access>;
-}
-
 export function matrixRow(domain: Domain): MatrixRow {
   const row = WRITABILITY_MATRIX.find((r) => r.domain === domain);
   if (!row) throw new Error(`No writability row for ${domain}`);
@@ -156,7 +146,7 @@ export function sessionAccessFor(domain: Domain, profileWriter: ProfileWriter, r
   return role ? narrowByRole(base, roleCell(domain, role)) : base;
 }
 
-/** `sessionScopes()`, but correct for a specific profile and (MUT-305) the member's firm role: the scopes a session actually holds there. */
+/** The scopes a session holds on a specific profile, narrowed by (MUT-305) the member's firm role. */
 export function sessionScopesFor(profileWriter: ProfileWriter, role: FirmRole | null = null, moneyRole?: MembershipRole | null, viaMalafat = false): readonly Scope[] {
   return WRITABILITY_MATRIX.flatMap((row) => row.scopes.filter((s) => granted(sessionAccessFor(row.domain, profileWriter, role, moneyRole, viaMalafat), s))).filter(isScope);
 }

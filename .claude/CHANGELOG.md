@@ -1,3 +1,27 @@
+## 2026-12-24 - A due date on money already received is refused (MUT-821, API 1.575.0-mut821)
+## 2026-12-24 - Quotes and statements drop the "not a tax document" line (MUT-2098)
+- Why: the reader already knows what the document is, and no law asks for the line there.
+- Removed: the quote's PDF notice, share page line and issue-drawer note; the statement PDF's and share page's lines (ar, en, he). The transaction invoice keeps its notice.
+- Files: server/src/issuing, server/src/statements/pdf, src/hosted (issue drawer, quote and statement pages, i18n), qa specs.
+
+## 2026-12-24 - A due date on money already received is refused (MUT-821, API 1.569.0-mut821)
+- Why: `POST /v1/income` and filing an inbox entry accepted `dueDate` with `kind: received` and dropped it silently.
+- Changed: 422 VALIDATION_FAILED on `dueDate`. No client sends the pair. Removed two exports only tests used (`sessionScopes`, `sessionAccess`).
+- Files: server/src/{schemas,app}.ts, auth/writability.ts and tests.
+
+## 2026-12-24 - An entry's drawer lists every payment on it (MUT-883, API 1.574.0-mut883)
+- Why: the portal read the client's first 50 payments, oldest first, and filtered them in the browser, so past 50 the newest went missing.
+- Added: `receivableId` on `GET /v1/payments` (live allocations only). The drawer pages through it.
+- Removed: "See this client's payments" and `hosted.redate.seePayments` (en, ar, he).
+- Files: server/src/{schemas,app}.ts, routes/payments.ts, repositories/{ports,memory,prisma}.ts, src/hosted/{data/incomeQueries.ts,components/{RedateDrawer,IncomeDrawerHost}.tsx,pages/*,i18n/*.json}.
+## 2026-12-24 - Production refuses the Android debug key (MUT-2379)
+- Why: `assetlinks.json` once vouched for a developer's debug key and not for Google Play's signing keys (fixed live on the same day).
+- Changed: the API refuses to boot in production with that debug fingerprint; DEPLOYMENT.md §4d and the variable description name the Play keys.
+- Files: server/src/config.ts and its test, server/DEPLOYMENT.md, server/infrastructure/terraform/variables.tf.
+## 2026-12-24 - Landing: a chapter for bank and card statements (MUT-2372)
+- Why: statements are live for everyone and the landing did not say so.
+- Added: one chapter after receipts, ar/en/he, no art (none delivered). Claims only upload, row by row reading, a business per row and Confirm.
+- Files: src/pages/landing/{LandingPage.tsx,__tests__/LandingPage.test.tsx}, src/lib/i18n/translations/*/landing.json.
 ## 2026-12-24 - Upkeep batch 3, first half (MUT-945, 913, 817, 1461, 929, 1471)
 - MUT-945: migration 20261224150000_mut945_drop_receivable_number_trigger drops the trigger that numbered receivables for the revision before MUT-478. A missing number is now refused.
 - MUT-913: `npm run typecheck` also checks `scripts/*.ts` (tsconfig.scripts.json).

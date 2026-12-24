@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { ChevronIcon } from '../../../components/icons/generated';
-import { Controller, useWatch } from 'react-hook-form';
 import { Select } from '../../../components/ui/Input';
 import { useLanguage } from '../../../lib/i18n/core';
 import { formatDecimal } from '../../format/DecimalAmount';
 import { basisPointsToPercent, percentToBasisPoints, vatPreview, VAT_TREATMENTS } from '../../lib/expenseVat';
-import { VAT_RATE_INVALID, type HostedExpenseForm } from './useHostedExpenseForm';
+import { VAT_RATE_INVALID } from './useHostedExpenseForm';
+import type { VatField, VatFormFields } from './vatFormFields';
 
 /**
  * MUT-302 (ADR-231, DR14): the VAT row on a firm profile's expense form, a collapsed `.form-disclosure` (as the
@@ -14,18 +14,22 @@ import { VAT_RATE_INVALID, type HostedExpenseForm } from './useHostedExpenseForm
  * stores the figures. Amounts are <bdi> (ADR-101). A rate error opens it, so the message is never hidden.
  */
 export interface ExpenseVatRowProps {
-  form: HostedExpenseForm['form'];
+  amount: VatFormFields['amount'];
+  currency: VatFormFields['currency'];
+  treatmentField: VatField<'vatTreatment'>;
+  rateField: VatField<'vatRate'>;
+  rateError?: string;
+  onRemove: () => void;
   idPrefix: string;
   readOnly?: boolean;
   /** A line under the row: the receipt's rate, or the VAT amount it showed without one (MUT-302 D6). */
   hint?: ReactNode;
 }
 
-export function ExpenseVatRow({ form, idPrefix, readOnly = false, hint }: ExpenseVatRowProps) {
+export function ExpenseVatRow({ amount, currency, treatmentField, rateField, rateError, onRemove, idPrefix, readOnly = false, hint }: ExpenseVatRowProps) {
   const { t, language } = useLanguage();
-  const { control, setValue, formState } = form;
-  const [treatment, rate, amount, currency] = useWatch({ control, name: ['vatTreatment', 'vatRate', 'amount', 'currency'] });
-  const rateError = formState.errors.vatRate?.message;
+  const treatment = treatmentField.value;
+  const rate = rateField.value;
   const [toggled, setToggled] = useState(false);
   const open = toggled || Boolean(rateError);
   const detailsId = `${idPrefix}-vat-details`;
@@ -46,11 +50,6 @@ export function ExpenseVatRow({ form, idPrefix, readOnly = false, hint }: Expens
     t(`hosted.expenses.vat.treatments.${treatment}`)
   );
 
-  const remove = () => {
-    setValue('vatTreatment', '', { shouldDirty: true });
-    setValue('vatRate', '', { shouldDirty: true });
-  };
-
   return (
     <div className="form-group hp-expense-vat" data-testid="expense-vat">
       <button type="button" className="form-disclosure" aria-expanded={open} aria-controls={detailsId} onClick={() => setToggled(!open)}>
@@ -70,20 +69,14 @@ export function ExpenseVatRow({ form, idPrefix, readOnly = false, hint }: Expens
               <label className="form-label" htmlFor={`${idPrefix}-vat-treatment`}>
                 {t('hosted.expenses.vat.treatment')}
               </label>
-              <Controller
-                name="vatTreatment"
-                control={control}
-                render={({ field }) => (
-                  <Select id={`${idPrefix}-vat-treatment`} value={field.value} onChange={field.onChange} onBlur={field.onBlur} disabled={readOnly}>
-                    <option value="">{t('hosted.expenses.vat.noVat')}</option>
-                    {VAT_TREATMENTS.map((value) => (
-                      <option key={value} value={value}>
-                        {t(`hosted.expenses.vat.treatments.${value}`)}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              />
+              <Select id={`${idPrefix}-vat-treatment`} value={treatmentField.value} onChange={treatmentField.onChange} onBlur={treatmentField.onBlur} disabled={readOnly}>
+                <option value="">{t('hosted.expenses.vat.noVat')}</option>
+                {VAT_TREATMENTS.map((value) => (
+                  <option key={value} value={value}>
+                    {t(`hosted.expenses.vat.treatments.${value}`)}
+                  </option>
+                ))}
+              </Select>
             </div>
             {treatment === 'STANDARD_RATED' && (
               <div className="form-group">
@@ -91,22 +84,16 @@ export function ExpenseVatRow({ form, idPrefix, readOnly = false, hint }: Expens
                   {t('hosted.expenses.vat.rate')}
                 </label>
                 <div className="hp-expense-vat-rate">
-                  <Controller
-                    name="vatRate"
-                    control={control}
-                    render={({ field }) => (
-                      <input
-                        id={`${idPrefix}-vat-rate`}
-                        type="text"
-                        inputMode="decimal"
-                        dir="ltr"
-                        className={`input${rateError ? ' input-error' : ''}`}
-                        aria-invalid={rateError ? true : undefined}
-                        aria-describedby={rateError ? `${idPrefix}-vat-rate-error` : undefined}
-                        disabled={readOnly}
-                        {...field}
-                      />
-                    )}
+                  <input
+                    id={`${idPrefix}-vat-rate`}
+                    type="text"
+                    inputMode="decimal"
+                    dir="ltr"
+                    className={`input${rateError ? ' input-error' : ''}`}
+                    aria-invalid={rateError ? true : undefined}
+                    aria-describedby={rateError ? `${idPrefix}-vat-rate-error` : undefined}
+                    disabled={readOnly}
+                    {...rateField}
                   />
                   <span aria-hidden="true">%</span>
                 </div>
@@ -131,7 +118,7 @@ export function ExpenseVatRow({ form, idPrefix, readOnly = false, hint }: Expens
             </dl>
           )}
           {treatment && !readOnly && (
-            <button type="button" className="hp-link-button" onClick={remove}>
+            <button type="button" className="hp-link-button" onClick={onRemove}>
               {t('hosted.expenses.vat.remove')}
             </button>
           )}

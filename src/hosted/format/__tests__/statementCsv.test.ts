@@ -239,3 +239,25 @@ describe('statementFileName (MUT-9)', () => {
     expect(statementFileName('///', null, null, '2026-11-29')).toBe('statement-client-all_2026-11-29.csv');
   });
 });
+
+describe('the file byte for byte (MUT-946)', () => {
+  it('Arabic labels, a negative amount and cells starting with =', () => {
+    const lines = [charge({ id: 'a', date: '2026-10-03', number: 'CHG-7', debit: '100.00', runningBalance: '-100.00', origin: { type: 'ADJUSTMENT', title: '=1+1, "x"' } })];
+    const owed = statement('ILS', lines, { openingBalance: '-200.00', totals: { debit: '100.00', credit: '0.00' }, closingBalance: '-100.00' });
+    expect(buildStatementCsv(input({ client: '=Noor', labels: AR, sections: [{ currency: 'ILS', statement: owed }] }))).toBe(
+      '\uFEFF' +
+        [
+          "كشف حساب,'=Noor",
+          'الفترة,2026-10-01,2026-11-29',
+          'تاريخ الإصدار,2026-11-29',
+          '',
+          'العملة,ILS',
+          'التاريخ,النوع,الرقم,الملف,التفاصيل,المطلوب,المستلَم,الرصيد',
+          'الرصيد الافتتاحي,,,,,,,-200.00',
+          '2026-10-03,Owed,CHG-7,,"\'=1+1, ""x""",100.00,,-100.00',
+          'المجموع,,,,,100.00,0.00,-100.00,الزبون دائن',
+          '',
+        ].join('\r\n'),
+    );
+  });
+});

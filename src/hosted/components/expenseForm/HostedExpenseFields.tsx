@@ -25,7 +25,7 @@ import type { ChequeDraft } from '../cheques/chequeForm';
 import { PaymentAccountLine } from '../paymentAccounts/PaymentAccountLine';
 import { accountKindOf, mayManageAccounts } from '../../data/paymentAccountRules';
 import { useVendorLastPayment } from '../../data/paymentAccountQueries';
-import { ExpenseVatRow } from './ExpenseVatRow';
+import { ExpenseVatFields } from './ExpenseVatFields';
 import { RowSwitch } from '../YouRows';
 import { trackPortal } from '../../analytics/portalAnalytics';
 import { CategoryPicker } from '../categoryPicker/CategoryPicker';
@@ -468,7 +468,7 @@ export function HostedExpenseFields({ expenseForm, eventLine, profileId, timezon
           disabled={readOnly}
         />
       )}
-      {firm && <ExpenseVatRow
+      {firm && <ExpenseVatFields
           form={form}
           idPrefix={idPrefix}
           readOnly={readOnly}

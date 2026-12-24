@@ -20925,6 +20925,8 @@ export interface paths {
                     customerId?: string;
                     /** @description Payments with an allocation on this project, or captured against it while they have no allocations at all (a captured matter is a hint until Malafat allocates). */
                     projectId?: string;
+                    /** @description Payments with a live allocation on this receivable (an Owed entry). Another profile’s id, or an unknown one, gives an empty page. */
+                    receivableId?: string;
                     status?: components["schemas"]["PaymentStatus"];
                     /** @description Calendar date in the organization timezone, YYYY-MM-DD */
                     receivedBefore?: string;
@@ -91896,7 +91898,7 @@ export interface components {
             /** Format: uuid */
             projectId?: string;
             title?: string;
-            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            /** @description `owed` only; defaults to the 15th of the month after the entry's. On `received` it is 422 VALIDATION_FAILED. Since 1.565.0-mut821. */
             dueDate?: string;
             method?: components["schemas"]["PaymentMethod"];
         };
@@ -95777,7 +95779,7 @@ export interface components {
             projectId?: string;
             title?: string;
             notes?: string;
-            /** @description Calendar date in the organization timezone, YYYY-MM-DD */
+            /** @description `owed` only; defaults to the 15th of the month after `occurredOn`'s. On `received` it is 422 VALIDATION_FAILED. Since 1.565.0-mut821. */
             dueDate?: string;
             method?: components["schemas"]["PaymentMethod"];
             /**

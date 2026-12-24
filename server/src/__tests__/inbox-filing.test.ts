@@ -307,6 +307,17 @@ describe('POST /v1/inbox/{id}/file-as-income on a personal profile', () => {
     expect(await s.listInbox()).toEqual([]);
   });
 
+  it('Received with a dueDate → 422 naming dueDate; the entry stays in the inbox (MUT-821)', async () => {
+    const s = await setup();
+    const entry = await s.capture(INCOME_ENTRY);
+    const res = await s.fileIncome(entry.id, { kind: 'received', dueDate: '2026-10-20' });
+    expect(res.status).toBe(422);
+    const { error } = await read(res);
+    expect(error.code).toBe('VALIDATION_FAILED');
+    expect(JSON.stringify(error.details)).toContain('dueDate');
+    expect(await s.listInbox()).toHaveLength(1);
+  });
+
   it('Owed with a client → 201, an ADJUSTMENT receivable due EOM_15 of the entry’s date', async () => {
     const s = await setup();
     const c = await customer(s, s.p.id);
