@@ -1,3 +1,7 @@
+## 2026-12-24 - Analytics contract 2.260.0: the phone's statements archive events (MUT-2347)
+- `statement_view_changed`, `statement_preview_opened`, `statement_file_opened`, `statement_deleted` gain `ios` and `android`; views `shelves` and `page`; `place` and `source` gain `page`. The phone's screens (MUT-1497) send them.
+- Files: docs/analytics/events.json, scripts/__tests__/analytics-taxonomy.test.ts.
+
 ## 2026-12-24 - Server and local store (MUT-2452, epic MUT-2445, ADR-750): Pay yourself, dark
 - Why: a sole trader's personal income is what they take from the business, and nothing recorded it.
 - Added: `/v1/own-withdrawals` (list, record, read, correct, undo), behind `OWN_WITHDRAWALS` (Terraform `own_withdrawals`, off by default; `VITE_OWN_WITHDRAWALS` signed out). API 1.573.0-mut2452, `own_withdrawals` in `/v1/me`. ⚠️ Migration `20261224143000_mut2452_own_withdrawals`: one new table.

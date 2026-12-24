@@ -1,5 +1,5 @@
 {
-  "version": "2.259.0",
+  "version": "2.260.0",
   "currencies": ["EUR", "ILS", "JOD", "USD"],
   "sharedProperties": {
     "surface": {
@@ -1911,28 +1911,28 @@
       }
     },
     "statement_view_changed": {
-      "emitters": ["portal"],
-      "description": "MUT-1496 (epic MUT-1493): the person switched the Statements list between the table and the grid. Counts the change only.",
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1496 (epic MUT-1493): the person switched the Statements view: the portal's table or grid, the phone's shelves or large page. Counts the change only.",
       "properties": {
-        "view": { "type": "enum", "values": ["table", "grid"], "description": "The view chosen." }
+        "view": { "type": "enum", "values": ["table", "grid", "shelves", "page"], "description": "The view chosen. `shelves` and `page` are the phone's (MUT-2347, contract 2.260.0)." }
       }
     },
     "statement_file_opened": {
-      "emitters": ["portal"],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-1496: the person opened a statement's original file from the Statements list. Never the file, its name or its link.",
       "properties": {
-        "place": { "type": "enum", "values": ["row", "drawer"], "description": "row = the Open file button on a row or card; drawer = the preview drawer." }
+        "place": { "type": "enum", "values": ["row", "drawer", "page"], "description": "row = the Open file button on a row or card; drawer = the preview drawer; page = the phone's large page (MUT-2347)." }
       }
     },
     "statement_preview_opened": {
-      "emitters": ["portal"],
-      "description": "MUT-1496: the person opened a statement's preview drawer from its thumbnail."
+      "emitters": ["portal", "ios", "android"],
+      "description": "MUT-1496: the person opened a statement's preview from its thumbnail: the portal's drawer, the phone's large page."
     },
     "statement_deleted": {
-      "emitters": ["portal"],
+      "emitters": ["portal", "ios", "android"],
       "description": "MUT-1496 (ADR-510): the person deleted a statement and its file. The entries made from it stay. Never an amount or a name.",
       "properties": {
-        "source": { "type": "enum", "values": ["list", "drawer"], "description": "list = the row or card's confirm; drawer = the preview drawer's." }
+        "source": { "type": "enum", "values": ["list", "drawer", "page"], "description": "list = the row or card's confirm; drawer = the preview drawer's; page = the phone's large page (MUT-2347)." }
       }
     },
     "needs_receipt_waived": {

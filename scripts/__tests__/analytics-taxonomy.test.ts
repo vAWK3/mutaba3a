@@ -521,6 +521,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.258.0': 'f7786e751a8640c3481dc5c29a374ad7511157929c34071b4e01741cbed15b40',
   // MUT-2470 (epic MUT-1462): expense_event_created {has_end}, expense_event_viewed, expense_event_entry_marked {mark} (portal, ios, android); more_item_opened.item gains events; expense_group_created deprecated. The phone's fixture must carry the same bytes (MUT-2473).
   '2.259.0': '2bcd4bfbf62309f96ed67ec4e5a2b8b85d198320536dd440dc9754a7e31b7f08',
+  // MUT-2347 (epic MUT-1493): statement_view_changed, _file_opened, _preview_opened, _deleted gain ios and android; view gains shelves and page, place and source gain page. The phone's fixture must carry the same bytes.
+  '2.260.0': '63e0278bd17691c59e6aaff35be1a02c14e1378b59cbe1f2f089e4d9a71fd38f',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -1103,11 +1105,11 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       statement_confirmed: ['portal', 'ios', 'android'],
       // MUT-1358 (epic MUT-1369): rows sent to another profile in a statement's review.
       statement_rows_moved: ['portal', 'ios', 'android'],
-      // MUT-1496 (epic MUT-1493): the statements archive, portal only until the phone follows (MUT-1497).
-      statement_view_changed: ['portal'],
-      statement_file_opened: ['portal'],
-      statement_preview_opened: ['portal'],
-      statement_deleted: ['portal'],
+      // MUT-1496 (epic MUT-1493): the statements archive; the phone joined with MUT-2347 (screens MUT-1497).
+      statement_view_changed: ['portal', 'ios', 'android'],
+      statement_file_opened: ['portal', 'ios', 'android'],
+      statement_preview_opened: ['portal', 'ios', 'android'],
+      statement_deleted: ['portal', 'ios', 'android'],
       // MUT-1384 (epic MUT-1238): the support desk's three client events.
       support_ask_opened: ['portal', 'ios', 'android'],
       support_message_sent: ['portal', 'ios', 'android'],
