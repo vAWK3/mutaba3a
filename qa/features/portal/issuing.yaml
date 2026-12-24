@@ -210,7 +210,7 @@ features:
   # server's quote rules); written with the build, not run yet. The PDF's notice and expiry mark, the exempt dealer's
   # receipt (N6) and the VAT and uniform-file exclusions are the server's own tests (brief section 14, rows 8-10).
   - id: quote-issue
-    title: Issue a quote with two lines; it is not a tax document and stands for 30 days
+    title: Issue a quote with two lines; it stands for 30 days
     tier: secondary
     tickets: [MUT-1975]
     steps:
@@ -218,7 +218,7 @@ features:
       - Choose Quote and the client, add two lines (4,000 and 6,500) and keep Valid until
       - Choose Issue the quote
     expect:
-      - The drawer says Not a tax document, has Valid until in the due date's place and no documents meter line
+      - The drawer has Valid until in the due date's place and no documents meter line
       - The quote is issued as QT-0001 with its valid-until 30 days after its date, and no Owed is posted
       - Its page reads Until <day month> as plain words, with Issue from quote as the main button
   - id: quote-unlimited-starter

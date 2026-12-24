@@ -46,14 +46,14 @@ describe('the live statement page', () => {
     expect(sessionStorage.getItem('mtb3a.statementLink')).toBe(TOKEN);
   });
 
-  it('shows the business, the balance, every movement and "not a tax document"', async () => {
+  it('shows the business, the balance, every movement, with no notice line', async () => {
     stubApi(routes());
     renderPortal(`/s#${TOKEN}`);
     expect(await screen.findByText('Nour Design Studio')).toBeInTheDocument();
     expect(screen.getByText('Balance owed')).toBeInTheDocument();
     expect(screen.getByText('₪4,500.00')).toBeInTheDocument();
     expect(screen.getAllByText('Website · phase 1').length).toBeGreaterThan(0);
-    expect(screen.getByText('Statement for information · not a tax document')).toBeInTheDocument();
+    expect(screen.queryByText(/not a tax document/i)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Download PDF' })).toBeInTheDocument();
   });
 

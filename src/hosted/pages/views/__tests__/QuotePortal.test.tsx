@@ -10,7 +10,7 @@ vi.mock('../../../analytics/portalAnalytics', async (original) => ({ ...(await o
 /**
  * MUT-1975 (ADR-627, option A): the quote in the portal: its page (state, remaining, conversions, Cancel), Convert in the
  * issue drawer from convert-start (targets from the rules, How much, editable lines, Why did it change?), a converted
- * document's Issued from quote, and issuing a quote (Valid until +30, Not a tax document, no meter).
+ * document's Issued from quote, and issuing a quote (Valid until +30, no notice line, no meter).
  */
 const QUOTE = '9c000000-0000-4000-8000-000000000007';
 const PR = '9c000000-0000-4000-8000-000000000013';
@@ -239,14 +239,14 @@ describe('a document issued from a quote (MUT-1975)', () => {
 });
 
 describe('issuing a quote (MUT-1975)', () => {
-  it('Quote is a type while quotes are on: Valid until defaults to +30 days, "Not a tax document", and it is sent', async () => {
+  it('Quote is a type while quotes are on: Valid until defaults to +30 days, no notice line, and it is sent', async () => {
     const { user, issued } = portal(quoteDoc({}, { docType: 'QUOTE' }));
     await screen.findByTestId('issued-main-action');
     await user.click(screen.getByRole('button', { name: 'Actions' }));
     await user.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Issue a similar document' }));
     const drawer = within(await screen.findByRole('dialog', { name: 'Issue a document' }));
     expect(drawer.getByRole('radio', { name: 'Quote' })).toBeChecked();
-    expect(drawer.getByTestId('issue-quote-note')).toHaveTextContent('Not a tax document.');
+    expect(drawer.queryByText('Not a tax document.')).not.toBeInTheDocument();
     expect(drawer.getByLabelText('Valid until')).toBeInTheDocument();
     expect(drawer.queryByLabelText('Due date')).toBeNull();
     expect(drawer.queryByTestId('issue-usage')).toBeNull();

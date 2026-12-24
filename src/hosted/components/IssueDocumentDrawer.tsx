@@ -1353,11 +1353,6 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
                 {t('hosted.issue.paymentRequestNote')}
               </p>
             )}
-            {isQuote && (
-              <p className="hp-muted" data-testid="issue-quote-note">
-                {t('hosted.issue.quote.notTax')}
-              </p>
-            )}
           </div>
 
           {quote && (

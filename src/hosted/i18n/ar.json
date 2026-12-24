@@ -6430,7 +6430,6 @@
     },
     "issue": {
       "quote": {
-        "notTax": "ليس مستندًا ضريبيًا.",
         "validUntil": "ساري حتى",
         "convert": "إصدار من عرض السعر",
         "fromQuote": "صادر من عرض السعر {number}",

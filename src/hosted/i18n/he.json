@@ -6283,7 +6283,6 @@
     },
     "issue": {
       "quote": {
-        "notTax": "אינו מסמך מס.",
         "validUntil": "בתוקף עד",
         "convert": "הפקה מהצעת המחיר",
         "fromQuote": "הופק מהצעת מחיר {number}",

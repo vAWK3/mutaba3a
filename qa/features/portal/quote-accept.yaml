@@ -19,7 +19,7 @@ features:
       - Open the quote link on a phone-width page
       - Type a full name and press Accept quote
     expect:
-      - The page shows the business, the lines, the total and Not a tax document
+      - The page shows the business, the lines and the total
       - Under two characters the field asks for the full name and nothing is sent
       - After Accept the button is gone and the page reads Accepted with the name, the date and the 24-hour time (no am/pm)
   - id: expired
