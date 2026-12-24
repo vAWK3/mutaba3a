@@ -45,6 +45,9 @@ import { ReceiptReviewDrawer } from '../views/ReceiptReview';
 import { changedFieldsEvent, removedRow, removedLeftBucket } from './recordChanges';
 import { PairCard, type PairState } from './PairCard';
 import { useMe, useOptionalProfile } from '../../session/me';
+import { usePortalNav } from '../../session/features';
+import { BusinessDetailsDrawer } from '../../components/BusinessDetailsDrawer';
+import { useTaxIdentity } from '../../data/taxIdentityQueries';
 import { useAccountWord } from '../../data/useAccountWord';
 import { useCauseText } from './useCauseText';
 import { useR17Text } from './useR17Text';
@@ -165,12 +168,14 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
   const router = useRouter();
   const recordRef = recordOf(search.record);
   const record = recordRef && !heldIds.has(recordRef.id) ? recordRef : null;
+  const nav = usePortalNav();
+  const fixingBusiness = nav && !accountant && !readOnly && search.fix === 'business';
   const recordRow = search.finding ? (allGroups.flatMap((g) => g.rows).find((r) => r.id === search.finding) ?? null) : null;
   // Whether this page pushed the open record's history entry: closing then goes back, leaving no entry behind.
   const pushed = useRef(false);
   useEffect(() => {
-    if (!recordRef) pushed.current = false;
-  }, [recordRef]);
+    if (!recordRef && !search.fix) pushed.current = false;
+  }, [recordRef, search.fix]);
   const [removed, setRemoved] = useState<Readonly<Record<string, readonly string[]>>>({});
   const [checkingIds, setCheckingIds] = useState<ReadonlySet<string>>(new Set());
   // MUT-2206: an accountant's client book has no profile open (useProfile would throw there).
@@ -340,7 +345,8 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
       trackVatAtRiskOpened('books_check');
       void navigate({ to: `/p/${profileId}/expenses`, search: { view: 'needs', from: action.from, to: action.to } } as never);
     } else if (action.type === 'writtenOff') void navigate({ to: `/p/${profileId}/owed`, search: { writtenOff: true } } as never);
-    else if (action.type === 'businessDetails') void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, businessDetails: profileId }) } as never);
+    // MUT-2553: with the sidebar on they open over the list; off, the shell takes the person to the profile's page
+    else if (action.type === 'businessDetails') openOver(nav ? { fix: 'business', finding: row.id } : { businessDetails: profileId });
     else if (action.type === 'addPayslip') {
       void trackPortal('payroll_payslip_ask_opened', { source: 'books_check' });
       void navigate({ to: profilePagePath(profileId, profileId, 'employees') } as never);
@@ -351,10 +357,11 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
   };
 
   /** MUT-2207: opening pushes a history entry; closing goes back over it, or (opened by a reload) replaces the address. */
-  const showRecord = (row: Row, ref: RecordRef) => {
+  const openOver = (params: Record<string, unknown>) => {
     pushed.current = true;
-    void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, record: recordParam(ref), finding: row.id }) } as never);
+    void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, ...params }) } as never);
   };
+  const showRecord = (row: Row, ref: RecordRef) => openOver({ record: recordParam(ref), finding: row.id });
   const closeRecord = () => {
     if (pushed.current) {
       pushed.current = false;
@@ -367,6 +374,7 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
       search: (prev: Record<string, unknown>) => {
         const rest = { ...prev };
         delete rest.record;
+        delete rest.fix;
         delete rest.finding;
         return rest;
       },
@@ -747,6 +755,7 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
           onDeleted={() => onRecordDeleted(recordRow, 'receipt')}
         />
       )}
+      {fixingBusiness && <BusinessFix profileId={profileId} onClose={closeRecord} onSaved={() => recheck(recordRow)} />}
       <input ref={fileInput} type="file" hidden data-testid="books-check-add-receipt" accept="image/jpeg,image/png,application/pdf" onChange={(e) => {
         const file = e.target.files?.[0];
         e.target.value = '';
@@ -754,6 +763,19 @@ function Report({ profileId, data, readOnly, accountant }: { profileId: string; 
       }} />
     </div>
   );
+}
+
+/** MUT-2553: Business details over the list; a save re-checks the row, however the drawer is then closed. */
+function BusinessFix({ profileId, onClose, onSaved }: { profileId: string; onClose: () => void; onSaved: () => void }) {
+  const version = useTaxIdentity(profileId).data?.version;
+  const seen = useRef(version);
+  useEffect(() => {
+    if (version === undefined || version === seen.current) return;
+    const saved = seen.current !== undefined;
+    seen.current = version;
+    if (saved) onSaved();
+  }, [version, onSaved]);
+  return <BusinessDetailsDrawer profileId={profileId} onClose={onClose} />;
 }
 
 function Pane({

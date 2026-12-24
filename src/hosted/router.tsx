@@ -12,7 +12,7 @@ import { ChoosePlanPage } from './pages/auth/ChoosePlanPage';
 import { parseChoosePlan } from './pages/auth/choosePlan';
 import { JoinPage } from './pages/join/JoinPage';
 import { RecoverPage } from './pages/auth/RecoverPage';
-import { AuthGate, CaptureRedirect, EmailReceiptsRedirect, HomeRedirect, PlansRedirect, ProfileLayout, StartRedirect } from './session/AuthGate';
+import { AuthGate, CaptureRedirect, DeskGate, EmailReceiptsRedirect, HomeRedirect, PlansRedirect, ProfileLayout, StartRedirect } from './session/AuthGate';
 import { SupportLinkRedirect } from './support/SupportLinkRedirect';
 import { SessionBridge } from './session/SessionBridge';
 import { useLeaving } from './session/landingUrl';
@@ -924,9 +924,11 @@ export function createPortalRouter(queryClient: QueryClient, history?: RouterHis
     path: '/client-books',
     validateSearch: parseDeskSearch,
     component: () => (
-      <Desk>
-        <ClientBooksPage />
-      </Desk>
+      <DeskGate>
+        <Desk>
+          <ClientBooksPage />
+        </Desk>
+      </DeskGate>
     ),
   });
 

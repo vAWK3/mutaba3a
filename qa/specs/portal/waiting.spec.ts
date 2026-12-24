@@ -93,3 +93,15 @@ test('the accountant has the same page across their clients', { tag: '@portal.wa
     await expect(page).toHaveURL(/\/client-books\/waiting\?filter=vat/);
   });
 });
+
+test('a takeover offer is counted and opens the profile’s Owners', { tag: '@portal.waiting.takeover-offer' }, async ({ page, step }) => {
+  const offer = waitingItem('handover', id(9), { action: 'OPEN', opens: { kind: 'HANDOVER', id: id(9) }, party: 'Basel Sader', dueOn: '2027-01-05' });
+  await step('Waiting for you counts the offer', async () => {
+    await world([{ source: 'handover', filter: 'APPROVE', items: [offer] }]).open(page, WAITING);
+    await expect(page.getByRole('navigation', { name: 'Sections', exact: true }).getByRole('link', { name: 'Waiting for you, 1' })).toBeVisible();
+  });
+  await step('Open it: the Owners section', async () => {
+    await page.getByRole('button', { name: /Basel Sader/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/profiles/${OFFICE_A}/owners`));
+  });
+});

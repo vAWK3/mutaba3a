@@ -7,6 +7,12 @@
 - Analytics contract 2.270.0: `unassigned_opened`, `unassigned_marked`, `unassigned_files_assigned`, `unassigned_files_moved`, `unassigned_files_deleted`. The phone's fixture needs the same bytes.
 - QA `portal.unassigned.*` written, not run.
 
+## 2026-12-24 — MUT-2553 (three items, portal_nav on)
+- Books check: "Business type not set" opens Business details over the list (`?fix=business`), and a save checks again.
+- Office staff who only submit expenses (no accountant role, no client book) no longer land on, or see, the accountant desk.
+- The co-owner takeover offer already waits in Waiting for you (MUT-2542); only tests added.
+- Files: `pages/check/{BooksCheck.tsx,recordSearch.ts}`, `session/AuthGate.tsx`, `shell/nav/useNavSections.ts`, `pages/client-books/managerRules.ts`, `router.tsx`.
+
 ## 2026-12-24 - Portal: the accountant confirms VAT in the client's book, and the desk keeps its place (MUT-2543, ADR-761), behind `portal_nav`, off
 - Why: a round over the clients went list, book, back, drawer, close for each one, and every return dropped the filter.
 - Added: the VAT period above the entries of a client's book, with Confirm and next client, and Ask for what is missing; the book opens on that period; ‹ › for every client, a reading share included; Message, Details and Contact beside the book.
