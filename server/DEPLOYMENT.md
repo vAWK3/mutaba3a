@@ -553,8 +553,10 @@ config so a domain move (MUT-112) changes no code.
   routes entirely — same "absent dependency" shape as `PORTAL_DIST_DIR` and
   `ATTACHMENTS_BUCKET`.
 - **Adding a fingerprint**: `android_sha256_fingerprints` is a comma-separated
-  list (the debug and upload-key fingerprints at minimum, MUT-114; the Play
-  App Signing fingerprint joins later, in the Android epic). Edit the value in
+  list. Production lists what Play Console's App signing page shows (the app
+  signing keys, current, post-quantum and previous, which sign what Google Play
+  installs) and the upload key, never a debug key: the API refuses to boot with
+  it in production (MUT-2379). Edit the value in
   `production.tfvars`, `terraform apply`, done — no code change, no redeploy
   of the image itself (only the Cloud Run revision's env vars change).
 - **Moving domains** (§5a): nothing changes here. Both files are host-free, so

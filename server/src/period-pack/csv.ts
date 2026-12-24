@@ -2,6 +2,8 @@
  * MUT-314 (D17, D23): the one CSV a period download writes, the receipts zip's `index.csv`. UTF-8 with a BOM (so Excel
  * reads Arabic and Hebrew), RFC 4180 quoting, CRLF line ends, and the OWASP formula guard on text cells. Amounts are
  * passed `raw`: a negative amount must stay a number.
+ *
+ * MUT-946: the portal imports this file for the client statement's CSV, so it must stay free of imports.
  */
 export type CsvCell = string | { text: string } | { raw: string };
 

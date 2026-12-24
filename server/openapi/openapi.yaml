@@ -183,7 +183,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.577.0-mut409
+  version: 1.579.0-mut409
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -7890,7 +7890,7 @@ components:
         - MTHOOL
         - SONDOK
         - DOCS
-      description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.576.0-mut1843)."
+      description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843)."
     SyncMembersResponse:
       type: object
       properties:
@@ -8680,7 +8680,7 @@ components:
         - PARTIALLY_PAID
         - PAID
         - VOID
-      description: "PENDING: not owed yet. On a receivable: an Owed recorded by hand with a future `postingDate`, until that date or its first payment or credit, whichever comes first; the summaries leave it out for as long (since 1.577.0-mut409)."
+      description: "PENDING: not owed yet. On a receivable: an Owed recorded by hand with a future `postingDate`, until that date or its first payment or credit, whichever comes first; the summaries leave it out for as long (since 1.579.0-mut409)."
     AgreementPreviewResponse:
       type: object
       properties:
@@ -12173,7 +12173,7 @@ components:
         dueDate:
           type: string
           pattern: ^\d{4}-\d{2}-\d{2}$
-          description: Calendar date in the organization timezone, YYYY-MM-DD
+          description: "`owed` only; defaults to the 15th of the month after the entry's. On `received` it is 422 VALIDATION_FAILED. Since 1.565.0-mut821."
         method:
           $ref: "#/components/schemas/PaymentMethod"
       required:
@@ -21748,7 +21748,7 @@ components:
         dueDate:
           type: string
           pattern: ^\d{4}-\d{2}-\d{2}$
-          description: Calendar date in the organization timezone, YYYY-MM-DD
+          description: "`owed` only; defaults to the 15th of the month after `occurredOn`'s. On `received` it is 422 VALIDATION_FAILED. Since 1.565.0-mut821."
         method:
           $ref: "#/components/schemas/PaymentMethod"
         paymentAccountId:
@@ -67808,6 +67808,13 @@ paths:
           name: projectId
           in: query
         - schema:
+            type: string
+            format: uuid
+          required: false
+          description: Payments with a live allocation on this receivable (an Owed entry). Another profile’s id, or an unknown one, gives an empty page.
+          name: receivableId
+          in: query
+        - schema:
             $ref: "#/components/schemas/PaymentStatus"
           required: false
           name: status
@@ -92883,7 +92890,7 @@ paths:
       tags:
         - Receipts
       summary: "Approve a To-review receipt: record its expense and file the receipt on it, in one transaction"
-      description: The body is an expense, checked exactly as POST /v1/expenses checks one; its `cheque` and `paymentAccountId` are recorded with it, and a refused cheque saves nothing (since 1.574.0-mut2410). 409 CONFLICT RECEIPT_ALREADY_FILED, with details.expenseId, when the receipt is already filed (a replay with the same Idempotency-Key answers the first 201 instead); 422 ATTACHMENT_NOT_READY before the upload completes — a 4xx answer is stored under its Idempotency-Key, so retry that one with a new key.
+      description: The body is an expense, checked exactly as POST /v1/expenses checks one; its `cheque` and `paymentAccountId` are recorded with it, and a refused cheque saves nothing (since 1.576.0-mut2410). 409 CONFLICT RECEIPT_ALREADY_FILED, with details.expenseId, when the receipt is already filed (a replay with the same Idempotency-Key answers the first 201 instead); 422 ATTACHMENT_NOT_READY before the upload completes — a 4xx answer is stored under its Idempotency-Key, so retry that one with a new key.
       security:
         - session: []
         - deviceSession: []
@@ -94837,7 +94844,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IntegrationProvider"
           required: true
-          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.576.0-mut1843)."
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843)."
           name: provider
           in: path
       requestBody:
@@ -95274,7 +95281,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IntegrationProvider"
           required: true
-          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.576.0-mut1843)."
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843)."
           name: provider
           in: path
         - schema:
@@ -95345,7 +95352,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IntegrationProvider"
           required: true
-          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.576.0-mut1843)."
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843)."
           name: provider
           in: path
         - schema:
@@ -95555,7 +95562,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IntegrationProvider"
           required: true
-          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.576.0-mut1843)."
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843)."
           name: provider
           in: path
         - schema:
@@ -95616,7 +95623,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IntegrationProvider"
           required: true
-          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.576.0-mut1843)."
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843)."
           name: provider
           in: path
         - schema:
@@ -95669,7 +95676,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IntegrationProvider"
           required: true
-          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.576.0-mut1843)."
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843)."
           name: provider
           in: path
         - schema:
@@ -95746,7 +95753,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IntegrationProvider"
           required: true
-          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.576.0-mut1843)."
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843)."
           name: provider
           in: path
         - schema:
@@ -95814,7 +95821,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IntegrationProvider"
           required: true
-          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.576.0-mut1843)."
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843)."
           name: provider
           in: path
         - schema:
@@ -95913,7 +95920,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IntegrationProvider"
           required: true
-          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.576.0-mut1843)."
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843)."
           name: provider
           in: path
         - schema:
@@ -95990,7 +95997,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IntegrationProvider"
           required: true
-          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.576.0-mut1843)."
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843)."
           name: provider
           in: path
         - schema:
@@ -96061,7 +96068,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IntegrationProvider"
           required: true
-          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.576.0-mut1843)."
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843)."
           name: provider
           in: path
         - schema:
@@ -96150,7 +96157,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IntegrationProvider"
           required: true
-          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.576.0-mut1843)."
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843)."
           name: provider
           in: path
         - schema:
@@ -96212,7 +96219,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IntegrationProvider"
           required: true
-          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.576.0-mut1843)."
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843)."
           name: provider
           in: path
         - schema:
@@ -96273,7 +96280,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IntegrationProvider"
           required: true
-          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.576.0-mut1843)."
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843)."
           name: provider
           in: path
         - schema:
@@ -96367,7 +96374,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IntegrationProvider"
           required: true
-          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.576.0-mut1843)."
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843)."
           name: provider
           in: path
         - schema:
@@ -97446,7 +97453,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IntegrationProvider"
           required: true
-          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.576.0-mut1843)."
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843)."
           name: provider
           in: path
       requestBody:
@@ -97502,7 +97509,7 @@ paths:
       tags:
         - Operator
       summary: Disconnect a profile from an app that cannot do it itself (MUT-1843)
-      description: "Only for DOCS (Makhzan): the other apps end their own connections. Its next entitlements read answers 404. What the profile was granted stays, so connecting it again brings it back. Idempotent. Audited. Since 1.576.0-mut1843."
+      description: "Only for DOCS (Makhzan): the other apps end their own connections. Its next entitlements read answers 404. What the profile was granted stays, so connecting it again brings it back. Idempotent. Audited. Since 1.578.0-mut1843."
       security:
         - session: []
       parameters:
@@ -97515,7 +97522,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IntegrationProvider"
           required: true
-          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.576.0-mut1843)."
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843)."
           name: provider
           in: path
       responses:
@@ -97567,7 +97574,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IntegrationProvider"
           required: true
-          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.576.0-mut1843)."
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843)."
           name: provider
           in: path
       requestBody:
@@ -106608,7 +106615,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IntegrationProvider"
           required: true
-          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.576.0-mut1843)."
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843)."
           name: provider
           in: path
         - schema:
@@ -106668,7 +106675,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IntegrationProvider"
           required: true
-          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.576.0-mut1843)."
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843)."
           name: provider
           in: path
         - schema:
@@ -106734,7 +106741,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IntegrationProvider"
           required: true
-          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.576.0-mut1843)."
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843)."
           name: provider
           in: path
         - schema:
@@ -106788,7 +106795,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IntegrationProvider"
           required: true
-          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.576.0-mut1843)."
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843)."
           name: provider
           in: path
         - schema:
@@ -106855,7 +106862,7 @@ paths:
         - schema:
             $ref: "#/components/schemas/IntegrationProvider"
           required: true
-          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.576.0-mut1843)."
+          description: "The partner app: MALAFAT, MTHOOL (HR; since MUT-1881), SONDOK (points of sale; since 1.527.0-mut1750, 404 while PARTNER_APPS is off) or DOCS (Makhzan, document requests; since 1.578.0-mut1843)."
           name: provider
           in: path
         - schema:
@@ -107211,7 +107218,7 @@ paths:
       tags:
         - Sessions
       summary: Search the issued documents of your client books (MUT-1837)
-      description: "For an accountant: every client book GET /v1/clients lists as active and readable (staff: the clients they manage), except profiles with no issued documents. Matches the exact document number (as stored or as shown, PR-0007), the exact total in any currency, or the customer’s name (at least 3 characters, or 2 digits for a number; less answers an empty list). Newest first, at most `limit`; `more` says others were left out: there is no cursor and no total. Empty for a person with no client books. Since 1.575.0-mut1837."
+      description: "For an accountant: every client book GET /v1/clients lists as active and readable (staff: the clients they manage), except profiles with no issued documents. Matches the exact document number (as stored or as shown, PR-0007), the exact total in any currency, or the customer’s name (at least 3 characters, or 2 digits for a number; less answers an empty list). Newest first, at most `limit`; `more` says others were left out: there is no cursor and no total. Empty for a person with no client books. Since 1.577.0-mut1837."
       security:
         - session: []
         - deviceSession: []

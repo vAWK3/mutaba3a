@@ -37,6 +37,10 @@
         "title": "Received? Two taps.",
         "body": "The amount left and today's date are filled in. Tap {action}."
       },
+      "statements": {
+        "title": "Upload the statement. Confirm the rows.",
+        "body": "A bank or card statement in PDF is read row by row. Choose what each row is and which business it belongs to. Nothing is recorded until you confirm."
+      },
       "cheques": {
         "title": "Every cheque, to the end.",
         "body": "Scan or type the cheques you receive and pay with. Follow each to deposited, cleared or bounced; a bounced one reopens what's owed."

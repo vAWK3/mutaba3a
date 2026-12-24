@@ -21,7 +21,7 @@ How to read this file:
 | Expenses | 25 | 1 | 0 | 0 | 0 | 1 | 0 | 27 |
 | Bills | 9 | 3 | 0 | 0 | 0 | 0 | 0 | 12 |
 | Receipts | 21 | 1 | 0 | 0 | 1 | 3 | 0 | 26 |
-| Statements | 7 | 2 | 0 | 0 | 0 | 0 | 0 | 9 |
+| Statements | 9 | 0 | 0 | 0 | 0 | 0 | 0 | 9 |
 | Conversions | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 3 |
 | Documents and issuing | 34 | 1 | 0 | 0 | 0 | 0 | 0 | 35 |
 | Budget | 0 | 7 | 0 | 0 | 0 | 0 | 0 | 7 |
@@ -37,7 +37,7 @@ How to read this file:
 | Support and messages | 12 | 1 | 0 | 0 | 0 | 0 | 0 | 13 |
 | Accountant desk | 14 | 15 | 1 | 0 | 3 | 1 | 0 | 34 |
 | Operator | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 1 |
-| **All** | **273** | **51** | **3** | **13** | **11** | **13** | **2** | **366** |
+| **All** | **275** | **49** | **3** | **13** | **11** | **13** | **2** | **366** |
 
 ## Home
 
@@ -218,8 +218,8 @@ How to read this file:
 | Statements | Confirm a statement (rows to profiles) | StatementPage | Statement screen | both |  | |
 | Statements | Save a statement schedule | PaymentAccountLine / StatementsAction (useSetStatementDay) | statement_actions.dart + payment_accounts_sheet.dart (statement_day_actions.dart) | both | The schedule is each account's expected statement day: portal components/paymentAccounts/PaymentAccountLine.tsx + pages/home/add/StatementsAction.tsx use useSetStatementDay (data/statementScheduleQueries.ts); phone providers/statement_day_actions.dart (used by home/sections/statement_actions.dart and widgets/payment_accounts_sheet.dart) PATCHes statementDay via payment_accounts_repository.dart |  |
 | Statements | Undo a confirmed statement | StatementsArchive | Statement screen | both |  | |
-| Statements | Delete a statement | StatementsArchive (Delete with confirm) | none (undo and auto-deletion only) | gap: phone | Portal pages/statements/StatementsArchive.tsx useDeleteStatement (Open file, Delete); phone data/repositories/bank_statements_repository.dart has list/get/upload/linkAccount/saveChoices/confirm/undo but no delete, and statement_screen.dart only shows "file is deleted" (auto-expiry). Related: MUT-1496/1494 (statements kept until deleted, portal; 1494 Done) | MUT-2347 |
-| Statements | Open a statement's file or thumbnail | StatementsArchive Open file + thumbnail | none | gap: phone | portal pages/statements/StatementsArchive.tsx has Open file (useOpenStatementFile) and thumbnails (useStatementThumbnail); phone bank_statements_repository.dart and screens/statements have no file open or thumbnail Related: MUT-1496 / MUT-1493 (portal archive, per event contract); no phone ticket | MUT-2347 |
+| Statements | Delete a statement | StatementsArchive (Delete with confirm) | Statements screen, large page | both | phone screens/statements/statements_large_page.dart (MUT-1497) |  |
+| Statements | Open a statement's file or thumbnail | StatementsArchive Open file + thumbnail | Statements screen (shelves, large page, file) | both | phone screens/statements/statements_screen.dart and statement_file_screen.dart (MUT-1497) |  |
 | Statements | Set a VAT-at-risk line to later, or add its document | VatAtRiskLine | VAT risk line and add sheet | both |  | |
 | Statements | Move a statement to another profile | StatementPage.tsx (per-row profile Select, bulk move) | statement_screen.dart (move bar, Move to {name}) | both | Portal pages/statements/StatementPage.tsx moveRows (row picker, bulk, suggested profile, moveItem); phone domain/models/bank_statement.dart moveItems + screens/statements/statement_screen.dart (statement-move-bar, Move to profile, MUT-1358) |  |
 

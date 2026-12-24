@@ -1102,6 +1102,19 @@ describe('ExpenseDrawer VAT row (MUT-302)', () => {
     expect(sent).toMatchObject({ amount: '117', vat: { treatment: 'STANDARD_RATED', rateBasisPoints: 1700 } });
   });
 
+  it('MUT-809: a missing rate keeps the row open, says so and focuses the rate', async () => {
+    const user = userEvent.setup();
+    capture();
+    renderDrawer({ firm: true });
+    await typeAmount(user, '117');
+    await user.click(screen.getByRole('button', { name: /VAT/ }));
+    await user.selectOptions(screen.getByLabelText('Treatment'), 'STANDARD_RATED');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.getByLabelText('Rate')).toHaveAttribute('aria-invalid', 'true'));
+    expect(screen.getByLabelText('Rate')).toHaveFocus();
+    expect(sent).toBeUndefined();
+  });
+
   it('a firm expense with no VAT chosen sends no vat', async () => {
     const user = userEvent.setup();
     capture();

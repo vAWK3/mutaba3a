@@ -523,8 +523,10 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.259.0': '2bcd4bfbf62309f96ed67ec4e5a2b8b85d198320536dd440dc9754a7e31b7f08',
   // MUT-2347 (epic MUT-1493): statement_view_changed, _file_opened, _preview_opened, _deleted gain ios and android; view gains shelves and page, place and source gain page. The phone's fixture must carry the same bytes.
   '2.260.0': '63e0278bd17691c59e6aaff35be1a02c14e1378b59cbe1f2f089e4d9a71fd38f',
+  // MUT-1497 (epic MUT-1493): expenses_place_opened.place gains statements. The phone's fixture must carry the same bytes.
+  '2.261.0': 'e7eca8d9ed8d1abd9830e76792064847f91295ccff7eb1672b5848bdf9aa0cbb',
   // MUT-1837 (epic MUT-1540): desk_search_result_opened {kind, matched_field} (portal, ios, android); MUT-1838 and MUT-1839 send it.
-  '2.261.0': 'ca664ae10b1330866137cb888c923b7af3cb36f0b127578ff2c5039b28cb6a9c',
+  '2.262.0': '75ca5be3edddd6f8c9a1b13d757afe377e2768ac0d2c14c16bdc12195732aaf2',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */

@@ -10,8 +10,6 @@ import type { Currency } from '../../money.js';
  */
 export interface StatementLabels {
   title: string;
-  notTax: string;
-  notTaxShort: string;
   to: string;
   period: string;
   allMovements: string;
@@ -50,8 +48,6 @@ export interface StatementLabels {
 export const STATEMENT_LABELS: Readonly<Record<DocumentLanguage, StatementLabels>> = {
   he: {
     title: 'כרטסת לקוח',
-    notTax: 'דף חשבון לעיון · אינו מסמך מס',
-    notTaxShort: 'אינו מסמך מס',
     to: 'לכבוד',
     period: 'תקופה',
     allMovements: 'כל התנועות',
@@ -84,8 +80,6 @@ export const STATEMENT_LABELS: Readonly<Record<DocumentLanguage, StatementLabels
   },
   ar: {
     title: 'بطاقة حساب الزبون',
-    notTax: 'كشف حساب للاطلاع · ليس مستنداً ضريبياً',
-    notTaxShort: 'ليس مستنداً ضريبياً',
     to: 'إلى',
     period: 'الفترة',
     allMovements: 'كل الحركات',
@@ -118,8 +112,6 @@ export const STATEMENT_LABELS: Readonly<Record<DocumentLanguage, StatementLabels
   },
   en: {
     title: 'Client ledger card',
-    notTax: 'Statement for information · not a tax document',
-    notTaxShort: 'Not a tax document',
     to: 'To',
     period: 'Period',
     allMovements: 'All movements',

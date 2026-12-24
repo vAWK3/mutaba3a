@@ -5790,6 +5790,8 @@ export class PrismaLedgerStore implements LedgerStore {
             // projectId is a capture-time hint, so it counts only while the payment has no allocations at all.
             // MUT-444 (R2): only live rows count; a row a correction released says nothing about where the money is.
             ...(filter.projectId ? [{ OR: [{ projectId: filter.projectId, allocations: { none: { organizationId, releasedAt: null } } }, { allocations: { some: { organizationId, releasedAt: null, receivable: { projectId: filter.projectId } } } }] }] : []),
+            // MUT-883: live rows only, like the project filter above.
+            ...(filter.receivableId ? [{ allocations: { some: { organizationId, receivableId: filter.receivableId, releasedAt: null } } }] : []),
             ...(filter.allocationState ? [this.allocationStateWhere(filter.allocationState)] : []),
             cursorWhere(page),
           ],

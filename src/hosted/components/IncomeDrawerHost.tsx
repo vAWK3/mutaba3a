@@ -71,7 +71,6 @@ export interface IncomeDrawerHostProps {
   /** MUT-224: replace the drawer state, e.g. a settled entry's payment line opens `?payment=`. */
   onOpen: (next: IncomeDrawerSearch) => void;
   /** MUT-224: where "See this client's payments" goes; default: the client's Payments tab. */
-  onSeePayments?: (customerId: string) => void;
   /** MUT-1025: the currencies the client owes in, for Record payment for several entries (client detail only). */
   settleCurrencies?: readonly Currency[];
   /** MUT-1777: the office working in a client's book: its writer lines say "Added" whoever made the row. */
@@ -86,7 +85,7 @@ export interface IncomeDrawerHostProps {
  * One drawer at a time, first match wins when a link carries several: settle, then Add income, then the re-date
  * drawers (eng review: precedence). A drawer the gate doesn't offer here renders nothing.
  */
-export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, onOpen, onSeePayments, settleCurrencies = [], officeView = false, onIncomeSaved, documentFor }: IncomeDrawerHostProps) {
+export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, onOpen, settleCurrencies = [], officeView = false, onIncomeSaved, documentFor }: IncomeDrawerHostProps) {
   const { t } = useLanguage();
   const [attaching, setAttaching] = useState<UndocumentedAmount | null>(null);
   // MUT-361: a read-only profile opens none of these (a link included); the page offers none either.
@@ -99,7 +98,6 @@ export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, 
   // MUT-648: the save toast's "Issue …" opens the issue drawer for the entry just saved. The profile's layout owns that
   // drawer (IssueOfferProvider), so the button still works after this page is left inside the toast's six seconds.
   const onOfferIssue = useOfferIssue() ?? undefined;
-  const seePayments = onSeePayments ?? ((customerId: string) => void navigate({ to: `/p/${profile.id}/clients/${customerId}`, search: {} } as never));
   if (drawer.settle && canSettle) {
     const receivableId = drawer.settle;
     return (
@@ -163,7 +161,6 @@ export function IncomeDrawerHost({ profile, drawer, onClose, defaultCustomerId, 
         onWriteOff={canSettle && writeOffOn ? (receivableId) => onOpen({ writeOff: receivableId }) : undefined}
         onClose={onClose}
         onOpenPayment={(paymentId) => onOpen({ payment: paymentId })}
-        onSeePayments={seePayments}
         documentAction={documentFor && documentFor.id === redateTarget.id ? <EntryDocumentAction profile={profile} entry={documentFor} onIssuing={onClose} onAttach={() => setAttaching(documentFor)} /> : undefined}
       />
       {/* Beside the record's drawer, never inside it: its form's submit would reach the record's form. */}

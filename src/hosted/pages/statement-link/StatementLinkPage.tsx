@@ -241,7 +241,6 @@ function Statement({ token, statement }: { token: string; statement: LiveStateme
           </li>
         ))}
       </ul>
-      <p className="hp-statement-asof">{copy.notTax}</p>
       <p className="hp-statement-mark">{copy.made}</p>
     </Shell>
   );

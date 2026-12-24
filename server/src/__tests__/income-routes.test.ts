@@ -220,6 +220,24 @@ describe('POST /v1/income on a personal profile', () => {
     expect((await create({ ...(base as Loose), customerId: c.id, occurredOn: '2016-10-04' })).status).toBe(201);
   });
 
+  it('received with a dueDate → 422 VALIDATION_FAILED naming dueDate, nothing saved (MUT-821)', async () => {
+    const { h, p, u, create } = await setup();
+    const res = await create({ ...BASE_RECEIVED, dueDate: '2026-10-20' });
+    expect(res.status).toBe(422);
+    const { error } = await read(res);
+    expect(error.code).toBe('VALIDATION_FAILED');
+    expect(JSON.stringify(error.details)).toContain('dueDate');
+    expect((await read(await h.app.request('/v1/payments', { headers: u.as(p.id) }))).items).toEqual([]);
+  });
+
+  it.each([['before the entry’s own date', '2026-10-07'], ['more than ten years ahead', '2037-01-01']])('Owed: a dueDate %s → 422 DATE_INVALID (MUT-821)', async (_label, dueDate) => {
+    const { h, u, p, create } = await setup();
+    const c = await customer(h, u, p.id);
+    const res = await create({ ...BASE_OWED, customerId: c.id, dueDate });
+    expect(res.status).toBe(422);
+    expect((await read(res)).error.details).toMatchObject({ reason: 'DATE_INVALID', field: 'dueDate' });
+  });
+
   it('Owed: dueDate defaults to EOM_15 of occurredOn, not occurredOn itself', async () => {
     const { h, p, u, create } = await setup();
     const c = await customer(h, u, p.id);

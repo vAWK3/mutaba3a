@@ -237,7 +237,6 @@ function Quote({ token, quote }: { token: string; quote: PublicQuote }) {
         </div>
       </dl>
       <Outcome quote={quote} copy={copy} language={language} name={name} onName={setName} short={short} pending={accept.isPending} failed={accept.isError && !(accept.error instanceof ApiError && accept.error.status === 409)} onSubmit={submit} />
-      <p className="hp-statement-asof">{copy.notTaxDoc}</p>
       <p className="hp-statement-mark">{copy.made}</p>
     </Shell>
   );

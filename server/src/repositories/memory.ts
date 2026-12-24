@@ -6840,6 +6840,7 @@ export class MemoryLedgerStore implements LedgerStore {
     },
     list: async (organizationId, filter: PaymentFilter, page) => {
       const onProject = filter.projectId ? new Set([...this.allocs.values()].filter((a) => !a.releasedAt && this.recs.get(a.receivableId)?.projectId === filter.projectId).map((a) => a.paymentId)) : null;
+      const onEntry = filter.receivableId ? new Set([...this.allocs.values()].filter((a) => a.organizationId === organizationId && !a.releasedAt && a.receivableId === filter.receivableId).map((a) => a.paymentId)) : null;
       return paginate(
         [...this.pays.values()].filter(
           (p) =>
@@ -6849,6 +6850,7 @@ export class MemoryLedgerStore implements LedgerStore {
             (!filter.receivedBefore || p.receivedOn <= filter.receivedBefore) &&
             (!filter.receivedAfter || p.receivedOn >= filter.receivedAfter) &&
             (!filter.projectId || (p.projectId === filter.projectId && !this.hasAllocations(p.id)) || (onProject?.has(p.id) ?? false)) &&
+            (!onEntry || onEntry.has(p.id)) &&
             (!filter.origin || p.origin === filter.origin) &&
             (!filter.receiptNumber || p.receiptNumber === filter.receiptNumber) &&
             (filter.amountMinor === undefined || p.amountMinor === filter.amountMinor) &&

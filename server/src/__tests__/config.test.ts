@@ -395,6 +395,15 @@ describe('loadConfig — app association files (MUT-111)', () => {
     expect(config.ANDROID_SHA256_FINGERPRINTS).toBeUndefined();
   });
 
+  it('refuses the Android debug key in production, in any letter case, and allows it elsewhere (MUT-2379)', () => {
+    const debug = 'B1:21:BC:06:04:1F:71:00:CD:E0:9E:48:AB:89:E9:74:3B:74:79:10:58:48:EC:32:BB:62:E4:A2:40:23:46:5E';
+    for (const fingerprints of [debug, `AA:BB:CC, ${debug.toLowerCase()}`]) {
+      const env = { ...base, ...appAssociation, ANDROID_SHA256_FINGERPRINTS: fingerprints };
+      expect(() => loadConfig({ ...env, NODE_ENV: 'production' })).toThrow('the Android debug key is not allowed in production');
+      expect(() => loadConfig(env)).not.toThrow();
+    }
+  });
+
   it('accepts all four set', () => {
     const config = loadConfig({ ...base, ...appAssociation });
     expect(config).toMatchObject(appAssociation);

@@ -2261,7 +2261,6 @@
       "number": "Payment {number}",
       "payments": "Received on this entry",
       "paymentLine": "{date} · {amount}",
-      "seePayments": "See this client’s payments",
       "conflict": "This changed elsewhere. The latest date is shown: check it and save again.",
       "gone": "This entry is no longer available.",
       "dateRequired": "Pick a date."
@@ -6040,7 +6039,6 @@
     },
     "issue": {
       "quote": {
-        "notTax": "Not a tax document.",
         "validUntil": "Valid until",
         "convert": "Issue from quote",
         "fromQuote": "Issued from quote {number}",

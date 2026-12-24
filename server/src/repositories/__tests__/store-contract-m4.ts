@@ -330,6 +330,10 @@ export function describeLedgerStoreM4Contract(name: string, makeStore: () => Pro
       expect((await list({ customerId: c.id })).items).toHaveLength(2);
       expect((await list({ status: 'REVERSED' })).items.map((x) => x.id)).toEqual([p2.payment.id]);
       expect((await list({ projectId: p.id })).items.map((x) => x.id)).toEqual([p1.payment.id]);
+      // MUT-883: by the entry it pays, on its own and with the other filters.
+      expect((await list({ receivableId: receivables[0]!.id })).items.map((x) => x.id)).toEqual([p1.payment.id]);
+      expect((await list({ receivableId: receivables[0]!.id, status: 'REVERSED' })).items).toEqual([]);
+      expect((await list({ receivableId: receivables[1]!.id })).items).toEqual([]);
       expect((await list({ receivedBefore: '2026-09-30' })).items.map((x) => x.id)).toEqual([p2.payment.id]);
       expect((await list({ receivedAfter: '2026-10-01' })).items).toHaveLength(2);
       const page1 = await list({}, 2);

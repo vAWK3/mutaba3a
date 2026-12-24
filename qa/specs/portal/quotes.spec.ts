@@ -28,7 +28,7 @@ const world = (options: { seeded?: boolean; starterAt?: number } = {}) =>
 
 const issued = (api: FakeApi) => api.log.filter((l) => l.method === 'POST' && l.path === '/v1/issued-documents').map((l) => l.body as Record<string, unknown>);
 
-test('Issue a quote with two lines: not a tax document, valid for 30 days', { tag: '@portal.issuing.quote-issue' }, async ({ page, step }) => {
+test('Issue a quote with two lines, valid for 30 days', { tag: '@portal.issuing.quote-issue' }, async ({ page, step }) => {
   const api = world({ seeded: false });
   const drawer = page.getByRole('dialog', { name: 'Issue a document' });
 
@@ -40,7 +40,7 @@ test('Issue a quote with two lines: not a tax document, valid for 30 days', { ta
 
   await step('Choose Quote and the client, add two lines (4,000 and 6,500) and keep Valid until', async () => {
     await drawer.getByRole('radio', { name: 'Quote' }).click();
-    await expect(drawer.getByTestId('issue-quote-note')).toHaveText('Not a tax document.');
+    await expect(drawer.getByText('Not a tax document.')).toHaveCount(0);
     await expect(drawer.getByLabel('Valid until')).toBeVisible();
     await expect(drawer.getByLabel('Due date')).toHaveCount(0);
     await drawer.getByLabel('Client').fill('Al-Nour');

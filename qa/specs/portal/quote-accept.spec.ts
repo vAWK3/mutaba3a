@@ -36,7 +36,7 @@ test('The customer accepts a quote from its link', { tag: '@portal.quote-accept.
   await step('Open the quote link', async () => {
     await page.goto('/q#qa-token');
     await expect(page.getByText('Nour Studio')).toBeVisible();
-    await expect(page.getByText('Not a tax document')).toBeVisible();
+    await expect(page.getByText('Not a tax document')).toHaveCount(0);
   });
 
   await step('Type a full name and press Accept quote', async () => {
