@@ -124,12 +124,19 @@ describe('Income of the new navigation (MUT-2539)', () => {
 
   it('makes the invoice of a delivery note and tells the server which note it bills', async () => {
     const note = doc(3, { docType: 'DELIVERY_NOTE', customer: { name: 'Al-Quds Bakery' }, gross: '0.00', settlement: null, lines: [{ description: 'Flour', kind: 'GOODS', quantity: '3', unitPrice: '0.00', unit: 'bag', discount: '0.00' }] });
-    const { user } = setup([{ source: 'document', document: note, toInvoice: true }], { path: '/owed?view=documents&state=to-issue', routes: { [`GET /v1/issued-documents/${id(3)}`]: () => ok(note) } });
+    const { user, stub } = setup([{ source: 'document', document: note, toInvoice: true }], {
+      path: '/owed?view=documents&state=to-issue',
+      routes: { [`GET /v1/issued-documents/${id(3)}`]: () => ok(note), [`GET /v1/customers/${C1}`]: () => ok(CUSTOMERS[0]), 'POST /v1/issued-documents': (r) => ok({ id: 'doc-1', ...(r.body as object), allocationSource: null }, 201) },
+    });
     const row = (await screen.findAllByTestId('income-row'))[0]!;
     expect(row).toHaveTextContent('not invoiced yet');
     await user.click(within(row).getByTestId('income-make-invoice'));
     const form = await screen.findByRole('dialog', { name: 'Issue a document' });
     expect(await within(form).findByDisplayValue('Flour (bag)')).toBeInTheDocument();
+    await user.type(within(form).getByRole('textbox', { name: /price/i }), '25');
+    await user.click(within(form).getByTestId('issue-submit'));
+    await waitFor(() => expect(stub.count('POST /v1/issued-documents')).toBe(1));
+    expect(stub.calls.find((c) => c.method === 'POST' && c.url.pathname === '/v1/issued-documents')!.body).toMatchObject({ docType: 'TAX_INVOICE', customerId: C1, fromDeliveryNote: id(3) });
   });
 
   it('takes a write-off back with Undo', async () => {

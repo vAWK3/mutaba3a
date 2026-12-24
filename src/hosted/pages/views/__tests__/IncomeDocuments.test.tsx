@@ -122,9 +122,8 @@ describe('Income on layout C (MUT-2030)', () => {
     const list = () => ok({ items: [doc(1)], nextCursor: null });
     const waits = { 'GET /v1/waiting': () => ok({ status: 'ok', failed: [], total: 0, groups: [], generatedAt: '2026-12-24T08:00:00.000Z' }), 'GET /v1/review': () => ok({ items: [], nextCursor: null }) };
     const on = setup(['business_terms', 'review_inbox', 'portal_nav'], list, `/p/${ORG_A}/owed`, BUSINESS, waits);
-    await screen.findAllByTestId('income-document-row');
-    await on.user.click(screen.getByTestId('income-state-button'));
-    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).not.toContain('To review');
+    // MUT-2539: with the sidebar, Income is its own page with its states as tabs
+    expect((await screen.findAllByRole('tab')).map((tab) => tab.textContent)).not.toContain('To review');
     on.unmount();
     const old = setup(['business_terms', 'review_inbox', 'portal_nav'], list, `/p/${ORG_A}/owed?view=documents&state=to-review`, BUSINESS, waits);
     await waitFor(() => expect(locationOf(old.router)).toBe(`/p/${ORG_A}/waiting?filter=check&view=income`));
