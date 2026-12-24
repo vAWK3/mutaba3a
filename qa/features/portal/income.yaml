@@ -152,6 +152,7 @@ features:
       - The date field's max is today for Received and ten years after today for Owed
       - Received with tomorrow shows "The date can't be later than today" and no POST is sent
       - POST /v1/income gets {kind owed, 750.00, the future date, Client 1}, and the drawer closes
+      - The new row reads "Not yet due" and still offers Record payment (MUT-409)
   - id: owed-errors
     title: Add income, Owed, says at the field what is missing or wrong, keeps the entry through a refusal or a dropped connection, and a retry reuses the attempt's Idempotency-Key
     tier: secondary

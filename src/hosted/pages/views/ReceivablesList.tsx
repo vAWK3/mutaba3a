@@ -304,7 +304,7 @@ export function ReceivablesList({ filters, setFilters, fixedCustomerId, onRecord
       { key: 'gross', phone: (r) => (amountIsGross(r) ? 'amount' : 'hide'), header: t('hosted.receivables.columns.gross'), numeric: true, cell: (r) => <DecimalAmount value={r.gross} currency={r.currency} /> },
       { key: 'paid', header: t('hosted.receivables.columns.paid'), numeric: true, cell: (r) => <DecimalAmount value={r.paid} currency={r.currency} /> },
       { key: 'outstanding', phone: (r) => (amountIsGross(r) ? 'hide' : 'amount'), header: t('hosted.receivables.columns.outstanding'), numeric: true, cell: (r) => <DecimalAmount value={r.outstanding} currency={r.currency} /> },
-      { key: 'status', phone: (r) => (['DUE', 'OVERDUE', 'VOID', 'CANCELLED', 'WRITTEN_OFF'].includes(r.status) ? 'detail' : 'hide'), header: t('hosted.receivables.columns.status'), cell: (r) => <StatusBadge family="item" status={r.status} /> },
+      { key: 'status', phone: (r) => (['PENDING', 'DUE', 'OVERDUE', 'VOID', 'CANCELLED', 'WRITTEN_OFF'].includes(r.status) ? 'detail' : 'hide'), header: t('hosted.receivables.columns.status'), cell: (r) => <StatusBadge family="item" status={r.status} /> },
       ...(external.column ? [external.column] : []),
       ...(onRecordPayment || remindable
         ? [

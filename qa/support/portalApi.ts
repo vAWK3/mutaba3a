@@ -4705,7 +4705,7 @@ export class FakeApi {
     if (b.kind === 'owed') {
       // As the server: a matter names its client when none was sent (MUT-318)
       const customerId = b.customerId ?? this.projects.find((p) => p.id === b.projectId)?.customerId ?? '';
-      const made = receivable(n, { customerId, projectId: b.projectId ?? null, gross: b.amount, currency: b.currency, dueDate: b.dueDate, postingDate: b.occurredOn, title: b.title ?? null });
+      const made = receivable(n, { customerId, projectId: b.projectId ?? null, gross: b.amount, currency: b.currency, dueDate: b.dueDate, postingDate: b.occurredOn, title: b.title ?? null, status: b.occurredOn > todayInJerusalem() ? 'PENDING' : 'DUE' });
       this.receivables.unshift(made);
       return json({ id: made.id, kind: 'owed', amount: b.amount, currency: b.currency, occurredOn: b.occurredOn, customerId, projectId: b.projectId ?? null, title: b.title ?? null, notes: b.notes ?? null, dueDate: made.dueDate, status: 'open' }, 201);
     }

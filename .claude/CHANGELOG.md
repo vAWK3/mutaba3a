@@ -1,3 +1,8 @@
+## 2026-12-24 - A future Owed reads "Not yet due" (MUT-409)
+- Why: the summaries leave out an Owed dated ahead until its date or its first payment (MUT-392), but the list called it due and By customer added it to the client's total.
+- Changed: `receivableStatus` answers `PENDING` for it, by the summaries' own `countsOn`; the portal shows the existing "Not yet due" label (also on a phone-width row) and By customer leaves it out. Installments, retainer charges, issued documents and written-off entries keep their status. No amount changes. API 1.569.0-mut409, no migration.
+- Files: server/src/{serializers,schemas}.ts, src/hosted/data/owedGroups.ts, src/hosted/pages/views/ReceivablesList.tsx, tests, qa portal.income.add-owed-future.
+
 ## 2026-12-24 - A refused cheque saves nothing (MUT-2409)
 - Why: `POST /v1/expenses` saved the expense, then checked its cheque. A refusal answered 422 with the expense already in the books, and the corrected request recorded it twice. `PATCH` saved the edit the same way.
 - Changed: the cheque is checked before the vendor and the expense, and written in the expense's own transaction (`expenses.create(…, { cheque })`, both stores). `PATCH` checks it against the method and date the edit leaves, and refuses a second cheque (409 `CHEQUE_EXISTS`), before writing. Codes and answers are unchanged. API 1.567.0-mut2409, no migration.

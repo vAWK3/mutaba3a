@@ -4452,7 +4452,7 @@ export const VALIDATION_REASONS = [
 
 // ---- Milestone 3: VAT rates, agreements, installments, retainers, receivables ----
 
-export const ItemStatusSchema = z.enum(ITEM_STATUSES).openapi('ItemStatus');
+export const ItemStatusSchema = z.enum(ITEM_STATUSES).openapi('ItemStatus', { description: 'PENDING: not owed yet. On a receivable: an Owed recorded by hand with a future `postingDate`, until that date or its first payment or credit, whichever comes first; the summaries leave it out for as long (since 1.569.0-mut409).' });
 export const FinalMonthSchema = z.enum(['FULL', 'PRORATE', 'WAIVE']).openapi('FinalMonth');
 export const TriggerTypeSchema = z.enum(['IMMEDIATE', 'DATE', 'MANUAL']).openapi('TriggerType');
 /** MUT-100: CONTINGENCY = an upfront fee plus a commission on the award, billed when the outcome is recorded. */

@@ -16,6 +16,8 @@ export interface OwedGroup {
 export function groupOwed(items: readonly Receivable[], names: ReadonlyMap<string, string>, walkInLabel = ''): OwedGroup[] {
   const groups = new Map<string, OwedGroup & { amounts: string[] }>();
   for (const r of items) {
+    // MUT-409: dated ahead with no money on it, it isn't owed yet: the summaries leave it out, so the customer's total does too.
+    if (r.status === 'PENDING') continue;
     const key = `${r.customerId}|${r.currency}`;
     const group = groups.get(key) ?? { key, customerId: r.customerId, client: r.walkIn ? walkInLabel : (names.get(r.customerId) ?? '—'), currency: r.currency, count: 0, late: 0, outstanding: '0.00', lastRemindedAt: r.lastRemindedAt ?? null, amounts: [] };
     group.count += 1;
