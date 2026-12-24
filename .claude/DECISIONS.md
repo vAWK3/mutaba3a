@@ -536,6 +536,8 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-749 | Events are expense groups, beside projects (MUT-2470, epic MUT-1462; overrides ADR-475 d7 and the 410 of d8; ADR-094 and ADR-095 back in force), 2026-12-24 | Accepted (Basel, 2026-12-24). Server and local store built (MUT-2470); the portal (MUT-2472) and the phone (MUT-2473) wait for the layout pick. | 2026-12-24 |
 | ADR-750 | On the phone Personal is You, the person, and profiles are only businesses; goals lead personal finance, and all of it is free (MUT-2445, MUT-2446, MUT-2447; amends ADR-638, ADR-722, ADR-726, ADR-743 and ADR-748), 2026-12-24 | Accepted (Basel, 2026-12-24). Layout picked from three wireframes ("A with B's road"). Not built. Number re-checked at merge. | 2026-12-24 |
 | ADR-751 | The Sign-in Lockout Is Counted in Upstash, So It Holds Across Instances; an Outage Falls Back to Each Instance's Own Count (MUT-1898; replaces ADR-697 point 1, builds on ADR-550) | Accepted | 2026-12-24 |
+| ADR-752 | Before a Production Migration: a Backup, a Dry Run on a Throwaway Clone, and a Named Release for Destructive SQL (MUT-543; WM-1, WM-3, WM-4) | Accepted | 2026-12-24 |
+| ADR-753 | On-demand Database Backups Are Deleted at 13 Days by a Daily Job With Its Own Identity (MUT-2476; amends ADR-752 point 6) | Accepted (Basel, 2026-12-24) | 2026-12-24 |
 <!-- index:end -->
 
 ---
@@ -13047,3 +13049,17 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 6. **The gate does not delete its backups.** Cloud SQL never expires on-demand ones, so WM-1 names those older than 14 days, the time the terms give backups.
 
 **Consequences.** A release with migrations takes about 45 minutes longer on `db-f1-micro`. An emergency skips one check through a signed exemption.
+
+## ADR-753: On-demand database backups are deleted at 13 days by a daily job with its own identity (MUT-2476, epic MUT-804; amends ADR-752 point 6), 2026-12-24
+
+**Status.** Active. Basel, 2026-12-24: "production backups deleted after 14 days definitely".
+
+**Context.** The release gate takes an on-demand backup before each migration (ADR-752). Cloud SQL never expires those, and the terms say backups clear 14 days after an account is deleted. Google documents `ttlDays` for final backups only.
+
+**Decision.**
+1. **Every on-demand backup of the instance goes at 13 days,** whoever took it. With one run a day none reaches 14, and a failed day leaves the next one.
+2. **A Cloud Run job, not an API route.** It runs the released API image's `dist/scripts/backup-cleanup.js` under an identity whose custom role lists and deletes backups. The API's identity gets neither, so a hole in the public API can't delete a backup.
+3. **The script tells on-demand from automatic,** because IAM can't. It fails on a backup with no date instead of keeping it in silence.
+4. **A failed run and a run that did not start both mail** `alert_email`.
+
+**Consequences.** Nobody can keep an on-demand backup on the instance longer than 13 days; one needed for longer is exported on purpose. After a rollback to an image from before this change the job fails and mails every day until the next release.

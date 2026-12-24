@@ -1,3 +1,8 @@
+## 2026-12-24 - On-demand database backups are deleted within 14 days (MUT-2476, ADR-753)
+- Why: every production release now takes one (MUT-543), Google never expires them, and the terms promise 14 days.
+- Added: a daily Cloud Run job that deletes them at 13 days, under its own list-and-delete identity; alerts when it fails or does not start. Automatic backups are never touched.
+- Files: server/src/scripts/backup-cleanup.ts and its test, server/infrastructure/terraform/{backup_cleanup.tf,tests/backup_cleanup.tftest.hcl,tests/region_me_west1.tftest.hcl}, docs/operations/{before-release,pilot-runbook}.md, server/DEPLOYMENT.md, .claude/DECISIONS.md.
+
 ## 2026-12-24 - A production migration is backed up and rehearsed first (MUT-543, ADR-752)
 - Why: `prisma migrate deploy` ran straight on production, with no fresh backup and no rehearsal (web release standard WM-1, WM-3, WM-4).
 - Changed: the api surface's `db` block turns on the release gate's db phase: an on-demand Cloud SQL backup, the pending migrations on a throwaway clone that is always deleted, and `-- contract-after: <surface>@<version>` required on destructive pending migrations. deploy.sh refuses a gate without these checks and runs its guards again after the phase. The checks live in `~/Work/tools/release-gate`.
