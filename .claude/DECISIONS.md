@@ -535,11 +535,12 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-748 | The budget as built: one plan of lines in their own currencies, read against the books each time; a transfer is one line both budgets read (MUT-1513; builds ADR-743), 2026-12-23 | Accepted; built on the server and the portal, dark behind `BUDGET` / `VITE_BUDGET`, with the per-person operator grant `budget`. | 2026-12-23 |
 | ADR-749 | Events are expense groups, beside projects (MUT-2470, epic MUT-1462; overrides ADR-475 d7 and the 410 of d8; ADR-094 and ADR-095 back in force), 2026-12-24 | Accepted (Basel, 2026-12-24). Server and local store built (MUT-2470); the portal (MUT-2472) and the phone (MUT-2473) wait for the layout pick. | 2026-12-24 |
 | ADR-750 | On the phone Personal is You, the person, and profiles are only businesses; goals lead personal finance, and all of it is free (MUT-2445, MUT-2446, MUT-2447; amends ADR-638, ADR-722, ADR-726, ADR-743 and ADR-748), 2026-12-24 | Accepted (Basel, 2026-12-24). Layout picked from three wireframes ("A with B's road"). Not built. Number re-checked at merge. | 2026-12-24 |
-| ADR-751 | The Sign-in Lockout Is Counted in Upstash, So It Holds Across Instances; an Outage Falls Back to Each Instance's Own Count (MUT-1898; replaces ADR-697 point 1, builds on ADR-550) | Accepted | 2026-12-24 |
-| ADR-752 | Before a Production Migration: a Backup, a Dry Run on a Throwaway Clone, and a Named Release for Destructive SQL (MUT-543; WM-1, WM-3, WM-4) | Accepted | 2026-12-24 |
-| ADR-753 | On-demand Database Backups Are Deleted at 13 Days by a Daily Job With Its Own Identity (MUT-2476; amends ADR-752 point 6) | Accepted (Basel, 2026-12-24) | 2026-12-24 |
-| ADR-754 | An Accountant's Document Search Reuses the Desk's Access Rule, Matches Numbers Exactly and Folds Names in SQL (MUT-1837) | Accepted | 2026-12-24 |
-| ADR-755 | Makhzan Is a Connected App That May Only Ask What a Business Has (MUT-1843; builds on ADR-518 and ADR-519) | Accepted | 2026-12-24 |
+| ADR-751 | The sign-in lockout is counted in Upstash, so it holds across instances; an outage falls back to each instance's own count (MUT-1898, epic MUT-804; replaces ADR-697 "not built" point 1, builds on ADR-550), 2026-12-24 | Accepted (technical, MUT-1898). The number is re-checked at merge. | 2026-12-24 |
+| ADR-752 | Before a production migration: a backup, a dry run on a throwaway clone, and a named release for destructive SQL (MUT-543; web release standard WM-1, WM-3, WM-4), 2026-12-24 |  | 2026-12-24 |
+| ADR-753 | On-demand database backups are deleted at 13 days by a daily job with its own identity (MUT-2476, epic MUT-804; amends ADR-752 point 6), 2026-12-24 |  | 2026-12-24 |
+| ADR-754 | An accountant's document search reuses the desk's access rule, matches numbers exactly and folds names in SQL (MUT-1837, epic MUT-1540), 2026-12-24 | Accepted (technical, MUT-1837). The number is re-checked at merge. | 2026-12-24 |
+| ADR-755 | Makhzan is a connected app that may only ask what a business has (MUT-1843, epic MUT-1840; builds on ADR-518 and ADR-519), 2026-12-24 | Accepted (technical, MUT-1843). The number is re-checked at merge. | 2026-12-24 |
+| ADR-758 | The phone has two bars that stay on every main page: business and You (MUT-2509, MUT-2510; overrides parts of ADR-487, ADR-532, ADR-601, ADR-726 and ADR-750), 2026-12-24 | Accepted (Basel, 2026-12-24, epic MUT-2509). The labels and the accountant's bar wait for Basel. Not built. Number re-checked at merge. | 2026-12-24 |
 <!-- index:end -->
 
 ---
@@ -13135,3 +13136,31 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 7. **Only Makhzan and the operator see a `docs.*` key.** To Malafat, Mthool, Sondok and a member's own session it is unknown, as it was. A snapshot written by the code before this change holds their answers.
 
 **Consequences.** Makhzan is told yes only with both `PARTNER_APPS` and `ENTITLEMENTS_API` on. With the second off the route answers `granted: false` for everything and the operator's grant route is 404. Turning it on also changes what Mthool and Malafat are sent, so it is Basel's release decision.
+
+## ADR-758: The phone has two bars that stay on every main page: business and You (MUT-2509, MUT-2510; overrides parts of ADR-487, ADR-532, ADR-601, ADR-726 and ADR-750), 2026-12-24
+
+**Status:** Accepted (Basel, 2026-12-24, epic MUT-2509). The labels and the accountant's bar wait for Basel. Not built. Number re-checked at merge.
+
+**Context.** The bar is on two pages, everything else is stacked over the first page, and what waits for the person is on five pages. Prototype: https://claude.ai/artifact/C2d6KyR1CQDDeB16NAe6xw. Brief: `.claude/designs/mut-2509/brief.md`.
+
+**Decision.**
+1. **Two bars.** Business and firm: Home, Income, +, Expenses, Business. You: Goals, Money, +, Events, Your year. A submitter: Home, +, Expenses. A place a person can't use is left out.
+2. **The bar stays** on every main page and on pages opened inside a place. Sheets, the camera, forms and Settings cover it. Each place keeps its page and scroll.
+3. **+ is a menu** of everything that starts something new. Holding it opens Record by hand.
+4. **Waiting for you** is the one page for what waits, with filters, behind a bell on every main page.
+5. **The name only switches business.** Settings has its own button on Home and You.
+6. **The app opens where the person left off:** the last business or You, on its first place. "Opens on" goes.
+7. **A place whose feature is off is left out** (technical): Goals follows `savings_goals`, Your year its own flag.
+8. **Routing (technical).** Each place has its own page stack. Old `/capture/...` locations stay valid and are mapped in one function, so links, widgets and call sites keep working.
+9. **Flag** `phone_nav` (`PHONE_NAV`, default false), used only with `one_profile` and `business_home`. On with the phone build that has the whole epic.
+10. **Someone with client books keeps today's app** until Basel picks their bar.
+
+**Override log** (Basel, 2026-12-24, unless marked).
+- **ADR-532** (Messages in every bar; the keypad in the centre). *Why:* Messages is one of the things that wait. *What replaces it:* d1, d3, d4. Its accountant's bar stands until the pick (d10).
+- **ADR-601 d1, d2, d6** (More on the business bar; Messages and Customers in More; "Opens on"). *Why:* More held whatever had no place. *What replaces it:* d1, d4, d6; Customers go inside Income (MUT-2517). d5's order on Home and "no amounts" stand.
+- **ADR-601 d3** (a bell on Home). *What replaces it:* d4.
+- **ADR-487 point 6** (the feed on a swipe up from the bar). *Why:* Income and Expenses hold the same entries. *What replaces it:* nothing.
+- **ADR-726 d7** (switched on the Account page). *Why:* people switch several times a day and open settings rarely. *What replaces it:* d5. One current profile, its order and intake's own chooser stand.
+- **ADR-750** and the You brief: You's bar had More, and nothing on it moved by itself. *What replaces it:* d1, and a goal picture that is alive (MUT-2529).
+
+**Consequences.** Phone only; the portal's navigation is MUT-2538. Personal profiles stop opening on the keypad: one more tap to record by hand, watched through `app_opened.first_page` and `nav_bar_opened`. Turning the flag off brings the old app back until MUT-2516 removes it.
