@@ -55,7 +55,6 @@ describe('the shell (the floating pill, MUT-426)', () => {
     ['receivables', 'Income'],
     ['payments', 'Income'],
     ['documents', 'Income'],
-    ['expenses/groups', 'Expenses'],
     ['clients', 'Customers'],
   ])('lights the destination a page one level in belongs to (/%s → %s)', async (segment, destination) => {
     portal(`/p/${ORG_A}/${segment}`);
@@ -64,6 +63,11 @@ describe('the shell (the floating pill, MUT-426)', () => {
 
   it('lights no destination on Currency exchange (✦ menu) or Firm (profile chip)', async () => {
     portal(`/p/${ORG_A}/conversions`);
+    expect(lit(await sections())).toEqual([]);
+  });
+
+  it('lights no destination on Events (✦ menu), and the old Groups address lands there (MUT-2472)', async () => {
+    portal(`/p/${ORG_A}/expenses/groups`);
     expect(lit(await sections())).toEqual([]);
   });
 
@@ -90,7 +94,8 @@ describe('destination pages', () => {
     ['/owed', 'Income'],
     ['/owed?view=received', 'Income'],
     ['/expenses', 'Expenses'],
-    ['/expenses/groups', 'Expenses'],
+    ['/events', 'Events'],
+    ['/expenses/groups', 'Events'],
     ['/clients', 'Clients'],
   ])('/p/:id%s is titled %s', async (suffix, title) => {
     portal(`/p/${ORG_A}${suffix}`);

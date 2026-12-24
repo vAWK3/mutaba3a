@@ -42,6 +42,8 @@ export type HostedExpenseHintField = ExpenseFormHintField | 'vendor' | 'vat' | '
 
 export interface HostedExpenseFieldsProps {
   expenseForm: HostedExpenseForm;
+  /** MUT-2472: the Event line (`InGroupsLine`), shown under the Project field. */
+  eventLine?: ReactNode;
   profileId: string;
   timezone?: string;
   /** The client and matter fields offer Add «name» (`canAddClient(profile)`, MUT-286/318). */
@@ -108,7 +110,7 @@ const AMOUNT_SETTLE_MS = 300;
 /** MUT-303: the values a vendor's defaults put in the form, so they can be said and later replaced. */
 export type VendorFilled = { currency?: string; vatTreatment?: string; categoryId?: string };
 
-export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddClient = false, readOnly = false, idPrefix = 'hosted-expense', hints, unreadHints, firm = false, allocationNumberNeeded = false, prefillDefaults = false, readFields, vendorFilled: keptFilled, onVendorFill, paidHow, vendorSuggestions = false, keptCheck = null, categoryPlace = 'expense_form' }: HostedExpenseFieldsProps) {
+export function HostedExpenseFields({ expenseForm, eventLine, profileId, timezone, canAddClient = false, readOnly = false, idPrefix = 'hosted-expense', hints, unreadHints, firm = false, allocationNumberNeeded = false, prefillDefaults = false, readFields, vendorFilled: keptFilled, onVendorFill, paidHow, vendorSuggestions = false, keptCheck = null, categoryPlace = 'expense_form' }: HostedExpenseFieldsProps) {
   const { t, language } = useLanguage();
   const categorySetup = useCategorySetup();
   const { form, categories, labels, clientFlash, picks, unpaid, vendorOrigin } = expenseForm;
@@ -247,6 +249,7 @@ export function HostedExpenseFields({ expenseForm, profileId, timezone, canAddCl
         )}
       />
       {formState.errors.projectId && <p className="form-error">{formState.errors.projectId.message}</p>}
+      {eventLine}
     </>
   );
 

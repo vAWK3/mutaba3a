@@ -1,6 +1,6 @@
 import { test, expect } from '../../support/qa';
 import { OFFICE_A, customer, office } from '../../support/portal';
-import { FakeApi, customerSummary, expense, expenseGroup, project, receivable, todayInJerusalem } from '../../support/portalApi';
+import { FakeApi, customerSummary, expense, project, receivable, todayInJerusalem } from '../../support/portalApi';
 
 /**
  * Projects in the portal (MUT-1457, on MUT-1456's API; epic MUT-1462, ADR-475): `projects_v2` among the world's features
@@ -162,21 +162,5 @@ test('Archive a project from its row and Bring it back', { tag: '@portal.project
     await page.getByRole('button', { name: 'Archived (1)' }).click();
     await page.getByRole('button', { name: 'Bring back' }).click();
     await expect.poll(() => api.last('POST', new RegExp(`^/v1/projects/${jordan.id}/unarchive$`))).toBeDefined();
-  });
-});
-
-test('An old Groups address opens Projects, and an old group’s address opens its project', { tag: '@portal.projects.groups-redirect' }, async ({ page, step }) => {
-  const group = expenseGroup(1, { name: 'Jordan trip', startOn: todayInJerusalem(), endOn: todayInJerusalem() });
-  const api = world({ projects: [jordan], groups: [group] });
-
-  await step('Open an old Groups list address', async () => {
-    await api.open(page, `/p/${OFFICE_A}/expenses/groups`);
-    await expect(page).toHaveURL(new RegExp(`/p/${OFFICE_A}/projects$`));
-  });
-
-  await step('Open an old group’s address', async () => {
-    await page.goto(`/p/${OFFICE_A}/expenses/groups/${group.id}`);
-    await expect(page).toHaveURL(new RegExp(`/projects/${jordan.id}$`));
-    await expect(page.getByRole('heading', { level: 1, name: 'Jordan trip' })).toBeVisible();
   });
 });

@@ -28,3 +28,9 @@ export function useProjectsV2(): boolean {
   // `OrNull`: shared fields (the Project picker, the Project filter) also mount in tests and drawers outside the authenticated routes
   return useMeOrNull()?.user.features.includes(PROJECTS_FEATURE) === true;
 }
+
+/** MUT-2472 (MUT-2470): `expense_events` in /v1/me's features: the expense-group routes are Events, beside Projects whatever `projects_v2` says. An older server names none, and the ✦ row stays Groups. */
+export const EXPENSE_EVENTS_FEATURE = 'expense_events';
+export function useExpenseEvents(): boolean {
+  return useMeOrNull()?.user.features.includes(EXPENSE_EVENTS_FEATURE) === true;
+}

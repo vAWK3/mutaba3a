@@ -82,7 +82,7 @@ function portal(path: string, world: { receipts?: ReceiptListItem[]; counts?: Ha
 
 describe('the Receipts tab (D1, D4)', () => {
   it('shows under Expenses with its To-review count when the library answers', async () => {
-    portal(`/p/${ORG_A}/expenses/groups`, { receipts: [receipt(R1), receipt(R2)], routes: { 'GET /v1/expense-groups': () => ok({ items: [] }) } });
+    portal(`/p/${ORG_A}/expenses/statements`, { receipts: [receipt(R1), receipt(R2)], routes: { 'GET /v1/expense-groups': () => ok({ items: [] }) } });
     const tabs = await screen.findByRole('navigation', { name: 'Expenses pages' });
     expect(await within(tabs).findByRole('link', { name: /^To review\s*2/ })).toBeInTheDocument();
   });

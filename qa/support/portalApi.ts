@@ -1919,7 +1919,7 @@ export class FakeApi {
     return {
       ...body,
       // MUT-577: seeding accountants also gives this person the operator's accountant_access feature
-      user: { ...body.user, defaultProfileId: this.defaultProfileId, personalHidden: this.personalHidden, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.oneIdentity ? ['one_business_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.chequesFake ? ['cheques'] : []), ...(this.documentLook ? ['document_look'] : []), ...(this.payroll ? ['payroll'] : []), ...(this.writeOffOff ? [] : ['write_off']), ...(this.notifications || this.home ? ['business_home'] : []), ...(this.taxDetailsFeature ? ['tax_details_required'] : []), ...this.extraFeatures] },
+      user: { ...body.user, defaultProfileId: this.defaultProfileId, personalHidden: this.personalHidden, closure: this.closure, features: [...body.user.features, ...(this.accountants && this.accountantAccess ? ['accountant_access'] : []), ...(this.issuing ? ['invoicing'] : []), ...(this.documentFeatures?.send ? ['document_send'] : []), ...(this.documentFeatures?.actions ? ['document_actions'] : []), ...(this.momentsOn ? ['moments'] : []), ...(this.support ? ['support'] : []), ...(this.identity ? ['client_identity'] : []), ...(this.oneIdentity ? ['one_business_identity'] : []), ...(this.businessDetails ? ['business_details'] : []), ...(this.chequesFake ? ['cheques'] : []), ...(this.documentLook ? ['document_look'] : []), ...(this.payroll ? ['payroll'] : []), ...(this.writeOffOff ? [] : ['write_off']), 'expense_events', ...(this.notifications || this.home ? ['business_home'] : []), ...(this.taxDetailsFeature ? ['tax_details_required'] : []), ...this.extraFeatures] },
       // MUT-1464: present only while the desk is on
       ...(this.support ? { supportUnread: this.support.threads.some((t) => t.unread) } : {}),
       // MUT-2083: present (true or false) only while BUSINESS_HOME is on
@@ -2777,10 +2777,7 @@ export class FakeApi {
       const answered = this.projectsV2Answer(e, resource === 'summaries' ? sub : id, resource === 'summaries' ? 'summary' : sub);
       if (answered) return answered;
     }
-    if (resource === 'expense-groups' && this.extraFeatures?.includes('projects_v2')) {
-      const map = Object.fromEntries(this.groups.map((g, i) => [g.id, this.projects.find((p) => p.name === g.name)?.id ?? this.projects[i]?.id ?? '']));
-      return json({ error: { code: 'GONE_USE_PROJECTS', message: 'Expense groups are projects now', details: { projects: map } } }, 410);
-    }
+    // MUT-2470: the expense-group routes answer whatever projects_v2 says (no 410)
     if (resource === 'projects' && method === 'POST' && !id) {
       // MUT-318: the matter picker's Add «name». The new matter joins every matter list the next GET returns.
       const b = (e.body ?? {}) as { customerId?: string; name?: string; currency?: Currency };

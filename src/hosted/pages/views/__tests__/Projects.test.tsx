@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
-import { ORG_A, emptyProfileRoutes, fail, locationOf, me, ok, profile, renderPortal, stubApi } from '../../../__tests__/harness';
+import { ORG_A, emptyProfileRoutes, locationOf, me, ok, profile, renderPortal, stubApi } from '../../../__tests__/harness';
 import { PORTAL_LANGUAGE_KEY } from '../../../i18n/HostedLanguageProvider';
 
 /**
  * MUT-1457 (ADR-475, epic MUT-1462): Projects in the portal, with `projects_v2` on: the list, a project's page with its
- * figures per currency, archive and Bring back, the Groups addresses that now lead to Projects, and the ✦ row.
+ * figures per currency, archive and Bring back, the Groups addresses (now Events), and the ✦ row.
  */
 
 const P1 = 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001';
@@ -88,17 +88,13 @@ describe('Projects (projects_v2 on)', () => {
     expect(screen.queryByRole('button', { name: 'Record income' })).not.toBeInTheDocument();
   });
 
-  it('the old Groups address leads to the project the group became (the 410 answer names it)', async () => {
+  // MUT-2472: GroupsGone and its redirect to projects are gone; the old addresses open the event (ExpenseGroups.test.tsx)
+  it('the old Groups addresses open the Events pages, not Projects', async () => {
     const GROUP = 'bbbbbbbb-bbbb-4bbb-8bbb-000000000001';
-    const { router } = portal(`/p/${ORG_A}/expenses/groups/${GROUP}`, {
-      [`GET /v1/expense-groups/${GROUP}`]: () => fail(410, 'GONE_USE_PROJECTS', { projects: { [GROUP]: P1 } }),
-    });
-    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/projects/${P1}`));
-  });
-
-  it('the Groups list address leads to Projects', async () => {
-    const { router } = portal(`/p/${ORG_A}/expenses/groups`);
-    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/projects`));
+    const { router } = portal(`/p/${ORG_A}/expenses/groups/${GROUP}`);
+    await waitFor(() => expect(locationOf(router)).toBe(`/p/${ORG_A}/events/${GROUP}`));
+    const list = portal(`/p/${ORG_A}/expenses/groups`);
+    await waitFor(() => expect(locationOf(list.router)).toBe(`/p/${ORG_A}/events`));
   });
 
   it('the ✦ menu reads Projects where Groups was', async () => {
