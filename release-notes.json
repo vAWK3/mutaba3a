@@ -1,4 +1,20 @@
 {
+  "0.24.0": {
+    "en": [
+      "Budget: set an amount for each category, and see every month what you spent and what is left.",
+      "Projects and events: see what each one brought in and what it cost.",
+      "Ways to pay: show your payment details to customers on statements and reminders.",
+      "Printing an issued document and viewing its PDF work again.",
+      "Improvements and fixes."
+    ],
+    "ar": [
+      "الموازنة: حدّد مبلغًا لكل فئة، وتابع كل شهر كم صرفت منه وكم بقي.",
+      "المشاريع والمناسبات: اعرف ما حققه كل منها وما كلّفه.",
+      "طرق الدفع: أظهر تفاصيل الدفع لزبائنك في كشف الحساب والتذكيرات.",
+      "عادت طباعة المستند الصادر وعرض ملف PDF الخاص به إلى العمل.",
+      "تحسينات وإصلاحات."
+    ]
+  },
   "0.23.0": {
     "en": [
       "A closed month now locks income, payments and amounts owed too.",
