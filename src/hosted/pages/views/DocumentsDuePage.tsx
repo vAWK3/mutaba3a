@@ -55,8 +55,24 @@ const refOf = (item: DueItem): DueEntryRef => ({ kind: item.entry.kind as DueEnt
 /** MUT-2004: an item the Tax Authority holds waits for the accountant; Issue all skips it (MUT-864: the held panel walks it). */
 const isHeld = (item: DueItem) => !!item.hold;
 
-/** MUT-1413: Income's To issue view; the header and the view chips are Income's. */
-export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
+/** MUT-2539: the filters of Income's page over this list, which is read whole, so they run here. */
+export interface DueFilter {
+  q?: string | undefined;
+  customerId?: string | undefined;
+  from?: string | undefined;
+  to?: string | undefined;
+}
+
+/** The items a filter keeps: the client's name, the entry's number or its amount hold the words; dates are the entry's. */
+export function dueKept(item: Pick<DueItem, 'customerId' | 'date' | 'amount' | 'entry'>, clientName: string, { q, customerId, from, to }: DueFilter): boolean {
+  const words = q?.trim().toLowerCase();
+  if (customerId && item.customerId !== customerId) return false;
+  if ((from && item.date < from) || (to && item.date > to)) return false;
+  return !words || [clientName, item.entry.number, item.amount].some((v) => v.toLowerCase().includes(words));
+}
+
+/** MUT-1413: Income's To issue view; the header and the view chips are Income's. `quietEmpty`: the page above has rows, so an empty list says nothing. */
+export function DocumentsDuePage({ profile, filter, quietEmpty = false }: { profile: HostedProfile; filter?: DueFilter; quietEmpty?: boolean }) {
   const { t, language } = useLanguage();
   const tp = useTp();
   const toast = useToast();
@@ -97,12 +113,14 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
   const nameOf = (customerId: string | null, privateSale = false) => (customerId ? (names.data?.get(customerId)?.name ?? '—') : privateSale ? t('hosted.customerFirst.privateSale') : t('hosted.documentsDue.noClient'));
   const groupName = (g: Pick<Group, 'customerId' | 'privateSale'>) => nameOf(g.customerId, g.privateSale);
   const groups: Group[] = useMemo(() => {
-    const list = (due.data?.groups ?? []).map((g) => ({ customerId: g.customerId, privateSale: g.privateSale === true, items: g.items }));
+    const list = (due.data?.groups ?? [])
+      .map((g) => ({ customerId: g.customerId, privateSale: g.privateSale === true, items: filter ? g.items.filter((i) => dueKept(i, nameOf(g.customerId, g.privateSale === true), filter)) : g.items }))
+      .filter((g) => !filter || g.items.length > 0);
     // Clients by name; then private sales, then No client, last.
     const rank = (g: Group) => (g.customerId ? 0 : g.privateSale ? 1 : 2);
     return list.sort((a, b) => rank(a) - rank(b) || (a.customerId && b.customerId ? nameOf(a.customerId).localeCompare(nameOf(b.customerId), language) : 0));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [due.data, names.data, language]);
+  }, [due.data, names.data, language, filter?.q, filter?.customerId, filter?.from, filter?.to]);
   const shown = groups.flatMap((g) => g.items);
   const chosen = shown.filter((i) => selected.has(keyOf(i.entry)));
 
@@ -311,7 +329,7 @@ export function DocumentsDuePage({ profile }: { profile: HostedProfile }) {
       {elsewhere && view === 'to-issue' && groups.length > 0 && <WaysToAttach profile={profile} />}
       {!due.data ? (
         <Skeleton />
-      ) : groups.length === 0 ? (
+      ) : groups.length === 0 ? (quietEmpty && view === 'to-issue' ? null :
         <div className="hp-due-empty" data-testid="due-empty">
           <p className="hp-due-empty-title">
             {view === 'not-for-invoice' ? t('hosted.documentsDue.emptyNfiTitle') : elsewhere ? t('hosted.documentFirst.emptyAttach') : t('hosted.documentsDue.emptyTitle')}

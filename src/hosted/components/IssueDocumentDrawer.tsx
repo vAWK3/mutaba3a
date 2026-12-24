@@ -102,6 +102,8 @@ export interface IssueStart {
   /** MUT-2219 (MUT-2008): the date of a repeat schedule this issue answers (sent as `fromRepeat`), and the schedule's order number. */
   fromRepeat?: { scheduleId: string; date: string };
   customerOrderRef?: string;
+  /** MUT-2539: the delivery note this invoice bills (sent as `fromDeliveryNote`); it then leaves To issue. */
+  fromDeliveryNote?: string;
   lines?: Line[];
   /** A receipt paying an invoice: the remaining amount. */
   amount?: string;
@@ -168,6 +170,9 @@ const money = (v: string, decimals = 2) => {
   const text = v.trim();
   return new RegExp(`^\\d{1,13}(\\.\\d{1,${decimals}})?$`).test(text) ? (text.includes('.') ? text.padEnd(text.indexOf('.') + 3, '0') : `${text}.00`) : null;
 };
+
+/** MUT-2539: the types that bill a delivery note (the server's NOTE_INVOICE_TYPES). */
+const BILLS_A_NOTE: readonly IssuedDocType[] = ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT'];
 
 /** A document type's own word for the button and the heading. */
 const TYPES: IssuedDocType[] = ['TAX_INVOICE', 'PAYMENT_REQUEST', 'TAX_INVOICE_RECEIPT', 'RECEIPT', 'CREDIT_NOTE'];
@@ -486,6 +491,7 @@ function IssueForm({ profile, start = {}, onClose, onIssued }: { profile: Hosted
           ...(start.fromEntry ? { fromEntry: start.fromEntry } : {}),
           ...(isQuote ? { validUntil } : {}),
           ...(start.fromRepeat ? { fromRepeat: start.fromRepeat } : {}),
+          ...(start.fromDeliveryNote && BILLS_A_NOTE.includes(docType) ? { fromDeliveryNote: start.fromDeliveryNote } : {}),
           // The field shows with the price list (saved_items); without it, a start's own order number (a repeat, a quote) still goes through.
           ...(takesOrderRef(docType) && (priceList ? orderValue.trim() : start.customerOrderRef) ? { customerOrderRef: priceList ? orderValue.trim() : start.customerOrderRef } : {}),
           // The outcome and its note join at Issue (submit), so typing the note never asks for a new preview.

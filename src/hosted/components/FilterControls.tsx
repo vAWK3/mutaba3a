@@ -53,6 +53,11 @@ function EntitySelect<T extends { id: string; name: string }>({ label, value, op
   );
 }
 
+/** MUT-2539: a pick by name whose label is the page's own word (Customer, Supplier, Project). */
+export function PickFilter<T extends { id: string; name: string }>(props: EntitySelectProps<T>) {
+  return <EntitySelect {...props} />;
+}
+
 export function ClientFilter(props: Omit<EntitySelectProps<Customer>, 'label'>) {
   return <EntitySelect label={useT()('hosted.filters.client')} {...props} />;
 }
@@ -124,6 +129,6 @@ export function DateFilter({ label, value, onChange }: { label: string; value: s
   );
 }
 
-export function FilterBar({ children }: { children: ReactNode }) {
-  return <div className="hp-filterbar">{children}</div>;
+export function FilterBar({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={className ? `hp-filterbar ${className}` : 'hp-filterbar'}>{children}</div>;
 }
