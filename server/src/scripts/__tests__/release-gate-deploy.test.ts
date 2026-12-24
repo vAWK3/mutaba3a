@@ -80,7 +80,7 @@ exit 0`,
   // The gate: logs each phase and its facts; GATE_BLOCKS=<phase> makes that phase blocked.
   fake(
     'release-gate',
-    `[[ $# == 0 ]] && { [[ -n "\${GATE_OLD:-}" ]] && echo "release-gate web <app> <surface> --env" || echo "release-gate web phase <app> <surface[,surface]> …"; exit 0; }
+    `[[ $# == 0 ]] && { [[ -n "\${GATE_OLD:-}" ]] && echo "release-gate web <app> <surface> --env" || echo "release-gate web phase <app> <surface[,surface]> …"; [[ -n "\${GATE_NO_DB:-}" ]] || echo "db: WM-1, WM-3, WM-4"; exit 0; }
 phase="$5"; facts=""; for ((i=1;i<=$#;i++)); do [[ "\${!i}" == "--facts" ]] && { j=$((i+1)); facts="$(cat "\${!j}")"; }; done
 echo "FACTS $phase $facts" >> "${join(dir, 'calls.log')}"
 [[ "\${GATE_BLOCKS:-}" == "$phase" ]] && exit 1; exit 0`,
@@ -299,6 +299,30 @@ describe('scripts/lib/release-gate.sh', { timeout: 30_000 }, () => {
       expect(r.err).toMatch(/has no 'web phase' yet.*feature\/mut-542-cloudrun-phases/);
       expect(run('gate_init', { env: { GATE_OLD: '1', ROLLBACK_TO: 'api-v0.9.0' } }).status).toBe(0);
       expect(run('gate_init', { env: { GATE_OLD: '1', LEGACY_STACK: '1' } }).status).toBe(0);
+    });
+
+    it('a gate with no backup or clone dry run (its MUT-543 branch not merged) stops a release up front, not a rollback', () => {
+      fakeCloud();
+      const r = run('gate_init', { env: { GATE_NO_DB: '1' } });
+      expect(r.status).not.toBe(0);
+      expect(r.err).toMatch(/takes no backup before a migration yet.*update .*release-gate/);
+      expect(run('gate_init', { env: { GATE_NO_DB: '1', ROLLBACK_TO: 'api-v0.9.0' } }).status).toBe(0);
+    });
+
+    it('a stopped db phase (MUT-543) ends the deploy before the migration and says nothing changed', () => {
+      fakeCloud();
+      const r = run('gate_init; gate_phase db "{}"; echo MIGRATED', { env: { GATE_BLOCKS: 'db' } });
+      expect(r.status).not.toBe(0);
+      expect(r.out).not.toMatch(/MIGRATED/);
+      expect(r.err).toMatch(/stopped before the migration.*database and the service are unchanged.*re-run \.\/scripts\/deploy\.sh/);
+    });
+
+    it('deploy.sh runs the db phase before the proxy and `prisma migrate deploy`, with the guards again after it', () => {
+      const text = readFileSync(DEPLOY, 'utf-8');
+      const at = (s: string) => text.indexOf(s);
+      expect(at('gate_phase db ')).toBeGreaterThan(0);
+      expect(at('gate_phase db ')).toBeLessThan(at("guard_release # and again after the db phase's minutes"));
+      expect(at("guard_release # and again after the db phase's minutes")).toBeLessThan(at('npx prisma migrate deploy'));
     });
 
     it('gate_init keeps the run id the gate’s rollback passed in, makes one otherwise, and refuses a bad one', () => {

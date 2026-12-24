@@ -1,3 +1,8 @@
+## 2026-12-24 - A production migration is backed up and rehearsed first (MUT-543, ADR-752)
+- Why: `prisma migrate deploy` ran straight on production, with no fresh backup and no rehearsal (web release standard WM-1, WM-3, WM-4).
+- Changed: the api surface's `db` block turns on the release gate's db phase: an on-demand Cloud SQL backup, the pending migrations on a throwaway clone that is always deleted, and `-- contract-after: <surface>@<version>` required on destructive pending migrations. deploy.sh refuses a gate without these checks and runs its guards again after the phase. The checks live in `~/Work/tools/release-gate`.
+- Files: release/gate.config.mjs, server/scripts/deploy.sh, server/scripts/lib/release-gate.sh, server/src/scripts/__tests__/release-gate-deploy.test.ts, docs/operations/before-release.md, server/DEPLOYMENT.md, .claude/DECISIONS.md.
+
 ## 2026-12-24 - Server (MUT-2161): tenant isolation is tested in the store, and three holes are closed
 - Why: only routes were tested against another tenant. A store method that forgot its organization stayed invisible until a route forgot too.
 - Added: a walk over the store, on memory and Postgres. Each probe calls a method as organization B with A's ids, then compares every row of both organizations; the same call as A must work. A coverage test fails on any store method that is neither probed nor listed with a reason, and pins how many are not exercised.

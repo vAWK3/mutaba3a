@@ -6,7 +6,8 @@
 #
 # A production release of the normal stack runs, under one gate run id (RELEASE_GATE_RUN):
 #   preflight    before anything builds (WD-1 the serving revision's label, WD-2, WD-3)
-#   db           before `prisma migrate deploy` (MUT-543 adds the backup, the clone dry run and contract-after here)
+#   db           before `prisma migrate deploy` (MUT-543): WM-1 an on-demand backup, WM-3 the pending migrations on a
+#                throwaway clone that is then deleted, WM-4 contract-after on destructive ones
 #   rc           the new revision at 0% under the tag candidate, smoked on its own URL (WS-1, WS-2)
 #   switch       the serving revision saved for `release-gate rollback` (WR-2), then traffic to 100%
 #   post_deploy  WD-1 and WR-3 on what serves now; a failure prints the rollback, nothing rolls back on its own
@@ -38,8 +39,16 @@ gate_init() {
   if gate_owns_target; then
     # The gate must know `web phase` (release-gate's MUT-542 change); one that doesn't would stop at the preflight
     # with a usage line. Say why, before anything else runs. A rollback needs no phase.
-    if [[ -z "${ROLLBACK_TO:-}" ]] && ! ${RELEASE_GATE} 2>/dev/null | grep -q 'web phase <app>'; then
+    # Read once, then matched in the shell: piped into `grep -q`, the gate could be cut off mid-print, and under pipefail
+    # that read as a gate without the phase and stopped the release at random (MUT-543).
+    local usage=""
+    [[ -n "${ROLLBACK_TO:-}" ]] || usage="$(${RELEASE_GATE} 2>/dev/null)" || true
+    if [[ -z "${ROLLBACK_TO:-}" && "${usage}" != *'web phase <app>'* ]]; then
       die "the release gate at ${RELEASE_GATE} has no 'web phase' yet (~/Work/tools/release-gate, branch feature/mut-542-cloudrun-phases, MUT-542); a server release waits until it is merged there"
+    fi
+    # MUT-543: an older gate would pass the db phase with no backup and no dry run.
+    if [[ -z "${ROLLBACK_TO:-}" && "${usage}" != *'WM-3'* ]]; then
+      die "the release gate at ${RELEASE_GATE} takes no backup before a migration yet (MUT-543); update ~/Work/tools/release-gate to a main that has it"
     fi
     info "release gate: run ${RELEASE_GATE_RUN} (${GATE_APP} ${GATE_SURFACES})"
   else
@@ -66,6 +75,7 @@ gate_phase() {
   case "${phase}" in
     post_deploy) die "the release gate's post-deploy checks failed (above): ${SERVICE_NAME} serves ${SHORT_SHA}. Roll back with make rollback-server (release-gate rollback ${GATE_APP} api), or fix forward" ;;
     rc | switch) die "the release gate blocked phase ${phase} (above): the new revision takes no traffic; what served before still does. $(gate_half_rolled)" ;;
+    db) die "the release gate stopped before the migration (above): production's database and the service are unchanged. Next: fix what it names and re-run ./scripts/deploy.sh (the image is reused)" ;;
     *) die "the release gate blocked phase ${phase} (above); nothing was changed by this step" ;;
   esac
 }
