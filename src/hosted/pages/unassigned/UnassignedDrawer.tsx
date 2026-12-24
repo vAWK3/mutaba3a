@@ -162,7 +162,7 @@ function Facts({ file, timezone }: { file: UnassignedFile; timezone: string }) {
             <div key={label}>
               <dt>{t(label)}</dt>
               <dd>
-                <bdi dir={ltr ? 'ltr' : undefined}>{value}</bdi>
+                {ltr ? <bdi dir="ltr">{value}</bdi> : <bdi>{value}</bdi>}
               </dd>
             </div>
           ),
