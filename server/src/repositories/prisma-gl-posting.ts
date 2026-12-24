@@ -51,7 +51,7 @@ function prismaRecordFinder(tx: Tx): RecordFinder {
     async documents(organizationId, by) {
       const rows = await tx.issuedDocument.findMany({
         where: { organizationId, ...by },
-        select: { id: true, docType: true, documentDate: true, issuedAt: true, currency: true, vatMinor: true, baseCurrency: true, fxRate: true, fxRateDate: true, receivableId: true, paymentId: true, shareReceivableId: true },
+        select: { id: true, docType: true, documentDate: true, issuedAt: true, currency: true, vatMinor: true, baseCurrency: true, fxRate: true, fxRateDate: true, receivableId: true, paymentId: true, shareReceivableId: true, originalId: true },
         orderBy: [{ issuedAt: 'asc' }, { id: 'asc' }],
       });
       return rows.map(({ fxRate, ...row }) => ({ ...row, fxRate: fxRate?.toFixed(8) ?? null }));

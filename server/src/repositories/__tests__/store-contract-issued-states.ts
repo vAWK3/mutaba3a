@@ -141,6 +141,19 @@ export async function seedStatusFixtures(store: LedgerStore): Promise<{ org: Org
   docs.prInvoiced = fixture(prInvoiced.id, 'PAID');
   docs.invForRequest = fixture(invForRequest.id, 'PARTLY_PAID');
   docs.rcptOnShare = fixture(rcptOnShare.id, 'PAID');
+  // MUT-2194 (ADR-642 point 7): each of those tax invoices credited in full: it reads cancelled, the 300 is open again.
+  const rcptAgain = await issue({ docType: 'RECEIPT', amount: 1_180 });
+  const invForReceiptCredited = await issue({ docType: 'TAX_INVOICE', appliesToDocumentId: rcptAgain.id, dueDate: null });
+  const noteForReceipt = await issue({ docType: 'CREDIT_NOTE', originalId: invForReceiptCredited.id, dueDate: null });
+  docs.rcptAgain = fixture(rcptAgain.id, 'PAID');
+  docs.invForReceiptCredited = fixture(invForReceiptCredited.id, 'CANCELLED');
+  docs.noteForReceipt = fixture(noteForReceipt.id, null);
+  const prReopened = await issue({ docType: 'PAYMENT_REQUEST' });
+  const invForRequestCredited = await issue({ docType: 'TAX_INVOICE', appliesToDocumentId: prReopened.id, dueDate: null });
+  const noteForRequest = await issue({ docType: 'CREDIT_NOTE', originalId: invForRequestCredited.id, dueDate: null });
+  docs.prReopened = fixture(prReopened.id, 'OPEN');
+  docs.invForRequestCredited = fixture(invForRequestCredited.id, 'CANCELLED');
+  docs.noteForRequest = fixture(noteForRequest.id, null);
 
   // Payment requests: open (downloaded only), partly paid by a 320, paid by two 320s,
   // cancelled.
@@ -256,7 +269,7 @@ export function describeLedgerStoreIssuedStatesContract(name: string, makeStore:
           expect(counts, JSON.stringify({ filter, notSent })).toEqual({ ...totals, quotes });
         }
       }
-      expect(await store.issuing.counts(org.id, {}, { today: '2026-12-10', notSent: true, withNotSent: false })).toMatchObject({ all: 28, notSent: null });
+      expect(await store.issuing.counts(org.id, {}, { today: '2026-12-10', notSent: true, withNotSent: false })).toMatchObject({ all: 34, notSent: null });
       expect(await store.issuing.counts(other.id, {}, { today: '2026-12-10', withNotSent: true })).toEqual({ all: 1, unpaid: 0, overdue: 0, paid: 1, cancelled: 0, notSent: 1, quotes: { open: 0, partly: 0, converted: 0, expired: 0, cancelled: 0 } });
     });
 
@@ -329,7 +342,7 @@ export function describeLedgerStoreIssuedStatesContract(name: string, makeStore:
         } while (cursor);
         return [...out].sort(([a], [b]) => b.localeCompare(a)).map(([month, count]) => ({ month, count }));
       };
-      expect(await store.issuing.months(org.id, {}, { today: '2026-12-10', notSent: false })).toEqual([{ month: '2026-11', count: 28 }]);
+      expect(await store.issuing.months(org.id, {}, { today: '2026-12-10', notSent: false })).toEqual([{ month: '2026-11', count: 34 }]);
       for (const q of ['acme', '680', 'zzz']) expect(await store.issuing.months(org.id, { q }, { today: '2026-12-10', notSent: false }), q).toEqual(await byMonth({ q }));
       expect(await store.issuing.months(org.id, {}, { today: '2026-12-10', notSent: true })).toEqual(await byMonth({ status: { today: '2026-12-10', notSent: true } }));
       expect(await store.issuing.months(org.id, { docType: 'PAYMENT_REQUEST' }, { today: '2026-12-10', notSent: false })).toEqual(await byMonth({ docType: 'PAYMENT_REQUEST' }));

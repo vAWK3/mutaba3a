@@ -24,6 +24,12 @@ export interface OutputDocument {
    * Owed (it applies to the request) is a payment document: it covers what it was paid, like a receipt.
    */
   billsOwed: boolean;
+  /**
+   * MUT-2194 (ADR-642 point 7): a 305 that billed this Owed's share (a transaction invoice's open amount) and that a credit
+   * note took back whole. What it counted stays on its date and comes off on the credit note's; the Owed's later tax
+   * documents then count as if it had never been issued.
+   */
+  credited?: { invoiceId: string; noteId: string; date: IsoDate };
 }
 
 export interface OutputFacts {
@@ -38,7 +44,7 @@ export type OutputOwed = Pick<ReceivableRecord, 'id' | 'currency' | 'netMinor' |
 /** The Owed's VAT as dated tax events; null when no document stands behind it (`facts` absent: the posting-date rule applies). A transaction invoice alone gives none. */
 export function outputVatRowsOf(r: OutputOwed, facts: OutputFacts | undefined): VatRow[] | null {
   if (!facts) return null;
-  const docs = facts.documents;
+  const docs = facts.documents.filter((d) => !d.credited);
   const vat = r.vatMinor ?? 0n;
   const isTaxDoc = (d: OutputDocument) => d.billsOwed && (d.docType === 'TAX_INVOICE' || d.docType === 'TAX_INVOICE_RECEIPT');
   const taxDates = docs.filter(isTaxDoc).map((d) => d.documentDate).sort();
@@ -50,14 +56,22 @@ export function outputVatRowsOf(r: OutputOwed, facts: OutputFacts | undefined): 
   const rows: VatRow[] = [];
   let covered = 0n;
   // A receipt (or a 320 that only paid) before any tax invoice is the tax event for what it covers; one on or after the tax invoice's day adds nothing.
-  const receipts = docs.filter((d) => !isTaxDoc(d) && (d.docType === 'RECEIPT' || d.docType === 'TAX_INVOICE_RECEIPT') && (taxDate === null || d.documentDate < taxDate)).sort((a, b) => (a.documentDate < b.documentDate ? -1 : a.documentDate > b.documentDate ? 1 : 0));
-  for (const d of receipts) {
-    const paid = [...new Set(d.paymentIds)].reduce((n, id) => n + (facts.paidByPayment.get(id) ?? 0n), 0n);
-    const next = covered + paid > r.grossMinor ? r.grossMinor : covered + paid;
+  const paidBefore = (date: IsoDate | null) => docs.filter((d) => !isTaxDoc(d) && (d.docType === 'RECEIPT' || d.docType === 'TAX_INVOICE_RECEIPT') && (date === null || d.documentDate < date)).sort((a, b) => (a.documentDate < b.documentDate ? -1 : a.documentDate > b.documentDate ? 1 : 0));
+  const upTo = (minor: bigint) => (minor > r.grossMinor ? r.grossMinor : minor);
+  const paidOf = (d: OutputDocument) => [...new Set(d.paymentIds)].reduce((n, id) => n + (facts.paidByPayment.get(id) ?? 0n), 0n);
+  for (const d of paidBefore(taxDate)) {
+    const next = upTo(covered + paidOf(d));
     if (next > covered) rows.push(row(d.documentDate, next - covered, share(next) - share(covered)));
     covered = next;
   }
   if (taxDate !== null) rows.push(row(taxDate, r.grossMinor - covered, vat - share(covered)));
+  for (const { credited, documentDate } of facts.documents) {
+    if (!credited) continue;
+    const before = paidBefore(documentDate).reduce((n, d) => upTo(n + paidOf(d)), 0n);
+    const counted = row(documentDate, r.grossMinor - before, vat - share(before));
+    rows.push({ ...counted, kind: 'document', id: credited.invoiceId });
+    rows.push({ ...counted, kind: 'document', id: credited.noteId, date: credited.date, netMinor: -counted.netMinor!, vatMinor: -counted.vatMinor!, grossMinor: -counted.grossMinor });
+  }
   return rows;
 }
 
@@ -88,4 +102,10 @@ export function outputVatRowOfDocument(d: UnbackedDocument): VatRow {
   return {
     kind: 'document', id: d.id, side: 'output', date: d.documentDate, currency: d.currency, netMinor: d.netMinor, vatMinor: d.vatMinor, grossMinor: d.grossMinor, title: `${docTypeTitle(language, d.docType, d.jurisdictionPackVersion)} ${d.number}`, vendor: null, customerId: d.customerId, projectId: d.projectId, taxInvoice: false,
   };
+}
+
+/** MUT-2194: a credit note that posted nothing to the ledger (its 305 documents a receipt): it takes its own VAT off, on its date. */
+export function outputVatRowOfCreditNote(d: UnbackedDocument): VatRow {
+  const row = outputVatRowOfDocument(d);
+  return { ...row, netMinor: -d.netMinor, vatMinor: -d.vatMinor, grossMinor: -d.grossMinor };
 }

@@ -8,9 +8,8 @@ export const R12_GRACE_DAYS = 3;
 
 /**
  * R12 (MUT-1422): a paid bill with no proof of payment on it, three or more days after its last payment, on a business
- * profile. A document counts as proof when it is a receipt, a tax-invoice receipt or a card slip; a bill (חשבונית עסקה) or a
- * tax invoice alone is the supplier's request, never the proof. A receipt whose kind was never read counts (the rule
- * before MUT-1421). One SUGGESTED finding per bill; its fix adds the קבלה on the payment.
+ * profile. What counts as proof is `isProofKind` (expenses/backing.ts, MUT-2040), as Needs receipt reads it: snapshot.ts
+ * sets `hasProof` from it. One SUGGESTED finding per bill; its fix adds the קבלה on the payment.
  */
 export function r12Findings(bills: readonly SnapBill[], business: boolean, today: IsoDate): DraftFinding[] {
   if (!business) return [];

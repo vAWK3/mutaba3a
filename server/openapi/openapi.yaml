@@ -177,7 +177,7 @@ webhooks:
           description: Received
 info:
   title: MTB3A Financial API
-  version: 1.567.0-mut2409
+  version: 1.572.0-mut1785
   description: |-
     Organization-scoped financial ledger API (MUT/MAL Money v1, Milestones 1–8).
 
@@ -105606,7 +105606,7 @@ paths:
       tags:
         - Accountants
       summary: Set a client’s fee
-      description: Charged to the client’s customer on the office’s books from `startMonth` on `billingDay`, every month, every two months or once a year, as owed income (no document). Months already due post at once. The same fee again changes nothing; another one stops the current fee after its last charged month and must start after what that fee covered (422 VALIDATION_FAILED, details.reason START_MONTH_COVERED with details.from). null stops the fee; charges already posted stay. A client not linked to a customer is 422 VALIDATION_FAILED, details.reason CLIENT_NOT_LINKED. MUT-1727 (ADR-512, design §17.2). Additive since 1.390.0-mut1727.
+      description: Charged to the client’s customer on the office’s books from `startMonth` on `billingDay`, every month, every two months or once a year, as owed income (no document). Months already due post at once. The same fee again changes nothing. Another amount, billing day or pricing basis, with the same cadence, start month and currency, is a new version of the same fee from its next uncharged period (same agreementId; amount, billingDay and pricingBasis answer the latest terms). Another cadence, start month or currency stops the current fee after its last charged month and must start after what that fee covered (422 VALIDATION_FAILED, details.reason START_MONTH_COVERED with details.from). null stops the fee; charges already posted stay. A client not linked to a customer is 422 VALIDATION_FAILED, details.reason CLIENT_NOT_LINKED. MUT-1727 (ADR-512, design §17.2). Additive since 1.390.0-mut1727.
       security:
         - session: []
         - deviceSession: []
@@ -105632,6 +105632,12 @@ paths:
                 $ref: "#/components/schemas/ClientFeeView"
         "404":
           description: Not one of the office’s clients you open, or off on this server (CLIENT_FEES)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: "CONFLICT: the fee changed meanwhile; try again"
           content:
             application/json:
               schema:

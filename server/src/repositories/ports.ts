@@ -1356,6 +1356,16 @@ export interface CustomerRepository {
   setCollectionLevel(organizationId: string, id: string, level: string): Promise<boolean>;
 }
 
+/** MUT-1780: an office's matter for one client book, under the office's customer for it, in one currency. */
+export interface OfficeMatterInput {
+  organizationId: string;
+  officeClientId: string;
+  customerId: string;
+  currency: string;
+  /** The name a new matter gets; an existing one keeps its own. */
+  name: string;
+}
+
 export interface ProjectRepository {
   /**
    * With `capacity` (MUT-1456), a no-customer project past the cap is refused with InsufficientCapacity, counted in
@@ -1364,6 +1374,11 @@ export interface ProjectRepository {
    */
   create(input: CreateProjectInput, at: Date, reference?: ExternalReferenceInput, capacity?: ProjectCapacity): Promise<ProjectRecord>;
   getById(organizationId: string, id: string): Promise<ProjectRecord | null>;
+  /**
+   * MUT-1780: the office's matter for (client, customer, currency), found by `projects.officeClientId`, made on first
+   * use and brought back if archived. `list` never shows it.
+   */
+  officeMatter(input: OfficeMatterInput, at: Date): Promise<ProjectRecord>;
   list(organizationId: string, filter: ProjectFilter, page: PageRequest): Promise<Page<ProjectRecord>>;
   update(organizationId: string, id: string, expectedVersion: number, patch: UpdateProjectPatch, at: Date): Promise<UpdateResult<ProjectRecord>>;
   archive(organizationId: string, id: string, at: Date): Promise<ProjectRecord | null>;
@@ -9921,6 +9936,8 @@ export interface LinkedDocumentRow {
   shareReceivableId: string | null;
   originalId: string | null;
   paymentLineIds: string[];
+  /** MUT-2194: what a credit note takes off its original. */
+  grossMinor: bigint;
   /** MUT-2076: the date the document carries (a tax event's date). */
   documentDate: IsoDate;
 }

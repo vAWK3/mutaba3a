@@ -99,6 +99,8 @@ async function seed(store: LedgerStore) {
   // MUT-1484: an expense paid by that card, and a payment into the bank account.
   await store.expenses.create({ organizationId: org, occurredOn: '2026-10-06', amountMinor: 900n, currency: 'ILS', title: 'Coffee', vendor: null, vendorId: null, categoryId: category.id, customerId: null, projectId: null, notes: null, vatTreatment: null, vatRateBasisPoints: null, netMinor: null, vatMinor: null, allocationNumber: null, createdByUserId: user.id, paidWith: 'CARD', paymentAccountId: card.id }, AT);
   await store.payments.create({ organizationId: org, customerId: customer.id, projectId: null, currency: 'ILS', amountMinor: 700n, receivedOn: '2026-10-07', method: 'BANK', reference: 'TR-77', receiptNumber: null, notes: null, replacesPaymentId: null, requestId: null, createdByUserId: user.id, origin: 'CAPTURE', captureSource: null, paymentAccountId: bank.id, allocations: [] }, LATER);
+  // MUT-2307: a payment with 5% withheld at source.
+  await store.payments.create({ organizationId: org, customerId: customer.id, projectId: null, currency: 'ILS', amountMinor: 10_000n, withheldMinor: 500n, withholdingRateBp: 500, receivedOn: '2026-10-07', method: 'BANK', reference: 'TR-78', receiptNumber: null, notes: null, replacesPaymentId: null, requestId: null, createdByUserId: user.id, origin: 'CAPTURE', captureSource: null, paymentAccountId: null, allocations: [] }, LATER);
   // MUT-1443: a Received paid by cheque, with its cheque.
   await store.payments.create({ organizationId: org, customerId: customer.id, projectId: null, currency: 'ILS', amountMinor: 1_500n, receivedOn: '2026-10-08', method: 'CHEQUE', reference: null, receiptNumber: null, notes: null, replacesPaymentId: null, requestId: null, createdByUserId: user.id, origin: 'CAPTURE', captureSource: null, allocations: [], cheque: { number: '123', bankCode: '12', branch: '600', account: '987654', maturityOn: '2026-11-08', drawerName: 'Ramallah Bakery', payeeName: null, imageFileId: null, readId: null, handedOn: '2026-10-08', recordedOn: '2026-10-08', bundleId: null } }, LATER);
   for (const note of ['Parking', 'Coffee', 'Fuel']) await store.inboxEntries.create({ userId: user.id, kind: 'EXPENSE', amountMinor: 1_200n, currency: 'ILS', occurredOn: '2026-10-04', note, captureSource: null }, AT);
@@ -118,14 +120,17 @@ async function readAll(read: (after: string | null) => Promise<{ entries: Array<
 
 // MUT-1443: likewise an Owed's bounced cheque.
 // MUT-1662: and an Owed's write-off (nothing written off is null, or 0 for the amount).
-const NONE_WHEN_NULL = new Set(['paidWith', 'paymentAccountId', 'bouncedChequeId', 'writtenOffOn', 'writtenOffAt', 'writeOffReason', 'writtenOffMinor']);
+// MUT-2307: and a payment's withholding, the same way.
+const NONE_WHEN_NULL = new Set(['paidWith', 'paymentAccountId', 'bouncedChequeId', 'writtenOffOn', 'writtenOffAt', 'writeOffReason', 'writtenOffMinor', 'withheldMinor', 'withholdingRateBp']);
+/** Amounts whose 0 means none. */
+const NONE_WHEN_ZERO = new Set(['writtenOffMinor', 'withheldMinor']);
 
 /** Keys sorted (the stores build rows in different orders), bigints marked, ids masked. */
 const masked = (value: unknown) =>
   JSON.stringify(value, (_k, v: unknown) => {
     if (typeof v === 'bigint') return `${v}n`;
     // MUT-1484: the memory store leaves a payment answer or account link off a row that has none; Postgres reads null. Both mean none.
-    if (v && typeof v === 'object' && !Array.isArray(v)) return Object.fromEntries(Object.entries(v).filter(([k, x]) => !(NONE_WHEN_NULL.has(k) && (x === null || (k === 'writtenOffMinor' && x === 0n)))).sort(([a], [b]) => a.localeCompare(b)));
+    if (v && typeof v === 'object' && !Array.isArray(v)) return Object.fromEntries(Object.entries(v).filter(([k, x]) => !(NONE_WHEN_NULL.has(k) && (x === null || (NONE_WHEN_ZERO.has(k) && x === 0n)))).sort(([a], [b]) => a.localeCompare(b)));
     return v;
   }).replace(UUID, '<id>').replace(/(mal|export)-[0-9a-f]{8}/g, '$1-<tag>');
 
@@ -175,6 +180,7 @@ if (!url) {
       // MUT-1484: the answers and links the file's rows carry, on both stores.
       expect(postgres.out.exps!.rows.filter((row) => row.includes('"paidWith":"CARD"') && row.includes('"paymentAccountId":"<id>"'))).toHaveLength(1);
       expect(postgres.out.pays!.rows.filter((row) => row.includes('"method":"BANK"') && row.includes('"paymentAccountId":"<id>"'))).toHaveLength(1);
+      expect(postgres.out.pays!.rows.filter((row) => row.includes('"withheldMinor":"500n"') && row.includes('"withholdingRateBp":500'))).toHaveLength(1);
       expect(postgres.out.paymentAccounts!.rows.filter((row) => row.includes('"archivedAt"') && !row.includes('"archivedAt":null'))).toHaveLength(1);
     });
 

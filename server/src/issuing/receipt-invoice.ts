@@ -1,4 +1,5 @@
-import type { IssueDocumentInput, IssueResult, IssuedDocumentRecord } from '../repositories/ports.js';
+import type { IssueDocumentInput, IssueResult, IssuedDocumentRecord, ReceivableRecord } from '../repositories/ports.js';
+import { creditCap } from './credit-split.js';
 import { paymentIdsOf } from '../summaries/output-vat.js';
 
 /**
@@ -10,7 +11,7 @@ import { paymentIdsOf } from '../summaries/output-vat.js';
  *
  * Offered only while the receipt's money stands on its own: a receipt that pays a tax invoice or a transaction invoice
  * (its Received pays an Owed, whose VAT already counts through that Owed) is refused, as is one whose money was
- * reversed. One 305 per receipt. Both stores ask `receiptInvoiceRefusal` under the receipt's lock. Pure.
+ * reversed. One live 305 per receipt (MUT-2194: one a credit note covers in full no longer counts). Both stores ask `receiptInvoiceRefusal` under the receipt's lock. Pure.
  */
 
 /** What a store reads of the receipt a 305 documents, under its lock. */
@@ -20,7 +21,7 @@ export interface ReceiptInvoiceFacts {
   moneyStands: boolean;
   /** A Received of the receipt has a live allocation on an Owed (it pays something). */
   paysOwed: boolean;
-  /** A tax invoice already documents the receipt. */
+  /** A live tax invoice (not covered in full by credit notes) already documents the receipt. */
   documented: boolean;
 }
 
@@ -94,4 +95,48 @@ export function billsRequestShare(doc: Pick<IssuedDocumentRecord, 'docType' | 'r
 /** The Owed a document's money lands on: its own, or (MUT-2168) the request's a 305 bills. */
 export function owedOf(doc: Pick<IssuedDocumentRecord, 'docType' | 'receivableId' | 'shareReceivableId'>): string | null {
   return doc.receivableId ?? (billsRequestShare(doc) ? doc.shareReceivableId : null);
+}
+
+/**
+ * MUT-2194 (ADR-642 point 7): a credit note on a tax invoice with no Owed of its own. It posts nothing to the ledger, as
+ * the 305 it credits posted nothing; the VAT comes off through the documents (`vat-load.ts`).
+ *
+ *  - A receipt's 305: any part not credited yet. Credited in full, the receipt is without a tax document again.
+ *  - A 305 that bills a request's open amount: all of it, while nothing was paid on it. The 300 is open again for the same
+ *    amount and its Owed still owes it, so the 300 can be billed, paid or cancelled as before the 305. A part can't be
+ *    credited (AMOUNT_MISMATCH): whether the client then owes less is not decided (ADR-642).
+ */
+type NoOwedInvoice = Pick<IssuedDocumentRecord, 'docType' | 'grossMinor' | 'receivableId' | 'shareReceivableId' | 'paymentId'>;
+type OwedMoney = Pick<ReceivableRecord, 'grossMinor' | 'paidMinor' | 'creditedMinor'>;
+
+export function hasNoOwnOwed(doc: Pick<NoOwedInvoice, 'docType' | 'receivableId' | 'shareReceivableId' | 'paymentId'>): boolean {
+  return documentsReceipt(doc) || billsRequestShare(doc);
+}
+
+/** What the request's Owed still owes of the share this 305 bills: what was paid past its earlier part is the 305's. */
+export function unpaidShareMinor(doc: Pick<NoOwedInvoice, 'grossMinor'>, owed: OwedMoney): bigint {
+  const paid = owed.paidMinor + owed.creditedMinor - (owed.grossMinor - doc.grossMinor);
+  return paid <= 0n ? doc.grossMinor : paid >= doc.grossMinor ? 0n : doc.grossMinor - paid;
+}
+
+/** What a credit note may credit of such a 305 now (0 when nothing). `owed` is the request's, for a 305 that bills its share. */
+export function creditableMinorOf(doc: NoOwedInvoice, owed: OwedMoney | null, creditedMinor: bigint): bigint {
+  const left = creditCap(doc.grossMinor, creditedMinor);
+  if (!billsRequestShare(doc)) return left;
+  return owed && left === doc.grossMinor && unpaidShareMinor(doc, owed) === doc.grossMinor ? doc.grossMinor : 0n;
+}
+
+/** Why the credit note is refused, or null. Both stores ask it under the receipt's (or the request's Owed's) lock. */
+export function noOwedCreditRefusal(
+  facts: { invoice: NoOwedInvoice; owed: OwedMoney | null; creditedMinor: bigint },
+  input: Pick<IssueDocumentInput, 'composed'>,
+): Extract<IssueResult, { kind: 'credit_exceeds_original' | 'original_paid' | 'original_not_found' | 'original_refused' }> | null {
+  const { invoice, owed } = facts;
+  const maximumMinor = creditCap(invoice.grossMinor, facts.creditedMinor);
+  if (input.composed.grossMinor > maximumMinor) return { kind: 'credit_exceeds_original', maximumMinor };
+  if (!billsRequestShare(invoice)) return null;
+  if (!owed) return { kind: 'original_not_found' };
+  const outstandingMinor = unpaidShareMinor(invoice, owed);
+  if (outstandingMinor < invoice.grossMinor) return { kind: 'original_paid', outstandingMinor };
+  return input.composed.grossMinor === invoice.grossMinor ? null : { kind: 'original_refused', reason: 'AMOUNT_MISMATCH' };
 }

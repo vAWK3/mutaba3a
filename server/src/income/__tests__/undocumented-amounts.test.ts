@@ -44,6 +44,14 @@ describe('undocumented Owed', () => {
     expect(brief(book([owed({ paidMinor: 40n })], [received({ amountMinor: 40n, documented: true, allocations: [on('r1', 40n)] })]))).toEqual([['owed', 'r1', 60n, 60n, 'TO_COLLECT']]);
   });
 
+  it('a receipt paying a billed Owed and an unbilled one leaves the unbilled one its open rest only (ADR-730, accepted)', () => {
+    const input = book(
+      [owed({ documented: true, paidMinor: 100n }), owed({ id: 'r2', paidMinor: 30n, grossMinor: 80n })],
+      [received({ amountMinor: 130n, documented: true, allocations: [on('r1', 100n), on('r2', 30n)] })],
+    );
+    expect(brief(input)).toEqual([['owed', 'r2', 50n, 50n, 'TO_COLLECT']]);
+  });
+
   it('paid in full by documented money is no row', () => {
     expect(brief(book([owed({ paidMinor: 100n })], [received({ documented: true, allocations: [on('r1', 100n)] })]))).toEqual([]);
   });

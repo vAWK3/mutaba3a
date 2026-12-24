@@ -14,7 +14,7 @@ import type { Money } from './rules/shared.js';
  */
 export type LedgerDocument = Pick<
   IssuedDocumentRecord,
-  'id' | 'docType' | 'documentDate' | 'issuedAt' | 'currency' | 'vatMinor' | 'baseCurrency' | 'fxRate' | 'fxRateDate' | 'receivableId' | 'paymentId' | 'shareReceivableId'
+  'id' | 'docType' | 'documentDate' | 'issuedAt' | 'currency' | 'vatMinor' | 'baseCurrency' | 'fxRate' | 'fxRateDate' | 'receivableId' | 'paymentId' | 'shareReceivableId' | 'originalId'
 >;
 
 type Owner = { paymentId: string } | { billPaymentId: string } | { expenseId: string };
@@ -46,7 +46,7 @@ export interface RecordFinder {
   cheque(organizationId: string, id: string): Promise<ChequeRecord | null>;
   chequeOf(organizationId: string, owner: Owner): Promise<ChequeRecord | null>;
   paymentAccountKind(organizationId: string, id: string): Promise<'CARD' | 'BANK' | null>;
-  documents(organizationId: string, by: { id: string } | { receivableId: string } | { paymentId: string } | { creditId: string } | { refundId: string }): Promise<LedgerDocument[]>;
+  documents(organizationId: string, by: { id: string } | { receivableId: string } | { paymentId: string } | { creditId: string } | { refundId: string } | { originalId: string }): Promise<LedgerDocument[]>;
 }
 
 const TAX_INVOICES: ReadonlySet<string> = new Set(['TAX_INVOICE', 'TAX_INVOICE_RECEIPT']);
@@ -90,8 +90,12 @@ export function sourceReader(find: RecordFinder): SourceReader {
     },
     async receipt_invoice(organizationId, id): Promise<ReceiptInvoiceSnapshot | null> {
       const [document] = await find.documents(organizationId, { id });
-      const payment = document && isReceiptInvoice(document) ? await find.payment(organizationId, document.paymentId!) : null;
-      return document && payment ? { document, payment, everAllocated: (await find.allocations(organizationId, { paymentId: payment.id })).length > 0 } : null;
+      if (!document) return null;
+      // MUT-2194: a credit note on such an invoice has no ledger credit: it turns the VAT back into income.
+      const credits = document.docType === 'CREDIT_NOTE';
+      const invoice = credits ? (document.originalId ? (await find.documents(organizationId, { id: document.originalId }))[0] : undefined) : document;
+      const payment = invoice && isReceiptInvoice(invoice) ? await find.payment(organizationId, invoice.paymentId!) : null;
+      return payment ? { document, credits, payment, everAllocated: (await find.allocations(organizationId, { paymentId: payment.id })).length > 0 } : null;
     },
     async refund(organizationId, id): Promise<RefundSnapshot | null> {
       const refund = await find.refund(organizationId, id);
@@ -156,8 +160,10 @@ export function sourceReader(find: RecordFinder): SourceReader {
       ];
     },
     async payment(organizationId, id) {
+      const invoices = (await find.documents(organizationId, { paymentId: id })).filter(isReceiptInvoice).map((d) => d.id);
+      const notes = await Promise.all(invoices.map((invoice) => find.documents(organizationId, { originalId: invoice })));
       return [
-        ...refs('receipt_invoice', (await find.documents(organizationId, { paymentId: id })).filter(isReceiptInvoice).map((d) => d.id)),
+        ...refs('receipt_invoice', [...invoices, ...notes.flat().filter((d) => d.docType === 'CREDIT_NOTE').map((d) => d.id)]),
         ...refs('refund', await find.refundIdsFrom(organizationId, id)),
         ...(await chequeRefs(organizationId, { paymentId: id })),
       ];
