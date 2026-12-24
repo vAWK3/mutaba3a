@@ -1,3 +1,7 @@
+## 2026-12-24 - Analytics contract 2.260.0: the phone's statements archive events (MUT-2347)
+- `statement_view_changed`, `statement_preview_opened`, `statement_file_opened`, `statement_deleted` gain `ios` and `android`; views `shelves` and `page`; `place` and `source` gain `page`. The phone's screens (MUT-1497) send them.
+- Files: docs/analytics/events.json, scripts/__tests__/analytics-taxonomy.test.ts.
+
 ## 2026-12-24 - A refused cheque saves nothing (MUT-2409)
 - Why: `POST /v1/expenses` saved the expense, then checked its cheque. A refusal answered 422 with the expense already in the books, and the corrected request recorded it twice. `PATCH` saved the edit the same way.
 - Changed: the cheque is checked before the vendor and the expense, and written in the expense's own transaction (`expenses.create(…, { cheque })`, both stores). `PATCH` checks it against the method and date the edit leaves, and refuses a second cheque (409 `CHEQUE_EXISTS`), before writing. Codes and answers are unchanged. API 1.567.0-mut2409, no migration.
