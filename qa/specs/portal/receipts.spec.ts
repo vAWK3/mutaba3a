@@ -261,12 +261,12 @@ test('A filed receipt opens read-only with its expense, from a direct link', { t
 test('With the receipts library off there is no Receipts tab, and its link says so', { tag: '@portal.receipts.unavailable' }, async ({ page, step }) => {
   const api = new FakeApi({ profiles: [office(OFFICE_A, 'Nour Studio')], categories: [groceries] });
 
-  await step('Open Expenses: the tab is Expenses only, and Groups is in the ✦ menu', async () => {
+  await step('Open Expenses: the tab is Expenses only, and Events is in the ✦ menu', async () => {
     await api.open(page, BASE);
     const tabs = page.getByRole('navigation', { name: 'Expenses pages' });
-    await expect(tabs.getByRole('link', { name: 'Groups' })).toHaveCount(0);
+    await expect(tabs.getByRole('link', { name: 'Events' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Special features' }).click();
-    await expect(page.getByRole('menuitem', { name: /^Groups/ })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: /^Events/ })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(tabs.getByRole('link', { name: /^To review/ })).toHaveCount(0);
   });
