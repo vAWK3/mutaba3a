@@ -12597,11 +12597,12 @@ async function confirmStatementTx(tx: Tx, input: ConfirmStatementInput): Promise
       made.profileOf![entry.expenseId] = target;
       keys.push({ organizationId: target, rowKeySha256: entry.rowKeySha256, entryKind: 'link', entryId: entry.expenseId });
     } else if (entry.kind === 'linkPayment') {
-      // MUT-2558: the mark and its checks are one conditional write: two rows, or two people, can't both take the payment. No version move.
-      const marked = await tx.$executeRaw`
-        UPDATE "payments" SET "statementLinkConfirmId" = ${confirmId}::uuid
-        WHERE "id" = ${entry.paymentId}::uuid AND "organizationId" = ${target}::uuid AND "status" = 'POSTED' AND "currency" = ${entry.currency}
-          AND "amountMinor" - "withheldMinor" = ${entry.receivedMinor} AND "statementConfirmId" IS NULL AND "statementLinkConfirmId" IS NULL`;
+      // MUT-2558: the mark and its checks are one conditional write, on the amounts just read: two rows, or two people, can't
+      // both take the payment. No version move. Through the client, so the journal sees every write to payments (MUT-1282).
+      const free = { id: entry.paymentId, organizationId: target, status: 'POSTED' as const, currency: entry.currency, statementConfirmId: null, statementLinkConfirmId: null };
+      const seen = await tx.payment.findFirst({ where: free, select: { amountMinor: true, withheldMinor: true } });
+      if (!seen || seen.amountMinor - seen.withheldMinor !== entry.receivedMinor) throw new StatementLinkGone(entry.paymentId);
+      const { count: marked } = await tx.payment.updateMany({ where: { ...free, ...seen }, data: { statementLinkConfirmId: confirmId } });
       if (marked !== 1) throw new StatementLinkGone(entry.paymentId);
       (made.linkedPaymentIds ??= []).push(entry.paymentId);
       made.profileOf![entry.paymentId] = target;

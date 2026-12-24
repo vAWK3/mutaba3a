@@ -23,6 +23,7 @@ const POSTS_NOTHING: Record<string, string> = {
   IssuedDocumentLine: 'the records the document creates post',
   IssuedDocumentPaymentLine: 'its payment posts',
   QuoteConversion: 'a quote moves no money',
+  QuoteDraft: 'a quote not sent yet; a quote moves no money',
   AllocationHold: 'an issue waiting for a decision',
   BankStatementRead: 'a reading; its Confirm creates expenses and payments',
   SavedItem: 'a price list',
