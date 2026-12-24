@@ -27,6 +27,7 @@ export const SOURCE_TITLE: Record<WaitingSource, string> = {
   period_request: 'hosted.vat.client.more',
   to_issue: 'hosted.documentsDue.title',
   to_attach: 'hosted.invoices.tabs.toAttach',
+  quote_changes_asked: 'hosted.waiting.source.quote_changes_asked',
   quote_accepted: 'hosted.waiting.source.quote_accepted',
   allocation_hold: 'hosted.clientBooks.holds.title',
   needs_receipt: 'hosted.statements.needs.title',

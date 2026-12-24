@@ -73,6 +73,7 @@ export const TEMPLATE_IDS = [
   'accountant-accepted',
   // MUT-2010: to an owner when a customer accepts a quote on its link.
   'quote-accepted',
+  'quote-changes-asked',
   'daily-checkin',
   'receipt-email-cap-reached',
   'receipt-email-no-plan',
@@ -544,6 +545,8 @@ export interface TemplateVars {
    * of the document-notices category. No amount.
    */
   'quote-accepted': { quoteNumber: string; acceptedName: string; profileName: string; link: string; offLink: string };
+  /** MUT-2572: never the customer's note: anyone holding the link can write it. */
+  'quote-changes-asked': { quoteNumber: string; profileName: string; link: string; offLink: string };
   'vat-period-client': { businessName: string; period: { kind: 'MONTHLY' | 'BIMONTHLY' | 'YEARLY'; year: number; firstMonth: number; lastMonth: number }; dueOn: CalendarDay | null; link: string; reminder: boolean; offLink: string };
   /** MUT-782: one mail a day at most to an accountant whose clients' VAT periods ended: how many. Counts only, never a client's name. */
   'vat-period-accountant-digest': { ended: number; deskLink: string; offLink: string };

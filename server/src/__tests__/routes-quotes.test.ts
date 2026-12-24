@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { quoteIdOf } from '../notifications/sources/reminders.js';
 import { MemoryLedgerStore } from '../repositories/memory.js';
 import type { AppDependencies } from '../app.js';
 import { ADMIN, businessOf, DAY, idem, issuingHarness, json, person, read, SAME_ORIGIN, shared, T0, type AccountantHarness, type Loose, type Person } from './helpers/accountants.js';
@@ -201,22 +202,49 @@ describe('the customer’s address (MUT-2545)', () => {
     expect((await t.link('view', { token })).status).toBe(404);
   });
 
-  it('asks for changes once per note, says nothing about who, mails nobody, and moves the quote to Changes asked', async () => {
+  it('asks for changes once per note, says nothing about who, and moves the quote to Changes asked', async () => {
     const t = await setup();
     const quote = await t.sent();
     const token = await t.token(quote.id);
-    const mails = t.h.transport.list().length;
     expect(await reasonOf(await t.link('request-changes', { token, note: ' x ' }))).toEqual({ status: 422, reason: 'NOTE_INVALID' });
     const kept = await read(await t.link('request-changes', { token, note: 'Lower the price', seen: 'QT-0001' }));
     expect(kept).toMatchObject({ state: 'open', asked: { note: 'Lower the price' } });
     expect(await read(await t.link('request-changes', { token, note: 'Lower the price', seen: 'QT-0001' }))).toEqual(kept);
     const [row] = (await t.h.store.quoteLinks.changeRequestsOf(t.profileId, [quote.id])).get(quote.id)!;
     expect(Object.keys(row!).sort()).toEqual(['createdAt', 'id', 'linkId', 'note', 'organizationId', 'quoteId']);
-    expect(t.h.transport.list().length).toBe(mails);
     expect((await t.get('/v1/quotes')).items[0].state).toBe('changes_asked');
     // Still open to a yes.
     expect((await read(await t.link('accept', { token, name: 'Rana Khoury', seen: 'QT-0001' }))).state).toBe('accepted');
     expect(await reasonOf(await t.link('request-changes', { token, note: 'And another', seen: 'QT-0001' }))).toEqual({ status: 409, reason: 'QUOTE_ACCEPTED' });
+  });
+
+  it('tells each owner of each request once, with the number and never the note, and waits until it is answered (MUT-2572)', async () => {
+    const t = await setup();
+    const quote = await t.sent();
+    const token = await t.token(quote.id);
+    const group = async () => (await t.get('/v1/waiting')).groups.find((g: Loose) => g.source === 'quote_changes_asked');
+    const mails = () => t.h.transport.list({ to: t.owner.email }).filter((m) => m.template === 'quote-changes-asked');
+    const bell = async () => (await t.h.store.notifications.recentOf(t.owner.userId, new Date(0), 50)).filter((r) => r.kind === 'quote_changes_asked');
+    expect(await group()).toBeUndefined();
+    await t.link('request-changes', { token, note: 'Lower the price', seen: 'QT-0001' });
+    await t.link('request-changes', { token, note: 'Lower the price', seen: 'QT-0001' });
+    expect(mails()).toHaveLength(1);
+    expect(await bell()).toHaveLength(1);
+    expect((await bell())[0]).toMatchObject({ subjectRef: 'QT-0001', profileId: t.profileId });
+    expect(quoteIdOf((await bell())[0]!.eventKey)).toBe(quote.id);
+    await t.link('request-changes', { token, note: 'And sooner', seen: 'QT-0001' });
+    expect(mails()).toHaveLength(2);
+    expect(await bell()).toHaveLength(2);
+    expect(JSON.stringify([mails(), await bell()])).not.toMatch(/Lower the price|And sooner/);
+    expect(await group()).toMatchObject({ count: 1, items: [{ id: `quote_changes_asked:${quote.id}`, action: 'ANSWER', opens: { kind: 'DOCUMENT', id: quote.id }, number: 'QT-0001', note: 'And sooner' }] });
+    // A new round answers it.
+    const second = await t.sent({ replacesQuoteId: quote.id });
+    expect(await group()).toBeUndefined();
+    await t.link('request-changes', { token, note: 'Almost', seen: 'QT-0002' });
+    expect((await group()).items[0].opens.id).toBe(second.id);
+    // So does a yes.
+    await t.link('accept', { token, name: 'Rana Khoury', seen: 'QT-0002' });
+    expect(await group()).toBeUndefined();
   });
 
   it('is offered only where the business negotiates in rounds: the new portal, or a chain that exists', async () => {

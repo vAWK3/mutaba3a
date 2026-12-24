@@ -19,17 +19,19 @@ const targetOf = (kind: NonNullable<NotificationItem['reminderKind']>, profileId
     // MUT-1515: the Budget page (the subject is who prepared it).
     case 'budget_ready':
       return { type: 'budget', ...profile };
-    case 'quote_accepted': {
-      const documentId = acceptedQuoteIdOf(eventKey);
-      return { type: 'document', ...profile, ...(documentId ? { documentId } : {}) };
+    case 'quote_accepted':
+    case 'quote_changes_asked': {
+      const documentId = quoteIdOf(eventKey);
+      // MUT-2572: `quote`, not `document`: installed apps would show a `document` row of a kind they don't know as "Receipts read".
+      return { type: kind === 'quote_accepted' ? 'document' : 'quote', ...profile, ...(documentId ? { documentId } : {}) };
     }
   }
 };
 
-/** MUT-2010: the quote a quote_accepted event came from: its key is `quote-accepted:<quoteId>:<userId>`. */
-export const acceptedQuoteIdOf = (eventKey: string): string | null => {
+/** The quote an event came from: `quote-accepted:<quoteId>:<userId>` (MUT-2010), `quote-changes:<quoteId>:<requestId>:<userId>` (MUT-2572). */
+export const quoteIdOf = (eventKey: string): string | null => {
   const [prefix, quoteId] = eventKey.split(':');
-  return prefix === 'quote-accepted' && quoteId ? quoteId : null;
+  return (prefix === 'quote-accepted' || prefix === 'quote-changes') && quoteId ? quoteId : null;
 };
 
 /** The grant an accountant_accepted event came from: its key is `grant-accepted:<grantId>` (`:<userId>` when sent to each owner). */
