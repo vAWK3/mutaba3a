@@ -9,6 +9,7 @@ This is the one question list for the accountant. Answers go to the register (`f
 | # | Question | Ticket | Blocks |
 |---|---|---|---|
 | 1 | What counts as a changed version of continuously deployed software (Appendix E (c)(2)); can a stable "issuing core" be registered? | MUT-567 | The registration request; the release rule for future versions |
+| 1b | May the originals of issued documents be kept in a separate service of ours in Tel Aviv, without registering that service? | MUT-567, MAKH-45 | Moving issued documents to Makhzan; what the filing says about where they are kept |
 | 2 | Are B100/B110 ledger records required for a product that is not double-entry? | MUT-567 | The scope of the unified-file declaration in the registration |
 | 3 | Instruction 18B: who owes prior notice and signing for documents sent digitally? | MUT-567 | The sending flow and the terms of service |
 | 4 | What is the registration fee, and what is the real turnaround? | MUT-567 | The date for the registration and the plan around it |
@@ -24,6 +25,8 @@ This is the one question list for the accountant. Answers go to the register (`f
 
 1. **Changed versions.** For a service that is deployed continuously, what counts as a new version that needs re-registration or notice under Appendix E (c)(2), and can we register a stable "issuing core" version and change the rest without a new registration?
    *Why:* decides how often we must go back to the Tax Authority after each release.
+   **1b. Where the files are kept** (added 2026-12-24, Basel). MTB3A would go on issuing, numbering and signing the documents and keeping the books. May the originals of the issued documents be kept in a separate service we also run (Makhzan, on Google Cloud in Tel Aviv, with a backup in Israel), without that service becoming part of the registered software? Does the answer change if Makhzan keeps only a copy and MTB3A keeps the original?
+   *Why:* decides whether issued documents can ever move to Makhzan (MAKH-45), and what the registration and the notice to the assessing officer say about where they are kept. Ask before filing. Today MTB3A keeps the originals.
 2. **B100/B110.** Are the B100 and B110 ledger records required for a product that is not a double-entry ledger, and does the unified-file declaration need them?
    *Why:* sets what the registration declares and what the simulator must pass.
 3. **Instruction 18B.** For PDFs sent by e-mail or by link and signed electronically, does the duty of prior notice and signing sit with the issuing business or with the software, and what must the terms of service say?
@@ -69,6 +72,7 @@ This is the one question list for the accountant. Answers go to the register (`f
 | מס' | שאלה | משימה | חוסמת |
 |---|---|---|---|
 | 1 | מהו שינוי גרסה שמחייב רישום מחדש או הודעה בשירות מתעדכן באופן רציף (נספח ה' (ג)(2)), והאם ניתן לרשום "ליבת הפקה" יציבה? | MUT-567 | בקשת הרישום וכלל הגרסאות הבאות |
+| 1ב | האם ניתן לשמור את המקור של המסמכים שהופקו בשירות נפרד שלנו בתל אביב, בלי לרשום גם אותו? | MUT-567, MAKH-45 | העברת המסמכים שהופקו ל-Makhzan ומה שנכתב ברישום על מקום שמירתם |
 | 2 | האם נדרשות רשומות B100 ו-B110 לתוכנה שאינה מנהלת פנקס בשיטה כפולה? | MUT-567 | היקף ההצהרה על קובץ מבנה אחיד |
 | 3 | הוראה 18ב: מי חייב בהודעה מוקדמת ובחתימה למסמך שנשלח בדרך דיגיטלית? | MUT-567 | זרימת השליחה ותנאי השימוש |
 | 4 | מהי האגרה לרישום, ומהו זמן הטיפול בפועל? | MUT-567 | מועד הרישום והתכנון סביבו |
@@ -81,6 +85,7 @@ This is the one question list for the accountant. Answers go to the register (`f
 **א. רישום התוכנה (הוראה 36, נספח ה')**
 
 1. מהו שינוי גרסה שמחייב רישום מחדש או הודעה לרשות, לפי נספח ה' (ג)(2), בשירות שמתעדכן באופן רציף? האם ניתן לרשום גרסה יציבה של "ליבת הפקה" ולשנות את השאר ללא רישום חדש?
+   1ב. MTB3A תמשיך להפיק את המסמכים, למספר אותם, לחתום עליהם ולנהל את הספרים. האם ניתן לשמור את המקור של המסמכים שהופקו בשירות נפרד שגם אותו אנו מפעילים (Makhzan, ב-Google Cloud בתל אביב, עם גיבוי בישראל), בלי שהשירות הזה ייחשב חלק מהתוכנה הרשומה? האם התשובה שונה אם Makhzan שומר רק עותק, והמקור נשאר ב-MTB3A?
 2. האם נדרשות רשומות B100 ו-B110 לתוכנה שאינה מנהלת פנקס בשיטה כפולה, ואם כן, האם הן נכללות בהצהרה על קובץ מבנה אחיד?
 3. הוראה 18ב: בשליחת מסמכים בדואר אלקטרוני או בקישור, החתומים בחתימה אלקטרונית, על מי מוטלת חובת ההודעה המוקדמת והחתימה, על העסק המנפיק או על התוכנה? מה צריכים לכלול תנאי השימוש?
 4. מהי האגרה לרישום, ומה זמן הטיפול בפועל?
