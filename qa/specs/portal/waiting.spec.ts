@@ -88,7 +88,7 @@ test('the accountant has the same page across their clients', { tag: '@portal.wa
   await step('Choose VAT, open the period and go back: the filter is kept', async () => {
     await page.getByRole('group', { name: 'Waiting for you' }).getByRole('button', { name: /VAT/ }).click();
     await page.getByRole('link', { name: /Studio/ }).filter({ hasText: 'Missing: 6' }).click();
-    await expect(page).toHaveURL(/\/client-books\?vat=/);
+    await expect(page).toHaveURL(new RegExp(`/client-books/${STUDIO}\\?panel=ask`));
     await page.goBack();
     await expect(page).toHaveURL(/\/client-books\/waiting\?filter=vat/);
   });

@@ -236,7 +236,7 @@ describe('the accountant’s desk', () => {
     expect(await screen.findByRole('heading', { name: 'Waiting for you', level: 1 })).toBeInTheDocument();
     expect(await chips()).toEqual(['All', 'Messages1', 'VAT1']);
     const vat = screen.getByRole('link', { name: /Cedar Cafe.*Ask/ });
-    expect(vat).toHaveAttribute('href', `/client-books?vat=${ORG_B}`);
+    expect(vat).toHaveAttribute('href', `/client-books/${ORG_B}?panel=ask`);
     expect(vat).toHaveTextContent('Missing: 6');
     await user.click(within(await filters()).getByRole('button', { name: /VAT/ }));
     await waitFor(() => expect(locationOf(router)).toBe('/client-books/waiting?filter=vat'));

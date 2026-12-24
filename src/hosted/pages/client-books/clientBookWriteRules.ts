@@ -1,4 +1,5 @@
 import type { Schemas } from '../../api/client';
+import type { VatState } from './vatPeriodRules';
 
 /**
  * MUT-1728 (ADR-512 d5, design Part II §16, §19; ux.md §11, §15.3): the pure rules of working in a client's book. The
@@ -27,26 +28,52 @@ export function stepOf(order: readonly string[], profileId: string): ClientStep 
 }
 
 const ORDER_KEY = 'mutaba3a-client-book-order';
+/** MUT-2543: each person's own, so a second person in this browser tab never steps through the first one's clients. */
+const orderKey = (owner: string) => (owner ? `${ORDER_KEY}:${owner}` : ORDER_KEY);
 /** Only where sessionStorage throws (private mode); otherwise the tab's storage is the one copy. */
 let fallback: string[] = [];
 
 /** The desk's visible order, kept when the person opens a book so the arrows follow the rows as they were on screen. */
-export function rememberClientBookOrder(order: readonly string[]): void {
+export function rememberClientBookOrder(order: readonly string[], owner = ''): void {
   try {
-    sessionStorage.setItem(ORDER_KEY, JSON.stringify(order));
+    sessionStorage.setItem(orderKey(owner), JSON.stringify(order));
   } catch {
     fallback = [...order];
   }
 }
 
-export function readClientBookOrder(): string[] {
+export function readClientBookOrder(owner = ''): string[] {
   try {
-    const raw = sessionStorage.getItem(ORDER_KEY);
+    const raw = sessionStorage.getItem(orderKey(owner));
     const parsed: unknown = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
   } catch {
     return fallback;
   }
+}
+
+/** Sign-out drops it. */
+export function forgetClientBookOrder(): void {
+  fallback = [];
+  try {
+    for (const key of Object.keys(sessionStorage)) if (key.startsWith(ORDER_KEY)) sessionStorage.removeItem(key);
+  } catch {
+    // Nothing was kept.
+  }
+}
+
+/**
+ * MUT-2543: who comes after this client is confirmed: the next one down the desk's list whose documents are all in, from
+ * the top again after the last. Someone confirming a client who hasn't said so works through the rest: then the next one
+ * not confirmed yet.
+ */
+export function nextToConfirm(order: readonly string[], profileId: string, stateOf: (id: string) => VatState | undefined): string | null {
+  const at = order.indexOf(profileId);
+  const after = [...order.slice(at + 1), ...order.slice(0, Math.max(at, 0))];
+  const ready = after.find((id) => stateOf(id) === 'CLIENT_DONE');
+  if (ready) return ready;
+  if (stateOf(profileId) === 'CLIENT_DONE' || stateOf(profileId) === 'CONFIRMED') return null;
+  return after.find((id) => stateOf(id) === 'OPEN') ?? null;
 }
 
 export const clientBookOrder = { current: readClientBookOrder };

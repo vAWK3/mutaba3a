@@ -7,9 +7,10 @@ import { Scene } from '../../components/Scene';
 import { AskMoreIcon, VatPeriodIcon } from '../../components/VatIcons';
 import { useMissingReceipts, useReviewVatPeriod, useSetClientVatPeriod } from '../../data/vatPeriodQueries';
 import { ApiError } from '../../api/client';
+import { trackPeriodReviewed } from '../../analytics/clientBookAnalytics';
 import { useMe } from '../../session/me';
 import { VatBadge } from './VatBadge';
-import { canReview, VAT_KINDS, vatDueWords, vatPeriodWords, type ClientVat, type VatKind } from './vatPeriodRules';
+import { canReview, MAX_ASKS, VAT_KINDS, vatDueWords, vatPeriodWords, type ClientVat, type VatKind } from './vatPeriodRules';
 
 /** The accountant's note on Ask for more: the server's limit (VAT_PERIOD_NOTE_MAX). */
 const NOTE_MAX = 200;
@@ -19,7 +20,7 @@ const NOTE_MAX = 200;
  * it stands, Confirm or Ask for more (its own pane, with a note), and how often this client files. A refusal is a banner
  * at the top of the body (DESIGN.md); one drawer, panes swap rather than a drawer on a drawer.
  */
-export function VatPeriodDrawer({ profileId, name, item, onClose }: { profileId: string; name: string; item: ClientVat | undefined; onClose: () => void }) {
+export function VatPeriodDrawer({ profileId, name, item, onClose, startAsking = false }: { profileId: string; name: string; item: ClientVat | undefined; onClose: () => void; /** MUT-2543: opened by the book's Ask, on that pane; it closes once asked. */ startAsking?: boolean }) {
   const { t, language } = useLanguage();
   const tp = useTp();
   const noteId = useId();
@@ -27,7 +28,7 @@ export function VatPeriodDrawer({ profileId, name, item, onClose }: { profileId:
   const kindId = useId();
   const setKind = useSetClientVatPeriod();
   const review = useReviewVatPeriod();
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState(() => startAsking && item?.period != null && canReview(item.period.state) && (item.period.askedCount ?? 0) < MAX_ASKS);
   const [note, setNote] = useState('');
   // MUT-614: the count the ask names. Untouched, it is the server's default (the period's expenses without a receipt) and is not sent.
   const [typedCount, setTypedCount] = useState<string | null>(null);
@@ -38,7 +39,7 @@ export function VatPeriodDrawer({ profileId, name, item, onClose }: { profileId:
   const shownCount = typedCount ?? (missing.data ? String(missing.data.count) : '');
   // eslint-disable-next-line no-restricted-syntax -- a count of receipts (1 to 4 digits, checked here), not an amount
   const count = /^\d{1,4}$/.test(shownCount) ? Number(shownCount) : null;
-  const asksLeft = period ? (period.askedCount ?? 0) < 2 : true;
+  const asksLeft = period ? (period.askedCount ?? 0) < MAX_ASKS : true;
 
   const run = async (action: () => Promise<unknown>, after?: () => void) => {
     setFailed(false);
@@ -49,12 +50,14 @@ export function VatPeriodDrawer({ profileId, name, item, onClose }: { profileId:
       setFailed(error instanceof ApiError && error.status === 409 && (error.details as { reason?: string } | null)?.reason === 'ASK_LIMIT' ? 'limit' : 'save');
     }
   };
-  const confirm = () => period && run(() => review.mutateAsync({ profileId, periodKey: period.periodKey, decision: 'CONFIRMED' }));
+  const confirm = () => period && run(() => review.mutateAsync({ profileId, periodKey: period.periodKey, decision: 'CONFIRMED' }), () => trackPeriodReviewed('desk', 'confirmed', false));
   const ask = () =>
     period &&
     run(
       () => review.mutateAsync({ profileId, periodKey: period.periodKey, decision: 'MORE_NEEDED', ...(note.trim() ? { note: note.trim() } : {}), ...(typedCount !== null && count !== null ? { missingCount: count } : {}) }),
       () => {
+        trackPeriodReviewed(startAsking ? 'book' : 'desk', 'asked', false);
+        if (startAsking) return onClose();
         setAsking(false);
         setNote('');
         setTypedCount(null);
@@ -64,7 +67,7 @@ export function VatPeriodDrawer({ profileId, name, item, onClose }: { profileId:
 
   const footer = asking ? (
     <div className="drawer-footer-right">
-      <Button type="button" variant="secondary" onClick={() => setAsking(false)}>
+      <Button type="button" variant="secondary" onClick={() => (startAsking ? onClose() : setAsking(false))}>
         {t('common.cancel')}
       </Button>
       <Button type="button" onClick={() => void ask()} isLoading={busy} disabled={typedCount !== null && count === null} keepLabelWhileLoading>

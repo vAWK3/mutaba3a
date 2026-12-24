@@ -41,3 +41,16 @@
   .hp-client-book .hp-client-book-body { animation: hp-book-fade 200ms linear backwards !important; }
   .hp-band-arrow, .hp-band-arrow:active:not(:disabled), .hp-band-back:active { transition: none; transform: none; }
 }
+
+/* MUT-2543: the client's VAT period above their entries, and the desk's actions on a narrow screen. */
+.hp-period-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); margin-block-end: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.hp-period-strip-what { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-inline-size: 0; }
+.hp-period-strip-title { min-block-size: 44px; font-weight: var(--weight-semibold); }
+.hp-period-strip-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.hp-desk-actions { flex-wrap: wrap; }
+.hp-desk-list-row--more { flex-wrap: wrap; }
+.hp-desk-list-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); flex-basis: 100%; }
+@media (max-width: 600px) {
+  .hp-period-strip-actions { inline-size: 100%; }
+  .hp-period-strip-actions > .btn { flex: 1 1 auto; min-block-size: 44px; }
+}

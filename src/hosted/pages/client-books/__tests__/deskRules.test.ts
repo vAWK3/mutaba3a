@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AccountantClientWithStats, DeskCustomer } from '../deskRules';
-import { buildDeskRows, canTakeCardFor, dueInDays, trialBadgeOf, edgeOf, filterCounts, matchDeskRow, matchesDeskFilter, matchesDeskRow, nextActionOf, pillOf, sortByUrgency, urgencyOf } from '../deskRules';
+import { buildDeskRows, canTakeCardFor, dueInDays, trialBadgeOf, edgeOf, filterCounts, matchDeskRow, matchesDeskFilter, matchesDeskRow, nextActionOf, pillOf, setupActionOf, sortByUrgency, urgencyOf } from '../deskRules';
 import type { ClientVat } from '../vatPeriodRules';
 
 /**
@@ -231,3 +231,23 @@ describe('the accountant’s trial on the desk', () => {
   });
 });
 
+
+describe('setupActionOf (MUT-2543)', () => {
+  const trial = (changeable: boolean) => ({ changeable }) as never;
+  const rowOf = (state: string, customer: object | null, desk = 'await') => ({ state: desk, customer: customer && { state, paid: false, trial: null, ...customer } }) as never;
+  it('keeps the link for a client on a trial or paid who has not signed in', () => {
+    expect(setupActionOf(rowOf('awaiting_claim', { trial: trial(true) }))).toBe('resend');
+    expect(setupActionOf(rowOf('awaiting_claim', { paid: true }))).toBe('resend');
+    expect(setupActionOf(rowOf('code_locked', { trial: trial(true) }))).toBe('newCode');
+    expect(setupActionOf(rowOf('awaiting_claim', {}))).toBe('takeCard');
+  });
+  it('is the trial’s length once they signed in, and nothing when that is closed', () => {
+    expect(setupActionOf(rowOf('claimed', { trial: trial(true) }, 'active'))).toBe('trialLength');
+    expect(setupActionOf(rowOf('claimed', { trial: trial(false) }, 'active'))).toBeNull();
+    expect(setupActionOf(rowOf('claimed', { paid: true }, 'active'))).toBeNull();
+  });
+  it('is nothing for a client who shared their own book, or one who stopped', () => {
+    expect(setupActionOf(rowOf('', null, 'active'))).toBeNull();
+    expect(setupActionOf(rowOf('awaiting_claim', { trial: trial(true) }, 'ended'))).toBeNull();
+  });
+});

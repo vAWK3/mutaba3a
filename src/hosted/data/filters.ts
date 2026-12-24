@@ -784,7 +784,27 @@ export interface DeskSearch {
   msg?: string;
   /** MUT-1818: the accountant's conversation with one client (the client's profile id), the shell's `?talk=` kept through a desk navigation. */
   talk?: string;
+  /** MUT-2543: the desk's place, in the address so reload and Back find it: the state, VAT and filing filters, whose clients, the order, and the Invites and Conversations filters. Absent: the default. */
+  show?: 'awaiting' | 'needcard' | 'active';
+  vatStatus?: 'waiting' | 'sent' | 'filed';
+  files?: 'MONTHLY' | 'BIMONTHLY' | 'YEARLY';
+  scope?: 'mine' | 'all';
+  sort?: 'name' | 'number';
+  invites?: 'in' | 'out';
+  inbox?: 'unread' | 'waiting';
 }
+/** MUT-2543: only the keys that say where the desk stands, never a drawer or a tab. */
+export const parseDeskPlace = (raw: Raw) =>
+  compact({
+    show: oneOf(raw.show, ['awaiting', 'needcard', 'active'] as const),
+    vatStatus: oneOf(raw.vatStatus, ['waiting', 'sent', 'filed'] as const),
+    files: oneOf(raw.files, ['MONTHLY', 'BIMONTHLY', 'YEARLY'] as const),
+    scope: oneOf(raw.scope, ['mine', 'all'] as const),
+    sort: oneOf(raw.sort, ['name', 'number'] as const),
+    invites: oneOf(raw.invites, ['in', 'out'] as const),
+    inbox: oneOf(raw.inbox, ['unread', 'waiting'] as const),
+  });
+export type DeskPlace = Pick<DeskSearch, 'show' | 'vatStatus' | 'files' | 'scope' | 'sort' | 'invites' | 'inbox'>;
 const MESSAGE_TABS = ['conversations', 'scheduled', 'sent', 'templates'] as const;
 export const parseDeskSearch = (raw: Raw): DeskSearch => {
   const view = raw.view === 'partner' ? ('partner' as const) : raw.view === 'messages' ? ('messages' as const) : raw.view === 'fees' ? ('fees' as const) : raw.view === 'invites' ? ('invites' as const) : undefined;
@@ -808,6 +828,7 @@ export const parseDeskSearch = (raw: Raw): DeskSearch => {
     msg: view === 'messages' ? id(raw.msg) : undefined,
     talk: id(raw.talk),
     tpl: /^starter:[a-zA-Z]{1,40}$/.test(text(raw.tpl) ?? '') ? text(raw.tpl) : id(raw.tpl),
+    ...parseDeskPlace(raw),
   });
 };
 

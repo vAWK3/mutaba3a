@@ -544,6 +544,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-757 | The portal's navigation is a sidebar of places, + only creates, and Business holds the organization (MUT-2540, MUT-2541, epic MUT-2445; overrides ADR-195 and ADR-486, amends ADR-472 and ADR-499), 2026-12-24 | Accepted. Basel, 2026-12-24: the sidebar, its order and its words (`.claude/designs/portal-navigation/sidebar.html`, `words.tsv`). Built behind `portal_nav`, o… | 2026-12-24 |
 | ADR-758 | Everything that waits on a person is one page, Waiting for you, read from one registry (MUT-2542, epic MUT-2445; amends ADR-603 d3, applies ADR-630), 2026-12-24 | Accepted. Basel, 2026-12-24: Waiting for you is the one place for everything that waits, for a business and for its accountant; the portal need not lay it out … | 2026-12-24 |
 | ADR-760 | A statement's money in is matched to recorded payments; a card's money in is a refund; the same money from two statements is asked about (MUT-2558, epic MUT-790; amends ADR-362's rules 6 and 9), 2026-12-24 | Accepted (technical, MUT-2558). The number is re-checked at merge. | 2026-12-24 |
+| ADR-761 | An accountant confirms a client's VAT in the client's book and moves on in one press; the desk's place is its address (MUT-2543, epic MUT-2445; applies ADR-343 and ADR-758), 2026-12-24 | Accepted. Basel, 2026-12-24: put the VAT period in the client's book; no friction for the accountant. The rest is technical (MUT-2543). Built behind `portal_na… | 2026-12-24 |
 <!-- index:end -->
 
 ---
@@ -13234,3 +13235,19 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 | ADR-603 d3 | To review shows in place under Income's State filter | Decision 6 | One place for what waits (Basel, 2026-12-24) |
 
 **Consequences.** Every write in the portal re-reads the list, one request each. Files that were looked at and still have no customer move to Unassigned with MUT-2547, which takes them from the review source. The phone keeps its own reads until it adopts this one (MUT-2515).
+
+## ADR-761: An accountant confirms a client's VAT in the client's book and moves on in one press; the desk's place is its address (MUT-2543, epic MUT-2445; applies ADR-343 and ADR-758), 2026-12-24
+
+**Status:** Accepted. Basel, 2026-12-24: put the VAT period in the client's book; no friction for the accountant. The rest is technical (MUT-2543). Built behind `portal_nav`, off by default. The number is re-checked at merge.
+
+**Context.** Confirming a client meant reading the book in one place and pressing Confirm in a drawer in another. The desk kept its filters in the page's memory, so each return started over.
+
+**Decision.**
+1. **The period sits in the book.** Its status, Confirm and Ask are above the entries, and the book opens on the client's latest period. A period in the address wins.
+2. **Same writes, same rights.** Confirm and Ask call `POST /v1/clients/{id}/vat-periods/{key}/review`, as the desk's drawer does. A client's book stays read-only.
+3. **Who is next.** The next client down the desk's list, as filtered and sorted, whose documents are all in, then from the top. Someone confirming a client who hasn't said so goes on through those not in yet. Nobody left: the book stays.
+4. **A list for every book.** A book opened from a link steps through every client, most urgent first.
+5. **The address is the desk's place.** Filters, order, whose clients and tab are search keys. The scroll position, the tab to return to and the search text, which can be a customer's name, stay in the browser tab under the person's id and go at sign-out.
+6. **Held invoices on a row** are counted from the desk's Waiting for you reading, not a second read. That reading lists the first fifty across all clients, and leaves out one the accountant already approved.
+
+**Consequences.** The desk's VAT drawer stays for old addresses, the bell, and how often a client files. With the switch off, only what was lost silently changes: a filter survives a reload and Back.

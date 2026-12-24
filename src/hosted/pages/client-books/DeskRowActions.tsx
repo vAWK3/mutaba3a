@@ -1,0 +1,143 @@
+import { useEffect, useState } from 'react';
+import { Link } from '@tanstack/react-router';
+import '../../components/officeBook.css';
+import { Button } from '../../../components/ui/Button';
+import { useLanguage } from '../../../lib/i18n/core';
+import { trackPortal } from '../../analytics/portalAnalytics';
+import { api, type AccountantClientWithStats, type ClientRowWithPlan } from '../../api/client';
+import { InPlaceConfirm } from '../../components/InPlaceConfirm';
+import { ProblemText } from '../../components/PeriodDownloads';
+import { useRemoveClientBook } from '../../data/clientBooksQueries';
+import { downloadProblem, notePressed, submitDownload, takeRefusedDownload, type DownloadProblem } from '../../data/periodDownload';
+import { addMonths, monthOfDate, periodLabel } from './clientBooksRules';
+import { nextActionOf, setupActionOf, type DeskRow, type SetupAction } from './deskRules';
+
+export interface DeskRowActionsProps {
+  row: DeskRow;
+  /** MUT-2543 (the sidebar is on): the client's open setup beside the month's report. Off: one action a row, as before. */
+  all: boolean;
+  onOpen: (row: DeskRow, pane?: 'card') => void;
+  onSubscribe: () => void;
+}
+
+/** What a desk row can do, the same in the table and in the narrow list. */
+export function DeskRowActions({ row, all, onOpen, onSubscribe }: DeskRowActionsProps) {
+  const { t } = useLanguage();
+  if (row.state === 'ended' && row.client) return <RemoveEnded client={row.client} />;
+  const locked = (row.client as ClientRowWithPlan | null)?.needsPlan === true;
+  const action = all ? setupActionOf(row) : locked ? null : nextActionOf(row);
+  const setup = action && row.customer ? <SetupButton row={row} action={action} onOpen={onOpen} /> : null;
+  const rest =
+    locked && row.client ? (
+      <Button variant="ghost" size="sm" onClick={onSubscribe} aria-label={t('hosted.clientBooks.subscribeAria', { profile: row.name })}>
+        {t('hosted.accountantPlan.subscribe')}
+      </Button>
+    ) : row.client ? (
+      <LastMonthReport client={row.client} />
+    ) : null;
+  if (!all) return setup ?? rest;
+  return setup && rest ? (
+    <span className="hp-row-actions hp-desk-actions">
+      {setup}
+      {rest}
+    </span>
+  ) : (
+    (setup ?? rest)
+  );
+}
+
+function SetupButton({ row, action, onOpen }: { row: DeskRow; action: SetupAction; onOpen: DeskRowActionsProps['onOpen'] }) {
+  const { t } = useLanguage();
+  const label = t(action === 'trialLength' ? 'hosted.desk.trial.change' : `hosted.desk.next.${action}`);
+  return (
+    <Button variant="ghost" size="sm" className="hp-desk-row-action" onClick={() => onOpen(row, action === 'takeCard' ? 'card' : undefined)} aria-label={t('hosted.desk.nextAria', { action: label, profile: row.name })}>
+      {label}
+    </Button>
+  );
+}
+
+/** MUT-2543: the client's invoices the Tax Authority holds; the book shows them first. */
+export function HeldInvoices({ row, held }: { row: DeskRow; held: ReadonlyMap<string, number> }) {
+  const { t } = useLanguage();
+  const count = row.client && row.state !== 'ended' ? (held.get(row.client.profileId) ?? 0) : 0;
+  if (!row.client || count === 0) return null;
+  return (
+    <div>
+      <Link to="/client-books/$profileId" params={{ profileId: row.client.profileId }} className="hp-desk-cant" data-testid="desk-held-invoices">
+        {t('hosted.clientBooks.holds.title')}: <bdi>{count}</bdi>
+      </Link>
+    </div>
+  );
+}
+
+/** AW4: Remove on an ended row, confirmed in place (DESIGN.md › Destructive confirm). */
+function RemoveEnded({ client }: { client: AccountantClientWithStats }) {
+  const { t } = useLanguage();
+  const remove = useRemoveClientBook();
+  const [asking, setAsking] = useState(false);
+  if (asking) {
+    return (
+      <InPlaceConfirm
+        appearance="row"
+        message={t('hosted.clientBooks.removeConfirm', { profile: client.name })}
+        cancelLabel={t('hosted.clientBooks.removeNo')}
+        confirmLabel={t('hosted.clientBooks.removeYes')}
+        busy={remove.isPending}
+        onCancel={() => setAsking(false)}
+        onConfirm={() => remove.mutate(client.profileId)}
+      >
+        {remove.isError && (
+          <p className="hp-field-error" role="alert">
+            {t('hosted.clientBooks.removeFailed')}
+          </p>
+        )}
+      </InPlaceConfirm>
+    );
+  }
+  return (
+    <Button variant="ghost" size="sm" aria-label={t('hosted.clientBooks.removeAria', { profile: client.name })} onClick={() => setAsking(true)}>
+      {t('hosted.clientBooks.remove')}
+    </Button>
+  );
+}
+
+/** Basel 13244: the row's "Download {last month}" is last month's Excel report only, straight to the stream. */
+function LastMonthReport({ client }: { client: AccountantClientWithStats }) {
+  const { t, language } = useLanguage();
+  const [month] = useState(() => addMonths(monthOfDate(new Date()), -1));
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<DownloadProblem | null>(null);
+  const slot = `row:${client.profileId}`;
+  // MUT-578: a post the stream refused comes back here with #download-error=…; the pressed client's row says so.
+  useEffect(() => {
+    const refused = takeRefusedDownload([slot]);
+    if (refused) setProblem(refused.problem);
+  }, [slot]);
+  const label = periodLabel(month, month, language).replace(/\s*\d{4}$/, '');
+  async function download() {
+    setBusy(true);
+    setProblem(null);
+    try {
+      const ticket = await api.periodDownloadTicket(client.profileId, { type: 'report', from: month, to: month, lang: language });
+      notePressed(slot);
+      submitDownload(ticket.ticket);
+      void trackPortal('period_downloaded', { place: 'client_books', file: 'report', months: 1 });
+    } catch (error) {
+      setProblem(downloadProblem(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <span className="hp-row-download">
+      <Button variant="ghost" size="sm" onClick={() => void download()} disabled={busy} aria-label={t('hosted.clientBooks.download.monthAria', { month: label, profile: client.name })}>
+        {t('hosted.clientBooks.download.month', { month: label })}
+      </Button>
+      {problem && (
+        <span className="hp-field-error" role="alert">
+          <ProblemText problem={problem} />
+        </span>
+      )}
+    </span>
+  );
+}

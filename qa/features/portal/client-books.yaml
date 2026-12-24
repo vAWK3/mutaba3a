@@ -468,3 +468,65 @@ features:
       - The invite is accepted and its row reads Accepted
       - The request is cancelled and leaves the list
       - The expired request is sent again and reads Pending
+  - id: round
+    title: "The accountant confirms a client's VAT in the client's book, and one press opens the next client (MUT-2543, portal_nav on)"
+    tier: secondary
+    tickets: [MUT-2543]
+    paths:
+      - src/hosted/pages/client-books/ClientPeriodStrip.tsx
+      - src/hosted/pages/client-books/ClientBookPanel.tsx
+      - src/hosted/pages/client-books/clientBookWriteRules.ts
+    steps:
+      - Open the desk with three clients and choose Ready
+      - Open the first client
+      - Press Confirm and next client
+      - Press Confirm on the last one
+      - Open a client who is missing receipts and ask for them, in Arabic at 375 px
+    expect:
+      - Only the ready clients show
+      - The book opens on the VAT period, its status above the entries, with Message and Contact beside the name
+      - The period is confirmed and the next ready client's book is open
+      - The book stays, says Filed, and offers no Confirm
+      - The request is sent from the book, and the page has no horizontal overflow
+  - id: keeps-place
+    title: "The desk keeps its filter, order and tab through a book, a drawer and a reload (MUT-2543, portal_nav on)"
+    tier: secondary
+    tickets: [MUT-2543]
+    paths:
+      - src/hosted/pages/client-books/deskPlace.ts
+      - src/hosted/data/filters.ts
+    steps:
+      - Choose Ready on the desk, open a client and go back
+      - Open and close Contact, then reload
+      - Open Clients from the sidebar
+    expect:
+      - Back is named Clients, as you left them, and Ready is still chosen
+      - Ready is still chosen after both
+      - Ready is still chosen
+  - id: row-actions
+    title: "A client on a trial has their setup, held invoices show, and a narrow screen has the same actions (MUT-2543, portal_nav on)"
+    tier: secondary
+    tickets: [MUT-2543]
+    paths:
+      - src/hosted/pages/client-books/DeskRowActions.tsx
+      - src/hosted/pages/client-books/DeskList.tsx
+    steps:
+      - Open the desk with a client who has not signed in and one with a held invoice
+      - Press Resend link on the client
+      - Open the desk at 375 px
+    expect:
+      - The held invoice is counted on its client's row
+      - Resend link, New code and Change email are in the drawer
+      - Every row has the wide row's actions, with no horizontal overflow
+  - id: new-conversation
+    title: "A new conversation starts from Conversations (MUT-2543, portal_nav on)"
+    tier: secondary
+    tickets: [MUT-2543]
+    paths:
+      - src/hosted/pages/client-books/messages/NewConversationDrawer.tsx
+    steps:
+      - Open Conversations and press New message
+      - Search a client and choose them
+    expect:
+      - The clients are listed by name
+      - Their conversation opens over the page
