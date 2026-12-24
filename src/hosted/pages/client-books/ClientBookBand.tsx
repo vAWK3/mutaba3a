@@ -4,6 +4,8 @@ import '../../components/officeBook.css';
 import { ChevronIcon } from '../../../components/icons/generated';
 import { useLanguage } from '../../../lib/i18n/core';
 import { withoutOpen } from '../ledger/ledgerRules';
+import { useDeskReturn } from './deskPlace';
+import { usePortalNav } from '../../session/features';
 import { travelSide, type ClientStep } from './clientBookWriteRules';
 import { setBookTravel, setLastBook } from './travel';
 
@@ -22,8 +24,8 @@ export interface ClientBookBandProps {
   step: ClientStep | null;
   /** A client's name by profile id, for the arrows' labels. */
   nameOf: (profileId: string) => string;
-  /** The owner turned writing off (the read-only chip). */
-  readOnly: boolean;
+  /** The read-only chip's reason: the owner turned writing off, or the share is a reading one. Null: no chip. */
+  readOnly: string | null;
   /** The search to keep when stepping (the section and the month stay). */
   search: Record<string, unknown>;
 }
@@ -31,13 +33,15 @@ export interface ClientBookBandProps {
 export function ClientBookBand({ profileId, name, ownerName, step, nameOf, readOnly, search }: ClientBookBandProps) {
   const { t, direction } = useLanguage();
   const navigate = useNavigate();
+  const nav = usePortalNav();
+  const back = useDeskReturn();
 
   const go = (arrow: 'previous' | 'next') => {
     const target = step?.[arrow];
     if (!target) return;
     setBookTravel(travelSide(arrow, direction));
     setLastBook(target);
-    void navigate({ to: '/client-books/$profileId', params: { profileId: target }, search: withoutOpen(search) as never });
+    void navigate({ to: '/client-books/$profileId', params: { profileId: target }, search: { ...withoutOpen(search), panel: undefined } as never });
   };
 
   useEffect(() => {
@@ -60,9 +64,9 @@ export function ClientBookBand({ profileId, name, ownerName, step, nameOf, readO
   const next = step?.next ?? null;
   return (
     <div className="hp-book-band" role="region" aria-label={t('hosted.officeBook.band', { client: name })} data-testid="client-book-band">
-      <Link to="/client-books" className="hp-band-back" onClick={() => setLastBook(profileId)}>
+      <Link to="/client-books" search={back} className="hp-band-back" onClick={() => setLastBook(profileId)}>
         <ChevronIcon size={16} className="hp-band-chev hp-band-chev--start" />
-        {t('hosted.clientBooks.back')}
+        {t(nav ? 'hosted.clientBooks.backKept' : 'hosted.clientBooks.back')}
       </Link>
       {step && (
         <div className="hp-band-steps">
@@ -86,8 +90,8 @@ export function ClientBookBand({ profileId, name, ownerName, step, nameOf, readO
           <bdi dir="auto">{name}</bdi>
         )}
       </h1>
-      {readOnly && (
-        <span className="hp-band-chip" title={t('hosted.officeBook.readOnlyOff')} data-testid="client-book-read-only">
+      {readOnly !== null && (
+        <span className="hp-band-chip" title={readOnly} data-testid="client-book-read-only">
           {t('hosted.officeBook.readOnly')}
         </span>
       )}

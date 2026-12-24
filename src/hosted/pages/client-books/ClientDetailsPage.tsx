@@ -12,6 +12,8 @@ import { TaxIdentityForm } from '../../components/TaxIdentityForm';
 import { useClientBooks } from '../../data/clientBooksQueries';
 import { clientIdentityKey, useClientIdentity, useClientNumberProposal, useMarkClientIdentitySeen, useRevealClientId, useSetClientRecord, useUpdateClientIdentity } from '../../data/clientIdentityQueries';
 import { saveProblemOf, type SaveProblem } from '../../data/taxIdentityRules';
+import { usePortalNav } from '../../session/features';
+import { useDeskReturn } from './deskPlace';
 import { useOnline } from '../../data/useOnline';
 import { PageHeader } from '../views/shared';
 
@@ -26,12 +28,14 @@ const FORM_ID = 'client-details-form';
 
 export function ClientDetailsPage({ profileId }: { profileId: string }) {
   const { t } = useLanguage();
+  const nav = usePortalNav();
+  const back = useDeskReturn();
   const books = useClientBooks();
   const identity = useClientIdentity(profileId);
   const client = books.data?.items.find((c) => c.profileId === profileId) ?? null;
   return (
     <div className="hp-client-details">
-      <PageHeader title={client?.name ?? t('hosted.desk.identity.fullDetails')} back={{ to: '/client-books', label: t('hosted.clientBooks.title') }} />
+      <PageHeader title={client?.name ?? t('hosted.desk.identity.fullDetails')} back={{ to: '/client-books', search: back as Record<string, string>, label: t(nav ? 'hosted.clientBooks.backKept' : 'hosted.clientBooks.title') }} />
       <QueryView queries={[identity]} data={identity.data} loading={<Skeleton rows={5} />}>
         {(data) => <Loaded profileId={profileId} identity={data} client={client} clients={books.data?.items ?? []} />}
       </QueryView>

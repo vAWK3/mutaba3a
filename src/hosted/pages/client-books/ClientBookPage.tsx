@@ -1,7 +1,7 @@
 import { IncomeQuestionPane } from './IncomeQuestionPane';
 import { useInquiriesOn } from '../../inquiries/useInquiries';
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { SegmentedControl } from '../../../components/ui/SegmentedControl';
 import { Button } from '../../../components/ui/Button';
 import { useLanguage } from '../../../lib/i18n/core';
@@ -24,7 +24,16 @@ import { ClientPayroll } from '../employees/ClientPayroll';
 import { useClientVatPeriods } from '../../data/vatPeriodQueries';
 import { PAYROLL_FEATURE } from '../employees/employeeRules';
 import { useEmployees } from '../../data/payrollQueries';
+import { usePortalNav } from '../../session/features';
 import { useMe } from '../../session/me';
+import { clientIdentityOn } from '../../data/taxIdentityRules';
+import { useConversationDrawers } from '../../conversations/useConversationDrawers';
+import { useConversationsOn } from '../../conversations/useConversations';
+import { trackBookPanelOpened } from '../../analytics/clientBookAnalytics';
+import { ClientBookPanel } from './ClientBookPanel';
+import { ClientPeriodStrip } from './ClientPeriodStrip';
+import { wholeDeskOrder } from './deskRules';
+import { vatPeriodSearch } from './vatPeriodRules';
 import { useBooksCheckAccess } from '../../data/booksCheckQueries';
 import { ExpenseDrawer } from '../../components/ExpenseDrawer';
 import { AddClientDrawer } from '../../components/AddClientDrawer';
@@ -40,8 +49,8 @@ import type { Customer } from '../../api/client';
 import { useSavedFlashRows } from '../../../lib/useSavedFlash';
 import { ClientBookBand } from './ClientBookBand';
 import { ClientHolds } from './ClientHolds';
-import { canWriteClient, readClientBookOrder, stepOf } from './clientBookWriteRules';
-import { takeBookTravel, type BookTravel } from './travel';
+import { canWriteClient, nextToConfirm, readClientBookOrder, rememberClientBookOrder, stepOf, travelSide } from './clientBookWriteRules';
+import { setBookTravel, setLastBook, takeBookTravel, type BookTravel } from './travel';
 import { ClientDocumentsGallery } from './ClientDocumentsGallery';
 import { ClientInvoices } from './ClientInvoices';
 import { ClientWithoutReceipt } from './ClientWithoutReceipt';
@@ -68,6 +77,7 @@ import {
   periodSearch,
   totalsOf,
   visibleRows,
+  type BookPanelKey,
   type ClientBookSearch,
   type Period,
 } from './clientBooksRules';
@@ -89,6 +99,9 @@ interface ClientBookPageProps {
 export function ClientBookPage({ profileId, search, setSearch }: ClientBookPageProps) {
   const books = useClientBooks();
   const client = books.data?.items.find((item) => item.profileId === profileId) ?? null;
+  const nav = usePortalNav();
+  // MUT-2543: the book opens on the VAT period, so that reading comes first
+  const periodPending = useClientVatPeriods().isPending;
   const [gone, setGone] = useState(false);
   const forget = useForgetClient();
   const onGone = useMemo(
@@ -99,7 +112,7 @@ export function ClientBookPage({ profileId, search, setSearch }: ClientBookPageP
     [forget, profileId],
   );
 
-  if (books.isPending) return <Skeleton rows={6} />;
+  if (books.isPending || (nav && periodPending)) return <Skeleton rows={6} />;
   if (books.isError) return <Unreachable onRetry={() => void books.refetch()} />;
   // Not on the list (removed, never shared) or ended: the same answer as a 404 mid-session
   if (gone || !client || isEnded(client)) return <NoLongerShared client={client} />;
@@ -138,7 +151,7 @@ function NoLongerShared({ client }: { client: AccountantClientWithStats | null }
 }
 
 function ClientBook({ client, search, setSearch, onGone }: { client: AccountantClientWithStats; search: ClientBookSearch; setSearch: (next: ClientBookSearch) => void; onGone: () => void }) {
-  const { t, language } = useLanguage();
+  const { t, language, direction } = useLanguage();
   const [current] = useState(() => monthOfDate(new Date()));
   const profileId = client.profileId;
   // MUT-1288: the books, where the server names them to this accountant and answers for this client.
@@ -154,7 +167,16 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
   const writes = canWriteClient(client);
   const books = useClientBooks();
   const nameOf = (id: string) => books.data?.items.find((item) => item.profileId === id)?.name ?? '';
-  const [order] = useState(readClientBookOrder);
+  const nav = usePortalNav();
+  const me = useMe();
+  const [order] = useState(() => {
+    const kept = readClientBookOrder(me.user.id);
+    // MUT-2543: a book opened from a link, a message or a search for one name still steps through every client
+    return nav && stepOf(kept, profileId) === null ? wholeDeskOrder(books.data?.items ?? [], vatPeriods.data?.items ?? []) : kept;
+  });
+  useEffect(() => {
+    if (nav) rememberClientBookOrder(order, me.user.id);
+  }, [nav, order, me.user.id]);
   const step = stepOf(order, profileId);
   const [travel] = useState<BookTravel>(takeBookTravel);
   const refresh = useRefreshClientBook(profileId);
@@ -162,7 +184,8 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
   const vatOffer = vatPeriods.data?.items.find((item) => item.profileId === profileId)?.vatDetailed ?? null;
   // MUT-1288: the books open on the last ended VAT period until a period is chosen; the rest of the book on this month.
   const periodChosen = Boolean(search.preset || search.from || search.to);
-  const period = showLedger && !periodChosen ? ledgerPeriod(vatOffer, current) : periodOf(search, current);
+  const vatItem = vatPeriods.data?.items.find((item) => item.profileId === profileId);
+  const period = periodChosen ? periodOf(search, current) : showLedger ? ledgerPeriod(vatOffer, current) : nav && vatItem?.period ? periodOf(vatPeriodSearch(vatItem.period), current) : periodOf(search, current);
   // MUT-1173: the Documents zip of a period too large to stream is prepared in the background, per client and period.
   const documentsJob = useDocumentsZipJob(profileId, { from: period.from, to: period.to }, language, 'client_books');
   const canWriteEntries = useCanWriteEntries(ledgerDoor, writes, showLedger);
@@ -228,6 +251,22 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
     setTarget(DESK_PAGE);
     setSearch({ ...withoutPeriod(search), ...periodSearch(next) });
   };
+  // MUT-2543: beside the book, and the next client waiting
+  const navigate = useNavigate();
+  const { openTalk } = useConversationDrawers();
+  const conversationsOn = useConversationsOn();
+  const openPanel = (panel: BookPanelKey) => {
+    trackBookPanelOpened(panel === 'ask' ? 'period' : panel);
+    void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, panel }), resetScroll: false } as never);
+  };
+  const closePanel = () => void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, panel: undefined }), replace: true, resetScroll: false } as never);
+  const nextId = nav ? nextToConfirm(order, profileId, (id) => vatPeriods.data?.items.find((item) => item.profileId === id)?.period?.state) : null;
+  const goNext = (id: string) => {
+    setBookTravel(travelSide('next', direction));
+    setLastBook(id);
+    // The section stays; the period is the next client's own
+    void navigate({ to: '/client-books/$profileId', params: { profileId: id }, search: { ...(search.view ? { view: search.view } : {}), ...(search.layout ? { layout: search.layout } : {}) } as never });
+  };
   const gallery = search.layout === 'gallery';
   const setLayout = (layout: 'table' | 'gallery') => {
     void trackPortal('client_documents_opened', { layout });
@@ -252,8 +291,8 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
   return (
     <div className="hp-desk hp-client-book" data-travel={String(travel)}>
       <header className="hp-page-header hp-client-book-head">
-        {office ? (
-          <ClientBookBand profileId={profileId} name={client.name} ownerName={client.ownerName} step={step} nameOf={nameOf} readOnly={!writes} search={search as Record<string, unknown>} />
+        {office || nav ? (
+          <ClientBookBand profileId={profileId} name={client.name} ownerName={client.ownerName} step={step} nameOf={nameOf} readOnly={writes ? null : office ? t('hosted.officeBook.readOnlyOff') : t('hosted.clientBooks.readOnly', { date: dayLabel(client.sharedSince, language) })} search={search as Record<string, unknown>} />
         ) : (
           <>
             <Link to="/client-books" className="hp-back">
@@ -278,7 +317,34 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
           </Link>
         )}
         <ClientReceiptEmail profileId={profileId} profileName={client.name} />
+        {nav && (
+          <>
+            {conversationsOn && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  trackBookPanelOpened('message');
+                  openTalk(profileId, 'client_books');
+                }}
+              >
+                {t('hosted.conv.message')}
+              </Button>
+            )}
+            {clientIdentityOn(me) && (
+              <Button variant="secondary" size="sm" onClick={() => openPanel('details')}>
+                {t('hosted.desk.identity.details')}
+              </Button>
+            )}
+            <Button variant="secondary" size="sm" onClick={() => openPanel('contact')}>
+              {t('hosted.desk.contact.title')}
+            </Button>
+          </>
+        )}
       </header>
+      {nav && vatItem && (
+        <ClientPeriodStrip profileId={profileId} name={client.name} item={vatItem} next={nextId ? { profileId: nextId, name: nameOf(nextId) } : null} onNext={goNext} onAsk={() => openPanel('ask')} onPeriod={() => openPanel('period')} />
+      )}
       {/* MUT-1952 (ADR-560): the issues the Tax Authority holds for this client's allocation numbers; nothing while there are none. */}
       <ClientHolds profileId={profileId} />
 
@@ -436,6 +502,7 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
           )}
         </section>
       </div>
+      {nav && search.panel && <ClientBookPanel panel={search.panel} client={client} clients={books.data?.items ?? []} vat={vatItem} onClose={closePanel} />}
       {shownDrawer && (
         <ExpenseDrawer
           profileId={profileId}

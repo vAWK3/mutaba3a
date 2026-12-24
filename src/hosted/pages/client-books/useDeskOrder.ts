@@ -9,11 +9,11 @@ const FLASH_MS = 1500;
  * MUT-1728 (ux.md §11): the desk keeps the order of its visible rows so a book's ‹ › step through them, and on Back
  * flashes the row of the client the person finished on (the existing `row-flash`, reused as is; no new animation).
  */
-export function useDeskOrder(profileIds: readonly string[]): void {
+export function useDeskOrder(profileIds: readonly string[], owner: string): void {
   const key = profileIds.join('|');
   useEffect(() => {
-    rememberClientBookOrder(key ? key.split('|') : []);
-  }, [key]);
+    rememberClientBookOrder(key ? key.split('|') : [], owner);
+  }, [key, owner]);
 
   useEffect(() => {
     const id = takeLastBook();

@@ -539,6 +539,8 @@ const PINNED_VERSIONS: Record<string, string> = {
   '2.267.0': 'f8f4957f34728495644f4012575c0a0d774de1f90748702b9a10c38552a8044c',
   // MUT-2542 (epic MUT-2445): Waiting for you (waiting_opened, waiting_item_opened, waiting_next_taken), portal only. The phone's fixture must carry the same bytes.
   '2.268.0': 'bbd38b88d1fcf99186fffc1eacdb06c0ab5970fa33916accb8dd43f7db7059a3',
+  // MUT-2543 (epic MUT-2445): client_period_reviewed, client_book_panel_opened, portal only. The phone's fixture must carry the same bytes.
+  '2.269.0': '27dd8912ae45f65eef151704abffc9bbd7b3d6280ac5d85cc64ed912652ac1d9',
 };
 
 /** MUT-672: the guides the contract names, in promotion order (the three live ones first). */
@@ -755,6 +757,9 @@ describe('docs/analytics/events.json (ADR-090)', () => {
       waiting_opened: ['portal'],
       waiting_item_opened: ['portal'],
       waiting_next_taken: ['portal'],
+      // MUT-2543 (contract 2.269.0): the accountant's round.
+      client_period_reviewed: ['portal'],
+      client_book_panel_opened: ['portal'],
       special_sheet_opened: ['ios', 'android'],
       // MUT-1537 (contract 2.60.0): the MUT-1530 navigation round.
       page_profile_switched: ['ios', 'android'],

@@ -75,6 +75,20 @@ export function nextActionOf(row: Pick<DeskRow, 'state' | 'customer'>): NextActi
   return row.customer.paid || row.customer.trial ? null : 'takeCard';
 }
 
+/**
+ * MUT-2543: the setup still open for a client the accountant created, whatever covers them: a trial or a paid plan
+ * hides Take card, never the link, the code and the email of someone who hasn't signed in. Once they have, only a trial's
+ * length is left (the server refuses the rest, CUSTOMER_CLAIMED). The drawer holds the others.
+ */
+export type SetupAction = NextAction | 'trialLength';
+export function setupActionOf(row: Pick<DeskRow, 'state' | 'customer'>): SetupAction | null {
+  const next = nextActionOf(row);
+  if (next || !row.customer || row.state === 'ended') return next;
+  if (row.customer.state === 'code_locked') return 'newCode';
+  if (row.customer.state !== 'claimed') return 'resend';
+  return row.customer.trial?.changeable ? 'trialLength' : null;
+}
+
 /** The Customer drawer's Take card: the server takes it only while unclaimed (ADR-295) and unpaid. */
 export function canTakeCardFor(row: Pick<DeskRow, 'state' | 'customer'>): boolean {
   return Boolean(row.customer && row.customer.state !== 'claimed' && !row.customer.paid && !row.customer.trial && row.state !== 'ended');
@@ -192,6 +206,12 @@ export function urgencyOf(row: DeskRow, item: ClientVat | undefined, now: Date):
 export function sortByUrgency(rows: readonly DeskRow[], items: ReadonlyMap<string, ClientVat> | null, now: Date): DeskRow[] {
   const score = new Map(rows.map((row) => [row.key, urgencyOf(row, row.client ? items?.get(row.client.profileId) : undefined, now)] as const));
   return [...rows].sort((a, b) => score.get(b.key)! - score.get(a.key)! || a.name.localeCompare(b.name));
+}
+
+/** MUT-2543: every client that opens, most urgent first: the list a book steps through when it wasn't opened from the desk. */
+export function wholeDeskOrder(clients: readonly AccountantClientWithStats[], vat: readonly ClientVat[], now = new Date()): string[] {
+  const open = clients.filter((client) => !isEnded(client) && (client as { needsPlan?: boolean }).needsPlan !== true);
+  return sortByUrgency(buildDeskRows(open, [], new Set()), new Map(vat.map((item) => [item.profileId, item])), now).map((row) => row.key);
 }
 
 export type Edge = 'danger' | 'warning' | 'accent';

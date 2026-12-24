@@ -11,6 +11,8 @@ import { endPortalUsage } from '../analytics/portalAnalytics';
 import { setReporterUser } from '../observability/errorReporting';
 import { leaveFor } from './landingUrl';
 import { setSignedIn } from './signedIn';
+import { forgetClientBookOrder } from '../pages/client-books/clientBookWriteRules';
+import { forgetDeskPlace } from '../pages/client-books/deskPlace';
 
 /**
  * End the session on this tab (mut-43-auth-states.md E1–E3): drop every cached
@@ -33,6 +35,9 @@ export function endSession(queryClient: QueryClient, router: AnyRouter, search: 
   // nothing; an expired session is the same person, so the choice stays (rule 6, B4)
   if (search.reason === 'signed_out') {
     endPortalUsage();
+    // MUT-2543: where the accountant's desk stood, its search text and its order
+    forgetDeskPlace();
+    forgetClientBookOrder();
     setSignedIn('out');
   }
   // MUT-149: whoever signs in next is not this person

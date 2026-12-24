@@ -56,8 +56,8 @@ features:
     steps:
       - As an accountant open Client books and choose Waiting for you
       - Choose VAT
-      - Open the client's period, then go back
+      - Open the client's missing receipts, then go back
     expect:
       - Rows name the client, with one next action each
-      - The period opens over Client books
+      - The client's book opens on asking for the receipts (MUT-2543)
       - Back returns to the page with VAT still chosen
