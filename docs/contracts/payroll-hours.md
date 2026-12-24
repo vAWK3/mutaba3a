@@ -130,7 +130,7 @@ On the existing feed and signed webhook (MUT-1783): `entityId` is the filing, `v
 | `payroll.paid` | The state becomes `paid` |
 | `payroll.reverted` | The state goes back: payslip withdrawn; expense deleted, unlinked, or no longer saying how it was paid |
 
-- Sent at once after a payslip is filed, withdrawn or linked; within a minute after anything else (an edit to the expense, a scan result). The minute's check runs with `PARTNER_WEBHOOKS`; reading the state is always up to date.
+- Sent at once after a payslip is filed, withdrawn or linked; within a minute after anything else (an edit to the expense, a scan result). The minute's check runs with `PARTNER_WEBHOOKS`; reading a state or the feed checks first, so both are always up to date.
 - Changes that cancel out inside that minute may send nothing. `hours_filed` to `paid` in one step sends only `payroll.paid`.
 - **Set the state from what you read, not from the event's name.** `stateVersion` only rises: keep the highest seen and ignore a lower one.
 - Catch-up: the feed from the last `seq`, or `GET /hours/{month}`.
