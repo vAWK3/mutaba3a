@@ -1,0 +1,16 @@
+/* MUT-2545: a quote's rounds. Tokens only; logical properties, so right-to-left mirrors. */
+.hp-quote-rounds { display: grid; gap: var(--space-2); margin-block: var(--space-4); }
+.hp-quote-rounds h2 { margin: 0; font-size: inherit; font-weight: var(--weight-medium); }
+.hp-quote-rounds ol { list-style: none; margin: 0; padding: 0; }
+.hp-quote-rounds li { border-block-start: 1px solid var(--border); padding-block: var(--space-1); }
+.hp-quote-round { display: grid; gap: var(--space-1); align-content: center; inline-size: 100%; min-block-size: 44px; padding: var(--space-1) var(--space-2); background: none; border: 0; color: inherit; font: inherit; text-align: start; }
+button.hp-quote-round { cursor: pointer; }
+button.hp-quote-round:hover { background: var(--surface-hover); }
+button.hp-quote-round:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus-ring); }
+.hp-quote-round-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-3); }
+.hp-quote-round[aria-current] .hp-quote-round-head { font-weight: var(--weight-medium); }
+.hp-quote-round-changes { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); color: var(--muted); overflow-wrap: anywhere; }
+.hp-quote-round-changes:empty { display: none; }
+.hp-quote-round-asked, .hp-quote-round-confirmed { margin: 0; padding: var(--space-1) var(--space-2); }
+.hp-quote-round-asked { display: grid; color: var(--muted); }
+.hp-quote-round-asked bdi { color: var(--text); white-space: pre-line; overflow-wrap: anywhere; }

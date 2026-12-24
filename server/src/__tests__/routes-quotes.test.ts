@@ -13,7 +13,7 @@ const ISSUER = { legalName: 'Barmajiyat Ltd.', vatId: '123456782', dealerType: '
 const line = (description: string, unitPrice: string) => ({ description, kind: 'SERVICE', quantity: '1', unitPrice });
 
 async function setup(over: Partial<AppDependencies> = {}) {
-  const h: AccountantHarness = issuingHarness({ store: new MemoryLedgerStore(), quotes: true, quoteAccept: true, invoicingForAll: true, businessHome: true, ...over });
+  const h: AccountantHarness = issuingHarness({ store: new MemoryLedgerStore(), quotes: true, quoteAccept: true, invoicingForAll: true, businessHome: true, portalNav: true, ...over });
   const owner = await person(h);
   await h.app.request(`/admin/v1/users/${owner.userId}/features/invoicing`, { method: 'PUT', headers: ADMIN });
   const profileId = await businessOf(h, owner, 'Barmajiyat');
@@ -217,6 +217,23 @@ describe('the customer’s address (MUT-2545)', () => {
     // Still open to a yes.
     expect((await read(await t.link('accept', { token, name: 'Rana Khoury', seen: 'QT-0001' }))).state).toBe('accepted');
     expect(await reasonOf(await t.link('request-changes', { token, note: 'And another', seen: 'QT-0001' }))).toEqual({ status: 409, reason: 'QUOTE_ACCEPTED' });
+  });
+
+  it('is offered only where the business negotiates in rounds: the new portal, or a chain that exists', async () => {
+    const t = await setup({ portalNav: false });
+    const quote = await t.sent();
+    const token = await t.token(quote.id);
+    expect(await read(await t.link('view', { token }))).toMatchObject({ state: 'open', canAskChanges: false, round: 1, replaces: null, asked: null });
+    expect(await reasonOf(await t.link('request-changes', { token, note: 'Lower' }))).toEqual({ status: 409, reason: 'CHANGES_OFF' });
+    // The operator's grant to the owner is enough, and so is a second round.
+    await t.sent({ replacesQuoteId: quote.id });
+    expect(await read(await t.link('view', { token }))).toMatchObject({ canAskChanges: true, round: 2, replaces: 'QT-0001' });
+    const other = await t.sent();
+    const otherToken = await t.token(other.id);
+    expect((await read(await t.link('view', { token: otherToken }))).canAskChanges).toBe(false);
+    expect((await t.h.app.request(`/admin/v1/users/${t.owner.userId}/features/portal_nav`, { method: 'PUT', headers: ADMIN })).status).toBe(200);
+    expect((await read(await t.link('view', { token: otherToken }))).canAskChanges).toBe(true);
+    expect((await read(await t.link('accept', { token: otherToken, name: 'Rana Khoury' }))).canAskChanges).toBe(false);
   });
 
   it('is limited like accepting, only from the portal’s own page, and not past the date', async () => {

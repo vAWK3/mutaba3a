@@ -1404,6 +1404,39 @@
       "nothing": "Nothing here.",
       "openFailed": "Couldn't open it. Try again."
     },
+    "quotesPage": {
+      "new": "New quote",
+      "search": "Search quotes",
+      "draft": "Draft",
+      "expired": "Expired",
+      "round": "Round {round}",
+      "rounds": "Rounds",
+      "now": "now",
+      "empty": "No quotes yet.",
+      "newRound": "Send a new round",
+      "markConfirmed": "Mark as confirmed",
+      "close": "Close, no deal",
+      "firstInvoice": "Make the first invoice",
+      "deliverFirst": "Deliver first",
+      "added": "Added: {items}",
+      "removed": "Removed: {items}",
+      "replaced": "Replaced by a newer round.",
+      "openLatest": "Open it",
+      "saveDraft": "Save draft",
+      "draftSaved": "Draft saved",
+      "draftChanged": "This draft was changed elsewhere. Open it again.",
+      "state": {
+        "draft": "Drafts",
+        "with_customer": "With the customer",
+        "changes_asked": "Changes asked",
+        "confirmed": "Confirmed",
+        "closed": "Closed"
+      },
+      "confirmedBy": {
+        "CUSTOMER": "Confirmed on the link by {name}",
+        "OWNER": "Confirmed by {name}"
+      }
+    },
     "chequesPage": {
       "title": "Cheques",
       "add": "Add cheque",
@@ -6262,6 +6295,9 @@
         "QUOTE_FULLY_CONVERTED": "Fully issued.",
         "REPEAT_ALREADY_ISSUED": "Already issued for that date.",
         "QUOTE_CANCELLED": "This quote is cancelled.",
+        "QUOTE_REPLACED": "A newer round of this quote was sent.",
+        "QUOTE_ACCEPTED": "The customer already confirmed this quote.",
+        "QUOTE_INVOICED": "Part of this quote is already invoiced.",
         "QUOTE_TARGET_NOT_ALLOWED": "This type can't be issued from a quote.",
         "QUOTE_MISMATCH": "The quote changed. Open it again.",
         "QUOTE_CHANGED": "The quote changed. The lines are updated.",

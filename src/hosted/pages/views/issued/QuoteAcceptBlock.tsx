@@ -8,6 +8,7 @@ import { trackQuoteAccept } from '../../../analytics/quoteAcceptAnalytics';
 import { StateChip } from '../../../components/StateChip';
 import { useToast } from '../../../components/Toast';
 import { issuedKey } from '../../../data/issuedQueries';
+import { usePortalNav } from '../../../session/features';
 import { profileKey } from '../../../session/me';
 import { acceptanceDayLimits, mailtoQuote, whatsappQuote } from '../../../data/quoteAccept';
 import { formatAcceptedAt } from '../../../format/dates';
@@ -29,10 +30,12 @@ export function QuoteAcceptBlock({ profileId, doc, canIssue, number }: { profile
   const [day, setDay] = useState(today.max);
   const acceptance = doc.acceptance ?? null;
   const status = doc.quote?.status;
-  const live = status !== 'CANCELLED' && status !== 'CONVERTED';
+  // MUT-2545: a round a newer one replaced is answered no more; Quotes says Confirmed where the old page said Accepted.
+  const live = status !== 'CANCELLED' && status !== 'CONVERTED' && !doc.quoteRound?.replacedById;
+  const place = usePortalNav();
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: issuedKey(profileId, 'doc', doc.id) });
-    void queryClient.invalidateQueries({ queryKey: issuedKey(profileId, 'list') });
+    for (const scope of ['list', 'quotes', 'rounds']) void queryClient.invalidateQueries({ queryKey: issuedKey(profileId, scope) });
     void queryClient.invalidateQueries({ queryKey: profileKey(profileId, 'documents-due') });
   };
   const link = useMutation({
@@ -77,7 +80,7 @@ export function QuoteAcceptBlock({ profileId, doc, canIssue, number }: { profile
     return (
       <p className="hp-issued-line hp-quote-accepted" role="status" data-testid="quote-accepted">
         <StateChip tone="paid" testId="quote-accepted-chip">
-          {t('hosted.quote.accepted')}
+          {t(place ? 'hosted.quotesPage.state.confirmed' : 'hosted.quote.accepted')}
         </StateChip>
         <span>
           <bdi>{acceptance.name}</bdi> · {formatAcceptedAt(acceptance, language)}
@@ -98,7 +101,7 @@ export function QuoteAcceptBlock({ profileId, doc, canIssue, number }: { profile
           {t('hosted.quote.shareLink')}
         </Button>
         <Button variant="ghost" size="sm" aria-expanded={panel === 'mark'} onClick={() => setPanel(panel === 'mark' ? null : 'mark')} data-testid="quote-mark-accepted">
-          {t('hosted.quote.markAccepted')}
+          {t(place ? 'hosted.quotesPage.markConfirmed' : 'hosted.quote.markAccepted')}
         </Button>
       </div>
       {panel === 'share' && (
@@ -137,7 +140,7 @@ export function QuoteAcceptBlock({ profileId, doc, canIssue, number }: { profile
           <Input label={t('hosted.quote.markDay')} id="hp-quote-mark-day" type="date" value={day} min={today.min} max={today.max} onChange={(e) => setDay(e.target.value)} />
           <div className="hp-issued-actions">
             <Button variant="primary" type="submit" isLoading={mark.isPending} disabled={name.trim().length < 2 || !day} data-testid="quote-mark-save">
-              {t('hosted.quote.markAccepted')}
+              {t(place ? 'hosted.quotesPage.markConfirmed' : 'hosted.quote.markAccepted')}
             </Button>
             <Button variant="secondary" onClick={() => setPanel(null)}>
               {t('common.close')}

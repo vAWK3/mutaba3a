@@ -134,6 +134,10 @@ export const ISSUE_REFUSALS: Readonly<Record<string, RefusalEntry>> = {
   NOT_A_QUOTE: own('NOT_A_QUOTE'),
   QUOTE_FULLY_CONVERTED: own('QUOTE_FULLY_CONVERTED', { help: 'none' }),
   QUOTE_CANCELLED: own('QUOTE_CANCELLED', { help: 'none' }),
+  // MUT-2545 (ADR-764): the last round can't be followed by another.
+  QUOTE_REPLACED: own('QUOTE_REPLACED', { help: 'none' }),
+  QUOTE_ACCEPTED: own('QUOTE_ACCEPTED', { help: 'none' }),
+  QUOTE_INVOICED: own('QUOTE_INVOICED', { help: 'none' }),
   // MUT-2219 (MUT-2008): a second issue of one repeat date; the first document stands.
   REPEAT_ALREADY_ISSUED: own('REPEAT_ALREADY_ISSUED', { help: 'none' }),
   QUOTE_TARGET_NOT_ALLOWED: own('QUOTE_TARGET_NOT_ALLOWED'),

@@ -1496,6 +1496,39 @@
       "nothing": "لا شيء هنا.",
       "openFailed": "تعذّر فتحه. حاول مجدداً."
     },
+    "quotesPage": {
+      "new": "عرض سعر جديد",
+      "search": "بحث في عروض الأسعار",
+      "draft": "مسودة",
+      "expired": "منتهٍ",
+      "round": "الجولة {round}",
+      "rounds": "الجولات",
+      "now": "الآن",
+      "empty": "لا عروض أسعار بعد.",
+      "newRound": "إرسال جولة جديدة",
+      "markConfirmed": "تأكيد العرض",
+      "close": "إغلاق بلا اتفاق",
+      "firstInvoice": "إصدار الفاتورة الأولى",
+      "deliverFirst": "التسليم أولًا",
+      "added": "أُضيف: {items}",
+      "removed": "حُذف: {items}",
+      "replaced": "حلّت محلّه جولة أحدث.",
+      "openLatest": "فتحها",
+      "saveDraft": "حفظ كمسودة",
+      "draftSaved": "حُفظت المسودة",
+      "draftChanged": "عُدّلت هذه المسودة من مكان آخر. افتحها من جديد.",
+      "state": {
+        "draft": "مسودات",
+        "with_customer": "عند الزبون",
+        "changes_asked": "مطلوب تعديل",
+        "confirmed": "مؤكَّد",
+        "closed": "مغلق"
+      },
+      "confirmedBy": {
+        "CUSTOMER": "أكّده {name} عبر الرابط",
+        "OWNER": "أكّده {name}"
+      }
+    },
     "chequesPage": {
       "title": "الشيكات",
       "add": "إضافة شيك",
@@ -6649,6 +6682,9 @@
         "QUOTE_FULLY_CONVERTED": "صدر بالكامل.",
         "REPEAT_ALREADY_ISSUED": "صدر مستند لهذا التاريخ.",
         "QUOTE_CANCELLED": "عرض السعر ملغى.",
+        "QUOTE_REPLACED": "أُرسلت جولة أحدث من عرض السعر.",
+        "QUOTE_ACCEPTED": "أكّد الزبون عرض السعر.",
+        "QUOTE_INVOICED": "صدرت فاتورة عن جزء من عرض السعر.",
         "QUOTE_TARGET_NOT_ALLOWED": "لا يُصدَر هذا النوع من عرض سعر.",
         "QUOTE_MISMATCH": "تغيّر عرض السعر. أعد فتحه.",
         "QUOTE_CHANGED": "تغيّر عرض السعر، وحُدِّثت الأسطر.",

@@ -47,9 +47,14 @@ import { DocumentNotes } from './issued/DocumentNotes';
 import { DeliveryNoteMonthLine } from './issued/DeliveryNoteMonthLine';
 import { DeliveryNoteCancelledLine, DeliveryNoteCancelPanel, DeliveryNoteQuantities, DeliveryNoteStatusLine } from './issued/DeliveryNoteBlock';
 import { typeOffered } from '../../data/documentTypes';
+import { issuableTypesOf } from '../../data/issueFirst';
 import { useIssuingRules } from '../../data/issuingRules';
 import { FromQuoteFact, QuoteCancelledLine, QuoteCancelPanel, QuoteConversions } from './issued/QuoteBlock';
 import { QuoteAcceptBlock } from './issued/QuoteAcceptBlock';
+import { QuoteRounds } from '../quotes/QuoteRounds';
+import { ReplacedRound } from '../quotes/ReplacedRound';
+import { deliverFirstStart, newRoundStart } from '../quotes/quotesRules';
+import { useQuotesPlace } from '../../data/quotePlaceQueries';
 import { RepeatBlock } from '../../components/repeat/RepeatBlock';
 import { repeatOn } from '../../data/repeatRules';
 import { stateLabel } from '../../components/stateLabel';
@@ -250,6 +255,8 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
   const statusRef = useRef<HTMLParagraphElement>(null);
   const documentActions = useMeOrNull()?.user.features.includes('document_actions') === true;
   // MUT-1411 (DOCUMENT_SEND): Send is on the new page only, for who may issue (the server names the feature only when it can mail).
+  // MUT-2545 (ADR-764, portal_nav): a quote's own page leads with its rounds; the server's steps lead every other document.
+  const roundsOn = useQuotesPlace(profile) && doc.data?.docType === 'QUOTE' && doc.data.quoteRound !== undefined;
   const documentSend = useMeOrNull()?.user.features.includes('document_send') === true;
   const canSend = documentActions && documentSend && writable;
   const [sending, setSending] = useState(false);
@@ -279,12 +286,12 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
   const flowMain = flowDoc?.nextSteps?.main ?? null;
   const dealer = issuer.data?.dealerType?.toLowerCase();
   useEffect(() => {
-    if (!flowDoc || !flowMain || !writable || issuesElsewhere(profile) || (dealer !== 'licensed' && dealer !== 'exempt' && dealer !== 'company' && dealer !== 'nonprofit')) return;
+    if (!flowDoc || !flowMain || roundsOn || !writable || issuesElsewhere(profile) || (dealer !== 'licensed' && dealer !== 'exempt' && dealer !== 'company' && dealer !== 'nonprofit')) return;
     const key = `${flowDoc.id}|${flowMain.action}|${flowMain.docType}`;
     if (flowShown.current === key) return;
     flowShown.current = key;
     void trackPortal('document_next_step_shown', { from_type: typeProp(flowDoc.docType), to_type: typeProp(flowMain.docType), others_count: flowDoc.nextSteps?.others.filter(Boolean).length ?? 0, business_type: dealer });
-  }, [flowDoc, flowMain, writable, profile, dealer]);
+  }, [flowDoc, flowMain, roundsOn, writable, profile, dealer]);
   const stateKey = doc.data ? `${doc.data.settlement}|${doc.data.outstanding}|${doc.data.delivery.state}` : '';
   const [seenState, setSeenState] = useState(stateKey);
   const [stateChanged, setStateChanged] = useState(false);
@@ -347,7 +354,8 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
     const status = statusOf(d, todayInZone(profile.timezone));
     const delivery = deliveryOf(d, canSend);
     const label = t('hosted.issue.pdf.label', { document: docTitle(t, d) });
-    const ctx = { canIssue: writable, canSend, canRecordPayment: writable && !issuesElsewhere(profile) && !!d.receivableId, online: typeof navigator === 'undefined' || navigator.onLine !== false, canCredit: canCredit && !!d.settlement, canConvert: writable && !issuesElsewhere(profile), typeOffered: typeOffered(issuingRules.data, d.docType), flow: d.nextSteps !== undefined && writable && !issuesElsewhere(profile) };
+    const flowOn = d.nextSteps !== undefined && writable && !issuesElsewhere(profile);
+    const ctx = { canIssue: writable, canSend, canRecordPayment: writable && !issuesElsewhere(profile) && !!d.receivableId, online: typeof navigator === 'undefined' || navigator.onLine !== false, canCredit: canCredit && !!d.settlement, canConvert: writable && !issuesElsewhere(profile), typeOffered: typeOffered(issuingRules.data, d.docType), flow: flowOn && !roundsOn, rounds: roundsOn, canDeliver: issuableTypesOf(issuingRules.data, issuer.data?.dealerType).includes('DELIVERY_NOTE') };
     // MUT-1975: a conversion opens the issue drawer from convert-start; the client and the currency are the quote's.
     const openDocument = (id: string) => void navigate(embedded ? { to: '.', search: ((prev: Record<string, unknown>) => ({ ...prev, doc: id })) as never } : { to: `/p/${profile.id}/documents/issued/${id}` });
     const convertStart = (): IssueStart | null =>
@@ -390,7 +398,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
           canWrite={ctx.canIssue}
           onReread={() => void queryClient.invalidateQueries({ queryKey: issuedKey(profile.id) })}
         />
-      ) : ctx.flow ? (
+      ) : flowOn ? (
         <LinkedDocuments chain={d.chain} onOpen={openLinked} />
       ) : null;
     const openHistory = (via: 'delivery' | 'row') => {
@@ -439,6 +447,10 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
           return setDrawer({ docType: d.docType, customerId: d.customerId ?? undefined, ...(d.currency !== 'ILS' ? { currency: d.currency } : {}), lines, pricesIncludeVat: d.pricesIncludeVat, ...(validDays !== undefined ? { validDays } : {}) });
         case 'convert':
           return setDrawer(convertStart());
+        case 'new_round':
+          return setDrawer(newRoundStart(d));
+        case 'deliver_first':
+          return setDrawer(deliverFirstStart(d));
         case 'cancel_quote':
           setQuoteCancelOpen(true);
           return void window.requestAnimationFrame(() => document.getElementById('hp-quote-cancel-title')?.scrollIntoView?.({ block: 'nearest' }));
@@ -463,8 +475,10 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
       similar: t('hosted.issue.similar'),
       credit_note: t('hosted.issue.creditNote'),
       cancel_request: t('hosted.issue.paymentRequest.cancel'),
-      convert: t('hosted.issue.quote.convert'),
-      cancel_quote: t('hosted.issue.quote.cancel'),
+      convert: t(roundsOn && d.acceptance && !d.quote?.conversions.some((c) => c.live) ? 'hosted.quotesPage.firstInvoice' : 'hosted.issue.quote.convert'),
+      cancel_quote: t(roundsOn ? 'hosted.quotesPage.close' : 'hosted.issue.quote.cancel'),
+      new_round: t('hosted.quotesPage.newRound'),
+      deliver_first: t('hosted.quotesPage.deliverFirst'),
       cancel_note: t('hosted.deliveryNote.cancel'),
     };
     const chipLabel = stateLabel(t, language, status.chip);
@@ -533,6 +547,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
                 <DocTypeIcon type={d.docType} /> {docTitle(t, d)}
               </h1>
               {d.docType === 'DELIVERY_NOTE' ? <DeliveryNoteStatusLine doc={d} /> : <IssuedStatusLine ref={statusRef} key={stateKey} status={status} currency={cur} changed={stateChanged} />}
+              {d.quoteRound?.replacedById && <ReplacedRound latestId={d.quoteRound.latestId} onOpen={openDocument} />}
               {d.docType === 'QUOTE' && d.quote && acceptOn && <QuoteAcceptBlock profileId={profile.id} doc={d} canIssue={writable} number={docTitle(t, d)} />}
               {repeatFeature && <RepeatBlock profile={profile} doc={d} canIssue={writable} justIssued={justIssued} />}
               <dl className="hp-issued-facts">
@@ -627,6 +642,7 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
           )}
         </section>
       )}
+              {roundsOn && <QuoteRounds profileId={profile.id} doc={d} onOpen={openDocument} />}
               {d.quote && <QuoteCancelledLine quote={d.quote} />}
               {d.docType === 'DELIVERY_NOTE' && <DeliveryNoteCancelledLine doc={d} />}
               {d.quote && <QuoteConversions quote={d.quote} currency={cur} onOpen={openDocument} />}

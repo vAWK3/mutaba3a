@@ -448,7 +448,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-604 | One checkout for the suite: one Stripe account, Barmajiyat Ltd sells, MTB3A's billing is the suite checkout (overrides ADR-547 d12; confirms ADR-514 d6 and ADR-543 d2), 2026-12-15 | Accepted (Basel, 2026-12-15, ADR review D7). Not built. | 2026-12-15 |
 | ADR-605 | Basel personally is the Tax Authority software house and the PDF signer; Barmajiyat Ltd is the seller; Narabnd Studio Ltd has no role (supersedes ADR-286 d1, d4, d5 in part and the Narabnd mentions in ADR-265 d6, ADR-275, ADR-279, ADR-422, ADR-446 d2), 2026-12-15 | Accepted (Basel, 2026-12-08: no company split; restated 2026-12-13 on MUT-1885 and confirmed 2026-12-15, ADR review D15). | 2026-12-15 |
 | ADR-606 | Barmajiyat Identity MFA: Identity Platform is upgraded; Firebase MFA is on for Mthool; MTB3A (MUT-2063) and Malafat (MAL-1708) follow (closes the open note of ADR-541 Identity), 2026-12-15 | Accepted (Basel, 2026-12-15, ADR review D17g). Mthool done; MTB3A and Malafat not built. | 2026-12-15 |
-| ADR-607 | Quotes: an issuable type, never counted toward a plan, converted in part or whole with amendments (MUT-1975), decided 2026-12-14 | Accepted (decided 2026-12-14; N6 and the Starter cap reading confirmed 2026-12-15). Built on portal and phone, In Review (2026-12-15); behind a `quotes` flag u… | 2026-12-14 |
+| ADR-607 | Quotes: an issuable type, never counted toward a plan, converted in part or whole with amendments (MUT-1975), decided 2026-12-14 | Decisions 1 (where quotes are listed) and 5 (Similar, then cancel) are replaced by ADR-764 in the new portal. Accepted (decided 2026-12-14; N6 and the Starter … | 2026-12-14 |
 | ADR-608 | Cheque printing: a design pack for the bank's print house, then write and print on pre-printed stock; Israel only in v1 (MUT-1541), decided 2026-12-09 | Accepted (decided 2026-12-09); not built (epic Backlog; children MUT-1542 spike, 1543 to 1546). | 2026-12-09 |
 | ADR-609 | Budget builder: one profile, one currency, monthly; built from history plus guided question sets; paid plans, portal first (MUT-1513), decided 2026-12-08 | Accepted (decided 2026-12-08); partly overridden by ADR-743 (2026-12-19): multi-currency, accountants write, warnings, transfers between profiles. Not built. | 2026-12-08 |
 | ADR-610 | Bank and card feeds: Israel only, a licensed open-banking provider, rows land in To review, paid per connection (MUT-1553), decided 2026-12-09 | Accepted (decided 2026-12-09); not built (epic Backlog; tickets MUT-1555 to 1560). | 2026-12-09 |
@@ -547,6 +547,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-761 | An accountant confirms a client's VAT in the client's book and moves on in one press; the desk's place is its address (MUT-2543, epic MUT-2445; applies ADR-343 and ADR-758), 2026-12-24 | Accepted. Basel, 2026-12-24: put the VAT period in the client's book; no friction for the accountant. The rest is technical (MUT-2543). Built behind `portal_na… | 2026-12-24 |
 | ADR-762 | A file nobody recognised waits in Unassigned, still To review, with a suggestion nobody applies but a person (MUT-2547, epic MUT-2445; applies ADR-503, ADR-525), 2026-12-24 | Accepted. Basel, 2026-12-24: files with no customer are in the page for review; what was reviewed and is still unknown has a separate page, to assign, move or … | 2026-12-24 |
 | ADR-763 | Income and Expenses are one list each, with states, filters and totals from the server; a delivery note becomes an invoice (MUT-2539, epic MUT-2445; amends ADR-730 and ADR-486, applies ADR-757), 2026-12-24 | Accepted. Basel, 2026-12-24, on the ticket: the states of Income, credit notes under the invoice they reduce, delivery notes under To issue, another program's … | 2026-12-24 |
+| ADR-764 | Quotes are a place of their own, negotiated in rounds until confirmed; never part of Income (MUT-2545, epic MUT-2445; overrides ADR-607 decisions 1 and 5, applies ADR-655, ADR-757), 2026-12-24 | Accepted. Basel, 2026-12-24, in MUT-2545. Built behind `portal_nav`, off by default. The number is re-checked at merge. | 2026-12-24 |
 <!-- index:end -->
 
 ---
@@ -11544,7 +11545,7 @@ Plan `.claude/designs/mut-1949-one-business-identity.md`; Basel accepted D1–D9
 
 ## ADR-607: Quotes: an issuable type, never counted toward a plan, converted in part or whole with amendments (MUT-1975), decided 2026-12-14
 
-**Status:** Accepted (decided 2026-12-14; N6 and the Starter cap reading confirmed 2026-12-15). Built on portal and phone, In Review (2026-12-15); behind a `quotes` flag until a phone release knows the type. Phone merges after mini-crm.
+**Status:** Decisions 1 (where quotes are listed) and 5 (Similar, then cancel) are replaced by ADR-764 in the new portal. Accepted (decided 2026-12-14; N6 and the Starter cap reading confirmed 2026-12-15). Built on portal and phone, In Review (2026-12-15); behind a `quotes` flag until a phone release knows the type. Phone merges after mini-crm.
 
 **Decisions (Basel, 2026-12-14).**
 1. UI option A: Quote is one more type in the issue drawer, listed in Income > Documents with a Quotes filter.
@@ -13287,3 +13288,20 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 8. **Where.** Only with `portal_nav` on a business profile in layout C. Personal, a business that doesn't issue and a submitter keep today's views.
 
 **Consequences.** An amount with no document is always in the list here (ADR-730's switch is not shown). A delivery note invoiced by hand before this stays under To issue. An invoice made from a note is not counted by the pilot recap or by the opening type's history, which skip documents with an `originalId`.
+
+## ADR-764: Quotes are a place of their own, negotiated in rounds until confirmed; never part of Income (MUT-2545, epic MUT-2445; overrides ADR-607 decisions 1 and 5, applies ADR-655, ADR-757), 2026-12-24
+
+**Status:** Accepted. Basel, 2026-12-24, in MUT-2545. Built behind `portal_nav`, off by default. The number is re-checked at merge.
+
+**Context.** ADR-607 listed quotes among Income's documents (decision 1) and revised one with Similar and a cancel (decision 5). Nothing said that two quotes were one negotiation, and the customer's link stayed on the first.
+
+**Decision.**
+1. **A round is an issued quote that names the one it replaces** (`quoteReplacesId`, unique). The chain is stored, never guessed from a customer or a title. A sent round is never changed. Existing quotes are round 1 with no row written.
+2. **One yes or one new round, never both.** Accepting, asking for changes, invoicing, cancelling and replacing take the same lock on the quote. A round cannot follow a quote that is replaced, accepted, invoiced in part or cancelled; an expired one may be followed. The owner's own mark can be undone first.
+3. **States come from the server**: Closed is cancelled, fully invoiced, or expired without a yes; Confirmed is accepted or invoiced in part; Changes asked is a note on the latest round; else With the customer. `quote.status` and the documents list's counts keep their meaning for the phone and partner apps.
+4. **One link per negotiation.** It opens the latest round. The page sends the number it showed (`seen`), so a round sent meanwhile is refused, not accepted unread.
+5. **Asking for changes** keeps the note and its time, nothing about who wrote it, and sends no mail or push. It is offered when the profile's owner has `portal_nav` or the quote already has a second round: nobody else would see it.
+6. **Drafts are not documents.** A quote not sent yet has no number and lives in its own table, up to 100 per business, deleted when it is issued. Accountants never see one.
+7. **No quote amount is money.** Income, Home, Reports' income, VAT, statements and the uniform file read none; a test compares each before and after. Only the invoice counts.
+
+**Consequences.** The owner learns of a change request from Quotes only, until MUT-2525 decides on a notice. The phone still revises with Similar. Proposed for it: look up and send the latest round, not negotiate.

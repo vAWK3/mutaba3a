@@ -52,7 +52,7 @@ test('The customer accepts a quote from its link', { tag: '@portal.quote-accept.
     await expect(page.getByRole('button', { name: 'Accept quote' })).toHaveCount(0);
   });
 
-  expect(sent).toEqual([{ token: 'qa-token', name: 'Dana Levi' }]);
+  expect(sent).toEqual([{ token: 'qa-token', name: 'Dana Levi', seen: 'QT-0007' }]);
 });
 
 test('An expired quote says so and has no Accept button', { tag: '@portal.quote-accept.expired' }, async ({ page, step }) => {

@@ -47368,7 +47368,7 @@ export interface paths {
         put?: never;
         /**
          * Ask for changes to the quote
-         * @description MUT-2545 (ADR-764). Public. A short note (2 to 500 characters) on the round the page shows, kept with the time and nothing about who wrote it; no mail or push goes out. Only while the quote is open, limited like accepting; the same note again answers the first. 409 CONFLICT (details.reason): QUOTE_REPLACED, QUOTE_EXPIRED, QUOTE_ACCEPTED, QUOTE_CLOSED (partly invoiced), TOO_MANY_REQUESTS (5 on this round already). Since 1.596.0-mut2545.
+         * @description MUT-2545 (ADR-764). Public. A short note (2 to 500 characters) on the round the page shows, kept with the time and nothing about who wrote it; no mail or push goes out. Only while the quote is open, limited like accepting; the same note again answers the first. 409 CONFLICT (details.reason): QUOTE_REPLACED, QUOTE_EXPIRED, QUOTE_ACCEPTED, QUOTE_CLOSED (partly invoiced), CHANGES_OFF (canAskChanges is false), TOO_MANY_REQUESTS (5 on this round already). Since 1.596.0-mut2545.
          */
         post: {
             parameters: {
@@ -47410,7 +47410,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description QUOTE_REPLACED, QUOTE_EXPIRED, QUOTE_ACCEPTED, QUOTE_CLOSED or TOO_MANY_REQUESTS */
+                /** @description QUOTE_REPLACED, QUOTE_EXPIRED, QUOTE_ACCEPTED, QUOTE_CLOSED, CHANGES_OFF or TOO_MANY_REQUESTS */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -101691,6 +101691,8 @@ export interface components {
                 /** Format: date-time */
                 at: string;
             } | null;
+            /** @description MUT-2545: open, and the business negotiates in rounds: it has the Quotes page (`portal_nav`), or this quote already has more than one round. Otherwise asking is refused (409 CHANGES_OFF). */
+            canAskChanges: boolean;
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
             date: string;
             /** @description Calendar date in the organization timezone, YYYY-MM-DD */
