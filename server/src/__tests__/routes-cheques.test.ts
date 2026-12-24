@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import pino from 'pino';
 import { createApp } from '../app.js';
 import { SlidingWindowRateLimiter } from '../rate-limit.js';
@@ -222,6 +222,95 @@ describe('MUT-1443: cheques I pay with', () => {
     const returned = await read(await app.request(`/v1/cheques/${expense.cheque.id}/return?dueDate=2026-12-20`, { method: 'POST', headers: { ...as, 'if-match': String(expense.cheque.version) } }));
     expect(returned.cheque.state).toBe('RETURNED');
     expect(returned.billId).toBeTruthy();
+  });
+});
+
+describe('MUT-2409: a refused cheque saves nothing', () => {
+  const body = (over: Record<string, unknown> = {}) => ({ occurredOn: '2026-12-01', amount: '90.00', currency: 'ILS', vendor: 'Nablus Paper', paidWith: 'CHEQUE', cheque: cheque({ maturityOn: '2026-12-01' }), ...over });
+  const refusals: Array<[string, Record<string, unknown>, string]> = [
+    ['another method', { paidWith: 'CASH' }, 'CHEQUE_METHOD_MISMATCH'],
+    ['no method', { paidWith: undefined }, 'CHEQUE_METHOD_MISMATCH'],
+    ['a maturity too far off', { cheque: cheque({ maturityOn: '2030-12-08' }) }, 'MATURITY_INVALID'],
+    ['an unknown photo', { cheque: cheque({ maturityOn: '2026-12-01', imageFileId: '00000000-0000-4000-8000-000000000001' }) }, 'CHEQUE_IMAGE_NOT_FOUND'],
+  ];
+  const stored = async (s: Awaited<ReturnType<typeof setup>>) => ({
+    expenses: (await s.store.expenses.list(s.firm.id, {}, { limit: 50, cursor: null })).items.length,
+    vendors: (await s.store.vendors.search(s.firm.id, '', 50)).length,
+    cheques: (await s.store.cheques.list(s.firm.id, {}, { limit: 50, cursor: null })).items.length,
+    audits: (await s.store.audit.listByOrganization(s.firm.id, 500)).filter((e) => /^(expense|cheque|vendor)\./.test(e.action)).length,
+  });
+  const NOTHING = { expenses: 0, vendors: 0, cheques: 0, audits: 0 };
+
+  it.each(refusals)('POST with %s: 422, and no expense, vendor, cheque or audit row; a corrected request leaves one', async (_name, over, reason) => {
+    const s = await setup();
+    const key = idem();
+    const refused = await s.post('/v1/expenses', body(over), key);
+    expect(refused.status).toBe(422);
+    const answer = await read(refused);
+    expect(answer.error.details.reason).toBe(reason);
+    expect(await stored(s)).toEqual(NOTHING);
+    // The same key replays the refusal and still saves nothing.
+    const again = await s.post('/v1/expenses', body(over), key);
+    expect(again.status).toBe(422);
+    expect(again.headers.get('idempotent-replayed')).toBe('true');
+    expect(await stored(s)).toEqual(NOTHING);
+    expect((await s.post('/v1/expenses', body())).status).toBe(201);
+    expect(await stored(s)).toMatchObject({ expenses: 1, vendors: 1, cheques: 1 });
+  });
+
+  it('POST with CHEQUES off: FEATURE_OFF and nothing saved', async () => {
+    const s = await setup({ cheques: false });
+    expect((await read(await s.post('/v1/expenses', body()))).error.details.reason).toBe('FEATURE_OFF');
+    expect(await stored(s)).toEqual(NOTHING);
+  });
+
+  it('a cheque that fails to insert rolls the expense back; the same key then records one of each', async () => {
+    const s = await setup();
+    const key = idem();
+    const chequeMap = (s.store as unknown as { chequeMap: Map<string, unknown> }).chequeMap;
+    const failing = vi.spyOn(chequeMap, 'set').mockImplementationOnce(() => { throw new Error('connection lost'); });
+    expect((await s.post('/v1/expenses', body(), key)).status).toBe(500);
+    expect(await stored(s)).toMatchObject({ expenses: 0, cheques: 0, audits: 0 });
+    failing.mockRestore();
+    const saved = await s.post('/v1/expenses', body(), key);
+    expect(saved.status).toBe(201);
+    expect((await read(saved)).cheque).toMatchObject({ direction: 'ISSUED', amount: '90.00', number: '000123' });
+    expect(await stored(s)).toMatchObject({ expenses: 1, vendors: 1, cheques: 1 });
+  });
+
+  it.each(refusals.filter(([name]) => name !== 'no method'))('PATCH with %s leaves the expense as it was', async (_name, over, reason) => {
+    const s = await setup();
+    const made = await read(await s.post('/v1/expenses', body({ cheque: undefined, paidWith: 'CARD' })));
+    const before = await s.get(`/v1/expenses/${made.id}`);
+    const was = await stored(s);
+    const patch = (b: unknown) => s.app.request(`/v1/expenses/${made.id}`, json(b, { ...s.as, 'if-match': String(made.version) }, 'PATCH'));
+    const change = { paidWith: 'CHEQUE', cheque: cheque({ maturityOn: '2026-12-01' }), ...over };
+    // The payment answer alone, and an edit of the row with a new vendor.
+    for (const b of [change, { ...change, amount: '95.00', vendor: 'Ramallah Ink' }]) {
+      const res = await patch(b);
+      expect(res.status).toBe(422);
+      expect((await read(res)).error.details.reason).toBe(reason);
+      expect(await s.get(`/v1/expenses/${made.id}`)).toEqual(before);
+      expect(await stored(s)).toEqual(was);
+    }
+  });
+
+  it('PATCH checks the cheque against the date the edit leaves, and records it with a valid one', async () => {
+    const s = await setup();
+    const made = await read(await s.post('/v1/expenses', body({ cheque: undefined, paidWith: 'CARD' })));
+    const res = await s.app.request(`/v1/expenses/${made.id}`, json({ paidWith: 'CHEQUE', occurredOn: '2026-12-05', cheque: cheque({ maturityOn: '2026-12-05' }) }, { ...s.as, 'if-match': String(made.version) }, 'PATCH'));
+    expect(res.status).toBe(200);
+    expect((await read(res)).cheque).toMatchObject({ expenseId: made.id, maturityOn: '2026-12-05', postDated: false });
+  });
+
+  it('PATCH with a second cheque: 409 CHEQUE_EXISTS and the edit is not saved', async () => {
+    const s = await setup();
+    const made = await read(await s.post('/v1/expenses', body()));
+    const before = await s.get(`/v1/expenses/${made.id}`);
+    const res = await s.app.request(`/v1/expenses/${made.id}`, json({ amount: '95.00', cheque: cheque({ maturityOn: '2026-12-01' }) }, { ...s.as, 'if-match': String(made.version) }, 'PATCH'));
+    expect(res.status).toBe(409);
+    expect((await read(res)).error.details).toMatchObject({ reason: 'CHEQUE_EXISTS', chequeId: made.cheque.id });
+    expect(await s.get(`/v1/expenses/${made.id}`)).toEqual(before);
   });
 });
 
