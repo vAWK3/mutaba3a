@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { PrismaLedgerStore } from '../prisma.js';
 
 /** MUT-1843 (ADR-755): the DOCS value stands alone in its migration, and Postgres keeps no events for it. */
-const SQL = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../../prisma/migrations/20261224140000_mut1843_docs_provider/migration.sql'), 'utf8');
+const SQL = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '../../../prisma/migrations/20261224150000_mut1843_docs_provider/migration.sql'), 'utf8');
 const url = process.env.MUTABA3A_TEST_DATABASE_URL;
 
 describe('MUT-1843 migration', () => {

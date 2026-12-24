@@ -1,7 +1,7 @@
 ## 2026-12-24 - Server: MTB3A knows Makhzan and can turn it on for a business (MUT-1843, ADR-755)
 - Why: Makhzan refuses every business until MTB3A says which ones have document requests.
 - Added: provider `DOCS`, catalog keys `docs.requests` and `docs.signatures`, `DOCS_SERVICE_TOKEN` (Terraform `docs_service_token_secret`), `DELETE /v1/operator/organizations/{id}/integrations/{provider}` for DOCS, `partner:connect -- --provider DOCS` and `--disconnect`. Dark behind `PARTNER_APPS` and `ENTITLEMENTS_API`. API 1.571.0-mut1843.
-- Migration: `20261224140000_mut1843_docs_provider` adds the enum value `DOCS`. No table or row changes; it can't be rolled back.
+- Migration: `20261224150000_mut1843_docs_provider` adds the enum value `DOCS`. No table or row changes; it can't be rolled back.
 - Unchanged: Malafat's, Mthool's and Sondok's answers, held by `partner-apps-golden.test.ts`.
 - Files: server/src/platform/{partner-apps,entitlements/*}.ts, server/src/operator/actions/partnerConnection.ts, server/src/routes/{operator,partner-provisioning,admin-oauth-clients}.ts, server/src/scripts/partner-connect.ts, server/src/repositories/*partner-events.ts, server/prisma, server/infrastructure/terraform.
 
