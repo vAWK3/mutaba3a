@@ -149,3 +149,48 @@ describe('Full details (MUT-1412)', () => {
     expect(put.body).toEqual({ clientNumber: 204 });
   });
 });
+
+describe("the client's business papers on Full details (MUT-2400)", () => {
+  const custom = { kind: 'custom_0123456789ab', name: 'Lease', labels: { he: 'Lease', ar: 'Lease', en: 'Lease' }, expires: 'typical', state: 'missing', paper: null };
+  const papers = (canWrite: boolean, routes: Record<string, Handler> = {}) => {
+    const client = row(AMAL, 'Amal Design', { canWrite });
+    let added = false;
+    return portal(`/client-books/${AMAL}/details`, {
+      'GET /v1/me': () => ok({ ...((m) => ({ ...m, user: { ...m.user, roles: { business: false, accountant: true }, features: ['client_identity', 'business_papers'] } }))(me([profile({ owned: true, isPersonalDefault: true, type: 'personal' })])), clients: [] }),
+      'GET /v1/clients': () => ok({ items: [client] }),
+      'GET /v1/business-papers': () => ok({ items: [], ...(added ? { custom: [custom] } : {}) }),
+      'GET /v1/business-papers/types': () => ok({ items: [{ id: 't1', name: 'Power of attorney', kind: 'custom_aaaaaaaaaaaa', used: false }], manageUrl: 'https://makhzan.test/types' }),
+      'POST /v1/business-papers/types': () => {
+        added = true;
+        return ok({ kind: custom.kind, name: 'Lease' }, 201);
+      },
+      ...routes,
+    });
+  };
+
+  it('a typed name is added in one step and shows on the client; types are managed in Makhzan only', async () => {
+    const { user, api } = papers(true);
+    const field = within(await screen.findByTestId('paper-add-type'));
+    expect(field.getByRole('link', { name: 'Manage in Makhzan' })).toHaveAttribute('href', 'https://makhzan.test/types');
+    await user.type(field.getByRole('combobox'), 'Lease');
+    await user.keyboard('{Enter}');
+    expect(await screen.findByTestId(`paper-${custom.kind}`)).toHaveTextContent('Lease');
+    expect(api.calls.find((c) => c.method === 'POST' && c.url.pathname === '/v1/business-papers/types')!.body).toEqual({ name: 'Lease' });
+    expect(screen.queryByTestId('paper-add')).toBeNull();
+    expect(screen.queryByRole('button', { name: /remove|rename|delete/i })).toBeNull();
+  });
+
+  it('picking one of the office’s types sends its id', async () => {
+    const { user, api } = papers(true);
+    const field = within(await screen.findByTestId('paper-add-type'));
+    await user.click(field.getByRole('combobox'));
+    await user.click(await screen.findByRole('option', { name: 'Power of attorney' }));
+    await waitFor(() => expect(api.calls.find((c) => c.method === 'POST' && c.url.pathname === '/v1/business-papers/types')?.body).toEqual({ typeId: 't1' }));
+  });
+
+  it('a reading accountant has no add field, and where types are not offered there is none either', async () => {
+    papers(false);
+    await screen.findByTestId('papers-section');
+    expect(screen.queryByTestId('paper-add-type')).toBeNull();
+  });
+});

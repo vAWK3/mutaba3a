@@ -1,4 +1,5 @@
 import { checkFile, type FileRuleReason } from '../attachments/rules.js';
+import { eventKind } from './custom-types.js';
 import ilPapers from '../jurisdictions/il/business-papers.json' with { type: 'json' };
 
 /**
@@ -88,7 +89,7 @@ export interface BusinessPaperEvents {
 export function loggedBusinessPaperEvents(logger: { info(obj: object, msg: string): void }): BusinessPaperEvents {
   return {
     reminderSent: (e) => logger.info({ event: 'business_paper_reminder_sent', threshold: REMINDER_EVENT_VALUE[e.threshold] }, 'business_paper_reminder_sent'),
-    linkViewed: (e) => logger.info({ event: 'business_paper_link_viewed', ...e }, 'business_paper_link_viewed'),
+    linkViewed: (e) => logger.info({ event: 'business_paper_link_viewed', kind: eventKind(e.kind) }, 'business_paper_link_viewed'),
   };
 }
 export const SILENT_BUSINESS_PAPER_EVENTS: BusinessPaperEvents = { reminderSent: () => {}, linkViewed: () => {} };

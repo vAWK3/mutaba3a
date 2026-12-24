@@ -356,6 +356,7 @@ Planned, ADR-750. The phone comes first; the portal's tickets are filed.
 | Profile settings | Choose a business type | BusinessTypeChoice | Business type choice | both |  | |
 | Profile settings | Choose where logging starts | WhereLoggingStartsDialog | Where logging starts sheet | both |  | |
 | Profile settings | Edit, remove or share a business paper (link, stop link) | Papers section, PaperShareDrawer | Business papers | both |  | |
+| Profile settings | Accountant: read a client's business papers and add a document type by name | Client books → a client → Full details → Business papers | none | gap: phone | Types are renamed and removed in Makhzan only. The owner's custom rows reach the portal now, the phone with this ticket's phone part. | MUT-2400 |
 | Profile settings | Edit the logo | BrandSection | Invoicing setup (logo) | both |  | |
 | Profile settings | Edit letterhead, signature and stamp | BrandSection, LetterheadDesign | Letterhead preview only | partial | phone has logo, page layout and font only; no signature image, stamp or sign-by-hand line. Phone has logo, page and font; no signature or stamp (/issuer/signature, /issuer/stamp not called) Related: MUT-1633 (Done, server), MUT-1618 (Done, portal-side feature); no phone ticket | MUT-2351 |
 | Profile settings | Edit page layout and font | PageLayoutDrawer | Page and font screen | both |  | |

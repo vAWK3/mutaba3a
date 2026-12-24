@@ -21,3 +21,6 @@
 .hp-paper-channels .btn { display: inline-flex; align-items: center; gap: var(--space-2); }
 .hp-paper-public-body { display: grid; gap: var(--space-4); justify-items: center; text-align: center; padding: var(--space-8) var(--space-4); }
 .hp-paper-public-body h1 { margin: 0; font-size: var(--text-headline); font-weight: var(--weight-bold); }
+.hp-papers-heading { margin: 0; font-size: var(--text-body); }
+.hp-paper-add-type { display: grid; gap: var(--space-2); }
+.hp-paper-add-type a { justify-self: start; font-size: var(--text-label); }

@@ -47632,7 +47632,7 @@ export interface paths {
         };
         /**
          * The profile's business papers, one row per kind
-         * @description MUT-2012 (flag BUSINESS_PAPERS). Every kind of the pack in its order, with the current file or none, its dates and state in the profile's day. Owners and co-owners; an accountant reads. Since 1.477.0-mut2005.
+         * @description MUT-2012 (flag BUSINESS_PAPERS). Every kind of the pack in its order, with the current file or none, its dates and state in the profile's day. Owners and co-owners; an accountant reads. Since 1.477.0-mut2005. MUT-2400: `custom` holds the custom types this profile uses, apart so that an older app reads `items` as before; absent when there are none. Since 1.603.0-mut2400.
          */
         get: {
             parameters: {
@@ -47698,6 +47698,171 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/business-papers/types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The accountant's own custom document types, to pick one for this client
+         * @description MUT-2400 (ADR-766). The types of the accountant's office (Makhzan's list), for an accountant whose grant can write and whose office has Makhzan on; anyone else, the client's owner included: 404. Removed types are left out. Since 1.603.0-mut2400.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The types */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessPaperTypes"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a custom document type to this client, saving it for reuse
+         * @description MUT-2400 (ADR-766). Give `name` (saved in the office's list, or the one already of that name) or `typeId` from the list: it is put on this client in the same step (201; 200 when it was there). At most 20 per client (409 CONFLICT reason TYPE_CAP). 422 TYPE_NAME_INVALID. An accountant whose grant can write and whose office has Makhzan on; else 404 (403 for a grant that only reads). 503 reason DOCUMENT_TYPES_UNAVAILABLE. Since 1.603.0-mut2400.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BusinessPaperTypeRequest"];
+                };
+            };
+            responses: {
+                /** @description Already on the client */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessPaperTypeAdded"];
+                    };
+                };
+                /** @description Added */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BusinessPaperTypeAdded"];
+                    };
+                };
+                /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Key lacks the required scope */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description No such entity in this organization */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description TYPE_CAP */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                /** @description Validation or idempotency-key failure */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Rate limited */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/business-papers/{kind}/upload": {
         parameters: {
             query?: never;
@@ -47716,8 +47881,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description A standard paper of the jurisdiction pack (Israel first). */
-                    kind: components["schemas"]["BusinessPaperKind"];
+                    kind: components["schemas"]["BusinessPaperKind"] | components["schemas"]["BusinessPaperCustomKind"];
                 };
                 cookie?: never;
             };
@@ -47892,8 +48056,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description A standard paper of the jurisdiction pack (Israel first). */
-                    kind: components["schemas"]["BusinessPaperKind"];
+                    kind: components["schemas"]["BusinessPaperKind"] | components["schemas"]["BusinessPaperCustomKind"];
                 };
                 cookie?: never;
             };
@@ -47978,8 +48141,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description A standard paper of the jurisdiction pack (Israel first). */
-                    kind: components["schemas"]["BusinessPaperKind"];
+                    kind: components["schemas"]["BusinessPaperKind"] | components["schemas"]["BusinessPaperCustomKind"];
                 };
                 cookie?: never;
             };
@@ -48043,8 +48205,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description A standard paper of the jurisdiction pack (Israel first). */
-                    kind: components["schemas"]["BusinessPaperKind"];
+                    kind: components["schemas"]["BusinessPaperKind"] | components["schemas"]["BusinessPaperCustomKind"];
                 };
                 cookie?: never;
             };
@@ -48130,8 +48291,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description A standard paper of the jurisdiction pack (Israel first). */
-                    kind: components["schemas"]["BusinessPaperKind"];
+                    kind: components["schemas"]["BusinessPaperKind"] | components["schemas"]["BusinessPaperCustomKind"];
                 };
                 cookie?: never;
             };
@@ -48215,8 +48375,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description A standard paper of the jurisdiction pack (Israel first). */
-                    kind: components["schemas"]["BusinessPaperKind"];
+                    kind: components["schemas"]["BusinessPaperKind"] | components["schemas"]["BusinessPaperCustomKind"];
                 };
                 cookie?: never;
             };
@@ -48295,8 +48454,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description A standard paper of the jurisdiction pack (Israel first). */
-                    kind: components["schemas"]["BusinessPaperKind"];
+                    kind: components["schemas"]["BusinessPaperKind"] | components["schemas"]["BusinessPaperCustomKind"];
                 };
                 cookie?: never;
             };
@@ -48384,8 +48542,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description A standard paper of the jurisdiction pack (Israel first). */
-                    kind: components["schemas"]["BusinessPaperKind"];
+                    kind: components["schemas"]["BusinessPaperKind"] | components["schemas"]["BusinessPaperCustomKind"];
                 };
                 cookie?: never;
             };
@@ -48401,7 +48558,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["BusinessPaperLink"];
+                        "application/json": components["schemas"]["BusinessPaperAnyLink"];
                     };
                 };
                 /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
@@ -48494,6 +48651,8 @@ export interface paths {
                     content: {
                         "application/json": {
                             items: components["schemas"]["BusinessPaperLink"][];
+                            /** @description MUT-2400: links to custom types' papers, apart so that an older app reads `items` as before. Since 1.603.0-mut2400. */
+                            custom?: components["schemas"]["BusinessPaperCustomLink"][];
                         };
                     };
                 };
@@ -48574,7 +48733,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["BusinessPaperLink"];
+                        "application/json": components["schemas"]["BusinessPaperAnyLink"];
                     };
                 };
                 /** @description Missing, malformed, unknown, revoked, expired or wrong-environment key */
@@ -102085,6 +102244,7 @@ export interface components {
         };
         BusinessPapers: {
             items: components["schemas"]["BusinessPaperRow"][];
+            custom?: components["schemas"]["BusinessPaperCustomRow"][];
         };
         BusinessPaperRow: {
             kind: components["schemas"]["BusinessPaperKind"];
@@ -102133,6 +102293,45 @@ export interface components {
             /** @description Uploaded, scanned and clean: it can be opened and shared. */
             ready: boolean;
         } | null;
+        BusinessPaperCustomRow: {
+            kind: components["schemas"]["BusinessPaperCustomKind"];
+            name: string;
+            /** @description The name in every language, so a row reads like a fixed one. */
+            labels: {
+                he: string;
+                ar: string;
+                en: string;
+            };
+            /** @enum {string} */
+            expires: "typical" | "never";
+            /** @enum {string} */
+            state: "ok" | "expiring" | "expired" | "missing";
+            paper: components["schemas"]["BusinessPaperVersion"];
+        };
+        /** @description MUT-2400: a custom document type the profile uses. */
+        BusinessPaperCustomKind: string;
+        BusinessPaperTypes: {
+            items: {
+                /** @description Makhzan's id of the type. */
+                id: string;
+                name: string;
+                kind: components["schemas"]["BusinessPaperCustomKind"];
+                /** @description Already on this client. */
+                used: boolean;
+            }[];
+            /** @description Makhzan's page where types are renamed and removed; null where there is none yet. */
+            manageUrl: string | null;
+        };
+        BusinessPaperTypeAdded: {
+            kind: components["schemas"]["BusinessPaperCustomKind"];
+            name: string;
+        };
+        BusinessPaperTypeRequest: {
+            /** @description A new name, up to 60 characters; the same name (letter case aside) is the same type. */
+            name?: string;
+            /** @description One from GET /v1/business-papers/types. */
+            typeId?: string;
+        };
         BusinessPaperUpload: {
             /** Format: uuid */
             fileId: string;
@@ -102174,10 +102373,9 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
-        BusinessPaperLink: {
+        BusinessPaperAnyLink: {
             /** Format: uuid */
             id: string;
-            kind: components["schemas"]["BusinessPaperKind"];
             url: string;
             /** Format: date-time */
             expiresAt: string;
@@ -102186,10 +102384,37 @@ export interface components {
             openCount: number;
             /** Format: date-time */
             lastOpenedAt: string | null;
+            kind: components["schemas"]["BusinessPaperKind"] | components["schemas"]["BusinessPaperCustomKind"];
         };
         BusinessPaperLinkRequest: {
             /** @description 1, 7 or 30; 7 when absent. */
             expiresInDays?: 1 | 7 | 30;
+        };
+        BusinessPaperLink: {
+            /** Format: uuid */
+            id: string;
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            createdAt: string;
+            openCount: number;
+            /** Format: date-time */
+            lastOpenedAt: string | null;
+            kind: components["schemas"]["BusinessPaperKind"];
+        };
+        BusinessPaperCustomLink: {
+            /** Format: uuid */
+            id: string;
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            createdAt: string;
+            openCount: number;
+            /** Format: date-time */
+            lastOpenedAt: string | null;
+            kind: components["schemas"]["BusinessPaperCustomKind"];
         };
         /** @description MUT-2012: what a business paper's link shows. Nothing else of the profile. Since 1.477.0-mut2005. */
         PublicBusinessPaper: {

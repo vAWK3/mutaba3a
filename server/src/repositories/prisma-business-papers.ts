@@ -1,6 +1,6 @@
-import type { Attachment, BusinessPaper, BusinessPaperLink, PrismaClient } from '@prisma/client';
+import type { Attachment, BusinessPaper, BusinessPaperLink, BusinessPaperType, PrismaClient } from '@prisma/client';
 import { UniqueViolation } from './memory.js';
-import type { AttachmentRecord, BusinessPaperLinkRecord, BusinessPaperRecord, BusinessPaperRepository } from './ports.js';
+import type { AttachmentRecord, BusinessPaperLinkRecord, BusinessPaperRecord, BusinessPaperRepository, BusinessPaperTypeRecord } from './ports.js';
 
 const PAPER_FILE = 'BUSINESS_PAPER' as const;
 const LIVE = { replacedAt: null, deletedAt: null } as const;
@@ -26,6 +26,10 @@ function toLink(row: BusinessPaperLink): BusinessPaperLinkRecord {
   return { id: row.id, organizationId: row.organizationId, paperId: row.paperId, kind: row.kind, tokenDigest: row.tokenDigest, expiresAt: row.expiresAt, revokedAt: row.revokedAt, openCount: row.openCount, lastOpenedAt: row.lastOpenedAt, createdByUserId: row.createdByUserId, createdAt: row.createdAt };
 }
 
+function toType(row: BusinessPaperType): BusinessPaperTypeRecord {
+  return { id: row.id, organizationId: row.organizationId, kind: row.kind, askingOrganizationId: row.askingOrganizationId, libraryTypeId: row.libraryTypeId, name: row.name, removedAt: row.removedAt, createdByUserId: row.createdByUserId, createdAt: row.createdAt };
+}
+
 const toFile = (row: Attachment): AttachmentRecord => row as unknown as AttachmentRecord;
 
 const isUnique = (err: unknown) => typeof err === 'object' && err !== null && (err as { code?: string }).code === 'P2002';
@@ -37,6 +41,18 @@ const isUnique = (err: unknown) => typeof err === 'object' && err !== null && (e
 export function prismaBusinessPapers(db: () => PrismaClient): BusinessPaperRepository {
   const currentOf = (organizationId: string, kind: string) => db().businessPaper.findFirst({ where: { organizationId, kind, ...LIVE } });
   return {
+    types: async (organizationId) => (await db().businessPaperType.findMany({ where: { organizationId }, orderBy: [{ createdAt: 'asc' }, { kind: 'asc' }] })).map(toType),
+    saveType: async (input, max) =>
+      db().$transaction(async (tx) => {
+        // The profile's row lock serialises the cap and two adds of one type.
+        await tx.$queryRaw`SELECT 1 FROM "organizations" WHERE "id" = ${input.organizationId}::uuid FOR UPDATE`;
+        const where = { organizationId_kind: { organizationId: input.organizationId, kind: input.kind } };
+        if (await tx.businessPaperType.findUnique({ where })) {
+          return { kind: 'saved' as const, type: toType(await tx.businessPaperType.update({ where, data: { name: input.name, removedAt: input.removedAt } })), added: false };
+        }
+        if ((await tx.businessPaperType.count({ where: { organizationId: input.organizationId, removedAt: null } })) >= max) return { kind: 'cap' as const };
+        return { kind: 'saved' as const, type: toType(await tx.businessPaperType.create({ data: input })), added: true };
+      }),
     startFile: async (input) =>
       toFile(
         await db().attachment.create({

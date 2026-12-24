@@ -4950,6 +4950,19 @@ export interface RepeatScheduleRecord {
 }
 
 /** A share link to one version of a paper (`/bp#token`): it keeps serving that version after a replacement. */
+/** MUT-2400: a profile's copy of one custom document type it uses (business-papers/custom-types.ts). */
+export interface BusinessPaperTypeRecord {
+  id: string;
+  organizationId: string;
+  kind: string;
+  askingOrganizationId: string;
+  libraryTypeId: string;
+  name: string;
+  removedAt: Date | null;
+  createdByUserId: string | null;
+  createdAt: Date;
+}
+
 export interface BusinessPaperLinkRecord {
   id: string;
   organizationId: string;
@@ -4974,6 +4987,13 @@ export interface BusinessPaperRepository {
   /** The current papers, one per kind at most. */
   current(organizationId: string): Promise<BusinessPaperRecord[]>;
   getById(organizationId: string, id: string): Promise<BusinessPaperRecord | null>;
+  /** MUT-2400: the custom types the profile uses, oldest first. */
+  types(organizationId: string): Promise<BusinessPaperTypeRecord[]>;
+  /**
+   * MUT-2400: keeps the profile's copy of a type: a new one is added while fewer than `max` are not removed; a known kind
+   * takes the name and removedAt given.
+   */
+  saveType(input: BusinessPaperTypeRecord, max: number): Promise<{ kind: 'saved'; type: BusinessPaperTypeRecord; added: boolean } | { kind: 'cap' }>;
   /** The kind's earlier versions (replaced or deleted, not yet purged), newest first. */
   history(organizationId: string, kind: string): Promise<BusinessPaperRecord[]>;
   /**

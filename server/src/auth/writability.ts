@@ -283,7 +283,7 @@ export const ACCOUNTANT_EXCLUDED_WRITES: ReadonlySet<string> = new Set(['POST /v
  * MUT-1725: untagged writes a writing office may make. Month close (ADR-512 decision #8: the office closes and reopens a
  * client's month) is checked by its own route (month-close.ts `closer`). Listed, never derived.
  */
-export const ACCOUNTANT_WRITE_ROUTES: ReadonlySet<string> = new Set(['GET /v1/close', 'POST /v1/close', 'POST /v1/close/reopen']);
+export const ACCOUNTANT_WRITE_ROUTES: ReadonlySet<string> = new Set(['GET /v1/close', 'POST /v1/close', 'POST /v1/close/reopen', 'POST /v1/business-papers/types']);
 
 /**
  * MUT-1725: whether a writing office may call the write `endpoint` whose `requireScope` tags are `routeScopes`: at least

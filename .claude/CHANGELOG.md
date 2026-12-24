@@ -1,3 +1,11 @@
+## 2026-12-24 - Business papers: custom document types an accountant adds to a client (MUT-2400, ADR-766), server and portal, dark
+- Why: an accountant often needs a paper outside the six fixed types; they name it once and reuse it (Basel, 2026-12-24).
+- Added: `GET`/`POST /v1/business-papers/types` (the accountant's office's list; add by name or id, in one step); `custom` beside `items` on the list and links replies, absent when empty, so installed apps read what they read; table `business_paper_kinds` (the profile's copy); the interface to Makhzan's list with an in-memory stand-in (`DOCUMENT_TYPES_STAND_IN`, refused in production and staging).
+- Portal: custom rows in Business papers; the accountant's client Full details now shows the client's Business papers, with "Add document" for a writing grant and a link to Makhzan to manage types.
+- API 1.603.0-mut2400, additive. Analytics contract 2.280.0: the business paper events take kind `custom`; the phone's fixture needs the same bytes.
+- Migration `20261224230000_mut2400_business_paper_kinds`, additive.
+- Not built: the phone's screens; anything that talks to Makhzan (MUT-2398), including renames and removals reaching a client's copy.
+
 ## 2026-12-24 - Platform: connected apps are told when the people directory changes (MUT-1822, ADR-547 amendment)
 - Why: the directory had a pull feed only; Mthool needs to hear of a change within a minute, and to find the existing employee when an ID number is taken.
 - Added: `employee.created|updated|ended` as MUT-1783 webhooks and in the app's change feed, to apps that may read the directory, from the directory's doors and payroll's. `version` is the change's `seq`.

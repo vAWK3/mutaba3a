@@ -10,6 +10,9 @@ export const papersOn = (features: readonly string[] | undefined): boolean => fe
 export type PaperLanguage = 'ar' | 'en' | 'he';
 export const paperLabel = (row: Pick<BusinessPaperRow, 'labels'>, language: string): string => row.labels[language === 'he' || language === 'en' ? language : 'ar'];
 
+/** MUT-2400: what analytics send for a kind: an accountant's own type is only ever `custom`, never its name. */
+export const paperEventKind = (kind: string): string => (kind.startsWith('custom_') ? 'custom' : kind);
+
 /** The days a share link works, 7 first (Basel, 2026-12-18); 1 and 30 are offered. */
 export const LINK_DAYS = [7, 1, 30] as const;
 export type LinkDays = (typeof LINK_DAYS)[number];

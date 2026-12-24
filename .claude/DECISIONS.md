@@ -549,6 +549,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-762 | A file nobody recognised waits in Unassigned, still To review, with a suggestion nobody applies but a person (MUT-2547, epic MUT-2445; applies ADR-503, ADR-525), 2026-12-24 | Accepted. Basel, 2026-12-24: files with no customer are in the page for review; what was reviewed and is still unknown has a separate page, to assign, move or … | 2026-12-24 |
 | ADR-763 | Income and Expenses are one list each, with states, filters and totals from the server; a delivery note becomes an invoice (MUT-2539, epic MUT-2445; amends ADR-730 and ADR-486, applies ADR-757), 2026-12-24 | Accepted. Basel, 2026-12-24, on the ticket: the states of Income, credit notes under the invoice they reduce, delivery notes under To issue, another program's … | 2026-12-24 |
 | ADR-764 | Quotes are a place of their own, negotiated in rounds until confirmed; never part of Income (MUT-2545, epic MUT-2445; overrides ADR-607 decisions 1 and 5, applies ADR-655, ADR-757), 2026-12-24 | Accepted. Basel, 2026-12-24, in MUT-2545. Built behind `portal_nav`, off by default. The number is re-checked at merge. | 2026-12-24 |
+| ADR-766 | Custom document types: Makhzan owns one list per business that asks (the accountant's office, `AccountantGrant.officeOrganizationId`); a profile keeps a copy of the types it uses (MUT-2400, epic MUT-1840), 2026-12-24 | Accepted. Basel, 2026-12-24. Dark until MUT-2398 connects Makhzan. The number is re-checked at merge (765 is MUT-2546's). | 2026-12-24 |
 | ADR-770 | A delivery note marked "not for invoice" is a row beside the note, cleared by its invoice (MUT-2568, epic MUT-2445; applies ADR-763), 2026-12-24 | Accepted. Basel, 2026-12-24. Built behind `portal_nav`, off by default. | 2026-12-24 |
 <!-- index:end -->
 
@@ -13364,6 +13365,25 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 - **ADR-750** and the You brief: You's bar had More, and nothing on it moved by itself. *What replaces it:* d1, and a goal picture that is alive (MUT-2529).
 
 **Consequences.** Phone only; the portal's navigation is MUT-2538. Personal profiles stop opening on the keypad: one more tap to record by hand, watched through `app_opened.first_page` and `nav_bar_opened`. Turning the flag off brings the old app back until MUT-2516 removes it.
+
+---
+
+## ADR-766: Custom document types are Makhzan's list; a profile keeps what it uses (MUT-2400), 2026-12-24
+
+**Context.** Basel, 2026-12-24: added types are saved for future use, as easy as adding anything else, and managed in Makhzan, not in MTB3A.
+
+**Decision.**
+1. **The asking side is the grant's office** (`officeOrganizationId`), a Business profile. An office's staff share it; an accountant with no business of their own has none, and gets no custom types (Makhzan is switched on per business). Not the person (as message templates are keyed): a colleague must see the same list.
+2. **MTB3A adds and reads through one interface** (`business-papers/type-library.ts`). No rename or remove here. Type ids are opaque.
+3. **One table, the client's:** `business_paper_kinds` (profile, kind, asking business, type id, name, removedAt). The office's list is never stored in MTB3A, so it can't leak between clients. The name is the profile's and outlives the accountant.
+4. **The stored kind** is `custom_` and 12 hex characters of (office, type id): the same on every client of the office, never the name.
+5. **Shown** while it holds a paper; empty, only while offered (not removed, Makhzan on for its office), and to an accountant only their own office's.
+6. **Installed apps:** custom rows and links travel in `custom`, never in `items`.
+7. At most 20 per client. Adding needs a writing grant (`ACCOUNTANT_WRITE`).
+
+**Consequences.** Until MUT-2398, a removal or rename in Makhzan does not reach a client's copy. An accountant can't take a mistaken type off a client; removing it in Makhzan will, once the copies learn of it.
+
+---
 
 ## ADR-770: A delivery note marked "not for invoice" is a row beside the note, cleared by its invoice (MUT-2568, epic MUT-2445; applies ADR-763), 2026-12-24
 

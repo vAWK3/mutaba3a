@@ -91,9 +91,11 @@ export function businessPaperLinkRoutes(options: BusinessPaperLinkRouteOptions):
       const download = await signedFile(options.storage, file, now);
       const issuer = await baseStore.issuing.getIssuer(organization.id);
       const spec = paperKindSpec(link.kind);
+      // MUT-2400: a custom type shows the profile's copy of its name, the same in every language.
+      const name = (spec ? null : (await baseStore.businessPapers.types(organization.id)).find((t) => t.kind === link.kind)?.name) ?? link.kind;
       await baseStore.businessPapers.recordLinkOpen({ id: link.id, at: now });
       events.linkViewed({ kind: link.kind });
-      return c.json({ business: { name: issuer?.legalName || organization.name }, kind: link.kind, labels: spec?.labels ?? { he: link.kind, ar: link.kind, en: link.kind }, fileName: file.filename, download }, 200);
+      return c.json({ business: { name: issuer?.legalName || organization.name }, kind: link.kind, labels: spec?.labels ?? { he: name, ar: name, en: name }, fileName: file.filename, download }, 200);
     },
   );
 
