@@ -45,21 +45,19 @@ export function usePayment(profileId: string, paymentId: string, enabled = true)
   });
 }
 
-/** How many of a client's payments the Owed drawer scans for this entry's payment lines (eng review R4). */
-export const ENTRY_PAYMENTS_SCAN_LIMIT = 50;
-
-/**
- * MUT-224 (eng review R4): the payments applied to one Owed entry. The API can't list payments by receivable, so this
- * reads the client's first page and keeps those whose allocations name the entry. `complete` is false when that page
- * was full, so the drawer can offer "See payments" instead of claiming there are no others.
- */
-export function usePaymentsForEntry(profileId: string, customerId: string, receivableId: string, enabled: boolean) {
+/** MUT-224, MUT-883: every posted payment applied to one Owed entry, all pages. */
+export function usePaymentsForEntry(profileId: string, receivableId: string, enabled: boolean) {
   return useQuery({
     queryKey: profileKey(profileId, 'paymentsForEntry', receivableId),
-    queryFn: async (): Promise<{ payments: Payment[]; complete: boolean }> => {
-      const page = await api.payments(profileId, { customerId, limit: ENTRY_PAYMENTS_SCAN_LIMIT });
-      const payments = page.items.filter((p) => p.status === 'POSTED' && p.allocations.some((a) => a.receivableId === receivableId));
-      return { payments, complete: page.nextCursor === null };
+    queryFn: async (): Promise<Payment[]> => {
+      const payments: Payment[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await api.payments(profileId, { receivableId, status: 'POSTED', limit: 100, ...(cursor ? { cursor } : {}) });
+        payments.push(...page.items);
+        cursor = page.nextCursor ?? undefined;
+      } while (cursor);
+      return payments;
     },
     enabled,
   });

@@ -342,6 +342,7 @@ export function paymentRoutes(store: LedgerStore): OpenAPIHono<AppEnv> {
         {
           ...(q.customerId ? { customerId: q.customerId } : {}),
           ...(q.projectId ? { projectId: q.projectId } : {}),
+          ...(q.receivableId ? { receivableId: q.receivableId } : {}),
           ...(q.status ? { status: q.status } : {}),
           ...(q.receivedBefore ? { receivedBefore: q.receivedBefore } : {}),
           ...(q.receivedAfter ? { receivedAfter: q.receivedAfter } : {}),

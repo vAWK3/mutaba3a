@@ -238,6 +238,9 @@ export function describeLedgerStoreMut444Contract(name: string, makeStore: () =>
         expect(await store.payments.getById(f.o.id, R.id)).toMatchObject({ allocatedMinor: 0n });
         expect(await store.payments.listAllocations(f.o.id, R.id)).toEqual([]);
         expect((await store.payments.list(f.o.id, { projectId: f.p.id }, { limit: 50, cursor: null })).items.map((p) => p.id)).toEqual([f.P.id]);
+        // MUT-883: by entry too — a released row no longer puts a payment on the line it left.
+        expect((await store.payments.list(f.o.id, { receivableId: f.signing.id }, { limit: 50, cursor: null })).items).toEqual([]);
+        expect((await store.payments.list(f.o.id, { receivableId: done.record.receivables[0]!.id }, { limit: 50, cursor: null })).items.map((p) => p.id)).toEqual([f.P.id]);
         await sumsEqualRows(store, f);
       });
 

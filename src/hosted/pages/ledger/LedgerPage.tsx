@@ -71,7 +71,7 @@ function BookkeeperLedger({ profile, search, setSearch }: { profile: HostedProfi
         </section>
       </div>
       {expense && <ExpenseDrawer profileId={profile.id} mode="edit" expenseId={expense} onClose={back} onDeleted={back} firm />}
-      {income && <IncomeDrawerHost profile={profile} drawer={income} onClose={back} onOpen={setIncome} onSeePayments={back} />}
+      {income && <IncomeDrawerHost profile={profile} drawer={income} onClose={back} onOpen={setIncome} />}
     </>
   );
 }

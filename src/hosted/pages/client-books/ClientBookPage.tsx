@@ -454,7 +454,6 @@ function ClientBook({ client, search, setSearch, onGone }: { client: AccountantC
           drawer={incomeDrawer}
           onClose={closeIncome}
           onOpen={setIncomeDrawer}
-          onSeePayments={closeIncome}
           officeView
           onIncomeSaved={(id) => useSavedFlashStore.getState().markSaved({ kind: 'income', ids: [id], profileId, confirmed: true })}
         />

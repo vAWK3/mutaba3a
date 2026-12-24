@@ -240,7 +240,6 @@ export function ClientDetailPage({ customerId, search, setSearch }: ClientDetail
             onClose={() => setSearch(rest)}
             onOpen={(next) => setSearch({ ...rest, ...next })}
             // Already on this client: "See this client's payments" is its own Payments tab.
-            onSeePayments={() => setSearch({})}
             settleCurrencies={owedCurrencies}
           />
         </>
