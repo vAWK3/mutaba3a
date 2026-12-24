@@ -66,6 +66,15 @@ Please give:
 | Butter | `#F6E8B3` | `#57451E` |
 | Surface | `#FFFCF7` | `#2E273C` |
 
+**Two more, added on 2026-12-24 after the first three pictures:** they stay light in dark mode, for clouds, stripes, stars, lit windows and lamps.
+
+| Name | Use this | Becomes in dark mode |
+|---|---|---|
+| Cloud | `#FDF8F0` | `#F4EEE4` |
+| Glow | `#FBE7A1` | `#F0DE99` |
+
+Adding them to the importer (`tool/illustration_set.dart`, `IllustrationColor`) is part of MUT-2457, which also swaps them into trip, car and home.
+
 There is no blue, black or grey. Pale tones turn deep in dark mode, so check that neighbouring shapes still separate. `palette.svg` shows both sets.
 
 **Line version:** lines in purple `#795DBA`, on a pale lavender `#F4F2FB` ground.
