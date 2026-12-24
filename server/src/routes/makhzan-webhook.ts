@@ -73,11 +73,11 @@ export function makhzanWebhookRoutes(options: MakhzanWebhookRouteOptions): OpenA
         401: errorResponse('INVALID_WEBHOOK_SIGNATURE'),
         413: errorResponse('PAYLOAD_TOO_LARGE'),
         429: errorResponse('Too many failed signatures from this address; `Retry-After` says when to try again'),
-        503: errorResponse('MAKHZAN_NOT_CONFIGURED'),
+        503: errorResponse('PARTNER_SERVICE_NOT_CONFIGURED'),
       },
     }),
     async (c) => {
-      if (!secret || !options.requests) throw new ApiError('MAKHZAN_NOT_CONFIGURED', 'Makhzan is not configured on this server');
+      if (!secret || !options.requests) throw new ApiError('PARTNER_SERVICE_NOT_CONFIGURED', 'Makhzan is not configured on this server');
       const raw = await c.req.text();
       const now = c.get('now')();
       if (!verifyMakhzanSignature({ secret, header: c.req.header('makhzan-signature'), body: raw, now })) {

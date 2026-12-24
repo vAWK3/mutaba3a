@@ -3261,3 +3261,7 @@ When a flow's outcome is arithmetic the server does (a budget against the books)
 
 ## A search the person types never goes in an address (MUT-2546, ADR-765)
 What people search for is names, phones and amounts. A new search is a POST with the words in the body, listed in `ACCOUNTANT_READ_POSTS` and the billing gate's `READ_POSTS` so a reader still reaches it, with `Cache-Control: no-store`. To compare text in SQL use `foldedContains` (`repositories/fold-sql.ts`), never a fold of the column: it gives the same matches as `foldText` at a fraction of the cost.
+
+## Ordered readings instead of a lock held over a network call (MUT-2398, ADR-774)
+
+When rows follow a list another service owns, don't hold a database lock while asking it: a slow service would use up the connections. Take a number before the reading starts (`openTypesReading`), ask, then apply under a short row lock only if no later number was applied (`applyTypesReading`). Refused: read again. A write that comes from the other service's answer (`saveType` with a ticket) moves the number on too, so an older list can't undo it.

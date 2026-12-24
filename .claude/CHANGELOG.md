@@ -1,3 +1,13 @@
+## 2026-12-25 - An accountant's office asks a client for documents through Makhzan (MUT-2398 server part, epic MUT-1840, ADR-774), off
+- Why: MUT-1850 (the screens) and MUT-2396 (signing a quote) both need MTB3A's server to talk to Makhzan, so it is built once.
+- Added: `/v1/clients/{profileId}/document-requests` (ask, link and code, remind, cancel, send back, open a file, add to business papers, add all) and `/v1/clients/document-requests` for the desk; `POST /webhooks/makhzan`; the every-minute sweep `POST /jobs/v1/makhzan/sweep`, which reads the request, fetches each file and has it scanned.
+- Changed: the office's document types now come from Makhzan (MAKH-55); a rename or a removal reaches every client's copy. `GET /v1/business-papers/types` gives `manageUrl` only to an owner of the office with a linked Barmajiyat account.
+- Never kept or logged: the link, the code, the recipient's name and email. Names of documents are in the database only.
+- Settings: `MAKHZAN_URL`, `MAKHZAN_SERVICE_KEY`, `MAKHZAN_WEBHOOK_SECRET`, all or none (Terraform `makhzan.tf`). No feature flag: without them the routes answer 404 and the webhook 503; with them the operator's grant per office is the gate.
+- API 1.610.0-mut2398, additive. Migration `20261225010000_mut2398_document_requests`, additive. No analytics: `doc_request_*` ship with MUT-1850.
+- Checked end to end on this Mac against Makhzan's own dev server with MAKH-55 (ac1c171). Not built: the screens, the phone. Open: how long our copies stay (MUT-2579).
+- Files: server/src/makhzan/**, server/src/document-requests/**, server/src/business-papers/office-types.ts, server/src/routes/{document-requests,makhzan-webhook,business-papers}.ts, server/src/repositories/*document-requests*.ts, server/infrastructure/terraform/makhzan.tf.
+
 ## 2026-12-25 - Books by month, and handing any ended month to the accountant (MUT-2519 server part, epic MUT-2509, ADR-773)
 - Why: an owner could only hand over a period the daily job had announced, within ten days of its end, and never heard that the accountant took it.
 - Added: `GET /v1/profiles/{profileId}/books-year`: the financial year's months (pairs for a two-month filer), each with its state, VAT day, closed or not, and counts of what is left.

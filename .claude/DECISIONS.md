@@ -553,6 +553,7 @@ Generated from each ADR's own heading and Status line by `npm run decisions:inde
 | ADR-767 | Approval notices to approvers and to the sender, outside the one-a-day push limit (MUT-2525, epic MUT-2509; amends ADR-531), 2026-12-24 | Accepted (daily-limit exception: Basel, 2026-12-24). Built, off. The texts wait for Basel. The number is re-checked at merge. | 2026-12-24 |
 | ADR-770 | A delivery note marked "not for invoice" is a row beside the note, cleared by its invoice (MUT-2568, epic MUT-2445; applies ADR-763), 2026-12-24 | Accepted. Basel, 2026-12-24. Built behind `portal_nav`, off by default. | 2026-12-24 |
 | ADR-772 | A push makes a sound only when a person is waiting; several of one kind arrive as one (MUT-2514, epic MUT-2509; amends ADR-350 and ADR-559), 2026-12-25 | Accepted (planner's plan and correction on MUT-2514). Server part built. For everyone, no flag. Number re-checked at merge. | 2026-12-25 |
+| ADR-774 | Documents asked for through Makhzan: the client's rows, the office's to see; a webhook only leaves work for a sweep (MUT-2398, epic MUT-1840; completes ADR-766), 2026-12-25 | Accepted (build plan, Makhzan `docs/build/release-1.md` section 5; Basel, 2026-12-22 and 2026-12-24). Server part built, off without its settings. Number re-checked at merge. | 2026-12-25 |
 <!-- index:end -->
 
 ---
@@ -13456,3 +13457,21 @@ A delegated token never holds a ledger scope: the books are the accountant's, no
 6. When the accountant confirms, each owner gets `period_taken` once: push and bell, silent, no mail, under the accountant-notices switch.
 
 **Not done here.** The accountant's desk and `GET /v1/clients/vat-periods` still show only a client's latest period: an older month reaches the accountant by the mail and the push alone. MUT-2527 lists them.
+
+## ADR-774: Documents asked for through Makhzan: the client's rows, the office's to see; a webhook only leaves work for a sweep (MUT-2398, epic MUT-1840; completes ADR-766), 2026-12-25
+
+**Status:** Accepted (build plan in Makhzan's `docs/build/release-1.md` section 5; Basel, 2026-12-22 and 2026-12-24). Server part built, off without its settings. Number re-checked at merge.
+
+**Decision.**
+1. **The office asks.** Makhzan's `orgId` is the grant's office, never the client's profile and never something a caller names. Every route goes through `requestDoor`: the person's live grant, then rows of that office only. Another office, an ended grant and the client's own owner get one 404. The owner sees a document once it is a business paper.
+2. **The rows are the client's** (`organizationId`), so they and their files go when the client does. Requests of a deleted office go in the next sweep.
+3. **Kept:** ids, status, version, dates, the documents asked for. **Never kept or logged:** the link, the code, the recipient's name and email. The link has its own call with no Idempotency-Key, because a kept answer would keep the code.
+4. **A retry makes no second request.** Our row's id comes from the person and their Idempotency-Key, is written first, and is Makhzan's key and `ref`. A lost answer is found by the same call again, or by the first webhook.
+5. **The webhook checks, keeps the event's id and answers.** The id is the signed body's, not the header's. The sweep does the work and marks the event done only when it succeeded. Order comes from `version`; an older reading never replaces a newer one.
+6. **One row per document and sending**, whose id is also its file's. A take cut off is done again over the same object.
+7. **Adding to business papers** is the one write an accountant has there, under its own name (`business_papers.file_requested_document`), recorded with who did it. It names the paper it expects to replace; otherwise 409 and nothing is saved. Add all expects an empty place.
+8. **The office's types.** A reading takes a number before it starts and is applied under the office's lock only while no later one was. No database connection waits for Makhzan, so a slow Makhzan can't use them up. An id that is not listed is removed; our copy of its name stays.
+9. **A typed name is saved from its first use** (Basel). Makhzan's planner suggests waiting while nobody can open the page that renames and removes types; that choice is one function, `savesNewTypes`.
+10. **No feature flag.** The three settings turn it on for the server, the operator's `docs.requests` for an office.
+
+**Consequences.** News takes up to a minute; opening a request older than a minute reads it at once. How long our copies stay, and telling Makhzan when a client is deleted, is MUT-2579. Signing (MUT-2396) uses the same client: it already sends a document to sign and fetches the sealed one.

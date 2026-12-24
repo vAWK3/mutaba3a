@@ -75128,7 +75128,7 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
-                /** @description MAKHZAN_NOT_CONFIGURED */
+                /** @description PARTNER_SERVICE_NOT_CONFIGURED */
                 503: {
                     headers: {
                         [name: string]: unknown;
