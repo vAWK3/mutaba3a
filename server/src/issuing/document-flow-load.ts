@@ -14,7 +14,8 @@ import { deriveStates, type DerivedState } from './derive-states.js';
 import { CHAIN_LIMIT, chainOf, chainStateOf, nextStepsOf, type ChainItem, type ChainNode, type LinkVia, type NextSteps } from './document-flow.js';
 import { preferenceOf } from './documents-due.js';
 import { dueWithInputsOf } from './issuer-pack.js';
-import { receiptPaymentIds } from './receipt-invoice.js';
+import { isLive } from './payment-request.js';
+import { billsRequestShare, creditableMinorOf, hasNoOwnOwed, owedOf, receiptPaymentIds } from './receipt-invoice.js';
 
 /** The most links a chain walks from a document to its root, and from the root down (credit note → 320 → 300 → quote is 3). */
 export const CHAIN_DEPTH = 4;
@@ -87,9 +88,10 @@ async function chainsOf(store: FlowStore, organizationId: string, start: readonl
     const parent = link ? graph.records.get(link.id) : undefined;
     nodes.set(d.id, { id: d.id, docType: d.docType, number: d.number, issuedAt: d.issuedAt, state: chainStateOf(d.docType, state.settlement, quote?.status ?? null), parent: link && parent ? { id: parent.id, docType: parent.docType, via: link.via } : null });
   }
-  // MUT-2168 (ADR-642): a transaction invoice a tax invoice closed reads ISSUED (its money is collected on the 305).
+  // MUT-2168 (ADR-642): a transaction invoice a tax invoice closed reads ISSUED (its money is collected on the 305); not one
+  // whose tax invoice was credited (MUT-2194): it is open again.
   for (const n of nodes.values()) {
-    const request = n.parent && n.docType === 'TAX_INVOICE' && n.parent.docType === 'PAYMENT_REQUEST' ? nodes.get(n.parent.id) : undefined;
+    const request = n.parent && n.docType === 'TAX_INVOICE' && n.state !== 'CREDITED' && n.parent.docType === 'PAYMENT_REQUEST' ? nodes.get(n.parent.id) : undefined;
     if (request && request.state !== 'CANCELLED') nodes.set(request.id, { ...request, state: 'ISSUED' });
   }
   return new Map(start.map((d) => [d.id, chainOf(nodes, d.id)]));
@@ -98,7 +100,7 @@ async function chainsOf(store: FlowStore, organizationId: string, start: readonl
 /**
  * MUT-2167 (ADR-642): of the page's receipts, those a tax invoice may still document (`receiptInvoiceRefusal`'s own
  * rules, read in a fixed number of reads): with a client, paying no invoice, every Received posted and none allocated, and
- * no tax invoice naming it. Answers each one's gross. The store asks again under the receipt's lock when the 305 is issued.
+ * no live tax invoice naming it (MUT-2194). Answers each one's gross. The store asks again under the receipt's lock when the 305 is issued.
  */
 async function receiptsWithoutTaxDocument(store: FlowStore, organizationId: string, documents: readonly IssuedDocumentRecord[]): Promise<Map<string, bigint>> {
   const receipts = documents.filter((d) => d.docType === 'RECEIPT' && d.customerId && !d.originalId && receiptPaymentIds(d).length > 0);
@@ -111,7 +113,9 @@ async function receiptsWithoutTaxDocument(store: FlowStore, organizationId: stri
   ]);
   const allocated = new Set(allocations.filter((a) => !a.releasedAt).map((a) => a.paymentId));
   const posted = new Set(payments.filter((p) => p !== null && p.status === 'POSTED').map((p) => p!.id));
-  const documented = new Set(linked.filter((d) => d.docType === 'TAX_INVOICE' && d.originalId).map((d) => d.originalId!));
+  const invoices = linked.filter((d) => d.docType === 'TAX_INVOICE' && d.originalId);
+  const credited = await creditedOf(store, organizationId, invoices.map((d) => d.id));
+  const documented = new Set(invoices.filter((d) => isLive({ grossMinor: d.grossMinor, creditedMinor: credited.get(d.id) ?? 0n })).map((d) => d.originalId!));
   const out = new Map<string, bigint>();
   for (const r of receipts) {
     const ids = receiptPaymentIds(r);
@@ -120,16 +124,36 @@ async function receiptsWithoutTaxDocument(store: FlowStore, organizationId: stri
   return out;
 }
 
+/** Σ the credit notes on each document, in one read. */
+async function creditedOf(store: Pick<FlowStore, 'issuing'>, organizationId: string, ids: readonly string[]): Promise<Map<string, bigint>> {
+  const out = new Map<string, bigint>();
+  if (ids.length === 0) return out;
+  const rows = await store.issuing.linkedDocuments(organizationId, { receivableIds: [], paymentIds: [], documentIds: ids });
+  for (const n of rows) if (n.docType === 'CREDIT_NOTE' && n.originalId) out.set(n.originalId, (out.get(n.originalId) ?? 0n) + n.grossMinor);
+  return out;
+}
+
+/** MUT-2194: of the page's tax invoices with no Owed of their own, what a credit note may credit now. */
+async function creditableWithoutOwed(store: FlowStore, organizationId: string, documents: readonly IssuedDocumentRecord[]): Promise<Map<string, bigint>> {
+  const invoices = documents.filter(hasNoOwnOwed);
+  if (invoices.length === 0) return new Map();
+  const owedIds = [...new Set(invoices.filter(billsRequestShare).map((d) => owedOf(d)!))];
+  const [credited, owed] = await Promise.all([creditedOf(store, organizationId, invoices.map((d) => d.id)), owedIds.length ? store.receivables.getByIds(organizationId, owedIds) : []]);
+  const owedById = new Map(owed.map((r) => [r.id, r]));
+  return new Map(invoices.map((d) => [d.id, creditableMinorOf(d, owedById.get(owedOf(d) ?? '') ?? null, credited.get(d.id) ?? 0n)]));
+}
+
 /**
  * The next steps and the chain of each derived document. `quotesOn` is the QUOTES flag. A profile that issues its
  * invoices elsewhere, or has no business type yet, gets no step (its chains still read).
  */
 export async function documentFlowsOf(store: FlowStore, organization: FlowProfile, derived: readonly DerivedState[], options: { today: string; quotesOn: boolean }): Promise<Map<string, DocumentFlow>> {
   if (derived.length === 0) return new Map();
-  const [{ inputs, pack, items }, chains, undocumented] = await Promise.all([
+  const [{ inputs, pack, items }, chains, undocumented, creditable] = await Promise.all([
     dueWithInputsOf(store, organization),
     chainsOf(store, organization.id, derived.map((d) => d.document), options.today),
     receiptsWithoutTaxDocument(store, organization.id, derived.map((d) => d.document)),
+    creditableWithoutOwed(store, organization.id, derived.map((d) => d.document)),
   ]);
   const rule = organization.issuesInvoicesElsewhere === true || !inputs.dealerType ? null : (pack.dealer.types.find((d) => d.value === inputs.dealerType) ?? null);
   return new Map(
@@ -137,7 +161,7 @@ export async function documentFlowsOf(store: FlowStore, organization: FlowProfil
       d.id,
       {
         nextSteps: nextStepsOf({
-          doc: { id: d.id, docType: d.docType, currency: d.currency, settlement: state.settlement, outstandingMinor: state.outstandingMinor, quote: quote ? { status: quote.status, remainingMinor: quote.remainingMinor } : null, withoutTaxDocumentMinor: undocumented.get(d.id) ?? null, ownsOwed: d.docType !== 'TAX_INVOICE' || d.receivableId !== null },
+          doc: { id: d.id, docType: d.docType, currency: d.currency, settlement: state.settlement, outstandingMinor: state.outstandingMinor, quote: quote ? { status: quote.status, remainingMinor: quote.remainingMinor } : null, withoutTaxDocumentMinor: undocumented.get(d.id) ?? null, creditableMinor: creditable.get(d.id) ?? null },
           rule,
           preference: preferenceOf(inputs, d.customerId),
           due: items,

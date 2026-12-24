@@ -28,10 +28,15 @@ export interface DueReceivableInput {
   grossMinor: bigint;
   paidMinor: bigint;
   creditedMinor: bigint;
+  /** MUT-1662 (ADR-537): the unpaid rest the person wrote off; an Owed that carries one is settled. */
+  writtenOffMinor?: bigint;
   postingDate: IsoDate;
   notForInvoice: boolean;
   deleted: boolean;
-  /** A tax invoice or invoice-receipt is linked to it (`IssuedDocument.receivableId`). */
+  /**
+   * A tax invoice or invoice-receipt is linked to it (`IssuedDocument.receivableId`), or (MUT-2195, ADR-642) a live tax
+   * invoice bills its payment request's open amount (`shareReceivableId`): its payments are then receipts for that one.
+   */
   documented: boolean;
   /** The linked tax invoice (305) a receipt can apply to. */
   taxInvoiceId: string | null;
@@ -161,9 +166,14 @@ function monthsBefore(today: IsoDate, months: number): IsoDate {
   return `${year}-${String(month).padStart(2, '0')}-${String(Math.min(d, lastDay)).padStart(2, '0')}`;
 }
 
+/** MUT-2390 (ADR-537): won't be paid, so no document is due on the Owed itself; what was paid on it before is due its own. */
+function writtenOff(r: DueReceivableInput): boolean {
+  return (r.writtenOffMinor ?? 0n) > 0n;
+}
+
 function receivableDue(input: DueContext, r: DueReceivableInput): DueItem[] {
   // MUT-662: an Owed with a live payment request has had its document; its payments are due theirs.
-  if (r.deleted || r.notForInvoice || r.origin === 'ISSUED_DOCUMENT' || r.documented || r.paymentRequestId || r.externalInvoice) return [];
+  if (r.deleted || r.notForInvoice || r.origin === 'ISSUED_DOCUMENT' || r.documented || r.paymentRequestId || r.externalInvoice || writtenOff(r)) return [];
   const amountMinor = r.grossMinor - r.creditedMinor;
   if (amountMinor <= 0n) return [];
   const preference = preferenceOf(input, r.customerId);
@@ -264,7 +274,7 @@ function unallocatedDue(input: DueContext, p: DuePaymentInput): DueItem[] {
 /** The client's oldest open tax invoice that still covers the payment (the receipt allocates to it). */
 function openTaxInvoiceFor(input: DueContext, p: DuePaymentInput): string | null {
   const open = input.receivables
-    .filter((r) => r.customerId === p.customerId && r.taxInvoiceId && !r.deleted && r.currency === p.currency && r.grossMinor - r.paidMinor - r.creditedMinor >= p.amountMinor)
+    .filter((r) => r.customerId === p.customerId && r.taxInvoiceId && !r.deleted && !writtenOff(r) && r.currency === p.currency && r.grossMinor - r.paidMinor - r.creditedMinor >= p.amountMinor)
     .sort((a, b) => a.postingDate.localeCompare(b.postingDate));
   return open[0]?.taxInvoiceId ?? null;
 }
@@ -274,10 +284,10 @@ function excludedShare(input: DocumentsDueInput, s: Share): boolean {
   return s.receivable.notForInvoice || preferenceOf(input, s.receivable.customerId) === 'NO_DOCUMENT';
 }
 
-/** Tax invoice first, and the Owed has no invoice yet: the Owed's tax invoice is due, not this share (no double invoicing). */
+/** Tax invoice first, and the Owed has no invoice yet: the Owed's tax invoice is due, not this share (no double invoicing). A written-off Owed is due none (MUT-2390), so its share waits for nothing. */
 function awaitsTaxInvoice(input: DocumentsDueInput, s: Share): boolean {
   const r = s.receivable;
-  return !!r && !r.documented && !r.externalInvoice && preferenceOf(input, r.customerId) === 'TAX_INVOICE_FIRST';
+  return !!r && !r.documented && !r.externalInvoice && !writtenOff(r) && preferenceOf(input, r.customerId) === 'TAX_INVOICE_FIRST';
 }
 
 function paymentItem(p: DuePaymentInput, kind: DueKind, amountMinor: bigint, linkOnly: boolean, reason: DueReason | null): DueItem {

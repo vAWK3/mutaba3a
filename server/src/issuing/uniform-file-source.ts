@@ -26,7 +26,8 @@ interface OriginalFacts {
   docType: IssuedDocType;
   number: number;
   documentDate: string;
-  receivableId: string | null;
+  /** The Owed its settling is read from (`owedOf`): its own, or the request's a 305 bills. */
+  owedId: string | null;
 }
 
 export function storeUniformFileSource(store: LedgerStore, organizationId: string, range: { from: string; to: string }, pageSize = UNIFORM_FILE_PAGE_SIZE): UniformFileSource {
@@ -49,7 +50,7 @@ export function storeUniformFileSource(store: LedgerStore, organizationId: strin
     const known = originalFacts.get(id);
     if (known !== undefined) return known;
     const doc = inPage.get(id) ?? (await store.issuing.getById(organizationId, id));
-    const facts = doc ? { docType: doc.docType, number: doc.number, documentDate: doc.documentDate, receivableId: doc.receivableId } : null;
+    const facts = doc ? { docType: doc.docType, number: doc.number, documentDate: doc.documentDate, owedId: owedOf(doc) } : null;
     originalFacts.set(id, facts);
     return facts;
   }
@@ -63,7 +64,7 @@ export function storeUniformFileSource(store: LedgerStore, organizationId: strin
       if (!facts) continue;
       originals.set(id, { docType: facts.docType, number: facts.number });
       // A tax invoice counts as settled only when the file holds it (the range or before it).
-      if (facts.docType === 'TAX_INVOICE' && facts.documentDate >= EARLIEST_ISSUING_DATE && facts.documentDate <= range.to) candidates.set(id, facts.receivableId);
+      if (facts.docType === 'TAX_INVOICE' && facts.documentDate >= EARLIEST_ISSUING_DATE && facts.documentDate <= range.to) candidates.set(id, facts.owedId);
     }
     // MUT-2168 (ADR-642): a 305 for a request's open amount posts its income once the request's Owed is settled.
     for (const d of documents) if (d.docType === 'TAX_INVOICE') candidates.set(d.id, owedOf(d));

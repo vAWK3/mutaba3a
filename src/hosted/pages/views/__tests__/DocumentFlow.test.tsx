@@ -140,6 +140,21 @@ describe('a tax invoice for an earlier document (MUT-2169, ADR-642)', () => {
     await user.click(drawer.getByTestId('issue-submit'));
     await waitFor(() => expect(sent).toMatchObject({ docType: 'TAX_INVOICE', appliesToDocumentId: PR, customerId: CLIENT }));
   });
+  it('MUT-2194: the credit note of a tax invoice with no Owed of its own starts at the server\'s amount, with the document\'s own lines', async () => {
+    let sent: Record<string, unknown> | null = null;
+    const { user } = portal(base({ docType: 'TAX_INVOICE', receivableId: null, settlement: 'PAID', outstanding: '0.00', nextSteps: { main: null, others: [step({ action: 'ISSUE', docType: 'CREDIT_NOTE', appliesToDocumentId: PR, amount: '590.00' })] }, chain: [] }), [], {
+      'POST /v1/issued-documents': (r) => {
+        sent = r.body as Record<string, unknown>;
+        return ok({ id: 'doc-9', ...sent, docType: 'CREDIT_NOTE' }, 201);
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Issue a credit note' }));
+    const drawer = within(await screen.findByRole('dialog', { name: 'Issue a document' }));
+    await waitFor(() => expect(drawer.getByTestId('issue-submit')).toBeEnabled());
+    await user.click(drawer.getByTestId('issue-submit'));
+    await waitFor(() => expect(sent).toMatchObject({ docType: 'CREDIT_NOTE', originalId: PR, lines: [expect.objectContaining({ description: 'Logo', unitPrice: '500.00' })] }));
+  });
   it('Linked documents shows a tax invoice that documents a receipt or closes a transaction invoice', async () => {
     portal(base({ nextSteps: { main: null, others: [] }, chain: [chainItem(PR, 'PAYMENT_REQUEST', 'TI-0020', 'OPEN', true), chainItem('t2', 'TAX_INVOICE', 'TX-0003', 'ISSUED', false, 'INVOICES_REQUEST'), chainItem('t3', 'TAX_INVOICE', 'TX-0004', 'ISSUED', false, 'DOCUMENTS_RECEIPT')] }));
     const rows = within(await screen.findByTestId('linked-documents')).getAllByRole('button');

@@ -1,3 +1,4 @@
+import { billClientsDue, type ClientFees } from '../client-fees/fees.js';
 import { autoLinkClient, type ClientLinker } from '../client-records/customer-link.js';
 import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import type { Context } from 'hono';
@@ -100,6 +101,8 @@ export const ACCOUNTANT_ENDPOINTS: ReadonlySet<string> = new Set([...ACCOUNTANT_
 
 export interface AccountantRouteOptions {
   store: LedgerStore;
+  /** MUT-1779 (CLIENT_FEES): posts due office fees before the desk reads what a client owes. Absent with the flag off. */
+  clientFees?: ClientFees;
   /** MUT-617: the owner's phone hears the accept (absent: no push). */
   eventPush?: EventPush;
   settings: SessionSettings;
@@ -558,7 +561,9 @@ export function accountantRoutes(options: AccountantRouteOptions): OpenAPIHono<A
       if (idNumber !== undefined && (!c.get('clientIdentity') || !options.clientIdentityVault)) throw new ApiError('NOT_FOUND', 'Not found');
       const plan = await planOf(userId, now);
       const viaLink = (owners: readonly string[]) => partnerLinkRefereesOf(store, partnerConfig, userId, owners);
-      const rows = withWriteLevel((await clientBooksOf(store, userId, plan ? clientCapOf(plan, planConfig) : null, now, viaLink, c.get('clientIdentity'), c.get('accountantOffice'))).rows, c.get('accountantWrite'));
+      const fees = options.clientFees;
+      const postClientFees = fees && c.get('accountantOffice') ? (officeId: string, ids: ReadonlySet<string>) => billClientsDue(fees, officeId, ids, userId, now, c.get('requestId')) : undefined;
+      const rows = withWriteLevel((await clientBooksOf(store, userId, plan ? clientCapOf(plan, planConfig) : null, now, viaLink, c.get('clientIdentity'), c.get('accountantOffice'), postClientFees)).rows, c.get('accountantWrite'));
       if (idNumber === undefined) return c.json({ items: rows }, 200);
       return c.json({ items: await rowsWithId(userId, idNumber, rows, now, c) }, 200);
     },

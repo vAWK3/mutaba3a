@@ -101,10 +101,11 @@ export function clientFeeRoutes(fees: ClientFees): OpenAPIHono<AppEnv> {
       path: '/v1/clients/{profileId}/fee',
       tags: ['Accountants'],
       summary: 'Set a client’s fee',
-      description: `Charged to the client’s customer on the office’s books from \`startMonth\` on \`billingDay\`, every month, every two months or once a year, as owed income (no document). Months already due post at once. The same fee again changes nothing; another one stops the current fee after its last charged month and must start after what that fee covered (422 VALIDATION_FAILED, details.reason START_MONTH_COVERED with details.from). null stops the fee; charges already posted stay. ${NOT_LINKED}${SINCE}`,
+      description: `Charged to the client’s customer on the office’s books from \`startMonth\` on \`billingDay\`, every month, every two months or once a year, as owed income (no document). Months already due post at once. The same fee again changes nothing. Another amount, billing day or pricing basis, with the same cadence, start month and currency, is a new version of the same fee from its next uncharged period (same agreementId; amount, billingDay and pricingBasis answer the latest terms). Another cadence, start month or currency stops the current fee after its last charged month and must start after what that fee covered (422 VALIDATION_FAILED, details.reason START_MONTH_COVERED with details.from). null stops the fee; charges already posted stay. ${NOT_LINKED}${SINCE}`,
       security: SESSION_ONLY,
       request: { params: ProfileParam, body: { required: true, content: { 'application/json': { schema: SetClientFeeRequestSchema } } } },
       responses: {
+        409: errorResponse('CONFLICT: the fee changed meanwhile; try again'),
         200: { description: 'The fee now', content: { 'application/json': { schema: ClientFeeViewSchema } } },
         404: NOT_FOUND,
         422: errorResponse('VALIDATION_FAILED: CLIENT_NOT_LINKED, START_MONTH_COVERED, AMOUNT_INVALID, CURRENCY_MISMATCH'),

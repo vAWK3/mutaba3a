@@ -9,7 +9,7 @@ import type { HomeDismissal, HomeDismissalRepository } from '../home/dismissals.
 import { PAYING_SUBSCRIPTION_STATUSES, type SiteAcquisition } from '../analytics/site-acquisition.js';
 import { MemoryCaseEvidence, MemoryCollectionCases } from './memory-collection-cases.js';
 import { storageKey } from '../attachments/rules.js';
-import { assertExpenseRowWritable, assertExpensePatchWritable } from '../expenses/row-guard.js';
+import { assertChequeExpense, assertExpenseRowWritable, assertExpensePatchWritable } from '../expenses/row-guard.js';
 import { copyChanges, type IssuerIdentityCopy } from '../business-identity/compose.js';
 import { isProofKind } from '../expenses/backing.js';
 import { MemoryOfficeEntries } from './memory-office-entries.js';
@@ -392,6 +392,7 @@ import type {
   ProjectEntryIds,
   ProjectFilter,
   ProjectListKind,
+  OfficeMatterInput,
   ProjectRecord,
   GroupProjectRecord,
   ProjectRepository,
@@ -454,7 +455,7 @@ import { billOutstanding, billStatusFor, changesPaidMoney } from '../bills/state
 import { COPY_REPLAY_MS } from '../issuing/copies.js';
 import { BILL_DOC_TYPES, MONEY_DOC_TYPES, owedPaidBy, paidByOf, standsForAmount, type MoneyDocument } from '../issuing/billing-documents.js';
 import { creditNoteRefusal, entryAmount, fromEntryMode, fromEntryRefusal, ledgerPlan, shareEntryState, type EntryState } from '../issuing/ledger-plan.js';
-import { invoicesEarlierDocument, owedOf, receiptInvoiceRefusal, receiptPaymentIds, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
+import { billsRequestShare, hasNoOwnOwed, invoicesEarlierDocument, noOwedCreditRefusal, owedOf, receiptInvoiceRefusal, receiptPaymentIds, requestInvoiceRefusal } from '../issuing/receipt-invoice.js';
 import { legacyPaymentLines, lineInputsOf, paymentLineRows } from '../issuing/payment-lines.js';
 import { planRelease, splitCredit } from '../issuing/credit-split.js';
 import { currentConsent } from '../issuing/consent.js';
@@ -466,7 +467,7 @@ import { stateOf } from '../issuing/settlement.js';
 import { lockedShareOf, quoteFacts } from '../issuing/quote.js';
 import { inAmountRange, textMatches, type ListSearch } from '../search/list-search.js';
 import { compareIssued, cursorKeyOf, cursorRow, DEFAULT_ISSUED_SORT, matchesSearch, parseSearch, type SearchableDocument } from '../issuing/list-filter.js';
-import { blocksCancel, paymentRequestFacts, referringToRequest, requestCoverRefusal, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
+import { blocksCancel, isLive, paymentRequestFacts, referringToRequest, requestCoverRefusal, type PaymentRequestFacts, type ReferringDocument } from '../issuing/payment-request.js';
 import { DEFAULT_DOCUMENTS_PREFERENCE, type DocumentsPreference } from '../issuing/documents-due.js';
 import { numberGaps } from '../issuing/gaps.js';
 import { clearanceOf } from '../issuing/clearance.js';
@@ -692,6 +693,8 @@ export class MemoryLedgerStore implements LedgerStore {
   private readonly userIdem = new Map<string, UserIdempotencyRecord>();
   private readonly custs = new Map<string, CustomerRecord>();
   private readonly projs = new Map<string, ProjectRecord>();
+  /** MUT-1780, by project id. Deliberately not in snapshot()/restore(), like accountant grants: signed out there is no office. */
+  private readonly officeMatters = new Map<string, { organizationId: string; officeClientId: string }>();
   private readonly refs = new Map<string, ExternalReferenceRecord>();
   private readonly rates = new Map<string, VatRateRecord>();
   private readonly agrs = new Map<string, AgreementRecord>();
@@ -2949,7 +2952,7 @@ export class MemoryLedgerStore implements LedgerStore {
       const ids = new Set(first.map((d) => d.id));
       const refers = new Set(first.flatMap((d) => (d.originalId ? [d.originalId] : [])));
       const hop = docs.filter((d) => !ids.has(d.id) && ((d.originalId !== null && ids.has(d.originalId)) || refers.has(d.id)));
-      return [...first, ...hop].map((d) => ({ id: d.id, docType: d.docType, number: d.number, receivableId: d.receivableId, paymentId: d.paymentId, shareReceivableId: d.shareReceivableId, originalId: d.originalId, paymentLineIds: linesOf(d), documentDate: d.documentDate }));
+      return [...first, ...hop].map((d) => ({ id: d.id, docType: d.docType, number: d.number, receivableId: d.receivableId, paymentId: d.paymentId, shareReceivableId: d.shareReceivableId, originalId: d.originalId, paymentLineIds: linesOf(d), documentDate: d.documentDate, grossMinor: d.grossMinor }));
     },
     invoiceDocumentOn: async (organizationId, receivableId) => {
       const d = [...this.issuedDocMap.values()]
@@ -3314,7 +3317,9 @@ export class MemoryLedgerStore implements LedgerStore {
     const out = new Map<string, StatusRow>();
     for (const d of docs) {
       const owes = d.docType === 'TAX_INVOICE' || d.docType === 'PAYMENT_REQUEST';
-      const owedRow = owes && d.receivableId ? this.recs.get(d.receivableId) : undefined;
+      // MUT-2168: a 305 that bills a request's share reads the request's Owed, as `deriveStates` and the view do.
+      const owedId = owes ? owedOf(d) : null;
+      const owedRow = owedId ? this.recs.get(owedId) : undefined;
       const owed = owedRow && !owedRow.deletedAt ? owedRow : null;
       const c = this.issuedCancellations.get(d.id);
       const request = d.docType === 'PAYMENT_REQUEST' ? paymentRequestFacts(d.grossMinor, this.referringDocuments(organizationId, d.id), c ? { number: c.number, cancelledAt: c.cancelledAt, reason: c.reason } : null) : null;
@@ -3475,7 +3480,20 @@ export class MemoryLedgerStore implements LedgerStore {
     return new Map([...this.custs.values()].filter((c) => c.organizationId === organizationId).map((c) => [c.id, c.documentsPreference]));
   }
 
+  /** Σ the credit notes on a document. */
+  private creditedOn(d: Pick<IssuedDocumentRecord, 'id' | 'organizationId'>): bigint {
+    return [...this.issuedDocMap.values()].filter((c) => c.organizationId === d.organizationId && c.docType === 'CREDIT_NOTE' && c.originalId === d.id).reduce((sum, c) => sum + c.grossMinor, 0n);
+  }
+
+  /** MUT-2195: the live tax invoice (305) that bills a payment request's open amount (`billsRequestShare`); the newest wins. */
+  private requestInvoiceOn(r: ReceivableRecord): IssuedDocumentRecord | undefined {
+    return [...this.issuedDocMap.values()]
+      .filter((d) => d.organizationId === r.organizationId && billsRequestShare(d) && d.shareReceivableId === r.id && isLive({ grossMinor: d.grossMinor, creditedMinor: this.creditedOn(d) }))
+      .sort((a, b) => b.number - a.number)[0];
+  }
+
   private dueReceivable(r: ReceivableRecord): DueInputsRecord['receivables'][number] {
+    const billedBy = this.requestInvoiceOn(r);
     const docs = this.linkedDocuments(r.organizationId, 'receivable', r.id).filter((d) => d.docType === 'TAX_INVOICE' || d.docType === 'TAX_INVOICE_RECEIPT');
     return {
       id: r.id,
@@ -3493,8 +3511,8 @@ export class MemoryLedgerStore implements LedgerStore {
       postingDate: r.postingDate,
       notForInvoice: r.notForInvoice,
       deleted: !!r.deletedAt,
-      documented: docs.length > 0,
-      taxInvoiceId: docs.find((d) => d.docType === 'TAX_INVOICE')?.id ?? null,
+      documented: docs.length > 0 || !!billedBy,
+      taxInvoiceId: docs.find((d) => d.docType === 'TAX_INVOICE')?.id ?? billedBy?.id ?? null,
       paymentRequestId: this.linkedDocuments(r.organizationId, 'receivable', r.id).find((d) => d.docType === 'PAYMENT_REQUEST')?.id ?? null,
       externalInvoice: this.hasLiveExternal(r.organizationId, 'OWED', r.id),
     };
@@ -3620,6 +3638,7 @@ export class MemoryLedgerStore implements LedgerStore {
     /** MUT-2168 (ADR-642): the request's Owed a 305 for its open amount bills. */
     let billsShareOf: string | null = null;
     const requestFirst = originalId && invoicesEarlierDocument(input) ? docs.find((d) => d.id === originalId && d.docType === 'PAYMENT_REQUEST') : undefined;
+    const creditsUnowed = input.docType === 'CREDIT_NOTE' ? docs.find((d) => d.id === originalId && hasNoOwnOwed(d)) : undefined;
     if (requestFirst) {
       const owed = requestFirst.receivableId ? this.recs.get(requestFirst.receivableId) : undefined;
       const refusal = requestInvoiceRefusal(
@@ -3641,19 +3660,25 @@ export class MemoryLedgerStore implements LedgerStore {
           receipt,
           moneyStands: paymentIds.length > 0 && paymentIds.every((id) => this.pays.get(id)?.status === 'POSTED'),
           paysOwed: [...this.allocs.values()].some((a) => paymentIds.includes(a.paymentId) && !a.releasedAt),
-          documented: docs.some((d) => d.docType === 'TAX_INVOICE' && d.originalId === originalId),
+          // MUT-2194: a 305 credit notes cover in full leaves the receipt without a tax document again.
+          documented: docs.some((d) => d.docType === 'TAX_INVOICE' && d.originalId === originalId && isLive({ grossMinor: d.grossMinor, creditedMinor: this.creditedOn(d) })),
         },
         input,
       );
       if (refusal) return refusal;
       documentsPaymentId = receipt!.paymentId ?? paymentIds[0]!;
+    } else if (creditsUnowed) {
+      // MUT-2194 (ADR-642 point 7): it posts nothing to the ledger, as the 305 it credits posted nothing.
+      if (creditsUnowed.customerId !== input.customerId) return { kind: 'original_not_found' };
+      const owed = creditsUnowed.shareReceivableId ? (this.recs.get(creditsUnowed.shareReceivableId) ?? null) : null;
+      const refusal = noOwedCreditRefusal({ invoice: creditsUnowed, owed, creditedMinor: this.creditedOn(creditsUnowed) }, input);
+      if (refusal) return refusal;
     } else if (originalId) {
       // MUT-662: a 320 or 400 may apply a live payment request; a credit note credits a tax invoice or (MUT-643) an
       // invoice-receipt.
       const credits = (d: IssuedDocumentRecord) => d.docType === 'TAX_INVOICE' || d.docType === 'TAX_INVOICE_RECEIPT';
       const original = docs.find((d) => d.id === originalId && (input.docType === 'CREDIT_NOTE' ? credits(d) : d.docType === 'TAX_INVOICE' || (d.docType === 'PAYMENT_REQUEST' && !this.issuedCancellations.has(d.id))));
-      // MUT-2168: a 400 may pay a 305 that bills a request's share (its money lands on the request's Owed); a credit note
-      // credits only a document with an Owed of its own.
+      // MUT-2168: a 400 may pay a 305 that bills a request's share (its money lands on the request's Owed).
       const owedId = original ? (input.docType === 'CREDIT_NOTE' ? original.receivableId : owedOf(original)) : null;
       const r = owedId ? this.recs.get(owedId) : undefined;
       if (!original || !r || original.customerId !== input.customerId) return { kind: 'original_not_found' };
@@ -3662,6 +3687,8 @@ export class MemoryLedgerStore implements LedgerStore {
         const refusal = requestCoverRefusal(original.grossMinor, paymentRequestFacts(original.grossMinor, this.referringDocuments(organizationId, original.id), null).coveredMinor, input.composed.grossMinor);
         if (refusal) return refusal;
       }
+      // MUT-2194: a request's 305 that a credit note covers in full takes no receipt: the money goes to the 300 again.
+      if (input.docType !== 'CREDIT_NOTE' && billsRequestShare(original) && this.creditedOn(original) >= original.grossMinor) return { kind: 'exceeds_outstanding', outstandingMinor: 0n };
       // MUT-660: a linked receipt names the invoice its payment already paid; nothing is allocated, so no outstanding check.
       if (linked) return this.issueLinked(input, at, entry!);
       const outstandingMinor = r.status === 'OPEN' ? outstanding(r) : 0n;
@@ -5991,11 +6018,27 @@ export class MemoryLedgerStore implements LedgerStore {
       const p = this.projs.get(id);
       return p && p.organizationId === organizationId ? { ...p } : null;
     },
+    officeMatter: async (input: OfficeMatterInput, at) => {
+      // No await between the look and the insert, so two first uses make one matter, as Postgres's unique index does.
+      const found = [...this.projs.values()].find(
+        (p) => p.organizationId === input.organizationId && this.officeMatters.get(p.id)?.officeClientId === input.officeClientId && p.customerId === input.customerId && p.currency === input.currency,
+      );
+      if (found) {
+        if (found.status === 'ARCHIVED') Object.assign(found, { status: 'ACTIVE', archivedAt: null, version: found.version + 1, updatedAt: at });
+        return { ...found };
+      }
+      if (this.custs.get(input.customerId)?.organizationId !== input.organizationId) throw new ForeignKeyViolation('projects.customerId');
+      const record: ProjectRecord = { id: randomUUID(), organizationId: input.organizationId, customerId: input.customerId, name: input.name, currency: input.currency, vatTreatment: null, status: 'ACTIVE', archivedAt: null, startOn: null, endOn: null, notes: null, version: 1, createdAt: at, updatedAt: at };
+      this.projs.set(record.id, record);
+      this.officeMatters.set(record.id, { organizationId: input.organizationId, officeClientId: input.officeClientId });
+      return { ...record };
+    },
     list: async (organizationId, filter: ProjectFilter, page) => {
       const ids = await this.entityIdsForExternal(organizationId, 'PROJECT', filter);
       const rows = [...this.projs.values()].filter(
         (p) =>
           p.organizationId === organizationId &&
+          !this.officeMatters.has(p.id) &&
           projectKindMatches(p, filter.kind ?? 'matters') &&
           (!filter.status || p.status === filter.status) &&
           (!filter.customerId || p.customerId === filter.customerId) &&
@@ -6081,6 +6124,7 @@ export class MemoryLedgerStore implements LedgerStore {
       if (Object.values(counts).some((n) => n > 0)) throw new ForeignKeyViolation('projects.id');
       for (const e of this.exps.values()) if (e.organizationId === organizationId && e.projectId === id) e.projectId = null;
       this.projs.delete(id);
+      this.officeMatters.delete(id);
       return true;
     },
     setEntries: async (organizationId, projectId, ids: ProjectEntryIds, fillCustomerId, at) => {
@@ -7537,7 +7581,8 @@ export class MemoryLedgerStore implements LedgerStore {
   }
 
   readonly expenses: ExpenseRepository = {
-    create: async (input: CreateExpenseInput, at) => {
+    create: async (input: CreateExpenseInput, at, options) => {
+      assertChequeExpense(input, options?.cheque);
       // MUT-2089: never an empty expense, whatever path writes it (a statement's money back may be negative).
       assertExpenseRowWritable(input, { allowNegative: input.captureSource === STATEMENT_CAPTURE_SOURCE });
       if (!this.orgs.has(input.organizationId)) throw new ForeignKeyViolation('expenses.organizationId');
@@ -7556,6 +7601,15 @@ export class MemoryLedgerStore implements LedgerStore {
       assertRejectionReasonColumn(record);
       assertAllocationNumberColumn(record.allocationNumber);
       this.exps.set(record.id, record);
+      // MUT-2409: both rows or neither, as Postgres' transaction.
+      if (options?.cheque) {
+        try {
+          this.insertCheque({ organizationId: record.organizationId, direction: 'ISSUED', owner: { expenseId: record.id }, amountMinor: record.amountMinor, currency: record.currency, createdByUserId: record.createdByUserId }, options.cheque, at);
+        } catch (err) {
+          this.exps.delete(record.id);
+          throw err;
+        }
+      }
       return { ...record };
     },
     getById: async (organizationId, id, options) => {
@@ -8053,6 +8107,8 @@ export class MemoryLedgerStore implements LedgerStore {
     at: Date,
   ): ChequeRecord {
     const { recordedOn, bundleId, ...details } = cheque;
+    // Postgres' cheques_digits CHECK (migration mut1443).
+    if (!/^\d{1,10}$/.test(cheque.number) || !/^\d{1,3}$/.test(cheque.bankCode) || !/^\d{1,5}$/.test(cheque.branch) || !/^\d{1,15}$/.test(cheque.account)) throw new StateConflict('cheques', 'number, bank, branch and account are digits');
     const paymentId = base.owner.paymentId ?? null;
     const billPaymentId = base.owner.billPaymentId ?? null;
     const expenseId = base.owner.expenseId ?? null;
@@ -10255,7 +10311,7 @@ export class MemoryLedgerStore implements LedgerStore {
   private dropProfiles(deleted: ReadonlySet<string>): void {
     const inDeleted = (row: { organizationId: string }) => deleted.has(row.organizationId);
     const maps: Array<Map<string, { organizationId: string }>> = [
-      this.keys, this.ints, this.idem, this.custs, this.projs, this.refs, this.rates, this.agrs, this.insts, this.charges, this.recs, this.supps,
+      this.keys, this.ints, this.idem, this.custs, this.projs, this.officeMatters, this.refs, this.rates, this.agrs, this.insts, this.charges, this.recs, this.supps,
       this.versions, this.files, this.pays, this.allocs, this.credits, this.props, this.members, this.exps, this.expCats, this.expReceipts,
       this.convs, this.expGroups, this.groupMarks, this.groupProjects, this.vendorMap, this.vendorNames, this.refundMap, this.paymentAccountMap, this.chequeMap,
       // MUT-308: a firm's bills, their payments and allocations.

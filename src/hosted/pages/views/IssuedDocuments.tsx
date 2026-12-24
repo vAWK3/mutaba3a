@@ -314,7 +314,9 @@ export function IssuedDocumentPage({ profile, documentId, justIssued, embedded =
   // MUT-643: a 305 or 320 whose Owed it owns may be credited up to what credit notes haven't covered yet, paid or not
   // (the drawer then asks what happened to the paid part). Any other original credits only what is still owed.
   const ownsOwed = owed.data?.origin === 'ISSUED_DOCUMENT' && owed.data.originId === d.id;
-  const uncredited = ownsOwed ? minorDigitsToDecimal(String(parseAmountToMinor(d.gross, docCurrency) - parseAmountToMinor(owed.data!.credited, docCurrency)), exponent) : owing ? outstanding! : zero;
+  // MUT-2194: a tax invoice for a receipt or a transaction invoice has no Owed of its own: the server's step says how much.
+  const creditStep = d.receivableId ? undefined : d.nextSteps?.others.find((step) => step?.docType === 'CREDIT_NOTE' && step.appliesToDocumentId === d.id);
+  const uncredited = ownsOwed ? minorDigitsToDecimal(String(parseAmountToMinor(d.gross, docCurrency) - parseAmountToMinor(owed.data!.credited, docCurrency)), exponent) : owing ? outstanding! : (creditStep?.amount ?? zero);
   const canCredit = (d.docType === 'TAX_INVOICE' || d.docType === 'TAX_INVOICE_RECEIPT') && uncredited !== zero && !uncredited.startsWith('-');
   // It starts at what is still owed while something is (as before MUT-643), else at all that credit notes haven't
   // covered; the amount may be raised up to that (the drawer then asks about the paid part). The whole document while

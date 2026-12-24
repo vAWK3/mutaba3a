@@ -23009,7 +23009,7 @@ export interface paths {
         put?: never;
         /**
          * Record an expense
-         * @description In its original amount and currency, never converted. Personal versus firm-associated is the profile, optionally narrowed by customerId/projectId; with projectId alone the customer is the project's.
+         * @description In its original amount and currency, never converted. Personal versus firm-associated is the profile, optionally narrowed by customerId/projectId; with projectId alone the customer is the project's. `cheque` is saved with the expense: a refused cheque saves nothing (since 1.567.0-mut2409).
          */
         post: {
             parameters: {
@@ -23305,7 +23305,7 @@ export interface paths {
         head?: never;
         /**
          * Change an expense (optimistic, If-Match)
-         * @description Any field. A currency changes only together with its amount (422 AMOUNT_REQUIRED), and the amount is read in the merged currency's digits. null clears an optional field. An archived category may stay on a row but cannot be newly chosen.
+         * @description Any field. A currency changes only together with its amount (422 AMOUNT_REQUIRED), and the amount is read in the merged currency's digits. null clears an optional field. An archived category may stay on a row but cannot be newly chosen. `cheque` is checked before anything is written: a refused one leaves the expense unchanged (since 1.567.0-mut2409).
          */
         patch: {
             parameters: {
@@ -79208,7 +79208,7 @@ export interface paths {
         };
         /**
          * Set a client’s fee
-         * @description Charged to the client’s customer on the office’s books from `startMonth` on `billingDay`, every month, every two months or once a year, as owed income (no document). Months already due post at once. The same fee again changes nothing; another one stops the current fee after its last charged month and must start after what that fee covered (422 VALIDATION_FAILED, details.reason START_MONTH_COVERED with details.from). null stops the fee; charges already posted stay. A client not linked to a customer is 422 VALIDATION_FAILED, details.reason CLIENT_NOT_LINKED. MUT-1727 (ADR-512, design §17.2). Additive since 1.390.0-mut1727.
+         * @description Charged to the client’s customer on the office’s books from `startMonth` on `billingDay`, every month, every two months or once a year, as owed income (no document). Months already due post at once. The same fee again changes nothing. Another amount, billing day or pricing basis, with the same cadence, start month and currency, is a new version of the same fee from its next uncharged period (same agreementId; amount, billingDay and pricingBasis answer the latest terms). Another cadence, start month or currency stops the current fee after its last charged month and must start after what that fee covered (422 VALIDATION_FAILED, details.reason START_MONTH_COVERED with details.from). null stops the fee; charges already posted stay. A client not linked to a customer is 422 VALIDATION_FAILED, details.reason CLIENT_NOT_LINKED. MUT-1727 (ADR-512, design §17.2). Additive since 1.390.0-mut1727.
          */
         put: {
             parameters: {
@@ -79236,6 +79236,15 @@ export interface paths {
                 };
                 /** @description Not one of the office’s clients you open, or off on this server (CLIENT_FEES) */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description CONFLICT: the fee changed meanwhile; try again */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };

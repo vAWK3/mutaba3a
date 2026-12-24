@@ -1357,6 +1357,16 @@ export interface CustomerRepository {
   setCollectionLevel(organizationId: string, id: string, level: string): Promise<boolean>;
 }
 
+/** MUT-1780: an office's matter for one client book, under the office's customer for it, in one currency. */
+export interface OfficeMatterInput {
+  organizationId: string;
+  officeClientId: string;
+  customerId: string;
+  currency: string;
+  /** The name a new matter gets; an existing one keeps its own. */
+  name: string;
+}
+
 export interface ProjectRepository {
   /**
    * With `capacity` (MUT-1456), a no-customer project past the cap is refused with InsufficientCapacity, counted in
@@ -1365,6 +1375,11 @@ export interface ProjectRepository {
    */
   create(input: CreateProjectInput, at: Date, reference?: ExternalReferenceInput, capacity?: ProjectCapacity): Promise<ProjectRecord>;
   getById(organizationId: string, id: string): Promise<ProjectRecord | null>;
+  /**
+   * MUT-1780: the office's matter for (client, customer, currency), found by `projects.officeClientId`, made on first
+   * use and brought back if archived. `list` never shows it.
+   */
+  officeMatter(input: OfficeMatterInput, at: Date): Promise<ProjectRecord>;
   list(organizationId: string, filter: ProjectFilter, page: PageRequest): Promise<Page<ProjectRecord>>;
   update(organizationId: string, id: string, expectedVersion: number, patch: UpdateProjectPatch, at: Date): Promise<UpdateResult<ProjectRecord>>;
   archive(organizationId: string, id: string, at: Date): Promise<ProjectRecord | null>;
@@ -7009,7 +7024,11 @@ export interface VendorFiling {
 }
 
 export interface ExpenseRepository {
-  create(input: CreateExpenseInput, at: Date): Promise<ExpenseRecord>;
+  /**
+   * MUT-2409: `cheque` is the checked cheque it was paid with, written in the same transaction (ISSUED, with the row's
+   * amount, currency and creator): both rows or neither. It goes only with `paidWith` CHEQUE (422 CHEQUE_METHOD_MISMATCH otherwise).
+   */
+  create(input: CreateExpenseInput, at: Date, options?: { cheque?: NewCheque | undefined }): Promise<ExpenseRecord>;
   /** Live expenses only; a deleted one reads null, and so does one without a READY receipt under `withReceipt`, or (MUT-305) another person's under `createdByUserId`. */
   getById(organizationId: string, id: string, options?: { withReceipt?: boolean } & OwnRows): Promise<ExpenseRecord | null>;
   list(organizationId: string, filter: ExpenseFilter, page: { limit: number; cursor: ExpenseCursor | null }): Promise<ExpensePage>;
@@ -9930,6 +9949,8 @@ export interface LinkedDocumentRow {
   shareReceivableId: string | null;
   originalId: string | null;
   paymentLineIds: string[];
+  /** MUT-2194: what a credit note takes off its original. */
+  grossMinor: bigint;
   /** MUT-2076: the date the document carries (a tax event's date). */
   documentDate: IsoDate;
 }

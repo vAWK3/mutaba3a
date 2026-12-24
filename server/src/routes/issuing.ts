@@ -146,7 +146,7 @@ import type { ComposedDocument } from '../issuing/compose.js';
 import { assertDeviceScope, deviceOf } from '../platform/devices/auth.js';
 import { DEVICE_ONLY } from './security.js';
 import { DeviceIssueDocumentRequestSchema } from '../schemas.js';
-import { invoicesEarlierDocument } from '../issuing/receipt-invoice.js';
+import { creditableMinorOf, hasNoOwnOwed, invoicesEarlierDocument, unpaidShareMinor } from '../issuing/receipt-invoice.js';
 
 /**
  * MUT-741 (ADR-287, AC4): the rules a document was issued under: the issuing core's version, the issuer's country and that
@@ -777,6 +777,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
       // MUT-2008 (ADR-657): a repeat date is the schedule's own, checked before anything is numbered.
       await assertRepeatIssue(c, store, organization, body);
       const credited = await creditedInvoice(organization.id, body);
+      // MUT-2194: such a credit note moves no money, so there is no paid part to refund or keep.
+      if (body.paidPart && credited && hasNoOwnOwed(credited)) throw validationError('PAID_PART_NOT_ALLOWED', 'This credit note moves no money: record a refund on its own', { field: 'paidPart' });
       const { documentDate, composed, vatTreatment, validUntil, exitTime, customerOrderRef: askedOrderRef } = await composeIssue(organization, body, issuer, todayFor(organization, now), credited);
       // MUT-1956 (S3b): a Skip on a Received is remembered, so a refused or held issue leaves it in To issue as a private sale.
       if (body.skipCustomer && body.fromEntry?.kind === 'received') await store.payments.markPrivateSale(organization.id, body.fromEntry.id, now);
@@ -932,6 +934,8 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
         case 'quote_share_exceeds':
           throw validationError('SHARE_EXCEEDS_REMAINING', 'This covers more than remains of the quote', { field: 'fromQuote.share', remaining: formatMoney({ minor: result.remainingMinor, currency: body.currency as Currency }) });
         case 'original_refused':
+          // MUT-2194 (ADR-642): a part of a tax invoice that bills a transaction invoice can't be credited.
+          if (body.docType === 'CREDIT_NOTE') throw validationError(result.reason, 'A credit note on a tax invoice for a transaction invoice is for all of it', { field: 'lines' });
           throw originalRefusedError(result.reason);
         case 'repeat_issued':
           throw new ApiError('CONFLICT', 'This date was already issued', { reason: 'REPEAT_ALREADY_ISSUED', documentId: result.documentId });
@@ -1240,8 +1244,19 @@ export function issuingRoutes(store: LedgerStore, issuedPdf: IssuedPdf | null = 
     return { mode: 'REFUND', refundedOn, method: body.paidPart.method, reference: body.paidPart.reference?.trim() || null };
   }
 
+  /** MUT-2194: a tax invoice with no Owed of its own: the money its credit note moves is none, so no paid part is asked about. */
+  async function unownedCreditFacts(organizationId: string, invoice: IssuedDocumentRecord): Promise<{ outstandingMinor: bigint; paidMinor: bigint; maximumMinor: bigint }> {
+    const [linked, owed] = await Promise.all([
+      store.issuing.linkedDocuments(organizationId, { receivableIds: [], paymentIds: [], documentIds: [invoice.id] }),
+      invoice.shareReceivableId ? store.receivables.getById(organizationId, invoice.shareReceivableId) : null,
+    ]);
+    const creditedMinor = linked.filter((d) => d.docType === 'CREDIT_NOTE' && d.originalId === invoice.id).reduce((sum, d) => sum + d.grossMinor, 0n);
+    return { outstandingMinor: owed && creditedMinor === 0n ? unpaidShareMinor(invoice, owed) : 0n, paidMinor: 0n, maximumMinor: creditableMinorOf(invoice, owed, creditedMinor) };
+  }
+
   /** MUT-643: the preview's credit-note facts (the store re-checks all of them under its locks). */
   async function creditNoteFacts(organizationId: string, original: IssuedDocumentRecord | null, creditMinor: bigint): Promise<{ outstandingMinor: bigint; paidMinor: bigint; maximumMinor: bigint } | null> {
+    if (original && hasNoOwnOwed(original)) return unownedCreditFacts(organizationId, original);
     if (!original?.receivableId) return null;
     const owed = await store.receivables.getById(organizationId, original.receivableId);
     if (!owed) return null;

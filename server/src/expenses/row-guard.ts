@@ -24,6 +24,11 @@ export function assertExpenseRowWritable(row: { amountMinor: bigint | null | und
   }
 }
 
+/** MUT-2409: a cheque is written with an expense only when the expense was paid by cheque; the routes answer the same reason first. */
+export function assertChequeExpense(row: { paidWith?: string | null | undefined }, cheque: object | null | undefined): void {
+  if (cheque && row.paidWith !== 'CHEQUE') throw new ApiError('VALIDATION_FAILED', 'Only an expense paid directly by cheque takes a cheque', { reason: 'CHEQUE_METHOD_MISMATCH', field: 'cheque' });
+}
+
 /**
  * An update patch keeps the row non-empty: an amount it sets is never zero (a statement's money back keeps its sign
  * through an Undo, so the sign is not judged here), and a currency or date it sets is valid.

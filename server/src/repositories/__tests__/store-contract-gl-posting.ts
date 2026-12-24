@@ -345,6 +345,11 @@ export function describePostingStoreContract(name: string, makeStore: () => Prom
       expect([invoice.receivableId, invoice.paymentId]).toEqual([null, receipt.paymentId]);
       expect(await w.posted('receipt_invoice', invoice.id)).toEqual(['2026-12-08', 'Cr 2200 180', 'Dr 4000 180']);
       expect(await w.balances()).toEqual({ '1200 ILS': 1180n, '2200 ILS': -180n, '4000 ILS': -1000n });
+      // MUT-2194: its credit note has no ledger credit; it turns the VAT back into income, on its own date.
+      const note = await w.issue({ docType: 'CREDIT_NOTE', originalId: invoice.id, documentDate: '2026-12-15' });
+      expect(note.creditId).toBeNull();
+      expect(await w.posted('receipt_invoice', note.id)).toEqual(['2026-12-15', 'Dr 2200 180', 'Cr 4000 180']);
+      expect(await w.balances()).toEqual({ '1200 ILS': 1180n, '4000 ILS': -1180n });
     });
 
     it('a foreign document’s own rate wins, for its income and the money it records', async () => {

@@ -88,8 +88,7 @@ const RETAINER_VERSION = cols<RetainerVersionRecord>()({
   grossMinor: true, pricingBasis: true, vatTreatment: true, rateBasisPoints: true, billingDay: true, paymentTerms: true, reason: true, requestId: true, createdAt: true,
 });
 // MUT-1135: the statement Confirm that recorded a payment stays on the server (the local records format is unchanged).
-// MUT-1322: so does its withholding until the records format carries it (MUT-2307).
-const PAYMENT = cols<Omit<PaymentRecord, 'statementConfirmId' | 'withheldMinor' | 'withholdingRateBp'>>()({
+const PAYMENT = cols<Omit<PaymentRecord, 'statementConfirmId'>>()({
   id: true, organizationId: true, customerId: true, projectId: true, number: true, currency: true, amountMinor: true, allocatedMinor: true, receivedOn: true,
   method: true, reference: true, receiptNumber: true, notes: true, origin: true, status: true, replacesPaymentId: true, reversedAt: true, reversalReason: true, reversalReasonCode: true, captureSource: true,
   notForInvoice: true, createdByUserId: true, requestId: true, version: true, createdAt: true, updatedAt: true, clientRequestKey: true,
@@ -97,6 +96,8 @@ const PAYMENT = cols<Omit<PaymentRecord, 'statementConfirmId' | 'withheldMinor' 
   privateSale: true,
   // MUT-1484: the account the money went into (format 31).
   paymentAccountId: true,
+  // MUT-2307: the tax withheld at source; optional in the records file, absent reads none.
+  withheldMinor: true, withholdingRateBp: true,
 });
 // MUT-444 (R14, TD-287): the records file holds the live ledger; `releasedAt` is server-only and released rows stay out.
 // MUT-1015: so is an apply's `clientRequestKey` (a retry marker, not a record).
