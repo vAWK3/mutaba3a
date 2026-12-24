@@ -178,7 +178,9 @@ describe('the send (MUT-1233)', () => {
     await sendJob(h, { month: MONTH });
     const mail = newsMail(h).find((m) => m.to === p.email)!;
     expect(mail.subject).not.toContain('פרסומת');
-    expect(mail.html).toContain('Narabnd Studio Ltd');
+    expect(mail.html).toContain('Barmajiyat Ltd');
+    expect(mail.html).toContain('65 London Wall');
+    expect(mail.html).not.toContain('Narabnd');
     expect(mail.html).toMatch(/mail-off\?mail=product-news#/);
     expect(mail.headers?.['List-Unsubscribe']).toContain('mail=product-news');
     expect(mail.headers?.['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');

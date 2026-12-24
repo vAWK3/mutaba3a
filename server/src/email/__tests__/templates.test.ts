@@ -174,14 +174,14 @@ const NUMERIC_VARS: Partial<Record<MailTemplateId, string[]>> = {
   // MUT-734: the day the plan changes.
   'plan-change-scheduled': [mailDay({ year: 2026, month: 12, day: 15 }, 'en'), mailDay({ year: 2026, month: 12, day: 15 }, 'ar')],
   // MUT-534 (ADR-243, overriding ADR-159 §5): the come-back prices, longest first so none hides inside another.
-  // '18' and the contact address (mtb3a) are in the sender's details (s.30A).
+  // '65' and the contact address (mtb3a) are in the sender's details (s.30A).
   // MUT-1233: the issue's month and year, in the subject and the sender line.
-  'product-news': ['2026', '18', 'info@mtb3a.com'],
+  'product-news': ['2026', '65', 'info@mtb3a.com'],
   // MUT-1852: the setup link's validity (validDays 7) in the one, the sender's details (s.30A) in the other.
   'earlier-setup': ['7'],
   // The sender's street number and address, and the how-to's step numbers (MUT-1852).
-  'earlier-welcome': ['18', 'info@mtb3a.com', '1', '2', '3', '4'],
-  'comeback-offer': ['₪290', '₪270', '₪29', '₪9', '18', 'info@mtb3a.com'],
+  'earlier-welcome': ['65', 'info@mtb3a.com', '1', '2', '3', '4'],
+  'comeback-offer': ['₪290', '₪270', '₪29', '₪9', '65', 'info@mtb3a.com'],
   // MUT-1212 (ADR-433): the move's day and its window (times, never a money date).
   'move-notice': [mailDay({ year: 2026, month: 12, day: 12 }, 'en'), mailDay({ year: 2026, month: 12, day: 12 }, 'ar'), '23:00', '00:15'],
   // MUT-1374 (ADR-476): the reply-by day and time, an operator's priority and the working time left.
@@ -808,8 +808,9 @@ describe('the come-back offer is an advertisement (Communications Law s.30A)', (
         const mail = renderMail('comeback-offer', locale, { ...vars, stage }, FRAME);
         expect(mail.subject).not.toContain('פרסומת');
         for (const part of [mail.html, mail.text]) {
-          expect(part).toContain('Narabnd Studio Ltd');
-          expect(part).toContain('18');
+          expect(part).toContain('Barmajiyat Ltd');
+          expect(part).toContain('65 London Wall');
+          expect(part).not.toContain('Narabnd');
           expect(part).toContain('info@mtb3a.com');
         }
         expect(mail.html).toContain('data-sender');
