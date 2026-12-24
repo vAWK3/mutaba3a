@@ -190,19 +190,6 @@ export const LOCAL_STAND_INS: StandIn[] = [
   { replaces: 'email_receipts: the inbound mail Worker secret', when: 'email_receipts', env: { INBOUND_HMAC_SECRET: 'local-dev-inbound-hmac-secret-not-a-secret-01' } },
 ];
 
-/** API flag -> the portal build's VITE_ flag that mirrors it for the signed-out portal (deploy.sh passes them). */
-export const PORTAL_BUILD_FLAGS: Record<string, string> = {
-  BUSINESS_DETAILS: 'VITE_BUSINESS_DETAILS',
-  CHEQUES: 'VITE_CHEQUES',
-  TAX_DETAILS_REQUIRED: 'VITE_TAX_DETAILS_REQUIRED',
-  PAYMENT_LINES: 'VITE_PAYMENT_LINES',
-  PROJECTS_V2: 'VITE_PROJECTS_V2',
-  BUDGET: 'VITE_BUDGET',
-  SAVINGS_GOALS: 'VITE_SAVINGS_GOALS',
-  OWN_WITHDRAWALS: 'VITE_OWN_WITHDRAWALS',
-};
-
-export const PORTAL_SECTION = '# --- portal build flags';
 export const FLAGS_SECTION = '# --- production flags';
 export const STAND_INS_SECTION = '# --- local stand-ins';
 
@@ -220,8 +207,6 @@ export function renderEnvFile(input: { production: ProductionFlags; source: stri
     lines.push(`# ${standIn.replaces}`);
     for (const [name, value] of Object.entries(standIn.env)) lines.push(`${name}=${value}`);
   }
-  lines.push('', `${PORTAL_SECTION}: the same values for \`npm run dev:hosted\` (VITE_*)`);
-  for (const [env, vite] of Object.entries(PORTAL_BUILD_FLAGS)) if (env in input.production.flags) lines.push(`${vite}=${input.production.flags[env]}`);
   const missing = Object.entries(NO_LOCAL_FAKE).filter(([variable]) => input.production.effective[variable]);
   if (missing.length > 0) {
     lines.push('', '# on in production, no local fake (off here):');

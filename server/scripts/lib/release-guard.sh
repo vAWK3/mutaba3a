@@ -31,12 +31,6 @@ guard_var_args() {
   done
 }
 
-# tfvars_true <tfvars file> <name>: prints true when the file sets that switch to true, else false (MUT-1513). For the
-# portal build's VITE_ switches, so the signed-out portal can't be left behind the API's.
-tfvars_true() {
-  if [[ -f "$1" ]] && grep -qE "^[[:space:]]*$2[[:space:]]*=[[:space:]]*true[[:space:]]*(#.*)?$" "$1"; then printf 'true'; else printf 'false'; fi
-}
-
 # guard_ingress_release <service> <region> <project> <terraform args…>
 # A whole-database restore (pilot runbook §4.3) and the source side of a project move (project-move.sh freeze,
 # DEPLOYMENT.md §6d) close the service to outside traffic. A release in the middle would reopen it mid-copy
