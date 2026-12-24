@@ -10209,8 +10209,8 @@ async function attachExternalTx(tx: Tx, input: AttachExternalInvoiceInput, file:
   return { kind: 'attached', record: toExternal(created) };
 }
 
-async function lockReceivable(tx: Tx, receivableId: string): Promise<{ id: string; status: string; grossMinor: bigint; paidMinor: bigint; creditedMinor: bigint }> {
-  const rows = await tx.$queryRaw<Array<{ id: string; status: string; grossMinor: bigint; paidMinor: bigint; creditedMinor: bigint }>>`SELECT "id", "status", "grossMinor", "paidMinor", "creditedMinor" FROM "receivables" WHERE "id" = ${receivableId}::uuid FOR UPDATE`;
+async function lockReceivable(tx: Tx, receivableId: string): Promise<{ id: string; organizationId: string; status: string; grossMinor: bigint; paidMinor: bigint; creditedMinor: bigint }> {
+  const rows = await tx.$queryRaw<Array<{ id: string; organizationId: string; status: string; grossMinor: bigint; paidMinor: bigint; creditedMinor: bigint }>>`SELECT "id", "organizationId", "status", "grossMinor", "paidMinor", "creditedMinor" FROM "receivables" WHERE "id" = ${receivableId}::uuid FOR UPDATE`;
   const row = rows[0];
   if (!row) throw new ForeignKeyViolation('payment_allocations.receivableId');
   return row;
@@ -10382,6 +10382,8 @@ async function applyAllocations(tx: Tx, payment: PaymentRecord, requested: reado
  */
 async function allocateRowTx(tx: Tx, row: { organizationId: string; paymentId: string; receivableId: string; amountMinor: bigint; clientRequestKey?: string }, at: Date): Promise<AllocationRecord> {
   const r = await lockReceivable(tx, row.receivableId);
+  // MUT-2161: the payment's organization, not only the route's reads, decides which receivables it may pay.
+  if (r.organizationId !== row.organizationId) throw new ForeignKeyViolation('payment_allocations.receivableId');
   if (r.status !== 'OPEN' || row.amountMinor <= 0n || row.amountMinor > r.grossMinor - r.paidMinor - r.creditedMinor) throw new InsufficientCapacity(row.receivableId);
   const created = await tx.paymentAllocation.create({ data: { ...row, createdAt: at } });
   await settleReceivable(tx, row.receivableId, { paidMinor: { increment: row.amountMinor } });

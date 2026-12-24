@@ -6687,8 +6687,8 @@ export class MemoryLedgerStore implements LedgerStore {
     countOutstandingByProject: async (organizationId, projectId) =>
       [...this.recs.values()].filter((r) => r.organizationId === organizationId && r.projectId === projectId && r.status === 'OPEN' && !r.deletedAt && outstanding(r) > 0n).length,
     createAdjustment: async (input: CreateAdjustmentReceivableInput) => {
-      if (!this.custs.has(input.customerId)) throw new ForeignKeyViolation('receivables.customerId');
-      if (input.projectId && !this.projs.has(input.projectId)) throw new ForeignKeyViolation('receivables.projectId');
+      if (this.custs.get(input.customerId)?.organizationId !== input.organizationId) throw new ForeignKeyViolation('receivables.customerId');
+      if (input.projectId && this.projs.get(input.projectId)?.organizationId !== input.organizationId) throw new ForeignKeyViolation('receivables.projectId');
       return {
         ...this.newReceivable({
           organizationId: input.organizationId,
