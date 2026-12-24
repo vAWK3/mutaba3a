@@ -195,7 +195,7 @@ help:
 	@printf '  $(C_DIM)  after a terms bump: make release web, then make release server$(C_OFF)\n'
 	@printf '  $(C_GREEN)make rollback-server [SHA=<sha|api-vX.Y.Z>]$(C_OFF)   roll the API + portal back to the last release'"'"'s previous revision, or that commit'"'"'s image (no build, no migration)\n'
 	@printf '                                       without SHA it refuses when the service serves something else than the release it saved, or after a rollback\n'
-	@printf '  $(C_GREEN)make rollback-server-fast [REVISION=<name>]$(C_OFF)   incident: traffic back on the saved (or named) revision in seconds; then make rollback-server (no plain terraform apply until then)\n'
+	@printf '  $(C_GREEN)make rollback-server-fast [REVISION=<name> [ALLOW_UNSAFE_REVISION=1]]$(C_OFF)   incident: traffic back on the saved (or named) revision in seconds; then make rollback-server (no plain terraform apply until then)\n'
 	@printf '  $(C_GREEN)make rollback-web [DEPLOY=<id>]$(C_OFF)   publish the website deploy the last release replaced\n'
 	@printf '\n$(C_BOLD)Accounts$(C_OFF) $(C_DIM)(live admin API of $(ENVIRONMENT); prompts, then confirms)$(C_OFF)\n'
 	@printf '  $(C_GREEN)make create user$(C_OFF)       a person with their personal profile (optionally joining an existing firm)\n'
@@ -548,8 +548,11 @@ rollback-server:
 # make rollback-server (it targets the version that serves), and run no plain terraform apply until then.
 # REVISION=<name> moves traffic to that revision instead, without the saved-state checks (stale state on this Mac,
 # review 21378 N2). It refuses a second run after a rollback: that would send users back to the release rolled back from.
+# REVISION= is read first and shown with its version (review 21428 S3); the release rolled back from, a revision that
+# failed its smoke or one older than the safe point refuse unless ALLOW_UNSAFE_REVISION=1 (SHA= runs the migration
+# check instead). After every move the gate smokes the production domain.
 rollback-server-fast:
-	@$(RELEASE_GATE) rollback mini-crm api --fast $(if $(REVISION),--revision '$(REVISION)') $(if $(DRY_RUN),--dry-run)
+	@$(RELEASE_GATE) rollback mini-crm api --fast $(if $(REVISION),--revision '$(REVISION)') $(if $(ALLOW_UNSAFE_REVISION),--allow-unsafe-revision) $(if $(DRY_RUN),--dry-run)
 
 _rollback-server:
 	@if [ -z '$(SHA)' ]; then printf 'usage: make _rollback-server SHA=<sha|api-vX.Y.Z>\n' >&2; exit 2; fi
