@@ -1,3 +1,11 @@
+## 2026-12-24 - The portal needs an account: local mode is gone, Sign out goes to the website, every link asks to sign in and returns (MUT-2544, MUT-2548, ADR-756)
+- Why: Basel, 2026-12-24. A mail's link opened a portal with no records in it when nobody was signed in, and a sign-out turned the page into another app.
+- Removed: `src/hosted/local/` (the server's routes over IndexedDB, Restore, migrations, shims), the welcome, the carry-over pages, the signed-out bar, Continue on this device, the mode hint, `VITE_*` twins of the API's flags (`PORTAL_BUILD_FLAGS`, deploy.sh) and their tests and QA. Records kept in a browser are no longer read; there is no offer to download them.
+- Changed: signed out, every address asks to sign in and then opens exactly what it named, its query included. `/welcome` and `/carry-over` open `/`. Sign out clears the page and leaves for the website in the person's language, in every tab; a build that names no website ends on sign-in. An expired session still asks to sign in again.
+- Kept: Your data › Download my records, the same file, now in `src/hosted/recordsExport/`; the format number moved to `server/src/records-file/format.ts`.
+- Guards: `check-bundles` refuses IndexedDB anywhere in the portal. Analytics contract 2.264.0 retires `portal_welcome_choice` and `local_marker_clicked` (the phone's fixture needs the same bytes).
+- Files: src/hosted/{session,api,router.tsx,recordsExport,pages,components,shell}, vite.config.ts, eslint.config.js, scripts/, server/scripts/deploy.sh, server/src/env/prod-flags.ts, qa/, docs/. QA `portal.signin.sign-out` written, not run.
+
 ## 2026-12-24 - Hebrew promotional mail has a Terraform switch (MUT-2533)
 - `product_news_hebrew` sets `PRODUCT_NEWS_HEBREW`: product news and the weekly guide go to Hebrew readers in Hebrew. Default off; Basel: on with the weekly guide.
 

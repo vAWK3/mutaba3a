@@ -13,9 +13,8 @@ This repository holds:
 
 The phone app lives in its own repository (`mutaba3a-flutter`).
 
-Signed in, the portal reads and writes through the API. Signed out, the same portal runs the API's own routes in the
-browser over IndexedDB (`src/hosted/local/`); records leave the device only as a file (Your data › Download and
-Restore).
+The portal needs an account: every read and write goes through the API, and nothing is kept in the browser. Signed out, it
+asks to sign in (ADR-756).
 
 ## Money rules
 

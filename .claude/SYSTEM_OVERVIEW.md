@@ -417,7 +417,7 @@ A To-review receipt can move to another of the person's profiles (`POST /v1/rece
 MUT-1328 (ADR-461): a receipt, filed or To review, can be refiled onto another expense of the same profile, or back to To review (`POST /v1/receipts/{id}/refile`); the portal's expense drawer offers Move beside Delete. MUT-1327: deleting a receipt on a locked expense (closed month, bill payment, a submitter's approved row) is refused on both DELETE routes, with an expense edit's codes.
 
 ### Taking your records with you (MUT-325, ADR-156)
-Signed in, Your data › Download my records writes the chosen profiles to the same records file the signed-out portal restores (`records.json` + receipt files, labelled as an export from the account). The server streams each profile (`GET /v1/records-export`, audited `records.exported`) re-homed to the device's one person: no password, no other person's row or email, no Malafat connection or documents. It's an export, not a backup: nothing restores into an account (MUT-290, the move on sign-in, closed as won't do on 2026-10-27).
+Signed in, Your data › Download my records writes the chosen profiles to one records file (`records.json` + receipt files, labelled as an export from the account). The server streams each profile (`GET /v1/records-export`, audited `records.exported`) re-homed to the device's one person: no password, no other person's row or email, no Malafat connection or documents. It's an export, not a backup: nothing restores into an account (MUT-290, the move on sign-in, closed as won't do on 2026-10-27).
 
 ### Data Residency
 - **All data stored locally** in browser IndexedDB or Tauri app storage
@@ -756,7 +756,7 @@ mini-crm/
 - **Invites (MUT-1098, ADR-387; behind `OWNER_INVITES`)**: the main owner invites partners by email (`/v1/profiles/{id}/owner-invites`, table `owner_invites`); a pending invite holds a seat (owners + pending ≤ 3, under the row lock); the invitee accepts with the exact address, signs up from the link on the portal, or declines without signing in (`/v1/owner-invites/*`, link `/owner-invite#token`, AASA `/owner-invite*`). `/v1/me` and the profile responses carry `ownerInvites` (every owner) and `ownerLimit`. Mails `owner-invite`, `owner-invite-accepted`.
 - **Handover (MUT-834, ADR-387 amendment; behind `OWNER_INVITES`)**: the main owner asks a co-owner to take over (`POST|DELETE /v1/profiles/{id}/handover`, a HANDOVER `owner_invites` row, 14 days); the co-owner accepts or declines in the app (`/v1/owner-invites/{inviteId}/accept-handover|decline-handover`, `/v1/me` `handoverOffers`) or from the mailed link. The receiver's PROFILE_LIMIT / PLAN_LIMIT are checked at accept. The old main owner stays a co-owner and may leave. Operator: `npm run transfer:owner` (immediate). Mails `owner-handover`, `owner-handed-over`.
 - **Portal (MUT-1099)**: Owners section in place (Invite a partner, pending / declined / ended rows, Hand over, Take over card) and `/owner-invite` (accept, decline, create an account from the invitation, handover Take over). Hidden while `ownerInvites` is null.
-- **Portal**: Owners section in the edit pane, shared cue in the switcher and list, cap hint, lost-access banner, leave → personal profile. Hidden in local mode (one person).
+- **Portal**: Owners section in the edit pane, shared cue in the switcher and list, cap hint, lost-access banner, leave → personal profile.
 
 ## MUT-333 — Close my account (2026-10-24, ADR-188, web half)
 

@@ -516,23 +516,11 @@ npm run rotate:password -- --url "$URL" --email nour@example.com --lock
   Disabling also cancels any open links.
 - **Only sign them out:** `npm run revoke:sessions -- --url "$URL" --email <email>`.
 
-## 3. Move a signed-out user's data into an account
+## 3. Records someone kept in a browser, signed out
 
-**There's no tool for this, and none is planned.** Basel closed MUT-290 (the in-app move on
-sign-in) as won't do on 2026-10-27. Nothing on the server imports a records file into a hosted
-profile. The free web app at `/app` is gone too (MUT-445, ADR-203), so this section covers only
-people who used the portal signed out.
-
-The procedure:
-
-1. They make a copy for safety: in the portal's signed-out mode, Your data › **Download my
-   records**, the `.zip` with `records.json` and `receipts/` (MUT-286/287).
-2. Book a screen-share. They re-enter their clients and open receivables in the portal (or the
-   phone) with you, into the profile you agree on.
-3. They compare the signed-out Money summary with the account's for the same month. Note the check
-   in the offboarding log's onboarding line.
-4. Never ask for their records file by email to type it in yourself. It's their financial data, and
-   the pilot promises it doesn't travel.
+The portal needs an account since MUT-2548 (ADR-756). Records a person kept in a browser before that are no longer
+read, and nothing imports them. They re-enter their clients and open receivables in the portal (or the phone) with you
+on a screen-share. If they saved a records file earlier, they read their figures from it; never ask for it by email.
 
 ## 4. Restore: one profile or the whole database
 
@@ -908,7 +896,7 @@ The manual steps below are the fallback.
 
 1. **Confirm the request** from the account's own address (§6). Note the date in the offboarding log.
 2. **The export.** The person downloads it themselves in the portal (Your data › Download my records), per
-   profile they own. That's MUT-325, live since api-v0.3.18. It's the same records file as local mode, receipts
+   profile they own. That's MUT-325, live since api-v0.3.18. It's one records file, receipts
    included, and it's audited `records.exported`.
    - **Only if they can't** (they can't sign in, or the download fails), you export for them, per profile they own:
 
@@ -1086,7 +1074,7 @@ AC2: each step walked once on staging or a scratch database. There's no staging 
 | §1.4 firm switch | ❌ | not on `main` (MUT-300) | Walk once MUT-300 merges |
 | §2 `rotate:password` | ✅ | local API | Old password 201 until the link was used, then 401; old session 401 |
 | §2 `rotate:password --lock` | ✅ | local API | Session and password 401 at once; link restores access |
-| §3 move a signed-out user's data | ❌ | no tool (MUT-290 won't do) | Procedure only: Download, then retype |
+| §3 records kept in a browser, signed out | ❌ | none (ADR-756) | Procedure only: retype |
 | §4.1 clone or backup into a scratch instance | ✅ 2026-11-01 | production (`mtb3a-production`) | Both done by the drill: backup restore 901 s, point-in-time clone 2,240 s (§10) |
 | §4.2 restore one profile (dry run, then for real) | ✅ | dev copy → dev | Deleted expense came back; dry run changed nothing; `organization.restored` audited; 7 s |
 | §4.3 B whole database, `pg_dump` + `pg_restore --single-transaction` | ✅ | dev copy → new database, and `--clean` over a populated one | Every count matched (users 12, organizations 24, expenses 523, audit 4160, migrations 30); 1–2 s. **Found:** pg_dump 18 output fails on Postgres 16; use v16 tools (§0) |
