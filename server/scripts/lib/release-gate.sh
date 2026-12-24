@@ -48,7 +48,7 @@ gate_init() {
     fi
     # MUT-543: an older gate would pass the db phase with no backup and no dry run.
     if [[ -z "${ROLLBACK_TO:-}" && "${usage}" != *'WM-3'* ]]; then
-      die "the release gate at ${RELEASE_GATE} takes no backup before a migration yet (~/Work/tools/release-gate, branch feature/mut-543-db-phase, MUT-543); a server release waits until it is merged there"
+      die "the release gate at ${RELEASE_GATE} takes no backup before a migration yet (MUT-543); update ~/Work/tools/release-gate to a main that has it"
     fi
     info "release gate: run ${RELEASE_GATE_RUN} (${GATE_APP} ${GATE_SURFACES})"
   else

@@ -305,7 +305,7 @@ describe('scripts/lib/release-gate.sh', { timeout: 30_000 }, () => {
       fakeCloud();
       const r = run('gate_init', { env: { GATE_NO_DB: '1' } });
       expect(r.status).not.toBe(0);
-      expect(r.err).toMatch(/takes no backup before a migration yet.*feature\/mut-543-db-phase/);
+      expect(r.err).toMatch(/takes no backup before a migration yet.*update .*release-gate/);
       expect(run('gate_init', { env: { GATE_NO_DB: '1', ROLLBACK_TO: 'api-v0.9.0' } }).status).toBe(0);
     });
 
